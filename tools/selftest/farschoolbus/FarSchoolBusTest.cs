@@ -1,0 +1,143 @@
+using System;
+using Ts3Fixes;
+
+// Offline self-check of FarSchoolBusCore (farschoolbus, F9 option A; docs/handoff/farsim-liveness-design-1218.md): school
+// windows, school days, the household bus block, start probes and acceptance, the want rule, the tend of our bus, the
+// per-window and per-half-day state, the counter line.
+static class FarSchoolBusTest
+{
+    static int sFail;
+    static void Eq(string what, object want, object got)
+    {
+        if (!Equals(want, got)) { sFail++; Console.WriteLine("FAIL " + what + ": want " + want + " got " + got); }
+    }
+    const long S = 1000000;
+    const int Mon = 2, Sat = 64, Weekdays = 2 | 4 | 8 | 16 | 32;   // any one-bit-per-day mask; the rule only ANDs them
+
+    static int Main()
+    {
+        // windows: [start-1, start) and [finish, finish+1); odd hours give none
+        Eq("w 6.9", FarSchoolBusCore.WNone, FarSchoolBusCore.Window(6.9f, 8f, 14f));
+        Eq("w 7", FarSchoolBusCore.WMorning, FarSchoolBusCore.Window(7f, 8f, 14f));
+        Eq("w 7.99", FarSchoolBusCore.WMorning, FarSchoolBusCore.Window(7.99f, 8f, 14f));
+        Eq("w 8", FarSchoolBusCore.WNone, FarSchoolBusCore.Window(8f, 8f, 14f));
+        Eq("w 11", FarSchoolBusCore.WNone, FarSchoolBusCore.Window(11f, 8f, 14f));
+        Eq("w 14", FarSchoolBusCore.WAfternoon, FarSchoolBusCore.Window(14f, 8f, 14f));
+        Eq("w 14.9", FarSchoolBusCore.WAfternoon, FarSchoolBusCore.Window(14.9f, 8f, 14f));
+        Eq("w 15", FarSchoolBusCore.WNone, FarSchoolBusCore.Window(15f, 8f, 14f));
+        Eq("w 22", FarSchoolBusCore.WNone, FarSchoolBusCore.Window(22f, 8f, 14f));
+        Eq("w odd hours", FarSchoolBusCore.WNone, FarSchoolBusCore.Window(7.5f, 8f, 8f));
+        Eq("w finish before start", FarSchoolBusCore.WNone, FarSchoolBusCore.Window(7.5f, 8f, 6f));
+        Eq("w unknown start", FarSchoolBusCore.WNone, FarSchoolBusCore.Window(14.5f, -1f, 14f));
+
+        // school days
+        Eq("day monday", true, FarSchoolBusCore.SchoolDay(Weekdays, Mon, false, false));
+        Eq("day saturday", false, FarSchoolBusCore.SchoolDay(Weekdays, Sat, false, false));
+        Eq("day holiday", false, FarSchoolBusCore.SchoolDay(Weekdays, Mon, true, false));
+        Eq("day vacation", false, FarSchoolBusCore.SchoolDay(Weekdays, Mon, false, true));
+
+        // household bus due: morning [start-2, start+extra), afternoon [finish-extra, finish+2+extra), per scheduled carpool
+        Eq("due morning 6", true, FarSchoolBusCore.HhDue(6f, 8f, 14f, 0.75f, true, true));
+        Eq("due morning 5.9", false, FarSchoolBusCore.HhDue(5.9f, 8f, 14f, 0.75f, true, true));
+        Eq("due morning 8.7", true, FarSchoolBusCore.HhDue(8.7f, 8f, 14f, 0.75f, true, false));
+        Eq("due morning 8.75", false, FarSchoolBusCore.HhDue(8.75f, 8f, 14f, 0.75f, true, false));
+        Eq("due morning, no pick-up carpool", false, FarSchoolBusCore.HhDue(7f, 8f, 14f, 0.75f, false, true));
+        Eq("due afternoon 13.3", true, FarSchoolBusCore.HhDue(13.3f, 8f, 14f, 0.75f, false, true));
+        Eq("due afternoon 13.2", false, FarSchoolBusCore.HhDue(13.2f, 8f, 14f, 0.75f, false, true));
+        Eq("due afternoon 16.7", true, FarSchoolBusCore.HhDue(16.7f, 8f, 14f, 0.75f, false, true));
+        Eq("due afternoon 16.75", false, FarSchoolBusCore.HhDue(16.75f, 8f, 14f, 0.75f, false, true));
+        Eq("due afternoon, no home carpool", false, FarSchoolBusCore.HhDue(14.5f, 8f, 14f, 0.75f, true, false));
+        Eq("due noon", false, FarSchoolBusCore.HhDue(11f, 8f, 14f, 0.75f, true, true));
+
+        // household block: an EA carpool on the road, or fewer seen than due
+        Eq("block on road", true, FarSchoolBusCore.HhBlock(true, 0, 0));
+        Eq("block due unseen", true, FarSchoolBusCore.HhBlock(false, 1, 0));
+        Eq("block due came and went", false, FarSchoolBusCore.HhBlock(false, 1, 1));
+        Eq("block two due one seen", true, FarSchoolBusCore.HhBlock(false, 2, 1));
+        Eq("block nothing", false, FarSchoolBusCore.HhBlock(false, 0, 0));
+
+        // probes: on the far side of the view from the school, 110 / 170 m
+        float px, pz;
+        FarSchoolBusCore.Probe(0, 0f, 0f, 300f, 0f, out px, out pz);
+        Eq("probe 0 x", -110, (int)Math.Round(px)); Eq("probe 0 z", 0, (int)Math.Round(pz));
+        FarSchoolBusCore.Probe(1, 0f, 0f, 300f, 0f, out px, out pz);
+        Eq("probe 1 x", -170, (int)Math.Round(px));
+        FarSchoolBusCore.Probe(2, 0f, 0f, 300f, 0f, out px, out pz);
+        Eq("probe 2 x", -95, (int)Math.Round(px)); Eq("probe 2 z", -55, (int)Math.Round(pz));
+        FarSchoolBusCore.Probe(4, 0f, 0f, 300f, 0f, out px, out pz);
+        Eq("probe 4 z", 55, (int)Math.Round(pz));
+        FarSchoolBusCore.Probe(0, 5f, 5f, 5f, 5f, out px, out pz);
+        Eq("probe school at centre", 115, (int)Math.Round(px));
+
+        // start acceptance: 80-220 m out, beyond the centre from the school, route under 700 m, line within 40 m of the centre
+        Eq("start ok", true, FarSchoolBusCore.StartOk(-110f, 0f, 0f, 0f, 300f, 0f));
+        Eq("start ok, 30 m off line", true, FarSchoolBusCore.StartOk(-110f, 30f, 0f, 0f, 300f, 0f));
+        Eq("start too near", false, FarSchoolBusCore.StartOk(-60f, 0f, 0f, 0f, 300f, 0f));
+        Eq("start too far", false, FarSchoolBusCore.StartOk(-230f, 0f, 0f, 0f, 300f, 0f));
+        Eq("start on the school side", false, FarSchoolBusCore.StartOk(110f, 0f, 0f, 0f, 300f, 0f));
+        Eq("start line misses the view", false, FarSchoolBusCore.StartOk(-100f, 100f, 0f, 0f, 300f, 0f));
+        Eq("start route too long", false, FarSchoolBusCore.StartOk(-200f, 0f, 0f, 0f, 550f, 0f));
+        Eq("school in reach", true, FarSchoolBusCore.SchoolInReach(0f, 0f, 600f, 0f));
+        Eq("school out of reach", false, FarSchoolBusCore.SchoolInReach(0f, 0f, 640f, 0f));
+
+        // want: settled road view, window, school day, none of ours, no block, run cap, retry gap
+        int M = FarSchoolBusCore.WMorning;
+        Eq("want", true, FarSchoolBusCore.WantBus(true, true, M, true, false, false, 0, 100 * S, -1));
+        Eq("want not settled", false, FarSchoolBusCore.WantBus(false, true, M, true, false, false, 0, 100 * S, -1));
+        Eq("want no road", false, FarSchoolBusCore.WantBus(true, false, M, true, false, false, 0, 100 * S, -1));
+        Eq("want no window", false, FarSchoolBusCore.WantBus(true, true, FarSchoolBusCore.WNone, true, false, false, 0, 100 * S, -1));
+        Eq("want weekend", false, FarSchoolBusCore.WantBus(true, true, M, false, false, false, 0, 100 * S, -1));
+        Eq("want ours live", false, FarSchoolBusCore.WantBus(true, true, M, true, true, false, 0, 100 * S, -1));
+        Eq("want household block", false, FarSchoolBusCore.WantBus(true, true, M, true, false, true, 0, 100 * S, -1));
+        Eq("want ran this window", false, FarSchoolBusCore.WantBus(true, true, M, true, false, false, 1, 100 * S, -1));
+        Eq("want retry 9 s", false, FarSchoolBusCore.WantBus(true, true, M, true, false, false, 0, 109 * S, 100 * S));
+        Eq("want retry 10 s", true, FarSchoolBusCore.WantBus(true, true, M, true, false, false, 0, 110 * S, 100 * S));
+        Eq("want clock back", true, FarSchoolBusCore.WantBus(true, true, M, true, false, false, 0, 50 * S, 100 * S));
+
+        // tend
+        Eq("tend gone", FarSchoolBusCore.AGone, FarSchoolBusCore.Tend(true, false, false, false, 0, 10 * S));
+        Eq("tend driving", FarSchoolBusCore.AKeep, FarSchoolBusCore.Tend(false, false, false, false, 0, 10 * S));
+        Eq("tend ended unseen", FarSchoolBusCore.ARemove, FarSchoolBusCore.Tend(false, true, false, false, 0, 10 * S));
+        Eq("tend ended seen", FarSchoolBusCore.AKeep, FarSchoolBusCore.Tend(false, true, true, false, 0, 10 * S));
+        Eq("tend lease unseen", FarSchoolBusCore.ARemove, FarSchoolBusCore.Tend(false, false, false, false, 0, 240 * S));
+        Eq("tend lease 239 s", FarSchoolBusCore.AKeep, FarSchoolBusCore.Tend(false, false, false, false, 0, 239 * S));
+        Eq("tend lease seen", FarSchoolBusCore.AKeep, FarSchoolBusCore.Tend(false, false, true, false, 0, 300 * S));
+        Eq("tend carpool unseen", FarSchoolBusCore.ARemove, FarSchoolBusCore.Tend(false, false, false, true, 0, 10 * S));
+        Eq("tend carpool seen", FarSchoolBusCore.AKeep, FarSchoolBusCore.Tend(false, false, true, true, 0, 10 * S));
+        Eq("tend ceiling seen", FarSchoolBusCore.AForce, FarSchoolBusCore.Tend(false, false, true, false, 0, 480 * S));
+        Eq("tend ceiling 479 s", FarSchoolBusCore.AKeep, FarSchoolBusCore.Tend(false, false, true, false, 0, 479 * S));
+        Eq("tend clock back", FarSchoolBusCore.AForce, FarSchoolBusCore.Tend(false, false, true, false, 100 * S, 10 * S));
+        Eq("never started 14 s", false, FarSchoolBusCore.NeverStarted(false, 0, 14 * S));
+        Eq("never started 15 s", true, FarSchoolBusCore.NeverStarted(false, 0, 15 * S));
+        Eq("started", false, FarSchoolBusCore.NeverStarted(true, 0, 60 * S));
+
+        // state: one run per window, retry clock, distinct EA carpools per half day
+        FarSchoolBusCore c = new FarSchoolBusCore();
+        Eq("keys", 9L, FarSchoolBusCore.WindowKey(2, 1));
+        Eq("half key am", 4L, FarSchoolBusCore.HalfDayKey(2, 7.5f));
+        Eq("half key pm", 5L, FarSchoolBusCore.HalfDayKey(2, 14f));
+        c.AtWindow(9); c.Tried(5 * S); c.Ran();
+        Eq("runs", 1, c.Runs); Eq("last try", 5 * S, c.LastTryUs);
+        c.AtWindow(9);
+        Eq("same window keeps", 1, c.Runs);
+        c.AtWindow(10);
+        Eq("new window resets runs", 0, c.Runs); Eq("new window resets retry", -1L, c.LastTryUs);
+        c.AtHalfDay(4); c.EaCarpoolSeen(7); c.EaCarpoolSeen(7); c.EaCarpoolSeen(8);
+        Eq("seen distinct", 2, c.SeenCount);
+        c.AtHalfDay(4);
+        Eq("same half keeps", 2, c.SeenCount);
+        c.AtHalfDay(5);
+        Eq("new half forgets", 0, c.SeenCount);
+
+        // counters line
+        c.K[FarSchoolBusCore.Made] = 3;
+        string line = c.Line("farschoolbus: status");
+        Eq("line names", true, line.StartsWith("farschoolbus: status checks=0 ") && line.Contains(" made=3 made-onscreen=0 ") && line.EndsWith(" driver-left=0"));
+        Eq("names", FarSchoolBusCore.kK, FarSchoolBusCore.kName.Length);
+        c.Clear();
+        Eq("clear", 0L, c.K[FarSchoolBusCore.Made]);
+
+        Console.WriteLine(sFail == 0 ? "farschoolbus: all pure checks passed" : "farschoolbus: " + sFail + " FAILED");
+        return sFail == 0 ? 0 : 1;
+    }
+}

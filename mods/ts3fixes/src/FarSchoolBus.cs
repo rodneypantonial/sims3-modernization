@@ -1,0 +1,446 @@
+using System;
+using System.Collections.Generic;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Autonomy;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Careers;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Objects.Vehicles;
+using Sims3.Gameplay.Seasons;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+using SB = Ts3Fixes.FarSchoolBusCore;
+
+namespace Ts3Fixes
+{
+    // farschoolbus (F9 of the far-Sim liveness design 2026-12-18, option A: an ambient bus, cosmetic). Default off. Rules
+    // without game types: FarSchoolBusCore.cs (selftest tools/selftest/farschoolbus). [not compiled] NOT RUN.
+    // EA's facts (PR #3 Read 4 and its follow-ups): the school bus runs only for the active household; NPC children walk or take
+    // the NPC car path; a bus with no riders is never made by EA. So this is an addition that no EA path makes.
+    //   - When: once a real second on lane 2's view frame (FarWalk.cs FwkFrame, same settled view stand-in, same DrHeld and map
+    //     view stops), a settled view with a road (F1's road points when farview is on, else the F6 frame's road query), a school
+    //     day (the school's days, EA's HolidayManager, not on vacation), in the hour before the school starts or the hour after
+    //     it finishes (the school's own hours), one run per school window.
+    //   - Never with EA's buses: none while any EA carpool (CarpoolWithDriver: the household's own bus or another carpool) is on
+    //     the road, and none while a household school carpool is due near its school's hours (kHhLeadH, CarpoolManager's
+    //     kExtraMinutesToWait) until as many EA carpools as are due came this half day. If an EA carpool shows up while ours
+    //     drives, ours is removed as soon as it is unseen. The household's carpool path is EA's and untouched: no hook on it,
+    //     nothing of its data written; it is only read (Career.PickUpCarpool / TakeHomeCarpool set or not).
+    //   - What: EA's school bus (CarNpcManager.CreateNpcCar(CarBusSchool) [guess: makes the same CarpoolWithDriver object as
+    //     EA's private carpool maker, Read 4]) with one of EA's pool drivers (NpcDriversManager.CreateNpcDriver(Taxi), autonomy
+    //     off as EA does for carpool drivers), placed at an unseen road point 80-220 m out on the far side of the view from the
+    //     school (UfPosUnseen), then our FsbDrive on the driver: EA's DriveToLotInCar to the school lot, then EA's
+    //     DriveOffscreenAndRelease. No child rides; no Sim of any household is cast, moved, hidden or taken (only EA's pool
+    //     driver is made, and IsPlayerSim is checked on it). At most one bus of ours.
+    //   - Removal: unseen once the drive ended, after kLeaseUs, or when an EA carpool is on the road; at kHardUs (8 real min)
+    //     even in view (back to vanilla: no bus). The driver is released to EA's pool and destroyed, then the car destroyed, the
+    //     order EA's release uses (TaxiWarm.cs notes) [guess for a car we made]. EA's own release on DriveOffscreenAndRelease is
+    //     the usual end.
+    //   - Save: nothing of ours is saved. The record (car, driver, school) is memory only. FsbSaveFlush runs from FpSaveFlush
+    //     (a plain helper, before EA writes; the save hook body is unchanged) and removes the bus whatever the view, so neither
+    //     the bus nor our interaction reaches the file. Backstop only: a bus that could not be destroyed there is taken out of
+    //     the world, and EA's post-load pass destroys an out-of-world carpool car (IDeletedIfOutOfWorldOnLoad, Read 4).
+    //     Switch off and a new far driver (world) end the record and destroy what is left of the bus.
+    // Fixed log lines: "farschoolbus: start", "farschoolbus: end", "farschoolbus: flush"; harness: FarSchoolBusStatus,
+    // FarSchoolBusCheck. Counter slots 9962-9988 (kFsbSlots, docs/registry.md `fixes-9962`, PR #3 question 1): FarSchoolBusCore.K
+    // slot i; the status line carries the counts too.
+    public static partial class Fixes
+    {
+        const int kFsbSlots = 9962, kFsbLogCap = 120;
+        const float kFsbBusRadiusM = 8f;   // unseen test radius around the start point: a bus is longer than a Sim
+        static readonly SB sFsb = new SB();
+        static readonly long[] sFsbArm = new long[SB.kK];
+        static readonly List<FsbSchool> sFsbSchools = new List<FsbSchool>();
+        static readonly List<FsbSchool> sFsbHh = new List<FsbSchool>();   // household school carpools (read only)
+        static FsbRun sFsbRun;
+        static object sFsbModel;
+        static long sFsbScanUs = -1;
+        static int sFsbLines;
+
+        sealed class FsbSchool { public Lot L; public float Start, Finish; public int Days; public bool Pick, Home; }
+        sealed class FsbRun
+        {
+            public CarpoolWithDriver Car; public Sim Driver; public Lot School; public int Win;
+            public long StartUs; public bool Seen, Started, Ended, DriveOk;
+        }
+
+        static bool FsbOn() { return ShortcutOn("farschoolbus") && sFs != null && FsoLive(); }
+
+        // From FwkFrame (FarWalk.cs) at the top of every far frame: switch off or a new world drops our bus and the state.
+        static void FsbGuard(bool on)
+        {
+            if (sFsbModel != sFs)   // a new far driver (world): what is left of an old bus is destroyed, the state starts again
+            {
+                if (sFsbRun != null) FsbDrop(sFsbRun, "world");
+                sFsb.Clear(); sFsbSchools.Clear(); sFsbHh.Clear(); sFsbScanUs = -1; sFsbModel = sFs;
+            }
+            if (on || sFsbRun == null) return;
+            FsbDrop(sFsbRun, "off");
+            sFsb.K[SB.OffDrop]++;
+        }
+
+        // From FwkFrame once a real second, after the view sample, never while DrHeld or in map view.
+        static void FsbTick(long us)
+        {
+            sFsb.K[SB.Checks]++;
+            try
+            {
+                float h = SimClock.HoursPassedOfDay;
+                long day = (long)(SimClock.ElapsedTime(TimeUnit.Minutes) / 1440f);
+                sFsb.AtHalfDay(SB.HalfDayKey(day, h));
+                bool eaCarpool = FsbEaCarpools();
+                FsbTend(us, eaCarpool);
+                if (sFsbScanUs < 0 || us - sFsbScanUs >= 60000000L || us < sFsbScanUs) { FsbScan(); sFsbScanUs = us; }
+                Vector3 c = sFvrCentre;
+                int win, why;
+                FsbSchool sc = FsbTarget(c, h, out win, out why);
+                if (sc == null) { sFsb.K[why]++; return; }
+                sFsb.AtWindow(SB.WindowKey(day, win));
+                bool block = SB.HhBlock(eaCarpool, FsbHhDue(h), sFsb.SeenCount);
+                if (block) sFsb.K[SB.HhBlocked]++;
+                bool settled = sFvrSettled, road = settled && !block && FsbRoadInView(c);
+                if (settled && !block && !road) sFsb.K[SB.NoRoad]++;
+                if (!SB.WantBus(settled, road, win, true, sFsbRun != null, block, sFsb.Runs, us, sFsb.LastTryUs)) return;
+                if (!sLg.BudgetOk(sLgFrame)) return;   // the floor's build budget (docs/325); asked again next second
+                sFsb.Tried(us);
+                FsbMake(sc, c, win, us);
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { sFsb.K[SB.Errors]++; }
+            finally
+            {
+                sFsb.K[SB.Live] = sFsbRun != null ? 1 : 0;
+                if (kFsbSlots >= 0) KMirror(sFsb.K, kFsbSlots, SB.kK);
+            }
+        }
+
+        // Every EA carpool car in the world that is not ours (the household's bus, any other carpool): seen this half day.
+        static bool FsbEaCarpools()
+        {
+            bool any = false;
+            foreach (CarpoolWithDriver v in Sims3.Gameplay.Queries.GetObjects<CarpoolWithDriver>())
+            {
+                if (v == null || v.HasBeenDestroyed || !v.InWorld || (sFsbRun != null && v == sFsbRun.Car)) continue;
+                any = true;
+                sFsb.EaCarpoolSeen(v.ObjectId.Value);
+            }
+            if (any && sFsbRun != null) sFsb.K[SB.Overlap]++;
+            return any;
+        }
+
+        // Schools of the town (every Sim's school building, loaded lots only) and the household's school carpools.
+        static void FsbScan()
+        {
+            sFsbSchools.Clear(); sFsbHh.Clear();
+            if (Household.sHouseholdList == null) return;
+            foreach (Household hh in Household.sHouseholdList)
+            {
+                if (hh == null) continue;
+                foreach (SimDescription d in hh.SimDescriptions)
+                {
+                    School s = d == null || d.CareerManager == null ? null : d.CareerManager.School;
+                    if (s == null || s.CareerLoc == null || s.CareerLoc.Owner == null) continue;
+                    Lot l = s.CareerLoc.Owner.LotCurrent;
+                    if (l == null || l.IsWorldLot) continue;
+                    float st = s.StartTime, fi = s.FinishTime;
+                    int days = (int)s.DaysOfWeekToWork & 0x7F;
+                    if (hh == Household.ActiveHousehold || IsPlayerDesc(d))
+                    {
+                        bool pick = s.PickUpCarpool != null, home = s.TakeHomeCarpool != null;
+                        if (pick || home) FsbAdd(sFsbHh, l, st, fi, days, pick, home);
+                    }
+                    FsbAdd(sFsbSchools, l, st, fi, days, false, false);
+                }
+            }
+        }
+
+        static void FsbAdd(List<FsbSchool> to, Lot l, float st, float fi, int days, bool pick, bool home)
+        {
+            foreach (FsbSchool x in to)
+                if (x.L == l && x.Start == st && x.Finish == fi) { x.Days |= days; x.Pick |= pick; x.Home |= home; return; }
+            FsbSchool n = new FsbSchool();
+            n.L = l; n.Start = st; n.Finish = fi; n.Days = days; n.Pick = pick; n.Home = home;
+            to.Add(n);
+        }
+
+        // Household school buses due now: one per distinct school and hours (EA shares identical schedules, Read 4).
+        static int FsbHhDue(float h)
+        {
+            if (sFsbHh.Count == 0) return 0;
+            float extraH = 0.75f;
+            try { extraH = (float)CarpoolManager.kExtraMinutesToWait / 60f; } catch (Exception) { }
+            int n = 0;
+            foreach (FsbSchool x in sFsbHh) if (SB.HhDue(h, x.Start, x.Finish, extraH, x.Pick, x.Home)) n++;
+            return n;
+        }
+
+        // The nearest school in reach of the view whose window is now, on a school day, with its lot loaded (never paged in).
+        // why (when null): the counter of the furthest step any school reached: no window, not a school day, no school in reach.
+        static FsbSchool FsbTarget(Vector3 c, float h, out int win, out int why)
+        {
+            win = SB.WNone;
+            why = SB.NoWindow;
+            FsbSchool best = null;
+            float bestD = float.MaxValue;
+            bool holiday = FsbHoliday(), vacation = GameUtils.IsOnVacation();
+            int today = (int)SimClock.CurrentDayOfWeek;
+            foreach (FsbSchool x in sFsbSchools)
+            {
+                int w = SB.Window(h, x.Start, x.Finish);
+                if (w == SB.WNone) continue;
+                if (!SB.SchoolDay(x.Days, today, holiday, vacation)) { if (why == SB.NoWindow) why = SB.NotSchoolDay; continue; }
+                why = SB.NoSchool;
+                if (x.L == null || x.L.HasBeenDestroyed || CbOut(x.L)) continue;
+                Vector3 e = x.L.EntryPoint();
+                float d = SB.Dist(c.x, c.z, e.x, e.z);
+                if (!SB.SchoolInReach(c.x, c.z, e.x, e.z) || d >= bestD) continue;
+                best = x; bestD = d; win = w;
+            }
+            return best;
+        }
+
+        // EA's calendar (as FarCareer.cs FcHoliday reads it), today
+        static bool FsbHoliday()
+        {
+            try { HolidayManager hm = HolidayManager.Instance; return hm != null && hm.IsThisDayAHoliday(SimClock.CurrentTime()); }
+            catch (Exception) { return false; }
+        }
+
+        // F1's road points when farview runs (settled view), else EA's road query near the centre (the F6 frame's stand-in).
+        static bool FsbRoadInView(Vector3 c)
+        {
+            if (VwOn() && sVw.Settled) return sVwRoads.Count > 0;
+            Vector3[] pos;
+            Quaternion[] rot;
+            if (!World.FindPlaceOnRoadOffScreen(null, c, FindPlaceOnRoadOption.Road, FarWalkCore.kRoadM, out pos, out rot) || pos == null) return false;
+            foreach (Vector3 x in pos) if (SB.Dist(x.x, x.z, c.x, c.z) <= FarWalkCore.kRoadM) return true;
+            return false;
+        }
+
+        // An unseen road point on the far side of the view from the school entry; facing toward the school.
+        static bool FsbStart(Vector3 c, Vector3 e, out Vector3 spot, out Vector3 fwd)
+        {
+            spot = Vector3.Invalid; fwd = Vector3.Invalid;
+            for (int i = 0; i < SB.kProbes; i++)
+            {
+                float px, pz;
+                SB.Probe(i, c.x, c.z, e.x, e.z, out px, out pz);
+                Vector3[] pos;
+                Quaternion[] rot;
+                if (!World.FindPlaceOnRoadOffScreen(null, new Vector3(px, c.y, pz), FindPlaceOnRoadOption.Road, SB.kRoadAskM, out pos, out rot) || pos == null) continue;
+                foreach (Vector3 x in pos)
+                {
+                    if (!SB.StartOk(x.x, x.z, c.x, c.z, e.x, e.z) || !UfPosUnseen(x, kFsbBusRadiusM)) continue;
+                    float dx = e.x - x.x, dz = e.z - x.z, l = (float)Math.Sqrt(dx * dx + dz * dz);
+                    if (l < 0.01f) continue;
+                    spot = x; fwd = new Vector3(dx / l, 0f, dz / l);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static void FsbMake(FsbSchool sc, Vector3 c, int win, long us)
+        {
+            Vector3 e = sc.L.EntryPoint(), spot, fwd;
+            if (!FsbStart(c, e, out spot, out fwd)) { sFsb.K[SB.NoSpot]++; return; }
+            CarNpcManager cm = CarNpcManager.Singleton;
+            NpcDriversManager pool = cm != null ? cm.NpcDriversManager : null;
+            if (pool == null) { sFsb.K[SB.CreateNo]++; return; }
+            sLg.Spent(sLgFrame);
+            CarpoolWithDriver car = null;
+            Sim drv = null;
+            try
+            {
+                Vehicle v = cm.CreateNpcCar(CarNpcManager.NpcCars.CarBusSchool);
+                car = v as CarpoolWithDriver;
+                if (car == null) { sFsb.K[SB.CreateNo]++; if (v != null) v.Destroy(); return; }
+                drv = pool.CreateNpcDriver(NpcDriversManager.NpcDrivers.Taxi);
+                if (drv == null) { sFsb.K[SB.CreateNo]++; car.Destroy(); return; }
+                if (IsPlayerSim(drv)) { sFsb.K[SB.Player]++; car.Destroy(); return; }   // must be 0: EA's pool driver is an NPC; never destroyed by us
+                if (drv.Autonomy != null) drv.Autonomy.IncrementAutonomyDisabled();   // as EA's carpool driver [guess: EA's own call is not read]
+                car.PutInDriver(drv);
+                if (!UfPosUnseen(spot, kFsbBusRadiusM)) { sFsb.K[SB.NoSpot]++; FsbDropObjects(car, drv); return; }   // the view moved since the pick
+                car.PlaceAt(spot, fwd, drv);
+                FsbRun r = new FsbRun();
+                r.Car = car; r.Driver = drv; r.School = sc.L; r.Win = win; r.StartUs = us;
+                sFsbRun = r;
+                sFsb.Ran();
+                sFsb.K[SB.Made]++;
+                bool seen = World.IsObjectOnScreen(car.ObjectId);
+                if (seen) sFsb.K[SB.MadeOnScreen]++;   // must be 0: the spot was unseen when placed
+                FsbDrive inst = FsbDrive.Singleton.CreateInstance(drv, drv, new InteractionPriority(InteractionPriorityLevel.High), false, true) as FsbDrive;
+                bool pushed = inst != null && drv.InteractionQueue.Add(inst);
+                if (pushed) sFsb.K[SB.Pushed]++;
+                else r.Ended = true;   // nothing will drive it: removed unseen at the next tend
+                FsbLog("farschoolbus: start school=0x" + sc.L.LotId.ToString("X16") + " window=" + (win == SB.WMorning ? "morning" : "afternoon")
+                    + " spot-m=" + (int)SB.Dist(spot.x, spot.z, c.x, c.z) + " route-m=" + (int)SB.Dist(spot.x, spot.z, e.x, e.z)
+                    + " push=" + (pushed ? 1 : 0) + " onscreen=" + (seen ? 1 : 0));
+            }
+            catch (ResetException) { throw; }
+            catch (Exception)
+            {
+                sFsb.K[SB.Errors]++;
+                if (sFsbRun != null && sFsbRun.Car == car) FsbDrop(sFsbRun, "error");
+                else FsbDropObjects(car, drv);
+            }
+        }
+
+        // Our bus, once a real second.
+        static void FsbTend(long us, bool eaCarpool)
+        {
+            FsbRun r = sFsbRun;
+            if (r == null) return;
+            bool gone = r.Car == null || r.Car.HasBeenDestroyed;
+            bool seen = !gone && r.Car.InWorld && World.IsObjectOnScreen(r.Car.ObjectId);
+            if (seen && !r.Seen) { r.Seen = true; sFsb.K[SB.Seen]++; }
+            bool ended = r.Ended || SB.NeverStarted(r.Started, r.StartUs, us);
+            if (ended && !r.Started && !r.Ended) { r.Ended = true; sFsb.K[SB.NeverRan]++; }
+            int a = SB.Tend(gone, ended, seen, eaCarpool, r.StartUs, us);
+            if (a == SB.AKeep) return;
+            if (a == SB.AGone) { sFsb.K[SB.Gone]++; FsbDrop(r, "gone"); return; }   // EA released the car: the driver too, if left
+            sFsb.K[a == SB.AForce ? SB.Forced : SB.Removed]++;
+            FsbDrop(r, a == SB.AForce ? "forced" : eaCarpool ? "carpool" : "removed");
+        }
+
+        // The record ends; what is left of the car and the driver is destroyed.
+        static void FsbDrop(FsbRun r, string why)
+        {
+            if (sFsbRun == r) sFsbRun = null;
+            if (r.Driver != null && !r.Driver.HasBeenDestroyed && (r.Car == null || r.Car.HasBeenDestroyed)) sFsb.K[SB.DriverLeft]++;
+            FsbDropObjects(r.Car, r.Driver);
+            FsbLog("farschoolbus: end why=" + why + " secs=" + ((CbNowUs() - r.StartUs) / 1000000) + " seen=" + (r.Seen ? 1 : 0)
+                + " drive=" + (!r.Started ? "none" : r.DriveOk ? "ok" : "no"));
+        }
+
+        // Driver released to EA's pool and destroyed, then the car; never a household-scope Sim.
+        static void FsbDropObjects(CarpoolWithDriver car, Sim drv)
+        {
+            try
+            {
+                if (drv != null && !drv.HasBeenDestroyed && !IsPlayerSim(drv))
+                {
+                    CarNpcManager cm = CarNpcManager.Singleton;
+                    NpcDriversManager pool = cm != null ? cm.NpcDriversManager : null;
+                    if (pool != null) pool.ReleaseNpcDriver(drv);
+                    drv.Destroy();
+                }
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { sFsb.K[SB.Errors]++; }
+            try { if (car != null && !car.HasBeenDestroyed) car.Destroy(); }
+            catch (ResetException) { throw; }
+            catch (Exception)
+            {
+                sFsb.K[SB.Errors]++;
+                try { if (car != null && !car.HasBeenDestroyed && car.InWorld) car.RemoveFromWorld(); } catch (Exception) { }   // backstop: EA destroys an out-of-world carpool car on load
+            }
+        }
+
+        // FpSaveFlush (FarSimPark.cs), before EA writes: our bus never reaches the save, in view or not.
+        static void FsbSaveFlush()
+        {
+            FsbRun r = sFsbRun;
+            if (r == null) return;
+            bool seen = r.Car != null && !r.Car.HasBeenDestroyed && r.Car.InWorld && World.IsObjectOnScreen(r.Car.ObjectId);
+            FsbDrop(r, "save");
+            sFsb.K[SB.SaveDrop]++;
+            if (seen) sFsb.K[SB.SaveDropSeen]++;
+            FsbLog(sFsb.Line("farschoolbus: flush"));
+        }
+
+        // The drive, on the driver's own queue. EA's calls: DriveToLotInCar to the school, then DriveOffscreenAndRelease
+        // (Batch589Logic.cs uses both on a carpool bus). Never saved: FsbSaveFlush removes the driver first.
+        static bool FsbDriveRun(Sim a)
+        {
+            FsbRun r = sFsbRun;
+            if (r == null || r.Driver != a || r.Car == null || r.Car.HasBeenDestroyed || r.School == null) return false;
+            r.Started = true;
+            sFsb.K[SB.Drive]++;
+            bool ok = false;
+            try { ok = CarNpcManager.Singleton.DriveToLotInCar(r.Car, a, r.School, false); }
+            finally { r.DriveOk = ok; r.Ended = true; sFsb.K[ok ? SB.DriveOk : SB.DriveNo]++; }   // ended: the tend removes it once unseen
+            if (!r.Car.HasBeenDestroyed && r.Car.InWorld) r.Car.DriveOffscreenAndRelease(r.School);   // in view at the school: EA drives it off
+            return ok;
+        }
+
+        [DoesntRequireTuning]
+        public sealed class FsbDrive : Interaction<Sim, Sim>
+        {
+            public static readonly InteractionDefinition Singleton = new Definition();
+
+            [DoesntRequireTuning]
+            public sealed class Definition : InteractionDefinition<Sim, Sim, FsbDrive>
+            {
+                protected override string GetInteractionName(Sim a, Sim target, InteractionObjectPair iop) { return "Drive"; }
+                protected override bool Test(Sim a, Sim target, bool isAutonomous, ref GreyedOutTooltipCallback greyedOutTooltipCallback)
+                {
+                    return a == target && sFsbRun != null && sFsbRun.Driver == a;
+                }
+            }
+
+            protected override bool Run() { return FsbDriveRun(Actor); }
+        }
+
+        static void FsbLog(string s) { if (sFsbLines++ < kFsbLogCap) DiagLine(s); }
+
+        // harness read-back (reflect_call Ts3Fixes.Fixes.FarSchoolBusStatus)
+        public static string FarSchoolBusStatus()
+        {
+            return sFsb.Line("farschoolbus: status on=" + (FsbOn() ? 1 : 0) + " schools=" + sFsbSchools.Count + " hh-carpools=" + sFsbHh.Count + " ea-seen=" + sFsb.SeenCount);
+        }
+
+        // harness check (reflect_call Ts3Fixes.Fixes.FarSchoolBusCheck "<mode>"):
+        //   "arm" keeps the counters; "aim" puts the camera on a road point 40-80 m from the entry of a school whose lot is loaded;
+        //   "wait" the counts since arm (never throws, for a step's until); "bus expect fixed" a bus made and seen on screen since
+        //   arm; "end expect clean" no bus of ours left, none forced; "weekend expect none" nothing made, not-a-school-day counted;
+        //   "save expect clean" the save flush dropped it and none is left; "expect broken" the switch off, nothing made.
+        //   Every mode: player, made-onscreen and errors stay 0 since arm. A WRONG answer throws, so the repro step fails.
+        static long FsbSince(int i) { return sFsb.K[i] - sFsbArm[i]; }
+        public static string FarSchoolBusCheck(string what)
+        {
+            string r;
+            bool clean = FsbSince(SB.Player) == 0 && FsbSince(SB.MadeOnScreen) == 0 && FsbSince(SB.Errors) == 0;
+            bool live = sFsbRun != null;
+            if (what == "arm") { Array.Copy(sFsb.K, sFsbArm, SB.kK); r = "armed: " + FarSchoolBusStatus(); }
+            else if (what == "aim") r = FsbAim();
+            else if (what == "wait") r = "armed: wait made " + FsbSince(SB.Made) + " seen " + FsbSince(SB.Seen) + " live " + (live ? 1 : 0) + " ended " + (FsbSince(SB.Gone) + FsbSince(SB.Removed) + FsbSince(SB.Forced));
+            else if (what == "bus expect fixed") r = (FsbSince(SB.Made) > 0 && FsbSince(SB.Seen) > 0 && clean ? "as expected: " : "WRONG: ") + "made " + FsbSince(SB.Made) + " seen " + FsbSince(SB.Seen);
+            else if (what == "end expect clean") r = (!live && FsbSince(SB.Forced) == 0 && clean ? "as expected: " : "WRONG: ") + "live " + (live ? 1 : 0) + " forced " + FsbSince(SB.Forced);
+            else if (what == "weekend expect none") r = (FsbSince(SB.Made) == 0 && FsbSince(SB.NotSchoolDay) > 0 && clean ? "as expected: " : "WRONG: ") + "made " + FsbSince(SB.Made) + " notschoolday " + FsbSince(SB.NotSchoolDay);
+            else if (what == "save expect clean") r = (!live && FsbSince(SB.SaveDrop) > 0 && clean ? "as expected: " : "WRONG: ") + "live " + (live ? 1 : 0) + " savedrop " + FsbSince(SB.SaveDrop);
+            else if (what == "expect broken") r = (!FsbOn() && !live && FsbSince(SB.Made) == 0 ? "as expected: " : "WRONG: ") + "switch off";
+            else r = "WRONG: unknown mode";
+            if (what != "arm" && what != "aim") r += " player " + FsbSince(SB.Player) + " made-onscreen " + FsbSince(SB.MadeOnScreen) + " errors " + FsbSince(SB.Errors) + " (" + what + ")";
+            DiagLine("farschoolbus check: " + r);
+            if (!r.StartsWith("as expected") && !r.StartsWith("armed") && !r.StartsWith("aimed")) throw new InvalidOperationException("farschoolbus check: " + r);
+            return r;
+        }
+
+        // The camera, close and settled, on a road point near the school whose lot is loaded and has the lowest id (the same
+        // school every run of a world). The road query answers off-screen points: the camera is elsewhere when this runs.
+        static string FsbAim()
+        {
+            FsbScan();
+            FsbSchool best = null;
+            foreach (FsbSchool x in sFsbSchools)
+                if (x.L != null && !x.L.HasBeenDestroyed && !CbOut(x.L) && (best == null || x.L.LotId < best.L.LotId)) best = x;
+            if (best == null) return "WRONG: no school with its lot loaded";
+            Vector3 e = best.L.EntryPoint();
+            Vector3[] pos;
+            Quaternion[] rot;
+            if (World.FindPlaceOnRoadOffScreen(null, e, FindPlaceOnRoadOption.Road, 80f, out pos, out rot) && pos != null)
+                foreach (Vector3 t in pos)
+                {
+                    float d = SB.Dist(t.x, t.z, e.x, e.z);
+                    if (d < 40f || d > 80f) continue;
+                    CameraController.SetPositionAndTarget(new Vector3(t.x, t.y + 40f, t.z - 30f), t);
+                    return "aimed: school=0x" + best.L.LotId.ToString("X16") + " hours=" + best.Start.ToString("0.##") + "-" + best.Finish.ToString("0.##")
+                        + " road=" + (int)t.x + "," + (int)t.z + " from-entry-m=" + (int)d;
+                }
+            return "WRONG: no road point 40-80 m from the school entry";
+        }
+    }
+}

@@ -352,7 +352,7 @@ namespace Ts3Fixes
         // parked Sim would be saved inside our sleep: every parked Sim is unparked and woken first (T15 flush, T18), and the
         // save holds a woken task that resumes into EA's loop after the save or the next load (P2). Re-park by the normal rules.
         static int sFpFlushes, sFpAfterFlush;  // FS-8: parked Sims left when EA saves (must be 0), read by the save check
-        static void FpSaveFlush() { Ft4Flush(true); if (sFpCore != null && Fp.Count != 0) FpUnparkAll(true); sFpFlushes++; sFpAfterFlush = sFpCore != null ? Fp.Count : 0; }
+        static void FpSaveFlush() { try { ScnSaveFlush(); } catch (Exception) { } /* farscene first (FarScene.cs): kept out of DisposeSaveHook.SaveHook, whose body must not change */ try { FsbSaveFlush(); } catch (Exception) { } /* farschoolbus: our bus never reaches the save (FarSchoolBus.cs) */ Ft4Flush(true); if (sFpCore != null && Fp.Count != 0) FpUnparkAll(true); sFpFlushes++; sFpAfterFlush = sFpCore != null ? Fp.Count : 0; }
 
         // FsReset (switch off, quit) and the save flush: every parked Sim unparked and woken, id order, no budget (docs/355 §3.4).
         static void FpUnparkAll(bool flush)

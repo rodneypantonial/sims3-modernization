@@ -305,8 +305,8 @@ where a repro forces them.
 | # | Line | Check in code | Counter | Repro |
 |---|---|---|---|---|
 | 1 | One instance per `SimDescription`, one owner | `CreatedSim` is the parked object and no second Sim object carries the description; the ownership table says machine until T18, EA after | `farsimDupSim`, `farsimTwoOwners` | C1 |
-| 2 | Position from EA placement | the spot came from an EA placement call for the place of `F(t)`; route check passed; not inside the frustum, or reason is `jump` / `observed` and the out-of-view rule was used; the lot is live first (§2.8) | `farsimBadSpot`, `farsimLateOnScreen` | C2 |
-| 3 | Motives in range, EA setters, no forged interaction | every motive inside EA's range; no motive write at go-live at all (docs/345 §6.1: the curve is EA's); queue empty at wake; the only push ever made is `VisitLot` for reason `visit`, after T18 | `farsimMotiveOutOfRange`, `farsimForgedPush` | C3 |
+| 2 | Position from EA placement | the spot came from an EA placement call for the place of `F(t)`; route check passed; not inside the frustum, or reason is `jump` / `observed` and the out-of-view rule was used, or reason is `scene` and the Sim's opacity is 0 (§4.1); the lot is live first (§2.8) | `farsimBadSpot`, `farsimLateOnScreen` (0 outside reason `scene`), `sceneShownEarly` | C2 |
+| 3 | Motives in range, EA setters, no forged interaction | every motive inside EA's range; no motive write at go-live at all (docs/345 §6.1: the curve is EA's); queue empty at wake; the only push ever made is `VisitLot` for reason `visit`, after T18, or a table row's own interaction for reason `scene` (§4.2) | `farsimMotiveOutOfRange`, `farsimForgedPush` (0 outside table rows) | C3 |
 | 4 | Alarms | `FarHold.Release` ran before the wake; held timers that came due were dispatched by EA in due order; no pass-through timer was ever held (docs/346 §3.3) | `farholdLateFire`, `farholdOrderError`, `farholdPassThroughHeld` | C4 |
 | 5 | Drift through EA setters, never a household relationship | both ids of a pair pass the predicate (EP7); values written through the setters of docs/347 §1 | `driftHousehold`, `driftDirectWrite` | C5 |
 | 6 | Outfit, age and career valid, no dangling reference | outfit category valid for the place; age state not in transition; `IsAtWork` false unless EA's own path set it; posture standing, no carry, no parent (docs/341 §4 lines 3, 5, 7) | `farsimBadOutfit`, `farsimBadCareer`, `farsimBadPosture` | C6 |
@@ -315,6 +315,86 @@ where a repro forces them.
 
 `farsimHalfBuilt` is checked by the queue after every job: a Sim that is in no ownership state and still carries
 one of our marks (hide flag of ours, held alarm, missing `SimUpdate`, sleep entry of ours).
+
+### 4.1 Line 2 exception: reason `scene` (2026-12-18, `farscene`, default off)
+
+For the scene proof of concept (F2 of the far-Sim liveness design; `FarScene.cs`, rule `FarSceneCore.Rule2`), a
+Sim may be placed inside the camera view only while its opacity is 0. It is built at a hidden footpath spot as
+before (unseen, EA's own make), set to opacity 0 in the same step, moved by EA's placement onto the viewed lot,
+and faded in (`SetOpacityTransition(0, 1, 1)`) only once its fade test passes; with no fade in 10 real seconds it
+goes back to far and is never shown. `farsimLateOnScreen` stays 0 for every other reason; `sceneShownEarly`
+counts a scene Sim made visible in view before its test passed and must be 0. Household, selected and
+unknown-scope Sims never get this reason. Nothing else of line 2 changes.
+
+### 4.2 Line 3 exception: table rows of reason `scene` (2026-12-18, `farsceneact` / `farscenepacks`, default off)
+
+For the activity table (F7 and F8 of the far-Sim liveness design; `FarSceneAct.cs`, rule `FarSceneActCore.Rule3`), a
+scene Sim of §4.1 may get one pushed interaction: the EA interaction of the table row whose object it was placed beside,
+on that object, at autonomy priority, while the Sim is still hidden (opacity 0) and never for a household, selected or
+unknown-scope Sim. The push goes through EA's own queue test, so EA can still refuse it; a refused push leaves the
+Sim to EA's autonomy, as in §4.1. Anything else our code would push is refused and counted as `farsimForgedPush`,
+which stays 0. A row that fails three times in a session (refused, or no fade on its own test) is off for the session.
+Every row is pushed with autonomous = true except the dance floor: EA's tuning refuses an autonomous `Dance`, so it is
+pushed non-autonomous, still at autonomy priority (PR #3 comment 7839353615). A non-autonomous push skips the tuning's
+disallow-autonomous flag and the autonomous-only parts of EA's tests, so that row checks itself first: ages and hours as
+every row, a community lot that is open now, the floor in the world and not charred, and music in the floor's room
+(`FarSceneActCore.LotOpen`, `Music`, `WhyObj`).
+Rodney's conditions for that push (PR #3 comment 7861463747): only the instance's own autonomous flag is false, the Sim's
+autonomy setting is never written; the instance is at EA's normal autonomous priority and cancellable by the player, read
+back before the queue add (not at autonomy priority, not cancellable or must-run: never pushed, counted as
+`farsimForgedPush`; `FarSceneActCore.ShapeOk`); the same Sim gets that row again only after 30 real minutes
+(`Cooling`). A read-only watch logs when the pushed dance ends or is cancelled, whether our code still holds the Sim, and
+the Sim's next head interaction (chosen by autonomy or pushed, within about one Sim hour; `Watch`, line
+`farsceneact: dance-end`, counters slots 9989-9997). Test: `tools/selftest/farsceneact` (`ReleaseTest.cs`) and the
+dance floor checks of `farscenepacks-latenight-bp` (NOT RUN).
+Nothing else of line 3 changes: no motive write, queue empty at wake, `VisitLot` stays the only push of every other
+reason.
+
+### 4.3 The scene take far: no Sim lost in the destroy window (2026-12-22, `farscene`, default off)
+
+Finding (Alienware, PR #3 comment 7949041439 item 1, code reading, not reproduced): `ScnTake` (`FarScene.cs`, the take far
+of §4.1 that farscenelease, the give-up and the save flush share) took the car reservation and the moodlets, destroyed
+the Sim, ran the far model's steps (`sFsSims`, the household-lot list, `sFs.Gone`) and only then wrote the far record
+(`sFt4Desc` / `sFt4Pos` / `sUhNoPh`, `sFt4.Held`). A throw after the destroy and before `Held` left a description with
+no Sim, no far record and no save claim: lost to our code, and the car stayed in `sFt4Car` with no record to give it back.
+
+Fix (branch `duet/farsim-scntake-fix-1222` on `duet/farsim-live-schoolbus`): the steps run in `FarSceneCore.Take` (pure,
+selftest `tools/selftest/farview` `TakeTest.cs`), in FS-16's order: give (car and moodlet record to our tables, queue
+cancelled, `DhScrub`, items and bed by `UdKeepState`), destroy, the far record, then the model's steps. The fold's own
+take (`FxTakeForUnload`) was not reused: it fades on EA's alarm and finishes a minute later in `UhTick`, behind the
+`unloaddesimfar` gate, which changes what a scene give-up does; `UdUndo` is fold-only and not on this base. On any throw
+(EA's `ResetException` too, rethrown after the repair):
+- the Sim is gone (destroyed, doomed or the description has another Sim; a `gone` test that throws counts as gone): the
+  record is written again (idempotent), then the model's steps; if the record throws again the description is claimed
+  for the save (`DsClaim(d, null)`, DesimSave gives it a Sim beside its home); counters `takeHeldLate`, `takeClaimed`;
+  neither is `takeLost` (must be 0). `ScnTake` answers true (taken) so no caller shows or keeps a destroyed Sim;
+- the Sim stays: `ScnUndo` ends a record of ours by FS-16's own `Forget`, else puts the reservation back
+  (`FarSimT4Core.CarBack`), drops the moodlet record (`FbTake` only read the moodlets) and brings the items back from the
+  family inventory (`sUdStash.Back`); counter `takeUndone`; `ScnTake` answers false and the caller shows the Sim as for a
+  refused take. Not given back: the bed and the references `DhScrub` cleared (neither is remembered; as the fold's
+  `UdUndo`), and the cancelled queue.
+Every throw also counts `errors`. The four new counters are in the `farscene:` line only: the reserved slots 9838-9859
+hold the first 22 (`FarSceneCore.kSlots`), and 9860 on is farwalk's. Household, selected and unknown-scope Sims are
+refused before any step, as before (`IsPlayerSim`, `IsPlayerDesc`). No hook method changed, nothing of ours in a save.
+[not compiled] NOT RUN.
+
+**Pre-mortem:**
+- The record written before the model's steps changes what the model sees in the same call: it reads neither `sFt4` nor
+  the record there (`sFs.Gone` is the far model's own table), and Ft4Demote already writes the record first.
+- A claim made by the save flush (`ScnSaveFlush` runs inside DisposeSaveHook): if DesimSave's pass ran before it, that
+  description is written with no Sim (EA's own state for an unmade townie); the claim then makes its Sim at the next save.
+  Only after two throws in a row.
+- `gone` true while EA made another Sim of the description: the record is held for a description that has a Sim; FS-16's
+  next wake or the save flush counts it foreign and `Forget` gives the car and moodlets to that Sim.
+- The undo runs during a reset: it only touches our tables and the Sim's reservation and inventory, no wait.
+
+**Static review:** diff read against e821a08d9 (`FarScene.cs` ScnTake / ScnUndo / the mirror, `FarSceneCore.cs` Take /
+Repair / counters, selftest); cscdiff 0 head-only errors, no new unresolved name; selftest: no throw (order), throw at the
+record (held late), model steps throw twice (held, nothing thrown out), record impossible (claimed), claim impossible
+(lost counted), throw in give (car, moodlet record, items back), destroy refused (undone) or after it acted (held), EA
+reset (repaired, rethrown), `gone` throwing (held), undo throwing (no throw out). The test does not compile at the base
+(no seam); the base's behaviour as a mutant (no repair, refused) is killed. Mutants: FarSceneCore.cs 34 killed,
+FarScene.cs 5 killed (source pins).
 
 Household: none of the eight lines can touch a household Sim, because only machine-owned Sims are restored and a
 household Sim is never machine-owned (docs/345 V2). Each repro below also reads the four household counters of

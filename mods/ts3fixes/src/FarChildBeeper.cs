@@ -33,10 +33,10 @@ namespace Ts3Fixes
     // a take, 9628 refused beeperPage (page held outside a take, or a field not resolved; each Sim once), 9629 beeper object found
     // destroyed at a rebuild, 9630 lot listeners removed, 9631 emergency handles cleared, 9632 must be 0: a B1 / B6 write reached a
     // household, selected or unknown-scope Sim (none written), 9633 errors, 9634 due alarms left to EA by farwakenosim;
-    // fixes-9831: 9831 child refused schoolModded, 9832 child or beeper refused: no Hook A (child: also ghost).
+    // fixes-9588: 9588 child refused schoolModded, 9589 child or beeper refused: no Hook A (child: also ghost).
     public static partial class Fixes
     {
-        const int kFch = 9617, kFbp = 9625, kFbpNoSim = 9634, kFchModded = 9831, kFcbNoHook = 9832;
+        const int kFch = 9617, kFbp = 9625, kFbpNoSim = 9634, kFchModded = 9588, kFcbNoHook = 9589;
         static int sFcbSwGen = int.MinValue;
         static bool sFchOn, sFbpOn, sFwnOn;
         static void FcbSw() { if (sFcbSwGen != FarSwGen()) { sFcbSwGen = FarSwGen(); sFchOn = ShortcutOn("farsimchild"); sFbpOn = ShortcutOn("farsimbeeper"); sFwnOn = ShortcutOn("farwakenosim"); } }

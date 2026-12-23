@@ -389,3 +389,15 @@ reachmemofirehh
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# far-Sim liveness F1 view tracker and F2 scene (docs/355 §4.1, PR #3), default off, new, built from code, not yet run in game (queue farsim-live-view-scene-1218):
+#   farview farscene
+# far-Sim liveness F3 walkers and F6 cars (docs/355, PR #3), default off, new, built from code, not yet run in game (queues farsim-live-walk-1218-sv-ea169, farsim-live-cars-1218-bp-steam167):
+#   farwalk farviewcars
+# far-Sim liveness F4 scene lease and F5 scene groups (docs/355, PR #3), default off, new, built from code, not yet run in game (queue farsim-live-lease-group-1218):
+#   farscenelease farscenegroup
+# far-Sim liveness F7 activity table and F8 pack rows (docs/355 §4.2, PR #3), default off, new, built from code, not yet run in game (queues farsim-live-act-packs-1218-sv-ea169, -bp-steam167):
+#   farsceneact farscenepacks
+# far-Sim liveness F12 home-lot scenes (docs/355, PR #3), default off, new, built from code, not yet run in game (queues farsim-live-yard-1218-sv-ea169, -bp-steam167):
+#   farsceneyard
+# far-Sim liveness F9 school bus (docs/355, PR #3), default off, new, built from code, not yet run in game (queue farsim-live-bus-1218-sv-ea169):
+#   farschoolbus

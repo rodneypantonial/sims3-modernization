@@ -15453,6 +15453,106 @@
       "what": "WorldAlt 0xC4 search context (was 875; the fold uses 875)",
       "at": "2026-12-21T23:52:53.064Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\route-landmarks-1222"
+    },
+    {
+      "id": "fixes-9588",
+      "kind": "fixes",
+      "from": 9588,
+      "to": 9589,
+      "by": "far-take-child-beeper-build-1222",
+      "what": "far take children refusals (FarChildBeeper.cs, docs/1041 §4), moved from 9831-9832",
+      "at": "2026-12-23T06:40:10.527Z",
+      "worktree": "merge-farsim-live-duet-1223"
+    },
+    {
+      "id": "fixes-9831",
+      "kind": "fixes",
+      "from": 9831,
+      "to": 9837,
+      "by": "duet/farsim-live-view-scene",
+      "what": "farview (FarView.cs, F1 far-Sim liveness): FarViewCore.K mirrored, kVwSlots; picked past every origin branch (highest 9830, redemptor/clouding-1217-fixes)",
+      "at": "2026-12-18T22:30:11.970Z",
+      "worktree": "/home/<user>/w10/L1"
+    },
+    {
+      "id": "fixes-9838",
+      "kind": "fixes",
+      "from": 9838,
+      "to": 9859,
+      "by": "duet/farsim-live-view-scene",
+      "what": "farscene (FarScene.cs, F2 far-Sim liveness): FarSceneCore.K mirrored (21 + held), kScnSlots",
+      "at": "2026-12-18T22:30:18.516Z",
+      "worktree": "/home/<user>/w10/L1"
+    },
+    {
+      "id": "fixes-9860",
+      "kind": "fixes",
+      "from": 9860,
+      "to": 9883,
+      "by": "duet/farsim-live-walk-cars",
+      "what": "farwalk / farviewcars (FarWalk.cs, F3/F6 far-Sim liveness): FarWalkCore.K mirrored, kFwkSlots (was the provisional 9640-9663, which an open contributor branch uses)",
+      "at": "2026-12-18T22:31:06.721Z",
+      "worktree": "/home/<user>/w10/L2"
+    },
+    {
+      "id": "fixes-9884",
+      "kind": "fixes",
+      "from": 9884,
+      "to": 9899,
+      "by": "duet/farsim-live-lease-group",
+      "what": "farscenelease (FarLease.cs, F4 far-Sim liveness): FarLeaseCore.K mirrored, kFlsSlots",
+      "at": "2026-12-18T22:32:29.352Z",
+      "worktree": "/home/<user>/w10/L3"
+    },
+    {
+      "id": "fixes-9900",
+      "kind": "fixes",
+      "from": 9900,
+      "to": 9921,
+      "by": "duet/farsim-live-lease-group",
+      "what": "farscenegroup (FarGroup.cs, F5 far-Sim liveness): FarGroupCore.K mirrored, kFsgSlots",
+      "at": "2026-12-18T22:32:37.147Z",
+      "worktree": "/home/<user>/w10/L3"
+    },
+    {
+      "id": "fixes-9922",
+      "kind": "fixes",
+      "from": 9922,
+      "to": 9940,
+      "by": "duet/farsim-live-act-packs",
+      "what": "farsceneact / farscenepacks (FarSceneAct.cs, F7/F8 far-Sim liveness): FarSceneActCore.K mirrored, kFsaSlots",
+      "at": "2026-12-18T22:38:09.626Z",
+      "worktree": "/home/<user>/w10/L4"
+    },
+    {
+      "id": "fixes-9941",
+      "kind": "fixes",
+      "from": 9941,
+      "to": 9961,
+      "by": "duet/farsim-live-yard",
+      "what": "farsceneyard (FarSceneYard.cs, F12 far-Sim liveness): FarSceneYardCore.K mirrored, kYrdSlots",
+      "at": "2026-12-18T22:38:56.380Z",
+      "worktree": "/home/<user>/w10/L6"
+    },
+    {
+      "id": "fixes-9962",
+      "kind": "fixes",
+      "from": 9962,
+      "to": 9988,
+      "by": "duet/farsim-live-schoolbus",
+      "what": "farschoolbus (FarSchoolBus.cs, F9 far-Sim liveness): FarSchoolBusCore.K mirrored, kFsbSlots",
+      "at": "2026-12-18T22:39:10.176Z",
+      "worktree": "/home/<user>/w10/L5"
+    },
+    {
+      "id": "fixes-9989",
+      "kind": "fixes",
+      "from": 9989,
+      "to": 9997,
+      "by": "duet/farsim-live-act-packs",
+      "what": "farsceneact watch of non-autonomous pushes (FarSceneAct.cs, F8 dance floor, PR #3 comment 7861463747): FarSceneActCore.D mirrored, kFsaSlots2",
+      "at": "2026-12-19T05:30:46.648Z",
+      "worktree": "/home/<user>/w10/L4"
     }
   ]
 }

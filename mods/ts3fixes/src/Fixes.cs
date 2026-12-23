@@ -2611,9 +2611,19 @@ namespace Ts3Fixes
                 case "cloudedrecloudunits": return Instantiator.kCloudedRecloudUnits;  // CloudedRecloudUnit.cs: houseboat unit re-cloud (docs/370 §78.2), harness ops recloud-unit*  // CloudedRecloud.cs: re-cloud on demand (docs/370 21), harness ops only in RC1
                 case "cloudedcarrysave": return Instantiator.kCloudedCarrySave;  // CloudedCarry.cs: save-load deferred lots carried into a game save unpaged (docs/1001)
                 case "cloudedsaveload": return Instantiator.kCloudedSaveLoad;  // CloudedSaveLoad.cs: save loads defer listed community lots and bind them at page-in (docs/370 10.1)
+                case "farscene": return Instantiator.kFarScene;  // FarScene.cs: scene proof of concept (F2 of the far-Sim liveness design), needs farview
+                case "farsceneact": return Instantiator.kFarSceneAct;  // FarSceneAct.cs: activity table (F7 of the far-Sim liveness design), needs farscene
+                case "farscenegroup": return Instantiator.kFarSceneGroup;  // FarGroup.cs: groups and all ages (F5), needs farscene
+                case "farscenelease": return Instantiator.kFarSceneLease;  // FarLease.cs: return to far when the camera leaves (F4)
+                case "farscenepacks": return Instantiator.kFarScenePacks;  // FarSceneAct.cs: pack rows of the activity table (F8), needs farsceneact
+                case "farsceneyard": return Instantiator.kFarSceneYard;  // FarSceneYard.cs: home-lot scenes (F12 of the far-Sim liveness design), needs farscene
+                case "farview": return Instantiator.kFarView;  // FarView.cs: view tracker (F1 of the far-Sim liveness design), reads only
                 case "farsimfloor": return Instantiator.kFarSimFloor;  // Liveness.cs: live-NPC floor near the viewers (docs/1002 G1)
                 case "farsimvisitt4": return Instantiator.kFarSimVisitT4;  // Liveness.cs: T4 visits to the household (docs/1002 G2)
                 case "fartakete": return Instantiator.kFarTakeTeenElder;  // FarTakeAge.cs: far-take also takes teen and elder NPCs (docs/1040)
+                case "farwalk": return Instantiator.kFarWalk;  // FarWalk.cs: far Sims walk across a close settled view (F3, docs/handoff/farsim-liveness-design-1218.md)
+                case "farviewcars": return Instantiator.kFarViewCars;  // FarWalk.cs: cars on the viewed road, frame only (F6)
+                case "farschoolbus": return Instantiator.kFarSchoolBus;  // FarSchoolBus.cs: ambient school bus across a settled road view (F9 option A), nothing saved
                 case "farsimaway": return Instantiator.kFarSimAway;  // Liveness.cs: G1-G3 also take residents of a home that stays out (return-table F2, docs/handoff/far-liveness-f2-1213.md)
                 case "npcpartyhost": return Instantiator.kNpcPartyHostWake;  // Liveness.cs: far NPC party host woken at home (docs/1002 G3)
                 case "clubkeep": return Instantiator.kClubKeep;  // Liveness.cs: Social Clubs ids stay T3 at most (docs/1002 G5)

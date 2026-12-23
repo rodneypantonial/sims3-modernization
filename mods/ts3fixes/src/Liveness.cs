@@ -89,6 +89,8 @@ namespace Ts3Fixes
         static void LgFrame(long now)
         {
             sLgFrame++;
+            FwkFrame(now);   // farwalk / farviewcars (FarWalk.cs), before the early returns of the G switches
+            FlsFrame(now);   // farscenelease / farscenegroup (FarLease.cs, FarGroup.cs): leases and pending group members
             bool floor = LgFloorOn(), visit = ShortcutOn("farsimvisitt4") && Ft4On(), club = ShortcutOn("clubkeep"), ev = EcOn();
             if (ev) KMirror(sEc.K, kEcSlots, EventCrowdCore.kK);
             else if (sEcEv.Count > 0 || sEc.Count > 0) EcReset();   // eventcrowd switched off

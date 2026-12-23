@@ -654,14 +654,19 @@ tools/selftest/farchildbeeper/run.ts PURE
 tools/selftest/farfire/run.ts PURE
 tools/selftest/farholdsim/run.ts PURE
 tools/selftest/farinst/run.ts PURE
+tools/selftest/farlease/run.ts PURE
 tools/selftest/farreplay/run.ts PURE
 tools/selftest/farrhl1/run.ts PURE
+tools/selftest/farsceneact/run.ts PURE
+tools/selftest/farsceneyard/run.ts PURE
+tools/selftest/farschoolbus/run.ts PURE
 tools/selftest/farsidecar/run.ts PURE
 tools/selftest/farsimlive/run.ts PURE
 tools/selftest/farsimnraas/run.ts PURE
 tools/selftest/farsimown/run.ts PURE
 tools/selftest/farsimpark/run.ts PURE
 tools/selftest/farsimring/run.ts PURE
+tools/selftest/farview/run.ts PURE
 tools/selftest/farsimshells/run.ts TIMING
 tools/selftest/farsimt4/run.ts PURE
 tools/selftest/farsimvisit/run.ts PURE
@@ -767,6 +772,7 @@ tools/selftest/recloudtrigger/run.ts PURE
 tools/selftest/farsimbuffs/run.ts PURE
 tools/selftest/faron/run.ts PURE
 tools/selftest/farrepro/run.ts PURE
+tools/selftest/farwalk/run.ts PURE
 tools/harness/festival-read.ts PURE
 tools/harness/live-tour.ts TIMING
 tools/selftest/burnttilefloor/run.ts PURE
