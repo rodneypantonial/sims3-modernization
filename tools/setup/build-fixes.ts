@@ -244,7 +244,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kHydrophobicWaterPlayHh value="False" />
     <kMermaidHydrophobic value="False" />
     <kMermaidHydrophobicHh value="False" />
-    <kMoveApplyGuard value="False" />
+    <kMoveApplyGuard value="True" />
+    <kMoveOutfitSkip value="True" />
     <kSeatReach value="True" />
     <kSeatReachHh value="True" />
     <kSeatSnapHh value="True" />

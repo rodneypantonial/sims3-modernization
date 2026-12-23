@@ -326,7 +326,6 @@ reachmemofirehh
 # PR #1089 (docs/2025), all its switches off: forcedtraitroom removes the conflicting traits plus one visible trait before adding the forced one (saved data); mermaidhydrophobichh: a household Sim that becomes a mermaid would permanently lose Hydrophobic, which the player may have chosen (decision needed, saved data):
 #   forcedtraitroom forcedtraitroomhh mermaidhydrophobichh
 # moveapplyguard: listed OFF in the v0.3.6 final decisions table; no reason recorded:
-#   moveapplyguard
 # rc3 (Rodney 2026-12-19): rhexitsharehh off because the exit slot is taken by SetPosition, a teleport; showstagereleasehh off (no reason recorded beyond the decision; the code kills the marked Sim 1 sim-minute after a cut-short show, a household death EA does not carry out):
 #   rhexitsharehh showstagereleasehh
 # sinkfreehh (docs/686 section 40): off since the 2026-11-28 import; the join path ends a wash true without washing and destroys handed-in dishes, a faked result, so it needs the household exemption:
