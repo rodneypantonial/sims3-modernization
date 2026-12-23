@@ -9,7 +9,7 @@ Switches, one pair per fix: `kissboothpay`, `lovetesteroccult`, `giftodds` (defa
 routes NPCs, by EA's own test). The base switch never acts when a household, selected or unknown-scope Sim is
 involved; the `hh` switch widens it to them (each is an EA bug and the fix keeps EA's own path). Code:
 `mods/ts3fixes/src/SeasonFix1214.cs`, rules in `SeasonFix1214Core.cs`, self-check `tools/selftest/seasonfix1214`
-(91 rows), repro `seasonfix1214-check`, status op `SeasonFix1214Check`. No counters, nothing saved, no save format change.
+(91 rows), repro `seasonfix1214-check`, status op `SeasonFix1214Check`. Counters 23160-23184 (would / fixed / errors per fix), nothing saved, no save format change.
 
 Paths below are in the decompiled core (`sys/` = Sims3GameplaySystems, `obj/` = Sims3GameplayObjects). Tuning values are
 the shipped XML unless marked "code default".
@@ -93,9 +93,13 @@ the shipped XML unless marked "code default".
 - Fix: (1) after EA's two-hour handler, when EA got past its own early returns (Sim instantiated, a school day, asked
   before the call) and decided a snow day, and no day off is pending, EA's holiday branch runs:
   `TakePaidTimeOff(1)`. The start alarm takes the day off, the end alarm sees no work hour (no "skipped school"),
-  exactly as on a holiday. (2) After EA's end-of-day handler the flag is cleared.
-- Not changed: adult jobs (EA has no snow day for them). The HUD's "Snow day" now ends at the end of the school day,
-  not at the end of the after-school window.
+  exactly as on a holiday. (2) The flag is cleared `kAfterschoolActivityLength` (2 h shipped) after school, when EA's own
+  snow day text ends.
+- **Corrected 2026-12-22**: the flag was cleared at the end of school. EA needs it for two more hours: without it
+  `GetHoursUntilWorkString` went on to "missing the after-school activity" for every child with a club, on a day without
+  school. The clear now runs from an alarm that is not saved; after a load a flag of an earlier day goes at once and one of
+  today gets its alarm again. The repro runs at 18:00, when the text is over.
+- Not changed: adult jobs (EA has no snow day for them). The HUD's "Snow day" ends when EA lets it end.
 
 ### "Go to school" and the bus on a snow day (four leads, traced)
 
@@ -104,7 +108,7 @@ the shipped XML unless marked "code default".
   (correctly) there is no snow day, shows "the school bus arrives at 8:00" and the bus comes. Part (2) of the fix
   removes the stale flag, so the morning shows the normal school text from the start.
 - (a) The two-hour handler returns before resetting or deciding when `CreatedSim == null` **[verified]**: the flag
-  stays from an earlier day and no snow-day TNS is shown. A stale `true` is now cleared at the end of each school day
+  stays from an earlier day and no snow-day TNS is shown. A stale `true` is now cleared two hours after each school day
   (the clear does not need the Sim). The missing decision itself is not replaced (it needs EA's snow test without a
   Sim) **[inferred rare: active-household children are instantiated at 7:00]**.
 - (b) `GetChildrenForBus` (`:1767`) tests the carpool owner's `IsSnowDay`, but also each rider's own
@@ -116,7 +120,7 @@ the shipped XML unless marked "code default".
   `!IsSnowDay` **[verified]**; `mbHasShownTNS` only dedupes it per pickup. The base `CarpoolComing` notification is the
   adult career's handler, which School overrides without calling base. Not a cause.
 - (d) `Career.RegularWorkDayGoToWorkHandle` (`Career.cs:2873`) does not test `IsAllowedToWork` **[verified]**, but
-  School creates that alarm only after a no-snow decision, it fires the same morning, and `GoToSchoolInRabbitHole`'s
+  School creates that alarm for a child without a bus, on a snow day too; it fires the same morning, and `GoToSchoolInRabbitHole`'s
   test refuses on a snow day (`IsAllowedToWork` false) **[verified]**. No path found that sends a child on a snow day.
   Not changed (the existing `gotoworkstale` hook would be the place).
 
@@ -175,6 +179,12 @@ the shipped XML unless marked "code default".
 
 - `node tools/selftest/seasonfix1214/run.ts`: 91 rows (household gate, each rule, EA's code as mutants, the share table).
 - Repro `seasonfix1214-check`: switches off, `SeasonFix1214Check status`, all on, `status`, defaults, `status`.
+- Forced repros (2026-12-21): `<switch>-force` for kissboothpay, lovetesteroccult, giftodds, giftpileempty, snowdayoff
+  (the flag-clear half), snowballhitchance and insideoutsidespam; queue `tools/harness/queues/force-pr1119-1221.json`.
+  Each turns the switch off, forces the case with EA's own method (agent steps `<switch>_force`), then on. The off arm must
+  show `verdict: BROKEN` and a would counter, the on arm `verdict: FIXED` and a fixed counter. `SeasonFix1214Check result
+  <switch>` writes one line per fix to ts3native.log. vaccinationfill has no forced job: it needs a running vaccination
+  session, so it shows only in normal play (`vaccinationfill_would` / `_fixed`). Built from code, not yet run in game.
   Expected `hooks=11/11 errors=0 not-found=none`.
 - `SeasonFix1214Check status`: per fix, how often it acted this session.
 

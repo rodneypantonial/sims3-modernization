@@ -14161,6 +14161,16 @@
       "what": "fireclip react repair by kind: flee 7980, ring 7981, stay 7982 (no flee place: EA's plan left as it is); registry.ts reserve refuses (maintainer blocks 0-1999 and 6000-6999 are full, 7xxx is outside them), entered by hand",
       "at": "2026-12-20T10:00:00.000Z",
       "worktree": "bugfix-fireclip-stuck-1220"
+    },
+    {
+      "id": "fixes-23160",
+      "kind": "fixes",
+      "from": 23160,
+      "to": 23199,
+      "by": "svc-build-1221",
+      "what": "seasonfix1214 (SeasonFix1214.cs, docs/2045, PR 1119): would / fixed / errors per Seasons fix (23160-23184), 23185-23199 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>/s3m-rp-1119"
     }
   ]
 }
