@@ -86,6 +86,7 @@ BLgHook.CompleteHook,Job,OnCompletion,Batch582Logic.cs,CompleteOrig,yes,Job::OnC
 BMrFairyHook.SetupHook,OccultFairy,SetupSimHandlers,Batch582Logic.cs,SetupOrig,no,no path to a yield in 1 overload(s),moonriselistener (docs/582 §8),keep
 BMrWolfHook.SetupHook,OccultWerewolf,SetupSimHandlers,Batch582Logic.cs,SetupOrig,yes,OccultWerewolf::SetupSimHandlers > Sim::get_Name > .. 11 .. > Simulator::Sleep,moonriselistener (docs/582 §8),"keep, stub remap (SavedStacks.cs)"
 BHlHook.ApplyHook,HolidayHouseLights,ApplyLightsToWorld,Batch582Logic.cs,ApplyOrig,no,no path to a yield in 1 overload(s),holidaylights (docs/582 §9),keep
+BMdExitHook.CleanHook,ServiceSituation,CleanUp,Batch582Logic.cs,CleanOrig,no,"hand: CleanUp does not yield","maildogchaser (docs/582 sec. 6.1): clears a stale DogChaser when the mail delivery exits before the chase ends; chains with BSsHook",keep
 BDlHook.RemoveHook,Household,Remove,Batch582bLogic.cs,RemoveOrig,yes,Household::Remove > Household::Remove > .. 4 .. > StateMachineClient::RequestState,doorlockowner (docs/582 B4 §1),"keep, stub remap (SavedStacks.cs)"
 BDlHook.MoveInHook,Lot,MoveIn,Batch582bLogic.cs,MoveInOrig,yes,Lot::MoveIn > Lot::MoveIn > .. 5 .. > StateMachineClient::RequestState,doorlockowner (docs/582 B4 §1),"keep, stub remap (SavedStacks.cs)"
 BEkHook.AllowedHook,ElevatorDoors,IsAllowedThrough,Batch582bLogic.cs,AllowedOrig,no,no path to a yield in 1 overload(s),elevatorkitten (docs/582 B4 §2),keep

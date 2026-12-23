@@ -85,17 +85,29 @@ namespace Ts3Fixes
                 "no alarm held runs EA=" + ctlNone + ", fired alarm runs EA=" + ctlFired, controls, sSsMissing, counters);
         }
 
-        // MailDogChaserCheck run: the chase's own dog is cleared at the chase end.
+        // MailDogChaserCheck run: the chase's own dog is cleared at the chase end, and at the delivery's exit when this
+        //   delivery set it (dog on or living on this lot, or no other mail delivery running).
         //   Controls: another dog (set by another lot's delivery) kept.
         public static object MailDogChaserCheck(string what)
         {
             string counters = B582Counters("maildogchaser", 2821, new[] { "chasers cleared", "seen with switch off", "errors" }, sMdMissing);
-            if (what == "result") return counters;
+            int[] pc = PatchCounters();
+            counters += "; exit (docs/582 sec. 6.1): cleared 13370=" + pc[13370] + ", seen off 13371=" + pc[13371] + ", errors 13372=" + pc[13372];
+            if (what == "result")
+            {
+                // one log line for the queue (logRequire reads ts3native.log): the exit part first (its forced repro), then the chase end
+                string line = "maildogchaser result (switch " + (ShortcutOn("maildogchaser") ? "on" : "off") + "): would 13371=" + pc[13371]
+                    + ", fixed 13370=" + pc[13370] + ", errors 13372=" + pc[13372] + ", chase-end would 2822=" + pc[2822]
+                    + ", chase-end fixed 2821=" + pc[2821] + ", chase-end errors 2823=" + pc[2823];
+                DiagLine(line);
+                return line;
+            }
             if (what != "run") return "maildogchaser <run|result>";
             bool on = ShortcutOn("maildogchaser");
-            bool fixedNow = MdClear(on, true);
+            bool fixedNow = MdClear(on, true) && MdExitClear(on, true, true) && MdExitClear(on, false, false);
+            bool ctlExit = !MdExitClear(on, false, true);  // another lot's running delivery may own the dog: kept
             bool ctlOther = !MdClear(on, false);
-            return B582Line("maildogchaser", on, "chase's dog cleared at the chase end", fixedNow, "another dog kept=" + ctlOther, ctlOther, sMdMissing, counters);
+            return B582Line("maildogchaser", on, "chase's dog cleared at the chase end", fixedNow, "another dog kept=" + ctlOther + ", exit keeps another delivery's dog=" + ctlExit, ctlOther && ctlExit, sMdMissing, counters);
         }
 
         // LifeguardSurveyCheck run: a completed survey's event alarm is removed.
