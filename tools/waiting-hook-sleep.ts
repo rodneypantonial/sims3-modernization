@@ -170,7 +170,7 @@ export function analyze(a: Asm, ix: Index, dlg = true, vtFn: VtFn = realVt) {
     const hash = createHash('sha1').update([...new Set(allCalls)].sort().join('\n')).digest('hex').slice(0, 10);
     results.push({ id: m.id, cls: fr.reduce<Cls>((c, x) => worst(c, x.cls), 'no'), findings: fr, hash });
   }
-  return { results, smap, g };
+  return { results, smap, g, ownCls };
 }
 const loadIx = (): Index => JSON.parse(readFileSync(INDEX, 'utf8'));
 export const allowLine = (r: MResult, f: FResult) => `allow ${r.id} ${f.f.type} # no-sleep ${r.hash}: ${f.why}`;

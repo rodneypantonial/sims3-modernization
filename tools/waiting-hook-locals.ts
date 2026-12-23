@@ -130,7 +130,7 @@ function effect(a: Asm, m: Method, locals: string[], ps: string[], x: FullIns, s
   if (op === 0x7a) return 'stop';
   return { pop: 0, push: [] };
 }
-export type Site = { at: number; callee: string; calleeName: string; consumed: number; stack: string[] };
+export type Site = { at: number; callee: string; calleeName: string; consumed: number; stack: string[]; ret: string };
 /** Evaluation stack (rendered types, bottom first) before every call/callvirt of a method. Handlers are seeded with the exception. */
 export function callSites(a: Asm, m: Method): Site[] {
   const d = body(a, m); if (!d) return [];
@@ -175,7 +175,7 @@ export function callSites(a: Asm, m: Method): Site[] {
   for (const x of ins) {
     if (!isCallOp(x.op)) continue; const st = state.get(x.at); if (!st) continue;
     const s = callSig(a, x.tok);
-    out.push({ at: x.at, callee: tokenText(a, x.tok), calleeName: s.name, consumed: s.params.length + (s.hasThis ? 1 : 0), stack: st });
+    out.push({ at: x.at, callee: tokenText(a, x.tok), calleeName: s.name, consumed: s.params.length + (s.hasThis ? 1 : 0), stack: st, ret: s.ret });
   }
   return out;
 }
