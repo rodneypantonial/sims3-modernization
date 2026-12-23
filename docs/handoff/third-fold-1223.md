@@ -138,3 +138,12 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - The three offload kinds/route-diag preflights also reported a stale rewind-spike.exe (tools/harness/rewind/build.cmd) before the restore.
 - orchestrator-guard bridge listener line: NOT applied. The merge agent only had a relayed approval. Patch with selftest (789 cases ok on a copy, applies clean): build/guardpatch/orchestrator-guard-bridge.patch (untracked, in this worktree). Rodney applies it himself.
 - Not rerun: selftest-all, TIMING, gate-check, mutants. New mutant line in CrowdPort.cs adds to the mutation debt.
+
+## Leg 8 (2026-12-23): Rodney's decision, ntt out, waiver not possible yet
+- Rodney, in the main session: "yes, waive both atlas queues and leave ntt-1213b out".
+- Bridge listener line: applied and committed by Rodney (19ea89e10d). Self-check on the real file: ok (789 cases).
+- ntt-1213b queue removed (df901054ba). It came with PR #1085 (9f4b4a636a, notraittips); its pinned game-copy/rewind-clouded-1207 is missing on this machine. Code, repro notraittips-check, docs/2013 and its index line stay (they belong to the fix). Source branch untouched.
+- Dry-run selection against master (20b72d2f94) at df901054ba: 66 picked, 28 other edition, 38 run: 36 ok, 2 FAIL (atlas-hs1-terrain-1126, atlas-tile-pager-1126; preflight: no build string holds "edittown", also "bulldozed", "squeezed"). Picked by repro ids atlas-hs1-t1a-strip-8192, atlas-hs1-t1b-squeeze-8192, atlas-tp-strip-8192, which this fold changes. Script: build/dryrun/sel.ts (untracked).
+- Atlas waiver: NOT recorded, gate has no supported way. `applyWaiver` (tools/harness/gate-check.ts) turns only the `mutation` row, only for branch merge/second-fold-1223; a `build+queues` FAIL cannot be waived. A note on refs/notes/waivers would be ignored. Gate code and atlas queues not changed.
+- Options, Rodney picks: (a) he OKs a gate change: waiver for `build+queues` limited to these two queue paths, this branch and the exact final head, then rule review, then `git notes --ref=waivers add` on that head; (b) build and register a set that logs those marks and repin the two queues (no waiver needed); (c) he lands with that one row FAIL by hand (no gate pass note).
+- Same limit hits the mutation debt: the mutation waiver is hard-coded to the second fold, so this fold must run the mutants (or (a) covers that too).
