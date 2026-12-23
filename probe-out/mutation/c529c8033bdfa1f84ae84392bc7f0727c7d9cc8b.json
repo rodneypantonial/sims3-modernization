@@ -1,0 +1,1 @@
+{"file":"tools/git-env.ts","killed":2,"survived":0,"equivalent":[],"ran":true,"mutants":[{"name":"repo vars kept","result":"killed"},{"name":"GIT_DIR not cleaned","result":"killed"}],"mutantHashes":["98491a931934713e62871ed48a8220f2a3dc1e71","1649170433526806306a48420dbbc2dcc9d87810"],"mutantCount":2,"at":"2026-12-23T05:19:12.449Z"}

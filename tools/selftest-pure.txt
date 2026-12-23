@@ -607,6 +607,7 @@ tools/harness/build-agent.ts SLOW
 tools/native-reentry-audit.ts PURE
 tools/save-lot-records.ts PURE
 tools/save-objs.ts PURE
+tools/save-merge-real.ts PURE
 tools/selftest/careerssettle/run.ts PURE
 tools/selftest/cloudedalarmcarry/run.ts PURE
 tools/selftest/cloudedarrive/run.ts PURE
