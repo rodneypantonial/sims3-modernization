@@ -56,6 +56,12 @@ namespace Ts3Fixes
         {
             return on && slotFree && (seenUs == 0 || nowUs - seenUs < kRaceHoldUs);
         }
+        // savematrix rerun12: one log line per owner read under the race test: who held the slot then, and whether the owner's own
+        // answer was still kept. The hold line above is missing when the competitor already has the slot; this one is always there
+        public static string EpRaceRead(ulong lot, string slot, string ans)
+        {
+            return "cloudedborn: ep-venue race-test read lot=0x" + lot.ToString("X16") + " slot=" + (slot ?? "none") + " own-answer=" + (ans != null ? "yes" : "no");
+        }
 
         // a due ep-venue lot goes before the next second-pass lot; during its retry gap the second pass runs, and it never
         // steps back longer than kYieldMaxUs (sinceUs = its first step back for this lot, 0 = none yet)

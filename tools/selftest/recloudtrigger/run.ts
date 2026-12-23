@@ -288,6 +288,7 @@ if (process.argv.includes('--mutate')) {
     ['fpo', 'our job cancels object users', 'if (RtOurs(lot.LotId)) foreach (GameObject g in busy)', 'if (false) foreach (GameObject g in busy)'],
     ['fpo', 'an arriving NPC is held', 'if (!player && !RtOurs(lot.LotId)) return false;', 'if (!player) return false;'],
     ['rcl', 'job walk not sliced', 'if (CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id)))', 'if (false)'],
+    ['rcl', 'job walk not sliced for our jobs', 'RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id))', 'RecloudSlicedWalk(stepped, false, Cb2Feeding(id))'],
     ['rcl', 'walk slice does not end the step', ') < 0) yield return false;', ') < 0) yield return true;'],
     ['rcl', 'walk threw accepted', 'if (ws != 1) { c[kRcRefused]++;', 'if (ws == 3) { c[kRcRefused]++;'],
     ['rcl', 'facts ignore the walk', 'RcWalk keepF = sRcOp; if (sw != null) sRcOp = sw.W;', 'RcWalk keepF = sRcOp;'],
