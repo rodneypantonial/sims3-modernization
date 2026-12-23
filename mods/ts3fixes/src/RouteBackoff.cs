@@ -233,6 +233,20 @@ namespace Ts3Fixes
             {
                 if (!(sim != null && ShortcutOn(shortcut) && Simulator.CurrentTask == sim.ObjectId
                     && GameStates.IsLiveState && !GameStates.IsTravelling && !GameStates.IsWorldShuttingDown
+                    && Simulator.CheckYieldingContext(false) && sNoYield == 0)) return false;
+                int jig = JigPending(sim);
+                if (jig == 0) return true;
+                int[] c = PatchCounters();
+                c[758]++;
+                if (jig == 2) c[759]++;
+                return false;
+            }
+
+            // AsyncEligible as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            bool AsyncEligible_v036(Sims3.Gameplay.Actors.Sim sim, string shortcut)
+            {
+                if (!(sim != null && ShortcutOn(shortcut) && Simulator.CurrentTask == sim.ObjectId
+                    && GameStates.IsLiveState && !GameStates.IsTravelling && !GameStates.IsWorldShuttingDown
                     && Simulator.CheckYieldingContext(false))) return false;
                 int jig = JigPending(sim);
                 if (jig == 0) return true;
@@ -950,9 +964,12 @@ namespace Ts3Fixes
         // handle 0. Without ts3native the game answers false (handle 0 has no route), so the old rule applies.
         static bool MayYield()
         {
-            return Simulator.CheckYieldingContext(false) && !sYieldProbe.GetOption2(kNoYield);
+            return sNoYield == 0 && Simulator.CheckYieldingContext(false) && !sYieldProbe.GetOption2(kNoYield);
         }
         static readonly ScriptCore.Route sYieldProbe = new ScriptCore.Route();
+        // > 0: the caller runs a sequence that our own yields must not split (step-asides, async plan polls); the plan then
+        // waits natively, as before jobyield. Set by FarSimPark.cs FpFallback only; never held across a yield.
+        static int sNoYield;
         const Sims3.SimIFace.Route.RouteOption2 kNoYield = (Sims3.SimIFace.Route.RouteOption2)0x2400000000000000L;
 
         // Unseen townie on foot, not a pet or horse (their routes carry their own follower/owner logic).

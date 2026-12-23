@@ -284,9 +284,15 @@ namespace Ts3Fixes
                 case "farhold": return EpLive(typeof(FhAlarmHook), 0);
                 case "farholdshadow": return EpLive(typeof(FhAlarmHook), 0);
                 case "farobj": return EpLive(typeof(FoLotHook), 0);
+                case "farobjapply": return EpLive(typeof(FoLotHook), 0);
+                case "farobjfire": return EpLive(typeof(FoLotHook), 0);
                 case "farobjlight": return EpLive(typeof(FoLotHook), 0);
+                case "farobjlot": return EpLive(typeof(FoLotHook), 0);
+                case "farobjlotshadow": return EpLive(typeof(FoLotHook), 0);
                 case "farobjpulseprobe": return EpLive(typeof(FoLotHook), 0);
                 case "farobjshadow": return EpLive(typeof(FoLotHook), 0);
+                case "farsimnraas": return EpLive(typeof(FsnAgeHook), 1);
+                case "farsimoneinst": return EpLive(typeof(FiInstHook), 1);
                 case "farthestsorted": return EpLive(typeof(FarthestLotHook), 1);
                 case "fastreftable": return EpLive(typeof(RefTableHook), 0);
                 case "favfoodrange": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FodCookHook), 1), EpLive(typeof(FodEatHook), 2)), EpLive(typeof(FodFridgeHook), 1, "sFodFridgeField", sFodFridgeField, null)), EpLive(typeof(FodLearnHook), 0, "sFodLearnRate", sFodLearnRate, null)), EpLive(typeof(FodMealHook), 1)), EpLive(typeof(FodPrefHook), 1)), EpLive(typeof(FodQualityHook), 1)), EpLive(typeof(FodStandHook), 2)), EpLive(typeof(RhHhCostHook), 0));
@@ -426,7 +432,7 @@ namespace Ts3Fixes
                 case "insideoutsidespam": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SfxBallHook), 1), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));
                 case "insideoutsidespamhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SfxBallHook), 1), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));
                 case "instnullguard": return EpJoin(EpJoin(EpLive(typeof(NpcPopGhostHook), 0), EpLive(typeof(NpcPopRoommateHook), 0, "sRjSd", sRjSd, null)), EpLive(typeof(NpcPopServicesHook), 0));
-                case "instprobe": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(IpAgeHook), 1), EpLive(typeof(IpCowHook), 1)), EpLive(typeof(IpFootHook), 2)), EpLive(typeof(IpInstHook), 3)), EpLive(typeof(IpSimHook), 1));
+                case "instprobe": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(IpAgeHook), 1), EpLive(typeof(IpCowHook), 1)), EpLive(typeof(IpCsHook), 2)), EpLive(typeof(IpFootHook), 2)), EpLive(typeof(IpInstHook), 3)), EpLive(typeof(IpSimHook), 1));
                 case "interviewanims": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RxDanceHook), 1), EpLive(typeof(RxFireHook), 1)), EpLive(typeof(RxHbTravelHook), 1)), EpLive(typeof(RxInterviewHook), 1)), EpLive(typeof(RxMournHook), 0)), EpLive(typeof(RxShyHook), 0, "sRxShyCount", sRxShyCount, null, "sRxShyCount", sRxShyCount, "static")), EpLive(typeof(RxVampHook), 2));
                 case "interviewanimshh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RxDanceHook), 1), EpLive(typeof(RxFireHook), 1)), EpLive(typeof(RxHbTravelHook), 1)), EpLive(typeof(RxInterviewHook), 1)), EpLive(typeof(RxMournHook), 0)), EpLive(typeof(RxShyHook), 0, "sRxShyCount", sRxShyCount, null, "sRxShyCount", sRxShyCount, "static")), EpLive(typeof(RxVampHook), 2));
                 case "intmultiple": return EpLive(typeof(B12ImHook), 1);
@@ -872,7 +878,7 @@ namespace Ts3Fixes
                 case "spoonslavechecks": return EpLive(typeof(SrHook), 1, "sSrMasterI", sSrMasterI, null, "sSrSlaveI", sSrSlaveI, null, "sSrIsSlave", sSrIsSlave, typeof(bool), "sSrIsMaster", sSrIsMaster, typeof(bool), "sSrSpooning", sSrSpooning, typeof(bool), "sSrSmc", sSrSmc, null, "sSrClear", sSrClear, 0);
                 case "spotwaitattr": return EpLive(typeof(RouteBackoffHook), 4);
                 case "spouseunlink": return EpLive(typeof(GgHook), 4, "sGgAnc", sGgAnc, null);
-                case "sppensionprompt": return EpLive(typeof(BSpAcquireHook), 2);
+                case "sppensionprompt": return EpLive(typeof(BSpAcquireHook), 2, "sPpSd", sPpSd, null);
                 case "sprecheck": return EpLive(typeof(BSpTryHook), 1, "sRcUpdate", sRcUpdate, 0, "sRcDemo", sRcDemo, null, "sRcTarget", sRcTarget, typeof(float), "sRcTarget", sRcTarget, "static", "sRcMult", sRcMult, null, "sRcDrop", sRcDrop, typeof(float), "sRcDrop", sRcDrop, "static", "sRcNotify", sRcNotify, 1, "sRcTun", sRcTun, null, "sRcLast", sRcLast, null);
                 case "sprelcount": return EpLive(typeof(BSpCollectHook), 1, "sCoLot", sCoLot, null, "sCoHh", sCoHh, null, "sCoSim", sCoSim, null, "sCoAll", sCoAll, null);
                 case "sprinklerbasement": return EpLive(typeof(SprinklerBasementHook), 1);

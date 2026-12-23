@@ -418,6 +418,7 @@ tools/harness/apex-run.ts TIMING
 tools/harness/cleanup.ts TIMING
 tools/harness/fixes-require.ts TIMING
 tools/harness/game-alive.ts TIMING
+tools/selftest/farsurface/run.ts TIMING
 tools/selftest/savehold/run.ts TIMING
 tools/selftest/savestacka/run.ts TIMING
 tools/harness/gate-check.ts TIMING
@@ -645,3 +646,15 @@ tools/waiting-hook-locals.ts PURE
 .claude/hooks/no-switch-off.ts TIMING
 tools/harness/detach.ts PURE
 tools/release/evidence.ts SLOW
+tools/selftest/farfire/run.ts
+tools/selftest/farholdsim/run.ts
+tools/selftest/farinst/run.ts
+tools/selftest/farreplay/run.ts
+tools/selftest/farsidecar/run.ts
+tools/selftest/farsimlive/run.ts
+tools/selftest/farsimnraas/run.ts
+tools/selftest/farsimown/run.ts
+tools/selftest/farsimpark/run.ts
+tools/selftest/farsimring/run.ts
+tools/selftest/farsimt4/run.ts
+tools/selftest/farsimvisit/run.ts

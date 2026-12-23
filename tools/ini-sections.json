@@ -135,5 +135,7 @@
  "PcCheck": ["pccheck.cpp"],
  "AdaptDiag": ["adaptdiag.cpp"],
  "ImageGuard": ["imgguard.cpp"],
- "DirWatchGuard": ["dirwatch.cpp"]
+ "DirWatchGuard": ["dirwatch.cpp"],
+ "CreateSplit": ["createsplit.cpp"],
+ "Far": ["ts3native.cpp"]
 }

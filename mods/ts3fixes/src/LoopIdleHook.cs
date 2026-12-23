@@ -36,6 +36,27 @@ namespace Ts3Fixes
                     }
                 }
                 QwIdleAfter(me);
+                FpIdle(me);  // farsimt3 park point (FarSimPark.cs, FS-7, docs/355 §3.1): after EA's idle call, before its autonomy test
+            }
+
+            // IdleHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public void IdleHook_v036()
+            {
+                Sim me = (Sim)(object)this;
+                RwIdleBefore(me);
+                if (!NpIdleBefore(me))
+                {
+                    if (me.BridgeOrigin != null) BgLoopIdle(me, ShortcutOn("bridgeguard"));  // BridgeGuard.cs, before the bridge is read
+                    PiIdleBefore(me);  // petidlerearm (PetIdle.cs): a pet's standing machine fixed before the idle asks for its clip
+                    BridgeOrigin bo = me.BridgeOrigin;  // read after the steps above, as the bridge hook did
+                    if (bo == null) IdleOrig();
+                    else
+                    {
+                        try { IdleOrig(); }
+                        catch (SacsErrorException e) { if (!LiDropped(me, bo, e)) throw; }
+                    }
+                }
+                QwIdleAfter(me);
             }
 
             // LoopIdleHook.IdleHook as released in v0.3.4, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap,
