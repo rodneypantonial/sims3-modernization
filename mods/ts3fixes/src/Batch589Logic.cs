@@ -405,7 +405,7 @@ namespace Ts3Fixes
 
             // Delegates of ours are built and called here, never kept in CsRun, which sleeps (docs/1016 section 20).
             static void CsHonk(object me) { ((CsVoidFn)Fixes.Bind(typeof(CsVoidFn), me, sCsHonk))(); }
-            static bool CsSkip(object me, Sim sim, Lot startLot, Lot destLot) { return ((CsSkipFn)Fixes.Bind(typeof(CsSkipFn), me, sCsSkip))(sim, startLot, destLot); }
+            static bool CsSkip(object me, Sim sim, Lot startLot, Lot destLot) { return CpmSkip(me, (CsSkipFn)Fixes.Bind(typeof(CsSkipFn), me, sCsSkip), sim, startLot, destLot); }  // carpoolskipmemo (SearchStallMemos.cs)
 
             static bool CsRun(object me)
             {

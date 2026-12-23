@@ -1386,6 +1386,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFglnAdjRoomHh value="True" />
     <kFglnSaneAny value="True" />
     <kFglnSaneAnyHh value="True" />
+    <kCarpoolSkipMemo value="False" />
+    <kMarkerLotMemo value="False" />
+    <kFglnSaneSkip value="False" />
+    <kFglnMemoDrop value="False" />
     <kFglSocialMid value="True" />
     <kFglSocialMidHh value="True" />
     <kFglRopFloor value="True" />

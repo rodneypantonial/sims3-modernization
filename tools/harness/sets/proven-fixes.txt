@@ -300,6 +300,10 @@ reachmemofirehh
 #   resetcleanuplog
 # docs/931 FindGoodLocation family (post/fgl-1204), default off: fglcensus is measurement only; fglnmemo / fglnadjroom and their household gates wait for a storm off/on verdict:
 #   fglcensus fglnmemohh
+# search stalls (post/searchstalls-1209, log leads 1209b #8 / #10), default off: exact memos; markerlotmemo ran in soaks 12-10 and 12-21d (answers right, timing not proven), carpoolskipmemo stored one answer there and reused none; need an IP A/B (Windows PC rewind or full loads):
+#   carpoolskipmemo markerlotmemo
+# fglnsaneskip / fglnmemodrop (docs/931 §5.2-5.3, post/searchstalls-1209), default off: additions to fglnsaneany and fglnmemo, built from code, not yet run in game on main's version:
+#   fglnsaneskip fglnmemodrop
 # contributor branch post/career2-1204 beeperend, beeperendhh, skipworkstale, medalarmnull (docs/978, docs/979): built from code, not yet run in game:
 # contributor branch post/epcareer-1204 (docs/973): built from code, not yet run in game:
 # portalask (docs/987 §2), default off, built from code, not yet run in game:

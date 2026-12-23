@@ -202,6 +202,11 @@ Never returns a spot that fails the game's test now. Can differ from EA: a spot 
 EA's scan could now find an earlier tile; a spot freed inside the 10-minute window is found later. Counters 6100 fail
 answers, 6101 spot answers, 6102 stale spots, 6103/6104 stored, 6105 exempt, 6107 search ms saved, 6114 probes found first.
 
+`fglnmemodrop` (2026-12-09, branch `post/searchstalls-1209`, own switch, default off, not yet run in game): a stored failure
+also ends when an object within 6 m of the start (our number, not EA's; Sims, the placed object and the ignore list left
+out) was added, removed or moved. Price: one object query of that radius per failure stored or used. Off = no query, a
+failure ends only as described above. Counter 8784, `FglFamilyCore.NearPart` (self-check).
+
 ### 5.3 `fglnsaneany`, `fglnsaneanyhh` (relaxed but sane fallback)
 Only for calls that ask for the anywhere stage with `Routable`: after every other stage failed, one lot search from the
 start with the caller's constraints minus `PreferEmptyTiles` and `StayInRoom` (footprint test and `Routable` kept;
@@ -209,6 +214,19 @@ start with the caller's constraints minus `PreferEmptyTiles` and `StayInRoom` (f
 jig on a free, reachable spot that may share a tile with a small object, instead of an unconstrained one. Cost: one
 more lot walk on a path that already failed four; with `fglnmemo` it is paid once per window. Counters 6115 runs, 6116
 found, 6118 EA's stage after, 6117 exempt.
+
+2026-12-09 (log leads 1209b #6, branch `post/searchstalls-1209`, built from code, not yet run in game), own switch
+`fglnsaneskip`, default off (off = the search always runs): the search is skipped when it cannot find more than EA's same-lot stage did: the caller did not ask for `PreferEmptyTiles` and the
+searches include `SameLot`. Then its constraints are the same-lot stage's (EA clears `StayInRoom` before that stage,
+`RequiredRoomID` -1, no check) or tighter (the outdoor check), and that stage already failed from the same start in this
+call; a failed search walks every lot tile (§1), so the answer is the same failure. Counter 27362 skipped, 27363 would (switch off),
+`FglFamilyCore.SaneUseful` (self-check). Not the PassOut storm case below: its jig asks for `PreferEmptyTiles`.
+
+Read of the 12-07 IP runs (0226:2969-3038): `BuffExhausted.PassOut.Run` asks FGLN for its sleeping jig from the Sim's
+feet up to three times per Run, and the Run repeats: four requests in about a minute from the same tile, each ~350 ms
+(one scan 61 ms, 0 spots passed; the sane search ~110 ms; EA's anywhere stage 176 ms, nothing found). The three stages
+are not repeats of each other (each has looser constraints than the one before, `PreferEmptyTiles` set); the repeat is
+across requests, which is `fglnmemo`'s failure memo (off in those runs).
 
 ### 5.4 `fglcensus` (measurement only), §3.
 Also a `POOL/<world|res|com>[/floor0] <object type> | <caller < caller>` row per `GlobalFunctions.PlaceObjectOnLot`
