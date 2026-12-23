@@ -530,6 +530,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kMoveReachGuard = true;  // movereachguard (docs/2048): an exception in a move's arrival or wave callback is logged and EA's Exit() ends the move (EA: the move never ends); never household, selected or unknown-scope Sims
         [Tunable] public static bool kMoveReachGuardHh = true;   // movereachguardhh, default ON: movereachguard for the player's moves
         [Tunable] public static bool kMoveFlagKeep = false;  // moveflagkeep (docs/2048): the move-in-progress flag stays set while another move still walks (the marriage move's second group)
+        [Tunable] public static bool kSculptSimCost = true;  // sculptsimcost (docs/2061): Sculpt Sim charges the material cost the menu shows
+        [Tunable] public static bool kSculptSimCostHh = true;  // sculptsimcosthh (docs/2061): the same for household Sims
+        [Tunable] public static bool kTimeMachinePast = true;  // timemachinepast (docs/2061): a failed time-altering past event no longer counts as one
+        [Tunable] public static bool kTimeMachinePastHh = true;  // timemachinepasthh (docs/2061): the same for household Sims
+        [Tunable] public static bool kSculptScrapOrphan = true;  // sculptscraporphan (docs/2061): the metal scrap a sculpture used up is destroyed, not left in the scene
+        [Tunable] public static bool kSculptScrapOrphanHh = true;  // sculptscraporphanhh (docs/2061): the same for household Sims
         [Tunable] public static bool kSaunaWooHooPreg = true;     // ON by default (2026-12-10 import, docs/500): sauna WooHoo is not offered on a visibly pregnant target (EA tested the actor twice) (EaBugs500.cs)
         [Tunable] public static bool kVampCureTrait = false;  // vampcuretrait (docs/2036): a Sim cured of vampirism loses VampireHiddenTrait (EA keeps it for a Sim not instantiated and for a child or teen, and the trait makes the Sim a vampire again); never household, selected or unknown-scope Sims
         [Tunable] public static bool kVampCureTraitHh = false;   // vampcuretraithh: vampcuretrait for household and selected Sims too (with vampcuretrait)
