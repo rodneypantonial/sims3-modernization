@@ -171,7 +171,7 @@ namespace Ts3Fixes
                 bool stub = false;
                 foreach (UdWalk w in sUdWalks) if (w.S == s) stub = true;
                 bool other = d != null && !IsPlayerSim(s) && FxDescScope(d) == FarScope.Other;
-                refuse = UD.TakeRule(other, stub, other ? LgTakeExcl(s, d) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s));
+                refuse = UD.TakeRule(other, stub, other ? LgTakeExcl(s, d) : 0, Ft4AgeOk(d), d != null && FbpCareerOk(d, true), !TownieUnseen(s, null), !UhHoldStays(s));   // FbpCareerOk at a take site: a page is closed below (docs/1041 B1)
                 if (refuse != UD.kTakeOk && refuse != UD.kRefBoth) FwRefused(s, d);
                 if (refuse != UD.kTakeOk)
                 {
@@ -193,6 +193,7 @@ namespace Ts3Fixes
                 DsNote(s);
                 DhScrub(s);   // desimrefs: as the stub's fade
                 UdKeepState(s);
+                FchAtTake(d); FbpAtTake(d);   // FarChildBeeper.cs (docs/1041 B1, B6)
                 try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
                 s.SetObjectToReset();   // as the stub's UdFade: EA reset, then fade-and-destroy (alarm, one sim-minute)
                 s.FadeOut(false, true);
@@ -550,7 +551,7 @@ namespace Ts3Fixes
                     if (r != null && FarSimShadowCore.Far(r.State)) far++;
                     int x = LgTakeExcl(s, d), c;
                     string w = UD.CensusWhy(x, x >= 0 && x < FM.kExclName.Length ? FM.kExclName[x] : "excl" + x, Ft4AgeOk(d), Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s), homeNear);
-                    if (w == "age" && Ft4HumanAgeOk(d)) w = "occult";   // Ft4AgeOk also refuses occults (FarSimWho.cs)
+                    if (w == "age" && (Ft4HumanAgeOk(d) || FchAgeOk(d))) w = "occult";   // Ft4AgeOk also refuses occults (FarSimWho.cs)
                     why.TryGetValue(w, out c);
                     why[w] = c + 1;
                     if (w == "eligible") { int ag = FteAge(d); if (ag == 1) eTeen++; else if (ag == 3) eElder++; }   // docs/1040 census split

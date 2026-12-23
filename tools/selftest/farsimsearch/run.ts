@@ -26,7 +26,7 @@ assert.ok(!/RandomUtil|\bRandom\b/.test(q.replace(/\/\/ .*?(?=using|public|stati
 has(q, 'return FS.MayWake(IsPlayerDesc(L[i]), L[i].CreatedSim != null, L[i].IsValidDescription);', 'candidate scope = the shared predicate (unknown = player)');
 has(q, 'FS.Decide(true, FqAway(), IsPlayerSim(asker), kind,', 'the asker is player scope');
 has(src('FarSimShadow.cs'), 'if (FqOppTie(act, s)) return true;', 'a Sim named by a household opportunity is tied');
-has(src('FarSimT4.cs'), 'return Ft4HumanAgeOk(d) && FwOccultOk(d);', 'every take asks the occult rule');
+has(src('FarSimT4.cs'), 'static bool Ft4AgeOk(SimDescription d) { return (Ft4HumanAgeOk(d) || FchAgeOk(d)) && FwOccultOk(d); }', 'every take asks the occult rule');
 has(src('FarSimT4.cs'), 'if (sFt4AsPlaced != id && FrbAt(', 'farrebuildunseen does not move the footpath a search chose');
 has(src('FarSimWho.cs'), 'd.OccultManager != null, d.OccultManager != null ? (uint)d.OccultManager.CurrentOccultTypes : 0u, d.IsAlien', 'occult by EA\'s manager');
 // far-review-1212, far-search findings 1 and 2

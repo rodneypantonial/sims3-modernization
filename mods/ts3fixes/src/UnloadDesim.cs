@@ -612,7 +612,7 @@ namespace Ts3Fixes
             try { DvTick(); } catch (Exception x) { UdLog("directsave: tick threw " + x.GetType().Name); }
             HeldBackTick();   // a body made without the hook above
             DsResumeTick();   // after a game save: the far takes resume (DesimSave.cs)
-            FcTick();   // docs/406 §8.8 far-Sim career step (FarCareer.cs, farcareer)
+            long fcb = FcbStart(); FcTick(); FcbAdd(kFcbTickUs, fcb);   // farcost census timer; docs/406 §8.8 far-Sim career step (FarCareer.cs, farcareer)
             TgTick();   // docs/370 §136 far visits arrive
             if (sUdFading.Count > 0)
                 try

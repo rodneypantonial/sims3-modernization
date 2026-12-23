@@ -276,6 +276,12 @@ namespace Ts3Fixes
 
         static FC.Settle FcSettle(ulong id, SimDescription d, Career c, double now, bool close)
         {
+            long t0 = FcbStart();
+            try { return FcSettleRun(id, d, c, now, close); }
+            finally { if (t0 >= 0) { FcbAdd(kFcbSettleUs, t0); PatchCounters()[kFcbSettles]++; } }   // farcost census timer (docs/1041)
+        }
+        static FC.Settle FcSettleRun(ulong id, SimDescription d, Career c, double now, bool close)
+        {
             FC.Rec r = sFc[id];
             FC.Settle s = FC.Accrue(r, FcJob(c), sFcTune, now, close);
             if (s.Shifts == 0 && r.DuePay == 0) return s;

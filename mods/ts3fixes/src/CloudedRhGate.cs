@@ -303,6 +303,7 @@ namespace Ts3Fixes
                 TgBuilt(s.SimDescription);
                 FcOnCreation(s.SimDescription);   // far career hand-back (catches its own errors)
                 FcL1Repair(s.SimDescription);     // after the hand-back; skips a Sim the hand-back re-arms next frame
+                FcbOnCreation(s.SimDescription);   // FarChildBeeper.cs: child / beeper returns, beeper object lost while far (docs/1041 B5)
             }
             public void CreateOrig() { }
         }

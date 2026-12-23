@@ -28,7 +28,7 @@ function shape(s: Record<string, string>): string[] {
     ['F3: each moved item noted with the inventory it went to', /if \(fam\.TryToAdd\(o\)\) \{ n\+\+; sUdStash\.Note\(s\.SimDescription\.SimDescriptionId, s\.SimDescription, fam, o, sUdStashOps\); \}/.test(keep)],
     ['F3: asked before EA disposes a household', /try \{ UdHouseGone\(\(Household\)\(object\)this\); \} catch[^]*DisposeOrig\(\);/.test(s.dv)],
     ['F3: waiting items settle each frame and before a save', /sUdStash\.Loose > 0\) try \{ sUdStash\.Settle\(sUdStashOps, true\)/.test(s.ud) && s.ds.indexOf('sUdStash.Settle(sUdStashOps, true)') > 0 && s.ds.indexOf('sUdStash.Settle(sUdStashOps, true)') < s.ds.indexOf('HeldSaveScan();')],
-    ['F1: the far demote keeps items and bed before EA destroys the Sim', /\n\s*UdKeepState\(s\);[^\n]*\n\s*s\.Destroy\(\); sFsSims\.Remove\(id\);/.test(s.t4)],
+    ['F1: the far demote keeps items and bed before EA destroys the Sim', /\n\s*UdKeepState\(s\);[^\n]*\n\s*FchAtTake\(d\); FbpAtTake\(d\);[^\n]*\n\s*s\.Destroy\(\); sFsSims\.Remove\(id\);/.test(s.t4)],
     ['F4: an accepted opportunity keeps the Sim, whatever the switch', /static bool FqOppTie\(Household act, Sim s\)\s*\{\s*if \(act == null\) return true;[^\n]*\n\s*foreach/.test(s.fq) && s.ud.includes('|| FqOppTie(Household.ActiveHousehold, s) ||')],
     ['F4: a suspended one too', s.fq.includes('o.TargetSimDescription == s.SimDescription ||')],
     ['F7: a Sim that no longer exists is EA\'s own flag', s.ud.includes('((SimDescription)who).IsValidDescription')],
@@ -43,6 +43,7 @@ console.log('belongings source shape ok');
 
 const mutants: [string, string, string, string][] = [
   ['F1: the demote destroys the inventory', 't4', 'UdKeepState(s);', ''],
+  ['F1: the Sim destroyed before its items are kept', 't4', 'UdKeepState(s);', 's.Destroy(); UdKeepState(s);'],
   ['F2: entry not asked', 'book', 'return it.Entry != null && ops.Entry(it.From, it.O) == it.Entry;', 'return ops.Entry(it.From, it.O) != null;'],
   ['F2: the note stays', 'book', '            mRecs.Remove(id);\n            int n', '            int n'],
   ['F2: no room loses the item', 'book', 'if (back != null) ops.Put(back, it.O);', ''],

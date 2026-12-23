@@ -2325,6 +2325,7 @@ namespace Ts3Fixes
             switch (name)
             {
                 case "savestackmap": return false;  // SaveStackHooks.cs (docs/1016 §9): off until its game tests have passed
+                case "farsimchild": case "farsimbeeper": case "farwakenosim": return false;  // FarChildBeeper.cs (docs/1041 §3-§4): off until the game test far-cb-take-sv has passed
                 case "gohome": return Instantiator.kGoHomeShortcut;
                 case "visitarrive": return Instantiator.kVisitArrive;
                 case "visitonlot": return Instantiator.kVisitOnLot;
