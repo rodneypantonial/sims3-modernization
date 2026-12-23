@@ -99,7 +99,8 @@ function main() {
   const q = JSON.parse(readFileSync(join(ROOT, 'tools', 'harness', 'queues', `${QUEUE}.json`), 'utf8'));
   const log = (id: string) => readFileSync(join(dir, `${QUEUE}-${date}-${id}.log`), 'utf8');
   let ok = true;
-  for (const r of ['035', '036']) {
+  // v0.3.5 is always judged (no row = FAIL); another release only when the queue has its jobs
+  for (const r of new Set<string>(['035', ...q.jobs.map((j: any) => j.id.split('-').at(-1))])) {
     const ids = ['make', 'load', 'reload'].map(k => `oldsave-${k}-${r}`);
     // load finished and no script error are the queue's row checks (cycle.ts, scriptErrorsMax 0, logForbid)
     const bad = ids.filter(id => { const row = rows.filter((x: any) => x.job === id).at(-1); return !row || classify(row).v !== 'PASS'; });
