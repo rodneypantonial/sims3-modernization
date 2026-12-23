@@ -343,3 +343,11 @@ social_jig,ForcedReproHandlers,Live,"none: puts a social jig in the world the wa
 school_census,SchoolCensusHandlers,Live,none (read),harness,,handler,live
 save_census,SaveCensusHandlers,Live,none (read; docs/1016),harness,,handler,live
 presave_dump,PreSaveDump,Any,none (read: per Sim interaction posture and saved task context; srm3 save-fail),harness,,handler,none
+marrymovefunds_force,ForceFamilyFixHandlers,Live,none: test step of the docs/2048 repro; it sets up the case and makes EA's own call,stress,,handler,none
+movesharegiver_force,ForceFamilyFixHandlers,Live,none: test step of the docs/2048 repro; it sets up the case and makes EA's own call,stress,,handler,none
+inlawmarriedonly_force,ForceFamilyFixHandlers,Live,none: test step of the docs/2048 repro; it sets up the case and makes EA's own call,stress,,handler,live
+newbornparentltr_force,ForceFamilyFixHandlers,Live,none: test step of the docs/2048 repro; it sets up the case and makes EA's own call,stress,,handler,live
+marrymovehomevalue_force,ForceMoveFixHandlers,Live,none: test step of the docs/2048 repro; it sets up the case and makes EA's own call,stress,,handler,live
+movefinish_force,ForceMoveHangHandlers,Live,none: test step of the docs/2048 repro; it sets up the case and makes EA's own call,stress,,handler,live
+movereachguard_force,ForceMoveHangHandlers,Live,none: test step of the docs/2048 repro; it sets up the case and makes EA's own call,stress,,handler,live
+moveflagkeep_force,ForceMoveHangHandlers,Live,none: test step of the docs/2048 repro; it sets up the case and makes EA's own call,stress,,handler,live
