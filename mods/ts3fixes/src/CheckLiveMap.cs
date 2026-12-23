@@ -480,6 +480,8 @@ namespace Ts3Fixes
                 case "littledoggreethh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "littledoggrowl": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "littledoggrowlhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
+                case "longdistancelearn": return EpJoin(EpJoin(EpLive(typeof(R15DecayHook), 1), EpLive(typeof(R15HeroHook), 1)), EpLive(typeof(R15RefundHook), 1, "sR15Desc", sR15Desc, null, "sR15Life", sR15Life, typeof(float), "sR15Spend", sR15Spend, typeof(float), "sR15Life", sR15Life, null, "sR15Spend", sR15Spend, null));
+                case "longdistancelearnhh": return EpJoin(EpJoin(EpLive(typeof(R15DecayHook), 1), EpLive(typeof(R15HeroHook), 1)), EpLive(typeof(R15RefundHook), 1, "sR15Desc", sR15Desc, null, "sR15Life", sR15Life, typeof(float), "sR15Spend", sR15Spend, typeof(float), "sR15Life", sR15Life, null, "sR15Spend", sR15Spend, null));
                 case "lookatcopy": return EpLive(typeof(B12LaHook), 1);
                 case "lotentrypet": return EpLive(typeof(E500LotEntryHook), 0);
                 case "lotmgrcallbacks": return EpLive(typeof(LmcLoadHook), 2);
@@ -592,6 +594,7 @@ namespace Ts3Fixes
                 case "nullsituation": return EpLive(typeof(B13NsHook), 2);
                 case "observatorymsg": return EpLive(typeof(ObsHook), 1);
                 case "occultpopdenom": return EpLive(typeof(SpnOccHook), 6);
+                case "officeheroboth": return EpJoin(EpJoin(EpLive(typeof(R15DecayHook), 1), EpLive(typeof(R15HeroHook), 1)), EpLive(typeof(R15RefundHook), 1, "sR15Desc", sR15Desc, null, "sR15Life", sR15Life, typeof(float), "sR15Spend", sR15Spend, typeof(float), "sR15Life", sR15Life, null, "sR15Spend", sR15Spend, null));
                 case "oldsibhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BDb2BowlHook), 1), EpLive(typeof(BDb2FvRegisterHook), 1)), EpLive(typeof(BDb2PedestalHook), 1)), EpLive(typeof(BDb2RepellentHook), 1)), EpLive(typeof(OsGrabCleanupHook), 0)), EpLive(typeof(OsGrabRunHook), 0)), EpLive(typeof(OsSnoopCleanupHook), 0)), EpLive(typeof(OsSnoopRunHook), 0, "sOsSnoopStyle", sOsSnoopStyle, null, "sOsSnoopStyle", sOsSnoopStyle, "static"));
                 case "oppcategoryprotect": return EpLive(typeof(BOaHook), 1, "sOaShared", sOaShared, null, "sOaShared", sOaShared, "static", "sOaValues", sOaValues, null);
                 case "oppchainworld": return EpLive(typeof(BOcHook), 1, "sOcReqWorld", sOcReqWorld, 0);
@@ -736,6 +739,7 @@ namespace Ts3Fixes
                 case "resurrectmarryablehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "retryscope": return EpLive(typeof(RouteBackoffHook), 4);
                 case "rewardgiver": return EpLive(typeof(RewardGiverHook), 1, "sObjComponents", sObjComponents, null);
+                case "rewardrefund": return EpJoin(EpJoin(EpLive(typeof(R15DecayHook), 1), EpLive(typeof(R15HeroHook), 1)), EpLive(typeof(R15RefundHook), 1, "sR15Desc", sR15Desc, null, "sR15Life", sR15Life, typeof(float), "sR15Spend", sR15Spend, typeof(float), "sR15Life", sR15Life, null, "sR15Spend", sR15Spend, null));
                 case "rhentryrelax": return EpLive(typeof(RheEnterHook), 1);
                 case "rhentryrelaxnear": return EpLive(typeof(RheEnterHook), 1);
                 case "rhexitunseen": return EpLive(typeof(RhxSkipHook), 1);
