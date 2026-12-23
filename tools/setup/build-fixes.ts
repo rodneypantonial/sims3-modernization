@@ -1498,6 +1498,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAutographFanHousehold value="True" />
     <kCelebImpressHousehold value="True" />
     <kShoreMemo value="True" />
+    <kStaleFlagClear value="True" />
+    <kStaleFlagClearHousehold value="True" />
     <kInUseSweep value="True" />
     <kSitEatChair value="True" />
     <kNapSeat value="True" />
