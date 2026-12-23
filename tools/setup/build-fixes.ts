@@ -389,6 +389,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBoxStallWait value="True" />
     <kBoxStallWaitHousehold value="True" />
     <kBoxStallWaitMinutes value="10" />
+    <kPetLock value="False" />
+    <kPetLockHh value="False" />
+    <kPetLockLog value="False" />
+    <kPetLockHours value="24" />
     <kUnseenBoatGenBoat value="True" />
     <kPetLongHome value="True" />
     <kPetLongVisit value="True" />
