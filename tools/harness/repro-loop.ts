@@ -966,6 +966,13 @@ if (import.meta.url === `file:///${process.argv[1]?.replace(/\\/g, '/').replace(
   assert.equal(badSpeed({ steps: [{ cmd: 'set_speed', args: { speed: 'fastest' } }] }), 1);
   assert.equal(badSpeed({ loop: { steps: [{ cmd: 'set_speed', args: { speed: 'ultra' } }] } }), 0);
   for (const e of repros) assert.equal(badSpeed(e), 0, `${e.id}: set_speed speed must be pause, normal, fast, ultra or skip`);
+  // a save_result that expects the refusal needs expectRefused on its save_game, else repro.ts fails the job there (pet-recreate-rerun3-1223)
+  const unmarkedRefusal = (e: any) => (e.steps ?? []).filter((s: any, i: number) => s.cmd === 'save_game' && !s.expectRefused
+    && e.steps[i + 1]?.cmd === 'save_result' && /refused the save/.test(String(e.steps[i + 1].mustMatch))).length;
+  const refused = { cmd: 'save_result', mustMatch: '"error":"[^"]*refused the save' };
+  assert.equal(unmarkedRefusal({ steps: [{ cmd: 'save_game' }, refused] }), 1);
+  assert.equal(unmarkedRefusal({ steps: [{ cmd: 'save_game', expectRefused: true }, refused, { cmd: 'save_game' }, { cmd: 'save_result', mustMatch: '"state":"ok"' }] }), 0);
+  for (const e of repros) assert.equal(unmarkedRefusal(e), 0, `${e.id}: save_game before a refused save_result needs "expectRefused": true`);
   for (const e of repros) assert.deepEqual(ignoredKeys(e, 'prof').filter(x => x.includes('$on')), [], `${e.id}: "$on" outside loop step args`);
   let adaptive = 0;
   for (const e of repros) {

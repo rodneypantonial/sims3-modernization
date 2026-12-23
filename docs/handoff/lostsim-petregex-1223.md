@@ -15,3 +15,7 @@ Unverified (read in code, not seen live):
 - PetStock.cs human-stock review leads (own[0], face/skin CC, yield in a save): not looked at, outside this repro.
 
 Owed: node tools/selftest-all.ts (only tools/selftest/petbreak ran; the second fold needs a quiet machine).
+
+Rerun3 (both arms FAIL, triaged 12-23): our DeSim guard refused as intended (`desimsave: save REFUSED, no Sim for Dusty Dog`,
+household-lost=1); the repro's refused `save_game` steps lacked `expectRefused`. Fixed in repros.json, lint in repro-loop.ts.
+Next: `pet-recreate-rerun4-1223` (same builds, about 16 min). The rebuild itself (recreatelostsim) is still unproven.

@@ -2998,3 +2998,9 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-22 | 08:13 | 5h -, 7d 78% | G | lp-hh-sweep-rc1219d2 | |
 | 2026-12-22 | 08:13 | 5h -, 7d 78% | G | hs-hh-sweep-rc1219d2 | |
 | 2026-12-22 | 10:51 | 5h -, 7d 80% | G | hs-hh-sweep-rc1219d2 | |
+| 2026-12-23 | 08:10 | 5h -, 7d 91% | G | pet-recreate-dog-on | |
+| 2026-12-23 | 08:30 | 5h -, 7d 97% | G | pet-recreate-dog-off | |
+| 2026-12-23 | 09:21 | 5h -, 7d 97% | G | pet-recreate-dog-on | |
+| 2026-12-23 | 09:27 | 5h -, 7d 97% | G | pet-recreate-dog-off | |
+| 2026-12-23 | 13:01 | 5h -, 7d 0% | G | pet-recreate-dog-on | |
+| 2026-12-23 | 13:06 | 5h -, 7d 0% | G | pet-recreate-dog-off | |
