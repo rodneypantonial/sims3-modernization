@@ -25,6 +25,7 @@ namespace Ts3Agent
             RegisterPreSaveDump(); // PreSaveDump.cs, srm3 save-fail series
             RegisterAlarmAudit(); // AlarmAuditHandlers.cs, docs/546 row 5
             RegisterDoors(); // DoorHandlers.cs, docs/546 §8
+            RegisterReadLane(); // ReadLaneHandlers.cs, readlane-force (docs/686 §22.8)
             RegisterHoldSims(); // HoldSimsHandlers.cs
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
@@ -37,6 +38,9 @@ namespace Ts3Agent
             RegisterRouteStorm(); // RouteStormHandlers.cs, docs/668
             RegisterWindowReach(); // WindowReachHandlers.cs, docs/714 §6
             RegisterSchoolCensus(); // SchoolCensusHandlers.cs, docs/574 §9
+            RegisterStairTrial(); // StairTrialHandlers.cs
+            RegisterStairForce(); // StairForceHandlers.cs, forced stair layouts
+            RegisterPortalReplan(); // PortalReplanHandlers.cs, forces the ladderkeep / stairkeep replan request (docs/992, docs/696)
             RegisterSimHealth(); // SimHealthHandlers.cs: soak health census
             RegisterInteractionSweep(); // InteractionSweepHandlers.cs, docs/268
             RegisterFightOrphan(); // FightOrphanHandlers.cs, repro ip-fight-orphan
