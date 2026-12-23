@@ -379,6 +379,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedDesimReturn value="True" />
     <kFarRebuildUnseen value="True" />
     <kCloudedDesimWake value="True" />
+    <kCloudedRecloudRouteWait value="True" />
     <kCloudedDesimTied value="True" />
     <kDesimRefs value="True" />
     <kDesimSitKeep value="True" />
@@ -1552,6 +1553,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCompatOverwatchShim value="False" />
     <kFarSimFloor value="True" />
     <kFarSimVisitT4 value="True" />
+    <kFarTakeTeenElder value="True" />
     <kFarSimAway value="True" />
     <kNpcPartyHostWake value="True" />
     <kClubKeep value="True" />

@@ -40,6 +40,26 @@ namespace Ts3Fixes
             return ROk;
         }
 
+        // Age rule of every take, hold at load and hold at save (docs/1040, Rodney 2026-12-21). age: 0 child or younger (or
+        // unknown), 1 teen, 2 young adult or adult, 3 elder. teenElder = switch fartakete; hookA = FS-8 Hook A patched and its
+        // queue reader found: it wakes the held record before EA's description-owned age alarm, without it an elder with no
+        // Sim is never killed by old age (AgingManager.AgeTransitionWithoutCake, CreatedSim == null) [verified, IL ea169].
+        // Ghosts: the same method's ghost branch needs the Sim (return to grave); young adult and adult ghosts keep the old rule.
+        // mutant: ["age: teens refused","age != 1 && age != 3","age != 3"]
+        // mutant: ["age: elders taken without Hook A","age == 3 && !hookA","false"]
+        // mutant: ["age: ghosts taken","if (ghost) return AGhost;",""]
+        // mutant: ["age: switch ignored","!teenElder || ","false || "]
+        public const int AOk = 0, ANo = 1, ANoHook = 2, AGhost = 3;
+        public static int AgeTake(int age, bool human, bool teenElder, bool hookA, bool ghost)
+        {
+            if (!human) return ANo;
+            if (age == 2) return AOk;
+            if (!teenElder || (age != 1 && age != 3)) return ANo;
+            if (ghost) return AGhost;
+            if (age == 3 && !hookA) return ANoHook;
+            return AOk;
+        }
+
         // A held placeholder must be rebuilt now (frame poll): description invalid or no longer an adult NPC of a far home,
         // in scope, seen, or inside R_far. -1: stay.
         public static int MustWake(bool valid, bool scope, bool ageOk, bool onScreen, int distCm, int farCm)

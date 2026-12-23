@@ -10640,3 +10640,10 @@ Same columns as §3. Sources: decompiled Steam 1.67 `MeteorShower.cs`, `Meteor.c
 - [verified, disassembly of 0xAB1030] A non-zero answer of the save-info call at 0xAB10F6 jumps (0xAB10FF) to 0xAB1150: both save infos are destroyed and the code is returned. The package write (0xAB12AF), the backup (0xAB134E) and the copy into place (0xAB1363) are not reached, the save manager's busy byte (+0x1D) is not set on this path, and 0x742A95's caller returns the code unchanged to the script. It is the path of EA's own info errors.
 - [inferred] The player can save again at once, and Save As under a new name works with a full disk copy missing (no old save of that name: result 2). Not run in game.
 - [verified in code] A travel save, and a town move that CloudedTravelHold cannot stop, are never refused for the copy (`Written`): EA ignores their result.
+
+## 873. far-take teen/elder (2026-12-21, docs/1040; static only, no game run)
+
+| id | source | claim | basis | test | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-873-1 | docs/1040 §3 | A held teen is woken by FS-8 Hook A before its go-to-school alarm, so EA runs the school day (and bus / carpool) as vanilla | School extends Career; the alarm owner maps to the description through Ft4DueNote's Occupation case (FarHoldSims.cs) | queue far-take-teen-elder-1221, a held teen across 08:00 | the teen has a Sim before the school alarm, 9616 = 0 | 9616 > 0 or a school day missed | inferred |
+| I-873-2 | docs/1040 §3 | A held teen with no Sim gets no curfew check, as a never-built townie teen | the curfew loop reads live Sim objects (Police) | none planned | - | a curfew NRE naming a held teen | inferred |

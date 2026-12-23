@@ -940,9 +940,10 @@ namespace Ts3Fixes
         // far-claims-tied-1221 (Rodney 2026-12-21): a non-household Sim whose running situation names a route to the lot has the route cancelled
         // and the lot is clouded; household, selected and unknown-scope Sims (household = true) keep the refusal and retry.
         public static bool RouteCancelsKeeper(bool household, bool on) { return on && !household; }
-
         // cloudedrecloudroutewait: a sliced op whose routing NPCs were just cancelled waits for them inside the try, not through a retry
         // that walks everything again. left = cancelled Sims still in the way; past the ceiling the retry (fresh walk, then the fade) decides.
+        // Ported from the gap2-faraway15 lane (92afa61b6, 55529d7dd): cancel-first rerun4, 7 + 2 lot-limit queued-take-out lines after
+        // "route cancel in flight N (retry)" tries of about 10 s each (frozen cancel ms=9028..10577).
         public const int kRwGo = 0, kRwWait = 1, kRwRetry = 2;
         public static int RouteWaitStep(int left, long waitedUs) { return left == 0 ? kRwGo : waitedUs < kRtCeilingUs ? kRwWait : kRwRetry; }
         // rc1219: the lot a single-lot job "recloud:0x<id>" names (0 = a list, kind or NPC op); the queued-take-out limit line names it

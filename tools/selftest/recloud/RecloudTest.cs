@@ -597,7 +597,7 @@ static class RecloudTest
         Chk(RecloudCore.CancelKept(0) && RecloudCore.CancelKept(450000000L) && !RecloudCore.CancelKept(600000000L) && !RecloudCore.CancelKept(-1), "a kept cancel covers the 60 s queues and the 8 stone tries, ends at 10 minutes");
         Chk(RecloudCore.RouteCancelsKeeper(false, true) && !RecloudCore.RouteCancelsKeeper(true, true) && !RecloudCore.RouteCancelsKeeper(false, false),
             "situation-named route: non-household is cancelled, household / unknown scope keeps the refusal, switch off keeps the hold");
-        // cloudedrecloudroutewait (docs/416 sec. 8c)
+        // cloudedrecloudroutewait (docs/416 sec. 8c; ported for cancel-first rerun4's lot-limit queued-take-out lines)
         Chk(RecloudCore.RouteWaitStep(0, 0L) == RecloudCore.kRwGo && RecloudCore.RouteWaitStep(0, 1500000L) == RecloudCore.kRwGo && RecloudCore.RouteWaitStep(0, 2000000L) == RecloudCore.kRwGo, "route wait: no cancelled Sim left = go, at once, within 2 s or at 2 s");
         Chk(RecloudCore.RouteWaitStep(1, 0L) == RecloudCore.kRwWait && RecloudCore.RouteWaitStep(3, 1999999L) == RecloudCore.kRwWait, "route wait: one left below 2 s = wait");
         Chk(RecloudCore.RouteWaitStep(1, 2000000L) == RecloudCore.kRwRetry && RecloudCore.RouteWaitStep(1, 9000000L) == RecloudCore.kRwRetry, "route wait: still blocked at 2 s = the old retry");

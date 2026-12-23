@@ -1121,13 +1121,14 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 9586 | reserved (savematrix-slot4-1220, `fixes-9586`) | ep-venue recloud handed again after a save cut (docs/405 §10) |
 | 9587 | reserved (gap2-rerun5-1220, `fixes-9587`) | home wake skipped: held take's home never seen out (unloaddesimhomewake) |
 | 9590 | reserved (far-claims-tied-1221, `fixes-9590`) | non-household situation routes cancelled before a re-cloud (`rcroutecancel`, RcRouteCancelEarly, unloaddesimfar) |
+| 9611-9616 | `FarTakeAge.cs` (`fixes-9611`, docs/1040), `fartakete` | far-take teen/elder (FS-16, switch fartakete): teen takes, elder takes, teen returns, elder returns, elders refused (Hook A not patched), must be 0: elder held with no Sim at its age alarm |
 | 9618 | reserved (recloud-scripttask, `fixes-9618`) | re-cloud refused: lot holds a script-task object |
 | 9619-9621 | reserved (recloud-scripttask, `fixes-9619`) | re-cloud script-task walk: count, max us, total us (docs/handoff/recloud-scripttask-refuse-1222.md) |
 | 9622-9629 | reserved (lostsim-recreate, `fixes-9622`) | desimsave recreatelostsim and lost-Sim drop/refusal counters (DesimSave.cs kDsRe) |
 | 9630-9632 | reserved (save-trip-hold-1222, `fixes-9630`) | urn trip hold: trips cancelled, urns without proxy, restores failed |
 | 9633-9635 | reserved (save-trip-hold-1222, `fixes-9633`) | trip hold: visa days held back, urn check gave way on the trip home, travel fare refunded |
 | 9636-9638 | reserved (save-trip-hold-1222, `fixes-9636`) | urn trip home last try: urns repaired, left broken, deleted |
-| 9668-9670 | reserved (gap2-faraway15-1221, `fixes-9668`) | cloudedrecloudroutewait: waits, cleared, ended in a retry |
+| 9668-9670 | reserved (gap2-faraway15-1221, `fixes-9668`; ported to the cancel-first and fte-routewait lanes 12-22, same meaning) | cloudedrecloudroutewait: waits, cleared, ended in a retry |
 | 9678-9679 | reserved (far-claims-tied-rerun13-1222, `fixes-9678`) | re-cloud final refusal: far takes of the lot released (releases, Sims woken) |
 | **9680+** | next free | reserve here  |
 | (no slot) | ts3native `unseenband.cpp` exported block `ts3native_unseenband` (native, docs/322, `[UnseenProbe] Bands`; no `ts3native_counters` version taken; ts3fixes -> ts3native viewer-channel codes 27 (actor id low) / 28 (high, commits), `UnseenViewers.cs` `UbAutActor`) | built 2026-11-22 (0.36.299-uband1), default off: +0x00 version 1, +0x04 ready (bit 0 bands, 1 loco, 2 footprint, 3 plans, 4 pose, 5 task seam, 6 an autonomy actor named), +0x08 edges in force, +0x0C edges m [6], +0x24 n [7 sites][9 rows], +0x120 us [7][9] (sites: loco, waits, footprint, plans, pose, Sim task, autonomy; rows: bands 0-6, 7 household / unknown scope, 8 no position), +0x21C Sim agent updates per row [9], +0x240 autonomy actors named, +0x244 AutonomyManager runs with none, +0x248 band asks with no fresh viewer table, +0x24C spare [5]; agent.js `ubN_<s>_<r>`, `ubUs_<s>_<r>`, `ubSimUpd_<r>`; lines `unseen bands <site>`, `unseen bands:` |
