@@ -573,6 +573,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kGeniusIqBoostHh = false;  // geniusiqboosthh: geniusiqboost for household and selected Sims too (with geniusiqboost)
         [Tunable] public static bool kLunacyChance = true;  // lunacychance (docs/2024): BuffLunacy.AddRandomSocial rolls kChanceFreakOutSocial, not the literal 0.33; never household, selected or unknown-scope Sims
         [Tunable] public static bool kLunacyChanceHh = true;  // lunacychancehh: lunacychance for household and selected Sims too (with lunacychance)
+        [Tunable] public static bool kPortalIntroRetry = true;  // ON (EA intent, 2026-12-21); portalintroretry (docs/2141): the Into the Future portal intro arms EA's 10-minute retry instead of stopping for the session when there is no active home lot
+        [Tunable] public static bool kPortalIntroRetryHh = true;  // ON (EA intent, 2026-12-21); portalintroretryhh (docs/2141): needed too; the portal goes to the active household
         [Tunable] public static bool kVehParkReserve = false;     // opt-in until measured: parking-space / mooring-post reservations to a destroyed vehicle or an NPC car now in an inventory cleared at EA's pick and hourly (VehicleLeaks.cs, docs/544 S1)
         [Tunable] public static bool kVehGetInLeak = false;       // opt-in until measured: a get-in that throws or ends early no longer leaves its taxi or NPC car in the street (VehicleLeaks.cs, docs/544 S2)
         [Tunable] public static bool kVehSeatDestroy = false;     // opt-in until measured: a taxi whose seated Sim was destroyed is released, dead seat references cleared (VehicleLeaks.cs, docs/544 S3)
