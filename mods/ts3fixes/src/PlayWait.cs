@@ -41,7 +41,10 @@ namespace Ts3Fixes
             if (!sPwHooked) DiagLine("play: wait hook refused: " + AppliedLog()[AppliedLog().Count - 1]);
         }
 
-        static void PwReset() { sPwIn = false; sPwDone = false; sPwAnswers.Clear(); }
+        // not sPwAnswers: a wait may be live (second Play, watch end). PwGuarded's finally removes its entry; the entry of a task
+        // killed in its sleep stays until world quit (one per Play; a new helper has a new id, so it is never read again).
+        static void PwReset() { sPwIn = false; sPwDone = false; }
+        internal static void PwWorldQuit() { sPwAnswers.Clear(); }
 
         // before EA places or activates the family: a chosen lot that is still clouded is whole before the flow waits for it
         static void PwLotWhole(ulong lotId)
