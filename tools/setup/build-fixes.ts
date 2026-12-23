@@ -1452,6 +1452,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStandWaitPassEvery value="3" />
     <kStandWaitSocial value="True" />
     <kStandWaitSocialHh value="True" />
+    <kSlotWait value="False" />
+    <kSlotWaitHh value="False" />
     <kStandWaitSocialPasses value="2" />
     <kStandWaitPassMinutes value="5" />
     <kStandWaitLogLines value="300" />
