@@ -71,6 +71,8 @@ const REWIND_UNZ = join(REWIND, 'install', 'apex-unz');
 // (install-copy for FORK.sha) is ready when fork.json names FORK.sha and its asi, bridge pair and ts3wrap.exe still hash to the
 // sha256 values it recorded; '' = ready, else why not (every state but STOCK_STATES then refuses: no fallback to stock)
 export const FORK_FILES: [string, string][] = [['ApexRadiance.asi', 'asi'], ['d3d9.dll', 'd3d9'], ['.trex/NvRemixBridge.exe', 'server'], ['ts3wrap.exe', 'ts3wrap']];
+// mutant: ["fork.json of another sha accepted", "if (fj.sha !== forkSha) return", "if (false) return"]
+// mutant: ["changed fork file accepted", "!fj[k] || fileSha(rel) !== fj[k]", "!fj[k]"]
 export function forkInstallProblemOf(fj: Record<string, any> | null, forkSha: string, fileSha: (rel: string) => string | null): string {
   if (!fj) return 'no fork.json (install-copy never ran)';
   if (fj.sha !== forkSha) return `fork.json is for ${String(fj.sha).slice(0, 8)}, FORK.sha is ${forkSha.slice(0, 8)}`;
@@ -84,6 +86,7 @@ export const forkInstallProblem = () => {
 // states that never need the fork install: no Apex, or stock Apex as an explicit opt-in (comparison, reporter repros)
 export const STOCK_STATES = new Set(['base', 'turbo', 'apex-stock']);
 // a run's <dir>/apex-unz = the fork install with rewindMode taken out of both bridge.conf (rewind is its own opt-in: apex-rewind)
+// mutant: ["rewindMode removed inside a comment", "/^[ \\t]*rewindMode", "/rewindMode"]
 export const noRewindMode = (conf: string) => conf.replace(/^[ \t]*rewindMode[ \t]*=.*(\r?\n|$)/gim, '');
 function forkUnz(dir: string) {
   const why = forkInstallProblem();
@@ -125,6 +128,8 @@ export const STATES: Record<string, (unz: string) => Record<string, Src>> = {
 // every path a state or a run can change; backed up at snapshot when present, reset to the snapshot before each state
 export const MANAGED = [...new Set([...Object.keys(STATES['apex-turbo-ual77']('')), 'ts3wrap.exe', 'atlas-oop.dll', 'Turbo.txt', 'imgui.ini', 'ts3native.asi', 'ts3native.ini'])];
 // Bin files absent from the snapshot that restore may delete (run outputs of Apex, the bridge, Turbo, the game)
+// mutant: ["ts3wrap dot matches any char", "ts3wrap\\.exe$", "ts3wrap.exe$"]
+// mutant: ["any bridge file ignored in the diff", "rtx-remix\\/logs\\/[^/]+\\.log", "rtx-remix\\/logs\\/[^/]+"]
 export const EXTRA_OK = /^(rtx-remix\/|\.trex\/|NvRemixBridge[^/]*$|bridge\.conf$|Turbo\.(asi|txt)$|ApexRadiance[^/]*$|ts3wrap\.exe$|atlas-oop\.dll$|Apex Radiance RTX Remix bridge\.txt$|imgui\.ini$|pccheck(-summary)?\.(txt|csv)$|[^/]*\.(log|jsonl|dmp)$)/i;
 // runtime outputs, changed by every run: game and mod logs, the bridge logs, the pccheck report (the sha check stays strict for every other file)
 const IGNORE_DIFF = /^([^/]*\.(log|jsonl|dmp)|rtx-remix\/logs\/[^/]+\.log|pccheck(-summary)?\.(txt|csv))$/i;
@@ -150,6 +155,7 @@ function verify(s: { path: string; sha: string }) {
 }
 
 // ------------------------------------------------------------------------------------------------ latest Apex
+// mutant: ["zip without a digest pinned", "&& /^sha256:[0-9a-f]{64}$/.test(a.digest ?? '')", ""]
 export const pickZip = (assets: { name: string; digest?: string; browser_download_url: string }[]) =>
   assets.find(a => /Manual-install\.zip$/i.test(a.name) && /^sha256:[0-9a-f]{64}$/.test(a.digest ?? ''));
 
@@ -280,10 +286,13 @@ const vcpkgBaseline = (dir: string): string | null => {
   try { return JSON.parse(readFileSync(join(dir, 'vcpkg.json'), 'utf8'))['builtin-baseline'] ?? null; } catch { return null; }
 };
 // an Apex clone whose installed vcpkg deps were built from the same pinned baseline (none when the baseline is unknown)
+// mutant: ["donor of another baseline", "c.hasDeps && c.baseline === baseline", "c.hasDeps"]
 export const pickVcpkgDonor = (baseline: string | null, cands: { dir: string; baseline: string | null; hasDeps: boolean }[]) =>
   baseline ? cands.find(c => c.hasDeps && c.baseline === baseline)?.dir ?? null : null;
 
 // CI asi first; else the local build of exactly forkSha (build.json names the commit, the file must still hash to it)
+// mutant: ["local asi of another sha used", "if (local.sha !== forkSha) throw", "if (false) throw"]
+// mutant: ["local asi hash not checked", "if (fileSha(localFile) !== local.asiSha) throw", "if (false) throw"]
 export function chooseAsi(ci: string | null, local: { sha: string; asiSha: string } | null, forkSha: string, localFile: string, fileSha: (p: string) => string | null): { path: string; source: 'ci' | 'local' } {
   if (ci) return { path: ci, source: 'ci' };
   if (!local) throw new Error(`install-copy: no green CI build of ${forkSha.slice(0, 8)} with a public asi and no local build: run install-copy --build`);
@@ -301,10 +310,12 @@ function forkAsi(build: boolean) {
 
 // the fork's ts3wrap.exe (restart host + 64-bit plugin host, #158): the first candidate that exists and hashes to its want
 // (no want = any); null = none, the install has no host and apex-oop-atlas falls back to the PR158 pair
+// mutant: ["ts3wrap want ignored", "(!c.want || s === c.want)", "true"]
 export const chooseTs3wrap = (cands: { path: string; want?: string | null }[], fileSha: (p: string) => string | null): string | null =>
   cands.find(c => { const s = fileSha(c.path); return !!s && (!c.want || s === c.want); })?.path ?? null;
 
 // is release tag <tag> an ancestor of (or equal to) commit sha in git repo <repo>? false when the tag is unknown there
+// mutant: ["unknown release tag accepted", "catch { return false; }", "catch { return true; }"]
 export function releaseInFork(repo: string, tag: string, sha: string): boolean {
   try { execFileSync('git', ['-C', repo, 'merge-base', '--is-ancestor', `refs/tags/${tag}^{commit}`, sha], { windowsHide: true, stdio: 'ignore', timeout: 60000 }); return true; }
   catch { return false; }
@@ -362,6 +373,7 @@ async function snapshot(dir: string) {
 
 // player baseline (Rodney 12-05): a snapshot taken before BASELINE_AT holds the old test Bin and Apex Documents; state/restore from it
 // would overwrite his stock Apex install and settings. '' = usable, else why not
+// mutant: ["old snapshot restored", "typeof at === 'string' && at >= since ? ''", "typeof at === 'string' ? ''"]
 export const oldSnapshot = (at: unknown, since = BASELINE_AT) => typeof at === 'string' && at >= since ? '' : `snapshot taken ${String(at)}, before the player baseline (${since}): never restored over it; take a fresh one (node tools/turbo-compat.ts snapshot <new dir>)`;
 const loadSnap = (dir: string) => {
   const s = JSON.parse(readFileSync(join(dir, 'snapshot.json'), 'utf8')) as { at: string; files: Record<string, string>; present: string[]; apexDocs: Record<string, string> | null };
@@ -444,6 +456,7 @@ $c=[T.W]::PostMessageW($h, 0x101, [System.IntPtr]0x76, [System.IntPtr][int32]-10
 type Sample = { t: number; ws: number; pv: number; mn: number; mx: number; cls: string; nb: number; nz: number; resp: boolean; th: { id: number; b: number; s: number }[] };
 
 // one sample -> priority histogram and every thread that starts inside ts3native.asi (named when it is one of the two background threads)
+// mutant: ["thread past the module counted ours", "x.s >= s.nb && x.s < s.nb + s.nz", "x.s >= s.nb"]
 export function digest(s: Sample) {
   const hist: Record<number, number> = {};
   for (const x of s.th) hist[x.b] = (hist[x.b] ?? 0) + 1;
@@ -452,6 +465,7 @@ export function digest(s: Sample) {
 }
 
 // Turbo's rewritten file is UTF-16 (BOM FF FE) or 8-bit: write ours in the same encoding
+// mutant: ["UTF-16 file written as 8-bit", "old[0] === 0xFF && old[1] === 0xFE ?", "false ?"]
 export function encodeLike(old: Buffer, lines: string[]): Buffer {
   const text = lines.join('\r\n') + '\r\n';
   return old.length >= 2 && old[0] === 0xFF && old[1] === 0xFE ? Buffer.concat([Buffer.from([0xFF, 0xFE]), Buffer.from(text, 'utf16le')]) : Buffer.from(text, 'utf8');
