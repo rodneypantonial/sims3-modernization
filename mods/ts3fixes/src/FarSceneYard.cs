@@ -246,7 +246,7 @@ namespace Ts3Fixes
 
         static bool YrdResident(SimDescription d, Lot lot, bool taken)
         {
-            return YC.Resident(DsHome(d) == lot, d.CreatedSim != null, IsPlayerDesc(d), Ft4AgeOk(d), d.AssignedRole != null || d.CreatedByService != null, taken);
+            return YC.Resident(DsHome(d) == lot, d.CreatedSim != null, IsPlayerDesc(d), Ft4AgeOk(d), FsgOdd(d) || FsgRole(d), taken);
         }
 
         // design F2 step 4 on a home: EA's placement beside an outdoor object of the home, at an outdoor point; false = no spot

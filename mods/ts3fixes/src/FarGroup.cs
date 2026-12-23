@@ -141,6 +141,10 @@ namespace Ts3Fixes
             return FarGroupCore.Order(c);
         }
 
+        // the states and the roles or services no scene cast takes (ScnPick, FsgMay, YrdResident)
+        static bool FsgOdd(SimDescription d) { return !d.IsValidDescription || d.IsDead || d.IsGhost || d.IsPregnant || d.IsGenie || d.IsImaginaryFriend; }
+        static bool FsgRole(SimDescription d) { return d.AssignedRole != null || d.HasActiveRole || d.CreatedByService != null; }
+
         // FarGroupCore.ROk, or the refusal counter; age: FarGroupCore.A*
         static int FsgMay(SimDescription d, out int age)
         {
@@ -149,7 +153,7 @@ namespace Ts3Fixes
             ulong id = d.SimDescriptionId;
             age = !d.ChildOrAbove ? FarGroupCore.ABabyToddler : d.Child ? FarGroupCore.AChild : d.Teen ? FarGroupCore.ATeen : d.Elder ? FarGroupCore.AElder : FarGroupCore.AAdult;
             if (IsPlayerDesc(d)) return FarGroupCore.RScope;   // before any other read
-            bool odd = !d.IsValidDescription || d.IsDead || d.IsGhost || d.IsPregnant || d.IsGenie || d.IsImaginaryFriend;
+            bool odd = FsgOdd(d);
             bool away = d.IsEnrolledInBoardingSchool() || ParentsLeavingTownSituation.IsSimOnFreeVacation(id) || d.IsAwayForPassport || d.IsTravelingForPassport;
             Lot home = d.LotHome;
             bool pages = EventCrowdCore.Evicted(d.Household != null, home != null, home == null && EcInBin(d.Household))
@@ -158,7 +162,7 @@ namespace Ts3Fixes
             bool school = (fr != null && fr.State == FM.FarSchool) || FsgEaSchool(d);
             bool busy = fr != null ? !LgIdle(id) : FsgEaShift(d.CareerManager != null ? d.CareerManager.Occupation : null);
             bool used = sLg.IsPending(id) || sEc.Has(id) || sFlsL.ContainsKey(id) || FsgOurs(d);
-            return FarGroupCore.Refuse(false, d.IsHuman, age, !FwOccultOk(d) || d.IsEP11Bot, d.AssignedRole != null || d.HasActiveRole || d.CreatedByService != null,
+            return FarGroupCore.Refuse(false, d.IsHuman, age, !FwOccultOk(d) || d.IsEP11Bot, FsgRole(d),
                 d.CreatedSim != null, odd, FsgFar(d), away, pages, school, busy, used);
         }
 

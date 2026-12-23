@@ -232,7 +232,7 @@ namespace Ts3Fixes
             foreach (LivenessCore.Cand x in LivenessCore.Order(c))
             {
                 SimDescription d = SimDescription.Find(x.Id);
-                if (d != null && d.CreatedSim == null && !IsPlayerDesc(d) && Ft4AgeOk(d) && d.AssignedRole == null && d.CreatedByService == null) return d;
+                if (d != null && d.CreatedSim == null && !IsPlayerDesc(d) && Ft4AgeOk(d) && !FsgOdd(d) && !FsgRole(d)) return d;
             }
             return null;
         }
