@@ -63,7 +63,8 @@ namespace Ts3Fixes
         sealed class FsbRun
         {
             public CarpoolWithDriver Car; public Sim Driver; public Lot School; public int Win;
-            public long StartUs; public bool Seen, Started, Ended, DriveOk;
+            public long StartUs, TryUs; public bool Seen, Started, Ended, DriveOk, Kept;
+            public readonly List<Sim> Riders = new List<Sim>();   // everybody seen aboard except our driver
         }
 
         static bool FsbOn() { return ShortcutOn("farschoolbus") && sFs != null && FsoLive(); }
@@ -77,8 +78,8 @@ namespace Ts3Fixes
                 sFsb.Clear(); sFsbSchools.Clear(); sFsbHh.Clear(); sFsbScanUs = -1; sFsbModel = sFs;
             }
             if (on || sFsbRun == null) return;
-            FsbDrop(sFsbRun, "off");
-            sFsb.K[SB.OffDrop]++;
+            if (sFsbRun.Kept && CbNowUs() - sFsbRun.TryUs < 1000000L) return;   // a rider is left: asked again once a second
+            if (FsbDrop(sFsbRun, "off")) sFsb.K[SB.OffDrop]++;
         }
 
         // From FwkFrame once a real second, after the view sample, never while DrHeld or in map view.
@@ -261,12 +262,12 @@ namespace Ts3Fixes
                 if (drv == null) { sFsb.K[SB.CreateNo]++; car.Destroy(); return; }
                 if (IsPlayerSim(drv)) { sFsb.K[SB.Player]++; car.Destroy(); return; }   // must be 0: EA's pool driver is an NPC; never destroyed by us
                 if (drv.Autonomy != null) drv.Autonomy.IncrementAutonomyDisabled();   // as EA's carpool driver [guess: EA's own call is not read]
-                car.PutInDriver(drv);
-                if (!UfPosUnseen(spot, kFsbBusRadiusM)) { sFsb.K[SB.NoSpot]++; FsbDropObjects(car, drv); return; }   // the view moved since the pick
-                car.PlaceAt(spot, fwd, drv);
                 FsbRun r = new FsbRun();
                 r.Car = car; r.Driver = drv; r.School = sc.L; r.Win = win; r.StartUs = us;
-                sFsbRun = r;
+                sFsbRun = r;   // before anybody can board: from here every end goes through FsbDrop, which keeps the record while a rider is left
+                car.PutInDriver(drv);
+                if (!UfPosUnseen(spot, kFsbBusRadiusM)) { sFsb.K[SB.NoSpot]++; FsbDrop(r, "nospot"); return; }   // the view moved since the pick
+                car.PlaceAt(spot, fwd, drv);
                 sFsb.Ran();
                 sFsb.K[SB.Made]++;
                 bool seen = World.IsObjectOnScreen(car.ObjectId);
@@ -283,8 +284,9 @@ namespace Ts3Fixes
             catch (Exception)
             {
                 sFsb.K[SB.Errors]++;
-                if (sFsbRun != null && sFsbRun.Car == car) FsbDrop(sFsbRun, "error");
-                else FsbDropObjects(car, drv);
+                FsbRun r = sFsbRun;
+                if (r == null || r.Car != car) { r = new FsbRun(); r.Car = car; r.Driver = drv; r.StartUs = us; }
+                FsbDrop(r, "error");
             }
         }
 
@@ -301,23 +303,83 @@ namespace Ts3Fixes
             int a = SB.Tend(gone, ended, seen, eaCarpool, r.StartUs, us);
             if (a == SB.AKeep) return;
             if (a == SB.AGone) { sFsb.K[SB.Gone]++; FsbDrop(r, "gone"); return; }   // EA released the car: the driver too, if left
-            sFsb.K[a == SB.AForce ? SB.Forced : SB.Removed]++;
-            FsbDrop(r, a == SB.AForce ? "forced" : eaCarpool ? "carpool" : "removed");
+            if (FsbDrop(r, a == SB.AForce ? "forced" : eaCarpool ? "carpool" : "removed")) sFsb.K[a == SB.AForce ? SB.Forced : SB.Removed]++;
         }
 
-        // The record ends; what is left of the car and the driver is destroyed.
-        static void FsbDrop(FsbRun r, string why)
+        // The record ends; what is left of the car and the driver is destroyed. False = a rider is left: nothing was destroyed, the record
+        // stays (also made the live one if it was not) and the next tend, switch-off frame or save flush asks again.
+        static bool FsbDrop(FsbRun r, string why)
         {
+            bool alone = r.Driver != null && !r.Driver.HasBeenDestroyed && (r.Car == null || r.Car.HasBeenDestroyed);
+            r.TryUs = CbNowUs();
+            if (!FsbDropObjects(r))
+            {
+                sFsbRun = r;
+                r.Ended = true;
+                if (!r.Kept) FsbLog("farschoolbus: kept why=" + why + " riders=" + r.Riders.Count);
+                r.Kept = true;
+                return false;
+            }
             if (sFsbRun == r) sFsbRun = null;
-            if (r.Driver != null && !r.Driver.HasBeenDestroyed && (r.Car == null || r.Car.HasBeenDestroyed)) sFsb.K[SB.DriverLeft]++;
-            FsbDropObjects(r.Car, r.Driver);
+            if (alone) sFsb.K[SB.DriverLeft]++;
             FsbLog("farschoolbus: end why=" + why + " secs=" + ((CbNowUs() - r.StartUs) / 1000000) + " seen=" + (r.Seen ? 1 : 0)
                 + " drive=" + (!r.Started ? "none" : r.DriveOk ? "ok" : "no"));
+            return true;
         }
 
-        // Driver released to EA's pool and destroyed, then the car; never a household-scope Sim.
-        static void FsbDropObjects(CarpoolWithDriver car, Sim drv)
+        static bool FsbAboard(CarpoolWithDriver car, Sim s)
         {
+            if (s == null || s.HasBeenDestroyed) return false;
+            return s.Parent == car || car.Driver == s || Array.IndexOf(car.Passengers, s) >= 0 || (s.Posture != null && s.Posture.Container == car);
+        }
+
+        // Everybody but our own driver leaves by EA's exit (Car.GetOut: a free spot beside the car, posture popped, faded in); all Sims,
+        // household too. bOnReset true = no wait inside. EA's exit takes a Sim off the passenger list even when it did not get it out,
+        // so Riders remembers it. True = nobody is left aboard, or EA released the car itself.
+        static bool FsbEmpty(FsbRun r)
+        {
+            CarpoolWithDriver car = r.Car;
+            if (car == null || car.HasBeenDestroyed) return true;
+            bool left = false;
+            foreach (Sim s in car.Passengers) if (s != null && !r.Riders.Contains(s)) r.Riders.Add(s);
+            Sim d = car.Driver;
+            // mutant: ["bus: a household driver goes with the car", "(d != r.Driver || IsPlayerSim(d))", "d != r.Driver"]
+            if (d != null && (d != r.Driver || IsPlayerSim(d)))
+            {
+                // mutant: ["bus: EA's exit destroys a pool driver", "if (FsbPooled(d)) left = true;", "if (false) left = true;"]
+                if (FsbPooled(d)) left = true;   // EA's exit destroys a Sim of its driver pool: not asked, tried again later
+                else if (!r.Riders.Contains(d)) r.Riders.Add(d);
+            }
+            foreach (Sim s in r.Riders)
+            {
+                // mutant: ["bus: nobody is let out", "if (FsbAboard(car, s)) car.GetOut(s, true);", ""]
+                try { if (FsbAboard(car, s)) car.GetOut(s, true); }
+                catch (ResetException) { throw; }
+                catch (Exception) { sFsb.K[SB.Errors]++; }
+                if (car.HasBeenDestroyed) return true;
+                // mutant: ["bus: a rider that stayed is not seen", "if (FsbAboard(car, s)) left = true;", ""]
+                if (FsbAboard(car, s)) left = true;
+            }
+            return !left;
+        }
+
+        static bool FsbPooled(Sim s)
+        {
+            CarNpcManager cm = CarNpcManager.Singleton;
+            return cm != null && cm.NpcDriversManager != null && cm.NpcDriversManager.IsNpcDriver(s);
+        }
+
+        // Riders out first; then the driver released to EA's pool and destroyed, then the car; never a household-scope Sim.
+        // False = somebody is left aboard (or it could not be read): nothing destroyed.
+        static bool FsbDropObjects(FsbRun r)
+        {
+            CarpoolWithDriver car = r.Car;
+            Sim drv = r.Driver;
+            // mutant: ["bus: destroyed with a rider aboard", "try { if (!FsbEmpty(r)) return false; }", "try { FsbEmpty(r); }"]
+            try { if (!FsbEmpty(r)) return false; }
+            catch (ResetException) { throw; }
+            // mutant: ["bus: unreadable counts as empty", "catch (Exception) { sFsb.K[SB.Errors]++; return false; }", "catch (Exception) { sFsb.K[SB.Errors]++; }"]
+            catch (Exception) { sFsb.K[SB.Errors]++; return false; }
             try
             {
                 if (drv != null && !drv.HasBeenDestroyed && !IsPlayerSim(drv))
@@ -337,15 +399,17 @@ namespace Ts3Fixes
                 sFsb.K[SB.Errors]++;
                 try { if (car != null && !car.HasBeenDestroyed && car.InWorld) car.RemoveFromWorld(); } catch (Exception) { }   // backstop: EA destroys an out-of-world carpool car on load
             }
+            return true;
         }
 
-        // FpSaveFlush (FarSimPark.cs), before EA writes: our bus never reaches the save, in view or not.
+        // FpSaveFlush (FarSimPark.cs), before EA writes: our bus never reaches the save, in view or not,
+        // unless a rider could not be let out: then it stays in the save with the rider (logged "kept"), a destroyed seat would lose the Sim.
         static void FsbSaveFlush()
         {
             FsbRun r = sFsbRun;
             if (r == null) return;
             bool seen = r.Car != null && !r.Car.HasBeenDestroyed && r.Car.InWorld && World.IsObjectOnScreen(r.Car.ObjectId);
-            FsbDrop(r, "save");
+            if (!FsbDrop(r, "save")) return;
             sFsb.K[SB.SaveDrop]++;
             if (seen) sFsb.K[SB.SaveDropSeen]++;
             FsbLog(sFsb.Line("farschoolbus: flush"));
@@ -362,7 +426,8 @@ namespace Ts3Fixes
             bool ok = false;
             try { ok = CarNpcManager.Singleton.DriveToLotInCar(r.Car, a, r.School, false); }
             finally { r.DriveOk = ok; r.Ended = true; sFsb.K[ok ? SB.DriveOk : SB.DriveNo]++; }   // ended: the tend removes it once unseen
-            if (!r.Car.HasBeenDestroyed && r.Car.InWorld) r.Car.DriveOffscreenAndRelease(r.School);   // in view at the school: EA drives it off
+            // mutant: ["bus: EA releases it with a rider aboard", "r.Car.InWorld && FsbEmpty(r) && ", "r.Car.InWorld && "]
+            if (!r.Car.HasBeenDestroyed && r.Car.InWorld && FsbEmpty(r) && !r.Car.HasBeenDestroyed) r.Car.DriveOffscreenAndRelease(r.School);   // in view at the school: EA drives it off
             return ok;
         }
 
