@@ -178,11 +178,18 @@ namespace Ts3Fixes
             Sim s = EcMake(d, true, spot);
             if (s == null || s.HasBeenDestroyed || d.CreatedSim != s) { sYrd.K[YC.Errors]++; return; }
             if (IsPlayerSim(s)) { sYrd.K[YC.Player]++; return; }   // must be 0: scope was asked at the pick; never hidden
-            s.SetOpacity(0f, 0f);   // the same step as the build
-            sYrd.K[YC.Built]++;
-            ScnRec r = new ScnRec(); r.S = s; r.D = d; r.L = lot; r.Spot = spot; r.Us = us;
-            if (!YrdMove(s, lot, act)) { sYrd.K[YC.NoPlace]++; ScnGiveUp(r, "yard-no-place"); return; }
-            sScnL.Add(r);
+            bool kept = false;
+            ScnRec r;
+            try
+            {
+                s.SetOpacity(0f, 0f);   // the same step as the build
+                sYrd.K[YC.Built]++;
+                r = new ScnRec(); r.S = s; r.D = d; r.L = lot; r.Spot = spot; r.Us = us;
+                if (!YrdMove(s, lot, act)) { sYrd.K[YC.NoPlace]++; ScnGiveUp(r, "yard-no-place"); kept = true; return; }
+                sScnL.Add(r);
+                kept = true;
+            }
+            finally { if (!kept) ScnShow(s); }
             YrdRec y = new YrdRec(); y.R = r; y.Us = us;
             sYrdL.Add(y);
             YrdLog("cast", r);

@@ -102,10 +102,16 @@ namespace Ts3Fixes
             Sim s = EcMake(d, true, spot);
             if (s == null || s.HasBeenDestroyed || d.CreatedSim != s) { sFsg.K[FarGroupCore.Errors]++; return; }
             if (IsPlayerSim(s)) { sFsg.K[FarGroupCore.Player]++; return; }   // must be 0: scope was asked at the pick; never hidden
-            s.SetOpacity(0f, 0f);   // the same step as the build (F2 step 3)
-            ScnRec m = new ScnRec(); m.S = s; m.D = d; m.L = lot; m.Spot = spot; m.Us = us;
-            if (!FsgMove(s, p.Lead, Household.ActiveHousehold)) { sFsg.K[FarGroupCore.NoPlace]++; ScnGiveUp(m, "group-no-place"); return; }
-            sScnL.Add(m);
+            bool kept = false;
+            try
+            {
+                s.SetOpacity(0f, 0f);   // the same step as the build (F2 step 3)
+                ScnRec m = new ScnRec(); m.S = s; m.D = d; m.L = lot; m.Spot = spot; m.Us = us;
+                if (!FsgMove(s, p.Lead, Household.ActiveHousehold)) { sFsg.K[FarGroupCore.NoPlace]++; ScnGiveUp(m, "group-no-place"); kept = true; return; }
+                sScnL.Add(m);
+                kept = true;
+            }
+            finally { if (!kept) ScnShow(s); }
             p.Built++;
             sFsg.K[FarGroupCore.Members]++;
             if (p.Built == 1) sFsg.K[FarGroupCore.Groups2]++;
@@ -202,14 +208,19 @@ namespace Ts3Fixes
         static bool FsgTakeAway(Sim s, SimDescription d)
         {
             if (s == null || d == null || s.HasBeenDestroyed || IsPlayerSim(s) || IsPlayerDesc(d) || UdPlayer(s)) return false;
-            DsNote(s);
-            DhScrub(s);
-            UdKeepState(s);
-            UdCarOff(s);
-            try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
-            s.SetObjectToReset();
-            s.FadeOut(false, true);
-            return true;
+            try
+            {
+                DsNote(s);
+                DhScrub(s);
+                UdKeepState(s);
+                UdCarOff(s);
+                try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
+                s.SetObjectToReset();
+                s.FadeOut(false, true);
+                return true;
+            }
+            catch (ResetException) { throw; }
+            catch (Exception x) { UdUndo(s, "farscenegroup take threw " + x.GetType().Name + ": " + x.Message); return false; }   // as UdFade: the items come back
         }
 
         static void FsgLog(string l) { if (sFsgLines++ < kFsgLogCap) DiagLine(l); }

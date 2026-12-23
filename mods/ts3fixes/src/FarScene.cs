@@ -197,11 +197,18 @@ namespace Ts3Fixes
             Sim s = EcMake(d, true, spot);
             if (s == null || s.HasBeenDestroyed || d.CreatedSim != s) { sScn.K[FarSceneCore.Errors]++; return; }
             if (IsPlayerSim(s)) { sScn.K[FarSceneCore.Player]++; return; }   // must be 0: scope was asked at the pick; never hidden
-            s.SetOpacity(0f, 0f);   // the same step as the build
-            sScn.K[FarSceneCore.Built]++;
-            ScnRec r = new ScnRec(); r.S = s; r.D = d; r.L = lot; r.Spot = spot; r.Us = us;
-            if (!FsaPlace(r, act) && !ScnMove(s, lot, act)) { sScn.K[FarSceneCore.NoPlace]++; ScnGiveUp(r, "no-place"); return; }   // farsceneact first (FarSceneAct.cs)
-            sScnL.Add(r);
+            bool kept = false;   // until the Sim is listed or given up, a throw shows it
+            ScnRec r;
+            try
+            {
+                s.SetOpacity(0f, 0f);   // the same step as the build
+                sScn.K[FarSceneCore.Built]++;
+                r = new ScnRec(); r.S = s; r.D = d; r.L = lot; r.Spot = spot; r.Us = us;
+                if (!FsaPlace(r, act) && !ScnMove(s, lot, act)) { sScn.K[FarSceneCore.NoPlace]++; ScnGiveUp(r, "no-place"); kept = true; return; }   // farsceneact first (FarSceneAct.cs)
+                sScnL.Add(r);
+                kept = true;
+            }
+            finally { if (!kept) ScnShow(s); }
             ScnLog("cast", r);
             FsgLead(r, us);   // farscenegroup (F5, FarGroup.cs): the lead's friends and household follow on later frames
         }
@@ -258,6 +265,9 @@ namespace Ts3Fixes
             return false;
         }
 
+        // never leaves a Sim of ours invisible: full opacity, never throws, a destroyed Sim is skipped
+        static void ScnShow(Sim s) { try { if (s != null && !s.HasBeenDestroyed) s.SetOpacity(1f, 0f); } catch (Exception) { } }
+
         static int ScnCm(Vector3 a, Vector3 b) { double dx = a.x - b.x, dz = a.z - b.z; return (int)(Math.Sqrt(dx * dx + dz * dz) * 100); }
 
         // the nearest household-scope Sim (IsPlayerSim: household, selected, unknown scope), cm; int.MaxValue = none
@@ -287,14 +297,20 @@ namespace Ts3Fixes
         static void ScnGiveUp(ScnRec r, string why)
         {
             sScn.K[FarSceneCore.GaveUp]++;
-            if (ScnTake(r)) { sScn.K[FarSceneCore.Taken]++; ScnLog("far why=" + why, r); return; }
-            sScn.K[FarSceneCore.TakeNo]++;
-            if (r.S != null && !r.S.HasBeenDestroyed)
+            bool done = false;   // taken (a taken Sim keeps its fade) or shown below; a throw shows it
+            try
             {
-                if (!IsPlayerSim(r.S) && World.IsObjectOnScreen(r.S.ObjectId)) sScn.K[FarSceneCore.ShownEarly]++;
-                r.S.SetOpacity(1f, 0f);
+                if (ScnTake(r)) { done = true; sScn.K[FarSceneCore.Taken]++; ScnLog("far why=" + why, r); return; }
+                sScn.K[FarSceneCore.TakeNo]++;
+                if (r.S != null && !r.S.HasBeenDestroyed)
+                {
+                    if (!IsPlayerSim(r.S) && World.IsObjectOnScreen(r.S.ObjectId)) sScn.K[FarSceneCore.ShownEarly]++;
+                    r.S.SetOpacity(1f, 0f);
+                }
+                done = true;
+                ScnLog("kept why=" + why, r);
             }
-            ScnLog("kept why=" + why, r);
+            finally { if (!done) ScnShow(r.S); }
         }
 
         // FS-16's take steps (Ft4Demote, FarTake.FxTakeForUnload) inline: the reservation leaves the Sim, moodlets and items are
@@ -374,8 +390,8 @@ namespace Ts3Fixes
                     r.S.SetOpacity(1f, 0f);   // refused: never an invisible Sim in the file
                     sScn.K[FarSceneCore.TakeNo]++;
                 }
-                catch (ResetException e) { reset = e; }
-                catch (Exception) { sScn.K[FarSceneCore.Errors]++; }
+                catch (ResetException e) { reset = e; ScnShow(r.S); }
+                catch (Exception) { sScn.K[FarSceneCore.Errors]++; ScnShow(r.S); }
             sScnL.Clear();
             ScnLog(sScn.Line("flush", 0));
             if (reset != null) throw reset;
