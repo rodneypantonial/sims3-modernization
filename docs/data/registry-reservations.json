@@ -14161,6 +14161,36 @@
       "what": "fireclip react repair by kind: flee 7980, ring 7981, stay 7982 (no flee place: EA's plan left as it is); registry.ts reserve refuses (maintainer blocks 0-1999 and 6000-6999 are full, 7xxx is outside them), entered by hand",
       "at": "2026-12-20T10:00:00.000Z",
       "worktree": "bugfix-fireclip-stuck-1220"
+    },
+    {
+      "id": "doc-2545",
+      "kind": "doc",
+      "from": 2545,
+      "to": 2545,
+      "by": "build-1221-E",
+      "what": "deadpartnerid: stale mini partner id and LTR after a steady/fiance death",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13443",
+      "kind": "fixes",
+      "from": 13443,
+      "to": 13448,
+      "by": "build-1221-E",
+      "what": "deadpartnerid 13443-13448 (death cleanups npc / hh, census ids zeroed npc / hh, hh cases left, errors)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14190",
+      "kind": "fixes",
+      "from": 14190,
+      "to": 14199,
+      "by": "svc-build-1221",
+      "what": "deadpartnerid PR #1300 block: 14190 would (death, switch off), 14191 census would; 14192-14199 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
