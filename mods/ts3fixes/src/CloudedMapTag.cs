@@ -771,6 +771,7 @@ namespace Ts3Fixes
 
             public void WinHook()
             {
+                Reframe(0);  // the released hook was static: drop its frame
                 if (sMt.Count == 0) { WinOrig(); return; }
                 sMtWin++;
                 try { WinOrig(); } finally { sMtWin--; }
