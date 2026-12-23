@@ -1457,6 +1457,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStandWaitLogLines value="300" />
     <kStandWaitLocked value="True" />
     <kStandWaitLockedHousehold value="True" />
+    <kDoorStopStep value="False" />
+    <kDoorStopStepHousehold value="False" />
     <kStandWaitLockedCycles value="2" />
     <kHouseboatWait value="False" />
     <kHouseboatWaitLog value="False" />
