@@ -28,4 +28,4 @@ ts3fixes compiles against EA 1.69 assemblies; native `build.cmd` and its selftes
 - The take predates the third fold's take rules (odd-role and child checks); compare them.
 
 ## Selftest
-`selftest-all.ts --base 361fce8da4 --defer-timing`: see below.
+`selftest-all.ts --base 361fce8da4 --defer-timing`: 118 PASS, 1 FAIL (`interaction-sweep-report --self-check`: repros.json rows after the `sweep-*` block). Rows moved; that check run alone passes. The whole set was not rerun after. TIMING deferred. No background run left alive.

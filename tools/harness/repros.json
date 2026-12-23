@@ -419970,6 +419970,852 @@
     }
   },
   {
+    "id": "repairlostsim-smoke-bp",
+    "bug": "lostsim-repair-1222: a Sim a save cannot rebuild is repaired, not removed",
+    "fix": "repairlostsim",
+    "save": "menu",
+    "note": "docs/handoff/lostsim-repair-1222.md",
+    "expect": "repair runs, the save succeeds, the Sim is there after the reload",
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RepairLost"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "NPCs get bodies"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
+          "args": [
+            "arm"
+          ]
+        },
+        "mustMatch": "^repairtest: armed on=True",
+        "note": "switch read-back; the normal tries of one never-played NPC now fail"
+      },
+      {
+        "cmd": "desim_save",
+        "args": {
+          "fade": 5,
+          "name": "Repro-RepairLost"
+        },
+        "until": {
+          "cmd": "desim_save",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "desim_save",
+        "args": {},
+        "mustMatch": "\"saved\": ?[Tt]rue",
+        "note": "the save succeeded"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "skipped=[1-9][0-9]* picked=1 exists=1",
+        "note": "the normal tries were failed and the NPC is still there after the save"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-RepairLost.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "picked=1 exists=1 body=1",
+        "note": "the Sim still exists, with a body, after save and reload"
+      }
+    ]
+  },
+  {
+    "id": "repairlostsim-off-bp",
+    "bug": "control for repairlostsim-smoke-bp: switch off, the same fault refuses the save",
+    "fix": "repairlostsim",
+    "save": "menu",
+    "note": "control",
+    "expect": "no repair; the save is refused",
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RepairLost"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "NPCs get bodies"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
+          "args": [
+            "arm-off"
+          ]
+        },
+        "mustMatch": "^repairtest: armed on=False",
+        "note": "switch read-back; the normal tries of one never-played NPC now fail"
+      },
+      {
+        "cmd": "desim_save",
+        "args": {
+          "fade": 5,
+          "name": "Repro-RepairLost"
+        },
+        "until": {
+          "cmd": "desim_save",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "desim_save",
+        "args": {},
+        "mustMatch": "\"saved\": ?[Ff]alse",
+        "note": "the save was refused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "skipped=[1-9][0-9]* picked=1 ",
+        "note": "the fault hit"
+      }
+    ]
+  },
+  {
+    "id": "repairlostsim-once-bp",
+    "bug": "refuse-once: an NPC that cannot be repaired refuses one save, the next writes with a safety copy",
+    "fix": "repairlostsim",
+    "save": "menu",
+    "note": "docs/handoff/lostsim-repair-1222.md",
+    "expect": "first save refused, second and third written, one copy only, the save loads, the NPC record is still there",
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RepairOnce"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "NPCs get bodies"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "click the refusal warning and EA's save error (the window is capped at 900 s, so arm it fresh)"
+      },
+      {
+        "cmd": "desim_save",
+        "args": {
+          "name": "Repro-RepairOnce"
+        },
+        "until": {
+          "cmd": "desim_save",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "desim_save",
+        "args": {},
+        "mustMatch": "\"saved\": ?[Tt]rue",
+        "note": "old save under this name: the copy has a source, and the name counts as known"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
+          "args": [
+            "arm-norepair"
+          ]
+        },
+        "mustMatch": "^repairtest: armed on=True",
+        "note": "switch read-back; the repair of one never-played NPC fails"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "click the refusal warning and EA's save error (the window is capped at 900 s, so arm it fresh)"
+      },
+      {
+        "cmd": "desim_save",
+        "args": {
+          "fade": 5,
+          "name": "Repro-RepairOnce"
+        },
+        "until": {
+          "cmd": "desim_save",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "desim_save",
+        "args": {},
+        "mustMatch": "\"saved\": ?[Ff]alse",
+        "note": "first save refused"
+      },
+      {
+        "cmd": "desim_save",
+        "args": {
+          "name": "Repro-RepairOnce"
+        },
+        "until": {
+          "cmd": "desim_save",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "desim_save",
+        "args": {},
+        "mustMatch": "\"saved\": ?[Tt]rue",
+        "note": "second save written"
+      },
+      {
+        "cmd": "desim_save",
+        "args": {
+          "name": "Repro-RepairOnce"
+        },
+        "until": {
+          "cmd": "desim_save",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "desim_save",
+        "args": {},
+        "mustMatch": "\"saved\": ?[Tt]rue",
+        "note": "third save written (no new copy)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-RepairOnce.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "picked=1 exists=1",
+        "note": "the Sim record still exists after save and reload (body not required)"
+      }
+    ]
+  },
+  {
+    "id": "repairlostsim-nocopy-bp",
+    "bug": "refuse-once: no safety copy, the save stays refused",
+    "fix": "repairlostsim",
+    "save": "menu",
+    "note": "docs/handoff/lostsim-repair-1222.md",
+    "expect": "both saves refused",
+    "steps": [
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-RepairNoCopy"
+          ]
+        }
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "NPCs get bodies"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "click the refusal warning and EA's save error (the window is capped at 900 s, so arm it fresh)"
+      },
+      {
+        "cmd": "desim_save",
+        "args": {
+          "name": "Repro-RepairNoCopy"
+        },
+        "until": {
+          "cmd": "desim_save",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "desim_save",
+        "args": {},
+        "mustMatch": "\"saved\": ?[Tt]rue",
+        "note": "old save under this name: the copy has a source, and the name counts as known"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
+          "args": [
+            "arm-nocopy"
+          ]
+        },
+        "mustMatch": "^repairtest: armed on=True",
+        "note": "switch read-back; the repair of one never-played NPC fails"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 600,
+          "accept_all": true,
+          "all_seconds": 600
+        },
+        "note": "click the refusal warning and EA's save error (the window is capped at 900 s, so arm it fresh)"
+      },
+      {
+        "cmd": "desim_save",
+        "args": {
+          "fade": 5,
+          "name": "Repro-RepairNoCopy"
+        },
+        "until": {
+          "cmd": "desim_save",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "desim_save",
+        "args": {},
+        "mustMatch": "\"saved\": ?[Ff]alse",
+        "note": "first save refused"
+      },
+      {
+        "cmd": "desim_save",
+        "args": {
+          "name": "Repro-RepairNoCopy"
+        },
+        "until": {
+          "cmd": "desim_save",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "desim_save",
+        "args": {},
+        "mustMatch": "\"saved\": ?[Ff]alse",
+        "note": "still refused"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "picked=1 exists=1",
+        "note": "the fault hit, the NPC is still there"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -423154,851 +424000,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "repairlostsim-smoke-bp",
-    "bug": "lostsim-repair-1222: a Sim a save cannot rebuild is repaired, not removed",
-    "fix": "repairlostsim",
-    "save": "menu",
-    "note": "docs/handoff/lostsim-repair-1222.md",
-    "expect": "repair runs, the save succeeds, the Sim is there after the reload",
-    "steps": [
-      {
-        "cmd": "delete_scratch",
-        "args": {
-          "saves": [
-            "Repro-RepairLost"
-          ]
-        }
-      },
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "progress": {
-            "cmd": "game_state",
-            "path": "sub_state",
-            "maxS": 150
-          }
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Bridgeport.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 60,
-        "note": "NPCs get bodies"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
-          "args": [
-            "arm"
-          ]
-        },
-        "mustMatch": "^repairtest: armed on=True",
-        "note": "switch read-back; the normal tries of one never-played NPC now fail"
-      },
-      {
-        "cmd": "desim_save",
-        "args": {
-          "fade": 5,
-          "name": "Repro-RepairLost"
-        },
-        "until": {
-          "cmd": "desim_save",
-          "all": [
-            {
-              "path": "done",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 300
-        }
-      },
-      {
-        "cmd": "desim_save",
-        "args": {},
-        "mustMatch": "\"saved\": ?[Tt]rue",
-        "note": "the save succeeded"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
-          "args": [
-            "status"
-          ]
-        },
-        "mustMatch": "skipped=[1-9][0-9]* picked=1 exists=1",
-        "note": "the normal tries were failed and the NPC is still there after the save"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 300
-        }
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Repro-RepairLost.sims3"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 900
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
-          "args": [
-            "status"
-          ]
-        },
-        "mustMatch": "picked=1 exists=1 body=1",
-        "note": "the Sim still exists, with a body, after save and reload"
-      }
-    ]
-  },
-  {
-    "id": "repairlostsim-off-bp",
-    "bug": "control for repairlostsim-smoke-bp: switch off, the same fault refuses the save",
-    "fix": "repairlostsim",
-    "save": "menu",
-    "note": "control",
-    "expect": "no repair; the save is refused",
-    "steps": [
-      {
-        "cmd": "delete_scratch",
-        "args": {
-          "saves": [
-            "Repro-RepairLost"
-          ]
-        }
-      },
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "progress": {
-            "cmd": "game_state",
-            "path": "sub_state",
-            "maxS": 150
-          }
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Bridgeport.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 60,
-        "note": "NPCs get bodies"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
-          "args": [
-            "arm-off"
-          ]
-        },
-        "mustMatch": "^repairtest: armed on=False",
-        "note": "switch read-back; the normal tries of one never-played NPC now fail"
-      },
-      {
-        "cmd": "desim_save",
-        "args": {
-          "fade": 5,
-          "name": "Repro-RepairLost"
-        },
-        "until": {
-          "cmd": "desim_save",
-          "all": [
-            {
-              "path": "done",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 300
-        }
-      },
-      {
-        "cmd": "desim_save",
-        "args": {},
-        "mustMatch": "\"saved\": ?[Ff]alse",
-        "note": "the save was refused"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
-          "args": [
-            "status"
-          ]
-        },
-        "mustMatch": "skipped=[1-9][0-9]* picked=1 ",
-        "note": "the fault hit"
-      }
-    ]
-  },
-  {
-    "id": "repairlostsim-once-bp",
-    "bug": "refuse-once: an NPC that cannot be repaired refuses one save, the next writes with a safety copy",
-    "fix": "repairlostsim",
-    "save": "menu",
-    "note": "docs/handoff/lostsim-repair-1222.md",
-    "expect": "first save refused, second and third written, one copy only, the save loads, the NPC record is still there",
-    "steps": [
-      {
-        "cmd": "delete_scratch",
-        "args": {
-          "saves": [
-            "Repro-RepairOnce"
-          ]
-        }
-      },
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "progress": {
-            "cmd": "game_state",
-            "path": "sub_state",
-            "maxS": 150
-          }
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Bridgeport.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 60,
-        "note": "NPCs get bodies"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 600,
-          "accept_all": true,
-          "all_seconds": 600
-        },
-        "note": "click the refusal warning and EA's save error (the window is capped at 900 s, so arm it fresh)"
-      },
-      {
-        "cmd": "desim_save",
-        "args": {
-          "name": "Repro-RepairOnce"
-        },
-        "until": {
-          "cmd": "desim_save",
-          "all": [
-            {
-              "path": "done",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 300
-        },
-        "waitS": 20
-      },
-      {
-        "cmd": "desim_save",
-        "args": {},
-        "mustMatch": "\"saved\": ?[Tt]rue",
-        "note": "old save under this name: the copy has a source, and the name counts as known"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
-          "args": [
-            "arm-norepair"
-          ]
-        },
-        "mustMatch": "^repairtest: armed on=True",
-        "note": "switch read-back; the repair of one never-played NPC fails"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 600,
-          "accept_all": true,
-          "all_seconds": 600
-        },
-        "note": "click the refusal warning and EA's save error (the window is capped at 900 s, so arm it fresh)"
-      },
-      {
-        "cmd": "desim_save",
-        "args": {
-          "fade": 5,
-          "name": "Repro-RepairOnce"
-        },
-        "until": {
-          "cmd": "desim_save",
-          "all": [
-            {
-              "path": "done",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 300
-        },
-        "waitS": 20
-      },
-      {
-        "cmd": "desim_save",
-        "args": {},
-        "mustMatch": "\"saved\": ?[Ff]alse",
-        "note": "first save refused"
-      },
-      {
-        "cmd": "desim_save",
-        "args": {
-          "name": "Repro-RepairOnce"
-        },
-        "until": {
-          "cmd": "desim_save",
-          "all": [
-            {
-              "path": "done",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 300
-        },
-        "waitS": 20
-      },
-      {
-        "cmd": "desim_save",
-        "args": {},
-        "mustMatch": "\"saved\": ?[Tt]rue",
-        "note": "second save written"
-      },
-      {
-        "cmd": "desim_save",
-        "args": {
-          "name": "Repro-RepairOnce"
-        },
-        "until": {
-          "cmd": "desim_save",
-          "all": [
-            {
-              "path": "done",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 300
-        },
-        "waitS": 20
-      },
-      {
-        "cmd": "desim_save",
-        "args": {},
-        "mustMatch": "\"saved\": ?[Tt]rue",
-        "note": "third save written (no new copy)"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 300
-        }
-      },
-      {
-        "cmd": "load_save",
-        "args": {
-          "file": "Repro-RepairOnce.sims3"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": true
-            },
-            {
-              "path": "sub_state",
-              "equals": "LiveModeState"
-            }
-          ],
-          "everyS": 5,
-          "maxS": 900
-        }
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
-          "args": [
-            "status"
-          ]
-        },
-        "mustMatch": "picked=1 exists=1",
-        "note": "the Sim record still exists after save and reload (body not required)"
-      }
-    ]
-  },
-  {
-    "id": "repairlostsim-nocopy-bp",
-    "bug": "refuse-once: no safety copy, the save stays refused",
-    "fix": "repairlostsim",
-    "save": "menu",
-    "note": "docs/handoff/lostsim-repair-1222.md",
-    "expect": "both saves refused",
-    "steps": [
-      {
-        "cmd": "delete_scratch",
-        "args": {
-          "saves": [
-            "Repro-RepairNoCopy"
-          ]
-        }
-      },
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "progress": {
-            "cmd": "game_state",
-            "path": "sub_state",
-            "maxS": 150
-          }
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Bridgeport.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 60,
-        "note": "NPCs get bodies"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 600,
-          "accept_all": true,
-          "all_seconds": 600
-        },
-        "note": "click the refusal warning and EA's save error (the window is capped at 900 s, so arm it fresh)"
-      },
-      {
-        "cmd": "desim_save",
-        "args": {
-          "name": "Repro-RepairNoCopy"
-        },
-        "until": {
-          "cmd": "desim_save",
-          "all": [
-            {
-              "path": "done",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 300
-        },
-        "waitS": 20
-      },
-      {
-        "cmd": "desim_save",
-        "args": {},
-        "mustMatch": "\"saved\": ?[Tt]rue",
-        "note": "old save under this name: the copy has a source, and the name counts as known"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
-          "args": [
-            "arm-nocopy"
-          ]
-        },
-        "mustMatch": "^repairtest: armed on=True",
-        "note": "switch read-back; the repair of one never-played NPC fails"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 600,
-          "accept_all": true,
-          "all_seconds": 600
-        },
-        "note": "click the refusal warning and EA's save error (the window is capped at 900 s, so arm it fresh)"
-      },
-      {
-        "cmd": "desim_save",
-        "args": {
-          "fade": 5,
-          "name": "Repro-RepairNoCopy"
-        },
-        "until": {
-          "cmd": "desim_save",
-          "all": [
-            {
-              "path": "done",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 300
-        },
-        "waitS": 20
-      },
-      {
-        "cmd": "desim_save",
-        "args": {},
-        "mustMatch": "\"saved\": ?[Ff]alse",
-        "note": "first save refused"
-      },
-      {
-        "cmd": "desim_save",
-        "args": {
-          "name": "Repro-RepairNoCopy"
-        },
-        "until": {
-          "cmd": "desim_save",
-          "all": [
-            {
-              "path": "done",
-              "equals": true
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600,
-          "sameMaxS": 300
-        },
-        "waitS": 20
-      },
-      {
-        "cmd": "desim_save",
-        "args": {},
-        "mustMatch": "\"saved\": ?[Ff]alse",
-        "note": "still refused"
-      },
-      {
-        "cmd": "reflect_call",
-        "args": {
-          "path": "Ts3Fixes.Fixes.RepairLostSimTest",
-          "args": [
-            "status"
-          ]
-        },
-        "mustMatch": "picked=1 exists=1",
-        "note": "the fault hit, the NPC is still there"
-      }
-    ]
   }
 ]
