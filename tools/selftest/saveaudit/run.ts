@@ -1,6 +1,6 @@
 // Offline self-check of the save fixes from the 12-22 design audit: each case cuts the shipped method, throws or races at
 // the point the audit row names, and its mutants (the old code) must fail.   node tools/selftest/saveaudit/run.ts
-import { behaviour, failures, fix, method, src, swap, wiring } from './lib.ts';
+import { behaviour, check, failures, fix, method, src, swap, wiring } from './lib.ts';
 
 // ---- A3: a throw during the re-cloud detach never leaves a container emptied, and the lot is booked as out ----
 const rc = fix('CloudedRecloud.cs');
@@ -45,17 +45,21 @@ wiring('a3-drop', (s: string) => {
 // ---- G2-2: a failed save is written again only when native says backup and copy were never entered ----
 const two = method(fix('CloudedSaveBarrier.cs'), 'static uint SbRunTwice(');
 behaviour('g22-redo', (body) => `using System;
-static class CloudedCarryCore { public static bool Redo(bool travel, int carried, uint r, bool untouched) { return !travel && carried > 0 && r != 0 && untouched; } public static bool RedoWrite(int n) { return n <= 0; } }
+static class CloudedCarryCore { public static bool Redo(bool travel, int carried, uint r, int broke) { return !travel && carried > 0 && r != 0 && broke == 1; } public static bool RedoRefused(bool travel, int carried, uint r, int broke) { return !travel && carried > 0 && r != 0 && !Redo(travel, carried, r, broke); } public static string BrokeName(int b) { return ""; } public static bool RedoWrite(int n) { return n <= 0; } }
 static class SaveBarrierCore { public delegate uint Write(); }
 static class CloudedIc { public static int V = 3; public static uint A = 1; public static int Version() { return V; } public static uint PageInCost(int w) { if (A == 9) throw new Exception(); return w == 101 ? A : 0; } }
 static class T {
-  static bool sCarryRedo; static int writes;
+  static bool sCarryRedo; static int writes, sBroke, refused;
   static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int CslDeferCount() { return 0; }
-  static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write w, out int carried) { carried = 1; return w(); }
+  static void CarryRedoRefuse(uint r, int carried, int broke) { refused++; }
+  static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write w, out int carried, out int broke) { carried = 1; broke = sBroke; return w(); }
   ${body}
-  static int Run(int ver, uint answer) { writes = 0; CloudedIc.V = ver; CloudedIc.A = answer; SbRunTwice(false, "save", delegate { writes++; return 16; }); return writes; }
-  static int Main() { return Run(3, 1) == 2 && Run(3, 0) == 1 && Run(3, 9) == 1 && Run(2, 1) == 1 ? 0 : 1; }
-}`, two, [['retry-always', swap(two, 'bool untouched = false;', 'bool untouched = true;')], ['throw-retries', swap(two, 'catch (Exception) { }', 'catch (Exception) { untouched = true; }')]]);
+  static int Run(int ver, uint answer) { return Run(ver, answer, 1); }
+  static int Run(int ver, uint answer, int broke) { writes = 0; sBroke = broke; CloudedIc.V = ver; CloudedIc.A = answer; SbRunTwice(false, "save", delegate { writes++; return 16; }); return writes; }
+  // native says the break was EA's own (0) or does not know (-1): one write, the refusal is booked; our break (1) books none
+  static int Main() { return Run(3, 1) == 2 && refused == 0 && Run(3, 0) == 1 && Run(3, 9) == 1 && Run(2, 1) == 1 && refused == 0 && Run(3, 1, 0) == 1 && refused == 1 && Run(3, 1, -1) == 1 && refused == 2 ? 0 : 1; }
+}`, two, [['retry-always', swap(two, 'bool untouched = false;', 'bool untouched = true;')], ['throw-retries', swap(two, 'catch (Exception) { }', 'catch (Exception) { untouched = true; }')],
+  ['refusal-unbooked', swap(two, '{ CarryRedoRefuse(r, carried, broke); return r; }', '{ return r; }')], ['refusal-skipped', swap(two, 'if (CloudedCarryCore.RedoRefused(travel, carried, r, broke)) {', 'if (false) {')]]);
 wiring('g22-native', (s: string[]) => {
   const e: string[] = [];
   if (!s[0].includes('static int SaveNotReplaced() { return ts3native_counters.saveReady && g_st.spanEnd < 0; }')) e.push('no hooks or a step entered = not untouched');
@@ -135,7 +139,7 @@ behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); 
 behaviour('reset-drain', (body) => g1stubs(body, 'K(1); Simulator.Boom = new Sims3.SimIFace.ResetException(); try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) {} Simulator.Boom = new InvalidOperationException(); CbSaveFlush(false, true); return 0;'), flush,
   [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }', '')]]);
 const pass = 'catch (Sims3.SimIFace.ResetException) { throw; }';
-wiring('reset-settle', (s: string) => method(s, 'static uint SbRunOnce(').replace(/\/\/.*/g, '').replace(/\s+/g, ' ').includes('try { return SbPass(travel, paged); } ' + pass + ' catch (Exception x)') ? [] : ['the settle catch must rethrow ResetException'], sbs,
+wiring('reset-settle', (s: string) => method(s, 'static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried, out int broke)').replace(/\/\/.*/g, '').replace(/\s+/g, ' ').includes('try { return SbPass(travel, paged); } ' + pass + ' catch (Exception x)') ? [] : ['the settle catch must rethrow ResetException'], sbs,
   [['swallowed', swap(sbs, pass + '   // destroyed: rollback', '// destroyed: rollback')]]);
 const sg = fix('CloudedSaveGuard.cs');
 wiring('reset-retry', (s: string) => method(s, 'static int SgRetry(').includes('try { Simulator.Sleep(0); } ' + pass + ' catch (Exception)') ? [] : ['the retry sleep must rethrow ResetException'], sg,
@@ -175,7 +179,7 @@ static class T {
   }
 }`, sweep, [['no-grace', swap(sweep, 'if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;', '')], ['never', swap(sweep, 'SaveThaw(); sSbSwept++;', 'sSbSwept++;')],
   ['ea-flag-blocks', swap(sweep, '(!SaveGate.Held() && !sSbDead && SaveInProgress())', 'SaveInProgress()')], ['trip-ignored', swap(sweep, '|| sThBusy ', '')],
-  ['dead-blocks', swap(sweep, '!sSbDead && ', '')], ['dead-sticks', swap(sweep, 'sSbDead = false; SaveThaw();', 'SaveThaw();')]]);
+  ['dead-blocks', swap(sweep, '!sSbDead && ', '')], ['dead-sticks', swap(sweep, 'sSbDead = false; SaveGate.Reset(); SaveThaw();', 'SaveGate.Reset(); SaveThaw();')]]);
 wiring('f2-step', (s: string) => method(s, 'static void CbStep(double tickMs)').includes('SbSweep(System.Environment.TickCount);') ? [] : ['CbStep must sweep the freeze'], fix('CloudedBorn.cs'),
   [['no-sweep', swap(fix('CloudedBorn.cs'), 'SbSweep(System.Environment.TickCount);', '')]]);
 
@@ -300,7 +304,7 @@ static class T {
   ['detach-forgets', swap(bu, 'return;\n            }\n            p.In = p.Stuck = false;', '}\n            p.In = p.Stuck = false;')], ['no-undo', swap(bu, '                        BuUnattach(p);\n', '')], ['no-retry', swap(bu, 'i < 2', 'i < 1')],
   ['log-every-frame', swap(bu, 'if (!p.Logged) {', '{')], ['reattach-forgets', swap(bu, 'if (p.Stuck) continue; }', '}')], ['freed-not-moved', swap(bu, 'if (freed) BuReattach();', '')], ['never-refused', swap(bu, 'return refuse;', 'return false;')],
   ['twice', swap(bu, '|| p.In) continue;', ') continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')]]);
-wiring('bu-write', (s: string) => method(s, 'static uint SbRunOnce(').split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
+wiring('bu-write', (s: string) => method(s, 'static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried, out int broke)').split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
   [['not-asked', swap(sbs, ' | BuSaveRefuse(travel, kind)', '')]]);
 
 // ---- a travel save whose copy failed or could not be armed does not count as copied: the old save is still there ----
@@ -333,5 +337,65 @@ behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = t
 // ---- the copy before the write covers the urns ----
 wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['sh.Count + ns.Count + us.Count == 0', 'armed == 1, us.Count)', 'sBuKept[id] = true;'].filter((x) => !m.includes(x)); }, sg,
   [['urns-not-copied', swap(sg, ' + us.Count == 0', ' == 0')], ['not-kept', swap(sg, 'sBuKept[id] = true;', ';')]]);
+
+// ---- savewrite.cpp (native, no Win32 run here): the save's mark, the keep copy, the strict and copy-only refusals ----
+// Ordered source rules per function (comments dropped, spaces folded). Their mutants are the file's own `// mutant:` lines, applied
+// as tools/harness/run-mutants.ts does (marker lines masked, first match): every marker must still match the code and break a rule.
+{
+  const sw = src('native/ts3native/savewrite.cpp');
+  const norm = (t: string) => t.replace(/\/\/.*$/gm, '').replace(/\s+/g, ' ');
+  const inOrder = (name: string, body: string, parts: string[]) => {
+    const b = norm(body), e: string[] = [];
+    let at = 0;
+    for (const p of parts) { const i = b.indexOf(norm(p), at); if (i < 0) { e.push(`${name}: missing or out of order: ${p}`); break; } at = i + norm(p).length; }
+    return e;
+  };
+  const rules = (s: string): string[] => [
+    // the mark: only a real travel save (bit 1) or no path leaves none; the traveling word (bit 2) never decides it
+    ...inOrder('SwMarkFile', method(s, 'static const wchar_t* SwMarkFile('), ['return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;']),
+    ...inOrder('SwNoteNhd', method(s, 'static void SwNoteNhd('), ['const wchar_t* nhd = (const wchar_t*)(info + kInfoNhdPath);',
+      'if (Readable(nhd, 520 * sizeof(wchar_t)) && wcsnlen(nhd, 520) < MAX_PATH && EndsWithI(nhd, L".nhd")) WCpy(g_swNhd, nhd);']),
+    // each save starts with no path and no written file, marks only the path its own info step noted, and leaves no arm, name or path
+    ...inOrder('SaveGameHook', method(s, 'static DWORD __fastcall SaveGameHook('), ['g_swTravel = ((travelSave & 0xFF) ? 1 : 0) | ((traveling & 0xFF) ? 2 : 0);',
+      'g_swNhd[0] = 0;', 'g_swDone[0] = 0;', 'const DWORD r = g_saveGameOrig(lsm, NULL, desc, travelSave, traveling);',
+      'const wchar_t* const done = SwMarkFile(g_swTravel, g_swNhd);', 'ClSavePost(r, done);', 'if (r == 0 && done) WCpy(g_swDone, done);',
+      'g_swKeepArm = 0, g_swKeepStrict = 0;', 'g_swKeepName[0] = 0;', 'g_swNhd[0] = 0;']),
+    // the info step: path of a step that worked; the armed copy once, only after a step that worked; strict refuses a failed copy (counted);
+    // copy only refuses after the copy; the manifest before the write, with the trip flag
+    ...inOrder('SaveInfoHook', method(s, 'static DWORD __fastcall SaveInfoHook('), ['const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);',
+      'if (r == 0) SwNoteNhd(info);', 'if (g_swKeepArm) {', 'g_swKeepArm = 0;', 'g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t, (travelSave & 0xFF) != 0) : 0;',
+      'if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);', 'if (g_swKeepStrict && g_swKeepRes == -1) {', 'g_swKeepRefused++;',
+      'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;', 'if (r == 0 && g_swKeepStrict == 2) {', 'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;',
+      'if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;']),
+    // op 12 / 13: no arm without the save hooks; strict as asked; copy only answers 2; a result read ends an unused copy-only request
+    ...inOrder('SwKeep', method(s, 'static int SwKeep('), ['if (!arm) {', 'if (g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;', 'return g_swKeepRes;',
+      'if (!ts3native_counters.saveReady) return 0;', 'g_swKeepArm = 1, g_swKeepRes = 0;', 'g_swKeepStrict = strict;', 'return strict == 2 ? 2 : 1;']),
+    ...inOrder('SwKeepThere', method(s, 'static int SwKeepThere('), ['return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;']),
+    // the .part rename is retried while a file is held, 20 times at most
+    ...inOrder('SwRename', method(s, 'static bool SwRename('), ['if (MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH)) return true;',
+      'if (i == 20 || (e != ERROR_SHARING_VIOLATION && e != ERROR_ACCESS_DENIED && e != ERROR_LOCK_VIOLATION)) return false;', 'Sleep(100);']),
+    ...inOrder('SwTripSource', method(s, 'static bool SwTripSource('), [String.raw`if (wcslen(n) <= 6 || !EndsWithI(n, L".sims3") || wcspbrk(n, L"\\/:*?\"<>|")) return false;`]),
+    // the copy: a trip's save by its name, else the folder of the world file; unreadable = failed, missing = no old save; never over a copy
+    // of the same second; copied as .part and renamed when whole; a failed copy leaves no .part
+    ...inOrder('SwKeepCopy', method(s, 'static int SwKeepCopy('), ['if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;',
+      'if (travel) {', 'if (!SwTripSource(nhd, src)) return -1;', '} else {', 'WCpy(src, nhd);', 'CutLast(src);', 'if (!EndsWithI(src, L".sims3")) return -1;',
+      'const DWORD a = GetFileAttributesW(src);', 'if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;',
+      'if (a == INVALID_FILE_ATTRIBUTES) return 2;', 'WCpy(g_swKeepDst, dst);', 'if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;',
+      'if (!PathFmt(part, L"%s.part", dst)) return -1;', 'if (dir) RemoveTree(part); else DeleteFileW(part);',
+      'const bool ok = (dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part)) && SwRename(part, dst);',
+      'if (!ok && dir) RemoveTree(part);', 'else if (!ok) DeleteFileW(part);', 'return ok ? 1 : -1;']),
+  ];
+  const MARK = /^\s*\/\/ mutant: /, marks: string[] = [];
+  const masked = sw.split('\n').map(l => MARK.test(l) ? `\u0000M${marks.push(l) - 1}\u0000` : l).join('\n');
+  const own: [string, string][] = [];
+  for (const l of marks) {
+    const [name, from, to] = JSON.parse(l.replace(MARK, '')) as string[];
+    const at = masked.indexOf(from);
+    check(at >= 0, `savewrite marker matches the code: ${name}`);
+    if (at >= 0) own.push([name, (masked.slice(0, at) + to + masked.slice(at + from.length)).replace(/\u0000M(\d+)\u0000/g, (_, i) => marks[+i])]);
+  }
+  check(own.length >= 36, `savewrite: ${own.length} markers read (36 expected at least)`);
+  wiring('savewrite', rules, sw, own);
+}
 
 process.exit(failures() === 0 ? 0 : 1);

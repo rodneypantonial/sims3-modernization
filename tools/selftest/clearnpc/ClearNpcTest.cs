@@ -248,6 +248,8 @@ static class ClearNpcTest
         Is("carry throws", c.CopyThere("A", (op, lo, hi) => { throw new NullReferenceException(); }), false);
         c.Written(); Is("written since", c.CopyThere("A", copyOk), false);
         c = new C(); c.Copied("A", true, 2, 11); Is("no old save", c.CopyThere("A", copyOk), false);
+        // proven "no old save" (missing twice): the copy-only save is kept for the clear, but it is not a copy
+        c = new C(); c.Sure("A", false); c.Sure("A", false); c.Copied("A", true, 2, 11); Is("no old save, proven: kept", c.CopyIs("A"), true); Is("no old save, proven: not a copy", c.CopyThere("A", copyOk), false);
         string both = C.RepairText("Ann", true, true, true), other = C.RepairText("Ann", true, false, true), none = C.RepairText("Ann", false, true, true);
         Is("copied, only these: save again", both.Contains("Save again"), true);
         Is("copied, others lost: no promise", other.Contains("Save again:"), false);

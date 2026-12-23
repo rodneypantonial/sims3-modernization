@@ -233,7 +233,7 @@ const PINS: [string, string, string][] = [
   ['venues: lever', 'CloudedVenues.cs', 'static bool VnOn() { return Instantiator.kCloudedVenues && ShortcutOn("cloudedborn"); }'],
   ['create: saw from the core, CbCount only past the bool', 'CloudedCreate.cs', 'int act = CloudedCreateCore.Saw(on, valid, on && valid ? CbCount() : 0, sCdOwn > 0, sCdPending.Count, kCdPendingMax);'],
   ['create: ignore', 'CloudedCreate.cs', 'if (act == CloudedCreateCore.kIgnore) return;'],
-  ['create: own op remembered', 'CloudedCreate.cs', 'if (act == CloudedCreateCore.kOwn) { if (sCdSeen.Count < kCdPendingMax) sCdSeen[g] = true; return; }'],
+  ['create: own op remembered', 'CloudedCreate.cs', 'if (act == CloudedCreateCore.kOwn) { if (sCdSeen.Count < kCdPendingMax) sCdSeen[g] = true; else TkpSeenFull(); return; }'],
   ['create: drop counted', 'CloudedCreate.cs', 'if (act == CloudedCreateCore.kDrop) { sCdDropped++; CloudedCreateCore.DropNote(sCdDropLots, 0); return; }'],
   ['create: aged-out drop counted per lot', 'CloudedCreate.cs', 'CloudedCreateCore.DropNote(sCdDropLots, CdDropLot(o));'],
   ['create: drops logged per lot at the summary', 'CloudedCreate.cs', 'CbDiag(CloudedCreateCore.DropLine(kv.Key, kv.Value));'],

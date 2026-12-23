@@ -1,0 +1,1 @@
+{"file":"mods/ts3fixes/src/ClearNpc.cs","killed":2,"survived":0,"equivalent":[],"ran":true,"mutants":[{"name":"edit town is cleared","result":"killed"},{"name":"a relationship without the other Sim is cleared","result":"killed"}],"mutantHashes":["f0bb21f42a6fd2f832bb5ced513bea18f2441ad0","4e383d8eac4e6921beb5d6d9b758226c284c6a8a"],"mutantCount":2,"at":"2026-12-22T22:44:28.257Z"}
