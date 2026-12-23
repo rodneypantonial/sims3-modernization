@@ -26,6 +26,21 @@ namespace Ts3Fixes
         public static int AllowedLocal() { OwnC c = new OwnC(); int r = GameOrig(); return r + c.X; }
         public static int NotAHook() { OwnC c = new OwnC(); return c.X; }
     }
+    // The three slot shapes of CloudedRhGateSlots.cs (stub named O): Old* hold the list as before 2026-12-22, New* the SaveHold number.
+    public static class PlantedSlots
+    {
+        static readonly List<OwnC> kSkip = new List<OwnC>();
+        static List<OwnC> GateL(object o) { return null; }
+        static void UnlendL(List<OwnC> l) { }
+        static long Gate(object o) { return 0; }
+        static void Unlend(long l) { }
+        public class OldRhSProm { public bool H() { List<OwnC> l = GateL(this); try { return O(); } finally { UnlendL(l); } } public bool O() { return false; } }
+        public class NewRhSProm { public bool H() { long l = Gate(this); try { return O(); } finally { Unlend(l); } } public bool O() { return false; } }
+        public class OldRhSLjn { public void H(OkEnum r) { List<OwnC> l = GateL(this); if (l == kSkip) return; try { O(r); } finally { UnlendL(l); } } public void O(OkEnum r) { } }
+        public class NewRhSLjn { public void H(OkEnum r) { long l = Gate(this); if (l == -1) return; try { O(r); } finally { Unlend(l); } } public void O(OkEnum r) { } }
+        public class OldRhSLj { public void H(bool showTNS, OkEnum r) { List<OwnC> l = GateL(this); if (l == kSkip) return; try { O(showTNS, r); } finally { UnlendL(l); } } public void O(bool showTNS, OkEnum r) { } }
+        public class NewRhSLj { public void H(bool showTNS, OkEnum r) { long l = Gate(this); if (l == -1) return; try { O(showTNS, r); } finally { Unlend(l); } } public void O(bool showTNS, OkEnum r) { } }
+    }
 }
 // Sleep triage fixtures (tools/waiting-hook-sleep.ts): Sims3.Fake.Game stands for game methods; the run.ts builds a synthetic callgraph for them.
 namespace Sims3.Fake
@@ -46,6 +61,8 @@ namespace Ts3Fixes
         public static int SleepViaOverride() { OwnC c = new OwnC(); int r = Sims3.Fake.Game.ViaOverrideOrig(); return r + c.X; }
         public static int NoSleep() { OwnC c = new OwnC(); int r = Sims3.Fake.Game.LeafOrig(); return r + c.X; }
         public static int Unresolved() { OwnC c = new OwnC(); int r = Sims3.Fake.Game.DelegatingOrig(); return r + c.X; }
+        public static int O() { return 0; }
+        public static int OwnSlotStub() { OwnC c = new OwnC(); int r = O(); return r + c.X; }
         public static int OwnStubNoSite() { OwnC c = new OwnC(); int r = Planted.GameOrig(); return r + c.X; }
     }
 }

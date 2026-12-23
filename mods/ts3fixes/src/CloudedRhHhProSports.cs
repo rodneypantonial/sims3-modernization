@@ -74,21 +74,21 @@ namespace Ts3Fixes
             public void CarpoolHook(bool bReschedule)
             {
                 ProSports c = (ProSports)(object)this;
-                List<RhHhLent> l = RhHhPsOn() && RhHhParkedOcc(c) ? RhHhPsLend(c, "game-day carpool") : null;
+                long l = RhHhPsOn() && RhHhParkedOcc(c) ? RhHhPsLend(c, "game-day carpool") : 0;
                 try { CarpoolOrig(bReschedule); } finally { RhHhUnlend(l); }
             }
             public void CarpoolOrig(bool bReschedule) { }
             public void StartHook()
             {
                 ProSports c = (ProSports)(object)this;
-                List<RhHhLent> l = RhHhPsOn() && RhHhParkedOcc(c) ? RhHhPsLend(c, "start game") : null;
+                long l = RhHhPsOn() && RhHhParkedOcc(c) ? RhHhPsLend(c, "start game") : 0;
                 try { StartOrig(); } finally { RhHhUnlend(l); }
             }
             public void StartOrig() { }
             public void EndHook()
             {
                 ProSports c = (ProSports)(object)this;
-                List<RhHhLent> l = null;
+                long l = 0;
                 if (RhHhPsOn() && RhHhParkedOcc(c))
                 {
                     if (sPsLate++ < 20) CbDiag("cloudedborn: rhhh prosports late sim=" + (c.OwnerDescription == null ? "?" : c.OwnerDescription.FullName));
@@ -99,7 +99,7 @@ namespace Ts3Fixes
             public void EndOrig() { }
         }
 
-        static List<RhHhLent> RhHhPsLend(ProSports c, string why)
+        static long RhHhPsLend(ProSports c, string why)
         {
             PatchCounters()[6030]++;
             return RhHhLend(c.OwnerDescription, "prosports " + why);

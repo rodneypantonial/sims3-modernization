@@ -52,11 +52,6 @@ allow Ts3Fixes.Fixes+MtHooks::IconHook(Sims3.Gameplay.MapTags.MapTagsModel,Sims3
 allow Ts3Fixes.Fixes+MtHooks::IconsHook(Sims3.Gameplay.MapTags.MapTagsModel,Sims3.UI.IMapTag) Ts3Fixes.Fixes+MtRec # no-sleep da39a3ee5e: no call in the live range
 allow Ts3Fixes.Fixes+RhHhFixUpHook::FixUpHook() System.Collections.Generic.Dictionary`2+KeyCollection+Enumerator<Sims3.Gameplay.CAS.SimDescription,bool> # no-sleep 0629d7a5a2: 7 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+RhHhFixUpHook::FixUpHook() System.Collections.Generic.List`1+Enumerator<Sims3.Gameplay.Careers.Career> # no-sleep 0629d7a5a2: no call in the live range
-allow Ts3Fixes.Fixes+RhHhOfficeHook::OfficeHook() System.Collections.Generic.List`1<Ts3Fixes.Fixes+RhHhLent> # no-sleep 32499abb85: 1 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+RhHhSimHook::LocHook() System.Collections.Generic.List`1<Ts3Fixes.Fixes+RhHhLent> # no-sleep 7e16f9fc3f: 1 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+RhHhOppMgrHook::TargetHook(Sims3.Gameplay.Opportunities.Opportunity,Sims3.Gameplay.Opportunities.Opportunity+OpportunitySharedData+EventInfo) System.Collections.Generic.List`1<Ts3Fixes.Fixes+RhHhLent> # no-sleep 185ed34acb: 1 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+RhHhOppMgrHook::DoneHook(Sims3.Gameplay.Opportunities.Opportunity) System.Collections.Generic.List`1<Ts3Fixes.Fixes+RhHhLent> # no-sleep 44ecac2f12: 1 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+RhHhCostHook::CostHook(Sims3.Gameplay.Actors.Sim,int) System.Collections.Generic.List`1<Ts3Fixes.Fixes+RhHhLent> # no-sleep 01230989dc: 1 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+RhLiveLocHook::LocHook() Ts3Fixes.Fixes+RhLiveLocHook+<>c__DisplayClass3a0 # no-sleep 8483fe4385: 1 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+RhqHelperHook::OfTypeHook(Sims3.Gameplay.Abstracts.RabbitHoleType) Ts3Fixes.Fixes+RhqPend # no-sleep c2b32a5d9a: 2 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+RhqHelperHook::OfTypeHook(Sims3.Gameplay.Abstracts.RabbitHoleType) System.Collections.Generic.List`1<Ts3Fixes.Fixes+RhqRec> # no-sleep c2b32a5d9a: 5 call(s) closed and sleep-free

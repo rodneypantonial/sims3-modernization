@@ -61,14 +61,14 @@ function body(a: Asm, m: Method): { b: Buffer; p0: number; start: number; len: n
   if ((b[p0] & 3) === 2) return { b, p0, start: p0 + 1, len: b[p0] >> 2 };
   return { b, p0, start: p0 + (b.readUInt16LE(p0) >> 12) * 4, len: b.readUInt32LE(p0 + 4) };
 }
-const isOrigName = (n: string) => /Orig$/.test(n);
+const isOrigName = (n: string) => /Orig$|^O$/.test(n); // O: the stub of every slot class (CloudedRhGateSlots.cs)
 const isCallOp = (op: number) => op === 0x28 || op === 0x6f;
-/** Methods whose IL calls a method named *Orig. */
+/** Methods whose IL calls a stub (named *Orig, or exactly O). */
 export function callersOfOrig(a: Asm): Method[] {
   const out: Method[] = [];
   for (const m of a.methods) {
     const d = body(a, m); if (!d) continue;
-    if (decodeAll(d.b, d.start, d.len).ins.some((x) => isCallOp(x.op) && /::[A-Za-z0-9_]*Orig\(/.test(tokenText(a, x.tok)))) out.push(m);
+    if (decodeAll(d.b, d.start, d.len).ins.some((x) => isCallOp(x.op) && /::(?:[A-Za-z0-9_]*Orig|O)\(/.test(tokenText(a, x.tok)))) out.push(m);
   }
   return out;
 }
