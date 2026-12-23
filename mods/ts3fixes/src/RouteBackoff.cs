@@ -743,11 +743,36 @@ namespace Ts3Fixes
             const ulong kJobBusyReadyOwn = 3;  // docs/664: JOBBUSY op 3, AsyncWait's READY gate on the plan's own route
             bool ReadyOwnBusy(int[] c)
             {
+                if (sRoOp0) return sYieldProbe.GetOption2(kJobBusy);  // readyownguard: as readyowndone off
                 c[6036]++;
                 bool busy = GetOption2(kJobBusy | (Sims3.SimIFace.Route.RouteOption2)kJobBusyReadyOwn);
+                // readyownguard (docs/2237, default on): a ts3native without op 3 hands the ask to EA's GetOption, whose answer
+                // kept every wait off READY up to the poll cap. Op 3 "busy" needs a running job, so op 0 says busy too; when it
+                // does not, this poll goes to READY, and after kMissMax such answers (never once op 3 has said idle: this native has it)
+                // the session uses op 0 (jobyieldready alone).
+                // Counters [12360] op 3 answers contradicted by op 0, [12361] sessions switched to op 0.
+                if (ShortcutOn("readyownguard"))
+                {
+                    bool op0 = busy && sYieldProbe.GetOption2(kJobBusy);
+                    int m = ReadyOwnGuardCore.Misses(sRoMiss, busy, op0);
+                    if (ReadyOwnGuardCore.Contradicts(busy, op0))
+                    {
+                        c[12360]++;
+                        busy = false;
+                        if (ReadyOwnGuardCore.GiveUp(m))
+                        {
+                            sRoOp0 = true;
+                            c[12361]++;
+                            DiagLine("readyownguard: JOBBUSY op 3 answered busy while op 0 said idle " + m + " times: this ts3native has no op 3; READY gate back to op 0 for the session");
+                        }
+                    }
+                    sRoMiss = m;
+                }
                 c[busy ? 6038 : 6037]++;
                 return busy;
             }
+            static int sRoMiss;   // readyownguard: op 3 answers contradicted by op 0, ReadyOwnGuardCore.kKnown once op 3 said idle
+            static bool sRoOp0;   // readyownguard: op 3 given up for the session (ReadyOwnBusy asks op 0)
             // docs/163 §10 PROBE mark (ts3native ScProbeMark): bits 63 + 58 + 57, no name; the game and older ts3native answer false
             static readonly Sims3.SimIFace.Route.RouteOption2 kProbe = unchecked((Sims3.SimIFace.Route.RouteOption2)0x8600000000000000UL);
             void AsyncPoint(int i, float f)
