@@ -6,6 +6,10 @@
  "edition": "steam",
  "rewind": "off",
  "regexCases": {
+    "^ts3fixes: desimsave: save goes on without a Sim for .* copy=3 r=0$": {
+      "match": ["ts3fixes: desimsave: save goes on without a Sim for Ann Lee copy=3 r=0"],
+      "noMatch": ["ts3fixes: desimsave: save goes on without a Sim for Ann Lee copy=1 r=0"]
+    },
   "^ts3fixes: desimsave: save REFUSED, no Sim for ": {
    "match": [
     "ts3fixes: desimsave: save REFUSED, no Sim for Ann Lee"
@@ -78,6 +82,7 @@
     "^ts3fixes: desimsave: save REFUSED, no Sim for ": 1,
     "^ts3fixes: clearnpc: copy ok r=[1-9]": 1,
     "^ts3fixes: desimsave: save goes on without a Sim for .* copy=1 r=0$": 1,
+    "^ts3fixes: desimsave: save goes on without a Sim for .* copy=3 r=0$": 1,
     "^ts3fixes: repairtest: repair failed on purpose sim=": 1,
     "^ts3fixes: repairtest: skipped=[1-9][0-9]* picked=1 exists=1 ": 1
    }

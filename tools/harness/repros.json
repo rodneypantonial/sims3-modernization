@@ -396376,7 +396376,7 @@
     "fix": "repairlostsim",
     "save": "menu",
     "note": "docs/handoff/lostsim-repair-1222.md",
-    "expect": "first save refused, second written behind a copy, the save loads, the NPC record is still there",
+    "expect": "first save refused, second and third written, one copy only, the save loads, the NPC record is still there",
     "steps": [
       {
         "cmd": "delete_scratch",
@@ -396574,6 +396574,31 @@
         "args": {},
         "mustMatch": "\"saved\": ?[Tt]rue",
         "note": "second save written"
+      },
+      {
+        "cmd": "desim_save",
+        "args": {
+          "name": "Repro-RepairOnce"
+        },
+        "until": {
+          "cmd": "desim_save",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 300
+        },
+        "waitS": 20
+      },
+      {
+        "cmd": "desim_save",
+        "args": {},
+        "mustMatch": "\"saved\": ?[Tt]rue",
+        "note": "third save written (no new copy)"
       },
       {
         "cmd": "main_menu",

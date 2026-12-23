@@ -44,3 +44,11 @@ Open:
 - Repros `repairlostsim-once-bp` / `-nocopy-bp` (each saves once before arming, else the first save has no known file and is plainly refused). Queue dry-run exit 0; 2 WARN (format-string match on the clearnpc copy lines); test-audit printed nothing. Not armed.
 - Owed: `node tools/selftest-all.ts` (second fold was registering/repinning), gate-check, game run.
 - No background runs of this lane are alive.
+
+## Any Sim, one copy (2026-12-23, Rodney's two later decisions; replaces "NPC only" above)
+Done: code (`CnMayGoOn` removed: every lost Sim goes on after one refusal; `mWarned` value = covered; `GoRun` res 3 = already covered, no new copy; covered Sims skip the copy wait in `DsRepair` / `hhbodiless`; a thrown household pass never goes on), warning text ("even if ... still cannot be put back"), `tools/selftest/clearnpc/run.ts` (ok, shapes 58/58, mutants 30/30), repro `repairlostsim-once-bp` third save, queue logRequire `copy=3`, docs/1024, CHANGELOG, PLAN.md, docs/index.md. AGENTS.md line unchanged (still fits).
+`householdexempt/run.ts`: 141/141 mutants, but one FAIL wiring shape `CloudedSecondMark.cs` (file not touched by this pass; not checked whether it already fails at dd4e2eaad2).
+Owed: build the package (`tools/setup/build-fixes.ts`, `TS3_BUILD_DIR`, `--tag`; same recipe as `repairlostonce-1223`), register it in builds.json (lineage repairlost), repin `repairlostsim-once-smoke-1223` (both jobs `fixesPackage`), queue dry-run, do not arm. The queue still pins the OLD package: do not run it before the repin. Then selftest-all, gate, game run.
+No household arm: `RepairLostSimTest` only ever picks a never-played NPC (`DsTestFails`).
+Warned/covered state is per session: after quit and load a still-lost Sim is refused and copied again.
+No background runs alive.
