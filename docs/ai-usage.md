@@ -3000,3 +3000,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-22 | 10:51 | 5h -, 7d 80% | G | hs-hh-sweep-rc1219d2 | |
 | 2026-12-23 | 08:10 | 5h -, 7d 91% | G | j-on | |
 | 2026-12-23 | 08:10 | 5h -, 7d 91% | G | j-off | |
+| 2026-12-23 | 12:42 | 5h -, 7d 0% | G | arm-norepair | |
+| 2026-12-23 | 12:49 | 5h -, 7d 0% | G | arm-nocopy | |

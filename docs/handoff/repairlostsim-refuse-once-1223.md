@@ -73,3 +73,16 @@ Next: log `DsBuilt` for the picked test Sim; add an `info.ID` / exists line to `
 - Self-tests ok: clearnpc (shapes 62/62, mutants 35/35), unloaddesim, farsimsearch, farsimt4, deadrefs, directsave, farcareer, desimrefs, tpgate. Three of them had stale shapes from the earlier any-Sim commit; updated. householdexempt keeps the known `CloudedSecondMark.cs` FAIL (goes at the fold).
 - Next: build `ts3fixes.package` (`tools/setup/build-fixes.ts`, `TS3_BUILD_DIR`, `--tag`, recipe as `repairlostonce2-1223`), register in builds.json (lineage repairlost), repin both jobs of `repairlostsim-once-smoke-1223.json`, dry run (exit 0), check skip-fixed says `run` for both, `pr-preflight`. Then start: `TS3_PROPAGATE=0 node tools/harness/queue.ts tools/harness/queues/repairlostsim-once-smoke-1223.json` (after the running chain; about 35 min by job estimates). Owed: full selftest-all, gate-check, game run, push.
 - No background runs of this lane are alive.
+
+## Built, repinned, audited (2026-12-23)
+- Build `ts3fixes.package.repairlostonce3-1223-steam167` sha256 7c98c9944a21, from bcbf26cd27, lineage repairlost; refs-resolve-check 0 unresolved. asi, ini, agent unchanged (secfold1223e). Both jobs repinned (no version regex in this queue). Dry run exit 0 (2 WARN, format-string match on the clearnpc copy lines), skip-fixed `run` for both, pr-preflight no problems. Not armed.
+- Start (main checkout; chain waits for any running queue): `TS3_PROPAGATE=0 node tools/harness/chain.ts start repairlostsim-once-1223 .claude/worktrees/repairlostsim-refuse-once-1223:tools/harness/queues/repairlostsim-once-smoke-1223.json`
+- Owed: full selftest-all, gate-check, game run, push.
+
+### Audit: other Instantiate sites with the dropped-claim fault (read in source, not run, not fixed)
+Only the position hook (`UnloadDesim.cs:700`) calls `DsBuilt` (Lot / OffScreen overloads reaching it: inferred). Affected = can build a claimed Sim without `DsKeep` after it.
+- Affected, shipped paths (switch defaults not checked): `DesimSave.cs:172` (switched-to frame tick; the save household pass may catch it, not checked); `UnloadDesim.cs:484` as called from `:562`, `:576` and `CloudedPlayPick.cs:80` (load call `:511` normally has no claim); `NpcPop.cs:138` (sendhomenull).
+- Affected, narrow: `FarSimT4.cs:102/105` (`Lost` claims only when `CreatedSim` is null; a destroyed, not yet disposed Sim counts as made and the far record goes).
+- Affected, test ops only: `UnloadDesim.cs:410`, `FarTake.cs:294`, `CloudedRhGate.cs:794`, `FarInst.cs:148`, `AgeUpDupInst.cs:97/105`, `FarCareer.cs:462`, `VhomeFadeWalk.cs:526`, `PostureCastGuardForce.cs:137`, `ReachMemo.cs:267`, `NpcSpawnProbeForce.cs:72`.
+- Not affected (Sim never claimed): `BakeSale.cs:104`, `FollowVeh.cs:112`, `DeadRefs.cs:1534`, `EaVacation.cs:353/552` (household Sims; inferred).
+- Covered by `DsKeep` / `DsBuild`: `DesimSave.cs:208/265/357/461/466`, `DesimReturn.cs:166`, `EventCrowd.cs:335`, `FarSimRebuild.cs:238`, `FarSimSearch.cs:166`.
