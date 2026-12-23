@@ -5,11 +5,11 @@ GameplayData.package). Built, not run in game.
 
 Marks: **[verified]** = code read end to end; **[inferred]** = follows from the code, not checked in game.
 
-Switches (all default on): `traitinheritweight`, `traitrandomweight`, `lovestoswimscuba`, `traitrollconflicts`,
+Switches (default on; `traitinheritweight`, its `hh` and `traitrandomweight` are off since v0.3.6): `traitinheritweight`, `traitrandomweight`, `lovestoswimscuba`, `traitrollconflicts`,
 `couchpotatojog`, `hydrophobicpetpuddle`; each but `traitrandomweight` has an `...hh` switch. The base switch never acts
 when a household, selected or unknown-scope Sim is involved; the `hh` switch widens it to them (each is an EA bug and the
 fix keeps EA's own path). Code: `mods/ts3fixes/src/TraitScan.cs`, rules in `TraitScanCore.cs`, self-check
-`tools/selftest/traitscan` (41 rows), repro `traitscan-check`, status op `TraitScanCheck`. No counters, nothing saved, no
+`tools/selftest/traitscan` (41 rows), repro `traitscan-check`, status op `TraitScanCheck`. Counters 22480-22519 (below), nothing saved, no
 Sim's existing traits change.
 
 Scope of a trait roll: a newborn has no household while its traits are rolled, so its parents give the scope (any parent
@@ -130,3 +130,13 @@ taken back, `traitrollconflicts` = pair conflicts answered, `couchpotatojog` / `
   different call shape makes the hook do nothing (EA's draw, the bug stays); a yield would let another task see the
   armed lists.
 
+
+## Counters and forced repros
+
+Counters (block 22480-22519): 22480 errors for all six; per fix `fixed` / `would` (the case seen with the switch off, EA's
+result kept): traitinheritweight 22481 / 22482, traitrandomweight 22483 / 22484 (22485 failed weight writes),
+lovestoswimscuba 22486 / 22487, traitrollconflicts 22488 / 22489, couchpotatojog 22490 / 22491, hydrophobicpetpuddle
+22492 / 22493. `TraitScanCheck "result <switch>"` writes `<switch> result (switch on|off): would .., fixed .., errors ..`
+to ts3native.log. Forced repros `<switch>-force` (agent steps `<switch>_force`, ForceTraitScanHandlers.cs), one job each in
+`tools/harness/queues/force-pr1102-1221.json`: off must say BROKEN with `would` up, on FIXED with `fixed` up and errors 0.
+Built from code, not yet run in game.

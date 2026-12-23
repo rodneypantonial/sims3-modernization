@@ -343,3 +343,9 @@ social_jig,ForcedReproHandlers,Live,"none: puts a social jig in the world the wa
 school_census,SchoolCensusHandlers,Live,none (read),harness,,handler,live
 save_census,SaveCensusHandlers,Live,none (read; docs/1016),harness,,handler,live
 presave_dump,PreSaveDump,Any,none (read: per Sim interaction posture and saved task context; srm3 save-fail),harness,,handler,none
+traitinheritweight_force,ForceTraitScanHandlers,Live,none: test step of the docs/2027 repro; it sets up the case and makes EA's own call,stress,,handler,none
+traitrandomweight_force,ForceTraitScanHandlers,Live,none: test step of the docs/2027 repro; it sets up the case and makes EA's own call,stress,,handler,none
+lovestoswimscuba_force,ForceTraitScanHandlers,Live,none: test step of the docs/2027 repro; it sets up the case and makes EA's own call,stress,,handler,none
+traitrollconflicts_force,ForceTraitScanHandlers,Live,none: test step of the docs/2027 repro; it sets up the case and makes EA's own call,stress,,handler,none
+couchpotatojog_force,ForceTraitScanHandlers,Live,none: test step of the docs/2027 repro; it sets up the case and makes EA's own call,stress,,handler,none
+hydrophobicpetpuddle_force,ForceTraitScanHandlers,Live,none: test step of the docs/2027 repro; it sets up the case and makes EA's own call,stress,,handler,none
