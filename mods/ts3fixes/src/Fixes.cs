@@ -989,6 +989,14 @@ namespace Ts3Fixes
         // [6860-6864] objfailmemohh (ObjFailMemo.cs, docs/939 §3): household fails counted / not counted (transient result or a blocker) / motive objects skipped / household autonomous candidates refused / household pairs blocked
         // [4080-4082] iafailmemo (RouteBackoff.cs IaAnswer, contributor range): townie failures remembered (Sim + interaction + start lot + goal lot + options) / repeat plans answered from the memo / ms of the remembered plans the answers stood for.
         // [3982-3984] boatroutenull (BoatRouteNull.cs): Boat.RouteBoatToLandOnWayToPosition false for a boat with no RoutingComponent / seen with the switch off (EA throws) / errors.
+        // [4062-4063] boattripdead (BoatTrip.cs): trip starts failed fast on a goal lot proven unreachable / goal lots marked.
+        // [4067-4068] privacygoal (PrivacyGoal.cs): plans answered locked without planning / errors.
+        // [4069] deadgoal / boattripdead: failed plans ts3native said a deadline cut (CUT ANY?): not learned as proven no-paths.
+        // [4129] deadgoal: plans of an unseen Sim answered from a remembered cut (same interaction type, kind, start, goal);
+        // [16365] cut plans remembered for that (DeadGoal.cs DgCutKey; was 4130, dishpilecap's slot).
+        // [16361-16362] deadgoal (DeadGoal.cs): would-fix (off): failed plans the memo would have learned / errors.
+        // [16363] privacygoal (PrivacyGoal.cs): would-fix (off): plans the lock test would have answered. [16364] boattripdead (BoatTrip.cs): would-fix (off): trip starts the mark would have failed fast.
+        // [4064-4066] deadgoal (DeadGoal.cs): plans answered without planning / failures remembered / ms of the remembered plans the answers stood for.
         // [4070-4074] boattrip (BoatTrip.cs): boats placed or moved to an open-water cell / trip starts that took a boat start, a walk or another shore / boat plans a step 1-4 answered / trips where every step failed / leftover boats released, parked or footprint off.
         // [4075] boatplace (BoatPlace.cs): boats placed on an open-water cell outside the lot. [4076] retryscope (RetryScope.cs): scope answers sent again before boattrip's sync plans. [4077] boatlandstuck (BoatLandStuck.cs): Sims put ashore by Boat.GetOut after a failed GetOutOfBoat.Run.
         // [3985-3987] outfitmissing (OutfitMissing.cs): SwitchOutfitHelper.Init for a missing outfit (pregnant Sims' special outfits) made no-change / seen with the switch off (EA throws) / guard errors.
@@ -2052,7 +2060,7 @@ namespace Ts3Fixes
         // [8612-8618] posturecastguard (PostureCastGuard.cs, docs/719): eat / newspaper / brain power / hot tub seat change refused / hot tub fun exit by EA's base / exempt / errors; 8619 wedding guests not seated at WatchAndReactFromSeat.Run (watched standing).
         // [8200-8204] basementgreet(hh) (BasementSweep.cs, docs/748; 8205-8209 spare): basement visitors greeted (on) / would (off) /
         //   swimmers left to EA / errors / household Sims greeted (of 8200).
-        const int kCounterSlots = 9552;  // 9549-9551 stairwaitendhh (StairDup82.cs, fixes-9549); 9286-9289 buffgridreuse (BuffGridReuse.cs); 9283-9285 buffgridtick (BuffGridTick.cs, contributor block 9200-9999); 9520-9529 bunkmakebed (BunkMakeBed.cs, docs/723, 2026-12-11; 9528-9529 spare); 8500-8509, 8710-8719 vhomefadewalk / servicefadewalk (#1026); 8130-8135 imageshaasync (#1006); covers the maintainer block 6000-6999 (docs/registry.md, 2026-12-05) and 8110-8116 frontdoornull (#1005), was 5320; 5740-5743 balloondepth (BalloonDepth.cs, #897); 5400-5405 owidlehome (OwIdleHome.cs, #860); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
+        const int kCounterSlots = 16500;  // 9549-9551 stairwaitendhh (StairDup82.cs, fixes-9549); 9286-9289 buffgridreuse (BuffGridReuse.cs); 9283-9285 buffgridtick (BuffGridTick.cs, contributor block 9200-9999); 9520-9529 bunkmakebed (BunkMakeBed.cs, docs/723, 2026-12-11; 9528-9529 spare); 8500-8509, 8710-8719 vhomefadewalk / servicefadewalk (#1026); 8130-8135 imageshaasync (#1006); covers the maintainer block 6000-6999 (docs/registry.md, 2026-12-05) and 8110-8116 frontdoornull (#1005), was 5320; 5740-5743 balloondepth (BalloonDepth.cs, #897); 5400-5405 owidlehome (OwIdleHome.cs, #860); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
         // [8500-8509] vhomefadewalk (VhomeFadeWalk.cs, docs/783; slots given 2026-12-09, branch post/npcspawnprobe-1209): walked off (on) / would (off) /
         //   unseen, EA's fade / no road spot or walk failed / errors / vhomenodest plans / lines / probe lines naming the placed NPC / resident spot outcome lines / spare.
         // [8710-8719] vhomefadewalk outer fade + servicefadewalk (VhomeFadeWalk.cs, docs/783 §3; slots picked 2026-12-09 above every origin post/* branch):
@@ -3511,7 +3519,12 @@ namespace Ts3Fixes
                 case "fireworksfizzle": return Instantiator.kFireworksFizzle;
                 case "boatroutenull": return Instantiator.kBoatRouteNull;
                 case "unseenrelax": return Instantiator.kUnseenRelax;
+                case "privacygoal": return Instantiator.kPrivacyGoal;      // PrivacyGoal.cs (2026-12-20): a plan into a room another Sim has privacy in fails at once, NPCs, off
+                case "privacygoalhh": return Instantiator.kPrivacyGoalHh;  // PrivacyGoal.cs: the same for household and selected Sims, off
+                case "deadgoal": return Instantiator.kDeadGoal;      // DeadGoal.cs (2026-12-20): a plan to a goal lot just proven out of reach (empty path, 100 ms+) is answered without planning, NPCs, off
+                case "deadgoalhh": return Instantiator.kDeadGoalHh;  // DeadGoal.cs: the same for household and selected Sims, off
                 case "iafailmemo": return Instantiator.kIaFailMemo;
+                case "boattripdead": return Instantiator.kBoatTripDead;  // BoatTrip.cs (2026-12-20): a trip to a goal lot just proven unreachable fails fast, without the extra sync plans, off
                 case "boattrip": return Instantiator.kBoatTrip;
                 case "boatplace": return Instantiator.kBoatPlace;
                 case "retryscope": return Instantiator.kRetryScope;

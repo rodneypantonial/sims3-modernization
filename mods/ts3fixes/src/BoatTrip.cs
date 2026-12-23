@@ -68,6 +68,14 @@ namespace Ts3Fixes
         // Counters: [4070] boats placed or moved to an open-water cell (placement and step 2), [4071] trip starts that took a
         // boat start, an on-foot plan or (unseen Sim) another shore, [4072] boat plans a step 1-4 answered, [4073] trips where
         // every step failed (EA's failure kept), [4074] leftover boats the sweep released, parked or turned the footprint off.
+        // boattripdead (default off, 2026-12-20): a trip start whose goal lot was just proven unreachable skips the extra
+        // plans and fails fast. Icopolis ico-1220n: one unseen Sim's trip to a lot with no door ran the walking plan, the
+        // on-foot plan and the shore plan, all failing world searches, one of them 1,916 ms on the sim thread (the worst
+        // freeze of the run; four other Sims' plans waited ~3 s behind it). Proven unreachable = the on-foot plan failed and,
+        // for an unseen Sim, the plan from another shore failed too (any start: the goal lot), else from this start lot (the
+        // pair). Kept kBtDeadGoalMs real ms, cleared at world load and at kBtMapCap. EA's answer is the same failed plan, only
+        // without the searches. Counters [4062] trip starts failed fast, [4063] goals marked (switch on), [16364] would (switch
+        // off: a trip start the mark would have failed fast, counted, EA's extra plans run; goals are marked either way).
         const int kBtMaxLog = 40, kBtIdleMs = 30000, kBtSweepMs = 5000, kBtRetryMs = 10000;
         const int kBtBusyStaleMs = 60000;  // a busy mark this old belongs to a task that died without an exception
         const int kBtMapCap = 256;         // per-Sim / per-boat maps: dropped whole at the cap (entries are short-lived)
@@ -78,6 +86,10 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, BtBoat> sBtBoats = new Dictionary<ulong, BtBoat>();
         static readonly Dictionary<ulong, int> sBtTried = new Dictionary<ulong, int>();   // Sim -> tick of its last extra steps
         static readonly Dictionary<ulong, int> sBtBusy = new Dictionary<ulong, int>();    // Sim -> tick it entered a step (its own plans pass)
+        sealed class BtDeadGoal { public ulong From; public int At; }  // From 0 = unreachable from any start
+        static readonly Dictionary<ulong, BtDeadGoal> sBtDeadGoals = new Dictionary<ulong, BtDeadGoal>();  // boattripdead, by goal lot
+        const int kBtDeadGoalMs = 120000;
+        static int sBtDeadLines;
         static readonly Dictionary<ulong, bool> sBtDeadLots = new Dictionary<ulong, bool>();  // lots seen as (a) or with a boat on their water
 
         static void BtWorldLoad()
@@ -86,6 +98,7 @@ namespace Ts3Fixes
             sBtTried.Clear();
             sBtBusy.Clear();
             sBtDeadLots.Clear();
+            sBtDeadGoals.Clear();
             sBtSweepQueued = false;
         }
 
@@ -96,6 +109,17 @@ namespace Ts3Fixes
             DiagLine("boattrip: " + line);
         }
         static string BtId(GameObject o) { return o != null ? o.ObjectId.Value.ToString("X") : "0"; }
+
+        // boattripdead: remember a goal lot the walk could not reach (from = 0: from any start)
+        static void BtMarkDeadGoal(ulong goal, ulong from)
+        {
+            if (goal == 0) return;  // marked with the switch off too (memory only), so the off path can count would
+            if (sBtDeadGoals.Count >= kBtMapCap) sBtDeadGoals.Clear();
+            BtDeadGoal old;
+            if (from != 0 && sBtDeadGoals.TryGetValue(goal, out old) && old.From == 0 && NoStartCore.Within(System.Environment.TickCount, old.At, kBtDeadGoalMs)) return;
+            sBtDeadGoals[goal] = new BtDeadGoal { From = from, At = System.Environment.TickCount };
+            if (ShortcutOn("boattripdead")) PatchCounters()[4063]++;
+        }
         static string BtM(float m) { return m.ToString("0.0", CultureInfo.InvariantCulture); }
 
         // the household rule for the Sim: false = EA's behaviour
@@ -452,6 +476,28 @@ namespace Ts3Fixes
                 }
                 catch (Exception __swx) { VlThrew("boattrip", __swx); return r; }
                 int ms = unchecked((int)((SrcNowUs() - t0) / 1000));
+                bool cut0 = PlanCutReset();  // boattrip's own plans below are judged by their own cut, not the hooked plan's (DeadGoal.cs)
+                RoutePlanResult res = boat != null ? BtBoat(kind, from, r, ms, sim, boat, goal) : BtStart(kind, r, ms, sim, goal);
+                PlanCutRestore(cut0);  // IaNote / DgNote then see the hooked plan's cut again
+                return res;
+            }
+
+            // BtAfter as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            RoutePlanResult BtAfter_v036(int kind, Vector3 from, RoutePlanResult r, uint t0)
+            {
+                if ((kind & 1) != 0 || r.mType == RoutePlanResultType.Succeeded || r.mDistanceTotal > 0f) return r;
+                Sim sim = null;
+                Boat boat = null;
+                Vector3 goal = Vector3.Invalid;
+                try
+                {
+                    if (!BtWho(out sim, out boat)) return r;
+                    goal = GetApproximateOriginalDestination();
+                    if (goal == Vector3.Invalid || goal == Vector3.Origin) return r;
+                    BtSweepSoon();
+                }
+                catch (Exception __swx) { VlThrew("boattrip", __swx); return r; }
+                int ms = unchecked((int)((SrcNowUs() - t0) / 1000));
                 return boat != null ? BtBoat(kind, from, r, ms, sim, boat, goal) : BtStart(kind, r, ms, sim, goal);
             }
 
@@ -585,6 +631,114 @@ namespace Ts3Fixes
 
             // the walking Plan of a Sim on a real lot
             RoutePlanResult BtStart(int kind, RoutePlanResult r, int ms, Sim sim, Vector3 goal)
+            {
+                bool planned = false;
+                try
+                {
+                    int[] c = PatchCounters();
+                    Vector3 at = sim.Position;
+                    if (kind != 0 || r.mType != RoutePlanResultType.FailedBecauseNoPathToDestination || GetOption2(Sims3.SimIFace.Route.RouteOption2.BeginAsBoat)
+                        || !BtRealLot(at) || World.GetRoomId(at) != 0 || LotManager.GetLotAtPoint(goal) == LotManager.GetLotAtPoint(at)
+                        || (goal - at).Length() < kBtMinTripM) return r;
+                    Lot gLot = LotManager.GetLotAtPoint(goal), sLot = LotManager.GetLotAtPoint(at);
+                    ulong gId = gLot != null && !gLot.IsWorldLot ? gLot.LotId : 0, sId = sLot != null ? sLot.LotId : 0;
+                    BtDeadGoal dg;
+                    if (gId != 0 && !ShortcutOn("boattripdead") && sBtDeadGoals.TryGetValue(gId, out dg) && NoStartCore.Within(System.Environment.TickCount, dg.At, kBtDeadGoalMs)
+                        && (dg.From == 0 || dg.From == sId)) c[16364]++;  // off path: counted, EA's extra plans below run
+                    else if (gId != 0 && ShortcutOn("boattripdead") && sBtDeadGoals.TryGetValue(gId, out dg) && NoStartCore.Within(System.Environment.TickCount, dg.At, kBtDeadGoalMs)
+                        && (dg.From == 0 || dg.From == sId))
+                    {
+                        c[4062]++;
+                        if (sBtDeadLines++ < 20) DiagLine("boattripdead: Sim " + BtId(sim) + " to " + gLot.Name + ": goal proven unreachable "
+                            + (dg.From == 0 ? "from two starts" : "from this lot") + ", the walking Plan " + r.mType + " " + ms + " ms, extra plans skipped");
+                        return FailFast(r);
+                    }
+                    if (!BtDue(sim)) return r;
+                    string tried;
+                    Vector3 cell;
+                    float d;
+                    bool same;
+                    int why = BtCell(at, null, sBtLogged < kBtMaxLog, out cell, out d, out same);
+                    if (why != 0) tried = "no cell " + why;
+                    else
+                    {
+                        cell.y = World.GetTerrainHeight(cell.x, cell.z);  // as EA's own replan of a seated Sim (PositionOnFloor)
+                        RoutePlanResult sp;
+                        bool firstBoat = false;
+                        planned = true;
+                        SetOption2(Sims3.SimIFace.Route.RouteOption2.BeginAsBoat, true);
+                        try
+                        {
+                            KdRescope(); sp = PlanFromPointOrig(cell);
+                            firstBoat = sp.mType == RoutePlanResultType.Succeeded && GetNumPaths() > 0 && GetPathData(0).PathType == PathType.BoatPath;
+                        }
+                        finally { SetOption2(Sims3.SimIFace.Route.RouteOption2.BeginAsBoat, false); }
+                        if (firstBoat)
+                        {
+                            c[4071]++;
+                            BtDeadLot(at);  // proven only now: the walk failed while open water a few metres off works (a bare NoPath can be the goal's fault)
+                            NotePlanResult(Follower, true, this);  // the stuck watchdog counted the failed Plan before this ran
+                            BtLog("start: Sim " + BtId(sim) + " at " + V(at) + " boards at " + V(cell) + " (" + BtM(d) + " m), path " + BtM(sp.mDistanceTotal)
+                                + " m, the walking Plan " + r.mType + " " + ms + " ms, goal " + V(goal));
+                            return sp;
+                        }
+                        tried = "from " + V(cell) + " " + (sp.mType == RoutePlanResultType.Succeeded ? "first path not a boat path" : sp.mType.ToString());
+                    }
+                    // no boat start: the same Plan on foot only (no boat, no swim), so the lot's water exit is not the one exit chosen
+                    bool water = GetOption(Sims3.SimIFace.Route.RouteOption.EnableWaterPlanning);
+                    RoutePlanResult sl;
+                    planned = true;
+                    SetOption(Sims3.SimIFace.Route.RouteOption.EnableWaterPlanning, false);
+                    SetOption2(Sims3.SimIFace.Route.RouteOption2.EnablePlanningAsBoat, false);
+                    try { KdRescope(); sl = PlanOrig(); }
+                    finally
+                    {
+                        SetOption(Sims3.SimIFace.Route.RouteOption.EnableWaterPlanning, water);
+                        SetOption2(Sims3.SimIFace.Route.RouteOption2.EnablePlanningAsBoat, true);
+                    }
+                    if (sl.mType == RoutePlanResultType.Succeeded)
+                    {
+                        c[4071]++;
+                        NotePlanResult(Follower, true, this);
+                        BtLog("start: Sim " + BtId(sim) + " at " + V(at) + " walks (" + tried + "), path " + BtM(sl.mDistanceTotal) + " m, goal " + V(goal));
+                        return sl;
+                    }
+                    // an unseen Sim leaves the dead-water lot for another shore and plans from there (a seen Sim stays: no pop in view)
+                    Vector3 shore;
+                    if (UfWhy(sim) == 0 && Simulator.CurrentTask == sim.ObjectId && !(sim.RoutingComponent != null && sim.RoutingComponent.IsRouting)
+                        && BtShore(sim, at, goal, out shore))
+                    {
+                        c[4071]++;
+                        PlaceSim(sim, shore, sim.ForwardVector, "boattrip shore");
+                        if (sUrPlaced.Count >= 256) sUrPlaced.Clear();
+                        sUrPlaced[sim.ObjectId.Value] = true;  // checked when it is seen and plans again (docs/202 3.9.7)
+                        KdRescope(); RoutePlanResult ss = PlanOrig();
+                        if (ss.mType == RoutePlanResultType.Succeeded) NotePlanResult(Follower, true, this);
+                        else if (!PlanWasCut()) BtMarkDeadGoal(gId, 0);  // on foot from here and from another shore both failed (a cut proves nothing: DeadGoal.cs)
+                        BtLog("start: unseen Sim " + BtId(sim) + " placed from " + V(at) + " on the shore " + V(shore) + " (" + tried + ", on foot " + sl.mType + "), plan "
+                            + ss.mType + " " + BtM(ss.mDistanceTotal) + " m, goal " + V(goal));
+                        return ss;
+                    }
+                    c[4073]++;
+                    BtLog("failed: Sim " + BtId(sim) + " at " + V(at) + ", " + tried + ", on foot " + sl.mType + ", goal " + V(goal));
+                    if (sl.mType == RoutePlanResultType.FailedBecauseNoPathToDestination && !PlanWasCut()) BtMarkDeadGoal(gId, sId);
+                    return FailFast(r);
+                }
+                catch (ResetException) { throw; }
+                catch (Exception __swx)
+                {
+                    VlThrew("boattrip", __swx);
+                    if (planned)
+                    {
+                        try { return FailFast(r); }
+                        catch (Exception __swy) { VlThrew("boattrip", __swy); }
+                    }
+                    return r;
+                }
+            }
+
+            // BtStart as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            RoutePlanResult BtStart_v036(int kind, RoutePlanResult r, int ms, Sim sim, Vector3 goal)
             {
                 bool planned = false;
                 try
