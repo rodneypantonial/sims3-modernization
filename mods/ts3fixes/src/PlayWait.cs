@@ -134,7 +134,7 @@ namespace Ts3Fixes
             PwAnswer a = new PwAnswer();
             ObjectGuid helper = Simulator.AddObject(new LoopTask(delegate
             {
-                try { a.Result = world.WaitForLotOrig(lot, sims, objects); }
+                try { bool r = world.WaitForLotOrig(lot, sims, objects); a.Result = r; }   // nothing of ours on the stack while it waits
                 catch (Exception) { a.Failed = true; }
                 if (Instantiator.kPlayWaitTestStall && !a.Failed) Simulator.Sleep(uint.MaxValue);   // forced repro: the answer never arrives
                 a.Done = true;
