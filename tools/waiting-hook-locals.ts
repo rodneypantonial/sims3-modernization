@@ -143,7 +143,8 @@ export function callSites(a: Asm, m: Method): Site[] {
     const cur = state.get(at);
     if (!cur) { state.set(at, s); q.push(at); return; }
     if (cur.length !== s.length) return;
-    let ch = false; const n = cur.map((t, i) => (t === s[i] || t.split('|').includes(s[i]) ? t : (ch = true, t + '|' + s[i])));
+    let ch = false; // union of the parts: a merged "A|B" coming round a loop must not be appended again (it doubled until V8 died)
+    const n = cur.map((t, i) => { if (t === s[i]) return t; const u = new Set(t.split('|')); const had = u.size; for (const p of s[i].split('|')) u.add(p); return u.size === had ? t : (ch = true, [...u].join('|')); });
     if (ch) { state.set(at, n); q.push(at); }
   };
   put(0, []);
