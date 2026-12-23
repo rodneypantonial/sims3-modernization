@@ -52,3 +52,10 @@ Owed: build the package (`tools/setup/build-fixes.ts`, `TS3_BUILD_DIR`, `--tag`;
 No household arm: `RepairLostSimTest` only ever picks a never-played NPC (`DsTestFails`).
 Warned/covered state is per session: after quit and load a still-lost Sim is refused and copied again.
 No background runs alive.
+
+## Build and repin (2026-12-23, later)
+- pr-preflight vs 2379876a3e: one real warning (queue requires `repairtest: repair failed on purpose`, written only to the 40-line ring). Fixed in DesimSave.cs (also `DiagLine`). Rerun: no problems.
+- Build `ts3fixes.package.repairlostonce2-1223-steam167` sha256 ee365162caf0404dff36a7277263356a882079cb0367936a52d508ec184acb12, lineage repairlost (supersedes `repairlost-1223`, `repairlostonce-1223`); refs-resolve-check 0 unresolved. Auto-repin touched no queue; `repairlostsim-once-smoke-1223` repinned by hand, dry run exit 0 (2 WARN, format-string match on clearnpc copy lines). ts3agent unchanged.
+- `clearnpc/run.ts` ok (shapes 58/58). `householdexempt/run.ts` ok, mutants 141/141, one FAIL wiring shape `CloudedSecondMark.cs`: not this lane. Same FAIL at base 2379876a3e (cost lines added `CostLinesCore.MsTail` to that line, run.ts not updated there); `merge/second-fold-1223` passes it (141/141, no FAIL), so it goes away at the fold.
+- Start the smoke queue (from this worktree, no other game job running): `TS3_PROPAGATE=0 node tools/harness/queue.ts tools/harness/queues/repairlostsim-once-smoke-1223.json`
+- Still owed: selftest-all, gate-check, game run. No background runs of this lane are alive.
