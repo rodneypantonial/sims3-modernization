@@ -952,3 +952,60 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [handoff/save-merge-tokens-1222.md](handoff/save-merge-tokens-1222.md): token table read after EA's `End` (`SaveMergeGrab` / `SaveMergeTable`), job format 2 (docs/1005 §10), offline only.
 - [handoff/second-fold-1223-leg7.md](handoff/second-fold-1223-leg7.md): second fold leg 7 state and the landing steps (waiver branch, TIMING selftest, gate, master and dev push).
 - `docs/handoff/third-fold-1223.md` (2026-12-23): third clouding fold: what is merged, what is owed, 29 files owing mutation runs.
+- [handoff/buffgrid-forced-1219.md](handoff/buffgrid-forced-1219.md): buffgrid-forced-1219 handoff (stopped at context cap)
+- [handoff/buffgrid-forced2-1219.md](handoff/buffgrid-forced2-1219.md): buffgrid-forced2-1219 handoff (stopped at context cap, WIP committed)
+- [handoff/buffgrid-rounds-1220.md](handoff/buffgrid-rounds-1220.md): Handoff: buffgrid-rounds-1220 (lane stopped at the context cap, 2026-12-20)
+- [handoff/claims-tied-fix-1223.md](handoff/claims-tied-fix-1223.md): claims-tied r15 (2026-12-23)
+- [handoff/duet-save-findings-1220.md](handoff/duet-save-findings-1220.md): Duet save findings (2026-12-20), branch bugfix/duet-save-findings-1220 (from feature/save-stack-g5-1220 c3f9f7ead2)
+- [handoff/ea-smoke-1220.md](handoff/ea-smoke-1220.md): EA smoke 1220: reply for the EA laptop
+- [handoff/far-claims-tied-rerun13-1222.md](handoff/far-claims-tied-rerun13-1222.md): far-claims-tied rerun13 handoff (2026-12-22)
+- [handoff/far-claims-tied-rerun13b-1222.md](handoff/far-claims-tied-rerun13b-1222.md): far-claims-tied rerun13 handoff, third (2026-12-22)
+- [handoff/far-take-child-beeper-build-1222.md](handoff/far-take-child-beeper-build-1222.md): far-take-child-beeper-build-1222 handoff (2026-12-22, WIP, stopped at the context limit)
+- [handoff/far-take-child-beeper-census-1221.md](handoff/far-take-child-beeper-census-1221.md): Handoff: far take children / beeper, census build (2026-12-21)
+- [handoff/far-take-child-beeper-risk-1221.md](handoff/far-take-child-beeper-risk-1221.md): Handoff: far take children / beeper, risk check (2026-12-21)
+- [handoff/far-take-teen-elder-1221.md](handoff/far-take-teen-elder-1221.md): Handoff: far-take teen + elder NPCs (FS-16), 2026-12-21
+- [handoff/fireclip-cut-1220.md](handoff/fireclip-cut-1220.md): FireClip cut for v0.3.6 (2026-12-20)
+- [handoff/fireclip-rounds-1220.md](handoff/fireclip-rounds-1220.md): fireclip rounds proof: handoff (context cap), 2026-12-20
+- [handoff/fireclip-safety-1220.md](handoff/fireclip-safety-1220.md): fireclip household safety (v0.3.6 blocker), 2026-12-20
+- [handoff/fireclip-stuck-1220.md](handoff/fireclip-stuck-1220.md): fireclip household "stuck in Fire!!!" root cause and fix, 2026-12-20
+- [handoff/fte-routewait-1222.md](handoff/fte-routewait-1222.md): fte-routewait-1222 handoff (2026-12-22, WIP, stopped at the context limit)
+- [handoff/gap2-faraway14-1221.md](handoff/gap2-faraway14-1221.md): Handoff gap2-faraway14-1221 (2026-12-21, EA laptop)
+- [handoff/gap2-faraway15-1221.md](handoff/gap2-faraway15-1221.md): Handoff gap2-faraway15-1221 (2026-12-21, EA laptop)
+- [handoff/hookbodies-v035-1219.md](handoff/hookbodies-v035-1219.md): Handoff: bugfix/hookbodies-v035-1219 (done, 2026-12-19)
+- [handoff/release-0.3.6-build.md](handoff/release-0.3.6-build.md): v0.3.6 build handoff (2026-12-19, merge step done, builds and queues open)
+- [handoff/release-0.3.6-lenovo-ea-rc2.md](handoff/release-0.3.6-lenovo-ea-rc2.md): v0.3.6 rc2, EA 1.69 kit for Lenovo (DRAFT, not posted, nothing copied to the share)
+- [handoff/release-0.3.6-lenovo-ea-rc3.md](handoff/release-0.3.6-lenovo-ea-rc3.md): v0.3.6 rc3, EA 1.69 kit for Lenovo (DRAFT, HOLD: rc4 replaces these files; not posted, nothing copied to the share)
+- [handoff/release-0.3.6-lenovo-ea.md](handoff/release-0.3.6-lenovo-ea.md): v0.3.6 rc1, EA 1.69 run for Lenovo (2026-12-19)
+- [handoff/release-0.3.6-publish.md](handoff/release-0.3.6-publish.md): v0.3.6 publish checklist (2026-12-20, updated after decisions)
+- [handoff/release-0.3.6-rc4.md](handoff/release-0.3.6-rc4.md): v0.3.6 rc4 (2026-12-19, merge/v036rc4-1219, local only)
+- [handoff/release-0.3.6.md](handoff/release-0.3.6.md): v0.3.6 contributor release: plan (2026-12-19)
+- [handoff/release-evidence-1220.md](handoff/release-evidence-1220.md): Handoff: release evidence gate (2026-12-20)
+- [handoff/release-evidence-data-1220.md](handoff/release-evidence-data-1220.md): Release evidence data v0.3.6 (2026-12-20)
+- [handoff/rerun4-forced-1219.md](handoff/rerun4-forced-1219.md): rerun4-forced 12-19 handoff (branch bugfix/rerun4-forced-1219, from d4eaa98801)
+- [handoff/return-to-dalexlol-1220.md](handoff/return-to-dalexlol-1220.md): Return to Dalexlol, v0.3.6 (draft, not posted)
+- [handoff/riskfixes-1220.md](handoff/riskfixes-1220.md): riskfixes-1220: in-game proof for fire-clip and pet ageing (handoff, WIP)
+- [handoff/save-fail-detector-1220.md](handoff/save-fail-detector-1220.md): Save failure detector (2026-12-20), branch feature/save-fail-detector-1220
+- [handoff/save-stack-check-1220.md](handoff/save-stack-check-1220.md): Save stack check: handoff (2026-12-20), branch feature/save-stack-check-1220 (from 0dca702760)
+- [handoff/save-stack-e-1220.md](handoff/save-stack-e-1220.md): Save stack group E (2026-12-20), branch feature/save-stack-e-1220 (from feature/save-stack-c-1220 @d8af411c32)
+- [handoff/save-stack-f-1220.md](handoff/save-stack-f-1220.md): Save stack group F (2026-12-20), branch feature/save-stack-f-1220 from feature/save-stack-c-1220 @d8af411c32
+- [handoff/save-stack-g-1220.md](handoff/save-stack-g-1220.md): Save stack group G (2026-12-20), branch feature/save-stack-g-1220 (from merge/v036rc5b-1220 991be1f6fa)
+- [handoff/save-stack-g2-1220.md](handoff/save-stack-g2-1220.md): Save stack group G part 2 (2026-12-20), branch feature/save-stack-g2-1220 (from feature/save-stack-g-1220 f541d3e1e1)
+- [handoff/save-stack-g3-1220.md](handoff/save-stack-g3-1220.md): Save stack group G part 3 (2026-12-20), branch feature/save-stack-g3-1220 (from feature/save-stack-g-1220 f541d3e1e1)
+- [handoff/save-stack-g4-1220.md](handoff/save-stack-g4-1220.md): Save stack group G part 4 (2026-12-20), branch feature/save-stack-g4-1220 (from feature/save-stack-g3-1220 b2125439b7, merged feature/save-s
+- [handoff/save-stack-g5-1220.md](handoff/save-stack-g5-1220.md): Save stack G5 (2026-12-20), branch feature/save-stack-g5-1220 (from merge/v036rc5b-1220 cc6ed53de3, merged feature/save-stack-g4-1220 3e2ec0
+- [handoff/save-stack-review-fixes-1220.md](handoff/save-stack-review-fixes-1220.md): Save-stack review fixes (branch bugfix/v036-review-fixes-1220, 2026-12-20)
+- [handoff/save-stack-root-fix-1220.md](handoff/save-stack-root-fix-1220.md): Save stack root fix: handoff (2026-12-20), branch feature/save-stack-root-fix-1220
+- [handoff/third-fold-merger-1223.md](handoff/third-fold-merger-1223.md): Third fold merger handoff (2026-12-23)
+- [handoff/unsavable-frames-rc4-1220.md](handoff/unsavable-frames-rc4-1220.md): Unsavable hook frames, fix B for rc4 (handoff, 2026-12-20)
+- [handoff/v036-evidence-gap-1221.md](handoff/v036-evidence-gap-1221.md): v0.3.6 evidence gap breakdown (2026-12-21)
+- [handoff/v036-forced-shower-stair-1219.md](handoff/v036-forced-shower-stair-1219.md): v036 forced shower + stair 12-19 (branch bugfix/v036-forced-shower-stair-1219, from 61cd41a93a)
+- [handoff/v036-into-fold-1222.md](handoff/v036-into-fold-1222.md): Handoff: v0.3.6 into the clouding fold (merge/v036-into-fold-1222), WIP
+- [handoff/v036-off-and-returned-1221.md](handoff/v036-off-and-returned-1221.md): v0.3.6: switches OFF in the final set that were ON in an rc, and returned to Dalexlol (2026-12-21)
+- [handoff/v036-sound-pass-1219.md](handoff/v036-sound-pass-1219.md): v0.3.6 sound-pass review (2026-12-19 night)
+- [handoff/v036rc4-savematrix-1220.md](handoff/v036rc4-savematrix-1220.md): v0.3.6 rc4b save matrix: handoff 2 (2026-12-20, ~03:00 PHT)
+- [handoff/v036rc5-1220.md](handoff/v036rc5-1220.md): v0.3.6 rc5 merge handoff (2026-12-20, agent 1 stopped at ~115k context)
+- [handoff/v036rc5b-1220.md](handoff/v036rc5b-1220.md): v0.3.6 rc5b fold (2026-12-20), branch merge/v036rc5b-1220 (from merge/v036rc5-1220 @f683f280b9)
+- [handoff/v036rc5b-fold3-1220.md](handoff/v036rc5b-fold3-1220.md): rc5b fold 3 part 1 (2026-12-20), branch merge/v036rc5b-1220
+- [handoff/v036rc5c-1220.md](handoff/v036rc5c-1220.md): v036rc5c build, merger hand-off (2026-12-20, out of context)
+- [handoff/v036rc5d-1220.md](handoff/v036rc5d-1220.md): v036rc5d merger hand-off (2026-12-20, out of context)
+- [release-notes/v0.3.6.md](release-notes/v0.3.6.md): v0.3.6 release notes (contributor release, date set at publish)

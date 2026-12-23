@@ -261,6 +261,16 @@ namespace Ts3Fixes
         readonly Dictionary<ulong, bool> mWarned = new Dictionary<ulong, bool>();   // true = covered: a save went on behind its copy
         public void Warn(ICollection<ulong> ids) { foreach (ulong id in ids) if (!mWarned.ContainsKey(id)) mWarned[id] = false; }
         public bool Covered(ulong id) { bool b; return mWarned.TryGetValue(id, out b) && b; }
+        // right before a household repair or reset on the strength of covered: the copy must still be there (native confirms it), else the Sim is no
+        // longer warned, so the save is refused behind a new copy. A copy the native cannot name (armed on the write, or no old save) counts as gone
+        // mutant: ["a covered Sim whose copy is gone is repaired","if (Ask(carry, kKeptOp, 0) == 1) return true;","return true;"]
+        // mutant: ["a gone copy stays covered","mWarned.Remove(id); return false;","return false;"]
+        public bool CoveredStill(ulong id, Carry carry)
+        {
+            if (!Covered(id)) return false;
+            if (Ask(carry, kKeptOp, 0) == 1) return true;
+            mWarned.Remove(id); return false;
+        }
         public bool AllCovered(ICollection<ulong> lost)
         {
             foreach (ulong id in lost) if (!Covered(id)) return false;

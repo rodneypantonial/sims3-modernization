@@ -128,3 +128,20 @@ Open review items:
 4. 66 new `docs/**/*.md` without a `docs/index.md` line (check `docs/README.md` and the second fold's practice first).
 
 Then: rebuild Steam and EA (new set name), `builds.ts add` + `check` + `register --no-repin`, mutants of changed files (`lot-check.ts` last), `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full --defer-timing`, `gate-check.ts --branch merge/third-fold-1223 --full-timing --no-stamp`. Owed: EA 1.69 refs check and run (Lenovo).
+
+## Leg 7 (rule review fixes; stopped at ~116k context before the builds)
+
+Done:
+
+- `RcRouteClear`: non-household Sims a situation names fall through again (cancel, wait, fade), `!RouteCancelsKeeper(...) && DhKeeps`. Claims-tied 58837ae7e3 was the deliberate choice; the guard was lost in the merge resolution d8f6bd3b7c ("route block kept keepnear side"). New mutant marker; recloudtrigger and desimrefs pins follow.
+- DsRepair and the hhbodiless reset: covered is now `CoveredStill` (native op 17 must confirm the copy, else the Sim is no longer warned and the save is refused behind a new copy). Two mutant markers, test asserts. A copy armed on the write, or no old save, cannot be confirmed: one extra refusal.
+- Version `0.36.376-thirdfold1223s`; 57 `docs/index.md` lines; `registry.ts check` 0 problems (3468 slots).
+
+Next, in order: build Steam and EA 1.69 (new set name, `build/thirdfold1223r/build.cmd` as model), `builds.ts add` + `check` + `register --no-repin`; mutants of CloudedRecloud.cs, ClearNpcCore.cs, DesimSave.cs, ts3native.cpp (`lot-check.ts` last); `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full --defer-timing`; `gate-check.ts --branch merge/third-fold-1223` without TIMING (rows not rerun since 39d7df20f1 need a rerun unless a diff proves the code unchanged).
+
+Open points (text only, no change):
+
+- `recloudrefusalrelease` (Instantiator.cs:1061) is ON but was never seen releasing in game.
+- `repairlostsim` is ON by Rodney's decision; only its never-played NPC path has run in game.
+- The known "Save As limit" of ClearNpcCore.cs `GoRun` stays.
+- Owed: EA 1.69 refs check and run (Lenovo).

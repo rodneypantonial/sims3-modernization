@@ -263,7 +263,7 @@ namespace Ts3Fixes
             foreach (ulong one in recs.Keys)
             {
                 ulong id = one;
-                UD.SaveAsk copied = delegate { return sHhbGame && (sCn.Covered(id) || CnSureNow() && sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear); };
+                UD.SaveAsk copied = delegate { return sHhbGame && (sCn.CoveredStill(id, CloudedIc.Carry) || CnSureNow() && sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear); };
                 DsRec r = recs[id];
                 SimDescription d = r.D;
                 Lot home = null;
@@ -428,7 +428,7 @@ namespace Ts3Fixes
             if (sRpNoRepair && d.SimDescriptionId == sRpTestId) { string rl = "repairtest: repair failed on purpose sim=" + DsName(d); ShortcutLog(rl); DiagLine(rl); return false; }
             ClearNpcCore.ThrewFn threw = delegate(string step, Exception x) { ShortcutLog("desimsave: " + step + " threw " + x.GetType().Name + " sim=" + DsName(d)); };
             if (ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); })
-                && !(sHhbGame && (sCn.Covered(d.SimDescriptionId) || CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry))))
+                && !(sHhbGame && (sCn.CoveredStill(d.SimDescriptionId, CloudedIc.Carry) || CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry))))
             {
                 // waits for the copy only where one can come: the player's own save, and not one already known to have no old file
                 bool wait = sHhbGame && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);

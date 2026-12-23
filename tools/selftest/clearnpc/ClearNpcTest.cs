@@ -291,6 +291,11 @@ static class ClearNpcTest
         c.Warn(w1); Is("warned again stays covered", c.AllCovered(w1), true);
         calls.Clear(); Is("third save", c.GoRun(w1, "A", fake(2, 0, 0), put, out got), 0u); Is("no new copy", string.Join(",", calls.ToArray()), "write"); Is("covered res", got, 3);
         Is("nobody lost is not covered", c.AllCovered(w0), false);
+        Is("covered, copy there", c.CoveredStill(7, (op, lo, hi) => 1), true);
+        Is("covered, native cannot say", c.CoveredStill(7, (op, lo, hi) => 0), false);
+        c.GoRun(w1, "A", fake(2, 1, 1), put, out got); c.Warn(w1); c.GoRun(w1, "A", fake(1, 1, 1), put, out got);
+        Is("covered, copy deleted", c.CoveredStill(7, (op, lo, hi) => 2), false); Is("no longer warned: refused first", c.AllWarned(w1), false);
+        c.Warn(w1); c.GoRun(w1, "A", fake(1, 1, 1), put, out got); c.Written();
         Is("second lost Sim: refused", c.AllWarned(w2), false); c.Warn(w2); calls.Clear(); c.GoRun(w2, "A", fake(2, 1, 1), put, out got); Is("and copied", string.Join(",", calls.ToArray()), "12:1,write,13:0");
         // a failed copy covers nobody: the next save tries the copy again
         c = new C(); c.Warn(w1); c.GoRun(w1, "A", fake(2, 1, -1), () => 5, out got); Is("failed: not covered", c.AllCovered(w1), false);

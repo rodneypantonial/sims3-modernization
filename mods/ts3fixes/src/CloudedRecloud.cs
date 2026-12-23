@@ -890,7 +890,8 @@ namespace Ts3Fixes
             foreach (RcRouter x in sRcRouters) if (!x.Household && x.Reach && RcCancelKept(x.S)) return RcNoReturnRoute(x);   // before any cancel: a rerun that still refuses disturbs nobody
             foreach (RcRouter x in sRcRouters)
             {
-                // mutant: ["near-only keeper holds the lot", "if (DhKeeps(x.S)) { if (x.Reach) return", "if (DhKeeps(x.S)) { if (true) return"]
+                // mutant: ["near-only keeper holds the lot", "DhKeeps(x.S)) { if (x.Reach) return", "DhKeeps(x.S)) { if (true) return"]
+                // mutant: ["an NPC a situation names still holds the lot", "if (!RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) && DhKeeps", "if (DhKeeps"]
                 long t; bool cancelled = sRcRouteCancel.TryGetValue(x.S, out t);
                 int st = RecloudCore.RouteStep(x.Household, x.Reach, cancelled, cancelled ? CbNowUs() - t : 0);
                 string who = " sim=" + RcSimName(x.S) + " route=" + (x.Reach ? "reach" : "near");
@@ -898,7 +899,7 @@ namespace Ts3Fixes
                 if (st == RecloudCore.kRtClear) continue;
                 if (cross && !x.Household && !x.Reach && !RtCrosses(x.S, lot)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
                 if (UdTied(x.S)) { if (x.Reach) return "a tied Sim routes to the lot:" + who + " (retry)"; if (!RtOurs(lot.LotId) || RtCrossOn()) continue; }   // clouddesimtied: its interaction and body stay; a tied Sim only near the lot is neither cancelled nor faded, so it never holds the lot (cl-hhaway-rerun1: 13 lots refused for near-only tied Sims)
-                if (DhKeeps(x.S)) { if (x.Reach) return "a Sim a running situation names routes to the lot:" + who + " (retry)"; if (!RtOurs(lot.LotId) || RtCrossOn()) continue; }   // desimsitkeep (K2): no cancel, no fade; a Sim only near the lot has no fade to wait for (RouteStep: near clears), so its walk past never holds the lot (cl-venues-hhaway-1220e: NPC groups walking near refused every lot)
+                if (!RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) && DhKeeps(x.S)) { if (x.Reach) return "a Sim a running situation names routes to the lot:" + who + " (retry)"; if (!RtOurs(lot.LotId) || RtCrossOn()) continue; }   // desimsitkeep (K2): household keeps it (no cancel, no fade), others fall through to the cancel; a Sim only near the lot has no fade to wait for (RouteStep: near clears), so its walk past never holds the lot (cl-venues-hhaway-1220e: NPC groups walking near refused every lot)
                 if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC; route cross off: nothing read the near-only route of a tied or kept Sim, so it holds here too
                 if (st == RecloudCore.kRtCancel && RcCancelKept(x.S)) continue;   // only near the lot (a reaching one refused above): it had its cancel, and near never holds the lot
                 if (st == RecloudCore.kRtFade && UdNoReturn(x.S)) { RcKeepCancel(x.S, t); return RcNoReturnRoute(x); }   // cancelled, still routing: never faded, the lot stays
