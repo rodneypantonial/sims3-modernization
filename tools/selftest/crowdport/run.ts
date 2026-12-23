@@ -21,9 +21,9 @@ execFileSync(exe, [], { stdio: 'inherit' });
 let fails = 0;
 const must = (ok: boolean, what: string) => { if (!ok) { fails++; console.log('FAIL crowdport source pin: ' + what); } };
 const cp = readFileSync(src('CrowdPort.cs'), 'utf8').replace(/\/\/[^\n]*/g, '');  // comments (and the mutant markers) out
-must((cp.match(/\bCpRhTeleport\s*\(/g) ?? []).length === 2, 'CpRhTeleport has one definition and one call');
-must(/\n\s*if \(IsPlayerSim\(s\)\) \{ PatchCounters\(\)\[kCpExempt\]\+\+; return ObjShareCore\.kGotTurn; \}\s*\n\s*if \(!CpRhTeleport\(rh, slot, s, /.test(cp),
-  'IsPlayerSim(s) exempts (counted, the game\'s wait) right before the rabbit hole teleport');
+must((cp.match(/\bCpRhTeleport\s*\(/g) ?? []).length === 3, 'CpRhTeleport has one definition and two calls (CpRhIn, CpRhInT)');
+must((cp.match(/\n\s*if \(IsPlayerSim\(s\)\) \{ PatchCounters\(\)\[kCpExempt\]\+\+; return ObjShareCore\.kGotTurn; \}\s*\n\s*if \(!CpRhTeleport\(rh, slot, s, /g) ?? []).length === 2,
+  'IsPlayerSim(s) exempts (counted, the game\'s wait) right before each rabbit hole teleport');
 // docs/1024 (Alienware PR #3 7955315004): the elevator skip is the game's teleport (kGo answers the line "timed out" and the game
 // sets the Sim into the car; kWait / kKeep cut the timeout so it comes sooner), so CpElevatorLine's scope is the plain player-Sim
 // test first, never CpScope (crowdporthh) and never the HouseholdToo-aware one; the kGo branch and the timeout cut read that decision.

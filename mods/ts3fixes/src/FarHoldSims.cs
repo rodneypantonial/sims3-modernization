@@ -169,6 +169,7 @@ namespace Ts3Fixes
         {
             if (!sFhsRead) return;
             int[] c = PatchCounters();
+            long fcb = FcbStart();   // farcost census timer (docs/1041); here, not in Hook A (its body is pinned)
             try
             {
                 for (int pass = 0; pass < 3; pass++)
@@ -196,6 +197,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception) { c[kFhs + 8]++; }
+            finally { FcbAdd(kFcbDueUs, fcb); }
         }
 
         static string FhsCbName(object t)

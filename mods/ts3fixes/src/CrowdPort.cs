@@ -347,6 +347,9 @@ namespace Ts3Fixes
                 list.Remove(s.ObjectId);
             }
             OjsRhList(rh, slot);  // the caller's cleanup reads the slot's list
+            // docs/1024: same exemption as CpRhIn, on the token-wait path
+            // mutant: ["rh teleport exemption dropped (token wait)", "if (IsPlayerSim(s)) { PatchCounters()[kCpExempt]++; return ObjShareCore.kGotTurn; }  // token wait", ""]
+            if (IsPlayerSim(s)) { PatchCounters()[kCpExempt]++; return ObjShareCore.kGotTurn; }  // token wait
             if (!CpRhTeleport(rh, slot, s, there, OjsMinutes(start))) return ObjShareCore.kGotTurn;
             return ObjShareCore.kShared;
         }

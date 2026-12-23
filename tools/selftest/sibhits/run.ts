@@ -37,6 +37,7 @@ const parts: string[] = [
   block(ps, /public static bool HouseholdExempt\(Sim s\)/, 'HouseholdExempt'),
   block(ps, /public static bool HouseholdLift\(Sim s\)/, 'HouseholdLift'),
   block(ps, /public static bool IsPlayerDesc\(SimDescription d\)/, 'IsPlayerDesc'),
+  block(ps, /static bool PlayerDescRead\(SimDescription d\)/, 'PlayerDescRead'),
 ];
 const dir = join(out, 'sibhitssrc');
 mkdirSync(dir, { recursive: true });

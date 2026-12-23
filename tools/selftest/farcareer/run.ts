@@ -126,7 +126,8 @@ function shape(fc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8')): [string, b
     ['reattach: guarded steps, the three tables dropped together after the settle', /FC\.Reattach\([^]*FcSettle\(id, d, c, now, true\);\s*\},\s*delegate \{ sFc\.Remove\(id\); sFcDesc\.Remove\(id\); sFcJob\.Remove\(id\); \},/.test(body(fc, 'static void FcReattach('))],
     ['detach: record stored first, then the strip, a throw clears the rest and reattaches', /FC\.Detach\(\s*delegate\s*\{[^}]*sFc\[id\] = rec; sFcDesc\[id\] = d; sFcJob\[id\] = c;[^}]*\},\s*delegate\s*\{\s*sFcCleanM\.Invoke\(c, null\);[^]*FcL1Strip\(id, d, c\);[^\n]*\s*\},\s*delegate \{ FcClearRest\(c, err\); \},\s*delegate \{ FcReattach\(id, FC\.AReleased, now\); \}, err\);/.test(body(fc, 'static void FcTryDetach('))],
     ['clear rest: the end handle too, each handle guarded and left invalid', /all\.Add\(sFcEndF\);[^]*FC\.Guard\("clear " \+ f\.Name, [^\n]*\n\s*f\.SetValue\(c, AlarmHandle\.kInvalidHandle\);/.test(body(fc, 'static void FcClearRest('))],
-    ['settle: performance written even when the pay throws', /FcPayOut\(d, c, r\);\s*\}\s*finally \{ sFcPerfF\.SetValue\(c, r\.Perf\); \}/.test(body(fc, 'static FC.Settle FcSettle('))],
+    ['settle: performance written even when the pay throws', /FcPayOut\(d, c, r\);\s*\}\s*finally \{ sFcPerfF\.SetValue\(c, r\.Perf\); \}/.test(body(fc, 'static FC.Settle FcSettleRun('))
+      && /try \{ return FcSettleRun\(id, d, c, now, close\); \}/.test(body(fc, 'static FC.Settle FcSettle('))],
     ['gone: no pay, no levels, log only', /long due = FC\.TakeDue\(r\);/.test(body(fc, 'static void FcHandGone(')) && /FcLog\("handback gone/.test(body(fc, 'static void FcHandGone('))
       && !/PayOwnerSim|FcPayOut|PromoteSim|DemoteSim|sFcSetupM/.test(body(fc, 'static void FcHandGone('))],
     ['counters 6242-6244 in registry', /kFcH = 6242/.test(fc) && /kFcHN = 3/.test(fc) && /\| 6242-6244 \| far-Sim career creation hand-back/.test(reg)],
