@@ -14161,6 +14161,36 @@
       "what": "fireclip react repair by kind: flee 7980, ring 7981, stay 7982 (no flee place: EA's plan left as it is); registry.ts reserve refuses (maintainer blocks 0-1999 and 6000-6999 are full, 7xxx is outside them), entered by hand",
       "at": "2026-12-20T10:00:00.000Z",
       "worktree": "bugfix-fireclip-stuck-1220"
+    },
+    {
+      "id": "doc-2515",
+      "kind": "doc",
+      "from": 2515,
+      "to": 2515,
+      "by": "svc-build-1221",
+      "what": "repomanlot: a repo man whose household moved out before he arrived takes EA's Leave instead of throwing or repossessing from the new family",
+      "at": "2026-12-21T23:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13290",
+      "kind": "fixes",
+      "from": 13290,
+      "to": 13299,
+      "by": "svc-build-1221",
+      "what": "repomanlot 13290-13299 (left, household gone / left, another household / errors; 13293-13299 spare)",
+      "at": "2026-12-21T23:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14290",
+      "kind": "fixes",
+      "from": 14290,
+      "to": 14299,
+      "by": "svc-build-1221",
+      "what": "repomanlot 14290-14299 (would (switch off: the repo man arrives for a household that is gone or replaced); 14291-14299 spare)",
+      "at": "2026-12-21T23:45:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
