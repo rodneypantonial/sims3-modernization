@@ -343,3 +343,6 @@ social_jig,ForcedReproHandlers,Live,"none: puts a social jig in the world the wa
 school_census,SchoolCensusHandlers,Live,none (read),harness,,handler,live
 save_census,SaveCensusHandlers,Live,none (read; docs/1016),harness,,handler,live
 presave_dump,PreSaveDump,Any,none (read: per Sim interaction posture and saved task context; srm3 save-fail),harness,,handler,none
+invariants,InvariantsHandlers,Live,"none (read: stuck, orphaned and dead-held state at run end; docs/918)",harness,,handler,live
+state_digest,InvariantsHandlers,Live,"none (read: per-Sim lot, head interaction and queue length; object counts per class)",harness,,handler,live
+seed_stale_line,InvariantsHandlers,Live,none (TEST-ONLY: puts a Sim into an object's line with no interaction; docs/918 proof),stress,stale line entry seeded for the invariants proof only,handler,live
