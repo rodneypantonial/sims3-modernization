@@ -59,3 +59,9 @@ No background runs alive.
 - `clearnpc/run.ts` ok (shapes 58/58). `householdexempt/run.ts` ok, mutants 141/141, one FAIL wiring shape `CloudedSecondMark.cs`: not this lane. Same FAIL at base 2379876a3e (cost lines added `CostLinesCore.MsTail` to that line, run.ts not updated there); `merge/second-fold-1223` passes it (141/141, no FAIL), so it goes away at the fold.
 - Start the smoke queue (from this worktree, no other game job running): `TS3_PROPAGATE=0 node tools/harness/queue.ts tools/harness/queues/repairlostsim-once-smoke-1223.json`
 - Still owed: selftest-all, gate-check, game run. No background runs of this lane are alive.
+
+## Smoke triage (2026-12-23): both arms FAIL, two causes
+1. `clearnpc: refuse lost=1 sure=0` in both arms: no safety copy, so no refuse-once warning. Inferred cause: `CnExists` compared the bare file name with `info.ID`, which carries `.sims3`. Fixed in `ClearNpc.cs` (not built, not run live).
+2. Open: after the refused save the forced-lost Sim is no longer claimed (second save `held 0 made 0 refused 0`), so it is written as a normal save: arm-norepair never logs `save goes on without a Sim`, arm-nocopy step 14 got `saved: true`. `repairtest: status` showed `body=1` (after reload). Not known who ends the claim (`DsBuilt` from another creation, or fade undo, `UnloadDesim.cs:234`). Find that before changing the repro; if the claim can drop while the Sim has no body, a save could lose a Sim silently (not shown either way). The copy fix alone will NOT make the queue pass.
+
+Next: log `DsBuilt` for the picked test Sim; add an `info.ID` / exists line to `CnSureNow`; run `node tools/selftest-all.ts`; build the package (lineage repairlost), repin `repairlostsim-once-smoke-1223`, write the rerun queue, dry run. No background runs alive.

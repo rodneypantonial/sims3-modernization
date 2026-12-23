@@ -59,11 +59,14 @@ namespace Ts3Fixes
         // as EA's LiveModeState.SaveFileNameExists
         static bool CnExists(string name)
         {
+            // EA's save name (info.ID) carries ".sims3" (CloudedSaveGuardCore.TripSave): bare on both sides, or no save is ever found
+            string want = name.ToLower();
+            if (want.EndsWith(".sims3")) want = want.Substring(0, want.Length - 6);
             foreach (string f in new WorldFileSearch(1u))
             {
                 string s = f.ToLower();
                 if (s.EndsWith(".sims3")) s = s.Substring(0, s.Length - 6);
-                if (s == name.ToLower()) return true;
+                if (s == want) return true;
             }
             return false;
         }
