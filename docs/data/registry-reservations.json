@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "fixes-37024",
+      "kind": "fixes",
+      "from": 37024,
+      "to": 37031,
+      "by": "perf-1222",
+      "what": "rhtypeindex (fix/rhtypeindex); contributor blocks full, entered by hand",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3903",
+      "kind": "doc",
+      "from": 3903,
+      "to": 3903,
+      "by": "perf-1222",
+      "what": "RabbitHole.GetRabbitHolesOfType answers from a per-world rabbit-hole array and per-type index (checked by a native count and a destroyed test before every answer) instead of a world query plus an O(n^2) filter per call (fix/rhtypeindex)",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-2181",
       "kind": "doc",
       "from": 2181,

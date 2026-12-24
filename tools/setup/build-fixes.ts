@@ -1636,6 +1636,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBcastOrder value="True" />
     <kTombFogSkip value="True" />
     <kScubaLotSkip value="True" />
+    <kRhTypeIndex value="True" />
     <kHudSelectKeep value="True" />
     <kStaleLevel value="False" />
     <kStaleLevelHh value="False" />
