@@ -2,7 +2,7 @@
  "note": "oldsave-third-1224: saves made with released v0.3.5 load on the third fold build. Pinned to thirdfold1223t-steam167. Verdict: node tools/harness/oldsave-verdict.ts. No v0.3.6 jobs: no household Sim can sleep under a dropped frame (docs/handoff/old-save-load-1224.md).",
  "edition": "steam",
  "rewind": "off",
- "gateBranch": "feature/old-save-load-1224",
+ "gateBranch": "merge/third-fold-1223",
  "agentPackage": "game-copy/ts3agent.package.thirdfold1223t-steam167",
  "regexCases": {"^ts3native 0[.]36[.]376-thirdfold1223t ":{"match":["ts3native 0.36.376-thirdfold1223t 2026-12-23 12:00:00"],"noMatch":["ts3native 0.36.376-thirdfold1223s 2026-12-23 11:38:00"]},
   "^ts3native 0[.]36[.]350-v035rc1 ": {
