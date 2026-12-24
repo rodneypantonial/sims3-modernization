@@ -72,6 +72,7 @@ namespace Ts3Agent
             RegisterForceSpringDanceMail(); // ForceSpringDanceMailHandlers.cs, repro springdancemail-force (docs/2064)
             RegisterForceSaveStaleFlag(); // ForceSaveStaleFlagHandlers.cs, repro savestaleflag-force (docs/2074)
             RegisterForceBoobyTrapSnitch(); // ForceBoobyTrapSnitchHandlers.cs, repro boobytrapsnitch-force (docs/2149)
+            RegisterForceBuffLoadListen(); // ForceBuffLoadListenHandlers.cs, repro buffloadlisten-force (docs/2171)
             RegisterTombMummy(); // TombMummyHandlers.cs, docs/607 §3 in-game repro
             RegisterForceUnicornAlarm(); // ForceUnicornAlarmHandlers.cs, docs/2624 forced repro
             RegisterForceSvcAdultPet(); // ForceSvcAdultPetHandlers.cs, repro svcadultpet-force (docs/2139)
