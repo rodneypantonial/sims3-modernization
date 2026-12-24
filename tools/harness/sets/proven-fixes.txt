@@ -164,6 +164,8 @@ reachmemofirehh
 
 # 2026-12-21, moved to default ON as EA-intent gameplay fixes (EA's own path or outcome; user rule 2026-12-21; so no longer listed): traitweights.
 
+# 2026-12-21, moved to default ON as EA-intent gameplay fixes (EA's own path or outcome; user rule 2026-12-21; so no longer listed): outfitidxsync outfitidxsynchh.
+
 # ---- excluded (default off, not in the set), by reason
 # boatsamenull / daycaresitnull (docs/2235, EA null Sim script errors from the 12-19 long soak), built 2026-12-20, not yet run in game -- moved to default ON 2026-12-21 (EA intent), so no longer listed: boatsamenull daycaresitnull
 # musicboxreset (docs/2411), built 2026-12-21, not yet run in game -- moved to default ON 2026-12-21 (EA intent), so no longer listed: musicboxreset
@@ -186,6 +188,7 @@ reachmemofirehh
 # teddyauto (docs/12180), built 2026-12-22: default ON since 2026-12-23 (the user's decision; proven in game (r22-new2e: off BROKEN, on FIXED)), so not listed.
 # stairwaitendhh (docs/612 §2, household twin of stairwaitend), built 2026-12-16, not yet run in game (household repro stairwaitendhh-landing pending):
 #   stairwaitendhh
+# outfitidxsync + outfitidxsynchh (docs/2110), built 2026-12-19, not yet run in game:
 # docs/967 sibhits (post/sibhits-1204), default off, built from code, not yet run in game (exempt from forced repro, see fix-repro-check):
 # docs/686 §46 fridgeshare + fridgesharehh (Dalexlol #768) are ON by default since the 2026-11-28 import (8-Sim A/B and 12-min storm: 0 errors, 0 snaps, 0 clips; gain not proven; Rodney 2026-11-28); household and selected Sims are never unseen (no off-screen instant grab); the log line stays off:
 #   fridgesharelog
