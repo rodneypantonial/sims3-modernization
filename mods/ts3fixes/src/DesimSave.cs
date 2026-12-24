@@ -648,14 +648,25 @@ namespace Ts3Fixes
             {
                 ShortcutLog("lostsim: record threw " + x.GetType().Name);
                 // household, earlier listed or unknown scope; an NPC that cannot be read counts
-                if (canRefuse && (hhLost.Count > 0 || sLsNames.Count > 0 || n.Lost.Exists(delegate (ulong id) { try { return !desc.ContainsKey(id) || DsPlayer(desc[id]); } catch (Exception) { return true; } })))
-                    listRisk = sLsRefused = names.Length > 0 ? names : LsNames();
+                List<ulong> risk = new List<ulong>(hhLost);
+                risk.AddRange(sLsNames.Keys);
+                risk.AddRange(n.Lost.FindAll(delegate (ulong id) { try { return !desc.ContainsKey(id) || LsHousehold(id, desc[id]); } catch (Exception) { return true; } }));
+                if (canRefuse && risk.Count > 0)
+                {   // no native: once here too, never for ever
+                    bool noNative = sLsTest == 2 || !CbLive();
+                    if (noNative && LostSimCore.GoesOn(sLsWarned, risk)) sLsGo = true;
+                    else
+                    {
+                        if (noNative) sLsWarn = risk;
+                        listRisk = sLsRefused = names.Length > 0 ? names : LsNames();
+                    }
+                }
             }
             if (listRisk != null) { sCnGo = false; sCnWarn = null; if (names.Length == 0) names = listRisk; }
             if (sLsWarn != null) sCnCopy = false;   // no native: the copy path would refuse without ever counting as told
             if (sLsGo && !hhThrew) { names = ""; sCnCopy = sCnGo = false; sCnWarn = null; }   // warned before: written
             // Rodney 2026-12-22: an unreadable NPC never blocks saves. Clearing it needs the native's safety copy, so without it the save is written
-            if (listRisk == null && CnOn() && LostSimCore.NpcGoesOn(sLsTest == 2 || !CbLive(), canRefuse, hh || hhThrew, n.Lost, delegate (ulong id) { return ClearNpcCore.NeedsCopy(delegate (ulong i) { return CnScope(desc[i]); }, id, delegate { return CnPast(desc[id]); }); }))
+            if (listRisk == null && LostSimCore.NpcGoesOn(sLsTest == 2 || !CbLive(), canRefuse, hh || hhThrew, n.Lost, delegate (ulong id) { return LsHousehold(id, desc[id]); }))
             {
                 names = ""; sCnCopy = sCnGo = false; sCnWarn = null;
                 LsLog("clearnpc: no native, cannot clear, saved with NPCs without a body n=" + n.Lost.Count);

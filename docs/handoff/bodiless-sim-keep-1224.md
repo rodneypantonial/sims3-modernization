@@ -239,3 +239,22 @@ Rule review of 81b4c3ba65: PASS. Open MINOR items, not fixed:
 - Skipped: in-game check for gap 1 (harness cannot force a clouded home or de-sim hold); no in-game job for the new NPC-only path.
 - **Left:** ts3-rule-reviewer pass on the branch head (81b4c3ba65 passed earlier; review `81b4c3ba65..HEAD`), PLAN.md (minor 4),
   selftest-all, gate-check, push, queue run.
+
+## Session 11: rule-review findings 1 and 2 fixed; queue fixes, build and review NOT done (context limit)
+- Fixed: (1) `LsHousehold` = `ClearNpcCore.NeedsCopy` (household, selected, past household, unknown) builds `atRisk`, so a past-household
+  Sim without the native is warned once, then written. (2) `GoesOn(sLsWarned, atRisk)`: a new lost NPC does not warn again.
+  Same class: `CnOn()` removed from the NPC go-on (with `clearnpc` off an NPC-only loss refused for ever without the native);
+  a throwing `LsRecord` without the native refuses once, not for ever.
+- Selftests on the new code: lostsim 40 + 21, mutants 43/43 (mutants revert each change and are killed; the new checks were not run
+  against 6753849771 itself); clearnpc, householdexempt, savebarrier, saveguard, unloaddesim, waitinglocals exit 0.
+  Source-shape checks only, no behaviour test of the game side.
+- ASI absent: the save hook still runs (managed swap, `ApplyCloudedBorn` is unconditional) [verified, read]; `CbWorldLoaded` returns
+  before the clouded task, so no clouded page-out claims. Far-scene / far-take gates do not test `CbLive` [inferred: claims possible,
+  NPC only; a claimed NPC the player switches to counts as household].
+- Still refuses every time (not changed): `DsHouseholdSave` or `DsBeforeSave` throwing on every save; `lostsimkeep` off without the
+  native. Rodney to decide.
+- **Left:** finding 3 (queue `lostsim-census-smoke-1224`: version and `kLostSimKeep`/`kRepairLostSim` read-back in the other four
+  jobs; a distinct version string for the new build; `lostsim-nonative` must require the second save's line. `clearnpc: no native,
+  cannot clear` is logged only for an NPC-only loss and `arm-nonative` makes the test NPC count as household, so expect
+  `lostsim: no native, warned before` [inferred, confirm]); `build-fixes.ts --tag lost-1224`, register, repin, dry run; rule review
+  of 6753849771..HEAD. PLAN.md is left for the merger.

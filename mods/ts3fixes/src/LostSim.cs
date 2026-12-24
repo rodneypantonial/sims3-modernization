@@ -93,6 +93,12 @@ namespace Ts3Fixes
             return sDs.ContainsKey(id) || sFt4.Has(id) || sFt4Desc.ContainsKey(id) || sDvHold.Contains(d);
         }
 
+        // counts as household: household, selected, past household, unknown or unreadable (the same test clearnpc keeps a Sim by)
+        static bool LsHousehold(ulong id, SimDescription d)
+        {
+            return ClearNpcCore.NeedsCopy(delegate (ulong i) { return CnScope(d); }, id, delegate { return CnPast(d); });
+        }
+
         // end of DsBeforeSave: every Sim this save still has no body for (a cleared NPC is in neither list). Returns the household
         // names the save must be refused for, else null. canRefuse = a game save (EA ignores a travel, move or hold refusal)
         static string LsRecord(List<ulong> household, List<ulong> npc, Dictionary<ulong, SimDescription> desc, bool canRefuse)
@@ -104,7 +110,7 @@ namespace Ts3Fixes
             {
                 SimDescription d;
                 if (!ids.Contains(id)) ids.Add(id);
-                if (!atRisk.Contains(id) && (!desc.TryGetValue(id, out d) || DsPlayer(d))) atRisk.Add(id);   // unknown = household
+                if (!atRisk.Contains(id) && (!desc.TryGetValue(id, out d) || LsHousehold(id, d))) atRisk.Add(id);   // unknown = household
             }
             // noted earlier and still without a body: this save's list is the only one that brings them back
             if (sLsNames.Count > 0)
@@ -112,7 +118,7 @@ namespace Ts3Fixes
                     try
                     {
                         ulong id = d.SimDescriptionId;
-                        if (!sLsNames.ContainsKey(id) || atRisk.Contains(id) || !DsPlayer(d) || DsHasSim(d) || (d.IsDead && !d.IsPlayableGhost)) continue;
+                        if (!sLsNames.ContainsKey(id) || atRisk.Contains(id) || !LsHousehold(id, d) || DsHasSim(d) || (d.IsDead && !d.IsPlayableGhost)) continue;
                         Household h = d.Household;
                         if (!UdAway(d, h == null ? null : h.LotHome)) { atRisk.Add(id); desc[id] = d; }
                     }
@@ -134,7 +140,7 @@ namespace Ts3Fixes
             bool written = ok && !noNative;   // without the clouding native there is no save mark, so lostsave writes nothing
             LsLog("lostsim: noted " + ids.Count + " written=" + written);   // a queue requires it: no pass with an empty list
             if (!LostSimCore.Refuses(canRefuse, written, atRisk.Count)) { LsTell(ok); return null; }
-            if (noNative && LostSimCore.GoesOn(sLsWarned, lost))
+            if (noNative && LostSimCore.GoesOn(sLsWarned, atRisk))   // a new NPC does not warn again
             {
                 sLsGo = true;
                 LsLog("lostsim: no native, warned before, save goes on, sims=" + lost.Count);
