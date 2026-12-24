@@ -226,6 +226,7 @@ namespace Ts3Fixes
                 case "curebitehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(OccBiteHook), 2), EpLive(typeof(OccCureHook), 1)), EpLive(typeof(OccGoHomeHook), 1)), EpLive(typeof(OccMermaidHook), 0, "sOccMermAlarm", sOccMermAlarm, null)), EpLive(typeof(OccWolfFxHook), 1)), EpLive(typeof(OccWolfRevertHook), 1)), EpLive(typeof(OccZombieHook), 2));
                 case "dancefloorlistdiag": return EpLive(typeof(DanceFloorDiagHook), 1);
                 case "dancefloorlistguard": return EpLive(typeof(DanceFloorDiagHook), 1);
+                case "dancegainstop": return EpLive(typeof(HreDanceHook), 0, "sHreRunning", sHreRunning, null);
                 case "dancetargetexit": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RxDanceHook), 1), EpLive(typeof(RxFireHook), 1)), EpLive(typeof(RxHbTravelHook), 1)), EpLive(typeof(RxInterviewHook), 1)), EpLive(typeof(RxMournHook), 0)), EpLive(typeof(RxShyHook), 0, "sRxShyCount", sRxShyCount, null, "sRxShyCount", sRxShyCount, "static")), EpLive(typeof(RxVampHook), 2));
                 case "dancetargetexithh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RxDanceHook), 1), EpLive(typeof(RxFireHook), 1)), EpLive(typeof(RxHbTravelHook), 1)), EpLive(typeof(RxInterviewHook), 1)), EpLive(typeof(RxMournHook), 0)), EpLive(typeof(RxShyHook), 0, "sRxShyCount", sRxShyCount, null, "sRxShyCount", sRxShyCount, "static")), EpLive(typeof(RxVampHook), 2));
                 case "datadiscputback": return EpJoin(EpLive(typeof(DdpAddHook), 1), EpLive(typeof(DdpDumpHook), 1));
@@ -282,6 +283,7 @@ namespace Ts3Fixes
                 case "dragoncurserun": return EpLive(typeof(WsCurseHook), 1);
                 case "dreamcleanup": return EpLive(typeof(DcHook), 1, "sDcRemoval", sDcRemoval, null);
                 case "dreamrootorphan": return EpLive(typeof(WlNode), 0, "sWlListener", sWlListener, null);
+                case "drillgnome": return EpLive(typeof(HreGnomeHook), 0, "sHreGnomes", sHreGnomes, null, "sHreGnomes", sHreGnomes, "static");
                 case "drivertaskasync": return EpLive(typeof(RouteBackoffHook), 4);
                 case "dueltopic": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkSkillHook), 0));
                 case "dyingtripend": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrvCarHook), 2), EpLive(typeof(TrvCountHook), 2)), EpLive(typeof(TrvDayHook), 1)), EpLive(typeof(TrvDeedsHook), 1)), EpLive(typeof(TrvMergeHook), 1)), EpLive(typeof(TrvPortalHook), 1)), EpLive(typeof(TrvVanHook), 2));

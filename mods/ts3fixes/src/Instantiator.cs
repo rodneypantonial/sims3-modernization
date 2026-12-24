@@ -57,6 +57,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kGraaiinsDummy = true;  // ON by default (EA bug fix); graaiinsdummy (docs/6700): a zombie's plant attack destroys its hidden soil object when it ends
         [Tunable] public static bool kGraaiinsSweep = true;  // ON by default (EA bug fix); graaiinssweep (docs/6700): hidden soils left by earlier plant attacks are destroyed at world load when nothing can still use them
         [Tunable] public static bool kOccultMotiveLock = true;  // ON by default (EA bug fix); occultmotivelock (docs/7100): needs that an occult has turned off stay off after Frozen Solid, Mesmerize, a feast party and the Motive Mobile, and saves that have the fault are repaired at world load
+        [Tunable] public static bool kDancegainstop = true;  // ON by default (EA bug fix); dancegainstop (docs/8206): a dance partner stops learning when the dance is cut off
+        [Tunable] public static bool kDrillgnome = true;  // ON by default (EA typing error in an object name, no value changes); drillgnome (docs/8206): a drill hole can really give the Egyptian magic gnome
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-8206",
+      "kind": "doc",
+      "from": 8206,
+      "to": 8206,
+      "by": "hobbies-build-1222",
+      "what": "dancegainstop, drillgnome",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-69160",
+      "kind": "fixes",
+      "from": 69160,
+      "to": 69179,
+      "by": "hobbies-build-1222",
+      "what": "dancegainstop 69160-69162, drillgnome 69163-69165, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-7100",
       "kind": "doc",
       "from": 7100,

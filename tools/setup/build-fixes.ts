@@ -74,6 +74,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kGraaiinsDummy value="True" />
     <kGraaiinsSweep value="True" />
     <kOccultMotiveLock value="True" />
+    <kDancegainstop value="True" />
+    <kDrillgnome value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
