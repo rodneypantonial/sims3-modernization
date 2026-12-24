@@ -93,6 +93,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPetsaveorphan value="True" />
     <kMournghosthome value="True" />
     <kGhosthomeback value="False" />
+    <kElectricianshock value="True" />
+    <kBonerepair value="True" />
+    <kTroughleak value="True" />
+    <kBotrepaironce value="True" />
+    <kHandyself value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

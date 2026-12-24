@@ -76,6 +76,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kPetsaveorphan = true;  // ON by default (EA bug fix); petsaveorphan (docs/12220): when Death's own step of a pet's rescue fails, the social worker comes for the children
         [Tunable] public static bool kMournghosthome = true;  // ON by default (EA bug fix); mournghosthome (docs/12220): a ghost keeps its household when somebody mourns at its grave, so it can go back
         [Tunable] public static bool kGhosthomeback = false;  // off by default; ghosthomeback (docs/12220): after a load, a ghost who lost its household this way gets it back and returns to its grave five hours later
+        [Tunable] public static bool kElectricianshock = true;  // ON by default (EA bug fix); electricianshock (docs/12191): a singed Sim with the Electrician reward, or a pregnant one, repairs without a second shock
+        [Tunable] public static bool kBonerepair = true;  // ON by default (EA bug fix); bonerepair (docs/12191): Bonehilda repairs the TV, stereo, wall speaker, jukebox, teleporter and research station too
+        [Tunable] public static bool kTroughleak = true;  // ON by default (EA bug fix); troughleak (docs/12191): the leak of a failed water trough upgrade ends with EA's own maximum of puddles
+        [Tunable] public static bool kBotrepaironce = true;  // ON by default (EA bug fix); botrepaironce (docs/12191): a HandiBot's repair counts once
+        [Tunable] public static bool kHandyself = true;  // ON by default (EA bug fix); handyself (docs/12191): Sims with the Handy trait repair broken objects at home by themselves, as EA's tuning says
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
