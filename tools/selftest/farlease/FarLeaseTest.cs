@@ -179,9 +179,6 @@ static class FarLeaseTest
         k.Clear(); g.Clear();
         Eq("clear", 0L, k.K[FarLeaseCore.Taken] + g.K[FarGroupCore.Groups2]);
 
-        Console.WriteLine(sFail == 0 ? "farlease selftest: PASS" : "farlease selftest: " + sFail + " FAILED");
-        return sFail == 0 ? 0 : 1;
-    }
     {
         FarLeaseCore core = new FarLeaseCore();
         FarLeaseCore.Clock c = new FarLeaseCore.Clock();
@@ -191,6 +188,10 @@ static class FarLeaseTest
         Eq("after a 60 s pause", true, core.Resumed(61 * S));
         c.Reset();
         Eq("pause not counted as unseen", FarLeaseCore.Keep, Step(c, false, Far, true, 61 * S));
+    }
+
+        Console.WriteLine(sFail == 0 ? "farlease selftest: PASS" : "farlease selftest: " + sFail + " FAILED");
+        return sFail == 0 ? 0 : 1;
     }
 
     static int R(bool school, int age, bool busy, bool used)
