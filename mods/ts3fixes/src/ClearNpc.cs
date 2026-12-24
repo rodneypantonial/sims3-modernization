@@ -51,9 +51,10 @@ namespace Ts3Fixes
         // from SaveGameHook, before the barrier. A save that comes in while another one runs must not change that one's name
         static void CnSave(LoadSaveFileInfo info)
         {
-            if ((!CnOn() && !HhbOn() && !ShortcutOn("repairlostsim")) || SbBusy()) return;
-            sCnAttempt++;
+            if (SbBusy()) return;
             try { sCnName = info.ID; } catch (Exception) { sCnName = null; }
+            SgTarget(sCnName, CnFileThere());
+            if (CnOn() || HhbOn() || ShortcutOn("repairlostsim")) sCnAttempt++;
         }
 
         // as EA's LiveModeState.SaveFileNameExists
@@ -61,6 +62,7 @@ namespace Ts3Fixes
         {
             // EA's save name (info.ID) carries ".sims3" (CloudedSaveGuardCore.TripSave): bare on both sides, or no save is ever found
             string want = name.ToLower();
+            if (want.IndexOf(':') >= 0) want = want.Substring(0, want.IndexOf(':'));
             if (want.EndsWith(".sims3")) want = want.Substring(0, want.Length - 6);
             foreach (string f in new WorldFileSearch(1u))
             {

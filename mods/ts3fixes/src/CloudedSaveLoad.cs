@@ -857,6 +857,7 @@ namespace Ts3Fixes
             try { ids = SgOut(); left = ids.Count; } catch (Exception) { left = -1; }
             bool ignored = CloudedSaveGuardCore.Written(travel, why);   // a refusal would lose everything since the last save, not one lot
             bool refuse = SgOutRefuse(ids, ignored, why);
+            if (CloudedSaveGuardCore.TargetGone && ignored && ids != null && ids.Exists(o => !sSgNoScript.ContainsKey(o))) SgNotice(CloudedSaveGuardCore.kGoneLots);
             if (ids != null) left = ids.Count;   // with the lots that are in without their scripts
             if (left != 0)
             {
@@ -865,7 +866,7 @@ namespace Ts3Fixes
                 string lots = "";
                 if (ids != null) foreach (ulong id in ids) { if (lots.Length > 900) { lots += " ..."; break; } lots += " 0x" + id.ToString("X16") + " (" + SgOutReason(id) + ")"; }
                 string l = "cloudedsaveload: ERROR " + left + " deferred lots did not page in before the " + why
-                    + (refuse ? " (save refused: EA keeps the old file; these lots would be written empty, every save tries them again)" : ignored ? " (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest)" : " (lots without their saved scripts, asked before: written as they are after a full copy of the save)") + " lots" + (lots.Length > 0 ? lots : " ?");
+                    + (refuse ? " (save refused: EA keeps the old file; these lots would be written empty, every save tries them again)" : ignored ? " (travel, town move or the target is gone: EA ignores a refusal; written as their page, which we keep with the manifest)" : " (lots without their saved scripts, asked before: written as they are after a full copy of the save)") + " lots" + (lots.Length > 0 ? lots : " ?");
                 ShortcutLog(l); DiagLine(l);
             }
             return refuse;

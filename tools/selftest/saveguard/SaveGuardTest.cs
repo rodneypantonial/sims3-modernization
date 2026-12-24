@@ -581,7 +581,7 @@ namespace Ts3Fixes
             SgWriteFn ea = W0;
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0);
             CloudedIc.Armed = CloudedIc.KeepRes = 1; Notices.Clear(); Order.Clear();
-            Ok(SgRefuse(false, "save") && Notices.Count == 1 && Notices[0].StartsWith("Not saved yet: 1 lot in this town came back with objects missing"), "copy: the first save is refused and the player is told why");
+            Ok(SgAskTell(SgRefuse(false, "save")) && Notices.Count == 1 && Notices[0].StartsWith("Not saved yet: 1 lot in this town came back with objects missing"), "copy: the first save is refused and the player is told why");
             SgBegin(); Notices.Clear(); Order.Clear();
             Ok(!SgRefuse(false, "save") && Notices.Count == 0 && Order.Count == 0, "copy: the next save is let through");
             Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13" && Notices[0].Contains("A full copy of your save is made first")
@@ -672,6 +672,20 @@ namespace Ts3Fixes
         }
 
         // CloudedSaveManifest.cs: the list of clouded lots written with every save
+        // EA deleted the target before save: warn and write; one refusal and one message when no copy can be made, per save name
+        static void GoneCases()
+        {
+            List<string> src = Ls(L(1, "A"), L(2, "A"), L(3, "B"));
+            Reset(); Live = new List<string>(); CloudedIc.Armed = -1; SgTarget("Town.sims3", false); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
+            Ok(!SgAskTell(SgRefuse(false, "save")) && SgKeepWrite(false, "save", W0) == 0, "gone target: written, not refused");
+            Reset(); CloudedIc.Armed = -1; SgTarget("Town.sims3", true); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
+            Ok(SgAskTell(SgRefuse(false, "save")) && Notices.Count == 1 && Notices[0].Contains("No safety copy"), "no copy: one refusal, one message");
+            SgBegin(); Ok(!SgAskTell(SgRefuse(false, "save")) && SgKeepWrite(false, "save", W0) == 0, "next try writes");
+            Reset(); CloudedIc.Armed = -1; SgTarget("Other", true); SgJudge(K(10, 3), src, null, 0); SgAskTell(SgRefuse(false, "save"));
+            SgTarget("Third", true); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", W0) == 11, "another name asks again");
+            CloudedSaveGuardCore.TargetGone = false; CloudedIc.Armed = 1;
+        }
+
         static void ListCases()
         {
             SgWriteFn no = delegate { Order.Add("refused"); return 11; };
@@ -701,7 +715,7 @@ namespace Ts3Fixes
 
         public static int Main()
         {
-            Core(); SavedIds(); Game(); KeepCases(); ListCases();
+            Core(); SavedIds(); Game(); KeepCases(); ListCases(); GoneCases();
             Console.WriteLine("saveguard " + (sN - sBad) + "/" + sN + " ok");
             return sBad == 0 ? 0 : 1;
         }

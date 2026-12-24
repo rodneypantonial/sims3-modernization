@@ -176,7 +176,7 @@ namespace Ts3Fixes
         {
             int t0 = System.Environment.TickCount;
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
-            if (move && !ThTry(kind)) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
+            if (move && !ThTry(kind) && !CloudedSaveGuardCore.TargetGone) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
             if (SbBusy() && !CloudedSaveGuardCore.Ignored(travel, kind))
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
                 string l = "save-barrier: refused, another save is still running kind=" + kind;
@@ -268,7 +268,7 @@ namespace Ts3Fixes
             sSgMove = !travel && CloudedSaveGuardCore.Written(travel, kind);
             string noSim = null;
             try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; sCnCopy = sCnGo = false; sCnWarn = null; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
-            bool copy = noSim != null && sCnCopy, go = noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
+            bool there = !CloudedSaveGuardCore.TargetGone, copy = there && noSim != null && sCnCopy, go = there && noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             if (noSim != null && !copy && !go && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
@@ -285,9 +285,9 @@ namespace Ts3Fixes
             SaveBarrierCore.Write linked = ea;
             if (go) ea = delegate { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out sCnGoRes); };
             // hh-allow: docs/1024 "Save write gate": refuses or writes the whole save, exempts no Sim
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && SgAskTell(CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
-            if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); return CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind) ? 11 : CnCopy(ea); };
+            if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); return SgAskTell(CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind)) ? 11 : CnCopy(ea); };
             uint r = 1;
             sSbPagedIn.Clear();
             try { if (CloudedIc.Version() >= 14) CloudedIc.Carry(10, 0, 0); } catch (Exception) { }   // [UserDiag] SaveMemPeakMs

@@ -323,7 +323,7 @@ namespace Ts3Fixes
         // are written after a full copy of the old save. A travel or town move save EA cannot stop is written after the copy too
         static bool BuSaveRefuse(bool travel, string kind)
         {
-            sSgKeepUrn.Clear();   // this write
+            sSgKeepUrn.Clear(); sSgAskUrn = 0;   // this write
             if (kind == CloudedSaveGuardCore.kHold || sSgOff) return false;   // a hold save attaches no urns
             bool written = CloudedSaveGuardCore.Written(travel, kind), refuse = false;
             int left = 0, told = 0;
@@ -339,7 +339,7 @@ namespace Ts3Fixes
                 refuse |= r;
             }
             if (left == 0) return false;
-            if (told > 0) SgNotice(CloudedSaveGuardCore.AskNotice(0, 0, told));
+            sSgAskUrn = told;   // told by SgAskTell, with the lots
             string l = "bornurn: " + (refuse ? "save refused, not attached " : kind + " save written without ") + left + " parked urns";
             ShortcutLog(l); DiagLine(l);
             return refuse;

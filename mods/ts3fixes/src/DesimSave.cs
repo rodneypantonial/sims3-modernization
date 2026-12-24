@@ -654,7 +654,8 @@ namespace Ts3Fixes
             ShortcutLog(l); DiagLine(l);
             if (!UD.SaveRefuses(travel, names != null))
             {
-                if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));
+                if (CloudedSaveGuardCore.TargetGone && sSgMove && names != null) SgNotice(CloudedSaveGuardCore.GoneSims(names));
+                else if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));
                 return false;
             }
             bool ask = sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk && !ShortcutOn("repairlostsim");

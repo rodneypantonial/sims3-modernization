@@ -119,7 +119,12 @@ namespace Ts3Fixes
         public static bool Ignored(bool travel, string kind) { return travel || kind == kMove; }
         // CloudedTravelHold.cs stops the move itself after a refusal: then its save is refused like any other
         public static bool MoveCancels;
-        public static bool Written(bool travel, string kind) { return Ignored(travel, kind) && (travel || !MoveCancels); }
+        public static bool Written(bool travel, string kind) { return TargetGone && kind != kHold || Ignored(travel, kind) && (travel || !MoveCancels); }
+        // EA deletes the target before save on Save As over a name, a first save over a name and the Passport: a name not listed at the
+        // write (or an unreadable list) has nothing left to protect, so no refusal; other saves are not touched
+        public static bool TargetGone;
+        public const string kGoneLots = "Some lots could not be loaded and are saved empty. The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed.";
+        public static string GoneSims(string names) { return "Saved without a Sim for " + names + ". The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed."; }
 
         // a load that failed half way (I/O error, fault) with objects on the lot: a second load would double them
         // shortcut: objects that were there before the load count too; compare with the count before it if such a lot is ever seen blocked

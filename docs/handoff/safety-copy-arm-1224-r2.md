@@ -42,3 +42,12 @@ run). Treat as "can be gone". A plain save or an autosave with a set name delete
 ## Open for Rodney
 - Lot out refuses every save (rule of 12-13) and DsRefuse has its own refusal: neither folded into "one refusal".
 - EA's own failed write after its delete still loses the target (vanilla; needs a hook on the delete).
+
+## Written (same day, later agent): design 1-4 implemented, NOT built, NOT run
+- One commit for all three fixes (they share CloudedSaveGuard.cs). `Written()` includes `TargetGone` (never for kHold); CnSave sets the
+  name and TargetGone; SgAskTell gives one message and probes the arm; refused-once for "no copy" is per save name (sSgTold).
+- Lot/urn/no-script "asked" stays per lot until world quit (a per-name reset would refuse the same lot at every other save).
+- Left to check when running saveguard: older cases that expect a notice right after SgRefuse / SgOutRefuse need SgAskTell(...)
+  around the call (only the "copy:" case and GoneCases were adjusted; around lines 305-395 and 580-640).
+- "another save is still running" (SbRun, DisposeSpread.cs:186) still refuses even with a gone target.
+- No new mutant lines for TargetGone / SgAskTell yet (needed at the fold).
