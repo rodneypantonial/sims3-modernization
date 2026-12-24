@@ -109,8 +109,9 @@ export function fixesSinks(files: Record<string, string>): SinkLit[] {
       if (!d.params.length || d.name in BASE || NOT_WRAPPER.test(d.name)) continue;
       const body = s.src.slice(d.start, d.end), taint = new Set(d.params);
       for (const m of body.matchAll(/(\w+)\s*=\s*([^;]*);/g)) if ([...taint].some(p => new RegExp(`\\b${p}\\b`).test(m[2]))) taint.add(m[1]);
-      // foreach (string p in Split(s)) DiagLine(p): the loop variable is built from the parameter too (CbDiag)
-      for (const m of body.matchAll(/foreach\s*\(\s*[\w.<>\[\]]+\s+(\w+)\s+in\s+([^;{}]*?)\)\s*(?=[\w{])/g)) if ([...taint].some(p => new RegExp(`\\b${p}\\b`).test(m[2]))) taint.add(m[1]);
+      // foreach (string p in Split(s)) DiagLine(p): the loop variable is built from the parameter too (CbDiag).
+      // Not in a body that also calls ShortcutLog: there the rows can be other lines looked up by the logged key.
+      if (!/\bShortcutLog\s*\(/.test(body)) for (const m of body.matchAll(/foreach\s*\(\s*[\w.<>\[\]]+\s+(\w+)\s+in\s+([^;{}]*?)\)\s*(?=[\w{])/g)) if ([...taint].some(p => new RegExp(`\\b${p}\\b`).test(m[2]))) taint.add(m[1]);
       for (const c of s.calls) {
         if (c.at < d.start || c.at >= d.end || c.name === d.name || !c.idents.some(x => taint.has(x))) continue;
         const ks = callKinds(si, c);
@@ -260,11 +261,12 @@ function selfCheck(): void {
       string t = "tooltip text here";
     }
     static string FhStatus() { return "farhub: status " + n; }
-  }`, B = 'public static partial class Fixes { static void T() { DiagLine(sClwLast); DiagLine(FhStatus()); } }';
+  }`, B = 'public static partial class Fixes { static void T() { DiagLine(sClwLast); DiagLine(FhStatus()); }\n static void Dump(string key) { ShortcutLog(key); foreach (string row in RowsOf(key)) DiagLine(row); }\n static void U() { Dump("dumpkey sim=" + n); } }';
   const fx = fixesSinks({ 'A.cs': A, 'B.cs': B }), kindOf = (head: string) => fx.find(l => l.segs.some(x => x.startsWith(head)))?.kinds.join(',');
   assert.equal(kindOf('farcensus: lots'), 'ring'); assert.equal(kindOf('settings on: '), 'file'); assert.equal(kindOf('boatgetout: '), 'file', 'wrapper');
   assert.equal(kindOf('script assemblies ('), 'file', 'wrapper through a StringBuilder'); assert.equal(kindOf('deadrefs: sweep'), 'file,ring', 'both sinks');
   assert.equal(kindOf('wake-home sim='), 'ring,file', 'wrapper through a foreach variable');
+  assert.equal(kindOf('dumpkey sim='), 'ring', 'the key goes to the ring only; the foreach rows looked up by it go to the file');
   assert.equal(kindOf('farhold: '), 'file', 'StringBuilder head'); assert.equal(kindOf('released '), 'file', 'Append'); assert.equal(kindOf('clipwait: skipped'), 'file', 'static field logged in another file');
   assert.equal(kindOf('farhub: status'), 'file', 'method result'); assert.equal(kindOf(' -> inside '), 'ring'); assert.equal(kindOf('tooltip text'), '', 'not traced');
   // native: Log("yieldrefuse: EA yield refused #%ld (thread %lu): %s", ...) yieldrefuse.cpp:80, the cas trim mode line, a version line
