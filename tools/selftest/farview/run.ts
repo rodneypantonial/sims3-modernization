@@ -78,7 +78,7 @@ assert.ok(ds.indexOf('FpSaveFlush();') > 0 && ds.indexOf('FpSaveFlush();') < ds.
 // rule-review fixes 2026-12-23 (docs/handoff/farsimlive duet): text pins, game side
 const code = (n: string) => readFileSync(src(n), 'utf8').replace(/^\s*\/\/ mutant: .*$/gm, '').replace(/(^|\s)\/\/.*$/gm, '$1').replace(/\s+/g, ' ');
 const sim = code('FarScene.cs'), gr = code('FarGroup.cs'), yd = code('FarSceneYard.cs'), lv = code('FarSimLive.cs'), sw = code('FarSimShadow.cs');
-assert.ok(lv.includes('static void FslTravel() { try { ScnSaveFlush(); } catch (Exception) { } try { FsbSaveFlush(); } catch (Exception) { } if (sFpCore == null || Fp.Count == 0) return;'), 'travel: scene and bus flush before the early return');
+assert.ok(lv.includes('static void FslTravel() { try { ScnTravelShow(); } catch (Exception) { } try { ScnSaveFlush(); } catch (Exception) { } try { FsbSaveFlush(); } catch (Exception) { } if (sFpCore == null || Fp.Count == 0) return;'), 'travel: scene and bus flush before the early return');
 assert.ok(sim.includes('static bool ScnMayTake(Sim s, SimDescription d) { if (UhTaken(s)) return false; foreach (UdWalk w in sUdWalks) if (w.S == s) return false; return LgTakeExcl(s, d) == FM.XNone && !DhKeeps(s); }'), 'take rules: unload take, walk, exclusion, situation');
 assert.ok(sim.includes('if (sFt4.Has(id)) return false; if (!Ft4On() || !ScnMayTake(s, d) || !FbpCareerOk(d, true)) return false;'), 'take: farsimt4, take rules, career before any step');
 assert.ok(sim.includes('sFchTaken.Remove(id); sFbpTaken.Remove(id);'), 'undo: the take marks go');
@@ -92,10 +92,10 @@ assert.ok(sim.includes('catch (ResetException e) { reset = e; ScnShow(r.S); } ca
 assert.ok(sim.indexOf('if (reset != null) throw reset;') > sim.indexOf('sScnL.Clear(); ScnLog(sScn.Line("flush", 0));'), 'save flush: a reset is thrown after every record');
 assert.ok(gr.includes('return !d.IsValidDescription || d.IsDead || d.IsGhost || d.IsPregnant || d.IsGenie || d.IsImaginaryFriend; }') && gr.includes('return d.AssignedRole != null || d.HasActiveRole || d.CreatedByService != null; }'), 'odd states and roles');
 assert.ok(gr.includes('bool odd = FsgOdd(d);') && gr.includes('d.IsEP11Bot, FsgRole(d),') && yd.includes('Ft4AgeOk(d), FsgOdd(d) || FsgRole(d), taken);'), 'group and yard ask them');
-assert.ok(sw.includes('if (sFs != null && !GameStates.IsGameShuttingDown && !GameStates.IsWorldShuttingDown) try { ScnSaveFlush(); } catch (Exception) { } if (sFs != null) { sFs.Reset();'), 'switch off: scene flush while sFs is set, not on a quit');
+assert.ok(sw.includes('if (sFs != null && !GameStates.IsGameShuttingDown && !GameStates.IsWorldShuttingDown) try { ScnSaveFlush(); } catch (Exception) { } if (sFs != null && !GameStates.IsGameShuttingDown && !GameStates.IsWorldShuttingDown) try { FsbSaveFlush(); } catch (Exception) { } if (sFs != null) { sFs.Reset();'), 'switch off: scene flush while sFs is set, not on a quit');
 // no take without the save hook; the barrier flushes scene and bus before it makes the taken Sims again
 assert.ok(sim.includes('static bool ScnTake(ScnRec r) { Sim s = r.S; SimDescription d = r.D; if (!sCbSaveHooked) return false;'), 'take: refused without the save hook, group take away too');
 assert.ok(code('FarTake.cs').includes('sFs.StoodDown ? 12 : !sCbSaveHooked ? 13 : 0;') && code('FarTake.cs').includes('"stood down", "save hook" };'), 'unload takes and load holds: gate closed without the save hook');
-assert.ok(code('CloudedSaveBarrier.cs').includes('try { ScnSaveFlush(); } catch (Exception) { } try { FsbSaveFlush(); } catch (Exception) { } try { noSim = DsBeforeSave(travel, kind); }'), 'direct save: both flushes right before DsBeforeSave');
+assert.ok(code('CloudedSaveBarrier.cs').includes('try { ScnSaveFlush(); } catch (Exception) { } try { FsbSaveFlush(); } catch (Exception) { } try { FpSaveFlush(); } catch (Exception) { } try { noSim = DsBeforeSave(travel, kind); }'), 'direct save: both flushes right before DsBeforeSave');
 assert.ok(code('FarLease.cs').includes('if (kFsgSlots >= 0 && FsgOn()) KMirror('), 'group counters mirrored only while on');
 console.log('farview: source pins ok');
