@@ -14163,6 +14163,24 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "fixes-28504",
+      "kind": "fixes",
+      "from": 28504,
+      "to": 28507,
+      "by": "deepvalues-1222",
+      "what": "discskillthrow (fix/discskillthrow): would / fixed / errors / spare; reserved by hand under the registry lock",
+      "at": "2026-12-22T01:56:17.000Z"
+    },
+    {
+      "id": "doc-2746",
+      "kind": "doc",
+      "from": 2746,
+      "to": 2746,
+      "by": "deepvalues-1222",
+      "what": "discskillthrow (fix/discskillthrow), deep-values-1222",
+      "at": "2026-12-22T01:55:46.000Z"
+    },
+    {
       "id": "fixes-29600",
       "kind": "fixes",
       "from": 29600,

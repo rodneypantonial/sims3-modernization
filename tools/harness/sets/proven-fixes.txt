@@ -43,6 +43,8 @@ reachmemofirehh
 
 # cooldownquit (docs/2132), built 2026-12-22: default ON (restores EA's intended behavior), so not listed.
 
+# 2026-12-22, default ON as an EA-intent gameplay fix (EA's own value or path restored; user rule 2026-12-21; built from code, forced repro discskillthrow-force built, not yet run in game; so not listed): discskillthrow.
+
 # ---- excluded (default off, not in the set), by reason
 # boatsamenull / daycaresitnull (docs/2235, EA null Sim script errors from the 12-19 long soak), built 2026-12-20, not yet run in game -- moved to default ON 2026-12-21 (EA intent), so no longer listed: boatsamenull daycaresitnull
 # musicboxreset (docs/2411), built 2026-12-21, not yet run in game -- moved to default ON 2026-12-21 (EA intent), so no longer listed: musicboxreset
