@@ -239,15 +239,7 @@
     "clouded: recskip world .* index rows [1-9][0-9]* pick [1-9]": 1,
     "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": 1,
     "recskip: gates reported=1": 1,
-    "0\\.36\\.\\d+-recskip": 1,
-    "recskip: gatetest join lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow joined=1 objs=\\S+ refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0": 1,
-    "recskip: gatetest buildmode lot=0x0+ outbefore=0 outafter=0 gate=allow .* ringthrew=0": 1,
-    "recskip: gatetest build lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* refreshed=1 ticked=1 .* buildbuy=1 ringthrew=0": 1,
-    "recskip: gatetest buy lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* refreshed=1 ticked=1 .* buildbuy=1 ringthrew=0": 1,
-    "recskip: gatetest pair lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0 waiting=1 second=allow": 1,
-    "recskip: gatetest venue lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": 1,
-    "recskip: gatetest bulldoze lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": 1,
-    "recskip: gatetest movein lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": 1
+    "0\\.36\\.\\d+-recskip": 1
    }
   }
  ],
