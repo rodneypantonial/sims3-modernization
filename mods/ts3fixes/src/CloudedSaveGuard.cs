@@ -888,7 +888,7 @@ namespace Ts3Fixes
             int t = ns.FindAll(IsThrowKey).Count;
             // 3: a check that keeps throwing after its one copy: written, but never silently. No new copy; native never writes over or
             // removes a copy (SwKeepCopy), so the first one stays
-            if (kind != CloudedSaveGuardCore.kHold && sSgKeepNoScript.Exists(o => IsThrowKey(o) && !ns.Contains(o)))
+            if (kind != CloudedSaveGuardCore.kHold && new List<ulong>(sSgNoScriptKept.Keys).Exists(o => IsThrowKey(o) && sSgNoScriptKept[o].Contains(name)))
             {
                 string al = "save-guard: ERROR a save check still throws, written unchecked, no new copy kind=" + kind;
                 ShortcutLog(al); DiagLine(al);
