@@ -6,10 +6,10 @@
   "jobs": [
     {
       "id": "repro-regrolenull-1221",
-      "asi": "game-copy/ts3native.asi.v037-1224-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167",
-      "agentPackage": "game-copy/ts3agent.package.v037-1224-steam167",
+      "asi": "game-copy/ts3native.asi.v037-1225-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1225-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167",
+      "agentPackage": "game-copy/ts3agent.package.v037-1225-steam167",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [

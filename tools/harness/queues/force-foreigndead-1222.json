@@ -8,10 +8,10 @@
     {
       "id": "force-foreigndead",
       "note": "[est 8 min] foreigndead off then on: EA's CanCallForeignSim on a dead, contactable foreign Sim; off = callable (would 35220), on = refused with CanCallSim's rule (fixed 35221).",
-      "asi": "game-copy/ts3native.asi.v037-1224-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167",
-      "agentPackage": "game-copy/ts3agent.package.v037-1224-steam167",
+      "asi": "game-copy/ts3native.asi.v037-1225-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1225-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167",
+      "agentPackage": "game-copy/ts3agent.package.v037-1225-steam167",
       "noiseCheck": false,
       "gameArgs": [
         "-disablestoryprogression"

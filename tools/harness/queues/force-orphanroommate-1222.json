@@ -1,4 +1,5 @@
 {
+  "gateBranch": "merge/v037-final-1224",
   "note": "Forced repro orphanroommate-force (2026-12-22): orphanroommate off then on (runtime switch, default off, turned on at load for the job): every grown-up of the family is listed as a roommate for a moment and EA's own count is asked; off = BROKEN (would 109812), on = FIXED (fixed 109813). Built from code, not yet run in game.",
   "stopQueueOnFail": false,
   "rewind": "auto",
@@ -76,7 +77,7 @@
           ]
         }
       },
-      "fixesPackage": "game-copy/ts3fixes.package.orphanroommate",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167-orphanroommate",
       "pinReason": "orphanroommate is off by default and its hooks install only when it is on at load: package built with build-fixes.ts --on kOrphanroommate"
     }
   ]

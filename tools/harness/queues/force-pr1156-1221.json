@@ -1,4 +1,5 @@
 {
+  "gateBranch": "merge/v037-final-1224",
   "note": "Forced repro owprobespawn-force (2026-12-21): runtime switch off then on, package built with kOverwatchIgnoreSpawnProbes on; NRaas Overwatch must be installed. Built from code, not yet run in game.",
   "stopQueueOnFail": false,
   "rewind": "auto",
@@ -13,7 +14,7 @@
       ],
       "scriptErrorsMax": 0,
       "save": "Baseline-SV-Spring",
-      "fixesPackage": "build/ts3fixes-on-kOverwatchIgnoreSpawnProbes.package",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167-owprobe",
       "pinReason": "proof package: node tools/setup/build-fixes.ts --on kOverwatchIgnoreSpawnProbes (hook installs only when on at load)",
       "run": {
         "repro": "owprobespawn-force"

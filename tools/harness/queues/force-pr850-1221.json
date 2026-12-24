@@ -8,10 +8,10 @@
     {
       "id": "force-burnttilefloor",
       "note": "[est 8 min] burnttilefloor renewal after expiry (repro burnttilefloor-force, Keaton lot). Pass: renewed (fixed 97945) > 0, errors 0.",
-      "asi": "game-copy/ts3native.asi.v037-1224-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167",
-      "agentPackage": "game-copy/ts3agent.package.v037-1224-steam167",
+      "asi": "game-copy/ts3native.asi.v037-1225-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1225-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167",
+      "agentPackage": "game-copy/ts3agent.package.v037-1225-steam167",
       "noiseCheck": false,
       "gameArgs": [
         "-disablestoryprogression"

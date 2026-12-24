@@ -1,4 +1,5 @@
 {
+  "gateBranch": "merge/v037-final-1224",
   "note": "Forced repro ghosthomeback-force (2026-12-22): ghosthomeback off then on (runtime switch, default off, turned on at load for the job): the pass that follows a load is run; off = BROKEN (would 112403), on = FIXED (fixed 112404). Built from code, not yet run in game.",
   "stopQueueOnFail": false,
   "rewind": "auto",
@@ -76,7 +77,7 @@
           ]
         }
       },
-      "fixesPackage": "game-copy/ts3fixes.package.ghosthomeback",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167-ghosthomeback",
       "pinReason": "ghosthomeback is off by default and its hooks install only when it is on at load: package built with build-fixes.ts --on kGhosthomeback"
     }
   ]
