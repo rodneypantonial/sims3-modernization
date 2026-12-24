@@ -36,6 +36,8 @@ export function readSet(traced: string[], ix: TreeIdx): Record<string, string> {
 }
 const serialize = (db: Inputs) => '{\n' + Object.entries(db).sort().map(([k, v]) => ` ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n') + '\n}\n';   // one line per check
 
+const LIST_LINE = /^(\S+)\s+self-check: node (\S+)(.*?)(?:\s+\[local-only:.*)?$/;   // the [local-only:] suffix is a note, not args
+
 // the TIMING set and each check's self-check args, from selftest-all.ts --list + the class file (TIMEOUT_S scripts are TIMING)
 function timingChecks(root: string): Map<string, string[]> {
   const list = execFileSync(process.execPath, [join(root, 'tools/selftest-all.ts'), '--list'], { cwd: root, encoding: 'utf8', windowsHide: true, maxBuffer: 64 << 20, timeout: 300_000 });
@@ -43,7 +45,7 @@ function timingChecks(root: string): Map<string, string[]> {
   const heavy = new Set([...all.slice(i, all.indexOf('\n};', i)).matchAll(/^\s*'([^']+)':/gm)].map(m => m[1]));
   const classes = loadClasses(join(root, 'tools/selftest-pure.txt')), out = new Map<string, string[]>();
   for (const l of list.split(/\r?\n/)) {
-    const m = /^(\S+)\s+self-check: node (\S+)(.*?)(?:\s+\[local-only:.*)?$/.exec(l);   // the suffix is a note, not args
+    const m = LIST_LINE.exec(l);
     if (m && classOf(m[1], classes, { heavy: heavy.has(m[1]) }) === 'TIMING') out.set(m[1], m[3].trim() ? m[3].trim().split(/\s+/) : []);
   }
   return out;
@@ -85,6 +87,8 @@ async function generate(root: string, only: string[], staleOnly: boolean, dry: b
 // ---------------------------------------------------------------- self-check
 async function selfCheck() {
   const ok = (c: boolean, w: string) => { if (!c) { console.error(`self-check FAILED: ${w}`); process.exit(1); } };
+  ok(LIST_LINE.exec('a.ts  self-check: node a.ts --self-check  [local-only: x]')?.[3].trim() === '--self-check', 'list note is not an arg');
+  ok(!LIST_LINE.test('a.ts  no self-check listed'), 'non-list line does not match');
   const tmp = mkdtempSync(join(tmpdir(), 'selftest-trace-sc-'));
   try {
     const g = (...a: string[]) => execFileSync('git', ['-C', tmp, '-c', 'core.autocrlf=false', '-c', 'user.email=a@b', '-c', 'user.name=t', ...a], { encoding: 'utf8', windowsHide: true });
