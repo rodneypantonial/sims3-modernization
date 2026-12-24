@@ -1631,6 +1631,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kGossipPets value="True" />
     <kSpProtectFlags value="True" />
     <kSpJobYa value="True" />
+    <kSpRoommateCap value="True" />
     <kSocialReachHousehold value="True" />
     <kSocialReachLog value="False" />
     <kUnstuck value="True" />
