@@ -102,8 +102,9 @@ namespace Ts3Fixes
                 if (!sDsStrict.Strict(d, strict, delegate
                 {
                     sNoYield++;
+                    sDsAt = "build";
                     try { back = build(); }
-                    catch (Exception x) { threw = true; late = x; ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " " + what); }
+                    catch (Exception x) { threw = true; late = x; ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " " + what + " at=" + sDsAt + " " + x.Message + " " + x.StackTrace); }
                     finally { sNoYield--; }
                     string others, miss = fresh ? DsMissing(d, back, threw, out others) : (others = null);
                     if (late != null && DsHasSim(d)) DsLateThrow(d, late, others, what);
@@ -716,8 +717,8 @@ namespace Ts3Fixes
                     {
                         bool ready = false, kept = false;
                         Sim made = null;
-                        try { ready = aside(); if (ready) made = d.Instantiate(at, sDsDeselected == null); }
-                        finally { kept = keep(); }   // before the body is judged
+                        try { sDsAt = "aside"; ready = aside(); if (ready) { sDsAt = "instantiate"; made = d.Instantiate(at, sDsDeselected == null); } }
+                        finally { sDsAt += ",keep"; kept = keep(); }   // before the body is judged
                         return ready && kept ? made : null;
                     });
                 }, delegate

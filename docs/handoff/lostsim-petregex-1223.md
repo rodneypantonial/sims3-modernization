@@ -98,3 +98,21 @@ Next:
 1. Trace lines in that delegate (before and after `aside()`, after `Instantiate`) and after `DsDropBody`; log the
    exception message and stack of `make threw`; log `IsCustomContent` for the raw and the masked key once.
 2. Then fix, build, rerun dog-on. A smoke job of about 8 min.
+
+## After rerun6, cause and fix (2026-12-24; code committed, NOT built, NOT tested)
+
+CC misread (cause, high confidence, not checked in the native function): an outfit's part key carries the layer in the low
+24 bits of the group (EA `OutfitUtils.BaseKeyFromResourceKey`), and `IsCustomContent` was asked with it, so EA pet parts read
+as CC and every breed was rejected. Fix: `DsCc` in `PetStock.cs` asks with the base group (all four call sites).
+
+ExecutionEngineException (cause NOT known): thrown in the first recreate build, after two full passes over the presets,
+outside the candidate steps (no `pet step N threw` line), so `Instantiate`, the builder's dispose or between. Detector:
+`make threw` now logs `at=<step>`, message and stack.
+
+The "tick never returned" reading above does not hold as a hang: the log ends in a later pass of presets, still working.
+
+CC coat patterns: the preset path puts on an EA breed coat, `DsPetClean` checks its parts; an own outfit with a CC coat
+part is rejected and falls to a preset. A CC pattern texture named inside a preset is not checked (inferred harmless).
+
+Next: after the third fold, build ts3fixes tag `lostsim-petregex-1224a`, register with lineage, `selftest-all.ts`,
+`queue.ts tools/harness/queues/pet-recreate-rerun7-1224.json --dry-run`, then start. Read the `make threw` line if it recurs.

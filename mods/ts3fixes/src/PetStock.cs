@@ -18,6 +18,7 @@ namespace Ts3Fixes
         // pets a save found broken: built in a frame, not in the save. Holds broken pets only, emptied by the tick
         static readonly List<SimDescription> sDsPetWait = new List<SimDescription>();
         static bool sDsInSave, sDsTrace;   // trace: ShortcutLog lines also go to ts3native.log
+        static string sDsAt = "";   // the last step of a rebuild reached, for "make threw"
 
         delegate void DsSetFn();
         sealed class DsLook { public List<KeyValuePair<OutfitCategories, ResourceKey>> Made; public Dictionary<ResourceKey, bool> Source; }
@@ -124,6 +125,7 @@ namespace Ts3Fixes
             }
             finally
             {
+                sDsAt = "stock dispose";
                 b.Dispose();
                 if (trip != null) try { trip.Dispose(false, false); } catch (Exception x) { ShortcutLog("desimsave: travel copy dispose threw " + x.GetType().Name); }
             }
@@ -161,7 +163,7 @@ namespace Ts3Fixes
                     all.Add(new PetStockCore.Part { Ags = (uint)p.AgeGenderSpecies, Type = (int)p.BodyType, Flags = p.CategoryFlags, Item = p });
                 clothes = PetStockCore.Clothes(all, (uint)d.Age | (uint)d.Gender | (uint)d.Species, (uint)OutfitCategories.Everyday,
                     PetStockCore.Seed(d.SimDescriptionId, (uint)d.Species, (uint)d.Age, (uint)d.Gender),
-                    delegate(PetStockCore.Part p) { return DownloadContent.IsCustomContent(((CASPart)p.Item).Key); });
+                    delegate(PetStockCore.Part p) { return DsCc(((CASPart)p.Item).Key); });
                 if (clothes == null) return null;
             }
             DsLook look = new DsLook { Made = new List<KeyValuePair<OutfitCategories, ResourceKey>>() };
@@ -172,7 +174,7 @@ namespace Ts3Fixes
                 {
                     OutfitUtils.SetOutfit(b, own, d, false);
                     b.RemoveParts(BodyTypes.FullBody, BodyTypes.UpperBody, BodyTypes.LowerBody, BodyTypes.Shoes);
-                    foreach (CASPart p in own.Parts) if (DownloadContent.IsCustomContent(p.Key)) b.RemovePart(p);
+                    foreach (CASPart p in own.Parts) if (DsCc(p.Key)) b.RemovePart(p);
                 }
                 else b.SkinTone = d.SkinToneKey;
                 b.Species = d.Species; b.Age = d.Age; b.Gender = d.Gender;
@@ -288,6 +290,9 @@ namespace Ts3Fixes
             return m;
         }
 
+        // the game's answer for the part's resource: an outfit's part key has its layer in the group, and with it EA's own parts read as CC
+        static bool DsCc(ResourceKey k) { return DownloadContent.IsCustomContent(new ResourceKey(k.InstanceId, k.TypeId, PetStockCore.BaseGroup(k.GroupId))); }
+
         // no CC: the game's own answer for every part; a preset look also takes only parts of its preset, its coat or EP5
         static bool DsPetClean(DsLook l)
         {
@@ -297,8 +302,8 @@ namespace Ts3Fixes
                 CASPart[] parts = new SimOutfit(e.Value).Parts;
                 if (parts == null || parts.Length == 0) { ShortcutLog("desimsave: preset rejected why=no parts in " + e.Key); return false; }
                 foreach (CASPart p in parts)
-                    if (DownloadContent.IsCustomContent(p.Key) || l.Source != null && !l.Source.ContainsKey(p.Key) && p.Key.GroupId >> 24 != ep5)
-                    { ShortcutLog("desimsave: preset rejected why=" + (DownloadContent.IsCustomContent(p.Key) ? "CC part " : "part outside the preset ") + p.Key + " in " + e.Key); return false; }
+                    if (DsCc(p.Key) || l.Source != null && !l.Source.ContainsKey(p.Key) && p.Key.GroupId >> 24 != ep5)
+                    { ShortcutLog("desimsave: preset rejected why=" + (DsCc(p.Key) ? "CC part " : "part outside the preset ") + p.Key + " in " + e.Key); return false; }
             }
             return true;
         }

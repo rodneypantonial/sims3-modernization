@@ -10,6 +10,10 @@ namespace Ts3Fixes
     {
         public const int kSteps = 5, kSeeded = 5;
 
+        // a CASPart key's group is the package group byte plus the outfit layer in the low 24 bits (EA OutfitUtils.BaseKeyFromResourceKey)
+        // mutant: ["the layer stays in the key","return group & 0xFF000000u;","return group;"]
+        public static uint BaseGroup(uint group) { return group & 0xFF000000u; }
+
         public const int kTries = 3, kGap = 60;   // tries of one queued pet, frames between them
         // mutant: ["a failed pet is retried for ever","return failed < kTries;","return true;"]
         public static bool Again(int failed) { return failed < kTries; }
