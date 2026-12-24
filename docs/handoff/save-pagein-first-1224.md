@@ -149,3 +149,24 @@ Left, in order:
 4. saveguard, clearnpc, travelhold with all mutants (not run since the SaveRun change; anchors or stubs probably stale). Then selftest-all.
 5. Options-menu second save (DisposeSpread.cs:186): wait before the pre-work, message if refused. Not started.
 Build: `TS3_REF_DIR=<main checkout>/game-copy/assemblies node tools/setup/build-fixes.ts`. No background runs alive. Nothing pushed.
+
+## Round 8 (stopped at context limit)
+
+**NOT ready to merge by short-lot-repair-1224:** ts3fixes builds, savebarrier and saveguard pass, but clearnpc and travelhold are red.
+
+Done: item 3, commit f5c7eef273. savebarrier PASS (shape 21, mutants 8/8, overlap 18/18). build-fixes exit 0. saveguard exit 0. No separate mutants added for the two new shape checks.
+
+| Wait in a save run | Another save can run | Verdict |
+|---|---|---|
+| `Simulator.Sleep` in CloudedSave*, ClearNpc, DesimSave, TravelHold, Born, Recloud, gates (all wrapped) | yes | ok, state in SaveRun; now a shape check for the save files |
+| `SimpleMessageDialog.Show` in DsRefuse | yes (dialog open past SaveGate 60 s, or a must-write save) | fixed: wrapped; `sCn.Tell()` and `DvClear()` only if no later save was numbered |
+| EA instantiate in DsBuild | [inferred] yes, outfit wait | fixed: wrapped |
+| `NativeYieldingCall` (CloudedCarry.cs:112) | no | not a wait: ctor stores the handle, Dispose releases it [verified, decompiled ScriptCore] |
+| EA's `SaveGameOrig` native call | no | [inferred] returns a plain uint, no yield handle |
+
+Red now (not compared with aa560ce70e, so which are older is unknown):
+- clearnpc: 'going on is not refused and runs through GoRun'; 'announced only after the dialog that says so was shown...' (likely my `saves == SaveRun.Saves` edit: update the anchor); 'no sleep where it aborts the game' (check against the DsBuild/dialog wraps). Wiring mutants 38/38.
+- travelhold: 'a refused town move save stops the move'; 'a caller that cannot wait gets one attempt'. Likely SaveRun-era anchors.
+- The clearnpc shape fix is probably 7b0bae6d46 (branch bodiless-sim-keep line, "Three selftests red ... follow their code again"), not 6b4057311c: that one touches only unloaddesim. Check and take it.
+
+Left: item 4 (above), item 5 (options-menu second save), tests for `sCnGoRes`, `sCnWarn`, `sSgSaved`, `sCarryRedo`, `sThMoveCancel`, then docs, registration, gate-check. selftest-all not run. No background runs alive. Nothing pushed.
