@@ -1650,6 +1650,7 @@ ts3fixes `DiagSend(op, lo)` (`UserDiag.cs`): `Route.GetOption2` with optHi = `0x
 | 43640-43649 | `TreehouseTrait.cs` `treehousetrait` (docs/5004, block `fixes-43640`, `kCounterSlots` 43650; branch `fix/treehousetrait`) | 43640 treehouse baby trait set (on); 43641 would (switch off at runtime); 43642 errors; 43643-43649 spare |
 | 43660-43669 | `GroupieClear.cs` `groupieclear` (docs/5006, block `fixes-43660`, `kCounterSlots` 43670; branch `fix/groupieclear`) | 43660 Excellent Groupie id cleared on leaving (on); 43661 would (switch off at runtime); 43662 errors; 43663-43669 spare |
 | 117221-117260 | `CareerBack.cs` `raidback` `newsstoryagent` `newsstorykeep` (docs/12330, block `fixes-117221`, `kCounterSlots` 117261; branch `fix/careerback1223`) | would / fixed / errors: raidback 117221-117223, newsstoryagent 117224-117226, newsstorykeep 117227-117229; the rest spare |
+| 119091-119130 | `TownMatch.cs` `townmatch`, `townjobs` (docs/12385, written by hand, `kCounterSlots` 119131; branch `fix/townmatch1223`) | 119091 would, 119092 picks by score, 119093 another Sim than EA's pick, 119094 scores, 119095 errors, 119096 left to NRaas; 119101 would, 119102 weighted draws, 119103 fits, 119104 errors, 119105 left to NRaas |
 | **38-39, 42-47, 51-60, 64+** | next free | add a row with the `case` (38-39 and 42-47 are in use on contributor branches not yet in this repo) |
 
 ## ts3native `ts3native_readydrain` export (`ReadyDrainCounters` in `native/ts3native/ts3native.cpp`)
