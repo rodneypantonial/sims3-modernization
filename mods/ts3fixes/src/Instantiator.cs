@@ -1097,7 +1097,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedTravelHold = true;  // cloudedborn (CloudedTravelHold.cs): a trip or town move waits in the live game until every lot is in; a lot without progress cancels it
         [Tunable] public static bool kCloudedSaveRefuseShort = false;  // cloudedborn, test builds (CloudedSaveGuard.cs): true = every normal save is refused while a paged-in lot misses objects; false = only the first, later saves write, log and count it
         // save-pagein-first (handoff save-pagein-first-1224): before a save is refused for a lot that is out: wait for a running save,
-        // retry 30 s, try the lot beside what stands on it, and name the lot if it still fails
+        // retry 30 s and name the lot if it still fails. No load beside what stands there before the first refusal: it can double a spawn
         [Tunable] public static bool kCloudedSavePageInFirst = true;
         [Tunable] public static bool kCloudedSaveComplete = true;  // cloudedborn: every out lot pages in before a save (mod-off safe save), re-clouds after (docs/370 §67, CloudedSaveAll.cs); re-cloud needs kCloudedRecloud
         [Tunable] public static bool kCloudedTimeStatue = true;  // cloudedborn (docs/370 §72, CloudedTimeStatue.cs): a future-world lot pinned only by time statues is born with their types in its row; the arrival pass buffs the record holders from the row, page-in builds the statue with the pass's holder; needs kCloudedBorn + kCloudedWorldTypes

@@ -563,7 +563,7 @@ namespace Ts3Fixes
                 }
                 left = SgRetryLeft(); tries++;
             }
-            if (left > 0 && (travel || sSgMove || sThLast || Instantiator.kCloudedSavePageInFirst)) left = SgLastTry(paged);
+            if (left > 0 && (travel || sSgMove || sThLast)) left = SgLastTry(paged);
             else if (left > 0 && SgOutAsked(SgOut())) left = SgLastTry(paged);   // sec. 233: a doubled spawn is better than no save
             if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - sSgT0));
             return Math.Max(0, n0 - left);
