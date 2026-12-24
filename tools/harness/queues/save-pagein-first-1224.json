@@ -68,7 +68,7 @@
    "note": "[est 20 min] repro clouded-save-refused-sv: forced page-in failure refuses after the 30 s ceiling, old file byte-equal, next save holds the lot",
    "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
    "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.save-pagein-first-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.save-pagein-first-1224b",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [

@@ -219,6 +219,7 @@ Delegated read-only review of 92eab4e176..HEAD (mods/ts3fixes/src): result not y
 2. No behaviour change, review premise refuted [verified, decompiled OptionsModel.SaveGameSynchronous]: EA deletes the target (`GameUtils.DeleteSaveFile`) after its name dialog, inside SaveOrig. SbOptionsRefused returns before SaveOrig, so nothing is deleted. Comment added.
 3. Fixed. SaveGate is a list of every save inside, not two deep; Shared() holds at any depth.
 Checks green: savebarrier (mutants 8/8, overlap 32/32, shape 25), directsave 38/38 (its anchors followed item 1; one was already stale since `SgDisarm()`), saveguard, clearnpc, travelhold, saveaudit 156. ts3fixes compiles.
+Build: ts3fixes.package.save-pagein-first-1224b (sha256 f23e2f88cc6cc06a8797d38e1d604e08c9a286481cad0deb51b26401518055f3, commit af83b56e4a), queue repinned. Dry run exit 0: only P pending-ledger rows of other branches.
 Not done: the `// mutant:` header lines of saveguard and travelhold (not run, no new lines written). selftest-all, gate-check, game not run. No background runs alive.
 
 ## For the merger
