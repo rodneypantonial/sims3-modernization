@@ -313,3 +313,11 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
   2. `mutation`: the waiver in this branch covers only gate-check.ts, pr-preflight.ts, selftest-all.ts. log-sinks.ts (stale), oldsave-verdict.ts and save-matrix.ts (no record) are outside it, so either run their mutants (`TS3_SELFTEST_FULL=1 node tools/harness/run-mutants.ts <file>`) or get Rodney's word to widen it. Not widened. An interrupted run leaves a mutant in the file: check `git status`.
   3. Then trace --stale, selftest --full, rule review, push, waiver note for selftest-all.ts (Leg 16 step 3), gate from this worktree with `--base master`, push notes, start the chain.
 - Missing mutant runs, to do later: selftest-all.ts (waived once the note is written).
+
+## Leg 22 (2026-12-25 PHT): owed mutants done; stopped on the context limit before selftest, review, gate, chain
+- 86d7376b4e: old-frames-table has `--self-check` (1 mutant killed), listed PURE, NO_SELF_CHECK row removed.
+- 331466de0d: the oldsave-verdict marker "no dropped frame is not hollow" no longer matched the guard; repaired. 10 killed, 0 survived.
+- log-sinks.ts 10 killed, 0 survived; save-matrix.ts 4 killed, 0 survived. Records local to this PC. No mutant left in any file.
+- VenuePickTime VpYield without `!IsPlayerSim`: right per docs/1024 (a yield is no teleport, fake or save change; removed in b2c8c06c49). Not restored.
+- A full selftest run was started and stopped at once (trace --stale unfinished, nothing changed). No run of this agent is alive.
+- Next, on the final head: `node tools/selftest-trace.ts --stale` (commit tools/selftest-inputs.json if changed), `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`, ts3-rule-reviewer (delta 8c8b2709db..head), push, waiver note for selftest-all.ts (Leg 16 step 3, new sha), gate `--base master`, push notes, then start chain oldsave-third-rerun2-1224 from this worktree (TS3_PROPAGATE=0). Do not land.
