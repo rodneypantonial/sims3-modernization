@@ -238,3 +238,14 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - The matrix runs shipped defaults only (no `--script-on unloaddesimhomewake`, no `--travel`).
 - Full selftest started after this commit, log probe-out/selftest-third-fold-leg11.log (--max-hours 5); result not read.
 - Next: read that log; smoke, oldsave, matrix game runs; gate; waiver note on the final sha (Leg 9).
+
+## Leg 12 (2026-12-24): gate run on 710c00c560, only the mutation row FAILs; no waiver, no chain
+- Selftest `--full` on 710c00c560: 752 PASS, 1 FAIL (`tools/harness/rewind-smoke.ts`), rerun `--failed`: 625 PASS, 0 FAIL. Gate reads 801 PASS. Rule review PASS on 710c00c560.
+- `gate-check.ts --branch merge/third-fold-1223 --base master`: GATE FAIL, the only FAIL row is `mutation` (log probe-out/gate-third-fold-710c.log). household, also-changed, side, lenovo are WARN.
+- `mutation` lists 38 files. Only `UnloadDesimCore.cs` and `gate-check.ts` are on the 29-file "Owed" list that the recorded waiver is scoped to. The other 36 are not. No waiver note written.
+- Needed from Rodney: does the mutation waiver cover every file in the gate's `mutation` row for this fold? Or check first whether the records store holds them (merger handoff, "The store needs the personal login": set GIT_CONFIG_* before the gate).
+- Then, on the final head (this commit moved it): rule review, the gate, and if Rodney says yes the Leg 9 waiver note plus `git push dev refs/notes/waivers`, gate again.
+- After GATE PASS, from this worktree:
+  `node tools/harness/attention.ts ack third-fold-1224`
+  `TS3_PROPAGATE=0 node tools/harness/chain.ts start third-fold-1224b "$PWD/tools/harness/queues/oldsave-third-1224.json" "$PWD/tools/harness/queues/save-matrix-third-fold-1224.json"`
+  About 27 min of game time (15 + 12, dry-run estimate).
