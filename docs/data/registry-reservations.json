@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "fixes-32848",
+      "kind": "fixes",
+      "from": 32848,
+      "to": 32855,
+      "by": "aut-1222",
+      "what": "scorethrowkeep (fix/scorethrowkeep); registry.ts reserve refuses (contributor blocks full), entered by hand",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3204",
+      "kind": "doc",
+      "from": 3204,
+      "to": 3204,
+      "by": "aut-1222",
+      "what": "score throw keep (fix/scorethrowkeep)",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-4003",
       "kind": "doc",
       "from": 4003,
