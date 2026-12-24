@@ -70,7 +70,7 @@ export function judge(make: string, load: string, reload: string, lost: Map<stri
     return ev.slice(at + 1).some(e => e.sim === s && e.kind === 'interaction' && !/-> null$/.test(e.what)) || (end !== null && end !== act(acts[0], s));
   });
   lines.push(`household Sims refused: ${refused.join(', ')}; did something new: ${moved.join(', ') || 'NONE'}`);
-  return { v: fail || !moved.length ? 'FAIL' : 'PASS', lines };
+  return { v: fail || moved.length < refused.length ? 'FAIL' : 'PASS', lines };
 }
 
 function selfCheck() {
@@ -86,6 +86,9 @@ function selfCheck() {
   assert.equal(run(census() + 'no result\n'), 'HOLLOW');
   assert.equal(run(census() + result(['00000001'], [next])), 'HOLLOW'); // no household Sim refused
   assert.equal(run(census() + result(['00000001'], [fail])), 'FAIL'); // refused, then idle
+  const gale = { ...fail, sim: 'Gale' };
+  assert.equal(run(census() + result(['00000001'], [fail, gale, next])), 'FAIL'); // two refused, Gale stays idle
+  assert.equal(run(census() + result(['00000001'], [fail, gale, next, { ...next, sim: 'Gale' }])), 'PASS');
   assert.equal(run(census() + result(['00000001'], [fail]) + census(2, 'Read')), 'PASS'); // other interaction at the end
   assert.equal(run(census(2, 'Walk', 2) + result(['00000001'], [fail, next]) + census()), 'FAIL'); // a Sim lost
   assert.equal(run(census() + result(['00000001'], [fail, next]), census(), census(1)), 'FAIL'); // household changed at reload
