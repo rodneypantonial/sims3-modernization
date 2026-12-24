@@ -179,3 +179,13 @@ Likely merge conflicts: `DesimSave.cs`, `CloudedBorn.cs`, `Fixes.cs`, `Instantia
 - LostSim.cs logs with its own `LsLog` (UdLog stops at 200 lines).
 - Left: run the queue; a travel-out-and-back job; static review and pre-mortem sections; selftest-all and gate-check if the report lists them as not run.
 - Not checked: the rebuild in `LsPass` has no clouded-lot test (UdReinstate holds such a lot far); the queue covers one never-played NPC only.
+
+### Gate-check at c90dd5519c (2026-12-24, base merge/follow-up-fold-1224): not passed
+PASS: mutation, household, tip, side, mutant-left. Queue dry-run ran (slow, 569 s). Open FAIL rows:
+- selftest: `node tools/selftest-all.ts` not run on this head.
+- docs: needs a doc directly under `docs/` (not `handoff/`) with "static review" and "pre-mortem" entries (reserve its number).
+- build+queues: builds.json rows must name the lane, `<kind>.bodiless-sim-keep-1224`. Re-register the four files and repoint the queue.
+- test-audit: save path touched (`CloudedSaveBarrier.cs`, `DesimSave.cs`), so a `saveMatrix` queue job must pin this lane's builds
+  (save-matrix bundle-1105). Not written.
+Also: review (ts3-rule-reviewer) not run; branch not pushed; `bugfix/ageup-flag-1223` changes repros.json, sites.json,
+UnloadDesimTest.cs and build-fixes.ts too.
