@@ -106,6 +106,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSnowtogether value="True" />
     <kSnowhelper value="True" />
     <kPartychairs value="True" />
+    <kMassagebackache value="True" />
+    <kVibrateamused value="True" />
+    <kPrankamused value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
