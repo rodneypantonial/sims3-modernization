@@ -276454,7 +276454,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         },
         "note": "off arm: the selected Sim asks an NPC on a trip with two more trips waiting"
       },
@@ -276477,7 +276477,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 240
+          "maxS": 240, "sameMaxS": 200
         },
         "note": "off arm: the order runs, the partner's half comes into the queue"
       },
@@ -276538,7 +276538,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         },
         "note": "on arm: the selected Sim asks an NPC on a trip with two more trips waiting"
       },
@@ -276561,7 +276561,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 240
+          "maxS": 240, "sameMaxS": 200
         },
         "note": "on arm: the order runs, the partner's half comes into the queue"
       },
@@ -276779,7 +276779,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         },
         "note": "off arm: an NPC asks the selected Sim, two trips of the player wait"
       },
@@ -276802,7 +276802,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 240
+          "maxS": 240, "sameMaxS": 200
         },
         "note": "off arm: the order runs, the partner's half comes into the queue"
       },
@@ -276863,7 +276863,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         },
         "note": "on arm: an NPC asks the selected Sim, two trips of the player wait"
       },
@@ -276886,7 +276886,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 240
+          "maxS": 240, "sameMaxS": 200
         },
         "note": "on arm: the order runs, the partner's half comes into the queue"
       },
@@ -277102,7 +277102,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         },
         "note": "off arm: a new hot tub on a community lot with a boom box of that lot, the selected Sim gets in"
       },
@@ -277125,7 +277125,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 240
+          "maxS": 240, "sameMaxS": 200
         },
         "note": "off arm: the selected Sim gets out as the last one"
       },
@@ -277186,7 +277186,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         },
         "note": "on arm: a new hot tub on a community lot with a boom box of that lot, the selected Sim gets in"
       },
@@ -277209,7 +277209,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 240
+          "maxS": 240, "sameMaxS": 200
         },
         "note": "on arm: the selected Sim gets out as the last one"
       },
@@ -277427,7 +277427,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         },
         "note": "off arm: a new hot tub on a community lot with a boom box of another family in town, the selected Sim gets in"
       },
@@ -277450,7 +277450,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 240
+          "maxS": 240, "sameMaxS": 200
         },
         "note": "off arm: the selected Sim gets out as the last one"
       },
@@ -277511,7 +277511,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         },
         "note": "on arm: a new hot tub on a community lot with a boom box of another family in town, the selected Sim gets in"
       },
@@ -277534,7 +277534,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 240
+          "maxS": 240, "sameMaxS": 200
         },
         "note": "on arm: the selected Sim gets out as the last one"
       },
@@ -280587,7 +280587,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900, "sameMaxS": 750
         },
         "note": "out to France"
       },
@@ -280602,7 +280602,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300, "sameMaxS": 250
         },
         "note": "live mode"
       },
@@ -280625,7 +280625,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 240
+          "maxS": 240, "sameMaxS": 200
         },
         "note": "a first visit starts at minute 480; the clock stands still until the game's camera flight has ended"
       },
@@ -280659,7 +280659,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 600
+          "maxS": 600, "sameMaxS": 500
         },
         "note": "no world switch is running"
       },
@@ -280682,7 +280682,7 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900, "sameMaxS": 750
         },
         "note": "back home"
       },
@@ -280697,7 +280697,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300, "sameMaxS": 250
         },
         "note": "live mode"
       },
@@ -287835,7 +287835,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 90
+          "maxS": 90, "sameMaxS": 75
         }
       },
       {
@@ -287900,7 +287900,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 90
+          "maxS": 90, "sameMaxS": 75
         }
       },
       {
@@ -294426,7 +294426,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 150
+          "maxS": 150, "sameMaxS": 125
         }
       },
       {
@@ -294491,7 +294491,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 150
+          "maxS": 150, "sameMaxS": 125
         }
       },
       {
@@ -295679,7 +295679,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 120
+          "maxS": 120, "sameMaxS": 100
         }
       },
       {
@@ -295744,7 +295744,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 120
+          "maxS": 120, "sameMaxS": 100
         }
       },
       {
@@ -296360,7 +296360,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         }
       },
       {
@@ -296391,7 +296391,7 @@
             }
           ],
           "everyS": 3,
-          "maxS": 240
+          "maxS": 240, "sameMaxS": 200
         }
       },
       {
@@ -296422,7 +296422,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120, "sameMaxS": 100
         }
       },
       {
@@ -296486,7 +296486,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         }
       },
       {
@@ -296517,7 +296517,7 @@
             }
           ],
           "everyS": 3,
-          "maxS": 240
+          "maxS": 240, "sameMaxS": 200
         }
       },
       {
@@ -296548,7 +296548,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120, "sameMaxS": 100
         }
       },
       {
@@ -302675,7 +302675,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300,
+          "maxS": 300, "sameMaxS": 250,
           "hollow": "no NPC reached work"
         }
       },
@@ -304442,7 +304442,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         },
         "note": "off arm: NPC A boards a fresh speedboat as driver (EA's Board Boat), NPC B on the shore; polls until A is seated as driver"
       },
@@ -304464,7 +304464,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90, "sameMaxS": 75
         },
         "note": "off arm: EA's Boat.BecomeDriver(B) with B not aboard: the call BoardBoat.Run makes after a failed re-board"
       },
@@ -304530,7 +304530,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 180
+          "maxS": 180, "sameMaxS": 150
         },
         "note": "on arm: NPC A boards a fresh speedboat as driver (EA's Board Boat), NPC B on the shore; polls until A is seated as driver"
       },
@@ -304552,7 +304552,7 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90, "sameMaxS": 75
         },
         "note": "on arm: EA's Boat.BecomeDriver(B) with B not aboard: the call BoardBoat.Run makes after a failed re-board"
       },
@@ -305601,7 +305601,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 90
+          "maxS": 90, "sameMaxS": 75
         }
       },
       {
@@ -305667,7 +305667,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 90
+          "maxS": 90, "sameMaxS": 75
         }
       },
       {
@@ -305839,7 +305839,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 300,
+          "maxS": 300, "sameMaxS": 250,
           "hollow": "no Grim Reaper situation finished a reap with a new grave"
         },
         "max": 300
@@ -305913,7 +305913,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 300,
+          "maxS": 300, "sameMaxS": 250,
           "hollow": "no Grim Reaper situation finished a reap with a new grave"
         },
         "max": 300
@@ -310982,7 +310982,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 90
+          "maxS": 90, "sameMaxS": 75
         }
       },
       {
@@ -311003,7 +311003,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 120
+          "maxS": 120, "sameMaxS": 100
         }
       },
       {
@@ -311060,7 +311060,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 90
+          "maxS": 90, "sameMaxS": 75
         }
       },
       {
@@ -311081,7 +311081,7 @@
             }
           ],
           "everyS": 1,
-          "maxS": 120
+          "maxS": 120, "sameMaxS": 100
         }
       },
       {
@@ -313663,7 +313663,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 900
+          "maxS": 900, "sameMaxS": 750
         },
         "timeoutS": 960
       },

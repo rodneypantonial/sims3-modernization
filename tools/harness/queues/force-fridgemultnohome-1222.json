@@ -1,5 +1,4 @@
 {
-  "auditWaive": { "fix-missing": "the owner approved 12-24 for the v0.3.7 release queues: 18 ledger rows (15 test tooling, 3 clouding, off in v0.3.7) judged not to change a verdict; five rewind rows are being ported" },
   "note": "Forced repro of fridgemultnohome (2026-12-22, docs/5101): spoil callback and multiplier update of a household fridge inventory with no home lot; EA throws and keeps 0, the fix guards and derives the multiplier. Built from code, not yet run in game.",
   "stopQueueOnFail": false,
   "rewind": "auto",
