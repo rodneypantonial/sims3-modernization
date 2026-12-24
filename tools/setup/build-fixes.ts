@@ -1656,6 +1656,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSpJobYa value="True" />
     <kSpRoommateCap value="True" />
     <kSpBedFit value="True" />
+    <kDishNoiseActor value="True" />
     <kSocialReachHousehold value="True" />
     <kSocialReachLog value="False" />
     <kUnstuck value="True" />
