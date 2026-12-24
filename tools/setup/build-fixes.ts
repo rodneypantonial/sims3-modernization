@@ -804,6 +804,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kProblemChildClearHh value="True" />
     <kGhostHunterScan value="True" />
     <kGhostHunterScanHh value="True" />
+    <kPerformerNoShow value="True" />
+    <kPerformerNoShowHh value="True" />
     <kLotEntryPet value="False" />
     <kHorseLotEntry value="False" />
     <kSocialRuleTies value="False" />

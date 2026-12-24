@@ -19,6 +19,7 @@ namespace Ts3Agent
             RegisterPets(); // PetHandlers.cs
             RegisterSocialRound(); // SocialRoundHandlers.cs
             RegisterForceGhostHunterScan(); // ForceGhostHunterScanHandlers.cs, repro ghosthunterscan-force (docs/2069)
+            RegisterForcePerformerNoShow(); // ForcePerformerNoShowHandlers.cs, repro performernoshow-force (docs/2073)
             RegisterCareerLadder(); // CareerLadderHandlers.cs
             RegisterForceSeashellFade(); // ForceSeashellFadeHandlers.cs, repro seashellfade-force (docs/2154)
             RegisterAutCensus(); // AutCensusHandlers.cs, docs/546 row 2
