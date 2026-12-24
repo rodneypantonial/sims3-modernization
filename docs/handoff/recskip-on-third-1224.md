@@ -49,3 +49,30 @@ Player-path design: docs/handoff/recskip-player-path-1224.md. One commit each, w
 - d. No native version check before picking. CL_IC_VERSION is 19 (clouded.cpp:130) and does not say whether strict refusal
   exists; bump to 20, have RsOn() require CloudedIc.Version() >= 20 (keep RsSaveCheck on the weaker gate of b). An old
   native still loads an existing pick file: on version < 20 also erase it (Pick(0) then Pick(2)); takes effect next load.
+
+## Gap b FIXED (cf9eeeba33, not built, not run); gap d NOT started (context cap)
+- b: RsSaveCheck runs on RsNative() (no XML switch). RkSaveBackstop (clouded-recskip-ops.inl) in SaveInfoHook for a save no
+  managed check saw: refuse once, then strict copy and write; travel written. Town move there is refused once too (native
+  cannot tell it, [inferred]); EA ignores that result, so that town-move save is not written.
+- Both layers can each refuse once if the check faults persistently [inferred].
+
+### d, exact steps
+1. clouded.cpp:130 CL_IC_VERSION 19 -> 20 (add "20 = RecordSkip strict save / pick key k 2" to the comment at :69).
+2. CloudedRecSkip.cs: RsOn() also needs CloudedIc.Version() >= 20 (inside try); RsSaveCheck stays on RsNative(). In RsSaveCheck,
+   after Pick(12): if Version() < 20 { Pick(0); Pick(2) } (empty pick file, takes effect next load).
+3. Older managed package: native cannot see it at load. RsPick calls Pick(11, 0, 0, 20, 0); op 11 sets g_rkClosed = a >= 20;
+   op 2 writes "k 2"; RkParseTagged accepts only '2'; RkLoadPick DeleteFileW(f) on an unclosed list. Hole left: a "k 2" file
+   then a package downgrade still skips (the backstop still guards the save).
+4. Pins: keepidentity/run.ts:45 "1[3-9]," -> "(1[3-9]|2[0-9]),"; rhcloud/run.ts:70 "1[4-9]" -> "(1[4-9]|2[0-9])". cloudedindex,
+   cloudedlotjournal, cloudedcarry (kIcVersion 15) are fine. clouded-test.h ~l.750 ck "k 1" -> "k 2", add "k 1" not closed
+   and RkIcPick(11) with a=0 / a=20. saveguard/run.ts: shape pins for the RsOn version gate and the erase.
+
+## Town move / trip, gap c, gap d DONE (not built, not run)
+- Native backstop never refuses (town move looks like a normal save natively): copy if possible, then write. Supersedes the
+  "refuse once" text in gaps b and above; `g_rkAsked` is now unused, delete after the player-path merge.
+- Gap c: ClCarry op 13 id 1 drops a left-over keep arm, called at the start of SbRunOnce.
+- Gap d: IC 20 as in the steps above.
+- Still open: gap a (CloudedSaveGuard.cs unarmed). The travel hold with MoveCancels still refuses a town move and cancels
+  it itself (third fold, unchanged).
+- Build and test: native selftest, ts3fixes build, selftest-all (saveguard, keepidentity, rhcloud).
+

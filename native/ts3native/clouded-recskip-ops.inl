@@ -55,7 +55,7 @@ static void RkLoadPick(const wchar_t* world) {
     g_rkClosed = false;
     g_rkPickN = p ? RkParsePick((const char*)p, n, g_rkSize, g_rkTime, g_rkPick, RK_PICK, &g_rkClosed) : 0;
     if (g_rkPickN < 0) g_rkPickN = 0;
-    if (g_rkPickN && !g_rkClosed) Log("clouded: recskip pick-unclosed rows=%d (the list does not say it is closed under parent / child: nothing is skipped)", g_rkPickN), g_rkPickN = 0;
+    if (g_rkPickN && !g_rkClosed) Log("clouded: recskip pick-unclosed rows=%d (not closed under parent / child, or written by an older ts3fixes / ts3native: erased, nothing is skipped)", g_rkPickN), g_rkPickN = 0, DeleteFileW(f);
     g_rkPlayer = false;
     ClU64 es = 0, et = 0;
     RkExeStamp(&es, &et);
@@ -148,7 +148,7 @@ static void RkQuit() {
     wchar_t busy[MAX_PATH];
     if (g_rkPlayer && !g_rkPageFail && g_rkFor[0] && RkBusyPath(g_rkFor, busy)) DeleteFileW(busy);
     g_rkPlayer = g_rkMeasuredNow = g_rkPageFail = false, g_rkSkipLotN = 0;
-    g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkSaveLotN = 0, g_rkChecked = false, g_rkFor[0] = 0, g_rkOutN = 0, g_rkPickN = 0, g_rkCensusN = 0, g_rkRowN = 0, g_rkGen++, ClPairFree(g_rkIx); }
+    g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkSaveLotN = 0, g_rkChecked = false, g_rkUnsafe = false, g_rkAsked = false, g_rkFor[0] = 0, g_rkOutN = 0, g_rkPickN = 0, g_rkCensusN = 0, g_rkRowN = 0, g_rkGen++, ClPairFree(g_rkIx); }
 
 // rec2 1220: the page-in mark recskip may take. ~0 = busy; 0 = free; else the lot of a sliced page-in a native flush finished:
 // its load is over, g_clReq only waits for its managed Done (ClDoneImpl), so the mark is borrowed and given back
@@ -271,11 +271,14 @@ static int RkSaveCheckImpl() {
     return RkSaveCheckAll(RkLiveNow);
 }
 static void RkSavePre() {
-    if (!g_rkOn || (!g_rkOutN && !g_rkRecLotN && !g_rkPickN)) return;
+    g_rkUnsafe = false;
+    if (!g_rkOn || (!g_rkOutN && !g_rkRecLotN && !g_rkPickN)) { g_rkAsked = false; return; }
     if (!g_rkChecked) {
+        g_rkUnsafe = true;  // stays set if the page-in or the check faults
         RkReconcileList();
         RkPageAllOut();
-        RkSaveCheckAll(RkLiveNow);
+        g_rkUnsafe = RkSaveCheckAll(RkLiveNow) > 0 || g_rkOutN > 0;
+        if (!g_rkUnsafe) g_rkAsked = false;
     }
     g_rkChecked = false;
 }
@@ -311,6 +314,23 @@ static int RkDrainImpl(ClU64 want) {
     return g_rkOutN;
 }
 static int RkDrainGuarded(ClU64 want) { CL_GUARDED(RkDrainImpl(want)) }
+// SaveInfoHook, for a save no managed check saw: 0 write as it is, 1 full copy first if one can be made, then write. Never refused: a town
+// move looks like a normal save here, EA ignores its refusal and goes on to the new town without the save.
+// shortcut: every such save makes another copy while records stay out; only a missing or faulting managed check gets here
+static int RkSaveBackstop(bool travel) {
+    const bool unsafe = g_rkUnsafe;
+    g_rkUnsafe = false;
+    if (!unsafe) return 0;
+    if (travel && !g_swKeepName[0]) {  // no managed code named the save: the folder of the loaded world file, if that is a save
+        wchar_t up[MAX_PATH];
+        WCpy(up, g_rkFor);
+        CutLast(up);
+        const wchar_t* n = wcsrchr(up, L'\\');
+        if (n && EndsWithI(n, L".sims3")) WCpy(g_swKeepName, n + 1);
+    }
+    Log("clouded: recskip: records missing (%d still out, %d short lots): %s save is written with a warning, after a full copy if one can be made", g_rkOutN, g_rkShortN, travel ? "travel" : "this");
+    return 1;
+}
 static int RkSaveCheckGuarded() { CL_GUARDED(RkSaveCheckImpl()) }
 static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
     const ClU64 lot = RkU(lLo, lHi), obj = RkU(a, b);
@@ -322,7 +342,7 @@ static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
         wchar_t f[MAX_PATH];
         static char buf[RK_PICK * 40 + 64 * 48 + 64];
         int o = sprintf_s(buf, sizeof buf, "# %I64x %I64x\n", g_rkSize, g_rkTime);
-        if (g_rkClosed) o += sprintf_s(buf + o, sizeof buf - o, "k 1\n");
+        if (g_rkClosed) o += sprintf_s(buf + o, sizeof buf - o, "k 2\n");
         for (int i = 0; i < g_rkPickN; i++) o += sprintf_s(buf + o, sizeof buf - o, "s %016I64x %016I64x\n", g_rkPick[i].lot, g_rkPick[i].obj);
         for (int i = 0; i < g_rkCensusN; i++) o += sprintf_s(buf + o, sizeof buf - o, "c %016I64x %lx %lx\n", g_rkCensus[i].lot, g_rkCensus[i].count, g_rkCensus[i].xor32);
         if (g_rkPlayer) {
@@ -355,7 +375,7 @@ static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
         return ok ? g_rkDeadN : -2;
     }
     case 10: return RkReconcileLot(lot, RkLiveNow);  // once per lot, at the first settled point after a skip load
-    case 11: return g_rkClosed = true, 1;  // the picker declares its list closed under parent / child
+    case 11: return g_rkClosed = a >= 20, 1;  // the picker declares its list closed under parent / child; a = its IC version, an older one passes 0
     case 12: return RkSaveCheckGuarded();  // before the write: reconcile, page in, judge; the short lots are 13 / 14; -99 = a fault, nothing judged
     case 13: return a < (DWORD)g_rkShortN ? (int)(DWORD)g_rkShortLot[a] : 0;
     case 14: return a < (DWORD)g_rkShortN ? (int)(DWORD)(g_rkShortLot[a] >> 32) : 0;

@@ -114,7 +114,7 @@ static int RkParseTagged(const char* p, size_t n, ClU64 size, ClU64 time, char t
         }
         i++, line[j] = 0;
         ClU64 lot = 0, obj = 0;
-        if (closed && line[0] == 'k' && line[1] == ' ' && line[2] == '1') *closed = true;  // docs/1230 closed: the picker declares the list closed under parent / child
+        if (closed && line[0] == 'k' && line[1] == ' ' && line[2] == '2') *closed = true;  // docs/1230 closed: the picker declares the list closed under parent / child
         if (line[0] != tag || sscanf_s(line + 1, "%I64x %I64x", &lot, &obj) != 2 || !lot || !obj) continue;
         out[k].lot = lot, out[k].obj = obj, k++;
     }
@@ -174,6 +174,7 @@ static ClU64 g_rkShortLot[RK_LOTS];   // one slot per judged lot: no short lot i
 static int g_rkShortN;
 static bool RkAddShort(ClU64 lot) { if (g_rkShortN >= RK_LOTS) return false; g_rkShortLot[g_rkShortN++] = lot; return true; }
 static bool g_rkChecked;  // the managed barrier ran RkSaveCheckAll for this save (RkSavePre does not repeat it)
+static bool g_rkUnsafe, g_rkAsked;  // no managed check: records are still out or short at this save / unused (nothing is refused)
 typedef bool (*RkLiveFn)(ClU64 lot, ClU64 obj);
 static bool RkRecDone(ClU64 lot) {
     for (int i = 0; i < g_rkRecLotN; i++)

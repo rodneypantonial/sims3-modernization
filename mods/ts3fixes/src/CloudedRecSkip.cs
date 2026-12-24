@@ -30,7 +30,8 @@ namespace Ts3Fixes
     // Never picks a record with slotted children. Needs kCloudedRecordSkip and native RecordSkip.
     public static partial class Fixes
     {
-        static bool RsOn() { try { return Instantiator.kCloudedRecordSkip && CbLive() && RecSkipNative.Stat(5) == 1; } catch (Exception) { return false; } }
+        static bool RsNative() { try { return CbLive() && RecSkipNative.Stat(5) == 1; } catch (Exception) { return false; } }   // the save check: a pick list skips whatever the XML says
+        static bool RsOn() { try { return Instantiator.kCloudedRecordSkip && RsNative() && CloudedIc.Version() >= 20; } catch (Exception) { return false; } }   // picks only with a native that guards its save (20)
 
         static bool RsLotOk(Lot l)
         {
@@ -53,7 +54,7 @@ namespace Ts3Fixes
         {
             try
             {
-                if (!RsOn()) return;
+                if (!RsNative()) return;
                 int n = RecSkipNative.Pick(12, 0, 0, 0, 0);
                 if (n < -1) throw new InvalidOperationException("native rc=" + n);   // -1 = no world file: nothing was skipped
                 for (int i = 0; i < n; i++)
@@ -61,6 +62,8 @@ namespace Ts3Fixes
                     ulong id = ((ulong)(uint)RecSkipNative.Pick(14, 0, 0, (uint)i, 0) << 32) | (uint)RecSkipNative.Pick(13, 0, 0, (uint)i, 0);
                     RsShort(id, "record skip: records of the lot are missing, see recskip: save-short");
                 }
+                // an older native still loads a pick list and does not guard its save: erase it (takes effect at the next load)
+                if (CloudedIc.Version() < 20) { RecSkipNative.Pick(0, 0, 0, 0, 0); RecSkipNative.Pick(2, 0, 0, 0, 0); }
             }
             catch (Exception x)
             {
@@ -185,7 +188,7 @@ namespace Ts3Fixes
             RecSkipNative.Pick(0, 0, 0, 0, 0);
             RecSkipNative.Pick(8, 0, 0, 0, 0);   // records dead in this vanilla load (nothing is skipped yet): never resurrected
             RecSkipNative.Pick(9, 0, 0, 0, 0);
-            RecSkipNative.Pick(11, 0, 0, 0, 0);   // the picker declares the list closed
+            RecSkipNative.Pick(11, 0, 0, 20, 0);   // the picker declares the list closed, with the IC version it was built for
             int picked = 0, skips = 0;
             bool rabbit = false;
             string ids = "";   // the harness compares only these lots in the save (repro keep "picked", lot-check only=)

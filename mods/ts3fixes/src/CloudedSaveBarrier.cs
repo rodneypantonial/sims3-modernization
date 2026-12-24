@@ -263,6 +263,7 @@ namespace Ts3Fixes
             long t0 = CbNowUs();
             double ms = 0;
             // first: every NPC we made Sim-less has a Sim in the file (DesimSave.cs); refused = EA's generic save error, nothing written
+            try { CloudedIc.Carry(13, 1, 0); } catch (Exception) { }   // no keep arm left over from a save that never reached EA's write
             SaveFreeze(kind);
             sSgMove = !travel && CloudedSaveGuardCore.Written(travel, kind);
             string noSim = null;
