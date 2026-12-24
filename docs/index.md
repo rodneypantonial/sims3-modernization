@@ -1014,3 +1014,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [handoff/third-fold-selftests-1224.md](handoff/third-fold-selftests-1224.md): three third-fold selftest failures (2026-12-24), waitinglocals cause
 - [handoff/hookframes-review-1224.md](handoff/hookframes-review-1224.md): third-fold hook frame review fixes (2026-12-24), v0.3.5/v0.3.6 saved frames dropped on load
 - `docs/handoff/oldsave-lend-1224.md` (2026-12-24, static reading, no game run): can a v0.3.5 / v0.3.6 save hold job state lent by the RhHh hooks that a dropped frame never gives back; no for the shipped releases (`CloudedRabbitHoleHousehold.cs`).
+- `docs/handoff/household-leftovers-1224.md` (2026-12-24, facts and design only, not built): what the household-owned lot hold really matches, leftover kinds (return / delete / leave), design for switch `cloudedleftovers`
