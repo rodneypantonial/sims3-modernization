@@ -167,6 +167,7 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - Dry run after the revert: 8 v0.3.6 candidate queues (srm3-rc5c/d, v036final 1-3, v036rc3 rerun4-6) failed fix-missing: master moved to 20b72d2f94 and now holds the lostsim repair their pinned builds predate. Each job got a `pinReason` (superseded record; repin before a rerun).
 
 ## Mutation waiver (2026-12-24, decision only, NOT recorded in the gate)
+- Superseded in scope and gate state by Leg 9 and Leg 15: three files only, runs owed only.
 - Rodney, in chat, as relayed to the merge agent by the main session: "Waive them here, give them to Redemptor agent and we can check them later as necessary".
 - Scope: the `mutation` gate row of this fold only, for the 29 files under "Owed: mutation runs". No other row or check. Redemptor runs them after landing.
 - The gate does not accept it yet: `applyWaiver` (tools/harness/gate-check.ts) is hard-coded to `WAIVER_BRANCH = 'merge/second-fold-1223'`, and the note is tied to the exact head. The gate was not changed.
