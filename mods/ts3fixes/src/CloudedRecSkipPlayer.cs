@@ -3,6 +3,7 @@ using Sims3.Gameplay;
 using Sims3.Gameplay.Core;
 using Sims3.SimIFace;
 using Sims3.UI;
+using Sims3.UI.GameEntry;
 
 namespace Ts3Fixes
 {
@@ -18,11 +19,15 @@ namespace Ts3Fixes
 
         static void ApplyRecSkipPlayer()
         {
+            Type editTown = typeof(GameStates).Assembly.GetType("Sims3.Gameplay.EditTownModel");   // internal
             bool ok = Patch(typeof(GameStates), "TransitionToBuildMode", new Type[0], typeof(RsGateHooks), "BuildHook", "BuildOrig");
             ok &= Patch(typeof(GameStates), "TransitionToBuildMode", new Type[] { typeof(Lot), typeof(EventArgs) }, typeof(RsGateHooks), "BuildLotHook", "BuildLotOrig");
             ok &= Patch(typeof(GameStates), "TransitionToBuyMode", new Type[0], typeof(RsGateHooks), "BuyHook", "BuyOrig");
             ok &= Patch(typeof(GameStates), "TransitionToBuyMode", new Type[] { typeof(Lot), typeof(EventArgs) }, typeof(RsGateHooks), "BuyLotHook", "BuyLotOrig");
             ok &= Patch(typeof(GameStates), "TransitionToBlueprintMode", new Type[] { typeof(Lot), typeof(bool) }, typeof(RsGateHooks), "BlueprintHook", "BlueprintOrig");
+            ok &= Patch(editTown, "BeginPlaceLotContents", new Type[] { typeof(UIBinInfo), typeof(ulong), typeof(int).MakeByRefType() }, typeof(RsGateHooks), "PlaceHook", "PlaceOrig");
+            ok &= Patch(typeof(PlayFlowModel), "BeginPlaceLotContents", new Type[] { typeof(IExportBinContents), typeof(ulong), typeof(int).MakeByRefType() }, typeof(RsGateHooks), "NewPlaceHook", "NewPlaceOrig");
+            ok &= Patch(editTown, "BeginMoveRotateLotContents", new Type[] { typeof(UIBinInfo), typeof(ulong), typeof(int).MakeByRefType() }, typeof(RsGateHooks), "MoveRotateHook", "MoveRotateOrig");
             ok &= Patch(typeof(Lot), "Bulldoze", new Type[] { typeof(bool), typeof(bool), typeof(bool), typeof(bool) }, typeof(RsGateHooks), "BulldozeHook", "BulldozeOrig");
             sRsGates = ok;
             if (!ok) DiagLine("recskip: gates NOT all patched: no player list is written");
@@ -33,14 +38,21 @@ namespace Ts3Fixes
         // lot null = EA picks the lot: every lot pages in
         static bool RsGate(Lot lot, string what)
         {
+            ulong id = 0;
+            try { if (lot != null) id = lot.LotId; }
+            catch (Exception) { }
+            return RsGateId(id, what, false);
+        }
+
+        // quiet = no message, for a path that runs whatever the answer is (move-in)
+        static bool RsGateId(ulong id, string what, bool quiet)
+        {
             try { if (!RsNative() || RecSkipNative.Stat(2) == 0) return true; }
             catch (Exception) { return true; }   // no native: nothing was skipped
             bool allow = false;
-            ulong id = 0;
             int before = 0, epoch = sCbEpoch;
             try
             {
-                if (lot != null) id = lot.LotId;
                 before = id != 0 ? RsOutOf(id) : RecSkipNative.Stat(2);
                 allow = RecSkipEnsureCore.Run(
                     delegate { return RecSkipNative.Pick(17, Lo(id), Hi(id), 0, 0); },
@@ -55,12 +67,23 @@ namespace Ts3Fixes
             sRsLast = allow ? "allow" : "block";
             ShortcutLog(s);
             DiagLine(s);
-            if (!allow) try { StyledNotification.Show(new StyledNotification.Format(kRsBlockText, StyledNotification.NotificationStyle.kSystemMessage)); } catch (Exception) { }
+            if (!allow && !quiet) try { StyledNotification.Show(new StyledNotification.Format(kRsBlockText, StyledNotification.NotificationStyle.kSystemMessage)); } catch (Exception) { }
             return allow;
         }
 
         public class RsGateHooks
         {
+            // false = EA's own "could not start" answer: nothing is imported, kicked or changed yet
+            public bool PlaceHook(UIBinInfo info, ulong lotId, out int rot) { rot = 0; return RsGateId(lotId, "place", false) && PlaceOrig(info, lotId, out rot); }
+            public bool PlaceOrig(UIBinInfo info, ulong lotId, out int rot) { rot = 0; return false; }
+            public bool NewPlaceHook(IExportBinContents c, ulong lotId, out int rot) { rot = 0; return RsGateId(lotId, "place", false) && NewPlaceOrig(c, lotId, out rot); }
+            public bool NewPlaceOrig(IExportBinContents c, ulong lotId, out int rot) { rot = 0; return false; }
+            public bool MoveRotateHook(UIBinInfo info, ulong lotId, out int rot)   // source and target page in before EA kicks the Sims
+            {
+                rot = 0;
+                return (info == null || RsGateId(info.LotId, "move", false)) && RsGateId(lotId, "move", false) && MoveRotateOrig(info, lotId, out rot);
+            }
+            public bool MoveRotateOrig(UIBinInfo info, ulong lotId, out int rot) { rot = 0; return false; }
             public static void BuildHook() { if (RsGate(null, "build")) BuildOrig(); }
             public static void BuildOrig() { }
             public static void BuildLotHook(Lot lot, EventArgs a) { if (RsGate(lot, "build")) BuildLotOrig(lot, a); }
