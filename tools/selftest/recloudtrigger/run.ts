@@ -305,7 +305,7 @@ if (process.argv.includes('--mutate')) {
     ['rcl', 'route wait: freezes the frame', 'do { yield return false; long rwt', 'do { long rwt'],
     ['rcl', 'route wait: a reach Sim passes at 2 s', 'last && !sRcRouters.Exists(x => x.S == s && x.Reach)', 'last'],
     ['rcl', 'route wait: unreadable Sim passes', 'if (rc == null) return false;   // unreadable: holds', 'if (rc == null) return true;'],
-    ['rcl', 'route wait: a crossing Sim passes at 2 s', ' && !(cross && RtCrosses(s, lot));', ';'],
+    ['rcl', 'route wait: a crossing Sim passes at 2 s', ' && !(RtCrossOn() && RtCrossesOp(s, lot, ref scan));', ';'],
     ['xml', 'route wait off in the tuning', '<kCloudedRecloudRouteWait value="True" />', '<kCloudedRecloudRouteWait value="False" />'],
     ['rcl', 'sRcOp not restored', 'finally { sRcOp = keepF; }', ''],
     ['rcl', 'no stale check', 'string st = RcStale(id, vector, swGen);', 'string st = null;'],
