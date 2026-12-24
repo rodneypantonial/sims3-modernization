@@ -86,6 +86,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kDatehalfresult = true;  // ON by default (EA bug fix); datehalfresult (docs/12230): the Bad Date moodlet goes with the lost liking
         [Tunable] public static bool kDateageup = true;  // ON by default (EA bug fix); dateageup (docs/12230): a date ends without result as soon as the two no longer fit by age
         [Tunable] public static bool kPartyswitchlot = true;  // ON by default (decided by the user); partyswitchlot (docs/12230): a party of a family that is not played goes on without its notices
+        [Tunable] public static bool kSnowtogether = true;  // ON by default (EA bug fix); snowtogether (docs/12237): an invited Sim who reaches the snowman first waits for the one who asked
+        [Tunable] public static bool kSnowhelper = true;  // ON by default (EA bug fix); snowhelper (docs/12237): both builders of a snowman are recorded and know its kind
+        [Tunable] public static bool kPartychairs = true;  // ON by default (EA bug fix); partychairs (docs/12237): chairs on the lot give the bonus at a tailgate, victory party or masquerade ball
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
