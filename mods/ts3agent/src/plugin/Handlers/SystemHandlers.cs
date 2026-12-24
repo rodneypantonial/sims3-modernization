@@ -99,6 +99,7 @@ namespace Ts3Agent
             RegisterForceMoodlets4(); // ForceMoodlets4Handlers.cs, repros fleawash-force, singedtwin-force, magnetroof-force (docs/12251)
             RegisterForceCalledOff(); // ForceCalledOffHandlers.cs, repros babymachineleft-force, mealguestleft-force (docs/12285)
             RegisterForceOppItems(); // ForceOppItemsHandlers.cs, repros oppphotocount-force, oppstaylateagain-force, oppdoubleall-force, oppcheapest-force (docs/12297)
+            RegisterForceHeirFamilyInv(); // ForceHeirFamilyInvHandlers.cs, repro heirfamilyinv-force (docs/2183)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)

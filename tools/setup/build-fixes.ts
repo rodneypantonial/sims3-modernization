@@ -1736,6 +1736,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFridgeMultNoHome value="True" />
     <kSpoilNever value="True" />
     <kCatPresentLot value="True" />
+    <kHeirFamilyInv value="True" />
     <kBunkMakeBedHousehold value="True" />
     <kRakePick value="True" />
     <kRakePickHh value="False" />
