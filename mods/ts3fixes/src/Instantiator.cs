@@ -11,6 +11,8 @@ namespace Ts3Fixes
     {
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
+        [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
+        [Tunable] public static bool kHasWandFast = true;  // ON by default (same result, less work); haswandfast (docs/6203): MagicWand.HasWand counts her wands instead of building a list of them; same result
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kLotTripShortcut = true;      // ... at parks, venues and other homes
