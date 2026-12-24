@@ -140,7 +140,7 @@ namespace Ts3Fixes
             bool written = ok && !noNative;   // without the clouding native there is no save mark, so lostsave writes nothing
             LsLog("lostsim: noted " + ids.Count + " written=" + written);   // a queue requires it: no pass with an empty list
             if (!LostSimCore.Refuses(canRefuse, written, atRisk.Count)) { LsTell(ok); return null; }
-            if (noNative && LostSimCore.GoesOn(sLsWarned, atRisk))   // a new NPC does not warn again
+            if (noNative && LostSimCore.GoesOn(sLsWarned, atRisk))   // ready played store: a new lost NPC does not warn again. No ASI: store never ready, so it counts as household and is refused once
             {
                 sLsGo = true;
                 LsLog("lostsim: no native, warned before, save goes on, sims=" + lost.Count);

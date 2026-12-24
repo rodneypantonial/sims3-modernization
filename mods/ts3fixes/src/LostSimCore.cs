@@ -41,6 +41,15 @@ namespace Ts3Fixes
             return "The game was not saved: there is no body for " + names + ". The native plugin (ts3native) is not loaded, so this cannot be noted down and no safety copy of your save can be made. The next save will be written and can lose " + names + " for good. To keep them, quit without saving and load your last save, or first copy your save folder in Documents\\Electronic Arts\\The Sims 3\\Saves somewhere else.";
         }
 
+        public delegate string Name(ulong id);
+        public static string Names(ICollection<ulong> ids, Name name)
+        {
+            List<ulong> seen = new List<ulong>();
+            List<string> r = new List<string>();
+            foreach (ulong id in ids) if (!seen.Contains(id)) { seen.Add(id); r.Add(name(id)); }
+            return string.Join(", ", r.ToArray());
+        }
+
         public delegate bool Has(ulong id);
 
         // no native: an NPC cannot be cleared (no safety copy), so a game save with only NPCs lost is written. household = household,

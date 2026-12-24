@@ -658,14 +658,19 @@ namespace Ts3Fixes
                     else
                     {
                         if (noNative) sLsWarn = risk;
-                        listRisk = sLsRefused = names.Length > 0 ? names : LsNames();
+                        listRisk = sLsRefused = LostSimCore.Names(risk, delegate (ulong id)
+                        {   // everyone marked warned is named
+                            SimDescription d; string s;
+                            return desc.TryGetValue(id, out d) ? DsName(d) : sLsNames.TryGetValue(id, out s) ? s : id.ToString();
+                        });
                     }
                 }
             }
             if (listRisk != null) { sCnGo = false; sCnWarn = null; if (names.Length == 0) names = listRisk; }
             if (sLsWarn != null) sCnCopy = false;   // no native: the copy path would refuse without ever counting as told
             if (sLsGo && !hhThrew) { names = ""; sCnCopy = sCnGo = false; sCnWarn = null; }   // warned before: written
-            // Rodney 2026-12-22: an unreadable NPC never blocks saves. Clearing it needs the native's safety copy, so without it the save is written
+            // Rodney 2026-12-22: an unreadable NPC never blocks saves. Clearing it needs the native's safety copy, so without it the save is written.
+            // With the ASI absent this cannot fire: the played store is never ready, so LsHousehold is true for every Sim
             if (listRisk == null && LostSimCore.NpcGoesOn(sLsTest == 2 || !CbLive(), canRefuse, hh || hhThrew, n.Lost, delegate (ulong id) { return LsHousehold(id, desc[id]); }))
             {
                 names = ""; sCnCopy = sCnGo = false; sCnWarn = null;

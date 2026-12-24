@@ -9,7 +9,7 @@ const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'lostsim-test.exe');
-execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'LostSimTest.cs'), join(SRC, 'LostSimCore.cs')], { stdio: 'inherit' });
+execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'LostSimTest.cs'), join(SRC, 'LostSimCore.cs'), join(SRC, 'ClearNpcCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
 const src = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r/g, '');
@@ -20,6 +20,7 @@ const shapes = (patch: Record<string, string> = {}): [string, boolean][] => {
     ['noted at the end of DsBeforeSave', get('DesimSave.cs').includes('listRisk = LsRecord(hhLost, n.Lost, desc, canRefuse);')],
     ['list refusal stops go-on and is in the names', get('DesimSave.cs').includes('if (listRisk != null) { sCnGo = false; sCnWarn = null; if (names.Length == 0) names = listRisk; }')],
     ['a throwing record with a household Sim refuses', get('DesimSave.cs').includes('risk.AddRange(sLsNames.Keys);') && get('DesimSave.cs').includes('LsHousehold(id, desc[id]); } catch (Exception) { return true; } }));') && get('DesimSave.cs').includes('if (canRefuse && risk.Count > 0)')],
+    ['a throwing record names every Sim it marks warned', get('DesimSave.cs').includes('listRisk = sLsRefused = LostSimCore.Names(risk,')],
     ['a throwing record without the native refuses once', get('DesimSave.cs').includes('if (noNative && LostSimCore.GoesOn(sLsWarned, risk)) sLsGo = true;') && get('DesimSave.cs').includes('if (noNative) sLsWarn = risk;')],
     ['no native: refusal skips the copy path', get('DesimSave.cs').includes('if (sLsWarn != null) sCnCopy = false;')],
     ['no native: warned before is written', get('DesimSave.cs').includes('if (sLsGo && !hhThrew) { names = ""; sCnCopy = sCnGo = false; sCnWarn = null; }')],
@@ -32,7 +33,7 @@ const shapes = (patch: Record<string, string> = {}): [string, boolean][] => {
     ['refusal text is the list one', get('DesimSave.cs').includes('if (sLsRefused != null) return sLsWarn != null ? LostSimCore.WarnText(sLsRefused) : LostSimCore.RefuseText(sLsRefused);')],
     ['only household or unknown NPCs count', get('LostSim.cs').includes('(!desc.TryGetValue(id, out d) || LsHousehold(id, d))) atRisk.Add(id);')],
     ['past household counts as household (same test as clearnpc)', get('LostSim.cs').includes('return ClearNpcCore.NeedsCopy(delegate (ulong i) { return CnScope(d); }, id, delegate { return CnPast(d); });') && get('LostSim.cs').includes('atRisk.Contains(id) || !LsHousehold(id, d) || DsHasSim(d)')],
-    ['no native: a new lost NPC does not warn again', get('LostSim.cs').includes('if (noNative && LostSimCore.GoesOn(sLsWarned, atRisk))')],
+    ['no native: go-on is asked of the at-risk list only', get('LostSim.cs').includes('if (noNative && LostSimCore.GoesOn(sLsWarned, atRisk))')],
     ['clouded lot and de-sim hold keep the entry', get('LostSim.cs').includes('CbIndex(home.LotId) >= 0 || LsHeld(d)') && get('LostSim.cs').includes('sDs.ContainsKey(id) || sFt4.Has(id) || sFt4Desc.ContainsKey(id) || sDvHold.Contains(d)')],
     ['noted when DsBeforeSave throws', /noSim = DsBeforeSave\(travel, kind\); \} catch \(Exception x\) \{[^\n]*LsRecordThrown\(\);/.test(get('CloudedSaveBarrier.cs'))],
     ['written only after a good non-travel save', born.includes('if (r == 0 && !travel) try { LsWrite(); }')],
@@ -91,6 +92,8 @@ const core: [string, string][] = [
   ['catch (Exception) { return false; }', 'catch (Exception) { }'],
   ['if (!warned.ContainsKey(id)) return false;', ';'],
   ['return lost.Count > 0;', 'return true;'],
+  ['if (!seen.Contains(id)) { seen.Add(id); r.Add(name(id)); }', 'r.Add(name(id));'],
+  ['if (!seen.Contains(id)) { seen.Add(id); r.Add(name(id)); }', 'if (seen.Count == 0) { seen.Add(id); r.Add(name(id)); }'],
 ];
 let killed = 0;
 for (const [f, a, b] of wiring) {
@@ -102,7 +105,7 @@ for (const [a, b] of core) {
   const t = src('LostSimCore.cs');
   if (!t.includes(a)) { console.log(`FAIL mutant text gone: ${a}`); continue; }
   writeFileSync(mutated, t.replace(a, b));
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'LostSimTest.cs'), mutated], { stdio: 'ignore' });
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'LostSimTest.cs'), mutated, join(SRC, 'ClearNpcCore.cs')], { stdio: 'ignore' });
   try { execFileSync(mexe, [], { stdio: 'ignore' }); console.log(`FAIL mutant lives: ${a}`); } catch { killed++; }
 }
 console.log(`lostsim mutants killed ${killed}/${wiring.length + core.length}`);

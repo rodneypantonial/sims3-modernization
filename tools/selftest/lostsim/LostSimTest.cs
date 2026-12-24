@@ -6,6 +6,15 @@ class T
     static int fails, checks, makes;
     static void Eq(object want, object got, string what) { checks++; if (!Equals(want, got)) { fails++; Console.WriteLine("FAIL " + what + ": want " + want + " got " + got); } }
     static int Step(bool has, bool gone, bool away, bool works, bool held = false) { return C.Step(has, gone, away, held, delegate { makes++; return works; }); }
+    static ulong[] Ids(string s) { return Array.ConvertAll(s.Split(new char[] { ',' }, StringSplitOptions.RemoveEmptyEntries), delegate (string x) { return ulong.Parse(x); }); }
+    static string AtRisk(bool storeReady, params ulong[] lost)
+    {
+        var r = new System.Collections.Generic.List<string>();
+        foreach (ulong id in lost)
+            if (ClearNpcCore.NeedsCopy(delegate (ulong i) { return i == 1 ? ClearNpcCore.kPlayer : ClearNpcCore.kNpc; }, id,
+                delegate { return ClearNpcCore.History(storeReady, storeReady, id == 2, false); })) r.Add(id.ToString());
+        return string.Join(",", r.ToArray());
+    }
     static int Main()
     {
         Eq(C.kFailed, Step(false, false, false, false), "rebuild fails: entry stays");
@@ -54,6 +63,21 @@ class T
         Eq(false, C.NpcGoesOn(true, true, false, new ulong[0], none), "nobody lost");
         Eq(false, C.NpcGoesOn(true, true, false, new ulong[] { 1, 2 }, delegate (ulong id) { return id == 2; }), "one of them is household");
         Eq(false, C.NpcGoesOn(true, true, false, new ulong[] { 1 }, delegate (ulong id) { throw new Exception(); }), "unreadable scope counts as household");
+        // LsRecord's at-risk list: household ids, plus each NPC the real household test keeps. Sim 1 household, 2 past household, 3 and 4 NPC
+        Eq("2", AtRisk(true, 2), "past household only: at risk");
+        var told = new System.Collections.Generic.Dictionary<ulong, bool>();
+        Eq(false, C.GoesOn(told, Ids(AtRisk(true, 2))), "past household only: refused once");
+        told[2] = true;
+        Eq(true, C.GoesOn(told, Ids(AtRisk(true, 2))), "past household only: then written");
+        told.Clear(); told[1] = true;
+        Eq(true, C.GoesOn(told, Ids(AtRisk(true, 1, 3))), "household warned, new NPC, store ready: written");
+        Eq(false, C.GoesOn(told, Ids(AtRisk(false, 1, 3))), "household warned, new NPC, store not ready: refused");
+        told[3] = true;
+        Eq(true, C.GoesOn(told, Ids(AtRisk(false, 1, 3))), "store not ready: once per Sim");
+        Eq(false, C.GoesOn(told, Ids(AtRisk(false, 1, 3, 4))), "store not ready: the next new NPC is refused once too");
+        Eq(false, C.NpcGoesOn(true, true, false, new ulong[] { 3 }, delegate (ulong id) { return AtRisk(false, id) != ""; }), "store not ready: NPC-only go-on cannot fire");
+        // a throwing record: the text names all of the risk list, once each
+        Eq("n1, n3", C.Names(new ulong[] { 1, 3, 1 }, delegate (ulong id) { return "n" + id; }), "every risk Sim named once");
         Console.WriteLine("lostsim: " + checks + " checks, " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

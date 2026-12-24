@@ -49,7 +49,9 @@ is a native call, so the warning says so and tells the player to copy the Saves 
 failing, the refusal is unchanged. Warning: `LostSimCore.WarnText`. Test ops: `RepairLostSimTest` `arm-nonative`, `arm-nolist`
 (repros `lostsim-nonative-bp`, `lostsim-nolist-bp`). Gap 1 (clouded lot or de-sim hold keeps the entry) has no in-game step:
 the harness cannot force which Sim's home is clouded; selftest only.
-NPC-only loss without the native (Rodney 2026-12-22, checked in code 12-24): the repair and clear paths need the native's
-safety copy, so every game save was refused. Now, with `clearnpc` on, such a save is written with a log line
-(`clearnpc: no native, cannot clear, saved ...`); household, past-household and unknown-scope Sims keep the refusal.
-Selftest only (`LostSimCore.NpcGoesOn`), no in-game step. With `lostsimkeep` off this still applies (the switch is `clearnpc`).
+NPC-only loss (Rodney 2026-12-22): `LostSimCore.NpcGoesOn` writes a game save whose only losses are NPCs when the clouding
+native is not live, with a log line (`clearnpc: no native, cannot clear, saved ...`). Household, past-household and
+unknown-scope Sims keep the refusal. **With the ASI absent it cannot fire**: the played-household store is never ready, so
+every Sim counts as household and each newly lost Sim, NPC included, refuses one save (main session 2026-12-24: kept, no
+behaviour change; the next save is written). "A new lost NPC does not warn again" is true only with a ready store.
+Selftest only, no in-game step.
