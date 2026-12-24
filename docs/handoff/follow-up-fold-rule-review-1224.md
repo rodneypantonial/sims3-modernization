@@ -46,3 +46,21 @@ Not built, run or tested.
   `FarSchoolBus.cs` and `FarSceneYard.cs` full read.
 - Next: build ts3fixes; selftests unloaddesim, farview, farlease, farsceneact, farsceneyard, farschoolbus, cloudinggates; add the
   source checks; in game: save and switch-off with hidden scene Sims and a live bus.
+
+## Travel-save body loss (2026-12-24, after ef8c5d5ef0)
+
+Not built, run or tested.
+
+- A bodiless description is not lost: it is saved with its household. Home world load rebuilds every resident with a home lot and
+  no Sim (`UdReinstateArm` / `UdReinstate`, UnloadDesim.cs ~467-530) [verified, read], if `unloaddesim` and `cloudedborn` are on.
+  Not rebuilt by it: household / selected / unknown scope, away, dead, role / genie / imaginary friend.
+- Open: vacation, university and future world loads never arm it (`ArmOn`), and far takes have no world check (`UhGate`). A Sim
+  written bodiless there stays so unless EA makes it [not verified]. Reinstating there would also make Sims EA left bodiless, so
+  it needs a design (a sidecar list of the lost ids).
+- Fixed: travel / move / hold saves get three more build rounds (`UD.SaveRounds`, DsBeforeSave); the barrier runs `FpSaveFlush`
+  (travel save and direct SaveGame skipped it).
+- bugfix/farobj-park-pageout-1224: `SaveTravelHook` is unchanged here, so its `FarSaveFlush` line merges as is and runs before the
+  barrier's `FpSaveFlush` (SaveHook has the reverse order; both run before any write).
+- Still skipped: cases for 3e99c5654e..0dfb91faf4 and the per-record commit; `FarSchoolBus.cs` full read.
+- Next: build ts3fixes; selftests unloaddesim, savebarrier, farsimpark, farsimlive, saveguard; in game: travel with a forced failed
+  build (RepairLostSimTest) and return; travel and direct save with parked Sims; save on vacation.
