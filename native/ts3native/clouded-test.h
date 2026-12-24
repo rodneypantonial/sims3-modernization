@@ -1256,6 +1256,30 @@ static void TestClouded() {
                         assert(SwKeepCopy(bad, tb) == -1);  // Windows could not look: failed, not "no old save"
                         RemoveTree(sv), put = NULL;
                     }
+                    {   // recskip backstop: no managed check, a record that cannot be paged back in
+                        const auto on0 = g_rkOn;
+                        const int pick0 = g_rkPickN, rec0 = g_rkRecLotN;
+                        const wchar_t c0 = g_rkFor[0];
+                        wchar_t xd[MAX_PATH];
+                        _snwprintf_s(xd, MAX_PATH, _TRUNCATE, L"%s\\x.dat", sv);
+                        auto oldIs = [&](const char* want) { DWORD ln = 0; u8* q = ClReadAll(kn, &ln); const bool ok = q && ln == strlen(want) && !memcmp(q, want, ln); free(q); return ok; };
+                        assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && ClWriteAll(xd, "x", 1));
+                        to = kn, put = "new save";
+                        g_rkOn = true, g_rkFor[0] = 0, g_rkPickN = 0, g_rkRecLotN = 0, g_rkChecked = false, g_rkAsked = false, g_rkOutN = 1, g_rkOut[0].lot = 7, g_rkOut[0].obj = 0xA1;
+                        save(0, 0), assert(oldIs("old save") && copies() == 0 && g_rkAsked);  // refused once, nothing written
+                        HANDLE lk = CreateFileW(xd, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+                        assert(lk != INVALID_HANDLE_VALUE);
+                        save(0, 0), assert(oldIs("old save") && copies() == 0), CloseHandle(lk);  // the copy fails: refused
+                        save(0, 0), assert(oldIs("new save") && copies() == 1);  // written behind the copy
+                        assert(ClWriteAll(kn, "old save", 8)), g_rkAsked = false;
+                        save(1, 0), assert(oldIs("new save") && !g_rkAsked);  // a trip is never refused
+                        assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 2) == 2), save(0, 0), assert(oldIs("old save") && !g_rkAsked && copies() == 1);  // copy only is left as it is
+                        g_rkChecked = true, save(0, 0), assert(oldIs("new save") && !g_rkChecked);  // the managed check decides
+                        assert(ClWriteAll(kn, "old save", 8)), g_rkOutN = 0, g_rkAsked = true;
+                        save(0, 0), assert(oldIs("new save") && !g_rkAsked && copies() == 0);  // nothing out: written, the next fault asks again
+                        g_rkOn = on0, g_rkFor[0] = c0, g_rkPickN = pick0, g_rkRecLotN = rec0;
+                        RemoveTree(sv), put = NULL;
+                    }
                     SYSTEMTIME t0 = {2026, 12, 1, 14, 20, 15, 7, 0};
                     assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && SwKeepCopy(kn, t0) == 1 && ClWriteAll(kn, "new save", 8));
                     assert(SwKeepCopy(kn, t0) == 1 && copies() == 1);  // a copy of the same second is kept as it is, never written over or removed

@@ -28,7 +28,8 @@ namespace Ts3Fixes
     // Never picks a record with slotted children. Needs kCloudedRecordSkip and native RecordSkip.
     public static partial class Fixes
     {
-        static bool RsOn() { try { return Instantiator.kCloudedRecordSkip && CbLive() && RecSkipNative.Stat(5) == 1; } catch (Exception) { return false; } }
+        static bool RsNative() { try { return CbLive() && RecSkipNative.Stat(5) == 1; } catch (Exception) { return false; } }   // the save check: a pick list skips whatever the XML says
+        static bool RsOn() { return Instantiator.kCloudedRecordSkip && RsNative(); }
 
         static bool RsLotOk(Lot l)
         {
@@ -51,7 +52,7 @@ namespace Ts3Fixes
         {
             try
             {
-                if (!RsOn()) return;
+                if (!RsNative()) return;
                 int n = RecSkipNative.Pick(12, 0, 0, 0, 0);
                 if (n < -1) throw new InvalidOperationException("native rc=" + n);   // -1 = no world file: nothing was skipped
                 for (int i = 0; i < n; i++)

@@ -141,6 +141,7 @@ static ClU64 g_rkShortLot[RK_LOTS];   // one slot per judged lot: no short lot i
 static int g_rkShortN;
 static bool RkAddShort(ClU64 lot) { if (g_rkShortN >= RK_LOTS) return false; g_rkShortLot[g_rkShortN++] = lot; return true; }
 static bool g_rkChecked;  // the managed barrier ran RkSaveCheckAll for this save (RkSavePre does not repeat it)
+static bool g_rkUnsafe, g_rkAsked;  // no managed check: records are still out or short at this save / it was refused once
 typedef bool (*RkLiveFn)(ClU64 lot, ClU64 obj);
 static bool RkRecDone(ClU64 lot) {
     for (int i = 0; i < g_rkRecLotN; i++)

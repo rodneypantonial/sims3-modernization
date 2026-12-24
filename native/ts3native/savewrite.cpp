@@ -398,6 +398,7 @@ static DWORD __fastcall LoadCopyHook(void* lsm, void*, const wchar_t* name, int 
 // --- call-site hooks (sim thread) ---
 static void ClSavePost(DWORD result, const wchar_t* nhd);  // clouded.cpp: born manifest sidecar after a save that worked (result 0); nhd = the saved world file or NULL
 static bool ClSaveInfo(const wchar_t* nhd, bool travel);  // clouded.cpp: this save's born manifest, before the save writes; true = refuse the save
+static int RkSaveBackstop(bool travel);  // clouded-recskip-ops.inl
 static void ClSavePre();          // clouded.cpp: born lots hold their imposter-dirty byte for the save
 // The file whose mark the defer list gets (docs/370 sec. 233). A travel save only writes the working copy (docs/15 "Where a save goes",
 // step 7) and leaves the old save file: no mark, so its list never matches a load.
@@ -593,6 +594,9 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
     const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);
     g_st.infoEnd = UsSince(g_st.t0);
     if (r == 0) SwNoteNhd(info);
+    const int rk = r == 0 && g_swKeepStrict != 2 ? RkSaveBackstop((travelSave & 0xFF) != 0) : 0;  // copy only writes nothing anyway
+    if (rk == 1) return SW_KEEP_REFUSED;
+    if (rk == 2) g_swKeepArm = 1, g_swKeepStrict = 1;
     if (g_swKeepArm) {  // before the package write and before the game's own backup touches the old save
         g_swKeepArm = 0;
         UdPhase("keep (full copy of the old save)");

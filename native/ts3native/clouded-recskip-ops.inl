@@ -121,7 +121,7 @@ static void RkOpen() {
     }
     Log("clouded: recskip open rows=%d measured=%ld skipped=%ld outstanding=%d mismatch=%ld layer-ms=%ld", g_rkRowN, (long)g_rkMeasured, (long)g_rkSkipped, g_rkOutN, (long)g_rkMismatch, ms);
 }
-static void RkQuit() { g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkSaveLotN = 0, g_rkChecked = false, g_rkFor[0] = 0, g_rkOutN = 0, g_rkPickN = 0, g_rkCensusN = 0, g_rkRowN = 0, g_rkGen++, ClPairFree(g_rkIx); }
+static void RkQuit() { g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkSaveLotN = 0, g_rkChecked = false, g_rkUnsafe = false, g_rkAsked = false, g_rkFor[0] = 0, g_rkOutN = 0, g_rkPickN = 0, g_rkCensusN = 0, g_rkRowN = 0, g_rkGen++, ClPairFree(g_rkIx); }
 
 // rec2 1220: the page-in mark recskip may take. ~0 = busy; 0 = free; else the lot of a sliced page-in a native flush finished:
 // its load is over, g_clReq only waits for its managed Done (ClDoneImpl), so the mark is borrowed and given back
@@ -240,11 +240,14 @@ static int RkSaveCheckImpl() {
     return RkSaveCheckAll(RkLiveNow);
 }
 static void RkSavePre() {
-    if (!g_rkOn || (!g_rkOutN && !g_rkRecLotN && !g_rkPickN)) return;
+    g_rkUnsafe = false;
+    if (!g_rkOn || (!g_rkOutN && !g_rkRecLotN && !g_rkPickN)) { g_rkAsked = false; return; }
     if (!g_rkChecked) {
+        g_rkUnsafe = true;  // stays set if the page-in or the check faults
         for (int i = 0; i < g_rkPickN; i++) RkReconcileLot(g_rkPick[i].lot, RkLiveNow);
         RkPageAllOut();
-        RkSaveCheckAll(RkLiveNow);
+        g_rkUnsafe = RkSaveCheckAll(RkLiveNow) > 0 || g_rkOutN > 0;
+        if (!g_rkUnsafe) g_rkAsked = false;
     }
     g_rkChecked = false;
 }
@@ -260,6 +263,18 @@ static void RkSavePost() {
     g_rkSaveLotN = 0;
 }
 
+// SaveInfoHook, for a save no managed check saw: 0 write as it is, 1 refuse, 2 full copy first (a failed copy refuses). A trip is never refused.
+// shortcut: a town move looks like a normal save here and is refused once too; only the managed check can tell them apart
+static int RkSaveBackstop(bool travel) {
+    const bool unsafe = g_rkUnsafe;
+    g_rkUnsafe = false;
+    if (!unsafe) return 0;
+    if (travel) { Log("clouded: recskip: travel save written with records missing (%d still out, %d short lots)", g_rkOutN, g_rkShortN); return 0; }
+    const bool first = !g_rkAsked;
+    g_rkAsked = true;
+    Log("clouded: recskip: records missing (%d still out, %d short lots): %s", g_rkOutN, g_rkShortN, first ? "save refused, save again to write behind a full copy" : "full copy, then write");
+    return first ? 1 : 2;
+}
 static int RkSaveCheckGuarded() { CL_GUARDED(RkSaveCheckImpl()) }
 static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
     const ClU64 lot = RkU(lLo, lHi), obj = RkU(a, b);
