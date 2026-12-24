@@ -1,5 +1,5 @@
 {
- "note": "recloud-cancel-npc-1224 correctness: the trigger cancels an unseen NPC with EA cancel; the Sim stays; household untouched. FAILS when nothing was cancelled. Save and reload in the repro. NOT armed, NOT run.",
+ "note": "recloud-cancel-npc-1224 correctness: the trigger cancels an unseen NPC with EA cancel; the Sim stays; household untouched, the lot then pages out (lot-out line). FAILS when nothing was cancelled. Save and reload in the repro. NOT armed, NOT run.",
  "gateBranch": "feature/recloud-cancel-npc-1224",
  "stopQueueOnFail": false,
  "rewind": "off",
@@ -24,7 +24,7 @@
   },
   "^ts3fixes: recloud npc-cancel cancelled reason=(route|use|tied|situation) ": {
    "match": [
-    "ts3fixes: recloud npc-cancel cancelled reason=route lot=0x0908001F397A8970 sim=A B blocked/cancelled/timedout route=0/1/0"
+    "ts3fixes: recloud npc-cancel cancelled reason=route lot=0x0908001F397A8970 sim=A B tracked=1 blocked/cancelled/timedout route=0/1/0"
    ],
    "noMatch": [
     "ts3fixes: recloud npc-cancel blocked (seen) reason=route lot=0x1",
@@ -54,6 +54,32 @@
    "noMatch": [
     "ts3fixes: clouded-desim: fade sim=Ann Bee kind=Human/Adult stash=0"
    ]
+  },
+  "^ts3fixes: recloud npc-cancel lot-out lot=0x[0-9A-F]{16} sims=[1-9]": {
+   "match": [
+    "ts3fixes: recloud npc-cancel lot-out lot=0x0908001F397A8970 sims=1 tracked=1"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud npc-cancel lot-out lot=0x0908001F397A8970 sims=0 tracked=1"
+   ]
+  },
+  "^ts3fixes: recloud npc-cancel .* tracked=(25[7-9]|2[6-9][0-9]|[3-9][0-9]{2}|[0-9]{4,})( |$)": {
+   "match": [
+    "ts3fixes: recloud npc-cancel lot-out lot=0x0908001F397A8970 sims=1 tracked=257",
+    "ts3fixes: recloud npc-cancel cancelled reason=use lot=0x1 sim=A tracked=1000 blocked/cancelled/timedout"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud npc-cancel lot-out lot=0x0908001F397A8970 sims=1 tracked=256",
+    "ts3fixes: recloud npc-cancel cancelled reason=use lot=0x1 sim=A tracked=25 blocked/cancelled/timedout"
+   ]
+  },
+  "recloud npc-cancel household-touched": {
+   "match": [
+    "ts3fixes: recloud npc-cancel household-touched sim=Ann Bee (refused)"
+   ],
+   "noMatch": [
+    "ts3fixes: recloud npc-cancel cancelled reason=use lot=0x1 sim=Ann Bee"
+   ]
   }
  },
  "jobs": [
@@ -61,7 +87,7 @@
    "id": "npc-cancel-on",
    "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
    "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.recloud-cancel-npc-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.recloud-cancel-npc2-1224",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -88,14 +114,17 @@
    "logRequire": {
     "^ts3fixes: settings on: (.*, )?kCloudedRecloudNpcCancel(, |$)": 1,
     "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 1,
-    "^ts3fixes: recloud npc-cancel cancelled reason=(route|use|tied|situation) ": 1
+    "^ts3fixes: recloud npc-cancel cancelled reason=(route|use|tied|situation) ": 1,
+    "^ts3fixes: recloud npc-cancel lot-out lot=0x[0-9A-F]{16} sims=[1-9]": 1
    },
    "logForbid": {
     "clouded: native fault": 0,
     "recloud-auto: round threw": 0,
-    "clouded-desim: household-touched": 0
+    "clouded-desim: household-touched": 0,
+    "^ts3fixes: recloud npc-cancel .* tracked=(25[7-9]|2[6-9][0-9]|[3-9][0-9]{2}|[0-9]{4,})( |$)": 0,
+    "recloud npc-cancel household-touched": 0
    },
-   "pinReason": "ts3fixes.recloud-cancel-npc-1224 on the second-fold-1223 native pair"
+   "pinReason": "ts3fixes.recloud-cancel-npc2-1224 on the second-fold-1223 native pair"
   }
  ]
 }
