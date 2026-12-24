@@ -73,3 +73,6 @@ Next:
   `RkBefore` has no selftest (needs a fake engine stream); the queue prints it.
 - Next: helper, RkIcPick op 17 (check it is still free), buy/bulldoze gates, block message, their selftests, main queue
   (needs two `CloudedRecSkip` ops: buy mode and Lot.Bulldoze on a listed lot).
+- Targeted selftests: 17 of 18 pass. OPEN: `tools/selftest/householdexempt` fails on 3 sites of the player-list writer in
+  `CloudedRecSkip.cs` (`RsWritePlayer();`, the `IsPlayerSim` loop, `RsHasPlayerSim(l)`) not listed in its sites.json.
+  Review them and list them before selftest-all or a gate.
