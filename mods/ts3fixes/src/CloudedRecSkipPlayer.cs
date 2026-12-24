@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Core;
 using Sims3.SimIFace;
@@ -37,6 +38,10 @@ namespace Ts3Fixes
             ok &= Patch(editTown, "PlaceFromExportBin", new Type[] { typeof(UIBinInfo), typeof(ulong), typeof(PlaceAction), typeof(bool) }, typeof(RsGateHooks), "ExportBinHook", "ExportBinOrig");
             // new game places a household past the model (PlayFlowModel)
             ok &= Patch(binCommon, "PlaceFromExportBin", new Type[] { typeof(ExportBinContents), typeof(Lot), typeof(PlaceAction), typeof(bool), typeof(Sim).MakeByRefType() }, typeof(RsGateHooks), "BinPlaceHook", "BinPlaceOrig");
+            // change lot type: gated at the UI task, EA reads a false from the model as "has invalid objects" and offers to delete them
+            ok &= Patch(typeof(EditTownController), "ChangeLotTypeTask", new Type[] { typeof(object) }, typeof(RsGateHooks), "LotTypeHook", "LotTypeOrig");
+            // forced EP venue placement ignores a failed Begin and places on a stale lot: gated before the task starts
+            ok &= Patch(typeof(EditTownPlaceTool), "AutoPlaceLotTask", new Type[] { typeof(object) }, typeof(RsGateHooks), "VenueHook", "VenueOrig");
             ok &= Patch(typeof(Lot), "Bulldoze", new Type[] { typeof(bool), typeof(bool), typeof(bool), typeof(bool) }, typeof(RsGateHooks), "BulldozeHook", "BulldozeOrig");
             sRsGates = ok;
             if (!ok) DiagLine("recskip: gates NOT all patched: no player list is written");
@@ -80,8 +85,35 @@ namespace Ts3Fixes
             return allow;
         }
 
+        // the blocked venue task: undo what AutoPlace() did and ask again, the wizard step stays
+        static void RsVenueBlocked(object tool)
+        {
+            const BindingFlags f = BindingFlags.Instance | BindingFlags.NonPublic;
+            try
+            {
+                typeof(EditTownPlaceTool).GetField("mPlacing", f).SetValue(tool, false);
+                typeof(EditTownController).GetMethod("ShowUI", f, null, new Type[] { typeof(bool) }, null).Invoke(EditTownController.Instance, new object[] { true });
+                UIManager.DarkenBackground(false);
+                Responder.Instance.EnableQuit();
+                typeof(EditTownPlaceTool).GetMethod("GetWizardLotToPlace", f, null, new Type[0], null).Invoke(tool, null);
+            }
+            catch (Exception x) { ShortcutLog("recskip: venue restore threw " + x.GetType().Name); }
+        }
+
         public class RsGateHooks
         {
+            public void LotTypeHook(object o)
+            {
+                UIBinInfo info = o as UIBinInfo;
+                if (info == null || info.LotId == ulong.MaxValue || RsGateId(info.LotId, "lot-type", false)) LotTypeOrig(o);
+            }
+            public void LotTypeOrig(object o) { }
+            public void VenueHook(object o)
+            {
+                if (RsGateId(((EditTownPlaceTool.ForcedPlaceLotInfo)o).TargetLot.LotId, "venue", false)) VenueOrig(o);
+                else RsVenueBlocked(this);
+            }
+            public void VenueOrig(object o) { }
             public static ulong StoreHook(IExportableContent c, ulong lotId) { return RsGateId(lotId, "store", false) ? StoreOrig(c, lotId) : 0; }
             public static ulong StoreOrig(IExportableContent c, ulong lotId) { return 0; }
             public PlaceResult GameBinHook(UIBinInfo info, ulong lotId, PlaceAction a) { return RsGateId(lotId, "household", false) ? GameBinOrig(info, lotId, a) : PlaceResult.ContentFailure; }
