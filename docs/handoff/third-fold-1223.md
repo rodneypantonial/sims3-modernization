@@ -268,3 +268,9 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - On 9e328e6f25, records local to this PC (not published): RecloudCore.cs 22/0, FarChildBeeperCore.cs 21/0, FarSimT4Core.cs 14/0, recloud-free.ts 17/0 + 1 invalid, sim-gone-diff.ts 7/0, oldsave-verdict.ts 10/0, log-sinks.ts 10/0, old-frames.ts 9/0, waiting-hook-callees.ts 4/0, -locals.ts 5/0, -sleep.ts 4/0 (killed/survived).
 - A `.cs` file or a waiting-hook tool needs `--check`, or the default check selects nothing and reports a failure or survivors: `node tools/selftest/{recloud,farchildbeeper,farsimt4,waitinglocals}/run.ts`.
 - Next: trace --stale, selftest --full, rule review, gate on the final sha. No chain started.
+
+## Leg 15 (2026-12-24): waiver narrowed to the three gate tools
+- `applyWaiver` now waives the `mutation` row only when every finding is on `tools/harness/gate-check.ts`, `tools/pr-preflight.ts` or `tools/selftest-all.ts`. Any other file keeps the row FAIL. Go relayed by the main session; Rodney's words are under "Mutation waiver" above.
+- The waiting-hook-callees and -sleep records on this PC are from the rerun (4 killed, 0 survived each), not the first run.
+- Open, reported as a tool bug: `run-mutants` writes a record even when mutants survive. `checkMutation` FAILs such a record (`surviving mutant(s)`), so no false pass was seen.
+- Open: Redemptor handover of the three files (PR #3 comment 8014323748 is cited as the reason text): delivery not verified here.

@@ -302,9 +302,13 @@ export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c),
 // One-off waiver (Rodney 2026-12-24; same form as the second fold's of 12-22): the mutation row of this one fold, for the one head named in the note on refs/notes/waivers
 // ({"check":"mutation","branch","sha","who","date","reason"}). A note sits outside the tree, so recording it does not move the head.
 const WAIVER_BRANCH = 'merge/third-fold-1223';
+// Only these gate tools are waived: one finding on any other file keeps the whole row FAIL.
+const WAIVER_FILES = ['tools/harness/gate-check.ts', 'tools/pr-preflight.ts', 'tools/selftest-all.ts'];
 export function applyWaiver(rows: Row[], w: any, branch: string, head: string): Row[] {
   const good = branch === WAIVER_BRANCH && w?.check === 'mutation' && w.branch === branch && w.sha === head && w.who && w.date && w.reason;
-  return rows.map(r => good && r.check === 'mutation' && r.status === 'FAIL' ? { check: r.check, status: 'WAIVED', detail: [`waived by ${w.who} on ${w.date}: ${w.reason} (${r.detail.length} finding(s) not run)`] } : r);
+  const file = (d: string) => d.split(': ')[0];
+  // mutant: ["waiver covers any file", "r.detail.every(d => WAIVER_FILES.includes(file(d)))", "true"]
+  return rows.map(r => good && r.check === 'mutation' && r.status === 'FAIL' && r.detail.every(d => WAIVER_FILES.includes(file(d))) ? { check: r.check, status: 'WAIVED', detail: [`waived by ${w.who} on ${w.date}: ${w.reason}`, ...r.detail.map(d => `not run: ${file(d)}`)] } : r);
 }
 const waiverNote = (root: string, sha: string): any => { try { return JSON.parse(git(root, 'notes', '--ref=waivers', 'show', sha)); } catch { return undefined; } };
 
@@ -624,8 +628,12 @@ async function selfCheck() {
   ok(render(runChecks(mk())).split('\n').length >= 6, 'render rows');
   // one-off mutation waiver
   { const h = 'a'.repeat(40), b = WAIVER_BRANCH, w = { check: 'mutation', branch: b, sha: h, who: 'x', date: 'd', reason: 'r' };
-    const st = (n: any, br = b, head = h) => applyWaiver([{ check: 'mutation', status: 'FAIL', detail: ['m'] }, { check: 'review', status: 'FAIL', detail: ['v'] }], n, br, head).map(r => r.status).join();
+    const m = WAIVER_FILES.map(f => `${f}: no mutation record`);
+    const rows = (n: any, br = b, head = h, d = m) => applyWaiver([{ check: 'mutation', status: 'FAIL', detail: d }, { check: 'review', status: 'FAIL', detail: ['v'] }], n, br, head);
+    const st = (n: any, br = b, head = h, d = m) => rows(n, br, head, d).map(r => r.status).join();
     ok(st(w) === 'WAIVED,FAIL', 'waived head accepted, the other failing row still FAILs');
+    ok(WAIVER_FILES.every(f => rows(w)[0].detail.includes(`not run: ${f}`)), 'the waived files are named');
+    ok(st(w, b, h, [...m, 'tools/x.ts: 1 surviving mutant(s)']) === 'FAIL,FAIL', 'an extra file keeps the row FAIL');
     ok(b === 'merge/third-fold-1223' && st({ ...w, branch: 'merge/second-fold-1223' }, 'merge/second-fold-1223') === 'FAIL,FAIL', 'only this fold: the second fold\'s waiver is over');
     ok(st(w, b, 'c'.repeat(40)) === 'FAIL,FAIL', 'other sha refused');
     ok(st(w, 'merge/other') === 'FAIL,FAIL' && st({ ...w, branch: 'merge/other' }, 'merge/other') === 'FAIL,FAIL', 'other branch refused');
