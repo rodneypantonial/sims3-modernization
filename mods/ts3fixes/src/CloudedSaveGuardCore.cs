@@ -269,6 +269,13 @@ namespace Ts3Fixes
         {
             return "Not saved yet: " + Damage(shortLots, noScriptLots, urns, checks) + " No safety copy of your save could be made, so nothing was written and the save you loaded is untouched. Save again to write it without a copy.";
         }
+        // out, short and scriptless lots are never written without a copy: a new name is (nothing to copy, Written)
+        public static string NoCopyNotice(bool outLots, int shortLots, int noScriptLots, int urns = 0, int checks = 0)
+        {
+            string d = Damage(shortLots, noScriptLots, urns, checks);
+            if (d.Length == 0) return kOutNoCopy;
+            return "Not saved: " + (outLots ? "some lots could not be loaded back. " : "") + d + " No safety copy of your save can be made here (the copy step is not running). Your last save is untouched. Save As with a new name to keep your progress.";
+        }
         // right before a save that writes such lots: copy = native took the order to copy the old save first
         public static string KeepNotice(int shortLots, int noScriptLots, bool copy, int urns = 0, int checks = 0)
         {

@@ -27,3 +27,10 @@ Left: the first write under a displaced hook has no copy (no native op re-reads 
 - A failed write no longer marks the name; a late copy is logged as a copy; `sSgNoRun` clears after a copy (res 1); the mark clears after a whole save of the name in the same world (not after a reload: the file may miss content no check sees).
 
 Selftests green: saveguard 377/377, savebarrier, saveaudit, travelhold, householdexempt; `build.cmd` (with native selftest) exit 0 into a temp folder `native/ts3native/out-pagein` (left there, delete by hand). Not run: ts3fixes package compile, mutant run, selftest-all, gate, game run, push.
+
+## Review: short and scriptless lots written without a copy (on 653e6f9327)
+
+- Out, short and scriptless lots are now refused at every try when no full copy can protect the old file (no arm, displaced hook noted, native without the strict arm). Before, short and scriptless lots were refused once, then written uncopied. New name (old file gone), trips and moves EA cannot stop: written with a warning. Urns and checks that threw: unchanged (refused once, then written); Rodney is being asked. To change that, add `us.Count > 0 || t > 0` to the same condition.
+- That refusal now runs before the unarmed-once one, and `SgAskTell` uses `NoCopyNotice` for those lots, so neither promises "Save again to write it without a copy".
+- Consequence: after a write that never reached an armed copy (`sSgNoRun`), short and scriptless lots are refused under an existing name until a copy runs or the game restarts.
+- Tests: saveguard 384/384 (31 shape), savebarrier, saveaudit, travelhold, householdexempt exit 0; `build-fixes.ts` compiled into `build/pagein-review` exit 0. 12 mutants of the touched lines run on a temp copy, all killed. Not run: full mutant run, selftest-all, gate, game run, push.

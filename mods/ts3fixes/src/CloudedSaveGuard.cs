@@ -132,7 +132,7 @@ using Sims3.SimIFace;
 // mutant: ["out: a background save asks the player", "if (r && CloudedSaveGuardCore.kBackground != kind) foreach", "if (r) foreach"]
 // mutant: ["out: a lot that came in stays asked", "if (!ids.Contains(id)) SgOutForget(id);", "if (false) SgOutForget(id);"]
 // mutant: ["out: asked lots kept over a world quit", "sSgOutAsked.Clear(); ", ""]
-// mutant: ["the last save's census kept over a world quit", " sSgSaved = null; }", " }"]
+// mutant: ["the last save's census kept over a world quit", " sSgSaved = null; foreach", " foreach"]
 // mutant: ["no scripts: the lot is not named", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", ""]
 // mutant: ["no scripts: a lot that is out is listed twice", "foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);", "ids.AddRange(sSgNoScript.Keys);"]
 // mutant: ["a deferred lot's lost ids are not asked", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost = SgRowLost(k.Id);", ""]
@@ -259,7 +259,8 @@ namespace Ts3Fixes
         static int sSgAskUrn;
         static void SgTarget(string name, bool there) { sSgName = (name ?? "").ToLowerInvariant(); CloudedSaveGuardCore.TargetGone = !there; }
 
-        // one refusal and one message for everything wrong with this write; no copy possible is told here too, so the next try writes
+        // one refusal and one message for everything wrong with this write; no copy possible is told here too: short and scriptless lots
+        // then stay refused (SgKeepWrite), anything else is written at the next try
         static bool SgAskTell(bool refuse)
         {
             int s = sSgAskShort, n = sSgAskNoScript, u = sSgAskUrn, t = sSgAskThrew;
@@ -267,7 +268,9 @@ namespace Ts3Fixes
             if (s + n + u + t == 0) return refuse;
             int armed = -1;
             try { armed = CloudedIc.Carry(12, 1, 0); CloudedIc.Carry(13, 1, 0); } catch (Exception x) { SgThrew(0, "keep probe", x); }
-            if (armed == 1) SgNotice(CloudedSaveGuardCore.AskNotice(s, n, u, t));
+            // short and scriptless lots are never written without a copy: do not promise it
+            if (s + n > 0 && (armed != 1 || sSgNoRun || !SgStrictNative())) SgNotice(CloudedSaveGuardCore.NoCopyNotice(false, s, n, u, t));
+            else if (armed == 1) SgNotice(CloudedSaveGuardCore.AskNotice(s, n, u, t));
             else { sSgTold[sSgName] = sSgSave; SgNotice(CloudedSaveGuardCore.UnarmedNotice(s, n, u, t)); }
             return refuse;
         }
@@ -890,7 +893,8 @@ namespace Ts3Fixes
         // The write of a save that SgRefuse / SgOutRefuse let through. Lots written as they are: the player is told, native copies the old save
         // whole (savewrite.cpp SwKeepCopy, armed for this save only), then EA writes. A travel save too: it writes only the working copy, but
         // the next save after the trip writes that over the save file with no guard list left. The travel hold writes nothing: no copy.
-        // No copy possible (old native, save hooks off): a save EA can refuse is refused once and told, the next one goes on with a warning.
+        // No copy possible (old native, save hooks off): a save EA can refuse with lots out, short or without scripts is refused at every
+        // try; urns and checks that threw refuse once and told, the next one goes on with a warning.
         // A copy that FAILS (disk full): native fails the info step before EA's write, the old save stays whole, and the next save copies it
         // again. Every save EA can refuse, whatever RecordSkip is; a travel save and a town move that EA cannot stop are written and warned.
         static uint SgKeepWrite(bool travel, string kind, SgWriteFn ea)
@@ -926,6 +930,18 @@ namespace Ts3Fixes
             // a travel save: its info step holds the working folder, not the save. Native copies Saves\<the name given here>; an older native
             // has no such call and would copy the working folder, so it is not armed.
             try { if (!travel || CloudedIc.KeepFrom(SgTripSave()) == 1) armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
+            // lots out, short or without scripts: no copy, no save, at every try (Rodney 2026-12-24); what EA cannot stop is written and warned.
+            // Urns and checks that threw (us, t) are refused once only, below
+            // armed is not enough: an older native ignores strict. Native does not arm over a displaced save hook; sSgNoRun is the net behind that
+            if ((ouNew.Count > 0 || sh.Count > 0 || ns.Count > t) && strict && (armed != 1 || sSgNoRun || !SgStrictNative()))
+            {
+                SgDisarm();
+                PatchCounters()[9581]++;
+                string nl = "save-guard: refused, no full copy could be armed kind=" + kind + " arm=" + armed + " out=" + ouNew.Count + " short=" + sh.Count + " no-scripts=" + (ns.Count - t);
+                ShortcutLog(nl); DiagLine(nl);
+                if (kind != CloudedSaveGuardCore.kBackground) SgNotice(CloudedSaveGuardCore.NoCopyNotice(ouNew.Count > 0, sh.Count, ns.Count - t, us.Count, t));
+                return 11;
+            }
             // unarmed: refused once, so the player knows before anything is written. Save As over a name and the Passport delete the
             // target before this point: then TargetGone, never refused
             if (CloudedSaveGuardCore.UnarmedRefuses(strict, armed, kind, sSgTold.TryGetValue(sSgName, out told) && told < sSgSave))
@@ -936,17 +952,6 @@ namespace Ts3Fixes
                 // EA ignores a background save's result: refused, but the player was not asked yet
                 if (kind != CloudedSaveGuardCore.kBackground) { sSgTold[sSgName] = sSgSave; SgNotice(CloudedSaveGuardCore.UnarmedNotice(sh.Count, ns.Count - t, us.Count, t)); }
                 return 11;   // eLoadSaveErrorCode.kPreSaveCallbackFailure: nothing written
-            }
-            // lots still out: no copy, no save, at every try (Rodney 2026-12-24); what EA cannot stop is written and warned.
-            // armed is not enough: an older native ignores strict. Native does not arm over a displaced save hook; sSgNoRun is the net behind that
-            if (ouNew.Count > 0 && strict && (armed != 1 || sSgNoRun || !SgStrictNative()))
-            {
-                SgDisarm();
-                PatchCounters()[9581]++;
-                string nl = "save-guard: refused, lots still out and no full copy could be armed kind=" + kind + " arm=" + armed;
-                ShortcutLog(nl); DiagLine(nl);
-                if (kind != CloudedSaveGuardCore.kBackground) SgNotice(CloudedSaveGuardCore.kOutNoCopy);
-                return 11;
             }
             if (sh.Count + ns.Count + us.Count > 0) SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count - t, armed == 1, us.Count, t) + (armed == 1 && sSgNoCopy.ContainsKey(name) ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));
             uint w = ea();
@@ -1032,7 +1037,7 @@ namespace Ts3Fixes
 // mutant: ["a lot still loading is let go", "&& id != sSpiFlight &&", "&&"]
 // mutant: ["a save refusal lets a trip go", "asked = trip ? sSgOutHeld : sSgOutAsked;", "asked = sSgOutAsked;"]
 // mutant: ["a load in between keeps the permission", "SgOutForget(k.Id);   // in", "// in"]
-// mutant: ["no copy possible still writes the out lot", "if (ouNew.Count > 0 && strict && (armed != 1 || sSgNoRun || !SgStrictNative()))", "if (false)"]
+// mutant: ["no copy possible still writes the out lot", "&& strict && (armed != 1 || sSgNoRun || !SgStrictNative()))", "&& false)"]
 // mutant: ["later saves with a lot out are silent", "SgOutWarn(ou, CloudedSaveGuardCore.kOutEarlier);", ";"]
 // mutant: ["every later save copies again", "sSgOutKept[id] = m + name;", ""]
 // mutant: ["an out lot's copy counts for every name", "sSgOutKept.TryGetValue(o, out m) && m.Contains(name)", "sSgOutKept.TryGetValue(o, out m)"]
@@ -1044,7 +1049,7 @@ namespace Ts3Fixes
 // mutant: ["a lot that only waits refuses for ever", "if (w.Count >= CloudedSaveGuardCore.kShortLoads) sSgTried[id] = true;", ""]
 // mutant: ["a failed write says Saved", "if (r == 0 && kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn", "if (kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn"]
 // mutant: ["a failed write after a copy says Saved", "if (w == 0) SgOutWarn(", "SgOutWarn("]
-// mutant: ["an older native writes the out lot", "|| !SgStrictNative()))", "))"]
+// mutant: ["an older native writes the out lot", "&& strict && (armed != 1 || sSgNoRun || !SgStrictNative()))", "&& strict && (armed != 1 || sSgNoRun))"]
 // mutant: ["a copy made late is logged as no copy", "how == CloudedSaveGuardCore.kOutCopiedLate ? \" (full copy first, of a file written without one)\" : ", ""]
 // mutant: ["a failed write marks the name", "if (w == 0 && res != 1 && name != \"||\")", "if (res != 1 && name != \"||\")"]
 // mutant: ["a copy that ran does not clear the displaced note", "if (res == 1) sSgNoRun = false;", ""]
@@ -1055,3 +1060,8 @@ namespace Ts3Fixes
 // mutant: ["a displaced hook is not remembered", "sSgNoRun = true;   // armed", "sSgNoRun = false;   // armed"]
 // mutant: ["a copy of a damaged file is called the old save", "bool late = res == 1 && sSgNoCopy.ContainsKey(name);", "bool late = false;"]
 // mutant: ["a short lot's copy of a damaged file is not named", "armed == 1 && sSgNoCopy.ContainsKey(name) ?", "false ?"]
+// mutant: ["a short lot is written without a copy", "|| sh.Count > 0 ||", "||"]
+// mutant: ["a scriptless lot is written without a copy", "|| ns.Count > t)", ")"]
+// mutant: ["a short or scriptless lot is promised a write without a copy", "if (s + n > 0 && (armed != 1", "if (false && (armed != 1"]
+// mutant: ["the first refusal ignores a native that cannot refuse", "s + n > 0 && (armed != 1 || sSgNoRun || !SgStrictNative())", "s + n > 0 && armed != 1"]
+// mutant: ["only out lots are promised a write without a copy", "(ouNew.Count > 0 || sh.Count", "(sh.Count"]
