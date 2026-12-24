@@ -217,6 +217,7 @@ namespace Ts3Fixes
                 case "decayfreezerestorehh": return EpJoin(EpJoin(EpLive(typeof(AfxDecayHook), 3), EpLive(typeof(AfxDesireHook), 1)), EpLive(typeof(AfxPickHook), 1));
                 case "decaymemo": return EpJoin(EpLive(typeof(BuffAddHook), 0), EpLive(typeof(DecayMultHook), 0));
                 case "decaymemoverify": return EpJoin(EpLive(typeof(BuffAddHook), 0), EpLive(typeof(DecayMultHook), 0));
+                case "decorroomsize": return EpLive(typeof(DrsHook), 1);
                 case "designerfunds": return EpLive(typeof(MnyRenoHook), 3, "sMnyOver", sMnyOver, typeof(bool), "sMnyOver", sMnyOver, "static", "sMnyBalance", sMnyBalance, typeof(int), "sMnyDebit", sMnyDebit, typeof(int));
                 case "designercookmetric": return EpLive(typeof(DcmHook), 1, "sDcmPrep", sDcmPrep, typeof(float), "sDcmPrep", sDcmPrep, "static", "sDcmCook", sDcmCook, typeof(float), "sDcmCook", sDcmCook, "static", "sDcmCalc", sDcmCalc, 2);
                 case "detailprio": return EpLive(typeof(DetailPriorityHook), 0);
