@@ -5,6 +5,7 @@ using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
 using UD = Ts3Fixes.UnloadDesimCore;
 
@@ -35,6 +36,9 @@ namespace Ts3Fixes
         static long sDrPageAt;
         static string sDrLast;
         static int sDrLines;
+        static readonly Dictionary<ulong, long> sDrRecover = new Dictionary<ulong, long>();   // NPC -> sim-tick deadline of the recovery refusal
+        static int sDrRecoverHits;
+        static void DrRecover(ulong id, int min) { sDrRecover[id] = SimClock.CurrentTicks + SimClock.ConvertToTicks(min, TimeUnit.Minutes); }
 
         static bool DrOn() { return ShortcutOn("clouddesimreturn") && UdOn(); }
         static bool KoOn() { return ShortcutOn("clouddesimkeep") && UdOn(); }
@@ -44,7 +48,7 @@ namespace Ts3Fixes
 
         static void DrReset()
         {
-            sDrTries.Clear(); sDrDue.Clear(); sKoKept.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0;
+            sDrTries.Clear(); sDrDue.Clear(); sKoKept.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0; sDrRecover.Clear(); sDrRecoverHits = 0;
             Array.Clear(sDrN, 0, sDrN.Length); PatchCounters()[kDr + kDrWaiting] = 0;
         }
 
@@ -72,11 +76,11 @@ namespace Ts3Fixes
         {
             ulong id = d.SimDescriptionId;
             sDrTries.Remove(id); sDrDue.Remove(id);
-            if (DrReturnable(d)) DrAdd(kDrRemoved);
+            if (DrReturnable(d)) { DrAdd(kDrRemoved); DrRecover(id, UD.kRecoverOpenMin); }
         }
 
         // DsBuilt, a claim ended because the Sim exists again
-        static void DrBuilt(SimDescription d) { if (DrReturnable(d)) DrAdd(d.SimDescriptionId == sDrMaking ? kDrBack : kDrOther); }
+        static void DrBuilt(SimDescription d) { if (DrReturnable(d)) { DrAdd(d.SimDescriptionId == sDrMaking ? kDrBack : kDrOther); DrRecover(d.SimDescriptionId, UD.kRecoverBackMin); } }
 
         static bool DrGaveUp(ulong id) { int n; return sDrTries.TryGetValue(id, out n) && n >= UD.kRetMaxTries; }
 
@@ -179,7 +183,7 @@ namespace Ts3Fixes
             int n; sDrTries.TryGetValue(id, out n); sDrTries[id] = ++n;
             sDrDue[id] = us + UD.kRetRetryS * 1000000L;
             bool end = n >= UD.kRetMaxTries;
-            if (end) DrAdd(kDrGaveUp);
+            if (end) { DrAdd(kDrGaveUp); sDrRecover.Remove(id); }
             DrLog("make failed sim=" + d.FullName + " " + why + " try=" + n + (end ? " (gave up, left to the load-time return)" : ""));
             return end ? UD.kRetDrop : UD.kRetRate;
         }
