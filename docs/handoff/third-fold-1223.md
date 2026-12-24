@@ -263,3 +263,8 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - Store records need the token helper for the gate's fetch, else they look missing:
   `GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= GIT_CONFIG_KEY_1=credential.helper GIT_CONFIG_VALUE_1='!f(){ echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f' node <main>/tools/harness/gate-check.ts --branch merge/third-fold-1223 --base master`
 - After that: incremental selftest (not run for this commit), a fresh rule-review stamp on the final sha, then the gate.
+
+## Leg 14 (2026-12-24): the 11 owed files have mutant records
+- On 9e328e6f25, records local to this PC (not published): RecloudCore.cs 22/0, FarChildBeeperCore.cs 21/0, FarSimT4Core.cs 14/0, recloud-free.ts 17/0 + 1 invalid, sim-gone-diff.ts 7/0, oldsave-verdict.ts 10/0, log-sinks.ts 10/0, old-frames.ts 9/0, waiting-hook-callees.ts 4/0, -locals.ts 5/0, -sleep.ts 4/0 (killed/survived).
+- A `.cs` file or a waiting-hook tool needs `--check`, or the default check selects nothing and reports a failure or survivors: `node tools/selftest/{recloud,farchildbeeper,farsimt4,waitinglocals}/run.ts`.
+- Next: trace --stale, selftest --full, rule review, gate on the final sha. No chain started.
