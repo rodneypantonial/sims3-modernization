@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-5702",
+      "kind": "doc",
+      "from": 5702,
+      "to": 5702,
+      "by": "cooking-build-1222",
+      "what": "canmakefacts + cleanupwasher: cooking lot scans once per tick",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-47830",
+      "kind": "fixes",
+      "from": 47830,
+      "to": 47849,
+      "by": "cooking-build-1222",
+      "what": "canmakefacts 47830-47834, cleanupwasher 47840-47843, rest spare",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-5701",
       "kind": "doc",
       "from": 5701,
