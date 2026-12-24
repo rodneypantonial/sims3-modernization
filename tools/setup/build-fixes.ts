@@ -1586,6 +1586,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kScoreThrowKeep value="True" />
     <kDesireSlope value="True" />
     <kLonerRoom value="True" />
+    <kBcastOrder value="True" />
     <kHudSelectKeep value="True" />
     <kStaleLevel value="False" />
     <kStaleLevelHh value="False" />
