@@ -1,6 +1,6 @@
 {
  "note": "Smoke for repairlostsim ON (Rodney 2026-12-23): merge to master only after j-on passes. PASS 2026-12-23 both arms (one never-played NPC, injected fault only). FAIL = find the cause and fix it, do not switch off.",
- "agentPackage": "game-copy/ts3agent.package.secfold1223e-steam167",
+ "agentPackage": "game-copy/ts3agent.package.thirdfold1223t-steam167",
  "gateBranch": "bugfix/repairlostsim-on-1223",
  "gateWaived": "Rodney 2026-12-23: fallback smoke only, gate still required before merge",
  "edition": "steam",
@@ -59,10 +59,10 @@
   {
    "id": "j-on",
    "note": "[est 20 min] repair runs, save succeeds, Sim there after reload",
-   "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-   "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.repairlost-1223-steam167",
-   "pinReason": "lane build with the RepairLostSimTest hook; asi, ini, agent: the registered second fold set",
+   "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
+   "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.thirdfold1223t-steam167",
+   "pinReason": "final third fold set (has the RepairLostSimTest hook)",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -86,10 +86,10 @@
   {
    "id": "j-off",
    "note": "[est 15 min] control, switch off: same fault, no repair, save refused; expected FAIL",
-   "asi": "game-copy/ts3native.asi.secfold1223e-steam167",
-   "iniBase": "game-copy/ts3native.ini.secfold1223e-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.repairlost-1223-steam167",
-   "pinReason": "lane build with the RepairLostSimTest hook; asi, ini, agent: the registered second fold set",
+   "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
+   "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.thirdfold1223t-steam167",
+   "pinReason": "final third fold set (has the RepairLostSimTest hook)",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
