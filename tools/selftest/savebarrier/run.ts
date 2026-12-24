@@ -123,6 +123,9 @@ const plain = (n: string): [string, string, string, string] => {
 };
 const over: [string, string, string, string][] = [
   plain('sCnName'), plain('sCnCopy'), plain('sCnGo'), plain('sCnLostNow'), plain('sSbPagedIn'), plain('sSgMove'), plain('sSgT0'),
+  plain('sCnGoRes'), plain('sCnWarn'), plain('sSgSaved'), plain('sCarryRedo'),
+  ['a save that is no move clears the move flag', 'sb', 'if (move) sThMoveCancel = r != 0;', 'sThMoveCancel = r != 0;'],
+  ['a save that is no move sets the move flag', 'sb', 'if (move) sThMoveCancel = true;', 'sThMoveCancel = true;'],
   ['TargetGone is one static for all saves', 'core', 'public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }', 'public static bool TargetGone;'],
   ['MoveCancels is one static for all saves', 'core', 'public static bool MoveCancels { get { return SaveRun.Cur.MoveCancels; } set { SaveRun.Cur.MoveCancels = value; } }', 'public static bool MoveCancels;'],
   ['a yield hands nothing back', 'core', 'public void Dispose() { Cur = Run; }', 'public void Dispose() { }'],

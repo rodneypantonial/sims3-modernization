@@ -108,7 +108,13 @@ namespace Ts3Fixes
             if (sWantCarry.Contains(me)) sCarry.Add(Id(me));
             sSaw[me + " carry-on"] = CarryOn().ToString();
             int t0 = sSgT0; bool move0 = sSgMove;
+            List<ulong> warn = new List<ulong> { Id(me) };
+            Dictionary<ulong, List<string>> saved = new Dictionary<ulong, List<string>>();
+            bool redo = me == "A";
+            sCnGoRes = (int)Id(me); sCnWarn = warn; sSgSaved = saved; sCarryRedo = redo;
             if (!sDrain.Contains(me)) Park();
+            if (sCnGoRes != (int)Id(me) || sCnWarn != warn || sSgSaved != saved || sCarryRedo != redo) { Console.WriteLine("FAIL [" + sRow + "] " + me + " reads another save's per-save row"); sBad++; }
+            sCarryRedo = false;
             sSaw[me + " wait-start"] = sSgT0 == t0 && sSgMove == move0 ? "own" : "other";
             if (sThrowAt == me) throw new Sims3.SimIFace.ResetException();
             return false;
@@ -191,6 +197,14 @@ namespace Ts3Fixes
         {
             string g = CloudedSaveGuardCore.kGame, m = CloudedSaveGuardCore.kMove, t = "travel save";
             Task a, b;
+
+            // only a move writes sThMoveCancel: another save leaves it, written or thrown
+            World("move flag, a normal save"); sThMoveCancel = true;
+            a = Start("A", false, g); Resume(a);
+            Check("a written save leaves the flag", a.Result == 0 && sThMoveCancel);
+            World("move flag, a normal save throws"); sThMoveCancel = false; sThrowAt = "A";
+            a = Start("A", false, g); Resume(a);
+            Check("a thrown save leaves the flag", !sThMoveCancel);
 
             // the options menu's second save: waits for the first; still running after the wait it is refused and told
             World("options save, the first ends in its wait");
