@@ -17,6 +17,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static bool sRsGates;   // every gate patched; no player list is written without them
+        static bool sRsMoveInGate;   // the Lot.MoveIn hook (ApplyCloudedBorn, patched before this runs) pages in too
         const string kRsBlockText = "The lot is still loading its objects. Please try again in a moment.";
 
         static string sRsLast;   // the last gate answer, for the test op
@@ -35,7 +36,8 @@ namespace Ts3Fixes
         {
             Type editTown = typeof(GameStates).Assembly.GetType("Sims3.Gameplay.EditTownModel");   // internal
             Type binCommon = typeof(GameStates).Assembly.GetType("Sims3.Gameplay.BinCommon");   // internal
-            bool ok = Patch(typeof(GameStates), "TransitionToBuildMode", new Type[0], typeof(RsGateHooks), "BuildHook", "BuildOrig");
+            bool ok = sRsMoveInGate;
+            ok &= Patch(typeof(GameStates), "TransitionToBuildMode", new Type[0], typeof(RsGateHooks), "BuildHook", "BuildOrig");
             ok &= Patch(typeof(GameStates), "TransitionToBuildMode", new Type[] { typeof(Lot), typeof(EventArgs) }, typeof(RsGateHooks), "BuildLotHook", "BuildLotOrig");
             ok &= Patch(typeof(GameStates), "TransitionToBuyMode", new Type[0], typeof(RsGateHooks), "BuyHook", "BuyOrig");
             ok &= Patch(typeof(GameStates), "TransitionToBuyMode", new Type[] { typeof(Lot), typeof(EventArgs) }, typeof(RsGateHooks), "BuyLotHook", "BuyLotOrig");

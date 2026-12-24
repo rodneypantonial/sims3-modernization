@@ -74,6 +74,8 @@ const pins = (p: string, b: string): [string, boolean][] => [
   ['move-in pages in before EA', /if \(!bOnLoad\) RsMoveIn\(\(Lot\)\(object\)this\);\s+MoveInOrig\(household, bOnLoad\);/.test(b)],
   ['move-in is quiet and ignores the answer', /static void RsMoveIn\(Lot lot\) \{ RsGateId\([^;]*, "move-in", true\); \}/.test(p)],
   ['no player list without every gate', sk.includes('if (sRsGates && sRsEp != sCbEpoch) { sRsEp = sCbEpoch; RsWritePlayer(); }')],
+  ['the move-in patch result is kept', b.includes('sRsMoveInGate = Patch(typeof(Lot), "MoveIn",')],
+  ['the move-in gate counts as a gate', p.includes('bool ok = sRsMoveInGate;')],
   ['the gate state is reported after patching', p.includes('sRsGates = ok;') && p.includes('RsReportGates();   // now')],
   ['the stamp is nonzero only with every gate', p.includes('ViewerSend(39, sRsGates ? ') && p.includes('Substring(0, 8), 16) | 1u : 0u);')],
   ['the report is retried', sk.includes('RsReportGates();\n            if (sRsGates') || sk.includes('RsReportGates();\r\n            if (sRsGates')],
@@ -86,12 +88,14 @@ const shape = pins(player, born);
 for (const [what, ok] of shape) if (!ok) fail(what);
 
 const WIRING: [string, string][] = [...PATHS.map(([, pin, m]): [string, string] => [pin, m]),
-  ['"move-in", true', '"move-in", false'], ['sRsGates ? Convert', 'true ? Convert'], ['RsReportGates();   // now', '// now'], ['!allow && !quiet', '!allow']];
+  ['"move-in", true', '"move-in", false'], ['sRsGates ? Convert', 'true ? Convert'], ['RsReportGates();   // now', '// now'], ['!allow && !quiet', '!allow'], ['bool ok = sRsMoveInGate;', 'bool ok = true;']];
 let wired = 0;
 for (const [a, b] of WIRING) {
   if (!player.includes(a)) { fail('wiring anchor gone: ' + a); continue; }
   if (pins(player.replace(a, () => b), born).every(([, ok]) => ok)) fail(`wiring mutant survived: ${a} -> ${b}`); else wired++;
 }
 
-console.log(bad ? `recskipensure FAILED (${bad})` : `recskipensure ok (mutants ${killed}/${MUTANTS.length}, wiring ${wired}/${WIRING.length}, shape ${shape.length})`);
+if (pins(player, born.replace('sRsMoveInGate = ', '')).every(([, ok]) => ok)) fail('wiring mutant survived: move-in patch result dropped'); else wired++;
+
+console.log(bad ? `recskipensure FAILED (${bad})` : `recskipensure ok (mutants ${killed}/${MUTANTS.length}, wiring ${wired}/${WIRING.length + 1}, shape ${shape.length})`);
 process.exit(bad ? 1 : 0);

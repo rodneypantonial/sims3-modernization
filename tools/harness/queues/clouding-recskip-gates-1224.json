@@ -125,7 +125,7 @@
   },
   "recskip: gates NOT all patched": {
    "match": [
-    "recskip: gates NOT all patched: no player list is written"
+    "recskip: gates NOT all patched: no player list is written or used"
    ],
    "noMatch": [
     "recskip: gate buy lot=0x1 out=1 allow"
