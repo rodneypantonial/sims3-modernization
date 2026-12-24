@@ -433,6 +433,9 @@ namespace Ts3Fixes
                     }
                     catch (ResetException e) { reset = e; ScnShow(r.S); }
                     catch (Exception) { sScn.K[FarSceneCore.Errors]++; ScnShow(r.S); }
+                // a Sim the flush takes out of the scene is not a failure of its activity row (FsaSweep counts those)
+                // mutant: ["a save counts as a row failure", "sFsaL.RemoveAll(delegate(FsaRec a) { return a.S == r.S; });", ""]
+                foreach (ScnRec r in sScnL) sFsaL.RemoveAll(delegate(FsaRec a) { return a.S == r.S; });
                 sScnL.Clear();
                 ScnLog(sScn.Line("flush", 0));
             }
