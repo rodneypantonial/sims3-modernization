@@ -76,3 +76,14 @@ Left, in order:
 4. `cloudedownedhold` in `RtHomesOn` NOT done: add `&& OhOn()` (CloudedOwnedHold.cs:22) at CloudedRecloudTrigger.cs:75, then update the two shapes for that line in tools/selftest/recloudtrigger/run.ts (line 43 area and its mutants).
 5. Earlier open items above (two homes out, owned-object count, selftest-all, gate-check, PLAN.md, docs index).
 No background runs alive. Not pushed.
+
+## Seventh agent (2026-12-24)
+- f72a0c956b compiled clean. `RtHomesOn` now also requires `cloudedownedhold` (`OhOn()`), shape and mutant added.
+- Build `ts3fixes.package.recloud-homes-1224c` registered; queue repinned by hand, dry run rc 0.
+- rhcloud, faron, unloaddesim, recloud (205/205), savedlanding, recloudtrigger --mutate (213 killed, 0 survived): rc 0.
+- Urn traced (decompiled, read only): no EA path puts the urn of a resident who dies elsewhere on their home.
+  - Grim Reaper and the death interaction place it where the Sim dies (GrimReaperSituation.cs:683, 1020; Sim.cs:27116). An NPC grave then goes to a mausoleum or is destroyed by EA (`HandleNPCGrave`).
+  - Story progression puts it in a mausoleum inventory (KillSim.cs:199-205, KillRoommate.cs, AddGraveToRandomMausoleum).
+  - The only "urn to home" path is return from travel (GameStates.cs:1960-1996), for the active household's home, which is never re-clouded (`Cb2HomeGate`, CloudedSecondMark.cs:232).
+  - A household urn a player leaves on an NPC home keeps that lot in (`GraveHold`, CloudedOwnedHold.cs:29; now required by `RtHomesOn`). No code change for the urn.
+- Left: two homes out at one save; owned-object count of lane household-leftovers-1224; selftest-all, gate-check, PLAN.md, docs index, push. No background runs alive.
