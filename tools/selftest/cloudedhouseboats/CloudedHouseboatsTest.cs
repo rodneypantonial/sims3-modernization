@@ -59,6 +59,8 @@ static class CloudedHouseboatsTest
         Check(!CloudedHouseboatsCore.UnitKeepsHalf(false, false, 0) && !CloudedHouseboatsCore.UnitKeepsHalf(true, false, CloudedHouseboatsCore.kUnitRetryUs), "final answer or wait over: nothing held");
         Check(!CloudedHouseboatsCore.UnitUndo(true, 1000000L) && CloudedHouseboatsCore.UnitUndo(true, CloudedHouseboatsCore.kUnitRetryUs), "a retry keeps it out until the retry ceiling");
 
+        Check(CloudedHouseboatsCore.UndoneAnswer("x: desim in flight (retry)") == "x: desim (retry)", "paged back in: nothing retries it");
+
         // docs/394 I-749-12: pair from the live hull's own port; back-reference only when no live hull claims the gangway
         Check(CloudedHouseboatsCore.PairHull(1, true, true) == CloudedHouseboatsCore.kPairLive, "moved boat: its own port wins over a stale back-ref");
         Check(CloudedHouseboatsCore.PairHull(1, false, false) == CloudedHouseboatsCore.kPairLive, "live claim with no back-ref");

@@ -161,6 +161,8 @@ namespace Ts3Fixes
         public static bool HalfBack(bool hbOut, bool portOut, bool retryKept) { return hbOut && !portOut && !retryKept; }
         // only a harness op waits with half a unit out; the trigger (ours) brings it back at once, so no save or boat move meets it
         public static bool UnitKeepsHalf(bool retry, bool ours, long waitedUs) { return !UnitUndo(retry && !ours, waitedUs); }
+        // the port answer once the houseboat lot's page-in is queued: final, or a retry finds it still out and takes the unit back
+        public static string UndoneAnswer(string portAnswer) { return portAnswer.Replace(" in flight", ""); }
         public static bool UnitUndo(bool retry, long waitedUs) { return !retry || waitedUs >= kUnitRetryUs; }
     }
 }

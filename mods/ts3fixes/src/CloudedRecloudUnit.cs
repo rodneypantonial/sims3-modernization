@@ -179,7 +179,7 @@ namespace Ts3Fixes
                     c[kRcUnitRefused]++;
                     string ul = "recloud unit refused port lot=0x" + portId.ToString("X16") + " (houseboat lot=0x" + hbId.ToString("X16") + " paged back in): " + b;
                     DiagLine(ul);
-                    return "recloud: " + ul;
+                    return CloudedHouseboatsCore.UndoneAnswer("recloud: " + ul);
                 }
                 if (CloudedIc.PagedExt(Lo(portId), Hi(portId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)
                 {

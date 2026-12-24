@@ -64,6 +64,7 @@ const need: [string, string, string][] = [
   [unit, 'UnitKeepsHalf(retry, RtOurs(portId), CbNowUs() - sRcNpcT0)', 'trigger never leaves half out across steps'],
   [unit, 'try { if (sRcUnitHalf != hbId) RcUnitHalfBack(hbId, "unit half"); }', 'any exit with half out brings it back'],
   [unit, 'CbPageIn(portId, "unit ext failed");', 'unmarked port pages back in'],
+  [unit, 'return CloudedHouseboatsCore.UndoneAnswer("recloud: " + ul);', 'a paged-back unit is not retried'],
   // docs/370 §78.2 unit re-cloud glue
   [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats && ScOn(); }', 'unit re-cloud switch gate (cloudedrecloud + kCloudedHouseboats + save-complete: no save keeps a unit out)'],
   [unit, 'bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));', 'unit re-cloud: unknown scope counts as household (HullHousehold unit-tested in householdexempt)'],
@@ -135,6 +136,7 @@ const mutants: [string, string, string][] = [
   ['departure ignored', 'if (hull && departSoon) return kDepartSoon;', ''],
   ['departure on an empty dock', 'if (hull && departSoon) return kDepartSoon;', 'if (departSoon) return kDepartSoon;'],
   ['port rule after the conflict', 'if (portHousehold) return kPortHousehold;\n            if (twoHulls) return kTwoHulls;', 'if (twoHulls) return kTwoHulls;\n            if (portHousehold) return kPortHousehold;'],
+  ['paged-back answer still retries', 'return portAnswer.Replace(" in flight", "");', 'return portAnswer;'],
   ['departure before busy', 'if (hull && busy) return kHullBusy;\n            if (hull && departSoon) return kDepartSoon;', 'if (hull && departSoon) return kDepartSoon;\n            if (hull && busy) return kHullBusy;'],
   ['10-arg overload passes departing', 'unitsSoFar, twoHulls, false, false);', 'unitsSoFar, twoHulls, false, true);'],
   ['queued helm ignored', 'if (helmQueued || !alarmKnown) return true;', 'if (!alarmKnown) return true;'],
