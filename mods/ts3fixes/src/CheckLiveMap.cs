@@ -404,6 +404,7 @@ namespace Ts3Fixes
                 case "geniebanish": return EpLive(typeof(GbHook), 0);
                 case "ghosthunterscan": return EpLive(typeof(Ghh15Hook), 0, "sGhhCount", sGhhCount, typeof(int), "sGhhCount", sGhhCount, "static", "sGhhCount", sGhhCount, null);
                 case "ghosthunterscanhh": return EpLive(typeof(Ghh15Hook), 0, "sGhhCount", sGhhCount, typeof(int), "sGhhCount", sGhhCount, "static", "sGhhCount", sGhhCount, null);
+                case "ghostjobload": return EpLive(typeof(GjlHook), 0);
                 case "ghostspawnargs": return EpLive(typeof(GsHook), 1);
                 case "giftexistfast": return EpLive(typeof(GefHook), 1);
                 case "giftodds": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SfxBallHook), 1), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));

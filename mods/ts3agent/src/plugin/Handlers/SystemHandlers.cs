@@ -152,6 +152,7 @@ namespace Ts3Agent
             RegisterForceReactImmediate(); // ForceReactImmediateHandlers.cs, repro reactimmediate-force (docs/3200)
             RegisterForcePhysEd(); // ForcePhysEdHandlers.cs, repro physedsports-force (docs/3401)
             RegisterForceOppCallTime(); // ForceOppCallTimeHandlers.cs, repro oppcalltime-force (docs/3505)
+            RegisterForceGhostJobLoad(); // ForceGhostJobLoadHandlers.cs, repro ghostjobload-force (docs/4801)
         }
 
         static object Ping(Args a)

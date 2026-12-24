@@ -1627,6 +1627,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kGiftExistFast value="True" />
     <kSpoilWarnCache value="True" />
     <kSeedIdRestack value="True" />
+    <kGhostJobLoad value="True" />
     <kBunkMakeBedHousehold value="True" />
     <kRakePick value="True" />
     <kRakePickHh value="False" />
