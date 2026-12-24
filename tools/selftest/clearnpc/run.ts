@@ -73,7 +73,7 @@ return [
   ['a destroyed body is cleaned up through its proxy before the build', inOrder(repair, 'cut = true;', 'before.Proxy.Dispose(); else before.Dispose();', 'd.CreatedSim = null;', 'd.Instantiate(at);', 'd.Instantiate(at, k);')],
   ['every build of a save goes through DsBuild, only the tick makes one itself', (ds.match(/\.Instantiate\(/g) ?? []).length === 6 && (ds.match(/DsBuild\(d, [^\n]*\.Instantiate\(/g) ?? []).length === 5],
   ['no sleep where it aborts the game', ds.split('Simulator.Sleep(0)').length === 3 && ds.includes('if (CanYield()) Simulator.Sleep(0);') && ds.includes('if (!CanYield()) break; Simulator.Sleep(0);')],
-  ['a watched link is put back right before the write, and before the take-back reads it', sb.includes('delegate { DsWatchTick(false); ms = ') && /static void DsResumeTick\(\)\s*\{\s*DsWatchTick\(/.test(ds)],
+  ['a watched link is put back right before the write, and before the take-back reads it', sb.includes('DsWatchTick(false); ms = ') && /static void DsResumeTick\(\)\s*\{\s*DsWatchTick\(/.test(ds)],
   ['every save starts with no failed build; a flush that left some counts as one', inOrder(ds.slice(ds.indexOf('static string DsBeforeSave(')), 'sDsBuilds.Late = false;', 'sFt4.Errors++; sDsBuilds.Late = true;', 'if (placeholders > 0) sDsBuilds.Late = true;', 'DsHouseholdSave(true, ref names)')],
   ['its description is never taken from it, and an undo never links it again', !ds.includes('mSimDescription') && repair.includes('d.CreatedSim = cut ? null : before;')],
   ['a name that throws never stops a save step', ds.split('.FullName').length === 2],

@@ -107,11 +107,12 @@ namespace Ts3Fixes
         static int sAt, sOwner, sUnder, sSeq;   // sOwner 0 = free; sUnder: the save a travel save went ahead over
         public static bool Busy(int now) { return sOwner != 0 && unchecked(now - sAt) <= kStaleMs; }
         // each save's file name and "that file is gone", so a save that goes over another one hands the first its own back
-        // shortcut: a save resumed while another is still on top of it reads that one's; only after a 30 s wait ran out
+        // a save gone over and resumed while the other is still on top is told by Last (SbRun's own)
         static string sName, sUnderName;
         static bool sGone, sUnderGone;
         public static string Name { get { return sName; } }
         public static bool Gone { get { return sGone; } }
+        public static int Last { get { return sSeq; } }   // the newest save's token: not mine = one came in after me
         public static int Enter(int now, string name = null, bool gone = false)
         {
             sUnder = Busy(now) ? sOwner : 0; sUnderName = sName; sUnderGone = sGone;
@@ -186,6 +187,9 @@ namespace Ts3Fixes
         // native ClSavePre's nets (ClSlFlush / ClOutAbortImpl) count their fires; the barrier reads the count around the write
         static int SbNet() { try { return CloudedIc.Version() >= 3 ? (int)CloudedIc.PageInCost(100) : 0; } catch (Exception) { return 0; } }
 
+        static int sSbWrote;   // saves EA wrote: a save gone over does not roll back a newer good one's keep data
+        delegate bool SbOwnFn();
+
         static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)
         {
             int t0 = System.Environment.TickCount;
@@ -222,11 +226,27 @@ namespace Ts3Fixes
             CloudedSaveGuardCore.MoveCancels = move;
             if (name != null) { gone = !CnThere(name); if (CnOn() || HhbOn() || ShortcutOn("repairlostsim")) sCnAttempt++; }   // asked again after the wait
             int token = SaveGate.Enter(System.Environment.TickCount, name ?? sCnName, gone); CnApply(SaveGate.Name, SaveGate.Gone); sSbDead = false;
+            // another save may come in over this one while it waits for frames, and this one may resume first: every state they
+            // share is this save's again before it is judged. A save that can be refused is not written once gone over.
+            string ownName = SaveGate.Name; bool ownGone = SaveGate.Gone;
+            SbOwnFn own = delegate
+            {
+                if (SaveGate.Last == token) return true;
+                if (!mustWrite)
+                {
+                    string l = "save-barrier: refused, another save went over this one kind=" + kind;
+                    ShortcutLog(l); DiagLine(l);
+                    if (kind == CloudedSaveGuardCore.kGame) SgNotice(CloudedSaveGuardCore.kBusyNotice);
+                    return false;
+                }
+                CnApply(ownName, ownGone); CloudedSaveGuardCore.MoveCancels = move;
+                return true;
+            };
             sThMoveCancel = move;   // stays when the save throws
             bool done = false;
             try
             {
-                uint r = SbRunRedo(travel, kind, write); sThMoveCancel = move && r != 0; done = true;
+                uint r = SbRunRedo(travel, kind, write, own); sThMoveCancel = move && r != 0; done = true;
                 if (travel && sSaveBarrier) sSbTravel = true;   // a save under this one that failed meanwhile cleared it
                 return r;
             }
@@ -241,18 +261,18 @@ namespace Ts3Fixes
 
         // docs/1001 §5: a save that failed with carried lots before EA's backup and copy steps is written again at once with every
         // lot paged in; the player sees EA's error only if that fails too
-        static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write write)
+        static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own)
         {
-            try { return SbRunTwice(travel, kind, write); }
+            try { return SbRunTwice(travel, kind, write, own); }
             finally { SgManifestTell(); }   // after the second write: told once, and only what is true at the end
         }
 
         // docs/1001 §10: redone only when native says OUR carry write broke (CarryBroke, read before CarryReset); EA's own failure,
         // its copy over the old save among them, returns the same codes and is not redone: EA's error, the old save and .backup stay
-        static uint SbRunTwice(bool travel, string kind, SaveBarrierCore.Write write)
+        static uint SbRunTwice(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own)
         {
             int carried, broke;
-            uint r = SbRunOnce(travel, kind, write, out carried, out broke);
+            uint r = SbRunOnce(travel, kind, write, own, out carried, out broke);
             if (CloudedCarryCore.RedoRefused(travel, carried, r, broke)) { CarryRedoRefuse(r, carried, broke); return r; }
             if (!CloudedCarryCore.Redo(travel, carried, r, broke)) return r;
             // native must also have seen neither the backup nor the copy step (no answer = false): past them the old save is no longer whole
@@ -265,7 +285,7 @@ namespace Ts3Fixes
             try
             {
                 uint first = r;
-                r = SbRunOnce(travel, kind, delegate { return CloudedCarryCore.RedoWrite(CslDeferCount()) ? write() : first; }, out carried, out broke);
+                r = SbRunOnce(travel, kind, delegate { return CloudedCarryCore.RedoWrite(CslDeferCount()) ? write() : first; }, own, out carried, out broke);
             }
             finally { sCarryRedo = false; }
             l = "clouded carry: save written again r=" + r;
@@ -276,11 +296,11 @@ namespace Ts3Fixes
         static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried)
         {
             int broke;
-            return SbRunOnce(travel, kind, write, out carried, out broke);
+            return SbRunOnce(travel, kind, write, null, out carried, out broke);   // the town move's dry run: writes nothing
         }
 
         // broke: native's answer whether OUR carry write broke in this save (Carry op 18: 1 / 0; -1 unknown or nothing carried)
-        static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried, out int broke)
+        static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own, out int carried, out int broke)
         {
             carried = 0; broke = -1;
             SgDisarm();   // a save that threw before EA's left its arm; this run arms its own later
@@ -288,7 +308,9 @@ namespace Ts3Fixes
             double ms = 0;
             // first: every NPC we made Sim-less has a Sim in the file (DesimSave.cs); refused = EA's generic save error, nothing written
             SaveFreeze(kind);
-            sSgMove = !travel && CloudedSaveGuardCore.Written(travel, kind);
+            bool ownMove = !travel && CloudedSaveGuardCore.Written(travel, kind), over = false;
+            sSgMove = ownMove;
+            int wrote = sSbWrote;
             string noSim = null;
             try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; sCnCopy = sCnGo = false; sCnWarn = null; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
             bool there = !CloudedSaveGuardCore.TargetGone, copy = there && noSim != null && sCnCopy, go = there && noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
@@ -326,10 +348,24 @@ namespace Ts3Fixes
                         catch (Exception x) { ShortcutLog("save-barrier: settle threw " + x.GetType().Name + ": " + x.Message); return !sSgOff; }   // run again (capped); the write's refusal decides
                     },
                     delegate { notSettled = true; SbNotSettled(sSbPassN); },
-                    delegate { DsWatchTick(false); ms = (CbNowUs() - t0) / 1000.0; sims1 = SbSims(); SmmCost(0, null); SbSnapshot(travel, kind, paged); net0 = SbNet(); },
-                    delegate { return DvRecheck(travel || sSgMove || kind == CloudedSaveGuardCore.kHold) ? write() : (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; },
                     delegate
                     {
+                        DsWatchTick(false); ms = (CbNowUs() - t0) / 1000.0; sims1 = SbSims(); SmmCost(0, null); net0 = SbNet();
+                        if (own != null && !over) over = !own();   // gone over while it settled: no rows of its own over the newer save's
+                        if (!over) SbSnapshot(travel, kind, paged);
+                    },
+                    delegate
+                    {   // asked twice: DvRecheck may wait for frames
+                        if (over || own != null && (over = !own())) return 11;
+                        sSgMove = ownMove;
+                        if (!DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold)) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError;
+                        if (own != null && (over = !own())) return 11;
+                        sSgMove = ownMove;
+                        return write();
+                    },
+                    delegate
+                    {
+                        if (sSbWrote != wrote) return;   // a save over this one was written since: its keep data stays
                         CbSnapClear();   // the reload takes the row path
                         sRcSaved.Clear(); sRcSavedPose.Clear();
                         foreach (KeyValuePair<ulong, List<string>> e in rcSaved) sRcSaved[e.Key] = e.Value;
@@ -354,7 +390,8 @@ namespace Ts3Fixes
                 broke = carried > 0 ? CarryBroke() : -1;
                 CarryReset();   // docs/1001: carry marks live for one save
             }
-            if (r == 0) sCn.Written();
+            if (r == 0) { sCn.Written(); sSbWrote++; }
+            if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's
             if (go)
             {
                 string gl = "desimsave: save goes on without a Sim for " + noSim + " copy=" + sCnGoRes + " r=" + r; ShortcutLog(gl); DiagLine(gl);

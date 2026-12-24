@@ -25,6 +25,22 @@ function run(src: string, tag: string): boolean {
 const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n');   // CRLF checkouts (core.autocrlf): the mutation anchors are LF
 if (!run(sb, '')) process.exit(1);
 
+// two saves at once: SbRun .. SbRunOnce cut out of the source, with the pure rules of the same file, on a model world
+function overlap(src: string, tag: string): boolean {
+  const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
+  if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }
+  const f = join(out, `saveoverlap${tag}.cs`), g = join(out, `saveoverlap-pure${tag}.cs`), exe = join(out, `saveoverlap-test${tag}.exe`);
+  writeFileSync(f, `using System;\nusing System.Collections.Generic;\nnamespace Ts3Fixes {\npublic static partial class Fixes {\n${src.slice(from, to)}}\n}\n`);
+  writeFileSync(g, src);
+  try {
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/define:SAVEBARRIER_TEST', '/nowarn:0649,0414,0169', `/out:${exe}`,
+      join(import.meta.dirname, 'SaveOverlapTest.cs'), f, g, join(SRC, 'CloudedSaveGuardCore.cs'), join(SRC, 'CloudedCarryCore.cs'), join(SRC, 'CloudedCore.cs'), join(SRC, 'UnloadDesimCore.cs'), join(SRC, 'CloudedSpawnGateCore.cs'), join(SRC, 'RecloudCore.cs'), join(SRC, 'CloudedIdentityCore.cs')], { stdio: tag ? 'ignore' : 'inherit' });
+    execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', timeout: 20000 });
+    return true;
+  } catch { return false; }
+}
+if (!overlap(sb, '')) process.exit(1);
+
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8');
 const born = rd('CloudedBorn.cs'), rc = rd('CloudedRecloud.cs'), sa = rd('CloudedSaveAll.cs'), csl = rd('CloudedSaveLoad.cs'),
   spi = rd('CloudedSliced.cs'), cx = rd('CloudedCatchUp.cs'), fp = rd('FarSimPark.cs'), ds = rd('DisposeSpread.cs').split('public bool SaveHook_v035')[0] /* the kept v0.3.5 body is not the live hook */;
@@ -42,7 +58,7 @@ const shape: [string, boolean][] = [
   ['freeze read: catch-up scheduling', /static bool CxSyncNow\(\) \{ return !sCbSaveHooked \|\| sSaveBarrier \|\|/.test(cx)],
   ['freeze read: far parking', /excl != FM\.XNone \|\| sSaveBarrier \|\| SaveInProgress\(\) \? kGf1 : 0;/.test(fp)],
   ['options prefix: freeze only, no clouding calls', ds.includes('SaveFreeze("options");') && !/RecloudSavePageIn|ScPageInAll|CbSaveFlush|CslPageInDeferred/.test(ds) && /finally \{ if \(!SbBusy\(\)\) SaveThaw\(\); \}/.test(ds)],
-  ['gate: inner normal save 11, inner travel waits, left in finally', /bool mustWrite = CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| gone;\s*if \(SbBusy\(\) && \(mustWrite \|\| Instantiator\.kCloudedSavePageInFirst\)\)\s*\{\s*while \(SaveGate\.Wait\([^]{0,1500}if \(SbBusy\(\) && !mustWrite\)[^]{0,600}return 11;[^]{0,1400}int token = SaveGate\.Enter\([^\n]*\n\s*sThMoveCancel = move;[^\n]*\n\s*bool done = false;\s*try\s*\{\s*uint r = SbRunRedo\(travel, kind, write\); sThMoveCancel = move && r != 0; done = true;[^}]*return r;\s*\}\s*finally\s*\{\s*SaveGate\.Leave\(token\);[^}]*if \(travel && !done\) \{ if \(!keepTravel\) sSbTravel = false; if \(!SbBusy\(\)\) SaveThaw\(\); \}\s*\}/.test(sb)],
+  ['gate: inner normal save 11, inner travel waits, left in finally', /bool mustWrite = CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| gone;\s*if \(SbBusy\(\) && \(mustWrite \|\| Instantiator\.kCloudedSavePageInFirst\)\)\s*\{\s*while \(SaveGate\.Wait\([^]{0,1500}if \(SbBusy\(\) && !mustWrite\)[^]{0,600}return 11;[^]{0,1400}int token = SaveGate\.Enter\([^\n]*\n[^]{0,1200}?\n\s*sThMoveCancel = move;[^\n]*\n\s*bool done = false;\s*try\s*\{\s*uint r = SbRunRedo\(travel, kind, write, own\); sThMoveCancel = move && r != 0; done = true;[^}]*return r;\s*\}\s*finally\s*\{\s*SaveGate\.Leave\(token\);[^}]*if \(travel && !done\) \{ if \(!keepTravel\) sSbTravel = false; if \(!SbBusy\(\)\) SaveThaw\(\); \}\s*\}/.test(sb)],
   ['gate: refreshed by every pass and page-in, freed at world quit', /static bool SbPass\([^]{0,90}sSbPassN\+\+; SbAlive\(\);/.test(sb) && /static void SbPagedNote\([^\n]*\n\s*\{\s*SbAlive\(\);/.test(sb) && /static void SbReset\(\) \{[^\n]*SaveGate\.Reset\(\);/.test(sb)],
   // the save guard's refusals are cleared only in CbWorldQuit (load-now fills them before CbWorldLoaded; saveguard counts the calls)
   ['gate reset keeps the save guard refusals', /static void SbReset\(\) \{[^\n]*\}/.test(sb) && !/static void SbReset\(\) \{[^\n]*SgShortReset\(/.test(sb)],
@@ -77,4 +93,18 @@ for (const [name, from, to] of mutants) {
   if (run(sb.replace(from, to), '-mut')) console.log('FAIL mutant survived: ' + name); else killed++;
 }
 console.log(`savebarrier mutations killed ${killed}/${mutants.length}`);
-process.exit(killed === mutants.length ? 0 : 1);
+const over: [string, string, string][] = [
+  ['nobody notices a save on top', 'if (SaveGate.Last == token) return true;', 'return true;'],
+  ['a gone-over save is written', 'if (!mustWrite)\n                {', 'if (false)\n                {'],
+  ['the never-refused save keeps the other name', 'CnApply(ownName, ownGone); CloudedSaveGuardCore.MoveCancels = move;', 'CloudedSaveGuardCore.MoveCancels = move;'],
+  ['the town move takes the other MoveCancels', 'CnApply(ownName, ownGone); CloudedSaveGuardCore.MoveCancels = move;', 'CnApply(ownName, ownGone);'],
+  ['rollback over the newer save', 'if (sSbWrote != wrote) return;', ''],
+  ['rows of its own over the newer save', 'if (!over) SbSnapshot(travel, kind, paged);', 'SbSnapshot(travel, kind, paged);'],
+];
+let okOver = 0;
+for (const [name, from, to] of over) {
+  if (!sb.includes(from)) { console.log('FAIL mutation anchor missing: ' + name); process.exit(1); }
+  if (overlap(sb.replace(from, to), '-mut')) console.log('FAIL mutant survived: ' + name); else okOver++;
+}
+console.log(`save overlap mutations killed ${okOver}/${over.length}`);
+process.exit(killed === mutants.length && okOver === over.length ? 0 : 1);

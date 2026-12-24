@@ -75,3 +75,29 @@ Items 3 (mutants), 4 (build, queue) and 5 (index, PLAN, ledger) not started.
 ### Note
 A stale /tmp/fix.js from another session (alarm carry edit) was run in this worktree by mistake and changed
 CloudedAlarmCarry.cs, CloudedAlarmCarryCore.cs, AlarmCarryTest.cs. Reverted with git checkout; nothing committed.
+
+## Round 4 (stopped at the context limit)
+### Item 1 fixed (overlapped save)
+A save gone over (SaveGate.Last != its token) is refused if it can be, with the busy notice; travel / gone-target / town move are
+judged with their own name, TargetGone, MoveCancels and sSgMove. A refused one is not redone, writes no rows of its own and does
+not roll back a newer good save's keep data. Test: tools/selftest/savebarrier/SaveOverlapTest.cs (real SbRun..SbRunOnce, two
+threads). Before the fix 6 checks failed; after: ok, 6/6 mutants; savebarrier 8/8. saveguard 297/297 (31 shape), clearnpc
+65/65 + 38/38, travelhold 17/17 (22 shape; three of its/our shape regexes were stale or followed the new signatures).
+ts3fixes compiles. NOT run: selftest-all, the `// mutant:` header lines (gate-check --run-mutants), saveguard mutants.
+
+Still open: a never-refused save (travel, town move, gone target) gone over by another one keeps the state above only; the other
+save's run has reset sSgT0, carry marks (CarryReset), sCnGo/sCnCopy, sSbPagedIn and the native arm (SgDisarm). No test or fix.
+
+### Item 2 not started (options menu, DisposeSpread.cs:186)
+Why the line is there: a refused save must do no pre-work, else its tail (BuSaveDetach, SaveThaw, FarSaveDone) undoes the running
+save's. So wait there, before the pre-work: move SbRun's wait loop into `SbWait(kind, t0)`, and replace line 186 with
+`if (SbOptionsRefused()) return false;` = busy and not Ignored(false, SgSaveKind()) -> wait if kCloudedSavePageInFirst -> still
+busy: SgNotice(kBusyNotice), true. Put both right above SbRun so SaveOverlapTest can use them. Check the savebarrier shape check
+'options prefix' and the gate regex, which name the current lines.
+
+### Item 3: no code change proposed (read, not run)
+ThWait has two callers, the trip out (BoardHook, returns early for move) and Edit Town (EditHook). No town move goes through it:
+the town move is SbRun -> ThTry -> ThHold. A ThWait caller that cannot yield does cancel that trip / edit while a save runs, before
+any page-in; both hooks answer at once, so there is no place to hold them (not invented). ThHold for a town move waits for the
+running save with Simulator.Sleep; from a caller that cannot yield that would throw and cancel before a page-in (whether EA's
+move save can be such a caller: not checked).
