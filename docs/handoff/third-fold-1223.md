@@ -285,3 +285,12 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
   3. `git notes --ref=waivers add -m '{"check":"mutation","branch":"merge/third-fold-1223","sha":"<full final sha>","who":"Rodney","date":"2026-12-24","reason":"Rodney, relayed by the main session: Waive them here, give them to Redemptor agent and we can check them later as necessary (PR #3 comment 8014323748)"}' <full final sha>`, push refs/notes/waivers to dev.
   4. Gate from this worktree with the store token helper (Leg 13), `--base master`. Push refs/notes/gates. Stop before the chain.
 - docs/handoff/fn-names-lane-E.md (untracked) belongs to the function-names lane E agent; not added, not removed.
+
+## Leg 17 (2026-12-24): selftest and review done, gate stops at mutation; stopped on the context limit
+- On ba49fea9b1 plus retraced inputs (ad9c30ffc2): trace --stale ok; `selftest-all --full` 801 PASS, 0 FAIL, 0 TIMEOUT (probe-out/selftest-third-fold-16.log). Rule review PASS sha=ad9c30ffc2.
+- Open minor from that review: `gate-check.ts` reports a stale record before looking at its survivors, so the waiver could cover a stale record that had survivors. Not changed.
+- Waiver note added on ad9c30ffc2 and pushed (void now, the head moved).
+- Gate on ad9c30ffc2 (probe-out/gate-third-fold-16.log): every row PASS except `mutation` (WARN rows: also-changed, side, lenovo). Findings: gate-check.ts no record, log-sinks.ts record stale, pr-preflight.ts 1 survivor.
+- Done since: log-sinks.ts 10 killed, 0 survived. 9d610a1599 fixes the weak pr-preflight self-check case; pr-preflight.ts 16/0, gate-check.ts 43/0 (records local to this PC). Only selftest-all.ts of the three waived files may still lack a record (gate will say).
+- `pre-push: pr-preflight skipped` cause: tools/githooks/hook.ts:125 gives it 20 s; `--no-prs --no-checks` took 144 s here (6571 findings to review, 4751 of the printed lines `check: regexCases`). Warn only.
+- Next, on the final head: trace --stale (commit tools/selftest-inputs.json if changed, before the full run), `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`, rule review (delta ad9c30ffc2..head), push, gate (Leg 13 token helper, `--base master --max-hours 3`). If the mutation row FAILs only on selftest-all.ts "no record"/"stale": same waiver note as Leg 16 step 3 on the new sha. A stale record on another file after retrace: rerun its mutants (`run-mutants.ts <file>`), no new commit needed. Then push refs/notes/gates. No chain.
