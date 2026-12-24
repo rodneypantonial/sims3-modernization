@@ -78,6 +78,7 @@ namespace Ts3Agent
             RegisterForceDiscSkillThrow(); // ForceDiscSkillThrowHandlers.cs, repro discskillthrow-force (docs/2746)
             RegisterForceFirewalkSkill(); // ForceFirewalkSkillHandlers.cs, repro firewalkskill-force (docs/2118)
             RegisterForcePanicDrownTimer(); // ForcePanicDrownTimerHandlers.cs, repro panicdrowntimer-force (docs/2747)
+            RegisterForcePregMoodUnsub(); // ForcePregMoodUnsubHandlers.cs, repro pregmoodunsub-force (docs/5007)
             RegisterMoveHousehold(); // MoveHouseholdHandlers.cs, repro move-apartment-bp
             RegisterForceOwProbeSpawn(); // ForceOwProbeSpawnHandlers.cs, repro owprobespawn-force (docs/2075)
             RegisterReproJazzParamRemap(); // ReproJazzParamRemapHandlers.cs, repro jazzparamremap-forced (docs/2211)

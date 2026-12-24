@@ -1869,3 +1869,4 @@ PhoneListFastHook.CallersHook,Phone.Call,GetAppropriateCallers,PhoneListFast.cs,
 PhoneListFastHook.InviteesHook,Phone.Call,GetAllValidInviteesForPartyAlreadyCreated,PhoneListFast.cs,InviteesOrig,no,"hand: builds a list, no yield",partyinviteeset (docs/3608): one guest set; swapped only when on at load,keep
 RdpHook.ClosestHook,LeafPile.Rake,GetClosestLeafPuddle,RakeDeadPos.cs,ClosestOrig,no,no path to a yield in 1 overload(s),RakeDeadPos,keep
 AlhHook.NearestHook,ActiveCareer,GetNearestLotForActiveCareer,AcLotHome.cs,NearestOrig,no,no path to a yield in 1 overload(s),"aclothome (docs/4815): work lot measured from the owner's home, no throw on a missing home; swapped only when on at load",keep
+PmuHook.ClearHook,Pregnancy,ClearPregnancyData,PregMoodUnsub.cs,ClearOrig,no,"hand: removes alarms, buffs and data, no yield","pregmoodunsub (docs/5007): the cleared pregnancy's mood handler removed; swapped only when on at load",keep
