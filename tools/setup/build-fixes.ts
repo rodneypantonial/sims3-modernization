@@ -1549,6 +1549,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCaregiverMonitorLazy value="True" />
     <kSocialTipReset value="True" />
     <kShortNameGuard value="True" />
+    <kPieCacheFacts value="True" />
     <kBunkMakeBed value="True" />
     <kLeftoverSoonest value="True" />
     <kHomeCountMemo value="True" />
