@@ -98,13 +98,13 @@ namespace Ts3Fixes
             if (sTick.Count == 0) return host != null;
             Lots++;
             if (flush) AtFlush++;
-            return Replay(host, lot, r.Obj, r.H, r.Cls, next);
+            return Replay(host, lot, r.Obj, r.H, r.Cls, next, now + FarObjClasses.Min(60));
         }
 
         // The ordered materialisation over the recorded fires in sTick / sRow. Re-arm bracket (§9.2 step 4): the handles a
         // call adds for its owner are kept until that row's next call (removed first), so the last call's are what remain
         // (and a fallback leaves every chain armed). Rows not yet started keep their own timer until their first fire.
-        static bool Replay(IAlarmHost host, ulong lot, ulong[] obj, ulong[] h, int[] cls, long[] next)
+        static bool Replay(IAlarmHost host, ulong lot, ulong[] obj, ulong[] h, int[] cls, long[] next, long retryAt)
         {
             int n = obj.Length;
             sOrder.Clear();
@@ -118,18 +118,34 @@ namespace Ts3Fixes
             });
             int[] state = new int[n];  // 0 not started, 1 running, -1 handle gone
             List<ulong>[] pend = new List<ulong>[n];
+            bool ok = true;
             foreach (int k in sOrder)
             {
                 int i = sRow[k];
                 if (state[i] < 0) continue;
+                bool first = false;
                 if (state[i] == 0)
                 {
                     if (!host.Take(i, h[i])) { state[i] = -1; Diff++; continue; }
-                    state[i] = 1; pend[i] = new List<ulong>();
+                    state[i] = 1; pend[i] = new List<ulong>(); first = true;
                 }
-                else { foreach (ulong x in pend[i]) { host.Remove(x); Removed++; } pend[i].Clear(); }
                 sBefore.Clear(); host.Owned(obj[i], sBefore);
-                if (!host.Call(i)) { Fallback++; return false; }
+                if (!host.Call(i))
+                {
+                    // a failed call costs this row only, never its timer. Re-armed before the throw: that one stays. Else the
+                    // first call's overdue timer moves to the model's next due (not fired again now: no second ageing); a later
+                    // call's timers from the call before are already ahead of now.
+                    Fallback++; ok = false; state[i] = -1;
+                    sAfter.Clear(); host.Owned(obj[i], sAfter);
+                    bool rearmed = false;
+                    foreach (ulong x in sAfter) if (!sBefore.Contains(x)) rearmed = true;
+                    if (rearmed) { if (first) host.Remove(h[i]); else foreach (ulong x in pend[i]) host.Remove(x); }
+                    else if (first) host.Retime(h[i], next[i] == FarObjClasses.NoDue ? retryAt : next[i]);
+                    continue;
+                }
+                if (first) host.Remove(h[i]);   // Take leaves the timer in until its callback returned
+                else foreach (ulong x in pend[i]) { host.Remove(x); Removed++; }
+                pend[i].Clear();
                 Replayed++; ByClass[cls[i]]++;
                 if (!sNoTrace) FarObjModel.TraceAdd(sTick[k], lot, obj[i], (ulong)(uint)(cls[i] << 4 | 15));  // kind 15 = applied
                 sAfter.Clear(); host.Owned(obj[i], sAfter);
@@ -141,7 +157,7 @@ namespace Ts3Fixes
                 if (next[i] == FarObjClasses.NoDue) { if (pend[i].Count != 0) Diff++; continue; }  // EA re-armed a chain the model ended: EA's stays
                 if (pend[i].Count == 1 && host.Retime(pend[i][0], next[i])) Rearmed++; else Diff++;
             }
-            return true;
+            return ok;
         }
 
         // D12 and the in-game check (FarApplyCheck): a manager of one-shots whose callback re-arms itself at Now + Period
@@ -159,7 +175,7 @@ namespace Ts3Fixes
             public int Count(ulong obj) { int c = 0; foreach (ulong o in O) if (o == obj) c++; return c; }
             public long DueOf(ulong handle) { int i = H.IndexOf(handle); return i < 0 ? -1 : Due[i]; }
             public void Owned(ulong obj, List<ulong> into) { for (int i = 0; i < H.Count; i++) if (O[i] == obj) into.Add(H[i]); }
-            public bool Take(int row, ulong handle) { int i = H.IndexOf(handle); if (i < 0) return false; mRowObj[row] = O[i]; Remove(handle); return true; }
+            public bool Take(int row, ulong handle) { int i = H.IndexOf(handle); if (i < 0) return false; mRowObj[row] = O[i]; return true; }
             public void Remove(ulong handle) { int i = H.IndexOf(handle); if (i >= 0) { H.RemoveAt(i); O.RemoveAt(i); Due.RemoveAt(i); } }
             public bool Retime(ulong handle, long due) { int i = H.IndexOf(handle); if (i < 0) return false; Due[i] = due; return true; }
             public bool Call(int row) { return Fire(mRowObj[row]); }
@@ -216,14 +232,14 @@ namespace Ts3Fixes
             sTick.Clear(); sRow.Clear();
             for (int k = 0; k < 5; k++) { sTick.Add(due0 + 1 + k * per); sRow.Add(0); }
             int diff = Diff;
-            bool ok = Replay(rep, 1, new ulong[] { o }, new ulong[] { h0 }, new int[] { FarObjClasses.CFood }, new long[] { step.Due[0] });
+            bool ok = Replay(rep, 1, new ulong[] { o }, new ulong[] { h0 }, new int[] { FarObjClasses.CFood }, new long[] { step.Due[0] }, rep.Now);
             List<ulong> mine = new List<ulong>(); rep.Owned(o, mine);
             if (!ok || step.Count(o) != 1 || step.Fired[o] != 5) return "stepped run: " + step.Count(o) + " timers, " + step.Fired[o] + " calls";
             // Extra = 1: the last call's helper stays with its re-arm, as EA's last real fire would have left it
             if (rep.Fired[o] != 5 || mine.Count != 2 || Diff != diff + 1) return "replay: " + rep.Fired[o] + " calls, " + mine.Count + " timers, diff " + (Diff - diff);
             rep = new FakeHost(); rep.Period = per; rep.Max = 6; rep.Now = due0 + 5 * per + 1;
             h0 = rep.Add(o, due0);
-            ok = Replay(rep, 1, new ulong[] { o }, new ulong[] { h0 }, new int[] { FarObjClasses.CFood }, new long[] { step.Due[0] });
+            ok = Replay(rep, 1, new ulong[] { o }, new ulong[] { h0 }, new int[] { FarObjClasses.CFood }, new long[] { step.Due[0] }, rep.Now);
             mine.Clear(); rep.Owned(o, mine);
             if (!ok || mine.Count != 1 || rep.DueOf(mine[0]) != step.Due[0] || rep.Fired[o] != 5) return "D12: " + mine.Count + " timers, due " + (mine.Count == 1 ? rep.DueOf(mine[0]) : -1) + " (stepped " + step.Due[0] + ")";
             return "";
