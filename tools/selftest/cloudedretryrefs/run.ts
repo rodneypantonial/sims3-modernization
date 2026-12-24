@@ -36,9 +36,9 @@ wired('CloudedReadSlice.cs', 'RsFinish("bind"); LrBind(index); return BindOrig(p
 wired('CloudedReadSlice.cs', 'RsFinish("end"); LrEnd(); EndOrig();');
 wired('CloudedReadSlice.cs', 'if (!LrDisposeSeeded(index)) DisposeOrig(index);');
 wired('CloudedReadSlice.cs', 'sLrHooked = sRsHooked && ');
-wired('CloudedBorn.cs', 'LrPageInEnd(id, rc);');
+wired('CloudedBorn.cs', 'LrPageInEnd(id, rc, CloudedIc.LotCount(Lo(id), Hi(id)));');
 wired('CloudedBorn.cs', 'SgShortReset(); LrReset();');
-wired('CloudedSaveBarrier.cs', 'sLrNoRefuse = CloudedSaveGuardCore.Ignored(travel, kind);');
+wired('CloudedReadSlice.cs', 'sLrStacksF != null && sLrLoadStackM != null && sLrRestoreM != null && Patch(');
 wired('Instantiator.cs', '[Tunable] public static bool kCloudedRetryRefs = true;');
 
 if (process.argv.includes('--mutants')) {
@@ -53,10 +53,14 @@ if (process.argv.includes('--mutants')) {
   const G: [string, string, string][] = [
     ['dispose not guarded', 'sLrReader[(int)index] = null;\n            LrFail(sLrLot, "EA dropped', 'return false;\n            LrFail(sLrLot, "EA dropped'],
     ['live script bound again', '|| !bound ||', '|| bound ||'],
-    ['travel refused', 'if (!(sSaveBarrier && sLrNoRefuse))', 'if (true)'],
-    ['no failure mark', 'if (!(sSaveBarrier && sLrNoRefuse))', 'if (false)'],
+    ['no failure mark', 'SgNoScript(lot, "its retry', 'if (false) SgNoScript(lot, "its retry'],
+    ['unseeded whole retry accepted', 'sLrSettled != id) LrFail(', 'sLrSettled != id && id == 0) LrFail('],
+    ['only short kept', '!CloudedSaveGuardCore.Partial(rc, objects)', 'rc != CloudedSaveGuardCore.kRcShort'],
+    ['no stack restore', 'try { LrStacks(seeded, tables); }', 'try { }'],
+    ['live stacks restored again', 'else if (!e.Value &&', 'else if ('],
+    ['held lot keeps the objects', 'SgHold(id)) last = null;', 'sSgNoScript.ContainsKey(id)) last = null;'],
     ['whole lot keeps the table', 'if (sLrKept.Remove(id))', 'if (sLrKept.ContainsKey(id))'],
-    ['given up keeps the objects', 'sSgNoScript.ContainsKey(id)) last = null;', 'sSgNoScript.ContainsKey(id)) { }'],
+    ['given up keeps the objects', 'SgHold(id)) last = null;', 'SgHold(id)) { }'],
     ['quit keeps the table', 'sLrLast = null; sLrKept.Clear();', 'sLrLast = null;'],
     ['switch off keeps the table', 'LrReset(); return; }', 'return; }'],
     ['unreadable task states pass', 'LrFail(sLrLot, "TaskStateCollection unreadable");', ';'],

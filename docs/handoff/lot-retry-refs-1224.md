@@ -60,3 +60,10 @@ Read in decompiled ScriptCore; nothing compiled or run. These simplify "Fix to b
 - Existing queues: none under `tools/harness/queues` uses `saveguard-half`. Only the repro `clouded-half-load-beside-sv` does, and its expectation is now stale (noted in its `note`).
 - Builds compiled and staged in `game-copy/*.lot-retry-refs-1224-steam167` (asi, ini, fixes package), NOT registered; rebuild after the fix. ts3agent pin: `rc1219d2-fpidle-1219-steam167`. `build.cmd <out>` takes a folder.
 - Left: fix, rebuild, register in builds.json, PLAN.md, fix ledger, gate-check, selftest-all (not run), push.
+
+## Session 5 (2026-12-24): rule-review findings fixed
+- 1: `sLrNoRefuse` gone; `LrFail` always calls `SgNoScript`. Read in code: `NoScriptRefuses` refuses only `save` / `background save`, not travel or move; an unrefused write queues the full copy (`SgNoScriptRefuse`). World quit clears the mark (`SgShortReset`), so after a travel there is no later refusal for that world; the copy made at the travel save is the protection [read in code, not run].
+- 2: every `Partial(rc, count)` stores the table or null. 3: a whole retry that was neither seeded nor failed is a failed repair. 5: kept table dropped when `SgHold`.
+- 4: the seeded `ScriptObjectGroup` still gets no second `PostLoad` (live stacks must not be restored twice); `LrStacks` restores the saved stack only for scripts the retry bound for the first time. No table is seeded unless the reflection for it resolved.
+- `cloudedretryrefs` PASS, mutants 19 of 19; package build OK. Not run in game.
+- Left: rerun `cloudedsliced`, `cloudinggates`, recloud selftests with mutants; stale expectation of repro `clouded-half-load-beside-sv`; test-only forced failure inside a travel save + queue step, counter/appliance and table/chair checks; then the fold (rebase, rebuild, register; the staged `game-copy/*.lot-retry-refs-1224-steam167` builds are stale), PLAN, ledger, gate-check, push.

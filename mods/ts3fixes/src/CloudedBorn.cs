@@ -1752,7 +1752,7 @@ namespace Ts3Fixes
             // loaded 0 objects: native kept the row, so the lot is still out (this used to count as in and queue a check)
             if (rc == -21 && !sSgOff && CbIndex(id) >= 0) rc = -22;
             SgPageInEnd(k, rc);
-            LrPageInEnd(id, rc);
+            LrPageInEnd(id, rc, CloudedIc.LotCount(Lo(id), Hi(id)));
             try { CslBlindIn(id, blind, rc); } catch (Exception x) { SgThrew(id, "blind page-in", x); }   // sec. 233
             k.Rc = rc; k.Ms = spi ? spiMs : (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides

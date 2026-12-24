@@ -52,8 +52,13 @@ namespace Ts3Fixes
                 bool c = Patch(typeof(ScriptCore.LoadSaveManager), "EndLoadObjects", null, typeof(RsLsmHook), "EndHook", "EndOrig");
                 sRsHooked = a && b && c;   // a lone ReadObjects swap never defers (sRsHooked false), its nets pass through
                 sLrTablesF = pr.GetField("mObjectTables", kRsInst); sLrOffsetsF = pr.GetField("mObjectOffsetTables", kRsInst);
-                // no table is ever seeded without the dispose guard
-                sLrHooked = sRsHooked && sLrTablesF != null && sLrOffsetsF != null && Patch(typeof(ScriptCore.LoadSaveManager), "DisposeLoadedObject", null, typeof(RsLsmHook), "DisposeHook", "DisposeOrig");
+                Type lrM = typeof(ScriptCore.LoadSaveManager);
+                sLrGroupT = lrM.Assembly.GetType("ScriptCore.ScriptObjectGroup");
+                sLrStacksF = sLrGroupT == null ? null : sLrGroupT.GetField("mStackIndices", kRsInst);
+                sLrLoadStackM = lrM.GetMethod("LoadObjectStack", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+                sLrRestoreM = lrM.GetMethod("RestoreObjectStack", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
+                // no table is ever seeded without the dispose guard and the stack restore
+                sLrHooked = sRsHooked && sLrTablesF != null && sLrOffsetsF != null && sLrStacksF != null && sLrLoadStackM != null && sLrRestoreM != null && Patch(typeof(ScriptCore.LoadSaveManager), "DisposeLoadedObject", null, typeof(RsLsmHook), "DisposeHook", "DisposeOrig");
                 TunedLog("cloudedborn", sLrHooked, "retry-refs LoadSaveManager.DisposeLoadedObject");
                 TunedLog("cloudedborn", sRsHooked, "readslice PersistReader.ReadObjects + LoadSaveManager.BindLoadedObject/EndLoadObjects");
                 sRsTuned = "tuned: cloudedborn on: readslice PersistReader.ReadObjects + LoadSaveManager.BindLoadedObject/EndLoadObjects" + (sRsHooked ? " patched" : " MISSING (read=" + a + " bind=" + b + " end=" + c + ")");

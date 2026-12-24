@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using ScriptCore;
@@ -9,11 +10,15 @@ namespace Ts3Fixes
 {
     // kCloudedRetryRefs (docs/handoff/lot-retry-refs-1224.md): a short lot's retry gets the first load's objects back, so live objects and
     // newly created ones keep pointing at each other. A guard that fails = a failed repair (SgNoScript: the save is refused once, then a
-    // safety copy); in a travel or town-move save the retry just reads as before.
+    // safety copy). A travel or town-move save is never refused (NoScriptRefuses) and gets the full copy.
     public static partial class Fixes
     {
         static FieldInfo sLrTablesF, sLrOffsetsF;
-        static bool sLrHooked, sLrNoRefuse;                  // sLrNoRefuse: the running save is a travel / town move (SbRun)
+        static bool sLrHooked;
+        static ulong sLrSettled;                             // lot whose load was seeded or already failed, until its page-in's verdict
+        static Type sLrGroupT;                               // ScriptObjectGroup: its PostLoad restores the saved task stacks
+        static FieldInfo sLrStacksF;
+        static MethodInfo sLrLoadStackM, sLrRestoreM;
         static ulong sLrArm, sLrLot, sLrLastLot;             // lot in the native page-in now; lot of sLrReader / sLrLast
         static PersistReader sLrReader;                      // the armed load's reader until its EndLoadObjects
         static Dictionary<int, bool> sLrSeeded;              // its seeded indexes -> bound when captured
@@ -31,14 +36,16 @@ namespace Ts3Fixes
             sLrArm = id;
         }
 
-        static void LrReset() { sLrArm = 0; sLrReader = null; sLrSeeded = null; sLrLast = null; sLrKept.Clear(); }
+        static void LrReset() { sLrArm = 0; sLrSettled = 0; sLrReader = null; sLrSeeded = null; sLrLast = null; sLrKept.Clear(); }
 
         static void LrLog(ulong lot, string what) { string l = "retry-refs: lot=0x" + lot.ToString("X16") + " " + what; ShortcutLog(l); DiagLine(l); }
 
         static void LrFail(ulong lot, string why)
         {
             LrLog(lot, "not repaired: " + why);
-            if (!(sSaveBarrier && sLrNoRefuse)) SgNoScript(lot, "its retry could not keep the script references: " + why);
+            sLrSettled = lot;
+            if (sLrKept.ContainsKey(lot)) sLrKept[lot] = null;   // never seeded again
+            SgNoScript(lot, "its retry could not keep the script references: " + why);
         }
 
         // ReadObjects hook, before the read (whole or sliced)
@@ -57,6 +64,7 @@ namespace Ts3Fixes
                 string why = CloudedRetryRefsCore.Check(k, count, sLrBytes, LrProxy, LrDestroyed);
                 if (why != null) { LrFail(lot, why); return; }
                 sLrSeeded = CloudedRetryRefsCore.Seed(k, (object[][])sLrTablesF.GetValue(r), (int[][])sLrOffsetsF.GetValue(r));
+                sLrSettled = lot;
                 LrLog(lot, "seeded objects=" + sLrSeeded.Count + " of " + count);
             }
             catch (Exception x) { if (sLrKept.ContainsKey(lot)) LrFail(lot, "table unreadable, " + x.GetType().Name); }
@@ -80,6 +88,8 @@ namespace Ts3Fixes
                     CloudedRetryRefsCore.Kept k;
                     if (seeded != null && sLrKept.TryGetValue(sLrLot, out k) && k.Tasks && r.GetObjectByType(typeof(TaskStateCollection)) == null)
                         LrFail(sLrLot, "TaskStateCollection unreadable");
+                    if (seeded != null) try { LrStacks(seeded, tables); }
+                        catch (Exception x) { LrFail(sLrLot, "saved task stack not restored, " + x.GetType().Name); }
                     sLrLast = CloudedRetryRefsCore.Capture(tables, (int)sRsCountF.GetValue(r), sLrBytes, LrProxy, LrKeep);
                     sLrLastLot = sLrLot;
                 }
@@ -88,17 +98,49 @@ namespace Ts3Fixes
             catch (Exception x) { LrLog(sLrLot, "end threw " + x.GetType().Name); }
         }
 
-        // CbPageIn, after SgPageInEnd: whole = free; short = keep this load's table; given up / no second load = free the objects
-        static void LrPageInEnd(ulong id, int rc)
+        // A seeded ScriptObjectGroup is not post-loaded again (live objects' stacks must not be restored twice), so what its PostLoad
+        // does is done here for the scripts this retry bound for the first time. sTaskStates (the retry's own) lives until EA's body.
+        static void LrStacks(Dictionary<int, bool> seeded, object[][] tables)
+        {
+            List<IDictionary> groups = new List<IDictionary>();
+            List<ISaveScriptObjectStack> fresh = new List<ISaveScriptObjectStack>();
+            foreach (KeyValuePair<int, bool> e in seeded)
+            {
+                object o = tables[e.Key >> 8][e.Key & 255];
+                if (o == null) continue;
+                if (o.GetType() == sLrGroupT) groups.Add((IDictionary)sLrStacksF.GetValue(o));
+                else if (!e.Value && o is ISaveScriptObjectStack && LrProxy(o) != null) fresh.Add((ISaveScriptObjectStack)o);
+            }
+            foreach (ISaveScriptObjectStack s in fresh)
+                foreach (IDictionary stacks in groups)
+                {
+                    if (!stacks.Contains(s)) continue;
+                    ScriptProxy p = s.Proxy as ScriptProxy;
+                    int num = (int)stacks[s];
+                    if (p == null || num < 0) continue;
+                    sLrLoadStackM.Invoke(null, new object[] { p, num });
+                    sLrRestoreM.Invoke(null, new object[] { p.ObjectId.Value });
+                }
+        }
+
+        // CbPageIn, after SgPageInEnd: whole = free; partial = keep this load's table (none = the retry fails); no second load = free the objects
+        static void LrPageInEnd(ulong id, int rc, int objects)
         {
             CloudedRetryRefsCore.Kept last = sLrLastLot == id ? sLrLast : null;
             sLrLast = null;
-            if (rc == 0 || rc == -21) { if (sLrKept.Remove(id)) LrLog(id, "whole, table freed"); return; }
-            if (rc != CloudedSaveGuardCore.kRcShort || !Instantiator.kCloudedRetryRefs) return;
+            if (rc == 0 || rc == -21)
+            {
+                if (Instantiator.kCloudedRetryRefs && sLrKept.ContainsKey(id) && sLrSettled != id) LrFail(id, "the retry was not given the first load's objects");
+                sLrSettled = 0;
+                if (sLrKept.Remove(id)) LrLog(id, "whole, table freed");
+                return;
+            }
+            if (!CloudedSaveGuardCore.Partial(rc, objects) || !Instantiator.kCloudedRetryRefs) return;
+            sLrSettled = 0;
             int n; sSgPartial.TryGetValue(id, out n);
-            if (n >= CloudedSaveGuardCore.kShortLoads || sSgNoScript.ContainsKey(id)) last = null;
+            if (n >= CloudedSaveGuardCore.kShortLoads || SgHold(id)) last = null;
             sLrKept[id] = last;
-            LrLog(id, last == null ? "short, table freed" : "short, table kept objects=" + last.Objects + " lots=" + sLrKept.Count);
+            LrLog(id, last == null ? "partial, no table" : "partial, table kept objects=" + last.Objects + " lots=" + sLrKept.Count);
         }
 
         // the native stream reader gives up on a script (0x950418): never Dispose a seeded one, it can be a live object's script
