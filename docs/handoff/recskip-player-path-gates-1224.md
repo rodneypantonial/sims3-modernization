@@ -1,0 +1,53 @@
+# RecordSkip player-path gates: census and design (2026-12-24, stopped at the context cap, no code written)
+
+Goal: a lot whose records were skipped is fully paged in before the player can change it.
+Base: 9ca3493d0a (WIP, unbuilt, see recskip-player-path-build-1224.md). merge/recskip-on-third-1224 @8eff8f481b not merged in.
+
+## Player paths (decompiled Sims3GameplaySystems; none pages in today)
+Only the background drain (`RsTick`, one lot/s, live and unpaused) pages in; no action gates on it.
+
+| Path | Hook (file:line in decompiled) | On failure |
+|---|---|---|
+| Build / buy / sell / blueprint | GameStates.cs:3004 TransitionToBuildMode(), :3012 (Lot,EventArgs), :3034 TransitionToBuyMode(), :3042 (Lot,EventArgs), TransitionToBlueprintMode(Lot,bool). All UI entries go through these (BuildBuyModel, HudModel, BuyOnThisLot, BuildOnThisLot, EditTown, InteriorDesigner) | do not call original: stays where it was. lot == null: ensure all lots (EA picks the lot) |
+| Bulldoze (all kinds) | Lot.Bulldoze(bool,bool,bool,bool) Lot.cs:6534 (BinCommon.BulldozeLot, PlaceLotContents, BulldozeThisLot, MoveLotToGameBin, PlayFlow all end here) | skip original. BinCommon.BulldozeLot is already patched by FpoEtBin, do not patch it twice |
+| Place from library (Edit Town) | EditTownModel.BeginPlaceLotContents :1226 | return false |
+| Place from library (new game) | PlayFlowModel.BeginPlaceLotContents :1105 | return false |
+| Move / rotate lot | EditTownModel.BeginMoveRotateLotContents :1415 (ensure source and target, before Sims are kicked) | return false |
+| Save to library / export / move pickup | DownloadContent.StoreLotContents(IExportableContent, ulong) SimIFace :164 (Bin.cs:157, :246, :790, EditTownModel :1440) | return 0 (callers test != 0) |
+| Change lot type | EditTownModel.ChangeLotTypeHelper :2015 (both ChangeLotType overloads; the instance one is already patched by FpoEtHook) | return false |
+| Place household / furnished household | EditTownModel.PlaceFromGameBin :2148, PlaceFromExportBin :2188 | return PlaceResult.ContentFailure |
+| Move in | Lot.MoveIn, already patched: CbLotHook.MoveInHook (CloudedBorn.cs ~3406) | ensure, do not block (a skipped move-in strands the household). Only when cloudedborn patches are applied |
+| Merge / split household | household only; any lot change goes through MoveIn / Place above [inferred] | none |
+| Sell lot / evict | community lots are not sold; residential use needs a type change first [inferred] | none |
+
+To check: each caller handles the false / 0 return with a visible result and no half state (Begin*, StoreLotContents,
+Bin.cs:157). KickSimsOffLotAndBulldoze and KickSimsOffCommunityLot have already kicked Sims when the gate blocks.
+
+## Shared helper (to write)
+- Native: RkIcPick op 17 (free on both branches; check again): lot id, 0 = all. RkReconcileList() first, then RkPageInImpl
+  per lot with records in g_rkOut; returns records still out for the lot (0 = complete), -6 busy, other < 0 = failed.
+  Wrap in CL_GUARDED. Page-in already works paused and in build mode (only refuses while a save is written, -3).
+- Managed: pure core `RecSkipEnsureCore.Run(step, canYield, yield, clockMs, cancelled)` so it can be tested offline:
+  complete at once = allow; busy + can yield = Simulator.Sleep(0) and retry, bounded (about 5 s); busy + cannot yield = block;
+  error or timeout = block; re-entry while one waits = block (repeat); world epoch changed = block (cancelled);
+  paged something in: yield once so objects join and init, and if it cannot yield, block with "try again".
+  CanYield: RouteBackoff.cs:956. Block message: StyledNotification (non-blocking), not a modal dialog.
+- Register the patches in a new ApplyRecSkipPlayer() next to ApplyCloudedSeasonMutations etc.; helper returns allow when !RsOn().
+
+## Count-only measurement (to write)
+No new counter or switch slot needed. Op 2 log: add bytes = sum of RkFind(lot,obj)->len (eligible records, game 1, nothing
+skipped). RkBefore: add the row len to a g_rkSkippedBytes total and print it in the "recskip: player ..." line. Note this is
+serialized record size, not RAM; RAM needs a process memory comparison against a RecordSkip=0 arm.
+Expected skipped count may be near 0 (born decides first).
+
+## Selftests (to write)
+tools/selftest/recskipensure/{run.ts,Test.cs} (pattern: tools/selftest/saveguard): page-in fails, busy until timeout,
+cannot yield, repeat during wait, cancelled. Shape pins that each hook above calls the helper. Native: op 17 per-lot count
+in clouded-test.h.
+
+## Queue (to write, not armed)
+Job A: new game, count only (`recskip: player list .* written=`). Job B: second new game, `skipped=[1-9]` else HOLLOW,
+then buy mode and bulldoze on a listed community lot right after load, paused; object census, save, reload, compare with a
+RecordSkip=0 arm. Do not call the harness op "pick" (it overwrites the player list).
+
+Also still open from recskip-player-path-build-1224.md: PatchCounters size vs 9710, registry rows, docs, compile check.
