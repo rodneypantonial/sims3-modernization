@@ -47,7 +47,7 @@ function counts(log: string, at: 'first' | 'last') {
   return { household: household(pick('sims_activity')), sims: pick('list_sims').length as number };
 }
 
-// mutant: ["no dropped frame is not hollow", "if (!hit.length)", "if (false)"]
+// mutant: ["no dropped frame is not hollow", "if (!hit.length && !kept)", "if (false)"]
 // mutant: ["changed household or Sim count passes", "fail ||= !same;", "fail ||= false;"]
 // mutant: ["nothing refused passes", "v: fail ? 'FAIL' : 'HOLLOW'", "v: fail ? 'FAIL' : 'PASS'"]
 // mutant: ["one moved Sim is enough", "moved.length < refused.length", "moved.length < 1"]
