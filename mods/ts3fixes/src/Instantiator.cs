@@ -15,6 +15,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kHasWandFast = true;  // ON by default (same result, less work); haswandfast (docs/6203): MagicWand.HasWand counts her wands instead of building a list of them; same result
         [Tunable] public static bool kUfoAbductLot = true;  // ON by default (EA bug fix); ufoabductlot (docs/7300): the UFO can abduct a Sim on a lot without a mailbox: it lands at the lot's entry point
         [Tunable] public static bool kUfoCrowdOnce = true;  // ON by default (EA bug fix); ufocrowdonce (docs/7300): a UFO invasion sends each Sim once, counts those on the way toward EA's 15 and leaves player orders alone
+        [Tunable] public static bool kSpellWaitCap = true;  // ON by default (logic improvement); spellwaitcap (docs/6301): an autonomous spell gives up when its target does not begin its half within EA's own limit for linked interactions (a player's cast waits as before)
+        [Tunable] public static bool kSpellTips = true;  // ON by default (EA intent); spelltips (docs/6301): a witch's pie menu offers Cast Spells for Tips outdoors and on community lots (EA built it and never lists it)
+        [Tunable] public static bool kFireBlastBake = true;  // ON by default (EA bug fix); fireblastbake (docs/6301): a failed Fire Blast no longer builds a singed outfit and leaves an unfinished outfit change on the target
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kLotTripShortcut = true;      // ... at parks, venues and other homes
