@@ -14163,6 +14163,36 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-2544",
+      "kind": "doc",
+      "from": 2544,
+      "to": 2544,
+      "by": "build-1221-E",
+      "what": "weddingstatecleanup: wedding states skip base.CleanUp()",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13440",
+      "kind": "fixes",
+      "from": 13440,
+      "to": 13441,
+      "by": "build-1221-E",
+      "what": "weddingstatecleanup 13440-13441 (state cleanups completed / errors)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14210",
+      "kind": "fixes",
+      "from": 14210,
+      "to": 14219,
+      "by": "svc-build-1221",
+      "what": "weddingstatecleanup 14210 would (switch off, forced interactions left on the ended state); 14211-14219 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-6301",
       "kind": "doc",
       "from": 6301,
