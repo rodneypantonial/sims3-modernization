@@ -252,6 +252,7 @@ const shape: [string, boolean][] = [
   ['recover-return: a failed make that gives up drops it', dr.includes('if (end) { DrAdd(kDrGaveUp); sDrRecover.Remove(id); }')],
   ['recover-return: a dropped entry with no Sim drops it', dr.includes('if (s == UD.kRetDrop && d.CreatedSim == null) sDrRecover.Remove(d.SimDescriptionId);')],
   ['recover-return: world reset clears it', dr.includes('sDrRecover.Clear(); sDrRecoverHits = 0;')],
+  ['recover-return: the line has its own cap, not UdLog\'s', ud.includes('if (sDrRecoverHits++ < 32)') && ud.includes('ShortcutLog(l); CbDiag(l);') && !ud.includes('UdLog("clouded-desim: recover-refused-return')],
   ['recover-return: asked with desim-return on, NPC test, sim time', ud.includes('DrOn(), IsPlayerDesc(d), SimClock.CurrentTicks, until);')],
 ];
 let bad = 0;

@@ -1,10 +1,10 @@
 {
- "note": "oldsave-third-rerun3-1225: rerun2 with ts3fixes recoverret1225 (NRaas recovery of an NPC desim-return removed or just returned is refused). Make pins unchanged. A recover-refused-return line in the reload log shows the refusal was used; its absence proves nothing (the gap is timing, not forced). Verdict: node tools/harness/oldsave-verdict.ts oldsave-third-rerun3-1225",
+ "note": "oldsave-third-rerun3-1225: rerun2 with ts3fixes recoverret1225b (read back by the desimreturn status line with recover-held, desim-return on; NRaas recovery of an NPC desim-return removed or just returned is refused). Make pins unchanged. A recover-refused-return line in the reload log shows the refusal was used; its absence proves nothing (the gap is timing, not forced). Verdict: node tools/harness/oldsave-verdict.ts oldsave-third-rerun3-1225",
  "edition": "steam",
  "rewind": "off",
  "gateBranch": "bugfix/recover-refused-desimreturn-1225",
  "agentPackage": "game-copy/ts3agent.package.thirdfold1223t-steam167",
- "regexCases": {"^ts3fixes: clouded-desim: recover-refused-return ":{"match":["ts3fixes: clouded-desim: recover-refused-return sim=A B by=ErrorTrap has-sim=1 n=1"],"noMatch":["ts3fixes: clouded-desim: recover-refused sim=A B by=ErrorTrap home=0x0000000000000001 n=1"]},"^ts3native 0[.]36[.]376-thirdfold1223t ":{"match":["ts3native 0.36.376-thirdfold1223t 2026-12-23 12:00:00"],"noMatch":["ts3native 0.36.376-thirdfold1223s 2026-12-23 11:38:00"]},
+ "regexCases": {"^ts3fixes: desimreturn: state on=1 .* recover-held=[0-9]+$":{"match":["ts3fixes: desimreturn: state on=1 keep=0 removed=1 recover-held=1"],"noMatch":["ts3fixes: desimreturn: state on=1 keep=0 removed=1","ts3fixes: desimreturn: state on=0 keep=0 removed=0 recover-held=0"]},"^ts3fixes: clouded-desim: recover-refused-return ":{"match":["ts3fixes: clouded-desim: recover-refused-return sim=A B by=ErrorTrap has-sim=1 n=1"],"noMatch":["ts3fixes: clouded-desim: recover-refused sim=A B by=ErrorTrap home=0x0000000000000001 n=1"]},"^ts3native 0[.]36[.]376-thirdfold1223t ":{"match":["ts3native 0.36.376-thirdfold1223t 2026-12-23 12:00:00"],"noMatch":["ts3native 0.36.376-thirdfold1223s 2026-12-23 11:38:00"]},
   "^ts3native 0[.]36[.]350-v035rc1 ": {
    "match": [
     "ts3native 0.36.350-v035rc1 2026-12-19 12:00:00"
@@ -70,7 +70,7 @@
    "note": "[est 5 min] that save on the new build",
    "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
    "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.recoverret1225-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.recoverret1225b-steam167",
    "agentArm": "sim_gone_load",
    "releaseDefaults": true,
    "gameArgs": [
@@ -84,6 +84,7 @@
    },
    "timeoutMin": 13,
    "logRequire": {"^ts3native 0[.]36[.]376-thirdfold1223t ":1,
+    "^ts3fixes: desimreturn: state on=1 .* recover-held=[0-9]+$": 1,
     "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": 1
    },
    "logForbid": {
@@ -96,7 +97,7 @@
    "note": "[est 4 min] converted save loaded again",
    "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
    "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.recoverret1225-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.recoverret1225b-steam167",
    "agentArm": "sim_gone_load",
    "releaseDefaults": true,
    "gameArgs": [
@@ -110,6 +111,7 @@
    },
    "timeoutMin": 12,
    "logRequire": {"^ts3native 0[.]36[.]376-thirdfold1223t ":1,
+    "^ts3fixes: desimreturn: state on=1 .* recover-held=[0-9]+$": 1,
     "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": 1
    },
    "logForbid": {

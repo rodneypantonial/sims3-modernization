@@ -399,7 +399,11 @@ namespace Ts3Fixes
             if (!refuse) return false;
             if (gap)
             {
-                if (sDrRecoverHits++ < 32) UdLog("clouded-desim: recover-refused-return sim=" + d.FullName + " by=" + mod + " has-sim=" + (d.CreatedSim != null ? 1 : 0) + " n=" + sDrRecoverHits);
+                if (sDrRecoverHits++ < 32)   // own cap: UdLog's 200 shared lines may be spent by now
+                {
+                    string l = "clouded-desim: recover-refused-return sim=" + d.FullName + " by=" + mod + " has-sim=" + (d.CreatedSim != null ? 1 : 0) + " n=" + sDrRecoverHits;
+                    ShortcutLog(l); CbDiag(l);
+                }
                 return true;
             }
             if (sUdRecoverRefused++ < 32) UdLog("clouded-desim: recover-refused sim=" + d.FullName + " by=" + mod + " home=0x" + (d.LotHome == null ? 0UL : d.LotHome.LotId).ToString("X16") + " n=" + sUdRecoverRefused);
