@@ -1180,6 +1180,15 @@ static void TestClouded() {
                     const LONG ready0 = ts3native_counters.saveReady;
                     ts3native_counters.saveReady = 0, assert(SwKeep(true) == 0 && !g_swKeepArm);  // no save hooks: nothing can be armed
                     ts3native_counters.saveReady = 1, to = kn, put = "new save";
+                    const DWORD site0 = g_swInfoSite;
+                    u8 call[5] = {0xE8};
+                    auto aim = [&](DWORD to_) { *(DWORD*)(call + 1) = to_ - ((DWORD)(uintptr_t)call + 5); };
+                    g_swInfoSite = (DWORD)(uintptr_t)call;
+                    aim((DWORD)(uintptr_t)SaveInfoHook + 16);  // another mod took the info call over: nothing is armed, before any write
+                    assert(SwKeep(true, 1) == 0 && SwKeep(true, 2) == 0 && !g_swKeepArm);
+                    aim((DWORD)(uintptr_t)SaveInfoHook), call[0] = 0xE9;  // no call there any more
+                    assert(SwKeep(true) == 0 && !g_swKeepArm);
+                    call[0] = 0xE8;
                     save(0, 0), assert(copies() == 0 && SwKeep(false) == 0);  // not armed: no copy
                     assert(ClWriteAll(kn, "old save", 8) && SwKeep(true) == 1 && g_swKeepArm);
                     save(0, 0), assert(SwKeep(false) == 1 && !g_swKeepArm && copies() == 1);  // the old save, taken before the write
@@ -1282,7 +1291,7 @@ static void TestClouded() {
                     HANDLE th = CreateThread(NULL, 0, [](void* h) -> DWORD { return Sleep(300), CloseHandle((HANDLE)h), 0; }, hs, 0, NULL);
                     assert(th && SwRename(part, half) && GetFileAttributesW(part) == INVALID_FILE_ATTRIBUTES);
                     WaitForSingleObject(th, INFINITE), CloseHandle(th), RemoveTree(half);
-                    ts3native_counters.saveReady = ready0, to = nsrc;
+                    ts3native_counters.saveReady = ready0, to = nsrc, g_swInfoSite = site0;
                 }
                 DeleteFileW(as), DeleteFileW(fresh), DeleteFileW(other);
                 g_saveGameOrig = sg, g_saveInfoOrig = si, ts3native_counters.saveMode = mode0, g_swTravel = tr0;

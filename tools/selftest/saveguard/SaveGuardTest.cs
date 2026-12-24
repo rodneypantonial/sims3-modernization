@@ -834,6 +834,20 @@ namespace Ts3Fixes
             sSgNoRun = false; CloudedIc.KeepRes = 1; Notices.Clear(); Ok(!WriteTried("save") && SgKeepWrite(false, "save", W0) == 0 && Told("may already miss content") && !Told("copy of your old save"), "after a copy-less write: the copy is not called the old save");
             ShortLot(); Short("save"); CloudedIc.Armed = 0; Short("save"); SgKeepWrite(false, CloudedSaveGuardCore.kMove, W0); CloudedIc.Armed = 1; Notices.Clear(); Short("save"); Ok(SgKeepWrite(false, "save", W0) == 0 && Told("may already miss content"), "short lot, after a copy-less write: said so");
 
+            // a write that failed wrote no file: the name is not marked
+            OutLot(); WriteTried("save"); CloudedIc.KeepRes = 0; Ok(!WriteTried("save") && SgKeepWrite(false, "save", W3) == 3 && sSgNoCopy.Count == 0, "failed write, no copy: no mark");
+            // the log names a late copy as a copy
+            ShortLot(); SgOutWarn(Us(10), CloudedSaveGuardCore.kOutCopiedLate); Ok(Logged("full copy first, of a file written without one") && !Logged("(no copy)"), "late copy: logged as a copy");
+            // a copy that ran clears the displaced note; a failed one does not
+            RuleReset(); sSgNoRun = true; CloudedIc.KeepRes = -1; sSgKeepUrn.Add(77); SgKeepWrite(false, CloudedSaveGuardCore.kMove, W0); Ok(sSgNoRun, "displaced note: a failed copy keeps it");
+            CloudedIc.KeepRes = 1; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Ok(!sSgNoRun, "displaced note: a copy that ran clears it");
+            // a whole save of the name in the same world ends its mark; a damaged, failed or after-reload one does not
+            RuleReset(); CloudedIc.KeepRes = 2; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: set");
+            sSgKeepOut.Add(10); sSgOutKept[10] = "|" + sSgName + "|"; SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: kept by a save that still has a lot out");
+            sSgKeepUrn.Clear(); SgKeepWrite(false, "save", W3); Ok(sSgNoCopy.Count == 1, "mark: kept by a failed write");
+            SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 0, "mark: gone after a whole save");
+            CloudedIc.KeepRes = 2; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); SgShortReset(); SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: kept over a reload");
+
             // a page-in that only waits is not a failed try: let go only after kShortLoads saves
             OutLot(); WaitOnly = true; bool all = true;
             for (int i = 1; i < CloudedSaveGuardCore.kShortLoads; i++) all &= WriteTried("save") && sSgOutAsked.Count == 0;

@@ -272,7 +272,7 @@ namespace Ts3Fixes
             return refuse;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgTold.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgTold.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -400,7 +400,7 @@ namespace Ts3Fixes
         static void SgOutWarn(List<ulong> ids, int how)
         {
             if (ids.Count == 0) return;
-            string names = SgLotNames(ids), l = "save-guard: ERROR written with lots still out: " + names + (how == CloudedSaveGuardCore.kOutCopied ? " (full copy first)" : how == CloudedSaveGuardCore.kOutEarlier ? " (copied before an earlier save)" : how == CloudedSaveGuardCore.kOutNoOld ? " (no old file of this name)" : " (no copy)");
+            string names = SgLotNames(ids), l = "save-guard: ERROR written with lots still out: " + names + (how == CloudedSaveGuardCore.kOutCopied ? " (full copy first)" : how == CloudedSaveGuardCore.kOutEarlier ? " (copied before an earlier save)" : how == CloudedSaveGuardCore.kOutNoOld ? " (no old file of this name)" : how == CloudedSaveGuardCore.kOutCopiedLate ? " (full copy first, of a file written without one)" : " (no copy)");
             ShortcutLog(l); DiagLine(l);
             SgNotice(CloudedSaveGuardCore.OutWritten(names, how));
         }
@@ -901,6 +901,7 @@ namespace Ts3Fixes
             List<ulong> ns = sSgKeepNoScript.FindAll(o => !(sSgNoScriptKept.TryGetValue(o, out m) && m.Contains(name)));
             List<ulong> us = sSgKeepUrn.FindAll(o => !(sBuKept.TryGetValue(o, out m) && m.Contains(name)));
             List<ulong> ou = new List<ulong>(sSgKeepOut), ouNew = ou.FindAll(o => !(sSgOutKept.TryGetValue(o, out m) && m.Contains(name)));
+            bool whole = sSgKeepShort.Count + sSgKeepNoScript.Count + sSgKeepUrn.Count + sSgKeepOut.Count == 0;   // nothing damaged goes into this write
             sSgKeepShort.Clear(); sSgKeepNoScript.Clear(); sSgKeepOut.Clear();   // used
             int t = ns.FindAll(IsThrowKey).Count;
             // 3: a check that keeps throwing after its one copy: written, but never silently. No new copy; native never writes over or
@@ -916,6 +917,8 @@ namespace Ts3Fixes
                 uint r = ea();
                 if (r == 0 && kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn(ou, CloudedSaveGuardCore.kOutEarlier);
                 if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold) sSgTold.Clear();
+                bool here;   // a whole save over the name in the same world: its file misses nothing again
+                if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold && CbLive() && whole && sSgNoCopy.TryGetValue(name, out here) && here) sSgNoCopy.Remove(name);
                 return r;
             }
             int armed = -1, res = 0, told;
@@ -935,7 +938,7 @@ namespace Ts3Fixes
                 return 11;   // eLoadSaveErrorCode.kPreSaveCallbackFailure: nothing written
             }
             // lots still out: no copy, no save, at every try (Rodney 2026-12-24); what EA cannot stop is written and warned.
-            // armed is not enough: an older native ignores strict, and a displaced save hook never copies (seen only after such a write)
+            // armed is not enough: an older native ignores strict. Native does not arm over a displaced save hook; sSgNoRun is the net behind that
             if (ouNew.Count > 0 && strict && (armed != 1 || sSgNoRun || !SgStrictNative()))
             {
                 SgDisarm();
@@ -967,7 +970,8 @@ namespace Ts3Fixes
             }
             if (warned && armed == 1) SgNotice(CloudedSaveGuardCore.kKeepFailed);
             bool late = res == 1 && sSgNoCopy.ContainsKey(name);   // the copy is of a file that was itself written without one
-            if (res != 1 && name != "||") sSgNoCopy[name] = true;
+            if (res == 1) sSgNoRun = false;   // a copy ran: the hook is ours
+            if (w == 0 && res != 1 && name != "||") sSgNoCopy[name] = true;
             if (w == 0) SgOutWarn(ou, ouNew.Count == 0 ? CloudedSaveGuardCore.kOutEarlier : late ? CloudedSaveGuardCore.kOutCopiedLate : res == 1 ? CloudedSaveGuardCore.kOutCopied : res == 2 ? CloudedSaveGuardCore.kOutNoOld : CloudedSaveGuardCore.kOutNone);
             // only a real copy counts (res 1): none made, or no old file of this name (2), and the next save of the name copies
             if (res == 1 && name != "||")
@@ -982,6 +986,7 @@ namespace Ts3Fixes
 
         static bool sSgNoRun;   // a copy was armed and the write never reached it; for the whole process
         // save names written without their copy: a later copy of that name is not of an undamaged save. Kept over a world quit: the files stay
+        // (value false from then on: a file loaded again may miss content that no check sees, so a later save does not clear it)
         static readonly Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>();
         // op 14 (refusals so far) came with the strict arm: a native without it would write after a failed copy
         static bool SgStrictNative() { try { return CloudedIc.Carry(14, 0, 0) >= 0; } catch (Exception x) { SgThrew(0, "keep probe", x); return false; } }
@@ -1040,6 +1045,13 @@ namespace Ts3Fixes
 // mutant: ["a failed write says Saved", "if (r == 0 && kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn", "if (kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn"]
 // mutant: ["a failed write after a copy says Saved", "if (w == 0) SgOutWarn(", "SgOutWarn("]
 // mutant: ["an older native writes the out lot", "|| !SgStrictNative()))", "))"]
+// mutant: ["a copy made late is logged as no copy", "how == CloudedSaveGuardCore.kOutCopiedLate ? \" (full copy first, of a file written without one)\" : ", ""]
+// mutant: ["a failed write marks the name", "if (w == 0 && res != 1 && name != \"||\")", "if (res != 1 && name != \"||\")"]
+// mutant: ["a copy that ran does not clear the displaced note", "if (res == 1) sSgNoRun = false;", ""]
+// mutant: ["a whole save keeps the mark", "&& here) sSgNoCopy.Remove(name);", "&& here) { }"]
+// mutant: ["a damaged save clears the mark", "CbLive() && whole &&", "CbLive() &&"]
+// mutant: ["a save after a reload clears the mark", "foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false;", ""]
+// mutant: ["a failed save clears the mark", "if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold && CbLive() && whole", "if (!travel && kind != CloudedSaveGuardCore.kHold && CbLive() && whole"]
 // mutant: ["a displaced hook is not remembered", "sSgNoRun = true;   // armed", "sSgNoRun = false;   // armed"]
 // mutant: ["a copy of a damaged file is called the old save", "bool late = res == 1 && sSgNoCopy.ContainsKey(name);", "bool late = false;"]
 // mutant: ["a short lot's copy of a damaged file is not named", "armed == 1 && sSgNoCopy.ContainsKey(name) ?", "false ?"]

@@ -20,3 +20,10 @@ Done: "Saved with lots" only after a write that returned 0; a native without the
 Selftests green: saveguard 368/368 (31 shape), savebarrier, saveaudit, travelhold 17/17, householdexempt. Mutant lines of the two changed source files match exactly once; mutants not run.
 
 Left: the first write under a displaced hook has no copy (no native op re-reads the hook bytes; seen only from the result). `sSgNoRun` / `sSgNoCopy` are per process: a game restart forgets them. Not run: selftest-all, gate, build, game run, push.
+
+## Five more review findings (on 93a5b7e6f5), all fixed
+
+- Native `SwKeep` arms only while the call at 0xAB10F6 still goes to `SaveInfoHook`, so a displaced hook is seen before the first write (also covers the clear-NPC copy run, strict 2). A mod that chains over the call is refused too; Apex 3.x/4.x, S3SS and S3PP sources show no patch there.
+- A failed write no longer marks the name; a late copy is logged as a copy; `sSgNoRun` clears after a copy (res 1); the mark clears after a whole save of the name in the same world (not after a reload: the file may miss content no check sees).
+
+Selftests green: saveguard 377/377, savebarrier, saveaudit, travelhold, householdexempt; `build.cmd` (with native selftest) exit 0 into a temp folder `native/ts3native/out-pagein` (left there, delete by hand). Not run: ts3fixes package compile, mutant run, selftest-all, gate, game run, push.
