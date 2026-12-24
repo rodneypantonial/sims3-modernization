@@ -46,7 +46,7 @@ static void RkLoadPick(const wchar_t* world) {
     g_rkClosed = false;
     g_rkPickN = p ? RkParsePick((const char*)p, n, g_rkSize, g_rkTime, g_rkPick, RK_PICK, &g_rkClosed) : 0;
     if (g_rkPickN < 0) g_rkPickN = 0;
-    if (g_rkPickN && !g_rkClosed) Log("clouded: recskip pick-unclosed rows=%d (the list does not say it is closed under parent / child: nothing is skipped)", g_rkPickN), g_rkPickN = 0;
+    if (g_rkPickN && !g_rkClosed) Log("clouded: recskip pick-unclosed rows=%d (not closed under parent / child, or written by an older ts3fixes / ts3native: erased, nothing is skipped)", g_rkPickN), g_rkPickN = 0, DeleteFileW(f);
     g_rkCensusN = 0;
     for (size_t i = 0; p && i < n && g_rkCensusN < 64;) {  // "c <lot> <count> <xor32>" rows (harness census)
         ClU64 lot = 0;
@@ -291,7 +291,7 @@ static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
         wchar_t f[MAX_PATH];
         static char buf[RK_PICK * 40 + 64 * 48 + 64];
         int o = sprintf_s(buf, sizeof buf, "# %I64x %I64x\n", g_rkSize, g_rkTime);
-        if (g_rkClosed) o += sprintf_s(buf + o, sizeof buf - o, "k 1\n");
+        if (g_rkClosed) o += sprintf_s(buf + o, sizeof buf - o, "k 2\n");
         for (int i = 0; i < g_rkPickN; i++) o += sprintf_s(buf + o, sizeof buf - o, "s %016I64x %016I64x\n", g_rkPick[i].lot, g_rkPick[i].obj);
         for (int i = 0; i < g_rkCensusN; i++) o += sprintf_s(buf + o, sizeof buf - o, "c %016I64x %lx %lx\n", g_rkCensus[i].lot, g_rkCensus[i].count, g_rkCensus[i].xor32);
         const bool ok = g_rkFor[0] && RkPath(g_rkFor, L"pick", 0, f) && ClWriteAll(f, buf, (DWORD)o);
@@ -311,7 +311,7 @@ static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
         return ok ? g_rkDeadN : -2;
     }
     case 10: return RkReconcileLot(lot, RkLiveNow);  // once per lot, at the first settled point after a skip load
-    case 11: return g_rkClosed = true, 1;  // the picker declares its list closed under parent / child
+    case 11: return g_rkClosed = a >= 20, 1;  // the picker declares its list closed under parent / child; a = its IC version, an older one passes 0
     case 12: return RkSaveCheckGuarded();  // before the write: reconcile, page in, judge; the short lots are 13 / 14; -99 = a fault, nothing judged
     case 13: return a < (DWORD)g_rkShortN ? (int)(DWORD)g_rkShortLot[a] : 0;
     case 14: return a < (DWORD)g_rkShortN ? (int)(DWORD)(g_rkShortLot[a] >> 32) : 0;

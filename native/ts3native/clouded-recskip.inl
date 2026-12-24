@@ -113,7 +113,7 @@ static int RkParseTagged(const char* p, size_t n, ClU64 size, ClU64 time, char t
         }
         i++, line[j] = 0;
         ClU64 lot = 0, obj = 0;
-        if (closed && line[0] == 'k' && line[1] == ' ' && line[2] == '1') *closed = true;  // docs/1230 closed: the picker declares the list closed under parent / child
+        if (closed && line[0] == 'k' && line[1] == ' ' && line[2] == '2') *closed = true;  // docs/1230 closed: the picker declares the list closed under parent / child
         if (line[0] != tag || sscanf_s(line + 1, "%I64x %I64x", &lot, &obj) != 2 || !lot || !obj) continue;
         out[k].lot = lot, out[k].obj = obj, k++;
     }

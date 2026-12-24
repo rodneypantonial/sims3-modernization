@@ -724,10 +724,18 @@ static void TestClouded() {
         assert(RkSaveCheckAll(fn) == 0);
         g_rkSaveLotN = 0, g_rkSaveShort = 0;
         g_rkRowN = 0, g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkOrphans = 0, g_rkGen++;
-        const char* ck = "# 1234 5678\nk 1\ns 7 a1\nd 7 a3\n";
+        const char* ck = "# 1234 5678\nk 2\ns 7 a1\nd 7 a3\n";
         bool cl = false;
         static RkKey ck2[4];
         assert(RkParsePick(ck, strlen(ck), 0x1234, 0x5678, ck2, 4, &cl) == 1 && cl && RkParseTagged(ck, strlen(ck), 0x1234, 0x5678, 'd', ck2, 4, NULL) == 1 && ck2[0].obj == 0xA3);
+        const char* ck1 = "# 1234 5678\nk 1\ns 7 a1\n";  // written by an older pair: not closed, so RkLoadPick erases it
+        cl = false;
+        assert(RkParsePick(ck1, strlen(ck1), 0x1234, 0x5678, ck2, 4, &cl) == 1 && !cl);
+        const bool on0 = g_rkOn, closed0 = g_rkClosed;
+        g_rkOn = true;
+        assert(RkIcPick(11, 0, 0, 0, 0) == 1 && !g_rkClosed);  // an older ts3fixes declares nothing
+        assert(RkIcPick(11, 0, 0, 20, 0) == 1 && g_rkClosed);
+        g_rkOn = on0, g_rkClosed = closed0;
         cl = false;
         assert(RkParsePick(ck + 12, strlen(ck + 12), 0x1234, 0x5678, ck2, 4, &cl) == -1 && !cl);
     }
