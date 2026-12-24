@@ -1615,6 +1615,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kTakeAllRefused value="True" />
     <kCarryBoostExit value="True" />
     <kCarryBoostOnce value="True" />
+    <kInsertTraitOrder value="True" />
     <kBunkMakeBed value="True" />
     <kLeftoverSoonest value="True" />
     <kHomeCountMemo value="True" />
