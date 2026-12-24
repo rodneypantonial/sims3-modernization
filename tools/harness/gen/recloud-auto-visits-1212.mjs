@@ -46,16 +46,28 @@ const visits = on => [...start, readBack('RtOn', on), readBack('RtHomesOn', fals
   go(null), cam(null), on ? comesBack : goesOut(BEACH, on, LEFT), mark('rcauto-home'),
   ...reload(on ? 'Rtvisits-on' : 'Rtvisits-ctl'), mark('rcauto-reload')];
 const JAMIE = 'Jamie Jolina', jAt = (name, hollow) => ({ cmd: 'sim_where', args: { sim: JAMIE }, all: [{ path: 'lot', equals: name }], everyS: 5, maxS: 420, hollow, progress: { cmd: 'sim_where', args: { sim: JAMIE }, path: 'x', maxS: 180 } });
-const homes = [...start, readBack('RtOn', true), readBack('RtHomesOn', true), { cmd: 'autonomy', args: { sim: JAMIE, enabled: false }, waitS: 1, note: 'the only resident (Sunset Valley.world script stream) goes only where she is sent' },
+// docs/416 sec. 6: Sim and object counts of the home before and after (test-only ops), and zero homes out = HOLLOW
+const HSTAT = 'home-outs=[1-9]', SNAP = '^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9]', SAME = '^recloud-auto: counts objects=([0-9]+)/\\1 classes=same sims=([0-9]+)/\\2 gone=0 new=0';
+const rt = op => call('CloudedBornCheck', [`recloud-auto:${op}`]);
+const same = note => ({ ...rt(`counts-diff:${JHOME.id}`), mustMatch: SAME, note: `same objects and no Sim gone or new: ${note}` });
+const out0 = goesOut(JHOME, true, LEFT), homeOut = { ...out0, until: { ...out0.until, hollow: 'no home was paged out: nothing tested' } };
+// the first wait is shared with the other two; its progress guard is added here only
+const homes = [...start.map(x => x.cmd === 'game_state' && x.until ? { ...x, until: { ...x.until, sameMaxS: 330 } } : x), readBack('RtOn', true), readBack('RtHomesOn', true), { cmd: 'autonomy', args: { sim: JAMIE, enabled: false }, waitS: 1, note: 'the only resident (Sunset Valley.world script stream) goes only where she is sent' },
   go(JHOME), cam(JHOME), { ...inNow(JHOME, 'the household visits it'), waitS: 30 },
   { cmd: 'sim_visit_lot', args: { sim: JAMIE, lot: `lot:${LIB.id}`, autonomous: false }, mustMatch: '"queued":true', waitS: 5, until: jAt('Papyrus Memorial Library', 'the resident never left for the library'), note: 'the resident leaves for the library' },
-  go(null), cam(null), goesOut(JHOME, true, LEFT),
+  { ...rt(`counts-snap:${JHOME.id}`), mustMatch: SNAP, note: 'the home before it goes out' },
+  go(null), cam(null), homeOut,
+  { ...rt('status'), until: { ...rt('status'), all: [{ path: '', matches: HSTAT }], everyS: 5, maxS: 60, hollow: 'home-outs=0, no home was paged out' }, note: 'the trigger counts the home as paged out' },
   { cmd: 'sim_go_home', args: { sim: JAMIE }, waitS: 5, until: jAt('House Plan B - 2br, 1ba', 'the resident never came home'), note: 'the resident returns: the home pages in before she is on it' },
   { ...inNow(JHOME, 'the resident is back'), waitS: 60 },
   { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.RtHhOut', args: [] }, mustMatch: '^0$', note: 'no household lot is out' },
   { cmd: 'sim_where', args: { sim: JAMIE }, mustMatch: '"lot":"House Plan B - 2br, 1ba"', note: 'she stays at home one sim hour later' },
-  ...reload('Rtvisits-home')];
+  same('after she is back'), rt('sum'),
+  ...reload('Rtvisits-home'), same('after save and reload')];
 const sc = { [STATUS0]: { match: ['recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 pose equal 1 differs 0'], noMatch: ['recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0'] },
+  [HSTAT]: { match: ['recloud-auto: on=1 homes=1 home-outs=2 ins=0'], noMatch: ['recloud-auto: on=1 homes=1 home-outs=0 ins=0'] },
+  [SNAP]: { match: ['recloud-auto: counts snap objects=57 sims=260'], noMatch: ['recloud-auto: REFUSED counts, lot not loaded 1', 'recloud-auto: counts snap objects=0 sims=260'] },
+  [SAME]: { match: ['recloud-auto: counts objects=57/57 classes=same sims=260/260 gone=0 new=0'], noMatch: ['recloud-auto: counts objects=56/57 classes=differ sims=260/260 gone=0 new=0', 'recloud-auto: counts objects=57/57 classes=same sims=259/260 gone=1 new=0', 'recloud-auto: counts objects=57/57 classes=same sims=261/260 gone=0 new=1'] },
   '^true$': { match: ['true'], noMatch: ['false'] }, '^false$': { match: ['false'], noMatch: ['true'] }, '^0$': { match: ['0'], noMatch: ['1', '-1', '10'] },
   '"queued":true': { match: ['{"queued":true,"lot":"x"}'], noMatch: ['{"queued":false,"test":"Def_TestFailed"}'] },
   '"lot":"House Plan B - 2br, 1ba"': { match: ['{"sim":"Jamie Jolina","lot":"House Plan B - 2br, 1ba"}'], noMatch: ['{"sim":"Jamie Jolina","lot":"Papyrus Memorial Library"}'] },
