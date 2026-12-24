@@ -291,8 +291,7 @@ The patch script never ran (a stray `cat > /dev/null` blocked the shell). Apply 
 - Test op `recskip_gate` (RecSkipGateHandlers.cs; package `ts3agent.package.recskip-gates-1224`, registered, pinned).
   ts3fixes and native unchanged. Queue `clouding-recskip-gates-1224`, 1 job: join (one tick, refresh, tick while paused),
   lot-less build, build, buy (tick in Build/Buy), pair, venue, bulldoze, move-in. Asserted by repro step mustMatch.
-- **The queue must not run before the repin** of asi and fixes (still `.recskip-gates3-1224`, which lacks f986a5232d):
-  build and register `.recskip-gates4-1224`, repin, dry run again.
+- Repin done (last state below).
 - Dry run: preflight ok, 0 warnings; test-audit `--at write` printed no finding. The old 2 warnings (confirmed: the gate
   lines are concatenated at run time) went with their `logRequire` rows.
 - Not driven: `EditTownModel.BulldozeLot` and `BulldozeThisLot.Run` (Edit Town / UI-only objects; an op is larger),
@@ -336,7 +335,7 @@ The patch script never ran (a stray `cat > /dev/null` blocked the shell). Apply 
 - Seen, not changed [read in code]: `MoveLotToGameBin.Run` stores the lot, resets and moves its Sims, then calls
   `Lot.Bulldoze` and returns true. A refusal there would leave a standing house with a copy in the bin. The store gate runs
   first on the same lot, so it needs records to be out again, or another gate waiting [inferred: rare].
-- Next, first: three minors from the rule review of 56190471df (PASS):
+- Done in d29bf73366 (next state): three minors from the rule review of 56190471df (PASS):
   1. `tools/selftest/recskipensure/run.ts`: pin `RsResortTargets(rem, targets)` and `targets == null ? page(id) : Several`,
      with mutants.
   2. `ResortOwnerHook` finally: reset the free offer only when it was accepted and blocked. Known without a new hook: set a
@@ -344,3 +343,16 @@ The patch script never ran (a stray `cat > /dev/null` blocked the shell). Apply 
   3. Resort targets with 0 records out should skip the purchase gate: `Pass` every `Target` lot after the resort gate,
      `Unpass` in finally; in the `Passed` path call `RsRefreshGated(id, 0)` for the value refresh.
 - Then: registered build, repin, queue dry run, rule review.
+
+## State 2026-12-24 (minors done, reviewed, registered, queue repinned; not run in game)
+- d29bf73366: the three minors (pins and mutants; free offer given back only after a refused purchase of the free lot; the
+  resort purchase clears its complete target lots, `Passed` refreshes their values). Rule review of d29bf73366: PASS.
+- 113aa6fd7b (after that review, not re-reviewed): a target that could not load is never cleared (review minor).
+- Not taken: a join check in the `Passed` branch. The join total is town-wide, so an unrelated drain page-in could refuse
+  after an eviction. Left [inferred]: a lot that got records out again and was drained while a dialog yields would pass early.
+- recskipensure (44/44 mutants, 64/64 wiring), householdexempt, hookbodies, check-live-map, package compile pass.
+- Build `ts3fixes.package.recskip-gates4-1224` (d0260683f215, lineage `recskip-player`, no auto repin). Native unchanged:
+  the queue keeps `ts3native.asi.recskip-gates3-1224`. Queue dry run 0 warn 0 fail, test-audit `--at write` silent.
+- The count queue still pins the older pair.
+- Left for the merger: `PLAN.md` line (gates not listed there). Also open: selftest-all, gate, game run, EA 1.69.
+

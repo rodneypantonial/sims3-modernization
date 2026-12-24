@@ -1,5 +1,5 @@
 {
- "note": "RecordSkip player-path gates live: join, lot-less build, build, buy, pair, venue, bulldoze, move-in (agent op recskip_gate). New game 1 writes the list, new game 2 skips, no save. Needs builds newer than .recskip-gates3-1224: DO NOT RUN before the repin. HOLLOW if nothing was skipped or a gate did not fire.",
+ "note": "RecordSkip player-path gates live: join, lot-less build, build, buy, pair, venue, bulldoze, move-in (agent op recskip_gate). New game 1 writes the list, new game 2 skips, no save. Needs fixes .recskip-gates4-1224 or newer. HOLLOW if nothing was skipped or a gate did not fire.",
  "agentPackage": "game-copy/ts3agent.package.recskip-gates-1224",
  "gateBranch": "feature/recskip-player-path-1224",
  "edition": "steam",
@@ -206,7 +206,7 @@
    "note": "all player-path gates a test can drive",
    "asi": "game-copy/ts3native.asi.recskip-gates3-1224",
    "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.recskip-gates3-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.recskip-gates4-1224",
    "pinReason": "recskip-gates-1224 lane build",
    "releaseDefaults": true,
    "noiseCheck": false,
