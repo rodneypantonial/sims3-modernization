@@ -1918,3 +1918,5 @@ Fy15PartyHook.LeaveHook,FairyHouse,LeaveParty,FairyFix1215.cs,LeaveOrig,yes,Fair
 Op15ManagerHook.SetupHook,OpportunityManager,SetupTargetItemsRequired,OppFix1215.cs,SetupOrig,no,no path to a yield in 1 overload(s),OppFix1215,keep
 Op15OppHook.LoadHook,Opportunity,PersistPostLoad,OppFix1215.cs,LoadOrig,no,no path to a yield in 1 overload(s),OppFix1215,keep
 Op15OppHook.SetHook,Opportunity,SetTargetInteractionNumberItemsRequired,OppFix1215.cs,SetOrig,no,no path to a yield in 1 overload(s),OppFix1215,keep
+Ssn15DanceHook.DanceHook,SpringDanceFloor,CheckForDanceWinners,SeasonsFix1215.cs,DanceOrig,yes,SpringDanceFloor::CheckForDanceWinners > Mailbox::AddMail > .. 2 .. > StateMachineClient::RequestState,SeasonsFix1215,"keep, stub remap (SavedStacks.cs)"
+Ssn15GrantHook.GrantHook,ticket,GrantFestivalTickets,SeasonsFix1215.cs,GrantOrig,?,not found in the index: ticket::GrantFestivalTickets,SeasonsFix1215,"keep, stub remap (SavedStacks.cs)"

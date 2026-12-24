@@ -300,6 +300,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/moneyfix1214/run.ts': CSC,
   'tools/selftest/celfix1214/run.ts': CSC,
   'tools/selftest/oppfix1215/run.ts': CSC,
+  'tools/selftest/ssnfix1215/run.ts': CSC,
   'tools/selftest/envlistexact/run.ts': CSC,
   'tools/selftest/fryfix1215/run.ts': CSC,
   'tools/selftest/epcareer/run.ts': CSC,
