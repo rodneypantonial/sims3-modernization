@@ -3027,3 +3027,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-23 | 13:34 | 5h -, 7d 1% | G | arm-nocopy | |
 | 2026-12-24 | 10:26 | 5h -, 7d 10% | G | j-on | |
 | 2026-12-24 | 10:30 | 5h -, 7d 10% | G | j-off | |
+| 2026-12-24 | 19:11 | 5h -, 7d 3% | G | oldsave-make-035 | |
+| 2026-12-24 | 19:29 | 5h -, 7d 3% | G | bp-savematrix-third-fold | |
