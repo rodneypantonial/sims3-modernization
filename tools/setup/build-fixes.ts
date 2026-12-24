@@ -1849,6 +1849,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRhTryBaby value="True" />
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
+    <kGroupieClear value="True" />
   </Current_Tuning>
 </base>
 `;

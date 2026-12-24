@@ -1611,6 +1611,7 @@ ts3fixes `DiagSend(op, lo)` (`UserDiag.cs`): `Route.GetOption2` with optHi = `0x
 | 43610-43619 | `RhTryBaby.cs` `rhtrybaby` (docs/5001, block `fixes-43610`, `kCounterSlots` 43620; branch `fix/rhtrybaby`) | 43610 a visit instance whose unguarded roll was replaced (on); 43611 would (the partner's second roll, switch off at runtime); 43612 errors; 43613 conceived through ShouldImpregnate; 43614 refused by ShouldImpregnate; 43615-43619 spare |
 | 43630-43639 | `PregReveal.cs` `pregreveal` (docs/5003, block `fixes-43630`, `kCounterSlots` 43640; branch `fix/pregreveal`) | 43630 reveal pushed again (on); 43631 would (switch off at runtime); 43632 errors; 43633 ShowPregnancy Test null guards; 43634-43639 spare |
 | 43640-43649 | `TreehouseTrait.cs` `treehousetrait` (docs/5004, block `fixes-43640`, `kCounterSlots` 43650; branch `fix/treehousetrait`) | 43640 treehouse baby trait set (on); 43641 would (switch off at runtime); 43642 errors; 43643-43649 spare |
+| 43660-43669 | `GroupieClear.cs` `groupieclear` (docs/5006, block `fixes-43660`, `kCounterSlots` 43670; branch `fix/groupieclear`) | 43660 Excellent Groupie id cleared on leaving (on); 43661 would (switch off at runtime); 43662 errors; 43663-43669 spare |
 | **38-39, 42-47, 51-60, 64+** | next free | add a row with the `case` (38-39 and 42-47 are in use on contributor branches not yet in this repo) |
 
 ## ts3native `ts3native_readydrain` export (`ReadyDrainCounters` in `native/ts3native/ts3native.cpp`)

@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-5006",
+      "kind": "doc",
+      "from": 5006,
+      "to": 5006,
+      "by": "romancepreg-1222",
+      "what": "groupieclear: group forgets its Excellent Groupie when that Sim leaves",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-43660",
+      "kind": "fixes",
+      "from": 43660,
+      "to": 43669,
+      "by": "romancepreg-1222",
+      "what": "groupieclear 43660-43669 (43660 cleared / 43661 would / 43662 errors; 43663-43669 spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-5004",
       "kind": "doc",
       "from": 5004,
