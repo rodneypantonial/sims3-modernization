@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-2133",
+      "kind": "doc",
+      "from": 2133,
+      "to": 2133,
+      "by": "entities-1222",
+      "what": "gossippets: made-up gossip names animals",
+      "at": "2026-12-22T02:05:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-28616",
+      "kind": "fixes",
+      "from": 28616,
+      "to": 28619,
+      "by": "entities-1222",
+      "what": "gossippets 28616-28619 (would (animal drawn, runtime switch off) / fixed / errors / spare); part of the entities-1222 block 28600-28619, written by hand under the registry lock",
+      "at": "2026-12-22T02:05:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "fixes-28500",
       "kind": "fixes",
       "from": 28500,
