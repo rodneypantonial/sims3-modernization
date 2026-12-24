@@ -460,6 +460,8 @@ namespace Ts3Fixes
                 case "iafailmemo": return EpLive(typeof(RouteBackoffHook), 4);
                 case "icecreamdirect": return EpLive(typeof(IceCreamHook), 1);
                 case "igloolookats": return EpLive(typeof(B12IlHook), 1, "sIlIgloo", sIlIgloo, null);
+                case "impressdecayonce": return EpLive(typeof(CfHooks), 1, "sCfSub", sCfSub, 1);
+                case "impressdecayoncehh": return EpLive(typeof(CfHooks), 1, "sCfSub", sCfSub, 1);
                 case "indoorcap": return EpLive(typeof(IndoorPositionsHook), 1);
                 case "ingrpickfirst": return EpJoin(EpJoin(EpLive(typeof(FddBuyHook), 1), EpLive(typeof(FddFridgeHook), 1)), EpLive(typeof(FddStoreHook), 1));
                 case "ingrpickfirsthh": return EpJoin(EpJoin(EpLive(typeof(FddBuyHook), 1), EpLive(typeof(FddFridgeHook), 1)), EpLive(typeof(FddStoreHook), 1));
