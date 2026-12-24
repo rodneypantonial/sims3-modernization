@@ -134,3 +134,16 @@ Refactor RsGate to take a lot id (0 = all); add a quiet mode for move-in.
   venue restore is untested at runtime.
 - Next: register `.recskip-gates-1224` (rebuild package), queue dry run, docs/index.md, PLAN.md, ledger, selftest-all,
   gate-check.
+
+## State 2026-12-24 (seventh agent: resort purchase gated)
+- c0a2a02947: `RealEstateManager.BecomeResortOwner` gated whole (lot 0 = every skipped record) before the lot picker and the
+  payment; `ConvertToResort` gated on its lot. 17 patches. Callers of BecomeResortOwner: Computer and Phone interactions.
+  Blocked = EA's method not called, no money moved, the free-resort prompt is not used up.
+- BuildBuyModel's resort-desk prompt also changes the lot type, but only from build mode, gated on entry [inferred].
+- Not gated: plain venue purchase (changes ownership only). Its price may read lot objects [inferred].
+- Smoke queue stays `clouding-recskip-gates-1224` (buy, bulldoze, "gates NOT all patched" forbidden). The resort path is a
+  dialog: no test op, not run in game.
+- Built and registered (`builds.ts add`, lineage `recskip-player`, no repin): `ts3native.asi.recskip-gates-1224`
+  (d2808d0631d7, 0.36.376-recskipgates1224) and `ts3fixes.package.recskip-gates-1224` (212578e2e742), from c0a2a02947.
+  Native selftest ok, queue dry run done, recskipensure (13/13 core, 20/20 wiring, 26 pins) and householdexempt ok.
+- Next: docs/index.md line, PLAN.md, fix ledger, docs/51 (the two [inferred] above), full selftest-all, gate-check, run the queue.
