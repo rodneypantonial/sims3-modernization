@@ -1,6 +1,6 @@
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedTravelHold.cs --check "node tools/selftest/travelhold/run.ts"
 // mutant: ["the switch is not read", "sThIn && Instantiator.kCloudedTravelHold", "sThIn"]
-// mutant: ["a trip leaves with a lot out", "if (!ThWaitTry(\"travel\")) return false;", "ThWaitTry(\"travel\");"]
+// mutant: ["a trip leaves with a lot out", "if (!ThWaitTry(\"travel\")) {", "ThWaitTry(\"travel\"); if (false) {"]
 // mutant: ["a refusal for another reason counts as ok", "== kThDry;", "!= 11;"]
 // mutant: ["a throwing attempt ends the hold", "ThLog(\"attempt threw \" + x.GetType().Name + \": \" + x.Message); return false;", "throw;"]
 // mutant: ["a hold that threw lets the trip go", "return false; }   // the trip stays", "return true; }"]

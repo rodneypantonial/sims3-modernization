@@ -224,3 +224,13 @@ Not done: the `// mutant:` header lines of saveguard and travelhold (not run, no
 
 ## For the merger
 The review found the travel hold covers the boats risk I-370-78-boats1224 (docs/51) for travel out, trip home and town move when the hold is on. At the fold the row can be narrowed to "hold off or gone target".
+
+## Review fixes (2026-12-24, stopped at the context limit)
+Done: 15 stale `// mutant:` anchors rewritten (CloudedSaveBarrier.cs 8, CloudedSaveGuard.cs 6, CloudedTravelHold.cs 1); each new `from` matches exactly once. None deleted. Comment-only change. NOT run: no mutant and no selftest, so "killed" is unproven.
+
+Still owed:
+1. Run the 15 mutants. run-mutants.ts refuses without TS3_SELFTEST_FULL=1 (merger only). Checks: savebarrier/run.ts, saveguard/run.ts, travelhold/run.ts.
+2. saveguard: no test sets kCloudedSavePageInFirst, so add one plus mutant ["page in first keeps the short retry", "sSgMove || Instantiator.kCloudedSavePageInFirst, unchecked", "sSgMove, unchecked"].
+3. Review finding 3, not started and not confirmed in code: CloudedSaveLoad.cs CslSaveRefuse (from line 866), a throwing SgOut() is swallowed, lot 0 counts as out, every player save is refused. Rule: refuse once with a warning and a log line, then allow the next save. Also check SgRefuse (CloudedSaveGuard.cs 744) and BuSaveRefuse (CloudedBornUrn.cs 324) for uncaught throws. Shape to match: RsSaveCheck in CloudedRecSkip.cs, whose catch calls RsShort(ulong.MaxValue, why) so the guard refuses once like a short lot. Add a selftest case and a mutant.
+4. Then build, selftest-all, gate-check, re-review, game run.
+CloudedSaveGuard.cs near 293 was left alone (open question for Rodney).
