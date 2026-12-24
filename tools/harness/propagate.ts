@@ -149,12 +149,15 @@ export function fixBase(fix: Fix, cwd: string): string | undefined {
 }
 // add: where the fix really starts. merge-base with master alone drags a stacked lane's parent files into the fix (false SKIPPED-FIXED).
 // Nearest of: the branch's creation point (reflog), merge-base with master (rebased lane), an earlier row of the same branch.
-// shortcut: a branch `reset` onto a parent lane after creation still starts at its creation point; pass --base then.
+// A reflog that shows the branch moved after creation (reset, rebase, fast-forward), or created from its own remote branch, is refused.
 export function fixStart(cwd: string, branch: string, commit: string, rows: Fix[]): string {
   const no = (why: string): never => { throw new Error(`cannot tell where the fix on ${branch} starts: ${why}; pass --base <commit before the fix's first own commit>`); };
   const before = (x: string, y: string) => tryGit(cwd, 'merge-base', '--is-ancestor', x, y).ok;
-  const log = tryGit(cwd, 'reflog', 'show', '--format=%H %gs', `refs/heads/${branch}`), born = log.ok ? log.out.split('\n').pop()!.match(/^(\w+) branch: Created from/)?.[1] : undefined;
+  const log = tryGit(cwd, 'reflog', 'show', '--format=%H %gs', `refs/heads/${branch}`), lines = log.ok ? log.out.split('\n') : [], [, born, from] = lines.at(-1)?.match(/^(\w+) branch: Created from (.*)$/) ?? [];
   if (!born) no('no reflog entry for the creation of a local branch of that name');
+  if (from!.replace(/^refs\/remotes\//, '').replace(/^[^/]+\//, '') === branch) no(`it was created from ${from}, so the fix may start before that`);
+  const moved = lines.map(l => l.slice(l.indexOf(' ') + 1)).find(s => !s.startsWith('commit') && /^(reset:|rebase\b|branch: Reset to )|: fast-forward$/i.test(s));
+  if (moved) no(`the branch moved after its creation (${moved})`);
   if (born === commit || !before(born!, commit)) no(`it was created at ${short(born!)}, which is not an earlier commit of ${short(commit)}`);
   let base = born!;
   const m = ['master', 'main'].map(x => tryGit(cwd, 'merge-base', commit, x)).find(r => r.ok && r.out)?.out;
@@ -423,12 +426,13 @@ const arg = (a: string[], k: string) => { const i = a.indexOf(k); return i >= 0 
 function main(argv: string[]) {
   const [cmd, ...a] = argv;
   if (cmd === 'add') {
+    const repo = process.env.PROPAGATE_REPO ?? MAIN_ROOT; // PROPAGATE_REPO: self-test repo
     const branch = a[0], kind = arg(a, '--kind'), scope = arg(a, '--scope');
     if (!branch || branch.startsWith('--') || !['game', 'harness', 'setup'].includes(kind ?? '') || !scope) { console.error('usage: propagate.ts add <branch> --kind game|harness|setup --scope <all|token[,token]> [--commit <c>] [--base <c>] [--note <text>]'); process.exit(2); }
     const want = arg(a, '--commit') ?? branch, se = scopeError(scope);
     if (/^pending$/i.test(want)) { console.error('add: "pending" is refused; the row takes the real commit (default: the branch tip)'); process.exit(2); }
     if (se) { console.error(`add: ${se}`); process.exit(2); }
-    const commit = git(MAIN_ROOT, 'rev-parse', '--verify', `${want}^{commit}`);
+    const commit = git(repo, 'rev-parse', '--verify', `${want}^{commit}`);
     let sig: FailSig | undefined; const q = arg(a, '--queue'), jb = arg(a, '--job'), fl = arg(a, '--fail');
     if (q || jb || fl) { if (!q || !jb || !fl) { console.error('--queue, --job and --fail go together'); process.exit(2); }
       try { sig = makeSig(resolve(q), jb, fl, a.includes('--any-world')); } catch (e) { console.error(`--fail: ${(e as Error).message}`); process.exit(2); } }
@@ -437,7 +441,7 @@ function main(argv: string[]) {
         writeFileSync(LEDGER, readLedger().map(f => JSON.stringify(f.commit === commit ? old : f)).join('\n') + '\n'); console.log(`fix-ledger: ${short(commit)} signature added (${sig.job} ${sig.world})`); return; }
       console.log(`already in the ledger: ${short(commit)}`); return; }
     let base: string;
-    try { base = arg(a, '--base') ? git(MAIN_ROOT, 'rev-parse', '--verify', `${arg(a, '--base')}^{commit}`) : fixStart(MAIN_ROOT, branch, commit, readLedger()); }
+    try { base = arg(a, '--base') ? git(repo, 'rev-parse', '--verify', `${arg(a, '--base')}^{commit}`) : fixStart(repo, branch, commit, readLedger()); }
     catch (e) { console.error(`add: ${(e as Error).message}`); process.exit(2); }
     const row: Fix = { at: stamp(), branch, commit, kind: kind as Fix['kind'], scope, base, ...(arg(a, '--note') ? { note: arg(a, '--note') } : {}), ...(sig ? { fixed: [sig] } : {}) };
     appendFileSync(LEDGER, JSON.stringify(row) + '\n'); console.log(`fix-ledger: ${branch} ${short(commit)} ${kind} scope ${scope}${sig ? ` fixed ${sig.job} ${sig.world}` : ''}`);
@@ -599,6 +603,21 @@ function selfTest() {
     g(repo, 'branch', 'late', 'HEAD');
     assert.throws(() => fixStart(repo, 'late', g(repo, 'rev-parse', 'late'), []), /pass --base/, 'branch made on the finished fix: refuse');
     assert.throws(() => fixStart(repo, 'dev/gone', child, []), /pass --base/, 'no local branch: refuse');
+    // CLI add without --base: the row gets fixStart's base (not the merge-base with master); a refusal writes nothing
+    { const led = join(d, 'ledger-add.jsonl'); writeFileSync(led, '');
+      const add = (b: string) => spawnSync(process.execPath, [import.meta.filename, 'add', b, '--kind', 'harness', '--scope', 'all'], { encoding: 'utf8', windowsHide: true, env: { ...process.env, PROPAGATE_LEDGER: led, PROPAGATE_REPO: repo } });
+      let c = add('child'); assert.equal(c.status, 0, c.stderr); assert.equal(JSON.parse(readFileSync(led, 'utf8').trim()).base, g(repo, 'rev-parse', 'parent'), 'row.base = creation point');
+      writeFileSync(led, ''); c = add('late'); assert.equal(c.status, 2); assert.match(c.stderr, /pass --base/); assert.equal(readFileSync(led, 'utf8'), '', 'refused add writes nothing'); }
+    // the creation point is not where the fix starts: refused
+    { const step = (f: string) => { w(repo, f, f); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', f); return g(repo, 'rev-parse', 'HEAD'); };
+      const refused = (b: string, why: string) => assert.throws(() => fixStart(repo, b, g(repo, 'rev-parse', b), []), /pass --base/, why);
+      g(repo, 'checkout', '-q', 'parent'); g(repo, 'checkout', '-qb', 'seed'); step('pushed1.txt'); g(repo, 'update-ref', 'refs/remotes/dev/pushed', 'HEAD');
+      g(repo, 'checkout', '-qb', 'pushed', 'dev/pushed'); step('pushed2.txt'); refused('pushed', 'checked out from its own remote branch');
+      for (const b of ['reset', 'rebased', 'ffed']) g(repo, 'branch', b, 'parent');
+      g(repo, 'checkout', '-q', 'parent'); step('parent2.txt');
+      g(repo, 'checkout', '-q', 'reset'); g(repo, 'reset', '-q', '--hard', 'parent'); step('r.txt'); refused('reset', 'reset onto the moved parent');
+      g(repo, 'checkout', '-q', 'rebased'); step('b.txt'); g(repo, 'rebase', '-q', 'parent'); refused('rebased', 'rebased onto the moved parent');
+      g(repo, 'checkout', '-q', 'ffed'); g(repo, 'merge', '-q', '--ff-only', 'parent'); step('m.txt'); refused('ffed', 'fast-forward merge of the parent'); }
     g(repo, 'checkout', '-q', 'master');
     // a line that has the base gets a real merge
     const f7b = { ...f7, commit: f7.commit, base: g(wt, 'rev-parse', 'HEAD~0') }; assert.deepEqual(planFix(wt, f7b), { mode: 'merge' });
