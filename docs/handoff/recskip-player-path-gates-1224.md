@@ -184,3 +184,13 @@ Ruled out: RecordSkip on save loads, a ThWait hold, blocking lot retries that re
 Then: each fix gets a shape check + killed mutant; build native + fixes; native selftest; register; repin queue
 `clouding-recskip-gates-1224` (add object census and price check if test ops exist); dry run; recskipensure, householdexempt
 and other selftests reading changed files. No selftest-all, gate-check, game run, push or PR post in this leg.
+
+## State 2026-12-24 (ninth agent: item 1 done)
+- Item 1 fixed: ts3fixes sends a build stamp (viewer code 39) after patching every gate, 0 if one is missing; `RsTick`
+  retries until ts3native acknowledges (`recskip: gates reported=1|0`). The list's `p` line has a 5th field (the stamp).
+  `RkPlayerList` returns -1 (skip nothing) with no stamp this session, another stamp, or an old 4-field list. Retail: stub.
+- Builds `.recskip-gates2-1224` (ts3native 0.36.376-recskipreport1224 + ts3fixes), lineage `recskip-player`; queue
+  `clouding-recskip-gates-1224` repinned and requires `gates reported=1`. The count queue still pins the older pair.
+- Verified: native selftest, package refs check, 15 targeted selftests, recskipensure 13/13 core and 22/22 wiring mutants.
+- [inferred] the viewer channel answers at script load; if not, the first world skips nothing (fail closed).
+- Not run: in game, selftest-all, gate-check, mutants. Next: items 2-6 above.

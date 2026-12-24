@@ -1,5 +1,5 @@
 {
- "note": "RecordSkip player-path gates: buy mode and bulldoze on a skipped lot page it in first. New game 1 writes the list, new game 2 skips, no save. Needs builds .recskip-gates-1224. HOLLOW if nothing was skipped or no gate fired. Not armed.",
+ "note": "RecordSkip player-path gates: buy mode and bulldoze on a skipped lot page it in first. New game 1 writes the list, new game 2 skips, no save. Needs builds .recskip-gates2-1224. HOLLOW if nothing was skipped or no gate fired. Not armed.",
  "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
  "gateBranch": "feature/recskip-player-path-1224",
  "edition": "steam",
@@ -115,6 +115,14 @@
     "recskip: gate buy lot=0x00000000000000AB out=12 allow"
    ]
   },
+  "recskip: gates reported=1": {
+   "match": [
+    "recskip: gates reported=1"
+   ],
+   "noMatch": [
+    "recskip: gates reported=0"
+   ]
+  },
   "recskip: gates NOT all patched": {
    "match": [
     "recskip: gates NOT all patched: no player list is written"
@@ -140,9 +148,9 @@
   {
    "id": "recskip-gates-1224",
    "note": "buy and bulldoze gates",
-   "asi": "game-copy/ts3native.asi.recskip-gates-1224",
+   "asi": "game-copy/ts3native.asi.recskip-gates2-1224",
    "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.recskip-gates-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.recskip-gates2-1224",
    "pinReason": "recskip-gates-1224 lane build",
    "releaseDefaults": true,
    "noiseCheck": false,
@@ -163,6 +171,7 @@
     "recskip: player list lots=[1-9][0-9]* records=[1-9][0-9]* written=[1-9]": 1,
     "clouded: recskip world .* index rows [1-9][0-9]* pick [1-9]": 1,
     "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": 1,
+    "recskip: gates reported=1": 1,
     "recskip: gate buy lot=0x[0-9A-F]+ out=[1-9]\\d* allow": 1,
     "recskip: gate bulldoze lot=0x[0-9A-F]+ out=[1-9]\\d* allow": 1
    },
