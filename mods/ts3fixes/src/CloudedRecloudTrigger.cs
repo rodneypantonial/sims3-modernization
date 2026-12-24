@@ -89,7 +89,7 @@ namespace Ts3Fixes
         static string RtDistText() { return " out-m=" + (int)RtOutM() + " cam-m=" + (int)RtCamM(); }
 
         // RcWorldLoaded: a new world forgets every clock (a re-entered lot starts idle from its first scan)
-        static void RtReset() { sRtSum.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; }
+        static void RtReset() { sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = 0; sRtBusyAt.Clear(); sRtCoolUntil.Clear(); sRtLots.Clear(); sRtDist[0] = sRtDist[1] = 0; sRtPending = 0; sRtFresh = null; sRtNextScan = 0; sRtNow = false; sRtLast = "none"; sRtRound = null; }
 
         static void RtMax(int slot, long us)
         {
@@ -234,6 +234,7 @@ namespace Ts3Fixes
                     bool exempt = FarLotExempt(lot);
                     bool home = lot.Household != null, npcHome = home && !homes;   // the active home is exempt
                     foreach (Vector3 a in p.Anchors) dA = Math.Min(dA, CldDist(a, lot));
+                    bool occupied = false;
                     bool held = PlHeld(id) || sCbChecks.Exists(ck => ck.Id == id) || CbEnsureHeld(id);
                     bool far = RecloudTriggerCore.Far(dA, CldDist(p.Cam, lot), CldDist(p.Eye, lot), outM, camM);
                     bool seen = far && !exempt && !npcHome && !clouded && !held && RtSeen(lot);   // the camera is asked only for the rest
@@ -253,13 +254,14 @@ namespace Ts3Fixes
                     if (v == RecloudTriggerCore.kReady && lot.GetSimsCount() != 0)   // an occupied lot costs no household walk
                     {
                         gated = true;   // reads the Sims inside rabbit holes
-                        if (RtOccupied(lot)) v = RecloudTriggerCore.kWait;
+                        if (RtOccupied(lot)) { v = RecloudTriggerCore.kWait; occupied = true; }
                     }
                     if (v == RecloudTriggerCore.kReady && home)
                     {
                         gated = true;   // the gate walks the lot's objects: the clock is read before the next lot
                         if (ah == null || Cb2HomeGate(lot, CloudedCore.kCloudable, ah) != CloudedCore.kCloudable) v = RecloudTriggerCore.kSkip;
                     }
+                    if (RtSkipAdd(RecloudTriggerCore.SkipCause(v, exempt, npcHome, clouded, held, seen, far, occupied), id, lot)) gated = true;
                 }
                 catch (Exception) { v = RecloudTriggerCore.kSkip; }   // an unreadable lot is never a candidate
                 if (id == 0) continue;
@@ -417,12 +419,26 @@ namespace Ts3Fixes
             List<ulong> l; if (!sRtSum.TryGetValue(k, out l)) sRtSum[k] = l = new List<ulong>();
             l.Add(id);
         }
+        // lots the scan passed over since the last summary; true = counted this lot's objects now (a walk: the step reads the clock next)
+        static readonly Dictionary<string, Dictionary<ulong, int>> sRtSkip = new Dictionary<string, Dictionary<ulong, int>>();
+        static bool RtSkipAdd(string cause, ulong id, Lot lot)
+        {
+            if (cause == null) return false;
+            Dictionary<ulong, int> lots; if (!sRtSkip.TryGetValue(cause, out lots)) sRtSkip[cause] = lots = new Dictionary<ulong, int>();
+            if (lots.ContainsKey(id)) return false;
+            lots[id] = lot.GetObjects<GameObject>().Length;
+            return true;
+        }
         static void RtSumStep(long now)
         {
             if (sRtSumAt == 0) sRtSumAt = now;
-            if (sRtSum.Count == 0 || now - sRtSumAt < (long)(RecloudTriggerCore.kSumS * 1e6)) return;
-            DiagLine("recloud-auto: " + RecloudTriggerCore.SumLine(sRtSum, (now - sRtSumAt) / 60000000));
-            sRtSum.Clear(); sRtSumAt = now;
+            if ((sRtSum.Count == 0 && sRtSkip.Count == 0) || now - sRtSumAt < (long)(RecloudTriggerCore.kSumS * 1e6)) return;
+            RtSumFlush(now);
+        }
+        static void RtSumFlush(long now)
+        {
+            DiagLine("recloud-auto: " + RecloudTriggerCore.SumLine(sRtSum, sRtSumAt == 0 ? 0 : (now - sRtSumAt) / 60000000) + RecloudTriggerCore.SkipLine(sRtSkip));
+            sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = now;
         }
 
         // the planned route (the Sim's own, or its vehicle's) touches the lot's box; anything unreadable = yes; carried and riding Sims go by group (RtScan)
@@ -660,10 +676,38 @@ namespace Ts3Fixes
 
         // harness (CloudedBornCheck "recloud-auto:<op>", test only): off / on (this process), now (one scan on the next step with the
         // idle time and the harness quiet time waived; every other rule stays), status
+        // test only: one lot's object classes and every SimDescription of the world's households, snapped and compared later
+        static List<string> sRtSnapObjs; static Dictionary<ulong, bool> sRtSnapSims; static ulong sRtSnapLot;
+        static string RtCounts(bool snap, string lot)
+        {
+            ulong id;
+            try { id = lot.StartsWith("0x") ? Convert.ToUInt64(lot.Substring(2), 16) : ulong.Parse(lot); }
+            catch (Exception) { return "recloud-auto: REFUSED counts lot " + lot; }
+            Lot l = LotManager.GetLot(id);
+            if (l == null || CbIndex(id) >= 0 || RcIsOut(id)) return "recloud-auto: REFUSED counts, lot not loaded " + lot;
+            List<string> objs = RecloudCore.Classes(RcCensus(id, null));
+            Dictionary<ulong, bool> sims = new Dictionary<ulong, bool>();
+            foreach (Household h in Household.sHouseholdList)
+                foreach (SimDescription d in h.AllSimDescriptions) if (d != null) sims[d.SimDescriptionId] = true;
+            if (snap)
+            {
+                sRtSnapLot = id; sRtSnapObjs = objs; sRtSnapSims = sims;
+                return "recloud-auto: counts snap objects=" + objs.Count + " sims=" + sims.Count;
+            }
+            if (sRtSnapSims == null || sRtSnapLot != id) return "recloud-auto: REFUSED counts, no snapshot " + lot;
+            int gone = 0, added = 0;
+            foreach (ulong k in sRtSnapSims.Keys) if (!sims.ContainsKey(k)) gone++;
+            foreach (ulong k in sims.Keys) if (!sRtSnapSims.ContainsKey(k)) added++;
+            return "recloud-auto: counts objects=" + objs.Count + "/" + sRtSnapObjs.Count + " classes=" + (RecloudCore.SameLines(sRtSnapObjs, objs) ? "same" : "differ")
+                + " sims=" + sims.Count + "/" + sRtSnapSims.Count + " gone=" + gone + " new=" + added;
+        }
+
         static string RtHarness(string op)
         {
             if (op == "off" || op == "on") { sRtHarnessOff = op == "off"; return "recloud-auto: " + op; }
             if (op == "now") { sRtNow = true; return "recloud-auto: now asked"; }
+            if (op == "sum") { RtSumFlush(CbNowUs()); return "recloud-auto: sum written"; }
+            if (op.StartsWith("counts-snap:") || op.StartsWith("counts-diff:")) return RtCounts(op.StartsWith("counts-snap:"), op.Substring(12));
             // stale-probe (test only, docs/416 §4 C3): no job = ask a scan; a job = move the camera onto its lot once (the camera band
             // flips while the walk runs: the job must answer "walk stale ... (retry)"); then the status. cam-home: back to the selected Sim
             if (op == "stale-probe")

@@ -67,6 +67,34 @@ namespace Ts3Fixes
             return idleS >= (tight ? kIdleTightS : kIdleS) ? kReady : kWait;
         }
 
+        // why the scan passed a lot over, in Verdict's order; null = ready, or out already. vacated: the verdict after the home gate
+        public static string SkipCause(int v, bool exempt, bool npcHome, bool clouded, bool held, bool seen, bool far, bool occupied)
+        {
+            if (clouded || v == kReady) return null;
+            if (exempt) return "household";
+            if (npcHome) return "home-off";
+            if (held) return "held";
+            if (!far) return "near";
+            if (seen) return "view";
+            if (occupied) return "occupied";
+            return v == kWait ? "wait" : "home-gate";
+        }
+
+        // distinct lots per cause with their mean object count (a size proxy), appended to the summary line
+        public static string SkipLine(Dictionary<string, Dictionary<ulong, int>> by)
+        {
+            List<string> keys = new List<string>(by.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            string r = "";
+            foreach (string k in keys)
+            {
+                long sum = 0;
+                foreach (int n in by[k].Values) sum += n;
+                r += (r.Length > 0 ? "; " : "") + k + "=" + by[k].Count + "/" + sum / by[k].Count;
+            }
+            return " skipped lots/objects: " + (r.Length > 0 ? r : "none");
+        }
+
         // after = SaveAllCore.After of the job's answer (1 stays in, 2 "(retry)"): how long the lot waits before it is asked again
         // docs/416 sec. 8. The planned route holds the lot: the Sim stands in the box grown by 5 m, or a segment (or the gap between two) meets it,
         // or the segments are shorter than the route says it is and the lot is within reach: len + 5 m of the Sim. A segment is a run of path
