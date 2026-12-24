@@ -42,6 +42,7 @@ namespace Ts3Agent
             RegisterForcePieCacheFacts(); // ForcePieCacheFactsHandlers.cs, repro piecachefacts-force (docs/4405)
             RegisterForceRandomCallRecheck(); // ForceRandomCallRecheckHandlers.cs, repro randomcallrecheck-force (docs/3604)
             RegisterForcePhoneListFast(); // ForcePhoneListFastHandlers.cs, repros phonelistfast-force, partyinviteeset-force (docs/3608)
+            RegisterForceArtSoldNull(); // ForceArtSoldNullHandlers.cs, repros artsoldnull-force (docs/6001)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
