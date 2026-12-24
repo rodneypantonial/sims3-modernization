@@ -18,7 +18,7 @@
 #ifdef TS3N_RFTEST
 #define TS3NATIVE_VERSION "0.36.189-rftest1"  // docs/89 §18: repro ops 30-34, never a release
 #else
-#define TS3NATIVE_VERSION "0.36.373-v037"  // v0.3.7: native code as v0.3.6 rc4 plus the merged PRs (see CHANGELOG)
+#define TS3NATIVE_VERSION "0.36.374-v037"  // v0.3.7: native code as v0.3.6 rc4 plus the merged PRs (see CHANGELOG)
 // was "0.36.351-rmc1217"  // docs/1025: [Cleanup] RetiredModules on 0.36.350-v035rc1 (master 2785b9179e)
 // was "0.36.350-v035rc1"  // v0.3.5 contributor release set (release/v035: dev master 58bc891e3 + import/v035-a + import/v035-b + #1021, #1003 fire hunks cut; clouding off; docs/handoff/release-v035.md)
 // was "0.36.351-hh1217n" (hh lane, before fold)
