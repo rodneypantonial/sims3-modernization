@@ -172,3 +172,10 @@ Likely merge conflicts: `DesimSave.cs`, `CloudedBorn.cs`, `Fixes.cs`, `Instantia
    on more than one instantiated Sim.
 4. docs/index.md, PLAN.md, registry note (op 6 `lost*` lines), ledger, gate-check.
 - Scratch extracts of older commits are left in `probe-out/base-*` (ignored; plain files, no junction).
+
+## Session 6: built, registered, queue written and dry-run (not run)
+- `unloaddesim/run.ts --mutate` exit 0. Builds `ts3native.asi|ini`, `ts3fixes.package`, `ts3agent.package` `.lost-1224-steam167`, lineage `lost-1224`.
+- New test op `sim_census` (ContentHandlers.cs); repro `lostsim-census-bp`; queue `tools/harness/queues/lostsim-census-smoke-1224.json` (dry run ok).
+- LostSim.cs logs with its own `LsLog` (UdLog stops at 200 lines).
+- Left: run the queue; a travel-out-and-back job; static review and pre-mortem sections; selftest-all and gate-check if the report lists them as not run.
+- Not checked: the rebuild in `LsPass` has no clouded-lot test (UdReinstate holds such a lot far); the queue covers one never-played NPC only.

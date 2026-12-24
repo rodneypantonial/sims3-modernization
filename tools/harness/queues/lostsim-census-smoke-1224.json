@@ -1,0 +1,70 @@
+{
+ "note": "lostsimkeep smoke: one NPC left without a body through two saves, reload; Sim id census and body check. Not armed.",
+ "agentPackage": "game-copy/ts3agent.package.lost-1224-steam167",
+ "gateBranch": "bugfix/bodiless-sim-keep-1224",
+ "edition": "steam",
+ "rewind": "off",
+ "regexCases": {
+  "^ts3fixes: lostsim: noted [1-9]": {
+   "match": [
+    "ts3fixes: lostsim: noted 1 written=True"
+   ],
+   "noMatch": [
+    "ts3fixes: lostsim: noted 0 written=True"
+   ]
+  },
+  "^ts3fixes: lostsim: (rebuilt|no longer needed) ": {
+   "match": [
+    "ts3fixes: lostsim: rebuilt Ann Lee"
+   ],
+   "noMatch": [
+    "ts3fixes: lostsim: load rebuilt 0 failed 0 kept 0"
+   ]
+  },
+  "^ts3fixes: repairtest: repair failed on purpose sim=": {
+   "match": [
+    "ts3fixes: repairtest: repair failed on purpose sim=Ann Lee"
+   ],
+   "noMatch": [
+    "ts3fixes: desimsave: repair failed for sim=Ann Lee reset=none"
+   ]
+  },
+  "^ts3fixes: lostsim: load rebuilt [0-9]+ failed [1-9]": {
+   "match": [
+    "ts3fixes: lostsim: load rebuilt 0 failed 1 kept 0"
+   ],
+   "noMatch": [
+    "ts3fixes: lostsim: load rebuilt 1 failed 0 kept 0"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "lostsim-census",
+   "note": "[est 20 min] save twice with one bodiless NPC, reload, census",
+   "asi": "game-copy/ts3native.asi.lost-1224-steam167",
+   "iniBase": "game-copy/ts3native.ini.lost-1224-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.lost-1224-steam167",
+   "pinReason": "lane build with the lost-Sim list and the sim_census op",
+   "releaseDefaults": true,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "run": {
+    "repro": "lostsim-census-bp"
+   },
+   "timeoutMin": 45,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3fixes: lostsim: noted [1-9]": 1,
+    "^ts3fixes: lostsim: (rebuilt|no longer needed) ": 1,
+    "^ts3fixes: repairtest: repair failed on purpose sim=": 1
+   },
+   "logForbid": {
+    "^ts3fixes: lostsim: load rebuilt [0-9]+ failed [1-9]": 0
+   }
+  }
+ ]
+}

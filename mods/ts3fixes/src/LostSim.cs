@@ -15,6 +15,7 @@ namespace Ts3Fixes
         static bool sLsTravel, sLsMoving;
         static int sLsEpoch;
 
+        static void LsLog(string s) { ShortcutLog(s); CbDiag(s); }   // not UdLog: its 200-line cap can hide these
         static bool LsAsk(string line) { return DiagLine("played: " + line) && DiagSend(6, 0); }
         static string LsNames() { return string.Join(", ", new List<string>(sLsNames.Values).ToArray()); }
 
@@ -64,7 +65,7 @@ namespace Ts3Fixes
                     {
                         LsAsk("lostdel " + id);
                         sLsNames.Remove(id);
-                        UdLog("lostsim: " + (r == LostSimCore.kBuilt ? "rebuilt " : "no longer needed ") + d.FullName);
+                        LsLog("lostsim: " + (r == LostSimCore.kBuilt ? "rebuilt " : "no longer needed ") + d.FullName);
                         if (r == LostSimCore.kBuilt) built++;
                         continue;
                     }
@@ -72,9 +73,9 @@ namespace Ts3Fixes
                     if (r == LostSimCore.kFailed) { failed++; failedNames += (failedNames.Length > 0 ? ", " : "") + d.FullName; }
                     else kept++;
                 }
-                catch (Exception e) { kept++; UdLog("lostsim: kept, " + e.GetType().Name); }
+                catch (Exception e) { kept++; LsLog("lostsim: kept, " + e.GetType().Name); }
             }
-            UdLog("lostsim: load rebuilt " + built + " failed " + failed + " kept " + kept);
+            LsLog("lostsim: load rebuilt " + built + " failed " + failed + " kept " + kept);
             if (failed > 0) SgNotice("These Sims still have no body. They stay on the list for the next load: " + failedNames + ".");
         }
 
@@ -91,7 +92,7 @@ namespace Ts3Fixes
                 sLsNames[id] = desc.TryGetValue(id, out d) ? DsName(d) : id.ToString();
                 if (!LsAsk("lostadd " + id)) ok = false;
             }
-            UdLog("lostsim: noted " + ids.Count + " written=" + ok);   // a queue requires it: no pass with an empty list
+            LsLog("lostsim: noted " + ids.Count + " written=" + ok);   // a queue requires it: no pass with an empty list
             LsTell(ok);
         }
 

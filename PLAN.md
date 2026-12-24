@@ -1387,6 +1387,10 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 **KdExemptSeen 2026-11-07 (docs/197 §7, branch `bugfix/kd-exempt-seen`, not run):** player report on v0.2.8, seen Sims' routes fail after KindDeadlines cuts. Exemption default off, repro `kd-exempt-seen-gohere`, queue `kd-exempt-seen.json`; sync plans too (0.36.183): `PlanDeadlineMs` / `SyncCapMs` skipped, `KdSeenCeilMs=10000` is the one cut, jobs included. Household rule (docs/249, 0.36.184, `bugfix/household-scope`, not run): cut only a route known unseen, watchdog 49, UnseenAnim, ReplanDedupe. The [UnseenAnim] held table was empty in the shipped set: viewer codes 12-15 were refused without [UnseenThrottle] (`bugfix/unseenanim-held-match`, rerun `household-unseenanim-hold`, counters `kdAaHeldIn` / `kdAaHeldPush`). Player test zip 0.36.168c-test1 from `bugfix/routefail-logging`.
 
+## Lane bodiless-sim-keep-1224 (2026-12-24): lost-Sim list built, not run
+
+Switch `lostsimkeep` (ON): a Sim the save still has no body for is noted (sidecar file, nothing in the save) and rebuilt on a later load. Builds `*.lost-1224-steam167` (lineage `lost-1224`), queue `lostsim-census-smoke-1224` not armed. Details and open gaps: `docs/handoff/bodiless-sim-keep-1224.md`.
+
 ## HANDOFF 2026-10-27 ~16:00 PHT: tonight's runs + where things stand (read first)
 
 **State:** hold ON (`probe-out/queue/hold`), Bin = test asi (`unseenfb-finish`, 0.36.105; install the release asi + ini before playing). Master has: hitch guard A/B/C + camera checks + strict-300, crash S fix (`[ArenaGuard] InitobjFix` + `TailPad`, EA Mono `initobj` clears 12 bytes for 8-byte values; docs/67 §22.9), guard-cost fixes, D for lot trips, finish-the-walk (off), CI-skipped timing selftests. Not merged: `bugfix/ufb-guard-cost-2` (UfSitesLoop per-tick spread), `feature/ufb-loop-break-ladder` (loop breaker steps 1-4, ships ON only after its repros pass).
