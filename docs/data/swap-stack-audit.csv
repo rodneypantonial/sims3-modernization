@@ -1794,3 +1794,4 @@ BoatSameNullHook.SameBoatHook,Boat,AreSimsUsingTheSameBoat,NullSimGuard.cs,SameB
 DaycareSitNullHook.DaycareHook,DaycareSituation,GetDaycareSituationForSim,NullSimGuard.cs,DaycareOrig,no,not recomputed (no call graph here),daycaresitnull (docs/2235; swapped only when on at load),keep
 MbrHook.ResetHook,MusicBox,DoReset,MusicBoxReset.cs,ResetOrig,no,"hand: DoReset does not yield","musicboxreset (docs/2411): users cleared by the reset are taken off the lot count after EA's reset",keep
 DbeHook.DisposeHook,ServingContainer,Dispose,DishBcastEnd.cs,DisposeOrig,no,"hand: Dispose does not yield","dishbcastend (docs/2450): a destroyed dirty dish ends its dirty-dish reaction broadcasters",keep
+RkpHook.TestHook,Sims3.Gameplay.Objects.Environment.LeafPile+AutonomousRake+Definition,Test,RakePick.cs,TestOrig,no,"hand: an interaction test, does not yield","rakepick (docs/2503): the autonomous AutonomousRake test matches Run's tile; swapped only when on at load",keep
