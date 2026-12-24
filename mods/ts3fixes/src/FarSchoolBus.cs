@@ -349,12 +349,6 @@ namespace Ts3Fixes
             return true;
         }
 
-        static bool FsbAboard(CarpoolWithDriver car, Sim s)
-        {
-            if (s == null || s.HasBeenDestroyed) return false;
-            return s.Parent == car || car.Driver == s || Array.IndexOf(car.Passengers, s) >= 0 || (s.Posture != null && s.Posture.Container == car);
-        }
-
         // Everybody but our own driver leaves by EA's exit (Car.GetOut: a free spot beside the car, posture popped, faded in). EA's
         // exit takes a Sim off the passenger list even when it did not get it out, so Riders remembers it. When that keeps failing,
         // FsbPlace takes the Sim off (FarSchoolBusCore.EmptyPass). True = nobody is left aboard, or EA released the car itself.
@@ -366,61 +360,75 @@ namespace Ts3Fixes
             if (car == null || car.HasBeenDestroyed) return true;
             foreach (Sim s in car.Passengers) if (s != null && !r.Riders.Contains(s)) r.Riders.Add(s);
             Sim d = car.Driver;
-            // mutant: ["bus: a household driver goes with the car", "(d != r.Driver || IsPlayerSim(d))", "d != r.Driver"]
-            if (d != null && (d != r.Driver || IsPlayerSim(d)) && !r.Riders.Contains(d)) r.Riders.Add(d);
-            return SB.EmptyPass(r.Riders, s => !car.HasBeenDestroyed && FsbAboard(car, s), s => FsbGetOut(car, s), s => FsbPlace(r, car, s), ref r.Fails);
+            if (d != null && SB.DriverIsRider(d == r.Driver, IsPlayerSim(d)) && !r.Riders.Contains(d)) r.Riders.Add(d);
+            return SB.EmptyPass(r.Riders, s => SB.Aboard(new FsbRider(r, car, s)), s => FsbGetOut(r, car, s), s => FsbPlace(r, car, s), ref r.Fails);
         }
 
-        static void FsbGetOut(CarpoolWithDriver car, Sim s)
+        static void FsbGetOut(FsbRun r, CarpoolWithDriver car, Sim s)
         {
-            // mutant: ["bus: EA's exit destroys a pool driver", "if (car.Driver == s && FsbPooled(s)) return;", ""]
-            try { if (car.Driver == s && FsbPooled(s)) return; car.GetOut(s, true); }   // EA's exit destroys a Sim of its driver pool
+            try { SB.LetOut(new FsbRider(r, car, s)); }
             catch (ResetException) { throw; }
             catch (Exception) { sFsb.K[SB.Errors]++; }
         }
 
-        // EA's exit kept failing: off the bus by hand, to a routable spot by the bus, else the school, else the home lot. The
-        // spot is found first: none = nothing of the Sim is touched. The posture goes last, so a step that throws leaves the Sim
-        // counted as aboard. No school field is ours to reset (no ride of ours boards anybody); the queue reset runs EA's cleanups.
-        // True = off the bus.
+        // EA's exit kept failing: off the bus by hand (FarSchoolBusCore.Place). No school field is ours to reset (no ride of ours
+        // boards anybody); the queue reset runs EA's cleanups.
         static bool FsbPlace(FsbRun r, CarpoolWithDriver car, Sim s)
         {
-            try
+            try { return SB.Place(new FsbRider(r, car, s)); }
+            catch (ResetException) { throw; }
+            catch (Exception) { sFsb.K[SB.Errors]++; return false; }
+        }
+
+        sealed class FsbRider : SB.IRider
+        {
+            readonly FsbRun r; readonly CarpoolWithDriver car; readonly Sim s;
+            Vector3 pos, fwd;
+            public FsbRider(FsbRun run, CarpoolWithDriver bus, Sim sim) { r = run; car = bus; s = sim; }
+            bool There { get { return s != null && !s.HasBeenDestroyed; } }
+            public bool CarGone { get { return car.HasBeenDestroyed; } }
+            public bool InCar { get { return There && (s.Parent == car || (s.Posture != null && s.Posture.Container == car)); } }
+            public bool Listed { get { return There && !CarGone && (car.Driver == s || Array.IndexOf(car.Passengers, s) >= 0); } }
+            public bool PooledDriver { get { return !CarGone && car.Driver == s && FsbPooled(s); } }
+            public int OtherPassengers { get { int n = 0; if (!CarGone) foreach (Sim p in car.Passengers) if (p != null && p != s) n++; return n; } }
+            public bool DriverStays { get { Sim d = CarGone ? null : car.Driver; return d != null && d != s && !FsbPooled(d); } }
+            public void GetOut() { car.GetOut(s, true); }
+            public bool Spot(int at)
             {
-                Vector3 pos, fwd;
-                string at = "bus";
-                if (!FsbSpot(s, car.Position, out pos, out fwd))
-                {
-                    at = "school";
-                    if (!FsbLotSpot(s, r.School, out pos, out fwd))
-                    {
-                        at = "home";
-                        if (!FsbLotSpot(s, s.LotHome, out pos, out fwd))
-                        {
-                            if (!r.NoPlace) FsbLog("farschoolbus: noplace sim=0x" + s.ObjectId.Value.ToString("X16") + " (bus kept, asked again slowly)");
-                            r.NoPlace = true;
-                            return false;
-                        }
-                    }
-                }
-                if (s.InteractionQueue != null) s.InteractionQueue.OnReset();
+                if (at == SB.kAtBus) return FsbSpot(s, car.Position, out pos, out fwd);
+                return FsbLotSpot(s, at == SB.kAtSchool ? r.School : s.LotHome, out pos, out fwd);
+            }
+            public void ResetQueue() { if (s.InteractionQueue != null) s.InteractionQueue.OnReset(); }
+            public void Detach()
+            {
                 if (s.RoutingComponent != null) s.RoutingComponent.RoutingParent = null;
                 s.UnParent();
+            }
+            public void ReleaseRef()
+            {
+                if (CarGone) return;
                 car.ReleaseSimRef(s);
                 if (car.IsActorUsingMe(s)) car.RemoveFromUseList(s);
+            }
+            public void Move()
+            {
                 s.SetPosition(pos);   // hh-allow: a removed bus takes household Sims off too (docs/1024)
                 s.SetForward(fwd);
                 s.RemoveFromWorld();
                 s.AddToWorld();
                 s.SetHiddenFlags(HiddenFlags.Nothing);
                 s.SetOpacity(1f, 0f);
-                if (s.Posture != s.Standing) s.Posture = s.Standing;
-                if (FsbAboard(car, s)) return false;
-                FsbLog("farschoolbus: placed sim=0x" + s.ObjectId.Value.ToString("X16") + " at=" + at);
-                return true;
             }
-            catch (ResetException) { throw; }
-            catch (Exception) { sFsb.K[SB.Errors]++; return false; }
+            public void Stand() { if (s.Posture != s.Standing) s.Posture = s.Standing; }
+            public void Placed(int at)
+            {
+                FsbLog("farschoolbus: placed sim=0x" + s.ObjectId.Value.ToString("X16") + " at=" + (at == SB.kAtBus ? "bus" : at == SB.kAtSchool ? "school" : "home"));
+            }
+            public void NoSpot()
+            {
+                if (!r.NoPlace) FsbLog("farschoolbus: noplace sim=0x" + s.ObjectId.Value.ToString("X16") + " (bus kept, asked again slowly)");
+                r.NoPlace = true;
+            }
         }
 
         static bool FsbLotSpot(Sim s, Lot l, out Vector3 pos, out Vector3 fwd)
@@ -586,7 +594,7 @@ namespace Ts3Fixes
                 if (s == null || s.HasBeenDestroyed || IsPlayerSim(s) || s == sFsbRun.Driver || !s.InWorld || s.Parent != null || !s.SimDescription.TeenOrAbove || FsbPooled(s)) continue;
                 s.InteractionQueue.CancelAllInteractions();
                 sFsbRun.Car.PutInPassenger(s);   // hh-allow: test hook, IsPlayerSim Sims refused above
-                if (!FsbAboard(sFsbRun.Car, s)) continue;
+                if (!SB.Aboard(new FsbRider(sFsbRun, sFsbRun.Car, s))) continue;
                 sFsbTest.Add(s.SimDescription.SimDescriptionId);
                 ids += " 0x" + s.SimDescription.SimDescriptionId.ToString("X16");
             }

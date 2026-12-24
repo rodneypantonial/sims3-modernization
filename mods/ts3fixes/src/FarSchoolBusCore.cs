@@ -159,6 +159,56 @@ namespace Ts3Fixes
             return nowUs < lastUs || nowUs - lastUs >= (fails < kGetOutTries ? kQuickUs : kSlowUs);
         }
 
+        // ---- one rider and the bus it sits in; the game side (FarSchoolBus.cs) and the selftest fakes implement it.
+        public interface IRider
+        {
+            bool CarGone { get; }          // the bus object is destroyed
+            bool InCar { get; }            // the Sim's parent or posture container is the bus, also a destroyed one
+            bool Listed { get; }           // on the bus's driver seat or passenger list
+            bool PooledDriver { get; }     // the driver, from EA's pool: EA's exit would destroy it, it goes with the car
+            int OtherPassengers { get; }
+            bool DriverStays { get; }      // the bus has a driver that is not this Sim and not from EA's pool
+            void GetOut();                 // EA's exit
+            bool Spot(int at);             // finds and holds a routable spot: kAtBus, kAtSchool, kAtHome
+            void ResetQueue(); void Detach(); void ReleaseRef(); void Move(); void Stand();
+            void Placed(int at);
+            void NoSpot();
+        }
+        public const int kAtBus = 0, kAtSchool = 1, kAtHome = 2, kAtLast = 2;
+
+        // our own driver goes with the car; a foreign or household-scope one is let out like a rider
+        // mutant: ["rider: a household driver goes with the car", "!ourDriver || playerSim", "!ourDriver"]
+        public static bool DriverIsRider(bool ourDriver, bool playerSim) { return !ourDriver || playerSim; }
+
+        // mutant: ["aboard: the list is not asked", "(r.InCar || r.Listed)", "r.InCar"]
+        public static bool Aboard(IRider r) { return !r.CarGone && (r.InCar || r.Listed); }
+
+        // mutant: ["let out: a pool driver", "if (!r.PooledDriver) r.GetOut();", "r.GetOut();"]
+        public static void LetOut(IRider r)
+        {
+            if (!r.PooledDriver) r.GetOut();
+        }
+
+        // Off the bus by hand. The spot is found first: none = nothing of the Sim is touched. The posture goes last, so a step
+        // that throws leaves the Sim counted as aboard. True = off the bus.
+        // mutant: ["place: spot check inverted", "while (at <= kAtLast && !r.Spot(at)) at++;", "while (at <= kAtLast && r.Spot(at)) at++;"]
+        // mutant: ["place: posture set before the move", "r.Move(); r.Stand();", "r.Stand(); r.Move();"]
+        // mutant: ["place: seat reference kept", "r.ReleaseRef();", ""]
+        // mutant: ["place: final check always passes", "if (Aboard(r)) return false;", ""]
+        public static bool Place(IRider r)
+        {
+            int at = kAtBus;
+            while (at <= kAtLast && !r.Spot(at)) at++;
+            if (at > kAtLast) { r.NoSpot(); return false; }
+            r.ResetQueue();
+            r.Detach();
+            r.ReleaseRef();
+            r.Move(); r.Stand();
+            if (Aboard(r)) return false;
+            r.Placed(at);
+            return true;
+        }
+
         // ---- a bus kept at a save has no record after the load. No ride owns a school bus that the carpool manager did not make,
         // that is not the live bus, has no driver (ours is destroyed before a kept bus is saved), and still has a rider. EA only destroys out-of-world cars on load.
         // mutant: ["adopt: a carpool manager bus", "!managers && ", ""]

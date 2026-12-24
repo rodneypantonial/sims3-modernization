@@ -69,6 +69,66 @@ static class FarSchoolBusTest
         Eq("adopt: no riders", false, FarSchoolBusCore.Orphan(true, false, false, true, 0));
     }
 
+    // a fake rider on a fake bus. EA's Car.GetOut takes the Sim off the list even when it fails (ReleaseSim in a finally), and
+    // the bus is destroyed when its last passenger goes and no driver stays.
+    sealed class Bus
+    {
+        public bool Gone, Driver;
+        public readonly System.Collections.Generic.List<F> On = new System.Collections.Generic.List<F>();
+        public F Board(F f) { f.B = this; On.Add(f); return f; }
+    }
+    sealed class F : FarSchoolBusCore.IRider
+    {
+        public Bus B;
+        public bool Parented = true, Seated = true, Pooled, OutOk, MoveThrows, NoRelease, NoStand;
+        public int Spots = 7, At = -1, GetOuts, NoSpots;   // Spots: one bit per spot kind that routes
+        public string Did = "";
+        public bool CarGone { get { return B.Gone; } }
+        public bool InCar { get { return Parented || Seated; } }
+        public bool Listed { get { return B.On.Contains(this); } }
+        public bool PooledDriver { get { return Pooled; } }
+        public int OtherPassengers { get { return B.On.Count - (Listed ? 1 : 0); } }
+        public bool DriverStays { get { return B.Driver; } }
+        public void GetOut()
+        {
+            GetOuts++;
+            if (OutOk) Parented = Seated = false;
+            B.On.Remove(this);
+            if (B.On.Count == 0 && !B.Driver) B.Gone = true;
+        }
+        public bool Spot(int at) { return (Spots & (1 << at)) != 0; }
+        public void ResetQueue() { Did += "q"; }
+        public void Detach() { Did += "d"; Parented = false; }
+        public void ReleaseRef() { Did += "r"; if (!NoRelease) B.On.Remove(this); }
+        public void Move() { if (MoveThrows) throw new InvalidOperationException("move"); Did += "m"; }
+        public void Stand() { Did += "s"; if (!NoStand) Seated = false; }
+        public void Placed(int at) { At = at; }
+        public void NoSpot() { NoSpots++; }
+    }
+
+    static void Places()
+    {
+        F a = new Bus().Board(new F());
+        Eq("place: done", true, FarSchoolBusCore.Place(a)); Eq("place: order", "qdrms", a.Did); Eq("place: at the bus", FarSchoolBusCore.kAtBus, a.At);
+        Eq("place: off", false, FarSchoolBusCore.Aboard(a));
+        F b = new Bus().Board(new F { Spots = 4 });
+        Eq("place: home", true, FarSchoolBusCore.Place(b)); Eq("place: at home", FarSchoolBusCore.kAtHome, b.At);
+        F none = new Bus().Board(new F { Spots = 0 });
+        Eq("place: no spot", false, FarSchoolBusCore.Place(none)); Eq("place: not touched", "", none.Did); Eq("place: told", 1, none.NoSpots);
+        F thrown = new Bus().Board(new F { MoveThrows = true });
+        try { FarSchoolBusCore.Place(thrown); Eq("place: throws", true, false); } catch (InvalidOperationException) { }
+        Eq("place: a failed move still counts as aboard", true, FarSchoolBusCore.Aboard(thrown));
+        F seat = new Bus().Board(new F { NoStand = true });
+        Eq("place: still seated is not done", false, FarSchoolBusCore.Place(seat)); Eq("place: not reported", -1, seat.At);
+        F listed = new Bus().Board(new F { NoRelease = true });
+        Eq("place: still listed is not done", false, FarSchoolBusCore.Place(listed));
+        Eq("driver: ours goes with the car", false, FarSchoolBusCore.DriverIsRider(true, false));
+        Eq("driver: household is a rider", true, FarSchoolBusCore.DriverIsRider(true, true));
+        Eq("driver: foreign is a rider", true, FarSchoolBusCore.DriverIsRider(false, false));
+        F pool = new Bus().Board(new F { Pooled = true });
+        FarSchoolBusCore.LetOut(pool); Eq("let out: never a pool driver", 0, pool.GetOuts);
+    }
+
     static int Main()
     {
         // windows: [start-1, start) and [finish, finish+1); odd hours give none
@@ -185,6 +245,7 @@ static class FarSchoolBusTest
         Eq("new half forgets", 0, c.SeenCount);
 
         Empties();
+        Places();
         Adopts();
 
         // counters line
