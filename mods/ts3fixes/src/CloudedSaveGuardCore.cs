@@ -175,9 +175,11 @@ namespace Ts3Fixes
         public const string kBusyNotice = "Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
         public static string MoveNotice(string lots) { return "The trip or move is held: these lots could not be loaded back: " + lots + ". A trip home tries again by itself; otherwise try again to go anyway. A safety copy of your save is made first where possible, and their content may be lost."; }
-        public static string OutWritten(string lots, bool fresh, bool copy)
+        public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3;   // what OutWritten says about the copy
+        public static string OutWritten(string lots, int copy)
         {
-            return "Saving with lots that could not be loaded back: " + lots + ". Their content may be lost in this save. " + (!fresh ? "Keep the safety copy made earlier" : copy ? "A safety copy of your old save is made first" : "No safety copy could be made") + (copy || !fresh ? " (its name ends in .keep- and the time)." : ".");
+            const string file = " (its name ends in .keep- and the time).";
+            return "Saved with lots that could not be loaded back: " + lots + ". Their content may be lost in this save. " + (copy == kOutCopied ? "A safety copy of your old save was made first" + file : copy == kOutEarlier ? "Keep the safety copy made earlier" + file : copy == kOutNoOld ? "There was no old save of this name to copy." : "No safety copy could be made.");
         }
         public const string kOutNoCopy = "Not saved: some lots could not be loaded back and no safety copy of your save could be made. Your last save is untouched. Free some disk space and try again.";
         public const string kGoneLots = "Some lots could not be loaded and are saved empty. The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed.";

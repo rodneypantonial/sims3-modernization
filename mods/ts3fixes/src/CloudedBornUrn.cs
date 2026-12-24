@@ -45,7 +45,7 @@ namespace Ts3Fixes
         static bool sBuSaveAttached;
         // urns that stayed out of a save, cleared once attached again: refused once, then written after a full copy (SgKeepWrite)
         static readonly Dictionary<ulong, int> sBuAsked = new Dictionary<ulong, int>();   // urn guid -> the save the player was told at
-        static readonly Dictionary<ulong, bool> sBuKept = new Dictionary<ulong, bool>();   // a full copy was made before it was left out
+        static readonly Dictionary<ulong, string> sBuKept = new Dictionary<ulong, string>();   // a full copy was made before it was left out
         static readonly List<ulong> sSgKeepUrn = new List<ulong>();   // this write: urns written without for the first time
         static Sim[] sBuMarkSims;
 
@@ -336,7 +336,7 @@ namespace Ts3Fixes
                 int a;
                 bool r = CloudedSaveGuardCore.NoScriptRefuses(written, kind, sBuAsked.TryGetValue(p.Guid, out a) && a < sSgSave);
                 if (r && kind == CloudedSaveGuardCore.kGame && !sBuAsked.ContainsKey(p.Guid)) { sBuAsked[p.Guid] = sSgSave; sSgAskUrn++; }
-                if (!r && !sBuKept.ContainsKey(p.Guid)) sSgKeepUrn.Add(p.Guid);
+                if (!r) sSgKeepUrn.Add(p.Guid);
                 refuse |= r; sSgRefused |= r;
             }
             if (left == 0) return false;
