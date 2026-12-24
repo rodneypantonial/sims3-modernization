@@ -147,3 +147,40 @@ Refactor RsGate to take a lot id (0 = all); add a quiet mode for move-in.
   (d2808d0631d7, 0.36.376-recskipgates1224) and `ts3fixes.package.recskip-gates-1224` (212578e2e742), from c0a2a02947.
   Native selftest ok, queue dry run done, recskipensure (13/13 core, 20/20 wiring, 26 pins) and householdexempt ok.
 - Next: docs/index.md line, PLAN.md, fix ledger, docs/51 (the two [inferred] above), full selftest-all, gate-check, run the queue.
+
+## State 2026-12-24 (eighth agent: rule review FAIL; analysed item 1 only, stopped at the context cap, no code changed)
+
+Six review items to fix in this order. Player.cs = mods/ts3fixes/src/CloudedRecSkipPlayer.cs.
+
+1. MAJOR, confirmed by reading: `RkLoadPick` (clouded-recskip-ops.inl:62) accepts a saved player list whether or not this
+   session's gates installed; `sRsGates` only stops `RsWritePlayer`. Design (not written):
+   - Order: `Instantiator` static ctor -> `Fixes.Apply` -> `ApplyCloudedBorn` -> `ApplyRecSkipPlayer`, at script load, before
+     any world. `RkLoadPick` runs in `RkWorldLot` at the first lot load. The ICs may not be registered at script load
+     (`ClReadyMsg`, clouded.cpp:4022), so report over the viewer channel, not an IC.
+   - Native: `if (code == 39) return RkGatesMsg(lo);` in `UtViewerMsg` (unseen.cpp, next to code 38; 39 looked unused on both
+     sides, check again). It sets a process-lifetime `g_rkGates = lo` (never cleared by `RkQuit`).
+   - Managed: end of `ApplyRecSkipPlayer`, if ok: `ViewerSend(39, stamp)` in try/catch, stamp = nonzero 32 bits of
+     `ModuleVersionId` (pattern AutShadow.cs:547). Retry from `RsTick` while not acknowledged; DiagLine
+     `recskip: gates reported=1|0` and make the queue require 1. [inferred: the channel and `sYieldProbe` work at script load;
+     if not, the first world skips nothing, which is fail closed. The queue line proves it.]
+   - Stamp: list line becomes `p es et icver rk gates`; `RkPlayerList` takes `g_rkGates` and returns -1 when it is 0 or
+     differs (this also rejects old 4-field lists and lists from other ts3fixes builds). Op 2 writes it. Update
+     clouded-test.h:669-671. The harness pick list (no `p` line) stays ungated: test only.
+2. MAJOR: Player.cs `BulldozeHook` comes too late: Edit Town bulldoze, `BulldozeThisLot`, `MoveLotToGameBin` kick Sims and
+   move objects before `Lot.Bulldoze`. Gate the callers before side effects, keep the inner gate. Decompiled sources:
+   game-copy/decompiled/Sims3GameplaySystems (main checkout). Not read yet.
+3. MAJOR (inferred): no `lot.UpdateCachedValues(true)` after page-in (gate and `RsTick` drain), as CloudedBorn.cs:2348 does;
+   only when `RsOutOf(lot) == 0`. Gate `PurchaseVenue` before payment. Check EA's own callers of the refresh while records
+   are out. Not read yet.
+4. MINOR: CloudedRecSkip.cs `RsHasPlayerSim` (line ~247) is a household exemption on a skip. Drop it (and its
+   householdexempt sites.json rows), or keep only if a refusal touches save data, reason in a comment and docs/1024.
+5. MINOR: RecSkipEnsureCore.cs:22 `sWaitAt` refuses every gate while one waits; a complete lot must pass at once (e.g. run
+   `step` first, or check out == 0 before the repeat test). `step` pages in, so check the re-entry case.
+6. Player.cs `RsGate(null, ...)` (resort purchase, lot-less build / buy): one lot that never pages in blocks them town-wide.
+   Document; narrow only if small.
+
+Ruled out: RecordSkip on save loads, a ThWait hold, blocking lot retries that refuse all saves, per-field save state.
+
+Then: each fix gets a shape check + killed mutant; build native + fixes; native selftest; register; repin queue
+`clouding-recskip-gates-1224` (add object census and price check if test ops exist); dry run; recskipensure, householdexempt
+and other selftests reading changed files. No selftest-all, gate-check, game run, push or PR post in this leg.
