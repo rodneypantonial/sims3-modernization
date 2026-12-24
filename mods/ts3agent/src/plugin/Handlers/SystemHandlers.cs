@@ -50,6 +50,7 @@ namespace Ts3Agent
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
             RegisterForceDesignerFunds(); // ForceDesignerFundsHandlers.cs, repro designerfunds-force (docs/2047)
+            RegisterForceStatueArrowQuit(); // ForceStatueArrowQuitHandlers.cs, repro statuearrowquit-force (docs/2103)
             RegisterTombMummy(); // TombMummyHandlers.cs, docs/607 §3 in-game repro
             RegisterForceUnicornAlarm(); // ForceUnicornAlarmHandlers.cs, docs/2624 forced repro
             RegisterForceSvcAdultPet(); // ForceSvcAdultPetHandlers.cs, repro svcadultpet-force (docs/2139)
