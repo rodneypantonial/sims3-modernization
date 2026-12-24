@@ -1643,6 +1643,7 @@ ts3fixes `DiagSend(op, lo)` (`UserDiag.cs`): `Route.GetOption2` with optHi = `0x
 | 43630-43639 | `PregReveal.cs` `pregreveal` (docs/5003, block `fixes-43630`, `kCounterSlots` 43640; branch `fix/pregreveal`) | 43630 reveal pushed again (on); 43631 would (switch off at runtime); 43632 errors; 43633 ShowPregnancy Test null guards; 43634-43639 spare |
 | 43640-43649 | `TreehouseTrait.cs` `treehousetrait` (docs/5004, block `fixes-43640`, `kCounterSlots` 43650; branch `fix/treehousetrait`) | 43640 treehouse baby trait set (on); 43641 would (switch off at runtime); 43642 errors; 43643-43649 spare |
 | 43660-43669 | `GroupieClear.cs` `groupieclear` (docs/5006, block `fixes-43660`, `kCounterSlots` 43670; branch `fix/groupieclear`) | 43660 Excellent Groupie id cleared on leaving (on); 43661 would (switch off at runtime); 43662 errors; 43663-43669 spare |
+| 117221-117260 | `CareerBack.cs` `raidback` `newsstoryagent` `newsstorykeep` (docs/12330, block `fixes-117221`, `kCounterSlots` 117261; branch `fix/careerback1223`) | would / fixed / errors: raidback 117221-117223, newsstoryagent 117224-117226, newsstorykeep 117227-117229; the rest spare |
 | **38-39, 42-47, 51-60, 64+** | next free | add a row with the `case` (38-39 and 42-47 are in use on contributor branches not yet in this repo) |
 
 ## ts3native `ts3native_readydrain` export (`ReadyDrainCounters` in `native/ts3native/ts3native.cpp`)
