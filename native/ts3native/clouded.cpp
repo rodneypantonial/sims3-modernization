@@ -1719,7 +1719,7 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
     } __except (ClOurFault(GetExceptionInformation()) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
         why = 9;
     }
-    if (!why && g_rkOn && RkPickedLot(id)) why = 12;  // §57: its records are skipped one by one, the lot loads
+    if (!why && g_rkOn && !g_rkPlayer && RkPickedLot(id)) why = 12;  // §57: its records are skipped one by one, the lot loads
     if (why) {
         g_clWhy[why]++;
         return RkEaLoad(lot, ctx, table, set, flag);  // §57: rows / record skips on a world-file load (EA as is when RecordSkip is off)

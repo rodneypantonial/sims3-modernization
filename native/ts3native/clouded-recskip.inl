@@ -121,6 +121,38 @@ static int RkParseTagged(const char* p, size_t n, ClU64 size, ClU64 time, char t
 }
 static int RkParsePick(const char* p, size_t n, ClU64 size, ClU64 time, RkKey* out, int cap, bool* closed = NULL) { return RkParseTagged(p, n, size, time, 's', out, cap, closed); }
 
+// ---- player list (docs/handoff/recskip-player-path-1224.md): written after a measuring load by ts3fixes RsTick ----
+// "p <exe size> <exe time> <ic version> <RK_VERSION>" marks it, "e <count>" closes it. 0 = no "p" line (harness pick list),
+// 1 = player list of this game and mod build with every row present, -1 = anything else (skip nothing). Pure: selftest.
+static int RkPlayerList(const char* p, size_t n, ClU64 exeSize, ClU64 exeTime, int icVer, int rows) {
+    bool player = false, stamp = false;
+    int end = -1;
+    char line[96];
+    for (size_t i = 0; p && i < n;) {
+        size_t j = 0;
+        while (i < n && p[i] != '\n') {
+            if (j + 1 < sizeof line) line[j++] = p[i];
+            i++;
+        }
+        i++, line[j] = 0;
+        ClU64 s = 0, t = 0;
+        int ic = 0, rk = 0;
+        if (line[0] == 'p') player = true, stamp = sscanf_s(line + 1, "%I64x %I64x %d %d", &s, &t, &ic, &rk) == 4 && s == exeSize && t == exeTime && ic == icVer && rk == RK_VERSION;
+        if (line[0] == 'e') sscanf_s(line + 1, "%d", &end);
+    }
+    return !player ? 0 : stamp && end == rows ? 1 : -1;
+}
+static bool g_rkPlayer;        // the list in g_rkPick is a player list: born decides first, only lots that load skip records
+static bool g_rkMeasuredNow;   // this world load was the measuring load (the only time the player list is written)
+static bool g_rkPageFail;      // a player page-in failed: the crash marker stays, the list is dropped at the next load
+static ClU64 g_rkSkipLot[2048];  // lots that skipped a record in this load
+static int g_rkSkipLotN;
+static void RkNoteSkipLot(ClU64 lot) {
+    for (int i = 0; i < g_rkSkipLotN; i++)
+        if (g_rkSkipLot[i] == lot) return;
+    if (g_rkSkipLotN < 2048) g_rkSkipLot[g_rkSkipLotN++] = lot;
+}
+
 // ---- reconcile and save check (docs/handoff/clouding-save-root-cause-1220.md section 6.1) ----
 // The save writes a lot's live vector only. A record of the lot's index that is not live, not in g_rkOut and not dead in a vanilla
 // load at the same point was lost some other way (children of a skipped parent, inferred): RkReconcileLot puts it in g_rkOut once per lot,
@@ -238,6 +270,7 @@ static int RkBefore(DWORD svc, DWORD ctx, ClU64 obj, u8* report, int* start) {
     InterlockedIncrement(&g_rkSeeked);
     if (g_rkMode == 1) {
         InterlockedIncrement(&g_rkSkipped);
+        RkNoteSkipLot(g_rkLot);
         if (g_rkOutN < RK_PICK && !RkHas(g_rkOut, g_rkOutN, g_rkLot, obj)) g_rkOut[g_rkOutN].lot = g_rkLot, g_rkOut[g_rkOutN++].obj = obj;
     }
     return 1;

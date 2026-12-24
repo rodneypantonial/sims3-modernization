@@ -2781,6 +2781,7 @@ namespace Ts3Fixes
 
         static void CbStep(double tickMs)
         {
+            try { RsTick(CbNowUs()); } catch (Exception x) { ShortcutLog("recskip: tick threw " + x.GetType().Name + ": " + x.Message); }
             int n = CbCount();
             FpoDirtyPoll(); FpoSpawnReplay();   // docs/399 S5: Build/Buy / Edit Town marks the active lot dirty
             SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now

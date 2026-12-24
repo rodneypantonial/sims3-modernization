@@ -1,9 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Core;
+using Sims3.SimIFace;
 using Sims3.Gameplay.Objects.RabbitHoles;
 
 namespace Ts3Fixes
@@ -216,6 +218,56 @@ namespace Ts3Fixes
             string r = "recskip: pick lots=" + picked + " skips=" + skips + " rabbithole=" + rabbit + " written=" + rows + " ids=" + ids;
             DiagLine(r);
             return r;
+        }
+
+        // player path (docs/handoff/recskip-player-path-1224.md), once a second from CbStep, live and unpaused only:
+        // after a measuring load writes the list (same ops and rules as "pick"), after a skip load pages one lot back in
+        static int sRsEp = -1;
+        static long sRsNext;
+        static string sRsLine;
+        static void RsTick(long now)
+        {
+            if (now < sRsNext) return;
+            sRsNext = now + 1000000;
+            if (!RsOn() || !GameStates.IsLiveState || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState || GameStates.IsTravelling
+                || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;
+            if (sRsEp != sCbEpoch) { sRsEp = sCbEpoch; RsWritePlayer(); }
+            Lot a = LotManager.ActiveLot;
+            ulong id = a != null ? a.LotId : 0;
+            int left = RecSkipNative.Pick(16, Lo(id), Hi(id), 0, 0);
+            int skipped = RecSkipNative.Stat(1), paged = RecSkipNative.Stat(3), rejected = RecSkipNative.Stat(6) + RecSkipNative.Stat(7);
+            PatchCounters()[9708] = skipped; PatchCounters()[9709] = paged; PatchCounters()[9710] = rejected;
+            string s = "recskip: player skipped=" + skipped + " pagedin=" + paged + " rejected=" + rejected + " left=" + left;
+            if (s != sRsLine) { sRsLine = s; ShortcutLog(s); DiagLine(s); }
+        }
+
+        static bool RsHasPlayerSim(Lot l)
+        {
+            try
+            {
+                foreach (Sim s in l.GetSims()) if (IsPlayerSim(s)) return true;
+                return false;
+            }
+            catch (Exception) { return true; }   // unknown scope counts as household
+        }
+
+        static void RsWritePlayer()
+        {
+            if (RecSkipNative.Pick(15, 0, 0, 0, 0) != 0) return;   // not a measuring load
+            int lots = 0, rows = 0;
+            foreach (Lot l in LotManager.AllLots)
+            {
+                if (!RsLotOk(l) || RsHasPlayerSim(l)) continue;
+                ulong lot = l.LotId;
+                GameObject[] objs = l.GetObjects<GameObject>();
+                Dictionary<ulong, bool> parents = RsParents(objs);
+                int before = rows;
+                foreach (GameObject o in objs)
+                    if (RsObjOk(o, parents) && !CbRandomObj(o) && RecSkipNative.Pick(3, Lo(lot), Hi(lot), Lo(o.ObjectId.Value), Hi(o.ObjectId.Value)) == 1
+                        && RecSkipNative.Pick(1, Lo(lot), Hi(lot), Lo(o.ObjectId.Value), Hi(o.ObjectId.Value)) == 1) rows++;
+                if (rows > before) lots++;
+            }
+            DiagLine("recskip: player list lots=" + lots + " records=" + rows + " written=" + RecSkipNative.Pick(2, 0, 0, 0, 0));
         }
 
         static string RsPageInAll()
