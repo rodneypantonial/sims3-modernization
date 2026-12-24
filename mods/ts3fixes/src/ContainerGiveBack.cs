@@ -6,7 +6,10 @@
 // mutant: ["an item moved elsewhere is destroyed","!obj.HasBeenDestroyed && !obj.InInventory)","!obj.HasBeenDestroyed)"]
 // mutant: ["an item a listener took out is added again","if (!CgbFind(inv, obj, out stack, out held)) continue;","CgbFind(inv, obj, out stack, out held);"]
 // mutant: ["only crafted toys leave a chest","what == kCgbAll || ",""]
-// mutant: ["remove searches with StacksWith","if (sCgbRemove == null)","if (true)"]
+// mutant: ["remove searches with StacksWith","if (sCgbRemove != null)","if (false)"]
+// mutant: ["no fallback after a throwing remove","if (!CgbHolds(inv, obj)) return;","return;"]
+// mutant: ["a null stack list throws","if (stack.List != null) foreach","foreach"]
+// mutant: ["a container with nothing given back counts","if (moved > 0) c[kCgbFixed]++;","c[kCgbFixed]++;"]
 // mutant: ["a Destroy throw ends the loop","try { obj.Destroy(); }\n                    catch (ResetException e) { reset = e; }\n                    catch (Exception) { c[kCgbErrors]++; }","obj.Destroy();"]
 using System;
 using System.Collections.Generic;
@@ -166,15 +169,22 @@ namespace Ts3Fixes
         }
 
         // The remove of EA's MoveObjectsTo loop: on the item's own stack, private. RemoveByForce searches for the stack with
-        // StacksWith, which can throw or say no and leave the item behind; it is only the fallback if the method is not there.
+        // StacksWith, which can throw or say no and leave the item behind; it is only the fallback, for a method that is not
+        // there or whose call threw with the item still held.
         static readonly MethodInfo sCgbRemove = typeof(Sims3.Gameplay.Inventory).GetMethod("RemoveInternal", BindingFlags.Instance | BindingFlags.NonPublic,
             null, new Type[] { typeof(InventoryItem), typeof(bool), typeof(InventoryStack) }, null);
 
-        static void CgbRemove(Sims3.Gameplay.Inventory inv, InventoryStack stack, InventoryItem item)
+        static void CgbRemove(Sims3.Gameplay.Inventory inv, InventoryStack stack, InventoryItem item, int[] c)
         {
-            if (sCgbRemove == null) { inv.RemoveByForce(item.Object); return; }
-            try { sCgbRemove.Invoke(inv, new object[] { item, false, stack }); }
-            catch (TargetInvocationException e) { if (e.InnerException is ResetException) throw e.InnerException; throw; }
+            IGameObject obj = item.Object;
+            if (sCgbRemove != null)
+            {
+                try { sCgbRemove.Invoke(inv, new object[] { item, false, stack }); return; }
+                catch (TargetInvocationException e) { if (e.InnerException is ResetException) throw e.InnerException; c[kCgbErrors]++; }
+                catch (Exception) { c[kCgbErrors]++; }
+                if (!CgbHolds(inv, obj)) return; // unlisted before the throw, or a listener moved it
+            }
+            inv.RemoveByForce(obj);
         }
 
         // Returns the items that arrived in the family inventory. One item at a time instead of EA's MoveObjectsTo: a throw
@@ -183,7 +193,7 @@ namespace Ts3Fixes
         {
             List<IGameObject> items = new List<IGameObject>();
             foreach (InventoryStack stack in inv.InventoryItems.Values)
-                foreach (InventoryItem item in stack.List)
+                if (stack.List != null) foreach (InventoryItem item in stack.List)
                     if (item.Object != null && !item.Object.HasBeenDestroyed && (what == kCgbAll || item.Object is CraftedToyBoxToy)) items.Add(item.Object);
             int moved = 0;
             ResetException reset = null;
@@ -191,7 +201,7 @@ namespace Ts3Fixes
             {
                 InventoryStack stack; InventoryItem held;
                 if (!CgbFind(inv, obj, out stack, out held)) continue; // a listener took it out: not ours to add
-                try { CgbRemove(inv, stack, held); }
+                try { CgbRemove(inv, stack, held, c); }
                 catch (ResetException e) { reset = e; }
                 catch (Exception) { c[kCgbErrors]++; }
                 if (CgbHolds(inv, obj)) continue; // never in two inventories: stays for EA's dispose
@@ -216,6 +226,8 @@ namespace Ts3Fixes
                     catch (Exception) { c[kCgbErrors]++; }
                 }
             }
+            if (moved > 0) c[kCgbFixed]++;
+            c[kCgbItems] += moved;
             if (reset != null) throw reset; // only after every item has been handled
             return moved;
         }
@@ -236,7 +248,7 @@ namespace Ts3Fixes
                             if (CgbCase(inv, out what, out family))
                             {
                                 if (!ShortcutOn("containergiveback")) c[kCgbWould]++; // switch flipped off after load: EA's result kept
-                                else { int n = CgbMove(inv, what, family, c); c[kCgbFixed]++; c[kCgbItems] += n; }
+                                else CgbMove(inv, what, family, c);
                             }
                         }
                         catch (ResetException) { throw; }

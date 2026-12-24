@@ -15,7 +15,7 @@ if (from < 0 || to < from) { console.error('FAIL CgbHolds / CgbMove not found');
 if (!/finally \{ DisposeOrig\(\); \}/.test(src)) { console.error('FAIL a throw skips EA\'s dispose'); process.exit(1); }
 const cs = join(out, 'containergiveback-move.cs'), exe = join(out, 'containergiveback-test.exe');
 writeFileSync(cs, `using System; using System.Collections.Generic; using System.Reflection; using Sims3.Gameplay;
-public static partial class T { const int kCgbErrors = 0; const int kCgbAll = 1;
+public static partial class T { const int kCgbErrors = 0; const int kCgbFixed = 1; const int kCgbItems = 2; const int kCgbAll = 1;
 ${src.slice(from, to)}
 }`);
 execFileSync(CSC, ['/nologo', '/langversion:5', `/out:${exe}`, cs, join(import.meta.dirname, 'ContainerGiveBackTest.cs')], { stdio: 'inherit' });

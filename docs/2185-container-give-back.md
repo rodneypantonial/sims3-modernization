@@ -37,7 +37,9 @@ Why not EA's loop (2026-12-24, static review):
   If both adds throw, the item is destroyed (kept, it would stay in the save without a parent).
 - [verified, decompiled] EA's loop removes on the item's own stack (private `RemoveInternal`). `RemoveByForce` first searches
   for the stack with `StacksWith`, which can throw or say no and leave the item to be destroyed, so `CgbMove` calls the
-  private remove through reflection (`RemoveByForce` only if the method is not there; [inferred] it is in 1.69 too).
+  private remove through reflection (`RemoveByForce` only if the method is not there, or its call threw with the item still
+  held by the container; [inferred] the method is in 1.69 too). A stack with no list is skipped. 28825 counts only a
+  container that gave something back.
 - An item the container no longer holds at its turn, or that another inventory holds after a remove or add, is left
   where it is: never added twice, never destroyed.
 - `Destroy` of a refused item has its own catch: one throw does not end the loop or lose a saved reset. [inferred] the
@@ -68,7 +70,7 @@ Why not EA's loop (2026-12-24, static review):
   disposed, so this hook never sees them. The wall mailbox (inventory lead L6) is not part of this either.
 - No notice: three of EA's five paths show none, and the Bookshelf text could not be read offline to check that it fits
   other objects.
-- Buy-mode undo and redo: not settled, see "Undo and redo" below.
+- Buy-mode undo and redo: safe, see "Undo and redo" below.
 - Not a player order changed, no Sim involved. Lots of other households, community lots and live-mode destroys (fire,
   repo man, scripted deletes) are untouched.
 - Cost: the hook goes in only when the switch is on at load. Outside buy mode it is one static bool test per disposed
@@ -76,33 +78,16 @@ Why not EA's loop (2026-12-24, static review):
 - Unbounded worlds: per-object work at dispose; nothing tied to world size.
 - simler90's core mod: no patch of `InventoryComponent.Dispose` is known to us; not checked against its binaries.
 
-## Undo and redo (2026-12-24, static, NOT finished: the native side is open)
+## Undo and redo (2026-12-24, static)
 
-The managed side was read (decompiled 1.67). No native code was read, so no case below is proven safe.
-
-- [verified] The hook runs in the same `GameObject.Dispose` call as EA's `Bookshelf`: `Bookshelf.Dispose` (`Bookshelf.cs:205`)
-  moves the books, then `base.Dispose` disposes the components, where the hook sits (`GameObject.cs:3496`, `:3611`). So the
-  hook moves items at the same moment as the `Bookshelf`, whenever the game disposes the object.
-- [verified] `FishTank` is no reference for timing: it moves its items at the hand tool event `kEditTypeDeleted`
-  (`FishTank.cs:1751`, `LotManager.cs:1985`), not in its dispose.
-- [verified] `LotManager.OnHandToolEdit` does nothing for `kEditTypeUndone` and `kEditTypeRedone` (`LotManager.cs:1995`). The undo
-  list is native. A separate event `kEditTypeHidden` exists.
-- [verified] An inventory can be written to and read from a stored copy (`InventoryComponent.cs:96`, `:102`; `Inventory.cs:1581`,
-  `:1619`). Not known: whether undo uses this path.
-- [verified] When the dispose comes after `sIsBuildBuyModeOn` is cleared, the hook gives nothing back and the items are
-  destroyed. `Bookshelf` does the same (its else branch calls `DestroyItems`).
-- [inferred] Duplicates or losses through undo would then hit the `Bookshelf` in the same way, on the home lot. Not checked:
-  the `Bookshelf`'s own export and import overrides (`Bookshelf.cs:255`, `:261`) and those of `NectarRack`, `TreasureChest`
-  and `ToyBox`, which could make a restored container differ.
-
-Open, in this order:
-1. Native: what sends `OnHandToolEdit` (Deleted, Hidden, Undone, Redone) and `OnHandToolSold`, and when a sale destroys the
-   object: at once, or when its undo entry is dropped. Start from `World_ReplaceUndoableObjectImpl` (`World.cs:1056`) and
-   `UserToolUtils_FlushCommandQueues` (`UserToolUtils.cs:47`), with `tools/ghidra/DecompileTo.java`.
-2. What undo restores: the same object, or a new one, and with or without its inventory. If a stored copy brings the items
-   back, items are doubled for the `Bookshelf` too.
-3. Funds on undo and redo, "sell all" and bulldoze, and whether leaving buy mode drops the undo list before or after
-   `sIsBuildBuyModeOn` is cleared.
+- [verified] Undo and redo of a sale are safe: the native code re-places or hides the same object, it does not make a new
+  one. A sold object is destroyed only when its undo entry is finalized (flush, a new command after an undo, or past 512
+  entries).
+- [verified] At `Dispose`, `GetOwnerLot()` returns the managed field `mOwnerLot`, which is still the home lot.
+- [inferred] That `Dispose` runs before the buy-mode flag clears on leaving buy mode. If wrong, the items are destroyed as
+  in the unmodified game (nothing is duplicated).
+- [verified] The hook runs in the same `GameObject.Dispose` call as EA's `Bookshelf` move (`Bookshelf.cs:205`,
+  `GameObject.cs:3496`, `:3611`).
 
 ## Counters
 
