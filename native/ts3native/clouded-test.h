@@ -999,6 +999,21 @@ static void TestClouded() {
             // load-now: a lot is in only when every script row of it was bound
             assert(ClLoadNowRc(0, 40, 5, 5) == 0 && ClLoadNowRc(-21, 40, 5, 5) == -21 && ClLoadNowRc(0, 0, 0, 0) == 0);
             assert(ClLoadNowRc(0, 40, 0, 0) == -24 && ClLoadNowRc(-21, 40, 4, 5) == -24 && ClLoadNowRc(0, 40, 0, 5) == -24 && ClLoadNowRc(-4, 40, 0, 0) == -4);
+            // short-lot repair: 0 rows count as whole only when records were skipped and the bind pass ran
+            const int beside = g_clBesideN;
+            g_clBesideN = 2, g_clBindRan = true;
+            assert(ClLoadNowRc(0, 40, 0, 0) == 0 && ClLoadNowRc(0, 40, 0, 5) == -24);
+            g_clBindRan = false;
+            assert(ClLoadNowRc(0, 40, 0, 0) == -24);
+            g_clBesideN = 0, g_clBindRan = true;
+            assert(ClLoadNowRc(0, 40, 0, 0) == -24);
+            g_clBesideN = beside, g_clBindRan = false;
+            // a destroyed object whose handle is still held makes the page-in wait; a live one never does
+            ClBindOps ho = {};
+            ho.held = [](DWORD lo, DWORD) { return lo != 1; };
+            ho.find = [](DWORD lo, DWORD) -> DWORD { return lo == 2 ? 100u : 0u; };
+            const ClU64 hids[3] = {1, 2, 3};
+            assert(ClHandleLeft(hids, 2, &ho) == 0 && ClHandleLeft(hids, 3, &ho) == 3);
             static int bb, bn;
             const auto one0 = g_clLoadNowOne;
             g_clLoadNowOne = [](ClU64) { g_clBoundB = bb, g_clBoundW = bn; return 0; };

@@ -1939,6 +1939,7 @@ static DWORD g_clBound[8192];  // save indexes bound by the last deferred page-i
 static int g_clBoundN;
 static int g_clBoundB;  // bound by the last deferred page-in (its "bound N of M" line; set in ClLayerPost, sync or sliced)
 static int g_clBoundW;  // its M: rows that had to bind (ClBindRows *want); never the capped g_clBoundN
+static bool g_clBindRan;  // that bind pass ran (W = 0 is also what a pass left out gives)
 
 // objects already on a born lot that the page-in may load next to: none, or exactly the count ts3fixes announced for this lot
 // (Mark op 5: its terrain ponds, LotPond, which EA makes outside the object layer the skip leaves out; docs/370 §16)
@@ -2035,7 +2036,7 @@ static void ClLayerPost(ClLayerState& s, DWORD* defer) {
         const DWORD r0 = b1 + s.n0 * 16;
         // docs/418 §9.1: a row of an object that the remap gave a fresh id binds that id; -1 (a remap failed unrecorded): no bind
         if (n && !(CL_VT(ClHost(), 0x3C) && (CL_T0(CL_VT(ClHost(), 0x3C), ClHost()) & 0xFF)) && ClRemapBindRows((ClRow*)(uintptr_t)r0, n) >= 0)
-            g_clBoundB = ClBindRows((const ClRow*)(uintptr_t)r0, n, CL_RB(CL_STACK_ON) != 0, &kClBind, g_clBound, 8192, &g_clBoundN, &g_clBoundW);
+            g_clBoundB = ClBindRows((const ClRow*)(uintptr_t)r0, n, CL_RB(CL_STACK_ON) != 0, &kClBind, g_clBound, 8192, &g_clBoundN, &g_clBoundW), g_clBindRan = true;
         if (n1 > s.n0) CL_RD(s.script + 0x1C) = r0;  // rows consumed: the set dtor never sees them again
     }
     if (defer) *defer |= ClDeferLate(lot, *defer);  // §41.7: records adopt the layer copies by id (a failed load: fresh helpers, as vanilla)
@@ -2127,6 +2128,16 @@ struct ClPrep {
     DWORD lot, pkg, openUs;
     bool refill, paged, keeps, def;  // def: a save-load deferred row (docs/370 §10.1)
 };
+// The first of a lot's saved ids that still has a script handle and no object (destroyed, handle not yet drained); 0 = none.
+// Loaded now, bind would refuse it and the loader destroys the fresh object. A live object with the id never waits.
+static ClU64 ClHandleLeft(const ClU64* ids, int n, const ClBindOps* o) {
+    for (int i = 0; i < n; i++)
+        if (o->held((DWORD)ids[i], (DWORD)(ids[i] >> 32)) && !o->find((DWORD)ids[i], (DWORD)(ids[i] >> 32))) return ids[i];
+    return 0;
+}
+static const DWORD CL_HANDLE_WAIT_MS = 5000;  // then one ERROR line; the lot stays out until the handle goes
+static ClU64 g_clHandleLot;
+static DWORD g_clHandleT0;  // 0 = told
 // -8: the worker still holds the lot's file after a drain that timed out. Nothing is loaded, the row stays, ts3fixes asks again.
 static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const DWORD pre = g_clPreId == id ? g_clPreN : 0;  // one page-in only
@@ -2168,6 +2179,19 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
         }
         CloseHandle(fh);
     }
+    // g_clBesideOn: Steam only by default, EA 1.69 loads as before. Not in load-now: no script tick comes there
+    const int dk = def && g_clBesideOn && !g_clInLoad ? ClFind(g_clDefList, g_clDefListN, id) : -1;
+    if (dk >= 0 && g_clDefCnt[dk] > 0 && g_clDefIdV) {
+        if (const ClU64 held = ClHandleLeft(g_clDefIdV + g_clDefOff[dk], g_clDefCnt[dk], &kClBind)) {
+            if (g_clHandleLot != id) g_clHandleLot = id, g_clHandleT0 = GetTickCount() | 1;
+            else if (g_clHandleT0 && GetTickCount() - g_clHandleT0 >= CL_HANDLE_WAIT_MS) {
+                Log("clouded: ERROR saveload page-in lot=0x%016I64X waits: the script of destroyed object 0x%016I64X is still held after %lu ms", id, held, CL_HANDLE_WAIT_MS);
+                g_clHandleT0 = 0;
+            }
+            return -8;
+        }
+        if (g_clHandleLot == id) g_clHandleLot = 0;
+    }
     const DWORD lot = ClFindLot(id);
     if (!lot || !CL_RD(lot + 0x2D0)) return -5;
     const bool keeps = (g_clSet[k].flags & CL_KEEPS) != 0;
@@ -2187,7 +2211,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     ClQtBegin(id);
     g_clReq = id;
     g_clBsN = 0, g_clBsRow = def ? -4 : paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes; -4: save indexes, bound here
-    g_clBoundN = 0, g_clBoundB = 0, g_clBoundW = 0;
+    g_clBoundN = 0, g_clBoundB = 0, g_clBoundW = 0, g_clBindRan = false;
     return 0;
 }
 static DWORD* ClRowDefer(ClU64 id) {  // the row is found again at the end: a sliced page-in spans frames
@@ -3903,6 +3927,8 @@ static int (*g_clLoadNowOne)(ClU64) = ClLoadNowOne;  // selftest: a fake
 // A lot that is in (0 / -21) but whose objects did not all get their saved script is not in: -24, its row stays and the save is refused.
 static int ClLoadNowRc(int rc, DWORD objects, int bound, int rows) {
     if (rc != 0 && rc != -21) return rc;
+    // a repair load skips what stands on the lot: if only objects without a saved script were missing, no row has to bind
+    if (!bound && !rows && g_clBindRan && g_clBesideN > 0) return rc;
     return !objects || !(rows <= 0 || bound != rows) ? rc : -24;
 }
 static int ClLoadNowImpl() {
