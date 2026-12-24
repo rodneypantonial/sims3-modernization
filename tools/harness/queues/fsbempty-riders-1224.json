@@ -5,6 +5,8 @@
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.rc1219-fold2-1218-ea169",
  "regexCases": {
+  "^as expected: riders-off 2 of 2 ": {"match":["as expected: riders-off 2 of 2 nobus"],"noMatch":["WRONG: riders-off 2 of 2 nobus","as expected: riders-off 1 of 2"]},
+  "^as expected: live 0 savedrop [1-9]": {"match":["as expected: live 0 savedrop 1 player 0 made-onscreen 0 errors 0"],"noMatch":["as expected: live 0 savedrop 0 player 0 made-onscreen 0 errors 0","WRONG: live 0 savedrop 1"]},
   "clouded: native fault": {
    "match": [
     "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
