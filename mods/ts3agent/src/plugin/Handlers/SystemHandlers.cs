@@ -40,6 +40,7 @@ namespace Ts3Agent
             RegisterForceSocialTipReset(); // ForceSocialTipResetHandlers.cs, repro socialtipreset-force (docs/4400)
             RegisterForceShortNameGuard(); // ForceShortNameGuardHandlers.cs, repro shortnameguard-force (docs/4401)
             RegisterForcePieCacheFacts(); // ForcePieCacheFactsHandlers.cs, repro piecachefacts-force (docs/4405)
+            RegisterForceRandomCallRecheck(); // ForceRandomCallRecheckHandlers.cs, repro randomcallrecheck-force (docs/3604)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
