@@ -24,6 +24,16 @@ namespace Ts3Fixes
         static string sRsLast;   // the last gate answer, for the test op
         static readonly List<ulong> sRsOutLots = new List<ulong>();   // lots seen with records out, waiting for their value refresh
         static int sRsMoved = -1, sRsMovedEp = -1;
+        static int sRsPgSeen, sRsPgJoined;   // page-in totals: at the last CbStep's end; old enough that the objects have joined
+
+        // once a tick from CbStep: what was paged in by the end of the last one has joined now. A count of ticks, not a signal from the lot
+        static void RsFrame(long now)
+        {
+            if (!RsNative()) return;
+            sRsPgJoined = sRsPgSeen;
+            try { RsTick(now); }
+            finally { sRsPgSeen = RecSkipNative.Stat(3); }
+        }
         static bool sRsReported;  // ts3native has this session's gate state
 
         // viewer code 39: without it ts3native rejects every saved player list, so a session without the gates skips nothing
@@ -81,6 +91,7 @@ namespace Ts3Fixes
             {
                 if (RecSkipEnsureCore.Waiting(DateTime.UtcNow.Ticks / 10000)) return;   // the waiting gate's objects have not joined; it refreshes after
                 if (sRsMovedEp != sCbEpoch) { sRsMovedEp = sCbEpoch; sRsMoved = -1; sRsOutLots.Clear(); }
+                if (RecSkipNative.Stat(3) != sRsPgJoined) return;   // the last page-in's objects have not joined
                 int moved = RecSkipNative.Stat(1) + RecSkipNative.Stat(3);   // skipped + paged in, both only grow
                 if (moved == sRsMoved) return;
                 sRsMoved = moved;
@@ -119,7 +130,7 @@ namespace Ts3Fixes
             {
                 if (!RsNative()) return true;
                 RsRefreshPaged();   // lots completed since the last look, ahead of the nothing-out answer
-                if (RecSkipNative.Stat(2) == 0) return true;
+                if (RecSkipNative.Stat(2) == 0 && RecSkipNative.Stat(3) == sRsPgJoined) return true;
             }
             catch (Exception) { return true; }   // no native: nothing was skipped
             bool allow = false;
@@ -131,10 +142,10 @@ namespace Ts3Fixes
                     delegate { return RecSkipNative.Pick(17, Lo(id), Hi(id), 0, 0); },
                     delegate { return RecSkipNative.Stat(3); },
                     delegate { return CanYield(); },
-                    delegate { Simulator.Sleep(0); },
+                    delegate { int n = RecSkipNative.Stat(3); Simulator.Sleep(0); sRsPgJoined = n; },
                     delegate { return DateTime.UtcNow.Ticks / 10000; },
                     delegate { return sCbEpoch != epoch; },
-                    id, delegate { return RsOutOf(id); });
+                    id, delegate { return RsOutOf(id); }, delegate { return sRsPgJoined; });
                 if (allow) RsRefreshPaged();   // the paged objects have joined
             }
             catch (Exception x) { ShortcutLog("recskip: gate threw " + x.GetType().Name); }
