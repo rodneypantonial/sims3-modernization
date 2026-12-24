@@ -44,7 +44,7 @@ const ledgerHeads = (t: string | null) => new Map([...(t ?? '').matchAll(/^## (\
 const nativeVersion = (t: string | null) => t?.match(/#define TS3NATIVE_VERSION "(\d+)\.(\d+)\.(\d+)"/)?.slice(1).map(Number) ?? null;
 const cmpVer = (a: number[], b: number[]) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 const vstr = (v: number[]) => v.join('.');
-const reservations = (t: string | null): { id: string; kind: string; from: number; to: number; version?: number; what: string }[] => {
+const reservations = (t: string | null): { id: string; kind: string; from: number; to: number; version?: number; what: string; at?: string }[] => {
   try { return t ? JSON.parse(t).reservations ?? [] : []; } catch { return []; }
 };
 
@@ -96,8 +96,9 @@ export function analyze(x: Input): Finding[] {
   // docs/51 ledger sections the branch adds
   const mbL = ledgerHeads(x.mb.read(LEDGER)), baseL = ledgerHeads(x.base.read(LEDGER)), headL = ledgerHeads(x.head.read(LEDGER));
   const baseRes = reservations(x.base.read(RES)), headRes = reservations(x.head.read(RES)), headIds = new Set(headRes.map(r => r.id));
-  // a reservation the branch moved keeps its timestamp under the new id
-  const otherRes = baseRes.filter(r => !headIds.has(r.id) && !headRes.some(h => h.kind === r.kind && h.at !== undefined && h.at === r.at));
+  const baseIds = new Set(baseRes.map(r => r.id));
+  // a reservation the branch moved: a new id with the same timestamp, text and block size (two reservations can share a timestamp)
+  const otherRes = baseRes.filter(r => !headIds.has(r.id) && !headRes.some(h => !baseIds.has(h.id) && h.kind === r.kind && h.at !== undefined && h.at === r.at && h.what === r.what && h.to - h.from === r.to - r.from));
   let nextL = Math.max(0, ...baseL.keys(), ...headL.keys(), ...baseRes.filter(r => r.kind === 'ledger').map(r => r.to)) + 1;
   for (const [n, title] of headL) {
     if (mbL.has(n)) continue;
@@ -316,6 +317,13 @@ async function selfCheck() {
     const rows = (...r: string[]) => ({ read: (p: string) => (p === REGISTRY ? reg(r, []) : null), docs: [] });
     const lane = rows('| 8-9 | lane `fixes-8` | walks |'), mvd = analyze({ ...x, mb: lane, base: lane, head: rows('| 8-9 | far | takes |', '| 20-21 | lane `fixes-20` | walks |') });
     t(!mvd.some(i => i.problem && i.kind === 'registry'), 'moved row frees its old slots');
+    // reservations: ledger 3 (the branch's new section) held on the base; `twin` shares its timestamp
+    const rv = (id: string, from: number, what: string, to = from) => ({ id, kind: 'ledger', from, to, what, at: 'T' }), three = rv('ledger-3', 3, 'three'), twin = rv('ledger-7', 7, 'seven');
+    const held = (b: object[], h: object[]) => { const w = (s: Side, r: object[]): Side => ({ ...s, read: p => (p === RES ? JSON.stringify({ reservations: r }) : p === LEDGER && s === x.base ? x.mb.read(p) : s.read(p)) });
+      return analyze({ ...x, base: w(x.base, b), head: w(x.head, h) }).some(i => i.problem && i.kind === 'ledger' && i.text.includes('§3: reserved on main by ledger-3')); };
+    t(held([three, twin], [twin]), 'reservation: a base reservation with the same timestamp is not the moved one');
+    t(!held([three, twin], [twin, rv('ledger-8', 8, 'three')]), 'reservation: moved to a new id frees the old number');
+    t(held([three], [rv('ledger-8', 8, 'other')]) && held([three], [rv('ledger-8', 8, 'three', 9)]), 'reservation: other text or block size is not a move');
     t(has('version', 'TS3NATIVE_VERSION 0.36.11: main is already at 0.36.12; use 0.36.13'), 'version bump behind');
     t(has('version', 'CLAUDE.md names ts3native 0.36.11'), 'version named in docs');
     t(has('conflict', 'shared.txt') && has('conflict', LEDGER), 'merge-tree conflicts');
