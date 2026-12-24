@@ -300,3 +300,16 @@ The patch script never ran (a stray `cat > /dev/null` blocked the shell). Apply 
 - Risks: needs 7 listed community lots with records out (else HOLLOW). `recskip: ... threw` lines go to the ring only, so
   the `tick threw` logForbid cannot fire; the op counts them (`ringthrew=0`).
 - Next: rule review of the delta from a59c4b5101, build/register/repin, docs/index.md, PLAN.md, ledger, selftest-all, gate.
+
+## State 2026-12-24 (rule review of eb310d3d0b = FAIL, four findings fixed)
+- Value refresh: an allowed gate refreshes its own lot itself (`RecSkipEnsureCore.Gated` / `RsRefreshGated`), also while another
+  gate waits or the drain has unjoined page-ins; id 0 refreshes every listed lot with nothing out. Behaviour tests in
+  `tools/selftest/recskipensure/Test.cs`.
+- A refusal for anything but busy / still joining says "This lot could not be loaded, so the action was not done."
+  (`RecSkipEnsureCore.Failed`). Native unchanged; -3 (world not ready) also gets this text.
+- `ThisLotHook` and `VenueHook` refuse and log on a throw; `RsVenueBlocked` restores the UI ahead of the reflection steps.
+- recskipensure (32/32 mutants, 43/43 wiring, 51 shape), householdexempt and the package compile pass. Not run: game,
+  selftest-all, gate, run-mutants. Not registered.
+- Next: resort purchase narrowing (approved by Rodney 2026-12-24: load only the lots the purchase needs; build / buy with no
+  game lot stays as it is). Waits on a static check of which lots. The gate takes one lot id (0 = all): `RsGateId` is the
+  place to change. Then registered build, repin, rule review.

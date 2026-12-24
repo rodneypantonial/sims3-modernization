@@ -20,6 +20,7 @@ namespace Ts3Fixes
         static bool sRsGates;   // every gate patched; no player list is written without them
         static bool sRsMoveInGate;   // the Lot.MoveIn hook (ApplyCloudedBorn, patched before this runs) pages in too
         const string kRsBlockText = "The lot is still loading its objects. Please try again in a moment.";
+        const string kRsFailText = "This lot could not be loaded, so the action was not done.";
 
         static string sRsLast;   // the last gate answer, for the test op
         static readonly List<ulong> sRsOutLots = new List<ulong>();   // lots seen with records out, waiting for their value refresh
@@ -29,7 +30,7 @@ namespace Ts3Fixes
         // mutant: ["frame total not taken","sRsPgSeen = RecSkipNative.Stat(3);",""]
         // mutant: ["gate yield does not join","Simulator.Sleep(0); sRsPgJoined = n;","Simulator.Sleep(0);"]
         // mutant: ["refresh ahead of the join","if (RecSkipNative.Stat(3) != sRsPgJoined) return;",""]
-        // mutant: ["early return ignores unjoined"," && RecSkipNative.Stat(3) == sRsPgJoined) return true;",") return true;"]
+        // mutant: ["early return ignores unjoined"," && RecSkipNative.Stat(3) == sRsPgJoined) { RsRefreshGated",") { RsRefreshGated"]
         // mutant: ["gate core gets no join total",", delegate { return sRsPgJoined; });",");"]
         static int sRsPgSeen, sRsPgJoined;   // page-in totals: at the last CbStep's end; old enough that the objects have joined
 
@@ -108,10 +109,25 @@ namespace Ts3Fixes
                     ulong id = l.LotId;
                     int n = RsOutOf(id);
                     if (n > 0) { if (!sRsOutLots.Contains(id)) sRsOutLots.Add(id); }
-                    else if (n == 0 && sRsOutLots.Remove(id)) { l.UpdateCachedValues(true); l.MakeLotMetricsDirty(); l.RefreshObjectCaches(); }
+                    else if (n == 0 && sRsOutLots.Remove(id)) RsRefreshLot(l);
                 }
             }
             catch (Exception x) { ShortcutLog("recskip: value refresh threw " + x.GetType().Name); }
+        }
+
+        static void RsRefreshLot(Lot l) { l.UpdateCachedValues(true); l.MakeLotMetricsDirty(); l.RefreshObjectCaches(); }
+
+        // an allowed gate refreshes its own lot, past both of RsRefreshPaged's early returns (RecSkipEnsureCore.Gated)
+        static void RsRefreshGated(ulong lot, int outBefore)
+        {
+            try
+            {
+                List<ulong> ids = RecSkipEnsureCore.Gated(lot, outBefore, sRsOutLots, RsOutOf);
+                if (ids.Count == 0) return;
+                foreach (Lot l in LotManager.AllLots)
+                    if (l != null && ids.Contains(l.LotId)) RsRefreshLot(l);
+            }
+            catch (Exception x) { ShortcutLog("recskip: gate refresh threw " + x.GetType().Name); }
         }
 
         // the lot EA's build / buy / blueprint state takes when the caller names none; null = every lot pages in
@@ -137,10 +153,10 @@ namespace Ts3Fixes
             {
                 if (!RsNative()) return true;
                 RsRefreshPaged();   // lots completed since the last look, ahead of the nothing-out answer
-                if (RecSkipNative.Stat(2) == 0 && RecSkipNative.Stat(3) == sRsPgJoined) return true;
+                if (RecSkipNative.Stat(2) == 0 && RecSkipNative.Stat(3) == sRsPgJoined) { RsRefreshGated(id, 0); return true; }
             }
             catch (Exception) { return true; }   // no native: nothing was skipped
-            bool allow = false;
+            bool allow = false, failed = false;
             int before = 0, epoch = sCbEpoch;
             try
             {
@@ -153,27 +169,46 @@ namespace Ts3Fixes
                     delegate { return DateTime.UtcNow.Ticks / 10000; },
                     delegate { return sCbEpoch != epoch; },
                     id, delegate { return RsOutOf(id); }, delegate { return sRsPgJoined; });
-                if (allow) RsRefreshPaged();   // the paged objects have joined
+                failed = RecSkipEnsureCore.Failed;
+                if (allow) { RsRefreshGated(id, before); RsRefreshPaged(); }   // the paged objects have joined
             }
-            catch (Exception x) { ShortcutLog("recskip: gate threw " + x.GetType().Name); }
+            catch (Exception x) { failed = true; ShortcutLog("recskip: gate threw " + x.GetType().Name); }
             string s = "recskip: gate " + what + " lot=0x" + id.ToString("X16") + " out=" + before + (allow ? " allow" : " block");
             sRsLast = allow ? "allow" : "block";
             ShortcutLog(s);
             DiagLine(s);
-            if (!allow && !quiet) try { StyledNotification.Show(new StyledNotification.Format(kRsBlockText, StyledNotification.NotificationStyle.kSystemMessage)); } catch (Exception) { }
+            if (!allow && !quiet) RsTell(failed ? kRsFailText : kRsBlockText);
             return allow;
+        }
+
+        static void RsTell(string text)
+        {
+            try { StyledNotification.Show(new StyledNotification.Format(text, StyledNotification.NotificationStyle.kSystemMessage)); } catch (Exception) { }
+        }
+
+        // a hook could not even read which lot it is about: the action is refused
+        static void RsHookThrew(string what, Exception x)
+        {
+            ShortcutLog("recskip: " + what + " hook threw " + x.GetType().Name);
+            DiagLine("recskip: " + what + " hook threw " + x.GetType().Name + " block");
+            sRsLast = "block";
+            RsTell(kRsFailText);
         }
 
         // the blocked venue task: undo what AutoPlace() did and ask again, the wizard step stays
         static void RsVenueBlocked(object tool)
         {
             const BindingFlags f = BindingFlags.Instance | BindingFlags.NonPublic;
-            try
+            try   // the UI first, on its own: a failure below must not leave it hidden
             {
-                typeof(EditTownPlaceTool).GetField("mPlacing", f).SetValue(tool, false);
                 typeof(EditTownController).GetMethod("ShowUI", f, null, new Type[] { typeof(bool) }, null).Invoke(EditTownController.Instance, new object[] { true });
                 UIManager.DarkenBackground(false);
                 Responder.Instance.EnableQuit();
+            }
+            catch (Exception x) { ShortcutLog("recskip: venue UI restore threw " + x.GetType().Name); }
+            try
+            {
+                typeof(EditTownPlaceTool).GetField("mPlacing", f).SetValue(tool, false);
                 typeof(EditTownPlaceTool).GetMethod("GetWizardLotToPlace", f, null, new Type[0], null).Invoke(tool, null);
             }
             catch (Exception x) { ShortcutLog("recskip: venue restore threw " + x.GetType().Name); }
@@ -189,7 +224,9 @@ namespace Ts3Fixes
             public void EtBulldozeOrig(ulong lotId) { }
             public bool ThisLotHook()   // `this` is EA's internal BulldozeThisLot
             {
-                Lot lot = typeof(GameStates).Assembly.GetType("Sims3.Gameplay.Core.BulldozeThisLot").GetField("mLot", BindingFlags.Instance | BindingFlags.NonPublic).GetValue((object)this) as Lot;
+                Lot lot;
+                try { lot = typeof(GameStates).Assembly.GetType("Sims3.Gameplay.Core.BulldozeThisLot").GetField("mLot", BindingFlags.Instance | BindingFlags.NonPublic).GetValue((object)this) as Lot; }
+                catch (Exception x) { RsHookThrew("bulldoze", x); return false; }
                 return (lot == null || RsGate(lot, "bulldoze")) && ThisLotOrig();
             }
             public bool ThisLotOrig() { return false; }
@@ -208,7 +245,10 @@ namespace Ts3Fixes
             public void LotTypeOrig(object o) { }
             public void VenueHook(object o)
             {
-                if (RsGateId(((EditTownPlaceTool.ForcedPlaceLotInfo)o).TargetLot.LotId, "venue", false)) VenueOrig(o);
+                ulong id;
+                try { id = ((EditTownPlaceTool.ForcedPlaceLotInfo)o).TargetLot.LotId; }
+                catch (Exception x) { RsHookThrew("venue", x); RsVenueBlocked(this); return; }
+                if (RsGateId(id, "venue", false)) VenueOrig(o);
                 else RsVenueBlocked(this);
             }
             public void VenueOrig(object o) { }

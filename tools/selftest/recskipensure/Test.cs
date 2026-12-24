@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using Ts3Fixes;
 
 static class Test
 {
+    static string Join(List<ulong> l) { return string.Join(",", l.ConvertAll(delegate(ulong x) { return x.ToString(); }).ToArray()); }
     static int bad;
     static void Check(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL " + what); bad++; } }
 
@@ -60,6 +62,38 @@ static class Test
         Check(Second(3, 0, true, false), "all joined: another complete lot passes");
         Check(!Second(0, 1, false, true), "a drain page-in during a busy wait blocks another lot");
         Check(!RecSkipEnsureCore.Run(delegate { throw new InvalidOperationException(); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 0; }, delegate { return false; }), "a throw blocks");
+        // the refresh ahead of EA's read of the lot, in the two states where the drain's own refresh skips
+        bool waiting = false; var got = "";
+        var listed = new List<ulong> { 6 };
+        int n5 = 0, y5 = 0;
+        RecSkipEnsureCore.Run(delegate { return n5++ == 0 ? -6 : 0; }, delegate { return 0; }, delegate { return true; },
+            delegate
+            {
+                if (!RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }, 6, delegate { return 0; })) return;
+                waiting = RecSkipEnsureCore.Waiting(10);
+                got = Join(RecSkipEnsureCore.Gated(6, 0, listed, delegate { return 0; }));
+            },
+            delegate { return 10; }, delegate { return false; }, 5, delegate { return 0; });
+        Check(waiting && got == "6" && listed.Count == 0, "second caller: a lot the drain completed is refreshed while another gate waits");
+        int paged = 0, joined = 0;
+        bool allowed = RecSkipEnsureCore.Run(delegate { paged += 2; return 0; }, delegate { return paged; }, delegate { return true; },
+            delegate { joined = paged; paged += 1; y5++; },   // the drain pages lot 7 during the waiter's yield
+            delegate { return 10; }, delegate { return false; }, 5, delegate { return 0; }, delegate { return joined; });
+        listed = new List<ulong>();
+        Check(allowed && y5 == 1 && paged != joined && Join(RecSkipEnsureCore.Gated(5, 3, listed, delegate { return 0; })) == "5",
+            "waiter: its lot is refreshed though the drain paged another during the yield");
+        Check(RecSkipEnsureCore.Gated(5, 0, listed, delegate { return 0; }).Count == 0, "a lot that had nothing out is not refreshed");
+        listed = new List<ulong> { 5, 7, 8 };
+        Check(Join(RecSkipEnsureCore.Gated(0, 4, listed, delegate(ulong l) { return l == 7 ? 1 : 0; })) == "8,5" && Join(listed) == "7",
+            "all lots: each listed lot with nothing out is refreshed, the rest stay listed");
+        // which message a refusal gets
+        foreach (int rc in new[] { -2, -4, -5, -20, 4 }) Check(!Run(new[] { rc }, 0, true, out s, out y) && RecSkipEnsureCore.Failed, "failed, not busy: " + rc);
+        Check(!Run(new[] { -6 }, 0, true, out s, out y) && !RecSkipEnsureCore.Failed, "busy until the timeout is not a failure");
+        Check(!Run(new[] { -6 }, 0, false, out s, out y) && !RecSkipEnsureCore.Failed, "busy and cannot yield is not a failure");
+        Check(!Run(new[] { 0 }, 3, false, out s, out y) && !RecSkipEnsureCore.Failed, "paged in but not joined is not a failure");
+        Run(new[] { -7 }, 0, true, out s, out y);
+        Check(!Run(new[] { -6 }, 0, true, out s, out y, 1) && !RecSkipEnsureCore.Failed, "the failure does not stick to a later cancelled wait");
+        Check(!RecSkipEnsureCore.Run(delegate { throw new InvalidOperationException(); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 0; }, delegate { return false; }) && RecSkipEnsureCore.Failed, "a throw is a failure");
         // a task that died with its world left its stamp: the next world is not locked out
         try { RecSkipEnsureCore.Run(delegate { return -6; }, delegate { return 0; }, delegate { return true; }, delegate { Stuck(); }, delegate { return 50; }, delegate { return false; }); } catch (Exception) { }
         Check(stuckOk, "a stale wait stamp is ignored after twice the timeout");
