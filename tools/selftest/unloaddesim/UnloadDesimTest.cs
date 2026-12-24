@@ -193,15 +193,15 @@ static class UnloadDesimTest
             Eq(!sleeps, build(), "save build: the good body died too" + w);
         }
         {
-        // travel save rounds: a frame before every round, only the still-missing ones tried, stops when all are built or no yield
-        int waits = 0; List<ulong> tried = new List<ulong>(), lost = new List<ulong> { 1, 2 };
-        List<ulong> made = UnloadDesimCore.SaveRounds(lost, delegate { waits++; return true; },
-            delegate (ulong id, int t) { tried.Add(id); return id == 1 && waits == 2; });
-        Eq(1, made.Count, "save rounds: built in a later round"); Eq(1, lost.Count, "save rounds: the other stays lost");
-        Eq(UnloadDesimCore.kSaveRounds, waits, "save rounds: a frame each, bounded"); Eq(5, tried.Count, "save rounds: a built one is not tried again");
-        waits = 0; tried.Clear();
-        Eq(0, UnloadDesimCore.SaveRounds(lost, delegate { return false; }, delegate (ulong id, int t) { tried.Add(id); return true; }).Count, "save rounds: no yield, nothing");
-        Eq(0, tried.Count, "save rounds: no yield, no build");
+        // travel save rounds: a frame before every round, only the still-missing ones asked, stops when all are built or no yield
+        int waits = 0; List<ulong> asked = new List<ulong>(), lost = new List<ulong> { 1, 2 };
+        List<ulong> built = UnloadDesimCore.SaveRounds(lost, delegate { waits++; return true; },
+            delegate (ulong id, int t) { asked.Add(id); return id == 1 && waits == 2; });
+        Eq(1, built.Count, "save rounds: built in a later round"); Eq(1, lost.Count, "save rounds: the other stays lost");
+        Eq(UnloadDesimCore.kSaveRounds, waits, "save rounds: a frame each, bounded"); Eq(5, asked.Count, "save rounds: a built one is not asked again");
+        waits = 0; asked.Clear();
+        Eq(0, UnloadDesimCore.SaveRounds(lost, delegate { return false; }, delegate (ulong id, int t) { asked.Add(id); return true; }).Count, "save rounds: no yield, nothing");
+        Eq(0, asked.Count, "save rounds: no yield, no build");
         }
         {
         // S2: a removed Sim that cannot be read is never made and never skipped; one that reads again on the read-back is judged by that
