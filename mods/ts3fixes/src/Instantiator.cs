@@ -18,6 +18,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kSpellWaitCap = true;  // ON by default (logic improvement); spellwaitcap (docs/6301): an autonomous spell gives up when its target does not begin its half within EA's own limit for linked interactions (a player's cast waits as before)
         [Tunable] public static bool kSpellTips = true;  // ON by default (EA intent); spelltips (docs/6301): a witch's pie menu offers Cast Spells for Tips outdoors and on community lots (EA built it and never lists it)
         [Tunable] public static bool kFireBlastBake = true;  // ON by default (EA bug fix); fireblastbake (docs/6301): a failed Fire Blast no longer builds a singed outfit and leaves an unfinished outfit change on the target
+        [Tunable] public static bool kFoodTruckDrive = true;  // ON by default (EA bug fix, EA has it for the ice cream truck); foodtruckdrive (docs/7700): a driving food truck is not sent elsewhere by the next traffic check; a dead drive is reset
+        [Tunable] public static bool kFoodTruckBusy = true;  // ON by default (EA bug fix); foodtruckbusy (docs/7700): a food or ice cream truck does not end its service while a Sim is ordering or on the way to it
+        [Tunable] public static bool kFoodTruckPlate = true;  // ON by default (EA bug fix); foodtruckplate (docs/7700): the plate of a food truck order goes to the hand of the Sim during the serving animation
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kLotTripShortcut = true;      // ... at parks, venues and other homes

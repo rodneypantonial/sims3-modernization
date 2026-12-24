@@ -49,6 +49,7 @@ namespace Ts3Agent
             RegisterForceUfo(); // ForceUfoHandlers.cs, repros ufoabductlot-force, ufocrowdonce-force (docs/7300)
             RegisterForceCelebPickFilter(); // ForceCelebPickFilterHandlers.cs, repro celebpickfilter-force (docs/4408)
             RegisterForceWitchLogic(); // ForceWitchLogicHandlers.cs, docs/6301
+            RegisterForceTruck(); // ForceTruckHandlers.cs, repros foodtruckdrive-force, foodtruckbusy-force, foodtruckplate-force (docs/7700)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
