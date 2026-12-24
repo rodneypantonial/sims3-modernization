@@ -321,3 +321,10 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - VenuePickTime VpYield without `!IsPlayerSim`: right per docs/1024 (a yield is no teleport, fake or save change; removed in b2c8c06c49). Not restored.
 - A full selftest run was started and stopped at once (trace --stale unfinished, nothing changed). No run of this agent is alive.
 - Next, on the final head: `node tools/selftest-trace.ts --stale` (commit tools/selftest-inputs.json if changed), `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`, ts3-rule-reviewer (delta 8c8b2709db..head), push, waiver note for selftest-all.ts (Leg 16 step 3, new sha), gate `--base master`, push notes, then start chain oldsave-third-rerun2-1224 from this worktree (TS3_PROPAGATE=0). Do not land.
+
+## Leg 23 (2026-12-25 PHT): gate PASS on b229ce0964; old-save chain not started (game slot busy)
+- trace --stale done (b229ce0964). Full selftest: 801 PASS, 1 FAIL (rewind-smoke.ts, `case files: FAIL gone != nullptr`); `--failed` rerun 626 PASS, 0 FAIL. Flake also seen in leg 12; cause not looked at. Rule review PASS on b229ce0964.
+- Gate: first run FAIL only on `selftest-all.ts` "no mutation record"; waiver note on b229ce0964 (one of the three waived files), pushed; second run GATE PASS (probe-out/gate-third-fold-23b.log).
+- Chain oldsave-third-rerun2-1224 NOT started: chain-simnotexture-rerun3-1225 (worktree simnotexture-steam-1224) held the game slot.
+- Next: when `track.ts status` shows no chain and no game, from this worktree: `TS3_PROPAGATE=0 node tools/harness/chain.ts start oldsave-third-rerun2-1224 "$PWD/tools/harness/queues/oldsave-third-rerun2-1224.json"`, then check that a game job really starts. This docs commit moved the head; the gate pass and waiver are on b229ce0964. If queue.ts refuses for no gate pass, rerun the gate (waiver note on the new head, same single file).
+- Still blocks landing: that old-save run on the vpickv035 fixes package; mutant run of selftest-all.ts owed.
