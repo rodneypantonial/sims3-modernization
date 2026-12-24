@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Core;
@@ -21,6 +22,8 @@ namespace Ts3Fixes
         const string kRsBlockText = "The lot is still loading its objects. Please try again in a moment.";
 
         static string sRsLast;   // the last gate answer, for the test op
+        static readonly List<ulong> sRsOutLots = new List<ulong>();   // lots seen with records out, waiting for their value refresh
+        static int sRsMoved = -1, sRsMovedEp = -1;
         static bool sRsReported;  // ts3native has this session's gate state
 
         // viewer code 39: without it ts3native rejects every saved player list, so a session without the gates skips nothing
@@ -56,6 +59,11 @@ namespace Ts3Fixes
             // forced EP venue placement ignores a failed Begin and places on a stale lot: gated before the task starts
             ok &= Patch(typeof(EditTownPlaceTool), "AutoPlaceLotTask", new Type[] { typeof(object) }, typeof(RsGateHooks), "VenueHook", "VenueOrig");
             ok &= Patch(typeof(Lot), "Bulldoze", new Type[] { typeof(bool), typeof(bool), typeof(bool), typeof(bool) }, typeof(RsGateHooks), "BulldozeHook", "BulldozeOrig");
+            // bulldoze callers that sell, evict, kick Sims or move objects before Lot.Bulldoze (the inner gate stays)
+            ok &= Patch(editTown, "BulldozeLot", new Type[] { typeof(ulong) }, typeof(RsGateHooks), "EtBulldozeHook", "EtBulldozeOrig");
+            ok &= Patch(typeof(GameStates).Assembly.GetType("Sims3.Gameplay.Core.BulldozeThisLot"), "Run", new Type[0], typeof(RsGateHooks), "ThisLotHook", "ThisLotOrig");
+            // the price is read from the lot: gated before the payment
+            ok &= Patch(typeof(RealEstateManager), "PurchaseVenue", new Type[] { typeof(Lot), typeof(bool) }, typeof(RsGateHooks), "VenueBuyHook", "VenueBuyOrig");
             // resort: a change of lot type deletes objects, then money is paid; gated whole, before the picker and the payment
             ok &= Patch(typeof(RealEstateManager), "BecomeResortOwner", new Type[] { typeof(Sim) }, typeof(RsGateHooks), "ResortOwnerHook", "ResortOwnerOrig");
             ok &= Patch(typeof(RealEstateManager), "ConvertToResort", new Type[] { typeof(Lot) }, typeof(RsGateHooks), "ResortConvertHook", "ResortConvertOrig");
@@ -65,6 +73,34 @@ namespace Ts3Fixes
         }
 
         static int RsOutOf(ulong lot) { return RecSkipNative.Pick(18, Lo(lot), Hi(lot), 0, 0); }
+
+        // a lot that became complete gets its cached values again (cost, venue flags, shells), as the born path does after page-in
+        static void RsRefreshPaged()
+        {
+            try
+            {
+                if (sRsMovedEp != sCbEpoch) { sRsMovedEp = sCbEpoch; sRsMoved = -1; sRsOutLots.Clear(); }
+                int moved = RecSkipNative.Stat(1) + RecSkipNative.Stat(3);   // skipped + paged in, both only grow
+                if (moved == sRsMoved) return;
+                sRsMoved = moved;
+                foreach (Lot l in LotManager.AllLots)
+                {
+                    if (l == null) continue;
+                    ulong id = l.LotId;
+                    int n = RsOutOf(id);
+                    if (n > 0) { if (!sRsOutLots.Contains(id)) sRsOutLots.Add(id); }
+                    else if (n == 0 && sRsOutLots.Remove(id)) { l.UpdateCachedValues(true); l.MakeLotMetricsDirty(); l.RefreshObjectCaches(); }
+                }
+            }
+            catch (Exception x) { ShortcutLog("recskip: value refresh threw " + x.GetType().Name); }
+        }
+
+        // the lot EA's build / buy / blueprint state takes when the caller names none; null = every lot pages in
+        static Lot RsModeLot()
+        {
+            try { return LotManager.GetBuildBuyLot(PlumbBob.SelectedActor); }
+            catch (Exception) { return null; }
+        }
 
         // lot null = EA picks the lot: every lot pages in
         static bool RsGate(Lot lot, string what)
@@ -78,7 +114,12 @@ namespace Ts3Fixes
         // quiet = no message, for a path that runs whatever the answer is (move-in)
         static bool RsGateId(ulong id, string what, bool quiet)
         {
-            try { if (!RsNative() || RecSkipNative.Stat(2) == 0) return true; }
+            try
+            {
+                if (!RsNative()) return true;
+                RsRefreshPaged();   // lots completed since the last look, ahead of the nothing-out answer
+                if (RecSkipNative.Stat(2) == 0) return true;
+            }
             catch (Exception) { return true; }   // no native: nothing was skipped
             bool allow = false;
             int before = 0, epoch = sCbEpoch;
@@ -91,7 +132,9 @@ namespace Ts3Fixes
                     delegate { return CanYield(); },
                     delegate { Simulator.Sleep(0); },
                     delegate { return DateTime.UtcNow.Ticks / 10000; },
-                    delegate { return sCbEpoch != epoch; });
+                    delegate { return sCbEpoch != epoch; },
+                    id, delegate { return RsOutOf(id); });
+                if (allow) RsRefreshPaged();   // the paged objects have joined
             }
             catch (Exception x) { ShortcutLog("recskip: gate threw " + x.GetType().Name); }
             string s = "recskip: gate " + what + " lot=0x" + id.ToString("X16") + " out=" + before + (allow ? " allow" : " block");
@@ -123,6 +166,16 @@ namespace Ts3Fixes
 
         public class RsGateHooks
         {
+            public void EtBulldozeHook(ulong lotId) { if (RsGateId(lotId, "bulldoze", false)) EtBulldozeOrig(lotId); }
+            public void EtBulldozeOrig(ulong lotId) { }
+            public bool ThisLotHook()   // `this` is EA's internal BulldozeThisLot
+            {
+                Lot lot = typeof(GameStates).Assembly.GetType("Sims3.Gameplay.Core.BulldozeThisLot").GetField("mLot", BindingFlags.Instance | BindingFlags.NonPublic).GetValue((object)this) as Lot;
+                return (lot == null || RsGate(lot, "bulldoze")) && ThisLotOrig();
+            }
+            public bool ThisLotOrig() { return false; }
+            public IPropertyData VenueBuyHook(Lot lot, bool forFree) { return forFree || RsGate(lot, "purchase") ? VenueBuyOrig(lot, forFree) : null; }
+            public IPropertyData VenueBuyOrig(Lot lot, bool forFree) { return null; }
             // the lot is picked inside: every lot pages in (the picker also asks which lots are empty of objects)
             public static void ResortOwnerHook(Sim sim) { if (RsGate(null, "resort")) ResortOwnerOrig(sim); }
             public static void ResortOwnerOrig(Sim sim) { }
@@ -159,11 +212,11 @@ namespace Ts3Fixes
                 return (info == null || RsGateId(info.LotId, "move", false)) && RsGateId(lotId, "move", false) && MoveRotateOrig(info, lotId, out rot);
             }
             public bool MoveRotateOrig(UIBinInfo info, ulong lotId, out int rot) { rot = 0; return false; }
-            public static void BuildHook() { if (RsGate(null, "build")) BuildOrig(); }
+            public static void BuildHook() { if (RsGate(RsModeLot(), "build")) BuildOrig(); }
             public static void BuildOrig() { }
             public static void BuildLotHook(Lot lot, EventArgs a) { if (RsGate(lot, "build")) BuildLotOrig(lot, a); }
             public static void BuildLotOrig(Lot lot, EventArgs a) { }
-            public static void BuyHook() { if (RsGate(null, "buy")) BuyOrig(); }
+            public static void BuyHook() { if (RsGate(RsModeLot(), "buy")) BuyOrig(); }
             public static void BuyOrig() { }
             public static void BuyLotHook(Lot lot, EventArgs a) { if (RsGate(lot, "buy")) BuyLotOrig(lot, a); }
             public static void BuyLotOrig(Lot lot, EventArgs a) { }

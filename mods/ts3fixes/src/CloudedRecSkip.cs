@@ -235,6 +235,7 @@ namespace Ts3Fixes
             if (!RsOn() || !GameStates.IsLiveState || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState || GameStates.IsTravelling
                 || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;
             RsReportGates();
+            RsRefreshPaged();   // ahead of the next page-in: the last one's objects have joined
             if (sRsGates && sRsEp != sCbEpoch) { sRsEp = sCbEpoch; RsWritePlayer(); }
             Lot a = LotManager.ActiveLot;
             ulong id = a != null ? a.LotId : 0;
@@ -261,7 +262,7 @@ namespace Ts3Fixes
             int lots = 0, rows = 0;
             foreach (Lot l in LotManager.AllLots)
             {
-                if (!RsLotOk(l) || RsHasPlayerSim(l)) continue;
+                if (!RsLotOk(l)) continue;
                 ulong lot = l.LotId;
                 GameObject[] objs = l.GetObjects<GameObject>();
                 Dictionary<ulong, bool> parents = RsParents(objs);

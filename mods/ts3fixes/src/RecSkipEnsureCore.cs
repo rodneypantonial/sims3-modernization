@@ -13,19 +13,21 @@ namespace Ts3Fixes
         public delegate void VoidFn();
         public const int Busy = -6;
         public const long TimeoutMs = 5000;
+        static ulong sWaitLot;      // the lot it waits on, 0 = all
         static long sWaitAt = -1;   // a wait in progress; a stamp older than twice the timeout belonged to a task that died with its world
 
         // step: pages in, returns records still out (0 = complete), Busy or another negative; pagedIn: running total of page-ins
-        public static bool Run(IntFn step, IntFn pagedIn, BoolFn canYield, VoidFn yield, LongFn clockMs, BoolFn cancelled)
+        public static bool Run(IntFn step, IntFn pagedIn, BoolFn canYield, VoidFn yield, LongFn clockMs, BoolFn cancelled, ulong lot = 0, IntFn peek = null)
         {
             long start = clockMs();
-            if (sWaitAt >= 0 && start - sWaitAt < 2 * TimeoutMs) return false;   // a second click while one waits
+            if (sWaitAt >= 0 && start - sWaitAt < 2 * TimeoutMs)   // while one waits: a repeat is blocked, another lot that is complete passes
+                return lot != 0 && sWaitLot != 0 && lot != sWaitLot && peek() == 0;
             try
             {
                 int before = pagedIn(), rc = step();
                 while (rc == Busy && canYield() && clockMs() - start < TimeoutMs)
                 {
-                    sWaitAt = start;
+                    sWaitAt = start; sWaitLot = lot;
                     yield();
                     if (cancelled()) return false;
                     rc = step();
@@ -33,7 +35,7 @@ namespace Ts3Fixes
                 if (rc != 0) return false;
                 if (pagedIn() == before) return true;
                 if (!canYield()) return false;   // the created objects join a tick later: the player tries again
-                sWaitAt = start;
+                sWaitAt = start; sWaitLot = lot;
                 yield();
                 return !cancelled();
             }

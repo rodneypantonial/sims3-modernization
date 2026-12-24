@@ -43,12 +43,27 @@ static class Test
         Check(!Run(new[] { 0 }, 1, true, out s, out y, 1), "world changed during the join tick: blocked");
         Check(Run(new[] { -6, 0 }, 0, true, out s, out y, 0, 10, true), "the first caller still completes");
         Check(Run(new[] { 0 }, 0, true, out s, out y), "no wait stays marked after a run");
+        Check(During(5, 6, 0), "a complete lot passes while another lot waits");
+        Check(!During(5, 6, 2), "an incomplete lot is blocked while another waits");
+        Check(!During(5, 5, 0), "the waiting lot itself is blocked");
+        Check(!During(0, 6, 0), "while all lots page in, one lot is blocked");
+        Check(!During(5, 0, 0), "while one waits, an all-lots gate is blocked");
         Check(!RecSkipEnsureCore.Run(delegate { throw new InvalidOperationException(); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 0; }, delegate { return false; }), "a throw blocks");
         // a task that died with its world left its stamp: the next world is not locked out
         try { RecSkipEnsureCore.Run(delegate { return -6; }, delegate { return 0; }, delegate { return true; }, delegate { Stuck(); }, delegate { return 50; }, delegate { return false; }); } catch (Exception) { }
         Check(stuckOk, "a stale wait stamp is ignored after twice the timeout");
         Console.WriteLine(bad == 0 ? "recskipensure cases ok" : "recskipensure cases failed: " + bad);
         return bad == 0 ? 0 : 1;
+    }
+
+    // the answer a gate for lot "second" gets while a gate for lot "first" waits
+    static bool During(ulong first, ulong second, int secondOut)
+    {
+        bool inner = false; int n = 0;
+        RecSkipEnsureCore.Run(delegate { return n++ == 0 ? -6 : 0; }, delegate { return 0; }, delegate { return true; },
+            delegate { inner = RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }, second, delegate { return secondOut; }); },
+            delegate { return 10; }, delegate { return false; }, first, delegate { return 0; });
+        return inner;
     }
 
     static bool stuckOk;
