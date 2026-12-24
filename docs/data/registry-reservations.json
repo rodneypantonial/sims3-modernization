@@ -14163,6 +14163,36 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-2600",
+      "kind": "doc",
+      "from": 2600,
+      "to": 2600,
+      "by": "sweepdead-1221",
+      "what": "technophobegame: EA's unread Computer.kTechnophobeTraitMaximumGameTime",
+      "at": "2026-12-21T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13700",
+      "kind": "fixes",
+      "from": 13700,
+      "to": 13702,
+      "by": "sweepdead-1221",
+      "what": "technophobegame 13700-13702 (ended npc / ended hh / errors)",
+      "at": "2026-12-21T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14320",
+      "kind": "fixes",
+      "from": 14320,
+      "to": 14329,
+      "by": "svc-build-1221",
+      "what": "technophobegame 14320 would (14321-14329 spare, PR #1313)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-2526",
       "kind": "doc",
       "from": 2526,
