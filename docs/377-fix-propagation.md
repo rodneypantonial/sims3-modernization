@@ -112,3 +112,23 @@ Problem: a running chain keeps the build it started with. After a triage fix lan
 - Hole 5 (main checkout) stays a known limit; `propagate.ts add` says so for a harness fix.
 - Also: F10 `verdict.ts` makes a killed or cancelled PASS row VOID; H1 a job with `"crashFix": true` shows "n of 2 clean runs" until two PASS rows share one asi sha (same results file only); D8 bare `track.ts stop` is refused (`stop --all` or `chain.ts stop <name>`).
 Pre-mortem: the stop hook asks once per stop (no loop); attention entries open for every non-zero queue end, ack by a clean verdict; hook edits to `.claude/settings.json` can conflict with L1/L2 (add-only lines).
+
+## Gate review 2026-12-25 (branch `bugfix/propagate-base-1224`, harness only, NOT gated)
+Scope: four fixes in `tools/harness/propagate.ts` and `skip-fixed.ts` (8e04a2f12, 9c37af5d1, c650b6981, 4bcac87ce with 098a6c1e1). No Sim, save, native or package code, so no builds.json row and no gameplay precondition.
+
+Pre-mortem (how this can still go wrong):
+- **Base too wide, not caught [verified in a temp repo]:** `fixStart` looks for `reset:`, `rebase`, `branch: Reset to` and `: fast-forward`. A `git pull --rebase` writes `pull --rebase <remote> <branch> (finish): ...`, which matches none of them. The creation point is then the old parent, so the new parent commits count as part of the fix. That is the false SKIPPED-FIXED of 12-23 again, for `game` rows. OPEN: extend the pattern and add a self-test case; until then pass `--base` on a branch that was pulled with rebase.
+- **Base too narrow [inferred]:** a branch created after the first commits of the fix gets a base that leaves those commits out. Only a branch created exactly on the finished commit, or from its own remote branch, is refused. Rows 252 and 258 show the related cost: unmerged lane code below the proposed base (docs/handoff/fix-ledger-wide-base-1224.md).
+- **More refusals than before [by design]:** the reflog is local, so a branch from another machine, an expired reflog or a merge commit in the range makes `add` exit 2 and write nothing. An agent that ignores the exit code leaves its fix without a row. The message names `--base`.
+- **Harness fix in several commits [inferred]:** `skip-fixed.ts` now checks only `commit^..commit` for a `harness` row. A build line that has the last commit but not an earlier one counts as fixed, so the job runs and can fail again. It costs a run, it does not hide one.
+- **Gated queue runs with a known bug [by design]:** it keeps its pins and does not take the fix. Only one log line says so. To get the fix in, gate the branch that has it.
+- **Lineage refusal stops a rebuild [by design]:** no lineage, or two different nearest ones, throws before any build; the queue then needs `builds.ts register ... --lineage`.
+
+Static review (own read of the diff 6a1fc4f3b..925108b50; not a ts3-rule-reviewer stamp):
+- `add`: `fixStart` runs before the ledger append, and its throw goes to exit 2. The self-test runs the CLI on a stacked branch (base = creation point) and on a refused one (ledger file unchanged). An explicit `--base` skips `fixStart`.
+- `fixStart`: self-test cases for a second fix on one branch, a branch made on the finished fix, no local branch, own remote branch, reset, rebase and fast-forward. No case for `pull --rebase` (see above) or for a merge commit in the range.
+- Gated queue: the return comes before any merge, build or repin. The self-test compares HEAD, queue text, builds.json, build count and `lastGood`, and shows that `gateWaived` still propagates.
+- Lineage: worked out for all needed components before the first build. Self-test: own row, nearest ancestor of the same kind and edition, `-p<n>` names, no lineage, a tie. `buildSet` itself is replaced by a stub there, so the four `db.push` calls are read, not run.
+- `skip-fixed.ts`: the changed base applies to `harness` rows only; `game` rows keep theirs. Self-test: unmerged line gives "yes", a worktree without the fix gives "no".
+
+Gate input: base 604428be5 (gate stamp of `bugfix/route-dest-multileg-1223`, 2026-12-22T18:49Z; nearest stamped ancestor). Ledger rows carry the scope `propagate-base-1224` so that a merge does not roll them out; widening it to `all` is a separate decision.
