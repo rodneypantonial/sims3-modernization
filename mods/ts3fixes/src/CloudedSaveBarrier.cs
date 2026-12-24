@@ -192,6 +192,7 @@ namespace Ts3Fixes
             string name = sCnAsked; sCnAsked = null;   // CnSave, the line before: this request's own, kept across every wait below
             bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
             if (name != null && !SbBusy()) CnApply(name, gone);   // the town move's dry run reads it
+            sLrNoRefuse = CloudedSaveGuardCore.Ignored(travel, kind);
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
             if (move && !ThTry(kind) && !gone) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
             // never refused: EA ignores the result (travel, town move), or the target file is gone and a refusal leaves none

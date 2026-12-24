@@ -51,6 +51,10 @@ namespace Ts3Fixes
                 bool b = Patch(typeof(ScriptCore.LoadSaveManager), "BindLoadedObject", null, typeof(RsLsmHook), "BindHook", "BindOrig");
                 bool c = Patch(typeof(ScriptCore.LoadSaveManager), "EndLoadObjects", null, typeof(RsLsmHook), "EndHook", "EndOrig");
                 sRsHooked = a && b && c;   // a lone ReadObjects swap never defers (sRsHooked false), its nets pass through
+                sLrTablesF = pr.GetField("mObjectTables", kRsInst); sLrOffsetsF = pr.GetField("mObjectOffsetTables", kRsInst);
+                // no table is ever seeded without the dispose guard
+                sLrHooked = sRsHooked && sLrTablesF != null && sLrOffsetsF != null && Patch(typeof(ScriptCore.LoadSaveManager), "DisposeLoadedObject", null, typeof(RsLsmHook), "DisposeHook", "DisposeOrig");
+                TunedLog("cloudedborn", sLrHooked, "retry-refs LoadSaveManager.DisposeLoadedObject");
                 TunedLog("cloudedborn", sRsHooked, "readslice PersistReader.ReadObjects + LoadSaveManager.BindLoadedObject/EndLoadObjects");
                 sRsTuned = "tuned: cloudedborn on: readslice PersistReader.ReadObjects + LoadSaveManager.BindLoadedObject/EndLoadObjects" + (sRsHooked ? " patched" : " MISSING (read=" + a + " bind=" + b + " end=" + c + ")");
             }
@@ -141,6 +145,7 @@ namespace Ts3Fixes
         {
             public void ReadObjectsHook()
             {
+                LrRead(this);
                 if (RsTake(this)) return;
                 bool etc = EtcReadBegin();
                 try { ReadObjectsOrig(); } finally { EtcReadEnd(etc, true); }
@@ -150,9 +155,11 @@ namespace Ts3Fixes
 
         public class RsLsmHook
         {
-            public static bool BindHook(ScriptProxy proxy, uint index) { RsFinish("bind"); return BindOrig(proxy, index); }
+            public static bool BindHook(ScriptProxy proxy, uint index) { RsFinish("bind"); LrBind(index); return BindOrig(proxy, index); }
             public static bool BindOrig(ScriptProxy proxy, uint index) { return false; }   // receives LoadSaveManager.BindLoadedObject's body
-            public static void EndHook() { RsFinish("end"); EndOrig(); }
+            public static void EndHook() { RsFinish("end"); LrEnd(); EndOrig(); }
+            public static void DisposeHook(uint index) { if (!LrDisposeSeeded(index)) DisposeOrig(index); }
+            public static void DisposeOrig(uint index) { }   // receives LoadSaveManager.DisposeLoadedObject's body
             public static void EndOrig() { }   // receives LoadSaveManager.EndLoadObjects's body
         }
     }
