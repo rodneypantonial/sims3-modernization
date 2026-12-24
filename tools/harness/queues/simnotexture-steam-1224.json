@@ -3,9 +3,17 @@
  "independentJobs": true,
  "rewind": "auto",
  "gateBranch": "bugfix/simnotexture-steam-1224",
- "agentPackage": "game-copy/ts3agent.package.v037-1224-steam167",
+ "agentPackage": "game-copy/ts3agent.package.simnotexture-steam-1224",
  "edition": "steam",
  "regexCases": {
+  "^ts3native 0\\.36\\.373-v037 ": {
+    "match": [
+      "ts3native 0.36.373-v037 2026-12-25 01:40:00"
+    ],
+    "noMatch": [
+      "ts3native 0.36.372-v037 2026-12-25 01:40:00"
+    ]
+  },
   "^OK   ea fix: SimNoTextureRepro \\(TEST KEY\\)": {
    "match": [
     "OK   ea fix: SimNoTextureRepro (TEST KEY): every create number 1 of a Sim composite texture fails"
@@ -37,8 +45,8 @@
    "note": "[est 6 min] Fix off, every Sim composite texture create fails. EXPECTED: CRASH (AV read 0x14 at 0x5EBE31) at the first Sim build. The row reads CRASH (there is no expect-crash key): check the address by hand; a PASS here means the repro is hollow.",
    "asi": "game-copy/ts3native.asi.simnotexture-steam-1224",
    "iniBase": "game-copy/ts3native.ini.simnotexture-steam-1224",
-   "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167",
-   "pinReason": "bugfix/simnotexture-steam-1224: SimNoTexture back in the Steam asi; own build, v037 sets untouched; keep this pin",
+   "fixesPackage": "game-copy/ts3fixes.package.simnotexture-steam-1224",
+   "pinReason": "bugfix/simnotexture-steam-1224: SimNoTexture back in the Steam asi; own asi, ini and packages, v037 sets untouched; keep this pin",
    "releaseDefaults": true,
    "save": "Baseline-BP",
    "ini": {
@@ -51,6 +59,7 @@
    "noiseCheck": false,
    "timeoutMin": 12,
    "logRequire": {
+    "^ts3native 0\\.36\\.373-v037 ": 1,
     "^OK   ea fix: SimNoTextureRepro \\(TEST KEY\\)": 1
    }
   },
@@ -59,8 +68,8 @@
    "note": "[est 8 min] Fix on, same forced failure. PASS: world reached, no crash, hit lines.",
    "asi": "game-copy/ts3native.asi.simnotexture-steam-1224",
    "iniBase": "game-copy/ts3native.ini.simnotexture-steam-1224",
-   "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167",
-   "pinReason": "bugfix/simnotexture-steam-1224: SimNoTexture back in the Steam asi; own build, v037 sets untouched; keep this pin",
+   "fixesPackage": "game-copy/ts3fixes.package.simnotexture-steam-1224",
+   "pinReason": "bugfix/simnotexture-steam-1224: SimNoTexture back in the Steam asi; own asi, ini and packages, v037 sets untouched; keep this pin",
    "releaseDefaults": true,
    "save": "Baseline-BP",
    "ini": {
@@ -74,6 +83,7 @@
    "timeoutMin": 12,
    "scriptErrorsMax": 0,
    "logRequire": {
+    "^ts3native 0\\.36\\.373-v037 ": 1,
     "^OK   ea fix: SimNoTextureRepro \\(TEST KEY\\)": 1,
     "^OK   ea fix: SimNoTexture \\(docs": 1,
     "ea fix: SimNoTexture #1: request ": 1
