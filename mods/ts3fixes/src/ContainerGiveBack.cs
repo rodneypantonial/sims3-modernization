@@ -2,6 +2,12 @@
 // mutant: ["a throw after the add destroys the item","if (threw) done = CgbHolds(family, obj);",""]
 // mutant: ["no second try after a throw","attempt < 2","attempt < 1"]
 // mutant: ["a failed remove leaves the item in two inventories","if (CgbHolds(inv, obj)) continue;",""]
+// mutant: ["an item moved elsewhere is added again","!obj.HasBeenDestroyed && !obj.InInventory; attempt++","!obj.HasBeenDestroyed; attempt++"]
+// mutant: ["an item moved elsewhere is destroyed","!obj.HasBeenDestroyed && !obj.InInventory)","!obj.HasBeenDestroyed)"]
+// mutant: ["an item a listener took out is added again","if (!CgbFind(inv, obj, out stack, out held)) continue;","CgbFind(inv, obj, out stack, out held);"]
+// mutant: ["only crafted toys leave a chest","what == kCgbAll || ",""]
+// mutant: ["remove searches with StacksWith","if (sCgbRemove == null)","if (true)"]
+// mutant: ["a Destroy throw ends the loop","try { obj.Destroy(); }\n                    catch (ResetException e) { reset = e; }\n                    catch (Exception) { c[kCgbErrors]++; }","obj.Destroy();"]
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -145,11 +151,30 @@ namespace Ts3Fixes
         // Is the object in this inventory's own lists? Inventory.Contains reads the parent and flag, which EA's add sets later.
         internal static bool CgbHolds(Sims3.Gameplay.Inventory inv, IGameObject obj)
         {
-            foreach (InventoryStack stack in inv.InventoryItems.Values)
-                if (stack.List != null)
-                    foreach (InventoryItem item in stack.List)
-                        if (item.Object == obj) return true;
+            InventoryStack stack; InventoryItem item;
+            return CgbFind(inv, obj, out stack, out item);
+        }
+
+        static bool CgbFind(Sims3.Gameplay.Inventory inv, IGameObject obj, out InventoryStack stack, out InventoryItem item)
+        {
+            foreach (InventoryStack s in inv.InventoryItems.Values)
+                if (s.List != null)
+                    foreach (InventoryItem i in s.List)
+                        if (i.Object == obj) { stack = s; item = i; return true; }
+            stack = null; item = null;
             return false;
+        }
+
+        // The remove of EA's MoveObjectsTo loop: on the item's own stack, private. RemoveByForce searches for the stack with
+        // StacksWith, which can throw or say no and leave the item behind; it is only the fallback if the method is not there.
+        static readonly MethodInfo sCgbRemove = typeof(Sims3.Gameplay.Inventory).GetMethod("RemoveInternal", BindingFlags.Instance | BindingFlags.NonPublic,
+            null, new Type[] { typeof(InventoryItem), typeof(bool), typeof(InventoryStack) }, null);
+
+        static void CgbRemove(Sims3.Gameplay.Inventory inv, InventoryStack stack, InventoryItem item)
+        {
+            if (sCgbRemove == null) { inv.RemoveByForce(item.Object); return; }
+            try { sCgbRemove.Invoke(inv, new object[] { item, false, stack }); }
+            catch (TargetInvocationException e) { if (e.InnerException is ResetException) throw e.InnerException; throw; }
         }
 
         // Returns the items that arrived in the family inventory. One item at a time instead of EA's MoveObjectsTo: a throw
@@ -164,14 +189,17 @@ namespace Ts3Fixes
             ResetException reset = null;
             foreach (IGameObject obj in items)
             {
-                try { inv.RemoveByForce(obj); }
+                InventoryStack stack; InventoryItem held;
+                if (!CgbFind(inv, obj, out stack, out held)) continue; // a listener took it out: not ours to add
+                try { CgbRemove(inv, stack, held); }
                 catch (ResetException e) { reset = e; }
                 catch (Exception) { c[kCgbErrors]++; }
                 if (CgbHolds(inv, obj)) continue; // never in two inventories: stays for EA's dispose
                 // EA's add lists the item before anything that calls listeners, so after a throw it is often in already.
                 // Only a throw gets the second try, in a new stack: no StacksWith on the items already there.
+                // InInventory on an item the family lists do not hold: a listener put it in another inventory, leave it there.
                 bool done = false, threw = true;
-                for (int attempt = 0; attempt < 2 && threw && !done && !obj.HasBeenDestroyed; attempt++)
+                for (int attempt = 0; attempt < 2 && threw && !done && !obj.HasBeenDestroyed && !obj.InInventory; attempt++)
                 {
                     threw = false;
                     try { done = attempt == 0 ? family.TryToAdd(obj) : family.CreateNewStack(obj) != 0; }
@@ -180,9 +208,15 @@ namespace Ts3Fixes
                     if (threw) done = CgbHolds(family, obj);
                 }
                 if (done) moved++;
-                else if (!obj.HasBeenDestroyed) obj.Destroy(); // refused: EA destroys it too; kept, it would stay in the save without a parent
+                else if (!obj.HasBeenDestroyed && !obj.InInventory)
+                {
+                    // refused, or both adds threw: EA destroys what is refused; kept, it would stay in the save without a parent
+                    try { obj.Destroy(); }
+                    catch (ResetException e) { reset = e; }
+                    catch (Exception) { c[kCgbErrors]++; }
+                }
             }
-            if (reset != null) throw reset; // only after every item has a home
+            if (reset != null) throw reset; // only after every item has been handled
             return moved;
         }
 

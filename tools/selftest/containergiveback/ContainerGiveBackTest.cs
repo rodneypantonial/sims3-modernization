@@ -3,8 +3,14 @@ using System.Collections.Generic;
 using Sims3.Gameplay;
 
 public class ResetException : Exception { }
-public interface IGameObject { bool HasBeenDestroyed { get; } void Destroy(); }
-public class Obj : IGameObject { public bool Dead; public bool HasBeenDestroyed { get { return Dead; } } public void Destroy() { Dead = true; } }
+public interface IGameObject { bool HasBeenDestroyed { get; } bool InInventory { get; } void Destroy(); }
+public class Obj : IGameObject
+{
+    public bool Dead, Listed; public Exception OnDestroy;
+    public bool HasBeenDestroyed { get { return Dead; } }
+    public bool InInventory { get { return Listed; } }
+    public void Destroy() { if (OnDestroy != null) throw OnDestroy; Dead = true; }
+}
 public class CraftedToyBoxToy : Obj { }
 
 namespace Sims3.Gameplay
@@ -15,17 +21,49 @@ namespace Sims3.Gameplay
     public class Inventory
     {
         public Dictionary<uint, InventoryStack> InventoryItems = new Dictionary<uint, InventoryStack>();
-        public IGameObject Bad; public string At = ""; uint next = 1;
-        void Hit(string step, IGameObject o) { if (o == Bad && At == step) throw new Exception(step); if (o == Bad && At == step + "-reset") throw new ResetException(); }
-        public void Put(IGameObject o, bool inUse) { InventoryStack s = new InventoryStack(); s.List.Add(new InventoryItem { Object = o, InUse = inUse }); InventoryItems[next++] = s; }
-        public void RemoveByForce(IGameObject o)
+        public IGameObject Bad; public string At = ""; public Inventory Other; uint next = 1;
+        void Hit(string step, IGameObject o)
         {
-            Hit("before-remove", o);
-            foreach (uint k in new List<uint>(InventoryItems.Keys)) if (InventoryItems[k].List[0].Object == o) InventoryItems.Remove(k);
-            Hit("after-remove", o);
+            if (o != Bad) return;
+            if (At == step || (At.StartsWith("both") && step == "before-add")) { if (At.EndsWith("-reset")) throw new ResetException(); throw new Exception(step); }
+            if (At == step + "-reset") throw new ResetException();
+            if (At == "unflagged-" + step) throw new Exception(step);
         }
-        public bool TryToAdd(IGameObject o) { if (o == Bad && At == "refuse") return false; Hit("before-add", o); Put(o, false); Hit("after-add", o); return true; }
-        public uint CreateNewStack(IGameObject o) { Put(o, false); return next - 1; }
+        public uint Put(IGameObject o, bool inUse, uint stack = 0)
+        {
+            if (stack == 0) { stack = next++; InventoryItems[stack] = new InventoryStack(); }
+            InventoryItems[stack].List.Add(new InventoryItem { Object = o, InUse = inUse });
+            ((Obj)o).Listed = true;
+            return stack;
+        }
+        void Unlist(IGameObject o)
+        {
+            foreach (uint k in new List<uint>(InventoryItems.Keys))
+            {
+                InventoryItems[k].List.RemoveAll(i => i.Object == o);
+                if (InventoryItems[k].List.Count == 0) InventoryItems.Remove(k);
+            }
+            ((Obj)o).Listed = false;
+        }
+        // A StacksWith that says no: the public remove finds nothing.
+        public void RemoveByForce(IGameObject o) { }
+        private void RemoveInternal(InventoryItem item, bool fromDispose, InventoryStack stack)
+        {
+            IGameObject o = item.Object;
+            Hit("before-remove", o);
+            Unlist(o);
+            Hit("after-remove", o);
+            if (o == Bad && At == "moved") Other.Put(o, false);
+            if (o != Bad && (At == "taken" || At == "dropped") && InInventory(Bad)) { Unlist(Bad); if (At == "taken") Other.Put(Bad, false); }
+        }
+        bool InInventory(IGameObject o) { foreach (InventoryStack s in InventoryItems.Values) foreach (InventoryItem i in s.List) if (i.Object == o) return true; return false; }
+        public bool TryToAdd(IGameObject o)
+        {
+            if (o == Bad && At.StartsWith("refuse")) return false;
+            if (o == Bad && At == "add-moved") { Other.Put(o, false); throw new Exception(At); }
+            Hit("before-add", o); Put(o, false); Hit("after-add", o); return true;
+        }
+        public uint CreateNewStack(IGameObject o) { if (At.StartsWith("both")) Hit("before-add", o); return Put(o, false); }
     }
 }
 
@@ -34,24 +72,40 @@ public static partial class T
     static int Main()
     {
         int bad = 0;
-        foreach (string at in new[] { "", "before-remove", "after-remove", "after-remove-reset", "before-add", "before-add-reset", "after-add", "after-add-reset", "refuse" })
+        // where the second toy ends: family, box, dead, other, or nowhere (dropped, or Destroy threw)
+        string[] cases = {
+            ":family", "before-remove:box", "after-remove:family", "after-remove-reset:family",
+            "before-add:family", "before-add-reset:family", "after-add:family", "after-add-reset:family",
+            "refuse:dead", "both:dead", "both-reset:dead", "refuse-destroy:nowhere", "refuse-destroy-reset:nowhere",
+            "moved:other", "unflagged-before-remove:box", "taken:other", "dropped:nowhere", "add-moved:other" };
+        foreach (int what in new[] { 1, 2 })
+        foreach (string c in cases)
         {
-            Inventory box = new Inventory(), family = new Inventory();
+            string at = c.Split(':')[0], end = c.Split(':')[1];
+            Inventory box = new Inventory(), family = new Inventory(), other = new Inventory();
             Obj[] toys = { new CraftedToyBoxToy(), new CraftedToyBoxToy(), new CraftedToyBoxToy() };
             Obj stock = new Obj();
-            foreach (Obj t in toys) box.Put(t, t == toys[2]); // the last one is in use
+            uint stack = 0;
+            foreach (Obj t in toys) stack = box.Put(t, t == toys[2], stack); // one stack of three, the last one in use
             box.Put(stock, false);
-            box.Bad = family.Bad = toys[1]; box.At = family.At = at;
-            bool reset = false; int moved = -1;
-            try { moved = CgbMove(box, 2, family, new int[1]); } catch (ResetException) { reset = true; }
-            bool stays = at == "before-remove", refused = at == "refuse", ok = reset == at.EndsWith("-reset") && CgbHolds(box, stock) && !CgbHolds(family, stock);
+            if (at.StartsWith("unflagged")) toys[1].Listed = false; // listed, InInventory not set
+            box.Bad = family.Bad = toys[1]; box.At = family.At = at; box.Other = family.Other = other;
+            if (at.StartsWith("refuse-destroy")) toys[1].OnDestroy = at.EndsWith("-reset") ? (Exception)new ResetException() : new Exception(at);
+            bool reset = false; int moved = -1; int[] errors = new int[1];
+            try { moved = CgbMove(box, what, family, errors); } catch (ResetException) { reset = true; }
+            bool stockMoves = what == 1;
+            bool ok = reset == at.EndsWith("-reset") && CgbHolds(box, stock) == !stockMoves && CgbHolds(family, stock) == stockMoves && !stock.Dead;
             for (int i = 0; i < 3; i++)
             {
-                bool odd = i == 1 && (stays || refused);
-                ok &= CgbHolds(family, toys[i]) == !odd && CgbHolds(box, toys[i]) == (i == 1 && stays) && toys[i].Dead == (i == 1 && refused);
+                string e = i == 1 ? end : "family";
+                ok &= CgbHolds(family, toys[i]) == (e == "family") && CgbHolds(box, toys[i]) == (e == "box")
+                    && CgbHolds(other, toys[i]) == (e == "other") && toys[i].Dead == (e == "dead");
             }
-            ok &= family.InventoryItems.Count == (stays || refused ? 2 : 3) && (reset || moved == family.InventoryItems.Count);
-            Console.WriteLine((ok ? "ok   " : "FAIL ") + (at == "" ? "plain" : at));
+            int arrived = (end == "family" ? 3 : 2) + (stockMoves ? 1 : 0);
+            ok &= reset || moved == arrived;
+            if (at == "" || at == "moved" || at == "taken" || at == "dropped" || at == "refuse") ok &= errors[0] == 0;
+            else if (!at.EndsWith("-reset")) ok &= errors[0] > 0;
+            Console.WriteLine((ok ? "ok   " : "FAIL ") + "what=" + what + " " + (at == "" ? "plain" : at));
             if (!ok) bad++;
         }
         return bad;

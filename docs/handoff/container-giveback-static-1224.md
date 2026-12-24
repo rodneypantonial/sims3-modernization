@@ -1,30 +1,26 @@
 # Handoff: containergiveback review fixes and undo trace (2026-12-24)
 
-Branch `bugfix/container-giveback-static-1224`. Code is unchanged since 7737cd11ea; 26ac8a8351 changed doc 2185 only.
+Branch `bugfix/container-giveback-static-1224`. **DO NOT MERGE** before the open point in B is answered.
 No build, selftest or background run is alive.
 
-## A. Review findings on 7737cd11ea: NONE fixed yet
+## A. Review findings on 7737cd11ea: all five fixed
 
-Files: `mods/ts3fixes/src/ContainerGiveBack.cs` (`CgbMove`), `tools/selftest/containergiveback/` (`run.ts`,
-`ContainerGiveBackTest.cs`).
+Code `mods/ts3fixes/src/ContainerGiveBack.cs` (`CgbMove`), test `tools/selftest/containergiveback/`, text doc 2185.
+Passed: the selftest (36 cases), its 9 mutants (run with a throwaway runner over the `// mutant:` lines; not recorded with
+gate-check), Steam compile (`TS3_REF_DIR` = main checkout `game-copy/assemblies`; refs-resolve-check skipped itself),
+`waitinglocals` (123 no-sleep proofs not re-verified, no game-copy), `check-docs-code`.
 
-1. `:188` `obj.Destroy()` is outside the try. A throw ends the loop: EA's dispose destroys the items not moved yet, and the
-   saved reset is lost. Handle it per item (count the error, keep a `ResetException` in `reset`).
-2. `:173` an item that a listener moved elsewhere is added again and is then in two inventories. Before the remove, skip
-   an item the container no longer holds (`CgbHolds(inv, obj)`).
-3. `:175` `RemoveByForce` searches through `StacksWith`; EA's `MoveObjectsTo` loop does not. A `StacksWith` that throws or
-   returns false can leave an item behind to be destroyed. Read EA's loop and `Inventory.cs` for a safe way to remove.
-4. `:186` and `run.ts:3`: when both adds throw, the item is destroyed, so "never destroyed by a throw" claims too much.
-   Correct the text; look for the same claim in doc 2185.
-5. `ContainerGiveBackTest.cs:47` tests only what=2. A mutant that drops `what == kCgbAll ||` survives, though chest, rack,
-   cabinet and sandbox would lose everything. Add: a what=1 case, both adds throw, Destroy throws, stacks of several
-   items, and that mutant.
+Unproven: nothing ran in the game; **EA 1.69 is not compiled (reference DLLs not on this machine, the Lenovo must)**;
+reflection on private `Inventory.RemoveInternal` is verified only in decompiled 1.67; no full selftest, no build registered.
 
-Then run `node tools/selftest/containergiveback/run.ts` and its mutants, and compile for Steam and EA.
+## B. Undo and redo of a sale: one point OPEN
 
-## B. Undo and redo of a sale: NOT settled
+Trace result (other agent, 2026-12-24, reported by the coordinator): undo and redo are safe, the native code re-places or
+hides the same object. A sold object is destroyed only when the undo entry is finalized (flush, new command after an undo,
+or past 512 entries).
 
-Doc 2185 "Undo and redo" has the managed facts and the open native steps in order. No native code was read. If the native
-trace shows a duplicate or loss that `Bookshelf` does not have, fix the cause with a selftest case.
+OPEN, being traced by a separate read-only agent: at Dispose the container is already off its lot. If `GetOwnerLot()` and
+`LotCurrent` no longer give the home lot, the hook gives nothing back and the items of a kept sale are lost. The forced
+repro destroys the container directly, so it does not cover this. No fix until the trace result is in.
 
 Pushing to `dev` needs the personal GitHub token (`GH_TOKEN`); the default account gets "Repository not found".

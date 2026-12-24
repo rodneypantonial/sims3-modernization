@@ -34,8 +34,17 @@ Why not EA's loop (2026-12-24, static review):
   is usually already in the family inventory. It is kept then (the old code destroyed it). `Inventory.Contains` reads the
   parent, so `CgbHolds` looks in the lists. EA's load pass (`MakeChildrenParentConsistent`) repairs a parent not set yet.
 - [verified] A throw before the item is listed (`StacksWith` on an item already there) gets one more try in a new stack.
+  If both adds throw, the item is destroyed (kept, it would stay in the save without a parent).
+- [verified, decompiled] EA's loop removes on the item's own stack (private `RemoveInternal`). `RemoveByForce` first searches
+  for the stack with `StacksWith`, which can throw or say no and leave the item to be destroyed, so `CgbMove` calls the
+  private remove through reflection (`RemoveByForce` only if the method is not there; [inferred] it is in 1.69 too).
+- An item the container no longer holds at its turn, or that another inventory holds after a remove or add, is left
+  where it is: never added twice, never destroyed.
+- `Destroy` of a refused item has its own catch: one throw does not end the loop or lose a saved reset. [inferred] the
+  item whose `Destroy` throws may stay in the save without a parent.
 - [verified] Crafted toys in use in the toy box (`PlayInToyBox`) were left behind and destroyed; they move now, as in EA's loop.
-- An item still in the container after a failed remove is left to EA's dispose, so it is never in two inventories.
+- An item still in the container after a failed remove is left to EA's dispose (which destroys it), so it is never in two
+  inventories.
 
 | Container | Given back | Left to EA |
 |---|---|---|
