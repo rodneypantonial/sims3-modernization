@@ -19,7 +19,6 @@ namespace Ts3Fixes
         static List<ulong> sLsWarn;   // no native: refused now, warned once the player was told (DsRefuse)
         static bool sLsGo;            // no native: warned before, this save is written
         static readonly SaveCheckFault sLsFault = new SaveCheckFault();
-        static bool sDsFault;         // this save is refused because our own check threw
         static int sLsTest;           // test only (RepairLostSimTest): 1 = the list is unwritable, 2 = as if no native
 
         static void LsLog(string s) { ShortcutLog(s); CbDiag(s); }   // not UdLog: its 200-line cap can hide these

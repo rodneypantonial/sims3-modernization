@@ -9,6 +9,27 @@ namespace Ts3Fixes
     public sealed class SaveCheckFault
     {
         bool mTold;   // since the world load
+        bool mHousehold;   // the household pass of this save threw
+        public bool Fault;   // this save is refused because our own check threw
+        public delegate void Act();
+        public void Begin() { Fault = mHousehold = false; }   // each save
+        // True = refused. A half done clear is refused with its own text, not ours
+        // mutant: ["check fault: broken clear gets our text","Fault = refuse && !broken;","Fault = refuse;"]
+        // mutant: ["household throw: forgotten","mHousehold |= household;",""]
+        public bool Threw(bool broken, bool household)
+        {
+            bool refuse = Refuses(broken);
+            Fault = refuse && !broken;
+            mHousehold |= household;
+            return refuse;
+        }
+        // before the list is recorded, refused or not: SaveMake and the load repair skip household scope, so only the list brings those claims back
+        // mutant: ["household throw: claims not noted","if (mHousehold) note();",""]
+        // mutant: ["household throw: kept for the next save","Fault = mHousehold = false;","Fault = false;"]
+        public void NoteHousehold(Act note) { if (mHousehold) note(); }
+        // a refusal EA ignores (travel, town move, hold) is written all the same: never silently. It does not count as told, the next game save is still refused
+        // mutant: ["check fault: written save silent","return Fault ? LostSimCore.kCheckWritten : null;","return null;"]
+        public string WrittenNotice() { return Fault ? LostSimCore.kCheckWritten : null; }
         // mutant: ["check fault: refused for ever","return broken || !mTold;","return true;"]
         // mutant: ["check fault: first throw silent","return broken || !mTold;","return broken;"]
         // mutant: ["check fault: broken clear written","return broken || !mTold;","return !mTold;"]
@@ -61,6 +82,8 @@ namespace Ts3Fixes
         public static bool Lists(bool keep, bool noNative) { return keep || noNative; }
 
         public const string kCheckFailed = "The game was not saved: our check that every Sim has a body failed. The next save will be written, but it may miss a lost Sim. To be safe, quit without saving and load your last save, or first copy your save folder in Documents\\Electronic Arts\\The Sims 3\\Saves somewhere else.";
+
+        public const string kCheckWritten = "Our check that every Sim has a body failed. This save is written all the same and may miss a lost Sim. If someone is missing later, load an earlier save.";
 
         public delegate string Name(ulong id);
         public static string Names(ICollection<ulong> ids, Name name)

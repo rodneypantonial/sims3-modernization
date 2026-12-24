@@ -88,6 +88,22 @@ class T
         Eq(true, f.Refuses(true), "a half done clear stays refused");
         f.Load();
         Eq(true, f.Refuses(false), "world load: warned again");
+        // a throw in the household pass: its claims reach the list on a refused and on an allowed save, then nothing is kept
+        int noted = 0;
+        SaveCheckFault.Act note = delegate { noted++; };
+        SaveCheckFault g = new SaveCheckFault();
+        g.Begin(); Eq(true, g.Threw(false, true), "household pass throw: refused"); g.NoteHousehold(note);
+        Eq(1, noted, "refused save: claims noted");
+        Eq(C.kCheckWritten, g.WrittenNotice(), "a travel save on the first throw is not silent");
+        g.Told(); g.Begin(); Eq(false, g.Threw(false, true), "warned: written"); g.NoteHousehold(note);
+        Eq(2, noted, "allowed save: claims noted");
+        Eq(null, g.WrittenNotice(), "warned before: no notice");
+        g.Begin(); g.NoteHousehold(note);
+        Eq(2, noted, "next save without a throw: nothing");
+        g.Load(); g.Begin(); g.Threw(false, false); g.NoteHousehold(note);
+        Eq(2, noted, "a throw outside the household pass has its own record");
+        g.Begin(); g.Threw(true, false);
+        Eq(null, g.WrittenNotice(), "half done clear: not our text");
         Eq(true, C.Lists(true, false), "switch on");
         Eq(false, C.Lists(false, false), "switch off with the native: no list");
         Eq(true, C.Lists(false, true), "switch off without the native: still warns once");

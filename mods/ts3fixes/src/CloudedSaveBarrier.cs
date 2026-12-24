@@ -275,7 +275,7 @@ namespace Ts3Fixes
             // parked Sims woken: SaveTravelHook and a direct SaveGame skip SaveHook's flush, and a parked task would be saved inside our sleep
             // mutant: ["no parked flush in the barrier", "try { FpSaveFlush(); } catch (Exception) { }", ""]
             try { FpSaveFlush(); } catch (Exception) { }
-            try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = DsCheckThrew("DsBeforeSave", x) ? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null; try { LsRecordThrown(); } catch (Exception) { } if (noSim == null || travel || sSgMove || kind == CloudedSaveGuardCore.kHold) DsThrowCleanup(); }
+            try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = DsCheckThrew("DsBeforeSave", x, false) ? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null; try { LsRecordThrown(); } catch (Exception) { } if (noSim == null || travel || sSgMove || kind == CloudedSaveGuardCore.kHold) DsThrowCleanup(); }
             bool copy = noSim != null && sCnCopy, go = noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             if (noSim != null && !copy && !go && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
             List<ulong> paged = new List<ulong>();
