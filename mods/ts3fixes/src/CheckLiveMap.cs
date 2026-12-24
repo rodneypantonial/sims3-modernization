@@ -668,6 +668,7 @@ namespace Ts3Fixes
                 case "motosnow": return EpJoin(EpJoin(EpLive(typeof(MpkFadeHook), 0, "sMpkReserved", sMpkReserved, null), EpLive(typeof(MpkLendHook), 0)), EpLive(typeof(MpkRideHook), 0));
                 case "motospacekeep": return EpJoin(EpLive(typeof(MpkFadeHook), 0, "sMpkReserved", sMpkReserved, null), EpLive(typeof(MpkLendHook), 0));
                 case "mountfishcost": return EpLive(typeof(B13MfHook), 1, "sMfCost", sMfCost, typeof(int), "sMfCost", sMfCost, null);
+                case "mournghosthome": return EpLive(typeof(MghMournHook), 0, "sMghHologram", sMghHologram, typeof(ulong));
                 case "mournguard": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RxDanceHook), 1), EpLive(typeof(RxFireHook), 1)), EpLive(typeof(RxHbTravelHook), 1)), EpLive(typeof(RxInterviewHook), 1)), EpLive(typeof(RxMournHook), 0)), EpLive(typeof(RxShyHook), 0, "sRxShyCount", sRxShyCount, null, "sRxShyCount", sRxShyCount, "static")), EpLive(typeof(RxVampHook), 2));
                 case "mournguardhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RxDanceHook), 1), EpLive(typeof(RxFireHook), 1)), EpLive(typeof(RxHbTravelHook), 1)), EpLive(typeof(RxInterviewHook), 1)), EpLive(typeof(RxMournHook), 0)), EpLive(typeof(RxShyHook), 0, "sRxShyCount", sRxShyCount, null, "sRxShyCount", sRxShyCount, "static")), EpLive(typeof(RxVampHook), 2));
                 case "moveapplyguard": return EpJoin(EpLive(typeof(MagHook), 1), EpLive(typeof(MagPushHook), 1));
@@ -775,6 +776,7 @@ namespace Ts3Fixes
                 case "petpoolorphan": return EpLive(typeof(PetPoolOrphanHook), 2);
                 case "petpuddletile": return EpLive(typeof(PetPuddleHook), 2);
                 case "petsavechess": return EpLive(typeof(PscInitHook), 1);
+                case "petsaveorphan": return EpLive(typeof(PsoClearHook), 1);
                 case "petstartleskip": return EpLive(typeof(PetStartleSkipHook), 1);
                 case "petwakebed": return EpLive(typeof(PwCleanupHook), 1, "sPwBed", sPwBed, null);
                 case "phonecallrearm": return EpLive(typeof(PhCallRearmHook), 0, "sPhInterval", sPhInterval, typeof(int), "sPhInterval", sPhInterval, "static");

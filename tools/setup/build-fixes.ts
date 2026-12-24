@@ -90,6 +90,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDaylecture value="True" />
     <kBadtalkreact value="True" />
     <kChildleavestalk value="True" />
+    <kPetsaveorphan value="True" />
+    <kMournghosthome value="True" />
+    <kGhosthomeback value="False" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

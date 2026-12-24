@@ -87,6 +87,8 @@ namespace Ts3Agent
             RegisterForceMotorcycle(); // ForceMotorcycleHandlers.cs, repros motodeathpark-force, motoresetstay-force, motospacekeep-force, motosnow-force (docs/8700)
             RegisterForceCarpoolRides(); // ForceCarpoolRidesHandlers.cs, repros ridehomeveh-force, teenjobcarpool-force, schoolbusskip-force (docs/9301)
             RegisterForceTalkMemory(); // ForceTalkMemoryHandlers.cs, repros traitlearned-force, orderedmoodends-force, wornjokes-force, friendicon-force, daylecture-force, badtalkreact-force, childleavestalk-force (docs/10002)
+            RegisterForceMournGhost(); // ForceMournGhostHandlers.cs, repros mournghosthome-force, ghosthomeback-force (docs/12220)
+            RegisterForcePetSaveOrphan(); // ForcePetSaveOrphanHandlers.cs, repros petsaveorphan-force (docs/12220)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
