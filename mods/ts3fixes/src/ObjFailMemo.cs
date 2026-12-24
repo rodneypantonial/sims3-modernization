@@ -27,11 +27,12 @@ namespace Ts3Fixes
     // Autonomy.CalculateScoreAndAddToCandidates, always patched) drops the pair from the scoring only while the search type
     // is Autonomy; pie menus, posture transitions, buff solves, social searches and pushed interactions never pass here,
     // so user-directed and pushed actions run EA's code. This is a per-Sim memo, unlike EA's per-object UpdateBlockTime
-    // that autonomyinuseblock uses (that one would also steer household Sims).
+    // that autonomyinuseblock uses (that one blocks every Sim at once).
     // Left to others (counted [4125], never recorded): Sim targets (social routing), Terrain (MopPuddle is mopunreachable's;
     // GoHere, puddles), Lot (GoHome / visits; the trip shortcuts own them), GetInPool (poolfailmemo's, unchanged),
     // DisposeOutside / EmptyTrash (trashoutsidefallback's, docs/646 §2).
-    // Household, selected and unknown-scope Sims (HouseholdExempt or IsPlayerSim) are never recorded and never refused.
+    // No household exemption (docs/1024): household and selected Sims are recorded and refused like any other (OfmExempt is
+    // false), so the objfailmemohh motive-object filter below is never reached.
     // Rule: ObjFailMemoCore. Counters [4120] failures counted, [4121] pairs blocked, [4122] autonomous candidates refused,
     // [4123] exempt, [4124] errors, [4125] failures left to other switches. Log at each block, capped at 10 a minute.
     public static partial class Fixes

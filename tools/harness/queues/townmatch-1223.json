@@ -2,11 +2,15 @@
   "note": "townmatch-force and townjobs-force (docs/12385), both only read and draw. Not yet run in game.",
   "stopQueueOnFail": false,
   "rewind": "auto",
+  "gateBranch": "merge/v037-final-1224",
   "jobs": [
     {
       "id": "force-townmatch",
       "note": "[est 5 min] townmatch off then on",
-      "asi": "tested",
+      "asi": "game-copy/ts3native.asi.v037-1224-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167",
+      "agentPackage": "game-copy/ts3agent.package.v037-1224-steam167",
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "save": "Baseline-BP-Spring",
@@ -72,7 +76,10 @@
     {
       "id": "force-townjobs",
       "note": "[est 5 min] townjobs off then on",
-      "asi": "tested",
+      "asi": "game-copy/ts3native.asi.v037-1224-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167",
+      "agentPackage": "game-copy/ts3agent.package.v037-1224-steam167",
       "noiseCheck": false,
       "scriptErrorsMax": 0,
       "save": "Baseline-BP-Spring",
