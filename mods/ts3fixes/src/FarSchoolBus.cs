@@ -60,6 +60,8 @@ namespace Ts3Fixes
         static object sFsbModel;
         static long sFsbScanUs = -1;
         static bool sFsbAdopt;   // a new world: look for a saved bus with a rider until there is none
+        static int sFsbTaskGen;
+        static long sFsbBeatUs;
         static int sFsbLines;
 
         sealed class FsbSchool { public Lot L; public float Start, Finish; public int Days; public bool Pick, Home; }
@@ -67,6 +69,7 @@ namespace Ts3Fixes
         {
             public CarpoolWithDriver Car; public Sim Driver; public Lot School; public int Win;
             public long StartUs, TryUs; public bool Seen, Started, Ended, DriveOk, Kept, NoPlace, Resume; public int Fails;
+            public long StrandUs; public bool Told;
             public readonly List<Sim> Riders = new List<Sim>();   // everybody seen aboard except our driver
         }
 
@@ -77,13 +80,64 @@ namespace Ts3Fixes
         {
             if (sFsbModel != sFs)   // a new far driver (world): what is left of an old bus is destroyed, the state starts again
             {
-                if (sFsbRun != null) FsbDrop(sFsbRun, "world");
+                if (sFsbRun != null && !FsbHoldsHousehold(sFsbRun)) FsbDrop(sFsbRun, "world");   // held: FsbWorldLoaded forgets an old world's
                 sFsb.Clear(); sFsbSchools.Clear(); sFsbHh.Clear(); sFsbScanUs = -1; sFsbModel = sFs; sFsbAdopt = true;
             }
-            if (on || sFsbRun == null) return;
-            if (FsbHoldsHousehold(sFsbRun)) { FsbRide(sFsbRun, CbNowUs()); return; }
+            if (on || sFsbRun == null || DrHeld()) return;
+            if (FsbHoldsHousehold(sFsbRun)) return;   // FsbHeldTick's, whatever the switches
             if (sFsbRun.Kept && !SB.RetryDue(sFsbRun.Fails, sFsbRun.TryUs, CbNowUs())) return;   // a rider is left
             if (FsbDrop(sFsbRun, "off")) sFsb.K[SB.OffDrop]++;
+        }
+
+        // At every world load, whatever the switches: the old record is forgotten (its objects are the old world's, nothing of them
+        // touched), a saved bus is looked for again, and the held-bus task starts. A held bus is ours to finish with farschoolbus,
+        // farsim and farsimt3 off too: it is bad saved state of our own.
+        static void FsbWorldLoaded()
+        {
+            sFsbRun = null; sFsbAdopt = true; sFsbBeatUs = 0;
+            Simulator.AddObject(new FsbTask(++sFsbTaskGen));
+        }
+
+        sealed class FsbTask : Task
+        {
+            readonly int mGen;
+            public FsbTask(int gen) { mGen = gen; }
+            public override void Simulate()
+            {
+                try
+                {
+                    while (mGen == sFsbTaskGen)
+                    {
+                        Simulator.Sleep(0);
+                        if (mGen != sFsbTaskGen) return;
+                        try { FsbHeldTick(CbNowUs()); }
+                        catch (ResetException) { throw; }
+                        catch (Exception) { sFsb.K[SB.Errors]++; }
+                    }
+                }
+                finally { Simulator.DestroyObject(ObjectId); }
+            }
+        }
+
+        // Once a real second. Time the game is held (pause, save, CAS, build) does not count towards any wait or ceiling.
+        static void FsbHeldTick(long us)
+        {
+            long gap = us - sFsbBeatUs;
+            bool held = DrHeld();
+            if (!held && gap >= 0 && gap < SB.kQuickUs) return;
+            FsbRun r = sFsbRun;
+            if (r != null && sFsbBeatUs != 0)
+            {
+                long skip = SB.NotCounted(gap, held);
+                r.StartUs += skip;
+                if (r.StrandUs != 0) r.StrandUs += skip;
+                if (r.TryUs != 0) r.TryUs += skip;
+            }
+            sFsbBeatUs = us;
+            if (held) return;
+            FsbAdopt(us);
+            if (sFsbRun != null && FsbHoldsHousehold(sFsbRun)) FsbRide(sFsbRun, us);
+            else if (!FsbOn()) FsbGuard(false);   // the far frame does not run with the switches off
         }
 
         // From FwkFrame once a real second, after the view sample, never while DrHeld or in map view.
@@ -355,7 +409,7 @@ namespace Ts3Fixes
             if (r == null) return;
             bool gone = r.Car == null || r.Car.HasBeenDestroyed;
             bool seen = !gone && r.Car.InWorld && World.IsObjectOnScreen(r.Car.ObjectId);
-            if (FsbHoldsHousehold(r)) { FsbRide(r, us); return; }
+            if (FsbHoldsHousehold(r)) return;   // FsbHeldTick rides it
             if (seen && !r.Seen) { r.Seen = true; sFsb.K[SB.Seen]++; }
             bool ended = r.Ended || SB.NeverStarted(r.Started, r.StartUs, us);
             if (ended && !r.Started && !r.Ended) { r.Ended = true; sFsb.K[SB.NeverRan]++; }
@@ -385,7 +439,7 @@ namespace Ts3Fixes
                 bool late = us < r.StartUs || us - r.StartUs >= SB.kHardUs;
                 if (!r.Ended && SB.NeverStarted(r.Started, r.StartUs, us)) r.Ended = true;
                 int step = SB.HeldStep(aboard, r.Resume, r.Ended || late);
-                if (step == SB.HDrive || step == SB.HStay) return;
+                if (step == SB.HDrive) return;
                 if (step == SB.HResume)
                 {
                     r.Resume = false; r.Started = false; r.StartUs = us;
@@ -394,22 +448,46 @@ namespace Ts3Fixes
                     FsbLog("farschoolbus: resume push=" + (r.Ended ? 0 : 1));
                     return;
                 }
+                // HStay: nobody to drive (no driver, or the bus is gone under the Sim). A short grace for a load still settling.
+                if (step == SB.HStay)
+                {
+                    if (r.StrandUs == 0) r.StrandUs = us;
+                    if (us - r.StrandUs < SB.kStartWaitUs) return;
+                }
                 if (r.TryUs != 0 && !SB.RetryDue(r.Fails, r.TryUs, us)) return;
                 r.TryUs = us;
-                if (!r.Ended) { r.Ended = true; sFsbCeil++; drv.InteractionQueue.OnReset(); }   // the ceiling: the drive stops first
-                if (SB.ExitHeld(r.Riders, s => SB.Aboard(new FsbRider(r, car, s)), s => FsbHouseholdSim(s), s => FsbEaExit(car, s), () => FsbKeepBus(drv)))
+                if (step == SB.HExit && !r.Ended) { r.Ended = true; sFsbCeil++; drv.InteractionQueue.OnReset(); }   // the ceiling: the drive stops first
+                int tries = r.Fails + 1;
+                if (SB.ExitHeld(r.Riders, x => SB.Aboard(new FsbRider(r, car, x)), x => FsbHouseholdSim(x), x => FsbEndRide(r, car, x, tries), () => FsbKeepBus(drv)))
+                {
                     FsbLog("farschoolbus: household off");   // the bus is no longer held: the next tend removes it
-                else if (r.Fails < SB.kGetOutTries) r.Fails++;
+                    return;
+                }
+                r.Fails = tries;
+                if (SB.TellDue(tries) && !r.Told) { r.Told = true; FsbTell(); }
             }
             catch (ResetException) { throw; }
             catch (Exception) { sFsb.K[SB.Errors]++; }
         }
 
-        static void FsbEaExit(CarpoolWithDriver car, Sim s)
+        // EA's own exit while the bus exists; when that keeps failing (or there is no bus), EA's reset of the Sim where it is, which
+        // drops the vehicle posture. No teleport and nothing of ours is written to the Sim.
+        static void FsbEndRide(FsbRun r, CarpoolWithDriver car, Sim s, int tries)
         {
-            try { car.GetOut(s, false); }
+            try
+            {
+                if (!car.HasBeenDestroyed) car.GetOut(s, false);
+                if (SB.ResetDue(car.HasBeenDestroyed, tries) && SB.Aboard(new FsbRider(r, car, s))) s.SetObjectToReset();
+            }
             catch (ResetException) { throw; }
             catch (Exception) { sFsb.K[SB.Errors]++; }
+        }
+
+        static void FsbTell()
+        {
+            FsbLog("farschoolbus: stuck, player told");
+            Sims3.UI.StyledNotification.Show(new Sims3.UI.StyledNotification.Format(
+                "A Sim of your household is stuck in a school bus. Reset that Sim to get it out.", Sims3.UI.StyledNotification.NotificationStyle.kSystemMessage));
         }
 
         // EA's release of a bus whose list emptied (CarNpcWithNpcDriver.ReleaseNpcCar, queued on the driver): taken back
@@ -479,6 +557,7 @@ namespace Ts3Fixes
             return SB.Held(r.Riders, s => SB.Aboard(new FsbRider(r, car, s)), s => FsbHouseholdSim(s));
         }
 
+        // Rodney 2026-12-24: a distant stuck bus with an unidentified Sim aboard may be cleared; a known one holds it (docs/1024).
         // True only for a positively known household or selected Sim (not IsPlayerSim, which counts unknown as household).
         // Three reads, each on its own, so one that fails does not make a household Sim unknown.
         static bool FsbHouseholdSim(Sim s)

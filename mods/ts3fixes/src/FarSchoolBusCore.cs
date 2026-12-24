@@ -259,6 +259,19 @@ namespace Ts3Fixes
             return ended ? HExit : HDrive;
         }
 
+        // Wall time of one beat that no wait or ceiling counts: all of it while the game is held, else what is over a beat.
+        // mutant: ["beat: paused time counts", "held ? gapUs :", "held ? 0 :"]
+        public static long NotCounted(long gapUs, bool held) { if (gapUs <= 0) return 0; return held ? gapUs : gapUs > 2 * kQuickUs ? gapUs - 2 * kQuickUs : 0; }
+
+        // A household Sim still aboard at the try'th pass: EA's exit first; EA's reset of the Sim after kGetOutTries, or at once when
+        // the bus is gone; after kTellTries the player is told.
+        public const int kTellTries = 8;
+        // mutant: ["strand: never reset", "return carGone || tries >= kGetOutTries;", "return false;"]
+        // mutant: ["strand: a gone bus waits", "carGone || ", ""]
+        public static bool ResetDue(bool carGone, int tries) { return carGone || tries >= kGetOutTries; }
+        // mutant: ["strand: the player is never told", "tries >= kTellTries", "false"]
+        public static bool TellDue(int tries) { return tries >= kTellTries; }
+
         // EA's exit for every household rider. EA takes a Sim off the list even when it did not get it out, and then queues the
         // bus's release on the driver: while one is still aboard, keepBus() takes that release back. exit and keepBus never throw.
         // True = no household Sim is left aboard.

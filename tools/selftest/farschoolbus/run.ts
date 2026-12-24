@@ -50,8 +50,14 @@ const out_ = part('static void FsbGetOut('), place = part('static bool FsbPlace(
 const rider = bus.slice(bus.indexOf('sealed class FsbRider'), bus.indexOf(' static bool FsbLotSpot('));
 assert.ok(out_.includes('SB.LetOut(new FsbRider(r, car, s));') && place.includes('return SB.Place(new FsbRider(r, car, s));'), 'the tested rules run the exit and the placement');
 assert.ok(rider.includes('public void GetOut() { car.GetOut(s, true); }'), "EA's own exit");
+assert.ok(/OnWorldLoadFinishedEventHandler \+= delegate \{ try \{ FsbWorldLoaded\(\); \}/.test(readFileSync(src('FarSimShadow.cs'), 'utf8').replace(/\s+/g, ' ')), 'held-bus task starts at every load, before and without the farsim switches');
+const tick = part('static void FsbHeldTick(long us)');
+assert.ok(!/ShortcutOn|FsoLive|sFs\b/.test(tick) && tick.indexOf('if (held) return;') < tick.indexOf('FsbAdopt(us);') && tick.includes('FsbHoldsHousehold(sFsbRun)) FsbRide(sFsbRun, us);'), 'adopt and ride with no switch read, nothing while held');
+assert.ok(bus.includes('sFsbRun = null; sFsbAdopt = true; sFsbBeatUs = 0;'), 'a world load forgets the record and looks again');
+assert.ok(bus.includes('if (on || sFsbRun == null || DrHeld()) return;'), 'switch-off drop honours the pause check');
+assert.ok(bus.includes('if (SB.ResetDue(car.HasBeenDestroyed, tries) && SB.Aboard(new FsbRider(r, car, s))) s.SetObjectToReset();') && bus.includes('if (SB.TellDue(tries) && !r.Told)'), 'a stranded Sim has an end: exit, reset, notice');
 assert.equal(bus.split('.GetOut(s').length - 1, 2, 'two EA exit calls: a rider, and a held household Sim at the ride end');
-assert.ok(bus.includes('try { car.GetOut(s, false); }') && bus.includes('SB.HeldStep(aboard, r.Resume, r.Ended || late)') && bus.includes('if (FsbHoldsHousehold(r)) FsbKeepBus(a);'), 'held bus: the tested step, EA exit, release taken back');
+assert.ok(bus.includes('if (!car.HasBeenDestroyed) car.GetOut(s, false);') && bus.includes('SB.HeldStep(aboard, r.Resume, r.Ended || late)') && bus.includes('if (FsbHoldsHousehold(r)) FsbKeepBus(a);'), 'held bus: the tested step, EA exit, release taken back');
 assert.ok(rider.includes('public bool PooledDriver { get { return !CarGone && car.Driver == s && FsbPooled(s); } }') && rider.includes('car.ReleaseSimRef(s);'), 'pool driver named, seat reference released');
 assert.ok(spot.includes('!CbOut(l)') && !rider.includes('IsPlayerSim'), 'never a clouded lot; a household Sim never gets here (FsbHeld)');
 assert.ok(bus.includes('r.Fails = SB.kGetOutTries;') && bus.indexOf('r.Fails = SB.kGetOutTries;') < bus.indexOf('if (!FsbDrop(r, "save"))'), 'the save flush places at once');

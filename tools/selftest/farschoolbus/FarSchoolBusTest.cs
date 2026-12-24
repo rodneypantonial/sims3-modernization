@@ -196,6 +196,10 @@ static class FarSchoolBusTest
 
     static int Main()
     {
+        if (FarSchoolBusCore.NotCounted(60000000, true) != 60000000 || FarSchoolBusCore.NotCounted(60000000, false) != 58000000
+            || FarSchoolBusCore.NotCounted(1000000, false) != 0 || FarSchoolBusCore.NotCounted(-5, true) != 0) throw new System.Exception("beat");
+        if (FarSchoolBusCore.ResetDue(false, 4) || !FarSchoolBusCore.ResetDue(false, 5) || !FarSchoolBusCore.ResetDue(true, 1)
+            || FarSchoolBusCore.TellDue(7) || !FarSchoolBusCore.TellDue(8)) throw new System.Exception("strand");
         // windows: [start-1, start) and [finish, finish+1); odd hours give none
         Eq("w 6.9", FarSchoolBusCore.WNone, FarSchoolBusCore.Window(6.9f, 8f, 14f));
         Eq("w 7", FarSchoolBusCore.WMorning, FarSchoolBusCore.Window(7f, 8f, 14f));

@@ -99,3 +99,15 @@ Done: ops `ride` / `posture expect sane`, `board household` takes only a Sim wit
 selftest-all (incremental, head 5abfec526b): 680 compile ok; 534 PASS, 3 FAIL, 94 TIMING deferred. FAILs: `farlease` (FarLeaseTest.cs:184 CS0136) and `farview` (pin "travel: scene and bus flush before the early return"), both in files this session did not touch; `interaction-sweep-report --self-check` (12 entries after the `sweep-*` block in repros.json, 10 before this session plus `fsbempty-*`, ours included). Not fixed. gate-check stopped unfinished.
 
 Fold 12-24: merged bugfix/followup-fold-selftests-1224 (fc738f4284), repros.json union checked; farlease, farview, unloaddesim, sweep self-check, pr-preflight self-check pass; dry run of fsbempty-riders-1224 exit 2 (V superseded pin rc1219-fold2-1218-ea169 and P pending-ledger rows; repin at fold). No selftest-all, gate, game, build or push.
+
+## Eighth agent (2026-12-24): rule-review MAJORs
+Done (compiled, farschoolbus selftest passes): decision in docs/1024 and at `FsbHouseholdSim`; `FsbWorldLoaded` + `FsbTask`/`FsbHeldTick` (adopt and ride with farschoolbus/farsim/farsimt3 off, nothing while DrHeld, held time not counted, record reset and `sFsbAdopt` re-armed each load); no driver / bus gone / failing exit: EA `GetOut`, then `SetObjectToReset` on the Sim, then a StyledNotification after 8 tries. New `// mutant:` lines on NotCounted, ResetDue, TellDue: NOT run (merger).
+The "OPEN ... held bus does not end by itself" notes above are superseded.
+
+Next, in order:
+1. Stage, register `ts3fixes.package.fsbempty4-1224` (`--lineage fsbempty`), repin `fsbempty-riders-1224`, dry-run.
+2. `tools/harness/repros.json` `fsbempty-held-sv`: failed adoption = FAIL (today `posture expect sane` stays "armed: not adopted yet" until timeout; check the verdict it gives), carpool taking the child first stays HOLLOW; regexCases for both.
+3. Static: does `InteractionQueue.OnReset` remove `FsbDrive` from the queue list before the save writes it (FarSchoolBus.cs `FsbSaveFlush`)? Else list for the game run.
+4. Mod removed: check decompile whether EA's load frees a child in a saved bus, document in docs/1024. Earlier read: in-world bus keeps its passenger list, EA only destroys out-of-world cars, so likely stays seated until the player resets the Sim [inferred].
+5. Run other selftests reading FarSimShadow.cs.
+Inferred, game run needed: `SetObjectToReset` leaves the Sim in place and drops the vehicle posture (`Sim.OnReset` not re-read); the task runs after load.
