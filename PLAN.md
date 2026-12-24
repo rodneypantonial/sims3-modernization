@@ -2460,6 +2460,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+
+- 12-24 recloud-cancel-npc-1224 (branch, not merged, not run): the re-cloud trigger cancels unseen NPC routes and object use (`cloudedrecloudnpccancel`, ON); docs/handoff/recloud-cancel-npc-1224.md
 - 2026-12-20 gapa2-timeportal (bugfix/gapa2-timeportal-1219, docs/405 §18, docs/handoff/gapa2-timeportal-1219.md): time-statue HOLLOW was our test op calling EA TrySpawnTimePortal inline; repro game 1 and op `gapa2-portal` (game 2) now force the intro via kPortalIntroStartTime=0 + EA ClearIntroAlarm/SetupIntroAlarm (spawn on EA task); package ts3fixes.package.gapa2-timeportal-1219-ea169 (c889c9b9), queue clouding-gap-a2-rerun2-1219 repinned, dry run 0 fail, NOT RUN; next: selftest-all --base 75a37317a, gate, chain --after savematrix-slot-1219.
 - 2026-12-19 repro pickers base bugfix/repro-pickers-1219 (docs/handoff/repro-pickers-1219.md): tiers + stepFailText + agent pick_lot / household:N, package pickers-1219 registered (no repin); recloud-homes and gap repro conversions open.
 
