@@ -39,6 +39,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kBuffLoadAlarm = true;  // ON by default (EA bug fix); buffloadalarm (docs/6401): Soaked, Soaked pets and Terrified get their alarm back after a load
         [Tunable] public static bool kMoonBuffSunrise = true;  // ON by default (EA bug fix); moonbuffsunrise (docs/6401): a fairy's moonlight moodlets end at the world's sunrise, not at 5:00
         [Tunable] public static bool kGiftReceiver = true;  // ON by default (EA bug fix); giftreceiver (docs/6401): asking a fairy for a gift rolls only gifts the asking Sim can get
+        [Tunable] public static bool kWingShapeInherit = true;  // ON by default (EA bug fix); wingshapeinherit (docs/6402): a fairy baby's wing shape comes from its own roll, not from the relative that gave the colour
+        [Tunable] public static bool kHoverAlarmOnce = true;  // ON by default (EA bug fix); hoveralarmonce (docs/6402): a Fairy Queen or King keeps one swarm alarm, also after an interrupted Pester
+        [Tunable] public static bool kWingsWhileHidden = true;  // ON by default (EA bug fix); wingswhilehidden (docs/6402): picking wings or loading a save inside a fairy house no longer shows wings at the house
+        [Tunable] public static bool kTrapLaughLot = true;  // ON by default (EA bug fix); traplaughlot (docs/6402): a fairy laughs at the victim of her trap only on the same lot
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

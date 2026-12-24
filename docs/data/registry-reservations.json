@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-6402",
+      "kind": "doc",
+      "from": 6402,
+      "to": 6402,
+      "by": "fairy-build-1222",
+      "what": "wingshapeinherit, hoveralarmonce, wingswhilehidden, traplaughlot",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-53050",
+      "kind": "fixes",
+      "from": 53050,
+      "to": 53079,
+      "by": "fairy-build-1222",
+      "what": "wingshapeinherit 53050-53052, hoveralarmonce 53053-53055, wingswhilehidden 53056-53058, traplaughlot 53059-53061, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-6401",
       "kind": "doc",
       "from": 6401,

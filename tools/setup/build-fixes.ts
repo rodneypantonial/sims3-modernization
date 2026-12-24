@@ -56,6 +56,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBuffLoadAlarm value="True" />
     <kMoonBuffSunrise value="True" />
     <kGiftReceiver value="True" />
+    <kWingShapeInherit value="True" />
+    <kHoverAlarmOnce value="True" />
+    <kWingsWhileHidden value="True" />
+    <kTrapLaughLot value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
