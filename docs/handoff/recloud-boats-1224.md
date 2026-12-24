@@ -89,3 +89,5 @@ Branch `feature/recloud-boats-1224` from `merge/follow-up-fold-1224` @4213112333
 2. Move the 3 recloud-boats-* entries in repros.json above the sweep-* block.
 3. Rerun failed selftests: node tools/selftest-all.ts --failed
 4. gate-check --branch feature/recloud-boats-1224 --base merge/follow-up-fold-1224
+
+Fold 12-24: merged bugfix/followup-fold-selftests-1224 (fc738f4284), repros.json union checked; farlease, farview, unloaddesim, sweep self-check, pr-preflight self-check pass; dry run of recloud-boats-1224 exit 0. No selftest-all, gate, game, build or push.
