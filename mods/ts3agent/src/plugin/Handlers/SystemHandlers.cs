@@ -35,6 +35,7 @@ namespace Ts3Agent
             RegisterForceProblemChild(); // ForceProblemChildHandlers.cs, repro problemchildclear-force (docs/2065)
             RegisterForceGigOrphan(); // ForceGigOrphanHandlers.cs, repro giganorphan-force (docs/2063)
             RegisterForceBartenderCount(); // ForceBartenderCountHandlers.cs, repro bartendercount-force (docs/2581)
+            RegisterForceBoatSkiReboard(); // ForceBoatSkiReboardHandlers.cs, repro boatskireboard-force (docs/2643)
             RegisterHoldSims(); // HoldSimsHandlers.cs
             RegisterForcePunisherBot(); // ForcePunisherBotHandlers.cs, repro punisherbot-force (docs/2145)
             RegisterForceLeftoverSoonest(); // ForceLeftoverSoonestHandlers.cs, repro leftoversoonest-force (docs/2186)

@@ -88,6 +88,7 @@ namespace Ts3Fixes
                 case "boatroamcap": return EpJoin(EpLive(typeof(BrcRunHook), 1), EpLive(typeof(BrcShoreHook), 1));
                 case "boatroutenull": return EpLive(typeof(BoatRouteNullHook), 1);
                 case "boatsamenull": return EpLive(typeof(BoatSameNullHook), 0);
+                case "boatskireboard": return EpLive(typeof(BsrHook), 1);
                 case "boatstaleswimmer": return EpLive(typeof(BBsHook), 1, "sBsWater", sBsWater, null);
                 case "boattaximemo": return EpLive(typeof(RouteBackoffHook), 4);
                 case "boattrip": return EpLive(typeof(RouteBackoffHook), 4);
