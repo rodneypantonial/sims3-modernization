@@ -1900,7 +1900,10 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, long> sRcFlushedAt = new Dictionary<ulong, long>();
         static readonly Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();   // how that drop ended, for the short page-in line
         // a drop the game has not finished counts as flushed just now: every page-in gate (CbPageIn, SpiStart, AfterFlush.Next) waits for it
-        static long RcSinceFlushUs(ulong id) { return RcDropPending(id) ? 0 : RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()); }
+        static long RcSinceFlushUs(ulong id) { return id == sRcRace ? long.MaxValue : RcDropPending(id) ? 0 : RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()); }
+        // harness only (recloud-race:<lot>, 0 = off): the lot pages in at its drop's own end, while the game still holds the dropped
+        // handles, so EA refuses the binds: a real short load (docs/handoff/short-pagein-rootcause-1213.md "Forced repro")
+        static ulong sRcRace;
         // reported as stuck and still pending: out of the sliced queue, where it would hold back every other lot
         static bool RcDropStuck(ulong id) { RcLot r; return sRcLots.TryGetValue(id, out r) && r.PendTold && RcDropPending(id); }
         // report only: the handles of a dropped lot are gone, the page-in that waited for them may go ([9340] waits, [9341] longest ms).
@@ -1917,7 +1920,7 @@ namespace Ts3Fixes
         static bool RcDropPending(ulong id)
         {
             RcLot r;
-            if (!sRcLots.TryGetValue(id, out r) || r.Dropped == null) return false;
+            if (id == sRcRace || !sRcLots.TryGetValue(id, out r) || r.Dropped == null) return false;
             Predicate<ulong> handle = delegate (ulong o) { return Simulator.GetProxy(new ObjectGuid(o)) != null; }, world = delegate (ulong o) { return Sims3.SimIFace.Objects.IsValid(new ObjectGuid(o)); };
             ulong p = RecloudCore.DropPending(r.Dropped, handle, world);
             if (p == 0 && r.PendT0 != 0) RcDropWaited(r, CbNowUs() - r.PendT0);
@@ -2832,6 +2835,14 @@ namespace Ts3Fixes
         static string RcHarnessOp(string op)
         {
             if (op.StartsWith("recloud-rh")) { string rh = RhHarness(op); if (rh != null) { DiagLine(rh); return rh; } }
+            if (op == "recloud-race?") return "recloud-race: kept=" + sLrKept.Count;   // short lots whose first table waits for the retry
+            if (op.StartsWith("recloud-race:"))
+            {
+                ulong.TryParse(op.Substring(13).Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out sRcRace);   // "end" = 0
+                string a = "recloud-race: armed lot=0x" + sRcRace.ToString("X16");
+                DiagLine(a);
+                return a;
+            }
             if (op == "recloud-status") return RcStatus();
             if (op.StartsWith("recloud-auto:")) return RtHarness(op.Substring(13));   // docs/416 in-play trigger (test only)
             if (op == "recloud-spawn") return RcSpawn();
