@@ -41,3 +41,9 @@ Coded; game code NOT compiled, not built, not tested in game. "Behaviour" above 
 
 Next: `node tools/selftest/recloud/run.ts` result (3 new mutants in run.ts); build new ts3fixes `ts3fixes.package.recloud-cancel-npc2-1224`, register, repin queue; add to the queue `logRequire` `^ts3fixes: recloud npc-cancel lot-out lot=0x[0-9A-F]{16} sims=[1-9]` (Sim freed + lot paged out), `logForbid` `recloud npc-cancel household-touched` and a `tracked=` over 256 check, with regexCases (existing cancelled regexCase needs `tracked=` checked); hh-out=0 is already in the repro; dry run, full selftest-all, gate-check, fix ledger.
 Strays from lot-retry-refs-1224 (tools/harness/repros.json, queues/lot-retry-refs-1224.json) still uncommitted here: recheck against c10fa12cb0 then remove; never commit. repros.json diff is +620 lines, more than the "one entry" reported: check before removing.
+
+## 2026-12-24 compile, build, queue
+- Compiled after two fixes (Lot type, `RecloudCore.CancelKept`). Build `ts3fixes.package.recloud-cancel-npc2-1224` (b3f8db368941), queue repinned with lot-out / tracked / household checks, dry-run exit 0 (prints one wait-progress note on the repro).
+- [verified in code] SimRefers: the exclusion is only in the trigger pre-check. The pre-check answers non-null while any Sim still holds the lot (cancel sent, waiting or timed out); it passes only after a fresh whole rescan finds no holder. Job checks use full refs.
+- Lot-retry strays: all content is in c10fa12cb0; repros.json restored, the queue file moved to %TEMP%\lot-retry-refs-1224.json.stray.
+- Not done: recloud / recloudtrigger selftest result (%TEMP%\rcn-st.log, rcn-stt.log; background run), index/PLAN lines, fix ledger, full selftest-all, gate-check.
