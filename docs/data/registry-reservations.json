@@ -14163,6 +14163,16 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "fixes-23400",
+      "kind": "fixes",
+      "from": 23400,
+      "to": 23439,
+      "by": "svc-build-1221",
+      "what": "designerfunds 23400-23403 (would / fixed readouts / fixed lock tests / errors), 23404-23439 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-3602",
       "kind": "doc",
       "from": 3602,

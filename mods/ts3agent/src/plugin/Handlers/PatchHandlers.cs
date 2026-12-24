@@ -829,6 +829,7 @@ namespace Ts3Agent
             if (c.Length > 51065) { r["haswandfast_would"] = c[51063]; r["haswandfast_fixed"] = c[51064]; r["haswandfast_errors"] = c[51065]; } // WitchPerf.cs
             if (c.Length > 62002) { r["ufoabductlot_would"] = c[62000]; r["ufoabductlot_fixed"] = c[62001]; r["ufoabductlot_errors"] = c[62002]; } // UfoFixes.cs
             if (c.Length > 62005) { r["ufocrowdonce_would"] = c[62003]; r["ufocrowdonce_fixed"] = c[62004]; r["ufocrowdonce_errors"] = c[62005]; } // UfoFixes.cs
+            if (c.Length > 23403) { r["designerfunds_would"] = c[23400]; r["designerfunds_fixed"] = c[23401]; r["designerfunds_fixed_lock"] = c[23402]; r["designerfunds_errors"] = c[23403]; } // MoneyFix1214.cs
             if (c.Length > 302) r["owstuck_max_select_us"] = c[302]; // overwatchstuckslice: longest stretch at the IsSelectable hook (OverwatchStuck.cs, docs/145 §12)
             if (c.Length > 14420) { r["barbrawlexit_would"] = c[14420]; r["barbrawlexit_fixed"] = c[13560]; r["barbrawlexit_fixed_cop"] = c[13561]; r["barbrawlexit_errors"] = c[13562]; } // BarBrawlExit.cs
             if (c.Length > 28618) { r["gossippets_would"] = c[28616]; r["gossippets_fixed"] = c[28617]; r["gossippets_errors"] = c[28618]; } // GossipPets.cs
