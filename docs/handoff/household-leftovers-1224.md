@@ -118,3 +118,5 @@ Docs, test ops (`CloudedOwnedHoldCheck` "fam" / "unknown"), repro `cloudedleftov
 - FAIL `interaction-sweep-report.ts`: repros.json entries after the `sweep-*` block (last sweep index 1890 of 1901; ours is at 1714, so inherited).
 - TIMEOUT `pr-preflight.ts`, `cloudedhouseboats`: not rerun alone.
 Next: check those against base 4213112333, rerun `selftest-all --failed`, `gate-check.ts --branch` (never run), record mutants 33/0.
+
+Fold 12-24: merged bugfix/followup-fold-selftests-1224 (fc738f4284), repros.json union checked; farlease, farview, unloaddesim, sweep self-check, pr-preflight self-check pass; dry run of household-leftovers-1224 exit 0 (WARN: pinned package older than the last ts3fixes source change). No selftest-all, gate, game, build or push.
