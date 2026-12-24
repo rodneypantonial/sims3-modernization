@@ -734,6 +734,7 @@ namespace Ts3Fixes
                 case "rakepick": return EpLive(typeof(RkpHook), 1);
                 case "rakepickhh": return EpLive(typeof(RkpHook), 1);
                 case "randomcallrecheck": return EpLive(typeof(RandomCallRecheckHook), 1);
+                case "rakedeadpos": return EpLive(typeof(RdpHook), 1);
                 case "randposbasement": return EpJoin(EpLive(typeof(RandPosBasementHook), 1), EpLive(typeof(SprinklerSnowHook), 1));
                 case "reachmemodish": return EpLive(typeof(RmdHook), 0);
                 case "reachmemodishhh": return EpLive(typeof(RmdHook), 0);

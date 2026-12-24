@@ -1864,3 +1864,4 @@ PhoneListFastHook.CalleesHook,Phone.Call,GetAllValidCallees,PhoneListFast.cs,Cal
 PhoneListFastHook.TexteesHook,Phone.Call,GetAllValidTextees,PhoneListFast.cs,TexteesOrig,no,"hand: builds a list, no yield",phonelistfast (docs/3608): relationship-first textee list; swapped only when on at load,keep
 PhoneListFastHook.CallersHook,Phone.Call,GetAppropriateCallers,PhoneListFast.cs,CallersOrig,no,"hand: builds a list, no yield",phonelistfast (docs/3608): relationship-first random-caller list; swapped only when on at load,keep
 PhoneListFastHook.InviteesHook,Phone.Call,GetAllValidInviteesForPartyAlreadyCreated,PhoneListFast.cs,InviteesOrig,no,"hand: builds a list, no yield",partyinviteeset (docs/3608): one guest set; swapped only when on at load,keep
+RdpHook.ClosestHook,LeafPile.Rake,GetClosestLeafPuddle,RakeDeadPos.cs,ClosestOrig,no,no path to a yield in 1 overload(s),RakeDeadPos,keep
