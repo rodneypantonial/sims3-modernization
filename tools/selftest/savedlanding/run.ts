@@ -92,7 +92,7 @@ export function check(s: Src): string[] {
     if (!always.includes(`VnOldFrame(typeof(${t}), "${m}");`)) bad.push(`${c}: the game's frame below an old hook frame has no landing place`);
   }
   if (!/foreach \(MethodInfo m in owner\.GetMethods\(kSsAll\)\) if \(m\.Name == method\) \{ sStubs\.Add\(m\);/.test(code)) bad.push('VnOldFrame must put the game method in sStubs');
-  if (!/static void ApplyArrivalGuard\(\)\s*\{\s*sCaGuardOk = Patch\(/.test(code) || !/^\s*ApplyArrivalGuard\(\);/m.test(s.fixes)) bad.push('the arrival guard VnSim must go in whatever kCloudedVenues says');
+  if (!/static void ApplyArrivalGuard\(\)\s*\{\s*if \(!Instantiator\.kCloudedVenues && !ShortcutOn\("cloudedrecloudhomes"\)\) return;\s*sCaGuardOk = Patch\(/.test(code) || !/^\s*ApplyArrivalGuard\(\);/m.test(s.fixes)) bad.push('the arrival guard VnSim must go in with venues or NPC homes');
   const tuned = s.fixes.slice(s.fixes.indexOf('internal static void ApplyTuned('), s.fixes.indexOf('static void TunedLog('));
   if (!/^\s*ApplyVnInst\(\);/m.test(tuned) || s.fixes.split(/^\s*ApplyVnInst\(\);/m).length !== 2) bad.push('ApplyVnInst must run once, in ApplyTuned (Apply cannot read the package tuning)');
   const part = (a: string, b: string) => code.slice(code.indexOf(a), code.indexOf(b));

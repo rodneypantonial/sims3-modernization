@@ -333387,13 +333387,14 @@
           "true"
         ]
       },
-      "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9]": {
+      "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9][0-9]* residents=[1-9]": {
         "match": [
-          "recloud-auto: counts snap objects=57 sims=260"
+          "recloud-auto: counts snap objects=57 sims=260 residents=1"
         ],
         "noMatch": [
           "recloud-auto: REFUSED counts, lot not loaded 1",
-          "recloud-auto: counts snap objects=0 sims=260"
+          "recloud-auto: counts snap objects=0 sims=260 residents=1",
+          "recloud-auto: counts snap objects=57 sims=260 residents=0"
         ]
       },
       "^ts3fixes: recloud": {
@@ -333430,15 +333431,16 @@
           "{\"sim\":\"Jamie Jolina\",\"lot\":\"Papyrus Memorial Library\"}"
         ]
       },
-      "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+": {
+      "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$": {
         "match": [
-          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0",
-          "recloud-auto: counts objects=58/57 classes=differ lost=0 sims=264/260 gone=0 new=4"
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=0",
+          "recloud-auto: counts objects=58/57 classes=differ lost=0 sims=264/260 gone=0 new=4 moved=0"
         ],
         "noMatch": [
-          "recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=0",
-          "recloud-auto: counts objects=57/57 classes=differ lost=10 sims=260/260 gone=0 new=0",
-          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=259/260 gone=1 new=0"
+          "recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=0 moved=0",
+          "recloud-auto: counts objects=57/57 classes=differ lost=10 sims=260/260 gone=0 new=0 moved=0",
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=259/260 gone=1 new=0 moved=0",
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=1"
         ]
       },
       "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
@@ -333662,7 +333664,7 @@
             "recloud-auto:counts-snap:7787005354166349920"
           ]
         },
-        "mustMatch": "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9]",
+        "mustMatch": "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9][0-9]* residents=[1-9]",
         "note": "the home before it goes out"
       },
       {
@@ -333836,8 +333838,8 @@
             "recloud-auto:counts-diff:7787005354166349920"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+",
-        "note": "no object lost and no Sim gone: after she is back"
+        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$",
+        "note": "no object lost, no Sim gone, residents in the same household and home: after she is back"
       },
       {
         "cmd": "reflect_call",
@@ -333919,8 +333921,8 @@
             "recloud-auto:counts-diff:7787005354166349920"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+",
-        "note": "no object lost and no Sim gone: after save and reload"
+        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$",
+        "note": "no object lost, no Sim gone, residents in the same household and home: after save and reload"
       }
     ]
   },
@@ -333957,13 +333959,14 @@
           "true"
         ]
       },
-      "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9]": {
+      "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9][0-9]* residents=[1-9]": {
         "match": [
-          "recloud-auto: counts snap objects=57 sims=260"
+          "recloud-auto: counts snap objects=57 sims=260 residents=1"
         ],
         "noMatch": [
           "recloud-auto: REFUSED counts, lot not loaded 1",
-          "recloud-auto: counts snap objects=0 sims=260"
+          "recloud-auto: counts snap objects=0 sims=260 residents=1",
+          "recloud-auto: counts snap objects=57 sims=260 residents=0"
         ]
       },
       "^ts3fixes: recloud": {
@@ -334000,15 +334003,16 @@
           "10"
         ]
       },
-      "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+": {
+      "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$": {
         "match": [
-          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0",
-          "recloud-auto: counts objects=58/57 classes=differ lost=0 sims=264/260 gone=0 new=4"
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=0",
+          "recloud-auto: counts objects=58/57 classes=differ lost=0 sims=264/260 gone=0 new=4 moved=0"
         ],
         "noMatch": [
-          "recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=0",
-          "recloud-auto: counts objects=57/57 classes=differ lost=10 sims=260/260 gone=0 new=0",
-          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=259/260 gone=1 new=0"
+          "recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=0 moved=0",
+          "recloud-auto: counts objects=57/57 classes=differ lost=10 sims=260/260 gone=0 new=0 moved=0",
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=259/260 gone=1 new=0 moved=0",
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=1"
         ]
       }
     },
@@ -334277,7 +334281,7 @@
             "recloud-auto:counts-snap:7787005354166349920"
           ]
         },
-        "mustMatch": "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9]",
+        "mustMatch": "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9][0-9]* residents=[1-9]",
         "note": "the home before it goes out"
       },
       {
@@ -334419,6 +334423,17 @@
         "note": "a home and the park are out at the save"
       },
       {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^true$",
+        "note": "the home is still out directly before the save"
+      },
+      {
         "cmd": "save_game",
         "args": {
           "name": "Rtvisits-homeout"
@@ -334510,8 +334525,8 @@
             "recloud-auto:counts-diff:7787005354166349920"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+",
-        "note": "no object lost and no Sim gone: after a save made with the home out, and reload"
+        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$",
+        "note": "no object lost, no Sim gone, residents in the same household and home: after a save made with the home out, and reload"
       }
     ]
   },

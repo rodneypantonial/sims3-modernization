@@ -190,9 +190,10 @@ namespace Ts3Fixes
         }
 
         static bool sCaGuardOk;   // the arrival guard went in (RtHomesOn)
-        // H8 goes in whatever kCloudedVenues says: its cloudedarrive guard (CloudedArrive.cs) covers every clouded lot, NPC homes too
+        // H8 goes in with venues or NPC homes: its cloudedarrive guard (CloudedArrive.cs) covers every clouded lot
         static void ApplyArrivalGuard()
         {
+            if (!Instantiator.kCloudedVenues && !ShortcutOn("cloudedrecloudhomes")) return;
             sCaGuardOk = Patch(typeof(Sim), "InternalOnSetLotCurrent", new Type[] { typeof(Lot) }, typeof(VnSim), "SetLotHook", "SetLotOrig");
         }
 

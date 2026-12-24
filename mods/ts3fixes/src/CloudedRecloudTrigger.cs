@@ -261,7 +261,7 @@ namespace Ts3Fixes
                         gated = true;   // the gate walks the lot's objects: the clock is read before the next lot
                         if (ah == null || Cb2HomeGate(lot, CloudedCore.kCloudable, ah) != CloudedCore.kCloudable) v = RecloudTriggerCore.kSkip;
                     }
-                    if (RtSkipAdd(RecloudTriggerCore.SkipCause(v, exempt, npcHome, clouded, held, seen, far, occupied), id, lot)) gated = true;
+                    if (homes && RtSkipAdd(RecloudTriggerCore.SkipCause(v, exempt, npcHome, clouded, held, seen, far, occupied), id, lot)) gated = true;
                 }
                 catch (Exception) { v = RecloudTriggerCore.kSkip; }   // an unreadable lot is never a candidate
                 if (id == 0) continue;
@@ -677,7 +677,7 @@ namespace Ts3Fixes
         // harness (CloudedBornCheck "recloud-auto:<op>", test only): off / on (this process), now (one scan on the next step with the
         // idle time and the harness quiet time waived; every other rule stays), status
         // test only: one lot's object classes and every SimDescription of the world's households, snapped and compared later
-        static List<string> sRtSnapObjs; static Dictionary<ulong, bool> sRtSnapSims; static ulong sRtSnapLot;
+        static List<string> sRtSnapObjs; static Dictionary<ulong, bool> sRtSnapSims; static Dictionary<ulong, ulong> sRtSnapRes; static ulong sRtSnapLot;
         static string RtCounts(bool snap, string lot)
         {
             ulong id;
@@ -685,21 +685,29 @@ namespace Ts3Fixes
             catch (Exception) { return "recloud-auto: REFUSED counts lot " + lot; }
             Lot l = LotManager.GetLot(id);
             if (l == null || CbIndex(id) >= 0 || RcIsOut(id)) return "recloud-auto: REFUSED counts, lot not loaded " + lot;
-            List<string> objs = RecloudCore.Classes(RcCensus(id, null));
+            List<string> objs = RcCensus(id, null);   // id:class lines: ids are kept by a page-in and by EA's lot load (docs/370 D1)
             Dictionary<ulong, bool> sims = new Dictionary<ulong, bool>();
+            Dictionary<ulong, ulong> res = new Dictionary<ulong, ulong>();   // resident of this lot -> household
             foreach (Household h in Household.sHouseholdList)
-                foreach (SimDescription d in h.AllSimDescriptions) if (d != null) sims[d.SimDescriptionId] = true;
+                foreach (SimDescription d in h.AllSimDescriptions)
+                {
+                    if (d == null) continue;
+                    sims[d.SimDescriptionId] = true;
+                    if (h.LotHome != null && h.LotHome.LotId == id) res[d.SimDescriptionId] = h.HouseholdId;
+                }
             if (snap)
             {
-                sRtSnapLot = id; sRtSnapObjs = objs; sRtSnapSims = sims;
-                return "recloud-auto: counts snap objects=" + objs.Count + " sims=" + sims.Count;
+                sRtSnapLot = id; sRtSnapObjs = objs; sRtSnapSims = sims; sRtSnapRes = res;
+                return "recloud-auto: counts snap objects=" + objs.Count + " sims=" + sims.Count + " residents=" + res.Count;
             }
             if (sRtSnapSims == null || sRtSnapLot != id) return "recloud-auto: REFUSED counts, no snapshot " + lot;
             int gone = 0, added = 0;
             foreach (ulong k in sRtSnapSims.Keys) if (!sims.ContainsKey(k)) gone++;
             foreach (ulong k in sims.Keys) if (!sRtSnapSims.ContainsKey(k)) added++;
-            return "recloud-auto: counts objects=" + objs.Count + "/" + sRtSnapObjs.Count + " classes=" + (RecloudCore.SameLines(sRtSnapObjs, objs) ? "same" : "differ")
-                + " lost=" + RecloudCore.Missing(sRtSnapObjs, objs).Count + " sims=" + sims.Count + "/" + sRtSnapSims.Count + " gone=" + gone + " new=" + added;
+            int moved = 0; ulong now;   // homeless, moved, or in another household
+            foreach (KeyValuePair<ulong, ulong> e in sRtSnapRes) if (!res.TryGetValue(e.Key, out now) || now != e.Value) moved++;
+            return "recloud-auto: counts objects=" + objs.Count + "/" + sRtSnapObjs.Count + " classes=" + (RecloudCore.SameLines(RecloudCore.Classes(sRtSnapObjs), RecloudCore.Classes(objs)) ? "same" : "differ")
+                + " lost=" + RecloudCore.Missing(sRtSnapObjs, objs).Count + " sims=" + sims.Count + "/" + sRtSnapSims.Count + " gone=" + gone + " new=" + added + " moved=" + moved;
         }
 
         static string RtHarness(string op)

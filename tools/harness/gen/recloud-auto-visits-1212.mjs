@@ -47,9 +47,9 @@ const visits = on => [...start, readBack('RtOn', on), readBack('RtHomesOn', fals
   ...reload(on ? 'Rtvisits-on' : 'Rtvisits-ctl'), mark('rcauto-reload')];
 const JAMIE = 'Jamie Jolina', jAt = (name, hollow) => ({ cmd: 'sim_where', args: { sim: JAMIE }, all: [{ path: 'lot', equals: name }], everyS: 5, maxS: 420, hollow, progress: { cmd: 'sim_where', args: { sim: JAMIE }, path: 'x', maxS: 180 } });
 // docs/416 sec. 6: Sim and object counts of the home before and after (test-only ops), and zero homes out = HOLLOW
-const HSTAT = 'home-outs=[1-9]', SNAP = '^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9]', SAME = '^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+';
+const HSTAT = 'home-outs=[1-9]', SNAP = '^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9][0-9]* residents=[1-9]', SAME = '^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$';
 const rt = op => call('CloudedBornCheck', [`recloud-auto:${op}`]);
-const same = note => ({ ...rt(`counts-diff:${JHOME.id}`), mustMatch: SAME, note: `no object lost and no Sim gone: ${note}` });
+const same = note => ({ ...rt(`counts-diff:${JHOME.id}`), mustMatch: SAME, note: `no object lost, no Sim gone, residents in the same household and home: ${note}` });
 const out0 = goesOut(JHOME, true, LEFT), homeOut = { ...out0, until: { ...out0.until, hollow: 'no home was paged out: nothing tested' } };
 // the first wait is shared with the other two; its progress guard is added here only
 const startH = start.map(x => x.cmd === 'game_state' && x.until ? { ...x, until: { ...x.until, sameMaxS: 330 } } : x);
@@ -73,14 +73,15 @@ const homeSave = [...startH, readBack('RtOn', true), readBack('RtHomesOn', true)
   { ...rt(`counts-snap:${JHOME.id}`), mustMatch: SNAP, note: 'the home before it goes out' },
   go(null), cam(null), homeOut, goesOut(PARK, true, 1),
   { ...rt('status'), until: { ...rt('status'), all: [{ path: '', matches: HSTAT }], everyS: 5, maxS: 60, hollow: 'home-outs=0, no home was paged out' }, note: 'a home and the park are out at the save' },
+  { ...isOut(JHOME), mustMatch: '^true$', note: 'the home is still out directly before the save' },
   ...reload('Rtvisits-homeout'),
   { ...inNow(JHOME, 'the loaded save has the home'), waitS: 1 },
   { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.RtHhOut', args: [] }, mustMatch: '^0$', note: 'no household lot is out' },
   same('after a save made with the home out, and reload')];
 const sc = { [STATUS0]: { match: ['recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 pose equal 1 differs 0'], noMatch: ['recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0'] },
   [HSTAT]: { match: ['recloud-auto: on=1 homes=1 home-outs=2 ins=0'], noMatch: ['recloud-auto: on=1 homes=1 home-outs=0 ins=0'] },
-  [SNAP]: { match: ['recloud-auto: counts snap objects=57 sims=260'], noMatch: ['recloud-auto: REFUSED counts, lot not loaded 1', 'recloud-auto: counts snap objects=0 sims=260'] },
-  [SAME]: { match: ['recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0', 'recloud-auto: counts objects=58/57 classes=differ lost=0 sims=264/260 gone=0 new=4'], noMatch: ['recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=0', 'recloud-auto: counts objects=57/57 classes=differ lost=10 sims=260/260 gone=0 new=0', 'recloud-auto: counts objects=57/57 classes=same lost=0 sims=259/260 gone=1 new=0'] },
+  [SNAP]: { match: ['recloud-auto: counts snap objects=57 sims=260 residents=1'], noMatch: ['recloud-auto: REFUSED counts, lot not loaded 1', 'recloud-auto: counts snap objects=0 sims=260 residents=1', 'recloud-auto: counts snap objects=57 sims=260 residents=0'] },
+  [SAME]: { match: ['recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=0', 'recloud-auto: counts objects=58/57 classes=differ lost=0 sims=264/260 gone=0 new=4 moved=0'], noMatch: ['recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=0 moved=0', 'recloud-auto: counts objects=57/57 classes=differ lost=10 sims=260/260 gone=0 new=0 moved=0', 'recloud-auto: counts objects=57/57 classes=same lost=0 sims=259/260 gone=1 new=0 moved=0', 'recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=1'] },
   '^true$': { match: ['true'], noMatch: ['false'] }, '^false$': { match: ['false'], noMatch: ['true'] }, '^0$': { match: ['0'], noMatch: ['1', '-1', '10'] },
   '"queued":true': { match: ['{"queued":true,"lot":"x"}'], noMatch: ['{"queued":false,"test":"Def_TestFailed"}'] },
   '"lot":"House Plan B - 2br, 1ba"': { match: ['{"sim":"Jamie Jolina","lot":"House Plan B - 2br, 1ba"}'], noMatch: ['{"sim":"Jamie Jolina","lot":"Papyrus Memorial Library"}'] },
