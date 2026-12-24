@@ -55,7 +55,6 @@ namespace Ts3Fixes
         // Pure: tag it (keep it out of the Sim's counts)?
         internal static bool RfpTag(bool on, bool probe) { return on && probe; }
 
-        // Wiring from RouteFailLog.RflPlan (failed plans only): true = written as a probe, the caller stops there.
         // true: this plan is a spot probe
         static bool RfpSpot(Sim sim, int kind, out Vector3 spot)
         {
@@ -64,6 +63,7 @@ namespace Ts3Fixes
             return sRfpPos.TryGetValue(Simulator.CurrentTask.Value, out spot) && RfpIsProbe(kind, true, (sim.Position - spot).Length());
         }
 
+        // Wiring from RouteFailLog.RflPlan (failed plans only): true = written as a probe, the caller stops there.
         static bool RfpPlan(Sim sim, int kind, RoutePlanResult res, ScriptCore.Route r, uint t0)
         {
             try

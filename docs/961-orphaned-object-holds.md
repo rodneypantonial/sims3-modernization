@@ -119,3 +119,13 @@ While a guarded method runs, `GlobalFunctions.CreateAtGoodLocation("ReservedTile
   on its own, and `ReserveSittable` may reserve for another Sim than the one it lists. Counter 6345 stays 0.
   `napseat` (§7.2) is unchanged.
 - Open: the busy test looks one parent up only. Not checked in game.
+
+### Review round (2026-12-24, replaces "head is a different one" above)
+
+- [verified, decompiled] 48 `AddToUseList` / `ActorsUsingMe.Add` calls sit behind an already-listed check (DataDisc, stereo
+  dance floor, instruments, surfaces on put-down, seats, pools, portals). A later live use of a stale hold then changes
+  neither the list nor its version. So a hold is released only when the Sim has **no interaction at all** (nothing
+  queued, in transition or running); the head `GroupId` comparison is gone. Guarded adds come from interactions, or from
+  postures and build-mode exit, which the posture-chain busy test covers [inferred: each posture's `Container` is the held object].
+- `BonehildaCoffin` is skipped: it lists Bonehilda on purpose while she works, with no interaction on the coffin.
+- Cost: a stale hold of a Sim that is always doing something stays until a pass finds it idle. How often that is: not measured.
