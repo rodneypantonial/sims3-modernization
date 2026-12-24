@@ -8,8 +8,8 @@ Switch `kCloudedSavePageInFirst` (Instantiator tunable, ON in build-fixes.ts). P
 - Town move / trip: CloudedTravelHold.cs already pages in first (ThHold, on by default) and cancels only when stuck (SbRun kMove, BoardHook, HomeHook, EditHook). Added: notice naming the lots.
 - Unchanged: SgRefuse short lot (rows already gone: refused once, then written after a full copy), SgNoScriptRefuse (same), BuSaveRefuse urns, DsBeforeSave (not this lane), SgKeepWrite unarmed copy (Rodney: once).
 
-## Decide (Rodney)
-Short lot and lot without scripts are "refuse once, then save" and do lose objects/scripts. They are not paged-out lots and no page-in can recover them; left as is. Should they refuse every time?
+## Decided (Rodney)
+A short lot or a lot without scripts refuses the save once, then it saves with a safety copy. Question closed.
 
 ## Round 2 (done)
 1. Per save request: CnSave only notes the name; SbRun applies it at its turn, SaveGate hands the save underneath its own back. Left: a save resumed while a second one is still on top (only after the 30 s wait ran out) reads that one's (shortcut comment in SaveGate).
@@ -195,3 +195,21 @@ Results on this WIP: savebarrier PASS (mutants 8/8, overlap 29/29, shape 22); tr
 saveaudit: stubs were stale since the SaveRun change (g22-redo did not compile). Updated, NOT yet green: stops at run.ts:158, mutant anchor `SbAlive(); Simulator` is gone from the flush method. Fix the anchor, then check the later cases (f1, f2 stubs were rewritten and have not run).
 
 Left: saveaudit, recloud selftest (cuts SbRun or names it; not run), package build and register, queue dry run, docs/index.md, PLAN and ledger rows, review and pre-mortem, selftest-all (started once, stopped, no result), gate-check.
+
+## Round 11 (2026-12-24)
+- saveaudit green, 156 PASS, 0 FAIL (37cbad08cb). For the fold with bugfix/save-trip-hold-1222, which also edits tools/selftest/saveaudit/run.ts: SaveRun stub in g1stubs; no-alive, reset-retry, SB_RUN_ONCE anchors; bu-attach checks sSgAskUrn; new bu-told; keep-travel stubs and the unarmed ordinary save refused once; SwKeep rule follows d1cba62538.
+- recloud selftest: 205/205 mutants caught, exit 0.
+- Package ts3fixes.package.save-pagein-first-1224 built from 37cbad08cb source, registered (lineage save-pagein). Queue repinned to thirdfold1223t-steam167, dry run exit 0.
+- short-lot-repair-1224 merged dcfb530d12, so it lacks the town-move race fix until the fold.
+- The `// mutant:` lines of saveguard and travelhold are fold-only and were not run.
+- NOT run (context limit): selftest-all, gate-check, game.
+
+## Static review
+Delegated read-only review of 92eab4e176..HEAD (mods/ts3fixes/src): result not yet recorded here.
+
+## Pre-mortem
+- A lot that cannot page in keeps the player waiting 30 s, then refuses: the notice must name the lot.
+- A new static per-save field added later is shared by two overlapping saves (the town-move flag was one).
+- A new wait in a save path not wrapped in SaveRun.Yield lets a resumed save read the other's state.
+- Two town moves at once: the race fix is checked offline only; the game queue has no town-move or options-menu step.
+- An EA save path that ignores the result (trip, town move) writes despite a refusal: those rely on the copy.

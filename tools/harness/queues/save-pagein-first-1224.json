@@ -1,13 +1,13 @@
 {
  "note": "NOT RUN. Correctness queue of bugfix/save-pagein-first-1224. Town move and the options-menu second save have no live step.",
- "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
+ "agentPackage": "game-copy/ts3agent.package.thirdfold1223t-steam167",
  "gateBranch": "bugfix/save-pagein-first-1224",
  "edition": "steam",
  "rewind": "off",
  "regexCases": {
-  "^ts3native 0\\.36\\.375-secfold1223c ": {
+  "^ts3native 0\\.36\\.376-thirdfold1223t ": {
    "match": [
-    "ts3native 0.36.375-secfold1223c 2026-12-22 18:00:00"
+    "ts3native 0.36.376-thirdfold1223t 2026-12-24 18:00:00"
    ],
    "noMatch": [
     "ts3native 0.36.373-cfold1222d 2026-12-22 18:00:00"
@@ -66,8 +66,8 @@
   {
    "id": "saverefused",
    "note": "[est 20 min] repro clouded-save-refused-sv: forced page-in failure refuses after the 30 s ceiling, old file byte-equal, next save holds the lot",
-   "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
-   "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
+   "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
+   "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",
    "fixesPackage": "game-copy/ts3fixes.package.save-pagein-first-1224",
    "releaseDefaults": true,
    "save": "menu",
@@ -89,7 +89,7 @@
    "timeoutMin": 60,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0\\.36\\.375-secfold1223c ": 1,
+    "^ts3native 0\\.36\\.376-thirdfold1223t ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
     "^OK   clouded: born version 1 Born=1 ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedSavePageInFirst(, |$)": 1

@@ -340614,7 +340614,7 @@
   {
     "id": "clouded-save-refused-sv",
     "bug": "a save that cannot page a lot in must be refused and leave the old save as it was",
-    "fix": "save guard refusal (CloudedSaveLoad.cs CslSaveRefuse, SgRetry 10 s ceiling)",
+    "fix": "save guard refusal (CloudedSaveLoad.cs CslSaveRefuse, SgRetry 30 s ceiling)",
     "save": "menu",
     "note": "saveguard-fail refuses every page-in of the save; the refused save uses the name of the good one. Needs the second pass and kCloudedRecloud on. NOT RUN (2026-12-12).",
     "expect": "save refused, old file byte-equal, game goes on, the next save holds the lot",
