@@ -26,4 +26,4 @@ Fixed: unloaddesim test compile (C# 5, pre-existing at 11c081879b); minor 1 (`sU
 Left:
 - Minor 4 and 5 (`gen/recloud-auto-visits-1212.mjs`, `RtCounts` `lost=N`, regexCases, regenerate repros.json entry).
 - Unchecked review points: parties/services read again at commit; mail, bills, cars, plants, death elsewhere, story progression for a home that is out; `CbPageInForSave` with several homes out.
-- Compile (nothing compiled since fix 1), register under a new name, repin, dry-run; selftest-all (check the `recloud` selftest result first).
+- Compile (nothing compiled since fix 1), register under a new name, repin, dry-run; selftest-all. `recloud` selftest after fix 3: rc 0, 205 of 205 mutations and 45 wiring mutations caught.
