@@ -118,7 +118,8 @@ function selfCheck() {
   console.log('sim-gone-diff self-check ok');
 }
 
-if (process.argv.includes('--self-check')) selfCheck();
+if (!import.meta.main) { /* imported by oldsave-verdict.ts */ }
+else if (process.argv.includes('--self-check')) selfCheck();
 else {
   const tag = process.argv[2] ?? 'sim-gone6', { pair, noours } = load(tag, join(ROOT, 'probe-out', 'queue'));
   const { lines, ok } = verdict(pair, noours);
