@@ -240,6 +240,8 @@ reachmemofirehh
 
 # computerteardown, bubblebarstop, digsitecleanup (docs/5501), built 2026-12-22: default ON (EA bug fixes), so not listed.
 
+# ghostspawnresurrect ghostageupgrave resurrectevent (docs/5801), built 2026-12-22: default ON (EA bug fixes), so not listed; ghostspawncaptest is a test aid.
+
 # ---- excluded (default off, not in the set), by reason
 # boatsamenull / daycaresitnull (docs/2235, EA null Sim script errors from the 12-19 long soak), built 2026-12-20, not yet run in game -- moved to default ON 2026-12-21 (EA intent), so no longer listed: boatsamenull daycaresitnull
 # musicboxreset (docs/2411), built 2026-12-21, not yet run in game -- moved to default ON 2026-12-21 (EA intent), so no longer listed: musicboxreset
@@ -262,6 +264,8 @@ reachmemofirehh
 # teddyauto (docs/12180), built 2026-12-22: default ON since 2026-12-23 (the user's decision; proven in game (r22-new2e: off BROKEN, on FIXED)), so not listed.
 # petsavechess (docs/2172, reaper script error after chess plus a pet save), built 2026-12-19, not yet run in game:
 # beeattackstale + beeattackstalehh (docs/2345), built 2026-12-21, not yet run in game -- moved to default ON 2026-12-21 (EA intent), so no longer listed: beeattackstale beeattackstalehh
+# ghostspawncaptest (docs/5801), built 2026-12-22: test aid of repro ghostlife-force (EA ghost count reads full inside a resurrect caller), never on in play:
+#   ghostspawncaptest
 # stairwaitendhh (docs/612 §2, household twin of stairwaitend), built 2026-12-16, not yet run in game (household repro stairwaitendhh-landing pending):
 #   stairwaitendhh
 # outfitidxsync + outfitidxsynchh (docs/2110), built 2026-12-19, not yet run in game:

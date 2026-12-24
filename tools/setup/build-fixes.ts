@@ -1666,6 +1666,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSkillGainMult value="True" />
     <kFundsNoChange value="True" />
     <kHhBabyMotive value="True" />
+    <kGhostSpawnResurrect value="True" />
+    <kGhostSpawnCapTest value="False" />
+    <kGhostAgeUpGrave value="True" />
+    <kResurrectEvent value="True" />
     <kBarCloseOrphan value="True" />
     <kSvcAdultPet value="True" />
     <kAntiTvOrder value="True" />

@@ -690,3 +690,4 @@ tools/harness/detach.ts PURE
 tools/release/evidence.ts SLOW
 tools/selftest/bartendercount/run.ts
 tools/selftest/resortworkermotive/run.ts
+tools/selftest/ghostlife/run.ts

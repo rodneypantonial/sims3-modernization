@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-5801",
+      "kind": "doc",
+      "from": 5801,
+      "to": 5801,
+      "by": "lifecycle-1222",
+      "what": "ghostlife: GhostSpawn result in resurrect callers, ghost toddler age-up grave, resurrect event",
+      "at": "2026-12-22T11:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-48420",
+      "kind": "fixes",
+      "from": 48420,
+      "to": 48429,
+      "by": "lifecycle-1222",
+      "what": "ghostspawnresurrect / ghostageupgrave / resurrectevent 48420-48429",
+      "at": "2026-12-22T11:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-5501",
       "kind": "doc",
       "from": 5501,
