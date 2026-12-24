@@ -94,6 +94,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kPrankamused = true;  // ON by default (EA bug fix, moodlet and duration EA's); prankamused (docs/12245): a trap or a bartender's advice gives Amused for EA's time
         [Tunable] public static bool kTraitcancel = true;  // ON by default (EA bug fix); traitcancel (docs/12246): Escape or Cancel in the trait dialog of a birthday or a birth asks EA's own question before the trait is lost
         [Tunable] public static bool kFundraiserhost = true;  // ON by default (EA bug fix); fundraiserhost (docs/12246): the trait Legendary Host counts at a campaign fundraiser as at EA's other parties
+        [Tunable] public static bool kTripgrowwish = true;  // ON by default (EA bug fix); tripgrowwish (docs/12248): promised wishes survive when a Sim changed age on a trip or joined the family there
+        [Tunable] public static bool kTripgrowpreg = true;  // ON by default (EA bug fix); tripgrowpreg (docs/12248): a pregnancy survives when the Sim changed age on the trip
+        [Tunable] public static bool kTripgrowbed = true;  // ON by default (EA bug fix); tripgrowbed (docs/12248): the bed of a Sim who changed age on a trip is still his
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

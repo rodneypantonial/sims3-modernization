@@ -111,6 +111,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPrankamused value="True" />
     <kTraitcancel value="True" />
     <kFundraiserhost value="True" />
+    <kTripgrowwish value="True" />
+    <kTripgrowpreg value="True" />
+    <kTripgrowbed value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

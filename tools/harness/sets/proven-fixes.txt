@@ -290,6 +290,7 @@ reachmemofirehh
 # snowtogether, snowhelper, partychairs (docs/12237), built 2026-12-23: default ON, so not listed.
 # massagebackache, vibrateamused, prankamused (docs/12245), built 2026-12-23: default ON, so not listed.
 # traitcancel, fundraiserhost (docs/12246), built 2026-12-23: default ON, so not listed.
+# tripgrowwish, tripgrowpreg, tripgrowbed (docs/12248), built 2026-12-23: default ON, so not listed.
 # stairwaitendhh (docs/612 §2, household twin of stairwaitend), built 2026-12-16, not yet run in game (household repro stairwaitendhh-landing pending):
 #   stairwaitendhh
 # outfitidxsync + outfitidxsynchh (docs/2110), built 2026-12-19, not yet run in game:
