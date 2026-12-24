@@ -990,6 +990,8 @@ namespace Ts3Fixes
         {
             string fest = RcFestivalRefusal(lot);   // docs/370 §161 M4: festival lots never re-cloud (always on, narrows only)
             if (fest != null) return fest;
+            // a paged-out fire freezes with the lot (an empty NPC home can burn): stays in until it is out
+            if (lot.FireManager != null && lot.FireManager.FireCount > 0) return "lot on fire (retry)";
             string warp = CbWarpRefusal(lot, false);   // docs/370 §234: RecloudDecide reads no object pin
             if (warp != null) return warp;
             Dictionary<ulong, bool> idSet = null;   // docs/389 S3: ids as a set for the effect-owner test, built at the first effect
