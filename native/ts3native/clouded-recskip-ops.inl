@@ -351,8 +351,7 @@ static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
             o += sprintf_s(buf + o, sizeof buf - o, "p %I64x %I64x %d %d\ne %d\n", es, et, CL_IC_VERSION, RK_VERSION, g_rkPickN);
         }
         const bool ok = g_rkSize && g_rkFor[0] && RkPath(g_rkFor, L"pick", 0, f) && ClWriteAll(f, buf, (DWORD)o, true);
-        unsigned long bytes = 0;  // what a later new game would skip, counted before anything is skipped
-        for (int i = 0; i < g_rkPickN; i++) { const RkRow* r = RkFind(g_rkPick[i].lot, g_rkPick[i].obj); bytes += r ? r->len : 0; }
+        const unsigned long bytes = RkKeyBytes(g_rkPick, g_rkPickN);  // what a later new game would skip, counted before anything is skipped
         Log("clouded: recskip pick-%s rows=%d lots=%d bytes=%lu", ok ? "written" : "fail", g_rkPickN, g_rkCensusN, bytes);
         return ok ? g_rkPickN : -2;
     }

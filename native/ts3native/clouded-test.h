@@ -672,6 +672,8 @@ static void TestClouded() {
         assert(RkHas(pkl, 2, 9, 0xB1) && !RkHas(pkl, 2, 9, 0xA1) && RkDrop(pkl, 2, 7, 0xA1) == 1 && pkl[0].obj == 0xB1 && RkDrop(pkl, 1, 7, 0xA1) == 1);
         memcpy(g_rkRow, rr, sizeof rr), g_rkRowN = 3;
         assert(RkFind(7, 0xA2) == &g_rkRow[1] && !RkFind(9, 0xA2) && RkLotRows(7) == 2 && RkLotRows(8) == 0);
+        const RkKey bk[3] = {{7, 0xA1}, {7, 0xA2}, {9, 0xA2}};  // last has no row
+        assert(RkKeyBytes(bk, 3) == 52 && RkKeyBytes(bk, 1) == 40 && RkKeyBytes(bk, 0) == 0);
         g_rkRowN = 0;
     }
     // recskip reconcile / save check (docs/handoff/clouding-save-root-cause-1220.md 6.1): an orphan row is added once, a vanilla-dead row never,

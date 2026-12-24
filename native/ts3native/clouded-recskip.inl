@@ -66,6 +66,14 @@ static const RkRow* RkFind(ClU64 lot, ClU64 obj) {
     const int i = ClPairFind(g_rkIx, g_rkRow, g_rkRowN, g_rkGen, lot, obj);
     return i < 0 ? NULL : &g_rkRow[i];
 }
+static unsigned long RkKeyBytes(const RkKey* k, int n) {  // serialized record bytes of the listed records; a key with no row adds nothing
+    unsigned long b = 0;
+    for (int i = 0; i < n; i++) {
+        const RkRow* r = RkFind(k[i].lot, k[i].obj);
+        b += r ? r->len : 0;
+    }
+    return b;
+}
 static int RkLotRows(ClU64 lot) {
     int n = 0;
     for (int i = 0; i < g_rkRowN; i++) n += g_rkRow[i].lot == lot;

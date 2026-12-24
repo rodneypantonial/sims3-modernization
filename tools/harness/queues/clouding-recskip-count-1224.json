@@ -81,6 +81,23 @@
    "noMatch": [
     "recskip: player list lots=3 records=1 written=1"
    ]
+  },
+  "clouded: recskip world .* index rows [1-9][0-9]* pick [1-9]": {
+   "match": [
+    "clouded: recskip world Sunset Valley.world index rows 120 pick 40"
+   ],
+   "noMatch": [
+    "clouded: recskip world Sunset Valley.world index rows 0 (measuring) pick 0",
+    "clouded: recskip world Sunset Valley.world index rows 120 pick 0"
+   ]
+  },
+  "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": {
+   "match": [
+    "clouded: recskip open rows=120 measured=120 skipped=0 outstanding=0 mismatch=0 layer-ms=900 skipped-bytes=0"
+   ],
+   "noMatch": [
+    "clouded: recskip open rows=0 measured=0 skipped=0 outstanding=0 mismatch=0 layer-ms=0 skipped-bytes=0"
+   ]
   }
  },
  "independentJobs": true,
@@ -112,7 +129,9 @@
    "logRequire": {
     "clouded: recskip pick-written rows=[1-9][0-9]* lots=0 bytes=[1-9]": 1,
     "recskip: player list lots=[1-9][0-9]* records=[1-9][0-9]* written=[1-9]": 1,
-    "recskip: player skipped=\\d+ pagedin=\\d+ rejected=\\d+ left=\\d+ bytes=\\d+": 1
+    "recskip: player skipped=\\d+ pagedin=\\d+ rejected=\\d+ left=\\d+ bytes=\\d+": 1,
+    "clouded: recskip world .* index rows [1-9][0-9]* pick [1-9]": 1,
+    "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": 2
    },
    "logForbid": {
     "^FAIL\\b": 0,
