@@ -74,3 +74,11 @@ Read in decompiled ScriptCore; nothing compiled or run. These simplify "Fix to b
 - `cloudedretryrefs` PASS, mutants 21 of 21. Package build not rerun after these edits.
 - Left: (2) repro `clouded-half-load-beside-sv`: its step 20 save is now refused once; add `"expectRefused": true` there, a second `save_game` before `save_lot`, and update `expect`/`note`. (3) Forced failure inside a travel save: NOT built, not small: a test op to fail the next seeded retry, a second one to hold the 5 s retry until the travel save, and a new job with `travel_vacation` (about 30 min build, about 20 min game run). Counter/appliance and table/chairs: `lot_objects` counts only doors/windows/walls; check by `lot_census` names (census label `ref` already compares names; a presence `mustMatch` on its output is enough). (4) rebuild, register under a new name, repin queue, dry-run. (5) docs/index.md, PLAN.md, fix ledger, selftest-all, gate-check.
 - Doc lines still to write: a failed safety copy on a travel save writes the save with a warning, only EA's `.backup` then protects the old world; the queue cannot prove a live sibling stays bound, only the selftest does.
+
+## Session 7 (2026-12-24): build, repro, queue, docs
+
+- Set `lot-retry-refs-1224b-steam167` (asi, ini, fixes package) built from 5dfb2b5fbb and registered, lineage `lot-retry-refs`. Not run in game.
+- `clouded-half-load-beside-sv`: first save after the half load `expectRefused`, then a second save. `clouded-retry-refs-sv`: the reference `save_lot` must show counter, stove, fridge, dining table and chairs (class names, read from a baseline Sunset Valley save); `lot_census same=ref` then compares every name. Queue repinned, dry run OK.
+- Decided: NO game job that forces a repair failure inside a travel save. Rare save-loss paths are safety nets (Rodney 12-22: review and static checks, no game test); the selftest case covers it.
+- Safety copy fails on a travel save: the save is written with a warning, only EA's `.backup` protects the old world. The queue cannot prove a live sibling stays bound; only the selftest does.
+- Left: fold (rebase, rebuild, register), push.
