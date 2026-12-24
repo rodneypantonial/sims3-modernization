@@ -215,6 +215,7 @@ namespace Ts3Fixes
                 case "computerteardown": return EpLive(typeof(CtdHook), 0, "sCtdLightOff", sCtdLightOff, 1);
                 case "consignfeedbackscale": return EpJoin(EpJoin(EpJoin(EpLive(typeof(MthBalloonHook), 0, "sMthBalloon", sMthBalloon, null), EpLive(typeof(MthConsignHook), 3)), EpLive(typeof(MthHeckleHook), 1)), EpLive(typeof(MthUfoHook), 0, "sMthUfoGuids", sMthUfoGuids, null));
                 case "consignfeedbackscalehh": return EpJoin(EpJoin(EpJoin(EpLive(typeof(MthBalloonHook), 0, "sMthBalloon", sMthBalloon, null), EpLive(typeof(MthConsignHook), 3)), EpLive(typeof(MthHeckleHook), 1)), EpLive(typeof(MthUfoHook), 0, "sMthUfoGuids", sMthUfoGuids, null));
+                case "containergiveback": return EpLive(typeof(CgbHook), 1);
                 case "contemplateroom": return EpLive(typeof(CtrHook), 1);
                 case "contemplateroomhh": return EpLive(typeof(CtrHook), 1);
                 case "contextswitchfun": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));

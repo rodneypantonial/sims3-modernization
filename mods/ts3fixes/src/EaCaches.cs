@@ -257,6 +257,7 @@ namespace Ts3Fixes
         }
         static void SdFinish(GameObject o) { SdAfter(o, SdTake(o), null); }
         static void SdFinishHeld(GameObject o, FieldInfo field) { SdAfterHeld(o, SdTake(o), field); }
+        internal static void SdWorldQuit() { sSdPending.Clear(); }  // a task dropped mid-startup never reaches the finally
 
         // After EA's startup: drop the duplicates EA just added. Returns the broadcaster kept in place of a disposed new one
         // (for the field that held the new one), else null.
