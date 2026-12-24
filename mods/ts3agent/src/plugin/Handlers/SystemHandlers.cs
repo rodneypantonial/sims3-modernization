@@ -58,6 +58,7 @@ namespace Ts3Agent
             RegisterForceStatueArrowQuit(); // ForceStatueArrowQuitHandlers.cs, repro statuearrowquit-force (docs/2103)
             RegisterForceDiscourageTrait(); // ForceDiscourageTraitHandlers.cs, repro discouragetrait-force (docs/2480)
             RegisterForceCuddleDoll(); // ForceCuddleDollHandlers.cs, repro cuddledollload-force (docs/2057)
+            RegisterForceSimulonVLoad(); // ForceSimulonVLoadHandlers.cs, repro simulonvload-force (docs/2181)
             RegisterTombMummy(); // TombMummyHandlers.cs, docs/607 §3 in-game repro
             RegisterForceUnicornAlarm(); // ForceUnicornAlarmHandlers.cs, docs/2624 forced repro
             RegisterForceSvcAdultPet(); // ForceSvcAdultPetHandlers.cs, repro svcadultpet-force (docs/2139)

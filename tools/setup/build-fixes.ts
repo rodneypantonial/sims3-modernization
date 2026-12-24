@@ -1607,6 +1607,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDiscourageTrait value="True" />
     <kCelebGatePet value="True" />
     <kWeddingStateCleanup value="True" />
+    <kSimulonVLoad value="True" />
     <kBarCloseOrphan value="True" />
     <kSvcAdultPet value="True" />
     <kAntiTvOrder value="True" />
