@@ -1643,6 +1643,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kResortWorkerMotive value="True" />
     <kBuffLoadListen value="True" />
     <kMeteorTimer value="True" />
+    <kRoleKillRelisten value="True" />
     <kBarCloseOrphan value="True" />
     <kSvcAdultPet value="True" />
     <kAntiTvOrder value="True" />
