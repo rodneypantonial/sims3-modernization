@@ -14,6 +14,8 @@ Branch `feature/recloud-boats-1224` from `merge/follow-up-fold-1224` @4213112333
 ## Static review and pre-mortem
 - Save made while out is NOT verified: hull destroyed, houseboat lot unparented natively,
   `Lot.mSavedData.mHouseboatParent` kept (docs/370 sec. 78.2). Sail path keeps the hull live.
+- Second review fix (2026-12-24): once the houseboat lot is paged back, the port answer loses " in flight", so no retry.
+- Queue now has a third job, `recloud-boats-auto` (default ini, in-play trigger; HOLLOW if it takes no unit).
 - The unit op drops both lots unsliced (one step each): possible hitch.
 - Hull and dock of a port: a vacant-port page-out stays the plain op (docs/370 sec. 217.7).
 - A lot could be taken by the plain path before its hull is found: the job's `RcUnitRefusal` still refuses it.
@@ -65,10 +67,11 @@ Branch `feature/recloud-boats-1224` from `merge/follow-up-fold-1224` @4213112333
   (CloudedSaveBarrier.cs:359-374) -> ScPageInAll, so the unit pages in first, port first (CloudedBorn.cs:1700).
   Carry: travel saves never carry (CloudedCarryCore.cs:26); it only takes save-load deferred lots, not re-clouded
   ones (CloudedSaveLoad.cs:537-542).
-- Open risk [inferred]: unlike a normal save, a travel or town-move save is written even if a lot fails to page in.
-  The travel hold (CloudedTravelHold.cs:89-116, kCloudedTravelHold ON) pages in before the trip and stops it on
-  failure. With that hold off, or a failure only at the real save, the hull stays destroyed and the parent note
-  (`sRcHbUnparented`, CloudedRecloudUnit.cs:35) is memory only: the boat could come back unmoored. Not fixed.
+- Open risk [inferred, docs/51 I-370-78-boats1224]: unlike a normal save, a travel or town-move save is written even if a
+  lot fails to page in. The travel hold (CloudedTravelHold.cs:89-116, kCloudedTravelHold ON) pages in before the trip and
+  stops it on failure. If a page-in fails at the real travel save, or the hold is off, the contents of that lot are
+  missing from that save (for a port: NPC boat and port lot contents). This applies to every re-clouded lot, not only
+  units. Mooring itself is kept by the saved parent link [inferred, code comment]. Not fixed.
 - selftest-all: see gate-check.
 - Gate: NOT DONE. gate-check was stopped with no output (other gate-check and selftest-all runs were active, agent at
   its context cap). Left: selftest-all, gate-check `--base merge/follow-up-fold-1224`, fix-ledger row if it asks.
