@@ -170,3 +170,7 @@ Red now (not compared with aa560ce70e, so which are older is unknown):
 - The clearnpc shape fix is probably 7b0bae6d46 (branch bodiless-sim-keep line, "Three selftests red ... follow their code again"), not 6b4057311c: that one touches only unloaddesim. Check and take it.
 
 Left: item 4 (above), item 5 (options-menu second save), tests for `sCnGoRes`, `sCnWarn`, `sSgSaved`, `sCarryRedo`, `sThMoveCancel`, then docs, registration, gate-check. selftest-all not run. No background runs alive. Nothing pushed.
+
+## Round 9
+
+**ready for short-lot-repair-1224 to merge, at dcfb530d12.** clearnpc (shape 65/65, wiring mutants 38/38), travelhold (17/17, shape 22), savebarrier (mutants 8/8, overlap 18/18) and saveguard pass. All five red checks were stale anchors on the SaveRun code; four were red at aa560ce70e, the dialog one since f5c7eef273. travelhold/saveguard `// mutant:` lines not run (fold only).
