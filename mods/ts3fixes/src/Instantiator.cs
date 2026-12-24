@@ -21,6 +21,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kFoodTruckDrive = true;  // ON by default (EA bug fix, EA has it for the ice cream truck); foodtruckdrive (docs/7700): a driving food truck is not sent elsewhere by the next traffic check; a dead drive is reset
         [Tunable] public static bool kFoodTruckBusy = true;  // ON by default (EA bug fix); foodtruckbusy (docs/7700): a food or ice cream truck does not end its service while a Sim is ordering or on the way to it
         [Tunable] public static bool kFoodTruckPlate = true;  // ON by default (EA bug fix); foodtruckplate (docs/7700): the plate of a food truck order goes to the hand of the Sim during the serving animation
+        [Tunable] public static bool kFuturetub = true;  // ON by default (EA bug fix); futuretub (docs/12180): Sims bathe in the Into the Future bathtub by themselves, and a bath there fills Hygiene while it runs
+        [Tunable] public static bool kHoloforum = true;  // ON by default (EA bug fix); holoforum (docs/12180): the inappropriate forum post at the holo computer has the adverts it has at the normal computer
+        [Tunable] public static bool kTeddyauto = true;  // on by default (the user's decision, 2026-12-23; proven in game (r22-new2e: off BROKEN, on FIXED)); teddyauto (docs/12180): children and toddlers may pick Play With at the teddy bear by themselves
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kLotTripShortcut = true;      // ... at parks, venues and other homes
