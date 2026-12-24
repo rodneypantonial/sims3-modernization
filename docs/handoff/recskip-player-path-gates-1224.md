@@ -326,3 +326,21 @@ The patch script never ran (a stray `cat > /dev/null` blocked the shell). Apply 
   uses of cached cost as price (RealEstateManager.cs:352, 405, 416, 885); for-sale list RealEstateModel.cs:160; rabbit hole
   buy / upgrade RealEstateManager.cs:296, :323; EA 1.69 unchecked.
 - Then: registered build, repin, queue dry run, rule review of the delta from a59c4b5101.
+
+## State 2026-12-24 (evict-and-bulldoze gated; not run in game, not registered)
+- `EditTownController.EvictAndBulldozeTask` gated ahead of the eviction (22 patches). Refused = EA's task not called (nothing
+  opened yet), usual message. Allowed = the lot passes the later gates for that task while nothing of it is out
+  (`RecSkipEnsureCore.Pass` / `Passed`).
+- [verified, offline IL, Steam 1.67] all 22 targets: inline shape 0, hook signatures match; hooks shape 0. Includes
+  `EditTownModel.ChangeLotType` 49 bytes, `EvictAndBulldozeTask` 122, hooks 33 and 70. EA 1.69 unchecked.
+- Seen, not changed [read in code]: `MoveLotToGameBin.Run` stores the lot, resets and moves its Sims, then calls
+  `Lot.Bulldoze` and returns true. A refusal there would leave a standing house with a copy in the bin. The store gate runs
+  first on the same lot, so it needs records to be out again, or another gate waiting [inferred: rare].
+- Next, first: three minors from the rule review of 56190471df (PASS):
+  1. `tools/selftest/recskipensure/run.ts`: pin `RsResortTargets(rem, targets)` and `targets == null ? page(id) : Several`,
+     with mutants.
+  2. `ResortOwnerHook` finally: reset the free offer only when it was accepted and blocked. Known without a new hook: set a
+     flag in `VenueBuyHook`'s Blocked branch for `ResortManager.kFreeLotId`.
+  3. Resort targets with 0 records out should skip the purchase gate: `Pass` every `Target` lot after the resort gate,
+     `Unpass` in finally; in the `Passed` path call `RsRefreshGated(id, 0)` for the value refresh.
+- Then: registered build, repin, queue dry run, rule review.

@@ -59,6 +59,10 @@ const MUTANTS: [string, string][] = [
   ['if (rc == Busy || rc == NotReady) return rc;', ''],
   ['foreach (ulong lot in lots) sBlocked.Remove(lot);', ''],
   ['epoch == sBlockedEpoch && ', ''],
+  ['sPassed.Contains(lot) && ', ''],
+  ['epoch == sPassEpoch && ', ''],
+  [' && outOf(lot) == 0;', ';'],
+  ['{ sPassed.Remove(lot); }', '{ }'],
   // the old logic: the gate's refresh waits like the drain's
   ['if (lot != 0) { if', 'if (sWaitAt >= 0) return r;\n            if (lot != 0) { if'],
   ['|| outBefore > 0', ''],
@@ -84,6 +88,10 @@ const PATHS: [string, string, string][] = [
   }),
   ['bulldoze, Edit Town', 'if (RsGateId(lotId, "bulldoze", false)) EtBulldozeOrig(lotId);', 'EtBulldozeOrig(lotId);'],
   ['bulldoze this lot', 'return (lot == null || RsGate(lot, "bulldoze")) && ThisLotOrig();', 'return ThisLotOrig();'],
+  ['evict and bulldoze', 'if (!RsGateId(id, "bulldoze", false)) return;', ''],
+  ['evict and bulldoze clears the later gate', 'RecSkipEnsureCore.Pass(id, sCbEpoch);', ''],
+  ['evict and bulldoze ends the pass', 'finally { RecSkipEnsureCore.Unpass(id); }', 'finally { }'],
+  ['a cleared lot passes the later gate', 'if (RecSkipEnsureCore.Passed(id, sCbEpoch, RsOutOf)) return true;', ''],
   ['venue purchase', 'return RsGate(lot, "purchase") ? VenueBuyOrig(lot, forFree) : null;', 'return VenueBuyOrig(lot, forFree);'],
   ['venue purchase, unloaded lot', 'RsTell(kRsFailText);\n                    return null;', 'RsTell(kRsFailText);'],
   ['free purchase never blocks', '"purchase-free", true); return VenueBuyOrig(lot, forFree); }', '"purchase-free", false); }'],
@@ -109,7 +117,9 @@ const PATHS: [string, string, string][] = [
 ];
 const pins = (p: string, b: string): [string, boolean][] => [
   ...PATHS.map(([what, pin]): [string, boolean] => [`${what}: EA runs only when the gate allows`, p.includes(pin)]),
-  ['twenty-one gates are patched', (p.match(/ok &?= Patch\(/g) ?? []).length === 21],
+  ['twenty-two gates are patched', (p.match(/ok &?= Patch\(/g) ?? []).length === 22],
+  ['the eviction is gated, not only the bulldoze', p.includes('Patch(typeof(EditTownController), "EvictAndBulldozeTask", ')],
+  ['evict: gate, then pass, then EA', /"bulldoze", false\)\) return;[^\n]*\n\s+RecSkipEnsureCore\.Pass\(id, sCbEpoch\);\s+try \{ EvictBulldozeOrig\(o\); \}/.test(p)],
   ['no refresh while a gate waits', p.includes('if (RecSkipEnsureCore.Waiting(DateTime.UtcNow.Ticks / 10000)) return;')],
   ['a completed lot is refreshed', p.includes('else if (n == 0 && sRsOutLots.Remove(id)) RsRefreshLot(l);') && p.includes('static void RsRefreshLot(Lot l) { l.UpdateCachedValues(true);')],
   ['the gate refreshes its own lot when nothing is out', p.includes('sRsPgJoined) { RsRefreshGated(id, 0); return true; }')],

@@ -121,6 +121,14 @@ static class Test
         Check(!RecSkipEnsureCore.Blocked(5, 2), "a block does not outlive its world");
         RecSkipEnsureCore.Unblock(failed);
         Check(!RecSkipEnsureCore.Blocked(5, 1), "the block is cleared after the purchase");
+        RecSkipEnsureCore.LotFn none = delegate { return 0; };
+        Check(!RecSkipEnsureCore.Passed(5, 1, none), "no lot is cleared before a gate clears it");
+        RecSkipEnsureCore.Pass(5, 1);
+        Check(RecSkipEnsureCore.Passed(5, 1, none) && !RecSkipEnsureCore.Passed(6, 1, none), "only the cleared lot passes the later gate");
+        Check(!RecSkipEnsureCore.Passed(5, 1, delegate { return 2; }), "records out again: the later gate runs");
+        Check(!RecSkipEnsureCore.Passed(5, 2, none), "a pass does not outlive its world");
+        RecSkipEnsureCore.Unpass(5);
+        Check(!RecSkipEnsureCore.Passed(5, 1, none), "the pass ends with the action");
     }
 
     // the answer a gate for lot "second" gets while a gate for lot "first" waits

@@ -32,6 +32,10 @@ namespace Ts3Fixes
         // mutant: ["busy lot taken as failed","if (rc == Busy || rc == NotReady) return rc;",""]
         // mutant: ["block not cleared","foreach (ulong lot in lots) sBlocked.Remove(lot);",""]
         // mutant: ["block survives a world change","epoch == sBlockedEpoch && ",""]
+        // mutant: ["pass for any lot","sPassed.Contains(lot) && ",""]
+        // mutant: ["pass survives a world change","epoch == sPassEpoch && ",""]
+        // mutant: ["pass ignores records out"," && outOf(lot) == 0;",";"]
+        // mutant: ["pass not cleared","{ sPassed.Remove(lot); }","{ }"]
         // Resort purchase (BecomeResortOwner): the target is picked inside EA's method, so every lot it could change is loaded first
         public static bool Target(bool owned, bool community, bool household, bool free) { return !owned && (free || community || !household); }
 
@@ -58,6 +62,18 @@ namespace Ts3Fixes
         }
         public static void Unblock(System.Collections.Generic.List<ulong> lots) { foreach (ulong lot in lots) sBlocked.Remove(lot); }
         public static bool Blocked(ulong lot, int epoch) { return epoch == sBlockedEpoch && sBlocked.Contains(lot); }
+
+        // lots a gate already cleared for an action whose EA code reaches a second gate (evict, then bulldoze): the second one
+        // must not refuse after the eviction. Only while nothing of the lot is out again, in the same world
+        static readonly System.Collections.Generic.List<ulong> sPassed = new System.Collections.Generic.List<ulong>();
+        static int sPassEpoch;
+        public static void Pass(ulong lot, int epoch)
+        {
+            if (epoch != sPassEpoch) { sPassed.Clear(); sPassEpoch = epoch; }
+            sPassed.Add(lot);
+        }
+        public static void Unpass(ulong lot) { sPassed.Remove(lot); }
+        public static bool Passed(ulong lot, int epoch, LotFn outOf) { return epoch == sPassEpoch && sPassed.Contains(lot) && outOf(lot) == 0; }
 
         static ulong sWaitLot;      // the lot it waits on, 0 = all
         static int sWaitPaged;      // page-in total the waiter owns; -1 = something else was not joined before its step

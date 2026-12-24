@@ -81,6 +81,8 @@ namespace Ts3Fixes
             // bulldoze callers that sell, evict, kick Sims or move objects before Lot.Bulldoze (the inner gate stays)
             ok &= Patch(editTown, "BulldozeLot", new Type[] { typeof(ulong) }, typeof(RsGateHooks), "EtBulldozeHook", "EtBulldozeOrig");
             ok &= Patch(typeof(GameStates).Assembly.GetType("Sims3.Gameplay.Core.BulldozeThisLot"), "Run", new Type[0], typeof(RsGateHooks), "ThisLotHook", "ThisLotOrig");
+            // Edit Town "evict and bulldoze": EA evicts before it reaches BulldozeLot, so the gate is ahead of the whole task
+            ok &= Patch(typeof(EditTownController), "EvictAndBulldozeTask", new Type[] { typeof(object) }, typeof(RsGateHooks), "EvictBulldozeHook", "EvictBulldozeOrig");
             // the price is read from the lot: gated before the payment
             ok &= Patch(typeof(RealEstateManager), "PurchaseVenue", new Type[] { typeof(Lot), typeof(bool) }, typeof(RsGateHooks), "VenueBuyHook", "VenueBuyOrig");
             // resort: a change of lot type deletes objects, then money is paid. The lots it can change page in before the picker;
@@ -156,6 +158,7 @@ namespace Ts3Fixes
             try
             {
                 if (!RsNative()) return true;
+                if (RecSkipEnsureCore.Passed(id, sCbEpoch, RsOutOf)) return true;   // cleared before the eviction
                 RsRefreshPaged();   // lots completed since the last look, ahead of the nothing-out answer
                 if (RecSkipNative.Stat(2) == 0 && RecSkipNative.Stat(3) == sRsPgJoined) { RsRefreshGated(id, 0); return true; }
             }
@@ -243,6 +246,17 @@ namespace Ts3Fixes
         {
             public void EtBulldozeHook(ulong lotId) { if (RsGateId(lotId, "bulldoze", false)) EtBulldozeOrig(lotId); }
             public void EtBulldozeOrig(ulong lotId) { }
+            public void EvictBulldozeHook(object o)
+            {
+                UIBinInfo info = o as UIBinInfo;
+                if (info == null) { EvictBulldozeOrig(o); return; }   // EA does nothing with it
+                ulong id = info.LotId;
+                if (!RsGateId(id, "bulldoze", false)) return;   // as EA's own cancel: nothing opened, nobody evicted
+                RecSkipEnsureCore.Pass(id, sCbEpoch);
+                try { EvictBulldozeOrig(o); }
+                finally { RecSkipEnsureCore.Unpass(id); }
+            }
+            public void EvictBulldozeOrig(object o) { }
             public bool ThisLotHook()   // `this` is EA's internal BulldozeThisLot
             {
                 Lot lot;
