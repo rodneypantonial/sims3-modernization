@@ -987,6 +987,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kOppChainWorld value="True" />
     <kTeleportCommunityLot value="True" />
     <kDishBcastEnd value="True" />
+    <kContemplateRoom value="True" />
+    <kContemplateRoomHh value="True" />
     <kPhotoSubjectStars value="True" />
     <kResidentSpawnSlot value="True" />
     <kTalkOccupationChance value="True" />

@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-2430",
+      "kind": "doc",
+      "from": 2430,
+      "to": 2449,
+      "by": "logs-1221",
+      "what": "log-mining sweep 1221: docs 2430-2449 (2430 contemplateroom)",
+      "at": "2026-12-21T23:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-12960",
+      "kind": "fixes",
+      "from": 12960,
+      "to": 13019,
+      "by": "logs-1221",
+      "what": "log-mining sweep 1221: 12960-12963 contemplateroom / contemplateroomhh, rest spare",
+      "at": "2026-12-21T23:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "fixes-97940",
       "kind": "fixes",
       "from": 97940,
