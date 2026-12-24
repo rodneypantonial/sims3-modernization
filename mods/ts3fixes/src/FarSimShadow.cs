@@ -176,6 +176,9 @@ namespace Ts3Fixes
             // mutant: ["no scene flush at switch off", "try { ScnSaveFlush(); } catch (Exception) { }", ""]
             // switch off with hidden scene Sims: they are flushed while sFs is still set (skipped on a quit, as Ft4Flush)
             if (sFs != null && !GameStates.IsGameShuttingDown && !GameStates.IsWorldShuttingDown) try { ScnSaveFlush(); } catch (Exception) { }
+            // the bus and its pool driver too: FsbGuard no longer runs once sFs is null
+            // mutant: ["no bus flush at switch off", "try { FsbSaveFlush(); } catch (Exception) { }", ""]
+            if (sFs != null && !GameStates.IsGameShuttingDown && !GameStates.IsWorldShuttingDown) try { FsbSaveFlush(); } catch (Exception) { }
             if (sFs != null) { sFs.Reset(); FsCounters(); }
             sFs = null;
             FpUnparkAll(false);  // FS-7: every parked Sim unparked and woken first (FarSimPark.cs)
