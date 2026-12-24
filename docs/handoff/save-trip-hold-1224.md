@@ -9,7 +9,7 @@ Branch `bugfix/save-trip-hold-1222`, worktree `.claude/worktrees/save-audit-1222
 - `bornurn: left out urn= sim= home=` log line. Test header comments op 19.
 
 ## Left
-1. Native build (`native/ts3native/build.cmd <out>`, log `.claude/_nb.log`) and native selftest: check the result.
+1. (done) Native build and native selftest OK with op 19 (`build.cmd build\\trip1224.asi`, "selftest ok"); not registered.
 2. Queue regexes (:65, :107 `not attached N$`) to `not attached N to destroy \d+ kept \d+$`; `hhurn*` ops are off under
    `releaseDefaults` (set kCloudedUrnTestOps in the queue or build); repros.json ~396025 sits after the sweep block.
 3. householdexempt sites.json:595 pins a removed line; docs/handoff/travel-save-hold-1213.md:88,103 stale.
@@ -27,4 +27,4 @@ clouded-carry.inl (ops 18/19 and the mutant comments), clouded.cpp:130 (IC versi
 CloudedSaveBarrier.cs (RedoWrite / write delegate), CloudedCarryCore.cs, Instantiator.cs + build-fixes.ts tunables,
 docs/registry.md, PLAN.md, builds.json.
 
-No runs left alive once the native build ends.
+No runs left alive.
