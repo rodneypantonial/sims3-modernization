@@ -195,7 +195,11 @@ namespace Ts3Fixes
             float h = SimClock.HoursPassedOfDay;
             bool held = DrHeld();
             for (int i = 0; i < sVwLots.Count && lot == null; i++)
-                if (FarSceneCore.Trigger(sVw.Settled, sVw.Close, held, VwOpenAt(sVwLots[i], h), sVwLots[i] == home, sVwLotOn[i])) lot = sVwLots[i];
+            {   // one lot's throw passes only that lot
+                try { if (FarSceneCore.Trigger(sVw.Settled, sVw.Close, held, VwOpenAt(sVwLots[i], h), sVwLots[i] == home, sVwLotOn[i])) lot = sVwLots[i]; }
+                catch (ResetException) { throw; }
+                catch (Exception) { sScn.K[FarSceneCore.Errors]++; }
+            }
             if (lot == null) return;
             sScn.K[FarSceneCore.Triggers]++;
             if (!sLg.BudgetOk(sLgFrame)) { sScn.K[FarSceneCore.Budget]++; return; }

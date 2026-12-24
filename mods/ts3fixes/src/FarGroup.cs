@@ -75,11 +75,16 @@ namespace Ts3Fixes
             if (!FsgOn()) { sFsgL.Clear(); return; }
             for (int i = sFsgL.Count - 1; i >= 0; i--)
             {
-                FsgPend p = sFsgL[i];
-                bool ours = sScnL.Contains(p.Lead) && p.Lead.S != null && !p.Lead.S.HasBeenDestroyed;
-                if (FarGroupCore.StillAsks(ours, us - p.Us, p.Built, p.Next < p.Ids.Count)) continue;
-                if (p.Built < FarGroupCore.kMaxMembers && p.Next < p.Ids.Count) sFsg.K[FarGroupCore.Expired]++;
-                sFsgL.RemoveAt(i);
+                try
+                {
+                    FsgPend p = sFsgL[i];
+                    bool ours = sScnL.Contains(p.Lead) && p.Lead.S != null && !p.Lead.S.HasBeenDestroyed;
+                    if (FarGroupCore.StillAsks(ours, us - p.Us, p.Built, p.Next < p.Ids.Count)) continue;
+                    if (p.Built < FarGroupCore.kMaxMembers && p.Next < p.Ids.Count) sFsg.K[FarGroupCore.Expired]++;
+                    sFsgL.RemoveAt(i);
+                }
+                catch (ResetException) { throw; }
+                catch (Exception) { sScn.K[FarSceneCore.Errors]++; sFsgL.RemoveAt(i); }
             }
             if (sFsgL.Count == 0 || DrHeld()) return;
             if (!FlsRoom()) { sFsg.K[FarGroupCore.Full]++; return; }

@@ -324,12 +324,17 @@ namespace Ts3Fixes
             if (sFsaWorld != sFs) { sFsaL.Clear(); sFsaEnd.Clear(); sFsa.CoolClear(); sFsaWorld = sFs; }   // a new world: its Sims went with the old one
             for (int i = sFsaL.Count - 1; i >= 0; i--)
             {
-                FsaRec a = sFsaL[i];
-                bool hidden = false;
-                foreach (ScnRec r in sScnL) if (r.S == a.S) { hidden = r.Phase == FarSceneCore.PHidden; break; }
-                if (hidden) continue;
-                sFsaL.RemoveAt(i);
-                if (!a.Shown) FsaFail(a.Row, "no-fade", null);
+                try
+                {
+                    FsaRec a = sFsaL[i];
+                    bool hidden = false;
+                    foreach (ScnRec r in sScnL) if (r.S == a.S) { hidden = r.Phase == FarSceneCore.PHidden; break; }
+                    if (hidden) continue;
+                    sFsaL.RemoveAt(i);
+                    if (!a.Shown) FsaFail(a.Row, "no-fade", null);
+                }
+                catch (ResetException) { throw; }
+                catch (Exception) { sFsa.K[A.Errors]++; if (i < sFsaL.Count) sFsaL.RemoveAt(i); }
             }
         }
 
@@ -349,9 +354,9 @@ namespace Ts3Fixes
         {
             if (sFsaEnd.Count == 0) return;
             if (!FsaOn() || sFsaWorld != sFs) { sFsaEnd.Clear(); return; }
-            try
+            for (int i = sFsaEnd.Count - 1; i >= 0; i--)
             {
-                for (int i = sFsaEnd.Count - 1; i >= 0; i--)
+                try
                 {
                     FsaEnd e = sFsaEnd[i];
                     Sim s = e.S;
@@ -384,9 +389,9 @@ namespace Ts3Fixes
                     FsaLog("farsceneact: dance-end row=" + A.kRows[e.Row].Name + " why=" + (e.Why ?? "running") + " released=" + (e.Released ? 1 : 0) + " " + how
                         + " s=" + e.Checks + " sim=0x" + e.Id.ToString("X16") + " lot=0x" + e.Lot.ToString("X16"));
                 }
+                catch (ResetException) { throw; }
+                catch (Exception) { sFsa.K[A.Errors]++; sFsaEnd.RemoveAt(i); }
             }
-            catch (ResetException) { throw; }
-            catch (Exception) { sFsa.K[A.Errors]++; }
             if (kFsaSlots2 >= 0) KMirror(sFsa.D, kFsaSlots2, A.kD);
         }
 
