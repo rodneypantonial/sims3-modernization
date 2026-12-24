@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-4400",
+      "kind": "doc",
+      "from": 4400,
+      "to": 4400,
+      "by": "interactions-1222",
+      "what": "socialtipreset: AddSocials stale greyed-out tooltip",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-40000",
+      "kind": "fixes",
+      "from": 40000,
+      "to": 40009,
+      "by": "interactions-1222",
+      "what": "socialtipreset 40000-40003 (fixed npc / fixed hh / errors / would), 40004-40009 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-4304",
       "kind": "doc",
       "from": 4304,
