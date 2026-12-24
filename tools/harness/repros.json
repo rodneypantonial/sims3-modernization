@@ -424768,6 +424768,7 @@
             ],
             "everyS": 5,
             "maxS": 120,
+          "progress": {"cmd":"time","path":"minutes_total","maxS":60},
             "hollow": "the held bus was not adopted, or the ride was over before the check"
           }
         },
@@ -424795,7 +424796,8 @@
               }
             ],
             "everyS": 5,
-            "maxS": 600
+            "maxS": 600,
+          "progress": {"cmd":"time","path":"minutes_total","maxS":60}
           }
         },
         {
