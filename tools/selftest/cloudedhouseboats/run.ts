@@ -18,7 +18,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').split('\r\n').join('\n');
 const glue = src('CloudedHouseboats.cs'), born = src('CloudedBorn.cs'), cen = src('CloudedCensus.cs');
 const hbv = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-hbvis.inl'), 'utf8').split('\r\n').join('\n');
-const unit = src('CloudedRecloudUnit.cs'), rc = src('CloudedRecloud.cs');
+const unit = src('CloudedRecloudUnit.cs'), rc = src('CloudedRecloud.cs'), trig = src('CloudedRecloudTrigger.cs');
 const need: [string, string, string][] = [
   [glue, 'Instantiator.kCloudedHouseboats', 'switch gate'],
   [glue, 'if (hh == null) return true;', 'unknown household scope counts as household'],
@@ -53,6 +53,17 @@ const need: [string, string, string][] = [
   [hbv, 'alignas(16) DWORD mx[16];', 'aligned pose copy'],
   [hbv, 'CL_T1(CL_VT(c, 0x20), c, mx);', 'deck pose from the aligned copy'],
   [hbv, 'CL_T1(CL_VT(m, 0x20), m, mx);', 'hull pose from the aligned copy'],
+  // B5: the in-play trigger takes a unit (docs/handoff/recloud-boats-1224.md)
+  [trig, 'RcBegin(RtOp(id, p.UnitHb != 0));', 'trigger queues the unit op'],
+  [trig, 'gate = RcUnitGate(port, out g, out hull, out hb);', 'trigger asks the unit gate (household, moving, departing)'],
+  [trig, 'if (gate != null) return "unit: " + gate;', 'gate refusal holds the unit'],
+  [trig, 'string h = RtLotRefusal(p, hb.LotId);', 'houseboat lot pre-checked (Sims on it)'],
+  [trig, 'string why = RtLotRefusal(p, id);', 'port lot pre-checked'],
+  [trig, '(sRtPending == id || sRtPendingHb == id)', 'both members follow the trigger rules: a Sim refuses, never de-sim'],
+  [trig, '|| RtSeen(hb)) return "unit: houseboat near or in view";', 'houseboat lot unseen and far'],
+  [unit, 'UnitKeepsHalf(retry, RtOurs(portId), CbNowUs() - sRcNpcT0)', 'trigger never leaves half out across steps'],
+  [unit, 'try { if (sRcUnitHalf != hbId) RcUnitHalfBack(hbId, "unit half"); }', 'any exit with half out brings it back'],
+  [unit, 'CbPageIn(portId, "unit ext failed");', 'unmarked port pages back in'],
   // docs/370 §78.2 unit re-cloud glue
   [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats', 'unit re-cloud switch gate (needs cloudedrecloud + kCloudedHouseboats, docs/370 §174)'],
   [unit, 'bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));', 'unit re-cloud: unknown scope counts as household (HullHousehold unit-tested in householdexempt)'],
@@ -101,6 +112,10 @@ console.log(`glue shape ok (${need.length})`);
 // mutations: each must turn the selftest red
 const core = readFileSync(coreFile, 'utf8').replace(/\r\n/g, '\n'); // anchors are LF: line-ending agnostic
 const mutants: [string, string, string][] = [
+  ['half: port state ignored', 'return hbOut && !portOut && !retryKept;', 'return hbOut && !retryKept;'],
+  ['half: held retry paged in', 'return hbOut && !portOut && !retryKept;', 'return hbOut && !portOut;'],
+  ['half: houseboat lot state ignored', 'return hbOut && !portOut && !retryKept;', 'return !portOut && !retryKept;'],
+  ['half: trigger waits like a harness op', '!UnitUndo(retry && !ours, waitedUs)', '!UnitUndo(retry, waitedUs)'],
   ['household boat allowed', 'if (hull && hullHousehold) return kHouseholdBoat;', ''],
   ['household sails ignored', 'if (householdSails) return kHouseholdSails;', ''],
   ['part unit marks', 'members > 0 && markable == members', 'members > 0 && markable > 0'],

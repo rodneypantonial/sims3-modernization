@@ -157,6 +157,10 @@ namespace Ts3Fixes
         // the port lot refused after the houseboat lot went out: true = page the houseboat lot back in now (a unit is out
         // whole or not at all); false = a retry (desim in flight) keeps it out until kUnitRetryUs
         public const long kUnitRetryUs = 55000000L;
+        // the houseboat lot is out without its port lot and no retry holds it: page it back in
+        public static bool HalfBack(bool hbOut, bool portOut, bool retryKept) { return hbOut && !portOut && !retryKept; }
+        // only a harness op waits with half a unit out; the trigger (ours) brings it back at once, so no save or boat move meets it
+        public static bool UnitKeepsHalf(bool retry, bool ours, long waitedUs) { return !UnitUndo(retry && !ours, waitedUs); }
         public static bool UnitUndo(bool retry, long waitedUs) { return !retry || waitedUs >= kUnitRetryUs; }
     }
 }

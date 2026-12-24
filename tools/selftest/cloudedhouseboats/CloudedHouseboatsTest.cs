@@ -52,6 +52,11 @@ static class CloudedHouseboatsTest
         Check(!CloudedHouseboatsCore.UnitLift(9, 7, 9, false) && CloudedHouseboatsCore.UnitLift(9, 7, 9, true), "the port lot only once the houseboat lot is out");
         Check(!CloudedHouseboatsCore.UnitLift(5, 7, 9, true) && !CloudedHouseboatsCore.UnitLift(0, 0, 0, true), "no op or another lot: refused");
         Check(CloudedHouseboatsCore.UnitUndo(false, 0), "a final port refusal pages the houseboat lot back in");
+        // B5: half a unit out comes back; only a harness op waits with it
+        Check(CloudedHouseboatsCore.HalfBack(true, false, false), "houseboat lot out, port in: back");
+        Check(!CloudedHouseboatsCore.HalfBack(true, true, false) && !CloudedHouseboatsCore.HalfBack(false, false, false) && !CloudedHouseboatsCore.HalfBack(true, false, true), "whole, nothing or a held retry: stays");
+        Check(CloudedHouseboatsCore.UnitKeepsHalf(true, false, 0) && !CloudedHouseboatsCore.UnitKeepsHalf(true, true, 0), "a harness retry waits, the trigger does not");
+        Check(!CloudedHouseboatsCore.UnitKeepsHalf(false, false, 0) && !CloudedHouseboatsCore.UnitKeepsHalf(true, false, CloudedHouseboatsCore.kUnitRetryUs), "final answer or wait over: nothing held");
         Check(!CloudedHouseboatsCore.UnitUndo(true, 1000000L) && CloudedHouseboatsCore.UnitUndo(true, CloudedHouseboatsCore.kUnitRetryUs), "a retry keeps it out until the retry ceiling");
 
         // docs/394 I-749-12: pair from the live hull's own port; back-reference only when no live hull claims the gangway
