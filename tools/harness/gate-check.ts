@@ -299,9 +299,9 @@ export function mutantState(mutDir: string): { hashes: Set<string>; inflight: st
 }
 export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c), checkAudit(c), checkReview(c)];
 
-// One-off waiver (Rodney 2026-12-22): the mutation row of this one fold, for the one head named in the note on refs/notes/waivers
+// One-off waiver (Rodney 2026-12-24; same form as the second fold's of 12-22): the mutation row of this one fold, for the one head named in the note on refs/notes/waivers
 // ({"check":"mutation","branch","sha","who","date","reason"}). A note sits outside the tree, so recording it does not move the head.
-const WAIVER_BRANCH = 'merge/second-fold-1223';
+const WAIVER_BRANCH = 'merge/third-fold-1223';
 export function applyWaiver(rows: Row[], w: any, branch: string, head: string): Row[] {
   const good = branch === WAIVER_BRANCH && w?.check === 'mutation' && w.branch === branch && w.sha === head && w.who && w.date && w.reason;
   return rows.map(r => good && r.check === 'mutation' && r.status === 'FAIL' ? { check: r.check, status: 'WAIVED', detail: [`waived by ${w.who} on ${w.date}: ${w.reason} (${r.detail.length} finding(s) not run)`] } : r);
@@ -626,6 +626,7 @@ async function selfCheck() {
   { const h = 'a'.repeat(40), b = WAIVER_BRANCH, w = { check: 'mutation', branch: b, sha: h, who: 'x', date: 'd', reason: 'r' };
     const st = (n: any, br = b, head = h) => applyWaiver([{ check: 'mutation', status: 'FAIL', detail: ['m'] }, { check: 'review', status: 'FAIL', detail: ['v'] }], n, br, head).map(r => r.status).join();
     ok(st(w) === 'WAIVED,FAIL', 'waived head accepted, the other failing row still FAILs');
+    ok(b === 'merge/third-fold-1223' && st({ ...w, branch: 'merge/second-fold-1223' }, 'merge/second-fold-1223') === 'FAIL,FAIL', 'only this fold: the second fold\'s waiver is over');
     ok(st(w, b, 'c'.repeat(40)) === 'FAIL,FAIL', 'other sha refused');
     ok(st(w, 'merge/other') === 'FAIL,FAIL' && st({ ...w, branch: 'merge/other' }, 'merge/other') === 'FAIL,FAIL', 'other branch refused');
     ok(st(undefined) === 'FAIL,FAIL' && st({ ...w, who: '' }) === 'FAIL,FAIL' && st({ ...w, check: 'review' }) === 'FAIL,FAIL', 'no note, unsigned note, other row: refused'); }
