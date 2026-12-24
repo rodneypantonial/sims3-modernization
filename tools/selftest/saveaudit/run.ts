@@ -342,13 +342,13 @@ behaviour('keep-travel', (body) => `using System; using System.Collections.Gener
 delegate uint SgWriteFn();
 class SgEntry { public bool Kept; }
 static class CloudedSaveGuardCore { public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static string KeepNotice(int a, int b, bool c, int d, int e) { return ""; } public static string KeepResult(int a, int r) { return ""; }
-  public static bool KeepWarned(int a, int r, uint w) { return false; } public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const string kKeepRefused = "", kKeepFailed = "", kBackground = "background save", kMove = "move save"; public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
+  public static bool KeepWarned(int a, int r, uint w) { return false; } public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const string kKeepRefused = "", kKeepFailed = "", kOutNoCopy = "", kBackground = "background save", kMove = "move save"; public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool UnarmedRefuses(')} }
 static class CloudedIc { public static int Arm, Res; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { return op == 12 ? Arm : Res; } }
 static class T {
   static List<SgEntry> sSgKeepShort = new List<SgEntry>(); static List<ulong> sSgKeepNoScript = new List<ulong>(), sSgKeepUrn = new List<ulong>();
   const ulong kSgOutThrew = ulong.MaxValue - 1, kSgShortThrew = ulong.MaxValue - 2, kSgUrnThrew = ulong.MaxValue - 3; static bool IsThrowKey(ulong id) { return id >= kSgUrnThrew && id <= kSgOutThrew; }
-  static Dictionary<ulong, bool> sSgNoScriptKept = new Dictionary<ulong, bool>(), sBuKept = new Dictionary<ulong, bool>();
+  static Dictionary<ulong, bool> sSgNoScriptKept = new Dictionary<ulong, bool>(), sBuKept = new Dictionary<ulong, bool>(), sSgOutKept = new Dictionary<ulong, bool>(); static List<ulong> sSgKeepOut = new List<ulong>(); static void SgOutWarn(List<ulong> a, bool b, bool c) {}
   static Dictionary<string, int> sSgTold = new Dictionary<string, int>(); static int sSgSave = 1; static string sSgName = "a";
   static bool CbLive() { return true; } static string SgTripSave() { return "a.sims3"; } static void SgThrew(int a, string b, Exception x) {} static void SgNotice(string s) {} static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int[] PatchCounters() { return new int[10000]; }
   ${body}
@@ -369,8 +369,8 @@ behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = t
   static int Main() { SaveFreeze("options"); return sSbDead ? 1 : 0; } }`, sf, [['stays-dead', swap(sf, 'sSbDead = false;', '')]]);
 
 // ---- the copy before the write covers the urns ----
-wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['sh.Count + ns.Count + us.Count == 0', 'armed == 1, us.Count, t)', 'sBuKept[id] = true;'].filter((x) => !m.includes(x)); }, sg,
-  [['urns-not-copied', swap(sg, ' + us.Count == 0', ' == 0')], ['not-kept', swap(sg, 'sBuKept[id] = true;', ';')]]);
+wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['sh.Count + ns.Count + us.Count + ouNew.Count == 0', 'armed == 1, us.Count, t)', 'sBuKept[id] = true;'].filter((x) => !m.includes(x)); }, sg,
+  [['urns-not-copied', swap(sg, ' + us.Count + ouNew.Count == 0', ' + ouNew.Count == 0')], ['not-kept', swap(sg, 'sBuKept[id] = true;', ';')]]);
 
 // ---- savewrite.cpp (native, no Win32 run here): the save's mark, the keep copy, the strict and copy-only refusals ----
 // Ordered source rules per function (comments dropped, spaces folded). Their mutants are the file's own `// mutant:` lines, applied

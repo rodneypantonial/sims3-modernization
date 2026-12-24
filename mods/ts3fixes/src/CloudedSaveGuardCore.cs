@@ -36,7 +36,7 @@ using System.Globalization;
 // mutant: ["I/O error is no partial load", "(rc == -20 || rc == -99 || rc == kRcShort)", "(rc == -99 || rc == kRcShort)"]
 // mutant: ["fault is no partial load", "(rc == -20 || rc == -99 || rc == kRcShort)", "(rc == -20 || rc == kRcShort)"]
 // mutant: ["empty lot is a partial load", "rc == kRcShort) && objects > 0", "rc == kRcShort)"]
-// mutant: ["reason without the result", "\" rc=\" + rc", "\"\""]
+// mutant: ["reason without the result", "(rc == 0 ? \"\" : \" rc=\" + rc)", "\"\""]
 // mutant: ["deferred lot is said to have a page", "(deferred ? \", only the earlier save holds it\" : \"\")", "\"\""]
 // mutant: ["dropped twin counts as lost", "&& Class(p) == Class(l)", "&& false"]
 // mutant: ["nothing beside is ever lost", "&& Class(p) == Class(l)", ""]
@@ -173,8 +173,13 @@ namespace Ts3Fixes
         // write (or an unreadable list) has nothing left to protect, so no refusal; other saves are not touched
         public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }
         public const string kBusyNotice = "Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment.";
-        public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Try again in a moment; if it keeps failing, load your last save."; }
-        public static string MoveNotice(string lots) { return "The trip or move is off: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged."; }
+        public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
+        public static string MoveNotice(string lots) { return "The trip or move is held: these lots could not be loaded back: " + lots + ". A trip home tries again by itself; otherwise try again to go anyway. A safety copy of your save is made first where possible, and their content may be lost."; }
+        public static string OutWritten(string lots, bool fresh, bool copy)
+        {
+            return "Saving with lots that could not be loaded back: " + lots + ". Their content may be lost in this save. " + (!fresh ? "Keep the safety copy made earlier" : copy ? "A safety copy of your old save is made first" : "No safety copy could be made") + (copy || !fresh ? " (its name ends in .keep- and the time)." : ".");
+        }
+        public const string kOutNoCopy = "Not saved: some lots could not be loaded back and no safety copy of your save could be made. Your last save is untouched. Free some disk space and try again.";
         public const string kGoneLots = "Some lots could not be loaded and are saved empty. The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed.";
         public static string GoneSims(string names) { return "Saved without a Sim for " + names + ". The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed."; }
 
@@ -243,7 +248,7 @@ namespace Ts3Fixes
         }
         const string kCheckUnknown = "One of the mod's save checks failed, so it is not known whether this town saves completely.";
         public const string kCheckThrewAgain = "One of the mod's save checks failed again: this save was not checked. Keep the earlier copy of your save if one was made (its name ends in .keep- and the time).";
-        public const string kTripCheckThrew = "The trip or move is off: one of the mod's save checks failed. Try again to go anyway; the save is copied first where possible.";
+        public const string kTripCheckThrew = "The trip or move is held: one of the mod's save checks failed. A trip home goes on by itself; otherwise try again to go anyway. The save is copied first where possible, unless that was done before.";
         static string Damage(int shortLots, int noScriptLots, int urns, int checks)
         {
             string s = shortLots > 0 ? Lots(shortLots) + " in this town came back with objects missing or doubled." : "";
@@ -312,7 +317,7 @@ namespace Ts3Fixes
         // a full copy, SgKeepWrite), unless always (kCloudedSaveRefuseShort). Review F6: a household or unknown-scope lot is checked the same
         // way (exempt means we do not cloud it, not that we do not check it): refused once, then written, also with the test setting, so
         // the household can always save.
-        // A lot that is still out: refused at every save, whatever the setting (SgOutRefuse).
+        // A lot that is still out has its own rule, whatever the setting: refused once per lot, then copy and write (SgOutRefuse).
         public static bool Refuses(bool isShort, bool travel, bool exempt, bool asked, bool always) { return isShort && !travel && (!asked || always && !exempt); }
     }
 }

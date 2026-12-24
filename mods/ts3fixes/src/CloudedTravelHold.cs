@@ -4,7 +4,7 @@
 // mutant: ["a refusal for another reason counts as ok", "== kThDry;", "!= 11;"]
 // mutant: ["a throwing attempt ends the hold", "ThLog(\"attempt threw \" + x.GetType().Name + \": \" + x.Message); return false;", "throw;"]
 // mutant: ["a hold that threw lets the trip go", "return false; }   // the trip stays", "return true; }"]
-// mutant: ["a caller that cannot wait goes unheld", "ok = !SbBusy() && ThAttempt();", "ok = true;"]
+// mutant: ["a caller that cannot wait goes unheld", "ok = SgTripOk() && !SbBusy() && ThAttempt();", "ok = true;"]
 // mutant: ["a throw lets the trip home go", "ThLog(\"STUCK travel home threw \"", "HomeOrig(); ThLog(\"STUCK travel home threw \""]
 // mutant: ["edit town leaves with a lot out", "{ ThEditStays(); return; }", "{ ThEditStays(); }"]
 // mutant: ["edit town stays without its exit button", "m.Invoke(puck, new object[] { false });", ""]
@@ -112,7 +112,7 @@ namespace Ts3Fixes
             }
             finally { SaveRun.Cur = outer; }
             ThLog((step == CloudedTravelHoldCore.kGo ? "go " : "STUCK ") + why + " tries=" + n + " ms=" + unchecked(System.Environment.TickCount - t0));
-            if (step != CloudedTravelHoldCore.kGo && why != "travel home" && Instantiator.kCloudedSavePageInFirst) ThLotNotice();   // trip home has its own (ThNotice)
+            if (step != CloudedTravelHoldCore.kGo) ThLotNotice();   // names the lots; the next try goes (Rodney 2026-12-24)
             return step == CloudedTravelHoldCore.kGo;
         }
 

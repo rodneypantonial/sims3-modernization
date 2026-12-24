@@ -242,3 +242,17 @@ notice text, mutant anchors, a hold save no longer counts as a good urn check). 
 savebarrier, saveaudit, householdexempt. Not run: mutants (the new `// mutant:` lines are unproven), selftest-all, gate, game.
 Limit: a vacation travel save cannot be refused by EA, so a failed safety copy there is written with a warning, as before.
 Next: full selftest and merge by the merger.
+
+## Out lot: refuse once, then allow with a copy (Rodney 2026-12-24, replaces 2026-12-13 "refused as long as it is out")
+Rule (CloudedSaveGuard.cs SgOutRefuse, SgOutLetGo, SgKeepWrite): the retry and page-in run at every save first. Still out: the
+player's save is refused once per lot with a warning naming it; the next one is written after a full copy of the old save and warns
+every time. No copy possible or copy failed: refused at every try. A background save is refused until a player save asked. Trips and
+town moves have their own permission (sSgOutHeld). Unknown count (lot 0) and a lot half in or half dropped are never let go. A load,
+or a quit, forgets it. Trip with no possible copy: goes with a warning, as before (same decision as the urn case).
+What the new save holds for such a lot [inferred from code comments and logs, not game-checked]: the lot as it is in memory, so
+empty (or the part that loaded); its saved objects, and urns or Sims standing only in the lot's saved content, are not in it. The old
+content stays in the safety copy. A re-cloud lot also keeps its page in our sidecar.
+Option, not built: kCloudedCarrySave already writes a save-load deferred lot's saved content unpaged (docs/1001); a lot that is
+still out here is one the carry did not take. Extending it to this case would keep the content in the new save.
+Checks: saveguard 325/325, travelhold 17/17, savebarrier, saveaudit, householdexempt green. Mutants not run. Anchors of the files
+changed since 92eab4e176 match once each. selftest-all, gate, package build, game not run. No background runs alive.
