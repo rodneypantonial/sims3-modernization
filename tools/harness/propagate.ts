@@ -296,6 +296,13 @@ const OWN_EDITS = (l: Line) => ['native/ts3native/ts3native.cpp', 'docs/data/bui
 // one line: merges, then build + repin + commit + push; never leaves a merge open or pins to a half-built set
 export function propagateLine(l: Line, fixes: Fix[], st: LineState, o: Opts): string {
   const branch = tryGit(l.cwd, 'rev-parse', '--abbrev-ref', 'HEAD').out;
+  // a gated queue starts only on the set its gate stamp covers (gate-stamp.ts): merging or rebuilding here would get it refused, so nothing is touched.
+  // The words must not match chain.ts STALE_PROP / verdict.ts STALE_RE, so no branch names, only ids.
+  const q = JSON.parse(readFileSync(join(l.cwd, l.queue), 'utf8'));
+  if (typeof q.gateBranch === 'string' && !(typeof q.gateWaived === 'string' && q.gateWaived.trim())) {
+    const left = fixes.filter(f => inScope(f, l, branch) && isSha(f.commit) && !applied(l.cwd, f)).map(f => short(f.commit));
+    return `${l.name}: gated on ${q.gateBranch}, left as is; ${left.length ? `fixes not taken: ${left.join(', ')}` : 'no fix to take'}`;
+  }
   if (merging(l.cwd)) return `${l.name}: skip: a merge is already in progress in ${l.cwd}`;
   let dirty = git(l.cwd, 'status', '--porcelain', '--untracked-files=no').split('\n').filter(Boolean).map(s => s.slice(3));
   if (st.building && dirty.length && dirty.every(f => OWN_EDITS(l).includes(f))) { git(l.cwd, 'checkout', '--', ...dirty); dirty = []; o.log(`${l.name}: restored edits of an interrupted build`); }
@@ -553,6 +560,16 @@ function selfTest() {
       c = cli('fix-pending'); const rows = readFileSync(led, 'utf8').trim().split('\n').map(x => JSON.parse(x)); assert.ok(isSha(rows[0].commit) && rows[1].commit === 'pending', c.stdout + c.stderr); }
     // dirty worktree is left alone
     w(wt, 'other.txt', 'dirty\n'); assert.match(propagateLine(l, [f1], st, o), /skip: uncommitted/); g(wt, 'checkout', '--', 'other.txt');
+    // gated queue: nothing merged, built or repinned, one line names it and the fixes; a waived gate propagates as before
+    { const f11 = fix('f11', { 'native/ts3native/d.cpp': 'int d;\n' }), n = builds.length;
+      const gate = (extra: object) => { w(wt, 'q/line.json', JSON.stringify({ ...JSON.parse(readFileSync(join(wt, 'q/line.json'), 'utf8')), ...extra })); g(wt, 'commit', '-qam', 'gate'); };
+      gate({ gateBranch: 'lane' });
+      const at = g(wt, 'rev-parse', 'HEAD'), pin = readFileSync(join(wt, 'q/line.json'), 'utf8'), rows = readFileSync(join(wt, 'docs/data/builds.json'), 'utf8'), lg2 = st.lastGood;
+      r = propagateLine(l, [f1, f11], st, o); assert.equal(r, `line: gated on lane, left as is; fixes not taken: ${short(f11.commit)}`); assert.doesNotMatch(r, /BLOCKED|WARNING|conflict|missing/);
+      assert.equal(g(wt, 'rev-parse', 'HEAD'), at); assert.equal(readFileSync(join(wt, 'q/line.json'), 'utf8'), pin); assert.equal(readFileSync(join(wt, 'docs/data/builds.json'), 'utf8'), rows);
+      assert.ok(builds.length === n && st.lastGood === lg2 && g(wt, 'status', '--porcelain', '--untracked-files=no') === '');
+      gate({ gateWaived: 'test-only change' });
+      r = propagateLine(l, [f11], st, o); assert.match(r, /merged \w{9}; set line-p\d+ \(asi\)/, r); assert.ok(existsSync(join(wt, 'native/ts3native/d.cpp'))); }
     // lines: waiting queues of live chains only; a worktree with a running queue and the main checkout are skipped
     const qd = join(d, 'queue'); mkdirSync(qd);
     const ch = (n: string, pid: number, qs: [string, string][], extra = {}) => writeFileSync(join(qd, `chain-${n}.json`), JSON.stringify({ name: n, pid, queues: qs.map(([cwd, s]) => ({ spec: `${cwd}:q/${n}.json`, cwd, queue: `q/${n}-${s}.json`, status: s })), ...extra }));
