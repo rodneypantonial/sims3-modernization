@@ -345997,8 +345997,8 @@
     "bug": "a lot whose page came in only in part stayed half loaded, and its saves were refused, because a second load would double what is in (docs/handoff/save-beside-skip-1213.md)",
     "fix": "ts3native [Clouded] BesideSkip=1 (ClBesideSkip, ClBesideLink): the second load skips the records of objects that stand on the lot",
     "save": "menu",
-    "note": "STRESS for the first load only: saveguard-half destroys every third object of the lot right after the native load, as a failed script bind does. The retry is the normal one (5 s backoff). Needs the second pass and kCloudedRecloud on. NOT RUN (2026-12-13). With kCloudedRetryRefs on (2026-12-24) the destroyed bound objects make the retry a failed repair, so the save is refused once and this expectation is stale.",
-    "expect": "the second load logs already-there=N, the lot holds the same objects as before, in play, in the save file and after the reload",
+    "note": "STRESS for the first load only: saveguard-half destroys every third object of the lot right after the native load, as a failed script bind does. The retry is the normal one (5 s backoff). Needs the second pass and kCloudedRecloud on. NOT RUN (2026-12-13). With kCloudedRetryRefs on (2026-12-24) the destroyed bound objects make the retry a failed repair: the save is refused once, the next one is written.",
+    "expect": "the first save after the half load is refused once, the second is written; the second load logs already-there=N, the lot holds the same objects as before, in play, in the save file and after the reload",
     "regexCases": {
       "\"moved\":[1-9]\\d*[,}]": {
         "match": [
@@ -346418,6 +346418,24 @@
         "args": {
           "name": "Repro-SaveLotTest"
         },
+        "waitS": 10,
+        "expectRefused": true,
+        "note": "kCloudedRetryRefs: the destroyed objects were bound, so the retry is a failed repair and the first player save is refused once; no until: the error dialog can keep the save flag"
+      },
+      {
+        "cmd": "respond_dialog",
+        "args": {
+          "button": "OK"
+        },
+        "waitS": 3,
+        "optional": true,
+        "note": "close EA's save-failed dialog"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-SaveLotTest"
+        },
         "waitS": 5,
         "until": {
           "cmd": "game_state",
@@ -346430,7 +346448,7 @@
           "everyS": 2,
           "maxS": 180
         },
-        "note": "a lot that was half loaded is whole now: the save must not be refused"
+        "note": "the second save is written"
       },
       {
         "cmd": "save_lot",
@@ -417467,6 +417485,7 @@
  "note": "Forced first-load failure: test op recloud-race loads the lot at its drop end, so EA refuses the binds (all objects, so no live sibling is covered). NOT RUN (2026-12-24).",
  "expect": "retry-refs seeds the first load table, no refusal, no Dangling=, same census in play, in the save and after the reload",
  "regexCases": {
+   "(?=.*CounterCountrySuite=[1-9])(?=.*StoveCountry=[1-9])(?=.*FridgeModerate=[1-9])(?=.*TableDiningBistro=[1-9])(?=.*ChairDiningPatioPlastic=[1-9])": {"match":["save_lot ref objects=83 CounterCountrySuite|StoveCountry|FridgeModerate|TableDiningBistro|ChairDiningPatioPlastic: Sims3.Gameplay.Objects.Appliances.Mimics.StoveCountry=1,Sims3.Gameplay.Objects.Appliances.FridgeModerate=1,Sims3.Gameplay.Objects.Tables.Mimics.TableDiningBistro=1,Sims3.Gameplay.Objects.Seating.Mimics.ChairDiningPatioPlastic=2,Sims3.Gameplay.Objects.Counters.Mimics.CounterCountrySuite=8"],"noMatch":["save_lot ref objects=83 CounterCountrySuite|StoveCountry|FridgeModerate|TableDiningBistro|ChairDiningPatioPlastic: Sims3.Gameplay.Objects.Appliances.Mimics.StoveCountry=1,Sims3.Gameplay.Objects.Appliances.FridgeModerate=1,Sims3.Gameplay.Objects.Tables.Mimics.TableDiningBistro=1,Sims3.Gameplay.Objects.Seating.Mimics.ChairDiningPatioPlastic=2,Sims3.Gameplay.Objects.Counters.Mimics.x=8"]},
   "\"moved\":[1-9]\\d*[,}]": {
    "match": [
     "{\"homes\":[{\"lot\":\"Garden Cottage - 2br, 1ba\",\"household\":\"Steel\",\"vacant\":true}],\"moved\":12}"
@@ -417767,8 +417786,10 @@
     "name": "Repro-SaveLotRef",
     "world": "Sunset Valley",
     "lot": "0x6C11001CBF267060",
-    "label": "ref"
+    "label": "ref",
+    "show": "CounterCountrySuite|StoveCountry|FridgeModerate|TableDiningBistro|ChairDiningPatioPlastic"
    },
+   "mustMatch": "(?=.*CounterCountrySuite=[1-9])(?=.*StoveCountry=[1-9])(?=.*FridgeModerate=[1-9])(?=.*TableDiningBistro=[1-9])(?=.*ChairDiningPatioPlastic=[1-9])",
    "note": "objects of the lot in the saved file (82 in an untouched Sunset Valley save)"
   },
   {

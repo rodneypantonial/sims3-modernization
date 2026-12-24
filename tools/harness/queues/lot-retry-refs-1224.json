@@ -1,7 +1,7 @@
 {
  "gateBranch": "bugfix/lot-retry-refs-1224",
  "repin": false,
- "note": "NOT ARMED. Correctness only. Forced short first load (recloud-race) then retry with kCloudedRetryRefs, save, reload. HOLLOW when no short load or no retry happened. Rebuild after the rule-review fix. Not covered: repair failing during a travel save (no forcing op).",
+ "note": "NOT ARMED. Correctness only. Forced short first load (recloud-race) then retry with kCloudedRetryRefs, save, reload. HOLLOW when no short load or no retry happened. Built as lot-retry-refs-1224b. Not covered: repair failing during a travel save (decided not to build it, selftest only), a live sibling staying bound (selftest only).",
  "rewind": "off",
  "agentPackage": "game-copy/ts3agent.package.rc1219d2-fpidle-1219-steam167",
  "regexCases": {
@@ -114,9 +114,9 @@
   {
    "id": "retry-refs-sv",
    "note": "[est 10 min] correctness",
-   "asi": "game-copy/ts3native.asi.lot-retry-refs-1224-steam167",
-   "iniBase": "game-copy/ts3native.ini.lot-retry-refs-1224-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.lot-retry-refs-1224-steam167",
+   "asi": "game-copy/ts3native.asi.lot-retry-refs-1224b-steam167",
+   "iniBase": "game-copy/ts3native.ini.lot-retry-refs-1224b-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.lot-retry-refs-1224b-steam167",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
