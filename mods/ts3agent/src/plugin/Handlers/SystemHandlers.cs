@@ -58,6 +58,7 @@ namespace Ts3Agent
             RegisterForceWitchLogic(); // ForceWitchLogicHandlers.cs, docs/6301
             RegisterForceTruck(); // ForceTruckHandlers.cs, repros foodtruckdrive-force, foodtruckbusy-force, foodtruckplate-force (docs/7700)
             RegisterForceEmptyRows(); // ForceEmptyRowsHandlers.cs, repros futuretub-force, holoforum-force, teddyauto-force (docs/12180)
+            RegisterForceLifeguardRelist(); // ForceLifeguardRelistHandlers.cs, repro lifeguardrelist-force (docs/2257)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)

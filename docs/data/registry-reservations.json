@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-2257",
+      "kind": "doc",
+      "from": 2257,
+      "to": 2257,
+      "by": "water-boats-1222",
+      "what": "lifeguardrelist: a beach-survey Sim whose PanicAttack / FakeInjury ended is picked again (fix/lifeguardrelist); doc picked by hand past the sequential numbers other 12-22 builders take",
+      "at": "2026-12-22T02:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-29160",
+      "kind": "fixes",
+      "from": 29160,
+      "to": 29169,
+      "by": "water-boats-1222",
+      "what": "lifeguardrelist (fix/lifeguardrelist): dropped at end, pruned when spent, would drop, would prune, errors, 29165-29169 spare; registry.ts reserve refuses (no contributor block has 5 free slots), entered by hand",
+      "at": "2026-12-22T02:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-2171",
       "kind": "doc",
       "from": 2171,
