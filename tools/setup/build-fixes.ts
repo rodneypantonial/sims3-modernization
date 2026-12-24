@@ -1546,6 +1546,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMakeBedBothHousehold value="False" />
     <kMakeBedBothLog value="False" />
     <kBroomPickUsable value="True" />
+    <kCaregiverMonitorLazy value="True" />
     <kBunkMakeBed value="True" />
     <kLeftoverSoonest value="True" />
     <kBunkMakeBedHousehold value="True" />
