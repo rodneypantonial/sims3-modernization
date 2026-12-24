@@ -37,6 +37,7 @@ namespace Ts3Agent
             RegisterTombMummy(); // TombMummyHandlers.cs, docs/607 §3 in-game repro
             RegisterForceUnicornAlarm(); // ForceUnicornAlarmHandlers.cs, docs/2624 forced repro
             RegisterOutfitStress(); // OutfitStressHandlers.cs
+            RegisterForceSnackBowlFunds(); // ForceSnackBowlFundsHandlers.cs, repro snackbowlfunds-force (docs/2141)
             RegisterThumbCensus(); // ThumbCensusHandlers.cs
             RegisterForceGossipPets(); // ForceGossipPetsHandlers.cs, repro gossippets-force (docs/2133)
             RegisterBoatGone(); // BoatGoneHandlers.cs
