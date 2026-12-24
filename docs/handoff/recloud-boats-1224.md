@@ -29,3 +29,28 @@ Branch `feature/recloud-boats-1224` from `merge/follow-up-fold-1224` @4213112333
   position, mooring; fail if no unit went out), not armed, dry-run. Base on the save/reload steps of repro
   `clouded-hbsail-live-save` and `recloud-unit` in tools/harness/repros.json.
 - docs/index.md line, PLAN.md row, selftest-all, gate-check.
+
+## Second agent (2026-12-24), stopped at the context limit
+- recloudtrigger `--mutate` (199 killed, 1 survived): no mutant survived. The "1" is the missing anchor
+  `route wait: a crossing Sim passes at 2 s`, which the runner counts as a survivor. Same at the base.
+- Save risk, traced in code (NOT RUN). `kCloudedSaveComplete` (default on): a save pages every out lot in first
+  (`ScPageInAll`, CloudedSaveAll.cs:59; unit port first, `HbPageUnit`), `RcHullRebind` re-parents, and a lot still
+  out refuses the save. With it off, a save kept the unit out while `sRcHbUnparented` / `sRcHullPort` are memory only:
+  after a reload nothing re-parents. Fixed in ddf1ec1346: `RcUnitsOn()` needs `ScOn()`.
+- One part back, the other not: port in and houseboat lot out, the hull re-parents the lot shell; houseboat lot in
+  and port out, the parent note waits for the port; the save is refused in both (travel saves are not refused for
+  any clouded lot [inferred], not checked here).
+- After a game save only one unit member lands in the re-cloud queue and `recloud:<id>` refuses a unit member, so
+  the unit stays in until the in-play trigger takes it again (safe).
+- Package built from ddf1ec1346 sources: build/ts3fixes.package sha256
+  2a3e393b942ca0359778256a2575aa72e4e18f095859e9a2465db6a80cd37fbe (set TS3_REF_DIR to the main checkout's
+  game-copy/assemblies; this worktree has no game-copy). cloudedhouseboats mutants 54/54.
+
+## Left (next agent)
+- Queue: start from `tools/harness/queues/archive/recloud-hb-unit-1205.json` (jobs, regexCases, logRequire), repros
+  `recloud-hb-unit` / `recloud-hb-unit-npc` (they already do out, in, out, save, reload, status with count and pose;
+  HOLLOW through `until.hollow`). Add a mooring check (`Ts3Fixes.Fixes.HbSailCheck` `pairs`,
+  `^hbsail: pairs hulls=10 ok=10 bad=0$`) before, after page-in, after save and after reload. New builds / agent
+  package, `"gateBranch": "feature/recloud-boats-1224"`, not armed. Longest hitch: find how the jobs record it
+  ([HitchAttr] in the ini, verdict.ts) and require the line. These ops do not exercise the in-play trigger itself.
+- Register the build, docs/index.md, PLAN.md, ledger, gate-check, selftest-all (not run).
