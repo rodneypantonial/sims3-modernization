@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "fixes-32872",
+      "kind": "fixes",
+      "from": 32872,
+      "to": 32879,
+      "by": "aut-1222",
+      "what": "lonerroom (fix/lonerroom); registry.ts reserve refuses (contributor blocks full), entered by hand",
+      "at": "2026-12-22T14:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3207",
+      "kind": "doc",
+      "from": 3207,
+      "to": 3207,
+      "by": "aut-1222",
+      "what": "Loner object room (fix/lonerroom)",
+      "at": "2026-12-22T14:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "fixes-32864",
       "kind": "fixes",
       "from": 32864,
