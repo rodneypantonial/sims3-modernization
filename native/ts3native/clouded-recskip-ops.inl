@@ -263,17 +263,22 @@ static void RkSavePost() {
     g_rkSaveLotN = 0;
 }
 
-// SaveInfoHook, for a save no managed check saw: 0 write as it is, 1 refuse, 2 full copy first (a failed copy refuses). A trip is never refused.
-// shortcut: a town move looks like a normal save here and is refused once too; only the managed check can tell them apart
+// SaveInfoHook, for a save no managed check saw: 0 write as it is, 1 full copy first if one can be made, then write. Never refused: a town
+// move looks like a normal save here, EA ignores its refusal and goes on to the new town without the save.
+// shortcut: every such save makes another copy while records stay out; only a missing or faulting managed check gets here
 static int RkSaveBackstop(bool travel) {
     const bool unsafe = g_rkUnsafe;
     g_rkUnsafe = false;
     if (!unsafe) return 0;
-    if (travel) { Log("clouded: recskip: travel save written with records missing (%d still out, %d short lots)", g_rkOutN, g_rkShortN); return 0; }
-    const bool first = !g_rkAsked;
-    g_rkAsked = true;
-    Log("clouded: recskip: records missing (%d still out, %d short lots): %s", g_rkOutN, g_rkShortN, first ? "save refused, save again to write behind a full copy" : "full copy, then write");
-    return first ? 1 : 2;
+    if (travel && !g_swKeepName[0]) {  // no managed code named the save: the folder of the loaded world file, if that is a save
+        wchar_t up[MAX_PATH];
+        WCpy(up, g_rkFor);
+        CutLast(up);
+        const wchar_t* n = wcsrchr(up, L'\\');
+        if (n && EndsWithI(n, L".sims3")) WCpy(g_swKeepName, n + 1);
+    }
+    Log("clouded: recskip: records missing (%d still out, %d short lots): %s save is written with a warning, after a full copy if one can be made", g_rkOutN, g_rkShortN, travel ? "travel" : "this");
+    return 1;
 }
 static int RkSaveCheckGuarded() { CL_GUARDED(RkSaveCheckImpl()) }
 static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {

@@ -595,8 +595,7 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
     g_st.infoEnd = UsSince(g_st.t0);
     if (r == 0) SwNoteNhd(info);
     const int rk = r == 0 && g_swKeepStrict != 2 ? RkSaveBackstop((travelSave & 0xFF) != 0) : 0;  // copy only writes nothing anyway
-    if (rk == 1) return SW_KEEP_REFUSED;
-    if (rk == 2) g_swKeepArm = 1, g_swKeepStrict = 1;
+    if (rk && !g_swKeepArm) g_swKeepArm = 1, g_swKeepStrict = 0;  // an arm of ts3fixes stays as it is
     if (g_swKeepArm) {  // before the package write and before the game's own backup touches the old save
         g_swKeepArm = 0;
         UdPhase("keep (full copy of the old save)");
@@ -604,6 +603,7 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
         GetSystemTime(&t);
         g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t, (travelSave & 0xFF) != 0) : 0;
         if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);
+        if (rk && g_swKeepRes == -1) Log("save keep: WARNING, records are missing and no full copy could be made");
         if (g_swKeepStrict && g_swKeepRes == -1) {
             g_swKeepRefused++;
             Log("save keep: REFUSED, the full copy failed: nothing is written, the old save stays (refusal %d)", g_swKeepRefused);
