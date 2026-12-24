@@ -360,7 +360,7 @@ namespace Ts3Fixes
         {
             SimDescription d = s.SimDescription;
             bool other = d != null && !IsPlayerSim(s) && FxDescScope(d) == FarScope.Other;
-            return UnloadDesimCore.TakeRule(other, false, other ? FsExcl(s) : 0, Ft4AgeOk(d), d != null && Ft4CareerOk(d), !TownieUnseen(s, null), !UhHoldStays(s));
+            return UnloadDesimCore.TakeRule(other, false, other ? FsExcl(s) : 0, Ft4AgeOk(d), d != null && FbpCareerOk(d, true), !TownieUnseen(s, null), !UhHoldStays(s));   // as the take (FarTake.cs): an open beeper page is closed there, not a refusal
         }
 
         static string TgExclName(Sim s)

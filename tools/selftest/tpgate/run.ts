@@ -81,5 +81,7 @@ if (process.argv.includes('--mutate')) {
   process.exit(survived ? 1 : 0);
 }
 
+// the queued-trip wait (TgTripQueued) asks the career rule as the take does, or a police / medical NPC with a beeper page is not waited for
+if (!/int TgFarRule\(Sim s\)[\s\S]{0,300}FbpCareerOk\(d, true\)/.test(tg) || !rd('FarTake.cs').includes('FbpCareerOk(d, true)')) { console.log('tpgate: TgFarRule and the take disagree on the career rule'); process.exit(1); }
 if (!run(core, '') || bad) process.exit(1);
 console.log(`tpgate source shape ok (${shape.length} checks)`);
