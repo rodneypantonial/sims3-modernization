@@ -12,7 +12,7 @@
       "note": "docs/2016 part 3: a household guitar on a park is sent home and the park pages out; an unknown-owner thing is unchanged after page-in and reload",
       "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
       "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.household-leftovers-1224",
+      "fixesPackage": "game-copy/ts3fixes.package.household-leftovers-1224b",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",

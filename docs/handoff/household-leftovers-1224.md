@@ -127,3 +127,13 @@ and its self-check restored, so the six `owned hold:` census mutant anchors exis
 `CloudedLeftoversCore.Run` logs "FAILED"; header, PLAN.md wording, docs, `sites.json` cites and 3 unlisted harness sites.
 Run: `cloudedleftovers`, `cloudedcensus`, `householdexempt` with `--quick`, all ok; package builds. NOT run: their mutants, `selftest-all`,
 gate, game. Left: `ts3-rule-reviewer` on the final sha; the registered build (builds.json) predates these source changes, register again.
+
+## 2026-12-24, second review-fix agent
+- Take made while `ActiveHousehold` is null: recorded again, as household 0 = counts as ours (`CloudedLeftoversCore.Ours`); memory only,
+  the sidecar holds object ids, so old sidecars read the same.
+- "TryToAdd true, Contains false, original deleted": not real. Read `Inventory.TryToAdd` / `AddInternal`: it moves the same object (no
+  copy); the one destroy in it needs an NPC Sim owner, and the family inventory's owner is no Sim. `Run` destroys nothing unless every
+  return was seen by `Contains`, and destroys only trash.
+- `cloudedleftovers` 42/0, mutants 36/0 (this check runs its own mutants); `cloudedcensus`, `householdexempt` `--quick` ok.
+- Build `ts3fixes.package.household-leftovers-1224b` (from c23850d028), queue repinned, dry run exit 0.
+- Left: mutants, `selftest-all`, gate, game run (third-fold merger).

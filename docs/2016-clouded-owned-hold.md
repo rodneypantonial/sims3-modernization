@@ -92,5 +92,5 @@ Pre-mortem: (1) `TryToAdd` that returns false leaving the object unparented [inf
 (cost not measured); (4) without a whole sidecar record most things are unknown and now leave with the lot: unchanged after page-in and
 save/reload is what the queue tests.
 
-Selftests: `cloudedleftovers` 38/0, mutants 33/0 [verified]. Queue `tools/harness/queues/household-leftovers-1224.json` (repro
+Selftests: `cloudedleftovers` 42/0, mutants 36/0 [verified]. A take made while the active household is unknown is kept as household 0 = ours (memory only). Queue `tools/harness/queues/household-leftovers-1224.json` (repro
 `cloudedleftovers-sv`), not armed. Not covered in game: delete path, books, spoiled food.
