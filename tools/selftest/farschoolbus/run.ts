@@ -43,7 +43,7 @@ const bus = readFileSync(src('FarSchoolBus.cs'), 'utf8').replace(/^\s*\/\/.*$/gm
 const part = (head: string) => { const i = bus.indexOf(head); assert.ok(i > 0, head); return bus.slice(i, bus.indexOf(' static ', i + head.length)); };
 const drop = part('static bool FsbDropObjects(FsbRun r)'), empty = part('static bool FsbEmpty(FsbRun r)'), end = part('static bool FsbDrop(FsbRun r, string why)');
 const asks = drop.indexOf('try { if (!FsbEmpty(r)) return false; } catch (ResetException) { throw; } catch (Exception) { sFsb.K[SB.Errors]++; return false; }');
-assert.ok(asks > 0 && asks < drop.indexOf('ReleaseNpcDriver(') && asks < drop.indexOf('drv.Destroy();') && asks < drop.indexOf('car.Destroy();'), 'riders leave first; one left or unreadable = nothing destroyed');
+assert.ok(asks > 0 && asks < drop.indexOf('FsbDriverGone(drv);') && asks < drop.indexOf('car.Destroy();'), 'riders leave first; one left or unreadable = nothing destroyed');
 assert.ok(empty.includes('foreach (Sim s in car.Passengers) if (s != null && !r.Riders.Contains(s)) r.Riders.Add(s);') && empty.includes('if (d != null && (d != r.Driver || IsPlayerSim(d)))'), 'riders: every passenger, a foreign or household-scope driver');
 assert.ok(empty.includes('if (FsbPooled(d)) left = true;'), "EA's exit destroys a pool driver: never asked for a household-scope one");
 assert.ok(/try \{ if \(FsbAboard\(car, s\)\) car\.GetOut\(s, true\); \} catch \(ResetException\) \{ throw; \} catch \(Exception\) \{ sFsb\.K\[SB\.Errors\]\+\+; \} if \(car\.HasBeenDestroyed\) return true; if \(FsbAboard\(car, s\)\) left = true;/.test(empty), "EA's own exit, then asked again whether the Sim is out");

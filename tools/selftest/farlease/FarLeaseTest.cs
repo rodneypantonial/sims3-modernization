@@ -182,6 +182,16 @@ static class FarLeaseTest
         Console.WriteLine(sFail == 0 ? "farlease selftest: PASS" : "farlease selftest: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;
     }
+    {
+        FarLeaseCore core = new FarLeaseCore();
+        FarLeaseCore.Clock c = new FarLeaseCore.Clock();
+        Eq("first round is no gap", false, core.Resumed(0));
+        Step(c, false, Far, false, 0);
+        Eq("1 s later is no gap", false, core.Resumed(1 * S));
+        Eq("after a 60 s pause", true, core.Resumed(61 * S));
+        c.Reset();
+        Eq("pause not counted as unseen", FarLeaseCore.Keep, Step(c, false, Far, true, 61 * S));
+    }
 
     static int R(bool school, int age, bool busy, bool used)
     {

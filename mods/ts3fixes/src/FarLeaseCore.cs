@@ -26,7 +26,19 @@ namespace Ts3Fixes
         long mLastUs = long.MinValue;
 
         // the unseen clock and the safe-point clock of one lease
-        public sealed class Clock { public long UnseenUs = -1, DueUs = -1; }
+        public sealed class Clock { public long UnseenUs = -1, DueUs = -1; public void Reset() { UnseenUs = DueUs = -1; } }
+
+        // asked before each round of checks that runs (never while held): true = none ran for kGapUs (pause, held, a long stall),
+        // so the real-time clocks start again
+        public const long kGapUs = 5000000;
+        long mRanUs = long.MinValue;
+        // mutant: ["a pause counts as unseen time", "us - mRanUs >= kGapUs", "false"]
+        public bool Resumed(long us)
+        {
+            bool gap = mRanUs != long.MinValue && us - mRanUs >= kGapUs;
+            mRanUs = us;
+            return gap;
+        }
 
         // once a real second; a clock that went back does not block
         // mutant: ["lease checked every frame", "us >= mLastUs && us - mLastUs < kCheckUs", "false"]
