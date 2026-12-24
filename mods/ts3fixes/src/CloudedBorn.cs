@@ -3409,6 +3409,7 @@ namespace Ts3Fixes
                 if (!bOnLoad) MgLot(ModGuardCore.kE10, (Lot)(object)this);   // docs/402 G1: F cancel / D flush (CbFirst below pages it in)
                 if (!bOnLoad && HlOn()) HlPageSync((Lot)(object)this, "move-in", household);   // docs/370 sec. 216: whole, retried, logged if still born
                 else if (!bOnLoad) CbFirst((Lot)(object)this, "move-in");   // before EA reads the lot (beds, bills, worth)
+                if (!bOnLoad) RsMoveIn((Lot)(object)this);
                 MoveInOrig(household, bOnLoad);
             }
             public void MoveInOrig(Household household, bool bOnLoad) { } // receives Lot.MoveIn(Household,bool)'s original body

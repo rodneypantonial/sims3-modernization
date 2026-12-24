@@ -100,6 +100,10 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("recskip: venue restore threw " + x.GetType().Name); }
         }
 
+        // move-in: page in, never block (the household would be stranded). Records still out stay listed: the 1/s drain pages
+        // them in, and a save that still lacks them is refused once, then written after a safety copy (RsSaveCheck)
+        static void RsMoveIn(Lot lot) { RsGateId(lot != null ? lot.LotId : 0, "move-in", true); }
+
         public class RsGateHooks
         {
             public void LotTypeHook(object o)
