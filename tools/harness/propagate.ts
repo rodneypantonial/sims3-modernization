@@ -348,7 +348,7 @@ export function propagateLine(l: Line, fixes: Fix[], st: LineState, o: Opts): st
   const q = JSON.parse(readFileSync(join(l.cwd, l.queue), 'utf8'));
   if (typeof q.gateBranch === 'string' && !(typeof q.gateWaived === 'string' && q.gateWaived.trim())) {
     const left = fixes.filter(f => inScope(f, l, branch) && isSha(f.commit) && !applied(l.cwd, f)).map(f => short(f.commit));
-    return `${l.name}: gated on ${q.gateBranch}, left as is; ${left.length ? `fixes not taken: ${left.join(', ')}` : 'no fix to take'}`;
+    return `${l.name}: gated queue, left as is; ${left.length ? `fixes not taken: ${left.join(', ')}` : 'no fix to take'}`;
   }
   if (merging(l.cwd)) return `${l.name}: skip: a merge is already in progress in ${l.cwd}`;
   let dirty = git(l.cwd, 'status', '--porcelain', '--untracked-files=no').split('\n').filter(Boolean).map(s => s.slice(3));
@@ -651,9 +651,9 @@ function selfTest() {
     // gated queue: nothing merged, built or repinned, one line names it and the fixes; a waived gate propagates as before
     { const f11 = fix('f11', { 'native/ts3native/d.cpp': 'int d;\n' }), n = builds.length;
       const gate = (extra: object) => { w(wt, 'q/line.json', JSON.stringify({ ...JSON.parse(readFileSync(join(wt, 'q/line.json'), 'utf8')), ...extra })); g(wt, 'commit', '-qam', 'gate'); };
-      gate({ gateBranch: 'lane' });
+      gate({ gateBranch: 'bugfix/missing-conflict-1208' }); // words of STALE_PROP / STALE_RE in the branch name must not reach the line
       const at = g(wt, 'rev-parse', 'HEAD'), pin = readFileSync(join(wt, 'q/line.json'), 'utf8'), rows = readFileSync(join(wt, 'docs/data/builds.json'), 'utf8'), lg2 = st.lastGood;
-      r = propagateLine(l, [f1, f11], st, o); assert.equal(r, `line: gated on lane, left as is; fixes not taken: ${short(f11.commit)}`); assert.doesNotMatch(r, /BLOCKED|WARNING|conflict|missing/);
+      r = propagateLine(l, [f1, f11], st, o); assert.equal(r, `line: gated queue, left as is; fixes not taken: ${short(f11.commit)}`); assert.doesNotMatch(r, /BLOCKED|WARNING|conflict|missing/);
       assert.equal(g(wt, 'rev-parse', 'HEAD'), at); assert.equal(readFileSync(join(wt, 'q/line.json'), 'utf8'), pin); assert.equal(readFileSync(join(wt, 'docs/data/builds.json'), 'utf8'), rows);
       assert.ok(builds.length === n && st.lastGood === lg2 && g(wt, 'status', '--porcelain', '--untracked-files=no') === '');
       gate({ gateWaived: 'test-only change' });
