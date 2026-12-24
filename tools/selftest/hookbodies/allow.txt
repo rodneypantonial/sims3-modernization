@@ -180,12 +180,8 @@ RhHhCostHook.CostHook#locals  the added int local holds CostOrig's result for th
 RideRunHook.MountHook@v0.3.5  the v0.3.5 body (RideNoteRun(this); return MountOrig();) has the same IL checksum as DismountHook, BeingDismountedHook and 10+ other tiny hooks, so a kept MountHook_v035 is refused by SsRemap (docs/1032, `ssremap --dll --old --tag v035`); a Sim asleep in Sim.Mount.Run resets once on load. The horsemountltr swap (PfMountBefore/After) needs the try/finally in this body [verified]; accepted by Rodney 2026-12-19 (docs/1032)
 RideRunHook.MountHook@06fe70f0b4  same as RideRunHook.MountHook@v0.3.5 (06fe70f0b4 is the commit of release/v035-final-6, the published v0.3.5 build): docs/1032
 # Unsavable frames (docs/handoff/unsavable-frames-rc4-1220.md, reviewed 2026-12-20): the old body held a class of ours in a local across the wait, so a Sim saved asleep in it failed the whole save; the save never exists with that frame, and a frame with a null local resets once on load
-ScChairHook.RouteHook  old frame held the ScRun record across the walk (unsavable); new body keeps a bool; a Sim asleep in an old frame resets once on load
-ScStoolHook.RouteHook  as ScChairHook.RouteHook
 VenuePickHook.PickHook  old frame held VpPick across PickOrig (unsavable); new body keeps a bool and finds the open pick by task; resets once on load
 VenuePickHook.FindHook  old frame held VpPick across FindOrig (unsavable); new body looks the pick up again after the wait; resets once on load
-ScChairHook.RouteHook#locals  local types changed (see ScChairHook.RouteHook above): the old frame held a class of ours and was unsavable; a Sim asleep in an old frame resets once on load
-ScStoolHook.RouteHook#locals  local types changed (see ScStoolHook.RouteHook above): the old frame held a class of ours and was unsavable; a Sim asleep in an old frame resets once on load
 VenuePickHook.PickHook#locals  local types changed (see VenuePickHook.PickHook above): the old frame held a class of ours and was unsavable; a Sim asleep in an old frame resets once on load
 VenuePickHook.FindHook#locals  local types changed (see VenuePickHook.FindHook above): the old frame held a class of ours and was unsavable; a Sim asleep in an old frame resets once on load
 # v0.3.5 -> v0.3.6 save stack group G4 (2026-12-20): the ghost line goes into SaveHold (a token in the frame instead of a UfGhostLine), same plans and counters
