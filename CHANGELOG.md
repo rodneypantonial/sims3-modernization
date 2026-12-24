@@ -4,7 +4,7 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 
 ## v0.3.7 (unreleased (candidate))
 
-**Candidate, not released.** A contributor release on top of v0.3.6 with 81 of Dalexlol's pull requests: fixes for bugs in the game itself, crash and script-error guards, and speed-ups that give the same result with less work. Pull requests that write save data or change how the game saves and loads were kept out, and so was everything about lot clouding and far-away Sims. **This release is smoke tested only:** our only game test is a short start-and-play test on Steam in three worlds (Bridgeport, Isla Paradiso, Sunset Valley) with every new setting on; it has not run yet. Eight of the changes were reviewed but not tested in the game at all (see the last section). There is no new speed number; the table in the README is from v0.3.1.
+**Candidate, not released.** A contributor release on top of v0.3.6 with 90 of Dalexlol's pull requests: fixes for bugs in the game itself, crash and script-error guards, and speed-ups that give the same result with less work. Pull requests that write save data or change how the game saves and loads were kept out, and so was everything about lot clouding and far-away Sims. **This release is smoke tested only:** our only game test is a short start-and-play test on Steam in three worlds (Bridgeport, Isla Paradiso, Sunset Valley) with every new setting on; it has not run yet. Eight of the changes were reviewed but not tested in the game at all (see the last section). There is no new speed number; the table in the README is from v0.3.1.
 
 Every new fix has its own setting, a tuning value inside `ts3fixes.package`; the name and its default are given after each line. There is no in-game menu yet: turning one fix off means setting its value to `False` with a package editor, or you remove the whole package (see the player guide).
 
@@ -97,6 +97,20 @@ Each of these was run in the game by Dalexlol with the setting off and on, on th
 - **Route log.** Writes the routing details of a Sim whose plans from one spot all end without a destination; log only (`kHouseboatNoDest`, off) (#1069, thanks Dalexlol)
 - **NRaas Overwatch.** The spot checks the game makes when it places a new NPC are no longer counted as stuck Sims by Overwatch's stuck check (`kOverwatchIgnoreSpawnProbes`, off) (#1156, thanks Dalexlol)
 
+### Proven in game by counters (Rodney's 12-24 bar)
+
+Each of these was run in the game by Dalexlol with the setting off and on, on their own build. Taken under the 2026-12-24 rule for proof: the fix's own counters ran during the test and gave the expected results; the bug itself did not have to show up. Most runs forced the situation; they were not repeated by us on the release build.
+
+- **Pushable statues.** Leaving a world no longer keeps the statue arrow's timers and marker from the world you left (`kStatueArrowQuit`, on) (#1195, thanks Dalexlol)
+- **Contemplate.** Sims no longer choose Contemplate on their own again and again when there is nothing in their room to contemplate (`kContemplateRoom` on; `kContemplateRoomHh`, the same for your own Sims, on) (#1273, thanks Dalexlol)
+- **Traits and autonomy.** Sims on their own are less keen on actions that go against their traits, using the game's own score for this that it never applied (`kDiscourageTrait`, on) (#1281, thanks Dalexlol)
+- **Love letters and kraken insurance letters.** A letter for a Sim with no home or no mailbox no longer causes a script error; it is skipped, as gifts already are (`kLetterMailNull`, on) (#1294, thanks Dalexlol)
+- **Celebrity lots.** At a gated celebrity lot only the human residents can vouch for a visitor; a pet that lives there no longer lets visitors in (`kCelebGatePet`, on) (#1319, thanks Dalexlol)
+- **Tombs and diving.** In a world with no tombs or hidden rooms, or with no diving lots, the game skips those checks: the same answers with less work (`kTombFogSkip`, `kScubaLotSkip`, both on) (#1458, thanks Dalexlol)
+- **Celebrity filter.** The list of Sims you can talk to is filtered for celebrities in one pass, with the same rows in the same order (`kCelebPickFilter`, on) (#1559, thanks Dalexlol)
+- **Witch spells.** A spell a witch casts on their own gives up when the other Sim never starts their part, Cast Spells for Tips shows in a witch's menu outdoors and on community lots as the game meant, and a failed Fire Blast no longer leaves an outfit change half done (`kSpellWaitCap`, `kSpellTips`, `kFireBlastBake`, all on) (#1642, thanks Dalexlol)
+- **Renovation budget.** No change in the game: the v0.3.6 fix for an Interior Designer renovation over budget now counts when it acts, for testing (`kDesignerFunds`, on as before) (#1125, thanks Dalexlol)
+
 ### Reviewed, not tested in game
 
 **These eight were only read and reviewed by us; nobody has run them in the game.** They are small changes (four under 50 lines, four of 51 to 80 lines of fix code) taken under the 2026-12-24 rule for small pull requests. Two of them only change our own log lines or test tools, and one is a code clean-up.
@@ -112,7 +126,7 @@ Each of these was run in the game by Dalexlol with the setting off and on, on th
 
 ### Left out
 
-Many more of Dalexlol's pull requests were looked at and are not in this release: no clean in-game proof, they change saved data, they touch lot clouding or far-away Sims, or they did not merge cleanly. Two were taken and then dropped again (#1357, #1631). Nineteen more were taken out of this candidate again on 2026-12-24 and can come in a later version: fifteen because our check of the built mod found a value in a hook that can be waiting while the game saves, which the game cannot write into the save, and four that change our native code and wait for a native review. The list with the reason for each one is linked from the release notes (`docs/release-notes/v0.3.7.md`, "Left out").
+Many more of Dalexlol's pull requests were looked at and are not in this release: no clean in-game proof, they change saved data, they touch lot clouding or far-away Sims, or they did not merge cleanly. Four more passed the new proof rule of 2026-12-24 but wait for a check first (#1136, #1701, #1882, #2091). Two were taken and then dropped again (#1357, #1631). Nineteen more were taken out of this candidate again on 2026-12-24 and can come in a later version: fifteen because our check of the built mod found a value in a hook that can be waiting while the game saves, which the game cannot write into the save, and four that change our native code and wait for a native review. The list with the reason for each one is linked from the release notes (`docs/release-notes/v0.3.7.md`, "Left out").
 
 ### Thanks
 
