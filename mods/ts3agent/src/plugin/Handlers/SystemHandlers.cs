@@ -31,6 +31,7 @@ namespace Ts3Agent
             RegisterHoldSims(); // HoldSimsHandlers.cs
             RegisterForcePunisherBot(); // ForcePunisherBotHandlers.cs, repro punisherbot-force (docs/2145)
             RegisterForceLeftoverSoonest(); // ForceLeftoverSoonestHandlers.cs, repro leftoversoonest-force (docs/2186)
+            RegisterForceAntiTvOrder(); // ForceAntiTvOrderHandlers.cs, repro antitvorder-force (docs/3112)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
