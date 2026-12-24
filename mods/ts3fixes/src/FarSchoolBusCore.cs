@@ -180,29 +180,39 @@ namespace Ts3Fixes
         // mutant: ["rider: a household driver goes with the car", "!ourDriver || playerSim", "!ourDriver"]
         public static bool DriverIsRider(bool ourDriver, bool playerSim) { return !ourDriver || playerSim; }
 
-        // mutant: ["aboard: the list is not asked", "(r.InCar || r.Listed)", "r.InCar"]
-        public static bool Aboard(IRider r) { return !r.CarGone && (r.InCar || r.Listed); }
+        // Aboard comes from the Sim itself, also after the bus is gone: EA's Car.GetOut takes a Sim off the list even when it
+        // did not get it out, and a bus emptied that way destroys itself.
+        // mutant: ["aboard: the list is not asked", "r.InCar || (!r.CarGone && r.Listed)", "r.InCar"]
+        // mutant: ["aboard: a gone bus counts as empty", "r.InCar || (!r.CarGone && r.Listed)", "!r.CarGone && (r.InCar || r.Listed)"]
+        public static bool Aboard(IRider r) { return r.InCar || (!r.CarGone && r.Listed); }
 
-        // mutant: ["let out: a pool driver", "if (!r.PooledDriver) r.GetOut();", "r.GetOut();"]
+        // EA's exit only while the bus outlives it: with no other passenger and no driver staying, EA would release the bus with
+        // this Sim possibly still in it, so the Sim is placed by hand instead.
+        // mutant: ["let out: a pool driver", "if (r.PooledDriver) return;", ""]
+        // mutant: ["let out: the last rider by EA's exit", "r.OtherPassengers == 0 && !r.DriverStays", "false"]
+        // mutant: ["let out: a driver that stays is ignored", " && !r.DriverStays", ""]
         public static void LetOut(IRider r)
         {
-            if (!r.PooledDriver) r.GetOut();
+            if (r.PooledDriver) return;
+            if (r.CarGone || (r.OtherPassengers == 0 && !r.DriverStays)) Place(r);
+            else r.GetOut();
         }
 
         // Off the bus by hand. The spot is found first: none = nothing of the Sim is touched. The posture goes last, so a step
         // that throws leaves the Sim counted as aboard. True = off the bus.
         // mutant: ["place: spot check inverted", "while (at <= kAtLast && !r.Spot(at)) at++;", "while (at <= kAtLast && r.Spot(at)) at++;"]
         // mutant: ["place: posture set before the move", "r.Move(); r.Stand();", "r.Stand(); r.Move();"]
-        // mutant: ["place: seat reference kept", "r.ReleaseRef();", ""]
+        // mutant: ["place: seat reference kept", "if (!r.CarGone) r.ReleaseRef();", ""]
+        // mutant: ["place: a gone bus as a spot", "int at = r.CarGone ? kAtSchool : kAtBus;", "int at = kAtBus;"]
         // mutant: ["place: final check always passes", "if (Aboard(r)) return false;", ""]
         public static bool Place(IRider r)
         {
-            int at = kAtBus;
+            int at = r.CarGone ? kAtSchool : kAtBus;
             while (at <= kAtLast && !r.Spot(at)) at++;
             if (at > kAtLast) { r.NoSpot(); return false; }
             r.ResetQueue();
             r.Detach();
-            r.ReleaseRef();
+            if (!r.CarGone) r.ReleaseRef();
             r.Move(); r.Stand();
             if (Aboard(r)) return false;
             r.Placed(at);

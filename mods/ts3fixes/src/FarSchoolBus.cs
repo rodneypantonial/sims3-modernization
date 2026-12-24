@@ -323,8 +323,8 @@ namespace Ts3Fixes
             if (ended && !r.Started && !r.Ended) { r.Ended = true; sFsb.K[SB.NeverRan]++; }
             int a = SB.Tend(gone, ended, seen, eaCarpool, r.StartUs, us);
             if (a == SB.AKeep) return;
-            if (a == SB.AGone) { sFsb.K[SB.Gone]++; FsbDrop(r, "gone"); return; }   // EA released the car: the driver too, if left
             if (r.Kept && !SB.RetryDue(r.Fails, r.TryUs, us)) return;
+            if (a == SB.AGone) { if (FsbDrop(r, "gone")) sFsb.K[SB.Gone]++; return; }   // EA released the car: riders still in it, then the driver
             if (FsbDrop(r, a == SB.AForce ? "forced" : eaCarpool ? "carpool" : "removed")) sFsb.K[a == SB.AForce ? SB.Forced : SB.Removed]++;
         }
 
@@ -357,9 +357,10 @@ namespace Ts3Fixes
         static bool FsbEmpty(FsbRun r)
         {
             CarpoolWithDriver car = r.Car;
-            if (car == null || car.HasBeenDestroyed) return true;
-            foreach (Sim s in car.Passengers) if (s != null && !r.Riders.Contains(s)) r.Riders.Add(s);
-            Sim d = car.Driver;
+            if (car == null) return true;
+            bool gone = car.HasBeenDestroyed;   // then only the riders already recorded are asked
+            if (!gone) foreach (Sim s in car.Passengers) if (s != null && !r.Riders.Contains(s)) r.Riders.Add(s);
+            Sim d = gone ? null : car.Driver;
             if (d != null && SB.DriverIsRider(d == r.Driver, IsPlayerSim(d)) && !r.Riders.Contains(d)) r.Riders.Add(d);
             return SB.EmptyPass(r.Riders, s => SB.Aboard(new FsbRider(r, car, s)), s => FsbGetOut(r, car, s), s => FsbPlace(r, car, s), ref r.Fails);
         }

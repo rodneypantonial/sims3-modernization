@@ -129,6 +129,35 @@ static class FarSchoolBusTest
         FarSchoolBusCore.LetOut(pool); Eq("let out: never a pool driver", 0, pool.GetOuts);
     }
 
+    // the whole pass as the game side runs it, until the bus reports empty (kept = false)
+    static bool Emptied(System.Collections.Generic.List<F> riders)
+    {
+        int fails = 0;
+        for (int i = 0; i < FarSchoolBusCore.kGetOutTries + 1; i++)
+            if (FarSchoolBusCore.EmptyPass(riders, FarSchoolBusCore.Aboard, FarSchoolBusCore.LetOut, FarSchoolBusCore.Place, ref fails)) return true;
+        return false;
+    }
+    static System.Collections.Generic.List<F> Fs(params F[] f) { return new System.Collections.Generic.List<F>(f); }
+
+    // EA's exit fails: it drops the Sim from the list and may destroy the bus, the Sim stays seated
+    static void Lost()
+    {
+        F hh = new Bus().Board(new F());   // a household rider, alone on a bus with no driver
+        Eq("lost: one rider emptied", true, Emptied(Fs(hh))); Eq("lost: one rider is off", false, hh.InCar); Eq("lost: placed at the bus", FarSchoolBusCore.kAtBus, hh.At);
+        Eq("lost: no exit call that destroys the bus", 0, hh.GetOuts); Eq("lost: the bus stays", false, hh.B.Gone);
+
+        Bus two = new Bus(); F a = two.Board(new F()), b = two.Board(new F());
+        Eq("lost: two riders emptied", true, Emptied(Fs(a, b))); Eq("lost: both off", false, a.InCar || b.InCar);
+
+        Bus gone = new Bus(); F posture = gone.Board(new F()); gone.On.Clear(); gone.Gone = true;   // seated, unlisted, bus destroyed
+        Eq("lost: seen aboard after the bus is gone", true, FarSchoolBusCore.Aboard(posture));
+        Eq("lost: placed from a gone bus", true, Emptied(Fs(posture))); Eq("lost: at the school", FarSchoolBusCore.kAtSchool, posture.At);
+        Eq("lost: no seat release on a gone bus", "qdms", posture.Did);
+
+        Bus driven = new Bus { Driver = true }; F ok = driven.Board(new F { OutOk = true });
+        Eq("lost: EA's exit while a driver stays", true, Emptied(Fs(ok))); Eq("lost: EA's exit used", 1, ok.GetOuts);
+    }
+
     static int Main()
     {
         // windows: [start-1, start) and [finish, finish+1); odd hours give none
@@ -246,6 +275,7 @@ static class FarSchoolBusTest
 
         Empties();
         Places();
+        Lost();
         Adopts();
 
         // counters line
