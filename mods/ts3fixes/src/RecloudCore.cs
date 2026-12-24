@@ -955,10 +955,11 @@ namespace Ts3Fixes
         }
         // interaction type names that are never cancelled (births, deaths, weddings, parties, jobs): by substring, so wide on purpose
         static readonly string[] kNpcProtected = { "Death", "Die", "Kill", "Grim", "Reap", "Birth", "Labor", "Baby", "Marry", "Wedding", "Propos",
-            "Funeral", "Mourn", "Party", "Arrest", "Fire", "Extinguish", "Burgl", "Repair", "Repo", "Deliver", "Clean", "Work", "Job", "Perform" };
-        public static bool NpcProtectedAct(string typeName)
+            "Funeral", "Mourn", "Party", "Arrest", "Fire", "Extinguish", "Burgl", "Repair", "Repo", "Deliver", "Clean", "Work", "Job", "Perform",
+            "School", "Child", "Toddler", "AgeUp", "Adopt" };
+        public static bool NpcProtectedAct(string typeName, bool ea)
         {
-            if (typeName == null) return true;
+            if (typeName == null || !ea) return true;   // a mod's interaction: what it does is unknown
             foreach (string k in kNpcProtected) if (typeName.IndexOf(k, StringComparison.Ordinal) >= 0) return true;
             return false;
         }

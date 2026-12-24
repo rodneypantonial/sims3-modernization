@@ -604,8 +604,11 @@ static class RecloudTest
         Chk(RecloudCore.NpcCancelBlock(true, true, true, true, true, true, true) == "household or unknown scope", "npc cancel: household is named first");
         foreach (string t in new[] { "Die", "DeathReaction", "KillSim", "GrimReaper", "ReapSoul", "GiveBirth", "GoIntoLabor", "FeedBaby", "Marry", "WeddingToast", "ProposeSim",
             "Funeral", "MournAtStone", "PartyToast", "ArrestSim", "PutOutFire", "ExtinguishSim", "Burglarize", "RepairSink", "RepoObject", "DeliverPizza", "CleanCounter", "WorkInRabbitHole", "JobTask", "PerformSong" })
-            Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.X+" + t), "npc cancel: protected action " + t);
-        Chk(!RecloudCore.NpcProtectedAct("Sims3.Gameplay.Objects.Seating.Chair+Sit") && RecloudCore.NpcProtectedAct(null), "npc cancel: sitting is cancellable, an unnamed action is not");
+            Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.X+" + t, true), "npc cancel: protected action " + t);
+        Chk(!RecloudCore.NpcProtectedAct("Sims3.Gameplay.Objects.Seating.Chair+Sit", true) && RecloudCore.NpcProtectedAct(null, true)
+            && RecloudCore.NpcProtectedAct("Mod.Sit", false), "npc cancel: sitting is cancellable, an unnamed action is not");
+        foreach (string t in new string[] { "GoToSchoolInRabbitHole", "AgeUp", "PickUpChild", "PutDownChild", "PutChildInCrib", "FeedToddlerInHighChair", "Adopt" })
+            Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.X+" + t, true), "npc cancel: protected child action " + t);
         Chk(RecloudCore.NpcSituationOk("VisitSituation", true) && RecloudCore.NpcSituationOk("GoHereWithSituation", true), "npc cancel: visit and go-here-with are cancellable");
         Chk(!RecloudCore.NpcSituationOk("VisitSituation", false) && !RecloudCore.NpcSituationOk("HouseParty", true) && !RecloudCore.NpcSituationOk("NpcParty", true), "npc cancel: parties and mod situations hold");
         Chk(RecloudCore.NpcCancelStep(false, 0) == RecloudCore.kNcSend, "npc cancel: first ask sends");

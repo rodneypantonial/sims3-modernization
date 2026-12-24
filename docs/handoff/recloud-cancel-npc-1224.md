@@ -28,3 +28,16 @@ Cancel only after the full scan; every existing job check still runs after it. `
 
 ## Left
 Queue `tools/harness/queues/recloud-cancel-npc-1224.json` not armed, not run. Not done: full selftest-all, gate-check, fix ledger, push.
+
+## WIP 2026-12-24: rule review fixes (FAIL at cbd4ef7074)
+Coded; game code NOT compiled, not built, not tested in game. "Behaviour" above is updated by these points:
+- [verified in code] Cancel only from the trigger's pre-check, after every lot gate, after a second whole-step scan and guard run (`RtNcCancelNow`). Job checks only ask (`RtMovers.Cancel` false).
+- [verified in code] Cancel candidates' queued targets are left out of `SimRefers`, else a community lot held by "use" is refused before the cancel. Not proven in game.
+- [verified in code] Per-Sim 10 min cooldown outlives leaving the lot (`RtNcFree`); table bounded 256, evicts expired only, full = refuse; `tracked=` in the log lines.
+- Also blocked: household Sim on the same object / without a queue; situations from the Sim's own list; School, Child, Toddler, AgeUp, Adopt; non-EA interactions (EA = the two gameplay assemblies, so store-object interactions block too) [inferred].
+- "not standing" logged apart from "seen"; 200-line cap per outcome.
+- [inferred] Carriers and riders are covered only through the Standing posture test and `Parent`.
+- All findings looked correct in the code; none refuted.
+
+Next: `node tools/selftest/recloud/run.ts` result (3 new mutants in run.ts); build new ts3fixes `ts3fixes.package.recloud-cancel-npc2-1224`, register, repin queue; add to the queue `logRequire` `^ts3fixes: recloud npc-cancel lot-out lot=0x[0-9A-F]{16} sims=[1-9]` (Sim freed + lot paged out), `logForbid` `recloud npc-cancel household-touched` and a `tracked=` over 256 check, with regexCases (existing cancelled regexCase needs `tracked=` checked); hh-out=0 is already in the repro; dry run, full selftest-all, gate-check, fix ledger.
+Strays from lot-retry-refs-1224 (tools/harness/repros.json, queues/lot-retry-refs-1224.json) still uncommitted here: recheck against c10fa12cb0 then remove; never commit. repros.json diff is +620 lines, more than the "one entry" reported: check before removing.
