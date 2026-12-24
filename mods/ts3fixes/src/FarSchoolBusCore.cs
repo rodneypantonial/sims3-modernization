@@ -248,6 +248,7 @@ namespace Ts3Fixes
         // load (HResume), and once it has ended the household Sim gets off by EA's exit (HExit). The exit only with the driver
         // aboard: without one EA destroys the bus as its list empties, also when the Sim did not get out, so it stays parked (HStay).
         public const int HDrive = 0, HResume = 1, HExit = 2, HStay = 3;
+        public delegate void Act();
         // mutant: ["held step: EA's exit with no driver", "if (!driverAboard) return HStay;", ""]
         // mutant: ["held step: the ride does not go on", "if (resume) return HResume;", ""]
         // mutant: ["held step: off while driving", "return ended ? HExit : HDrive;", "return HExit;"]
@@ -264,7 +265,7 @@ namespace Ts3Fixes
         // mutant: ["exit: nobody is let out", "if (household(s) && aboard(s)) exit(s);", ""]
         // mutant: ["exit: an NPC is let out as household", "if (household(s) && aboard(s)) exit(s);", "if (aboard(s)) exit(s);"]
         // mutant: ["exit: a failed exit still releases the bus", "keepBus();", ""]
-        public static bool ExitHeld<T>(IList<T> riders, System.Predicate<T> aboard, System.Predicate<T> household, System.Action<T> exit, System.Action keepBus)
+        public static bool ExitHeld<T>(IList<T> riders, System.Predicate<T> aboard, System.Predicate<T> household, System.Action<T> exit, Act keepBus)
         {
             foreach (T s in riders) if (household(s) && aboard(s)) exit(s);
             if (!Held(riders, aboard, household)) return true;
