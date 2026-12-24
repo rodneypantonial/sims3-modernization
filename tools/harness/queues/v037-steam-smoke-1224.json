@@ -1,5 +1,5 @@
 {
-  "note": "v0.3.7 candidate Steam smoke (2026-12-24, DRAFT, not run): 3 worlds (Bridgeport, Isla Paradiso, Sunset Valley), the v0.3.6 smoke steps (repro v036-smoke) with all 292 new switches ON (group 6: its own defaults): 84 of the 73 game-proven PRs (group 1) (kHouseboatNoDest, kOverwatchIgnoreSpawnProbes, kRakePickHh ship off and are on here) and 2 of group 2b (kRegRoleNull #1259, kForeignDead #1500, both ship on); the other group-2 and group-2b PRs add no switch; 12 of group 3 (counter proof, 12-24 bar): kStatueArrowQuit #1195, kContemplateRoom and kContemplateRoomHh #1273, kDiscourageTrait #1281, kLetterMailNull #1294, kCelebGatePet #1319, kTombFogSkip and kScubaLotSkip #1458, kCelebPickFilter #1559, kSpellWaitCap, kSpellTips and kFireBlastBake #1642 (all ship on); #1125 adds no switch (counters for the v0.3.6 kDesignerFunds, on by release defaults). Rebuilt 12-24 without 19 PRs (15 waitinglocals FAILs, 4 native PRs waiting for review): their switches are not in this list. Final candidate (merge/v037-final-1224): also #1136 (kCuddleDollLoad, kCuddleDollLoadHh), #1701 (kFoodTruckDrive, kFoodTruckBusy, kFoodTruckPlate) and #1882 (kFuturetub, kHoloforum, kTeddyauto), all ship on: 106 new switches. Group 4 (save recheck, counter proof, on duet/v037-candidate-1224 over the final candidate): kWeddingStateCleanup #1302, kSimulonVLoad #1401, kRhTypeIndex #1483 (all ship on): 109 new switches. Group 5 (Rodney's 12-24 save rule: bug fixes that touch saves, 84 PRs): 175 new switches, all ship on except kGhosthomeback (#1886, on in this package) and the test aid kGhostSpawnCapTest (#1630, never on in play: must read back off, logForbid): 283 new switches on. Group 6 (taken as they are on Rodney's 12-24 decision, 5 PRs, their own defaults): kStartDup and kActiveActorNull #1029, kHeirFamilyInv #1377, kFireinsurecar, kFireownedlot, kFirebravepanic and kFiresafe #1885, kTownMatch and kTownJobs #2078 ship on and are read back on; kAgingScan #1029, kFamAppreciate #1609 and kOrphanroommate #1885 ship off and stay off here (logForbid): 292 new switches on. Log check: CastSpell.Cleanup: ok twice, no \"already compiled\".",
+  "note": "v0.3.7 candidate Steam smoke (2026-12-24, DRAFT, not run): 3 worlds (Bridgeport, Isla Paradiso, Sunset Valley), the v0.3.6 smoke steps (repro v036-smoke) with all 292 new switches ON (group 6: its own defaults): 84 of the 73 game-proven PRs (group 1) (kHouseboatNoDest, kOverwatchIgnoreSpawnProbes, kRakePickHh ship off and are on here) and 2 of group 2b (kRegRoleNull #1259, kForeignDead #1500, both ship on); the other group-2 and group-2b PRs add no switch; 12 of group 3 (counter proof, 12-24 bar): kStatueArrowQuit #1195, kContemplateRoom and kContemplateRoomHh #1273, kDiscourageTrait #1281, kLetterMailNull #1294, kCelebGatePet #1319, kTombFogSkip and kScubaLotSkip #1458, kCelebPickFilter #1559, kSpellWaitCap, kSpellTips and kFireBlastBake #1642 (all ship on); #1125 adds no switch (counters for the v0.3.6 kDesignerFunds, on by release defaults). Rebuilt 12-24 without 19 PRs (15 waitinglocals FAILs, 4 native PRs waiting for review): their switches are not in this list. Final candidate (merge/v037-final-1224): also #1136 (kCuddleDollLoad, kCuddleDollLoadHh), #1701 (kFoodTruckDrive, kFoodTruckBusy, kFoodTruckPlate) and #1882 (kFuturetub, kHoloforum, kTeddyauto), all ship on: 106 new switches. Group 4 (save recheck, counter proof, on duet/v037-candidate-1224 over the final candidate): kWeddingStateCleanup #1302, kSimulonVLoad #1401, kRhTypeIndex #1483 (all ship on): 109 new switches. Group 5 (Rodney's 12-24 save rule: bug fixes that touch saves, 84 PRs): 175 new switches, all ship on except kGhosthomeback (#1886, on in this package) and the test aid kGhostSpawnCapTest (#1630, never on in play: must read back off, logForbid): 283 new switches on. Group 6 (taken as they are on Rodney's 12-24 decision, 5 PRs, their own defaults): kStartDup and kActiveActorNull #1029, kHeirFamilyInv #1377, kFireinsurecar, kFireownedlot, kFirebravepanic and kFiresafe #1885, kTownMatch and kTownJobs #2078 ship on and are read back on; kAgingScan #1029, kFamAppreciate #1609 and kOrphanroommate #1885 ship off and stay off here (logForbid): 292 new switches on. Log check: CastSpell.Cleanup: ok twice, no \"already compiled\". Also #1358 kContainerGiveBack (on by default): 293 new switches on.",
   "independentJobs": true,
   "gateBranch": "merge/v037-final-1224",
   "agentPackage": "game-copy/ts3agent.package.v037-1224-steam167",
@@ -3060,6 +3060,16 @@
         "ts3fixes: settings on: kAaa, kOrphanroommateX",
         "ts3fixes: settings off: kOrphanroommate"
       ]
+    },
+    "^ts3fixes: settings on: (.*, )?kContainerGiveBack(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kContainerGiveBack, kX",
+        "ts3fixes: settings on: kX, kContainerGiveBack"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kContainerGiveBackZ",
+        "ts3fixes: settings on: kX"
+      ]
     }
   },
   "jobs": [
@@ -3376,7 +3386,8 @@
         "^ts3fixes: settings on: (.*, )?kFirebravepanic(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kFiresafe(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kTownMatch(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kContainerGiveBack(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -3705,7 +3716,8 @@
         "^ts3fixes: settings on: (.*, )?kFirebravepanic(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kFiresafe(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kTownMatch(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kContainerGiveBack(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -4034,7 +4046,8 @@
         "^ts3fixes: settings on: (.*, )?kFirebravepanic(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kFiresafe(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kTownMatch(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kContainerGiveBack(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
