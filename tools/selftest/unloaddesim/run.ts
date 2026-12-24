@@ -51,6 +51,8 @@ const shape: [string, boolean][] = [
   ['G2: the save asks SaveScope, in the rule, the fade loop and the drain', ds.includes('static bool DsScope(SimDescription d) { return UD.SaveScope(Household.ActiveHousehold == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }')
     && ds.includes('bool player = DsScope(d);') && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;')
     && ds.includes('Exists(r => DsDoomed(r.D))')],
+  ['far takes are drained before the save makes Sims', ds.includes('|| new List<SimDescription>(sFt4Desc.Values).Exists(DsDoomed)); k++)')],
+  ['no scene cast while a save yields', rdn(join(SRC, 'FarScene.cs'), 'utf8').includes('if (sSaveBarrier || !sScn.MayCast(us, sScnL.Count) || !FlsRoom()) return;')],
   ['G2: unreadable scope stays household; IsPlayerDesc itself unchanged', /static bool DsPlayer\(SimDescription d\)\s*\{\s*try \{[^}]*\}\s*catch \(Exception\) \{ return true; \}/.test(ds)
     && rdn(join(SRC, 'PlayerScopeCore.cs'), 'utf8').includes('return descNull || householdNull || activeNull || sameHousehold || simSelectedOrSelectable;')],
   ['G2: detection: counter and log tail', ds.includes('if (noActive) { sDsNoActive += n.Made; PatchCounters()[kDsNoActive] = sDsNoActive; }') && ds.includes('(noActive ? " no-active-household=1" : "")')],

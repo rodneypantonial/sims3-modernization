@@ -558,8 +558,9 @@ namespace Ts3Fixes
             string names = "";
             List<ulong> hhLost = new List<ulong>();
             try { DsHouseholdSave(false, ref names); } catch (Exception) { }   // F-D: a switched-to member that still fades ends with them
+            // sFt4Desc: a far take made just before this save (ScnSaveFlush) must not use up try 1 of a travel save, which cannot be refused
             // Instantiate returns a CreatedSim that is not disposed yet, so the remake needs the drain. Still doomed after this = refused, never silent
-            for (int k = 0; k < 3 && new List<DsRec>(sDs.Values).Exists(r => DsDoomed(r.D)); k++)
+            for (int k = 0; k < 3 && (new List<DsRec>(sDs.Values).Exists(r => DsDoomed(r.D)) || new List<SimDescription>(sFt4Desc.Values).Exists(DsDoomed)); k++)
                 try { if (!CanYield()) break; Simulator.Sleep(0); } catch (Exception) { break; }
             try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
             try { UhTick(); }   // a far take whose Sim just went becomes a far record (its car with it)

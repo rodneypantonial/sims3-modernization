@@ -188,7 +188,8 @@ namespace Ts3Fixes
 
         static void ScnTry(long us)
         {
-            if (!sScn.MayCast(us, sScnL.Count) || !FlsRoom()) return;   // FlsRoom (FarLease.cs): leased scene Sims count with F4, cap 8 with F5; both off: true below 4
+            // no cast in a save yield: the save flush already ran, a hidden Sim would be written
+            if (sSaveBarrier || !sScn.MayCast(us, sScnL.Count) || !FlsRoom()) return;   // FlsRoom (FarLease.cs): leased scene Sims count with F4, cap 8 with F5; both off: true below 4
             Household act = Household.ActiveHousehold;
             Lot home = act != null ? act.LotHome : null, lot = null;
             float h = SimClock.HoursPassedOfDay;
