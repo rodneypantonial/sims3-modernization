@@ -71,6 +71,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kZombiePickFit value="True" />
     <kZombieBiteAgain value="True" />
     <kZombieDeathSocials value="True" />
+    <kGraaiinsDummy value="True" />
+    <kGraaiinsSweep value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
