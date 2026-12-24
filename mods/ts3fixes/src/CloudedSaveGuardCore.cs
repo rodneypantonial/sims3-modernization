@@ -270,7 +270,7 @@ namespace Ts3Fixes
         public static string KeepNotice(int shortLots, int noScriptLots, bool copy, int urns = 0, int checks = 0)
         {
             return "Saving the town as it is: " + Damage(shortLots, noScriptLots, urns, checks) + (copy
-                ? " A full copy of your save is made first, next to it in the Saves folder (the copy's name ends in .keep- and the time)."
+                ? " A full copy of your save is made first, next to it in the Saves folder (the copy's name ends in .keep- and the time); a save name that has no file yet has nothing to copy."
                 : " No copy of your save could be made; the game's own .backup of your save holds the save before this one until you save again.");
         }
         public const string kKeepFailed = "The full copy of your save could not be made. Your save was written; the game's own .backup of your save holds the save before this one until you save again.";

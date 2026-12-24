@@ -1,18 +1,18 @@
 # Handoff: review findings on save-pagein-first (from 3c48cfb9a1)
 
-Done in source (WIP, ts3fixes):
-- Items 1, 2: a "copied" mark (sSgOutKept, sSgNoScriptKept, sBuKept, SgEntry.Kept) is set only on res == 1, per "|save name|"
-  (trip: SgTripSave()). Filtering moved from the add sites into SgKeepWrite.
-- Item 3: OutWritten(lots, how) with copied / earlier / no old file / none; the notice now comes after EA's write.
-- Item 4: SgTried = this save's SgRetry attempted the lot (sSgTried), or SgHold (half loaded without the native skip: no
-  retry possible by design, a second load doubles objects), and not in flight / half dropped. Gates both "asked" and let-go.
+Done: items 1-4 (copy marks per save name, res == 1 only; let-go needs a retry). Tests for them updated;
+saveguard 326/326, travelhold, savebarrier, saveaudit, householdexempt pass.
+- "always throws" was not a code bug: the harness gave writes no save name.
+- Code: sSgTold is cleared only after an armed write (else a machine with no possible copy was refused at every other save).
+- KeepNotice says a name with no file yet has nothing to copy.
 
 Left:
-- Tests: update SaveGuardTest.cs (asked now needs SgRetry to have run, e.g. sSgT0 = TickCount - kSaveRetryMs + 100 before it;
-  order is carry12,..,write,carry13,notice; keep lists are no longer filtered at add time) and saveaudit/run.ts (~line 315,
-  ~340-366: Marked() cases now mark only on res 1; stub class lacks kOut* constants and OutWritten args).
-- New tests item 5 (a)-(e) with `// mutant:` lines.
-- Fix stale `// mutant:` lines in CloudedSaveGuard.cs (grep "Kept", "SgOutWarn", "SgOutLetGo", "return id != 0",
-  "e.Kept", "sSgKeepNoScript"), then verify by script that each matches exactly once in all changed files.
-- Run one at a time (timeout 300): saveguard, travelhold, savebarrier, saveaudit, householdexempt.
-- Unchecked: KeepNotice(copy: armed == 1) still promises a copy before the write even when the result is "no old file" (res 2).
+- New tests: (a) kHold refusal plus copied write of an out lot, SgShortReset(), sSgOutHeld and sSgOutKept empty;
+  (b) Save As (KeepRes == 2) then save over the old name copies (short lot covered by "Save As: nothing to copy is no mark";
+  missing for out lots and urns); (c) kMove write with Armed = 0, then a normal save: never silent without a copy;
+  (d) lot in flight at the first save, failing at the second: refused; (e) b and c for short lots and urns.
+  Helpers in SaveGuardTest.cs: BeginTry() (a save whose retry ran, lot stays out), WriteTried(kind).
+- Repair stale `// mutant:` lines in CloudedSaveGuard.cs / CloudedSaveGuardCore.cs / CloudedBornUrn.cs (grep "Kept",
+  "SgOutWarn", "SgOutLetGo", "return id != 0", "e.Kept", "sSgKeepNoScript", "sSgTold.Clear", "OutWritten"), add one per
+  new behaviour (mark only on res == 1; SgTried gate; told cleared only when armed), then verify by script that each in
+  all files changed since 8ec7a39c53 matches exactly once.
