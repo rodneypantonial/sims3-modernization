@@ -554,3 +554,5 @@ takeallrefused_force,ForceTakeAllRefusedHandlers,Live,"none: an apple put into t
 fleawash_force,ForceMoodlets4Handlers,Live,none: a flea moodlet is given and EA's wash step of the sonic shower and the routine machine is called (docs/12251 repro),stress,,handler,none
 singedtwin_force,ForceMoodlets4Handlers,Live,none: the electric Singed moodlet is given and EA's change of clothes is called (docs/12251 repro),stress,,handler,none
 magnetroof_force,ForceMoodlets4Handlers,Live,none: EA's lightning order is run for a Sim who is no longer outside (docs/12251 repro),stress,,handler,none
+babymachineleft_force,ForceCalledOffHandlers,Live,"none: the baby machine order of an NPC is given up at once (docs/12285 repro)",stress,"a hospital and three free adults nobody plays",handler,none
+mealguestleft_force,ForceCalledOffHandlers,Live,"none: a guest order is given and taken back, hunger is put back (docs/12285 repro)",stress,"a restaurant and three free adults nobody plays",handler,none
