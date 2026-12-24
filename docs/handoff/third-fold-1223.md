@@ -275,3 +275,13 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - The waiting-hook-callees and -sleep records on this PC are from the rerun (4 killed, 0 survived each), not the first run.
 - Open, reported as a tool bug: `run-mutants` writes a record even when mutants survive. `checkMutation` FAILs such a record (`surviving mutant(s)`), so no false pass was seen.
 - Open: Redemptor handover of the three files (PR #3 comment 8014323748 is cited as the reason text): delivery not verified here.
+
+## Leg 16 (2026-12-24): stopped on the context limit before selftest, review stamp and gate
+- 8bdd9bcec8: the waiver covers only "no mutation record" / "record is stale" on the three gate tools; a survivor keeps the row FAIL. `gate-check --self-check` ok. Rule review PASS on 4f3dfada1c with two minors, both fixed in 8bdd9bcec8; the re-review of that delta was stopped, no verdict.
+- No full selftest finished after 9e328e6f25 (last full: 710c00c560). Runs of legs 14 and 15 were stopped. `selftest-trace --stale` (48 of 83 stale at the start) may be partly done: probe-out/trace-third-fold-15.log.
+- Next, in this worktree, on the final head (this commit):
+  1. `node tools/selftest-trace.ts --stale`, then `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full` (background, no edits while it runs).
+  2. `ts3-rule-reviewer` on the head (delta 710c00c560..head; name the gate change).
+  3. `git notes --ref=waivers add -m '{"check":"mutation","branch":"merge/third-fold-1223","sha":"<full final sha>","who":"Rodney","date":"2026-12-24","reason":"Rodney, relayed by the main session: Waive them here, give them to Redemptor agent and we can check them later as necessary (PR #3 comment 8014323748)"}' <full final sha>`, push refs/notes/waivers to dev.
+  4. Gate from this worktree with the store token helper (Leg 13), `--base master`. Push refs/notes/gates. Stop before the chain.
+- docs/handoff/fn-names-lane-E.md (untracked) belongs to the function-names lane E agent; not added, not removed.
