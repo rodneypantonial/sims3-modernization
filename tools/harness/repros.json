@@ -417856,35 +417856,204 @@
    "note": "the load skipped records"
   },
   {
-   "cmd": "reflect_call",
+   "cmd": "recskip_gate",
    "args": {
-    "path": "Ts3Fixes.Fixes.CloudedRecSkip",
-    "args": [
-     "gatebuy"
-    ]
+    "op": "join"
    },
-   "mustMatch": "recskip: gatebuy lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=(allow|block)",
-   "hollow": "no listed lot had records out, or the gate did not fire"
+   "note": "one tick joins the paged objects; value refresh ran; CbTask ticks while paused"
   },
   {
-   "cmd": "game_state",
-   "waitS": 10,
-   "note": "buy mode on the listed lot"
+   "cmd": "recskip_gate",
+   "args": {},
+   "until": {
+    "cmd": "recskip_gate",
+    "args": {},
+    "all": [
+     {
+      "path": "done",
+      "equals": true
+     }
+    ],
+    "everyS": 2,
+    "maxS": 120
+   },
+   "mustMatch": "recskip: gatetest join lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow joined=1 objs=\\S+ refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0",
+   "hollow": "join: no listed lot with records out, or the gate did not fire"
   },
   {
-   "cmd": "reflect_call",
+   "cmd": "recskip_gate",
    "args": {
-    "path": "Ts3Fixes.Fixes.CloudedRecSkip",
-    "args": [
-     "gatebulldoze"
-    ]
+    "op": "buildmode"
    },
-   "mustMatch": "recskip: gatebulldoze lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=(allow|block)",
-   "hollow": "no listed lot had records out, or the gate did not fire"
+   "note": "lot-less build mode gates only the mode lot"
   },
   {
-   "cmd": "game_state",
-   "waitS": 10
+   "cmd": "recskip_gate",
+   "args": {},
+   "until": {
+    "cmd": "recskip_gate",
+    "args": {},
+    "all": [
+     {
+      "path": "done",
+      "equals": true
+     }
+    ],
+    "everyS": 2,
+    "maxS": 120
+   },
+   "mustMatch": "recskip: gatetest buildmode lot=0x0+ outbefore=0 outafter=0 gate=allow .* ringthrew=0",
+   "hollow": "buildmode: no listed lot with records out, or the gate did not fire"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {
+    "op": "build"
+   },
+   "note": "build mode on a skipped lot; CbTask ticks in Build/Buy"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {},
+   "until": {
+    "cmd": "recskip_gate",
+    "args": {},
+    "all": [
+     {
+      "path": "done",
+      "equals": true
+     }
+    ],
+    "everyS": 2,
+    "maxS": 120
+   },
+   "mustMatch": "recskip: gatetest build lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* refreshed=1 ticked=1 .* buildbuy=1 ringthrew=0",
+   "hollow": "build: no listed lot with records out, or the gate did not fire"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {
+    "op": "buy"
+   },
+   "note": "buy mode on a skipped lot"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {},
+   "until": {
+    "cmd": "recskip_gate",
+    "args": {},
+    "all": [
+     {
+      "path": "done",
+      "equals": true
+     }
+    ],
+    "everyS": 2,
+    "maxS": 120
+   },
+   "mustMatch": "recskip: gatetest buy lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* refreshed=1 ticked=1 .* buildbuy=1 ringthrew=0",
+   "hollow": "buy: no listed lot with records out, or the gate did not fire"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {
+    "op": "pair"
+   },
+   "note": "a complete lot passes while another lot waits"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {},
+   "until": {
+    "cmd": "recskip_gate",
+    "args": {},
+    "all": [
+     {
+      "path": "done",
+      "equals": true
+     }
+    ],
+    "everyS": 2,
+    "maxS": 120
+   },
+   "mustMatch": "recskip: gatetest pair lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0 waiting=1 second=allow",
+   "hollow": "pair: no listed lot with records out, or the gate did not fire"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {
+    "op": "venue"
+   },
+   "note": "venue purchase pages in before the price"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {},
+   "until": {
+    "cmd": "recskip_gate",
+    "args": {},
+    "all": [
+     {
+      "path": "done",
+      "equals": true
+     }
+    ],
+    "everyS": 2,
+    "maxS": 120
+   },
+   "mustMatch": "recskip: gatetest venue lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0",
+   "hollow": "venue: no listed lot with records out, or the gate did not fire"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {
+    "op": "bulldoze"
+   },
+   "note": "Lot.Bulldoze on a skipped lot"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {},
+   "until": {
+    "cmd": "recskip_gate",
+    "args": {},
+    "all": [
+     {
+      "path": "done",
+      "equals": true
+     }
+    ],
+    "everyS": 2,
+    "maxS": 120
+   },
+   "mustMatch": "recskip: gatetest bulldoze lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0",
+   "hollow": "bulldoze: no listed lot with records out, or the gate did not fire"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {
+    "op": "movein"
+   },
+   "note": "move-in pages in quietly (last: the lot gets a household)"
+  },
+  {
+   "cmd": "recskip_gate",
+   "args": {},
+   "until": {
+    "cmd": "recskip_gate",
+    "args": {},
+    "all": [
+     {
+      "path": "done",
+      "equals": true
+     }
+    ],
+    "everyS": 2,
+    "maxS": 120
+   },
+   "mustMatch": "recskip: gatetest movein lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0",
+   "hollow": "movein: no listed lot with records out, or the gate did not fire"
   },
   {
    "cmd": "reflect_call",

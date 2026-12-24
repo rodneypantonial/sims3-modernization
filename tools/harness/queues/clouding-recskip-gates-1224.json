@@ -1,6 +1,6 @@
 {
- "note": "RecordSkip player-path gates: buy mode and bulldoze on a skipped lot page it in first. New game 1 writes the list, new game 2 skips, no save. Needs builds .recskip-gates3-1224. HOLLOW if nothing was skipped or no gate fired. Not armed.",
- "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
+ "note": "RecordSkip player-path gates live: join, lot-less build, build, buy, pair, venue, bulldoze, move-in (agent op recskip_gate). New game 1 writes the list, new game 2 skips, no save. Needs builds newer than .recskip-gates3-1224: DO NOT RUN before the repin. HOLLOW if nothing was skipped or a gate did not fire.",
+ "agentPackage": "game-copy/ts3agent.package.recskip-gates-1224",
  "gateBranch": "feature/recskip-player-path-1224",
  "edition": "steam",
  "rewind": "off",
@@ -91,22 +91,6 @@
     "clouded: recskip open rows=0 measured=0 skipped=0 outstanding=0 mismatch=0 layer-ms=0 skipped-bytes=0"
    ]
   },
-  "recskip: gate buy lot=0x[0-9A-F]+ out=[1-9]\\d* allow": {
-   "match": [
-    "recskip: gate buy lot=0x00000000000000AB out=12 allow"
-   ],
-   "noMatch": [
-    "recskip: gate buy lot=0x00000000000000AB out=12 block"
-   ]
-  },
-  "recskip: gate bulldoze lot=0x[0-9A-F]+ out=[1-9]\\d* allow": {
-   "match": [
-    "recskip: gate bulldoze lot=0x00000000000000AB out=3 allow"
-   ],
-   "noMatch": [
-    "recskip: gate bulldoze lot=0x00000000000000AB out=0 allow"
-   ]
-  },
   "recskip: gate .* block": {
    "match": [
     "recskip: gate build lot=0x0000000000000000 out=5 block"
@@ -138,6 +122,78 @@
    "noMatch": [
     "clouded: recskip pagein lot=0x1 io 0"
    ]
+  },
+  "0\\.36\\.\\d+-recskip": {
+   "match": [
+    "ts3native 0.36.376-recskipreport1224"
+   ],
+   "noMatch": [
+    "ts3native 0.36.376-thirdfold1223"
+   ]
+  },
+  "recskip: gatetest join lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow joined=1 objs=\\S+ refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0": {
+   "match": [
+    "recskip: gatetest join lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0"
+   ],
+   "noMatch": [
+    "recskip: gatetest join none"
+   ]
+  },
+  "recskip: gatetest buildmode lot=0x0+ outbefore=0 outafter=0 gate=allow .* ringthrew=0": {
+   "match": [
+    "recskip: gatetest buildmode lot=0x0000000000000000 outbefore=0 outafter=0 gate=allow joined=0 objs=0/0/0 refreshed=0 ticked=0 paused=1 buildbuy=1 ringthrew=0"
+   ],
+   "noMatch": [
+    "recskip: gatetest buildmode none"
+   ]
+  },
+  "recskip: gatetest build lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* refreshed=1 ticked=1 .* buildbuy=1 ringthrew=0": {
+   "match": [
+    "recskip: gatetest build lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=1 ringthrew=0"
+   ],
+   "noMatch": [
+    "recskip: gatetest build none"
+   ]
+  },
+  "recskip: gatetest buy lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* refreshed=1 ticked=1 .* buildbuy=1 ringthrew=0": {
+   "match": [
+    "recskip: gatetest buy lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=1 ringthrew=0"
+   ],
+   "noMatch": [
+    "recskip: gatetest buy none"
+   ]
+  },
+  "recskip: gatetest pair lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0 waiting=1 second=allow": {
+   "match": [
+    "recskip: gatetest pair lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0 waiting=1 second=allow"
+   ],
+   "noMatch": [
+    "recskip: gatetest pair none"
+   ]
+  },
+  "recskip: gatetest venue lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": {
+   "match": [
+    "recskip: gatetest venue lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0"
+   ],
+   "noMatch": [
+    "recskip: gatetest venue none"
+   ]
+  },
+  "recskip: gatetest bulldoze lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": {
+   "match": [
+    "recskip: gatetest bulldoze lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0"
+   ],
+   "noMatch": [
+    "recskip: gatetest bulldoze none"
+   ]
+  },
+  "recskip: gatetest movein lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": {
+   "match": [
+    "recskip: gatetest movein lot=0x00000000000000AB outbefore=12 outafter=0 gate=allow joined=1 objs=3/15/15 refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0"
+   ],
+   "noMatch": [
+    "recskip: gatetest movein none"
+   ]
   }
  },
  "independentJobs": true,
@@ -147,7 +203,7 @@
  "jobs": [
   {
    "id": "recskip-gates-1224",
-   "note": "buy and bulldoze gates",
+   "note": "all player-path gates a test can drive",
    "asi": "game-copy/ts3native.asi.recskip-gates3-1224",
    "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
    "fixesPackage": "game-copy/ts3fixes.package.recskip-gates3-1224",
@@ -166,15 +222,6 @@
    "run": {
     "repro": "clouded-recskip-gates"
    },
-   "logRequire": {
-    "clouded: recskip pick-written rows=[1-9][0-9]* lots=0 bytes=[1-9]": 1,
-    "recskip: player list lots=[1-9][0-9]* records=[1-9][0-9]* written=[1-9]": 1,
-    "clouded: recskip world .* index rows [1-9][0-9]* pick [1-9]": 1,
-    "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": 1,
-    "recskip: gates reported=1": 1,
-    "recskip: gate buy lot=0x[0-9A-F]+ out=[1-9]\\d* allow": 1,
-    "recskip: gate bulldoze lot=0x[0-9A-F]+ out=[1-9]\\d* allow": 1
-   },
    "logForbid": {
     "^FAIL\\b": 0,
     "clouded: native fault": 0,
@@ -185,6 +232,22 @@
     "recskip: gate .* block": 0,
     "recskip: gates NOT all patched": 0,
     "clouded: recskip player-pagein-fail": 0
+   },
+   "logRequire": {
+    "clouded: recskip pick-written rows=[1-9][0-9]* lots=0 bytes=[1-9]": 1,
+    "recskip: player list lots=[1-9][0-9]* records=[1-9][0-9]* written=[1-9]": 1,
+    "clouded: recskip world .* index rows [1-9][0-9]* pick [1-9]": 1,
+    "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": 1,
+    "recskip: gates reported=1": 1,
+    "0\\.36\\.\\d+-recskip": 1,
+    "recskip: gatetest join lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow joined=1 objs=\\S+ refreshed=1 ticked=1 paused=1 buildbuy=0 ringthrew=0": 1,
+    "recskip: gatetest buildmode lot=0x0+ outbefore=0 outafter=0 gate=allow .* ringthrew=0": 1,
+    "recskip: gatetest build lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* refreshed=1 ticked=1 .* buildbuy=1 ringthrew=0": 1,
+    "recskip: gatetest buy lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* refreshed=1 ticked=1 .* buildbuy=1 ringthrew=0": 1,
+    "recskip: gatetest pair lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0 waiting=1 second=allow": 1,
+    "recskip: gatetest venue lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": 1,
+    "recskip: gatetest bulldoze lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": 1,
+    "recskip: gatetest movein lot=0x[0-9A-F]+ outbefore=[1-9]\\d* outafter=0 gate=allow .* ringthrew=0": 1
    }
   }
  ],
