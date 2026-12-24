@@ -91,3 +91,18 @@ Branch `feature/recloud-boats-1224` from `merge/follow-up-fold-1224` @4213112333
 4. gate-check --branch feature/recloud-boats-1224 --base merge/follow-up-fold-1224
 
 Fold 12-24: merged bugfix/followup-fold-selftests-1224 (fc738f4284), repros.json union checked; farlease, farview, unloaddesim, sweep self-check, pr-preflight self-check pass; dry run of recloud-boats-1224 exit 0. No selftest-all, gate, game, build or push.
+
+## Fifth agent (2026-12-24), rule review fixes. NOT RUN in game
+- b3d92abacf: unit op half-back only for an unfinished unit (was: also on success, paging the unit straight back in), port
+  id taken before the page-out; undone unit answers without "(retry)" (600 s cooldown); boats-auto requires an NPC
+  household unit still out 120 s later (read-only `CloudedHouseboatCheck units-out`). New caller test
+  `tools/selftest/cloudedhouseboats/UnitRunTest.cs` (real RcUnitRun text against stubs, mutants 8/8).
+- Build `ts3fixes.package.recloud-boats-1224c` (b3d92abacf, sha256 8691376fd996...), queue repinned by hand (auto-repin
+  did not touch it), dry run exit 0 (2 WARN per job: forbid regexes not checked, search budget).
+- PASS: cloudedhouseboats (mutants), rhcloud, recloud, recloudtrigger --mutate (200/0), cloudedcensus, cloudedhousehold,
+  keepkinds, csldeferredcatchup, bornensure, cloudedalarmcarry, tokenprune, namedwarphold.
+- FAIL householdexempt, not from this branch: `CloudedIdentityUrn.cs` `bool player = alive && ...` changed in 71301c3568
+  without its sites.json row. This branch's three new sites are listed. Needs a review and a row before the gate.
+- No selftest-all, gate, game or push.
+- For the fold: a review found I-370-78-boats1224 (docs/51) covered by `save-pagein-first-1224` while the travel hold is
+  on. Check it there before closing the ledger row (not verified on this branch).
