@@ -27,7 +27,7 @@ Cancel only after the full scan; every existing job check still runs after it. `
 - Repro lot has no cancellable NPC: the queue FAILs (intended), pick another repro.
 
 ## Left
-Queue `tools/harness/queues/recloud-cancel-npc-1224.json` not armed, not run. Not done: full selftest-all, gate-check, fix ledger, push.
+Queue `tools/harness/queues/recloud-cancel-npc-1224.json` not armed, not run. Not done: full selftest-all, gate-check, re-review, push.
 
 ## WIP 2026-12-24: rule review fixes (FAIL at cbd4ef7074)
 Coded; game code NOT compiled, not built, not tested in game. "Behaviour" above is updated by these points:
@@ -48,3 +48,10 @@ Strays from lot-retry-refs-1224 (tools/harness/repros.json, queues/lot-retry-ref
 - Lot-retry strays: all content is in c10fa12cb0; repros.json restored, the queue file moved to %TEMP%\lot-retry-refs-1224.json.stray.
 - Not done: recloud / recloudtrigger selftest result (%TEMP%\rcn-st.log, rcn-stt.log; background run), index/PLAN lines, fix ledger, full selftest-all, gate-check.
 - Selftests: recloud PASS (351 checks, random 63, exit 0, mutants in). recloudtrigger FAIL (exit 1), 2 source-shape checks: "route cross: the hold (pre-check, facts, commit) asks every routing Sim" and "pre-check: RecloudDecide + HeldGate, then the named-warp hold (docs/370 §234)". Likely the changed pre-check in CloudedRecloudTrigger.cs (`RtNcCancelNow` return) no longer matches the expected shape [inferred]; check both, keep the rule each one guards, then rerun `node tools/selftest/recloudtrigger/run.ts`.
+
+## 2026-12-24 recloudtrigger shape checks
+- Both FAILs were old-text patterns, the rules still hold: the crossing test is now held in `crosses` (collect for cancel, else refuse) and a cloudable lot is now a block (warp hold, then cancel). Patterns updated; 5 wiring mutants added or re-anchored.
+- Stale mutant anchor from before this branch (`route wait: a crossing Sim passes at 2 s`, `RtCrossesOp`) re-anchored.
+- `node tools/selftest/recloudtrigger/run.ts --mutate`: exit 0, 204 killed, 0 survived. recloud PASS as above (no source change since).
+- docs/index.md and PLAN.md lines were already in; fix ledger row added.
+Left: full selftest-all, gate-check, re-review of the rule fixes, push.
