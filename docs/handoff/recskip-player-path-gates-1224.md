@@ -218,3 +218,11 @@ and other selftests reading changed files. No selftest-all, gate-check, game run
   selftest-all, gate, game. The new hooks' inline shape was not checked offline (`Run`, `BulldozeLot`, `PurchaseVenue`).
 - Not covered by a queue: the new gates, the value refresh. `KickSimsOffCommunityLot` still runs before the build gate.
 - Next: rule review verdict, docs/index.md, PLAN.md, ledger, selftest-all, gate, run the queue.
+
+### Rule review of a59c4b5101: PASS. Open MINORs
+- `CheckLiveMap.cs:166`: `CbLotHook` swaps fell 2 to 1, the checker skips `sRsMoveInGate = Patch(` (`CloudedBorn.cs:374`). Add
+  `// live-swaps: CbLotHook 2`, regenerate (needs a new package).
+- [inferred] `CloudedRecSkipPlayer.cs:92`: a second gate during another lot's join yield can refresh that lot before its
+  objects join. Defer the refresh while a gate waits.
+- [inferred] `RecSkipEnsureCore.cs:27`: the second-caller pass trusts `peek()==0` even if the drain paged that lot this tick.
+- No `docs/index.md` line, gates not in `PLAN.md`.
