@@ -38,6 +38,12 @@ const shapes = (patch: Record<string, string> = {}): [string, boolean][] => {
     ['noted when DsBeforeSave throws', /noSim = DsBeforeSave\(travel, kind\); \} catch \(Exception x\) \{[^\n]*LsRecordThrown\(\);/.test(get('CloudedSaveBarrier.cs'))],
     ['written only after a good non-travel save', born.includes('if (r == 0 && !travel) try { LsWrite(); }')],
     ['load hook runs with clouding off too', born.indexOf('LsWorldLoaded();', loaded) > 0 && born.indexOf('LsWorldLoaded();', loaded) < born.indexOf('if (!CbLive()) return;', loaded)],
+    ['check fault: DsBeforeSave throw asks the once rule and cleans up', get('CloudedSaveBarrier.cs').includes('noSim = DsCheckThrew("DsBeforeSave", x) ? "?" : null;') && get('CloudedSaveBarrier.cs').includes('DsThrowCleanup(); }')],
+    ['check fault: household pass throw asks the once rule', get('DesimSave.cs').includes('if (DsCheckThrew("switched-to save pass", x)) { names = "?"; hhThrew = true; }')],
+    ['check fault: told only after the dialog or notice', get('DesimSave.cs').includes('if (sDsFault) { sLsFault.Told(); return true; }')],
+    ['check fault: own text first, no copy or go-on', get('DesimSave.cs').includes('if (sDsFault) return LostSimCore.kCheckFailed;') && get('DesimSave.cs').includes('if (sDsFault) { sCnCopy = sCnGo = false; sCnWarn = null; }')],
+    ['check fault: world load starts again', get('LostSim.cs').includes('sLsFault.Load();')],
+    ['lostsimkeep off without the native still warns once', get('LostSim.cs').includes('if (!LostSimCore.Lists(ShortcutOn("lostsimkeep"), sLsTest == 2 || !CbLive())) return null;')],
     ['switch ON by default', get('Instantiator.cs').includes('kLostSimKeep = true;') && get('Fixes.cs').includes('case "lostsimkeep": return Instantiator.kLostSimKeep;')],
   ];
 };
@@ -64,11 +70,25 @@ const wiring: [string, string, string][] = [
   ['LostSim.cs', '|| LsHousehold(id, d))) atRisk.Add(id);', '|| true)) atRisk.Add(id);'],
   ['LostSim.cs', 'CbIndex(home.LotId) >= 0 || LsHeld(d)', 'LsHeld(d)'],
   ['CloudedSaveBarrier.cs', 'LsRecordThrown();', ''],
+  ['CloudedSaveBarrier.cs', 'DsCheckThrew("DsBeforeSave", x) ? "?" : null', '"?"'],
+  ['CloudedSaveBarrier.cs', 'DsThrowCleanup(); }', '}'],
+  ['DesimSave.cs', 'if (DsCheckThrew("switched-to save pass", x))', 'if (true)'],
+  ['DesimSave.cs', 'sLsFault.Told(); ', ''],
+  ['DesimSave.cs', 'if (sDsFault) return LostSimCore.kCheckFailed;', ''],
+  ['DesimSave.cs', 'if (sDsFault) { sCnCopy = sCnGo = false; sCnWarn = null; }', ''],
+  ['LostSim.cs', 'sLsFault.Load();', ''],
+  ['LostSim.cs', 'LostSimCore.Lists(ShortcutOn("lostsimkeep"), sLsTest == 2 || !CbLive())', 'ShortcutOn("lostsimkeep")'],
   ['CloudedBorn.cs', 'if (r == 0 && !travel) try { LsWrite(); }', 'try { LsWrite(); }'],
   ['CloudedBorn.cs', 'try { LsWorldLoaded(); }', 'try { }'],
   ['Instantiator.cs', 'kLostSimKeep = true;', 'kLostSimKeep = false;'],
 ];
 const core: [string, string][] = [
+  ['return broken || !mTold;', 'return true;'],
+  ['return broken || !mTold;', 'return broken;'],
+  ['return broken || !mTold;', 'return !mTold;'],
+  ['public void Load() { mTold = false; }', 'public void Load() { }'],
+  ['return keep || noNative;', 'return keep;'],
+  ['return keep || noNative;', 'return true;'],
   ['if (hasSim || gone) return kDrop;', 'if (gone) return kDrop;'],
   ['if (hasSim || gone) return kDrop;', 'if (hasSim) return kDrop;'],
   ['if (away || held) return kKept;', ''],
@@ -102,7 +122,7 @@ for (const [f, a, b] of wiring) {
 }
 const mutated = join(out, 'LostSimCore.mutant.cs'), mexe = join(out, 'lostsim-mutant.exe');
 for (const [a, b] of core) {
-  const t = src('LostSimCore.cs');
+  const t = src('LostSimCore.cs').replace(/^.*\/\/ mutant:.*$/gm, '');
   if (!t.includes(a)) { console.log(`FAIL mutant text gone: ${a}`); continue; }
   writeFileSync(mutated, t.replace(a, b));
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${mexe}`, join(import.meta.dirname, 'LostSimTest.cs'), mutated, join(SRC, 'ClearNpcCore.cs')], { stdio: 'ignore' });

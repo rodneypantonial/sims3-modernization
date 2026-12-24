@@ -527,6 +527,25 @@ namespace Ts3Fixes
             return true;
         }
 
+        // our own check threw. True = this save is refused; after one warning it is written
+        static bool DsCheckThrew(string what, Exception x)
+        {
+            bool broken = sCn.Broken != null, refuse = sLsFault.Refuses(broken);
+            sDsFault = refuse && !broken;
+            string l = "desimsave: " + what + " threw " + x.GetType().Name
+                + (refuse ? ": " + x.Message + " at " + (x.StackTrace ?? "?").Replace("\r", "").Replace("\n", " |") : ", warned before: save goes on");
+            ShortcutLog(l); DiagLine(l);
+            return refuse;
+        }
+
+        // the throw skipped these: without them the file can point at a dead body. What stays skipped only makes bodies (a missed Sim)
+        static void DsThrowCleanup()
+        {
+            try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }
+            if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception x) { ShortcutLog("desimsave: stash threw " + x.GetType().Name); }
+            try { HeldSaveScan(); HeldSaveEnd(); } catch (Exception x) { ShortcutLog("heldrefs: cleanup threw " + x.GetType().Name); }
+        }
+
         // returns the names still without a Sim (null = all made)
         static string DsBeforeSave(bool travel, string kind)
         {
@@ -539,6 +558,7 @@ namespace Ts3Fixes
             sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;
             sCn.Begin();
             sLsRefused = null; sLsWarn = null; sLsGo = false;   // LostSim.cs: no old list text on the returns before LsRecord
+            sDsFault = false;
             if (sCn.Broken != null && !(travel || sSgMove || kind == CloudedSaveGuardCore.kHold)) return "?";   // a clear stopped halfway: EA ignores a refusal of the other kinds
             long t0 = CbNowUs();
             sDvFading.Clear();
@@ -567,9 +587,9 @@ namespace Ts3Fixes
             try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
             try { UhTick(); }   // a far take whose Sim just went becomes a far record (its car with it)
             catch (Exception x) { if (!DsStepGoesOn("UhTick", x)) throw; }
-            bool hhThrew = false;   // then who is lost is not known: never goes on
+            bool hhThrew = false;   // then who is lost is not known: refused once for that (DsCheckThrew), then as if nobody of the household was
             try { hhLost = DsHouseholdSave(true, ref names); }   // F-D: after the drain
-            catch (Exception x) { names = "?"; hhThrew = true; ShortcutLog("desimsave: switched-to save pass threw " + x.GetType().Name); }
+            catch (Exception x) { if (DsCheckThrew("switched-to save pass", x)) { names = "?"; hhThrew = true; } }
             if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception) { }   // no item outside an inventory in the file
             try { HeldSaveScan(); }   // before DvBeforeSave: a giver or father needs its body in the file
             catch (Exception x) { if (!DsStepGoesOn("HeldSaveScan", x)) throw; }
@@ -676,6 +696,7 @@ namespace Ts3Fixes
                 names = ""; sCnCopy = sCnGo = false; sCnWarn = null;
                 LsLog("clearnpc: no native, cannot clear, saved with NPCs without a body n=" + n.Lost.Count);
             }
+            if (sDsFault) { sCnCopy = sCnGo = false; sCnWarn = null; }   // the fault warning first; the other warnings stay unsaid and come next save
             if (names.Length == 0 || travel || sCnGo) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
             if (far.Count + gone.Count > 0) Ft4Counters();
             bool noActive = false;
@@ -704,6 +725,7 @@ namespace Ts3Fixes
         // ask: the text may say that the next save removes the NPCs
         static string DsRefuseText(string names, bool ask)
         {
+            if (sDsFault) return LostSimCore.kCheckFailed;
             if (sLsRefused != null) return sLsWarn != null ? LostSimCore.WarnText(sLsRefused) : LostSimCore.RefuseText(sLsRefused);
             if (sCn.Broken != null) return ClearNpcCore.BrokenText();
             if (sCnWarn != null || sCnGo) return ClearNpcCore.OnceText(names, sCnAsk, sCn.HasCopy, CnFileThere());
@@ -723,7 +745,7 @@ namespace Ts3Fixes
                 if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));
                 return false;
             }
-            bool ask = sLsRefused == null && sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk && !ShortcutOn("repairlostsim");
+            bool ask = !sDsFault && sLsRefused == null && sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk && !ShortcutOn("repairlostsim");
             bool shown = false;
             try
             {
@@ -736,6 +758,7 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("desimsave: refusal dialog threw " + x.GetType().Name); }
             if (shown) { if (ask) sCn.Tell(); }   // only now may the next save clear them
             else SgNotice(DsRefuseText(names, false));   // a notice does not count as told, so it must not say that the next save removes them
+            if (sDsFault) { sLsFault.Told(); return true; }   // dialog or notice: the player was told
             if (sLsWarn != null) foreach (ulong id in sLsWarn) sLsWarned[id] = true;   // dialog or notice: the player was told
             if (sCnWarn != null && sCnAsk) sCn.Warn(sCnWarn);   // nothing is removed, so a notice is enough (dialogs can be off)
             return true;

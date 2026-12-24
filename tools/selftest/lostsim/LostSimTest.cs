@@ -78,6 +78,19 @@ class T
         Eq(false, C.NpcGoesOn(true, true, false, new ulong[] { 3 }, delegate (ulong id) { return AtRisk(false, id) != ""; }), "store not ready: NPC-only go-on cannot fire");
         // a throwing record: the text names all of the risk list, once each
         Eq("n1, n3", C.Names(new ulong[] { 1, 3, 1 }, delegate (ulong id) { return "n" + id; }), "every risk Sim named once");
+        // our check throws on every save: one refusal per world load, told only after the warning
+        SaveCheckFault f = new SaveCheckFault();
+        Eq(true, f.Refuses(false), "first throw: refused");
+        Eq(true, f.Refuses(false), "not told yet (travel, no dialog): still refused");
+        f.Told();
+        Eq(false, f.Refuses(false), "told: written");
+        Eq(false, f.Refuses(false), "and the one after");
+        Eq(true, f.Refuses(true), "a half done clear stays refused");
+        f.Load();
+        Eq(true, f.Refuses(false), "world load: warned again");
+        Eq(true, C.Lists(true, false), "switch on");
+        Eq(false, C.Lists(false, false), "switch off with the native: no list");
+        Eq(true, C.Lists(false, true), "switch off without the native: still warns once");
         Console.WriteLine("lostsim: " + checks + " checks, " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

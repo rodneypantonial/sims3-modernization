@@ -4,6 +4,20 @@ using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
+    // our own save check threw (DsBeforeSave or the household pass): refused once with a warning, then written (Rodney 2026-12-24).
+    // broken: a clear stopped halfway, that save stays refused
+    public sealed class SaveCheckFault
+    {
+        bool mTold;   // since the world load
+        // mutant: ["check fault: refused for ever","return broken || !mTold;","return true;"]
+        // mutant: ["check fault: first throw silent","return broken || !mTold;","return broken;"]
+        // mutant: ["check fault: broken clear written","return broken || !mTold;","return !mTold;"]
+        public bool Refuses(bool broken) { return broken || !mTold; }
+        public void Told() { mTold = true; }
+        // mutant: ["check fault: told survives a load","public void Load() { mTold = false; }","public void Load() { }"]
+        public void Load() { mTold = false; }
+    }
+
     public static class LostSimCore
     {
         public const int kDrop = 0, kBuilt = 1, kFailed = 2, kKept = 3;   // kDrop and kBuilt end the entry, the others keep it
@@ -40,6 +54,13 @@ namespace Ts3Fixes
         {
             return "The game was not saved: there is no body for " + names + ". The native plugin (ts3native) is not loaded, so this cannot be noted down and no safety copy of your save can be made. The next save will be written and can lose " + names + " for good. To keep them, quit without saving and load your last save, or first copy your save folder in Documents\\Electronic Arts\\The Sims 3\\Saves somewhere else.";
         }
+
+        // lostsimkeep off without the native: the lost Sims are still warned about once, not refused for ever
+        // mutant: ["no list: off and no native never warns","return keep || noNative;","return keep;"]
+        // mutant: ["no list: off with the native runs it","return keep || noNative;","return true;"]
+        public static bool Lists(bool keep, bool noNative) { return keep || noNative; }
+
+        public const string kCheckFailed = "The game was not saved: our check that every Sim has a body failed. The next save will be written, but it may miss a lost Sim. To be safe, quit without saving and load your last save, or first copy your save folder in Documents\\Electronic Arts\\The Sims 3\\Saves somewhere else.";
 
         public delegate string Name(ulong id);
         public static string Names(ICollection<ulong> ids, Name name)

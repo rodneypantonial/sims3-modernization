@@ -280,3 +280,9 @@ Rule review of 81b4c3ba65: PASS. Open MINOR items, not fixed:
   `lostsim: no native, warned before` for the second save [verified, read `LsRecord`]. Dry run 0 warn 0 fail, test-audit exit 0.
   `arm-nonative` keeps the ASI loaded, so no job proves the true no-ASI case.
 - **Also left:** rule review of 6753849771..HEAD, PLAN.md (merger), selftest-all, gate-check, push, queue run. No runs of mine are alive.
+
+## 12-24: throwing save check refuses once (WIP, not built)
+- Done: `SaveCheckFault` + `Lists` (LostSimCore.cs); `DsCheckThrew` / `DsThrowCleanup` (DesimSave.cs); barrier catch; `lostsimkeep` off without the native warns once (LostSim.cs). Selftests lostsim, clearnpc, householdexempt, savebarrier, saveguard green.
+- Allowed save after an escaped throw skips only the rest of DsBeforeSave: UhTick, household make pass, DvBeforeSave, SaveMake and rounds, CnPlan (a missed Sim). DhTick(true), stash settle, HeldSaveScan/End run again in DsThrowCleanup. A half done clear (sCn.Broken) stays refused. [inferred, not run]
+- After a warned household-pass throw its members are not added to the lost list.
+- TODO: new managed build (distinct version), register, repin queue lostsim-census-smoke-1224, dry run, test-audit, one ts3-rule-reviewer pass over 8d6cc73dc4..HEAD (the repeated refusal per newly lost Sim without the ASI is waived, unknown-counts-as-household).
