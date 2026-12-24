@@ -103,8 +103,8 @@ using Sims3.SimIFace;
 // mutant: ["waiting check without what a Sim took", "CbLeftDuringWait(e.Id, st);", ""]
 // mutant: ["CbFinish's state adjusted twice", "if (st == null)", "if (true)"]
 // mutant: ["retry does not refresh the save gate", "SbAlive();   // the retry", "// the retry"]
-// mutant: ["every save is the first", "if (!sCarryRedo) sSgSave++;", ""]
-// mutant: ["the redo counts as the next save", "if (!sCarryRedo) sSgSave++;", "sSgSave++;"]
+// mutant: ["every save is the first", "if (!sCarryRedo) sSgSave = ++SaveRun.Saves;", ""]
+// mutant: ["the redo counts as the next save", "if (!sCarryRedo) sSgSave = ++SaveRun.Saves;", "sSgSave++;"]
 // mutant: ["asked in this save counts as asked", "asked < sSgSave", "asked <= sSgSave"]
 // mutant: ["a refusal is not remembered", "&& !sSgAsked.ContainsKey(e.Id)) sSgAsked[e.Id] = sSgSave;", "&& false) { }"]
 // mutant: ["a lot that was only logged counts as asked", "if (r && kind !=", "if (kind !="]
@@ -216,20 +216,20 @@ namespace Ts3Fixes
     {
         static bool sSgOff, sSgFailIn;   // harness only (saveguard-off / -fail), cleared by saveguard-on; every save logs them
         static ulong sSgHalf;   // harness only (saveguard-half:<lot>): the next page-in of this re-clouded lot loses every third object
-        static int sSgT0;
+        static int sSgT0 { get { return SaveRun.Cur.sSgT0; } set { SaveRun.Cur.sSgT0 = value; } }
         // Source = census lines of the page-in's source, null = only the object count N is known; Lost = what was lost at the first look
         // Beside = what stood on the lot before its page loaded beside it (a page-in of this save), BesideLost as Lost
         sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost, Beside, BesideLost; public string What; public bool Kept; }   // Kept: a full copy was made before its first write as it is
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();   // stays over saves, until the lot is whole again or the world quits
-        static Dictionary<ulong, List<string>> sSgSaved;   // sRcSaved as it was before this save
+        static Dictionary<ulong, List<string>> sSgSaved { get { return SaveRun.Cur.sSgSaved; } set { SaveRun.Cur.sSgSaved = value; } }   // sRcSaved as it was before this save
 
         static readonly Dictionary<ulong, int> sSgAsked = new Dictionary<ulong, int>();   // short lot -> the save that was first refused for it
-        static int sSgSave;   // number of this save; the second write of a failed save keeps it
+        static int sSgSave { get { return SaveRun.Cur.sSgSave; } set { SaveRun.Cur.sSgSave = value; } }   // number of this save; the second write of a failed save keeps it
 
         static readonly Dictionary<ulong, int> sSgPartial = new Dictionary<ulong, int>();   // half loaded (lot -> loads so far): out until a later try loads the rest, or the world quits
-        static readonly Dictionary<ulong, int> sSgRc = new Dictionary<ulong, int>();   // this save: lot -> result of its last refused page-in
-        static readonly Dictionary<ulong, List<string>> sSgBeside = new Dictionary<ulong, List<string>>();
-        static bool sSgMove;   // the running save is the town move's (CloudedSaveGuardCore.Ignored)
+        static Dictionary<ulong, int> sSgRc { get { return SaveRun.Cur.sSgRc; } set { SaveRun.Cur.sSgRc = value; } }   // this save: lot -> result of its last refused page-in
+        static Dictionary<ulong, List<string>> sSgBeside { get { return SaveRun.Cur.sSgBeside; } set { SaveRun.Cur.sSgBeside = value; } }
+        static bool sSgMove { get { return SaveRun.Cur.sSgMove; } set { SaveRun.Cur.sSgMove = value; } }   // the running save is the town move's (CloudedSaveGuardCore.Ignored)
 
         static readonly Dictionary<ulong, int> sSgOutAsked = new Dictionary<ulong, int>();   // lot that is out -> the save that was first refused for it
         // review F1 (Rodney: warn, make a full copy of the save, then save): this save's lots that are first refused (Ask) or written as they are (Keep)
@@ -238,7 +238,7 @@ namespace Ts3Fixes
         static readonly List<ulong> sSgKeepNoScript = new List<ulong>();   // this write: lots without their scripts written for the first time (sSgNoScriptKept)
         // save name -> the save refused because no full copy could be armed; cleared by a successful save and a world quit
         static readonly Dictionary<string, int> sSgTold = new Dictionary<string, int>();
-        static string sSgName = "";   // this game save's name (CnSave)
+        static string sSgName { get { return SaveRun.Cur.sSgName; } set { SaveRun.Cur.sSgName = value; } }   // this game save's name (CnSave)
         static int sSgAskUrn;
         static void SgTarget(string name, bool there) { sSgName = (name ?? "").ToLowerInvariant(); CloudedSaveGuardCore.TargetGone = !there; }
 
@@ -508,7 +508,7 @@ namespace Ts3Fixes
         static void SgBegin()
         {
             sSgT0 = 0; sSgRc.Clear(); sSgBeside.Clear();
-            if (!sCarryRedo) sSgSave++;
+            if (!sCarryRedo) sSgSave = ++SaveRun.Saves;
             if (sSgOff || sSgFailIn) { string l = "save-guard: TEST MODE" + (sSgOff ? " guard off" : "") + (sSgFailIn ? " page-ins refused" : ""); ShortcutLog(l); DiagLine(l); }
         }
 
@@ -550,7 +550,7 @@ namespace Ts3Fixes
             {
                 SbAlive();   // the retry can take 30 s, the gate must not look left
                 long w0 = CbNowUs();
-                while (CbNowUs() - w0 < 50000) { try { Simulator.Sleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { } }   // not in a task: wall time only
+                while (CbNowUs() - w0 < 50000) { try { using (SaveRun.Yield()) Simulator.Sleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { } }   // not in a task: wall time only
                 foreach (ulong id in SgOut())
                 {
                     try

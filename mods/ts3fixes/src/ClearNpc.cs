@@ -20,14 +20,14 @@ namespace Ts3Fixes
     {
         static readonly CN sCn = new CN();
         static int sCnAttempt;    // saves that came through the game-save hook
-        static string sCnName;    // the name this save is written under, null = unreadable
-        static bool sCnCopy;      // the last DsBeforeSave refused, and the old save may be copied
+        static string sCnName { get { return SaveRun.Cur.sCnName; } set { SaveRun.Cur.sCnName = value; } }   // the name this save is written under, null = unreadable
+        static bool sCnCopy { get { return SaveRun.Cur.sCnCopy; } set { SaveRun.Cur.sCnCopy = value; } }   // the last DsBeforeSave refused, and the old save may be copied
 
-        static List<ulong> sCnLost = new List<ulong>();   // every id this clear is about, also after the first is gone
+        static List<ulong> sCnLost { get { return SaveRun.Cur.sCnLost; } set { SaveRun.Cur.sCnLost = value; } }   // every id this clear is about, also after the first is gone
 
-        static bool sCnOver;      // more NPCs used up their tries at the refused save than one save may clear
-        static int sCnNamed;      // how many Sims the names of the refused save hold
-        static bool sCnAsk;       // the refused save made its copy: the player is told that the next save clears
+        static bool sCnOver { get { return SaveRun.Cur.sCnOver; } set { SaveRun.Cur.sCnOver = value; } }   // more NPCs used up their tries at the refused save than one save may clear
+        static int sCnNamed { get { return SaveRun.Cur.sCnNamed; } set { SaveRun.Cur.sCnNamed = value; } }   // how many Sims the names of the refused save hold
+        static bool sCnAsk { get { return SaveRun.Cur.sCnAsk; } set { SaveRun.Cur.sCnAsk = value; } }   // the refused save made its copy: the player is told that the next save clears
 
         // EA's internal class StoryProgression.KillSim, by reflection. A delegate, not Invoke: EA's body may sleep
         delegate void CnKillFn(SimDescription d, SimDescription.DeathType t);
@@ -77,7 +77,8 @@ namespace Ts3Fixes
             return false;
         }
 
-        static bool sCnSureAsked, sCnSure;   // ClearNpcCore.Sure is asked once per save
+        static bool sCnSureAsked { get { return SaveRun.Cur.sCnSureAsked; } set { SaveRun.Cur.sCnSureAsked = value; } }   // ClearNpcCore.Sure is asked once per save
+        static bool sCnSure { get { return SaveRun.Cur.sCnSure; } set { SaveRun.Cur.sCnSure = value; } }
         static bool CnSureNow()
         {
             if (sCnSureAsked) return sCnSure;
@@ -221,7 +222,7 @@ namespace Ts3Fixes
             Urnstone u = Urnstone.FindGhostsGrave(d);
             if (u == null) { d.Dispose(true, false, true); return; }
             u.Destroy();   // its Dispose, which ends the description, may only run in the next tick
-            for (int k = 0; k < 3 && d.IsValidDescription; k++) Simulator.Sleep(0);
+            for (int k = 0; k < 3 && d.IsValidDescription; k++) using (SaveRun.Yield()) Simulator.Sleep(0);
         }
 
         static bool CnGone(ulong id, SimDescription d)

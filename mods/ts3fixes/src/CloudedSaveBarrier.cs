@@ -149,7 +149,7 @@ namespace Ts3Fixes
         }
 
         // docs/1001 §9, report only: lots paged in by this save (id -> why) and the Sim count before > after the settle
-        static readonly Dictionary<ulong, string> sSbPagedIn = new Dictionary<ulong, string>();
+        static Dictionary<ulong, string> sSbPagedIn { get { return SaveRun.Cur.sSbPagedIn; } set { SaveRun.Cur.sSbPagedIn = value; } }
         static void SbPagedNote(ulong id, string why)
         {
             SbAlive(); if (!sSbPagedIn.ContainsKey(id)) sSbPagedIn[id] = why + CarryWhyOf(id);
@@ -195,14 +195,16 @@ namespace Ts3Fixes
             int t0 = System.Environment.TickCount;
             string name = sCnAsked; sCnAsked = null;   // CnSave, the line before: this request's own, kept across every wait below
             bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
-            if (name != null && !SbBusy()) CnApply(name, gone);   // the town move's dry run reads it
+            string last = sCnName;
+            SaveRun.Cur = new SaveRun();   // this save's own, until it returns; a yield of any other hands it back
+            CnApply(name ?? last, gone);   // the town move's dry run reads it
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
             if (move && !ThTry(kind) && !gone) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
             // never refused: EA ignores the result (travel, town move), or the target file is gone and a refusal leaves none
             bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || gone;
             if (SbBusy() && (mustWrite || Instantiator.kCloudedSavePageInFirst))
             {
-                while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { Simulator.Sleep(0); }
+                while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
                     catch (Sims3.SimIFace.ResetException)
                     {   // audit J3b-1: this task was destroyed, do not write
                         sSbDead = true;
@@ -225,10 +227,8 @@ namespace Ts3Fixes
             // set only by a save that goes ahead: a refused second save must not change the running town-move save's
             CloudedSaveGuardCore.MoveCancels = move;
             if (name != null) { gone = !CnThere(name); if (CnOn() || HhbOn() || ShortcutOn("repairlostsim")) sCnAttempt++; }   // asked again after the wait
-            int token = SaveGate.Enter(System.Environment.TickCount, name ?? sCnName, gone); CnApply(SaveGate.Name, SaveGate.Gone); sSbDead = false;
-            // another save may come in over this one while it waits for frames, and this one may resume first: every state they
-            // share is this save's again before it is judged. A save that can be refused is not written once gone over.
-            string ownName = SaveGate.Name; bool ownGone = SaveGate.Gone;
+            int token = SaveGate.Enter(System.Environment.TickCount, name ?? last, gone); CnApply(SaveGate.Name, SaveGate.Gone); sSbDead = false;
+            // another save may come in over this one while it waits for frames: a save that can be refused is not written once gone over
             SbOwnFn own = delegate
             {
                 if (SaveGate.Last == token) return true;
@@ -237,23 +237,21 @@ namespace Ts3Fixes
                     string l = "save-barrier: refused, another save went over this one kind=" + kind;
                     ShortcutLog(l); DiagLine(l);
                     if (kind == CloudedSaveGuardCore.kGame) SgNotice(CloudedSaveGuardCore.kBusyNotice);
-                    return false;
                 }
-                CnApply(ownName, ownGone); CloudedSaveGuardCore.MoveCancels = move;
-                return true;
+                return mustWrite;
             };
-            sThMoveCancel = move;   // stays when the save throws
+            if (move) sThMoveCancel = true;   // stays when the save throws; only a move writes it, a save beside it does not
             bool done = false;
             try
             {
-                uint r = SbRunRedo(travel, kind, write, own); sThMoveCancel = move && r != 0; done = true;
+                uint r = SbRunRedo(travel, kind, write, own); if (move) sThMoveCancel = r != 0;
+                done = true;
                 if (travel && sSaveBarrier) sSbTravel = true;   // a save under this one that failed meanwhile cleared it
                 return r;
             }
             finally
             {
                 SaveGate.Leave(token);
-                if (SbBusy()) CnApply(SaveGate.Name, SaveGate.Gone);   // the save under this one goes on with its own
                 // audit F2: a travel save that threw or was destroyed writes nothing more, and nothing else ever thaws its freeze
                 if (travel && !done) { if (!keepTravel) sSbTravel = false; if (!SbBusy()) SaveThaw(); }
             }
@@ -361,6 +359,7 @@ namespace Ts3Fixes
                         if (!DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold)) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError;
                         if (own != null && (over = !own())) return 11;
                         sSgMove = ownMove;
+                        SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
                         return write();
                     },
                     delegate
@@ -388,7 +387,7 @@ namespace Ts3Fixes
                 carried = sCarry.Count;
                 if (sCarry.Count > 0) DiagLine("clouded carry: saved lots=" + sCarry.Count + " r=" + r);
                 broke = carried > 0 ? CarryBroke() : -1;
-                CarryReset();   // docs/1001: carry marks live for one save
+                if (!SaveGate.Shared()) CarryReset();   // docs/1001: the marks are the running saves' together; the last one drops them
             }
             if (r == 0) { sCn.Written(); sSbWrote++; }
             if (over) { carried = 0; go = copy = false; }   // refused as gone over: not written again, and go / copy are the other save's

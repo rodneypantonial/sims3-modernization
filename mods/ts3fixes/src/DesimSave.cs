@@ -98,7 +98,7 @@ namespace Ts3Fixes
         static readonly Dictionary<SimDescription, DsWatched> sDsWatch = new Dictionary<SimDescription, DsWatched>();   // good bodies a late Dispose can still unlink
         const int kDsWatch = 60;   // DsWatchTick calls outside a save (one a frame); the Dispose comes with the game's next tick
         // lets EA's queued Disposes run. In a nested native-to-managed call a sleep aborts the game, so there it does nothing (docs/18)
-        static void DsWait() { try { if (CanYield()) Simulator.Sleep(0); } catch (Exception x) { ShortcutLog("desimsave: wait threw " + x.GetType().Name); } }
+        static void DsWait() { try { if (CanYield()) using (SaveRun.Yield()) Simulator.Sleep(0); } catch (Exception x) { ShortcutLog("desimsave: wait threw " + x.GetType().Name); } }
         static bool DsRelink(SimDescription d, Sim s)
         {
             if (d.CreatedSim != null || s == null || s.HasBeenDestroyed || !Sims3.SimIFace.Objects.IsValid(s.ObjectId)) return false;
@@ -267,11 +267,11 @@ namespace Ts3Fixes
         }
 
         static bool HhbOn() { return ShortcutOn("hhbodiless"); }
-        static string sHhbNames = "";   // household members the last DsBeforeSave could not put back
-        static bool sHhbCopy;           // every one of them waits only for the copy of the old save
-        static bool sHhbGame;           // this save is the player's own, so a copy of the old save counts
-        static readonly List<ulong> sRpWait = new List<ulong>();   // repairlostsim: Sims whose repair waits for that copy
-        static string sRpNames = "";
+        static string sHhbNames { get { return SaveRun.Cur.sHhbNames; } set { SaveRun.Cur.sHhbNames = value; } }   // household members the last DsBeforeSave could not put back
+        static bool sHhbCopy { get { return SaveRun.Cur.sHhbCopy; } set { SaveRun.Cur.sHhbCopy = value; } }   // every one of them waits only for the copy of the old save
+        static bool sHhbGame { get { return SaveRun.Cur.sHhbGame; } set { SaveRun.Cur.sHhbGame = value; } }   // this save is the player's own, so a copy of the old save counts
+        static List<ulong> sRpWait { get { return SaveRun.Cur.sRpWait; } set { SaveRun.Cur.sRpWait = value; } }   // repairlostsim: Sims whose repair waits for that copy
+        static string sRpNames { get { return SaveRun.Cur.sRpNames; } set { SaveRun.Cur.sRpNames = value; } }
 
         // hhbodiless: repair, then reset after the old save is copied, else lost (DsRefuse refuses, or warns where EA ignores a refusal)
         static List<ulong> HhbSave(Household act, Dictionary<ulong, DsRec> recs, ref string names)
@@ -303,7 +303,7 @@ namespace Ts3Fixes
                 {
                     lost.Add(id);
                     DsAddName(ref names, d);
-                    DsAddName(ref sHhbNames, d);
+                    DsAddName(ref SaveRun.Cur.sHhbNames, d);
                     l = "hhbodiless: lost sim=" + name + " why=" + (o == UD.kHbNeedCopy ? "no copy of the old save yet" : home == null ? "no home lot" : "repair and reset failed");
                 }
                 ShortcutLog(l); DiagLine(l);
@@ -450,7 +450,7 @@ namespace Ts3Fixes
             {
                 // waits for the copy only where one can come: the player's own save, and not one already known to have no old file
                 bool wait = sHhbGame && !(sCn.CopyIs(sCnName) && !sCn.HasCopy);
-                if (wait && !sRpWait.Contains(d.SimDescriptionId)) { sRpWait.Add(d.SimDescriptionId); DsAddName(ref sRpNames, d); }
+                if (wait && !sRpWait.Contains(d.SimDescriptionId)) { sRpWait.Add(d.SimDescriptionId); DsAddName(ref SaveRun.Cur.sRpNames, d); }
                 ShortcutLog("desimsave: no repair for sim=" + DsName(d) + " why=" + (wait ? "no copy of the old save yet" : sHhbGame ? "no old save to copy" : "travel or move save"));
                 return false;
             }
@@ -560,7 +560,7 @@ namespace Ts3Fixes
             try { DsHouseholdSave(false, ref names); } catch (Exception) { }   // F-D: a switched-to member that still fades ends with them
             // Instantiate returns a CreatedSim that is not disposed yet, so the remake needs the drain. Still doomed after this = refused, never silent
             for (int k = 0; k < 3 && new List<DsRec>(sDs.Values).Exists(r => DsDoomed(r.D)); k++)
-                try { if (!CanYield()) break; Simulator.Sleep(0); } catch (Exception) { break; }
+                try { if (!CanYield()) break; using (SaveRun.Yield()) Simulator.Sleep(0); } catch (Exception) { break; }
             try { DhTick(true); } catch (Exception x) { ShortcutLog("desimrefs: save pass threw " + x.GetType().Name); }   // S1: the bodies just ended let go of their dead references before the write (budget: DH.SaveStep); before SaveMake, and it reads the old Sim object only
             try { UhTick(); }   // a far take whose Sim just went becomes a far record (its car with it)
             catch (Exception x) { if (!DsStepGoesOn("UhTick", x)) throw; }
@@ -631,10 +631,10 @@ namespace Ts3Fixes
             return names.Length == 0 ? null : names;
         }
 
-        static bool sCnGo;           // this save is written although an NPC is lost (warned before)
-        static int sCnGoRes;         // GoRun's answer; 0 = it did not run
-        static List<ulong> sCnWarn;  // refused once now: warned after the player was told
-        static List<ulong> sCnLostNow;   // who the go-on save is written without
+        static bool sCnGo { get { return SaveRun.Cur.sCnGo; } set { SaveRun.Cur.sCnGo = value; } }   // this save is written although an NPC is lost (warned before)
+        static int sCnGoRes { get { return SaveRun.Cur.sCnGoRes; } set { SaveRun.Cur.sCnGoRes = value; } }   // GoRun's answer; 0 = it did not run
+        static List<ulong> sCnWarn { get { return SaveRun.Cur.sCnWarn; } set { SaveRun.Cur.sCnWarn = value; } }   // refused once now: warned after the player was told
+        static List<ulong> sCnLostNow { get { return SaveRun.Cur.sCnLostNow; } set { SaveRun.Cur.sCnLostNow = value; } }   // who the go-on save is written without
 
         // ask: the text may say that the next save removes the NPCs
         static string DsRefuseText(string names, bool ask)

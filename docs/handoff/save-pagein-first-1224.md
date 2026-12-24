@@ -128,3 +128,15 @@ EA town-move save reaches SbRun -> ThTry -> ThHold, not ThWait. Whether its call
 ### Item 4: nothing rerun this round; round 4 numbers stand. selftest-all not run.
 ### For bugfix/short-lot-repair-1224
 Merge the tip of this branch (code = b700f416f3; later commits are docs). It is not final: the fixes above are missing.
+
+## Round 6 (WIP: code written, tests not updated, do not fold)
+Design: `SaveRun` (CloudedSaveGuardCore.cs), one object per save or travel hold, old names are accessors. SbRun / ThHold / ThWait-direct make their own; every `Simulator.Sleep` in the save files sits in `using (SaveRun.Yield())`. Also in code: no carry / CarryReset while `SaveGate.Shared()`, `SgDisarm()` before `write()`, `sThMoveCancel` written by a move only, save numbers from `SaveRun.Saves`.
+Run: `savebarrier/run.ts` only: "save overlap FAIL 2" (travel save gone over keeps own state; town move under travel save). Expected cause, not confirmed: SaveOverlapTest.cs still has plain statics for sCnName/sSgMove/... and its SbPass yields without `using (SaveRun.Yield())`. Package compile NOT done. saveguard, clearnpc, travelhold, selftest-all NOT run.
+Left:
+1. SaveOverlapTest.cs: replace the model statics with accessors onto SaveRun.Cur; yield inside `using (SaveRun.Yield())`; add rows: wait start, carry marks (CarryReset clears sCarry), go/copy with a yield inside DsBeforeSave, sSgMove, stale native arm when B throws, A first, B first, B throws, three stacked.
+2. run.ts: mutants "keeps the other name" / "other MoveCancels" / "gone-over" anchors are gone (`CnApply(ownName...` removed, `if (!mustWrite)` now ends `return mustWrite;`). New mutants: drop Shared() in CarryReset, drop SgDisarm, drop `using` in the stub's yield.
+3. run.ts check: no new mutable `static` sSg/sCn/sSb/sHhb/sRp/sTh field in CloudedSave*, ClearNpc, DesimSave, CloudedTravelHold, CloudedCarry outside SaveRun (allowlist the process-wide ones), and no `Simulator.Sleep` there without `SaveRun.Yield()`.
+4. Other tests may need stubs for SaveRun (compile CloudedSaveGuardCore.cs) and for SaveGate.Shared in CarryOn.
+5. Item 2 (options menu, DisposeSpread.cs:186): not started.
+6. Item 3 (town-move caller): no code needed, [inferred] it can yield: EA's SaveGameForWorldMove shows a prompt, and SaveGameSynchronous sleeps (docs/51 I-1213-8). Not read in EA's caller itself.
+No background runs alive.

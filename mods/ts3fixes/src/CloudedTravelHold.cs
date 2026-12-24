@@ -93,17 +93,23 @@ namespace Ts3Fixes
             CloudedTravelHoldCore core = new CloudedTravelHoldCore();
             int first = ThLeft();
             ThLog("hold " + why + " left=" + first);
-            sSgSave++;
+            SaveRun outer = SaveRun.Cur;
+            SaveRun.Cur = outer.ForHold();
+            sSgSave = ++SaveRun.Saves;
+            try
+            {
             do
             {
-                while (SbBusy()) Simulator.Sleep(0);   // another save; SaveGate frees a dead one after 60 s
-                if (n > 0) { long w0 = CbNowUs(); while (CbNowUs() - w0 < 1000000) Simulator.Sleep(0); }   // a short lot's attempt is instant
+                while (SbBusy()) using (SaveRun.Yield()) Simulator.Sleep(0);   // another save; SaveGate frees a dead one after 60 s
+                if (n > 0) { long w0 = CbNowUs(); while (CbNowUs() - w0 < 1000000) using (SaveRun.Yield()) Simulator.Sleep(0); }   // a short lot's attempt is instant
                 bool ok = ThAttempt();
                 n++;
                 int left = ThLeft();
                 step = core.Step(ok, left);
                 ThLog(why + " try=" + n + " ok=" + (ok ? 1 : 0) + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - t0));
             } while (step == CloudedTravelHoldCore.kAgain);
+            }
+            finally { SaveRun.Cur = outer; }
             ThLog((step == CloudedTravelHoldCore.kGo ? "go " : "STUCK ") + why + " tries=" + n + " ms=" + unchecked(System.Environment.TickCount - t0));
             if (step != CloudedTravelHoldCore.kGo && why != "travel home" && Instantiator.kCloudedSavePageInFirst) ThLotNotice();   // trip home has its own (ThNotice)
             return step == CloudedTravelHoldCore.kGo;
@@ -134,8 +140,12 @@ namespace Ts3Fixes
             if (!ThWork()) return true;
             if (!Simulator.CheckYieldingContext(false))
             {   // no frames to wait in: one attempt now, as a save outside a task
-                sSgSave++;
-                bool ok = !SbBusy() && ThAttempt();
+                SaveRun outer = SaveRun.Cur;
+                SaveRun.Cur = outer.ForHold();
+                sSgSave = ++SaveRun.Saves;
+                bool ok;
+                try { ok = !SbBusy() && ThAttempt(); }
+                finally { SaveRun.Cur = outer; }
                 ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
                 return ok;
             }
@@ -146,7 +156,7 @@ namespace Ts3Fixes
             }
             // GetTask, not GetProxy: our plain task has no proxy, GetProxy was always null, the wait ended at once and every held trip
             // was cancelled silently (rc1219). ThTask's finally ends sThBusy; a task gone without a result is logged below.
-            while (sThBusy && Simulator.GetTask(sThTask) != null) Simulator.Sleep(0);
+            while (sThBusy && Simulator.GetTask(sThTask) != null) using (SaveRun.Yield()) Simulator.Sleep(0);
             if (sThBusy) { sThBusy = false; ThLog("STUCK " + why + ": the hold task ended without a result"); }
             return sThOk;   // a hold that died counts as stuck: cancelled, nothing written
         }
@@ -174,7 +184,7 @@ namespace Ts3Fixes
                 if (round == CloudedTravelHoldCore.kHomeRounds) ThLog("travel home: no household left, tried again every 10 minutes");
                 for (int t = System.Environment.TickCount; unchecked(System.Environment.TickCount - t) < wait; )
                 {
-                    Simulator.Sleep(0);
+                    using (SaveRun.Yield()) Simulator.Sleep(0);
                     if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return false;
                     if (wait == CloudedTravelHoldCore.kNoHouseholdMs && Household.ActiveHousehold != null) { ThLog("travel home: a household is active again, it can ask"); return false; }
                 }

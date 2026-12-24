@@ -54,6 +54,48 @@ using System.Globalization;
 namespace Ts3Fixes
 {
     // docs/handoff/save-empty-lot-1212.md: no lot is written while only our page (or the world file / the old save) holds its content.
+    // Everything one running save or travel hold keeps over a yield. Saves can overlap (travel, town move, target gone) and resume in
+    // any order: each makes its own object at its start and every yield of a save sits in using (SaveRun.Yield()), which makes it current
+    // again. A new per-save value goes HERE, never in a static (savebarrier/run.ts checks).
+    public sealed class SaveRun
+    {
+        public static SaveRun Cur = new SaveRun();
+        public static int Saves;   // saves and holds numbered so far
+        public struct Resume : IDisposable { public SaveRun Run; public void Dispose() { Cur = Run; } }
+        public static Resume Yield() { Resume r; r.Run = Cur; return r; }
+        // a travel hold judges the same file as whoever started it, and nothing else of it
+        public SaveRun ForHold() { SaveRun r = new SaveRun(); r.sCnName = sCnName; r.sSgName = sSgName; r.TargetGone = TargetGone; return r; }
+
+        public string sCnName;
+        public bool sCnCopy;
+        public List<ulong> sCnLost = new List<ulong>();
+        public bool sCnOver;
+        public int sCnNamed;
+        public bool sCnAsk;
+        public bool sCnSureAsked;
+        public bool sCnSure;
+        public string sHhbNames = "";
+        public bool sHhbCopy;
+        public bool sHhbGame;
+        public List<ulong> sRpWait = new List<ulong>();
+        public string sRpNames = "";
+        public bool sCnGo;
+        public int sCnGoRes;
+        public List<ulong> sCnWarn;
+        public List<ulong> sCnLostNow;
+        public Dictionary<ulong, string> sSbPagedIn = new Dictionary<ulong, string>();
+        public int sSgT0;
+        public Dictionary<ulong, List<string>> sSgSaved;
+        public int sSgSave;
+        public Dictionary<ulong, int> sSgRc = new Dictionary<ulong, int>();
+        public Dictionary<ulong, List<string>> sSgBeside = new Dictionary<ulong, List<string>>();
+        public bool sSgMove;
+        public string sSgName = "";
+        public int sSgManifest;
+        public bool sCarryRedo;
+        public bool TargetGone, MoveCancels;
+    }
+
     // Pure rules, no game types. A line is RecloudCore.CensusLine: "ID16:class".
     public static class CloudedSaveGuardCore
     {
@@ -118,11 +160,11 @@ namespace Ts3Fixes
         // save; refused, EA goes on to the new town ("continue without saving") and everything since the last save is lost, not one lot.
         public static bool Ignored(bool travel, string kind) { return travel || kind == kMove; }
         // CloudedTravelHold.cs stops the move itself after a refusal: then its save is refused like any other
-        public static bool MoveCancels;
+        public static bool MoveCancels { get { return SaveRun.Cur.MoveCancels; } set { SaveRun.Cur.MoveCancels = value; } }
         public static bool Written(bool travel, string kind) { return TargetGone && kind != kHold || Ignored(travel, kind) && (travel || !MoveCancels); }
         // EA deletes the target before save on Save As over a name, a first save over a name and the Passport: a name not listed at the
         // write (or an unreadable list) has nothing left to protect, so no refusal; other saves are not touched
-        public static bool TargetGone;
+        public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }
         public const string kBusyNotice = "Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Try again in a moment; if it keeps failing, load your last save."; }
         public static string MoveNotice(string lots) { return "The trip or move is off: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged."; }
