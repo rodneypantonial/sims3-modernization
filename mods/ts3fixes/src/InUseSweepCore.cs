@@ -5,12 +5,12 @@ namespace Ts3Fixes
     // Rules of inusesweep (docs/961), no game types, so tools/selftest/inusesweep checks them offline.
     //
     // A hold is one Sim on one object: an entry in the object's use list (GameObject.mActorsUsingMe) or the Sim named by
-    // one of the object's parts (PartData.ContainedSim, seats and beds). A hold is "orphaned" when its Sim is alive but
+    // one of the object's parts (PartData.ContainedSim, seats and beds; not swept, EA keeps no trace of when it was taken). A hold is "orphaned" when its Sim is alive but
     // nothing it is doing refers to the object (no queued, running or transition interaction on it, not its posture
     // container, not carried, not in its inventory). The sweep marks an orphaned hold at one pass and releases it at a
     // later pass only when it is still orphaned, at least kInUseSweepMinutes have passed, and the Sim's head interaction
     // is a different one (or none): the interaction that took the hold has ended, so EA's own release cannot come any more.
-    // With a head, the use list must also be unchanged since the mark: a change may be the Sim letting go and a new
+    // The use list must also be unchanged since the mark: a change may be the Sim letting go and a new
     // interaction taking the same object again, so the hold is marked anew.
     public static class InUseSweepCore
     {
@@ -39,9 +39,8 @@ namespace Ts3Fixes
             return kWould;
         }
 
-        // A live head and a use list that changed since the mark. ver is List<T>._version; negative = unreadable, so doubt.
-        // Parts have no version and pass 0.
-        public static bool Retaken(ulong head, int markedVer, int ver) { return head != 0 && (ver < 0 || ver != markedVer); }
+        // The use list changed since the mark. ver is List<T>._version; negative = unreadable, so nothing is released.
+        public static bool Retaken(int markedVer, int ver) { return ver < 0 || ver != markedVer; }
 
         // Head interaction group ids (a continuation shares its group) as the mark keeps them: 0 = none. Two "none" are not the same head.
         public static bool SameHead(ulong markedHead, ulong head) { return markedHead != 0 && markedHead == head; }

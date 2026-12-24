@@ -23,7 +23,7 @@ namespace Ts3Fixes
     // When the result is NoPath (16), NoDestinationSpecified (10) or DestinationPortalLocked (18) and the Sim's current
     // interaction targets a plain object, the (Sim, object) pair counts one failure per interaction instance (replans of
     // the same attempt count once). kObjFailMemoFails failures within kObjFailMemoWindowHours start a block of
-    // kObjFailMemoHours sim-hours. A plan of the same Sim that succeeds while its interaction targets the object
+    // kObjFailMemoHours sim-hours. A plan of the same Sim that succeeds towards the object (Route.DestObj)
     // clears the pair; so does a world load. Refuse: the autonomy candidate hook (AutRoomMemo.cs ArmPairHook on
     // Autonomy.CalculateScoreAndAddToCandidates, always patched) drops the pair from the scoring only while the search type
     // is Autonomy; pie menus, posture transitions, buff solves, social searches and pushed interactions never pass here,
@@ -72,15 +72,14 @@ namespace Ts3Fixes
         public static void ObjFailMemoWorldLoad() { sOfm.Clear(); }
 
         // from RflPlan (RouteFailLog.cs), a successful plan of a Sim follower
-        static void OfmSuccess(Sim sim, int kind)
+        static void OfmSuccess(ScriptCore.Route r, Sim sim, int kind)
         {
             if (sOfm.Count == 0) return;
             try
             {
                 Vector3 spot;
                 if (RfpSpot(sim, kind, out spot)) return;  // a probe says nothing about this Sim's route
-                InteractionInstance ia = sim.CurrentInteraction;
-                IGameObject t = ia != null ? ia.Target : null;
+                IGameObject t = r.DestObj as IGameObject;  // where this plan led, not the interaction's Target: it may be a second object
                 if (t != null) sOfm.Forget(sim.ObjectId.Value, t.ObjectId.Value);
             }
             catch (Exception ex) { PatchCounters()[4124]++; OfmLog("error " + ex.GetType().Name); }

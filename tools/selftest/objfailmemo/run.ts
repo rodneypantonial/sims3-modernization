@@ -18,6 +18,8 @@ const read = (name: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src'
 const log = read('RouteFailLog.cs');
 const probe = log.indexOf('RfpPlan(sim, kind, res, r, t0)) return;');
 if (probe < 0 || log.indexOf('OfmPlan(sim, res)') < probe) throw new Error('objfailmemo: OfmPlan must come after the probe filter');
-if (!log.includes('if (ok) OfmSuccess(sim, kind);')) throw new Error('objfailmemo: a successful plan must clear the memo');
+if (!log.includes('if (ok) OfmSuccess(r, sim, kind);')) throw new Error('objfailmemo: a successful plan must clear the memo');
+const success = /static void OfmSuccess[\s\S]*?catch/.exec(read('ObjFailMemo.cs'))?.[0] ?? '';
+if (!success.includes('r.DestObj') || success.includes('.Target')) throw new Error('objfailmemo: a success clears the object the plan led to, not the interaction Target');
 if (!read('Instantiator.cs').includes('Fixes.ObjFailMemoWorldLoad()') || !read('ObjFailMemo.cs').includes('sOfm.Clear(); }'))
   throw new Error('objfailmemo: not cleared at world load');

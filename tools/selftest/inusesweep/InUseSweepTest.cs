@@ -28,9 +28,8 @@ static class InUseSweepTest
         // same object taken again between two passes (the use list changed)
         Check(InUseSweepCore.Decide(false, true, false, 30f, 30f, G, true) == M, "list changed under a live head: marked anew");
         Check(InUseSweepCore.Decide(false, true, true, 30f, 30f, G, true) == Wt, "list changed, same head: wait");
-        Check(InUseSweepCore.Retaken(7, 3, 4) && !InUseSweepCore.Retaken(7, 3, 3), "version changed / unchanged");
-        Check(!InUseSweepCore.Retaken(0, 3, 4), "no head: released as before");
-        Check(InUseSweepCore.Retaken(7, -1, -1), "unreadable version: not released under a live head");
+        Check(InUseSweepCore.Retaken(3, 4) && !InUseSweepCore.Retaken(3, 3), "version changed / unchanged");
+        Check(InUseSweepCore.Retaken(-1, -1) && InUseSweepCore.Retaken(3, -1), "unreadable version: never released, head or not");
         // head identity
         Check(!InUseSweepCore.SameHead(0, 0), "two idle heads are not the same interaction");
         Check(InUseSweepCore.SameHead(7, 7) && !InUseSweepCore.SameHead(7, 8) && !InUseSweepCore.SameHead(7, 0), "head ids");

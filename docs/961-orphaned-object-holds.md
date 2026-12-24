@@ -107,10 +107,15 @@ While a guarded method runs, `GlobalFunctions.CreateAtGoodLocation("ReservedTile
 
 ## Fixes from the static check (2026-12-24)
 
-- Use-list holds: with a head interaction, released only if the list's `List<T>._version` is unchanged since the mark;
-  a change (the Sim let go and a new interaction took the same object) marks the hold anew. No head: released as before.
+- Use-list holds are released only if the list's `List<T>._version` is unchanged since the mark, with or without a head
+  interaction; a change (the Sim let go and took the same object again) marks the hold anew. An unreadable version releases
+  nothing. [verified, REA and IL of the game's mscorlib] `_version` is a private int32; Add, Clear and RemoveAt (which
+  Remove calls) raise it. That reflection reads it on the game's Mono is not proven without a run.
 - The head is compared by `GroupId`, so a continuation is the same interaction.
 - **Household (Rodney 2026-12-24):** `inusesweephh` stays on for household and unknown-scope Sims, as an EA bug fix.
   It edits a saved use list, but only to remove a hold that EA's own cleanup should have released (docs/1024).
-- Open: part holds (seats, beds) have no version, so the same retake is still possible there; the busy test looks one
-  parent up only. Not checked in game.
+- **Seat and bed holds (parts) are left to EA; this replaces the part release in §3.** [verified] `PartData` stores only
+  `mContainedSim`: no taker, time or count. The container's use list does not help: Nap sets its second part
+  on its own, and `ReserveSittable` may reserve for another Sim than the one it lists. Counter 6345 stays 0.
+  `napseat` (§7.2) is unchanged.
+- Open: the busy test looks one parent up only. Not checked in game.
