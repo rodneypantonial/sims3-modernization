@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-5101",
+      "kind": "doc",
+      "from": 5101,
+      "to": 5101,
+      "by": "fix/fridgemultnohome",
+      "what": "fridgemultnohome doc",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-44210",
+      "kind": "fixes",
+      "from": 44210,
+      "to": 44219,
+      "by": "fix/fridgemultnohome",
+      "what": "fridgemultnohome counters",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-5006",
       "kind": "doc",
       "from": 5006,
