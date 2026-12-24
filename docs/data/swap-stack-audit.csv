@@ -1792,3 +1792,4 @@ ScHook.LevelHook,MagicWand,SuccessChance,SpellChance.cs,LevelOrig,no,"hand: Magi
 DcmHook.CookHook,sDcmType,Metric_Trait_NaturalCook,DesignerCookMetric.cs,CookOrig,no,"hand: no yield (two reflection calls of EA's non-yielding helper), reached only by EA's MethodInfo.Invoke",designercookmetric (docs/2226),keep
 BoatSameNullHook.SameBoatHook,Boat,AreSimsUsingTheSameBoat,NullSimGuard.cs,SameBoatOrig,no,not recomputed (no call graph here),boatsamenull (docs/2235; swapped only when on at load),keep
 DaycareSitNullHook.DaycareHook,DaycareSituation,GetDaycareSituationForSim,NullSimGuard.cs,DaycareOrig,no,not recomputed (no call graph here),daycaresitnull (docs/2235; swapped only when on at load),keep
+MbrHook.ResetHook,MusicBox,DoReset,MusicBoxReset.cs,ResetOrig,no,"hand: DoReset does not yield","musicboxreset (docs/2411): users cleared by the reset are taken off the lot count after EA's reset",keep
