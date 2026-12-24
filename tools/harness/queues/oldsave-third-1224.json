@@ -28,6 +28,14 @@
    "noMatch": [
     "ts3fixes: settings on: kSeatClash"
    ]
+  },
+  "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kSeatClash, kRepairLostSim, kA"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kSeatClash"
+   ]
   }
  },
  "jobs": [
@@ -75,6 +83,9 @@
     "repro": "oldsave-load-035"
    },
    "timeoutMin": 13,
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": 1
+   },
    "logForbid": {
     "^FAIL\\b": 0
    }
@@ -97,6 +108,9 @@
     "repro": "oldsave-reload-035"
    },
    "timeoutMin": 12,
+   "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": 1
+   },
    "logForbid": {
     "^FAIL\\b": 0
    }
