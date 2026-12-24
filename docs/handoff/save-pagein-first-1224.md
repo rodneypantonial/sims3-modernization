@@ -6,13 +6,9 @@ saveguard 326/326, travelhold, savebarrier, saveaudit, householdexempt pass.
 - Code: sSgTold is cleared only after an armed write (else a machine with no possible copy was refused at every other save).
 - KeepNotice says a name with no file yet has nothing to copy.
 
-Left:
-- New tests: (a) kHold refusal plus copied write of an out lot, SgShortReset(), sSgOutHeld and sSgOutKept empty;
-  (b) Save As (KeepRes == 2) then save over the old name copies (short lot covered by "Save As: nothing to copy is no mark";
-  missing for out lots and urns); (c) kMove write with Armed = 0, then a normal save: never silent without a copy;
-  (d) lot in flight at the first save, failing at the second: refused; (e) b and c for short lots and urns.
-  Helpers in SaveGuardTest.cs: BeginTry() (a save whose retry ran, lot stays out), WriteTried(kind).
-- Repair stale `// mutant:` lines in CloudedSaveGuard.cs / CloudedSaveGuardCore.cs / CloudedBornUrn.cs (grep "Kept",
-  "SgOutWarn", "SgOutLetGo", "return id != 0", "e.Kept", "sSgKeepNoScript", "sSgTold.Clear", "OutWritten"), add one per
-  new behaviour (mark only on res == 1; SgTried gate; told cleared only when armed), then verify by script that each in
-  all files changed since 8ec7a39c53 matches exactly once.
+Done since (7dcd5684dc, 732ad71a8a):
+- Cases (a)-(f) added for out lots, short lots, urns (and marks per save name); no code bug found.
+- 14 stale mutant lines repaired, new ones added; 317 of 317 in files changed since 8ec7a39c53 match exactly once.
+- saveguard 359/359; travelhold, savebarrier, saveaudit, householdexempt pass.
+
+Left: mutant run (at fold, by the merger), selftest-all, lane gate, package build, push.
