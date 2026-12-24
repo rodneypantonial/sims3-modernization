@@ -23,7 +23,7 @@ namespace Ts3Fixes
     // Stutter (docs/416 §5): a round is sliced, RecloudTriggerCore.kSliceUs of sim-thread time per step: the lot scan, then the household
     // reference walk and each household-scope routing Sim's walk (RcReacher, the page-out's own walks), then one ready lot per step is
     // pre-checked with the page-out's refusal rules, read-only (RtPreRefusal). Only a lot that passes is queued; the job re-checks all.
-    // NPC homes (kCloudedRecloudHomes, default off, docs/416 sec. 6): only a home with no Sim on it and none heading there (RtNpcHold);
+    // NPC homes (kCloudedRecloudHomes, default on since 1224, docs/416 sec. 6): only a home with no Sim on it and none heading there (RtNpcHold);
     // the trigger de-sims nobody. The page-out's home gate (Cb2HomeGate) and the live scan's own rule are asked before the job starts.
     public static partial class Fixes
     {
@@ -363,6 +363,12 @@ namespace Ts3Fixes
             sRtFresh = null;
             try { sRtFresh = RtScan(Sims3.Gameplay.Queries.GetObjects<Sim>()); }
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
+            // the pre-check's home rules again at the commit: the household may have bought or moved in while the job ran
+            if (lot.Household != null)
+            {
+                Household hh = Household.ActiveHousehold;
+                if (hh == null || Cb2HomeGate(lot, CloudedCore.kCloudable, hh) != CloudedCore.kCloudable || RkExemptSimOn(lot)) return "home: household-scope or unknown at the commit";
+            }
             return RtNpcHold(lot, sRtFresh, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
         }
 
