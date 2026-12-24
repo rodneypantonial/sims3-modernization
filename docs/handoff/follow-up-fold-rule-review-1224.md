@@ -17,3 +17,17 @@ Next:
   (count `stub`); not a switch dependency.
 
 Switch needs (all ON now): farscene needs farview; farsceneact, farscenegroup, farsceneyard and farscenelease need farscene; farscenepacks needs farsceneact.
+
+## Third far-Sim review fixes (2026-12-24, after 95b64da073)
+
+Not built, run or tested. No selftest case or source check added (context cap).
+
+- Fixed: per-record try in F2 (`ScnFrame`), lease (`FlsCheck`) and yard (`YrdWatch`) loops; `ScnStep` hands off a Sim an
+  unload take or desim walk holds; `FsReset` flushes the school bus; `FsaObjBool` caches the MethodInfo.
+- Save question (read only): no save-loss path found. `DsBeforeSave` lists `sFt4Desc` ids in `SaveMake`; a Sim still
+  "going" reads as no Sim, try 1 of `DsMake` can fail on it, `DsBuild` waits a tick, try 2 builds. Assumes `CanYield()`.
+  Takes with no home stay bodiless by design (`DsDecide` odd).
+- Left: `VwReset` clears `sScnL` without showing (new world only, by code reading); `FsgFrame`, `ScnTry`, `FsaSweep` and
+  `FsaWatch` share the frame's try; a throw in `ScnMove`/`FsgMove` is covered by the cast's `finally`.
+- Next: build ts3fixes; selftests farview, farlease, farsceneact, farsceneyard, farschoolbus, cloudinggates; add the
+  source checks; in game: save and switch-off with hidden scene Sims and a live bus.

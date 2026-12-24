@@ -102,6 +102,8 @@ namespace Ts3Fixes
             for (int i = sYrdL.Count - 1; i >= 0; i--)
             {
                 YrdRec y = sYrdL[i];
+                try
+                {
                 ScnRec r = y.R;
                 Sim s = r.S;
                 bool gone = s == null || s.HasBeenDestroyed || r.D.CreatedSim != s, ready = YrdLotReady(r.L);
@@ -143,6 +145,10 @@ namespace Ts3Fixes
                 if (gone) { sYrdL.RemoveAt(i); if (y.ReCloud) { sYrd.K[YC.ReTaken]++; YrdLog("retaken", r); } continue; }
                 if (!ready) YrdReCloud(y, "seen");
                 else if (us - y.Us >= YC.kAfterUs) sYrdL.RemoveAt(i);
+                }
+                catch (ResetException) { throw; }
+                // one record's throw ends only that record; a handed Sim is hidden by us only: shown
+                catch (Exception) { sYrd.K[YC.Errors]++; sYrdL.Remove(y); if (y.State == YC.SHanded) ScnShow(y.R.S); }
             }
         }
 
