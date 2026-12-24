@@ -39,6 +39,10 @@ using Sims3.SimIFace;
 // mutant: ["partial load has no entry", "SgJudge(k, null, null, 0);   // an entry", "// an entry"]
 // mutant: ["guard off still blocks a partial lot", "if (sSgOff || !CloudedSaveGuardCore.Partial", "if (!CloudedSaveGuardCore.Partial"]
 // mutant: ["partial lots kept over a world quit", "sSgPartial.Clear(); ", ""]
+// mutant: ["a save check that throws refuses every save again", "SgCheckThrew(kSgOutThrew, \"out list\", x); return new List<ulong>();", "return null;"]
+// mutant: ["a save check that works again is not forgotten", "List<ulong> r = SgOut(); SgCheckOk(kSgOutThrew); return r;", "return SgOut();"]
+// mutant: ["a throwing short check reaches EA", "return SgChecked(kSgShortThrew, \"short check\", travel, kind, delegate { return SgRefuseRun(travel, kind); });", "return SgRefuseRun(travel, kind);"]
+// mutant: ["page in first keeps the short retry", "sSgMove || Instantiator.kCloudedSavePageInFirst, unchecked", "sSgMove, unchecked"]
 // mutant: ["a half loaded lot is waited for without the native skip", "SgOut().FindAll(id => !SgHold(id)).Count", "SgOut().Count"]
 // mutant: ["a half loaded lot is never tried again", "&& CloudedIc.Reserve(15, 0, 0) != 1", ""]
 // mutant: ["every lot waits without the native skip", "sSgPartial.ContainsKey(id) && CloudedIc.Reserve", "CloudedIc.Reserve"]
@@ -270,6 +274,36 @@ namespace Ts3Fixes
             sSgNoScript[id] = why;
             string l = "save-guard: ERROR lot=0x" + id.ToString("X16") + " has objects without their saved scripts (" + why + "): the next save is refused once, then saves go on after a full copy of the save";
             ShortcutLog(l); DiagLine(l);
+        }
+
+        // A save check of ours that throws (Rodney 12-24): the player's save is refused once and told, as for a lot without its scripts,
+        // and the next one is written after a full copy. A check that works again forgets it, so a later throw refuses once again. The
+        // keys are no lot's id (ulong.MaxValue is the record skip's).
+        const ulong kSgOutThrew = ulong.MaxValue - 1, kSgShortThrew = ulong.MaxValue - 2, kSgUrnThrew = ulong.MaxValue - 3;
+        public delegate bool SgCheckFn();
+        static void SgCheckOk(ulong key) { sSgNoScript.Remove(key); sSgNoScriptAsked.Remove(key); sSgNoScriptKept.Remove(key); sSgKeepNoScript.Remove(key); }
+        static void SgCheckThrew(ulong key, string what, Exception x)
+        {
+            SgThrew(0, what, x);
+            SgNoScript(key, "the " + what + " threw " + x.GetType().Name + ", its lots are unknown");
+        }
+        static bool SgChecked(ulong key, string what, bool travel, string kind, SgCheckFn check)
+        {
+            try { bool r = check(); SgCheckOk(key); return r; }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x)
+            {
+                SgCheckThrew(key, what, x);
+                sSgKeepNoScript.Remove(key);   // SgOutRefuse may have listed it already
+                return SgNoScriptRefuse(key, CloudedSaveGuardCore.Written(travel, kind), kind);
+            }
+        }
+        // the lots that are out, for the write's refusal; before SgOutRefuse, which judges the key of a throw with the other lots
+        static List<ulong> SgOutChecked()
+        {
+            try { List<ulong> r = SgOut(); SgCheckOk(kSgOutThrew); return r; }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { SgCheckThrew(kSgOutThrew, "out list", x); return new List<ulong>(); }
         }
 
         // docs/370 sec. 233: every lot that is out was refused in an earlier save: this save gives them the last try (SgLastTry) too
@@ -741,7 +775,8 @@ namespace Ts3Fixes
 
         // right before EA's write: every lot found short, in this save or an earlier one, unless it is whole again by now. No page-in attempt
         // here: a short lot is in, its page is used up (a lot that is out gets its attempts in SgRetry). An unreadable lot counts as short.
-        static bool SgRefuse(bool travel, string kind)
+        static bool SgRefuse(bool travel, string kind) { return SgChecked(kSgShortThrew, "short check", travel, kind, delegate { return SgRefuseRun(travel, kind); }); }
+        static bool SgRefuseRun(bool travel, string kind)
         {
             sSgAskShort = 0; sSgKeepShort.Clear();   // this write
             if (sSgOff) return false;

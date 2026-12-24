@@ -228,9 +228,10 @@ The review found the travel hold covers the boats risk I-370-78-boats1224 (docs/
 ## Review fixes (2026-12-24, stopped at the context limit)
 Done: 15 stale `// mutant:` anchors rewritten (CloudedSaveBarrier.cs 8, CloudedSaveGuard.cs 6, CloudedTravelHold.cs 1); each new `from` matches exactly once. None deleted. Comment-only change. NOT run: no mutant and no selftest, so "killed" is unproven.
 
+Done 2026-12-24 (items 2 and 3): finding 3 confirmed. A throwing SgOut() was caught without naming the exception and refused every player save (only the generic "did not page in" line); SgRefuse and BuSaveRefuse could throw through to EA. All three now refuse once, then write after a full copy (CloudedSaveGuard.cs SgChecked, SgOutChecked, SgCheckThrew); a good check or a world quit resets it. Switch test for kCloudedSavePageInFirst added. householdexempt wiring anchor updated to the new retry line. Selftests pass: saveguard 308/308 + 31 shape, saveaudit, savebarrier, householdexempt, cloudinggates, travelhold, clearnpc.
+
 Still owed:
-1. Run the 15 mutants. run-mutants.ts refuses without TS3_SELFTEST_FULL=1 (merger only). Checks: savebarrier/run.ts, saveguard/run.ts, travelhold/run.ts.
-2. saveguard: no test sets kCloudedSavePageInFirst, so add one plus mutant ["page in first keeps the short retry", "sSgMove || Instantiator.kCloudedSavePageInFirst, unchecked", "sSgMove, unchecked"].
-3. Review finding 3, not started and not confirmed in code: CloudedSaveLoad.cs CslSaveRefuse (from line 866), a throwing SgOut() is swallowed, lot 0 counts as out, every player save is refused. Rule: refuse once with a warning and a log line, then allow the next save. Also check SgRefuse (CloudedSaveGuard.cs 744) and BuSaveRefuse (CloudedBornUrn.cs 324) for uncaught throws. Shape to match: RsSaveCheck in CloudedRecSkip.cs, whose catch calls RsShort(ulong.MaxValue, why) so the guard refuses once like a short lot. Add a selftest case and a mutant.
-4. Then build, selftest-all, gate-check, re-review, game run.
+1. Run the mutants: the 15 rewritten anchors and the 4 new ones in CloudedSaveGuard.cs. run-mutants.ts refuses without TS3_SELFTEST_FULL=1 (merger only). Checks: savebarrier/run.ts, saveguard/run.ts, travelhold/run.ts.
+2. Four older CloudedSaveGuard.cs mutant anchors match twice (same at eae31e200f): retried lot not noted for re-cloud, an older native is asked for saved ids, an unarmed copy is refused at every save, the next save does not disarm. Check against the runner.
+3. Compile the mod, selftest-all, gate-check, re-review, game run.
 CloudedSaveGuard.cs near 293 was left alone (open question for Rodney).

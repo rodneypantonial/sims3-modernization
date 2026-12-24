@@ -321,7 +321,8 @@ namespace Ts3Fixes
 
         // the write's refusal while a parked urn is not attached, as for a lot without its scripts: once, with the reason; later saves
         // are written after a full copy of the old save. A travel or town move save EA cannot stop is written after the copy too
-        static bool BuSaveRefuse(bool travel, string kind)
+        static bool BuSaveRefuse(bool travel, string kind) { return SgChecked(kSgUrnThrew, "urn check", travel, kind, delegate { return BuSaveRefuseRun(travel, kind); }); }
+        static bool BuSaveRefuseRun(bool travel, string kind)
         {
             sSgKeepUrn.Clear(); sSgAskUrn = 0;   // this write
             if (kind == CloudedSaveGuardCore.kHold || sSgOff) return false;   // a hold save attaches no urns

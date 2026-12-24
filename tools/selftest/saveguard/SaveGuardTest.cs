@@ -39,7 +39,7 @@ namespace Ts3Fixes
 
     static class CloudedIc
     {
-        public static int Count() { return Fixes.Rows.Count; }
+        public static bool CountThrows; public static int Count() { if (CountThrows) throw new InvalidOperationException("count"); return Fixes.Rows.Count; }
         public static int FromOk = 1; public static string From;   // the save named for a travel save's copy
         public static int KeepFrom(string s) { From = s; return FromOk; }
         public static int Armed = 1, KeepRes = 1;   // native's answers to the full copy: op 12 (armed), op 13 (result)
@@ -156,6 +156,7 @@ namespace Ts3Fixes
             Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
             CloudedIc.All = CloudedIc.OnSaved = uint.MaxValue; CloudedIc.DefN = 3; CloudedIc.V = 19;
             sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
+            CloudedIc.CountThrows = Instantiator.kCloudedSavePageInFirst = false;
             Instantiator.kCloudedSaveRefuseShort = true; SgShortReset(); SgBegin(); Log.Clear();
         }
 
@@ -713,9 +714,41 @@ namespace Ts3Fixes
             Reset(); Order.Clear();
         }
 
+        static bool Write(string kind) { SgBegin(); return SgOutRefuse(SgOutChecked(), false, kind); }
+        static void Throwing()
+        {
+            // a save check of ours that throws: refused once with a log line, then allowed
+            Reset(); Rows.Add(10); Def.Add(10); CloudedIc.CountThrows = true;
+            Ok(Write("save") && Logged("out list threw InvalidOperationException") && sSgAskNoScript == 1, "throw: the first save is refused, logged and told");
+            Ok(!Write("save") && sSgKeepNoScript.Count == 1, "throw: the next save is written, after a full copy");
+            // a lot known to be out is still refused at every save once the check works, and the throw is forgotten
+            CloudedIc.CountThrows = false;
+            Ok(Write("save") && Write("save") && !sSgNoScript.ContainsKey(kSgOutThrew), "known out: refused at every save");
+            Rows.Clear(); Def.Clear(); CloudedIc.CountThrows = true;
+            Ok(Write("save") && !Write("save"), "throw again after a good check: refused once again");
+            SgShortReset(); Ok(Write("save"), "throw: a world quit asks again");
+            // the short check and the urn check: the same rule
+            Reset(); SgCheckFn bad = delegate { throw new InvalidOperationException("x"); };
+            Ok(SgChecked(kSgShortThrew, "short check", false, "save", bad) && Logged("short check threw"), "throwing check: refused once");
+            SgBegin(); Ok(!SgOutRefuse(new List<ulong>(), false, "save") && !SgChecked(kSgShortThrew, "short check", false, "save", bad) && sSgKeepNoScript.Count == 1, "throwing check: then allowed, one copy entry");
+            SgBegin(); Ok(!SgChecked(kSgShortThrew, "short check", false, "save", delegate { return false; }) && !sSgNoScript.ContainsKey(kSgShortThrew) && SgChecked(kSgShortThrew, "short check", false, "save", bad), "throwing check: reset by a good one");
+            // SgRefuse itself goes through the rule
+            Reset(); sCbChecks.Add(null); bool refused = false;
+            try { refused = SgRefuse(false, "save"); } catch (Exception) { }
+            Ok(refused && Logged("short check threw"), "SgRefuse: a throw does not reach EA");
+            // page in first: the retry goes on past the plain ceiling, up to the travel one
+            Reset(); Rows.Add(10); PageInAfter = 1000; Instantiator.kCloudedSavePageInFirst = true;
+            sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryTravelMs + 300; SgRetry(false, new List<ulong>());
+            Ok(How.Count >= 1, "page in first: retries past the plain ceiling");
+            Reset(); Rows.Add(10); PageInAfter = 1000;
+            sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 300; SgRetry(false, new List<ulong>());
+            Ok(How.Count == 0, "page in first off: the plain ceiling");
+            Reset();
+        }
+
         public static int Main()
         {
-            Core(); SavedIds(); Game(); KeepCases(); ListCases(); GoneCases();
+            Core(); Throwing(); SavedIds(); Game(); KeepCases(); ListCases(); GoneCases();
             Console.WriteLine("saveguard " + (sN - sBad) + "/" + sN + " ok");
             return sBad == 0 ? 0 : 1;
         }

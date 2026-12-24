@@ -866,8 +866,8 @@ namespace Ts3Fixes
         static bool CslSaveRefuse(bool travel, string why, bool counted)
         {
             int left;
-            List<ulong> ids = null;
-            try { ids = SgOut(); left = ids.Count; } catch (Exception) { left = -1; }
+            List<ulong> ids;
+            ids = SgOutChecked(); left = ids.Count;   // a throw refuses once (CloudedSaveGuard.cs)
             bool ignored = CloudedSaveGuardCore.Written(travel, why);   // a refusal would lose everything since the last save, not one lot
             bool refuse = SgOutRefuse(ids, ignored, why);
             if (CloudedSaveGuardCore.TargetGone && ignored && ids != null && ids.Exists(o => !sSgNoScript.ContainsKey(o))) SgNotice(CloudedSaveGuardCore.kGoneLots);
