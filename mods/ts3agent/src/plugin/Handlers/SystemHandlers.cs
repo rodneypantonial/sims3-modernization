@@ -45,6 +45,7 @@ namespace Ts3Agent
             RegisterThumbCensus(); // ThumbCensusHandlers.cs
             RegisterForceGossipPets(); // ForceGossipPetsHandlers.cs, repro gossippets-force (docs/2133)
             RegisterForceSpProtectFlags(); // ForceSpProtectFlagsHandlers.cs, repro spprotectflags-force (docs/4000)
+            RegisterForceSpJobYa(); // ForceSpJobYaHandlers.cs, repro spjobya-force (docs/4001)
             RegisterBoatGone(); // BoatGoneHandlers.cs
             RegisterBoatGetOutStress(); // BoatGetOutStressHandlers.cs
             RegisterBoatNoPathRepro(); // BoatNoPathReproHandlers.cs, docs/851
