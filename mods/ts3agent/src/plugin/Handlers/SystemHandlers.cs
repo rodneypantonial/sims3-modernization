@@ -47,6 +47,7 @@ namespace Ts3Agent
             RegisterForceSpProtectFlags(); // ForceSpProtectFlagsHandlers.cs, repro spprotectflags-force (docs/4000)
             RegisterForceSpJobYa(); // ForceSpJobYaHandlers.cs, repro spjobya-force (docs/4001)
             RegisterForceSpRoommateCap(); // ForceSpRoommateCapHandlers.cs, repro sproommatecap-force (docs/4002)
+            RegisterForceSpBedFit(); // ForceSpBedFitHandlers.cs, repro spbedfit-force (docs/4003)
             RegisterBoatGone(); // BoatGoneHandlers.cs
             RegisterBoatGetOutStress(); // BoatGetOutStressHandlers.cs
             RegisterBoatNoPathRepro(); // BoatNoPathReproHandlers.cs, docs/851
