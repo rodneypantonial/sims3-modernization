@@ -638,6 +638,12 @@ namespace Ts3Fixes
                 }
             }
             foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);
+            // LostSim.cs. A refusal for the list beats "warned before, go on"; a throw is a list not written
+            bool canRefuse = !travel && !sSgMove && kind != CloudedSaveGuardCore.kHold;
+            string listRisk = null;
+            try { listRisk = LsRecord(hhLost, n.Lost, desc, canRefuse); }
+            catch (Exception x) { ShortcutLog("lostsim: record threw " + x.GetType().Name); if (canRefuse && hhLost.Count > 0) listRisk = sLsRefused = names; }
+            if (listRisk != null) { sCnGo = false; sCnWarn = null; if (names.Length == 0) names = listRisk; }
             if (names.Length == 0 || travel || sCnGo) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
             if (far.Count + gone.Count > 0) Ft4Counters();
             bool noActive = false;
@@ -655,7 +661,6 @@ namespace Ts3Fixes
                 for (int w = 1; w < DirectSaveCore.kWhy; w++) l += " " + DirectSaveCore.kWhyName[w] + "=" + sDv.Why[w];
                 ShortcutLog(l); DiagLine(l);
             }
-            try { LsRecord(hhLost, n.Lost, desc); } catch (Exception) { }   // LostSim.cs
             return names.Length == 0 ? null : names;
         }
 
@@ -667,6 +672,7 @@ namespace Ts3Fixes
         // ask: the text may say that the next save removes the NPCs
         static string DsRefuseText(string names, bool ask)
         {
+            if (sLsRefused != null) return LostSimCore.RefuseText(sLsRefused);
             if (sCn.Broken != null) return ClearNpcCore.BrokenText();
             if (sCnWarn != null || sCnGo) return ClearNpcCore.OnceText(names, sCnAsk, sCn.HasCopy, CnFileThere());
             // before the household text: a member with no home counts as lost there
@@ -685,7 +691,7 @@ namespace Ts3Fixes
                 if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));
                 return false;
             }
-            bool ask = sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk && !ShortcutOn("repairlostsim");
+            bool ask = sLsRefused == null && sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk && !ShortcutOn("repairlostsim");
             bool shown = false;
             try
             {

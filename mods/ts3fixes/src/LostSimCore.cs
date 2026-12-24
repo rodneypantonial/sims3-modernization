@@ -9,12 +9,20 @@ namespace Ts3Fixes
         public const int kDrop = 0, kBuilt = 1, kFailed = 2, kKept = 3;   // kDrop and kBuilt end the entry, the others keep it
         public delegate bool Make();
 
-        // one listed Sim found in this world. gone = died, invalid or no household. away = away, no home lot here
-        public static int Step(bool hasSim, bool gone, bool away, Make make)
+        // one listed Sim found in this world. gone = died, invalid or no household. away = away, no home lot here.
+        // held = its home lot is clouded or de-sim has it: a make now would land on a clouded lot or beside the record
+        public static int Step(bool hasSim, bool gone, bool away, bool held, Make make)
         {
             if (hasSim || gone) return kDrop;
-            if (away) return kKept;
+            if (away || held) return kKept;
             return make() ? kBuilt : kFailed;
+        }
+
+        // the save is refused only when the list cannot be written and a household Sim would be lost by that. canRefuse: a game save
+        public static bool Refuses(bool canRefuse, bool written, int householdAtRisk) { return canRefuse && !written && householdAtRisk > 0; }
+        public static string RefuseText(string names)
+        {
+            return "The game was not saved: " + names + " has no body and could not be noted down, so saving now would lose them. Free some disk space, check that the Documents folder can be written, and save again.";
         }
 
         public delegate bool Has(ulong id);

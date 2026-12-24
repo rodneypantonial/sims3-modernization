@@ -12,22 +12,23 @@ world load, after `UdReinstate`, exactly the listed Sims that have no body are i
 
 ## Untested
 - Nothing ran in game. `LostSim.cs` (the game glue) has no selftest; `LostSimCore.cs` and the native list and file do.
-- **The rebuild has no clouded-lot test** (see review 1).
 - Town move, the damaged-list notice, clouding native off and retail 1.67 are in no queue.
 
 ## Static review (diff against the session 2 design, code read, not run)
-1. **Open.** `LsPass` asks neither whether the home lot is clouded (`CbIndex`) nor whether de-sim owns the Sim (`sDs`, `sFt4`,
-   the later list). `UdReinstate` holds or defers a resident of a clouded lot; a listed one would be instantiated anyway, into a
-   clouded lot and beside that record [inferred]. Proposed fix: such a Sim counts as kept (entry stays).
-2. **Open, differs from the design.** The design said: list cannot be written and a household Sim is lost = refuse the save where
-   EA allows it. `LsRecord` only shows a notice (`LsTell`), it never refuses.
+1. Closed (session 8). A listed Sim whose home lot is clouded (`CbIndex`) or that de-sim holds (`sDs`, `sFt4`, `sFt4Desc`,
+   `sDvHold`) stays on the list and is not made.
+2. Closed (session 8). A game save is refused when the list cannot be written (probe or add fails, or no clouding native, so no
+   save mark) and a household or unknown-scope Sim would be lost, listed earlier ones included. It beats repairlostsim's "warned
+   once, then go on". Without such a Sim the save goes on. Travel, move and hold saves cannot be refused: notice only. A
+   `lostsave` that fails after the game save worked can only be told (the file is named by the written save's hash).
 3. Household, selected and unknown scope: noting changes no save data and moves no Sim. The rebuild does include household Sims,
    on purpose: it gives a listed Sim with no body one at home. A Sim that cannot be read is kept on the list, not built.
 4. No duplicate from the pass itself: by description id, `CreatedSim` checked right before the make, one pass per load.
 5. No save-format change, no sim-state work outside live mode (`LostSimCore.Ready`), list capped at 1024 ids.
 
 ## Pre-mortem
-- Rebuild lands on a clouded lot or doubles a held-far Sim (review 1). The census job's `dupes` check is the only net.
+- Rebuild doubles a Sim held by something `LsHeld` does not ask. The census job's `dupes` check is the only net.
+- A household Sim that stays bodiless while the list is unwritable (read-only folder, clouding native off) blocks game saves.
 - The queue's test NPC is rebuilt by `UdReinstate` first: the pass logs "no longer needed" and `UdRsInstantiate` from the pass is
   never exercised. The queue passes all the same.
 - The travel save does not pick the test NPC: nothing is noted. `logRequire` "noted [1-9]" fails the job.

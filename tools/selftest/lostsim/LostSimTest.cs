@@ -5,7 +5,7 @@ class T
 {
     static int fails, checks, makes;
     static void Eq(object want, object got, string what) { checks++; if (!Equals(want, got)) { fails++; Console.WriteLine("FAIL " + what + ": want " + want + " got " + got); } }
-    static int Step(bool has, bool gone, bool away, bool works) { return C.Step(has, gone, away, delegate { makes++; return works; }); }
+    static int Step(bool has, bool gone, bool away, bool works, bool held = false) { return C.Step(has, gone, away, held, delegate { makes++; return works; }); }
     static int Main()
     {
         Eq(C.kFailed, Step(false, false, false, false), "rebuild fails: entry stays");
@@ -14,7 +14,14 @@ class T
         Eq(C.kDrop, Step(true, false, false, true), "Sim already has a body");
         Eq(C.kDrop, Step(false, true, false, true), "Sim died");
         Eq(C.kKept, Step(false, false, true, true), "away or not in this world: stays");
-        Eq(0, makes, "no make for body / died / away");
+        Eq(C.kKept, Step(false, false, false, true, true), "home clouded or de-sim hold: stays");
+        Eq(C.kDrop, Step(true, false, false, true, true), "held but already has a body");
+        Eq(0, makes, "no make for body / died / away / held");
+        Eq(true, C.Refuses(true, false, 1), "list not written, household Sim at risk: refused");
+        Eq(false, C.Refuses(true, false, 0), "list not written, no household Sim: saves");
+        Eq(false, C.Refuses(true, true, 1), "list written: saves");
+        Eq(false, C.Refuses(false, false, 1), "travel save cannot be refused");
+        Eq(true, C.RefuseText("Bob").Contains("Bob"), "refusal names the Sim");
         Eq(false, C.Ready(true, true, true, false), "travelling: not rebuilt");
         Eq(false, C.Ready(false, false, true, false), "not live");
         Eq(false, C.Ready(true, false, false, false), "no active household");

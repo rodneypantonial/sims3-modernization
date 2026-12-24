@@ -14,6 +14,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, string> sLsNames = new Dictionary<ulong, string>();   // noted and not yet rebuilt, for the notice
         static bool sLsTravel, sLsMoving;
         static int sLsEpoch;
+        static string sLsRefused;   // this save is refused for these household Sims (DsRefuseText)
 
         static void LsLog(string s) { ShortcutLog(s); CbDiag(s); }   // not UdLog: its 200-line cap can hide these
         static bool LsAsk(string line) { return DiagLine("played: " + line) && DiagSend(6, 0); }
@@ -60,7 +61,8 @@ namespace Ts3Fixes
                     Household h = d.Household;
                     Lot home = h == null ? null : h.LotHome;
                     int r = LostSimCore.Step(d.CreatedSim != null, !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || h == null,
-                        home == null || UdAway(d, home), delegate { return UdRsInstantiate(d, home) != null && d.CreatedSim != null; });
+                        home == null || UdAway(d, home),
+                        home != null && (CbIndex(home.LotId) >= 0 || LsHeld(d)), delegate { return UdRsInstantiate(d, home) != null && d.CreatedSim != null; });
                     if (r == LostSimCore.kDrop || r == LostSimCore.kBuilt)
                     {
                         LsAsk("lostdel " + id);
@@ -79,21 +81,53 @@ namespace Ts3Fixes
             if (failed > 0) SgNotice("These Sims still have no body. They stay on the list for the next load: " + failedNames + ".");
         }
 
-        // end of DsBeforeSave: every Sim this save still has no body for (a cleared NPC is in neither list)
-        static void LsRecord(List<ulong> household, List<ulong> npc, Dictionary<ulong, SimDescription> desc)
+        // a de-sim claim, far record or direct-save hold: whoever holds it makes the Sim
+        static bool LsHeld(SimDescription d)
         {
-            if (!ShortcutOn("lostsimkeep") || household.Count + npc.Count == 0) return;
+            ulong id = d.SimDescriptionId;
+            return sDs.ContainsKey(id) || sFt4.Has(id) || sFt4Desc.ContainsKey(id) || sDvHold.Contains(d);
+        }
+
+        // end of DsBeforeSave: every Sim this save still has no body for (a cleared NPC is in neither list). Returns the household
+        // names the save must be refused for, else null. canRefuse = a game save (EA ignores a travel, move or hold refusal)
+        static string LsRecord(List<ulong> household, List<ulong> npc, Dictionary<ulong, SimDescription> desc, bool canRefuse)
+        {
+            sLsRefused = null;
+            if (!ShortcutOn("lostsimkeep")) return null;
+            List<ulong> ids = new List<ulong>(household), atRisk = new List<ulong>(household);
+            foreach (ulong id in npc)
+            {
+                SimDescription d;
+                if (!ids.Contains(id)) ids.Add(id);
+                if (!atRisk.Contains(id) && (!desc.TryGetValue(id, out d) || DsPlayer(d))) atRisk.Add(id);   // unknown = household
+            }
+            // noted earlier and still without a body: this save's list is the only one that brings them back
+            if (sLsNames.Count > 0)
+                foreach (SimDescription d in new List<SimDescription>(Household.EverySimDescription()))
+                    try
+                    {
+                        ulong id = d.SimDescriptionId;
+                        if (!sLsNames.ContainsKey(id) || atRisk.Contains(id) || !DsPlayer(d) || DsHasSim(d) || (d.IsDead && !d.IsPlayableGhost)) continue;
+                        Household h = d.Household;
+                        if (!UdAway(d, h == null ? null : h.LotHome)) { atRisk.Add(id); desc[id] = d; }
+                    }
+                    catch (Exception e) { LsLog("lostsim: listed check threw " + e.GetType().Name); }
+            if (ids.Count == 0 && atRisk.Count == 0) return null;
             bool ok = LsAsk("lostprobe " + PlayedSaveKey());
-            List<ulong> ids = new List<ulong>(household);
-            foreach (ulong id in npc) if (!ids.Contains(id)) ids.Add(id);
             foreach (ulong id in ids)
             {
                 SimDescription d;
                 sLsNames[id] = desc.TryGetValue(id, out d) ? DsName(d) : id.ToString();
                 if (!LsAsk("lostadd " + id)) ok = false;
             }
-            LsLog("lostsim: noted " + ids.Count + " written=" + ok);   // a queue requires it: no pass with an empty list
-            LsTell(ok);
+            bool written = ok && CbLive();   // without the clouding native there is no save mark, so lostsave writes nothing
+            LsLog("lostsim: noted " + ids.Count + " written=" + written);   // a queue requires it: no pass with an empty list
+            if (!LostSimCore.Refuses(canRefuse, written, atRisk.Count)) { LsTell(ok); return null; }
+            List<string> names = new List<string>();
+            foreach (ulong id in atRisk) { SimDescription d; names.Add(desc.TryGetValue(id, out d) ? DsName(d) : id.ToString()); }
+            sLsRefused = string.Join(", ", names.ToArray());
+            LsLog("lostsim: save refused, list not writable, household at risk " + atRisk.Count);
+            return sLsRefused;
         }
 
         // DsBeforeSave threw: a travel save is written all the same, so every claim still without a Sim is noted
@@ -101,7 +135,7 @@ namespace Ts3Fixes
         {
             Dictionary<ulong, SimDescription> desc = new Dictionary<ulong, SimDescription>(sFt4Desc);
             foreach (KeyValuePair<ulong, DsRec> e in sDs) desc[e.Key] = e.Value.D;
-            LsRecord(LostSimCore.Bodiless(desc.Keys, delegate (ulong id) { return DsHasSim(desc[id]); }), new List<ulong>(), desc);
+            LsRecord(LostSimCore.Bodiless(desc.Keys, delegate (ulong id) { return DsHasSim(desc[id]); }), new List<ulong>(), desc, false);   // a game save is refused anyway
         }
 
         // SaveGameHook, after a write that worked (never a travel save: the list stays in memory)

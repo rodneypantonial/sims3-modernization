@@ -17,7 +17,13 @@ const shapes = (patch: Record<string, string> = {}): [string, boolean][] => {
   const get = (f: string) => patch[f] ?? src(f);
   const born = get('CloudedBorn.cs'), loaded = born.indexOf('static void CbWorldLoaded(');
   return [
-    ['noted at the end of DsBeforeSave', get('DesimSave.cs').includes('LsRecord(hhLost, n.Lost, desc);')],
+    ['noted at the end of DsBeforeSave', get('DesimSave.cs').includes('listRisk = LsRecord(hhLost, n.Lost, desc, canRefuse);')],
+    ['list refusal stops go-on and is in the names', get('DesimSave.cs').includes('if (listRisk != null) { sCnGo = false; sCnWarn = null; if (names.Length == 0) names = listRisk; }')],
+    ['a throwing record with a household Sim refuses', get('DesimSave.cs').includes('if (canRefuse && hhLost.Count > 0) listRisk = sLsRefused = names;')],
+    ['travel, move and hold are never refused', get('DesimSave.cs').includes('bool canRefuse = !travel && !sSgMove && kind != CloudedSaveGuardCore.kHold;')],
+    ['refusal text is the list one', get('DesimSave.cs').includes('if (sLsRefused != null) return LostSimCore.RefuseText(sLsRefused);')],
+    ['only household or unknown NPCs count', get('LostSim.cs').includes('(!desc.TryGetValue(id, out d) || DsPlayer(d))) atRisk.Add(id);')],
+    ['clouded lot and de-sim hold keep the entry', get('LostSim.cs').includes('CbIndex(home.LotId) >= 0 || LsHeld(d)') && get('LostSim.cs').includes('sDs.ContainsKey(id) || sFt4.Has(id) || sFt4Desc.ContainsKey(id) || sDvHold.Contains(d)')],
     ['noted when DsBeforeSave throws', /noSim = DsBeforeSave\(travel, kind\); \} catch \(Exception x\) \{[^\n]*LsRecordThrown\(\);/.test(get('CloudedSaveBarrier.cs'))],
     ['written only after a good non-travel save', born.includes('if (r == 0 && !travel) try { LsWrite(); }')],
     ['load hook runs with clouding off too', born.indexOf('LsWorldLoaded();', loaded) > 0 && born.indexOf('LsWorldLoaded();', loaded) < born.indexOf('if (!CbLive()) return;', loaded)],
@@ -30,7 +36,13 @@ console.log(`lostsim source: ${shapes().length} checks, ${bad} FAIL`);
 
 // mutants: the source shapes, then the pure decisions against the compiled test
 const wiring: [string, string, string][] = [
-  ['DesimSave.cs', 'LsRecord(hhLost, n.Lost, desc);', ''],
+  ['DesimSave.cs', 'listRisk = LsRecord(hhLost, n.Lost, desc, canRefuse);', ''],
+  ['DesimSave.cs', 'sCnGo = false; sCnWarn = null; if (names.Length == 0)', 'if (names.Length == 0)'],
+  ['DesimSave.cs', 'if (canRefuse && hhLost.Count > 0) listRisk = sLsRefused = names;', ''],
+  ['DesimSave.cs', '!travel && !sSgMove && kind != CloudedSaveGuardCore.kHold;', '!travel;'],
+  ['DesimSave.cs', 'if (sLsRefused != null) return', 'if (false) return'],
+  ['LostSim.cs', '|| DsPlayer(d))) atRisk.Add(id);', '|| true)) atRisk.Add(id);'],
+  ['LostSim.cs', 'CbIndex(home.LotId) >= 0 || LsHeld(d)', 'LsHeld(d)'],
   ['CloudedSaveBarrier.cs', 'LsRecordThrown();', ''],
   ['CloudedBorn.cs', 'if (r == 0 && !travel) try { LsWrite(); }', 'try { LsWrite(); }'],
   ['CloudedBorn.cs', 'try { LsWorldLoaded(); }', 'try { }'],
@@ -39,7 +51,11 @@ const wiring: [string, string, string][] = [
 const core: [string, string][] = [
   ['if (hasSim || gone) return kDrop;', 'if (gone) return kDrop;'],
   ['if (hasSim || gone) return kDrop;', 'if (hasSim) return kDrop;'],
-  ['if (away) return kKept;', ''],
+  ['if (away || held) return kKept;', ''],
+  ['if (away || held) return kKept;', 'if (away) return kKept;'],
+  ['canRefuse && !written && householdAtRisk > 0', 'canRefuse && !written'],
+  ['canRefuse && !written && householdAtRisk > 0', '!written && householdAtRisk > 0'],
+  ['canRefuse && !written && householdAtRisk > 0', 'canRefuse && householdAtRisk > 0'],
   ['return make() ? kBuilt : kFailed;', 'make(); return kBuilt;'],
   ['if (!hasSim(id)) r.Add(id);', 'r.Add(id);'],
   ['catch (Exception) { r.Add(id); }', 'catch (Exception) { }'],

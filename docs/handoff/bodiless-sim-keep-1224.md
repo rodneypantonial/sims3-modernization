@@ -198,3 +198,14 @@ UnloadDesimTest.cs and build-fixes.ts too.
   of docs/1057.
 - **For the merger:** `bugfix/ageup-flag-1223` changes four of the same tool files (`repros.json`, `sites.json`,
   `UnloadDesimTest.cs`, `build-fixes.ts`).
+
+## Session 8: review items 1 and 2 of docs/1057 closed (not run: selftest-all, gate-check, bulk mutants, game, push)
+- `LostSimCore.Step(.., held, ..)`, `LostSimCore.Refuses`, `LsRecord` moved above `HeldSaveEnd` in `DsBeforeSave` and returns the
+  names to refuse for. Selftests green: lostsim 26 + 11, mutants 25/25; clearnpc (ask regex updated) 65/65, mutants 38/38;
+  householdexempt, savebarrier, unloaddesim, waitinglocals, saveguard. `build-fixes.ts --tag lost-1224` compiles, refs clean.
+- **Left:** register the new ts3fixes package and repoint `lostsim-census-smoke-1224` (the registered
+  `ts3fixes.package.bodiless-sim-keep-1224-steam167` is from a06e6472 and LACKS both fixes); no queue job covers the refusal or
+  the clouded-lot keep; no PLAN.md / ledger change.
+- **For the merger, overlap with `feature/recskip-player-path-1224` (748a188299):** both edit `CloudedSaveBarrier.cs`,
+  `CloudedBorn.cs`, `Instantiator.cs`. It was not touched here; this session's code edits are in `DesimSave.cs` and `LostSim*.cs`.
+  Both add save-refusal paths: check that only one dialog shows and that the list refusal (`sLsRefused`) still wins its text.
