@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-7100",
+      "kind": "doc",
+      "from": 7100,
+      "to": 7100,
+      "by": "plantsim-build-1222",
+      "what": "occultmotivelock",
+      "at": "2026-12-22T13:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-60000",
+      "kind": "fixes",
+      "from": 60000,
+      "to": 60019,
+      "by": "mermaid-build-1222",
+      "what": "occultmotivelock 60000-60002, the rest spare",
+      "at": "2026-12-22T13:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-6700",
       "kind": "doc",
       "from": 6700,
