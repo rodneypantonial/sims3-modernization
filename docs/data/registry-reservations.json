@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-4401",
+      "kind": "doc",
+      "from": 4401,
+      "to": 4401,
+      "by": "interactions-1222",
+      "what": "shortnameguard: GuessShortInteractionNameFromType throws for a top-level definition",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-40010",
+      "kind": "fixes",
+      "from": 40010,
+      "to": 40019,
+      "by": "interactions-1222",
+      "what": "shortnameguard 40010-40013 (top-level definition named / spare / errors / would (switch off: EA throws)), 40014-40019 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-4400",
       "kind": "doc",
       "from": 4400,

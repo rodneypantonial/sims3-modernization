@@ -38,6 +38,7 @@ namespace Ts3Agent
             RegisterForceHhBirthCap(); // ForceHhBirthCapHandlers.cs, repro hhbirthcap-force (docs/3803)
             RegisterForceHomeCountMemo(); // ForceHomeCountMemoHandlers.cs, repro homecountmemo-force (docs/4304)
             RegisterForceSocialTipReset(); // ForceSocialTipResetHandlers.cs, repro socialtipreset-force (docs/4400)
+            RegisterForceShortNameGuard(); // ForceShortNameGuardHandlers.cs, repro shortnameguard-force (docs/4401)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
