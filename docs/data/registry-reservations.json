@@ -14163,6 +14163,36 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-2584",
+      "kind": "doc",
+      "from": 2584,
+      "to": 2584,
+      "what": "resortworkermotive: resort worker WorkMotive after the shift",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-13640",
+      "kind": "fixes",
+      "from": 13640,
+      "to": 13641,
+      "what": "resortworkermotive 13640-13641",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-14530",
+      "kind": "fixes",
+      "from": 14530,
+      "to": 14530,
+      "what": "resortworkermotive would 14530 (block 14530-14539, #1334)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
       "id": "doc-2581",
       "kind": "doc",
       "from": 2581,
