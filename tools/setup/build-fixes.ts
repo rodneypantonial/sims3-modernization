@@ -1579,6 +1579,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBotCopyRules value="True" />
     <kHarpComp value="True" />
     <kEvIndex value="True" />
+    <kLotScanOrder value="True" />
     <kHudSelectKeep value="True" />
     <kStaleLevel value="False" />
     <kStaleLevelHh value="False" />
