@@ -498,7 +498,7 @@ namespace Ts3Fixes
             bool lotOn = sFoLight && !sFoShadow && sFpRead && (sFoLotShadow || (sFoLot && FhParkOn()));
             int st = FarObjModel.Judge(id, sFoPass, now, dwell, FoViewerDist(c.x, c.y, c.z) - r, excl, simNear, sFoLight || sFoShadow, c.x, c.y, c.z, r, lotOn);
             if (st == FarObjModel.FarParked) { int n = FoReadTimers(lot, false); FarObjModel.Resnap(id, now, sFpDueBuf, sFpPerBuf, n, sFoLotShadow, FaClsOf(id, n)); }
-            else if (lotOn && FarObjModel.WantsPark(id, now, dwell))
+            else if (lotOn && !FpoFrozen(id) && !RcSlicing(id) && FarObjModel.WantsPark(id, now, dwell))   // no new park on a lot being paged out
             {
                 // L5 (EP2: FarLotExempt on the tick of the park, after the pass's rows). A pass-through row means Hook A would not skip.
                 bool fa = FaOn();
@@ -591,6 +591,22 @@ namespace Ts3Fixes
             FarObjModel.Evict(id, SimClock.CurrentTicks);
             FoDrainLeft();
             FarHoldCore.ReleaseLotModel(id);  // a flagged row that had no record
+        }
+
+        // Page-out (RcOut, before its first census read): the park and the FarLight row end while the objects are still on the lot; the
+        // skipped food / dish / trash rows are applied now. Otherwise their overdue timers are carried and fire once, not once per step.
+        // False = the apply did not finish: the caller refuses, the lot stays loaded and EA fires the rows left to it.
+        static bool FarEndParkForPageOut(ulong id)
+        {
+            try
+            {
+                int bad = FarObjApply.Fallback + FarObjApply.Left;
+                FarObjModel.Wake(id, SimClock.CurrentTicks);   // applies at now; Drop alone would use the clock of the last model call
+                FarObjModel.Drop(id);                          // the FarLight row too: its catch-up is queued for FoDrainLeft
+                FoDrainLeft();
+                return FarObjApply.Fallback + FarObjApply.Left == bad;
+            }
+            catch (Exception e) { FoErr("page-out unpark", e); return false; }
         }
 
         // Every 16th real skip of a parked lot's manager, checked against the far-object pass's own household lots (another
