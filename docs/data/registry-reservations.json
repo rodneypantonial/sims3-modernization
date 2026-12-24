@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-12246",
+      "kind": "doc",
+      "from": 12246,
+      "to": 12246,
+      "by": "traitcancel-build-1223",
+      "what": "traitcancel, fundraiserhost",
+      "at": "2026-12-23T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-115080",
+      "kind": "fixes",
+      "from": 115080,
+      "to": 115109,
+      "by": "traitcancel-build-1223",
+      "what": "traitcancel 115080-115082, fundraiserhost 115083-115085, the rest spare",
+      "at": "2026-12-23T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-12245",
       "kind": "doc",
       "from": 12245,

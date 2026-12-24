@@ -93,6 +93,7 @@ namespace Ts3Agent
             RegisterForceDateParty(); // ForceDatePartyHandlers.cs, repros partybuffstay-force, dateownleave-force, datehalfresult-force, dateageup-force, partyswitchlot-force (docs/12230)
             RegisterForceSnowman2(); // ForceSnowman2Handlers.cs, repros snowtogether-force, snowhelper-force, partychairs-force (docs/12237)
             RegisterForceMoodlets2(); // ForceMoodlets2Handlers.cs, repros massagebackache-force, vibrateamused-force, prankamused-force (docs/12245)
+            RegisterForceTraitCancel(); // ForceTraitCancelHandlers.cs, repros traitcancel-force, fundraiserhost-force (docs/12246)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)

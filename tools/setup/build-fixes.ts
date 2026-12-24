@@ -109,6 +109,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMassagebackache value="True" />
     <kVibrateamused value="True" />
     <kPrankamused value="True" />
+    <kTraitcancel value="True" />
+    <kFundraiserhost value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
