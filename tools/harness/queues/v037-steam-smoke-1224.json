@@ -1,21 +1,11 @@
 {
-  "note": "v0.3.7 candidate Steam smoke (2026-12-24, DRAFT, not run): 3 worlds (Bridgeport, Isla Paradiso, Sunset Valley), the v0.3.6 smoke steps (repro v036-smoke) with all 98 new switches ON: 84 of the 73 game-proven PRs (group 1) (kHouseboatNoDest, kOverwatchIgnoreSpawnProbes, kRakePickHh ship off and are on here) and 2 of group 2b (kRegRoleNull #1259, kForeignDead #1500, both ship on); the other group-2 and group-2b PRs add no switch; 12 of group 3 (counter proof, 12-24 bar): kStatueArrowQuit #1195, kContemplateRoom and kContemplateRoomHh #1273, kDiscourageTrait #1281, kLetterMailNull #1294, kCelebGatePet #1319, kTombFogSkip and kScubaLotSkip #1458, kCelebPickFilter #1559, kSpellWaitCap, kSpellTips and kFireBlastBake #1642 (all ship on); #1125 adds no switch (counters for the v0.3.6 kDesignerFunds, on by release defaults). Rebuilt 12-24 without 19 PRs (15 waitinglocals FAILs, 4 native PRs waiting for review): their switches are not in this list. Set v037rc1-1224-steam167 and the -on package are placeholders until the build step builds and registers them; pin the native version rule then.",
+  "note": "v0.3.7 candidate Steam smoke (2026-12-24, DRAFT, not run): 3 worlds (Bridgeport, Isla Paradiso, Sunset Valley), the v0.3.6 smoke steps (repro v036-smoke) with all 106 new switches ON: 84 of the 73 game-proven PRs (group 1) (kHouseboatNoDest, kOverwatchIgnoreSpawnProbes, kRakePickHh ship off and are on here) and 2 of group 2b (kRegRoleNull #1259, kForeignDead #1500, both ship on); the other group-2 and group-2b PRs add no switch; 12 of group 3 (counter proof, 12-24 bar): kStatueArrowQuit #1195, kContemplateRoom and kContemplateRoomHh #1273, kDiscourageTrait #1281, kLetterMailNull #1294, kCelebGatePet #1319, kTombFogSkip and kScubaLotSkip #1458, kCelebPickFilter #1559, kSpellWaitCap, kSpellTips and kFireBlastBake #1642 (all ship on); #1125 adds no switch (counters for the v0.3.6 kDesignerFunds, on by release defaults). Rebuilt 12-24 without 19 PRs (15 waitinglocals FAILs, 4 native PRs waiting for review): their switches are not in this list. Final candidate (merge/v037-final-1224): also #1136 (kCuddleDollLoad, kCuddleDollLoadHh), #1701 (kFoodTruckDrive, kFoodTruckBusy, kFoodTruckPlate) and #1882 (kFuturetub, kHoloforum, kTeddyauto), all ship on: 106 new switches. Log check: CastSpell.Cleanup: ok twice, no \"already compiled\".",
   "independentJobs": true,
-  "gateBranch": "duet/v037-candidate-1224",
-  "agentPackage": "game-copy/ts3agent.package.v037rc1-1224-steam167",
+  "gateBranch": "merge/v037-final-1224",
+  "agentPackage": "game-copy/ts3agent.package.v037-1224-steam167",
   "edition": "steam",
   "rewind": "off",
   "regexCases": {
-    "^ts3native 0[.]36[.]\\d+-\\S+ ": {
-      "match": [
-        "ts3native 0.36.372-v036rc4 2026-12-19 12:00:00",
-        "ts3native 0.36.373-v037rc1 2026-12-24 12:00:00"
-      ],
-      "noMatch": [
-        "ts3fixes 0.36.372-v036rc4 2026-12-19 12:00:00",
-        "ts3native 0.36.373 2026-12-24 12:00:00"
-      ]
-    },
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": {
       "match": [
         "ts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)",
@@ -1060,16 +1050,126 @@
         "savefail: savefail_ours 0 savefail_game 4 savefail_unknown 0 (session: ours 0 game 4 unknown 0)",
         "savefail: savefail_ours 0 savefail_game 1 savefail_unknown 0 (session: ours 10 game 1 unknown 0)"
       ]
+    },
+    "^ts3native 0[.]36[.]373-v037 ": {
+      "match": [
+        "ts3native 0.36.373-v037 2026-12-24 12:00:00",
+        "ts3native 0.36.373-v037 2026-12-25 01:02:03"
+      ],
+      "noMatch": [
+        "ts3native 0.36.372-v036rc4 2026-12-19 12:00:00",
+        "ts3native 0.36.373-v037rc1 2026-12-24 12:00:00"
+      ]
+    },
+    "CastSpell[.]Cleanup: ok": {
+      "match": [
+        "ts3fixes: CastSpell.Cleanup: ok",
+        "CastSpell.Cleanup: ok"
+      ],
+      "noMatch": [
+        "ts3fixes: CastSpell.Cleanup: already compiled",
+        "ts3fixes: CastSpell.Run: ok"
+      ]
+    },
+    ": already compiled": {
+      "match": [
+        "ts3fixes: CastSpell.Cleanup: already compiled",
+        "Localization.LocalizeString: already compiled"
+      ],
+      "noMatch": [
+        "ts3fixes: CastSpell.Cleanup: ok",
+        "AutShadow: already on"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCuddleDollLoad(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCuddleDollLoad, kX",
+        "ts3fixes: settings on: kX, kCuddleDollLoad"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCuddleDollLoadZ",
+        "ts3fixes: settings on: kX"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCuddleDollLoadHh(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCuddleDollLoadHh, kX",
+        "ts3fixes: settings on: kX, kCuddleDollLoadHh"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCuddleDollLoadHhZ",
+        "ts3fixes: settings on: kX"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFoodTruckDrive(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kFoodTruckDrive, kX",
+        "ts3fixes: settings on: kX, kFoodTruckDrive"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kFoodTruckDriveZ",
+        "ts3fixes: settings on: kX"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFoodTruckBusy(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kFoodTruckBusy, kX",
+        "ts3fixes: settings on: kX, kFoodTruckBusy"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kFoodTruckBusyZ",
+        "ts3fixes: settings on: kX"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFoodTruckPlate(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kFoodTruckPlate, kX",
+        "ts3fixes: settings on: kX, kFoodTruckPlate"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kFoodTruckPlateZ",
+        "ts3fixes: settings on: kX"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFuturetub(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kFuturetub, kX",
+        "ts3fixes: settings on: kX, kFuturetub"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kFuturetubZ",
+        "ts3fixes: settings on: kX"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kHoloforum(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kHoloforum, kX",
+        "ts3fixes: settings on: kX, kHoloforum"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kHoloforumZ",
+        "ts3fixes: settings on: kX"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kTeddyauto(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kTeddyauto, kX",
+        "ts3fixes: settings on: kX, kTeddyauto"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kTeddyautoZ",
+        "ts3fixes: settings on: kX"
+      ]
     }
   },
   "jobs": [
     {
       "id": "v037-smoke-bp-steam",
-      "note": "[est 12 min] [natural play, no cheats] Bridgeport: load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 98 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
-      "asi": "game-copy/ts3native.asi.v037rc1-1224-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037rc1-1224-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037rc1-1224-steam167-on",
-      "pinReason": "v0.3.7 candidate (dev duet/v037-candidate-1224): set v037rc1-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037rc1-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh --name ts3fixes.package.v037rc1-1224-steam167-on (the three new switches that ship off, turned on for the smoke; every other new switch ships on)",
+      "note": "[est 12 min] [natural play, no cheats] Bridgeport: load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 106 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
+      "asi": "game-copy/ts3native.asi.v037-1224-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167-on",
+      "pinReason": "v0.3.7 candidate (dev merge/v037-final-1224): set v037-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh --name ts3fixes.package.v037-1224-steam167-on (the three new switches that ship off, turned on for the smoke; every other new switch ships on)",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -1082,7 +1182,7 @@
       "timeoutMin": 15,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0[.]36[.]\\d+-\\S+ ": 1,
+        "^ts3native 0[.]36[.]373-v037 ": 1,
         "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
         "^ts3fixes: settings on: (.*, )?kHouseboatNoDest(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 1,
@@ -1181,7 +1281,16 @@
         "^ts3fixes: settings on: (.*, )?kCelebPickFilter(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kSpellWaitCap(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kSpellTips(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kFireBlastBake(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kFireBlastBake(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCuddleDollLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCuddleDollLoadHh(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFoodTruckDrive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFoodTruckBusy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFoodTruckPlate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFuturetub(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kHoloforum(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kTeddyauto(, |$)": 1,
+        "CastSpell[.]Cleanup: ok": 2
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -1189,16 +1298,17 @@
         "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": 0,
         "^ts3fixes: settings on: .*kSaveStackMap": 0,
         "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0,
-        "savefail_ours [1-9]": 0
+        "savefail_ours [1-9]": 0,
+        ": already compiled": 0
       }
     },
     {
       "id": "v037-smoke-ip-steam",
-      "note": "[est 12 min] [natural play, no cheats] Isla Paradiso: load Baseline-IP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 98 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
-      "asi": "game-copy/ts3native.asi.v037rc1-1224-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037rc1-1224-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037rc1-1224-steam167-on",
-      "pinReason": "v0.3.7 candidate (dev duet/v037-candidate-1224): set v037rc1-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037rc1-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh --name ts3fixes.package.v037rc1-1224-steam167-on (the three new switches that ship off, turned on for the smoke; every other new switch ships on)",
+      "note": "[est 12 min] [natural play, no cheats] Isla Paradiso: load Baseline-IP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 106 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
+      "asi": "game-copy/ts3native.asi.v037-1224-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167-on",
+      "pinReason": "v0.3.7 candidate (dev merge/v037-final-1224): set v037-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh --name ts3fixes.package.v037-1224-steam167-on (the three new switches that ship off, turned on for the smoke; every other new switch ships on)",
       "releaseDefaults": true,
       "save": "Baseline-IP-Spring",
       "gameArgs": [
@@ -1211,7 +1321,7 @@
       "timeoutMin": 15,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0[.]36[.]\\d+-\\S+ ": 1,
+        "^ts3native 0[.]36[.]373-v037 ": 1,
         "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
         "^ts3fixes: settings on: (.*, )?kHouseboatNoDest(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 1,
@@ -1310,7 +1420,16 @@
         "^ts3fixes: settings on: (.*, )?kCelebPickFilter(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kSpellWaitCap(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kSpellTips(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kFireBlastBake(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kFireBlastBake(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCuddleDollLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCuddleDollLoadHh(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFoodTruckDrive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFoodTruckBusy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFoodTruckPlate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFuturetub(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kHoloforum(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kTeddyauto(, |$)": 1,
+        "CastSpell[.]Cleanup: ok": 2
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -1318,16 +1437,17 @@
         "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": 0,
         "^ts3fixes: settings on: .*kSaveStackMap": 0,
         "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0,
-        "savefail_ours [1-9]": 0
+        "savefail_ours [1-9]": 0,
+        ": already compiled": 0
       }
     },
     {
       "id": "v037-smoke-sv-steam",
-      "note": "[est 12 min] [natural play, no cheats] Sunset Valley: load Baseline-SV-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 98 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
-      "asi": "game-copy/ts3native.asi.v037rc1-1224-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037rc1-1224-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037rc1-1224-steam167-on",
-      "pinReason": "v0.3.7 candidate (dev duet/v037-candidate-1224): set v037rc1-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037rc1-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh --name ts3fixes.package.v037rc1-1224-steam167-on (the three new switches that ship off, turned on for the smoke; every other new switch ships on)",
+      "note": "[est 12 min] [natural play, no cheats] Sunset Valley: load Baseline-SV-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 106 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
+      "asi": "game-copy/ts3native.asi.v037-1224-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167-on",
+      "pinReason": "v0.3.7 candidate (dev merge/v037-final-1224): set v037-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh --name ts3fixes.package.v037-1224-steam167-on (the three new switches that ship off, turned on for the smoke; every other new switch ships on)",
       "releaseDefaults": true,
       "save": "Baseline-SV-Spring",
       "gameArgs": [
@@ -1340,7 +1460,7 @@
       "timeoutMin": 15,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0[.]36[.]\\d+-\\S+ ": 1,
+        "^ts3native 0[.]36[.]373-v037 ": 1,
         "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
         "^ts3fixes: settings on: (.*, )?kHouseboatNoDest(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 1,
@@ -1439,7 +1559,16 @@
         "^ts3fixes: settings on: (.*, )?kCelebPickFilter(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kSpellWaitCap(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kSpellTips(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kFireBlastBake(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kFireBlastBake(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCuddleDollLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCuddleDollLoadHh(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFoodTruckDrive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFoodTruckBusy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFoodTruckPlate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFuturetub(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kHoloforum(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kTeddyauto(, |$)": 1,
+        "CastSpell[.]Cleanup: ok": 2
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -1447,7 +1576,8 @@
         "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": 0,
         "^ts3fixes: settings on: .*kSaveStackMap": 0,
         "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0,
-        "savefail_ours [1-9]": 0
+        "savefail_ours [1-9]": 0,
+        ": already compiled": 0
       }
     }
   ]
