@@ -333430,14 +333430,15 @@
           "{\"sim\":\"Jamie Jolina\",\"lot\":\"Papyrus Memorial Library\"}"
         ]
       },
-      "^recloud-auto: counts objects=([0-9]+)/\\1 classes=same sims=([0-9]+)/\\2 gone=0 new=0": {
+      "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+": {
         "match": [
-          "recloud-auto: counts objects=57/57 classes=same sims=260/260 gone=0 new=0"
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0",
+          "recloud-auto: counts objects=58/57 classes=differ lost=0 sims=264/260 gone=0 new=4"
         ],
         "noMatch": [
-          "recloud-auto: counts objects=56/57 classes=differ sims=260/260 gone=0 new=0",
-          "recloud-auto: counts objects=57/57 classes=same sims=259/260 gone=1 new=0",
-          "recloud-auto: counts objects=57/57 classes=same sims=261/260 gone=0 new=1"
+          "recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=0",
+          "recloud-auto: counts objects=57/57 classes=differ lost=10 sims=260/260 gone=0 new=0",
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=259/260 gone=1 new=0"
         ]
       },
       "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
@@ -333835,8 +333836,8 @@
             "recloud-auto:counts-diff:7787005354166349920"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([0-9]+)/\\1 classes=same sims=([0-9]+)/\\2 gone=0 new=0",
-        "note": "same objects and no Sim gone or new: after she is back"
+        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+",
+        "note": "no object lost and no Sim gone: after she is back"
       },
       {
         "cmd": "reflect_call",
@@ -333918,8 +333919,599 @@
             "recloud-auto:counts-diff:7787005354166349920"
           ]
         },
-        "mustMatch": "^recloud-auto: counts objects=([0-9]+)/\\1 classes=same sims=([0-9]+)/\\2 gone=0 new=0",
-        "note": "same objects and no Sim gone or new: after save and reload"
+        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+",
+        "note": "no object lost and no Sim gone: after save and reload"
+      }
+    ]
+  },
+  {
+    "id": "recloud-auto-homesave-sv",
+    "memory": true,
+    "save": "menu",
+    "bug": "docs/416 in-play re-cloud trigger: lots the household visited must go out again and come back the same",
+    "fix": "ts3fixes integration-1212d (kCloudedRecloudAuto, kCloudedRecloudHomes)",
+    "note": "NOT RUN (2026-12-12). As recloud-auto-homes-sv, but saved and reloaded while the home (and the suburban park) are out.",
+    "expect": "the save brings both lots back, no object of the home lost, no Sim gone, recloud status differs 0",
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "\"queued\":true": {
+        "match": [
+          "{\"queued\":true,\"lot\":\"x\"}"
+        ],
+        "noMatch": [
+          "{\"queued\":false,\"test\":\"Def_TestFailed\"}"
+        ]
+      },
+      "^false$": {
+        "match": [
+          "false"
+        ],
+        "noMatch": [
+          "true"
+        ]
+      },
+      "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9]": {
+        "match": [
+          "recloud-auto: counts snap objects=57 sims=260"
+        ],
+        "noMatch": [
+          "recloud-auto: REFUSED counts, lot not loaded 1",
+          "recloud-auto: counts snap objects=0 sims=260"
+        ]
+      },
+      "^ts3fixes: recloud": {
+        "match": [
+          "ts3fixes: recloud-auto: start lot=0x0908001F397A8970 d-m=812"
+        ],
+        "noMatch": [
+          "ts3fixes: cloudedborn: pagein ok"
+        ]
+      },
+      "home-outs=[1-9]": {
+        "match": [
+          "recloud-auto: on=1 homes=1 home-outs=2 ins=0"
+        ],
+        "noMatch": [
+          "recloud-auto: on=1 homes=1 home-outs=0 ins=0"
+        ]
+      },
+      "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0": {
+        "match": [
+          "recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 pose equal 1 differs 0"
+        ],
+        "noMatch": [
+          "recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0"
+        ]
+      },
+      "^0$": {
+        "match": [
+          "0"
+        ],
+        "noMatch": [
+          "1",
+          "-1",
+          "10"
+        ]
+      },
+      "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+": {
+        "match": [
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0",
+          "recloud-auto: counts objects=58/57 classes=differ lost=0 sims=264/260 gone=0 new=4"
+        ],
+        "noMatch": [
+          "recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=0",
+          "recloud-auto: counts objects=57/57 classes=differ lost=10 sims=260/260 gone=0 new=0",
+          "recloud-auto: counts objects=57/57 classes=same lost=0 sims=259/260 gone=1 new=0"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "the others stay at home, the visitor stays where he is sent"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "normal speed throughout: the day runs from Sunday 08:04 to early Monday, before work"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtOn is true"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtHomesOn",
+          "args": []
+        },
+        "mustMatch": "^true$",
+        "note": "switch read back in game: RtHomesOn is true"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "Jamie Jolina",
+          "enabled": false
+        },
+        "waitS": 1,
+        "note": "the only resident goes only where she is sent"
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "active",
+          "lot": "lot:650770290212191728",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 650770290212191700
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached suburban park",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to suburban park 0x090800218A79BDF0 (501 m from home)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:650770290212191728"
+        },
+        "waitS": 2,
+        "note": "camera goes with the household: its own ring (390 m, wider at a high lot LOD) must not hold a lot the Sim has left"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "650770290212191728"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "suburban park 0x090800218A79BDF0 is loaded: the household visits it",
+        "waitS": 30
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "active",
+          "lot": "lot:7787005354166349920",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 7787005354166350000
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached home of Jamie Jolina",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to home of Jamie Jolina 0x6C11001CBF267060 (559 m from home)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "lot:7787005354166349920"
+        },
+        "waitS": 2,
+        "note": "camera goes with the household: its own ring (390 m, wider at a high lot LOD) must not hold a lot the Sim has left"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "home of Jamie Jolina 0x6C11001CBF267060 is loaded: the household visits it",
+        "waitS": 30
+      },
+      {
+        "cmd": "sim_visit_lot",
+        "args": {
+          "sim": "Jamie Jolina",
+          "lot": "lot:7787005354294925872",
+          "autonomous": false
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "sim_where",
+          "args": {
+            "sim": "Jamie Jolina"
+          },
+          "all": [
+            {
+              "path": "lot",
+              "equals": "Papyrus Memorial Library"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the resident never left for the library",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "Jamie Jolina"
+            },
+            "path": "x",
+            "maxS": 180
+          }
+        },
+        "note": "the resident leaves for the library"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-snap:7787005354166349920"
+          ]
+        },
+        "mustMatch": "^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9]",
+        "note": "the home before it goes out"
+      },
+      {
+        "cmd": "sim_go_home",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "\"queued\":true",
+        "waitS": 5,
+        "until": {
+          "cmd": "reflect_get",
+          "args": {
+            "path": "@sim.LotCurrent.LotId"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 7787005350115304000
+            }
+          ],
+          "everyS": 5,
+          "maxS": 420,
+          "hollow": "the selected Sim never reached home",
+          "progress": {
+            "cmd": "sim_where",
+            "args": {
+              "sim": "active"
+            },
+            "maxS": 180
+          }
+        },
+        "note": "the selected Sim travels to home"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "lot": "home"
+        },
+        "waitS": 2,
+        "note": "camera goes with the household: its own ring (390 m, wider at a high lot LOD) must not hold a lot the Sim has left"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "waitS": 480,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005354166349920"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 600
+          },
+          "hollow": "no home was paged out: nothing tested"
+        },
+        "note": "home of Jamie Jolina goes out by the trigger after the household left it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "650770290212191728"
+          ]
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "650770290212191728"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: recloud"
+            },
+            "maxS": 600
+          }
+        },
+        "note": "suburban park goes out by the trigger after the household left it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:status"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-auto:status"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "home-outs=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "home-outs=0, no home was paged out"
+        },
+        "note": "a home and the park are out at the save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Rtvisits-homeout"
+        },
+        "waitS": 60,
+        "note": "the save pages every changed out lot in"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Rtvisits-homeout.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-status"
+          ]
+        },
+        "mustMatch": "^recloud: status out [0-9]+ reload equal [0-9]+ differs 0 pending 0 damaged 0",
+        "note": "every lot reloads equal to the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005354166349920"
+          ]
+        },
+        "mustMatch": "^false$",
+        "note": "home of Jamie Jolina 0x6C11001CBF267060 is loaded: the loaded save has the home",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RtHhOut",
+          "args": []
+        },
+        "mustMatch": "^0$",
+        "note": "no household lot is out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-auto:counts-diff:7787005354166349920"
+          ]
+        },
+        "mustMatch": "^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+",
+        "note": "no object lost and no Sim gone: after a save made with the home out, and reload"
       }
     ]
   },

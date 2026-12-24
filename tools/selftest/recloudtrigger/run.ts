@@ -71,6 +71,7 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, bo
   ['route cross: an op scan that threw holds the Sim', /scan\.LotId = lot\.LotId; \}\s*\n\s*catch \(Exception\) \{ return true; \}/.test(rt)],
   ['route cross: unreadable or blind holds', rt.includes('if (box == null) return RtHeld(') && rt.includes('if (x.Blind != null) return RtHeld(x.Blind);') && rt.includes('x.Blind = "route threw";') && (rt.match(/blind = "segment-unreadable";/g) ?? []).length === 2],
   ['summary: refusals, job answers and outs noted, at most one line per kSumS', /RtSumAdd\(why, id\);/.test(rt) && /RtSumAdd\(a == 0 \? null : ans, id\);/.test(rt) && /now - sRtSumAt < \(long\)\(RecloudTriggerCore\.kSumS \* 1e6\)\) return;/.test(rt) && /RtSumStep\(now\);/.test(rt)],
+  ['test counts: lost = snapped objects now missing, so an added object is no failure', /" lost=" \+ RecloudCore\.Missing\(sRtSnapObjs, objs\)\.Count/.test(rt)],
   ['no Sim on the lot or heading there: pre-check, before the facts act, at the commit', /string hold = RtNpcHold\(lot, p\.Movers, [^\n]*\); if \(hold != null\) return hold;/.test(rt) && /if \(RtOurs\(id\)\) why = RtNpcHold\(lot\);[^\n]*\n\s*if \(why == null && KoOurs\(id\)\) why = KoHold\(lot\);[^\n]*\n\s*if \(why == null && rf\.DesimClear == CloudedCore\.kYes\) why = RcBeforeTakes\(id\);[^\n]*\n(?:\s*if \(why == null && rf\.DesimClear == CloudedCore\.kYes && UhOn\(\)\) RcRouteCancelEarly\(lot\);[^\n]*\n)?\s*if \(why != null\) \{ \}\s*\n\s*else if \([^\n]*!ClearArea\(lot, "recloud"/.test(rcl) && /ans\[0\] = st; yield break; \}\s*\n\s*why = RtNpcHold\(lot\);[^\n]*\n\s*\}\s*\n\s*if \(why == null\) FpoGlobalRelease/.test(rcl)],
   ['hold: on the lot, mid-use or queued target, planned route; threw = hold', /s\.LotCurrent == lot \? "on the lot" : RcSimUses\(s, lot\);\s*\n/.test(rt) && /RtRouteTo\(x, lot, until\)\) r = "route";/.test(rt) && /catch \(Exception x\) \{ return "Sim check threw "/.test(rt)],
   ['our job never cancels an NPC: routes, object users, arrivals', /if \(RtOurs\(lot\.LotId\)\) return "a Sim routes to the lot:"/.test(rcl) && /if \(RtOurs\(lot\.LotId\)\) foreach \(GameObject g in busy\)/.test(fpo) && /if \(!player && !RtOurs\(lot\.LotId\)\) return false;/.test(fpo) && /if \(RtOurs\(lot\.LotId\) && !IsPlayerSim\(sim\) && FpoArriveCancel\(lot, sim\)\) return;/.test(arr)],
@@ -350,6 +351,7 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'round not sliced', 'long until = now + RecloudTriggerCore.kSliceUs;', 'long until = long.MaxValue;'],
     ['rt', 'household walk cap ignored', 'if (st == 0) p.Complete = false;', ''],
     ['rt', 'hh-out ignores the exemption', 'RcIsOut(l.LotId) && FarLotExempt(l)) n++;', 'RcIsOut(l.LotId)) n++;'],
+    ['rt', 'lost counts added objects', 'RecloudCore.Missing(sRtSnapObjs, objs)', 'RecloudCore.Missing(objs, sRtSnapObjs)'],
     ['rt', 'round cost not counted', 'finally { RtMax(kRt2, CbNowUs() - t0); }', 'finally { }'],
   ];
   for (const [f, n, a, b] of wire) {

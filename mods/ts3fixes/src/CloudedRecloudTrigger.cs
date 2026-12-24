@@ -699,7 +699,7 @@ namespace Ts3Fixes
             foreach (ulong k in sRtSnapSims.Keys) if (!sims.ContainsKey(k)) gone++;
             foreach (ulong k in sims.Keys) if (!sRtSnapSims.ContainsKey(k)) added++;
             return "recloud-auto: counts objects=" + objs.Count + "/" + sRtSnapObjs.Count + " classes=" + (RecloudCore.SameLines(sRtSnapObjs, objs) ? "same" : "differ")
-                + " sims=" + sims.Count + "/" + sRtSnapSims.Count + " gone=" + gone + " new=" + added;
+                + " lost=" + RecloudCore.Missing(sRtSnapObjs, objs).Count + " sims=" + sims.Count + "/" + sRtSnapSims.Count + " gone=" + gone + " new=" + added;
         }
 
         static string RtHarness(string op)
