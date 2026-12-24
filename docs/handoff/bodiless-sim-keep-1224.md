@@ -189,3 +189,12 @@ PASS: mutation, household, tip, side, mutant-left. Queue dry-run ran (slow, 569 
   (save-matrix bundle-1105). Not written.
 Also: review (ts3-rule-reviewer) not run; branch not pushed; `bugfix/ageup-flag-1223` changes repros.json, sites.json,
 UnloadDesimTest.cs and build-fixes.ts too.
+
+## Session 7: gate gaps (not run: selftest-all, gate-check, game, push)
+- Merged `bugfix/followup-fold-selftests-1224` (fc738f4284). Doc `docs/1057-lost-sim-list.md` (static review, pre-mortem).
+- Builds re-registered as `*.bodiless-sim-keep-1224-steam167` (ts3fixes rebuilt from the merge commit). Queue has reload, travel
+  (`lostsim-travel-bp`) and `saveMatrix` jobs.
+- Left: `selftest-all`, gate-check (record mutation again if it asks), rule review, push, queue run; decide review items 1 and 2
+  of docs/1057.
+- **For the merger:** `bugfix/ageup-flag-1223` changes four of the same tool files (`repros.json`, `sites.json`,
+  `UnloadDesimTest.cs`, `build-fixes.ts`).

@@ -1,6 +1,6 @@
 {
- "note": "lostsimkeep smoke: one NPC left without a body through two saves, reload; Sim id census and body check. Not armed.",
- "agentPackage": "game-copy/ts3agent.package.lost-1224-steam167",
+ "note": "lostsimkeep: one NPC left without a body through two saves and reload, the same out and back through a trip, then the save matrix. Not armed.",
+ "agentPackage": "game-copy/ts3agent.package.bodiless-sim-keep-1224-steam167",
  "gateBranch": "bugfix/bodiless-sim-keep-1224",
  "edition": "steam",
  "rewind": "off",
@@ -36,15 +36,71 @@
    "noMatch": [
     "ts3fixes: lostsim: load rebuilt 1 failed 0 kept 0"
    ]
+  },
+  "^ts3native 0[.]36[.]376-thirdfold1223t ": {
+   "match": [
+    "ts3native 0.36.376-thirdfold1223t loaded"
+   ],
+   "noMatch": [
+    "ts3native 0.36.376-thirdfold1223 loaded"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kInstantiator, kRepairLostSim, kGoHomeShortcut"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kInstantiator, kRepairLostSimX, kGoHomeShortcut"
+   ]
+  },
+  "^ts3fixes: settings on: (.*, )?kLostSimKeep(, |$)": {
+   "match": [
+    "ts3fixes: settings on: kInstantiator, kLostSimKeep, kGoHomeShortcut"
+   ],
+   "noMatch": [
+    "ts3fixes: settings on: kInstantiator, kLostSimKeepX, kGoHomeShortcut"
+   ]
+  },
+  "^FAIL\\b": {
+   "match": [
+    "FAIL save case reload"
+   ],
+   "noMatch": [
+    "failed 0"
+   ]
+  },
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault at 0x0"
+   ],
+   "noMatch": [
+    "clouded: ready"
+   ]
+  },
+  "clouded: fault in": {
+   "match": [
+    "clouded: fault in pass"
+   ],
+   "noMatch": [
+    "clouded: ready"
+   ]
+  },
+  "[/]Users[/][^<]": {
+   "match": [
+    "C:/Users/user/x"
+   ],
+   "noMatch": [
+    "C:/Users/<user>/x"
+   ]
   }
  },
  "jobs": [
   {
    "id": "lostsim-census",
    "note": "[est 20 min] save twice with one bodiless NPC, reload, census",
-   "asi": "game-copy/ts3native.asi.lost-1224-steam167",
-   "iniBase": "game-copy/ts3native.ini.lost-1224-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.lost-1224-steam167",
+   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224-steam167",
+   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224-steam167",
    "pinReason": "lane build with the lost-Sim list and the sim_census op",
    "releaseDefaults": true,
    "save": "menu",
@@ -64,6 +120,67 @@
    },
    "logForbid": {
     "^ts3fixes: lostsim: load rebuilt [0-9]+ failed [1-9]": 0
+   }
+  },
+  {
+   "id": "lostsim-travel",
+   "note": "[est 25 min] bodiless NPC at a travel save, trip to France and home, census",
+   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224-steam167",
+   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224-steam167",
+   "pinReason": "lane build with the lost-Sim list and the sim_census op",
+   "releaseDefaults": true,
+   "save": "menu",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "run": {
+    "repro": "lostsim-travel-bp"
+   },
+   "timeoutMin": 60,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3fixes: lostsim: noted [1-9]": 1,
+    "^ts3fixes: lostsim: (rebuilt|no longer needed) ": 1,
+    "^ts3fixes: repairtest: repair failed on purpose sim=": 1
+   },
+   "logForbid": {
+    "^ts3fixes: lostsim: load rebuilt [0-9]+ failed [1-9]": 0
+   }
+  },
+  {
+   "id": "lostsim-savematrix",
+   "note": "[est 12 min] save matrix in release mode on the lane build: all cases pass, 0 script errors, version and switches read back",
+   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224-steam167",
+   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224-steam167",
+   "pinReason": "lane build with the lost-Sim list and the sim_census op",
+   "releaseDefaults": true,
+   "agentArm": "sim_gone_load",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "save": "Baseline-BP-Spring",
+   "run": {
+    "matrix": []
+   },
+   "saveMatrix": {
+    "fixes": "shipped"
+   },
+   "timeoutMin": 90,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3native 0[.]36[.]376-thirdfold1223t ": 1,
+    "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kLostSimKeep(, |$)": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0,
+    "[/]Users[/][^<]": 0
    }
   }
  ]
