@@ -1,5 +1,5 @@
 {
-  "note": "v0.3.7 candidate Steam smoke (2026-12-24, DRAFT, not run): 3 worlds (Bridgeport, Isla Paradiso, Sunset Valley), the v0.3.6 smoke steps (repro v036-smoke) with all 106 new switches ON: 84 of the 73 game-proven PRs (group 1) (kHouseboatNoDest, kOverwatchIgnoreSpawnProbes, kRakePickHh ship off and are on here) and 2 of group 2b (kRegRoleNull #1259, kForeignDead #1500, both ship on); the other group-2 and group-2b PRs add no switch; 12 of group 3 (counter proof, 12-24 bar): kStatueArrowQuit #1195, kContemplateRoom and kContemplateRoomHh #1273, kDiscourageTrait #1281, kLetterMailNull #1294, kCelebGatePet #1319, kTombFogSkip and kScubaLotSkip #1458, kCelebPickFilter #1559, kSpellWaitCap, kSpellTips and kFireBlastBake #1642 (all ship on); #1125 adds no switch (counters for the v0.3.6 kDesignerFunds, on by release defaults). Rebuilt 12-24 without 19 PRs (15 waitinglocals FAILs, 4 native PRs waiting for review): their switches are not in this list. Final candidate (merge/v037-final-1224): also #1136 (kCuddleDollLoad, kCuddleDollLoadHh), #1701 (kFoodTruckDrive, kFoodTruckBusy, kFoodTruckPlate) and #1882 (kFuturetub, kHoloforum, kTeddyauto), all ship on: 106 new switches. Log check: CastSpell.Cleanup: ok twice, no \"already compiled\".",
+  "note": "v0.3.7 candidate Steam smoke (2026-12-24, DRAFT, not run): 3 worlds (Bridgeport, Isla Paradiso, Sunset Valley), the v0.3.6 smoke steps (repro v036-smoke) with all 109 new switches ON: 84 of the 73 game-proven PRs (group 1) (kHouseboatNoDest, kOverwatchIgnoreSpawnProbes, kRakePickHh ship off and are on here) and 2 of group 2b (kRegRoleNull #1259, kForeignDead #1500, both ship on); the other group-2 and group-2b PRs add no switch; 12 of group 3 (counter proof, 12-24 bar): kStatueArrowQuit #1195, kContemplateRoom and kContemplateRoomHh #1273, kDiscourageTrait #1281, kLetterMailNull #1294, kCelebGatePet #1319, kTombFogSkip and kScubaLotSkip #1458, kCelebPickFilter #1559, kSpellWaitCap, kSpellTips and kFireBlastBake #1642 (all ship on); #1125 adds no switch (counters for the v0.3.6 kDesignerFunds, on by release defaults). Rebuilt 12-24 without 19 PRs (15 waitinglocals FAILs, 4 native PRs waiting for review): their switches are not in this list. Final candidate (merge/v037-final-1224): also #1136 (kCuddleDollLoad, kCuddleDollLoadHh), #1701 (kFoodTruckDrive, kFoodTruckBusy, kFoodTruckPlate) and #1882 (kFuturetub, kHoloforum, kTeddyauto), all ship on: 106 new switches. Group 4 (save recheck, counter proof, on duet/v037-candidate-1224 over the final candidate): kWeddingStateCleanup #1302, kSimulonVLoad #1401, kRhTypeIndex #1483 (all ship on): 109 new switches. Log check: CastSpell.Cleanup: ok twice, no \"already compiled\".",
   "independentJobs": true,
   "gateBranch": "merge/v037-final-1224",
   "agentPackage": "game-copy/ts3agent.package.v037-1224-steam167",
@@ -1160,12 +1160,42 @@
         "ts3fixes: settings on: kTeddyautoZ",
         "ts3fixes: settings on: kX"
       ]
+    },
+    "^ts3fixes: settings on: (.*, )?kWeddingStateCleanup(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kWeddingStateCleanup, kZzz",
+        "ts3fixes: settings on: kWeddingStateCleanup"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kWeddingStateCleanupX, kZzz",
+        "ts3fixes: settings off: kAaa, kWeddingStateCleanup, kZzz"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kSimulonVLoad(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kSimulonVLoad, kZzz",
+        "ts3fixes: settings on: kSimulonVLoad"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kSimulonVLoadX, kZzz",
+        "ts3fixes: settings off: kAaa, kSimulonVLoad, kZzz"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kRhTypeIndex(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kRhTypeIndex, kZzz",
+        "ts3fixes: settings on: kRhTypeIndex"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kRhTypeIndexX, kZzz",
+        "ts3fixes: settings off: kAaa, kRhTypeIndex, kZzz"
+      ]
     }
   },
   "jobs": [
     {
       "id": "v037-smoke-bp-steam",
-      "note": "[est 12 min] [natural play, no cheats] Bridgeport: load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 106 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
+      "note": "[est 12 min] [natural play, no cheats] Bridgeport: load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 109 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
       "asi": "game-copy/ts3native.asi.v037-1224-steam167",
       "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167-on",
@@ -1290,6 +1320,9 @@
         "^ts3fixes: settings on: (.*, )?kFuturetub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kHoloforum(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kTeddyauto(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kWeddingStateCleanup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kSimulonVLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kRhTypeIndex(, |$)": 1,
         "CastSpell[.]Cleanup: ok": 2
       },
       "logForbid": {
@@ -1304,7 +1337,7 @@
     },
     {
       "id": "v037-smoke-ip-steam",
-      "note": "[est 12 min] [natural play, no cheats] Isla Paradiso: load Baseline-IP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 106 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
+      "note": "[est 12 min] [natural play, no cheats] Isla Paradiso: load Baseline-IP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 109 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
       "asi": "game-copy/ts3native.asi.v037-1224-steam167",
       "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167-on",
@@ -1429,6 +1462,9 @@
         "^ts3fixes: settings on: (.*, )?kFuturetub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kHoloforum(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kTeddyauto(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kWeddingStateCleanup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kSimulonVLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kRhTypeIndex(, |$)": 1,
         "CastSpell[.]Cleanup: ok": 2
       },
       "logForbid": {
@@ -1443,7 +1479,7 @@
     },
     {
       "id": "v037-smoke-sv-steam",
-      "note": "[est 12 min] [natural play, no cheats] Sunset Valley: load Baseline-SV-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 106 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
+      "note": "[est 12 min] [natural play, no cheats] Sunset Valley: load Baseline-SV-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 109 new v0.3.7 switches in the settings-on line (the three that ship off are on in this package).",
       "asi": "game-copy/ts3native.asi.v037-1224-steam167",
       "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167-on",
@@ -1568,6 +1604,9 @@
         "^ts3fixes: settings on: (.*, )?kFuturetub(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kHoloforum(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kTeddyauto(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kWeddingStateCleanup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kSimulonVLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kRhTypeIndex(, |$)": 1,
         "CastSpell[.]Cleanup: ok": 2
       },
       "logForbid": {
