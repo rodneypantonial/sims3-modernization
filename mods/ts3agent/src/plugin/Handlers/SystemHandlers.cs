@@ -74,6 +74,7 @@ namespace Ts3Agent
             RegisterForceBotCopyRules(); // ForceBotCopyRulesHandlers.cs, repro botcopyrules-force (docs/2203)
             RegisterForceTowelOutdoors(); // ForceTowelOutdoorsHandlers.cs, repro toweloutdoors-force (docs/2160)
             RegisterForceHarpComp(); // ForceHarpCompHandlers.cs, repro harpcomp-force (docs/3403)
+            RegisterForceEvIndex(); // ForceEvIndexHandlers.cs, repro evindex-force (docs/3404)
         }
 
         static object Ping(Args a)
