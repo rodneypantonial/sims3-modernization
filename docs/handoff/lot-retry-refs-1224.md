@@ -51,3 +51,12 @@ Read in decompiled ScriptCore; nothing compiled or run. These simplify "Fix to b
 - Limit: an entry never bound and then disposed by script code is not detected. The `SgHalve` test op destroys bound objects, so half-load repros now end as a failed repair.
 - Only a game run can prove: the retry's stream has the same count and length as the first (else every repair is refused), native binds the seeded A, no live script reaches bind or dispose, `Dangling=0`.
 - Left: `selftest-all`, queue (counter with appliance, table with chairs, door; `Dangling=` 0 in `recloud in`; NOT armed, dry-run), docs/index.md, PLAN.md, fix ledger, builds.json, gate-check, push.
+
+## Session 4 (2026-12-24): queue built and dry-run; rule review of 5adee5a19d = FAIL
+- **Blocker for the next agent (fix code):** `LrFail` skips `SgNoScript` during a travel or town-move save (`CloudedRetryRefs.cs:41`), so the lot counts as repaired. Needed: a refused player save afterwards, then a save with full copy. Take the other review findings from the main agent.
+- Queue `tools/harness/queues/lot-retry-refs-1224.json` (repro `clouded-retry-refs-sv`), NOT armed. Forced failure: new test op `recloud-race:<lot>` (`CloudedRecloud.cs`; loads at the drop end while handles are held), plus `recloud-race?` (kept count). HOLLOW when no short load or no retry. Dry run: only `unregistered-pin` (3, expected until registration) and `fix-missing` (6 master ledger fixes: branch base is behind; rebase or fold, then rebuild).
+- Queue limits: EA refuses every bind, so no bound live sibling is covered. The lot (House Plan B) is only checked for a door; counter with appliance and table with chairs are NOT verified. The travel-save failure case is not in the queue: no op forces a failure inside a travel save.
+- Never run: whether the race makes a short load on this lot, and whether the retry comes through.
+- Existing queues: none under `tools/harness/queues` uses `saveguard-half`. Only the repro `clouded-half-load-beside-sv` does, and its expectation is now stale (noted in its `note`).
+- Builds compiled and staged in `game-copy/*.lot-retry-refs-1224-steam167` (asi, ini, fixes package), NOT registered; rebuild after the fix. ts3agent pin: `rc1219d2-fpidle-1219-steam167`. `build.cmd <out>` takes a folder.
+- Left: fix, rebuild, register in builds.json, PLAN.md, fix ledger, gate-check, selftest-all (not run), push.
