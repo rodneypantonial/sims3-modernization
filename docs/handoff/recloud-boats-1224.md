@@ -54,3 +54,19 @@ Branch `feature/recloud-boats-1224` from `merge/follow-up-fold-1224` @4213112333
   package, `"gateBranch": "feature/recloud-boats-1224"`, not armed. Longest hitch: find how the jobs record it
   ([HitchAttr] in the ini, verdict.ts) and require the line. These ops do not exercise the in-play trigger itself.
 - Register the build, docs/index.md, PLAN.md, ledger, gate-check, selftest-all (not run).
+
+## Third agent (2026-12-24)
+- Queue written and dry-run green, not armed: `tools/harness/queues/recloud-boats-1224.json` (repros
+  `recloud-boats-vacant` / `recloud-boats-npc`). Sets Clouded.RecloudKeep=0 so the hull goes out; the default
+  live-hull path for NPC boats (docs/394 §15) is not covered by it. In-play trigger not exercised. Longest hitch:
+  no automatic field; read the largest `hitch:` line and the recloud `ms=` in the job log.
+- Mutant anchor corrected; recloudtrigger `--mutate` 200 killed, 0 survived.
+- Travel and town-move saves, traced in code (NOT RUN): both go through SbRun -> SbPass
+  (CloudedSaveBarrier.cs:359-374) -> ScPageInAll, so the unit pages in first, port first (CloudedBorn.cs:1700).
+  Carry: travel saves never carry (CloudedCarryCore.cs:26); it only takes save-load deferred lots, not re-clouded
+  ones (CloudedSaveLoad.cs:537-542).
+- Open risk [inferred]: unlike a normal save, a travel or town-move save is written even if a lot fails to page in.
+  The travel hold (CloudedTravelHold.cs:89-116, kCloudedTravelHold ON) pages in before the trip and stops it on
+  failure. With that hold off, or a failure only at the real save, the hull stays destroyed and the parent note
+  (`sRcHbUnparented`, CloudedRecloudUnit.cs:35) is memory only: the boat could come back unmoored. Not fixed.
+- selftest-all: see gate-check.
