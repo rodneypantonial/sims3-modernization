@@ -372,9 +372,18 @@ namespace Ts3Fixes
             if (!sThBack || sThLast) try { BuLastTry(); }   // outbound, and the trip home's last round
                 catch (Exception x) { DiagLine("bornurn: last try threw " + x.GetType().Name); }   // the trip home goes whatever happens to an urn
             int left = 0, held = 0, all = sBuParked.Count;
-            foreach (BuPark p in sBuParked.Values) if (!p.In && !BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) { left++; if (!p.Doomed) held++; }
+            int doomed = 0, own = 0;
+            foreach (BuPark p in sBuParked.Values)
+            {
+                Urnstone f = GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid));
+                if (p.In || BuUrnHolds(p, f)) continue;
+                left++;
+                if (p.Doomed) doomed++;
+                else if (BuStaysBroken(p, f)) own++;
+                else held++;
+            }
             BuSaveDetach();
-            string l = "bornurn: trip check, parked " + all + " not attached " + left + " to destroy " + (left - held);
+            string l = "bornurn: trip check, parked " + all + " not attached " + left + " to destroy " + doomed + " kept " + own;
             ShortcutLog(l); DiagLine(l);
             if (left > 0 && sThBack && sThLast) { PatchCounters()[9692]++; ShortcutLog("bornurn: trip home goes without " + left + " parked urns"); return false; }
             if (held > 0) sThWhy = sThBack ? CloudedSaveGuardCore.UrnHomeNotice(held) : CloudedSaveGuardCore.UrnTripNotice(held);
@@ -408,7 +417,7 @@ namespace Ts3Fixes
             {
                 if (!p.Gone && (p.In || !sBuParked.ContainsKey(p.Guid))) { if (sThBack) BuOutcome(p, 9694, "repaired"); continue; }
                 if (BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;
-                p.Doomed = !p.In && !p.Stuck && BuMayDestroy(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)));
+                p.Doomed = !p.In && !p.Stuck && BuDestroyArmed() && BuMayDestroy(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)));
                 if (!p.Doomed && sThBack) BuOutcome(p, 9695, "left broken");
             }
         }
@@ -416,14 +425,53 @@ namespace Ts3Fixes
         // the loaded urn already holds its record (a restore step after the link threw): it saves by itself
         static bool BuUrnHolds(BuPark p, Urnstone f) { return p.Desc != null && f != null && f != p.Logic && f.DeadSimsDescription == p.Desc; }
 
+        // destroy off, or a native without op 19 (the copy): nothing is marked, the old rule holds
+        static bool BuDestroyArmed()
+        {
+            try { return Instantiator.kCloudedUrnTripDestroy && CloudedIc.Version() >= kBuCopyIc; }
+            catch (Exception) { return false; }
+        }
+
+        const int kBuCopyOp = 19, kBuCopyIc = 21;   // = native ClCarryImpl op 19, CL_IC_VERSION 21
+
+        // Rodney 2026-12-24 ("Leave the urn broken"): the urn of someone who died in the player's household stays broken and the
+        // trip goes. A ghost that is out or playable is a living member and keeps the old rule. Unreadable = household
+        static bool BuStaysBroken(BuPark p, Urnstone f)
+        {
+            try
+            {
+                SimDescription d = p.Desc;
+                if (d != null && (d.CreatedSim != null || d.IsPlayableGhost)) return false;
+                return BuOwnUrn(p, f);
+            }
+            catch (Exception) { return true; }
+        }
+
+        // EA saves on the urn the household the Sim died in (mOriginalHouseholdId) and lets the player move urns of the active
+        // one (PlayerMoveable). Own = the active or travel household or any ever played (PlayedHouseholds.cs). Unclear counts as
+        // own: no id, the NPC household, no active household, played list not read
+        static bool BuOwnUrn(BuPark p, Urnstone f)
+        {
+            Urnstone u = p.Logic;   // the parked logic holds the saved fields; the loaded urn may not have them yet
+            if (u == null || u.PlayerMoveable || BuOwnId(u.mOriginalHouseholdId)) return true;
+            return f != null && (f.PlayerMoveable || (f.mOriginalHouseholdId != 0 && BuOwnId(f.mOriginalHouseholdId)));
+        }
+
+        static bool BuOwnId(ulong id)
+        {
+            Household act = Household.ActiveHousehold, away = Sims3.Gameplay.GameStates.TravelHousehold, npc = Household.NpcHousehold;
+            return id == 0 || act == null || !sPlayedStoreReady || sPlayed.ContainsKey(id) || id == act.HouseholdId
+                || (away != null && id == away.HouseholdId) || (npc != null && id == npc.HouseholdId);
+        }
+
         // the urn object may go: it is loaded, and nothing living or playable hangs on it. Unreadable = keep.
-        // The household exemption does not cover a dead Sim's urn (Rodney 2026-12-23); a member or playable ghost keeps it
+        // Never the urn of someone who died in the player's household (Rodney 2026-12-24); NPC urns: repair, else destroy (2026-12-23)
         static bool BuMayDestroy(BuPark p, Urnstone f)
         {
             try
             {
                 SimDescription d = p.Desc;
-                if (d == null || f == null || f == p.Logic || BuUrnHolds(p, f)) return false;
+                if (d == null || f == null || f == p.Logic || BuUrnHolds(p, f) || BuOwnUrn(p, f)) return false;
                 if (f.DeadSimsDescription != null && f.DeadSimsDescription != d) return false;   // the urn holds another Sim
                 if (d.CreatedSim != null || d.Household != null || d.IsPlayableGhost || f.MyGhost != null) return false;
                 if (Household.ActiveHousehold != null)
@@ -442,7 +490,7 @@ namespace Ts3Fixes
 
         static void BuUnmark() { foreach (BuPark p in sBuParked.Values) p.Doomed = false; }
 
-        // the travel save is starting: the full copy of the old save is made now (native op 18), then the
+        // the travel save is being written, every refusal passed: the full copy of the old save is made now (native op 19), then the
         // marked urns go, so the travel save is written without them. After that write would be too late: the home world is read back
         // from it. No copy (no old save, disk full, old native) = nothing destroyed. The urn object only, never the dead Sim's record:
         // the description is taken off first, so Urnstone.Dispose leaves it and its genealogy
@@ -452,7 +500,7 @@ namespace Ts3Fixes
             foreach (BuPark p in sBuParked.Values) if (p.Doomed) doomed.Add(p);
             if (doomed.Count == 0) return false;
             bool copied = false;
-            try { copied = CloudedIc.KeepFrom(SgTripSave()) == 1 && CloudedIc.Carry(18, 0, 0) == 1; }
+            try { copied = BuDestroyArmed() && CloudedIc.KeepFrom(SgTripSave()) == 1 && CloudedIc.Carry(kBuCopyOp, 0, 0) == 1; }
             catch (Exception x) { DiagLine("bornurn: trip copy threw " + x.GetType().Name); }
             int gone = 0, kept = 0;
             foreach (BuPark p in doomed)

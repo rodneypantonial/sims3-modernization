@@ -393,9 +393,10 @@ namespace Ts3Fixes
             public static void HomeHook()
             {
                 if (!ThOn()) { sThDays.Clear(); HomeOrig(); return; }
+                List<ThDay> days = null;
                 try
                 {
-                    List<ThDay> days = ThDaysTake();
+                    days = ThDaysTake();
                     bool work, was = sThOut;   // asked again while a hold sleeps: that hold keeps checking its urns
                     sThOut = true;
                     try { work = ThWork(); } finally { sThOut = was; }
@@ -411,7 +412,12 @@ namespace Ts3Fixes
                     }
                     ThDaysApply(days, 1);
                 }
-                catch (Exception x) { ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message); return; }   // unknown = a lot may be out
+                catch (Exception x)
+                {
+                    ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message);
+                    if (days != null) try { ThDaysApply(days, 1); } catch (Exception y) { ThLog("visa days not given back " + y.GetType().Name); }
+                    return;
+                }   // unknown = a lot may be out
                 HomeOrig();
             }
             public static void HomeOrig() { }   // GameStates.ReturnFromVacationWorld

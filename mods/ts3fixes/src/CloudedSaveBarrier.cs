@@ -243,6 +243,15 @@ namespace Ts3Fixes
             return r;
         }
 
+        // marked urns go only in the travel save's own write, past every check of ours that can refuse it (never on the copy-only
+        // path, which is a refusal). A frame for the destroy, then the parked urns again: a detach may have run in it
+        static void BuDestroyAtWrite()
+        {
+            if (!BuDestroyDoomed() || !Simulator.CheckYieldingContext(false)) return;
+            Simulator.Sleep(0);
+            try { BuSaveAttach(); } catch (Exception x) { ShortcutLog("bornurn: save attach threw " + x.GetType().Name); }
+        }
+
         static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried)
         {
             carried = 0;
@@ -255,8 +264,6 @@ namespace Ts3Fixes
             try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; sCnCopy = false; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
             bool copy = noSim != null && sCnCopy, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             if (noSim != null && !copy && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
-            // marked urns go only in the travel save itself, past every point that can still cancel the trip; a frame for the destroy
-            if (travel && BuDestroyDoomed() && Simulator.CheckYieldingContext(false)) Simulator.Sleep(0);
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
@@ -268,7 +275,7 @@ namespace Ts3Fixes
             // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
             // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
             SaveBarrierCore.Write ea = write;
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; if (travel) BuDestroyAtWrite(); return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
             if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); return CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind) ? 11 : CnCopy(ea); };
             uint r = 1;
