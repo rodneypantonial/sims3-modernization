@@ -313,6 +313,21 @@ namespace Ts3Fixes
             n.Left = n.Lost.Count;
             return n;
         }
+        // a save that cannot be refused (travel, move, hold): a Sim still without a body gets more builds, a frame apart, before the
+        // write. wait false = no yield possible. The built ones leave lost and are returned
+        public const int kSaveRounds = 3;
+        // mutant: ["one extra round only","k < kSaveRounds && lost.Count > 0","k < 1 && lost.Count > 0"]
+        // mutant: ["a round without its frame","if (!wait()) break;",""]
+        public static List<ulong> SaveRounds(List<ulong> lost, SaveAsk wait, SaveTry make)
+        {
+            List<ulong> made = new List<ulong>();
+            for (int k = 0; k < kSaveRounds && lost.Count > 0; k++)
+            {
+                if (!wait()) break;
+                lost.RemoveAll(delegate (ulong id) { if (!make(id, kSaveTries)) return false; made.Add(id); return true; });
+            }
+            return made;
+        }
         // one build of a Sim for the save. A body that failed in its build is disposed later by EA, and that Dispose clears the
         // description's link, by then the link to the next, good body. So after a failure it is waited for, and a good body made while one
         // may still wait is watched (watch), waited for once and linked again. Where no wait is possible, the watch links it again

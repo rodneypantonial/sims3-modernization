@@ -134,6 +134,8 @@ const shape: [string, boolean][] = [
   ['return: every way we leave an NPC without a Sim is a claim', /DsClaim\(s\.SimDescription, s\);/.test(ds) && /if \(!sDs\.ContainsKey\(d\.SimDescriptionId\)\) DrNote\(d\);\s*sDs\[d\.SimDescriptionId\] = r;/.test(ds) && /public void Lost\(ulong id\)[^}]*DsClaim\(d, null\);[^}]*UdReinstateLater/.test(t4)],
   ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\)/.test(dr)],
   ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 7 && !ds.includes('return d.CreatedSim != null;')],
+  ['travel save: later build rounds after the make, never for a refusable game save', ds.includes('if (travel || sSgMove || kind == CloudedSaveGuardCore.kHold)\n') && ds.indexOf('UD.SaveRounds(') > ds.indexOf('UD.SaveMake(')],
+  ['barrier: parked Sims flushed before the desim make, also on the travel save', (b => b.indexOf('try { FpSaveFlush(); }') > b.indexOf('try { ScnTravelShow(); }') && b.indexOf('try { FpSaveFlush(); }') < b.indexOf('noSim = DsBeforeSave('))(rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8'))],
   ['save: the disposal is waited for before the make', ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) < ds.indexOf('UD.SaveMake(') && ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) > 0],
   ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
   // docs/handoff/far-household-1212.md F5

@@ -582,7 +582,8 @@ namespace Ts3Fixes
             far.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
             gone.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
             Dictionary<ulong, int> why = new Dictionary<ulong, int>();
-            UD.SaveCount n = UD.SaveMake(far, gone, delegate (ulong id) { int w, r = DsDecide(desc[id], out w); why[id] = r == UD.kRsYes ? ClearNpcCore.kMakeFailed : w; return r; }, delegate (ulong id, int attempt)
+            UD.SaveRule rule = delegate (ulong id) { int w, r = DsDecide(desc[id], out w); why[id] = r == UD.kRsYes ? ClearNpcCore.kMakeFailed : w; return r; };
+            UD.SaveTry make = delegate (ulong id, int attempt)
             {
                 SimDescription d = desc[id];
                 DsRec r = new DsRec(); r.D = d; r.Far = sFt4Desc.ContainsKey(id); r.HasAt = sFt4Pos.TryGetValue(id, out r.At);
@@ -593,7 +594,32 @@ namespace Ts3Fixes
                 try { DsCareer(id, d); } catch (Exception x) { ShortcutLog("desimsave: career threw " + x.GetType().Name + " sim=" + DsName(d)); }
                 r.Old = d.CreatedSim; sDsResume[id] = r;
                 return true;
-            });
+            };
+            UD.SaveCount n = UD.SaveMake(far, gone, rule, make);
+            // EA ignores a refusal of these: a trip is never blocked. UdReinstate at the home world's load is the last repair
+            if (travel || sSgMove || kind == CloudedSaveGuardCore.kHold)
+            {
+                List<ulong> again = new List<ulong>(hhLost);
+                foreach (ulong id in n.Lost) if (!again.Contains(id) && rule(id) == UD.kRsYes) again.Add(id);
+                again.RemoveAll(delegate (ulong id) { return !desc.ContainsKey(id); });
+                List<ulong> built = UD.SaveRounds(again, delegate
+                {
+                    try { if (!CanYield()) return false; Simulator.Sleep(0); return true; }
+                    catch (Exception) { return false; }
+                }, make);
+                if (built.Count > 0)
+                {
+                    n.Lost.RemoveAll(built.Contains); n.Left = n.Lost.Count;
+                    if (hhLost.RemoveAll(built.Contains) > 0)
+                    {
+                        bool hbn = sHhbNames.Length > 0;
+                        names = sHhbNames = "";
+                        foreach (ulong id in hhLost) { SimDescription d; if (!desc.TryGetValue(id, out d)) continue; DsAddName(ref names, d); if (hbn) DsAddName(ref sHhbNames, d); }
+                    }
+                    string more = "desimsave: built in a later round n=" + built.Count + " kind=" + kind;
+                    ShortcutLog(more); DiagLine(more);
+                }
+            }
             bool hh = names.Length > 0 || hhLost.Count > 0;
             sCnNamed = hhLost.Count + n.Lost.FindAll(delegate(ulong id) { return !hhLost.Contains(id); }).Count;   // a save that clears some shows no number
             if (!travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo && CnOn()) sCnCopy = CnPlan(hh, n.Lost, why, desc);   // a cleared NPC leaves n.Lost
