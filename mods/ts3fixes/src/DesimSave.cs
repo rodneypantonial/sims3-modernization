@@ -654,6 +654,12 @@ namespace Ts3Fixes
             if (listRisk != null) { sCnGo = false; sCnWarn = null; if (names.Length == 0) names = listRisk; }
             if (sLsWarn != null) sCnCopy = false;   // no native: the copy path would refuse without ever counting as told
             if (sLsGo && !hhThrew) { names = ""; sCnCopy = sCnGo = false; sCnWarn = null; }   // warned before: written
+            // Rodney 2026-12-22: an unreadable NPC never blocks saves. Clearing it needs the native's safety copy, so without it the save is written
+            if (listRisk == null && CnOn() && LostSimCore.NpcGoesOn(sLsTest == 2 || !CbLive(), canRefuse, hh || hhThrew, n.Lost, delegate (ulong id) { return ClearNpcCore.NeedsCopy(delegate (ulong i) { return CnScope(desc[i]); }, id, delegate { return CnPast(desc[id]); }); }))
+            {
+                names = ""; sCnCopy = sCnGo = false; sCnWarn = null;
+                LsLog("clearnpc: no native, cannot clear, saved with NPCs without a body n=" + n.Lost.Count);
+            }
             if (names.Length == 0 || travel || sCnGo) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
             if (far.Count + gone.Count > 0) Ft4Counters();
             bool noActive = false;

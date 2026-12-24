@@ -46,6 +46,14 @@ class T
         Eq(false, C.GoesOn(w, new ulong[] { 1 }), "had a body again: warned again");
         Eq(true, C.GoesOn(w, new ulong[] { 2 }), "still lost: stays told");
         Eq(true, C.WarnText("Bob").Contains("Bob") && C.WarnText("Bob").Contains("next save"), "warning names the Sim and the risk");
+        C.Has none = delegate (ulong id) { return false; };
+        Eq(true, C.NpcGoesOn(true, true, false, new ulong[] { 1 }, none), "no native, NPC only: written");
+        Eq(false, C.NpcGoesOn(false, true, false, new ulong[] { 1 }, none), "native loaded: the repair path decides");
+        Eq(false, C.NpcGoesOn(true, false, false, new ulong[] { 1 }, none), "travel save: not this path");
+        Eq(false, C.NpcGoesOn(true, true, true, new ulong[] { 1 }, none), "a household Sim is lost too");
+        Eq(false, C.NpcGoesOn(true, true, false, new ulong[0], none), "nobody lost");
+        Eq(false, C.NpcGoesOn(true, true, false, new ulong[] { 1, 2 }, delegate (ulong id) { return id == 2; }), "one of them is household");
+        Eq(false, C.NpcGoesOn(true, true, false, new ulong[] { 1 }, delegate (ulong id) { throw new Exception(); }), "unreadable scope counts as household");
         Console.WriteLine("lostsim: " + checks + " checks, " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

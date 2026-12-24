@@ -43,6 +43,15 @@ namespace Ts3Fixes
 
         public delegate bool Has(ulong id);
 
+        // no native: an NPC cannot be cleared (no safety copy), so a game save with only NPCs lost is written. household = household,
+        // past household or unknown scope; one that cannot be read counts
+        public static bool NpcGoesOn(bool noNative, bool canRefuse, bool householdLost, ICollection<ulong> lost, Has household)
+        {
+            if (!noNative || !canRefuse || householdLost || lost.Count == 0) return false;
+            foreach (ulong id in lost) try { if (household(id)) return false; } catch (Exception) { return false; }
+            return true;
+        }
+
         // the ids with no body; one that cannot be read counts as without
         public static List<ulong> Bodiless(IEnumerable<ulong> ids, Has hasSim)
         {
