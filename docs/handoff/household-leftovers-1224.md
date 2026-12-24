@@ -62,3 +62,28 @@ Counts: not measured for every kind.
 - A lot with one `recorded`, `unknown-origin`, `no-owner` or `empty-or-bought-home` thing stays refused. Without a whole record that may be most
   community lots, so run the census before judging the gain.
 - A return that fails after earlier returns succeeded leaves those in the family inventory (logged, not lost).
+
+## 2026-12-24, build agent 1 (stopped at the context limit)
+Step 1 (owner lookup) is in as WIP. `CloudedLeftoversCore.Who` gives household / other / unknown; only household refuses
+(`OhHousehold` in `CloudedOwnedHold.cs`, also used by the born-lot hold `CldHeld`). Household = its grave; owner lot is the active
+household's home or deeded property; or taken out of the active household's inventory. Made on the lot while a household Sim was
+there, no owner lot, no whole record = unknown. Everything else = other. `sHmMine` now stores the taking household; made things go
+to `sHmMade` (memory only); `HmSave` writes only taken ids.
+
+What the old hold protected (docs/2016): no named breakage; the drop destroys the object and page-in makes it again from EA's
+writer with the same id. Unchanged at page-in and after save/reload: inferred from the re-cloud design, not run.
+
+State: package builds (`TS3_REF_DIR` = main checkout `game-copy/assemblies`); `cloudedleftovers` selftest 13/0, mutants 9/0;
+`cloudedcensus --quick` exit 0; `householdexempt` FAILS:
+- `sites.json`: replace the old rows for `CloudedBorn.cs` `if (HmRecorded(all[i]...`, `CloudedOwnedHold.cs` `if (u != null && ...GraveHold`
+  and `if (OhHousehold(g, lot, ah, ref spawned) != ...`; add the new `OhHousehold(..., out who)` lines; fix the census row's text.
+- `run.ts`: anchor `: owned by a household lot ("` is now `: the household's ("`; anchor `held: a held reason lets the born lot go`
+  is not unique/missing; mutant `reason: grave named recorded` survives (add `return grave ? CloudedCore.kOwnGrave` to the order check).
+- `CloudedIdentityUrn.cs` `bool player = alive && UdPlayer(w.G);` pinned-site FAIL: file not touched here, check against 944ab73aaf.
+`/tmp` edit scripts are throwaway. `selftest-all` not run.
+
+Left: the above; then steps 2-6 of the brief (return/delete, switch `cloudedleftovers`, message, per-object log and per-owner-result
+counts, approval note at the code and in docs/1024, queue, dry-run, registration, docs/2016 part 3, PLAN.md, docs/index.md).
+For step 2: delete only when the owner lot is the household's; a thing that is household only by the taken record is returned, never
+deleted (older sidecars also hold made and unknown-origin ids). Check `HmTaken`: it counts any household's shared inventory
+(`IHouseholdInventory`), so an NPC family's fridge item could be recorded as ours; require the active household's.

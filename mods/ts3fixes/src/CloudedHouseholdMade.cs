@@ -23,18 +23,25 @@ namespace Ts3Fixes
     // the lot it belongs to, not made by a spawner and not a book in a bookshelf, holds its lot too.
     public static partial class Fixes
     {
-        static readonly Dictionary<ulong, bool> sHmMine = new Dictionary<ulong, bool>();    // object id: a household thing
+        static readonly Dictionary<ulong, ulong> sHmMine = new Dictionary<ulong, ulong>();   // object id: the household out of whose inventory it came
+        static readonly Dictionary<ulong, bool> sHmMade = new Dictionary<ulong, bool>();    // object id: new on a lot a household Sim was on
         static readonly Dictionary<ulong, bool> sHmAsked = new Dictionary<ulong, bool>();   // object id: the sidecar's answer
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sHmBase = new Dictionary<ulong, Dictionary<ulong, bool>>();   // visited lot: the ids there when the first household Sim came
         static bool sHmLoaded, sHmLooked, sHmStored, sHmWhole;
         static long sHmGen;   // changes with every new household thing: an owner answer taken before it is asked again
 
-        static void HmRecord(ulong id) { if (id != 0 && !sHmMine.ContainsKey(id)) { sHmMine[id] = true; sHmGen++; } }
+        static void HmRecord(ulong id)
+        {
+            Household ah = Household.ActiveHousehold;
+            ulong was;
+            if (id == 0 || ah == null || (sHmMine.TryGetValue(id, out was) && was == ah.HouseholdId)) return;
+            sHmMine[id] = ah.HouseholdId; sHmGen++;
+        }
 
         static void HmWorldQuit()
         {
             Sim.OnLotChangedEvent -= HmLotChanged;
-            sHmMine.Clear(); sHmAsked.Clear(); sHmBase.Clear(); sHmLoaded = sHmLooked = sHmStored = sHmWhole = false; sHmGen++;
+            sHmMine.Clear(); sHmMade.Clear(); sHmAsked.Clear(); sHmBase.Clear(); sHmLoaded = sHmLooked = sHmStored = sHmWhole = false; sHmGen++;
         }
 
         // EA writes a static field into the save only when it carries PersistableStatic, and Sim keeps our handler in such a field. Marked, or
@@ -81,7 +88,8 @@ namespace Ts3Fixes
         static bool HmRecorded(ulong id)
         {
             HmLoad();
-            if (sHmMine.ContainsKey(id)) return true;
+            ulong by;
+            if (sHmMine.TryGetValue(id, out by)) return Household.ActiveHousehold == null || by == Household.ActiveHousehold.HouseholdId;
             if (!sHmStored) return false;
             bool r;
             if (!sHmAsked.TryGetValue(id, out r)) sHmAsked[id] = r = DiagLine("played: ownhas " + id) && DiagSend(6, 0);
@@ -160,11 +168,11 @@ namespace Ts3Fixes
             foreach (GameObject g in HmThings(lot))
             {
                 ulong id = g.ObjectId.Value;
-                if (sHmMine.ContainsKey(id)) continue;
+                if (sHmMine.ContainsKey(id) || sHmMade.ContainsKey(id)) continue;
                 Lot o = g.GetOwnerLot();
                 if (o != null && o != lot) continue;   // EA names the owner: OwnedHold answers
                 if (spawned == null) spawned = HmSpawned(lot);
-                if (CloudedCore.MadeHere(seen, seen && was.ContainsKey(id), g.ItemComp != null, spawned.ContainsKey(id))) HmRecord(id);
+                if (CloudedCore.MadeHere(seen, seen && was.ContainsKey(id), g.ItemComp != null, spawned.ContainsKey(id))) { sHmMade[id] = true; sHmGen++; }
             }
         }
 
@@ -195,10 +203,9 @@ namespace Ts3Fixes
             {
                 if (!HmForeign(lot) || HpClouded(lot.LotId)) continue;   // a lot that is out holds none
                 if (sHmBase.ContainsKey(lot.LotId) || HmPlayerOn(lot, null)) HmSettle(lot);   // also a visit without a first look
-                Dictionary<ulong, bool> spawned = null;
                 int was = n;
                 foreach (GameObject g in HmThings(lot))
-                    if (HmRecorded(g.ObjectId.Value) || ((g.GetOwnerLot() ?? lot) == lot && HmUnknown(g, lot, ref spawned))) { n++; DiagLine("played: ownput " + g.ObjectId.Value); }
+                    if (HmRecorded(g.ObjectId.Value)) { n++; DiagLine("played: ownput " + g.ObjectId.Value); }
                 if (n > was) lots++;
             }
             DiagLine("played: ownend");
