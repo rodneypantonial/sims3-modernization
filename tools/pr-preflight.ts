@@ -315,7 +315,7 @@ async function selfCheck() {
     t(has('registry', 'ts3fixes slots 4-5: main already uses them'), 'fixes slots');
     t(has('registry', 'ts3native counters v2: main already has it'), 'native version');
     const rows = (...r: string[]) => ({ read: (p: string) => (p === REGISTRY ? reg(r, []) : null), docs: [] });
-    const lane = rows('| 8-9 | lane `fixes-8` | walks |'), mvd = analyze({ ...x, mb: lane, base: lane, head: rows('| 8-9 | far | takes |', '| 20-21 | lane `fixes-20` | walks |') });
+    const lane = rows('| 8-9 | lane `fixes-8` | walks |'), mvd = analyze({ ...x, mb: lane, base: lane, head: rows('| 8-10 | far | takes |', '| 20-21 | lane `fixes-20` | walks |') });
     t(!mvd.some(i => i.problem && i.kind === 'registry'), 'moved row frees its old slots');
     // reservations: ledger 3 (the branch's new section) held on the base; `twin` shares its timestamp
     const rv = (id: string, from: number, what: string, to = from) => ({ id, kind: 'ledger', from, to, what, at: 'T' }), three = rv('ledger-3', 3, 'three'), twin = rv('ledger-7', 7, 'seven');
