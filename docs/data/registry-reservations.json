@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-3803",
+      "kind": "doc",
+      "from": 3803,
+      "to": 3803,
+      "by": "household-1222",
+      "what": "hhbirthcap: multiple births no longer cut one short of the 10-member cap",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-36430",
+      "kind": "fixes",
+      "from": 36430,
+      "to": 36439,
+      "by": "household-1222",
+      "what": "hhbirthcap 36430 would (a birth cut below the 10-member cap, switch off), 36431 fixed, 36432 errors; 36433-36439 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-4104",
       "kind": "doc",
       "from": 4104,
