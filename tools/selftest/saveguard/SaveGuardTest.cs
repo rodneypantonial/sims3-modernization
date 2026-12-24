@@ -852,6 +852,21 @@ namespace Ts3Fixes
             // a copy that ran clears the displaced note; a failed one does not
             RuleReset(); sSgNoRun = true; CloudedIc.KeepRes = -1; sSgKeepUrn.Add(77); SgKeepWrite(false, CloudedSaveGuardCore.kMove, W0); Ok(sSgNoRun, "displaced note: a failed copy keeps it");
             CloudedIc.KeepRes = 1; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Ok(!sSgNoRun, "displaced note: a copy that ran clears it");
+            // Save As (no old file to copy) ran the hook too
+            RuleReset(); sSgNoRun = true; CloudedIc.KeepRes = 2; SgTarget("town2", false); sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Ok(!sSgNoRun, "displaced note: a Save As clears it");
+            // a short check that throws before its loop keeps the known short lots: no copy, no write, at every try
+            ShortLot(); Short("save"); sCbChecks.Add(null); Short("save"); Ok(!Short("save") && sSgKeepShort.Count == 1, "throwing short check: the short lot stays short");
+            CloudedIc.Armed = -1; Ok(SgKeepWrite(false, "save", W0) == 11, "throwing short check: no copy, refused"); Short("save"); Ok(SgKeepWrite(false, "save", W0) == 11, "throwing short check: no copy, refused again"); sCbChecks.Clear();
+            // a new urn beside damage asked earlier: no promise of a write that SgKeepWrite refuses
+            for (int i = 0; i < 4; i++)
+            {
+                if (i < 2) { ShortLot(); Short("save"); SgBegin(); SgRefuse(false, "save"); } else RuleReset();
+                if (i == 1) foreach (SgEntry e in sSgKeepShort) e.Kept = "|" + sSgName + "|";
+                if (i == 2) sSgKeepOut.Add(10);
+                if (i == 3) sSgKeepNoScript.Add(5);
+                Notices.Clear(); CloudedIc.Armed = -1; sSgAskUrn = 1; SgAskTell(true);
+                Ok(Told("Save As with a new name") == (i != 1) && Told("write it without a copy") == (i == 1), "asked earlier, new urn, case " + i);
+            }
             // a whole save of the name in the same world ends its mark; a damaged, failed or after-reload one does not
             RuleReset(); CloudedIc.KeepRes = 2; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: set");
             sSgKeepUrn.Clear(); sSgKeepOut.Add(10); sSgOutKept[10] = "|" + sSgName + "|"; SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: kept by a save that still has a lot out");

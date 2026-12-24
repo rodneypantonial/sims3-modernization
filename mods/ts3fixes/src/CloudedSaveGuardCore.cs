@@ -170,7 +170,7 @@ namespace Ts3Fixes
         public static bool MoveCancels { get { return SaveRun.Cur.MoveCancels; } set { SaveRun.Cur.MoveCancels = value; } }
         public static bool Written(bool travel, string kind) { return TargetGone && kind != kHold || Ignored(travel, kind) && (travel || !MoveCancels); }
         // EA deletes the target before save on Save As over a name, a first save over a name and the Passport: a name not listed at the
-        // write (or an unreadable list) has nothing left to protect, so no refusal; other saves are not touched
+        // write has nothing left to protect, so no refusal (an unreadable list counts as listed); other saves are not touched
         public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }
         public const string kBusyNotice = "Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }

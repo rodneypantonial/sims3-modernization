@@ -36,7 +36,9 @@ const lines = ['sCnName', 'sCnCopy', 'sCnGo', 'sCnGoRes', 'sCnWarn', 'sCnLostNow
 });
 const carryOn = perSave.match(/^ *static bool CarryOn\(\).*$/m);
 if (!carryOn) { console.log('FAIL overlap test: CarryOn not found'); process.exit(1); }
-const real = [...lines, carryOn[0]].join('\n');
+const cnThere = perSave.match(/^ *static bool CnThere\(string name\)\n[^]*?^ {8}\}$/m);
+if (!cnThere) { console.log('FAIL overlap test: CnThere not found'); process.exit(1); }
+const real = [...lines, carryOn[0], cnThere[0]].join('\n');
 function overlap(src: string, tag: string, acc = real, rules = core): boolean {
   const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
   if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }
@@ -141,6 +143,7 @@ const over: [string, string, string, string][] = [
   ['a save makes no SaveRun of its own', 'sb', 'SaveRun.Cur = new SaveRun();', ''],
   ['a finished save drops the others\' carry marks', 'sb', 'if (!SaveGate.Shared()) CarryReset();', 'CarryReset();'],
   ['a save beside another carries', 'acc', ' && !SaveGate.Shared()', ''],
+  ['an unreadable save list reads as no file', 'acc', 'catch (Exception) { return true; }', 'catch (Exception) { return false; }'],
   ['a stale native arm stays', 'sb', 'SgDisarm();   // a save beside this one', '//'],
   ['nobody notices a save on top', 'sb', 'if (SaveGate.Last == token) return true;', 'return true;'],
   ['a gone-over save is written', 'sb', 'return mustWrite;\n', 'return true;\n'],

@@ -90,10 +90,12 @@ namespace Ts3Fixes
         }
         // the file under this save name is there now, so a refusal leaves it as it was
         static bool CnFileThere() { return CnThere(sCnName); }
+        // mutant: ["an unreadable save list reads as no file", "catch (Exception) { return true; }", "catch (Exception) { return false; }"]
         static bool CnThere(string name)
         {
             try { return !string.IsNullOrEmpty(name) && CnExists(name); }
-            catch (Exception) { return false; }
+            // unreadable list: the file may be there, never write over it unprotected
+            catch (Exception) { return true; }
         }
 
         // household, selected and unknown scope. DsScope alone answers "NPC" with no active household, PlayerDescRead does not

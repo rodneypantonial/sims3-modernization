@@ -34,3 +34,9 @@ Selftests green: saveguard 377/377, savebarrier, saveaudit, travelhold, househol
 - That refusal now runs before the unarmed-once one, and `SgAskTell` uses `NoCopyNotice` for those lots, so neither promises "Save again to write it without a copy".
 - Consequence: after a write that never reached an armed copy (`sSgNoRun`), short and scriptless lots are refused under an existing name until a copy runs or the game restarts.
 - Tests: saveguard 384/384 (31 shape), savebarrier, saveaudit, travelhold, householdexempt exit 0; `build-fixes.ts` compiled into `build/pagein-review` exit 0. 12 mutants of the touched lines run on a temp copy, all killed. Not run: full mutant run, selftest-all, gate, game run, push.
+
+## Four MINOR review findings (on b89e4474bb), all fixed
+
+- A short check that throws keeps the known short lots in sSgKeepShort (copy first, or refused). SgAskTell judges no-copy from what SgKeepWrite would refuse, not only newly asked lots. A Save As (res 2, no old file) clears sSgNoRun; res -1 still keeps it. An unreadable save list counts as "file there" (CnThere).
+- Tests: saveguard 392/392 (31 shape), savebarrier, saveaudit, travelhold, householdexempt, clearnpc, build-fixes exit 0; the new mutants killed on a temp copy (build/mcopy). Not run: full mutant run, selftest-all, gate, game run, push.
+- Open: urns and checks that threw unchanged (Rodney deciding).

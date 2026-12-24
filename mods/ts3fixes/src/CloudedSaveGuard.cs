@@ -269,7 +269,17 @@ namespace Ts3Fixes
             int armed = -1;
             try { armed = CloudedIc.Carry(12, 1, 0); CloudedIc.Carry(13, 1, 0); } catch (Exception x) { SgThrew(0, "keep probe", x); }
             // short and scriptless lots are never written without a copy: do not promise it
-            if (s + n > 0 && (armed != 1 || sSgNoRun || !SgStrictNative())) SgNotice(CloudedSaveGuardCore.NoCopyNotice(false, s, n, u, t));
+            // what SgKeepWrite would refuse, asked in this save or an earlier one
+            string name = "|" + sSgName + "|", m = null;
+            // mutant: ["an asked short lot is promised a write", "|| sSgKeepShort.Exists(e => e.Kept == null || !e.Kept.Contains(name))", ""]
+            // mutant: ["a lot still out is promised a write", "bool outNew = sSgKeepOut.Exists(", "bool outNew = false && sSgKeepOut.Exists("]
+            // mutant: ["a scriptless lot is promised a write", "|| sSgKeepNoScript.Exists(", "|| false && sSgKeepNoScript.Exists("]
+            // mutant: ["a copied short lot still reads as no copy", "e.Kept == null || !e.Kept.Contains(name))", "true)"]
+            bool outNew = sSgKeepOut.Exists(o => !(sSgOutKept.TryGetValue(o, out m) && m.Contains(name)));
+            bool damaged = s + n > 0 || outNew
+                || sSgKeepShort.Exists(e => e.Kept == null || !e.Kept.Contains(name))
+                || sSgKeepNoScript.Exists(o => !IsThrowKey(o) && !(sSgNoScriptKept.TryGetValue(o, out m) && m.Contains(name)));
+            if (damaged && (armed != 1 || sSgNoRun || !SgStrictNative())) SgNotice(CloudedSaveGuardCore.NoCopyNotice(outNew, s, n, u, t));
             else if (armed == 1) SgNotice(CloudedSaveGuardCore.AskNotice(s, n, u, t));
             else { sSgTold[sSgName] = sSgSave; SgNotice(CloudedSaveGuardCore.UnarmedNotice(s, n, u, t)); }
             return refuse;
@@ -862,6 +872,14 @@ namespace Ts3Fixes
         {
             sSgAskShort = 0; sSgKeepShort.Clear();   // this write
             if (sSgOff) return false;
+            // a throw anywhere below: the lots already known short stay short, so SgKeepWrite copies first or refuses
+            try { return SgRefuseShort(travel, kind); }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            // mutant: ["a throwing short check forgets the short lots", "sSgKeepShort.Clear(); sSgKeepShort.AddRange(sSgShort); throw;", "throw;"]
+            catch (Exception) { sSgKeepShort.Clear(); sSgKeepShort.AddRange(sSgShort); throw; }
+        }
+        static bool SgRefuseShort(bool travel, string kind)
+        {
             bool ignored = CloudedSaveGuardCore.Written(travel, kind);
             SgGraves(ignored);
             foreach (CbCheck k in sCbChecks) if (!sSgShort.Exists(e => e.K == k)) SgJudge(k, null, null, 0);   // paged in, check still waiting
@@ -975,7 +993,8 @@ namespace Ts3Fixes
             }
             if (warned && armed == 1) SgNotice(CloudedSaveGuardCore.kKeepFailed);
             bool late = res == 1 && sSgNoCopy.ContainsKey(name);   // the copy is of a file that was itself written without one
-            if (res == 1) sSgNoRun = false;   // a copy ran: the hook is ours
+            // mutant: ["Save As keeps the displaced note", "if (res == 1 || res == 2) sSgNoRun", "if (res == 1) sSgNoRun"]
+            if (res == 1 || res == 2) sSgNoRun = false;   // copied, or no old file to copy: our hook ran
             if (w == 0 && res != 1 && name != "||") sSgNoCopy[name] = true;
             if (w == 0) SgOutWarn(ou, ouNew.Count == 0 ? CloudedSaveGuardCore.kOutEarlier : late ? CloudedSaveGuardCore.kOutCopiedLate : res == 1 ? CloudedSaveGuardCore.kOutCopied : res == 2 ? CloudedSaveGuardCore.kOutNoOld : CloudedSaveGuardCore.kOutNone);
             // only a real copy counts (res 1): none made, or no old file of this name (2), and the next save of the name copies
