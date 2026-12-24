@@ -176,3 +176,34 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - `pr-preflight --maintainer --no-checks`: only the 757 regexCases findings left (queue-level cases no job's rule uses, all queues new in this fold; not part of gate-check).
 - Not re-run to the end with checks: the full preflight hit a 590 s timeout on 7676c465f3. Run without `timeout`, in the background. Its last complete run (53c49e081e) also showed the unclassified self-check (classed since) and a log-sinks FAIL: far-claims-tied-rerun13-1222.json requires `clouded-desim: far-wake-home`, written only through ShortcutLog (FarSimT4.cs:307), never to ts3native.log. Not fixed.
 - Unmerged lanes still use slots this branch gives to far take; move their code before folding: recloud-scripttask 9618-9621, lostsim-recreate 9622-9629, save-trip-hold 9630-9638, recloud-slice-savecomplete 9614-9617, clear-npc-gametest 9610-9613.
+
+## Leg 9 (2026-12-24): waiver constant, log-sinks, full selftest red; no builds
+- 49aebb4748 (pushed to dev): gate-check waiver is now for merge/third-fold-1223 only (second fold is on master). Self-check ok.
+- log-sinks: the far-wake-home FAIL was a false positive (rerun13 to rerun17). UdLog also calls CbDiag, whose foreach piece
+  goes to DiagLine. Fixed in log-sinks.ts (self-check case added); no queue removed or edited. All changed queues: 0 PROBLEM.
+  rerun17 dry-run FAIL = its own claims-tied-fix-1223b-ea169 pins are not in this worktree. EA queue, leg 8's selection skipped
+  EA ones, so inferred not to matter for the gate.
+- Full `selftest-all --full` on 49aebb4748 (with TIMING): 799 PASS, 2 FAIL, 0 TIMEOUT, 0 SKIP, 1685 s. Log
+  probe-out/selftest-third-fold-leg9.log. waitinglocals ran, as TIMING (SLOW claim not verified, run.ts:56 and :94 sleep).
+  selftest-trace --stale was NOT run first (48 of 83 stale or untraced).
+  1. tools/harness/interaction-sweep-report.ts --self-check: line 158, repros.json has entries after the sweep-* block; the
+     block must be last (likely leg 4's by-id repros.json merge; not checked). Fix: move the sweep-* block to the end.
+  2. tools/harness/hide-spawns.ts --self-check: assertion at line 77 (actual/expected differ, `[]`). Cause not looked at.
+  Also reported, not counted as FAIL: tools/old-frames.ts is UNLISTED (no self-check, no NO_SELF_CHECK entry).
+- Next, in order:
+  1. Fix the two FAILs and old-frames, commit, full selftest again.
+  2. Version bump to 0.36.376-thirdfold1223t (native/ts3native/ts3native.cpp:21; mods/ and native/ changed since the
+     5868bf3a3e builds), commit, build sets thirdfold1223t-steam167 / -ea169 (model build/thirdfold1223r/build.cmd),
+     builds.ts add + check + register.
+  3. Repin repairlostsim-smoke-1223 (its pins are secfold1223e / repairlost-1223, not REPIN) and oldsave-third-1224
+     (REPIN-third-fold-steam167, load and reload jobs; 035 make pins stay), dry-run both. Start:
+     `node tools/harness/queue.ts tools/harness/queues/repairlostsim-smoke-1223.json`, then
+     `node tools/harness/queue.ts tools/harness/queues/oldsave-third-1224.json`, verdict `node tools/harness/oldsave-verdict.ts`.
+- Save-matrix audit rule: `test-audit.ts --at gate --base master` with this branch's saveMatrix queues printed no V line, so
+  the fold's gate row passes on the existence of save-matrix-claims-tied-1223 (EA, pins the old rc1219d asi; no result checked).
+  The V line in old-save-load-1224.md is from auditing that queue alone. A real matrix on the final build is still owed by
+  project rule: smallest is one Steam saveMatrix job, one world, cases plus load and reload, about 15 min [inferred].
+- Waiver note, only after the game smoke pins the final sha (run in this worktree, then push):
+  `git notes --ref=waivers add -m '{"check":"mutation","branch":"merge/third-fold-1223","sha":"<full final sha>","who":"Rodney","date":"2026-12-24","reason":"Waive them here, give them to Redemptor agent and we can check them later as necessary (PR #3 comment 8014323748)"}' <full final sha>`
+  then `git push dev refs/notes/waivers`.
+- Atlas build+queues FAILs (leg 8) still have no waiver path.
