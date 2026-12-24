@@ -55,3 +55,11 @@ Strays from lot-retry-refs-1224 (tools/harness/repros.json, queues/lot-retry-ref
 - `node tools/selftest/recloudtrigger/run.ts --mutate`: exit 0, 204 killed, 0 survived. recloud PASS as above (no source change since).
 - docs/index.md and PLAN.md lines were already in; fix ledger row added.
 Left: full selftest-all, gate-check, re-review of the rule fixes, push.
+
+## 2026-12-24 review FAIL fixes (at ecc076d7fe)
+- namedwarphold wiring and mutant re-anchored on the new warp block (the mutant that drops the hold is killed, 30/30).
+- `RtNcCancel` checks every entry before the first send: a timed-out or household entry = nobody cancelled. A send that throws ends the sending; that Sim counts as timed out for 10 min.
+- One lot per round gets a cancel (`RtRound.Cancelled`).
+- A linked interaction of a household Sim blocks (`HhLinkedNpc` per queued interaction).
+- recloudtrigger reads `CloudedRecloudNpcCancel.cs`: 7 shape checks, `--mutate` 216 killed, 0 survived.
+- Known limit [verified in code]: after the cancel the queued job can still refuse the lot (per-object census refusals in `RcObjectsRefusal`, objects in use, a new NPC). Not moved into the pre-check: they need the census ids, and the cancelled Sims are themselves users. The NPC has then lost its action for nothing; at most one lot per round, one cancel per Sim per 10 min.

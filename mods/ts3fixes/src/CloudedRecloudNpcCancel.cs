@@ -60,6 +60,7 @@ namespace Ts3Fixes
                         if (i == null) continue;
                         Sim t = i.Target as Sim;
                         if (t != null && t != s && UdPlayer(t)) with = true;
+                        if (HhLinkedNpc(s, i)) with = true;   // linked interaction of a household Sim; unreadable = linked
                         System.Reflection.Assembly a = i.GetType().Assembly;
                         bool ea = a == typeof(Situation).Assembly || a == typeof(Sims3.Gameplay.Objects.Electronics.Computer).Assembly;
                         if (RecloudCore.NpcProtectedAct(i.GetType().FullName, ea)) act = true;
@@ -142,7 +143,7 @@ namespace Ts3Fixes
 
         // The pre-check passed every other gate. Scan and guards run again, whole and in this step (the first pass may be slices old),
         // then the cancel. null = nobody holds the lot any more.
-        static string RtNcCancelNow(Sims3.Gameplay.Core.Lot lot)
+        static string RtNcCancelNow(Sims3.Gameplay.Core.Lot lot, RtRound p)
         {
             long t0 = CbNowUs();
             RtMovers m;
@@ -151,25 +152,33 @@ namespace Ts3Fixes
             m.Cancel = true;
             string why = RtNpcHold(lot, m, t0 + (long)(CloudedSlicedCore.kMaxMs * 1000), "the Sim check ran out of time (retry)");
             if (why != null || m.Nc.Count == 0) return why;
-            return RtNcCancel(lot.LotId, m.Nc);
+            return RtNcCancel(lot.LotId, m.Nc, p);
         }
 
-        // send EA's cancel once, then wait up to kNcCeilingUs across tries
-        static string RtNcCancel(ulong lot, List<RtNc> list)
+        // send EA's cancel once, then wait up to kNcCeilingUs across tries. Every entry is checked before the first send: one that
+        // keeps the lot held (timed out, household) means nobody is cancelled. A send that throws ends the sending.
+        static string RtNcCancel(ulong lot, List<RtNc> list, RtRound p)
         {
             int sent = 0, wait = 0, late = 0;
             long now = CbNowUs();
+            List<RtNc> send = new List<RtNc>();
             foreach (RtNc c in list)
             {
-                int step = RecloudCore.NpcCancelStep(c.Sent, now - c.At);
-                if (step == RecloudCore.kNcWait) { wait++; continue; }
-                if (step == RecloudCore.kNcTimedOut) { late++; if (!c.TimedOut) { c.TimedOut = true; RtNcCount(c, 2, "timed out"); } continue; }
                 if (UdPlayer(c.S)) { DiagLine("recloud npc-cancel household-touched sim=" + RcSimName(c.S) + " (refused)"); late++; continue; }
-                try { c.S.InteractionQueue.CancelAllInteractions(); }
-                catch (Exception) { late++; continue; }
-                c.At = now; c.Sent = true; c.TimedOut = false; sent++;
-                RtNcCount(c, 1, "cancelled");
+                int step = RecloudCore.NpcCancelStep(c.Sent, now - c.At);
+                if (step == RecloudCore.kNcWait) wait++;
+                else if (step == RecloudCore.kNcTimedOut) { late++; if (!c.TimedOut) { c.TimedOut = true; RtNcCount(c, 2, "timed out"); } }
+                else send.Add(c);
             }
+            if (late == 0)
+                foreach (RtNc c in send)
+                {
+                    p.Cancelled = true;   // one lot per round: the job queue takes at most one, and may still refuse it
+                    try { c.S.InteractionQueue.CancelAllInteractions(); }
+                    catch (Exception) { c.At = now - RecloudCore.kNcCeilingUs; c.Sent = c.TimedOut = true; late++; break; }   // timed out from now: blocks the next tries too
+                    c.At = now; c.Sent = true; c.TimedOut = false; sent++;
+                    RtNcCount(c, 1, "cancelled");
+                }
             return "npc cancel lot=0x" + lot.ToString("X16") + " sent=" + sent + " waiting=" + wait + " timedout=" + late + (sent + wait > 0 ? " (retry)" : "");
         }
 

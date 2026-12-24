@@ -64,6 +64,7 @@ namespace Ts3Fixes
             public Sim[] Sims; public Dictionary<ulong, bool> Refs, ScriptRefs; public bool RefsKnown, ScriptKnown;
             public int Next;
             public RtMovers Movers;
+            public bool Cancelled;   // this round sent an NPC cancel: no second lot gets one
         }
         static RtRound sRtRound;
 
@@ -320,7 +321,7 @@ namespace Ts3Fixes
             if (f.WorldLot != CloudedCore.kNo) return "world lot";
             CldScriptFact(f, lot, p.ScriptRefs, p.ScriptKnown);
             f.SelectedNear = CldB(CldNear(selected.Position, lot));
-            p.Movers.Cancel = RtNcOn();
+            p.Movers.Cancel = RtNcOn() && !p.Cancelled;
             string hold = RtNpcHold(lot, p.Movers, CbNowUs() + (long)(CloudedSlicedCore.kMinMs * 1000), kRtMore); if (hold != null) return hold;
             bool hhRoute = false;
             foreach (Sim s in p.Sims)
@@ -356,7 +357,7 @@ namespace Ts3Fixes
             if (r == CloudedCore.kCloudable)
             {
                 string warp = CbWarpRefusal(lot, false);   // docs/370 §234, before the job clears Sims and routes
-                return warp != null || p.Movers.Nc.Count == 0 ? warp : RtNcCancelNow(lot);   // cancel only when nothing else holds the lot
+                return warp != null || p.Movers.Nc.Count == 0 ? warp : RtNcCancelNow(lot, p);   // cancel only when nothing else holds the lot
             }
             return (home ? "home: " : "") + CloudedCore.Name(r);
         }

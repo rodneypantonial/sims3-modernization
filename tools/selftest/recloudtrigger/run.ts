@@ -22,6 +22,7 @@ function run(core: string, tag: string): boolean {
 const core = readFileSync(join(SRC, 'RecloudTriggerCore.cs'), 'utf8').replace(/\r\n/g, '\n');
 const rt = readFileSync(join(SRC, 'CloudedRecloudTrigger.cs'), 'utf8').replace(/\r\n/g, '\n');
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'utf8').replace(/\r\n/g, '\n');
+const nc = readFileSync(join(SRC, 'CloudedRecloudNpcCancel.cs'), 'utf8').replace(/\r\n/g, '\n');
 const rcl = readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8').replace(/\r\n/g, '\n');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'utf8').replace(/\r\n/g, '\n');
 const fx = readFileSync(join(SRC, 'Fixes.cs'), 'utf8').replace(/\r\n/g, '\n');
@@ -30,7 +31,7 @@ const fpoc = readFileSync(join(SRC, 'CloudedFrozenPageOutCore.cs'), 'utf8').repl
 const xml = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').replace(/\r\n/g, '\n');
 const arr = readFileSync(join(SRC, 'CloudedArrive.cs'), 'utf8').replace(/\r\n/g, '\n');
 const ven = readFileSync(join(SRC, 'CloudedVenues.cs'), 'utf8').replace(/\r\n/g, '\n');
-function shapes(S: Record<string, string>): [string, boolean][] { const { rt, born, rcl, fpo, fpoc, arr, inst, fx, xml } = S; return [
+function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc, born, rcl, fpo, fpoc, arr, inst, fx, xml } = S; return [
   ['distance settings: defaults 370 / 390 in code and TUNING_XML', /float kCloudedRecloudDistance = 370f;/.test(inst) && /float kCloudedRecloudCamDistance = 390f;/.test(inst) && /<kCloudedRecloudDistance value="370" \/>/.test(xml) && /<kCloudedRecloudCamDistance value="390" \/>/.test(xml)],
   ['distance: household setting with its ring', /RtDistM\(0, Instantiator\.kCloudedRecloudDistance, RecloudTriggerCore\.kOutM, RecloudTriggerCore\.RingM\(kCldFarM\)\)/.test(rt)],
   ['distance: camera setting with the live ring', /RtDistM\(1, Instantiator\.kCloudedRecloudCamDistance, RecloudTriggerCore\.kCamOutM, RecloudTriggerCore\.CamRingM\(kCldFarM, CldCamNearM\(\)\)\)/.test(rt)],
@@ -94,7 +95,7 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, bo
   ['round: a routing household Sim without a routing component = unknown', /if \(rc == null\) \{ p\.Complete = false; continue; \}/.test(rt)],
   ['round: dropped when the gate closes', /if \(!RtGate\(now, p\.Force\)\) \{ sRtRound = null; return; \}/.test(rt)],
   ['pre-check: one lot per step, threw = refused', /int i = p\.Order\[p\.Next\];/.test(rt) && /why == kRtMore\) return;[^\n]*\n\s*p\.Next\+\+;/.test(rt) && /catch \(Exception x\) \{ why = "check threw "/.test(rt)],
-  ['pre-check: RecloudDecide + HeldGate, then the named-warp hold (docs/370 §234)', /r = CloudedCore\.HeldGate\(r, CldHeld\(lot, hh, false\)\);\s*\n\s*if \(r == CloudedCore\.kCloudable && home\)\s*\n\s*\{[^{}]*\}\s*\n\s*if \(r == CloudedCore\.kCloudable\)\s*\{\s*string warp = CbWarpRefusal\(lot, false\);[^\n]*\n\s*return warp != null \|\| p\.Movers\.Nc\.Count == 0 \? warp : RtNcCancelNow\(lot\);[^\n]*\n\s*\}\s*\n\s*return \(home \? "home: " : ""\) \+ CloudedCore\.Name\(r\);/.test(rt) && /int r = CloudedCore\.RecloudDecide\(f\);/.test(rt)],
+  ['pre-check: RecloudDecide + HeldGate, then the named-warp hold (docs/370 §234)', /r = CloudedCore\.HeldGate\(r, CldHeld\(lot, hh, false\)\);\s*\n\s*if \(r == CloudedCore\.kCloudable && home\)\s*\n\s*\{[^{}]*\}\s*\n\s*if \(r == CloudedCore\.kCloudable\)\s*\{\s*string warp = CbWarpRefusal\(lot, false\);[^\n]*\n\s*return warp != null \|\| p\.Movers\.Nc\.Count == 0 \? warp : RtNcCancelNow\(lot, p\);[^\n]*\n\s*\}\s*\n\s*return \(home \? "home: " : ""\) \+ CloudedCore\.Name\(r\);/.test(rt) && /int r = CloudedCore\.RecloudDecide\(f\);/.test(rt)],
   ['round cost counter 6279 in finally', /finally \{ RtMax\(kRt2, CbNowUs\(\) - t0\); \}/.test(rt)],
   ['job cost counter 6280 around RcStep', /long rt0 = sRtPending != 0 \? CbNowUs\(\) : 0;[^\n]*\n\s*RcStep\(\);[^\n]*\n\s*if \(rt0 != 0\) RtJobCost\(CbNowUs\(\) - rt0\);/.test(born)],
   ['our jobs: 1 ms budget for the F steps and the drop slices', /static long RtBudget\(ulong id, long us\) \{ return RtOurs\(id\) \? RecloudTriggerCore\.kSliceUs : us; \}/.test(rt) && /Drive\(sFpoIt, RtBudget\(id, FrozenPageOutCore\.kFBudgetUs\)/.test(fpo) && /RcSliceTick\(s, RtBudget\(s\.Id, RecloudCore\.kSliceBudgetUs\)\)/.test(rcl)],
@@ -117,8 +118,15 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, bo
   ['sliced walk: refs step alone, route then house walk as RcRouteLots / RcHouseLots', /phase = 1; return -1;/.test(rcl) && /new RcReacher\(r, 5, 5000, true, mine\)/.test(rcl) && /new RcReacher\(roots, 6, 60000, false, W\.House, W\.HouseVia\)/.test(rcl) && /RcReach\(roots, 6, 60000, false, lots, via\)/.test(rcl)],
   ['harness status: hh-out counts re-clouded household-scope lots (FarLotExempt)', /" hh-out=" \+ RtHhOut\(\)/.test(rt) && /RcIsOut\(l\.LotId\) && FarLotExempt\(l\)\) n\+\+;/.test(rt)],
   ['Drive: a step that yields false ends the sim step', /if \(!it\.MoveNext\(\)\) return kRunDone;\s*\n\s*if \(!it\.Current\) return kRunMore;/.test(fpoc)],
+  ['npc cancel: household, selected, unknown scope is never asked further', /bool unknown = UdPlayer\(s\) \|\| hh == null \|\| [^\n]*;\s*\n\s*if \(unknown\) block = RecloudCore\.NpcCancelBlock\(true,/.test(nc)],
+  ['npc cancel: seen Sims blocked (TownieUnseen), a block answers null', /NpcCancelBlock\(false, !TownieUnseen\(s, null\), role, d\.IsPregnant \|\| guest, with, act, other\);/.test(nc) && /if \(block == null\) return c;[^\n]*\n[^\n]*\n\s*return null;/.test(nc)],
+  ['npc cancel: a shared object or linked interaction with the household blocks', /if \(RtNcShares\(s, players\)\) with = true;/.test(nc) && /if \(HhLinkedNpc\(s, i\)\) with = true;/.test(nc)],
+  ['npc cancel: every entry checked before the first send, one blocker = nobody', /if \(UdPlayer\(c\.S\)\) \{ DiagLine\([^\n]*late\+\+; continue; \}\s*int step = [^\n]*\n[^\n]*\n\s*else if \(step == RecloudCore\.kNcTimedOut\) \{ late\+\+;[^\n]*\n\s*else send\.Add\(c\);\s*\}\s*if \(late == 0\)\s*foreach \(RtNc c in send\)/.test(nc) && nc.split('CancelAllInteractions();').length === 2],
+  ['npc cancel: a send that throws ends the sending and blocks later tries', /catch \(Exception\) \{ c\.At = now - RecloudCore\.kNcCeilingUs; c\.Sent = c\.TimedOut = true; late\+\+; break; \}/.test(nc)],
+  ['npc cancel: one lot per round', /p\.Cancelled = true;/.test(nc) && /p\.Movers\.Cancel = RtNcOn\(\) && !p\.Cancelled;/.test(rt)],
+  ['npc cancel: job checks only ask (RtMovers.Cancel set by the pre-check and RtNcCancelNow alone)', ((rt + nc).match(/\.Cancel = /g) ?? []).length === 2 && /m\.Cancel = true;/.test(nc)],
 ]; }
-const files: Record<string, string> = { rt, born, rcl, fpo, fpoc, arr, inst, fx, xml };
+const files: Record<string, string> = { rt, nc, born, rcl, fpo, fpoc, arr, inst, fx, xml };
 const shape = shapes(files);
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
@@ -267,6 +275,18 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'route cross: a crossing household Sim is collected for the cancel', '!x.Hh && r != "on the lot" && m.Cancel', 'r != "on the lot" && m.Cancel'],
     ['rt', 'pre-check without the named-warp hold', 'string warp = CbWarpRefusal(lot, false);', 'string warp = null;'],
     ['rt', 'pre-check cancels past the named-warp hold', 'return warp != null || p.Movers.Nc.Count == 0', 'return p.Movers.Nc.Count == 0'],
+    ['nc', 'npc cancel: household guard dropped', 'bool unknown = UdPlayer(s) ||', 'bool unknown ='],
+    ['nc', 'npc cancel: seen Sim passes', '!TownieUnseen(s, null)', 'false'],
+    ['nc', 'npc cancel: shared object ignored', 'if (RtNcShares(s, players)) with = true;', ''],
+    ['nc', 'npc cancel: linked interaction ignored', 'if (HhLinkedNpc(s, i)) with = true;', ''],
+    ['nc', 'npc cancel: a block still cancels', 'return null;\n        }\n\n        // a household Sim queues', 'return c;\n        }\n\n        // a household Sim queues'],
+    ['nc', 'npc cancel: sends despite a blocker', 'if (late == 0)', 'if (true)'],
+    ['nc', 'npc cancel: household recheck does not block', '(refused)"); late++; continue; }', '(refused)"); continue; }'],
+    ['nc', 'npc cancel: a late Sim does not block', '{ late++; if (!c.TimedOut)', '{ if (!c.TimedOut)'],
+    ['nc', 'npc cancel: goes on after a throw', 'late++; break; }', 'late++; continue; }'],
+    ['nc', 'npc cancel: round not marked', 'p.Cancelled = true;', ''],
+    ['rt', 'npc cancel: a second lot cancels', '&& !p.Cancelled;', ';'],
+    ['rt', 'npc cancel: job check cancels', 'catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }\n            return RtNpcHold(lot, sRtFresh,', 'catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }\n            sRtFresh.Cancel = true;\n            return RtNpcHold(lot, sRtFresh,'],
     ['rt', 'route cross: blind route is free', 'if (x.Blind != null) return RtHeld(x.Blind);', ''],
     ['rt', 'route cross: a route read that threw is free', ' x.Blind = "route threw";', ''],
     ['rt', 'route cross: a far household group is an NPC', 'BlindHolds(x.At.x, x.At.z, box, x.Hh,', 'BlindHolds(x.At.x, x.At.z, box, false,'],
