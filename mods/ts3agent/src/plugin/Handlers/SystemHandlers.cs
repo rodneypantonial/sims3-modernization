@@ -159,6 +159,7 @@ namespace Ts3Agent
             RegisterForceOppCallTime(); // ForceOppCallTimeHandlers.cs, repro oppcalltime-force (docs/3505)
             RegisterForceGhostJobLoad(); // ForceGhostJobLoadHandlers.cs, repro ghostjobload-force (docs/4801)
             RegisterForceRenoPurchaseFlush(); // ForceRenoPurchaseFlushHandlers.cs, repro renopurchaseflush-force (docs/4902)
+            RegisterForceCatPresentLot(); // ForceCatPresentLotHandlers.cs, repro catpresentlot-force (docs/5400)
         }
 
         static object Ping(Args a)
