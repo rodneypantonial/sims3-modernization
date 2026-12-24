@@ -29,6 +29,7 @@ namespace Ts3Agent
             RegisterForceDesignerCook(); // ForceDesignerCookHandlers.cs, repro designercookmetric-force (docs/2226)
             RegisterForceNullSim(); // ForceNullSimHandlers.cs, repro nullsimguard-force (docs/2235)
             RegisterForceContemplateRoom(); // ForceContemplateRoomHandlers.cs, repro contemplateroom-force (docs/2430)
+            RegisterForceProblemChild(); // ForceProblemChildHandlers.cs, repro problemchildclear-force (docs/2065)
             RegisterHoldSims(); // HoldSimsHandlers.cs
             RegisterForcePunisherBot(); // ForcePunisherBotHandlers.cs, repro punisherbot-force (docs/2145)
             RegisterForceLeftoverSoonest(); // ForceLeftoverSoonestHandlers.cs, repro leftoversoonest-force (docs/2186)

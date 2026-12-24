@@ -800,6 +800,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kImpressDecayOnceHh value="True" />
     <kSpringDanceMail value="True" />
     <kSpringDanceMailHh value="True" />
+    <kProblemChildClear value="True" />
+    <kProblemChildClearHh value="True" />
     <kLotEntryPet value="False" />
     <kHorseLotEntry value="False" />
     <kSocialRuleTies value="False" />

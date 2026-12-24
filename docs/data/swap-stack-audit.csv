@@ -1920,3 +1920,4 @@ Op15OppHook.LoadHook,Opportunity,PersistPostLoad,OppFix1215.cs,LoadOrig,no,no pa
 Op15OppHook.SetHook,Opportunity,SetTargetInteractionNumberItemsRequired,OppFix1215.cs,SetOrig,no,no path to a yield in 1 overload(s),OppFix1215,keep
 Ssn15DanceHook.DanceHook,SpringDanceFloor,CheckForDanceWinners,SeasonsFix1215.cs,DanceOrig,yes,SpringDanceFloor::CheckForDanceWinners > Mailbox::AddMail > .. 2 .. > StateMachineClient::RequestState,SeasonsFix1215,"keep, stub remap (SavedStacks.cs)"
 Ssn15GrantHook.GrantHook,ticket,GrantFestivalTickets,SeasonsFix1215.cs,GrantOrig,?,not found in the index: ticket::GrantFestivalTickets,SeasonsFix1215,"keep, stub remap (SavedStacks.cs)"
+Dcr15CleanupHook.CleanHook,DaycareChildManagerProblemChild,Cleanup,DaycareFix1215.cs,CleanOrig,yes,DaycareChildManagerProblemChild::Cleanup > DaycareChildManagerProblemChild::RemoveProblemChildMotivesAndTraits > .. 7 .. > StateMachineClient::RequestState,DaycareFix1215,"keep, stub remap (SavedStacks.cs)"
