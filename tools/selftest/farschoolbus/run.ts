@@ -62,8 +62,9 @@ assert.ok(/if \(!FsbDropObjects\(r\)\) \{ sFsbRun = r; r\.Ended = true; .*return
 assert.ok(bus.includes('if (!FsbHoldsHousehold(r)) { FsbDriverGone(r.Driver); return; }') && bus.includes('drv.InteractionQueue.OnReset(); // FsbDrive out of the file'), 'a kept bus is never saved with FsbDrive; a held one keeps its driver');
 assert.ok(bus.includes('InWorld && FsbEmpty(r) && !r.Car.HasBeenDestroyed) r.Car.DriveOffscreenAndRelease('), 'EA drives an empty bus off');
 const adopt = part('static void FsbAdopt(long us)');
-assert.ok(adopt.includes('SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManager, false, d == null, d != null && FsbPooled(d), hh, riders.Count)') && adopt.startsWith('static void FsbAdopt(long us) { if (!sFsbAdopt || sFsbRun != null) return;'), 'load pick-up: the tested rule, never while a bus is live');
+assert.ok(adopt.includes('SB.Orphan(FsbEaBus(v), v.CreatedFromCarpoolManager, false, d == null, d != null && FsbPooled(d), hh, riders.Count)') && adopt.startsWith('static void FsbAdopt(long us) { if (!sFsbAdopt || sFsbRun != null) return;'), 'load pick-up: the tested rule, never while a bus is live');
 assert.ok(adopt.includes('s.Posture.Container is CarBusSchool') && adopt.includes('r.Riders.AddRange(riders);'), 'load pick-up: a rider seated by posture only, also on a gone bus');
+assert.ok(sb.includes('static bool FsbEaBus(CarpoolWithDriver v) { return v.GetType() == typeof(CarBusSchool) || v.GetType() == typeof(HoverCarBusSchool); }'), 'load pick-up: EA\'s bus classes only, no mod subclass');
 assert.ok(!/Destroy\(|FsbEmpty|FsbPlace|GetOut/.test(adopt), 'no second emptying path');
 assert.ok(sb.includes('sFsbModel = sFs; sFsbAdopt = true;') && bus.indexOf('FsbAdopt(us);') < bus.indexOf('bool eaCarpool = FsbEaCarpools();'), 'picked up after a load, before the carpool count');
 assert.ok(end.indexOf('SB.OldWorld(FsbHere(r.Car), FsbHere(r.Driver), r.Riders, s => FsbHere(s))') > 0 && end.indexOf('SB.OldWorld(') < end.indexOf('FsbDropObjects(r)'), 'an old world record is forgotten before anything of it is touched');

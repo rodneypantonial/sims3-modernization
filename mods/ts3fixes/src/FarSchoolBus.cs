@@ -146,7 +146,7 @@ namespace Ts3Fixes
                 List<Sim> riders = seated.FindAll(s => s.Posture.Container == v);
                 if (there) foreach (Sim s in v.Passengers) if (s != null && !riders.Contains(s)) riders.Add(s);
                 bool hh = riders.Exists(FsbHouseholdSim);
-                if (!SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManager, false, d == null, d != null && FsbPooled(d), hh, riders.Count)) continue;
+                if (!SB.Orphan(FsbEaBus(v), v.CreatedFromCarpoolManager, false, d == null, d != null && FsbPooled(d), hh, riders.Count)) continue;
                 FsbRun r = new FsbRun();
                 r.Car = v; r.Driver = d; r.StartUs = us; r.Ended = true;
                 if (d != null)   // a held bus: the ride goes on to a household rider's school
@@ -162,6 +162,10 @@ namespace Ts3Fixes
             }
             sFsbAdopt = false;
         }
+
+        // EA's own two school bus classes; a mod's subclass is not ours. A mod that drives EA's class itself looks like our bus
+        // (nothing of ours is in the save to tell them apart).
+        static bool FsbEaBus(CarpoolWithDriver v) { return v.GetType() == typeof(CarBusSchool) || v.GetType() == typeof(HoverCarBusSchool); }
 
         static Lot FsbSchoolOf(Sim s)
         {
