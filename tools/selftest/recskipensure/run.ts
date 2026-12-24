@@ -45,19 +45,47 @@ MUTANTS.forEach(([a, b], i) => {
   if (run('m' + i, core.replace(a, () => b))) fail(`mutant survived: ${a} -> ${b}`); else killed++;
 });
 
-const p = rd('CloudedRecSkipPlayer.cs'), sk = rd('CloudedRecSkip.cs');
-const hook = (name: string, call: string) => new RegExp(`void ${name}\\([^\\n]*\\) \\{ if \\(RsGate\\([^\\n]*\\)\\) ${call}\\(`).test(p);
-const shape: [string, boolean][] = [
-  ...['Build', 'BuildLot', 'Buy', 'BuyLot', 'Blueprint'].map((n): [string, boolean] => [`${n}: EA runs only when the gate allows`, hook(n + 'Hook', n + 'Orig')]),
-  ['bulldoze: EA runs only when the gate allows', /if \(RsGate\(\(Lot\)\(object\)this, "bulldoze"\)\) BulldozeOrig\(/.test(p)],
-  ['six gates are patched', (p.match(/Patch\(typeof\((GameStates|Lot)\), /g) ?? []).length === 6],
-  ['the gates are applied with the cloudedborn patches', rd('CloudedBorn.cs').includes('ApplyRecSkipPlayer();')],
+const player = rd('CloudedRecSkipPlayer.cs'), sk = rd('CloudedRecSkip.cs'), born = rd('CloudedBorn.cs');
+// every gated path: [what, the hook text that must be there, a mutant of it that lets EA run past a failed page-in]
+const G = (lot: string, what: string) => `RsGateId(${lot}, "${what}", false)`;
+const PATHS: [string, string, string][] = [
+  ...['Build:build:BuildOrig()', 'BuildLot:build:BuildLotOrig(lot, a)', 'Buy:buy:BuyOrig()', 'BuyLot:buy:BuyLotOrig(lot, a)', 'Blueprint:blueprint:BlueprintOrig(lot, buy)'].map((x): [string, string, string] => {
+    const [n, what, call] = x.split(':'), head = `if (RsGate(${n.endsWith('Lot') || n === 'Blueprint' ? 'lot' : 'null'}, "${what}")) `;
+    return [n, head + call, call];
+  }),
+  ['bulldoze', 'if (RsGate((Lot)(object)this, "bulldoze")) BulldozeOrig(', 'BulldozeOrig('],
+  ['place from library', `${G('lotId', 'place')} && PlaceOrig(info, lotId, out rot)`, 'PlaceOrig(info, lotId, out rot)'],
+  ['place from library, new game', `${G('lotId', 'place')} && NewPlaceOrig(c, lotId, out rot)`, 'NewPlaceOrig(c, lotId, out rot)'],
+  ['move / rotate: source', `(info == null || ${G('info.LotId', 'move')}) && `, ''],
+  ['move / rotate: target', `${G('lotId', 'move')} && MoveRotateOrig(`, 'MoveRotateOrig('],
+  ['save to library / export', `${G('lotId', 'store')} ? StoreOrig(c, lotId) : 0;`, 'StoreOrig(c, lotId);'],
+  ['place household, game bin', `${G('lotId', 'household')} ? GameBinOrig(info, lotId, a) : PlaceResult.ContentFailure;`, 'GameBinOrig(info, lotId, a);'],
+  ['place household, export bin', `${G('lotId', 'household')} ? ExportBinOrig(info, lotId, a, confirm) : PlaceResult.ContentFailure;`, 'ExportBinOrig(info, lotId, a, confirm);'],
+  ['place household, new game', 'RsGate(lot, "household") ? BinPlaceOrig(c, lot, a, furnished, ref active) : PlaceResult.ContentFailure;', 'BinPlaceOrig(c, lot, a, furnished, ref active);'],
+  ['change lot type', `${G('info.LotId', 'lot-type')}) LotTypeOrig(o);`, 'true) LotTypeOrig(o);'],
+  ['forced venue placement', `${G('((EditTownPlaceTool.ForcedPlaceLotInfo)o).TargetLot.LotId', 'venue')}) VenueOrig(o);\n                else RsVenueBlocked(this);`, 'true) VenueOrig(o);'],
+];
+const pins = (p: string, b: string): [string, boolean][] => [
+  ...PATHS.map(([what, pin]): [string, boolean] => [`${what}: EA runs only when the gate allows`, p.includes(pin)]),
+  ['fifteen gates are patched', (p.match(/ok &?= Patch\(/g) ?? []).length === 15],
+  ['the gates are applied with the cloudedborn patches', b.includes('ApplyRecSkipPlayer();')],
+  ['move-in pages in before EA', /if \(!bOnLoad\) RsMoveIn\(\(Lot\)\(object\)this\);\s+MoveInOrig\(household, bOnLoad\);/.test(b)],
+  ['move-in is quiet and ignores the answer', /static void RsMoveIn\(Lot lot\) \{ RsGateId\([^;]*, "move-in", true\); \}/.test(p)],
   ['no player list without every gate', sk.includes('if (sRsGates && sRsEp != sCbEpoch) { sRsEp = sCbEpoch; RsWritePlayer(); }')],
   ['nothing out: allowed without a page-in', p.includes('if (!RsNative() || RecSkipNative.Stat(2) == 0) return true;')],
-  ['a block tells the player', /if \(!allow\) try \{ StyledNotification\.Show\(/.test(p)],
+  ['a block tells the player', /if \(!allow && !quiet\) try \{ StyledNotification\.Show\(/.test(p)],
   ['the gate step is op 17', p.includes('return RecSkipNative.Pick(17, Lo(id), Hi(id), 0, 0); },')],
 ];
+const shape = pins(player, born);
 for (const [what, ok] of shape) if (!ok) fail(what);
 
-console.log(bad ? `recskipensure FAILED (${bad})` : `recskipensure ok (mutants ${killed}/${MUTANTS.length}, shape ${shape.length})`);
+const WIRING: [string, string][] = [...PATHS.map(([, pin, m]): [string, string] => [pin, m]),
+  ['"move-in", true', '"move-in", false'], ['!allow && !quiet', '!allow']];
+let wired = 0;
+for (const [a, b] of WIRING) {
+  if (!player.includes(a)) { fail('wiring anchor gone: ' + a); continue; }
+  if (pins(player.replace(a, () => b), born).every(([, ok]) => ok)) fail(`wiring mutant survived: ${a} -> ${b}`); else wired++;
+}
+
+console.log(bad ? `recskipensure FAILED (${bad})` : `recskipensure ok (mutants ${killed}/${MUTANTS.length}, wiring ${wired}/${WIRING.length}, shape ${shape.length})`);
 process.exit(bad ? 1 : 0);
