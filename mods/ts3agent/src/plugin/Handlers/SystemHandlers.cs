@@ -190,6 +190,7 @@ namespace Ts3Agent
             RegisterForceCatPresentLot(); // ForceCatPresentLotHandlers.cs, repro catpresentlot-force (docs/5400)
             RegisterForceTubWooHoo(); // ForceTubWooHooHandlers.cs, forced repros docs/12306
             RegisterForceBonfireSmall(); // ForceBonfireSmallHandlers.cs, docs/12377
+            RegisterForceFamilyKeep(); // ForceFamilyKeepHandlers.cs, docs/12379
         }
 
         static object Ping(Args a)

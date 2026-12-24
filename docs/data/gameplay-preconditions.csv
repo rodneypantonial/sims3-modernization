@@ -570,3 +570,6 @@ bonfirecold_force,ForceBonfireSmallHandlers,Live,"none (forced repro, test set-u
 firepitjoin_force,ForceBonfireSmallHandlers,Live,"none (forced repro, test set-up): a townie who stands about with nothing to do; makes a fire pit, gives him the orders of an invitation and takes them away again",stress,,handler,none
 ghoststoryend_force,ForceBonfireSmallHandlers,Live,"none (forced repro, test set-up): two townies who stand about (Generations); a story and a listener that never run",stress,,handler,none
 calljarsfree_force,ForceBonfireSmallHandlers,Live,"none (forced repro, test set-up): a townie who stands about (World Adventures); puts six canopic jars into his pocket and takes them out again",stress,,handler,none
+revivedmemories_force,ForceFamilyKeepHandlers,Live,"none (forced repro, test set-up): none; makes three Sims without a body and memories for them",stress,,handler,none
+marrysurname_force,ForceFamilyKeepHandlers,Live,"none (forced repro, test set-up): a townie who stands about; makes a couple, two children and a neighbour and marries the couple",stress,,handler,none
+purgeurnhome_force,ForceFamilyKeepHandlers,Live,"none (forced repro, test set-up): none; makes a test family of seven generations and one grave, runs the nightly clean-up of the family tree",stress,,handler,none

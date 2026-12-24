@@ -2118,3 +2118,9 @@ BnfPitHook.PushHook,FirePit.AskToJoinFirePit,PushSitAndWait,BonfireSmall.cs,Push
 BnfStoryHook.AddHook,Sim.TellGhostStory,add_AudienceDisperseEvent,BonfireSmall.cs,AddOrig,no,no path to a yield in 1 overload(s),BonfireSmall,keep
 BnfListHook.ListHook,Sim.TellGhostStory,GetParticipants,BonfireSmall.cs,ListOrig,no,no path to a yield in 1 overload(s),On his way out the listener asks for the teller's audience; a deleted teller has no lot and EA's body would,keep
 BnfJarHook.JarHook,Sarcophagus,GetMummyIngredients,BonfireSmall.cs,JarOrig,no,no path to a yield in 1 overload(s),"EA marks the first five jars as in use, but returns every jar in the pocket; the order wants exactly five and",keep
+FtkPurgeHook.PurgeHook,LifeEventManager,PurgeIfNecessary,FamilyKeep.cs,PurgeOrig,no,no path to a yield in 1 overload(s),FamilyKeep,keep
+FtkDeathHook.DeathHook,SimDescription,SetDeathStyle,FamilyKeep.cs,DeathOrig,yes,SimDescription::SetDeathStyle > SimDescription::set_AgingEnabled > .. 8 .. > StateMachineClient::RequestState,Revived and dead again between two midnights: the days of grace start,"keep, stub remap (SavedStacks.cs)"
+FtkMarryHook.MarriedHook,SocialCallback,OnMarried,FamilyKeep.cs,MarriedOrig,yes,SocialCallback::OnMarried > SocialCallback::OnMoveInWith > .. 3 .. > Simulator::Sleep,FamilyKeep,"keep, stub remap (SavedStacks.cs)"
+FtkSpouseHook.SpouseHook,Genealogy,ApplySpouseUpdate,FamilyKeep.cs,SpouseOrig,no,no path to a yield in 1 overload(s),EA links the couple right after the renaming and before the moving dialog. (It is linked once before that,keep
+FtkTreeHook.TreeHook,Genealogy,PurgeDistantGenealogyRelations,FamilyKeep.cs,TreeOrig,no,no path to a yield in 1 overload(s),FamilyKeep,keep
+FtkExpandHook.ExpandHook,Genealogy,Expand,FamilyKeep.cs,ExpandOrig,no,no path to a yield in 1 overload(s),FamilyKeep,keep
