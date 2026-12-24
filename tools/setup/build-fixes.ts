@@ -786,6 +786,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMausoleumGhostGuard value="False" />
     <kStrayCap value="True" />
     <kStrayEmptyPick value="True" />
+    <kChaseVoxName value="True" />
     <kMiniHomeLot value="True" />
     <kConsignSkillCurve value="False" />
     <kConsignSkillCurveHh value="False" />
