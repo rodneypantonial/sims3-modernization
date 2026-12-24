@@ -41,6 +41,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFuturetub value="True" />
     <kHoloforum value="True" />
     <kTeddyauto value="True" />
+    <kWandAttemptKeep value="True" />
+    <kDuelTopic value="True" />
+    <kFireplaceWand value="True" />
+    <kFavWandKeep value="True" />
+    <kBeanLuck value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

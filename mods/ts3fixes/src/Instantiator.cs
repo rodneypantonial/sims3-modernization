@@ -24,6 +24,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFuturetub = true;  // ON by default (EA bug fix); futuretub (docs/12180): Sims bathe in the Into the Future bathtub by themselves, and a bath there fills Hygiene while it runs
         [Tunable] public static bool kHoloforum = true;  // ON by default (EA bug fix); holoforum (docs/12180): the inappropriate forum post at the holo computer has the adverts it has at the normal computer
         [Tunable] public static bool kTeddyauto = true;  // on by default (the user's decision, 2026-12-23; proven in game (r22-new2e: off BROKEN, on FIXED)); teddyauto (docs/12180): children and toddlers may pick Play With at the teddy bear by themselves
+        [Tunable] public static bool kWandAttemptKeep = true;  // ON by default (EA bug fix); wandattemptkeep (docs/6202): an Attempt to Cast that never took the wand leaves it where it is instead of moving it into the Sim's inventory
+        [Tunable] public static bool kDuelTopic = true;  // ON by default (EA bug fix); dueltopic (docs/6202): a witch whose Sim was rebuilt (trip, respawn) gets the topic for Challenge to Spellcasting Duel again
+        [Tunable] public static bool kFireplaceWand = true;  // ON by default (EA bug fix); fireplacewand (docs/6202): a witch reset while she lights or puts out a fireplace by magic gets her wand back
+        [Tunable] public static bool kFavWandKeep = true;  // ON by default (EA bug fix); favwandkeep (docs/6202): the favourite wand is still the favourite after a trip (same kind of wand in the inventory)
+        [Tunable] public static bool kBeanLuck = true;  // ON by default (EA bug fix); beanluck (docs/6202): a jelly bean's Feeling Lucky and Feeling Unlucky results are no longer refused
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

@@ -74,6 +74,7 @@ namespace Ts3Agent
             RegisterForceComputerTeardown(); // ForceComputerTeardownHandlers.cs, repros computerteardown-force, bubblebarstop-force, digsitecleanup-force (docs/5501)
             RegisterForceGhostLife(); // ForceGhostLifeHandlers.cs, repro ghostlife-force (docs/5801)
             RegisterForceVehOwnership(); // ForceVehOwnershipHandlers.cs, repros joinboatlot-force, resvehdead-force (docs/6000)
+            RegisterForceWitchWands(); // ForceWitchWandsHandlers.cs, repros wandattemptkeep-force, dueltopic-force, fireplacewand-force, favwandkeep-force, beanluck-force (docs/6202)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
