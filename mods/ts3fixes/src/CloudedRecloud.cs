@@ -1747,6 +1747,7 @@ namespace Ts3Fixes
                 if (why == null) FpoGlobalRelease(id, true);
             }
             if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
+            ohSeen.Write = true;   // cloudedleftovers acts only here, the last owner test
             if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
             if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §65.1: catalogue release last, all-or-nothing

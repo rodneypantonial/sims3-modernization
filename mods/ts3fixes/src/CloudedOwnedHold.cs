@@ -40,7 +40,7 @@ namespace Ts3Fixes
         }
 
         // one take-out attempt's owner answer: the objects already found to be no household thing, and the record they were asked against
-        sealed class OhSeen { public long Gen = -1; public ulong Household; public Dictionary<ulong, bool> Ids = new Dictionary<ulong, bool>(); }
+        sealed class OhSeen { public long Gen = -1; public ulong Household; public bool Write; public Dictionary<ulong, bool> Ids = new Dictionary<ulong, bool>(); }
 
         // The owner test of a take-out: null = nothing of the household among ids and what they hold. It runs after every other test of its
         // step; a second call with the same seen asks only what is new since (an object placed, everything after a household switch, or once a household Sim put
@@ -63,6 +63,8 @@ namespace Ts3Fixes
                 List<GameObject> ask = new List<GameObject>();
                 foreach (ulong id in ids) { GameObject g = RcObj(id); if (g != null) ask.Add(g); }
                 if (slotted != null) foreach (RcKept k in slotted) if (k.Kind == RecloudCore.kKeptSlotted && k.Item is GameObject) ask.Add((GameObject)k.Item);
+                Dictionary<ulong, GameObject> held = new Dictionary<ulong, GameObject>();   // cloudedleftovers: each thing once
+                string first = null;
                 for (int i = 0; i < ask.Count && i < 20000; i++)
                 {
                     GameObject g = ask[i];
@@ -70,11 +72,19 @@ namespace Ts3Fixes
                     ulong id = g.ObjectId.Value;
                     if (g is Sims3.Gameplay.Actors.Sim || seen.Ids.ContainsKey(id)) continue;
                     int who;
-                    if (OhHousehold(g, lot, ah, ref spawned, out who) != CloudedCore.kOwnNone) return "object " + id.ToString("X16") + ": the household's (" + g.GetType().Name + ")";
+                    if (OhHousehold(g, lot, ah, ref spawned, out who) != CloudedCore.kOwnNone)
+                    {
+                        string no = "object " + id.ToString("X16") + ": the household's (" + g.GetType().Name + ")";
+                        if (!CoOn()) return no;
+                        if (first == null) first = no;
+                        held[id] = g;
+                        continue;
+                    }
                     seen.Ids[id] = true;
                     asked++;
                 }
                 if (switched) DiagLine("recloud: owner re-ask lot=0x" + lot.LotId.ToString("X16") + " household-switch asked=" + asked + " before=" + before + " kept=" + kept + " gen-moved=" + (genMoved ? 1 : 0));   // repro clouded-pageout-hhswitch-sv requires it
+                if (held.Count > 0) return CoResolve(lot, ah, new List<GameObject>(held.Values), first, seen.Write);
                 return null;
             }
             catch (Exception x) { return "owner check threw " + x.GetType().Name + " (unknown scope)"; }
@@ -137,6 +147,7 @@ namespace Ts3Fixes
             int lots = 0, community = 0, lotsOut = 0, held = 0, heldCommunity = 0, whole = 0, failed = 0;
             int[] things = new int[CloudedLeftoversCore.kWhos];
             int[] per = new int[CloudedCore.kOwnReasons];
+            int[] lotsBy = new int[CloudedLeftoversCore.kWhos];   // lots with at least one thing of that owner
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (!HmForeign(lot)) continue;
@@ -149,13 +160,16 @@ namespace Ts3Fixes
                     Dictionary<ulong, bool> spawned = null;
                     bool[] has = new bool[CloudedCore.kOwnReasons];
                     bool any = false;
+                    bool[] by = new bool[CloudedLeftoversCore.kWhos];
                     foreach (GameObject g in HmThings(lot))
                     {
                         int who;
                         int r = OhHousehold(g, lot, ah, ref spawned, out who);
                         things[who]++;
+                        by[who] = true;
                         if (r != CloudedCore.kOwnNone) { has[r] = true; any = true; }
                     }
+                    for (int w = 0; w < by.Length; w++) if (by[w]) lotsBy[w]++;
                     if (!any) { whole++; continue; }
                     held++;
                     if (lot.IsCommunityLot) heldCommunity++;
@@ -165,6 +179,7 @@ namespace Ts3Fixes
             }
             List<string> lines = CloudedCore.OwnCensusLines(GameUtils.GetCurrentWorld().ToString(), lots, community, lotsOut, held, heldCommunity, whole, per);
             for (int w = 0; w < things.Length; w++) lines.Add("ownedhold census things " + CloudedLeftoversCore.WhoName(w) + "=" + things[w]);
+            for (int w = 0; w < lotsBy.Length; w++) lines.Add("ownedhold census lots with " + CloudedLeftoversCore.WhoName(w) + " things=" + lotsBy[w]);
             lines.Insert(0, "ownedhold census on=" + (OhOn() ? 1 : 0) + " record whole=" + (sHmWhole ? 1 : 0) + " stored=" + (sHmStored ? 1 : 0) + " failed=" + failed);
             foreach (string l in lines) DiagLine(l);
             return string.Join("\n", lines.ToArray());

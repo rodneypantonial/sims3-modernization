@@ -26,7 +26,44 @@ if (!process.argv.includes('--quick')) {
     ['made is proof', 'return made || unknownOrigin ? kWhoUnknown : kWhoOther;', 'return made ? kWhoHousehold : unknownOrigin ? kWhoUnknown : kWhoOther;'],
     ['unknown origin is someone else', 'made || unknownOrigin ?', 'made ?'],
     ['names swapped', '"other" : "unknown"', '"unknown" : "other"'],
+    ['unknown household acts', 'householdKnown && !home', '!home'],
+    ['home acted on', '&& !home &&', '&&'],
+    ['owned lot acted on', '!ownedByHousehold &&', ''],
+    ['deeded lot acted on', '!deeded &&', ''],
+    ['active lot acted on', '!active &&', ''],
+    ['household Sim there', '!playerOn &&', ''],
+    ['household Sim on the way', '&& !queued;', ';'],
+    ['grave moved', 'grave || keepKind', 'keepKind'],
+    ['vehicle moved', '|| keepKind ||', '||'],
+    ['no owner proof needed', '!ownerOurs ||', ''],
+    ['taken out of another inventory', '|| inInventory ||', '||'],
+    ['holder moved', '|| holds ||', '||'],
+    ['in use moved', '|| inUse)', ')'],
+    ['trash sent home', 'if (trash) return kDelete;', ''],
+    ['all things deleted', 'if (trash) return kDelete;', 'return kDelete;'],
+    ['uncarriable returned', 'return carriable ? kReturn : kLeave;', 'return kReturn;'],
+    ['leave ignored', 'acts[i] == kLeave || (', '('],
+    ['room not asked first', '|| (acts[i] == kReturn && !canAdd(i))', ''],
+    ['failed add counted', '!add(i) || !there(i)', '!there(i)'],
+    ['return not verified', '!add(i) || !there(i)', '!add(i)'],
+    ['failed return ignored', '{ if (!add(i) || !there(i)) return false; returned++; }', '{ if (add(i) && there(i)) returned++; }'],
+    ['failed delete ignored', 'if (!destroy(i)) return false; deleted++;', 'destroy(i); deleted++;'],
+    ['returns added twice', 'returned++; }', 'returned++; add(i); }'],
+    ['deleted before the returns', 'returned = deleted = 0;', 'returned = deleted = 0; for (int i = 0; i < acts.Length; i++) if (acts[i] == kDelete) destroy(i);'],
   ];
+  // the shells: what the core is fed, and where it acts
+  const pins: [string, string][] = [
+    ['CloudedLeftovers.cs', 'o != null && o != lot && (o.Household == ah || HhDeedHolds(ah, o.LotId)),'],
+    ['CloudedLeftovers.cs', 'g is TrashPile || (food != null && (food.IsSpoiled || !food.HasFoodLeft())),'],
+    ['CloudedLeftovers.cs', 'if (acts[n] == CloudedLeftoversCore.kLeave) return reason;'],
+    ['CloudedLeftovers.cs', 'if (!write) return null;'],
+    ['CloudedLeftovers.cs', 'if (!fam.Contains(g)) return false;'],
+    ['CloudedOwnedHold.cs', 'held[id] = g;'],
+    ['CloudedRecloud.cs', 'ohSeen.Write = true;'],
+    ['CloudedHouseholdMade.cs', 'if (s != null ? UdPlayer(s) && s.Household == ah : HmOurShared(ah, owner)) HmRecord(item.ObjectId.Value);'],
+    ['CloudedHouseholdMade.cs', 'ah.SharedFridgeInventory.Inventory.Owner == owner'],
+  ];
+  for (const [f, s] of pins) if (!readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').includes(s)) { console.log(`FAIL wiring: ${f}: ${s}`); process.exit(1); }
   const src = readFileSync(CORE, 'utf8');
   let survived = 0;
   for (const [name, a, b] of mutants) {

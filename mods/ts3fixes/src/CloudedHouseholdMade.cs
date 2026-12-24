@@ -41,7 +41,7 @@ namespace Ts3Fixes
         static void HmWorldQuit()
         {
             Sim.OnLotChangedEvent -= HmLotChanged;
-            sHmMine.Clear(); sHmMade.Clear(); sHmAsked.Clear(); sHmBase.Clear(); sHmLoaded = sHmLooked = sHmStored = sHmWhole = false; sHmGen++;
+            sHmMine.Clear(); sHmMade.Clear(); sCoTold.Clear(); sHmAsked.Clear(); sHmBase.Clear(); sHmLoaded = sHmLooked = sHmStored = sHmWhole = false; sHmGen++;
         }
 
         // EA writes a static field into the save only when it carries PersistableStatic, and Sim keeps our handler in such a field. Marked, or
@@ -180,7 +180,16 @@ namespace Ts3Fixes
         static void HmTaken(IGameObject owner, IGameObject item)
         {
             Sim s = owner as Sim;
-            if (item != null && (s != null ? UdPlayer(s) : owner is IHouseholdInventory)) HmRecord(item.ObjectId.Value);
+            Household ah = Household.ActiveHousehold;
+            if (item == null || ah == null) return;
+            if (s != null ? UdPlayer(s) && s.Household == ah : HmOurShared(ah, owner)) HmRecord(item.ObjectId.Value);
+        }
+
+        // the active household's own shared inventories: an NPC family's fridge is not ours
+        static bool HmOurShared(Household ah, IGameObject owner)
+        {
+            return (ah.SharedFamilyInventory != null && ah.SharedFamilyInventory.Inventory != null && ah.SharedFamilyInventory.Inventory.Owner == owner)
+                || (ah.SharedFridgeInventory != null && ah.SharedFridgeInventory.Inventory != null && ah.SharedFridgeInventory.Inventory.Owner == owner);
         }
 
         // no whole record: a thing of unknown origin. spawned is read at the first use and kept for the lot

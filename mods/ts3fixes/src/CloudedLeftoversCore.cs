@@ -4,6 +4,34 @@ namespace Ts3Fixes
     // with one that is. No game types: tools/selftest/cloudedleftovers compiles this file alone.
     public static class CloudedLeftoversCore
     {
+        public const int kLeave = 0, kReturn = 1, kDelete = 2;
+
+        public static bool LotOk(bool householdKnown, bool home, bool ownedByHousehold, bool deeded, bool active, bool playerOn, bool queued)
+        { return householdKnown && !home && !ownedByHousehold && !deeded && !active && !playerOn && !queued; }
+
+        // What a take-out does with one thing that holds its lot. Only a thing whose owner lot is the household's is acted on: the
+        // taken record alone is not proof (older sidecars mix in made and unknown ids, a book borrowed from a shelf is taken too).
+        // Delete only trash. keepKind: vehicle, plant, urn. holds: something in it or on it. In doubt: leave.
+        public static int Act(bool grave, bool ownerOurs, bool trash, bool keepKind, bool carriable, bool inInventory, bool holds, bool inUse)
+        {
+            if (grave || keepKind || !ownerOurs || inInventory || holds || inUse) return kLeave;
+            if (trash) return kDelete;
+            return carriable ? kReturn : kLeave;
+        }
+
+        public delegate bool Step(int i);
+
+        // All returns are asked before the first one moves; a thing counts as returned only when it is seen in the inventory. The first
+        // failure stops: nothing is deleted and the lot stays. False = the lot stays.
+        public static bool Run(int[] acts, Step canAdd, Step add, Step there, Step destroy, out int returned, out int deleted)
+        {
+            returned = deleted = 0;
+            for (int i = 0; i < acts.Length; i++) if (acts[i] == kLeave || (acts[i] == kReturn && !canAdd(i))) return false;
+            for (int i = 0; i < acts.Length; i++) if (acts[i] == kReturn) { if (!add(i) || !there(i)) return false; returned++; }
+            for (int i = 0; i < acts.Length; i++) if (acts[i] == kDelete) { if (!destroy(i)) return false; deleted++; }
+            return true;
+        }
+
         public const int kWhoHousehold = 0, kWhoOther = 1, kWhoUnknown = 2, kWhos = 3;
         public static string WhoName(int w) { return w == kWhoHousehold ? "household" : w == kWhoOther ? "other" : "unknown"; }
 

@@ -164,7 +164,7 @@ function ownedWiring(get: (f: string) => string): string[] {
   need(/if \(why != null\)\s*\{[^}]*\{ ans\[0\] = "recloud: " \+ rl; yield break; \}/.test(rc.slice(w, wr)), 'take-out: a refusal at the write ends the op with its answer');
   // the chain's record of a refused lot goes back (ChLotBack) unless the answer says that Sims still leave (ChainLead.PassWaits)
   const texts = body(oh, 'static string OhRefusal(');
-  need(texts.includes('return "object "') && texts.includes('return "owner check threw "'), 'refusal: the two texts');
+  need(texts.includes('string no = "object "') && texts.includes('if (!CoOn()) return no;') && texts.includes('return "owner check threw "'), 'refusal: the two texts');
   need(!/desim in flight|far in flight|still leaves/.test(texts), 'refusal: no text says that Sims still leave');
   if (chain) {
     const cw = rc.indexOf('why = ChMayWrite(lot);');
@@ -176,9 +176,9 @@ function ownedWiring(get: (f: string) => string): string[] {
   }
   // the record: (b) what leaves a household inventory, (a) and (c) what a visit left, also inside things
   order(bare(get('ModGuard.cs')), 'taken: after EA took it out, not a dispose', 'bool ok = RemOrig(', 'if (ok && !fromDispose) HmTaken(from, obj);');
-  need(body(made, 'static void HmTaken(').includes('s != null ? UdPlayer(s) : owner is IHouseholdInventory'), 'taken: household Sims and shared household inventories');
+  need(body(made, 'static void HmTaken(').includes('s != null ? UdPlayer(s) && s.Household == ah : HmOurShared(ah, owner)'), 'taken: household Sims and shared household inventories');
   need(body(made, 'static List<GameObject> HmThings(').includes('HmContents(r[i], r);'), 'visit: things inside things are read');
-  order(texts, 'take-out: things inside things are asked', 'GameObject g = ask[i];', 'HmContents(g, ask);', 'if (OhHousehold(g, lot, ah, ref spawned, out who) != CloudedCore.kOwnNone) return');
+  order(texts, 'take-out: things inside things are asked', 'GameObject g = ask[i];', 'HmContents(g, ask);', 'if (OhHousehold(g, lot, ah, ref spawned, out who) != CloudedCore.kOwnNone)', 'return CoResolve(');
   // the reason of a household thing (census): OhHousehold's order, each reason named where it is decided; both callers hold on any reason
   order(body(oh, 'static int OhHousehold('), 'reasons: the facts, the owner answer, then only the household holds',
     'bool taken = HmRecorded(g.ObjectId.Value);', 'bool ours = o != null && o != lot && ah != null && (h == ah || HhDeedHolds(ah, o.LotId));', 'who = CloudedLeftoversCore.Who(',
@@ -357,7 +357,7 @@ const OWN: [string, string, string, string][] = [
   ['CloudedOwnedHold.cs', 'owner answers kept over a household switch', 'CloudedCore.OhStale(seen.Gen, sHmGen, seen.Household, hh)', 'seen.Gen != sHmGen'],
   ['CloudedOwnedHold.cs', 'reason: grave named recorded', 'return grave ? CloudedCore.kOwnGrave', 'return grave ? CloudedCore.kOwnRecorded'],
   ['CloudedOwnedHold.cs', 'reason: a recorded thing lets go', 'bool taken = HmRecorded(g.ObjectId.Value);', 'bool taken = false;'],
-  ['CloudedOwnedHold.cs', 'take-out: a held reason lets go', 'if (OhHousehold(g, lot, ah, ref spawned, out who) != CloudedCore.kOwnNone) return', 'if (OhHousehold(g, lot, ah, ref spawned, out who) == CloudedCore.kOwnNone) return'],
+  ['CloudedOwnedHold.cs', 'take-out: a held reason lets go', 'if (OhHousehold(g, lot, ah, ref spawned, out who) != CloudedCore.kOwnNone)', 'if (OhHousehold(g, lot, ah, ref spawned, out who) == CloudedCore.kOwnNone)'],
   ['CloudedBorn.cs', 'held: a held reason lets the born lot go', 'OhHousehold(all[i], lot, hh, ref spawned, out who) != CloudedCore.kOwnNone) owned = true;', 'OhHousehold(all[i], lot, hh, ref spawned, out who) == CloudedCore.kOwnNone) owned = true;'],
   ['CloudedOwnedHold.cs', 'census: the op not wired', 'if (op == "census") return OhCensus();', ''],
   ['CloudedOwnedHold.cs', 'census: out lots counted as in', 'if (HpClouded(lot.LotId)) { lotsOut++; continue; }', 'if (HpClouded(lot.LotId)) lotsOut++;'],
@@ -368,7 +368,7 @@ const OWN: [string, string, string, string][] = [
   ['CloudedOwnedHold.cs', 'census: an object id printed', 'foreach (string l in lines) DiagLine(l);', 'foreach (string l in lines) DiagLine(l + ObjectIdOf(lines));'],
   ['ModGuard.cs', 'things taken out not recorded', 'if (ok && !fromDispose) HmTaken(from, obj);', ''],
   ['ModGuard.cs', 'a dispose recorded', 'if (ok && !fromDispose) HmTaken(from, obj);', 'if (ok) HmTaken(from, obj);'],
-  ['CloudedHouseholdMade.cs', 'the shared household inventory not recorded', 's != null ? UdPlayer(s) : owner is IHouseholdInventory', 's != null && UdPlayer(s)'],
+  ['CloudedHouseholdMade.cs', 'the shared household inventory not recorded', ': HmOurShared(ah, owner)) HmRecord', ': false) HmRecord'],
   ['CloudedHouseholdMade.cs', 'things in a container not read', 'HmContents(r[i], r);', ';'],
   ['CloudedHouseholdMade.cs', 'a visit not settled', '                HmSettle(from);\n', ''],
   ['CloudedHouseholdMade.cs', 'a late first look at the second arrival', 'if (HmForeign(to) && !HmPlayerOn(to, s)) HmArrive(to);', 'HmArrive(to);'],

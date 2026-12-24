@@ -434,6 +434,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedBornIdentity value="True" />
     <kCloudedPageInCost value="False" />
     <kCloudedSaveMergeMeasure value="False" />
+    <kCloudedLeftovers value="True" />
     <kCloudedOwnedHold value="True" />
     <kCloudedModPlaced value="True" />
     <kCloudedSlicedPageIn value="True" />

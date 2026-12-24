@@ -87,3 +87,24 @@ counts, approval note at the code and in docs/1024, queue, dry-run, registration
 For step 2: delete only when the owner lot is the household's; a thing that is household only by the taken record is returned, never
 deleted (older sidecars also hold made and unknown-origin ids). Check `HmTaken`: it counts any household's shared inventory
 (`IHouseholdInventory`), so an NPC family's fridge item could be recorded as ours; require the active household's.
+
+## 2026-12-24, build agent 2 (stopped at the context limit)
+Done: step 1 green (`householdexempt`), step 2 (switch `cloudedleftovers`, default ON; `CloudedLeftovers.cs`, core `Act` / `LotOk` /
+`Run`), and the census per-owner lot counts ("ownedhold census lots with household|other|unknown things=N"). Package builds.
+`cloudedleftovers` 38/0, mutants 33/0; `householdexempt` ok (inventory 610, mutations 134). `selftest-all` not run.
+
+Choices made (narrower than the design above):
+- moved or deleted only when the owner lot is the household's home or deeded property and not this lot; the taken record alone
+  never moves anything (such a lot stays in);
+- trash = `TrashPile`, or `PreparedFood` spoiled or with no food left; other food of ours is returned;
+- anything holding something, or with something on it, stays (no deepest-first);
+- `HmTaken` records only the active household's Sims and its own family / fridge inventory.
+
+Left:
+- approval note in docs/1024; docs/2016 part 3; docs/index.md; PLAN.md; fix ledger;
+- queue (not armed): book, instrument, spoiled plate with home as owner on a community lot; page out; check family inventory and
+  lot; unknown-origin object unchanged after page-in and after save and reload (only inferred); census. `regexCases`; HOLLOW
+  (not PASS) when no lot had such an object (require `lots with unknown things=[1-9]`); dry run;
+- build registration, `selftest-all`, `gate-check.ts`;
+- unchecked in code: `CoHolds` scans all lot objects per held thing; a `TryToAdd` that returns false is assumed to leave the object
+  where it was [inferred]; in game nothing has run.
