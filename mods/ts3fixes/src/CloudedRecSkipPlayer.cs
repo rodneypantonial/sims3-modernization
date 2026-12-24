@@ -79,6 +79,7 @@ namespace Ts3Fixes
         {
             try
             {
+                if (RecSkipEnsureCore.Waiting(DateTime.UtcNow.Ticks / 10000)) return;   // the waiting gate's objects have not joined; it refreshes after
                 if (sRsMovedEp != sCbEpoch) { sRsMovedEp = sCbEpoch; sRsMoved = -1; sRsOutLots.Clear(); }
                 int moved = RecSkipNative.Stat(1) + RecSkipNative.Stat(3);   // skipped + paged in, both only grow
                 if (moved == sRsMoved) return;

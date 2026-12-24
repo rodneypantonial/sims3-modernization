@@ -30,7 +30,7 @@ const MUTANTS: [string, string][] = [
   ['sWaitLot != 0 && lot', 'lot'],
   ['lot != sWaitLot && ', ''],
   ['&& peek() == 0;', ';'],
-  ['start - sWaitAt < 2 * TimeoutMs', 'start - sWaitAt < 2000 * TimeoutMs'],
+  ['now - sWaitAt < 2 * TimeoutMs', 'now - sWaitAt < 2000 * TimeoutMs'],
   ['rc == Busy && canYield()', 'rc == Busy'],
   ['&& clockMs() - start < TimeoutMs', ''],
   ['if (cancelled()) return false;', ''],
@@ -77,6 +77,7 @@ const PATHS: [string, string, string][] = [
 const pins = (p: string, b: string): [string, boolean][] => [
   ...PATHS.map(([what, pin]): [string, boolean] => [`${what}: EA runs only when the gate allows`, p.includes(pin)]),
   ['twenty gates are patched', (p.match(/ok &?= Patch\(/g) ?? []).length === 20],
+  ['no refresh while a gate waits', p.includes('if (RecSkipEnsureCore.Waiting(DateTime.UtcNow.Ticks / 10000)) return;')],
   ['a completed lot is refreshed', p.includes('else if (n == 0 && sRsOutLots.Remove(id)) { l.UpdateCachedValues(true);')],
   ['the gate refreshes before the nothing-out answer', /RsRefreshPaged\(\);[^\n]*\n\s+if \(RecSkipNative\.Stat\(2\) == 0\) return true;/.test(p)],
   ['the gate refreshes after its page-in', p.includes('if (allow) RsRefreshPaged();')],
@@ -102,7 +103,7 @@ for (const [what, ok] of shape) if (!ok) fail(what);
 
 const WIRING: [string, string][] = [...PATHS.map(([, pin, m]): [string, string] => [pin, m]),
   ['"move-in", true', '"move-in", false'], ['sRsGates ? Convert', 'true ? Convert'], ['RsReportGates();   // now', '// now'], ['!allow && !quiet', '!allow'], ['bool ok = sRsMoveInGate;', 'bool ok = true;'],
-  ['sRsOutLots.Remove(id)) { l.UpdateCachedValues(true);', 'sRsOutLots.Remove(id)) {'], ['if (allow) RsRefreshPaged();', ''], ['id, delegate { return RsOutOf(id); });', ');']];
+  ['sRsOutLots.Remove(id)) { l.UpdateCachedValues(true);', 'sRsOutLots.Remove(id)) {'], ['if (allow) RsRefreshPaged();', ''], ['if (RecSkipEnsureCore.Waiting(DateTime.UtcNow.Ticks / 10000)) return;', ''], ['id, delegate { return RsOutOf(id); });', ');']];
 let wired = 0;
 for (const [a, b] of WIRING) {
   if (!player.includes(a)) { fail('wiring anchor gone: ' + a); continue; }

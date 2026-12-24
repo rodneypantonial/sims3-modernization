@@ -226,3 +226,30 @@ and other selftests reading changed files. No selftest-all, gate-check, game run
   objects join. Defer the refresh while a gate waits.
 - [inferred] `RecSkipEnsureCore.cs:27`: the second-caller pass trusts `peek()==0` even if the drain paged that lot this tick.
 - No `docs/index.md` line, gates not in `PLAN.md`.
+
+## State 2026-12-24 (eleventh agent: stopped at the context cap; WIP, no new build)
+- Inline shape of the three newest targets, Steam 1.67 (`game-copy/assemblies`, il bytes): `BulldozeThisLot.Run` 262,
+  `EditTownModel.BulldozeLot` 107, `RealEstateManager.PurchaseVenue(Lot,bool)` 116: shape 0 [verified]. The one-argument
+  `PurchaseVenue` (9 bytes, a forwarder) is not patched. EA 1.69 not checked: `game-copy/assemblies-ea169` is absent here.
+- Live check: `// live-swaps: CbLotHook 2` added, `CheckLiveMap.cs` regenerated (expects 2 again).
+- Window "second caller refreshes before objects join" was real [verified by reading]: any gate or drain tick during a
+  gate's join yield refreshed that lot early and it was not refreshed again. Fixed: `RsRefreshPaged` returns while
+  `RecSkipEnsureCore.Waiting`.
+- Window "lot paged by the drain this same tick passes the gate": real by code order, one sim tick wide, the join delay is
+  [inferred]. Not changed: a fix needs a per-lot time stamp, and a time window would block non-yielding callers during the
+  drain. Consequence: buy mode shows the objects a tick late; a bulldoze, move or store in that tick could miss them.
+- Item 6 (not built): resort purchase (`RsGate(null)`) and build / buy when EA's lot is null page in every skipped lot at
+  once: a pause on the first click that grows with the number of skipped records; one lot that never pages in blocks these
+  actions town-wide with the "still loading" message. Narrowing resort (gate after the picker; `ConvertToResort` is already
+  gated on its lot) is about 30-60 min of agent work plus one game run [inferred estimate].
+- Not done: build + register `.recskip-gates4-1224` (the queue still pins gates3, which has neither change above), queue
+  repin and dry run, rule review of the delta from a59c4b5101, queue jobs below.
+- Queue jobs to write (test ops in `CloudedRecSkip`, community lots only, no save):
+  - `gatevenue`: `PurchaseVenue(lot, false)` on a lot with records out; require `gate purchase .* allow`, `outafter=0`.
+  - `gatemovein`: last step, `lot.MoveIn(Household.Create(), false)` in try/catch; require `gate move-in`, `outafter=0`
+    (EA may throw on a community lot).
+  - refresh: count refreshed lots, print `refreshed N` in `status`; require `[1-9]` after `gatebuy`.
+  - `gatepair`: queue a `OneShotFunctionTask` that gates a complete lot (ActiveLot) and logs `waiting=1 allow`, then gate a
+    lot with records out; HOLLOW on `waiting=0`.
+- Note [inferred]: the player list holds community lots without a household only, so move-in reaches a skipped lot only
+  after a lot-type change, which is itself gated.

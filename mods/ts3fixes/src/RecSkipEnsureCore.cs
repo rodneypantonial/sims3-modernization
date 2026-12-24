@@ -16,11 +16,13 @@ namespace Ts3Fixes
         static ulong sWaitLot;      // the lot it waits on, 0 = all
         static long sWaitAt = -1;   // a wait in progress; a stamp older than twice the timeout belonged to a task that died with its world
 
+        public static bool Waiting(long now) { return sWaitAt >= 0 && now - sWaitAt < 2 * TimeoutMs; }
+
         // step: pages in, returns records still out (0 = complete), Busy or another negative; pagedIn: running total of page-ins
         public static bool Run(IntFn step, IntFn pagedIn, BoolFn canYield, VoidFn yield, LongFn clockMs, BoolFn cancelled, ulong lot = 0, IntFn peek = null)
         {
             long start = clockMs();
-            if (sWaitAt >= 0 && start - sWaitAt < 2 * TimeoutMs)   // while one waits: a repeat is blocked, another lot that is complete passes
+            if (Waiting(start))   // while one waits: a repeat is blocked, another lot that is complete passes
                 return lot != 0 && sWaitLot != 0 && lot != sWaitLot && peek() == 0;
             try
             {
