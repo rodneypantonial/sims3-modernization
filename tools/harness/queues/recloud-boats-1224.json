@@ -1,5 +1,5 @@
 {
-  "note": "recloud-boats-1224 (branch feature/recloud-boats-1224): houseboat + dock page out, save, reload, page in (the save pages the unit in). Same classes, count and pose (recloud status), 10 moored hulls throughout, HOLLOW when no boat went out. Longest hitch: read the largest \"hitch:\" line (HitchAttr) and the ms= of the \"recloud\" lines in the job log. Harness ops only: the in-play trigger is not exercised. NOT RUN, not armed. Correctness only.",
+  "note": "recloud-boats-1224 (branch feature/recloud-boats-1224): houseboat + dock page out, save, reload, page in (the save pages the unit in). Same classes, count and pose (recloud status), 10 moored hulls throughout, HOLLOW when no boat went out. Longest hitch: read the largest \"hitch:\" line (HitchAttr) and the ms= of the \"recloud\" lines in the job log. Harness ops only: the in-play trigger is not exercised. NOT RUN, not armed. Correctness only. Third job recloud-boats-auto: default ini, in-play trigger.",
   "gateBranch": "feature/recloud-boats-1224",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.thirdfold1223t-steam167",
@@ -284,6 +284,47 @@
       "noMatch": [
         "ts3fixes: path C:/Users/<user>/mods"
       ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloud, kCloudedRecloudAuto, kCloudedVacant"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kCloudedRecloudAutoX"
+      ]
+    },
+    "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": {
+      "match": [
+        "ts3fixes: recloud-auto: start lot=0x0908001F397A8A10 d-m=500 idle-s=130 tight=0"
+      ],
+      "noMatch": [
+        "ts3fixes: recloud-auto: pre-refused lot=0x0908001F397A8A10 x"
+      ]
+    },
+    "^recloud-auto: on=1 .* unit-outs=[1-9][0-9]* hh-out=0 last ": {
+      "match": [
+        "recloud-auto: on=1 scans=9 unit-outs=1 hh-out=0 last x"
+      ],
+      "noMatch": [
+        "recloud-auto: on=1 scans=9 unit-outs=0 hh-out=0 last x",
+        "recloud-auto: on=1 scans=9 unit-outs=1 hh-out=1 last x"
+      ]
+    },
+    "^recloud-auto: off$": {
+      "match": [
+        "recloud-auto: off"
+      ],
+      "noMatch": [
+        "recloud-auto: on"
+      ]
+    },
+    "^recloud-auto: on$": {
+      "match": [
+        "recloud-auto: on"
+      ],
+      "noMatch": [
+        "recloud-auto: on=1 x"
+      ]
     }
   },
   "jobs": [
@@ -400,6 +441,65 @@
         "clouded: born manifest-fail": 0,
         "[/]Users[/][^<]": 0,
         "^ts3fixes: recloud refused lot=0x[0-9A-F]{16}: (active lot|household|unknown fact)": 0,
+        "pose=differs|pose equal [0-9]+ differs [1-9]": 0,
+        "clouded: recloud same ignored": 0,
+        "clouded-desim: household-touched": 0,
+        "^ts3fixes: recloud unit .*(FAIL|fail)": 0,
+        "recloud in .* (nulled|changed)=[1-9]": 0,
+        "Plant\\.StartVFX": 0
+      },
+      "clearUserDirs": [
+        "ts3native/lw/clouded/skip"
+      ]
+    },
+    {
+      "id": "recloud-boats-auto",
+      "note": "CORRECTNESS (Bin state apex, ~45 min, Isla Paradiso): repro recloud-boats-auto, shipped NPC default (no RecloudKeep=0) and in-play trigger. HOLLOW if the trigger never takes a unit.",
+      "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
+      "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.recloud-boats-1224",
+      "pinReason": "ts3fixes.recloud-boats-1224 (ddf1ec1346) with the third-fold native and agent thirdfold1223t-steam167",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "timeoutMin": 90,
+      "ini": {
+        "Clouded.Born": 1,
+        "Startup.DxDiagCache": 1,
+        "Clouded.Verbose": 0,
+        "HitchAttr.Enabled": 1
+      },
+      "run": {
+        "repro": "recloud-boats-auto"
+      },
+      "logRequire": {
+        "^ts3native 0\\.36\\.376-thirdfold1223t ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+        "^OK   clouded: born version 1 Born=1 ": 1,
+        "^ts3fixes: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} ": 1,
+        "^ts3fixes: recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ms=[0-9.]+$": 1,
+        "^ts3fixes: recloud reload lot=0x[0-9A-F]{16} census=equal ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
+        "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 1
+      },
+      "logForbid": {
+        "census=differs": 0,
+        "^ts3fixes: recloud:? .*(unresolved|Dangling|walk-incomplete|problem:)": 0,
+        "^ts3fixes: recloud.* (FAIL|fail) ": 0,
+        "^ts3fixes: recloud reload .*census=differs|reload equal \\d+ differs [1-9]": 0,
+        "^ts3fixes: cloudedborn: differs lot=": 0,
+        "cloudedborn: .* threw": 0,
+        "clouded: native fault": 0,
+        "clouded: fault in": 0,
+        "clouded: born manifest-fail": 0,
+        "[/]Users[/][^<]": 0,
         "pose=differs|pose equal [0-9]+ differs [1-9]": 0,
         "clouded: recloud same ignored": 0,
         "clouded-desim: household-touched": 0,
