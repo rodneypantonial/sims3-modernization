@@ -158,7 +158,7 @@ namespace Ts3Fixes
             try
             {
                 if (!RsNative()) return true;
-                if (RecSkipEnsureCore.Passed(id, sCbEpoch, RsOutOf)) return true;   // cleared before the eviction
+                if (RecSkipEnsureCore.Passed(id, sCbEpoch, RsOutOf)) { RsRefreshGated(id, 0); return true; }   // cleared before the eviction / resort purchase
                 RsRefreshPaged();   // lots completed since the last look, ahead of the nothing-out answer
                 if (RecSkipNative.Stat(2) == 0 && RecSkipNative.Stat(3) == sRsPgJoined) { RsRefreshGated(id, 0); return true; }
             }
@@ -190,18 +190,23 @@ namespace Ts3Fixes
         }
 
         // the lots a resort purchase can change: not this household's, and community lots, lots nobody lives in and the free resort
-        static void RsResortTargets(RealEstateManager rem, List<ulong> targets)
+        // all = every lot it can change, targets = those of them with records out
+        static void RsResortTargets(RealEstateManager rem, List<ulong> targets, List<ulong> all)
         {
             if (!RsNative()) return;
             foreach (Lot l in LotManager.AllLots)
             {
                 if (l == null || !RecSkipEnsureCore.Target(rem.FindProperty(l) != null, l.IsCommunityLot, l.Household != null, l.LotId == ResortManager.kFreeLotId)) continue;
                 ulong id = l.LotId;
+                all.Add(id);
                 if (RsOutOf(id) == 0) continue;
                 targets.Add(id);
                 if (!sRsOutLots.Contains(id)) sRsOutLots.Add(id);   // the gate refreshes it once it is complete
             }
         }
+
+        static bool sRsFreeRefused;   // the free offer was accepted and the purchase of that lot refused
+        static void RsRefusedPurchase(Lot lot) { if (lot != null && lot.LotId == ResortManager.kFreeLotId) sRsFreeRefused = true; }
 
         static FieldInfo RsFreePrompted() { return typeof(RealEstateManager).GetField("mHasBeenPromptedAboutFreeResort", BindingFlags.Instance | BindingFlags.NonPublic); }
 
@@ -272,14 +277,17 @@ namespace Ts3Fixes
                 {
                     DiagLine("recskip: purchase lot=0x" + lot.LotId.ToString("X16") + " not loaded, block");
                     RsTell(kRsFailText);
+                    RsRefusedPurchase(lot);
                     return null;
                 }
-                return RsGate(lot, "purchase") ? VenueBuyOrig(lot, forFree) : null;
+                if (RsGate(lot, "purchase")) return VenueBuyOrig(lot, forFree);
+                RsRefusedPurchase(lot);
+                return null;
             }
             public IPropertyData VenueBuyOrig(Lot lot, bool forFree) { return null; }
             public static void ResortOwnerHook(Sim sim)
             {
-                List<ulong> targets = new List<ulong>(), unloaded = new List<ulong>();
+                List<ulong> targets = new List<ulong>(), unloaded = new List<ulong>(), all = new List<ulong>(), passed = new List<ulong>();
                 RealEstateManager rem;
                 bool prompted = true;
                 try
@@ -288,18 +296,25 @@ namespace Ts3Fixes
                     if (rem != null)
                     {
                         prompted = (bool)RsFreePrompted().GetValue(rem);
-                        RsResortTargets(rem, targets);
+                        RsResortTargets(rem, targets, all);
                     }
                 }
                 catch (Exception x) { RsHookThrew("resort", x); return; }
                 if (!RsGateId(0, "resort", false, targets, unloaded)) return;
                 RecSkipEnsureCore.Block(unloaded, sCbEpoch);
-                try { ResortOwnerOrig(sim); }
+                sRsFreeRefused = false;
+                try
+                {
+                    // complete and joined right after the gate: EA converts, then buys, and the purchase gate must not refuse between
+                    foreach (ulong lot in all) if (RsOutOf(lot) == 0) { RecSkipEnsureCore.Pass(lot, sCbEpoch); passed.Add(lot); }
+                    ResortOwnerOrig(sim);
+                }
                 finally
                 {
+                    foreach (ulong lot in passed) RecSkipEnsureCore.Unpass(lot);
                     RecSkipEnsureCore.Unblock(unloaded);
                     // EA marks the free offer as made before it buys: give it back when that lot could not have been bought
-                    if (!prompted && unloaded.Contains(ResortManager.kFreeLotId)) RsFreePrompted().SetValue(rem, false);
+                    if (!prompted && sRsFreeRefused) RsFreePrompted().SetValue(rem, false);
                 }
             }
             public static void ResortOwnerOrig(Sim sim) { }
