@@ -136,6 +136,7 @@ namespace Ts3Agent
             RegisterForcePregMoodUnsub(); // ForcePregMoodUnsubHandlers.cs, repro pregmoodunsub-force (docs/5007)
             RegisterForceRhTryBaby(); // ForceRhTryBabyHandlers.cs, repro rhtrybaby-force (docs/5001)
             RegisterForcePregReveal(); // ForcePregRevealHandlers.cs, repro pregreveal-force (docs/5003)
+            RegisterForceTreehouseTrait(); // ForceTreehouseTraitHandlers.cs, repro treehousetrait-force (docs/5004)
             RegisterMoveHousehold(); // MoveHouseholdHandlers.cs, repro move-apartment-bp
             RegisterForceOwProbeSpawn(); // ForceOwProbeSpawnHandlers.cs, repro owprobespawn-force (docs/2075)
             RegisterReproJazzParamRemap(); // ReproJazzParamRemapHandlers.cs, repro jazzparamremap-forced (docs/2211)
