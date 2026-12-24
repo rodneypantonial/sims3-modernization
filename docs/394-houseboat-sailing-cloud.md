@@ -328,8 +328,8 @@ Low priority (Rodney 2026-12-08: houseboats are out of this RC; `kCloudedHousebo
   (`0x6F5B40`, key `0x6F4860`, scene add `0x6E84B0` in the default group) at the captured hull pose. Lines `clouded: hbvis shown`.
 - **Hide:** when EA finds the hull again or the lot leaves the clouded set, the model leaves the scene (`0x6E4920`) and is released;
   EA's attach re-binds its `+0x2A4` to the fresh hull (it reuses non-null `+0x2A0` / `+0x2A4`, T0). Lines `clouded: hbvis hidden`.
-- **Household:** units are household-exempt at the mark (`Candidate`); native never shows ours on the household lot (WM `+0xB0`),
-  the active lot (WM `+0x170`) or with no world (unknown scope); the household-sails rule pages every unit in.
+- **Household:** units are household-exempt at the mark (`Candidate`); native never shows ours on
+  the active lot (id at WM `+0x170/+0x174`) or with no world (unknown scope); the household-sails rule pages every unit in.
 - **Faults:** the step runs under SEH; a fault logs once and stands the switch down. Quit line `clouded: hbvis quit shown= hidden= faults=`.
 - **Shortcuts (in code):** at a world quit our <= 16 model refs are not released (no main-thread quit point read yet); the
   renderer's `+0x278` group list is not relinked (EA links later groups to `+0x2A0` itself, `0xAE5F1D`).

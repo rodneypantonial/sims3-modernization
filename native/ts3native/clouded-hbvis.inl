@@ -14,8 +14,8 @@
 // pose (vtable +0x20 = 0xA44260), and one 0x2D0 model object (ctor 0x6F5B40, key 0x6F4860, scene add 0x6E84B0) placed at the
 // captured hull pose. Page-in (hull found again, or the lot left the clouded set): the model leaves the scene (0x6E4920) and is
 // released; EA's own attach re-binds +0x2A4 to the fresh hull (T0: it reuses non-null +0x2A0 / +0x2A4).
-// Household: units are household-exempt at the mark (CloudedHouseboatsCore.Candidate); here the household lot (WM+0xB0) and the
-// active lot (WM+0x170) never show ours, and the household-sails rule pages every unit in (EA's hull is then found).
+// Household: units are household-exempt at the mark (CloudedHouseboatsCore.Candidate); here the
+// active lot (id at WM+0x170) never shows ours, and the household-sails rule pages every unit in (EA's hull is then found).
 // shortcut: our <= CL_HBV_MAX model refs are not released at a world quit (no main-thread quit point read yet), upgrade with one.
 // shortcut: the renderer's +0x278 group list is not relinked (EA links later groups to +0x2A0 itself, 0xAE5F1D), upgrade if a
 // run shows deck parts left behind.
@@ -240,7 +240,7 @@ static void ClHbvStep(DWORD r) {
     const DWORD som = ((DWORD(__cdecl*)())(uintptr_t)CL_HBV_SOM)();
     const bool found = som && CL_T2(CL_HBV_SOM_FIND, som, (DWORD)hull, (DWORD)(hull >> 32)) != 0;
     const DWORD wm = ClWorld();
-    const bool hh = !wm || CL_RD(wm + 0xB0) == lot || CL_RD(wm + 0x170) == lot;  // unknown world = household scope
+    const bool hh = !wm || ClIsActiveLot(wm, id);  // unknown world = household scope
     const int why = ClHbvWhy(true, ClFind(g_clSet, g_clSetN, id) >= 0, found, hull == h->hull, hh);
     if (why) {
         if (h->state == 1) ClHbvHide(*h, why == 3 ? "hull back" : why == 2 ? "paged in" : why == 5 ? "household" : "other hull");
