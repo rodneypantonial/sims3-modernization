@@ -1271,7 +1271,7 @@ static void TestClouded() {
                         RemoveTree(sv), put = NULL;
                     }
                     {   // recskip backstop: no managed check, a record that cannot be paged back in
-                        const auto on0 = g_rkOn;
+                        const auto rkOn0 = g_rkOn;
                         const int pick0 = g_rkPickN, rec0 = g_rkRecLotN;
                         wchar_t for0[MAX_PATH];
                         wcscpy_s(for0, g_rkFor);
@@ -1294,8 +1294,8 @@ static void TestClouded() {
                         g_rkChecked = true, save(0, 0), assert(oldIs("new save") && !g_rkChecked);  // the managed check decides
                         assert(ClWriteAll(kn, "old save", 8)), g_rkOutN = 0;
                         save(0, 0), assert(oldIs("new save"));  // nothing out: written as it is
-                        g_rkOn = on0, wcscpy_s(g_rkFor, for0), g_rkPickN = pick0, g_rkRecLotN = rec0;
-                        RemoveTree(sv), put = NULL;
+                        g_rkOn = rkOn0, wcscpy_s(g_rkFor, for0), g_rkPickN = pick0, g_rkRecLotN = rec0;
+                        copies(), RemoveTree(sv), put = NULL;  // copies() also removes this block's leftovers, which the next block counts
                     }
                     SYSTEMTIME t0 = {2026, 12, 1, 14, 20, 15, 7, 0};
                     assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && SwKeepCopy(kn, t0) == 1 && ClWriteAll(kn, "new save", 8));
