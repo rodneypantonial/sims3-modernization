@@ -8464,3 +8464,9 @@ Read in the decompiled ScriptCore `PersistedClass.Init`, `PersistedClassDB.GetPe
 | I-873-5 | 1016 | A hook class that declares a `*Orig` stub is a swap host: its instance is the game object at run time, so `this` and arguments of that type are not our objects | hook swap design (docs/1016); 1648 -> 321 findings when applied | planted: none (own fixture has no swap host) | n/a | n/a | inferred from the swap design; the runtime detector (save-fail-detector lane) is the test |
 | I-873-6 | 1016 | Locals/arguments/stack values are checked by DECLARED type; a value typed `object` or an interface that holds an object of ours at run time is not seen | IL carries declared types only | the runtime detector | n/a | n/a | open (limit of a static check) |
 | I-2503-1 | 2503 | A household Sim may move between the autonomous `AutonomousRake` test and `Run`; the queue tests again at the head and `Run` picks its tile afresh, so the refusal still matches `Run` | `InteractionQueue.RunTest`, `LeafPile.AutonomousRake.Run` read; timing not observed | none | n/a | n/a | open (static analysis only, no game test) |
+
+## 874. `[DirWatchGuard]` EA 1.69.47 rows (2026-12-24, docs/890 §7; static)
+
+| Id | Doc | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-874-1 | 890 §7 | EA's watch thread is Steam's at -0x50 (`0x4DADF0`, sites `0x4DAE81` / `0x4DAEB6` / `0x4DAED2`), same frame, object offsets and registers | dumpbin of both: 335 instructions each, 17 differ only in external addresses; checked blocks unique | EA start | OK line at `0x004DAEB6` and a first-batch line | SKIP line or an AV in the thread | verified in code; in-game run open |
