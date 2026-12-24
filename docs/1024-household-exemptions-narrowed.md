@@ -170,3 +170,9 @@ Snap-out cut (release rule 12-21): `kBlockedUseHousehold`, `kReachUseHousehold`,
 Pre-mortem: the only code change in the release-evidence fold is two `// mutant:` comment lines in `tools/claude-clear-probe/driver/drive.ts` (mutation-gate data, no behaviour). Failure mode would be a comment that breaks the script; none, the line is a plain comment.
 
 Static review: diff vs `da18840e91` is PLAN.md plus those two comment lines; no game code, no Sim path, no household exemption touched. Not run in game.
+
+## `inusesweephh` edits household use lists (Rodney, 2026-12-24)
+
+| Site (file) | Decision |
+|---|---|
+| `inusesweep` release (InUseSweep.cs `IusHold`) | Applies to household, selected and unknown-scope Sims, default ON. EA bug fix: it edits a saved use list, but only to remove a hold that EA's own cleanup should have released. Conditions: the use-list version and head `GroupId` checks (docs/961). |

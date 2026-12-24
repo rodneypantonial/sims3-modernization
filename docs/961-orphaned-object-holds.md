@@ -104,3 +104,28 @@ While a guarded method runs, `GlobalFunctions.CreateAtGoodLocation("ReservedTile
 ### 7.4 `resetcleanuplog`: InteractionQueue.OnReset with an empty queue (probe, no behaviour change)
 
 `InteractionQueue.OnReset` gathers the transition, baby/toddler-transition and running-stack interactions into a list, but runs their `Cleanup` only inside `while (mInteractionList.Count > 0 && num < 3)`. With an empty queue they get no Cleanup from OnReset. **Not fixed at the root:** every interaction on the running stack was pushed by `RunInteractionWithoutCleanup`, and `RunInteraction` runs `Cleanup` in its own finally when its task unwinds, so a Cleanup from OnReset would run twice for those (EA's own non-empty path already does that). The transition interaction is set only while a queued head transitions, so the queue is not empty then. The probe (riding on `resetinusefree`'s existing `OnReset` hook, InUseLogic.cs) counts resets whose empty queue strands interactions and logs their types (100 lines), so a game run can show whether a stranded case without its own finally exists. [6370] resets, [6371] stranded interactions, [6372] lines, [6373] errors.
+
+## Fixes from the static check (2026-12-24)
+
+- Use-list holds are released only if the list's `List<T>._version` is unchanged since the mark, with or without a head
+  interaction; a change (the Sim let go and took the same object again) marks the hold anew. An unreadable version releases
+  nothing. [verified, REA and IL of the game's mscorlib] `_version` is a private int32; Add, Clear and RemoveAt (which
+  Remove calls) raise it. That reflection reads it on the game's Mono is not proven without a run.
+- The head is compared by `GroupId`, so a continuation is the same interaction.
+- **Household (Rodney 2026-12-24):** `inusesweephh` stays on for household and unknown-scope Sims, as an EA bug fix.
+  It edits a saved use list, but only to remove a hold that EA's own cleanup should have released (docs/1024).
+- **Seat and bed holds (parts) are left to EA; this replaces the part release in §3.** [verified] `PartData` stores only
+  `mContainedSim`: no taker, time or count. The container's use list does not help: Nap sets its second part
+  on its own, and `ReserveSittable` may reserve for another Sim than the one it lists. Counter 6345 stays 0.
+  `napseat` (§7.2) is unchanged.
+- Open: the busy test looks one parent up only. Not checked in game.
+
+### Review round (2026-12-24, replaces "head is a different one" above)
+
+- [verified, decompiled] 48 `AddToUseList` / `ActorsUsingMe.Add` calls sit behind an already-listed check (DataDisc, stereo
+  dance floor, instruments, surfaces on put-down, seats, pools, portals). A later live use of a stale hold then changes
+  neither the list nor its version. So a hold is released only when the Sim has **no interaction at all** (nothing
+  queued, in transition or running); the head `GroupId` comparison is gone. Guarded adds come from interactions, or from
+  postures and build-mode exit, which the posture-chain busy test covers [inferred: each posture's `Container` is the held object].
+- `BonehildaCoffin` is skipped: it lists Bonehilda on purpose while she works, with no interaction on the coffin.
+- Cost: a stale hold of a Sim that is always doing something stays until a pass finds it idle. How often that is: not measured.

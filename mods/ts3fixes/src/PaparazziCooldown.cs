@@ -60,6 +60,9 @@ namespace Ts3Fixes
             return h > 0f ? SimClock.ConvertToTicks(h, TimeUnit.Hours) : 0;
         }
 
+        // world load (Instantiator): follows and cooldowns of the old world
+        public static void PaparazziCooldownWorldLoad() { sPpc.Clear(); }
+
         // true = refuse this follow
         static bool PpcBeforeRun(RolePaparazzi.FollowCelebrity fc)
         {
