@@ -87,3 +87,33 @@ Next:
 - Risks: EA's Patch may refuse a small static TransitionTo* (inlined), then no player list is written. A gate may block where the
   caller cannot yield (the queue requires "allow" lines). Design-table paths still ungated: place from library (both), move /
   rotate lot, save to library / export, change lot type, place household; move-in ensure.
+
+## State 2026-12-24 (fifth agent: compiles; ungated-path census done, no new gate code; context cap)
+- 24ebbb1848: ts3fixes package compiles (the game's mscorlib has no Func / Action(): own delegates in RecSkipEnsureCore).
+  recskipensure ok after it (13/13 mutants, 12 shape pins). The package in build/ is from that source, not registered.
+- Offline patcher check (ReflectionOnly IL read of EA targets and RsGateHooks against InlineShape): the five TransitionTo*
+  methods are 44 bytes, Lot.Bulldoze(4) 446, hooks 19-30 bytes: all shape 0, so docs/293 refuses none. Static only; the
+  runtime "already compiled" refusal cannot be checked offline.
+
+### Census for the open gates (decompiled Sims3GameplaySystems; write these next)
+Refactor RsGate to take a lot id (0 = all); add a quiet mode for move-in.
+1. EditTownModel.BeginPlaceLotContents(UIBinInfo, ulong, out int) bool: false, rot 0. UI EditTownPlaceTool.cs:345
+   (AutoPlaceLotTask, forced EP venue) ignores the result: on block also set mPlacementLot = null so it cannot place on a
+   stale lot (EA then NREs in that task; it is a sim task, so the gate can wait and normally allows).
+2. PlayFlowModel.BeginPlaceLotContents(IExportBinContents, ulong, out int) bool: false. Caller checks.
+3. EditTownModel.BeginMoveRotateLotContents(UIBinInfo, ulong, out int) bool: page in info.LotId and lotId before EA kicks
+   the Sims; false. EditTownMoveRotateTool.cs:213 checks.
+4. SimIFace DownloadContent.StoreLotContents(IExportableContent, ulong) static: return 0. All 4 callers handle 0
+   (Bin.cs:157 ExportHousehold, :246 ExportLot, :790 StoreLot, EditTownModel:1440). Shape-check it offline.
+5. EditTownModel.ChangeLotTypeHelper (private static, 6 args) bool: false. Note: EditTownController.cs:888 reads false as
+   "has invalid objects" and asks to delete them; a block there shows that dialog after ours.
+6. EditTownModel.PlaceFromGameBin(UIBinInfo, ulong, PlaceAction) and PlaceFromExportBin(.., .., .., bool):
+   PlaceResult.ContentFailure. New game also needs BinCommon.PlaceFromExportBin(Household, ExportBinContents, Lot,
+   PlaceAction, bool, ref Sim) (PlayFlowModel.cs:849 and :1140 bypass the model).
+7. Lot.MoveIn is already CbLotHook.MoveInHook (CloudedBorn.cs:3407): page in with `if (!bOnLoad)`, ignore the answer
+   (blocking strands the household), no message. Only there when the cloudedborn patches are on.
+- Why upstream gates matter: Lot.Bulldoze is also called inside place / move / cancel (BinCommon.cs:823, EditTownModel
+  :1379 :1479 :1563). A block there leaves EA placing onto an unbulldozed lot. With 1-6 paged in first, those calls see
+  nothing out and pass.
+- Still to do: gates 1-7 + tests/mutants, register .recskip-gates-1224, queue dry run, docs/index.md, PLAN.md, ledger,
+  selftest-all, gate-check.
