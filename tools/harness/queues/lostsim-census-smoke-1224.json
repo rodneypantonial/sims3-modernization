@@ -1,6 +1,6 @@
 {
  "note": "lostsimkeep: one NPC left without a body through two saves and reload, the two refusal paths, out and back through a trip, then the save matrix. Not armed.",
- "agentPackage": "game-copy/ts3agent.package.bodiless-sim-keep-1224b-steam167",
+ "agentPackage": "game-copy/ts3agent.package.bodiless-sim-keep-1224c-steam167",
  "gateBranch": "bugfix/bodiless-sim-keep-1224",
  "edition": "steam",
  "rewind": "off",
@@ -37,12 +37,12 @@
     "ts3fixes: lostsim: load rebuilt 1 failed 0 kept 0"
    ]
   },
-  "^ts3native 0[.]36[.]376-thirdfold1223t ": {
+  "^ts3native 0[.]36[.]376-lostsim1224c ": {
    "match": [
-    "ts3native 0.36.376-thirdfold1223t loaded"
+    "ts3native 0.36.376-lostsim1224c loaded"
    ],
    "noMatch": [
-    "ts3native 0.36.376-thirdfold1223 loaded"
+    "ts3native 0.36.376-lostsim1224 loaded"
    ]
   },
   "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": {
@@ -122,9 +122,9 @@
   {
    "id": "lostsim-census",
    "note": "[est 20 min] save twice with one bodiless NPC, reload, census",
-   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224b-steam167",
-   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224b-steam167",
+   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224c-steam167",
+   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224c-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224c-steam167",
    "pinReason": "lane build with the lost-Sim list and the sim_census op",
    "releaseDefaults": true,
    "save": "menu",
@@ -140,7 +140,10 @@
    "logRequire": {
     "^ts3fixes: lostsim: noted [1-9]": 1,
     "^ts3fixes: lostsim: (rebuilt|no longer needed) ": 1,
-    "^ts3fixes: repairtest: repair failed on purpose sim=": 1
+    "^ts3fixes: repairtest: repair failed on purpose sim=": 1,
+    "^ts3native 0[.]36[.]376-lostsim1224c ": 1,
+    "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kLostSimKeep(, |$)": 1
    },
    "logForbid": {
     "^ts3fixes: lostsim: load rebuilt [0-9]+ failed [1-9]": 0
@@ -148,10 +151,10 @@
   },
   {
    "id": "lostsim-nonative",
-   "note": "[est 20 min] no clouding native: refused once, then written; reload, census",
-   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224b-steam167",
-   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224b-steam167",
+   "note": "[est 20 min] no clouding native: refused once, then written; reload, census. arm-nonative only fakes it (the ASI stays loaded): no job proves the true no-ASI case",
+   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224c-steam167",
+   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224c-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224c-steam167",
    "pinReason": "lane build with the lost-Sim list and the sim_census op",
    "releaseDefaults": true,
    "save": "menu",
@@ -167,7 +170,10 @@
    "logRequire": {
     "^ts3fixes: lostsim: no native, refused once": 1,
     "^ts3fixes: lostsim: no native, warned before": 1,
-    "^ts3fixes: repairtest: repair failed on purpose sim=": 1
+    "^ts3fixes: repairtest: repair failed on purpose sim=": 1,
+    "^ts3native 0[.]36[.]376-lostsim1224c ": 1,
+    "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kLostSimKeep(, |$)": 1
    },
    "logForbid": {
     "^ts3fixes: lostsim: load rebuilt [0-9]+ failed [1-9]": 0
@@ -176,9 +182,9 @@
   {
    "id": "lostsim-nolist",
    "note": "[est 20 min] list not writable: two refusals, written once the fault ends; reload, census",
-   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224b-steam167",
-   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224b-steam167",
+   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224c-steam167",
+   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224c-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224c-steam167",
    "pinReason": "lane build with the lost-Sim list and the sim_census op",
    "releaseDefaults": true,
    "save": "menu",
@@ -193,7 +199,10 @@
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: lostsim: save refused, list not writable": 2,
-    "^ts3fixes: repairtest: repair failed on purpose sim=": 1
+    "^ts3fixes: repairtest: repair failed on purpose sim=": 1,
+    "^ts3native 0[.]36[.]376-lostsim1224c ": 1,
+    "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kLostSimKeep(, |$)": 1
    },
    "logForbid": {
     "^ts3fixes: lostsim: load rebuilt [0-9]+ failed [1-9]": 0
@@ -202,9 +211,9 @@
   {
    "id": "lostsim-travel",
    "note": "[est 25 min] bodiless NPC at a travel save, trip to France and home, census",
-   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224b-steam167",
-   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224b-steam167",
+   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224c-steam167",
+   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224c-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224c-steam167",
    "pinReason": "lane build with the lost-Sim list and the sim_census op",
    "releaseDefaults": true,
    "save": "menu",
@@ -220,7 +229,10 @@
    "logRequire": {
     "^ts3fixes: lostsim: noted [1-9]": 1,
     "^ts3fixes: lostsim: (rebuilt|no longer needed) ": 1,
-    "^ts3fixes: repairtest: repair failed on purpose sim=": 1
+    "^ts3fixes: repairtest: repair failed on purpose sim=": 1,
+    "^ts3native 0[.]36[.]376-lostsim1224c ": 1,
+    "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": 1,
+    "^ts3fixes: settings on: (.*, )?kLostSimKeep(, |$)": 1
    },
    "logForbid": {
     "^ts3fixes: lostsim: load rebuilt [0-9]+ failed [1-9]": 0
@@ -229,9 +241,9 @@
   {
    "id": "lostsim-savematrix",
    "note": "[est 12 min] save matrix in release mode on the lane build: all cases pass, 0 script errors, version and switches read back",
-   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224b-steam167",
-   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224b-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224b-steam167",
+   "asi": "game-copy/ts3native.asi.bodiless-sim-keep-1224c-steam167",
+   "iniBase": "game-copy/ts3native.ini.bodiless-sim-keep-1224c-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.bodiless-sim-keep-1224c-steam167",
    "pinReason": "lane build with the lost-Sim list and the sim_census op",
    "releaseDefaults": true,
    "agentArm": "sim_gone_load",
@@ -249,7 +261,7 @@
    "timeoutMin": 90,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0[.]36[.]376-thirdfold1223t ": 1,
+    "^ts3native 0[.]36[.]376-lostsim1224c ": 1,
     "^ts3fixes: settings on: (.*, )?kRepairLostSim(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kLostSimKeep(, |$)": 1
    },

@@ -242,7 +242,7 @@ Rule review of 81b4c3ba65: PASS. Open MINOR items, not fixed:
 
 ## Session 11: rule-review findings 1 and 2 fixed; queue fixes, build and review NOT done (context limit)
 - Fixed: (1) `LsHousehold` = `ClearNpcCore.NeedsCopy` (household, selected, past household, unknown) builds `atRisk`, so a past-household
-  Sim without the native is warned once, then written. (2) `GoesOn(sLsWarned, atRisk)`: a new lost NPC does not warn again.
+  Sim without the native is warned once, then written. (2) `GoesOn(sLsWarned, atRisk)`: a new lost NPC does not warn again (only with a ready played store; without the ASI each newly lost Sim is refused once).
   Same class: `CnOn()` removed from the NPC go-on (with `clearnpc` off an NPC-only loss refused for ever without the native);
   a throwing `LsRecord` without the native refuses once, not for ever.
 - Selftests on the new code: lostsim 40 + 21, mutants 43/43 (mutants revert each change and are killed; the new checks were not run
@@ -258,3 +258,25 @@ Rule review of 81b4c3ba65: PASS. Open MINOR items, not fixed:
   cannot clear` is logged only for an NPC-only loss and `arm-nonative` makes the test NPC count as household, so expect
   `lostsim: no native, warned before` [inferred, confirm]); `build-fixes.ts --tag lost-1224`, register, repin, dry run; rule review
   of 6753849771..HEAD. PLAN.md is left for the merger.
+
+## Session 12: re-review items closed, 1224c built and queued (not run)
+- **Next, first:** Rodney decided 2026-12-24 (not started, context limit): when our own save check throws on every save
+  (`DsHouseholdSave` or `DsBeforeSave`), refuse ONCE, then allow the next save. Same for `lostsimkeep` off without the ASI.
+  - First throw: refuse, say our check failed and that the next save goes through but may miss a lost Sim; log exception type and stack.
+  - Next save, check still throwing: write it, log one line. Never silent the first time.
+  - Warned state resets on world load; a later save where the check works behaves normally (a newly lost Sim gets its own refusal).
+  - A failed RecordSkip safety copy is unchanged: that save stays refused.
+  - Behaviour tests that fail on the old code, in a pure core if possible. Then rebuild `ts3fixes.package`, register, repin.
+  This replaces the "Still refuses every time" item of Session 11.
+- MAJOR waived by the main session (no behaviour change): without the ASI the played store is never ready, so every Sim counts as
+  household. "A new lost NPC does not warn again" holds only with a ready store. `NpcGoesOn` cannot fire with the ASI absent
+  [verified, read: `CnPast` is non-null without a ready store]; it can with a ready store and no live clouding native (test fault).
+- MINOR fixed (1370854811): a throwing `LsRecord` now names all of `risk` (`LostSimCore.Names`). Behaviour cases for past household
+  only, household warned then new NPC (store ready / not ready) and the names; lostsim 49 + 22 checks, mutants 45/45; clearnpc,
+  householdexempt, savebarrier, saveguard exit 0. The catch block in `DsBeforeSave` and the at-risk loop in `LsRecord` stay
+  source-text checks only (the test rebuilds the at-risk list from the same `NeedsCopy` + `History`).
+- Build `*.bodiless-sim-keep-1224c-steam167` (native 0.36.376-lostsim1224c, native selftest ok; ini and agent bytes = 1224b).
+- Queue `lostsim-census-smoke-1224`: on 1224c, version and switch read-back in all five jobs; `lostsim-nonative` requires
+  `lostsim: no native, warned before` for the second save [verified, read `LsRecord`]. Dry run 0 warn 0 fail, test-audit exit 0.
+  `arm-nonative` keeps the ASI loaded, so no job proves the true no-ASI case.
+- **Also left:** rule review of 6753849771..HEAD, PLAN.md (merger), selftest-all, gate-check, push, queue run. No runs of mine are alive.
