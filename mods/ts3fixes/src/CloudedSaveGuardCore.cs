@@ -123,6 +123,9 @@ namespace Ts3Fixes
         // EA deletes the target before save on Save As over a name, a first save over a name and the Passport: a name not listed at the
         // write (or an unreadable list) has nothing left to protect, so no refusal; other saves are not touched
         public static bool TargetGone;
+        public const string kBusyNotice = "Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment.";
+        public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Try again in a moment; if it keeps failing, load your last save."; }
+        public static string MoveNotice(string lots) { return "The trip or move is off: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged."; }
         public const string kGoneLots = "Some lots could not be loaded and are saved empty. The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed.";
         public static string GoneSims(string names) { return "Saved without a Sim for " + names + ". The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed."; }
 

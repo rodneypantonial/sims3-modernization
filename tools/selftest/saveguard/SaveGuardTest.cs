@@ -35,7 +35,7 @@ namespace Sims3.Gameplay.Core
 
 namespace Ts3Fixes
 {
-    static class Instantiator { public static bool kCloudedSaveRefuseShort; }
+    static class Instantiator { public static bool kCloudedSaveRefuseShort, kCloudedSavePageInFirst; }
 
     static class CloudedIc
     {

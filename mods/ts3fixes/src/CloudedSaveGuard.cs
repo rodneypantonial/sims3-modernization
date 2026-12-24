@@ -546,7 +546,7 @@ namespace Ts3Fixes
             int n0 = SgRetryLeft(), left = n0, tries = 0;
             if (n0 == 0) return 0;
             if (sSgT0 == 0) sSgT0 = System.Environment.TickCount | 1;
-            while (CloudedCore.SaveRetry(left, travel || sSgMove, unchecked(System.Environment.TickCount - sSgT0)))
+            while (CloudedCore.SaveRetry(left, travel || sSgMove || Instantiator.kCloudedSavePageInFirst, unchecked(System.Environment.TickCount - sSgT0)))
             {
                 SbAlive();   // the retry can take 30 s, the gate must not look left
                 long w0 = CbNowUs();
@@ -563,7 +563,7 @@ namespace Ts3Fixes
                 }
                 left = SgRetryLeft(); tries++;
             }
-            if (left > 0 && (travel || sSgMove || sThLast)) left = SgLastTry(paged);
+            if (left > 0 && (travel || sSgMove || sThLast || Instantiator.kCloudedSavePageInFirst)) left = SgLastTry(paged);
             else if (left > 0 && SgOutAsked(SgOut())) left = SgLastTry(paged);   // sec. 233: a doubled spawn is better than no save
             if (tries > 0) ShortcutLog("cloudedsaveload: save retry tries=" + tries + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - sSgT0));
             return Math.Max(0, n0 - left);

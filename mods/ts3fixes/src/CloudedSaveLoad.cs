@@ -850,6 +850,19 @@ namespace Ts3Fixes
         // the save barrier's write (CloudedSaveBarrier.cs SbRun) asks this first, after the settle and its retry (merge 1212: the
         // lane's refusal, docs/370 §10.2, carried into the barrier). True = refuse a normal save while any deferred lot is still out
         // (-1 = unknown counts as out): EA keeps the old file, so no deferred lot is ever written empty. A travel save is written as is.
+        static string SgLotNames(List<ulong> ids)
+        {
+            List<string> n = new List<string>();
+            foreach (ulong id in ids)
+            {
+                if (n.Count == 5) { n.Add("more"); break; }
+                Lot lot = id == 0 ? null : LotManager.GetLot(id);
+                string s = lot == null ? null : string.IsNullOrEmpty(lot.Name) ? lot.Address : lot.Name;
+                n.Add(string.IsNullOrEmpty(s) ? "lot 0x" + id.ToString("X16") : s);
+            }
+            return n.Count == 0 ? "(unknown)" : string.Join(", ", n.ToArray());
+        }
+
         static bool CslSaveRefuse(bool travel, string why, bool counted)
         {
             int left;
@@ -859,6 +872,11 @@ namespace Ts3Fixes
             bool refuse = SgOutRefuse(ids, ignored, why);
             if (CloudedSaveGuardCore.TargetGone && ignored && ids != null && ids.Exists(o => !sSgNoScript.ContainsKey(o))) SgNotice(CloudedSaveGuardCore.kGoneLots);
             if (ids != null) left = ids.Count;   // with the lots that are in without their scripts
+            if (refuse && why == CloudedSaveGuardCore.kGame && ids != null && Instantiator.kCloudedSavePageInFirst)
+            {   // lots that are out only: a lot without its scripts has its own question (SgAskTell)
+                List<ulong> outOnly = ids.FindAll(o => !sSgNoScript.ContainsKey(o));
+                if (outOnly.Count > 0) SgNotice(CloudedSaveGuardCore.OutNotice(SgLotNames(outOnly)));
+            }
             if (left != 0)
             {
                 if (!counted) PatchCounters()[6077]++;

@@ -105,7 +105,14 @@ namespace Ts3Fixes
                 ThLog(why + " try=" + n + " ok=" + (ok ? 1 : 0) + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - t0));
             } while (step == CloudedTravelHoldCore.kAgain);
             ThLog((step == CloudedTravelHoldCore.kGo ? "go " : "STUCK ") + why + " tries=" + n + " ms=" + unchecked(System.Environment.TickCount - t0));
+            if (step != CloudedTravelHoldCore.kGo && why != "travel home" && Instantiator.kCloudedSavePageInFirst) ThLotNotice();   // trip home has its own (ThNotice)
             return step == CloudedTravelHoldCore.kGo;
+        }
+
+        static void ThLotNotice()
+        {
+            try { List<ulong> ids = SgOut(); if (ids.Count > 0) SgNotice(CloudedSaveGuardCore.MoveNotice(SgLotNames(ids))); }
+            catch (Exception x) { ThLog("notice threw " + x.GetType().Name); }
         }
 
         // a hold that throws is stuck

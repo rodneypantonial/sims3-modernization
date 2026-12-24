@@ -177,12 +177,9 @@ namespace Ts3Fixes
             int t0 = System.Environment.TickCount;
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
             if (move && !ThTry(kind) && !CloudedSaveGuardCore.TargetGone) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
-            if (SbBusy() && !CloudedSaveGuardCore.Ignored(travel, kind))
-            {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
-                string l = "save-barrier: refused, another save is still running kind=" + kind;
-                ShortcutLog(l); DiagLine(l); return 11;
-            }
-            if (SbBusy())
+            // never refused: EA ignores the result (travel, town move), or the target file is gone and a refusal leaves none
+            bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || CloudedSaveGuardCore.TargetGone;
+            if (SbBusy() && (mustWrite || Instantiator.kCloudedSavePageInFirst))
             {
                 while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { Simulator.Sleep(0); }
                     catch (Sims3.SimIFace.ResetException)
@@ -193,8 +190,15 @@ namespace Ts3Fixes
                     }
                     catch (Exception) { break; }   // not in a task: the other save cannot go on
                 }
-                string l = "save-barrier: travel save waited for another save ms=" + unchecked(System.Environment.TickCount - t0) + " still-running=" + (SbBusy() ? 1 : 0);
+                string l = "save-barrier: " + kind + " waited for another save ms=" + unchecked(System.Environment.TickCount - t0) + " still-running=" + (SbBusy() ? 1 : 0);
                 ShortcutLog(l); DiagLine(l);
+            }
+            if (SbBusy() && !mustWrite)
+            {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
+                string l = "save-barrier: refused, another save is still running kind=" + kind;
+                ShortcutLog(l); DiagLine(l);
+                if (kind == CloudedSaveGuardCore.kGame) SgNotice(CloudedSaveGuardCore.kBusyNotice);
+                return 11;
             }
             bool keepTravel = SbBusy() && sSbTravel;   // going ahead over a travel save: its freeze is not ours to drop
             // set only by a save that goes ahead: a refused second save must not change the running town-move save's
