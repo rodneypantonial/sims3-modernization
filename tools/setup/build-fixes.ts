@@ -534,6 +534,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMenuMaven value="True" />
     <kDanceFloorListGuard value="True" />
     <kSeashellFade value="True" />
+    <kSnorkelShellCount value="True" />
     <kSwapInvokeDiag value="False" />
     <kBlankTns value="False" />
     <kBoatGetOutDiag value="False" />

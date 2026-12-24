@@ -1840,6 +1840,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kPregMoodUnsub = true;  // ON by default; pregmoodunsub (docs/5007): Pregnancy.ClearPregnancyData also removes the pregnancy's mood-sample handler from the mom's MoodManager.MoodChanged, so an aborted pregnancy no longer stays reachable and sampling on every mood change
         [Tunable] public static bool kDanceFloorListGuard = true; // ON in release (Rodney 2026-11-09): DanceFloor.FindAndRouteOntoADanceFloorWithFollower no longer throws "Collection was modified" (DanceFloorDiag.cs, docs/253 §11)
         [Tunable] public static bool kSeashellFade = true;   // ON (EA intent, water rule 2026-12-22): seashellfade (docs/2154): a sea shell whose pick-up the inventory refuses is made visible again instead of staying at opacity 0
+        [Tunable] public static bool kSnorkelShellCount = true;   // ON (EA intent, water rule 2026-12-22): snorkelshellcount (docs/2151): a snorkel find that is not a shell (rock, gem, toy, gnome) no longer raises ScubaDivingSkill.ShellsCollected
 
         public const string Version = "0.1.1";
 

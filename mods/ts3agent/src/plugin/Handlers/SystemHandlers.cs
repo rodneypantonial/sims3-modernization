@@ -23,6 +23,7 @@ namespace Ts3Agent
             RegisterForcePerformerNoShow(); // ForcePerformerNoShowHandlers.cs, repro performernoshow-force (docs/2073)
             RegisterCareerLadder(); // CareerLadderHandlers.cs
             RegisterForceSeashellFade(); // ForceSeashellFadeHandlers.cs, repro seashellfade-force (docs/2154)
+            RegisterForceSnorkelShellCount(); // ForceSnorkelShellCountHandlers.cs, repro snorkelshellcount-force (docs/2151)
             RegisterAutCensus(); // AutCensusHandlers.cs, docs/546 row 2
             RegisterHitchWatch(); RegisterRoutine(); // HitchWatchHandlers.cs, docs/546 §6
             RegisterSaveCensus(); // SaveCensusHandlers.cs, docs/1016
