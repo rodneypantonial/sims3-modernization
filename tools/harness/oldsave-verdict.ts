@@ -13,9 +13,9 @@ import { methodSums } from '../il-checksum.ts';
 import { jsonlRowsChecked, classify, queueFile } from './run-verdict.ts';
 import { parseLog } from './sim-gone-diff.ts';
 
-const ROOT = resolve(import.meta.dirname, '..', '..'), QUEUE = 'oldsave-third-1224';
+const ROOT = resolve(import.meta.dirname, '..', '..'), QUEUE = /^oldsave-[\w-]+$/.test(process.argv[2] ?? '') ? process.argv[2] : 'oldsave-third-rerun2-1224'; // a rerun queue: pass its name
 type M = { type: string; method: string; sum: number };
-type SimRow = { name: string; interaction: string | null; active_household: boolean };
+type SimRow = { name: string; interaction: string | null; active_household: boolean; routing?: boolean };
 
 // checksum (8 hex, as the agent writes it) -> released hook methods with a body no method of the new build has
 // mutant: ["non-hook methods listed", "/Hook/.test(m.type) && ", ""]
@@ -59,8 +59,12 @@ export function judge(make: string, load: string, reload: string, lost: Map<stri
   const lines: string[] = [];
   const res = parseLog(load), dropped: string[] = res?.sim_gone_load_methods?.droppedChecksums ?? [];
   const hit = dropped.filter(c => lost.has(c));
-  if (!hit.length) return { v: 'HOLLOW', lines: [res?.sim_gone_load_methods ? `no released hook frame dropped (${dropped.length} dropped, ${lost.size} gone)` : `no method table from the load: ${res?.sim_gone_load_capture_miss ?? 'no sim_gone_load result'}`] };
-  lines.push(`dropped released hook frames: ${hit.map(c => `${c} ${lost.get(c)}`).join(', ')}`);
+  // the other good end (the released body is kept): nothing released dropped, the load pointed saved frames at hooks
+  // (savedstack "remapped N"), and the save was made while a household Sim was walking to its interaction
+  const walker = (answers(make, 'sims_activity').at(-1) as SimRow[] | undefined)?.find(x => x.active_household && x.routing && x.interaction)?.name;
+  const kept = !hit.length && walker && res?.sim_gone_load_methods && /remapped [1-9]\d*, left dropped/.test(load);
+  if (!hit.length && !kept) return { v: 'HOLLOW', lines: [res?.sim_gone_load_methods ? `no released hook frame dropped (${dropped.length} dropped, ${lost.size} gone)` : `no method table from the load: ${res?.sim_gone_load_capture_miss ?? 'no sim_gone_load result'}`] };
+  if (hit.length) lines.push(`dropped released hook frames: ${hit.map(c => `${c} ${lost.get(c)}`).join(', ')}`);
   let fail = false;
   const want = counts(make, 'first');
   for (const [name, got, exp] of [['load', counts(load, 'first'), want], ['reload', counts(reload, 'first'), counts(load, 'last')]] as const) {
@@ -71,6 +75,10 @@ export function judge(make: string, load: string, reload: string, lost: Map<stri
   // a Sim whose frame was dropped: a household Sim whose saved stack the load refused
   const ev: { sim: string | null; kind: string; what: string }[] = res.sim_gone_load_events ?? [];
   const refused = [...new Set(ev.filter(e => e.kind === 'stackfail' && e.sim).map(e => e.sim!))];
+  if (kept) {
+    const lost = refused.length > 0 || ev.some(e => e.sim === walker && e.kind === 'actionend' && /kill=Cancel/.test(e.what));
+    return { v: fail || lost ? 'FAIL' : 'PASS', lines: [...lines, `saved frames kept: ${walker} was walking at the save, ${lost ? 'a household action was lost at the load' : 'no household action lost'}`] };
+  }
   if (!refused.length) return { v: fail ? 'FAIL' : 'HOLLOW', lines: [...lines, 'no household Sim lost its stack'] };
   const acts = answers(load, 'sims_activity') as SimRow[][];
   const act = (a: SimRow[] | undefined, s: string) => a?.find(x => x.name === s)?.interaction ?? null;
@@ -105,6 +113,13 @@ function selfCheck() {
   assert.equal(run(census() + result(['00000001'], [fail, { ...next, what: 'Read -> null' }])), 'FAIL'); // only went idle
   assert.equal(run(census() + result(['00000001'], [fail]) + census(2, null)), 'FAIL'); // idle at the end
   assert.equal(run(census() + result(['00000001'], [next, fail])), 'FAIL'); // only acted before the refusal
+  const walk = census().replace('"interaction":"Walk"', '"interaction":"Sit","routing":true'), remap = 'savedstack: remapped 2, left dropped 0\n';
+  assert.equal(run(census() + result([], []) + remap, walk), 'PASS'); // released body kept
+  assert.equal(run(census() + result([], []), walk), 'HOLLOW'); // nothing remapped
+  assert.equal(run(census() + result([], []) + remap), 'HOLLOW'); // nobody walking at the save
+  assert.equal(run(census() + result([], [fail]) + remap, walk), 'FAIL');
+  assert.equal(run(census() + result([], [{ sim: 'Bo', kind: 'actionend', what: 'x kill=Cancel' }]) + remap, walk), 'FAIL');
+  assert.equal(run(census() + result([], []) + remap, walk, census(2, 'Walk', 4)), 'FAIL'); // Sim count changed
   console.log('oldsave-verdict self-check OK');
 }
 

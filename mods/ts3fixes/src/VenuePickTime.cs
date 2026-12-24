@@ -129,6 +129,42 @@ namespace Ts3Fixes
                 finally { VpSearchOpen(commodity, t0, r); }
             }
             public InteractionInstance FindOrig(CommodityKind commodity, Lot lot, bool prioritizeDistance, AutonomySearchType searchType, InteractionFlags flags) { return null; } // Autonomy.FindBestActionForCommodityOnLot (5 arguments)
+
+            // released v0.3.5 bodies, kept so a saved frame resumes (docs/1021-old-hook-bodies.md)
+            public void PickHook_v035(MetaAutonomyVenueType venueType, Sim sim)
+            {
+                VpPick p = null;
+                if (ShortcutOn("venuepicktime") || ShortcutOn("venuepickfast"))
+                {
+                    try
+                    {
+                        p = new VpPick();
+                        p.Task = Simulator.CurrentTask;
+                        p.Sim = sim;
+                        p.Lot = (Lot)(object)this;
+                        p.Venue = venueType;
+                        p.T0 = SrcNowUs();
+                        p.LastEnd = p.T0;
+                        VpPick old = VpOpen();  // a pick nested in a pick (not seen in EA code): the inner one is timed
+                        if (old != null) sVpPicks.Remove(old);
+                        if (sVpPicks.Count >= 8) sVpPicks.RemoveAt(0);
+                        sVpPicks.Add(p);
+                    }
+                    catch (Exception) { PatchCounters()[1356]++; p = null; }
+                }
+                try { PickOrig(venueType, sim); }
+                finally { if (p != null) VpEnd(p); }
+            }
+            public InteractionInstance FindHook_v035(CommodityKind commodity, Lot lot, bool prioritizeDistance, AutonomySearchType searchType, InteractionFlags flags)
+            {
+                VpPick p = sVpPicks.Count == 0 ? null : VpOpen();
+                if (p == null) return FindOrig(commodity, lot, prioritizeDistance, searchType, flags);
+                if (ShortcutOn("venuepickfast")) VpYield(p);
+                uint t0 = SrcNowUs();
+                InteractionInstance r = null;
+                try { r = FindOrig(commodity, lot, prioritizeDistance, searchType, flags); return r; }
+                finally { VpSearch(p, commodity, t0, r); }
+            }
         }
 
         // venuepickfast: one tick before a motive search, only in the Sim's own task where a Sleep is safe (MayYield,
