@@ -70,3 +70,5 @@ Branch `feature/recloud-boats-1224` from `merge/follow-up-fold-1224` @4213112333
   failure. With that hold off, or a failure only at the real save, the hull stays destroyed and the parent note
   (`sRcHbUnparented`, CloudedRecloudUnit.cs:35) is memory only: the boat could come back unmoored. Not fixed.
 - selftest-all: see gate-check.
+- Gate: NOT DONE. gate-check was stopped with no output (other gate-check and selftest-all runs were active, agent at
+  its context cap). Left: selftest-all, gate-check `--base merge/follow-up-fold-1224`, fix-ledger row if it asks.
