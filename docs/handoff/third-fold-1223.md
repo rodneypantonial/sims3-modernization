@@ -227,3 +227,14 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
   `preflightExternal` would silence it but is meant for other modules' lines.
 - Changed files are all under tools/ and docs/: nothing in native/ or mods/.
 - Next: full selftest on the new head, then Leg 9's "Next" from step 2.
+
+## Leg 11 (2026-12-24): thirdfold1223t built and registered, three queues ready; nothing run in game
+- 562e187ba3 version 0.36.376-thirdfold1223t; sets thirdfold1223t-steam167 (`integration`) and -ea169 (`integration-ea`)
+  registered `--no-repin`, builds.ts check 8/8, version read back from both asi files. Build: `build/thirdfold1223t/all.sh`.
+- EA: asi + ini compiled here (/DTS3A_TABLE, rc ini). ts3fixes and ts3agent are the Steam bytes: not compiled against EA
+  DLLs, no EA refs check, not run (owed to Lenovo). Steam refs-resolve 0 unresolved.
+- Dry runs rc 0, no V line: repairlostsim-smoke-1223 (notes 35 min, history 11 min), oldsave-third-1224 (15 min),
+  save-matrix-third-fold-1224 (new, one Steam job, 12 min; gate rule 25 satisfied with it).
+- The matrix runs shipped defaults only (no `--script-on unloaddesimhomewake`, no `--travel`).
+- Full selftest started after this commit, log probe-out/selftest-third-fold-leg11.log (--max-hours 5); result not read.
+- Next: read that log; smoke, oldsave, matrix game runs; gate; waiver note on the final sha (Leg 9).
