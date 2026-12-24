@@ -22,7 +22,8 @@ namespace Ts3Fixes
     //     kPaparazziCooldownHours (2) returns false before doing anything (no jig, no route). EA's mFollowingSimId still names
     //     that celebrity, so the role's next pulses pick another celebrity on the lot or none. A follow the celebrity asked
     //     for (CalledToFollow, CallOverPaparazzi) is never refused.
-    // A throttle, so it applies to every Sim, household included (docs/1024; PpcExempt answers false).
+    // No household exemption (docs/1024): a throttle applies to every Sim (PpcExempt is false). The eligibility check below
+    // for (a) still needs both Sims unseen, and TownieUnseen never passes a household paparazzo (IsPlayerSim).
     // Counters [4094] callbacks skipped (stretched checks), [4095] follows refused by the cooldown, [4096] follows left to EA
     // for an exempt Sim, [4097] errors. Log "paparazzicooldown: ...", at most 10 a real minute.
     public static partial class Fixes
@@ -92,7 +93,7 @@ namespace Ts3Fixes
             float stretch = Instantiator.kPaparazziCooldownCheckMinutes;
             if (stretch <= 0f) return false;
             bool exitDue = ld.mLifeTime > (float)sPpcLoopTime.GetValue(fc) || pap.LotCurrent != celeb.LotCurrent;
-            // TownieUnseen on the paparazzo; the celebrity must be off screen and far from viewers
+            // a household paparazzo is never eligible (IsPlayerSim inside TownieUnseen); the celebrity has no exemption (PpcExempt)
             bool eligible = !exitDue && !PpcExempt(pap, celeb) && TownieUnseen(pap, null)
                 && !UcOnScreen(celeb) && FarFromViewers(celeb.Position);
             bool first;

@@ -49,7 +49,7 @@ Each of these was run in the game by Dalexlol with the setting off and on, on th
 - **Interior design.** Clients who are Natural Cooks score stoves the way the game means (`kDesignerCookMetric`, on) (#1248, thanks Dalexlol)
 - **Music boxes.** A music box reset while in use no longer stops Sims from using music boxes on that lot on their own (`kMusicBoxReset`, on) (#1271, thanks Dalexlol)
 - **Dirty dishes.** A dirty dish that is gone no longer keeps Sims reacting to it (`kDishBcastEnd`, on) (#1274, thanks Dalexlol)
-- **Raking.** Sims no longer choose Rake on their own for a spot that cannot be raked (`kRakePick` on; `kRakePickHh`, the same for your own Sims, off) (#1285, thanks Dalexlol)
+- **Raking.** Sims no longer choose Rake on their own for a spot that cannot be raked (`kRakePick` on; `kRakePickHh`, the same for your own Sims, on after static analysis only, no game test) (#1285, thanks Dalexlol)
 - **Brooms.** A broom a Sim cannot use no longer sends them to a taxi when they have a car (`kBroomPickUsable`, on) (#1291, thanks Dalexlol)
 - **Technophobes.** Technophobe Sims stop playing video games after the game's own time limit (`kTechnophobeGame`, on) (#1313, thanks Dalexlol)
 - **Bar brawls.** A bar brawl that ends early goes on to the police lecture as meant (`kBarBrawlExit`, on) (#1323, thanks Dalexlol)
@@ -232,7 +232,7 @@ These change how the game plays; they are not fixes for bugs in the game. Taken 
 - **Family inventory values.** Items kept in the family inventory gain or lose value each day under the game's own rules, like those on the home lot and in a Sim's own inventory (`kFamAppreciate`, off) (#1609, thanks Dalexlol)
 - **Story progression.** Town Sims who make friends, fall in love or pick a fight now choose among a few candidates by the game's own trait and star sign attraction score (an enemy by a poor match), and the jobs they take also weigh how well the career suits their skills, degree and traits; much of the choice stays random, and Sims you play are not touched (`kTownMatch`, `kTownJobs`, both on) (#2078, thanks Dalexlol)
 
-- **Containers sold in buy mode.** Selling or deleting a treasure chest, a nectar rack, an insect display cabinet or a toy box (crafted toys only) in buy mode on a lot your household owns gives what was stored in it back to the family inventory instead of destroying it; a chest or rack that still has its own stock is left to the game (`kContainerGiveBack`, on) (#1358, thanks Dalexlol). Tested in the game only for a treasure chest that the test simulates on another model; the other containers were not run.
+- **Containers sold in buy mode.** Selling or deleting a treasure chest, a nectar rack, an insect display cabinet, a sandbox or a toy box (crafted toys only) in buy mode on a lot your household owns gives what was stored in it back to the family inventory instead of destroying it; a chest or rack that still has its own stock is left to the game (`kContainerGiveBack`, on) (#1358, thanks Dalexlol). Contents of a sold sandbox are moved too, including an item a visitor buried in it. Tested in the game only for a treasure chest that the test simulates on another model; the other containers were not run.
 
 ### Reviewed, not tested in game
 

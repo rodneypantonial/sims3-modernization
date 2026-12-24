@@ -1,7 +1,7 @@
 # 2503. Autonomous rake: Test and Run look at the same tile (rakepick / rakepickhh, 2026-12-21)
 
 Status: built from code, NOT RUN in game. Switches `rakepick` (tuning `kRakePick`, NPCs) and `rakepickhh` (tuning
-`kRakePickHh`, household and selected Sims, needs `rakepick` too). `rakepick` is ON by default because it restores EA's intended behavior; `rakepickhh` stays off (household scope). Source `mods/ts3fixes/src/RakePick.cs`,
+`kRakePickHh`, household and selected Sims, needs `rakepick` too). Both are ON by default because they restore EA's intended behavior; `rakepickhh` since 2026-12-24 on static analysis only, no game test (see "Static review"). Source `mods/ts3fixes/src/RakePick.cs`,
 check `Fixes.RakePickCheck run|result` (`RakePickChecks.cs`).
 
 ## Bug
@@ -53,6 +53,26 @@ EA's `Test` then runs unchanged (snow, and its own tile scan).
 | 13212 | errors (EA's answer kept) |
 | 14040 | would: the same case for an NPC with rakepick off (EA's answer kept) |
 | 14041 | would: the same case for a household or selected Sim with rakepick or rakepickhh off |
+
+## Static review of rakepickhh (2026-12-24, no game test)
+
+Checked on Steam 1.67 `Sims3GameplaySystems.dll` (sha256 1e323c53...): decompiled code, its IL, and REA's call edges for
+`Run`, `GetClosestLeafPuddle` and `CanLocationBeRakedBySim`. EA 1.69 assemblies were not compared.
+
+- [verified] `Run` returns false without a tile. With one it queues `Rake` as a continuation, and the queue tests it when
+  it reaches the head (`InteractionQueue.cs:593`, `:677`, `RunTest` `:883`), so a tile `Rake` refuses ends with nothing done.
+- [verified] The hook's tile pick and refusals repeat `Run` and `Rake.Definition.Test` (`LeafPile.cs:37-79`, `:363-376`).
+  The one addition is the service Sim public-tile rule of EA's own autonomous Test (`:378`).
+- [verified] It only answers a test: no position, need, inventory or world write, no queue change, nothing saved. The only
+  state is counters. So no teleport, faked result or save change, and nothing to undo at a cancel, load or save.
+- [verified] No leaf pile or rake object is read: the input is leaf floor tiles. The rake prop and jig are created and
+  destroyed by EA's `Rake.Run` / `Cleanup`, unchanged. Two Sims on one pile: the hook reserves nothing, as in EA.
+- [verified] Player order (`isAutonomous` false): straight to EA's Test. ResetException passes on; any other exception
+  counts in 13212 and gives EA's answer. All values are locals, so reentry is safe.
+- [verified] Off (`rakepickhh` or `rakepick`): EA's answer for household Sims, only 14041 counts. The hook itself stays in while `rakepick` is on.
+- [inferred] Between the test and `Run` the Sim may move; the queue tests again at the head, and `Run` picks its tile afresh.
+- Not provable statically: that the swapped body runs in the game, how often household Sims meet the case, and what
+  autonomy picks instead.
 
 ## Proof status
 
