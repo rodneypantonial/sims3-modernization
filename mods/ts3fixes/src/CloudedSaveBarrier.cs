@@ -106,10 +106,24 @@ namespace Ts3Fixes
         public const int kStaleMs = 60000, kTravelWaitMs = 30000;
         static int sAt, sOwner, sUnder, sSeq;   // sOwner 0 = free; sUnder: the save a travel save went ahead over
         public static bool Busy(int now) { return sOwner != 0 && unchecked(now - sAt) <= kStaleMs; }
-        public static int Enter(int now) { sUnder = Busy(now) ? sOwner : 0; sAt = now; sOwner = ++sSeq; return sOwner; }
+        // each save's file name and "that file is gone", so a save that goes over another one hands the first its own back
+        // shortcut: a save resumed while another is still on top of it reads that one's; only after a 30 s wait ran out
+        static string sName, sUnderName;
+        static bool sGone, sUnderGone;
+        public static string Name { get { return sName; } }
+        public static bool Gone { get { return sGone; } }
+        public static int Enter(int now, string name = null, bool gone = false)
+        {
+            sUnder = Busy(now) ? sOwner : 0; sUnderName = sName; sUnderGone = sGone;
+            sAt = now; sOwner = ++sSeq; sName = name; sGone = gone; return sOwner;
+        }
         public static void Alive(int now) { if (sOwner != 0) sAt = now; }
         // the gate goes back to the save that is still under it. shortcut: two deep, a third save over both forgets the first
-        public static void Leave(int token) { if (sOwner == token) { sOwner = sUnder; sUnder = 0; } else if (sUnder == token) sUnder = 0; }
+        public static void Leave(int token)
+        {
+            if (sOwner == token) { sOwner = sUnder; sUnder = 0; sName = sUnderName; sGone = sUnderGone; }
+            else if (sUnder == token) sUnder = 0;
+        }
         public static bool Shared() { return sUnder != 0; }   // two saves are in: neither thaws under the other
         public static void Reset() { sOwner = sUnder = 0; }
         public static bool Held() { return sOwner != 0; }   // entered and never left, stale or not
@@ -175,10 +189,13 @@ namespace Ts3Fixes
         static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)
         {
             int t0 = System.Environment.TickCount;
+            string name = sCnAsked; sCnAsked = null;   // CnSave, the line before: this request's own, kept across every wait below
+            bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
+            if (name != null && !SbBusy()) CnApply(name, gone);   // the town move's dry run reads it
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
-            if (move && !ThTry(kind) && !CloudedSaveGuardCore.TargetGone) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
+            if (move && !ThTry(kind) && !gone) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
             // never refused: EA ignores the result (travel, town move), or the target file is gone and a refusal leaves none
-            bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || CloudedSaveGuardCore.TargetGone;
+            bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || gone;
             if (SbBusy() && (mustWrite || Instantiator.kCloudedSavePageInFirst))
             {
                 while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { Simulator.Sleep(0); }
@@ -203,7 +220,8 @@ namespace Ts3Fixes
             bool keepTravel = SbBusy() && sSbTravel;   // going ahead over a travel save: its freeze is not ours to drop
             // set only by a save that goes ahead: a refused second save must not change the running town-move save's
             CloudedSaveGuardCore.MoveCancels = move;
-            int token = SaveGate.Enter(System.Environment.TickCount); sSbDead = false;
+            if (name != null) { gone = !CnThere(name); if (CnOn() || HhbOn() || ShortcutOn("repairlostsim")) sCnAttempt++; }   // asked again after the wait
+            int token = SaveGate.Enter(System.Environment.TickCount, name ?? sCnName, gone); CnApply(SaveGate.Name, SaveGate.Gone); sSbDead = false;
             sThMoveCancel = move;   // stays when the save throws
             bool done = false;
             try
@@ -215,6 +233,7 @@ namespace Ts3Fixes
             finally
             {
                 SaveGate.Leave(token);
+                if (SbBusy()) CnApply(SaveGate.Name, SaveGate.Gone);   // the save under this one goes on with its own
                 // audit F2: a travel save that threw or was destroyed writes nothing more, and nothing else ever thaws its freeze
                 if (travel && !done) { if (!keepTravel) sSbTravel = false; if (!SbBusy()) SaveThaw(); }
             }

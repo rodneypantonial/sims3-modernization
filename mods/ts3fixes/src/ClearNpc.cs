@@ -48,13 +48,17 @@ namespace Ts3Fixes
 
         static bool CnOn() { return ShortcutOn("clearnpc"); }
 
-        // from SaveGameHook, before the barrier. A save that comes in while another one runs must not change that one's name
+        // from SaveGameHook, before the barrier: only notes what this request was asked to write. SbRun takes it at once and
+        // applies it when the save is its turn, so a save that waits never changes the running one's name
+        static string sCnAsked;   // "" = unreadable
         static void CnSave(LoadSaveFileInfo info)
         {
-            if (SbBusy()) return;
-            try { sCnName = info.ID; } catch (Exception) { sCnName = null; }
-            SgTarget(sCnName, CnFileThere());
-            if (CnOn() || HhbOn() || ShortcutOn("repairlostsim")) sCnAttempt++;
+            try { sCnAsked = info.ID ?? ""; } catch (Exception) { sCnAsked = ""; }
+        }
+        static void CnApply(string name, bool gone)
+        {
+            sCnName = string.IsNullOrEmpty(name) ? null : name;
+            SgTarget(sCnName, !gone);
         }
 
         // as EA's LiveModeState.SaveFileNameExists
@@ -84,9 +88,10 @@ namespace Ts3Fixes
             return sCnSure;
         }
         // the file under this save name is there now, so a refusal leaves it as it was
-        static bool CnFileThere()
+        static bool CnFileThere() { return CnThere(sCnName); }
+        static bool CnThere(string name)
         {
-            try { return !string.IsNullOrEmpty(sCnName) && CnExists(sCnName); }
+            try { return !string.IsNullOrEmpty(name) && CnExists(name); }
             catch (Exception) { return false; }
         }
 
