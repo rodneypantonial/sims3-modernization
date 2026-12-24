@@ -159,6 +159,17 @@ namespace Ts3Fixes
             return nowUs < lastUs || nowUs - lastUs >= (fails < kGetOutTries ? kQuickUs : kSlowUs);
         }
 
+        // ---- a bus kept at a save has no record after the load. No ride owns a school bus that the carpool manager did not make,
+        // that is not the live bus, has no driver but a pool one, and still has a rider. EA only destroys out-of-world cars on load.
+        // mutant: ["adopt: a carpool manager bus", "!managers && ", ""]
+        // mutant: ["adopt: the live bus", "!live && ", ""]
+        // mutant: ["adopt: a foreign driver", "driverFree && ", ""]
+        // mutant: ["adopt: an empty bus", "riders > 0", "true"]
+        public static bool Orphan(bool schoolBus, bool managers, bool live, bool driverFree, int riders)
+        {
+            return schoolBus && !managers && !live && driverFree && riders > 0;
+        }
+
         // ---- per-window and per-half-day state
         long mWinKey = long.MinValue, mHalfKey = long.MinValue, mLastTryUs = -1;
         int mRuns;

@@ -59,6 +59,16 @@ static class FarSchoolBusTest
         Eq("save: one pass places", true, Pass(l, ref fails)); Eq("save: placed", 1, mid.Placed);
     }
 
+    static void Adopts()
+    {
+        Eq("adopt: saved bus with a rider", true, FarSchoolBusCore.Orphan(true, false, false, true, 1));
+        Eq("adopt: not a school bus", false, FarSchoolBusCore.Orphan(false, false, false, true, 1));
+        Eq("adopt: EA's running ride", false, FarSchoolBusCore.Orphan(true, true, false, true, 1));
+        Eq("adopt: our live bus", false, FarSchoolBusCore.Orphan(true, false, true, true, 1));
+        Eq("adopt: somebody else drives it", false, FarSchoolBusCore.Orphan(true, false, false, false, 1));
+        Eq("adopt: no riders", false, FarSchoolBusCore.Orphan(true, false, false, true, 0));
+    }
+
     static int Main()
     {
         // windows: [start-1, start) and [finish, finish+1); odd hours give none
@@ -175,6 +185,7 @@ static class FarSchoolBusTest
         Eq("new half forgets", 0, c.SeenCount);
 
         Empties();
+        Adopts();
 
         // counters line
         c.K[FarSchoolBusCore.Made] = 3;

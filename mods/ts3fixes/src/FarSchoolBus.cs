@@ -57,6 +57,7 @@ namespace Ts3Fixes
         static FsbRun sFsbRun;
         static object sFsbModel;
         static long sFsbScanUs = -1;
+        static bool sFsbAdopt;   // a new world: look for a saved bus with a rider until there is none
         static int sFsbLines;
 
         sealed class FsbSchool { public Lot L; public float Start, Finish; public int Days; public bool Pick, Home; }
@@ -75,7 +76,7 @@ namespace Ts3Fixes
             if (sFsbModel != sFs)   // a new far driver (world): what is left of an old bus is destroyed, the state starts again
             {
                 if (sFsbRun != null) FsbDrop(sFsbRun, "world");
-                sFsb.Clear(); sFsbSchools.Clear(); sFsbHh.Clear(); sFsbScanUs = -1; sFsbModel = sFs;
+                sFsb.Clear(); sFsbSchools.Clear(); sFsbHh.Clear(); sFsbScanUs = -1; sFsbModel = sFs; sFsbAdopt = true;
             }
             if (on || sFsbRun == null) return;
             if (sFsbRun.Kept && !SB.RetryDue(sFsbRun.Fails, sFsbRun.TryUs, CbNowUs())) return;   // a rider is left
@@ -91,6 +92,7 @@ namespace Ts3Fixes
                 float h = SimClock.HoursPassedOfDay;
                 long day = (long)(SimClock.ElapsedTime(TimeUnit.Minutes) / 1440f);
                 sFsb.AtHalfDay(SB.HalfDayKey(day, h));
+                FsbAdopt(us);   // before the EA carpool count, which would take it for one of EA's
                 bool eaCarpool = FsbEaCarpools();
                 FsbTend(us, eaCarpool);
                 if (sFsbScanUs < 0 || us - sFsbScanUs >= 60000000L || us < sFsbScanUs) { FsbScan(); sFsbScanUs = us; }
@@ -115,6 +117,26 @@ namespace Ts3Fixes
                 sFsb.K[SB.Live] = sFsbRun != null ? 1 : 0;
                 if (kFsbSlots >= 0) KMirror(sFsb.K, kFsbSlots, SB.kK);
             }
+        }
+
+        // The record of a saved bus, made again; from here it is the live bus: FsbTend empties and removes it (FsbDrop).
+        static void FsbAdopt(long us)
+        {
+            if (!sFsbAdopt || sFsbRun != null) return;
+            foreach (CarpoolWithDriver v in Sims3.Gameplay.Queries.GetObjects<CarpoolWithDriver>())
+            {
+                if (v == null || v.HasBeenDestroyed || !v.InWorld) continue;
+                Sim d = v.Driver;
+                if (d != null && d.HasBeenDestroyed) d = null;
+                bool pooled = d != null && FsbPooled(d) && !IsPlayerSim(d);
+                if (!SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManager, false, d == null || pooled, v.Passengers.Length)) continue;
+                FsbRun r = new FsbRun();
+                r.Car = v; r.Driver = pooled ? d : null; r.StartUs = us; r.Ended = true;
+                sFsbRun = r;
+                FsbLog("farschoolbus: adopted a saved bus riders=" + v.Passengers.Length);
+                return;
+            }
+            sFsbAdopt = false;
         }
 
         // Every EA carpool car in the world that is not ours (the household's bus, any other carpool): seen this half day.
