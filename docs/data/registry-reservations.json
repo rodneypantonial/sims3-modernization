@@ -14163,6 +14163,1684 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-12385",
+      "kind": "doc",
+      "from": 12385,
+      "to": 12385,
+      "by": "townmatch1223",
+      "what": "townmatch, townjobs: story progression picks who and what suits a Sim",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119091",
+      "kind": "fixes",
+      "from": 119091,
+      "to": 119130,
+      "by": "townmatch1223",
+      "what": "townmatch 119091-119096, townjobs 119101-119105, rest spare; written by hand",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12150",
+      "kind": "doc",
+      "from": 12150,
+      "to": 12150,
+      "by": "home-emergencies-build-1222",
+      "what": "fireinsurecar, fireownedlot, firebravepanic, firesafe, orphanroommate",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-109800",
+      "kind": "fixes",
+      "from": 109800,
+      "to": 109829,
+      "by": "mail-school-build-1222",
+      "what": "fireinsurecar 109800-109802, fireownedlot 109803-109805, firebravepanic 109806-109808, firesafe 109809-109811, orphanroommate 109812-109814, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-5104",
+      "kind": "doc",
+      "from": 5104,
+      "to": 5104,
+      "by": "fix/famappreciate",
+      "what": "famappreciate doc",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-44240",
+      "kind": "fixes",
+      "from": 44240,
+      "to": 44249,
+      "by": "fix/famappreciate",
+      "what": "famappreciate counters",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2183",
+      "kind": "doc",
+      "from": 2183,
+      "to": 2183,
+      "by": "inv2-1222",
+      "what": "heirfamilyinv: death or move-out with no heir moves the inventory to the family inventory (fix/heirfamilyinv)",
+      "at": "2026-12-22T02:18:05.646Z",
+      "worktree": "/home/<user>/dev/s3m-invusereturn"
+    },
+    {
+      "id": "fixes-28816",
+      "kind": "fixes",
+      "from": 28816,
+      "to": 28823,
+      "by": "inv2-1222",
+      "what": "heirfamilyinv (fix/heirfamilyinv, docs/2183): 8 slots; written by hand under the registry lock (no free contributor block; 28800-28807 left to fix/meteortimer)",
+      "at": "2026-12-22T02:18:28.891Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-8720",
+      "kind": "fixes",
+      "from": 8720,
+      "to": 8739,
+      "by": "post/eacaches-1209",
+      "what": "agingscan / startdup / activeactornull, docs/746",
+      "at": "2026-12-09T20:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-eacaches"
+    },
+    {
+      "id": "fixes-27290",
+      "kind": "fixes",
+      "from": 27290,
+      "to": 27299,
+      "by": "repro-1221",
+      "what": "agingscan / startdup / activeactornull would counters (27290-27292), docs/746",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-rp-1029"
+    },
+    {
+      "id": "doc-12379",
+      "kind": "doc",
+      "from": 12379,
+      "to": 12379,
+      "by": "fix/familykeep1223",
+      "what": "revivedmemories, marrysurname, purgeurnhome",
+      "at": "2026-12-23T17:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-118891",
+      "kind": "fixes",
+      "from": 118891,
+      "to": 118920,
+      "by": "fix/familykeep1223",
+      "what": "revivedmemories 118891-118893, marrysurname 118894-118896, purgeurnhome 118897-118899, the rest spare",
+      "at": "2026-12-23T17:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12377",
+      "kind": "doc",
+      "from": 12377,
+      "to": 12377,
+      "by": "fix/bonfire1223",
+      "what": "bonfirecold, firepitjoin, ghoststoryend, calljarsfree",
+      "at": "2026-12-23T16:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-118831",
+      "kind": "fixes",
+      "from": 118831,
+      "to": 118860,
+      "by": "fix/bonfire1223",
+      "what": "bonfirecold 118831-118833, firepitjoin 118834-118836, ghoststoryend 118837-118839, calljarsfree 118840-118842, the rest spare",
+      "at": "2026-12-23T16:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12330",
+      "kind": "doc",
+      "from": 12330,
+      "to": 12330,
+      "by": "careerback-build-1223",
+      "what": "raidback, newsstoryagent, newsstorykeep",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117221",
+      "kind": "fixes",
+      "from": 117221,
+      "to": 117260,
+      "by": "careerback-build-1223",
+      "what": "raidback 117221-117223, newsstoryagent 117224-117226, newsstorykeep 117227-117229, the rest spare",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12306",
+      "kind": "doc",
+      "from": 12306,
+      "to": 12306,
+      "by": "tubwoohoo-build-1223",
+      "what": "tubboombox, woohoopartnernext",
+      "at": "2026-12-23T20:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-116573",
+      "kind": "fixes",
+      "from": 116573,
+      "to": 116602,
+      "by": "tubwoohoo-build-1223",
+      "what": "used: tubboombox 116587-116591, woohoopartnernext 116597-116601; reserved for the sauna switches: 116573-116586, 116592-116596 and 116602",
+      "at": "2026-12-23T20:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12297",
+      "kind": "doc",
+      "from": 12297,
+      "to": 12297,
+      "by": "oppitems-build-1223",
+      "what": "oppphotocount, oppstaylateagain, oppdoubleall, oppcheapest",
+      "at": "2026-12-23T17:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-116423",
+      "kind": "fixes",
+      "from": 116423,
+      "to": 116452,
+      "by": "oppitems-build-1223",
+      "what": "oppphotocount 116423-116425, oppstaylateagain 116426-116428, oppdoubleall 116429-116431, oppcheapest 116432-116434, the rest spare",
+      "at": "2026-12-23T17:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12285",
+      "kind": "doc",
+      "from": 12285,
+      "to": 12285,
+      "by": "calledoff-build-1223",
+      "what": "babymachineleft, mealguestleft",
+      "at": "2026-12-23T10:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-116163",
+      "kind": "fixes",
+      "from": 116163,
+      "to": 116192,
+      "by": "calledoff-build-1223",
+      "what": "babymachineleft 116163-116165, mealguestleft 116166-116168, the rest spare",
+      "at": "2026-12-23T10:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12251",
+      "kind": "doc",
+      "from": 12251,
+      "to": 12251,
+      "by": "moodlets4-build-1223",
+      "what": "fleawash, singedtwin, magnetroof",
+      "at": "2026-12-23T14:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-115220",
+      "kind": "fixes",
+      "from": 115220,
+      "to": 115249,
+      "by": "moodlets4-build-1223",
+      "what": "fleawash 115220-115222, singedtwin 115223-115225, magnetroof 115226-115228, the rest spare",
+      "at": "2026-12-23T14:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12248",
+      "kind": "doc",
+      "from": 12248,
+      "to": 12248,
+      "by": "tripgrow1223",
+      "what": "tripgrowwish, tripgrowpreg, tripgrowbed",
+      "at": "2026-12-23T02:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-115140",
+      "kind": "fixes",
+      "from": 115140,
+      "to": 115169,
+      "by": "tripgrow1223",
+      "what": "tripgrowwish 115140-115142, tripgrowpreg 115143-115145, tripgrowbed 115146-115148, the rest spare",
+      "at": "2026-12-23T02:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12246",
+      "kind": "doc",
+      "from": 12246,
+      "to": 12246,
+      "by": "traitcancel-build-1223",
+      "what": "traitcancel, fundraiserhost",
+      "at": "2026-12-23T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-115080",
+      "kind": "fixes",
+      "from": 115080,
+      "to": 115109,
+      "by": "traitcancel-build-1223",
+      "what": "traitcancel 115080-115082, fundraiserhost 115083-115085, the rest spare",
+      "at": "2026-12-23T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12245",
+      "kind": "doc",
+      "from": 12245,
+      "to": 12245,
+      "by": "moodlets2-build-1223",
+      "what": "massagebackache, vibrateamused, prankamused",
+      "at": "2026-12-23T14:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-115050",
+      "kind": "fixes",
+      "from": 115050,
+      "to": 115079,
+      "by": "moodlets2-build-1223",
+      "what": "massagebackache 115050-115052, vibrateamused 115053-115055, prankamused 115056-115058, the rest spare",
+      "at": "2026-12-23T14:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12237",
+      "kind": "doc",
+      "from": 12237,
+      "to": 12237,
+      "by": "snowman-1223",
+      "what": "snowtogether, snowhelper, partychairs",
+      "at": "2026-12-23T16:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-114830",
+      "kind": "fixes",
+      "from": 114830,
+      "to": 114859,
+      "by": "snowman-1223",
+      "what": "snowtogether 114830-114832, snowhelper 114833-114835, partychairs 114836-114838, the rest spare",
+      "at": "2026-12-23T16:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12230",
+      "kind": "doc",
+      "from": 12230,
+      "to": 12230,
+      "by": "date-party-build-1223",
+      "what": "partybuffstay, dateownleave, datehalfresult, dateageup, partyswitchlot",
+      "at": "2026-12-23T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-114550",
+      "kind": "fixes",
+      "from": 114550,
+      "to": 114599,
+      "by": "date-party-build-1223",
+      "what": "partybuffstay 114550-114552, dateownleave 114553-114555, datehalfresult 114556-114558, dateageup 114559-114561, partyswitchlot 114562-114564, the rest spare",
+      "at": "2026-12-23T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12191",
+      "kind": "doc",
+      "from": 12191,
+      "to": 12191,
+      "by": "mail-school-build-1222",
+      "what": "electricianshock, bonerepair, troughleak, botrepaironce, handyself",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-112900",
+      "kind": "fixes",
+      "from": 112900,
+      "to": 112929,
+      "by": "mail-school-build-1222",
+      "what": "electricianshock 112900-112902, bonerepair 112903-112905, troughleak 112906-112908, botrepaironce 112909-112911, handyself 112912-112914, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12220",
+      "kind": "doc",
+      "from": 12220,
+      "to": 12220,
+      "by": "after-death-build-1222",
+      "what": "mournghosthome, ghosthomeback",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-112400",
+      "kind": "fixes",
+      "from": 112400,
+      "to": 112405,
+      "by": "after-death-build-1222",
+      "what": "mournghosthome 112400-112402, ghosthomeback 112403-112405, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-112406",
+      "kind": "fixes",
+      "from": 112406,
+      "to": 112408,
+      "by": "after-death-build-1222",
+      "what": "petsaveorphan 112406-112408, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-10002",
+      "kind": "doc",
+      "from": 10002,
+      "to": 10002,
+      "by": "talk-build-1222",
+      "what": "traitlearned, orderedmoodends, wornjokes, friendicon, daylecture, badtalkreact, childleavestalk",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-87120",
+      "kind": "fixes",
+      "from": 87120,
+      "to": 87179,
+      "by": "talk-build-1222",
+      "what": "traitlearned 87120-87122, orderedmoodends 87123-87125, wornjokes 87126-87128, friendicon 87129-87131, daylecture 87132-87134, badtalkreact 87135-87137, childleavestalk 87138-87140, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-9301",
+      "kind": "doc",
+      "from": 9301,
+      "to": 9301,
+      "by": "ambdeep2-build-1222",
+      "what": "ridehomeveh, teenjobcarpool, schoolbusskip",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-80030",
+      "kind": "fixes",
+      "from": 80030,
+      "to": 80059,
+      "by": "ambdeep2-build-1222",
+      "what": "ridehomeveh 80030-80032, teenjobcarpool 80033-80035, schoolbusskip 80036-80038, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-8700",
+      "kind": "doc",
+      "from": 8700,
+      "to": 8700,
+      "by": "island-build-1222",
+      "what": "motodeathpark, motoresetstay, motospacekeep, motosnow",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-74000",
+      "kind": "fixes",
+      "from": 74000,
+      "to": 74029,
+      "by": "island-build-1222",
+      "what": "motodeathpark 74000-74002, motoresetstay 74003-74005, motospacekeep 74006-74008, motosnow 74009-74011, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-8206",
+      "kind": "doc",
+      "from": 8206,
+      "to": 8206,
+      "by": "hobbies-build-1222",
+      "what": "dancegainstop, drillgnome",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-69160",
+      "kind": "fixes",
+      "from": 69160,
+      "to": 69179,
+      "by": "hobbies-build-1222",
+      "what": "dancegainstop 69160-69162, drillgnome 69163-69165, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-7100",
+      "kind": "doc",
+      "from": 7100,
+      "to": 7100,
+      "by": "plantsim-build-1222",
+      "what": "occultmotivelock",
+      "at": "2026-12-22T13:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-60000",
+      "kind": "fixes",
+      "from": 60000,
+      "to": 60019,
+      "by": "mermaid-build-1222",
+      "what": "occultmotivelock 60000-60002, the rest spare",
+      "at": "2026-12-22T13:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-6700",
+      "kind": "doc",
+      "from": 6700,
+      "to": 6700,
+      "by": "zombiemoon-build-1222",
+      "what": "graaiinsdummy, graaiinssweep",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-56000",
+      "kind": "fixes",
+      "from": 56000,
+      "to": 56019,
+      "by": "zombiemoon-build-1222",
+      "what": "graaiinsdummy 56000-56002, graaiinssweep 56003-56005, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-6702",
+      "kind": "doc",
+      "from": 6702,
+      "to": 6702,
+      "by": "zombiemoon-build-1222",
+      "what": "fullmoonresume, moonendclean, zombiepickfit, zombiebiteagain, zombiedeathsocials",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-56040",
+      "kind": "fixes",
+      "from": 56040,
+      "to": 56059,
+      "by": "zombiemoon-build-1222",
+      "what": "fullmoonresume 56040-56042, moonendclean 56043-56045, zombiepickfit 56046-56048, zombiebiteagain 56049-56051, zombiedeathsocials 56052-56054, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-6701",
+      "kind": "doc",
+      "from": 6701,
+      "to": 6701,
+      "by": "zombiemoon-build-1222",
+      "what": "optionsweatherkeep, moonlockapply, moontooltip",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-56020",
+      "kind": "fixes",
+      "from": 56020,
+      "to": 56039,
+      "by": "zombiemoon-build-1222",
+      "what": "optionsweatherkeep 56020-56022, moonlockapply 56023-56025, moontooltip 56026-56028, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-6503",
+      "kind": "doc",
+      "from": 6503,
+      "to": 6503,
+      "by": "fairy-build-1222",
+      "what": "innerbeautyabort, skivviestest, pollenpunch",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-54050",
+      "kind": "fixes",
+      "from": 54050,
+      "to": 54069,
+      "by": "fairy-build-1222",
+      "what": "innerbeautyabort 54050-54052, skivviestest 54053-54055, pollenpunch 54056-54058, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-6402",
+      "kind": "doc",
+      "from": 6402,
+      "to": 6402,
+      "by": "fairy-build-1222",
+      "what": "wingshapeinherit, hoveralarmonce, wingswhilehidden, traplaughlot",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-53050",
+      "kind": "fixes",
+      "from": 53050,
+      "to": 53079,
+      "by": "fairy-build-1222",
+      "what": "wingshapeinherit 53050-53052, hoveralarmonce 53053-53055, wingswhilehidden 53056-53058, traplaughlot 53059-53061, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-6401",
+      "kind": "doc",
+      "from": 6401,
+      "to": 6401,
+      "by": "fairy-build-1222",
+      "what": "innerbeautyonceapply, innerbeautyrepair, felicityloadalarm, buffloadalarm, moonbuffsunrise, giftreceiver",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-53020",
+      "kind": "fixes",
+      "from": 53020,
+      "to": 53049,
+      "by": "fairy-build-1222",
+      "what": "innerbeautyonceapply 53020-53022, innerbeautyrepair 53023-53025, felicityloadalarm 53026-53028, buffloadalarm 53029-53031, moonbuffsunrise 53032-53034, giftreceiver 53035-53037, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-6400",
+      "kind": "doc",
+      "from": 6400,
+      "to": 6400,
+      "by": "fairy-build-1222",
+      "what": "fairytaglink, tagjigleak, tutorjigleak, tutorjigspot",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-53000",
+      "kind": "fixes",
+      "from": 53000,
+      "to": 53019,
+      "by": "fairy-build-1222",
+      "what": "fairytaglink 53000-53002, tagjigleak 53003-53005, tutorjigleak 53006-53008, tutorjigspot 53009-53011, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-6202",
+      "kind": "doc",
+      "from": 6202,
+      "to": 6202,
+      "by": "witch-build-1222",
+      "what": "wandattemptkeep, dueltopic, fireplacewand, favwandkeep, beanluck",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-51040",
+      "kind": "fixes",
+      "from": 51040,
+      "to": 51059,
+      "by": "witch-build-1222",
+      "what": "wandattemptkeep 51040-51042, dueltopic 51043-51045, fireplacewand 51046-51048, favwandkeep 51049-51051, beanluck 51052-51054, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-6000",
+      "kind": "doc",
+      "from": 6000,
+      "to": 6000,
+      "by": "own-build-1222",
+      "what": "joinboatlot, resvehdead",
+      "at": "2026-12-22T10:45:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-49600",
+      "kind": "fixes",
+      "from": 49600,
+      "to": 49619,
+      "by": "own-build-1222",
+      "what": "49600-49602 joinboatlot, 49603-49605 resvehdead, rest spare",
+      "at": "2026-12-22T10:45:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-5801",
+      "kind": "doc",
+      "from": 5801,
+      "to": 5801,
+      "by": "lifecycle-1222",
+      "what": "ghostlife: GhostSpawn result in resurrect callers, ghost toddler age-up grave, resurrect event",
+      "at": "2026-12-22T11:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-48420",
+      "kind": "fixes",
+      "from": 48420,
+      "to": 48429,
+      "by": "lifecycle-1222",
+      "what": "ghostspawnresurrect / ghostageupgrave / resurrectevent 48420-48429",
+      "at": "2026-12-22T11:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-5501",
+      "kind": "doc",
+      "from": 5501,
+      "to": 5501,
+      "by": "elec-build-1222",
+      "what": "computerteardown, bubblebarstop, digsitecleanup: shared-object teardown skipped when an interaction ends without StandardExit",
+      "at": "2026-12-22T10:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-46610",
+      "kind": "fixes",
+      "from": 46610,
+      "to": 46629,
+      "by": "elec-build-1222",
+      "what": "computerteardown 46610-46613, bubblebarstop 46614-46616, digsitecleanup 46617-46619, 46620-46629 spare",
+      "at": "2026-12-22T10:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-5400",
+      "kind": "doc",
+      "from": 5400,
+      "to": 5400,
+      "by": "shapes1222",
+      "what": "catpresentlot: cat Present To picks from the home lot",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-46000",
+      "kind": "fixes",
+      "from": 46000,
+      "to": 46009,
+      "by": "shapes1222",
+      "what": "catpresentlot 46000-46009 (46000 would, 46001 fixed, 46002 errors, 46003 nobody, 46004 no home, 46005-46009 spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-5107",
+      "kind": "doc",
+      "from": 5107,
+      "to": 5107,
+      "by": "fix/spoilnever",
+      "what": "spoilnever doc",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-44270",
+      "kind": "fixes",
+      "from": 44270,
+      "to": 44279,
+      "by": "fix/spoilnever",
+      "what": "spoilnever counters",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-5101",
+      "kind": "doc",
+      "from": 5101,
+      "to": 5101,
+      "by": "fix/fridgemultnohome",
+      "what": "fridgemultnohome doc",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-44210",
+      "kind": "fixes",
+      "from": 44210,
+      "to": 44219,
+      "by": "fix/fridgemultnohome",
+      "what": "fridgemultnohome counters",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-5006",
+      "kind": "doc",
+      "from": 5006,
+      "to": 5006,
+      "by": "romancepreg-1222",
+      "what": "groupieclear: group forgets its Excellent Groupie when that Sim leaves",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-43660",
+      "kind": "fixes",
+      "from": 43660,
+      "to": 43669,
+      "by": "romancepreg-1222",
+      "what": "groupieclear 43660-43669 (43660 cleared / 43661 would / 43662 errors; 43663-43669 spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-5004",
+      "kind": "doc",
+      "from": 5004,
+      "to": 5004,
+      "by": "romancepreg-1222",
+      "what": "treehousetrait: treehouse Try for Baby: the baby trait no longer needs a selected parent",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-43640",
+      "kind": "fixes",
+      "from": 43640,
+      "to": 43649,
+      "by": "romancepreg-1222",
+      "what": "treehousetrait 43640-43649 (43640 trait set / 43641 would / 43642 errors; 43643-43649 spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-5003",
+      "kind": "doc",
+      "from": 5003,
+      "to": 5003,
+      "by": "romancepreg-1222",
+      "what": "pregreveal: pregnancy reveal lost: push EA's ShowPregnancy again",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-43630",
+      "kind": "fixes",
+      "from": 43630,
+      "to": 43639,
+      "by": "romancepreg-1222",
+      "what": "pregreveal 43630-43639 (43630 pushed / 43631 would / 43632 errors / 43633 Test null guards; 43634-43639 spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-5001",
+      "kind": "doc",
+      "from": 5001,
+      "to": 5001,
+      "by": "romancepreg-1222",
+      "what": "rhtrybaby: rabbit-hole Try for Baby rolls twice, skips ShouldImpregnate",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-43610",
+      "kind": "fixes",
+      "from": 43610,
+      "to": 43619,
+      "by": "romancepreg-1222",
+      "what": "rhtrybaby 43610-43619 (43610 visit instance handled / 43611 would / 43612 errors / 43613 conceived / 43614 refused by ShouldImpregnate; 43615-43619 spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-4902",
+      "kind": "doc",
+      "from": 4902,
+      "to": 4902,
+      "by": "buildbuy-1222",
+      "what": "renopurchaseflush: renovation build/buy exit leaves purchase list and funds delta",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-43020",
+      "kind": "fixes",
+      "from": 43020,
+      "to": 43029,
+      "by": "buildbuy-1222",
+      "what": "renopurchaseflush 43020-43029 (43020 would, 43021 fixed, 43022 errors, 43023 objects dropped, 43024-43029 spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-4603",
+      "kind": "doc",
+      "from": 4603,
+      "to": 4603,
+      "by": "roomhiders-1222",
+      "what": "hiddenroomambience: hidden-room ambience alarms follow the Seasons day length",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-41260",
+      "kind": "fixes",
+      "from": 41260,
+      "to": 41269,
+      "by": "roomhiders-1222",
+      "what": "hiddenroomambience (HiddenRoomAmbience.cs, docs/4603): 41260 alarm moved / 41261 would / 41262 errors / 41263 already right; 41264-41269 spare",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-4801",
+      "kind": "doc",
+      "from": 4801,
+      "to": 4801,
+      "by": "ambitions-1222",
+      "what": "ghostjobload: after a load, set-up Ghost Hunter jobs that are not the current job get EA's load fixup (their scan, banish, exorcise and investigate interactions); the static Scan count resets on world quit",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-42410",
+      "kind": "fixes",
+      "from": 42410,
+      "to": 42419,
+      "by": "ambitions-1222",
+      "what": "ghostjobload 42410-42419 (42410 would (switch off: a set-up job other than the current one left without its load fixup), 42411 fixed (jobs given EA's load fixup), 42412 errors, 42413 world quits that reset ScanForGhosts.NumberOfInstances, 42414-42419 spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-4403",
+      "kind": "doc",
+      "from": 4403,
+      "to": 4403,
+      "by": "interactions-1222",
+      "what": "inserttraitorder: InsertInteraction assigns the last-decision trait before Test",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-40030",
+      "kind": "fixes",
+      "from": 40030,
+      "to": 40039,
+      "by": "interactions-1222",
+      "what": "inserttraitorder 40030-40033 (assignment dropped for a failed insert (NPC) / assignment dropped for a failed insert (household or selected Sim) / errors / would (switch off: EA assigned it for an entry that failed its Test)), 40034-40039 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-4203",
+      "kind": "doc",
+      "from": 4203,
+      "to": 4203,
+      "by": "outfitsbuffs-1222",
+      "what": "transformbakeonce: a transformed Sim's clothing spin by reason bakes its transform outfit once (the spin helper's bake) instead of up to three times; a refused change no longer rebakes it",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-38820",
+      "kind": "fixes",
+      "from": 38820,
+      "to": 38823,
+      "by": "outfitsbuffs-1222",
+      "what": "transformbakeonce 38820 bake skipped (NPC), 38821 bake skipped (household or selected Sim), 38822 errors, 38823 would (extra bake ran, runtime switch off)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-40630",
+      "kind": "fixes",
+      "from": 40630,
+      "to": 40639,
+      "by": "fix/autoskilldesire",
+      "what": "autoskilldesire: 40630 fixed (desire + UI + venues added), 40631 would (switch off), 40632 missing skill skipped (EA would throw), 40633 errors; 40634-40639 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3808",
+      "kind": "doc",
+      "from": 3808,
+      "to": 3808,
+      "by": "household-1222",
+      "what": "hhbabymotive: look-after-baby motive removed when the last baby or toddler leaves",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-36480",
+      "kind": "fixes",
+      "from": 36480,
+      "to": 36489,
+      "by": "household-1222",
+      "what": "hhbabymotive 36480 would (look-after motive left after the last baby or toddler left, switch off), 36481 fixed, 36482 errors; 36483-36489 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3804",
+      "kind": "doc",
+      "from": 3804,
+      "to": 3804,
+      "by": "household-1222",
+      "what": "fundsnochange: family funds clamped before the no-change test",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-36440",
+      "kind": "fixes",
+      "from": 36440,
+      "to": 36449,
+      "by": "household-1222",
+      "what": "fundsnochange 36440 would (an out-of-range SetFamilyFunds, switch off), 36441 no-op set skipped, 36442 errors, 36443 out-of-range set passed on clamped; 36444-36449 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-4100",
+      "kind": "doc",
+      "from": 4100,
+      "to": 4100,
+      "by": "babytoddler-1222",
+      "what": "carryboost: carry social bonus leak and double add",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-38200",
+      "kind": "fixes",
+      "from": 38200,
+      "to": 38209,
+      "by": "babytoddler-1222",
+      "what": "carryboost 38200-38205 (fixed child / pet / once, would exit / once, errors), 38206-38209 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-34640",
+      "kind": "fixes",
+      "from": 34640,
+      "to": 34647,
+      "by": "opps-1222",
+      "what": "oppcalltime (docs/3505, branch fix/oppcalltime-1222): would 34640, fixed 34641, errors 34642, 34643-34647 spare; registry.ts reserve refuses (contributor blocks full), entered by hand",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3505",
+      "kind": "doc",
+      "from": 3505,
+      "to": 3505,
+      "by": "opps-1222",
+      "what": "oppcalltime (fix/oppcalltime-1222)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-34010",
+      "kind": "fixes",
+      "from": 34010,
+      "to": 34019,
+      "by": "events2-1222",
+      "what": "events2-1222: physedsports 34010-34012 (34013-34019 spare); registry.ts reserve refuses (contributor blocks full), entered by hand",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3401",
+      "kind": "doc",
+      "from": 3401,
+      "to": 3401,
+      "by": "events2-1222",
+      "what": "physedsports (fix/physedsports-1222)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3701",
+      "kind": "doc",
+      "from": 3701,
+      "to": 3701,
+      "by": "inv3-1222",
+      "what": "takeallrefused: Take All keeps refused stacks in the container (fix/takeallrefused)",
+      "at": "2026-12-22T08:04:27.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-35808",
+      "kind": "fixes",
+      "from": 35808,
+      "to": 35815,
+      "by": "inv3-1222",
+      "what": "takeallrefused (fix/takeallrefused, docs/3701): 8 slots; assigned block 35800+ checked free on every origin branch",
+      "at": "2026-12-22T08:04:27.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2950",
+      "kind": "doc",
+      "from": 2950,
+      "to": 2950,
+      "by": "life-1222",
+      "what": "skillgainmult: five buffs give EA's tuned skill gain, not that plus 1 (fix/skillgainmult)",
+      "at": "2026-12-22T07:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-31000",
+      "kind": "fixes",
+      "from": 31000,
+      "to": 31009,
+      "by": "life-1222",
+      "what": "skillgainmult (fix/skillgainmult): fixed, would, errors, guard, spare; registry.ts reserve refuses (contributor range full), entered by hand",
+      "at": "2026-12-22T07:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2907",
+      "kind": "doc",
+      "from": 2907,
+      "to": 2907,
+      "by": "wishtrait-1222",
+      "what": "petloverdraw / culturedraw: AnimalLover, CatPerson, DogPerson, CultureEgypt, CultureFrance rows get EA's trait commodity",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-traitcommodityrows"
+    },
+    {
+      "id": "fixes-30610",
+      "kind": "fixes",
+      "from": 30610,
+      "to": 30629,
+      "by": "wishtrait-1222",
+      "what": "petloverdraw / culturedraw (fix/traitcommodityrows, docs/2907): 30610-30613 and 30614-30617 rows set / Sims given the motive / would / errors, 30618-30629 spare; written by hand (contributor range 30400-30799 of the 12-22 wishes/traits wave)",
+      "at": "2026-12-22T08:00:05.000Z",
+      "worktree": "/home/<user>/dev/s3m-traitcommodityrows"
+    },
+    {
+      "id": "doc-2900",
+      "kind": "doc",
+      "from": 2900,
+      "to": 2900,
+      "by": "wishes-1222",
+      "what": "wishtravellist: a trip drops the data list of counted wishes",
+      "at": "2026-12-22T07:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-wishtravellist"
+    },
+    {
+      "id": "fixes-30400",
+      "kind": "fixes",
+      "from": 30400,
+      "to": 30409,
+      "by": "wishes-1222",
+      "what": "wishtravellist (fix/wishtravellist, docs/2900): restored / entries / would / errors, 30404-30409 spare; written by hand (wave range 30400-30799, reserve --contributor full)",
+      "at": "2026-12-22T07:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-wishtravellist"
+    },
+    {
+      "id": "fixes-32800",
+      "kind": "fixes",
+      "from": 32800,
+      "to": 32807,
+      "by": "aut-1222",
+      "what": "reactimmediate / neatimmediate (fix/reactimmediate); registry.ts reserve refuses (contributor blocks full), entered by hand",
+      "at": "2026-12-22T07:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3200",
+      "kind": "doc",
+      "from": 3200,
+      "to": 3200,
+      "by": "aut-1222",
+      "what": "reactimmediate / neatimmediate (fix/reactimmediate)",
+      "at": "2026-12-22T07:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3010",
+      "kind": "doc",
+      "from": 3010,
+      "to": 3010,
+      "by": "ltr-1222",
+      "what": "lostfriendorigin / hauntedbothsides: LongTermRelationship lost-friend origin and haunted B side",
+      "at": "2026-12-22T07:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-31680",
+      "kind": "fixes",
+      "from": 31680,
+      "to": 31687,
+      "by": "ltr-1222",
+      "what": "lostfriendorigin 31680-31683 (would / fixed / errors / spare), hauntedbothsides 31684-31687 (would / fixed / errors / spare); part of the ltr-1222 block 31680-31719, written by hand (contributor ranges full)",
+      "at": "2026-12-22T07:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2814",
+      "kind": "doc",
+      "from": 2814,
+      "to": 2814,
+      "by": "resorts-work-1222",
+      "what": "overtimetone: the end-of-shift alarm no longer wipes the live work-tone bonus of a Sim still at work (overtime)",
+      "at": "2026-12-22T06:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-30240",
+      "kind": "fixes",
+      "from": 30240,
+      "to": 30249,
+      "by": "resorts-work-1222",
+      "what": "overtimetone 30240-30243 (would / fixed / errors / spare), 30244-30249 spare; part of the resorts-work-1222 block 30100-30399, written by hand (tool ranges full)",
+      "at": "2026-12-22T06:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2812",
+      "kind": "doc",
+      "from": 2812,
+      "to": 2812,
+      "by": "resorts-work-1222",
+      "what": "ptopayevent: paid days off and the pension send GotPaidEvent once, not twice",
+      "at": "2026-12-22T06:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-30220",
+      "kind": "fixes",
+      "from": 30220,
+      "to": 30229,
+      "by": "resorts-work-1222",
+      "what": "ptopayevent 30220-30223 (would / fixed / errors / spare), 30224-30229 spare; part of the resorts-work-1222 block 30100-30399, written by hand (tool ranges full)",
+      "at": "2026-12-22T06:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2136",
+      "kind": "doc",
+      "from": 2136,
+      "to": 2136,
+      "by": "leaks-1222",
+      "what": "stagechatcooldown: ShowStage Chat With Audience cooldown lost with the performer",
+      "at": "2026-12-22T02:04:49.304Z",
+      "worktree": "/home/<user>/dev/s3m-stagechatcooldown"
+    },
+    {
+      "id": "fixes-28620",
+      "kind": "fixes",
+      "from": 28620,
+      "to": 28623,
+      "by": "leaks-1222",
+      "what": "stagechatcooldown (fix/stagechatcooldown, docs/2136): stale handle repaired / zero count repaired / would / errors; written by hand under the registry lock (reserve fixes --contributor has no free block, --at runs node out of memory)",
+      "at": "2026-12-22T02:05:25.000Z",
+      "worktree": "/home/<user>/dev/s3m-stagechatcooldown"
+    },
+    {
+      "id": "doc-2174",
+      "kind": "doc",
+      "from": 2174,
+      "to": 2174,
+      "by": "inv2-1222",
+      "what": "seedidrestack: Garden Station Identify Seeds restacks the changed seeds (fix/seedidrestack)",
+      "at": "2026-12-22T02:17:55.205Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-28784",
+      "kind": "fixes",
+      "from": 28784,
+      "to": 28791,
+      "by": "inv2-1222",
+      "what": "seedidrestack (fix/seedidrestack, docs/2174): 8 slots; written by hand under the registry lock (no free contributor block; 28800-28807 left to fix/meteortimer)",
+      "at": "2026-12-22T02:18:28.891Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2750",
+      "kind": "doc",
+      "from": 2750,
+      "to": 2750,
+      "by": "save-transit-1222",
+      "what": "rolekillrelisten (fix/rolekillrelisten)",
+      "at": "2026-12-22T02:16:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-28744",
+      "kind": "fixes",
+      "from": 28744,
+      "to": 28751,
+      "by": "save-transit-1222",
+      "what": "rolekillrelisten (fix/rolekillrelisten, docs/2750): 28744 would (switch off: an active tourist / explorer / future hobo / time traveller role found off GameStates.PreReturnHome), 28745 fixed (KillSim subscribed again), 28746 errors; 28747-28751 spare; written by hand under the registry lock",
+      "at": "2026-12-22T02:16:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2257",
+      "kind": "doc",
+      "from": 2257,
+      "to": 2257,
+      "by": "water-boats-1222",
+      "what": "lifeguardrelist: a beach-survey Sim whose PanicAttack / FakeInjury ended is picked again (fix/lifeguardrelist); doc picked by hand past the sequential numbers other 12-22 builders take",
+      "at": "2026-12-22T02:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-29160",
+      "kind": "fixes",
+      "from": 29160,
+      "to": 29169,
+      "by": "water-boats-1222",
+      "what": "lifeguardrelist (fix/lifeguardrelist): dropped at end, pruned when spent, would drop, would prune, errors, 29165-29169 spare; registry.ts reserve refuses (no contributor block has 5 free slots), entered by hand",
+      "at": "2026-12-22T02:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2171",
+      "kind": "doc",
+      "from": 2171,
+      "to": 2171,
+      "by": "saveload-1222",
+      "what": "buffloadlisten: Imminent Romance / Nemesis / Inner Beauty listeners after a load",
+      "at": "2026-12-22T02:25:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-29360",
+      "kind": "fixes",
+      "from": 29360,
+      "to": 29369,
+      "by": "saveload-1222",
+      "what": "buffloadlisten 29360-29362 (registered again / would / errors), 29363-29369 spare",
+      "at": "2026-12-22T02:25:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2643",
+      "kind": "doc",
+      "from": 2643,
+      "to": 2643,
+      "by": "water-boats-1222",
+      "what": "boatskireboard: a failed re-board after waterskiing no longer strips the boat's driver (fix/boatskireboard)",
+      "at": "2026-12-22T02:20:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-29140",
+      "kind": "fixes",
+      "from": 29140,
+      "to": 29149,
+      "by": "water-boats-1222",
+      "what": "boatskireboard (fix/boatskireboard): fixed not seated, fixed already driver, would, errors, spare",
+      "at": "2026-12-22T02:20:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2584",
+      "kind": "doc",
+      "from": 2584,
+      "to": 2584,
+      "what": "resortworkermotive: resort worker WorkMotive after the shift",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-13640",
+      "kind": "fixes",
+      "from": 13640,
+      "to": 13641,
+      "what": "resortworkermotive 13640-13641",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-14530",
+      "kind": "fixes",
+      "from": 14530,
+      "to": 14530,
+      "what": "resortworkermotive would 14530 (block 14530-14539, #1334)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "doc-2581",
+      "kind": "doc",
+      "from": 2581,
+      "to": 2581,
+      "what": "bartendercount: stale extra-bartender counts",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-13610",
+      "kind": "fixes",
+      "from": 13610,
+      "to": 13612,
+      "what": "bartendercount 13610-13612",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-14500",
+      "kind": "fixes",
+      "from": 14500,
+      "to": 14500,
+      "by": "svc-build-1221",
+      "what": "bartendercount 14500 (would: switch off, EA NeedsAssignment yes rests only on stale extra-bartender counts)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2621",
+      "kind": "doc",
+      "from": 2621,
+      "to": 2621,
+      "by": "build-1221",
+      "what": "pregleaverefill: pregnancy leave is no longer topped back up to kPregnantDaysOff each time Pregnancy.Continue runs (every re-instantiation) while leave is still running",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13810",
+      "kind": "fixes",
+      "from": 13810,
+      "to": 13812,
+      "by": "build-1221",
+      "what": "pregleaverefill 13810-13812 (refill skipped / grant let through (0 days) / errors)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14450",
+      "kind": "fixes",
+      "from": 14450,
+      "to": 14450,
+      "by": "svc-build-1221",
+      "what": "pregleaverefill 14450 (would: switch off, EA refilled running leave inside Pregnancy.Continue)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2620",
+      "kind": "doc",
+      "from": 2620,
+      "to": 2620,
+      "by": "build-1221",
+      "what": "friendvisitdecline: a refused after-school visit no longer leaves the household greeted on the friend's lot (EA greets before the dialog)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13800",
+      "kind": "fixes",
+      "from": 13800,
+      "to": 13802,
+      "by": "build-1221",
+      "what": "friendvisitdecline 13800-13802 (greeting taken back / kept (member on lot) / errors)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14440",
+      "kind": "fixes",
+      "from": 14440,
+      "to": 14440,
+      "by": "svc-build-1221",
+      "what": "friendvisitdecline 14440",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2345",
+      "kind": "doc",
+      "from": 2345,
+      "to": 2364,
+      "by": "anglese-1221",
+      "what": "angles-E sweep 1221: docs 2345-2364 (2345 beeattackstale)",
+      "at": "2026-12-21T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-12700",
+      "kind": "fixes",
+      "from": 12700,
+      "to": 12759,
+      "by": "anglese-1221",
+      "what": "angles-E sweep 1221: 12700-12704 beeattackstale / beeattackstalehh, 12705-12759 spare",
+      "at": "2026-12-21T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-11300",
+      "kind": "fixes",
+      "from": 11300,
+      "to": 11349,
+      "by": "fix/petsavechess",
+      "what": "death and Grim Reaper fixes block, reserved by hand: petsavechess 11300-11301 (docs/2172), mournreact 11302-11303 (docs/2173), 11304-11349 spare",
+      "at": "2026-12-19T12:00:00.000Z"
+    },
+    {
+      "id": "doc-2172",
+      "kind": "doc",
+      "from": 2172,
+      "to": 2174,
+      "by": "fix/petsavechess",
+      "what": "death and Grim Reaper fixes, reserved by hand: 2172 petsavechess, 2173 mournreact, 2174 spare",
+      "at": "2026-12-19T12:00:00.000Z"
+    },
+    {
+      "id": "doc-2149",
+      "kind": "doc",
+      "from": 2149,
+      "to": 2151,
+      "by": "fix/boobytrapsnitch",
+      "what": "Generations error-logic fixes 12-19 (2149 boobytrapsnitch, 2150 treehouseslot, 2151 spare)",
+      "at": "2026-12-19T12:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-gen1219a"
+    },
+    {
+      "id": "fixes-10850",
+      "kind": "fixes",
+      "from": 10850,
+      "to": 10899,
+      "by": "fix/boobytrapsnitch",
+      "what": "Generations fixes 12-19: boobytrapsnitch 10850-10853, treehouseslot 10860-10863 (past the contributor range, reserved by hand)",
+      "at": "2026-12-19T12:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-gen1219a"
+    },
+    {
+      "id": "fixes-24600",
+      "kind": "fixes",
+      "from": 24600,
+      "to": 24639,
+      "by": "svc-build-1221",
+      "what": "savestaleflag 24600 would / 24601 fixed / 24602 errors, 24603-24639 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-24560",
+      "kind": "fixes",
+      "from": 24560,
+      "to": 24599,
+      "by": "svc-build-1221",
+      "what": "performernoshow 24560-24563 (would / skipped npc / skipped hh / errors), 24564-24599 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-24520",
+      "kind": "fixes",
+      "from": 24520,
+      "to": 24559,
+      "by": "svc-build-1221",
+      "what": "ghosthunterscan 24520-24524 (would / undone npc / undone hh / errors / removed), 24525-24559 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-24480",
+      "kind": "fixes",
+      "from": 24480,
+      "to": 24519,
+      "by": "svc-build-1221",
+      "what": "giganorphan(hh) 24480 would (orphan gig timeout seen, switch off or household with giganorphanhh off: EA's body), 24481 fixed NPC (EA's Cleanup only), 24482 fixed household, 24483 errors; 24484-24519 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-24200",
+      "kind": "fixes",
+      "from": 24200,
+      "to": 24239,
+      "by": "svc-build-1221",
+      "what": "problemchildclear 24200-24204 (would / kept npc / kept hh / errors / cleanups), 24205-24239 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-24000",
+      "kind": "fixes",
+      "from": 24000,
+      "to": 24039,
+      "by": "svc-build-1221",
+      "what": "springdancemail 24000-24003 (would / fixed npc / fixed hh / errors), 24004-24039 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-23920",
+      "kind": "fixes",
+      "from": 23920,
+      "to": 23959,
+      "by": "svc-build-1221",
+      "what": "oppshareditems 23920-23923 (would / fixed npc / fixed hh / errors), 23924-23959 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-23880",
+      "kind": "fixes",
+      "from": 23880,
+      "to": 23919,
+      "by": "svc-build-1221",
+      "what": "fairygiftweights 23880-23883 (would / fixed clone / fixed restored / errors), fairypartymood 23884-23887 (would / fixed stored / fixed undone / errors), 23888-23919 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-23680",
+      "kind": "fixes",
+      "from": 23680,
+      "to": 23719,
+      "by": "svc-build-1221",
+      "what": "impressdecayonce 23680-23684 (would / would hh / fixed / charged / errors), 23685-23719 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-37024",
+      "kind": "fixes",
+      "from": 37024,
+      "to": 37031,
+      "by": "perf-1222",
+      "what": "rhtypeindex (fix/rhtypeindex); contributor blocks full, entered by hand",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3903",
+      "kind": "doc",
+      "from": 3903,
+      "to": 3903,
+      "by": "perf-1222",
+      "what": "RabbitHole.GetRabbitHolesOfType answers from a per-world rabbit-hole array and per-type index (checked by a native count and a destroyed test before every answer) instead of a world query plus an O(n^2) filter per call (fix/rhtypeindex)",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2181",
+      "kind": "doc",
+      "from": 2181,
+      "to": 2181,
+      "by": "saveload-1222",
+      "what": "simulonvload: SimulonV collectable interactions after a load",
+      "at": "2026-12-22T02:25:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-29390",
+      "kind": "fixes",
+      "from": 29390,
+      "to": 29399,
+      "by": "saveload-1222",
+      "what": "simulonvload 29390-29392 (added again / would / errors), 29393-29399 spare",
+      "at": "2026-12-22T02:25:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2544",
+      "kind": "doc",
+      "from": 2544,
+      "to": 2544,
+      "by": "build-1221-E",
+      "what": "weddingstatecleanup: wedding states skip base.CleanUp()",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13440",
+      "kind": "fixes",
+      "from": 13440,
+      "to": 13441,
+      "by": "build-1221-E",
+      "what": "weddingstatecleanup 13440-13441 (state cleanups completed / errors)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14210",
+      "kind": "fixes",
+      "from": 14210,
+      "to": 14219,
+      "by": "svc-build-1221",
+      "what": "weddingstatecleanup 14210 would (switch off, forced interactions left on the ended state); 14211-14219 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-6301",
       "kind": "doc",
       "from": 6301,

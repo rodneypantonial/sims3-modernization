@@ -33,6 +33,9 @@ export type Row = Patch & { yields: string; proof: string; purpose: string; acti
 const TARGET_VARS: Record<string, string> = {
   'FirewalkSkill.cs:sFwsType': 'Sims3.Gameplay.Objects.Miscellaneous.FirewalkPit+Firewalk',
   'ContemplateRoom.cs:sCtrDef': 'Sims3.Gameplay.Core.ContemplateSomethingAutonomous+Definition',
+  'BeeAttackStale.cs:feed': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+Feed+Definition', 'BeeAttackStale.cs:clean': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+Clean+Definition', 'BeeAttackStale.cs:harvest': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+Harvest+Definition', 'BeeAttackStale.cs:smoke': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+SmokeOut+Definition',
+  'PregReveal.cs:def': 'Sims3.Gameplay.ActorSystems.Pregnancy+ShowPregnancy+Definition',
+  'TreehouseTrait.cs:tfb': 'Sims3.Gameplay.Objects.Environment.Treehouse+TryForBaby',
   'PenWait.cs:wkDef': 'Sims3.Store.Objects.WalkerClassic+TakeOut+Definition',
   'TowelOutdoors.cs:sToDef': 'Sims3.Gameplay.Objects.Island.BeachTowelPosture+AutonomousEnterBeachTowel+Definition',
   'SeasonsWeather596.cs:sOwIntoDef': 'Sims3.Gameplay.Actors.Sim+ChangeIntoOuterwear+Definition', 'SeasonsWeather596.cs:sOwOutDef': 'Sims3.Gameplay.Actors.Sim+ChangeOutOfOuterwear+Definition', 'SeasonsWeather596.cs:sOwTodDef': 'Sims3.Gameplay.ActorSystems.Children.ChangeToddlerClothes+ChangeToddlerClothesDefinition', 'SeasonsWeather596.cs:sOwIntoRun': 'Sims3.Gameplay.Actors.Sim+ChangeIntoOuterwear', 'SeasonsHunt594b.cs:sRfRain': 'Sims3.Gameplay.Seasons.SeasonsManager+WeatherManager+RainEvent',
@@ -53,6 +56,7 @@ const TARGET_VARS: Record<string, string> = {
   'RouteSources.cs:watch': 'VelvetRopes+WatchDoor', 'PlayTrace.cs:flow': 'Sims3.UI.GameEntry.PlayFlowInWorldFlow',
   'UiCaches.cs:bar': 'MotivesPanel+MotiveBar', 'MapViewKeep.cs:mvc': 'Sims3.UI.Hud.MapViewController', 'UiCaches.cs:panel': 'MotivesPanel', 'EaVacation.cs:sVacBack': 'ParentsLeavingTownSituation+ParentsAreBack',
   'BarBrawlExit.cs:sBbxStart': 'Sims3.Gameplay.Situations.BarBrawlSituation+StartBrawl',
+  'SnorkelShellCount.cs:sSscType': 'Sims3.Gameplay.Pools.Snorkeling',
   'Fixes.cs:t': 'mod-subclass:VisitCommunityLot', 'typeof:AutonomyT': 'Sims3.Gameplay.Autonomy.Autonomy',
   'AutShadow.cs:soil': 'Sims3.Gameplay.Objects.Gardening.Soil', 'AutShadow.cs:hoop': 'Sims3.Store.Objects.BBallHoop+BBallHoopBall',
   'AutShadow.cs:arcade': 'Sims3.Store.Objects.BBallArcade+BBallArcadeBall', 'AutShadow.cs:skewer': 'Sims3.Store.Objects.ChocolateFountain+ChocolateFountainSkewer',

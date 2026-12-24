@@ -77,6 +77,7 @@ const ARGS: Record<string, string[]> = {
   'tools/harness/fire-watch.ts': [],           // no args = offline self-check
   'tools/harness/hitch-tasks.ts': [],
   'tools/harness/machine-load.ts': [],         // samples the machine for 15 s (5 s gives no sample)
+  'tools/harness/setup-retry.ts': [],          // repro.ts: forced steps made ready and asked again, clock in one-hour steps
   'tools/harness/repro-loop.ts': [],           // also validates every loop in repros.json
   'tools/harness/tiers.ts': ['--self-check'],   // repro step key tiers: run-time pick, hard-coded fallback, else HOLLOW
   'tools/harness/session-reuse.ts': [],
@@ -108,11 +109,16 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/panicdrowntimer/run.ts': CSC,
   'tools/selftest/waitinglocals/run.ts': { why: 'Windows csc + game script assemblies', needs: 'game-copy/assemblies/ScriptCore.dll' },
   'tools/selftest/spellchance/run.ts': CSC,
+  'tools/selftest/traitweights/run.ts': CSC,
+  'tools/selftest/bartendercount/run.ts': CSC,
+  'tools/selftest/resortworkermotive/run.ts': CSC,
   'tools/offload3-closure.ts': { why: 'managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/uselist-writers.ts': { why: 'managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/selftest/autlive/run.ts': CSC,
   'tools/selftest/career2/run.ts': CSC,
   'tools/selftest/gotoworkstale/run.ts': CSC,
+  'tools/selftest/cevent/run.ts': CSC,
+  'tools/selftest/ghostlife/run.ts': CSC,
   'tools/selftest/kitbench/run.ts': { why: 'Windows .NET Framework csc + Windows PowerShell (kit benchmark runner)' },
   'tools/selftest/boatroamcap/run.ts': CSC,
   'tools/selftest/doorshare/run.ts': CSC,
@@ -136,6 +142,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/npcstallend/run.ts': CSC,
   'tools/selftest/reachmemo/run.ts': CSC,
   'tools/selftest/npcloopexit/run.ts': CSC,
+  'tools/selftest/eacaches/run.ts': CSC,
   'tools/selftest/objfailmemo/run.ts': CSC,
   'tools/selftest/tendskip/run.ts': CSC,
   'tools/selftest/kids/run.ts': CSC,
@@ -194,6 +201,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/casdefaultskin/run.ts': CSC,
   'tools/selftest/casoccultlog/run.ts': CSC,
   'tools/selftest/stalelevel/run.ts': CSC,
+  'tools/selftest/outfitidxsync/run.ts': CSC,
   'tools/selftest/caspropagateextra/run.ts': CSC,
   'tools/selftest/caspropagateoutfits/run.ts': CSC,
   'tools/selftest/castintreset/run.ts': CSC,
@@ -295,9 +303,18 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/savecleanup/run.ts': CSC,
   'tools/selftest/slicequeue/run.ts': CSC,
   'tools/selftest/menumaven/run.ts': CSC,
+  'tools/selftest/shwfix1215/run.ts': CSC,
   'tools/selftest/minihomelot/run.ts': CSC,
   'tools/selftest/moneyfix1214/run.ts': CSC,
+  'tools/selftest/celfix1214/run.ts': CSC,
+  'tools/selftest/oppfix1215/run.ts': CSC,
+  'tools/selftest/ssnfix1215/run.ts': CSC,
+  'tools/selftest/dcrfix1215/run.ts': CSC,
+  'tools/selftest/ghhfix1215/run.ts': CSC,
+  'tools/selftest/pnsfix1216/run.ts': CSC,
+  'tools/selftest/ssffix1216/run.ts': CSC,
   'tools/selftest/envlistexact/run.ts': CSC,
+  'tools/selftest/fryfix1215/run.ts': CSC,
   'tools/selftest/epcareer/run.ts': CSC,
   'tools/selftest/compatresolve/run.ts': CSC,
   'tools/selftest/typecache/run.ts': CSC,
@@ -383,6 +400,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/stairwaitend/run.ts': CSC,
   'tools/selftest/nextplan/run.ts': CSC,
   'tools/selftest/imffix1215/run.ts': CSC,
+  'tools/selftest/boobytrapsnitch/run.ts': CSC,
   'tools/selftest/hhshared/run.ts': CSC,
   'tools/selftest/levelpin/run.ts': CSC,
   'tools/selftest/basementsweep/run.ts': CSC,
@@ -393,6 +411,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/alarmsib1205/run.ts': CSC,
   'tools/selftest/designercookmetric/run.ts': CSC,
   'tools/selftest/nullsimguard/run.ts': CSC,
+  'tools/selftest/petsavechess/run.ts': CSC,
 };
 
 // No self-check, on purpose (the gap stays visible here). A new script needs a self-check or an entry with its reason.
