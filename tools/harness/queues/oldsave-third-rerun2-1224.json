@@ -70,7 +70,7 @@
    "note": "[est 5 min] that save on the new build",
    "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
    "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.seatroutev035-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.vpickv035-steam167",
    "agentArm": "sim_gone_load",
    "releaseDefaults": true,
    "gameArgs": [
@@ -95,7 +95,7 @@
    "note": "[est 4 min] converted save loaded again",
    "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
    "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.seatroutev035-steam167",
+   "fixesPackage": "game-copy/ts3fixes.package.vpickv035-steam167",
    "agentArm": "sim_gone_load",
    "releaseDefaults": true,
    "gameArgs": [

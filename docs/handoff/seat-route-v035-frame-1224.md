@@ -24,3 +24,4 @@ Not done:
 - Dropped from v0.3.5 + v0.3.6, sleep unknown (7): RouteBackoffHook.AsyncEligible, CdHooks.CreateHook, CdHooks.CloneHook, MtShellHooks.GlowHook, MtHooks.AddSupHook, MtHooks.AlwaysHook, RhHhCarpoolHook.EndHook
 - Dropped from v0.3.6, can sleep (7): RouteBackoffHook.UfPre, RouteBackoffHook.UfArrive, RouteBackoffHook.UfGhostCut, SpkPlaceHook.PlaceHook, LsfGhostHook.GhostHook, OccWolfRevertHook.RevertHook, PfLazyHook.AddHook
 - Dropped from v0.3.5, sleep unknown (3): PoolNoLaneHook.TestHook, PoolNoLaneHook.DTestHook, TofTestHook.TestHook
+- Queue pin moved to build ts3fixes.package.vpickv035-steam167 (source c0ee3285f2).
