@@ -340,14 +340,18 @@ namespace Ts3Fixes
         static bool BuSaveRefuse(bool travel, string kind)
         {
             sSgKeepUrn.Clear();   // this write
-            if (!travel && kind != CloudedSaveGuardCore.kHold) BuUnmark();   // a trip that never saved leaves no mark behind
+            if (kind != CloudedSaveGuardCore.kHold) BuUnmark();   // a trip that never saved leaves no mark behind
             if (sSgOff) return false;
             if (kind == CloudedSaveGuardCore.kHold) return BuTripRefuse();   // a hold writes nothing
+            // a written save: broken NPC urns are marked, SgKeepWrite destroys them (Rodney 2026-12-24); they neither refuse nor need a copy
+            if (BuDestroyArmed()) try { BuLastTry(); }
+                catch (Exception x) { DiagLine("bornurn: last try threw " + x.GetType().Name); }
             bool written = CloudedSaveGuardCore.Written(travel, kind), refuse = false;
             int left = 0, told = 0;
             foreach (BuPark p in sBuParked.Values)
             {
                 if (p.In) { sBuAsked.Remove(p.Guid); sBuKept.Remove(p.Guid); continue; }
+                if (p.Doomed) continue;
                 left++;
                 int a;
                 bool r = CloudedSaveGuardCore.NoScriptRefuses(written, kind, sBuAsked.TryGetValue(p.Guid, out a) && a < sSgSave);
@@ -359,7 +363,7 @@ namespace Ts3Fixes
             if (told > 0) SgNotice(CloudedSaveGuardCore.AskNotice(0, 0, told));
             string l = "bornurn: " + (refuse ? "save refused, not attached " : kind + " save written without ") + left + " parked urns";
             ShortcutLog(l); DiagLine(l);
-            if (!refuse) foreach (BuPark p in sBuParked.Values) if (!p.In)
+            if (!refuse) foreach (BuPark p in sBuParked.Values) if (!p.In && !p.Doomed)
             {   // the ids a later repair of a kept urn starts from (docs/370 §241); the copy's folder is in the native log
                 l = "bornurn: left out urn=0x" + p.Guid.ToString("X16") + " sim=0x" + (p.Desc == null ? 0 : p.Desc.SimDescriptionId).ToString("X16")
                     + " home=0x" + (p.Logic == null ? 0 : p.Logic.mOriginalHouseholdId).ToString("X16");
@@ -431,14 +435,11 @@ namespace Ts3Fixes
         // the loaded urn already holds its record (a restore step after the link threw): it saves by itself
         static bool BuUrnHolds(BuPark p, Urnstone f) { return p.Desc != null && f != null && f != p.Logic && f.DeadSimsDescription == p.Desc; }
 
-        // destroy off, or a native without op 19 (the copy): nothing is marked, the old rule holds
+        // destroy off: nothing is marked, the old rule holds
         static bool BuDestroyArmed()
         {
-            try { return Instantiator.kCloudedUrnTripDestroy && CloudedIc.Version() >= kBuCopyIc; }
-            catch (Exception) { return false; }
+            return Instantiator.kCloudedUrnTripDestroy;
         }
-
-        const int kBuCopyOp = 19, kBuCopyIc = 21;   // = native ClCarryImpl op 19, CL_IC_VERSION 21
 
         // Rodney 2026-12-24 ("Leave the urn broken"): the urn of someone who died in the player's household stays broken and the
         // trip goes. A ghost that is out or playable is a living member and keeps the old rule. Unreadable = household
@@ -496,18 +497,13 @@ namespace Ts3Fixes
 
         static void BuUnmark() { foreach (BuPark p in sBuParked.Values) p.Doomed = false; }
 
-        // the travel save is being written, every refusal passed: the full copy of the old save is made now (native op 19), then the
-        // marked urns go, so the travel save is written without them. After that write would be too late: the home world is read back
-        // from it. No copy (no old save, disk full, old native) = nothing destroyed. The urn object only, never the dead Sim's record:
-        // the description is taken off first, so Urnstone.Dispose leaves it and its genealogy
+        // the save is being written, every refusal passed: the marked urns go, without a safety copy (Rodney 2026-12-24). The urn
+        // object only, never the dead Sim's record: the description is taken off first, so Urnstone.Dispose leaves it and its genealogy
         static bool BuDestroyDoomed()
         {
             List<BuPark> doomed = new List<BuPark>();
             foreach (BuPark p in sBuParked.Values) if (p.Doomed) doomed.Add(p);
             if (doomed.Count == 0) return false;
-            bool copied = false;
-            try { copied = BuDestroyArmed() && CloudedIc.KeepFrom(SgTripSave()) == 1 && CloudedIc.Carry(kBuCopyOp, 0, 0) == 1; }
-            catch (Exception x) { DiagLine("bornurn: trip copy threw " + x.GetType().Name); }
             int gone = 0, kept = 0;
             foreach (BuPark p in doomed)
             {
@@ -515,7 +511,7 @@ namespace Ts3Fixes
                 try
                 {
                     Urnstone f = GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid));
-                    if (!copied || p.In || p.Stuck || !BuMayDestroy(p, f)) { kept++; PatchCounters()[9695]++; continue; }
+                    if (p.In || p.Stuck || !BuMayDestroy(p, f)) { kept++; PatchCounters()[9695]++; continue; }
                     f.DeadSimsDescription = null;
                     var inv = f.ItemComp == null ? null : f.ItemComp.InventoryParent;
                     if (inv != null) inv.TryToRemove(f);
@@ -526,8 +522,8 @@ namespace Ts3Fixes
                 }
                 catch (Exception x) { DiagLine("bornurn: destroy threw " + x.GetType().Name); kept++; PatchCounters()[9695]++; }
             }
-            if (gone > 0) SgNotice(CloudedSaveGuardCore.KeepNotice(0, 0, true, gone));
-            string l = "bornurn: trip urns destroyed " + gone + " kept " + kept + (copied ? "" : " (no full copy)");
+            if (gone > 0) SgNotice(CloudedSaveGuardCore.UrnGoneNotice(gone));
+            string l = "bornurn: broken urns destroyed " + gone + " kept " + kept;
             ShortcutLog(l); DiagLine(l);
             return gone > 0;
         }

@@ -96,7 +96,7 @@ static class T {
 // ---- F6: the parked urns are attached again right before the write ----
 const snap = method(sbs, 'static void SbSnapshot(');
 behaviour('f6-urns', (body) => `using System; using System.Collections.Generic;
-static class CloudedSaveGuardCore { public const string kHold = "hold"; }
+static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; }
 static class LotManager { public static object GetLot(ulong id) { return null; } }
 static class T {
   static int attached; static Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>();
@@ -250,8 +250,7 @@ static class T {
 const urn = fix('CloudedBornUrn.cs');
 const bu = ['static void BuReattach()', 'static void BuSaveAttach()', 'static void BuUnattach(BuPark p)', 'static void BuSaveDetach()', 'static bool BuSaveRefuse(bool travel, string kind)', 'static bool BuTripRefuse()', 'static void BuRestoreFailed(BuPark p, string why)',
   'static bool BuDisposed(SimDescription d)', 'static bool BuMayDestroy(BuPark p, Urnstone f)', 'static void BuLastTry()', 'static void BuUnmark()', 'static bool BuDestroyDoomed()', 'static bool BuUrnHolds(BuPark p, Urnstone f)', 'static void BuOutcome(BuPark p, int slot, string what)', 'static bool BuDestroyArmed()', 'static bool BuStaysBroken(BuPark p, Urnstone f)',
-  'static bool BuOwnUrn(BuPark p, Urnstone f)', 'static bool BuOwnId(ulong id)'].map((m) => method(urn, m)).join('\n') + '\n' + urn.split('\n').find((l) => l.includes('const int kBuCopyOp'))
-  + '\n' + method(sbs, 'static void BuDestroyAtWrite()');
+  'static bool BuOwnUrn(BuPark p, Urnstone f)', 'static bool BuOwnId(ulong id)'].map((m) => method(urn, m)).join('\n') + '\n' + method(sbs, 'static void BuDestroyAtWrite()');
 const buStubs = (body: string) => `using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -280,7 +279,7 @@ static class CloudedIc { public static int From = 1, Res = 1, Ver = 21; public s
 class Group { public int Fail, On; public void AttachObject(Urnstone u) { On++; if (Fail > 0) { Fail--; throw new Exception(); } } public int Stick; public void DetachObject(Urnstone u) { if (Stick > 0) { Stick--; throw new Exception(); } if (On > 0) On--; } }
 class BuPark { public ulong Guid; public Urnstone Logic = new Urnstone(); public Group Group = new Group(); public SimDescription Desc = new SimDescription(); public bool In, Stuck, Logged, Served, HadAlarm, Back, Failed, NoProxy, Doomed, Gone; }
 class Id { public ulong Last; public void SetValue(object o, ObjectGuid g) { Last = g.V; } }
-static class CloudedSaveGuardCore { public const string kHold = "hold"; public const string kGame = "game"; public static bool Written(bool travel, string k) { return travel; } public static bool NoScriptRefuses(bool w, string k, bool asked) { return !w && !asked && (k == kGame || k == "background"); } public static string AskNotice(int a, int b, int n) { return "urns " + n; } public static string UrnTripNotice(int n) { return "trip " + n; } public static string UrnHomeNotice(int n) { return "home " + n; } public static string KeepNotice(int a, int b, bool c, int d) { return ""; } }
+static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public const string kGame = "game"; public static bool Written(bool travel, string k) { return travel; } public static bool NoScriptRefuses(bool w, string k, bool asked) { return !w && !asked && (k == kGame || k == "background"); } public static string AskNotice(int a, int b, int n) { return "urns " + n; } public static string UrnTripNotice(int n) { return "trip " + n; } public static string UrnHomeNotice(int n) { return "home " + n; } public static string KeepNotice(int a, int b, bool c, int d) { return ""; } }
 static class T {
   static Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>(); static bool sBuSaveAttached, sSgOff; static Id sBuProxyId = new Id();
   static void ShortcutLog(string s) {} static int logs; static string check, left; static bool sPlayedStoreReady = true; static Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); static void DiagLine(string s) { if (s.StartsWith("bornurn: trip check")) check = s; if (s.StartsWith("bornurn: left out")) left = s; if (s.StartsWith("bornurn: detach threw") || s.StartsWith("bornurn: save detach")) logs++; }
@@ -409,8 +408,8 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
       if (BuSaveRefuse(true, "travel") || sSgKeepUrn.Count != 1 || !left.StartsWith("bornurn: left out urn=0x0000000000000001 sim=0x00000000000000AB home=0x")) return 130 + k;
     }
     // switch off, or a native without op 19: nothing marked or destroyed, the old rule holds the trip
-    for (int k = 0; k < 2; k++) {
-      p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); if (k == 0) Instantiator.kCloudedUrnTripDestroy = false; else CloudedIc.Ver = 20;
+    for (int k = 0; k < 1; k++) {
+      p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); Instantiator.kCloudedUrnTripDestroy = false;
       if (!Out() || p.Doomed || check != "bornurn: trip check, parked 1 not attached 1 to destroy 0 kept 0") return 110 + k;
       p.Doomed = true; Save(); if (f.Destroyed != 0 || CloudedIc.Log != "") return 112 + k;
     }
@@ -424,7 +423,10 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
     p = Park(); p.Group.Fail = 99; if (!Out() || p.Doomed) return 9;
     // an earlier round of the trip home only waits; a game save drops the mark
     p = Park(); p.Group.Fail = 99; sThOut = sThBack = true; sThLast = false; if (!BuTripRefuse() || !Counts(0, 0, 0)) return 40;
-    p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); Out(); if (!p.Doomed || f.Destroyed != 0) return 43; sThOut = false; BuSaveRefuse(false, "game"); if (p.Doomed) return 41;
+    p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); Out(); if (!p.Doomed || f.Destroyed != 0) return 43; sThOut = false; Instantiator.kCloudedUrnTripDestroy = false; BuSaveRefuse(false, "game"); if (p.Doomed) return 41; Instantiator.kCloudedUrnTripDestroy = true;
+    // Rodney 2026-12-24: a game save marks a broken NPC urn too, is not refused, asks for no copy and destroys it; a household urn stays
+    p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); CloudedIc.Log = ""; if (BuSaveRefuse(false, "game") || !p.Doomed || sSgKeepUrn.Count != 0) return 44; Save(); if (f.Destroyed != 1 || CloudedIc.Log != "") return 45;
+    p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); p.Logic.mOriginalHouseholdId = 1; BuSaveRefuse(false, "game"); if (p.Doomed) return 46; Save(); if (f.Destroyed != 0 || !sBuParked.ContainsKey(1)) return 47;
     // test ops do nothing without their switch
     sBuTestBreak = 0; if (BuTestOp(true) != "bornurn: test ops off" || sBuTestBreak != 0) return 42;
     return 0;
@@ -438,11 +440,11 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
   ['no-id-goes', swap(bu, 'id == 0 || ', '')], ['unread-goes', swap(bu, '!sPlayedStoreReady || ', '')],
   ['after-save-kept', swap(bu, 'if (sBuWbClaimed.ContainsKey(p.Guid)) return false;', 'if (sBuWbClaimed.ContainsKey(p.Guid) || d.AfterLastSave) return false;')],
   ['kept-refused', swap(bu, 'return refuse;', 'return refuse || left > 0;')], ['kept-no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')], ['ids-not-logged', swap(bu, 'if (!refuse) foreach', 'if (refuse) foreach')],
-  ['switch-ignored', swap(bu, 'Instantiator.kCloudedUrnTripDestroy && ', '')], ['old-native', swap(bu, 'CloudedIc.Version() >= kBuCopyIc', 'CloudedIc.Version() >= 14')], ['not-reattached', swap(bu, 'try { BuSaveAttach(); } catch (Exception x) { ShortcutLog', 'try { } catch (Exception x) { ShortcutLog')],
+  ['switch-ignored', swap(bu, 'return Instantiator.kCloudedUrnTripDestroy;', 'return true;')], ['not-reattached', swap(bu, 'try { BuSaveAttach(); } catch (Exception x) { ShortcutLog', 'try { } catch (Exception x) { ShortcutLog')],
   ['linked-destroyed', swap(bu, ' || BuUrnHolds(p, f) || BuOwnUrn', ' || BuOwnUrn')], ['linked-left-broken', swap(bu, 'if (BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;', '')],
   ['never-destroyed', swap(bu, 'f.Destroy();', ';')], ['stays-in-inventory', swap(bu, 'inv.TryToRemove(f);', ';')],
-  ['copy-ignored', swap(bu, '!copied || ', '')], ['copy-unconfirmed', swap(bu, 'CloudedIc.Carry(kBuCopyOp, 0, 0) == 1', 'CloudedIc.Carry(kBuCopyOp, 0, 0) != -9')], ['healthy-goes', swap(bu, 'p.In || p.Stuck || !BuMayDestroy', '!BuMayDestroy')], ['ghost-goes', swap(bu, '|| d.IsPlayableGhost ', '')],
-  ['member-goes', swap(bu, 'm.SimDescriptionId == d.SimDescriptionId', 'false')], ['out-blocked', swap(bu, 'if (p.Doomed) doomed++;', 'if (p.Doomed) held++;')], ['mark-stays', swap(bu, 'if (!travel && kind != CloudedSaveGuardCore.kHold) BuUnmark();', '')]]);
+  ['doomed-counted', swap(bu, 'if (p.Doomed) continue;', '')], ['healthy-goes', swap(bu, 'p.In || p.Stuck || !BuMayDestroy', '!BuMayDestroy')], ['ghost-goes', swap(bu, '|| d.IsPlayableGhost ', '')],
+  ['member-goes', swap(bu, 'm.SimDescriptionId == d.SimDescriptionId', 'false')], ['out-blocked', swap(bu, 'if (p.Doomed) doomed++;', 'if (p.Doomed) held++;')], ['mark-stays', swap(bu, 'if (kind != CloudedSaveGuardCore.kHold) BuUnmark();', '')]]);
 
 
 // ---- the outbound boarding check: a lost urn cancels with one notice of ours, a healthy one goes, no parked urn = no hold ----
@@ -508,7 +510,7 @@ const keep = method(fix('CloudedSaveGuard.cs'), 'static uint SgKeepWrite(bool tr
 behaviour('keep-travel', (body) => `using System; using System.Collections.Generic;
 delegate uint SgWriteFn();
 class SgEntry { public bool Kept; }
-static class CloudedSaveGuardCore { public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public static string KeepNotice(int a, int b, bool c, int d) { return ""; } public static string KeepResult(int a, int r) { return ""; }
+static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public static string KeepNotice(int a, int b, bool c, int d) { return ""; } public static string KeepResult(int a, int r) { return ""; }
   public static bool KeepWarned(int a, int r, uint w) { return false; } public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const string kKeepRefused = "", kKeepFailed = "", kKeepFailedTrip = ""; }
 static class CloudedIc { public static int Arm, Res; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { return op == 12 ? Arm : Res; } }
 static class T {

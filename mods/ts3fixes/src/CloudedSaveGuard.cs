@@ -759,6 +759,7 @@ namespace Ts3Fixes
         {
             List<SgEntry> sh = new List<SgEntry>(sSgKeepShort); List<ulong> ns = new List<ulong>(sSgKeepNoScript), us = new List<ulong>(sSgKeepUrn);
             sSgKeepShort.Clear(); sSgKeepNoScript.Clear();   // used
+            if (kind != CloudedSaveGuardCore.kHold && CbLive()) BuDestroyAtWrite();   // the marked broken NPC urns (BuSaveRefuse)
             if (sh.Count + ns.Count + us.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive()) return ea();   // not live: SgRefuse did not run, the lists are a refused write's
             int armed = -1, res = 0;
             bool strict = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)

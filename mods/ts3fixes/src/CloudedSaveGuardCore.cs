@@ -198,6 +198,7 @@ namespace Ts3Fixes
                 ? " A full copy of your save is made first, next to it in the Saves folder (the copy's name ends in .keep- and the time)."
                 : " No copy of your save could be made; the game's own .backup of your save holds the save before this one until you save again.");
         }
+        public static string UrnGoneNotice(int urns) { return (urns == 1 ? "1 urn or grave that could not be saved was" : urns + " urns or graves that could not be saved were") + " removed from the town."; }
         public const string kKeepFailed = "The full copy of your save could not be made. Your save was written; the game's own .backup of your save holds the save before this one until you save again.";
         // on a trip only the working copy was written: the save file changes at the first save after the trip
         public const string kKeepFailedTrip = "The full copy of your save could not be made. The trip goes on and your save file is not changed yet, but your next save writes over it: copy your save folder yourself before you save again.";
