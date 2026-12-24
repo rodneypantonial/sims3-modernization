@@ -202,3 +202,19 @@ and other selftests reading changed files. No selftest-all, gate-check, game run
   rebuild and register a new pair, repin the gates queue.
 - MINOR: queue `clouding-recskip-gates-1224` line 128, the `gates NOT all patched` match example is the old log text
   (real line ends "written or used").
+
+## State 2026-12-24 (tenth agent: review FAIL fixed, items 2-6 written; not run in game)
+- 51d534de41: the move-in patch result feeds `sRsGates`; stale regex example fixed.
+- b142e7ae44 items: (2) gates on `EditTownModel.BulldozeLot` and `BulldozeThisLot.Run`, inner `Lot.Bulldoze` gate kept;
+  `MoveLotToGameBin` needs none (`Bin.StoreLot` hits the store gate before any side effect). (3) `RsRefreshPaged` refreshes a
+  completed lot's cached values (gate and drain); `PurchaseVenue` gated when not free. (4) household filter removed from the
+  player list (test op keeps it). (5) a complete lot passes while another waits. (6) lot-less build / buy gate only EA's mode
+  lot (selected Sim's `GetBuildBuyLot`). Still town-wide by design: resort purchase (its picker reads every lot), and
+  lot-less build / buy when EA's lot is null. 20 gates.
+- caac0b50fb: `.recskip-gates3-1224` (package from b142e7ae44, ts3native same file as gates2), gates queue repinned, dry run
+  0 fail. The 2 warnings: the `gate buy|bulldoze ... allow` lines are joined at run time, so the checker cannot match them;
+  the format was read in `RsGateId` and matches. The count queue still pins the older pair.
+- Tests: recskipensure (17/17, 30/30, 41 pins), householdexempt, the one other selftest naming the touched files. Not run:
+  selftest-all, gate, game. The new hooks' inline shape was not checked offline (`Run`, `BulldozeLot`, `PurchaseVenue`).
+- Not covered by a queue: the new gates, the value refresh. `KickSimsOffCommunityLot` still runs before the build gate.
+- Next: rule review verdict, docs/index.md, PLAN.md, ledger, selftest-all, gate, run the queue.
