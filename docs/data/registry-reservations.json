@@ -17490,8 +17490,18 @@
       "from": 28824,
       "to": 28827,
       "by": "inv2-1222",
-      "what": "containergiveback (fix/containergiveback, docs/2185): 8 slots; written by hand under the registry lock (no free contributor block; 28800-28807 left to fix/meteortimer) (28828-28831 released at the v0.3.7 fold: overlap with fishfeeder)",
+      "what": "containergiveback (fix/containergiveback, docs/2185): 28824-28827 (28828-28829 spare); written by hand under the registry lock (no free contributor block; 28800-28807 left to fix/meteortimer) (28830-28831 released at the v0.3.7 fold: overlap with fishfeeder)",
       "at": "2026-12-22T02:18:28.891Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-28830",
+      "kind": "fixes",
+      "from": 28830,
+      "to": 28833,
+      "by": "inv3-1222",
+      "what": "fishfeeder (fix/fishfeeder, docs/2129): picked by hand 2026-12-22 (no free contributor block); entry added at the v0.3.7 fold",
+      "at": "2026-12-24T00:00:00.000Z",
       "worktree": "<worktree>"
     }
   ]

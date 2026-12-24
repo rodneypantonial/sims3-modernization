@@ -7,6 +7,7 @@ using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interfaces;
 using Sims3.Gameplay.ObjectComponents;
 using Sims3.Gameplay.Objects.Decorations;
+using Sims3.Gameplay.Objects.Environment;
 using Sims3.Gameplay.Objects.TombObjects;
 using Sims3.Gameplay.Objects.Toys;
 using Sims3.Gameplay.RealEstate;
@@ -32,6 +33,7 @@ namespace Ts3Fixes
     //   ToyBox                         only crafted toys (CraftedToyBoxToy, made at the inventing workbench). A toy box fills
     //                                  itself with free toys when it is bought (PopulateInventoryWithToys), so giving those
     //                                  back would hand out free toys on every buy-and-sell.
+    //   Sandbox                        everything (it starts empty; only what a child buried is in it, whoever buried it).
     // Not covered: PetToyCrate (it stocks itself with the same kinds of pet toys a player can add, so stored toys cannot be
     // told from the free stock), EA's own five on a second home (they destroy their items in their own Dispose before this
     // hook runs), mailboxes. No notice: three of EA's five paths show none, and the Bookshelf text could not be read offline.
@@ -39,7 +41,7 @@ namespace Ts3Fixes
     //
     // Counters: [28824] would (an eligible container with items, runtime switch off: EA's result kept), [28825] containers
     // whose contents were given back, [28826] items that arrived in the family inventory, [28827] errors (EA's result kept).
-    // 28828-28831 spare. Check: ContainerGiveBackChecks.cs.
+    // 28828-28829 spare. Check: ContainerGiveBackChecks.cs.
     public static partial class Fixes
     {
         const int kCgbWould = 28824, kCgbFixed = 28825, kCgbItems = 28826, kCgbErrors = 28827;
@@ -55,11 +57,11 @@ namespace Ts3Fixes
 
         // Pure (also used by the check): what is given back for a container kind and its state.
         //   chest: has a treasure info key; rack: Buyable or Tasteable, or generated stock left.
-        internal static int CgbWhat(bool isChest, bool chestHasKey, bool isRack, bool rackShopOrStock, bool isCabinet, bool isToyBox)
+        internal static int CgbWhat(bool isChest, bool chestHasKey, bool isRack, bool rackShopOrStock, bool isCabinet, bool isToyBox, bool isSandbox)
         {
             if (isChest) return chestHasKey ? kCgbNone : kCgbAll;
             if (isRack) return rackShopOrStock ? kCgbNone : kCgbAll;
-            if (isCabinet) return kCgbAll;
+            if (isCabinet || isSandbox) return kCgbAll;
             if (isToyBox) return kCgbCrafted;
             return kCgbNone;
         }
@@ -98,7 +100,7 @@ namespace Ts3Fixes
             if (chest != null) hasKey = !string.IsNullOrEmpty(CgbChestKey(chest, out keyKnown)) || !keyKnown;
             NectarRack rack = owner as NectarRack;
             bool rackOut = rack != null && (rack.Buyable || rack.Tasteable || CgbRackStock(rack));
-            return CgbWhat(chest != null, hasKey, rack != null, rackOut, owner is InsectTerrariumDisplayCabinet, owner is ToyBox);
+            return CgbWhat(chest != null, hasKey, rack != null, rackOut, owner is InsectTerrariumDisplayCabinet, owner is ToyBox, owner is Sandbox);
         }
 
         // The lot belongs to the active household: its home, or a property it owns in full.
@@ -136,7 +138,7 @@ namespace Ts3Fixes
         }
 
         // Returns the items that arrived in the family inventory. What it refuses is destroyed, as EA's MoveObjectsTo does.
-        static int CgbMove(Sims3.Gameplay.Inventory inv, int what, Sims3.Gameplay.Inventory family)
+        static int CgbMove(Sims3.Gameplay.Inventory inv, int what, Sims3.Gameplay.Inventory family, int[] c)
         {
             int before = family.NumItemsStored;
             if (what == kCgbAll) inv.MoveObjectsTo(family);
@@ -144,7 +146,9 @@ namespace Ts3Fixes
                 foreach (CraftedToyBoxToy toy in inv.FindAll<CraftedToyBoxToy>(false))
                 {
                     if (!inv.TryToRemove(toy)) continue; // stays for EA's dispose
-                    if (!family.TryToAdd(toy)) toy.Destroy();
+                    try { if (!family.TryToAdd(toy)) toy.Destroy(); }
+                    catch (ResetException) { throw; }
+                    catch (Exception) { c[kCgbErrors]++; toy.Destroy(); } // out of both inventories: would stay in the save
                 }
             int moved = family.NumItemsStored - before;
             return moved < 0 ? 0 : moved;
@@ -164,7 +168,7 @@ namespace Ts3Fixes
                         if (CgbCase(inv, out what, out family))
                         {
                             if (!ShortcutOn("containergiveback")) c[kCgbWould]++; // switch flipped off after load: EA's result kept
-                            else { int n = CgbMove(inv, what, family); c[kCgbFixed]++; c[kCgbItems] += n; }
+                            else { int n = CgbMove(inv, what, family, c); c[kCgbFixed]++; c[kCgbItems] += n; }
                         }
                     }
                     catch (ResetException) { throw; }
