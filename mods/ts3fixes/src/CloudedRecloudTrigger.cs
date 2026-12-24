@@ -376,7 +376,7 @@ namespace Ts3Fixes
                 {
                     float[] b = new float[4];
                     m.Box = HpBox(lot, out b[0], out b[1], out b[2], out b[3]) ? b : null;
-                    m.LotId = lot.LotId; m.At = 0;
+                    m.LotId = lot.LotId; m.At = 0; m.Nc.Clear();
                 }
                 for (bool first = true; m.At < m.L.Count; first = false)
                 {
@@ -387,10 +387,17 @@ namespace Ts3Fixes
                     string r = s.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);
                     bool far = r == null && RtFar(x, m.Box);
                     if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";
-                    if (r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box)) return "a planned route crosses the lot: " + RcSimName(s) + " held=" + sRtHeld + " (retry)";   // docs/416 sec. 8
-                    if (r != null) return "a Sim is on the lot or heads there: " + RcSimName(s) + " " + r + " (retry)";
+                    bool crosses = r == null && !far && (RtCrossOn() || x.Hh) && RtCrosses(x, m.Box);   // docs/416 sec. 8
+                    if (r == null && !crosses) { RtNcGone(s, lot.LotId); continue; }
+                    if (!x.Hh && r != "on the lot" && RtNcOn())
+                    {
+                        RtNc c = RtNcAsk(s, r, lot.LotId);
+                        if (c != null) { m.Nc.Add(c); continue; }
+                    }
+                    if (crosses) return "a planned route crosses the lot: " + RcSimName(s) + " held=" + sRtHeld + " (retry)";
+                    return "a Sim is on the lot or heads there: " + RcSimName(s) + " " + r + " (retry)";
                 }
-                return null;
+                return m.Nc.Count == 0 ? null : RtNcCancel(lot.LotId, m.Nc);   // only now: nothing else held the lot
             }
             catch (Exception x) { return "Sim check threw " + x.GetType().Name + " (unknown scope)"; }
             finally { sRkScan = null; }
@@ -429,7 +436,7 @@ namespace Ts3Fixes
             public Sim S; public int Node; public bool Hh, Routing, Read; public Vehicle V; public Vector3 At; public string Blind;
             public List<RecloudTriggerCore.RoutePath> Paths = new List<RecloudTriggerCore.RoutePath>(); public bool HasEnd; public Vector3 End;
         }
-        sealed class RtMovers { public List<RtMover> L = new List<RtMover>(); public int At; public ulong LotId; public float[] Box; }
+        sealed class RtMovers { public List<RtMover> L = new List<RtMover>(); public List<RtNc> Nc = new List<RtNc>(); public int At; public ulong LotId; public float[] Box; }
 
         // every Sim with its position and its group, once per scan; routes are read later and only where a lot needs them (RtRead)
         static RtMovers RtScan(Sim[] sims)
