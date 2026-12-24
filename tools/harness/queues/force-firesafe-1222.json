@@ -1,5 +1,5 @@
 {
-  "auditWaive": { "fix-missing": "Rodney approved 12-24 for the v0.3.7 release queues: 18 ledger rows (15 test tooling, 3 clouding, off in v0.3.7) judged not to change a verdict; five rewind rows are being ported" },
+  "auditWaive": { "fix-missing": "the owner approved 12-24 for the v0.3.7 release queues: 18 ledger rows (15 test tooling, 3 clouding, off in v0.3.7) judged not to change a verdict; five rewind rows are being ported" },
   "note": "Forced repro firesafe-force (2026-12-22): firesafe off then on (runtime switch, default on): the bed burns; 25 seconds pass; off = BROKEN (would 109809), on = FIXED (fixed 109810). Built from code, not yet run in game.",
   "stopQueueOnFail": false,
   "rewind": "auto",

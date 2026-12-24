@@ -42,7 +42,7 @@ namespace Ts3Fixes
     // Scope (HhSharedCore.Scope): inusesweep = Sims the player does not control, inusesweephh = household and selected
     // Sims; toddlers and babies are never touched (a carer's interaction holds them); a Sim of unknown scope counts as
     // household. No player order is redirected: only a hold nothing uses any more is dropped.
-    // inusesweephh edits a use list that is saved, for household Sims too (Rodney 2026-12-24, docs/1024): an EA bug fix that
+    // inusesweephh edits a use list that is saved, for household Sims too (the owner 2026-12-24, docs/1024): an EA bug fix that
     // only removes a hold EA's own cleanup should have released, with the list-version and idle-Sim checks. inusesweeplog logs each
     // release, and with the fix off runs the pass count-only ("would") as a census.
     //

@@ -105,6 +105,7 @@ Dalexlol ran these in the game with the setting off and on and the counters gave
 - **Food and ice cream trucks.** A driving truck is no longer restarted by every traffic check, a truck with a customer no longer drives off, and the plate leaves the counter when it is handed over (`kFoodTruckDrive`, `kFoodTruckBusy`, `kFoodTruckPlate`, on) (#1701, thanks Dalexlol)
 - **Into the Future bathtub and holo computer.** Sims bathe in the tub by themselves and get clean in it, and Inappropriate Sims use the forum post of the holo computer (`kFuturetub`, `kHoloforum`, on) (#1882, thanks Dalexlol)
 - **Teddy bears (behaviour change).** Children and toddlers now choose "Play With" at a teddy bear by themselves. The game's data has this closed, for a reason that is not known; turn `kTeddyauto` off to keep the game's way (#1882, thanks Dalexlol)
+- **Folder watch guard on EA 1.69.** `DirWatchGuard` now runs on the EA version too, not only on Steam.
 
 ### Proven in game by counters (the 12-24 bar)
 

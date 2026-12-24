@@ -112,7 +112,7 @@ While a guarded method runs, `GlobalFunctions.CreateAtGoodLocation("ReservedTile
   nothing. [verified, REA and IL of the game's mscorlib] `_version` is a private int32; Add, Clear and RemoveAt (which
   Remove calls) raise it. That reflection reads it on the game's Mono is not proven without a run.
 - The head is compared by `GroupId`, so a continuation is the same interaction.
-- **Household (Rodney 2026-12-24):** `inusesweephh` stays on for household and unknown-scope Sims, as an EA bug fix.
+- **Household (the owner 2026-12-24):** `inusesweephh` stays on for household and unknown-scope Sims, as an EA bug fix.
   It edits a saved use list, but only to remove a hold that EA's own cleanup should have released (docs/1024).
 - **Seat and bed holds (parts) are left to EA; this replaces the part release in §3.** [verified] `PartData` stores only
   `mContainedSim`: no taker, time or count. The container's use list does not help: Nap sets its second part

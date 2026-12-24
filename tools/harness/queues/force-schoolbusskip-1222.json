@@ -1,5 +1,5 @@
 {
-  "auditWaive": { "fix-missing": "Rodney approved 12-24 for the v0.3.7 release queues: 18 ledger rows (15 test tooling, 3 clouding, off in v0.3.7) judged not to change a verdict; five rewind rows are being ported" },
+  "auditWaive": { "fix-missing": "the owner approved 12-24 for the v0.3.7 release queues: 18 ledger rows (15 test tooling, 3 clouding, off in v0.3.7) judged not to change a verdict; five rewind rows are being ported" },
   "note": "Forced repro schoolbusskip-force (2026-12-22): schoolbusskip off then on (runtime switch, default on): lets the driver of a school bus ask whether a student should skip it; off = BROKEN (would 80036), on = FIXED (fixed 80037). Built from code, not yet run in game.",
   "stopQueueOnFail": false,
   "rewind": "auto",

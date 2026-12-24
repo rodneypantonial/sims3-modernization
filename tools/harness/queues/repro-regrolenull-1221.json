@@ -1,5 +1,5 @@
 {
-  "auditWaive": { "fix-missing": "Rodney approved 12-24 for the v0.3.7 release queues: 18 ledger rows (15 test tooling, 3 clouding, off in v0.3.7) judged not to change a verdict; five rewind rows are being ported" },
+  "auditWaive": { "fix-missing": "the owner approved 12-24 for the v0.3.7 release queues: 18 ledger rows (15 test tooling, 3 clouding, off in v0.3.7) judged not to change a verdict; five rewind rows are being ported" },
   "note": "repro-1221: forced repro of regrolenull (PR #1259): OFF arm counts would-fix, ON arm fixed, errors 0. Built from code, not yet run in game.",
   "rewind": "auto",
   "gateBranch": "merge/v037-final-1224",

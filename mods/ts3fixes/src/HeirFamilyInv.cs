@@ -96,10 +96,13 @@ namespace Ts3Fixes
                 }
             }
             int before = to.NumItemsStored;
-            if (!from.IsEmpty) from.MoveObjectsTo(to);
+            try { if (!from.IsEmpty) from.MoveObjectsTo(to); }
+            finally // the dolls go back even when the move throws
+            {
+                foreach (IGameObject doll in dolls)
+                    if (!from.TryToAdd(doll)) doll.Destroy();
+            }
             int moved = to.NumItemsStored - before;
-            foreach (IGameObject doll in dolls)
-                if (!from.TryToAdd(doll)) doll.Destroy();
             return moved < 0 ? 0 : moved;
         }
 
