@@ -294,3 +294,10 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - Done since: log-sinks.ts 10 killed, 0 survived. 9d610a1599 fixes the weak pr-preflight self-check case; pr-preflight.ts 16/0, gate-check.ts 43/0 (records local to this PC). Only selftest-all.ts of the three waived files may still lack a record (gate will say).
 - `pre-push: pr-preflight skipped` cause: tools/githooks/hook.ts:125 gives it 20 s; `--no-prs --no-checks` took 144 s here (6571 findings to review, 4751 of the printed lines `check: regexCases`). Warn only.
 - Next, on the final head: trace --stale (commit tools/selftest-inputs.json if changed, before the full run), `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`, rule review (delta ad9c30ffc2..head), push, gate (Leg 13 token helper, `--base master --max-hours 3`). If the mutation row FAILs only on selftest-all.ts "no record"/"stale": same waiver note as Leg 16 step 3 on the new sha. A stale record on another file after retrace: rerun its mutants (`run-mutants.ts <file>`), no new commit needed. Then push refs/notes/gates. No chain.
+
+## Leg 18 (2026-12-24): frame-drop and save-matrix branches folded
+- Merged: bugfix/hookbodies-oldframes-1224 (0c1423498d, then 48dbc1fa6a) and bugfix/savematrix-identical-evidence-1224 (b2c46b35da). Conflicts: run records only, both sides kept.
+- Shipped source now equals c0ee3285f2, so no rebuild: queue oldsave-third-rerun2-1224 pins ts3fixes.package.vpickv035-steam167 with the thirdfold1223t asi, ini and agent.
+- Against master 20b72d2f94: the four OPEN hooks (MtShellHooks.NameHook/AddrHook, PoolNoLaneHook.TestHook/DTestHook) keep master's frames. RhHhCareerHook.LeaveHook and RhHhSchoolLeaveHook.LeaveHook changed again in this fold (list local to long): a frame saved by a master build drops.
+- The gate runs hookbodies against v0.3.5 only (no --base); oldframes covers v0.3.5 and v0.3.6 and passes.
+- tools/old-frames-table.ts listed under NO_SELF_CHECK.
