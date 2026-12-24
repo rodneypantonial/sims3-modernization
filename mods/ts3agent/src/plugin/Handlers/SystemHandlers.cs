@@ -76,6 +76,7 @@ namespace Ts3Agent
             RegisterForceHarpComp(); // ForceHarpCompHandlers.cs, repro harpcomp-force (docs/3403)
             RegisterForceEvIndex(); // ForceEvIndexHandlers.cs, repro evindex-force (docs/3404)
             RegisterForceLotScanOrder(); // ForceLotScanOrderHandlers.cs, repro lotscanorder-force (docs/3405)
+            RegisterForceCareerTransferGate(); // ForceCareerTransferGateHandlers.cs, repro careertransfergate-force (docs/3501)
         }
 
         static object Ping(Args a)
