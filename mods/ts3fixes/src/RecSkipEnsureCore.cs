@@ -6,12 +6,17 @@ namespace Ts3Fixes
     // Fail closed: allowed only when every record of the lot is live and, if anything was paged in, had a tick to join.
     public static class RecSkipEnsureCore
     {
+        // the game's mscorlib has no Func or parameterless Action
+        public delegate int IntFn();
+        public delegate long LongFn();
+        public delegate bool BoolFn();
+        public delegate void VoidFn();
         public const int Busy = -6;
         public const long TimeoutMs = 5000;
         static long sWaitAt = -1;   // a wait in progress; a stamp older than twice the timeout belonged to a task that died with its world
 
         // step: pages in, returns records still out (0 = complete), Busy or another negative; pagedIn: running total of page-ins
-        public static bool Run(Func<int> step, Func<int> pagedIn, Func<bool> canYield, Action yield, Func<long> clockMs, Func<bool> cancelled)
+        public static bool Run(IntFn step, IntFn pagedIn, BoolFn canYield, VoidFn yield, LongFn clockMs, BoolFn cancelled)
         {
             long start = clockMs();
             if (sWaitAt >= 0 && start - sWaitAt < 2 * TimeoutMs) return false;   // a second click while one waits
