@@ -14163,6 +14163,36 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-2581",
+      "kind": "doc",
+      "from": 2581,
+      "to": 2581,
+      "what": "bartendercount: stale extra-bartender counts",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-13610",
+      "kind": "fixes",
+      "from": 13610,
+      "to": 13612,
+      "what": "bartendercount 13610-13612",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-14500",
+      "kind": "fixes",
+      "from": 14500,
+      "to": 14500,
+      "by": "svc-build-1221",
+      "what": "bartendercount 14500 (would: switch off, EA NeedsAssignment yes rests only on stale extra-bartender counts)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-2621",
       "kind": "doc",
       "from": 2621,
