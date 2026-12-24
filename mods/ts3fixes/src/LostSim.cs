@@ -88,10 +88,18 @@ namespace Ts3Fixes
             foreach (ulong id in ids)
             {
                 SimDescription d;
-                sLsNames[id] = desc.TryGetValue(id, out d) ? d.FullName : id.ToString();
+                sLsNames[id] = desc.TryGetValue(id, out d) ? DsName(d) : id.ToString();
                 if (!LsAsk("lostadd " + id)) ok = false;
             }
             LsTell(ok);
+        }
+
+        // DsBeforeSave threw: a travel save is written all the same, so every claim still without a Sim is noted
+        static void LsRecordThrown()
+        {
+            Dictionary<ulong, SimDescription> desc = new Dictionary<ulong, SimDescription>(sFt4Desc);
+            foreach (KeyValuePair<ulong, DsRec> e in sDs) desc[e.Key] = e.Value.D;
+            LsRecord(LostSimCore.Bodiless(desc.Keys, delegate (ulong id) { return DsHasSim(desc[id]); }), new List<ulong>(), desc);
         }
 
         // SaveGameHook, after a write that worked (never a travel save: the list stays in memory)

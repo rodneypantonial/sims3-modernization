@@ -1,4 +1,7 @@
 // The lost-Sim list, pure decisions (game side: LostSim.cs, list and file: native/ts3native/lostsim.cpp).
+using System;
+using System.Collections.Generic;
+
 namespace Ts3Fixes
 {
     public static class LostSimCore
@@ -12,6 +15,16 @@ namespace Ts3Fixes
             if (hasSim || gone) return kDrop;
             if (away) return kKept;
             return make() ? kBuilt : kFailed;
+        }
+
+        public delegate bool Has(ulong id);
+
+        // the ids with no body; one that cannot be read counts as without
+        public static List<ulong> Bodiless(IEnumerable<ulong> ids, Has hasSim)
+        {
+            List<ulong> r = new List<ulong>();
+            foreach (ulong id in ids) try { if (!hasSim(id)) r.Add(id); } catch (Exception) { r.Add(id); }
+            return r;
         }
 
         // keep = travel or town move: the list in memory is the right one; any other load reads the loaded save's list

@@ -27,6 +27,7 @@ class T
         Eq(true, C.Notice("Bob", true, false) != null, "written but never readable: told");
         Eq(null, C.Notice("Bob", true, true), "written: quiet");
         Eq(null, C.Notice("", false, false), "nobody lost: quiet");
+        Eq("2,3", string.Join(",", C.Bodiless(new ulong[] { 1, 2, 3 }, delegate (ulong id) { if (id == 3) throw new Exception(); return id == 1; }).ConvertAll(delegate (ulong i) { return i.ToString(); }).ToArray()), "half-done save: bodiless and unreadable noted, one with a body not");
         Console.WriteLine("lostsim: " + checks + " checks, " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }
