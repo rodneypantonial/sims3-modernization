@@ -1685,6 +1685,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRhTypeIndex value="True" />
     <kNeatImmediate value="True" />
     <kReactImmediate value="True" />
+    <kPhysEdSports value="True" />
     <kHudSelectKeep value="True" />
     <kStaleLevel value="False" />
     <kStaleLevelHh value="False" />

@@ -145,6 +145,7 @@ namespace Ts3Agent
             RegisterForceCookPerf(); // ForceCookPerfHandlers.cs, repros canmakefacts-force / cleanupwasher-force (docs/5702)
             RegisterForceWorldGate(); // ForceWorldGateHandlers.cs, repro worldgate-force (docs/3201)
             RegisterForceReactImmediate(); // ForceReactImmediateHandlers.cs, repro reactimmediate-force (docs/3200)
+            RegisterForcePhysEd(); // ForcePhysEdHandlers.cs, repro physedsports-force (docs/3401)
         }
 
         static object Ping(Args a)
