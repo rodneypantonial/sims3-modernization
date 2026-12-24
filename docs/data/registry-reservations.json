@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-6201",
+      "kind": "doc",
+      "from": 6201,
+      "to": 6201,
+      "by": "witch-build-1222",
+      "what": "magicideal",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-51020",
+      "kind": "fixes",
+      "from": 51020,
+      "to": 51039,
+      "by": "witch-build-1222",
+      "what": "magicideal 51020-51022, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-6001",
       "kind": "doc",
       "from": 6001,
