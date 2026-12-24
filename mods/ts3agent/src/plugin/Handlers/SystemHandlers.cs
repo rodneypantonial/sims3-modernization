@@ -36,6 +36,7 @@ namespace Ts3Agent
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
             RegisterTombMummy(); // TombMummyHandlers.cs, docs/607 §3 in-game repro
             RegisterForceUnicornAlarm(); // ForceUnicornAlarmHandlers.cs, docs/2624 forced repro
+            RegisterForceSvcAdultPet(); // ForceSvcAdultPetHandlers.cs, repro svcadultpet-force (docs/2139)
             RegisterOutfitStress(); // OutfitStressHandlers.cs
             RegisterForceSnackBowlFunds(); // ForceSnackBowlFundsHandlers.cs, repro snackbowlfunds-force (docs/2141)
             RegisterThumbCensus(); // ThumbCensusHandlers.cs

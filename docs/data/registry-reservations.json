@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-2139",
+      "kind": "doc",
+      "from": 2139,
+      "to": 2139,
+      "by": "entities-1222",
+      "what": "svcadultpet: police and firefighter pick an adult pet as the household adult",
+      "at": "2026-12-22T02:05:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-28608",
+      "kind": "fixes",
+      "from": 28608,
+      "to": 28611,
+      "by": "entities-1222",
+      "what": "svcadultpet 28608-28611 (would (animal accepted, runtime switch off) / fixed / errors / spare); part of the entities-1222 block 28600-28619, written by hand under the registry lock",
+      "at": "2026-12-22T02:05:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-2757",
       "kind": "doc",
       "from": 2757,
