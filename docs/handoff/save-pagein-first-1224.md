@@ -235,3 +235,10 @@ Still owed:
 2. Four older CloudedSaveGuard.cs mutant anchors match twice (same at eae31e200f): retried lot not noted for re-cloud, an older native is asked for saved ids, an unarmed copy is refused at every save, the next save does not disarm. Check against the runner.
 3. Compile the mod, selftest-all, gate-check, re-review, game run.
 CloudedSaveGuard.cs near 293 was left alone (open question for Rodney).
+
+## Re-review fixes (on top of 22392e22cc)
+Done: items 1-6 of the re-review (thrown out list and trips, refusal kept across a throw, warning on every unchecked write, true
+notice text, mutant anchors, a hold save no longer counts as a good urn check). Selftests green: saveguard, travelhold,
+savebarrier, saveaudit, householdexempt. Not run: mutants (the new `// mutant:` lines are unproven), selftest-all, gate, game.
+Limit: a vacation travel save cannot be refused by EA, so a failed safety copy there is written with a warning, as before.
+Next: full selftest and merge by the merger.

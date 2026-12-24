@@ -10,7 +10,7 @@ using Sims3.SimIFace;
 // mutant: ["no retry", "while (CloudedCore.SaveRetry(left,", "while (false && CloudedCore.SaveRetry(left,"]
 // mutant: ["retry keeps the old count", "left = SgRetryLeft(); tries++;", "tries++;"]
 // mutant: ["one way to page in only", "sRcLots.ContainsKey(id) && tries % 2 == 0", "sRcLots.ContainsKey(id)"]
-// mutant: ["retried lot not noted for re-cloud", "paged.Add(id);", ""]
+// mutant: ["retried lot not noted for re-cloud", "if (CbIndex(id) < 0 && ScOn() && !paged.Contains(id)) paged.Add(id);", ""]
 // mutant: ["a loss in play is not judged", "if ((k.Flags & CloudedCore.kFlagRefill)", "if (!sSaveBarrier || (k.Flags & CloudedCore.kFlagRefill)"]
 // mutant: ["a loss in a save counts as one in play", "if (sSaveBarrier) return;", ""]
 // mutant: ["a loss in play is not counted", "PatchCounters()[9335]++;", ""]
@@ -41,6 +41,10 @@ using Sims3.SimIFace;
 // mutant: ["partial lots kept over a world quit", "sSgPartial.Clear(); ", ""]
 // mutant: ["a save check that throws refuses every save again", "SgCheckThrew(kSgOutThrew, \"out list\", x); return new List<ulong>();", "return null;"]
 // mutant: ["a save check that works again is not forgotten", "List<ulong> r = SgOut(); SgCheckOk(kSgOutThrew); return r;", "return SgOut();"]
+// mutant: ["a throwing out list holds every trip", "if (sSgTripTold) return true;", ""]
+// mutant: ["a throwing out list lets the first trip go", "sSgTripTold = true; SgNotice(CloudedSaveGuardCore.kTripCheckThrew); return false;", "sSgTripTold = true; return true;"]
+// mutant: ["a throw drops the refusal already found", "kind) | sSgRefused;", "kind);"]
+// mutant: ["a check that keeps throwing is silent", "SgNotice(CloudedSaveGuardCore.kCheckThrewAgain);", ""]
 // mutant: ["a throwing short check reaches EA", "return SgChecked(kSgShortThrew, \"short check\", travel, kind, delegate { return SgRefuseRun(travel, kind); });", "return SgRefuseRun(travel, kind);"]
 // mutant: ["page in first keeps the short retry", "sSgMove || Instantiator.kCloudedSavePageInFirst, unchecked", "sSgMove, unchecked"]
 // mutant: ["a half loaded lot is waited for without the native skip", "SgOut().FindAll(id => !SgHold(id)).Count", "SgOut().Count"]
@@ -161,7 +165,7 @@ using Sims3.SimIFace;
 // mutant: ["the half load takes every object", "|| i++ % 3 != 0) continue;", ") continue;"]
 // mutant: ["saveguard-on leaves the half load armed", "{ sSgOff = sSgFailIn = false; sSgHalf = 0; }", "sSgOff = sSgFailIn = false;"]
 // mutant: ["load line always", "if (ScOn()) return;", ""]
-// mutant: ["an older native is asked for saved ids", "if (CloudedIc.Version() < 19) return 0;", ""]
+// mutant: ["an older native is asked for saved ids", "if (CloudedIc.Version() < 19) return 0;\n            uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            return", "uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            return"]
 // mutant: ["a born row is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (rc == 0 || rc == -21) k.RowLost"]
 // mutant: ["a refused page-in is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (k.Defer) k.RowLost"]
 // mutant: ["a trip that was never armed counts as copied", "!travel && (armed != 1 || w == 0)", "armed != 1 || !travel && w == 0"]
@@ -169,18 +173,18 @@ using Sims3.SimIFace;
 // mutant: ["a trip from a vacation world names the world file", "return CloudedSaveGuardCore.TripSave(Sims3.Gameplay.GameStates.LoadFileName, away);", "return Sims3.Gameplay.GameStates.LoadFileName;"]
 // mutant: ["a failed copy is not tried again", "if (res == 1 || res == 2 || !travel && (armed != 1 || w == 0)) { foreach", "if (true) { foreach"]
 // mutant: ["a made copy is made again", "{ foreach (SgEntry e in sh) e.Kept = true;", "{ foreach (SgEntry e in sh) { }"]
-// mutant: ["the player is not told why", "SgNotice(CloudedSaveGuardCore.AskNotice(s, n, u));", "{ }"]
+// mutant: ["the player is not told why", "SgNotice(CloudedSaveGuardCore.AskNotice(s, n, u, t));", "{ }"]
 // mutant: ["a short lot is written without a full copy", "if (!r && !e.Kept) sSgKeepShort.Add(e);", ""]
 // mutant: ["a refused lot counts as written", "if (!r && !e.Kept) sSgKeepShort.Add(e);", "if (!e.Kept) sSgKeepShort.Add(e);"]
 // mutant: ["a full copy at every save", "if (!r && !e.Kept) sSgKeepShort.Add(e);", "if (!r) sSgKeepShort.Add(e);"]
 // mutant: ["told at every refusal", "if (r && !before && kind == CloudedSaveGuardCore.kGame) sSgAskShort++;", "if (r) sSgAskShort++;"]
 // mutant: ["an unarmed copy is never refused", "if (CloudedSaveGuardCore.UnarmedRefuses(", "if (false && CloudedSaveGuardCore.UnarmedRefuses("]
-// mutant: ["an unarmed copy is refused at every save", "sSgTold[sSgName] = sSgSave; SgNotice(", "SgNotice("]
+// mutant: ["an unarmed copy is refused at every save", "if (kind != CloudedSaveGuardCore.kBackground) { sSgTold[sSgName] = sSgSave; SgNotice(", "if (kind != CloudedSaveGuardCore.kBackground) { SgNotice("]
 // mutant: ["a background save counts as asked for the copy", "if (kind != CloudedSaveGuardCore.kBackground) { sSgTold[sSgName]", "if (true) { sSgTold[sSgName]"]
 // mutant: ["asked for the copy kept over a successful save", "if (w == 0 && !travel) sSgTold.Clear();", ""]
 // mutant: ["asked for the copy kept over an undamaged save", "if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold) sSgTold.Clear();", ""]
 // mutant: ["asked for the copy kept over a world quit", "{ sSgTold.Clear(); ", "{ "]
-// mutant: ["the next save does not disarm", "CloudedIc.Carry(13, 1, 0)", "CloudedIc.Carry(13, 0, 0)"]
+// mutant: ["the next save does not disarm", "static void SgDisarm() { try { CloudedIc.Carry(13, 1, 0)", "static void SgDisarm() { try { CloudedIc.Carry(13, 0, 0)"]
 // mutant: ["the copy is not armed", "armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0);", ";"]
 // mutant: ["no warning before the write", "SgNotice(CloudedSaveGuardCore.KeepNotice(", "if (false) SgNotice(CloudedSaveGuardCore.KeepNotice("]
 // mutant: ["the travel hold arms a copy", "|| kind == CloudedSaveGuardCore.kHold || !CbLive()", "|| !CbLive()"]
@@ -196,11 +200,11 @@ using Sims3.SimIFace;
 // mutant: ["no scripts: written without a full copy", "if (!r && !sSgNoScriptKept.ContainsKey(id)) sSgKeepNoScript.Add(id);", ""]
 // mutant: ["no scripts: a full copy at every save", "if (!r && !sSgNoScriptKept.ContainsKey(id)) sSgKeepNoScript.Add(id);", "if (!r) sSgKeepNoScript.Add(id);"]
 // mutant: ["no scripts: a made copy is made again", "foreach (ulong id in ns) sSgNoScriptKept[id] = true;", ""]
-// mutant: ["no scripts: the player is not told why", "{ sSgNoScriptAsked[id] = sSgSave; sSgAskNoScript++; }", "sSgNoScriptAsked[id] = sSgSave;"]
+// mutant: ["no scripts: the player is not told why", "{ sSgNoScriptAsked[id] = sSgSave; if (IsThrowKey(id)) sSgAskThrew++; else sSgAskNoScript++; }", "sSgNoScriptAsked[id] = sSgSave;"]
 // mutant: ["no scripts: asked at the travel hold", "if (r && kind == CloudedSaveGuardCore.kGame && !sSgNoScriptAsked", "if (r && !sSgNoScriptAsked"]
 // mutant: ["no scripts: the question kept over a world quit", "sSgNoScriptAsked.Clear(); ", ""]
 // mutant: ["no scripts: the copy kept over a world quit", "sSgNoScriptKept.Clear(); ", ""]
-// mutant: ["no scripts: the last write's lots are copied", "sSgAskNoScript = 0; sSgKeepNoScript.Clear();   // this write", "// this write"]
+// mutant: ["no scripts: the last write's lots are copied", "sSgAskNoScript = sSgAskThrew = 0; sSgKeepNoScript.Clear();   // this write", "// this write"]
 // mutant: ["a refused write's lots are copied by a write that is not live", "kind == CloudedSaveGuardCore.kHold || !CbLive())", "kind == CloudedSaveGuardCore.kHold)"]
 // mutant: ["the lots of the last write are used", "sSgAskShort = 0; sSgKeepShort.Clear();   // this write", "// this write"]
 // mutant: ["the next write copies again", "sSgKeepShort.Clear(); sSgKeepNoScript.Clear();   // used", "// used"]
@@ -237,7 +241,7 @@ namespace Ts3Fixes
 
         static readonly Dictionary<ulong, int> sSgOutAsked = new Dictionary<ulong, int>();   // lot that is out -> the save that was first refused for it
         // review F1 (Rodney: warn, make a full copy of the save, then save): this save's lots that are first refused (Ask) or written as they are (Keep)
-        static int sSgAskShort, sSgAskNoScript;
+        static int sSgAskShort, sSgAskNoScript, sSgAskThrew;
         static readonly List<SgEntry> sSgKeepShort = new List<SgEntry>();   // this write: short lots written as they are for the first time
         static readonly List<ulong> sSgKeepNoScript = new List<ulong>();   // this write: lots without their scripts written for the first time (sSgNoScriptKept)
         // save name -> the save refused because no full copy could be armed; cleared by a successful save and a world quit
@@ -249,17 +253,17 @@ namespace Ts3Fixes
         // one refusal and one message for everything wrong with this write; no copy possible is told here too, so the next try writes
         static bool SgAskTell(bool refuse)
         {
-            int s = sSgAskShort, n = sSgAskNoScript, u = sSgAskUrn;
-            sSgAskShort = sSgAskNoScript = sSgAskUrn = 0;
-            if (s + n + u == 0) return refuse;
+            int s = sSgAskShort, n = sSgAskNoScript, u = sSgAskUrn, t = sSgAskThrew;
+            sSgAskShort = sSgAskNoScript = sSgAskUrn = sSgAskThrew = 0;
+            if (s + n + u + t == 0) return refuse;
             int armed = -1;
             try { armed = CloudedIc.Carry(12, 1, 0); CloudedIc.Carry(13, 1, 0); } catch (Exception x) { SgThrew(0, "keep probe", x); }
-            if (armed == 1) SgNotice(CloudedSaveGuardCore.AskNotice(s, n, u));
-            else { sSgTold[sSgName] = sSgSave; SgNotice(CloudedSaveGuardCore.UnarmedNotice(s, n, u)); }
+            if (armed == 1) SgNotice(CloudedSaveGuardCore.AskNotice(s, n, u, t));
+            else { sSgTold[sSgName] = sSgSave; SgNotice(CloudedSaveGuardCore.UnarmedNotice(s, n, u, t)); }
             return refuse;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgTold.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgSaved = null; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgTold.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgTripTold = false; sSgSaved = null; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -272,7 +276,7 @@ namespace Ts3Fixes
         {
             if (sSgNoScript.ContainsKey(id)) return;
             sSgNoScript[id] = why;
-            string l = "save-guard: ERROR lot=0x" + id.ToString("X16") + " has objects without their saved scripts (" + why + "): the next save is refused once, then saves go on after a full copy of the save";
+            string l = "save-guard: ERROR " + (IsThrowKey(id) ? "a save check failed (" : "lot=0x" + id.ToString("X16") + " has objects without their saved scripts (") + why + "): the next save is refused once, then saves go on after a full copy of the save";
             ShortcutLog(l); DiagLine(l);
         }
 
@@ -281,6 +285,29 @@ namespace Ts3Fixes
         // keys are no lot's id (ulong.MaxValue is the record skip's).
         const ulong kSgOutThrew = ulong.MaxValue - 1, kSgShortThrew = ulong.MaxValue - 2, kSgUrnThrew = ulong.MaxValue - 3;
         public delegate bool SgCheckFn();
+        static bool sSgRefused;   // the running check has found a refusal
+        static bool IsThrowKey(ulong id) { return id >= kSgUrnThrew && id <= kSgOutThrew; }
+
+        // A trip while the out list throws (Rodney 12-24): held once with a warning, the next one goes, and its save copies first. Its
+        // own flag: the save's single refusal is not used up. -1 = unknown
+        static bool sSgTripTold;
+        static int SgOutCount()
+        {
+            try { int n = SgOut().Count; sSgTripTold = false; return n; }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception) { return -1; }
+        }
+        static bool SgTripOk()
+        {
+            try { SgOut(); sSgTripTold = false; return true; }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x)
+            {
+                SgThrew(0, "out list before a trip", x);
+                if (sSgTripTold) return true;
+                sSgTripTold = true; SgNotice(CloudedSaveGuardCore.kTripCheckThrew); return false;
+            }
+        }
         static void SgCheckOk(ulong key) { sSgNoScript.Remove(key); sSgNoScriptAsked.Remove(key); sSgNoScriptKept.Remove(key); sSgKeepNoScript.Remove(key); }
         static void SgCheckThrew(ulong key, string what, Exception x)
         {
@@ -289,13 +316,14 @@ namespace Ts3Fixes
         }
         static bool SgChecked(ulong key, string what, bool travel, string kind, SgCheckFn check)
         {
+            sSgRefused = false;   // what the check found before a throw still refuses
             try { bool r = check(); SgCheckOk(key); return r; }
             catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception x)
             {
                 SgCheckThrew(key, what, x);
                 sSgKeepNoScript.Remove(key);   // SgOutRefuse may have listed it already
-                return SgNoScriptRefuse(key, CloudedSaveGuardCore.Written(travel, kind), kind);
+                return SgNoScriptRefuse(key, CloudedSaveGuardCore.Written(travel, kind), kind) | sSgRefused;
             }
         }
         // the lots that are out, for the write's refusal; before SgOutRefuse, which judges the key of a throw with the other lots
@@ -321,7 +349,7 @@ namespace Ts3Fixes
         // ids = the lots that are out, null = not known (kept under lot 0)
         static bool SgOutRefuse(List<ulong> ids, bool ignored, string kind)
         {
-            sSgAskNoScript = 0; sSgKeepNoScript.Clear();   // this write
+            sSgAskNoScript = sSgAskThrew = 0; sSgKeepNoScript.Clear();   // this write
             if (ids == null) { ids = new List<ulong>(); ids.Add(0); }
             foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);   // the caller's log names them too
             bool r = CloudedCore.SaveRefuse(ids.FindAll(o => !sSgNoScript.ContainsKey(o)).Count, ignored);   // out: refused at every save
@@ -337,7 +365,7 @@ namespace Ts3Fixes
         {
             int a;
             bool r = CloudedSaveGuardCore.NoScriptRefuses(ignored, kind, sSgNoScriptAsked.TryGetValue(id, out a) && a < sSgSave);
-            if (r && kind == CloudedSaveGuardCore.kGame && !sSgNoScriptAsked.ContainsKey(id)) { sSgNoScriptAsked[id] = sSgSave; sSgAskNoScript++; }   // told (SgRefuse's end)
+            if (r && kind == CloudedSaveGuardCore.kGame && !sSgNoScriptAsked.ContainsKey(id)) { sSgNoScriptAsked[id] = sSgSave; if (IsThrowKey(id)) sSgAskThrew++; else sSgAskNoScript++; }   // told (SgRefuse's end)
             if (!r && !sSgNoScriptKept.ContainsKey(id)) sSgKeepNoScript.Add(id);
             return r;
         }
@@ -797,7 +825,7 @@ namespace Ts3Fixes
                 bool r = CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, Instantiator.kCloudedSaveRefuseShort);
                 // EA ignores a background save's result: refused, but the player was not asked yet
                 if (r && kind != CloudedSaveGuardCore.kBackground && !sSgAsked.ContainsKey(e.Id)) sSgAsked[e.Id] = sSgSave;
-                refuse |= r;
+                refuse |= r; sSgRefused |= r;
                 if (r && !before && kind == CloudedSaveGuardCore.kGame) sSgAskShort++;   // the player is told why (SgRefuse's end)
                 if (!r && !e.Kept) sSgKeepShort.Add(e);   // written as it is, the first time: a full copy first (SgKeepWrite; not for a travel save)
                 PatchCounters()[9333]++;
@@ -818,6 +846,15 @@ namespace Ts3Fixes
         {
             List<SgEntry> sh = new List<SgEntry>(sSgKeepShort); List<ulong> ns = new List<ulong>(sSgKeepNoScript), us = new List<ulong>(sSgKeepUrn);
             sSgKeepShort.Clear(); sSgKeepNoScript.Clear();   // used
+            int t = ns.FindAll(IsThrowKey).Count;
+            // 3: a check that keeps throwing after its one copy: written, but never silently. No new copy; native never writes over or
+            // removes a copy (SwKeepCopy), so the first one stays
+            if (kind != CloudedSaveGuardCore.kHold && (sSgNoScriptKept.ContainsKey(kSgOutThrew) || sSgNoScriptKept.ContainsKey(kSgShortThrew) || sSgNoScriptKept.ContainsKey(kSgUrnThrew)))
+            {
+                string al = "save-guard: ERROR a save check still throws, written unchecked, no new copy kind=" + kind;
+                ShortcutLog(al); DiagLine(al);
+                SgNotice(CloudedSaveGuardCore.kCheckThrewAgain);
+            }
             if (sh.Count + ns.Count + us.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive())   // not live: SgRefuse did not run, the lists are a refused write's
             {
                 uint r = ea();
@@ -837,10 +874,10 @@ namespace Ts3Fixes
                 string ul = "save-guard: refused once, no full copy could be armed kind=" + kind + " arm=" + armed + " short=" + sh.Count + " no-scripts=" + ns.Count + " urns=" + us.Count;
                 ShortcutLog(ul); DiagLine(ul);
                 // EA ignores a background save's result: refused, but the player was not asked yet
-                if (kind != CloudedSaveGuardCore.kBackground) { sSgTold[sSgName] = sSgSave; SgNotice(CloudedSaveGuardCore.UnarmedNotice(sh.Count, ns.Count, us.Count)); }
+                if (kind != CloudedSaveGuardCore.kBackground) { sSgTold[sSgName] = sSgSave; SgNotice(CloudedSaveGuardCore.UnarmedNotice(sh.Count, ns.Count - t, us.Count, t)); }
                 return 11;   // eLoadSaveErrorCode.kPreSaveCallbackFailure: nothing written
             }
-            SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count, armed == 1, us.Count));
+            SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count - t, armed == 1, us.Count, t));
             uint w = ea();
             if (w == 0 && !travel) sSgTold.Clear();
             if (armed == 1) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }

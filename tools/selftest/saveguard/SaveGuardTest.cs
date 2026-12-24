@@ -719,7 +719,7 @@ namespace Ts3Fixes
         {
             // a save check of ours that throws: refused once with a log line, then allowed
             Reset(); Rows.Add(10); Def.Add(10); CloudedIc.CountThrows = true;
-            Ok(Write("save") && Logged("out list threw InvalidOperationException") && sSgAskNoScript == 1, "throw: the first save is refused, logged and told");
+            Ok(Write("save") && Logged("out list threw InvalidOperationException") && sSgAskThrew == 1 && sSgAskNoScript == 0, "throw: the first save is refused, logged and told");
             Ok(!Write("save") && sSgKeepNoScript.Count == 1, "throw: the next save is written, after a full copy");
             // a lot known to be out is still refused at every save once the check works, and the throw is forgotten
             CloudedIc.CountThrows = false;
@@ -732,6 +732,20 @@ namespace Ts3Fixes
             Ok(SgChecked(kSgShortThrew, "short check", false, "save", bad) && Logged("short check threw"), "throwing check: refused once");
             SgBegin(); Ok(!SgOutRefuse(new List<ulong>(), false, "save") && !SgChecked(kSgShortThrew, "short check", false, "save", bad) && sSgKeepNoScript.Count == 1, "throwing check: then allowed, one copy entry");
             SgBegin(); Ok(!SgChecked(kSgShortThrew, "short check", false, "save", delegate { return false; }) && !sSgNoScript.ContainsKey(kSgShortThrew) && SgChecked(kSgShortThrew, "short check", false, "save", bad), "throwing check: reset by a good one");
+            // a trip while the out list throws: held once with a warning, then allowed; the save's own refusal is not used up
+            Reset(); Notices.Clear(); CloudedIc.CountThrows = true;
+            Ok(SgOutCount() == -1 && !SgTripOk() && Notices.Count == 1 && Notices[0] == CloudedSaveGuardCore.kTripCheckThrew && SgTripOk() && Notices.Count == 1, "trip: held once, then goes");
+            Ok(Write("save") && sSgAskThrew == 1, "trip: the save still has its own refusal");
+            CloudedIc.CountThrows = false; Ok(SgOutCount() == 0, "trip: good count"); CloudedIc.CountThrows = true; Ok(!SgTripOk(), "trip: a good check arms it again");
+            // a refusal found before the throw stays, also when the thrown key was asked before
+            Reset(); SgCheckFn late = delegate { sSgRefused = true; throw new InvalidOperationException("late"); };
+            SgChecked(kSgShortThrew, "short check", false, "save", delegate { throw new InvalidOperationException("x"); }); SgBegin();
+            Ok(SgChecked(kSgShortThrew, "short check", false, "save", late), "throw after a refusal: still refused");
+            // a check that keeps throwing after its copy: written, told every time, no new copy
+            Reset(); Notices.Clear(); CloudedIc.CountThrows = true; CloudedIc.Armed = CloudedIc.KeepRes = 1; sSgKeepShort.Clear();
+            Write("save"); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 0, "always throws: copied once");
+            for (int i = 0; i < 2; i++) { Notices.Clear(); Order.Clear(); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 0 && Did() == "notice,write" && Notices[0] == CloudedSaveGuardCore.kCheckThrewAgain, "always throws: written and told, no new copy"); }
+            CloudedIc.CountThrows = false;
             // SgRefuse itself goes through the rule
             Reset(); sCbChecks.Add(null); bool refused = false;
             try { refused = SgRefuse(false, "save"); } catch (Exception) { }

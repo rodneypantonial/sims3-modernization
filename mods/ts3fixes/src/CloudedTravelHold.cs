@@ -21,7 +21,7 @@
 // mutant: ["the flag stays after a refused trip home", "finally { if (!go) ThHomeOff(); }", "finally { }"]
 // mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
 // mutant: ["giving up is silent", "round == 1 || wait < 0", "round == 1"]
-// mutant: ["a lot without scripts does not hold the trip", "SgOut().Count > 0 || sSgNoScript.Count > 0 || ", "SgOut().Count > 0 || "]
+// mutant: ["a lot without scripts does not hold the trip", "SgOutCount() != 0 || sSgNoScript.Count > 0 || ", "SgOutCount() != 0 || "]
 // mutant: ["a lot without scripts is not counted as left", " + sSgNoScript.Count + ", " + "]
 // mutant: ["a trip refused by EA is silent", "\"refused \" + BoardRefusal(sims, world)", "\"refused\""]
 // mutant: ["a throw in the boarding check is swallowed", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); throw; }", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); }"]
@@ -70,7 +70,7 @@ namespace Ts3Fixes
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
         {
-            return SgOut().Count > 0 || sSgNoScript.Count > 0 || sSgShort.Count > 0 || sCbChecks.Count > 0 || sFpoIt != null || sRcSlice != null || sSpiFlight != 0 || sSpiLoading.Count > 0;
+            return SgOutCount() != 0 || sSgNoScript.Count > 0 || sSgShort.Count > 0 || sCbChecks.Count > 0 || sFpoIt != null || sRcSlice != null || sSpiFlight != 0 || sSpiLoading.Count > 0;
         }
 
         static int ThLeft() { try { return SgOut().Count + sSgNoScript.Count + sSgShort.Count; } catch (Exception) { return -1; } }
@@ -89,6 +89,7 @@ namespace Ts3Fixes
         static bool ThHold(string why)
         {
             if (!ThOn() || !ThWork()) { ThLog("hold " + why + " not needed any more (on=" + (ThOn() ? 1 : 0) + ")"); return true; }   // rc1219: a silent pass hid the trips that never left
+            if (!SgTripOk()) return false;
             int t0 = System.Environment.TickCount, n = 0, step;
             CloudedTravelHoldCore core = new CloudedTravelHoldCore();
             int first = ThLeft();
@@ -144,7 +145,7 @@ namespace Ts3Fixes
                 SaveRun.Cur = outer.ForHold();
                 sSgSave = ++SaveRun.Saves;
                 bool ok;
-                try { ok = !SbBusy() && ThAttempt(); }
+                try { ok = SgTripOk() && !SbBusy() && ThAttempt(); }
                 finally { SaveRun.Cur = outer; }
                 ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
                 return ok;

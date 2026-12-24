@@ -86,7 +86,7 @@ const saveFiles = readdirSync(SRC).filter(f => /^(CloudedSave|ClearNpc|DesimSave
 const saveText = saveFiles.map(rd).join('\n');
 const waits = saveText.split('\n').filter(l => /Simulator\.Sleep\(|MessageDialog\.Show\(|ButtonDialog\.Show\(/.test(l.split('//')[0]));
 shape.push(['every wait of a save file is in SaveRun.Yield()', waits.length > 0 && waits.every(l => l.includes('using (SaveRun.Yield())'))]);
-const PROCESS_WIDE = 'sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbDead sSbWrote sSgOff sSgFailIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy'.split(' ');
+const PROCESS_WIDE = 'sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbDead sSbWrote sSgOff sSgFailIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy'.split(' ');
 const statics = [...saveText.matchAll(/^\s*(?:(?:internal|public|private) )?static (?!readonly|const)[^=(\n{]*?\bs(?:Sg|Cn|Sb|Hhb|Rp|Th)[A-Z][^(\n{]*;/gm)]
   .flatMap(m => [...m[0].replace(/=[^,;]*/g, '').matchAll(/\b(s(?:Sg|Cn|Sb|Hhb|Rp|Th)[A-Z]\w*)\s*[,;]/g)].map(x => x[1]));
 const fresh = statics.filter(n => !PROCESS_WIDE.includes(n));
