@@ -163,6 +163,7 @@ namespace Ts3Fixes
                 case "celebalarmnull": return EpLive(typeof(BCaHook), 2);
                 case "celebgatepet": return EpLive(typeof(CgpHook), 1);
                 case "celebimpress": return EpLive(typeof(CiHook), 2);
+                case "celebpickfilter": return EpLive(typeof(CpfHook), 1);
                 case "celebwaitreact": return EpLive(typeof(CfReactHook), 0);
                 case "celebwaitreacthh": return EpLive(typeof(CfReactHook), 0);
                 case "ceremonylisten": return EpLive(typeof(DfCeremonyHook), 1);

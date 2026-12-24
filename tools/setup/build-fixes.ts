@@ -1568,6 +1568,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPieCacheFacts value="True" />
     <kArtSoldNull value="True" />
     <kLetterMailNull value="True" />
+    <kCelebPickFilter value="True" />
     <kBunkMakeBed value="True" />
     <kLeftoverSoonest value="True" />
     <kHomeCountMemo value="True" />
