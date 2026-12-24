@@ -67,6 +67,7 @@ namespace Ts3Agent
             RegisterForceSpRoommateCap(); // ForceSpRoommateCapHandlers.cs, repro sproommatecap-force (docs/4002)
             RegisterForceSpBedFit(); // ForceSpBedFitHandlers.cs, repro spbedfit-force (docs/4003)
             RegisterBoatGone(); // BoatGoneHandlers.cs
+            RegisterForceLetterMailNull(); // ForceLetterMailNullHandlers.cs, repro lettermailnull-force (docs/2529)
             RegisterBoatGetOutStress(); // BoatGetOutStressHandlers.cs
             RegisterBoatNoPathRepro(); // BoatNoPathReproHandlers.cs, docs/851
             RegisterForceBarBrawlExit(); // ForceBarBrawlExitHandlers.cs, repro barbrawlexit-force (docs/2566)

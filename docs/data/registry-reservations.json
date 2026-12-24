@@ -14163,6 +14163,36 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-2529",
+      "kind": "doc",
+      "from": 2529,
+      "to": 2529,
+      "by": "vehdel-1221",
+      "what": "lettermailnull: love and kraken insurance letters skip a receiver with no home or mailbox, as EA's gifts do, instead of throwing",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13360",
+      "kind": "fixes",
+      "from": 13360,
+      "to": 13369,
+      "by": "vehdel-1221",
+      "what": "lettermailnull 13360-13369 (13360 love letters skipped, 13361 kraken letters skipped, 13362 errors, 13363-13369 spare)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14130",
+      "kind": "fixes",
+      "from": 14130,
+      "to": 14139,
+      "by": "svc-build-1221",
+      "what": "lettermailnull 14130-14139 (14130 love letters / 14131 kraken letters seen with the switch off (would), 14132-14139 spare)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-2480",
       "kind": "doc",
       "from": 2480,
