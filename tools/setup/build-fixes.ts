@@ -1748,7 +1748,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kContainerGiveBack value="True" />
     <kBunkMakeBedHousehold value="True" />
     <kRakePick value="True" />
-    <kRakePickHh value="False" />
+    <kRakePickHh value="True" />
     <kTechnophobeGame value="True" />
     <kBarBrawlExit value="True" />
     <kUnicornAlarm value="True" />
