@@ -80,6 +80,7 @@ namespace Ts3Agent
             RegisterPetRepro(); // PetReproHandlers.cs, docs/656 §6
             RegisterTriggerBattery(); // TriggerBatteryHandlers.cs, docs/653
             RegisterForceBroomPickUsable(); // ForceBroomPickUsableHandlers.cs, repro broompickusable-force (docs/2526)
+            RegisterForceForeignDead(); // ForceForeignDeadHandlers.cs, repro foreigndead-force (docs/3602)
             RegisterHangStack(); // HangStackHandlers.cs, TEST-ONLY [HangStack] freeze triggers (docs/885)
             RegisterForceDiscSkillThrow(); // ForceDiscSkillThrowHandlers.cs, repro discskillthrow-force (docs/2746)
             RegisterForceFirewalkSkill(); // ForceFirewalkSkillHandlers.cs, repro firewalkskill-force (docs/2118)
