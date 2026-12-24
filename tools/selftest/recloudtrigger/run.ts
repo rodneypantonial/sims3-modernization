@@ -30,7 +30,8 @@ const fpoc = readFileSync(join(SRC, 'CloudedFrozenPageOutCore.cs'), 'utf8').repl
 const xml = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').replace(/\r\n/g, '\n');
 const arr = readFileSync(join(SRC, 'CloudedArrive.cs'), 'utf8').replace(/\r\n/g, '\n');
 const ven = readFileSync(join(SRC, 'CloudedVenues.cs'), 'utf8').replace(/\r\n/g, '\n');
-function shapes(S: Record<string, string>): [string, boolean][] { const { rt, born, rcl, fpo, fpoc, arr, inst, fx, xml } = S; return [
+const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8').replace(/\r\n/g, '\n');
+function shapes(S: Record<string, string>): [string, boolean][] { const { rt, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud } = S; return [
   ['distance settings: defaults 370 / 390 in code and TUNING_XML', /float kCloudedRecloudDistance = 370f;/.test(inst) && /float kCloudedRecloudCamDistance = 390f;/.test(inst) && /<kCloudedRecloudDistance value="370" \/>/.test(xml) && /<kCloudedRecloudCamDistance value="390" \/>/.test(xml)],
   ['distance: household setting with its ring', /RtDistM\(0, Instantiator\.kCloudedRecloudDistance, RecloudTriggerCore\.kOutM, RecloudTriggerCore\.RingM\(kCldFarM\)\)/.test(rt)],
   ['distance: camera setting with the live ring', /RtDistM\(1, Instantiator\.kCloudedRecloudCamDistance, RecloudTriggerCore\.kCamOutM, RecloudTriggerCore\.CamRingM\(kCldFarM, CldCamNearM\(\)\)\)/.test(rt)],
@@ -39,7 +40,8 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, bo
   ['distance: printed on the start, out and status lines', /" tight=" \+ \(p\.Tight \? 1 : 0\) \+ RtDistText\(\);/.test(rt) && /: ans\) \+ \(a == 0 \? RtDistText\(\) : ""\);/.test(rt) && /sRtCapped \+ RtDistText\(\) \+ " round="/.test(rt)],
   ['distance: the stamp uses the same distances', /Near\(CldDist\(s\.Position, lot\), RtOutM\(\)\)/.test(rcl) && /Near\(CldDist\(e, lot\), RtOutM\(\)\)/.test(rcl)],
   ['homes: default on in code and TUNING_XML, own switch', /kCloudedRecloudHomes = true;/.test(inst) && /<kCloudedRecloudHomes value="True" \/>/.test(xml) && /case "cloudedrecloudhomes": return Instantiator\.kCloudedRecloudHomes;/.test(fx)],
-  ['homes: needs the trigger and unloaddesim', /static bool RtHomesOn\(\) \{ return RtOn\(\) && ShortcutOn\("cloudedrecloudhomes"\) && UdOn\(\); \}/.test(rt)],
+  ['homes: needs the trigger and unloaddesim', /static bool RtHomesOn\(\) \{ return RtOn\(\) && ShortcutOn\("cloudedrecloudhomes"\) && UdOn\(\) && sUdInstOk; \}/.test(rt)],
+  ['homes: all three Instantiate hooks must be in', /sUdInstOk = Patch\([^\n]*"InstOrig"\)\s*& Patch\([^\n]*"OffOrig"\)\s*& Patch\([^\n]*"PosOrig"\);/.test(ud)],
   ['homes: switch off = skipped in the scan and refused in the pre-check', /npcHome = home && !homes;/.test(rt) && /if \(!RtHomesOn\(\)\) return "home: switch off";/.test(rt)],
   ['homes: scan gate, unknown household = skip', /if \(ah == null \|\| Cb2HomeGate\(lot, CloudedCore\.kCloudable, ah\) != CloudedCore\.kCloudable\) v = RecloudTriggerCore\.kSkip;/.test(rt)],
   ['homes: pre-check gate and household-scope resident', /if \(hg != CloudedCore\.kCloudable\) return "home: " \+/.test(rt) && /if \(RkExemptSimOn\(lot\)\) return "home: a household-scope Sim lives there/.test(rt)],
@@ -120,7 +122,7 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, bo
   ['harness status: hh-out counts re-clouded household-scope lots (FarLotExempt)', /" hh-out=" \+ RtHhOut\(\)/.test(rt) && /RcIsOut\(l\.LotId\) && FarLotExempt\(l\)\) n\+\+;/.test(rt)],
   ['Drive: a step that yields false ends the sim step', /if \(!it\.MoveNext\(\)\) return kRunDone;\s*\n\s*if \(!it\.Current\) return kRunMore;/.test(fpoc)],
 ]; }
-const files: Record<string, string> = { rt, born, rcl, fpo, fpoc, arr, inst, fx, xml };
+const files: Record<string, string> = { rt, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud };
 const shape = shapes(files);
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
@@ -233,6 +235,8 @@ if (process.argv.includes('--mutate')) {
     ['xml', 'homes off in the tuning', '<kCloudedRecloudHomes value="True" />', '<kCloudedRecloudHomes value="False" />'],
     ['fx', 'homes switch reads another tuning', 'return Instantiator.kCloudedRecloudHomes;', 'return Instantiator.kCloudedRecloudAuto;'],
     ['rt', 'homes without unloaddesim', 'ShortcutOn("cloudedrecloudhomes") && UdOn()', 'ShortcutOn("cloudedrecloudhomes")'],
+    ['rt', 'homes without the Instantiate hooks', ' && sUdInstOk; }', '; }'],
+    ['ud', 'a failed page-in hook ignored', '"OffOrig")\n                & Patch', '"OffOrig");\n                Patch'],
     ['rt', 'homes scanned with the switch off', 'npcHome = home && !homes;', 'npcHome = false;'],
     ['rt', 'homes pre-checked with the switch off', 'if (!RtHomesOn()) return "home: switch off";', ''],
     ['rt', 'homes: no resident re-check at the commit', ' || RkExemptSimOn(lot)) return "home: household-scope', ') return "home: household-scope'],
