@@ -104,30 +104,24 @@ namespace Ts3Fixes
     public static class SaveGate
     {
         public const int kStaleMs = 60000, kTravelWaitMs = 30000;
-        static int sAt, sOwner, sUnder, sSeq;   // sOwner 0 = free; sUnder: the save a travel save went ahead over
-        public static bool Busy(int now) { return sOwner != 0 && unchecked(now - sAt) <= kStaleMs; }
-        // each save's file name and "that file is gone", so a save that goes over another one hands the first its own back
-        // a save gone over and resumed while the other is still on top is told by Last (SbRun's own)
-        static string sName, sUnderName;
-        static bool sGone, sUnderGone;
-        public static string Name { get { return sName; } }
-        public static bool Gone { get { return sGone; } }
+        sealed class In { public int Token; public string Name; public bool Gone; }
+        static readonly System.Collections.Generic.List<In> sIn = new System.Collections.Generic.List<In>();   // every save entered and not left, newest last (full name: tests cut this class out)
+        static int sAt, sSeq;
+        public static bool Busy(int now) { return sIn.Count > 0 && unchecked(now - sAt) <= kStaleMs; }
+        // each save's file name and "that file is gone": a save that goes over others hands each its own back
+        public static string Name { get { return sIn.Count == 0 ? null : sIn[sIn.Count - 1].Name; } }
+        public static bool Gone { get { return sIn.Count > 0 && sIn[sIn.Count - 1].Gone; } }
         public static int Last { get { return sSeq; } }   // the newest save's token: not mine = one came in after me
         public static int Enter(int now, string name = null, bool gone = false)
         {
-            sUnder = Busy(now) ? sOwner : 0; sUnderName = sName; sUnderGone = sGone;
-            sAt = now; sOwner = ++sSeq; sName = name; sGone = gone; return sOwner;
+            if (!Busy(now)) sIn.Clear();
+            sAt = now; In i = new In(); i.Token = ++sSeq; i.Name = name; i.Gone = gone; sIn.Add(i); return sSeq;
         }
-        public static void Alive(int now) { if (sOwner != 0) sAt = now; }
-        // the gate goes back to the save that is still under it. shortcut: two deep, a third save over both forgets the first
-        public static void Leave(int token)
-        {
-            if (sOwner == token) { sOwner = sUnder; sUnder = 0; sName = sUnderName; sGone = sUnderGone; }
-            else if (sUnder == token) sUnder = 0;
-        }
-        public static bool Shared() { return sUnder != 0; }   // two saves are in: neither thaws under the other
-        public static void Reset() { sOwner = sUnder = 0; }
-        public static bool Held() { return sOwner != 0; }   // entered and never left, stale or not
+        public static void Alive(int now) { if (sIn.Count > 0) sAt = now; }
+        public static void Leave(int token) { for (int i = sIn.Count - 1; i >= 0; i--) if (sIn[i].Token == token) sIn.RemoveAt(i); }
+        public static bool Shared() { return sIn.Count > 1; }   // two or more saves are in: none thaws or drops shared state under another
+        public static void Reset() { sIn.Clear(); }
+        public static bool Held() { return sIn.Count > 0; }   // entered and never left, stale or not
         // EA ignores a travel save's result, so it waits for the running save and then goes ahead
         public static bool Wait(int now, int since) { return Busy(now) && unchecked(now - since) < kTravelWaitMs; }
     }
@@ -207,6 +201,7 @@ namespace Ts3Fixes
         }
 
         // the options menu's save, before its pre-work: a refused save must do none, else its tail would undo the running save's (BuSaveDetach)
+        // No gone-target exception: EA's OptionsModel deletes the file only after its name dialog, inside SaveOrig, so nothing is deleted yet.
         static bool SbOptionsRefused()
         {
             string kind = SgSaveKind();
@@ -331,7 +326,7 @@ namespace Ts3Fixes
             try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; sCnCopy = sCnGo = false; sCnWarn = null; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
             bool there = !CloudedSaveGuardCore.TargetGone, copy = there && noSim != null && sCnCopy, go = there && noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
             int saves = SaveRun.Saves;
-            if (noSim != null && !copy && !go && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { if (saves == SaveRun.Saves) DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }   // a later save's list is not ours to clear
+            if (noSim != null && !copy && !go && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { if (saves == SaveRun.Saves && !SaveGate.Shared()) DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }   // the direct-save list is the running saves' together
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);
@@ -394,7 +389,7 @@ namespace Ts3Fixes
             }
             finally
             {
-                try { DvClear(); } catch (Exception x) { ShortcutLog("directsave: clear threw " + x.GetType().Name); }   // DvTick tries again
+                try { if (!SaveGate.Shared()) DvClear(); } catch (Exception x) { ShortcutLog("directsave: clear threw " + x.GetType().Name); }   // DvTick tries again
                 int net = SbNet() - net0;
                 if (net > 0) { string l = "save-barrier: native net fired n=" + net + " (a barrier bug: the settle left a slice or page-out open)"; ShortcutLog(l); DiagLine(l); }
                 DiagLine(SaveBarrierCore.Line(kind, passes, settled, ms, paged.Count, net, r));

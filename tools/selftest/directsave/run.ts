@@ -22,9 +22,9 @@ function shape(g: string, u: string, d: string, s: string): string[] {
   const tick = g.slice(g.indexOf('static void DvTick()')), load = g.slice(g.indexOf('static void DvLoad()'), g.indexOf('static void DvTick()'));
   const c: [string, boolean][] = [
     ['off by default', /kDirectSimSave = false;/.test(rd('Instantiator.cs')) && /"directsimsave"/.test(g)],
-    ['alarms leave memory in the barrier finally', /finally\s*\{\s*try \{ DvClear\(\); \}/.test(s)],
-    ['a refused save clears too', /DvClear\(\); SaveThaw\(\);/.test(s)],
-    ['recheck right before the write', /DvRecheck\([^?]*\) \? write\(\)/.test(s)],
+    ['alarms leave memory in the barrier finally', /finally\s*\{\s*try \{ if \(!SaveGate\.Shared\(\)\) DvClear\(\); \}/.test(s)],
+    ['a refused save clears too', /!SaveGate\.Shared\(\)\) DvClear\(\); SaveThaw\(\);/.test(s)],
+    ['recheck right before the write', /if \(!DvRecheck\([^\n]*\n\s*if \(own [^\n]*\n\s*sSgMove = ownMove;\n\s*SgDisarm\(\);[^\n]*\n\s*return write\(\);/.test(s)],
     ['the rule of every arm is DsDecide (household, selected, unknown scope)', /sDv\.Arm\(ids, delegate\(ulong id\) \{ return DsDecide\(desc\[id\]\); \}/.test(g)],
     ['the load asks the shared predicate', /LoadRule\(IsPlayerDesc\(d\), DsHasSim\(d\)/.test(load)],
     ['load: claimed before the alarm goes', load.indexOf('DsClaim(d, null);') > 0 && load.indexOf('DsClaim(d, null);') < load.indexOf('am.RemoveAlarm(')],
@@ -56,14 +56,14 @@ const sh = shape(game, ud, ds, sb);
 if (sh.length) { console.log('FAIL shape: ' + sh.join('; ')); process.exit(1); }
 console.log('directsave source shape ok');
 
-// mutant: ["recheck before the write not asked","/DvRecheck\\([^?]*\\) \\? write\\(\\)/.test(s)","true"]
+// mutant: ["recheck before the write not asked","/if \\(!DvRecheck\\(","/if \\(!NoRecheck\\("]
 // mutant: ["household exemption of the granted note not asked","/DvItemsOn\\(\\) && !IsPlayerDesc\\(d\\) && [^;]*sDvGranted\\[/.test(g)","true"]
 const mutants: [string, 'core' | 'game' | 'ud' | 'ds' | 'sb', string, string][] = [
   ['alarm left behind: clear keeps it', 'core', 'try { remove(id); if (!armed(id)) Ids.Remove(id); }', 'try { Ids.Remove(id); }'],
   ['alarm left behind: failed add', 'core', 'remove(id); Ids.Remove(id); Why[kError]++;', 'Ids.Remove(id); Why[kError]++;'],
   ['alarm left behind: one throw stops the rest', 'core', 'catch (System.Exception) { }', 'catch (System.Exception) { break; }'],
   ['alarm left behind: a failed removal is forgotten', 'core', 'if (!armed(id)) Ids.Remove(id);', 'Ids.Remove(id);'],
-  ['alarm left behind: barrier', 'sb', 'try { DvClear(); }', 'try { }'],
+  ['alarm left behind: barrier', 'sb', 'try { if (!SaveGate.Shared()) DvClear(); }', 'try { }'],
   ['household Sim armed', 'core', 'if (rule(id) != UnloadDesimCore.kRsYes) continue;', ''],
   ['household Sim: became the player\'s before the write', 'core', 'if (yes && armed(id)) continue;', 'if (armed(id)) continue;'],
   ['household Sim taken at the load', 'core', 'if (player) return kLeave;', ''],
@@ -75,7 +75,7 @@ const mutants: [string, 'core' | 'game' | 'ud' | 'ds' | 'sb', string, string][] 
   ['duplicate: alarm though the Sim is there', 'core', 'if (hasSim) return kDrop;', ''],
   ['duplicate: armed and made, game side', 'ds', 'gone.RemoveAll(', 'all.RemoveAll('],
   ['missed NPC: lost alarm not made', 'core', 'if (yes) make.Add(id);', ''],
-  ['missed NPC: not rechecked', 'sb', 'DvRecheck(travel || sSgMove || kind == CloudedSaveGuardCore.kHold) ? write()', 'true ? write()'],
+  ['missed NPC: not rechecked', 'sb', 'if (!DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold)) return', 'if (false) return'],
   ['missed NPC: alarm gone before the claim', 'game', 'DsClaim(d, null);', ''],
   ['missed NPC: unholdable one dropped', 'game', 'if (r == DV.kHoldLater) UdReinstateLater(d, DsHome(d));', ''],
   ['missed NPC: dropped at the load', 'core', 'return gone ? kDrop : kTake;', 'return kDrop;'],

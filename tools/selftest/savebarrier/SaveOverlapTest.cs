@@ -79,12 +79,15 @@ namespace Ts3Fixes
         {
             sCnCopy = sCnGo = false; sCnGoRes = 0; sCnWarn = null;
             if (sDrain.Contains(sRunning)) Park();
+            if (sWantDv.Contains(sRunning)) sDvList.Add(sRunning);
+            if (sWantRefuse.Contains(sRunning)) return "a Sim";
             if (sWantCopy.Contains(sRunning)) sCnCopy = true;
             if (sWantGo.Contains(sRunning)) { sCnGo = true; sCnLostNow = new List<ulong> { Id(sRunning) }; }
             return sCnCopy || sCnGo ? "a Sim" : null;
         }
         static bool DsRefuse(bool travel, string names) { return true; }
-        static void DvClear() { }
+        static readonly List<string> sDvList = new List<string>(), sWantDv = new List<string>(), sWantRefuse = new List<string>();   // the shared direct-save list
+        static void DvClear() { sDvList.Clear(); }
         static bool DvRecheck(bool b) { return true; }
         static int SbSims() { return 1; }
         static uint DsWriteLinked(SaveBarrierCore.Write w) { return w(); }
@@ -163,6 +166,7 @@ namespace Ts3Fixes
                     {
                         sWritten.Add(name);
                         sSaw[name] = sCnName + (CloudedSaveGuardCore.TargetGone ? " gone" : "") + (CloudedSaveGuardCore.MoveCancels ? " cancels" : "") + (sSgMove ? " move" : "") + (sArm != null ? " ARMED " + sArm : "") + " carried=" + sCarry.Count;
+                        sSaw[name + " alarms"] = sDvList.Count.ToString();
                         return 0;
                     });
                 }
@@ -182,7 +186,7 @@ namespace Ts3Fixes
         {
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
-            sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); SaveRun.Cur = new SaveRun();
+            sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
             sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = null; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
@@ -278,6 +282,23 @@ namespace Ts3Fixes
                 Is("A alone carries", Saw("A carry-on"), "True");
                 Is("B beside A carries", Saw("B carry-on"), "False");
                 Check("the last save drops the marks", sCarry.Count == 0);
+            }
+
+            // the direct-save alarms: a save on top that returns first leaves the running save's
+            foreach (bool refused in new[] { false, true })
+            {
+                World("alarms, B " + (refused ? "refused" : "written")); sWantDv.Add("A"); if (refused) sWantRefuse.Add("B");
+                a = Start("A", true, t); b = Start("B", true, t); Resume(b); Resume(a);
+                Is("A's alarms at its write", Saw("A alarms"), "1");
+                Check("the last save clears them", sDvList.Count == 0);
+            }
+
+            // three deep: the first is not forgotten when the two above it leave
+            World("three stacked, first still in"); sWantCarry.Add("A");
+            {
+                a = Start("A", true, t); b = Start("B", true, t); Task c = Start("C", true, t); Resume(c); Resume(b);
+                Resume(a);
+                Is("A at its write", Saw("A"), "A carried=1");
             }
 
             // go / copy: B's drain answers must not be A's

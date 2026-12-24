@@ -3,7 +3,7 @@
 Switch `kCloudedSavePageInFirst` (Instantiator tunable, ON in build-fixes.ts). Package compiles (TS3_REF_DIR = main checkout game-copy/assemblies), not registered, not run in game, not pushed.
 
 ## Refusal map (mods/ts3fixes/src)
-- `CloudedSaveBarrier.cs` SbRun, another save running: was refused at once (also with the Save As target gone). Now waits up to 30 s (SaveGate.kTravelWaitMs), refuses only if still busy, with a notice. Gone target / travel / town move are never refused (not behind the switch).
+- `CloudedSaveBarrier.cs` SbRun, another save running: was refused at once (also with the Save As target gone). Now waits up to 30 s (SaveGate.kTravelWaitMs), refuses only if still busy, with a notice. In SbRun, gone target / travel / town move are never refused (not behind the switch). The options menu's early refusal (SbOptionsRefused) has no gone-target case on purpose: it runs before EA's name dialog and delete (Round 12).
 - `CloudedSaveLoad.cs` CslSaveRefuse + `CloudedSaveGuard.cs` SgOutRefuse, lot still out: already refused every save. Now: retry ceiling 30 s (was 10 s), then refusal (SgLastTry, load beside what stands on it, stays before the second refusal only, as before) with a notice naming the lots. Completeness: kRcShort / partial keep the lot out, so it stays refused.
 - Town move / trip: CloudedTravelHold.cs already pages in first (ThHold, on by default) and cancels only when stuck (SbRun kMove, BoardHook, HomeHook, EditHook). Added: notice naming the lots.
 - Unchanged: SgRefuse short lot (rows already gone: refused once, then written after a full copy), SgNoScriptRefuse (same), BuSaveRefuse urns, DsBeforeSave (not this lane), SgKeepWrite unarmed copy (Rodney: once).
@@ -213,3 +213,13 @@ Delegated read-only review of 92eab4e176..HEAD (mods/ts3fixes/src): result not y
 - A new wait in a save path not wrapped in SaveRun.Yield lets a resumed save read the other's state.
 - Two town moves at once: the race fix is checked offline only; the game queue has no town-move or options-menu step.
 - An EA save path that ignores the result (trip, town move) writes despite a refusal: those rely on the copy.
+
+## Round 12 (2026-12-24, rule-review minors)
+1. Fixed. An overlapped save never clears the shared direct-save list: `!SaveGate.Shared()` at SbRunOnce's refusal and finally, and at DvBeforeSave's first clear (the same fault at arm time). A save that arms nothing (travel) no longer skips Sims a save underneath armed. Matters only with `kDirectSimSave` (OFF).
+2. No behaviour change, review premise refuted [verified, decompiled OptionsModel.SaveGameSynchronous]: EA deletes the target (`GameUtils.DeleteSaveFile`) after its name dialog, inside SaveOrig. SbOptionsRefused returns before SaveOrig, so nothing is deleted. Comment added.
+3. Fixed. SaveGate is a list of every save inside, not two deep; Shared() holds at any depth.
+Checks green: savebarrier (mutants 8/8, overlap 32/32, shape 25), directsave 38/38 (its anchors followed item 1; one was already stale since `SgDisarm()`), saveguard, clearnpc, travelhold, saveaudit 156. ts3fixes compiles.
+Not done: the `// mutant:` header lines of saveguard and travelhold (not run, no new lines written). selftest-all, gate-check, game not run. No background runs alive.
+
+## For the merger
+The review found the travel hold covers the boats risk I-370-78-boats1224 (docs/51) for travel out, trip home and town move when the hold is on. At the fold the row can be narrowed to "hold off or gone target".

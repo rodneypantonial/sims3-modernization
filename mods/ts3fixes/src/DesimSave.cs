@@ -578,8 +578,9 @@ namespace Ts3Fixes
             bool direct = DvOn(travel);
             try { DvBeforeSave(travel, all, desc); }   // kDirectSimSave: an armed NPC needs no Sim in the file
             catch (Exception x) { if (!DsStepGoesOn("DvBeforeSave", x)) throw; }
-            far.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
-            gone.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
+            // a save that arms nothing makes every Sim, also one a save underneath armed (DvRecheck then drops that alarm)
+            if (direct) far.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
+            if (direct) gone.RemoveAll(delegate(ulong id) { return sDv.Ids.Contains(id); });
             Dictionary<ulong, int> why = new Dictionary<ulong, int>();
             UD.SaveCount n = UD.SaveMake(far, gone, delegate (ulong id) { int w, r = DsDecide(desc[id], out w); why[id] = r == UD.kRsYes ? ClearNpcCore.kMakeFailed : w; return r; }, delegate (ulong id, int attempt)
             {

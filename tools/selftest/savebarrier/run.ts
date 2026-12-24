@@ -91,13 +91,19 @@ const statics = [...saveText.matchAll(/^\s*(?:(?:internal|public|private) )?stat
   .flatMap(m => [...m[0].replace(/=[^,;]*/g, '').matchAll(/\b(s(?:Sg|Cn|Sb|Hhb|Rp|Th)[A-Z]\w*)\s*[,;]/g)].map(x => x[1]));
 const fresh = statics.filter(n => !PROCESS_WIDE.includes(n));
 shape.push(['no new plain static per-save field: ' + fresh.join(' '), statics.length > 0 && fresh.length === 0]);
+// the direct-save list (DirectSave.cs, not in the overlap compile): never cleared or skipped over under a running save
+const dvOk = (d: string, m: string) => /if \(!SaveGate\.Shared\(\)\) DvClear\(\);   \/\/ a save that overlaps/.test(d) && /if \(direct\) far\.RemoveAll\([^\n]*sDv\.Ids[^\n]*\n\s*if \(direct\) gone\.RemoveAll/.test(m);
+const dv = rd('DirectSave.cs'), dm = rd('DesimSave.cs').replace(/\r\n/g, '\n');
+shape.push(['a save beside another keeps its direct-save list', dvOk(dv, dm)]);
+shape.push(['mutant: unguarded clear at arm time is seen', !dvOk(dv.replace('if (!SaveGate.Shared()) DvClear();   // a save', 'DvClear();   // a save'), dm)]);
+shape.push(['mutant: a save that arms nothing skipping armed Sims is seen', !dvOk(dv, dm.replace('if (direct) far.', 'far.'))]);
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log('FAIL shape: ' + n); bad++; }
 if (bad) process.exit(1);
 console.log(`savebarrier source shape ok (${shape.length} checks)`);
 
 const mutants: [string, string, string][] = [
-  ['the save under keeps the other target', 'sName = sUnderName; sGone = sUnderGone; }', '}'],
+  ['the save under keeps the other target', 'return sIn.Count == 0 ? null : sIn[sIn.Count - 1].Name;', 'return sIn.Count == 0 ? null : sIn[0].Name;'],
   ['skip settle', 'passes = Settle(pass, out settled);', 'passes = 0; settled = true;'],
   ['snapshot before settle', `                passes = Settle(pass, out settled);
                 if (!settled) notSettled();
@@ -141,6 +147,9 @@ const over: [string, string, string, string][] = [
   ['rollback over the newer save', 'sb', 'if (sSbWrote != wrote) return;', ''],
   ['the options save does not wait', 'sb', 'if (Instantiator.kCloudedSavePageInFirst) SbWait(kind, System.Environment.TickCount);', ''],
   ['the options refusal is not told', 'sb', 'if (kind == CloudedSaveGuardCore.kGame) SgNotice(CloudedSaveGuardCore.kBusyNotice);\n            return true;', 'return true;'],
+  ['a save on top clears the running save\'s alarms', 'sb', 'try { if (!SaveGate.Shared()) DvClear(); }', 'try { DvClear(); }'],
+  ['a refused save on top clears the running save\'s alarms', 'sb', ' && !SaveGate.Shared()) DvClear(); SaveThaw();', ') DvClear(); SaveThaw();'],
+  ['the gate forgets the third save down', 'sb', 'sAt = now; In i = new In();', 'if (sIn.Count > 1) sIn.RemoveAt(0); sAt = now; In i = new In();'],
   ['rows of its own over the newer save', 'sb', 'if (!over) SbSnapshot(travel, kind, paged);', 'SbSnapshot(travel, kind, paged);'],
 ];
 let okOver = 0;
