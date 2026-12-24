@@ -302,15 +302,21 @@ namespace Ts3Fixes
         // a bool method of the row object by name, no argument or the Sim [guess: the parameter type was not read; any type a Sim fits]
         static bool FsaObjBool(GameObject o, string name, Sim s)
         {
-            foreach (MethodInfo m in o.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            string key = o.GetType().FullName + (s == null ? " " : " Sim ") + name;
+            MethodInfo found;
+            if (!sFsaBools.TryGetValue(key, out found))   // looked up once per type and name; null = not found
             {
-                if (m.Name != name || m.ReturnType != typeof(bool)) continue;
-                ParameterInfo[] p = m.GetParameters();
-                if (s == null && p.Length == 0) return (bool)m.Invoke(o, null);
-                if (s != null && p.Length == 1 && p[0].ParameterType.IsAssignableFrom(typeof(Sim))) return (bool)m.Invoke(o, new object[] { s });
+                foreach (MethodInfo m in o.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+                {
+                    if (m.Name != name || m.ReturnType != typeof(bool)) continue;
+                    ParameterInfo[] p = m.GetParameters();
+                    if (s == null ? p.Length == 0 : p.Length == 1 && p[0].ParameterType.IsAssignableFrom(typeof(Sim))) { found = m; break; }
+                }
+                sFsaBools[key] = found;
             }
-            return false;
+            return found != null && (bool)found.Invoke(o, s == null ? null : new object[] { s });
         }
+        static readonly Dictionary<string, MethodInfo> sFsaBools = new Dictionary<string, MethodInfo>();   // bounded by the row table
 
         // row Sims that left F2's hidden list: shown = done, else a fail of the row (gave up, lost, turned household scope)
         static void FsaSweep()
