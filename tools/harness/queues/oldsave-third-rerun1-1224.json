@@ -40,7 +40,7 @@
  },
  "jobs": [
   {
-   "id": "oldsave-make-035",
+   "id": "oldsave-make-035", "pinReason": "finished run record, keeps the build it ran",
    "note": "[est 6 min] save made with released v0.3.5",
    "asi": "game-copy/v035-public-release-1219/unz/ts3native.asi",
    "iniBase": "game-copy/v035-public-release-1219/unz/ts3native.ini",
@@ -66,7 +66,7 @@
    }
   },
   {
-   "id": "oldsave-load-035",
+   "id": "oldsave-load-035", "pinReason": "finished run record, keeps the build it ran",
    "note": "[est 5 min] that save on the new build",
    "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
    "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",
@@ -91,7 +91,7 @@
    }
   },
   {
-   "id": "oldsave-reload-035",
+   "id": "oldsave-reload-035", "pinReason": "finished run record, keeps the build it ran",
    "note": "[est 4 min] converted save loaded again",
    "asi": "game-copy/ts3native.asi.thirdfold1223t-steam167",
    "iniBase": "game-copy/ts3native.ini.thirdfold1223t-steam167",

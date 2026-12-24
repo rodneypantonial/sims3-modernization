@@ -301,3 +301,15 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - Against master 20b72d2f94: the four OPEN hooks (MtShellHooks.NameHook/AddrHook, PoolNoLaneHook.TestHook/DTestHook) keep master's frames. RhHhCareerHook.LeaveHook and RhHhSchoolLeaveHook.LeaveHook changed again in this fold (list local to long): a frame saved by a master build drops.
 - The gate runs hookbodies against v0.3.5 only (no --base); oldframes covers v0.3.5 and v0.3.6 and passes.
 - tools/old-frames-table.ts listed under NO_SELF_CHECK.
+
+## Leg 21 (2026-12-24 ~23:15 PHT): pushed; gate FAIL; chain refused; stopped on the context limit
+- VpYield without `!IsPlayerSim`: not a regression. Removed on purpose in b2c8c06c49 (docs/1024), already on master; a yield is no teleport, fake or save change.
+- fn-names-lane-E.md (version in aa2332ea14): naming notes only. 8c8b2709db pushed to dev. Full selftest on it: 801 PASS, 0 FAIL.
+- Gate on 8c8b2709db (probe-out/gate-third-fold-21.log): FAIL `mutation` and `build+queues`; review, pushed, selftest, docs PASS; also-changed, side, lenovo, household WARN.
+- `build+queues` cause: `V superseded` on the two finished queues (oldsave-third-1224, -rerun1). The `pending-ledger` lines are proposals only; no fix-pending run. Fixed here with a per-job `pinReason`; both dry-runs exit 0.
+- Chain oldsave-third-rerun2-1224 started 22:53, no job ran: queue.ts refused ("no gate pass for the sha the pinned set ... was built from", stamp 8f12100049 lacks vpickv035 in builds.json). It needs a gate PASS first. STALE-PIN = TS3_PROPAGATE=0 only. Attention acked. Still needed: rerun1 (3/3 PASS) ran thirdfold1223t, not the shipped vpickv035 fixes package.
+- Left for the next agent:
+  1. `old-frames-table.ts` has no selftest (coverage gap): add a small `--self-check` with one mutant marker, run its mutants, drop its NO_SELF_CHECK row in selftest-all.ts.
+  2. `mutation`: the waiver in this branch covers only gate-check.ts, pr-preflight.ts, selftest-all.ts. log-sinks.ts (stale), oldsave-verdict.ts and save-matrix.ts (no record) are outside it, so either run their mutants (`TS3_SELFTEST_FULL=1 node tools/harness/run-mutants.ts <file>`) or get Rodney's word to widen it. Not widened. An interrupted run leaves a mutant in the file: check `git status`.
+  3. Then trace --stale, selftest --full, rule review, push, waiver note for selftest-all.ts (Leg 16 step 3), gate from this worktree with `--base master`, push notes, start the chain.
+- Missing mutant runs, to do later: selftest-all.ts (waived once the note is written).
