@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-3808",
+      "kind": "doc",
+      "from": 3808,
+      "to": 3808,
+      "by": "household-1222",
+      "what": "hhbabymotive: look-after-baby motive removed when the last baby or toddler leaves",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-36480",
+      "kind": "fixes",
+      "from": 36480,
+      "to": 36489,
+      "by": "household-1222",
+      "what": "hhbabymotive 36480 would (look-after motive left after the last baby or toddler left, switch off), 36481 fixed, 36482 errors; 36483-36489 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-3804",
       "kind": "doc",
       "from": 3804,

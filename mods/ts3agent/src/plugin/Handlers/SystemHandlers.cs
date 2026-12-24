@@ -68,6 +68,7 @@ namespace Ts3Agent
             RegisterForceTakeAllRefused(); // ForceTakeAllRefusedHandlers.cs, repro takeallrefused-force (docs/3701)
             RegisterForceCarryBoost(); // ForceCarryBoostHandlers.cs, repro carryboost-force (docs/4100)
             RegisterForceFundsNoChange(); // ForceFundsNoChangeHandlers.cs, repro fundsnochange-force (docs/3804)
+            RegisterForceHhBabyMotive(); // ForceHhBabyMotiveHandlers.cs, repro hhbabymotive-force (docs/3808)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
