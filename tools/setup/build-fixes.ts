@@ -1647,6 +1647,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMeteorTimer value="True" />
     <kRoleKillRelisten value="True" />
     <kStageChatCooldown value="True" />
+    <kSkillGainMult value="True" />
     <kBarCloseOrphan value="True" />
     <kSvcAdultPet value="True" />
     <kAntiTvOrder value="True" />
