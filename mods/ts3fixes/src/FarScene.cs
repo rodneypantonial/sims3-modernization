@@ -73,7 +73,15 @@ namespace Ts3Fixes
             long us = CbNowUs();
             try
             {
-                for (int i = sScnL.Count - 1; i >= 0; i--) ScnStep(sScnL[i], i, us);
+                for (int i = sScnL.Count - 1; i >= 0; i--)
+                {
+                    ScnRec r = sScnL[i];
+                    // one record's throw drops only that record, shown (ScnShow never throws); the others are still stepped
+                    // mutant: ["one scene record starves the others", "sScnL.Remove(r); ScnShow(r.S); }", "throw; }"]
+                    try { ScnStep(r, i, us); }
+                    catch (ResetException) { throw; }
+                    catch (Exception) { sScn.K[FarSceneCore.Errors]++; sScnL.Remove(r); ScnShow(r.S); }
+                }
                 if (sampled) { FsaWatch(); ScnTry(us); }   // FsaWatch (FarSceneAct.cs): the end of a non-autonomous row push, read only
             }
             catch (ResetException) { throw; }
