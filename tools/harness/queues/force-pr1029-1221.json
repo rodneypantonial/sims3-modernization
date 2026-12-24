@@ -25,7 +25,7 @@
       "logRequire": {
         "^ts3fixes: settings on: (.*, )?kAgingScan(, |$)": 1,
         "^ts3fixes: agingscan result \\(switch off\\): would \\d+=[1-9]": 1,
-        "^ts3fixes: agingscan result \\(switch on\\): .*fixed [\\d.]+=[1-9].*errors \\d+=0\\b": 1
+        "^ts3fixes: agingscan result \\(switch on\\): .*fixed [\\d.]+=[1-9]": 1
       },
       "logForbid": {
         "^ts3fixes: agingscan result .*errors \\d+=[1-9]": 0,
@@ -52,13 +52,13 @@
             "ts3fixes: agingscan result (switch on): would 27290=1, fixed 8720=0, errors 8724=0, ea scan (lock held) 8721=0, verify 8722=0, stale 8723=0"
           ]
         },
-        "^ts3fixes: agingscan result \\(switch on\\): .*fixed [\\d.]+=[1-9].*errors \\d+=0\\b": {
+        "^ts3fixes: agingscan result \\(switch on\\): .*fixed [\\d.]+=[1-9]": {
           "match": [
             "ts3fixes: agingscan result (switch on): would 27290=1, fixed 8720=1, errors 8724=0, ea scan (lock held) 8721=0, verify 8722=1, stale 8723=0"
           ],
           "noMatch": [
             "ts3fixes: agingscan result (switch on): would 27290=1, fixed 8720=0, errors 8724=0, ea scan (lock held) 8721=0, verify 8722=0, stale 8723=0",
-            "ts3fixes: agingscan result (switch on): would 27290=1, fixed 8720=1, errors 8724=1, ea scan (lock held) 8721=0, verify 8722=1, stale 8723=0",
+            
             "agingscan result (switch on): would 27290=1, fixed 8720=1, errors 8724=0, ea scan (lock held) 8721=0, verify 8722=1, stale 8723=0"
           ]
         },
@@ -101,7 +101,7 @@
       "timeoutMin": 12,
       "logRequire": {
         "^ts3fixes: startdup result \\(switch off\\): would \\d+=[1-9]": 1,
-        "^ts3fixes: startdup result \\(switch on\\): .*fixed [\\d.]+=[1-9].*errors \\d+=0\\b": 1
+        "^ts3fixes: startdup result \\(switch on\\): .*fixed [\\d.]+=[1-9]": 1
       },
       "logForbid": {
         "^ts3fixes: startdup result .*errors \\d+=[1-9]": 0,
@@ -118,13 +118,13 @@
             "ts3fixes: startdup result (switch on): would 27291=1, fixed 8725..8726=0, errors 8728=0, alarms removed 8725=0, broadcasters disposed 8726=0, field repointed 8727=0"
           ]
         },
-        "^ts3fixes: startdup result \\(switch on\\): .*fixed [\\d.]+=[1-9].*errors \\d+=0\\b": {
+        "^ts3fixes: startdup result \\(switch on\\): .*fixed [\\d.]+=[1-9]": {
           "match": [
             "ts3fixes: startdup result (switch on): would 27291=1, fixed 8725..8726=1, errors 8728=0, alarms removed 8725=0, broadcasters disposed 8726=1, field repointed 8727=1"
           ],
           "noMatch": [
             "ts3fixes: startdup result (switch on): would 27291=1, fixed 8725..8726=0, errors 8728=0, alarms removed 8725=0, broadcasters disposed 8726=0, field repointed 8727=0",
-            "ts3fixes: startdup result (switch on): would 27291=1, fixed 8725..8726=1, errors 8728=1, alarms removed 8725=0, broadcasters disposed 8726=1, field repointed 8727=1",
+            
             "startdup result (switch on): would 27291=1, fixed 8725..8726=1, errors 8728=0, alarms removed 8725=0, broadcasters disposed 8726=1, field repointed 8727=1"
           ]
         },
@@ -166,7 +166,7 @@
       "timeoutMin": 12,
       "logRequire": {
         "^ts3fixes: activeactornull result \\(switch off\\): would \\d+=[1-9]": 1,
-        "^ts3fixes: activeactornull result \\(switch on\\): .*fixed [\\d.]+=[1-9].*errors \\d+=0\\b": 1
+        "^ts3fixes: activeactornull result \\(switch on\\): .*fixed [\\d.]+=[1-9]": 1
       },
       "logForbid": {
         "^ts3fixes: activeactornull result .*errors \\d+=[1-9]": 0,
@@ -183,13 +183,13 @@
             "ts3fixes: activeactornull result (switch on): would 27292=1, fixed 8730..8735=0, errors 8734=0, zombie 8730=0, death 8731=0, fish 8732=0, call 8733=0, riders 8735=0"
           ]
         },
-        "^ts3fixes: activeactornull result \\(switch on\\): .*fixed [\\d.]+=[1-9].*errors \\d+=0\\b": {
+        "^ts3fixes: activeactornull result \\(switch on\\): .*fixed [\\d.]+=[1-9]": {
           "match": [
             "ts3fixes: activeactornull result (switch on): would 27292=1, fixed 8730..8735=1, errors 8734=0, zombie 8730=1, death 8731=1, fish 8732=0, call 8733=1, riders 8735=0"
           ],
           "noMatch": [
             "ts3fixes: activeactornull result (switch on): would 27292=1, fixed 8730..8735=0, errors 8734=0, zombie 8730=0, death 8731=0, fish 8732=0, call 8733=0, riders 8735=0",
-            "ts3fixes: activeactornull result (switch on): would 27292=1, fixed 8730..8735=1, errors 8734=1, zombie 8730=1, death 8731=1, fish 8732=0, call 8733=1, riders 8735=0",
+            
             "activeactornull result (switch on): would 27292=1, fixed 8730..8735=1, errors 8734=0, zombie 8730=1, death 8731=1, fish 8732=0, call 8733=1, riders 8735=0"
           ]
         },
