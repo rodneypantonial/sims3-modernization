@@ -20,7 +20,7 @@ const between = (t: string, a: string) => t.slice(t.indexOf(a));
 const link = ds.slice(ds.indexOf('static uint DsWriteLinked('), ds.indexOf('static Lot DsHome('));
 return [
   ['refuse once: every lost Sim, repair on, a game save, the name proven; written behind GoRun', inOrder(between(ds, 'static string DsBeforeSave('), 'if (!travel && kind == CloudedSaveGuardCore.kGame && ShortcutOn("repairlostsim"))', 'if (!lost.Contains(id)) lost.Add(id);', 'sCn.Keep(lost);', 'if (!hhThrew && sCn.Broken == null && lost.Count > 0 && (sCn.AllCovered(lost) || CnSureNow()))', 'if (sCn.AllWarned(lost)) { sCnGo = true; sCnCopy = false; sCnLostNow = lost; }', 'else if (sHhbGame) { sCnWarn = lost; sCnCopy = true; }', 'if (names.Length == 0 || travel || sCnGo) HeldSaveEnd();')],
-  ['every save starts without going on', ds.includes('sCnGo = false; sCnGoRes = 0; sCnWarn = null;') && sb.includes('noSim = "?"; sCnCopy = sCnGo = false; sCnWarn = null;')],
+  ['every save starts without going on', ds.includes('sCnGo = false; sCnGoRes = 0; sCnWarn = null;') && sb.includes('? "?" : null; sCnCopy = sCnGo = false; sCnWarn = null;')],
   ['warned only after the player was told of a standing copy', ds.split('sCn.Warn(').length === 2 && inOrder(between(ds, 'static bool DsRefuse('), 'else SgNotice(DsRefuseText(names, false));', 'if (sCnWarn != null && sCnAsk) sCn.Warn(sCnWarn);')],
   ['going on is not refused and runs through GoRun', sb.includes('if (noSim != null && !copy && !go && DsRefuse(') && sb.includes('if (go) ea = delegate { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out sCnGoRes); };')],
   ['no copy on the go-on write: told, not written again', sb.includes('else if (sCnGoRes == -1) { carried = 0; DsRefuse(false, noSim); }')],
