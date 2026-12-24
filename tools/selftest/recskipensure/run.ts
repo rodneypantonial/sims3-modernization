@@ -63,11 +63,13 @@ const PATHS: [string, string, string][] = [
   ['place household, export bin', `${G('lotId', 'household')} ? ExportBinOrig(info, lotId, a, confirm) : PlaceResult.ContentFailure;`, 'ExportBinOrig(info, lotId, a, confirm);'],
   ['place household, new game', 'RsGate(lot, "household") ? BinPlaceOrig(c, lot, a, furnished, ref active) : PlaceResult.ContentFailure;', 'BinPlaceOrig(c, lot, a, furnished, ref active);'],
   ['change lot type', `${G('info.LotId', 'lot-type')}) LotTypeOrig(o);`, 'true) LotTypeOrig(o);'],
+  ['resort purchase', 'if (RsGate(null, "resort")) ResortOwnerOrig(sim);', 'ResortOwnerOrig(sim);'],
+  ['convert to resort', 'if (RsGate(lot, "resort")) ResortConvertOrig(lot);', 'ResortConvertOrig(lot);'],
   ['forced venue placement', `${G('((EditTownPlaceTool.ForcedPlaceLotInfo)o).TargetLot.LotId', 'venue')}) VenueOrig(o);\n                else RsVenueBlocked(this);`, 'true) VenueOrig(o);'],
 ];
 const pins = (p: string, b: string): [string, boolean][] => [
   ...PATHS.map(([what, pin]): [string, boolean] => [`${what}: EA runs only when the gate allows`, p.includes(pin)]),
-  ['fifteen gates are patched', (p.match(/ok &?= Patch\(/g) ?? []).length === 15],
+  ['seventeen gates are patched', (p.match(/ok &?= Patch\(/g) ?? []).length === 17],
   ['the gates are applied with the cloudedborn patches', b.includes('ApplyRecSkipPlayer();')],
   ['move-in pages in before EA', /if \(!bOnLoad\) RsMoveIn\(\(Lot\)\(object\)this\);\s+MoveInOrig\(household, bOnLoad\);/.test(b)],
   ['move-in is quiet and ignores the answer', /static void RsMoveIn\(Lot lot\) \{ RsGateId\([^;]*, "move-in", true\); \}/.test(p)],

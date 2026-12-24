@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.RealEstate;
 using Sims3.SimIFace;
 using Sims3.SimIFace.CustomContent;
 using Sims3.Gameplay.Actors;
@@ -43,6 +44,9 @@ namespace Ts3Fixes
             // forced EP venue placement ignores a failed Begin and places on a stale lot: gated before the task starts
             ok &= Patch(typeof(EditTownPlaceTool), "AutoPlaceLotTask", new Type[] { typeof(object) }, typeof(RsGateHooks), "VenueHook", "VenueOrig");
             ok &= Patch(typeof(Lot), "Bulldoze", new Type[] { typeof(bool), typeof(bool), typeof(bool), typeof(bool) }, typeof(RsGateHooks), "BulldozeHook", "BulldozeOrig");
+            // resort: a change of lot type deletes objects, then money is paid; gated whole, before the picker and the payment
+            ok &= Patch(typeof(RealEstateManager), "BecomeResortOwner", new Type[] { typeof(Sim) }, typeof(RsGateHooks), "ResortOwnerHook", "ResortOwnerOrig");
+            ok &= Patch(typeof(RealEstateManager), "ConvertToResort", new Type[] { typeof(Lot) }, typeof(RsGateHooks), "ResortConvertHook", "ResortConvertOrig");
             sRsGates = ok;
             if (!ok) DiagLine("recskip: gates NOT all patched: no player list is written");
         }
@@ -106,6 +110,11 @@ namespace Ts3Fixes
 
         public class RsGateHooks
         {
+            // the lot is picked inside: every lot pages in (the picker also asks which lots are empty of objects)
+            public static void ResortOwnerHook(Sim sim) { if (RsGate(null, "resort")) ResortOwnerOrig(sim); }
+            public static void ResortOwnerOrig(Sim sim) { }
+            public void ResortConvertHook(Lot lot) { if (RsGate(lot, "resort")) ResortConvertOrig(lot); }
+            public void ResortConvertOrig(Lot lot) { }
             public void LotTypeHook(object o)
             {
                 UIBinInfo info = o as UIBinInfo;
