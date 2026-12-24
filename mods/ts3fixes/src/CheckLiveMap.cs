@@ -829,6 +829,7 @@ namespace Ts3Fixes
                 case "scarepriority": return EpJoin(EpJoin(EpLive(typeof(SpMegaHook), 0), EpLive(typeof(SpScareHook), 0)), EpLive(typeof(SpShockHook), 0));
                 case "scavengernolot": return EpLive(typeof(BScHook), 1);
                 case "sciencefxstop": return EpLive(typeof(B12SfHook), 1, "sSfSet", sSfSet, null, "sSfStop", sSfStop, 0);
+                case "scubalotskip": return EpLive(typeof(WgHook), 0);
                 case "sculptpose": return EpLive(typeof(SpHook), 1, "sSpSculptee", sSpSculptee, null, "sSpSculptor", sSpSculptor, null);
                 case "seashellfade": return EpLive(typeof(SsfdHook), 0);
                 case "seasickpaused": return EpLive(typeof(SeasickHook), 1);
@@ -995,6 +996,7 @@ namespace Ts3Fixes
                 case "timeralarmleak": return EpLive(typeof(W86TimerHook), 1);
                 case "timetravelleave": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SwBurAlarmHook), 0), EpLive(typeof(SwBurPetHook), 1)), EpLive(typeof(SwCopKegHook), 0)), EpLive(typeof(SwCopTeenHook), 0)), EpLive(typeof(SwTtLeaveHook), 0)), EpLive(typeof(SwWwHook), 0));
                 case "tipsnpcend": return EpLive(typeof(TneLoopHook), 1);
+                case "tombfogskip": return EpLive(typeof(WgHook), 0);
                 case "tooltipthrottle": return EpLive(typeof(TooltipThrottleHook), 0);
                 case "toweloutdoors": return EpLive(typeof(ToHook), 1);
                 case "trainboost": return EpLive(typeof(TbHook), 1, "sTbShape", sTbShape, typeof(float), "sTbSkillMult", sTbSkillMult, typeof(float), "sTbSkillMult", sTbSkillMult, "static", "sTbShapeMult", sTbShapeMult, typeof(float), "sTbShapeMult", sTbShapeMult, "static");

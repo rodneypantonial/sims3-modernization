@@ -107,6 +107,7 @@ namespace Ts3Agent
             RegisterForceOppUpdateFast(); // ForceOppUpdateFastHandlers.cs, repro oppupdatefast-force (docs/3506)
             RegisterForceDishNoiseActor(); // ForceDishNoiseActorHandlers.cs, repro dishnoiseactor-force (docs/5701)
             RegisterForceCookPerf(); // ForceCookPerfHandlers.cs, repros canmakefacts-force / cleanupwasher-force (docs/5702)
+            RegisterForceWorldGate(); // ForceWorldGateHandlers.cs, repro worldgate-force (docs/3201)
         }
 
         static object Ping(Args a)
