@@ -80,6 +80,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMotoresetstay value="True" />
     <kMotospacekeep value="True" />
     <kMotosnow value="True" />
+    <kRidehomeveh value="True" />
+    <kTeenjobcarpool value="True" />
+    <kSchoolbusskip value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

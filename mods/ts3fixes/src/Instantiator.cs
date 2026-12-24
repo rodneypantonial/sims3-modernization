@@ -63,6 +63,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kMotoresetstay = true;  // ON by default (EA bug fix); motoresetstay (docs/8700): a parked motorcycle that is reset stays where it stands
         [Tunable] public static bool kMotospacekeep = true;  // ON by default (EA bug fix); motospacekeep (docs/8700): the home space of a motorcycle is held for it, and lent when another household vehicle finds nothing else
         [Tunable] public static bool kMotosnow = true;  // ON by default (EA bug fix); motosnow (docs/8700): a motorcycle ride wears the snow off the roads
+        [Tunable] public static bool kRidehomeveh = true;  // ON by default (EA bug fix); ridehomeveh (docs/9301): only a Sim who can really drive home himself is left off the bus or carpool home
+        [Tunable] public static bool kTeenjobcarpool = true;  // ON by default (EA bug fix); teenjobcarpool (docs/9301): the carpool to a part-time job dresses a teen for work and never calls in sick at school
+        [Tunable] public static bool kSchoolbusskip = true;  // ON by default (EA bug fix, crash guard); schoolbusskip (docs/9301): a student who would skip the school bus does not end the ride for everybody
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
