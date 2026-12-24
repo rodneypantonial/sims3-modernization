@@ -1810,6 +1810,16 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kInUseSweepLog value="False" />
     <kResetCleanupLog value="False" />
     <kCompatOverwatchShim value="False" />
+    <kFarScene value="False" />
+    <kFarSceneAct value="False" />
+    <kFarSceneGroup value="False" />
+    <kFarSceneLease value="False" />
+    <kFarScenePacks value="False" />
+    <kFarSceneYard value="False" />
+    <kFarSchoolBus value="False" />
+    <kFarView value="False" />
+    <kFarViewCars value="False" />
+    <kFarWalk value="False" />
     <kFarSimFloor value="True" />
     <kFarSimVisitT4 value="True" />
     <kFarTakeTeenElder value="True" />

@@ -340,7 +340,8 @@ namespace Ts3Fixes
             T4.Facts f = new T4.Facts();
             SimDescription d = s.SimDescription;
             int excl = FsExcl(s);
-            f.On = Ft4On();
+            // mutant: ["a demote without the save hook", "Ft4On() && sCbSaveHooked;", "Ft4On();"]
+            f.On = Ft4On() && sCbSaveHooked;   // else the save finds no Sim of it
             f.Player = IsPlayerSim(s) || FM.ScopeExcl(excl);
             f.Excl = excl != 0 ? excl : LgClubExcl(d);  // docs/1002 G5: a Social Clubs id stays at T3 at most
             f.Parked = r != null && FpAsleep(s);

@@ -52,9 +52,12 @@ namespace Ts3Fixes
         }
 
         // role Sims, genies and imaginary friends: our return and the save never make their body again (UdRsDecide, DrReturnable, DsDecide),
-        // so nothing of ours fades one. Unreadable = keeps its body
+        // so nothing of ours fades one. Unreadable = keeps its body. No save hook (sCbSaveHooked, set in Fixes.Apply before any world): the
+        // save makes nobody again, so every Sim. Asked live each time, never remembered: a refusal is not for good
         static bool UdNoReturn(Sim s)
         {
+            // mutant: ["unload keeps nobody without the save hook", "if (!sCbSaveHooked) return true;", ""]
+            if (!sCbSaveHooked) return true;
             try { SimDescription d = s.SimDescription; return d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend; }
             catch (Exception) { return true; }
         }
@@ -167,6 +170,9 @@ namespace Ts3Fixes
         // cancel (EA's own CancelAllInteractions), then unseen: EA fade-and-destroy; seen: EA Go Here off the lot, polled by UdTick
         static bool UdStart(Sim s, Lot lot)
         {
+            // no save hook: no cancel and no walk-off either (the callers that did not ask UdNoReturn: the resume after a save, a far take past its window)
+            // mutant: ["the stub starts without the save hook", "if (!sCbSaveHooked) return false;", ""]
+            if (!sCbSaveHooked) return false;
             foreach (UdWalk x in sUdWalks) if (x.S == s) return true;   // already walking off (the scan repeats each second)
             if (CiGhostTake(s)) return true;   // docs/370 §65.11: an urn ghost waits until off screen, then EA cancel + fade (no walk-off)
             try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
@@ -192,6 +198,8 @@ namespace Ts3Fixes
         static void UdFade(Sim s)
         {
             if (UdPlayer(s)) { CbDiag("clouded-desim: household-touched sim=" + (s == null ? "?" : s.FullName) + " (refused)"); return; }   // never: queue logForbid
+            // mutant: ["the fade runs without the save hook", "if (!sCbSaveHooked) { UdLog(", "if (false) { UdLog("]
+            if (!sCbSaveHooked) { UdLog("clouded-desim: fade refused sim=" + s.FullName + " why=save hook"); return; }   // the callers refuse before this
             try
             {
                 if (s.HasBeenDestroyed) return;

@@ -93,7 +93,16 @@ const shape: [string, boolean][] = [
   ['tied: keeps the lot, the walk, the route and the interaction', ud.includes('Contains(d.SimDescriptionId) || FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s);') && ud.includes('if (alive && !player && UdTied(w.S)) player = true;')
     && /if \(UdTied\(x\.S\)\) (\{ if \(x\.Reach\) )?return [\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl) && /if \(UdTied\(u\)\) return [\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo)],
   // fold-fade-odd-1222: the route fade and the object-user fade never asked, so a genie or friend lost its body for good
-  ['no return: role Sims, genies and friends, unreadable too, keep the area', ud.includes('carriers.ContainsKey(s) || UdNoReturn(s)\n') && /static bool UdNoReturn\(Sim s\)\s*\{\s*try \{ SimDescription d = s\.SimDescription; return d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend; \}\s*catch \(Exception\) \{ return true; \}/.test(ud)],
+  ['no return: role Sims, genies and friends, unreadable too, keep the area', ud.includes('carriers.ContainsKey(s) || UdNoReturn(s)\n') && /static bool UdNoReturn\(Sim s\)\s*\{\s*(?:\/\/[^\n]*\n\s*)*if \(!sCbSaveHooked\) return true;\s*try \{ SimDescription d = s\.SimDescription; return d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend; \}\s*catch \(Exception\) \{ return true; \}/.test(ud)],
+  // the save makes a removed Sim again only through its hook: with no hook the area keeps everyone (above), and no removal runs
+  ['save hook missing: stub start, fade, urn ghost and T4 demote refuse first', (() => {
+    const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').replace(/\r\n/g, '\n');
+    const at = (s: string, head: string, guard: string, first: string) => { const b = s.slice(s.indexOf(head)); const g = b.indexOf(guard); return s.includes(head) && g > 0 && g < b.indexOf(first); };
+    return at(ud, 'static bool UdStart(Sim s, Lot lot)', '\n            if (!sCbSaveHooked) return false;\n', 'if (CiGhostTake(s))')
+      && at(ud, 'static void UdFade(Sim s)', '\n            if (!sCbSaveHooked) { UdLog(', 'DsNote(s);')
+      && src('CloudedIdentityUrn.cs').includes('\n            bool player = alive && (!sCbSaveHooked || UdPlayer(w.G));\n')
+      && src('FarSimT4.cs').includes('\n            f.On = Ft4On() && sCbSaveHooked;');
+  })()],
   // the refusal is asked again ("(retry)"), so the Sim's cancel must outlive the op: refused before any cancel, never cancelled per rerun
   ['no return: the route fade and the object-user fade refuse at the fade and keep the cancel',
     /\n\s*if \(st == RecloudCore\.kRtFade && UdNoReturn\(x\.S\)\) \{ RcKeepCancel\(x\.S, t\); return RcNoReturnRoute\(x\); \}[^\n]*\n\s*wait\+\+;[\s\S]*?UdFade\(x\.S\);/.test(rcl)
@@ -193,7 +202,7 @@ const shape: [string, boolean][] = [
   ['gate: input order', (() => { const m = ft.match(/int g = ([^;]+);/); const g = m ? m[1] : '';
     const keys = ['"unloaddesimfar"', '"unloaddesim"', '"cloudedborn"', '"farsimt3"', '"farsimshadow"', '"farsimt4"', '"farhold"', '"farsimoneinst"', '"farsimnraas") || FsnSp() < 0', 'FxSurface(OnSimThread())', 'sFs == null', 'sFs.StoodDown'];
     let at = -1; return keys.every((k, i) => { const p = g.indexOf(k); const ok = p > at && g.includes('? ' + (i + 1)); at = p; return ok; }); })()],
-  ['gate: names line up with the indexes', /\{ "open", "unloaddesimfar", "unloaddesim", "cloudedborn", "farsimt3", "farsimshadow off",\s*"farsimt4", "farhold", "farsimoneinst", "farsimnraas", "\[Far\] Surface", "far driver", "stood down" \}/.test(ft)],
+  ['gate: names line up with the indexes', /\{ "open", "unloaddesimfar", "unloaddesim", "cloudedborn", "farsimt3", "farsimshadow off",\s*"farsimt4", "farhold", "farsimoneinst", "farsimnraas", "\[Far\] Surface", "far driver", "stood down", "save hook" \}/.test(ft)],
   ['gate: read-back on change, capped, reset per world', /if \(g != sUhGateLast\)/.test(ft) && /sUhGateLines\+\+ < 20/.test(ft) && /sUhGateLast = -1; sUhGateLines = 0;/.test(ft) && / CbLogBoth\("clouded-desim: far gate "/.test(ft)],   // ShortcutLog alone never reaches ts3native.log
   ['harness: trip picks a venue that is open now', /if \(l\.IsCommunityLot && VisitCommunityLot\.SharedVisitVenueTests\(sTgSim, l, ref why\)\) return l;/.test(readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedTeleportGate.cs'), 'utf8'))],
   ['farnpc: career holders first in all three picks, answers unchanged', (() => { const b = ft.match(/static string UhPlaceNpc\(\)\r?\n([\s\S]*?)\r?\n        \}\r?\n/)?.[1] ?? ''; return b.includes('for (int pass = 0; pass < UD.kPlacePasses; pass++)') && b.split('UhPlaceTakes(pass, ').length === 4 && b.indexOf('for (int pass') < b.indexOf('placed=on-lot') && ft.includes('static bool UhPlaceTakes(int pass, SimDescription d) { return UD.PlaceTakes(pass, d.Occupation is Sims3.Gameplay.Careers.Career); }') && ['placed=on-lot";', 'placed=instantiated";', 'placed=moved on " + (s.LotCurrent == lot);'].every(x => b.includes(x)); })()],

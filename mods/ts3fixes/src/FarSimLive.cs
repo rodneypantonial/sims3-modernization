@@ -67,6 +67,7 @@ namespace Ts3Fixes
 
         static void FslSeen(Sim s)
         {
+            FlsClicked(s);   // farscenelease (F4, FarLease.cs): a clicked or followed Sim keeps no lease
             SimDescription d = s == null || sFs == null ? null : s.SimDescription;
             if (d != null) FslSeenId(d.SimDescriptionId);
         }
@@ -99,6 +100,11 @@ namespace Ts3Fixes
         // Travel: every parked Sim unparked and woken before EA's travel save (docs/355 §3.4), as the save flush.
         static void FslTravel()
         {
+            // our hidden scene Sims and school bus first, as FpSaveFlush: empty with their switches off
+            // mutant: ["no scene flush before travel", "try { ScnSaveFlush(); } catch (Exception) { }", ""]
+            // mutant: ["no bus flush before travel", "try { FsbSaveFlush(); } catch (Exception) { }", ""]
+            try { ScnSaveFlush(); } catch (Exception) { }
+            try { FsbSaveFlush(); } catch (Exception) { }
             if (sFpCore == null || Fp.Count == 0) return;
             int n = Fp.Count;
             FpUnparkAll(true);
