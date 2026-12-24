@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "fixes-32800",
+      "kind": "fixes",
+      "from": 32800,
+      "to": 32807,
+      "by": "aut-1222",
+      "what": "reactimmediate / neatimmediate (fix/reactimmediate); registry.ts reserve refuses (contributor blocks full), entered by hand",
+      "at": "2026-12-22T07:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3200",
+      "kind": "doc",
+      "from": 3200,
+      "to": 3200,
+      "by": "aut-1222",
+      "what": "reactimmediate / neatimmediate (fix/reactimmediate)",
+      "at": "2026-12-22T07:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-3010",
       "kind": "doc",
       "from": 3010,
