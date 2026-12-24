@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-6400",
+      "kind": "doc",
+      "from": 6400,
+      "to": 6400,
+      "by": "fairy-build-1222",
+      "what": "fairytaglink, tagjigleak, tutorjigleak, tutorjigspot",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-53000",
+      "kind": "fixes",
+      "from": 53000,
+      "to": 53019,
+      "by": "fairy-build-1222",
+      "what": "fairytaglink 53000-53002, tagjigleak 53003-53005, tutorjigleak 53006-53008, tutorjigspot 53009-53011, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-6202",
       "kind": "doc",
       "from": 6202,

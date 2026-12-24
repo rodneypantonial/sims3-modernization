@@ -46,6 +46,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFireplaceWand value="True" />
     <kFavWandKeep value="True" />
     <kBeanLuck value="True" />
+    <kFairyTagLink value="True" />
+    <kTagJigLeak value="True" />
+    <kTutorJigLeak value="True" />
+    <kTutorJigSpot value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

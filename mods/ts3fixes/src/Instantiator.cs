@@ -29,6 +29,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFireplaceWand = true;  // ON by default (EA bug fix); fireplacewand (docs/6202): a witch reset while she lights or puts out a fireplace by magic gets her wand back
         [Tunable] public static bool kFavWandKeep = true;  // ON by default (EA bug fix); favwandkeep (docs/6202): the favourite wand is still the favourite after a trip (same kind of wand in the inventory)
         [Tunable] public static bool kBeanLuck = true;  // ON by default (EA bug fix); beanluck (docs/6202): a jelly bean's Feeling Lucky and Feeling Unlucky results are no longer refused
+        [Tunable] public static bool kFairyTagLink = true;  // ON by default (EA bug fix); fairytaglink (docs/6400): the werewolf in fairy tag no longer waits forever when the fairy's half ends, and the player can cancel until both stand in place
+        [Tunable] public static bool kTagJigLeak = true;  // ON by default (EA bug fix); tagjigleak (docs/6400): the invisible social jig of a fairy tag game is destroyed when the game ends
+        [Tunable] public static bool kTutorJigLeak = true;  // ON by default (EA bug fix); tutorjigleak (docs/6400): the invisible social jig of a tutoring session is destroyed when the session ends
+        [Tunable] public static bool kTutorJigSpot = true;  // ON by default (EA bug fix); tutorjigspot (docs/6400): tutoring looks for a free spot with the shape of its jig, not of the student
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
