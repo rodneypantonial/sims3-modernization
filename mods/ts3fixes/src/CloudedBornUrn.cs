@@ -268,7 +268,7 @@ namespace Ts3Fixes
         static void BuRestoreFailed(BuPark p, string why)
         {
             if (p.Failed) return;
-            p.Failed = true; sBuFail++; PatchCounters()[9632]++;
+            p.Failed = true; sBuFail++; PatchCounters()[9690]++;
             string l = "bornurn: not restored, stays parked (" + why + ") urn=0x" + p.Guid.ToString("X16");
             ShortcutLog(l); DiagLine(l);
         }
@@ -284,7 +284,7 @@ namespace Ts3Fixes
                 if (p.In || p.Back) continue;
                 if (px == null)
                 {
-                    if (!p.NoProxy) { p.NoProxy = true; PatchCounters()[9631]++; string l = "bornurn: parked urn without a proxy, not attached urn=0x" + p.Guid.ToString("X16"); ShortcutLog(l); DiagLine(l); }
+                    if (!p.NoProxy) { p.NoProxy = true; PatchCounters()[9689]++; string l = "bornurn: parked urn without a proxy, not attached urn=0x" + p.Guid.ToString("X16"); ShortcutLog(l); DiagLine(l); }
                     continue;
                 }
                 if (p.Stuck) BuUnattach(p);
@@ -376,7 +376,7 @@ namespace Ts3Fixes
             BuSaveDetach();
             string l = "bornurn: trip check, parked " + all + " not attached " + left + " to destroy " + (left - held);
             ShortcutLog(l); DiagLine(l);
-            if (left > 0 && sThBack && sThLast) { PatchCounters()[9634]++; ShortcutLog("bornurn: trip home goes without " + left + " parked urns"); return false; }
+            if (left > 0 && sThBack && sThLast) { PatchCounters()[9692]++; ShortcutLog("bornurn: trip home goes without " + left + " parked urns"); return false; }
             if (held > 0) sThWhy = sThBack ? CloudedSaveGuardCore.UrnHomeNotice(held) : CloudedSaveGuardCore.UrnTripNotice(held);
             return held > 0;
         }
@@ -406,10 +406,10 @@ namespace Ts3Fixes
             BuSaveAttach();
             foreach (BuPark p in bad)
             {
-                if (!p.Gone && (p.In || !sBuParked.ContainsKey(p.Guid))) { if (sThBack) BuOutcome(p, 9636, "repaired"); continue; }
+                if (!p.Gone && (p.In || !sBuParked.ContainsKey(p.Guid))) { if (sThBack) BuOutcome(p, 9694, "repaired"); continue; }
                 if (BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;
                 p.Doomed = !p.In && !p.Stuck && BuMayDestroy(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)));
-                if (!p.Doomed && sThBack) BuOutcome(p, 9637, "left broken");
+                if (!p.Doomed && sThBack) BuOutcome(p, 9695, "left broken");
             }
         }
 
@@ -461,16 +461,16 @@ namespace Ts3Fixes
                 try
                 {
                     Urnstone f = GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid));
-                    if (!copied || p.In || p.Stuck || !BuMayDestroy(p, f)) { kept++; PatchCounters()[9637]++; continue; }
+                    if (!copied || p.In || p.Stuck || !BuMayDestroy(p, f)) { kept++; PatchCounters()[9695]++; continue; }
                     f.DeadSimsDescription = null;
                     var inv = f.ItemComp == null ? null : f.ItemComp.InventoryParent;
                     if (inv != null) inv.TryToRemove(f);
                     f.Destroy();
                     sBuParked.Remove(p.Guid);
                     if (p.Served) sCiHeld.Remove(p.Desc.SimDescriptionId);
-                    gone++; PatchCounters()[9638]++;
+                    gone++; PatchCounters()[9696]++;
                 }
-                catch (Exception x) { DiagLine("bornurn: destroy threw " + x.GetType().Name); kept++; PatchCounters()[9637]++; }
+                catch (Exception x) { DiagLine("bornurn: destroy threw " + x.GetType().Name); kept++; PatchCounters()[9695]++; }
             }
             if (gone > 0) SgNotice(CloudedSaveGuardCore.KeepNotice(0, 0, true, gone));
             string l = "bornurn: trip urns destroyed " + gone + " kept " + kept + (copied ? "" : " (no full copy)");

@@ -6,9 +6,9 @@
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
-    "^ts3native 0\\.36\\.373-saveaudit1222 ": {
+    "^ts3native 0\\.36\\.373-saveaudit1222b ": {
       "match": [
-        "ts3native 0.36.373-saveaudit1222 x"
+        "ts3native 0.36.373-saveaudit1222b x"
       ],
       "noMatch": [
         "ts3native 0.36.372 x"
@@ -75,9 +75,9 @@
     {
       "id": "save-trip-hold-urns",
       "note": "Correctness, SV: trip to Egypt and home. (b) urn of a clouded Sim: urns ref equal after the trip. (c) ownerless urn: NOT staged; record only, any \"bornurn: trip home urn deleted|left broken\" line is read by hand, FAIL only for a delete without a complete save copy. (a) household urn: a member dies before the trip, urn id must be the same after coming home; one member or no urn = HOLLOW. Visa days, fare refund on cancel, save copy: NOT read (no step). Not staged = HOLLOW for that case, not PASS.",
-      "asi": "game-copy/ts3native.asi.save-trip-hold-1222",
+      "asi": "game-copy/ts3native.asi.save-trip-hold-1222b",
       "iniBase": "game-copy/ts3native.ini.cfold1222d-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.save-trip-hold-1222c",
+      "fixesPackage": "game-copy/ts3fixes.package.save-trip-hold-1222d",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "menu",
@@ -98,7 +98,7 @@
         "repro": "save-trip-hold-sv"
       },
       "logRequire": {
-        "^ts3native 0\\.36\\.373-saveaudit1222 ": 1,
+        "^ts3native 0\\.36\\.373-saveaudit1222b ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedTravelHold(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,

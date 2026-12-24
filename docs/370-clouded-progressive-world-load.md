@@ -10358,3 +10358,17 @@ Seen in `cal-1213i` (Bridgeport, Born=1, far-Sim round trip), NPC home 0xF590003
 - Limits: The fix makes the check ignore the random pose fields (`mCanKick`, `mCurrentModelName`) of magic gnomes; it does not restore the pose, so a gnome may stand in another pose after a re-cloud. Not covered: saving while clouded, reload from disk, household lots.
 - Static review: the only product change is one extra condition in the capture loop of `CloudedRecloudState.cs` plus the pure helper; it reads types and names, changes no game state and no save data, so no household exemption applies. The sweep row now keeps 400 characters.
 - Pre-mortem: (a) a real pose loss on a `MagicGnome` is no longer reported, accepted because EA re-rolls it anyway; (b) if the two objects are another `MagicGnomeBase` class, the lot still says `state=differs` and the rerun shows it; (c) the lot may be refused in the rerun, then the job says nothing about this fix: read the row of 0x08F3004CBB58CD90, not only the job verdict.
+
+## 241. Trip save and parked urns (2026-12-22/24, `bugfix/save-trip-hold-1222`, ts3fixes and ts3native, NOT RUN in game)
+
+Extends §71.4. A trip must not write a save that loses the urn of a clouded Sim.
+
+- Outbound trip and each round of the trip home: the trip hold attaches every parked urn. An urn whose logic already holds its own record is fine (no block, no destroy).
+- Urn that cannot be repaired (Rodney 2026-12-23): the outbound trip and the last round home mark it. It is destroyed only just before the travel save, and only after native op 18 has copied `Saves\<save>` and answered 1. Any other answer: nothing destroyed, urn left broken, trip goes. A refused boarding, a failed hold or a game save clears the mark.
+- Never destroyed: playable ghost, household member, record with a household or live Sim, ghost out, claimed, no record, urn holding another record, urn not loaded. These block the outbound trip with one notice; the trip home gives up after 3 rounds and can be asked again. Game saves are not blocked by the hold.
+- A game save with a parked urn that does not attach is refused once with a notice; the next one writes.
+- Counters [9688-9696] (docs/registry.md). Test ops need `kCloudedUrnTestOps` (test package only).
+
+Static review: destroy sits in `SbRunOnce` after the save refusal return; a travel save that fails after it leaves the urn destroyed, with the full copy.
+
+Pre-mortem: (1) copy missing or old: op 18 read-back assert, destroy needs answer 1; (2) trip cancelled after the destroy: urn gone, copy holds it; (3) hold without end: 3 tries without progress is stuck; (4) household urn destroyed: kept by the rule above.

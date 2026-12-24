@@ -313,11 +313,11 @@ behaviour('bu-attach', (body) => buStubs(body) + `
     a.Group.Stick = 0; BuSaveDetach(); if (sBuParked.ContainsKey(1) || a.Group.On != 0 || GameObject.Back.DeadSimsDescription != a.Desc) return 17;   // freed: moved to the paged-in urn
     // the restore throws: the park and its held description stay, one log line, never attached beside the urn that is back
     a = new BuPark(); a.Guid = 1; a.Served = true; sBuParked[1] = a; sCiHeld[7] = a.Desc; GameObject.Back = new Urnstone(); CloudedIdentityCore.Fail = 3; sBuFail = 0;
-    BuReattach(); BuReattach(); if (!sBuParked.ContainsKey(1) || !sCiHeld.ContainsKey(7) || sBuFail != 1 || counters[9632] != 1) return 18;
+    BuReattach(); BuReattach(); if (!sBuParked.ContainsKey(1) || !sCiHeld.ContainsKey(7) || sBuFail != 1 || counters[9690] != 1) return 18;
     BuSaveAttach(); if (a.In || a.Group.On != 0 || !b.In) return 19;
     BuSaveDetach(); sThOut = true; if (!BuSaveRefuse(false, "hold") || sThWhy != "trip 1" || b.In || b.Group.On != 0) return 20;
     BuReattach(); if (sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7)) return 21;   // the retry worked
-    b.Logic.Proxy = null; sThWhy = null; if (!BuSaveRefuse(false, "hold") || sThWhy != "trip 1" || !BuSaveRefuse(false, "background") || counters[9631] != 1) return 22;   // no proxy: not attached, logged once
+    b.Logic.Proxy = null; sThWhy = null; if (!BuSaveRefuse(false, "hold") || sThWhy != "trip 1" || !BuSaveRefuse(false, "background") || counters[9689] != 1) return 22;   // no proxy: not attached, logged once
     b.Logic.Proxy = new IScriptProxy(); sThWhy = null; if (BuSaveRefuse(false, "hold") || sThWhy != null || b.In || b.Group.On != 0) return 23;   // healthy: goes, left as it was
     sThOut = false; b.Logic.Proxy = null; return !BuSaveRefuse(false, "hold") ? 0 : 24;   // not an outbound trip: no urn check
   }
@@ -335,7 +335,7 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
   static bool Out() { sThOut = true; sThBack = sThLast = false; return BuTripRefuse(); }
   static bool Home() { sThOut = sThBack = sThLast = true; return BuTripRefuse(); }
   static Urnstone Paged() { return GameObject.Back = new Urnstone(); }
-  static bool Counts(int r, int l, int d) { return counters[9636] == r && counters[9637] == l && counters[9638] == d; }
+  static bool Counts(int r, int l, int d) { return counters[9694] == r && counters[9695] == l && counters[9696] == d; }
   static void Save() { sThOut = sThBack = false; BuDestroyDoomed(); }   // the travel save's start (wiring bu-destroy)
   static void Unloadable() { CloudedIdentityCore.Fail = 99; }   // the restore fails before the link: the urn never gets its record
   static int Main() {
@@ -346,13 +346,13 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
       p = Park(); p.Group.Fail = 99; f = Paged(); f.ItemComp = new ItemComp(); Unloadable(); p.Served = true; sCiHeld[7] = p.Desc; sBuKept[1] = true;
       if ((home ? Home() : Out()) || !p.Doomed || f.Destroyed != 0 || p.Desc.Fixups == 0) return 2;
       Save();
-      if (CloudedIc.Log != "c18d" || f.Destroyed != 1 || f.ItemComp.InventoryParent.Removed != 1 || f.DeadSimsDescription != null || !p.Desc.IsValidDescription || sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7) || counters[9638] != 1) return 3;
+      if (CloudedIc.Log != "c18d" || f.Destroyed != 1 || f.ItemComp.InventoryParent.Removed != 1 || f.DeadSimsDescription != null || !p.Desc.IsValidDescription || sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7) || counters[9696] != 1) return 3;
     }
     // no confirmed copy (no name, Save As, failed, not armed, throw): nothing destroyed, the trip has gone
     for (int k = 0; k < 5; k++) {
       p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); if (Out() || !p.Doomed) return 4;
       if (k == 0) CloudedIc.From = 0; if (k == 1) CloudedIc.Res = 2; if (k == 2) CloudedIc.Res = -1; if (k == 3) CloudedIc.Res = 0; if (k == 4) CloudedIc.Throws = true;
-      Save(); if (f.Destroyed != 0 || !sBuParked.ContainsKey(1) || counters[9638] != 0 || p.Doomed) return 50 + k;
+      Save(); if (f.Destroyed != 0 || !sBuParked.ContainsKey(1) || counters[9696] != 0 || p.Doomed) return 50 + k;
     }
     // an urn still attached for a write is not destroyed
     p = Park(); f = Paged(); p.Stuck = p.Doomed = true; Save(); if (f.Destroyed != 0) return 44;
@@ -375,7 +375,7 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
       if (k == 5) f.DeadSimsDescription = new SimDescription();
       if (k == 6) { Sim s = new Sim(); s.WorldBuilderDeath = new WorldBuilderDeathComponent(); s.WorldBuilderDeath.ClaimedGrave.Value = 1; Sims3.Gameplay.Queries.All = new object[] { s }; }
       if (!Out() || p.Doomed || sThWhy != "trip 1") return 10 + k;
-      if (Home() || p.Doomed || counters[9637] != 1) return 20 + k;
+      if (Home() || p.Doomed || counters[9695] != 1) return 20 + k;
       Save(); if (f.Destroyed != 0 || !sBuParked.ContainsKey(1)) return 30 + k;
     }
     Household.ActiveHousehold = null; Sims3.Gameplay.Queries.All = new object[0];
@@ -424,7 +424,7 @@ static class T {
   static int Main() {
     if (!BoardHook(null, null, WorldName.A, false) || holds != 0 || ea != 1) return 1;   // no parked urn: no hold
     sBuParked[1] = 1; if (!BoardHook(null, null, WorldName.A, false) || holds != 1 || ea != 2 || ours != 0 || sThOut || ThWork()) return 2;   // healthy: goes; other holds see no urns
-    urnBad = true; if (BoardHook(null, null, WorldName.A, false) || ea != 2 || ours != 1 || StyledNotification.Ea != 0 || counters[9630] != 1 || sThOut || sThWhy != null) return 3;
+    urnBad = true; if (BoardHook(null, null, WorldName.A, false) || ea != 2 || ours != 1 || StyledNotification.Ea != 0 || counters[9688] != 1 || sThOut || sThWhy != null) return 3;
     ThNotice(); if (StyledNotification.Ea != 1 || ours != 1) return 4;
     urnBad = false; unmarks = 0; if (!BoardHook(null, null, WorldName.A, false) || unmarks != 0) return 5;   // goes: the marks wait for the travel save
     eaNo = true; return !BoardHook(null, null, WorldName.A, false) && unmarks == 1 ? 0 : 6;   // cancelled by EA: no urn goes

@@ -212,7 +212,7 @@ namespace Ts3Fixes
                     foreach (ThDay d in sThDays)
                         if (d.Visa == s.VisaManager) now.Add(d);
             ThDaysApply(now, -1);
-            if (now.Count > 0) { PatchCounters()[9633]++; ThLog("visa days held back entries=" + now.Count + " first=" + now[0].Days); }
+            if (now.Count > 0) { PatchCounters()[9691]++; ThLog("visa days held back entries=" + now.Count + " first=" + now[0].Days); }
             return now;
         }
 
@@ -249,7 +249,7 @@ namespace Ts3Fixes
         {
             if (amount == 0 || h == null) return;
             h.ModifyFamilyFunds(amount);
-            if (amount > 0) PatchCounters()[9635]++;
+            if (amount > 0) PatchCounters()[9693]++;
             ThLog("travel cost " + (amount > 0 ? "refunded " : "taken again ") + amount);
         }
 
@@ -318,7 +318,7 @@ namespace Ts3Fixes
                     if (!held)
                     {
                         ThLog("board refused by the hold " + BoardState(household, sims));
-                        if (sThWhy != null) { PatchCounters()[9630]++; ThNotice(); }   // else EA's caller says it
+                        if (sThWhy != null) { PatchCounters()[9688]++; ThNotice(); }   // else EA's caller says it
                     }
                     else
                     {
