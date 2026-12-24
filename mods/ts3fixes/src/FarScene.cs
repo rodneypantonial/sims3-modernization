@@ -428,6 +428,9 @@ namespace Ts3Fixes
             try { sFt4Desc.Remove(id); sFt4Pos.Remove(id); sUhNoPh.Remove(id); } catch (Exception) { }
         }
 
+        // a travel save (or one that cannot be refused) has no second chance for a failed body build: show, never destroy
+        static void ScnTravelShow() { foreach (ScnRec r in sScnL) { ScnShow(r.S); r.Phase = FarSceneCore.PFading; } }
+
         // DisposeSaveHook before EA writes, switch off: mid-fade = fully visible, still invisible = taken far; the list empties
         // mutant: ["a throw in the save flush leaves it hidden", "Errors]++; ScnShow(r.S); }", "Errors]++; }"]
         // mutant: ["a reset lost in the save flush", "if (reset != null) throw reset;", ""]

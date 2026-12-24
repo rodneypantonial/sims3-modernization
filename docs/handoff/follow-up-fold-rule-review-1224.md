@@ -29,5 +29,20 @@ Not built, run or tested. No selftest case or source check added (context cap).
   Takes with no home stay bodiless by design (`DsDecide` odd).
 - Left: `VwReset` clears `sScnL` without showing (new world only, by code reading); `FsgFrame`, `ScnTry`, `FsaSweep` and
   `FsaWatch` share the frame's try; a throw in `ScnMove`/`FsgMove` is covered by the cast's `finally`.
-- Next: build ts3fixes; selftests farview, farlease, farsceneact, farsceneyard, farschoolbus, cloudinggates; add the
+
+## Travel save and per-record follow-up (2026-12-24, after 0dfb91faf4)
+
+Not built, run or tested.
+
+- Yield: every EA save path sleeps just before the forwarder [verified, decompiled: `OptionsModel.SaveGameSynchronous` before
+  `SaveGame` (menu, Save As, autosave, quit, move, Passport); `GameStates.SwitchWorlds` / `EditOtherTownSwitchWorlds` before
+  `SaveTravel`]. So `DsBeforeSave` can wait. NRaas Saver goes through `OptionsModel.SaveGame` (docs/25).
+- Fixed: travel or unrefusable save shows hidden scene Sims (`ScnTravelShow`); drain before `SaveMake` covers `sFt4Desc`
+  bodies; no scene cast under the save barrier; per-record try in FsgFrame, FsaSweep, FsaWatch, ScnTry's lot loop.
+- Residual: other far takes (unload, yard handed) on a travel save still depend on the two build tries; if both fail the
+  Sim is written without a body and logged "TRAVEL save written with" (`DsRefuse`).
+- `VwReset`: clears only old-world records (holds no new-world Sim); unchanged.
+- Skipped (context cap): selftest cases and source checks for 3e99c5654e..0dfb91faf4 and the per-record commit;
+  `FarSchoolBus.cs` and `FarSceneYard.cs` full read.
+- Next: build ts3fixes; selftests unloaddesim, farview, farlease, farsceneact, farsceneyard, farschoolbus, cloudinggates; add the
   source checks; in game: save and switch-off with hidden scene Sims and a live bus.
