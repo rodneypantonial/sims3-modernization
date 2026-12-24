@@ -2966,3 +2966,5 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-21 | 08:13 | 5h -, 7d 67% | G | bgf-forced | |
 | 2026-12-25 | 02:39 | 5h -, 7d 13% | G | simnotex-off-crash | |
 | 2026-12-25 | 02:40 | 5h -, 7d 13% | G | simnotex-on-world | |
+| 2026-12-25 | 02:53 | 5h -, 7d 13% | G | simnotex-off-crash | |
+| 2026-12-25 | 02:53 | 5h -, 7d 13% | G | simnotex-on-world | |
