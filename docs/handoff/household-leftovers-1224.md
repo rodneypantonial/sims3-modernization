@@ -112,3 +112,9 @@ Left:
 ## 2026-12-24, agent 3
 Docs, test ops (`CloudedOwnedHoldCheck` "fam" / "unknown"), repro `cloudedleftovers-sv`, queue and build written; the two
 `cloudedownedhold` repros now run with `cloudedleftovers` off. Open: see the PLAN.md row; nothing run in game.
+
+`selftest-all` (incremental, 682 scripts) on 97e5b93ff6: 682 compile ok; 534 PASS, 3 FAIL, 2 TIMEOUT. Not green, so no stamp.
+- FAIL `tools/selftest/farlease`, `tools/selftest/farview` (one shows "travel: scene and bus flush before the early return"): cause not checked, probably the base branch's travel-save commits.
+- FAIL `interaction-sweep-report.ts`: repros.json entries after the `sweep-*` block (last sweep index 1890 of 1901; ours is at 1714, so inherited).
+- TIMEOUT `pr-preflight.ts`, `cloudedhouseboats`: not rerun alone.
+Next: check those against base 4213112333, rerun `selftest-all --failed`, `gate-check.ts --branch` (never run), record mutants 33/0.
