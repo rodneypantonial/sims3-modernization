@@ -127,6 +127,17 @@ static class FarSchoolBusTest
         Eq("driver: ours goes with the car", false, FarSchoolBusCore.DriverIsRider(true, false));
         Eq("driver: household is a rider", true, FarSchoolBusCore.DriverIsRider(true, true));
         Eq("driver: foreign is a rider", true, FarSchoolBusCore.DriverIsRider(false, false));
+        System.Predicate<bool> here = x => x;
+        Eq("old world: destroyed bus, stale rider", true, FarSchoolBusCore.OldWorld(false, false, new[] { false }, here));
+        Eq("old world: destroyed bus, rider here", false, FarSchoolBusCore.OldWorld(false, false, new[] { false, true }, here));
+        Eq("old world: bus here", false, FarSchoolBusCore.OldWorld(true, false, new[] { false }, here));
+        Eq("old world: driver here", false, FarSchoolBusCore.OldWorld(false, true, new bool[0], here));
+        // riders as bits: 1 = aboard, 2 = positively known household or selected; unknown scope has no bit 2, like an NPC
+        System.Predicate<int> aboard = x => (x & 1) != 0, hh = x => (x & 2) != 0;
+        Eq("held: household aboard", true, FarSchoolBusCore.Held(new[] { 3 }, aboard, hh));
+        Eq("held: mixed with NPCs", true, FarSchoolBusCore.Held(new[] { 1, 1, 3 }, aboard, hh));
+        Eq("held: NPCs and unknown scope only", false, FarSchoolBusCore.Held(new[] { 1, 1 }, aboard, hh));
+        Eq("held: household Sim already off", false, FarSchoolBusCore.Held(new[] { 2, 1 }, aboard, hh));
         F pool = new Bus().Board(new F { Pooled = true });
         FarSchoolBusCore.LetOut(pool); Eq("let out: never a pool driver", 0, pool.GetOuts);
     }

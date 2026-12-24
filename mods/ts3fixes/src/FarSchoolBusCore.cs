@@ -231,6 +231,26 @@ namespace Ts3Fixes
             return schoolBus && !managers && !live && driverFree && riders > 0;
         }
 
+        // A household Sim aboard holds the bus: nothing of it is emptied or destroyed. Unknown scope is not household here.
+        // mutant: ["held: nobody holds the bus", "if (household(s) && aboard(s)) return true;", ""]
+        // mutant: ["held: an unknown or NPC Sim holds it", "household(s) && aboard(s)", "aboard(s)"]
+        // mutant: ["held: a Sim that left holds it", "household(s) && aboard(s)", "household(s)"]
+        public static bool Held<T>(IList<T> riders, System.Predicate<T> aboard, System.Predicate<T> household)
+        {
+            foreach (T s in riders) if (household(s) && aboard(s)) return true;
+            return false;
+        }
+
+        // A record of which nothing is in the loaded world is an old world's: forgotten, nothing of it touched.
+        // mutant: ["old world: a stale record is kept", "if (carHere || driverHere) return false;", "return false;"]
+        // mutant: ["old world: a rider of this world is forgotten", "if (here(s)) return false;", ""]
+        public static bool OldWorld<T>(bool carHere, bool driverHere, IList<T> riders, System.Predicate<T> here)
+        {
+            if (carHere || driverHere) return false;
+            foreach (T s in riders) if (here(s)) return false;
+            return true;
+        }
+
         // ---- per-window and per-half-day state
         long mWinKey = long.MinValue, mHalfKey = long.MinValue, mLastTryUs = -1;
         int mRuns;

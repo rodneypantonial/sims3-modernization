@@ -52,7 +52,7 @@ assert.ok(out_.includes('SB.LetOut(new FsbRider(r, car, s));') && place.includes
 assert.ok(rider.includes('public void GetOut() { car.GetOut(s, true); }'), "EA's own exit");
 assert.equal(bus.split('.GetOut(s').length - 1, 1, 'one EA exit call');
 assert.ok(rider.includes('public bool PooledDriver { get { return !CarGone && car.Driver == s && FsbPooled(s); } }') && rider.includes('car.ReleaseSimRef(s);'), 'pool driver named, seat reference released');
-assert.ok(spot.includes('!CbOut(l)') && !rider.includes('IsPlayerSim'), 'never a clouded lot; household Sims are placed too (docs/1024)');
+assert.ok(spot.includes('!CbOut(l)') && !rider.includes('IsPlayerSim'), 'never a clouded lot; a household Sim never gets here (FsbHeld)');
 assert.ok(bus.includes('r.Fails = SB.kGetOutTries;') && bus.indexOf('r.Fails = SB.kGetOutTries;') < bus.indexOf('if (!FsbDrop(r, "save"))'), 'the save flush places at once');
 assert.ok(bus.includes('if (r.Kept && !SB.RetryDue(r.Fails, r.TryUs, us)) return; if (a == SB.AGone)'), 'a kept bus backs off, also a destroyed one');
 assert.ok(empty.includes('if (car == null) return true;') && !empty.includes('car.HasBeenDestroyed) return true'), 'a destroyed bus still places its riders');
@@ -65,5 +65,11 @@ assert.ok(adopt.includes('SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManag
 assert.ok(adopt.includes('s.Posture.Container is CarBusSchool') && adopt.includes('r.Riders.AddRange(riders);'), 'load pick-up: a rider seated by posture only, also on a gone bus');
 assert.ok(!/Destroy\(|FsbEmpty|FsbPlace|GetOut/.test(adopt), 'no second emptying path');
 assert.ok(sb.includes('sFsbModel = sFs; sFsbAdopt = true;') && bus.indexOf('FsbAdopt(us);') < bus.indexOf('bool eaCarpool = FsbEaCarpools();'), 'picked up after a load, before the carpool count');
+assert.ok(end.indexOf('SB.OldWorld(FsbHere(r.Car), FsbHere(r.Driver), r.Riders, s => FsbHere(s))') > 0 && end.indexOf('SB.OldWorld(') < end.indexOf('FsbDropObjects(r)'), 'an old world record is forgotten before anything of it is touched');
+const held = part('static bool FsbHeld('), known = part('static bool FsbHouseholdSim(');
+assert.ok(held.includes('SB.Held(r.Riders, s => SB.Aboard(new FsbRider(r, car, s)), s => FsbHouseholdSim(s));') && held.includes('car.Passengers'), 'household Sims hold the bus, seats read again');
+assert.ok(!known.includes('IsPlayerSim') && known.includes('Sim.ActiveActor') && known.includes('AllSimDescriptions') && known.includes('return false; }'), 'positively known only: unknown scope does not hold');
+assert.ok(empty.indexOf('if (FsbHeld(r, car)) return false;') > 0 && empty.indexOf('if (FsbHeld(r, car)) return false;') < empty.indexOf('SB.EmptyPass('), 'nobody is moved while one is aboard');
+assert.ok(drop.indexOf('if (car != null && FsbHeld(r, car)) return false;') > 0 && drop.indexOf('if (car != null && FsbHeld(r, car)) return false;') < drop.indexOf('car.Destroy();'), 'boarded between the check and the drop: still kept');
 assert.equal(bus.split('FsbDropObjects(').length - 1, 2, 'one caller: FsbDrop');
 console.log('farschoolbus: source pins ok');

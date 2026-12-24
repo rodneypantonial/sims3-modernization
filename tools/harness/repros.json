@@ -424228,6 +424228,7 @@
           ],
           "everyS": 5,
           "maxS": 240,
+          "hollow": "no bus of ours was made and seen",
           "progress": {
             "cmd": "time",
             "path": "minutes_total",
@@ -424244,8 +424245,9 @@
             "board"
           ]
         },
-        "waitS": 10,
-        "mustMatch": "^boarded: 2 0x"
+        "waitS": 2,
+        "mustMatch": "^boarded: 2 0x",
+        "hollow": "two NPC riders could not be boarded (no bus, or no free NPC)"
       },
       {
         "cmd": "reflect_call",
@@ -424254,6 +424256,17 @@
           "args": []
         },
         "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "riders expect aboard"
+          ]
+        },
+        "mustMatch": "^as expected: riders-aboard 2 of 2 ",
+        "hollow": "the riders left the bus before the save"
       },
       {
         "cmd": "save_game",

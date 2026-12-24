@@ -5,6 +5,8 @@
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.rc1219-fold2-1218-ea169",
  "regexCases": {
+  "^boarded: 2 0x": {"match":["boarded: 2 0x000000000000002A 0x000000000000002B"],"noMatch":["hollow: boarded 1","hollow: no bus"]},
+  "^as expected: riders-aboard 2 of 2 ": {"match":["as expected: riders-aboard 2 of 2 player 0"],"noMatch":["hollow: riders-aboard 0 of 2 player 0","WRONG: riders-aboard 1 of 2"]},
   "^as expected: riders-off 2 of 2 ": {"match":["as expected: riders-off 2 of 2 nobus"],"noMatch":["WRONG: riders-off 2 of 2 nobus","as expected: riders-off 1 of 2"]},
   "^as expected: live 0 savedrop [1-9]": {"match":["as expected: live 0 savedrop 1 player 0 made-onscreen 0 errors 0"],"noMatch":["as expected: live 0 savedrop 0 player 0 made-onscreen 0 errors 0","WRONG: live 0 savedrop 1"]},
   "clouded: native fault": {

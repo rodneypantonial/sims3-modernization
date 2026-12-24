@@ -58,3 +58,22 @@ Ways a rider can still be lost (inferred, needs a game run): the saved posture o
 - Dry-run exit 2: preflight 9 ok 0 fail; left are `V superseded` for the native pair (`node tools/harness/repin.ts thirdfold1223t-ea169 --queues fsbempty-riders-1224` at fold) and `P pending-ledger` rows of other branches.
 - Mutants NOT run: the selftest scope guard allows them only to the merger on a fold/merge/master/release branch. Merger: `node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/FarSchoolBusCore.cs --check "node tools/selftest/farschoolbus/run.ts"`.
 - selftest-all and gate-check not run (another lane's selftest-all was running). Targeted: farschoolbus selftest passes. Not pushed. Next: rule re-review.
+
+## Review round 2 (2026-12-24, fourth agent)
+Done: aboard check before the save; hollow instead of FAIL for no bus / no boarding; `riders-off` also tests the posture container; old-world record forgotten in `FsbDrop` (`OldWorld`, ObjectId identity lookup [inferred]); household or selected Sim aboard keeps the whole bus (`FsbHeld`, every drop path, again before `Destroy`); unknown scope handled like an NPC (Rodney 2026-12-24: "We can page it out if we can't identify the sim. We only mind household sims"; this bus only). The earlier "All Sims (Rodney 2026-12-24)" wording was wrong.
+
+OPEN, stopped here (nothing moves or destroys a held bus):
+- A held bus does not end by itself. The drive is `FsbDrive`, our interaction: never saved, and the save flush destroys our driver, in the running game too. After a load `FsbAdopt` takes the bus with `Ended = true`: no ride goes on.
+- EA's own exit exists: `Car.GetOut(sim, bOnReset)`. For the last rider of a driverless bus its `ReleaseSim` (in a finally, also when the exit fails) destroys the bus, so a failed exit could leave the Sim seated in a destroyed bus [decompile; failure not seen in game].
+- Bus and passenger list in the save, posture after load: [inferred], not traced further.
+- Travel and town move: not traced. A world change only reaches `FsbDrop`, which forgets a record none of whose objects is in the loaded world.
+- Item 7: a saved bus with riders is now a real case. Queue step "household Sim aboard, save, reload, gets off" NOT added: needs the ending below and a test hook that boards a household Sim (today refused).
+- Mutants not run.
+
+Options for the end of a held bus:
+A. EA's `GetOut` once the ride has ended. Player sees the Sim step off beside the bus, bus vanishes. Risk: the failed-exit case above.
+B. Keep the pool driver aboard through the save (queue reset, no ts3fixes type) and adopt a bus with that driver, so `GetOut` cannot release the bus under the Sim. More code, needs a game run.
+C. Leave it: parked bus with the Sim in it until the player resets the Sim.
+
+
+Left at this commit: compiles clean (refs check 0 unresolved). NOT done: stage and register a new build (`fsbempty3-1224`; `fsbempty2-1224` and the queue pin are stale, they predate these changes and the queue's `riders expect aboard` step needs the new build), repin `fsbempty-riders-1224`, dry-run, decision on the held bus.
