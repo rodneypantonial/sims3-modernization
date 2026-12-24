@@ -1924,3 +1924,5 @@ Dcr15CleanupHook.CleanHook,DaycareChildManagerProblemChild,Cleanup,DaycareFix121
 Sw15TimeoutHook.TimeoutHook,Gig,OnJobTimeout,ShowFix1215.cs,TimeoutOrig,yes,Gig::OnJobTimeout > Job::Cleanup > .. 2 .. > StateMachineClient::RequestState,ShowFix1215,"keep, stub remap (SavedStacks.cs)"
 Ghh15Hook.SetupHook,GhostHunter.GhostHunterJob,SetupTasks,GhostHunterFix1215.cs,SetupOrig,yes,GhostHunter+GhostHunterJob::SetupTasks > Job::SetupTasks > FireFightingJob::SetupTask > Simulator::Sleep,GhostHunterFix1215,"keep, stub remap (SavedStacks.cs)"
 Pns16Hook.FailedHook,PerformerSituation.ShowSituation,Failed,PerformerFix1216.cs,FailedOrig,yes,PerformerSituation+ShowSituation::Failed > Situation::SetState > .. 2 .. > StateMachineClient::RequestState,PerformerFix1216,"keep, stub remap (SavedStacks.cs)"
+TwHook.SelectHook,Genetics,SelectGeneticTrait,TraitWeights.cs,SelectOrig,yes,Genetics::SelectGeneticTrait > Genetics::AddTraitToBaby > .. 9 .. > StateMachineClient::RequestState,TraitWeights,"keep, stub remap (SavedStacks.cs)"
+TwHook.AddHook,Genetics,AddWeights,TraitWeights.cs,AddOrig,no,no path to a yield in 1 overload(s),TraitWeights,keep

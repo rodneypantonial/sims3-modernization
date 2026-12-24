@@ -29,6 +29,7 @@ namespace Ts3Agent
             RegisterRepro();
             RegisterReproRegRoleNull(); // ReproRegRoleNullHandlers.cs, repro-1221 regrolenull
             RegisterRare();
+            RegisterReproTraitWeights(); // ReproTraitWeightsHandlers.cs, repro traitweights-forced (docs/2092)
             RegisterRareVehicles();
             RegisterVehicleCensus(); // VehicleCensusHandlers.cs, docs/544
             RegisterTownieTrips(); // TownieTripsHandlers.cs, docs/544 §5
