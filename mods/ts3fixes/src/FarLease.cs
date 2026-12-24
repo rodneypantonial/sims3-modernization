@@ -76,6 +76,8 @@ namespace Ts3Fixes
             foreach (ulong id in new List<ulong>(sFlsL.Keys))
             {
                 FlsRec r = sFlsL[id];
+                try
+                {
                 Sim s = r.S;
                 bool gone = s == null || s.HasBeenDestroyed || r.D.CreatedSim != s, player = !gone && IsPlayerSim(s);
                 int st;
@@ -103,6 +105,9 @@ namespace Ts3Fixes
                 sFls.K[FarLeaseCore.Taken]++;
                 if (r.L != null && Ft4AgeOk(r.D)) sFlsBack.Note(r.L.LotId, id);   // F2 leads are young adults or adults: only they are picked again
                 FlsLog("far kind=" + (r.Walker ? "walker" : "scene"), r);
+                }
+                catch (ResetException) { throw; }
+                catch (Exception) { sFls.K[FarLeaseCore.Errors]++; sFlsL.Remove(id); }   // only this lease ends; the Sim stays EA's
             }
         }
 
