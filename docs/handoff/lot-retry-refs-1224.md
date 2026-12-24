@@ -43,3 +43,11 @@ Read in decompiled ScriptCore; nothing compiled or run. These simplify "Fix to b
 - **Arm lot id** in `CloudedIc.PageIn` / `PageInSlice` (CloudedBorn.cs). Hooks exist only with `ShortcutOn("cloudedborn")` (`ApplyReadSlice`), and `sRsHooked` must be true, else treat as "no table".
 - **Free:** `SgShortReset` (world quit), `sSgPartial.Remove` in `SgPageInEnd` (whole), `SgLoadedAgain` at `kShortLoads` (given up), switch off. Keep only when `SgLoaded` returns `kRcShort`.
 - **SgHold line (proposed, not applied; name the set when coding):** `static bool SgHold(ulong id) { return sSgNoScript.ContainsKey(id) || sRrFailed.ContainsKey(id) || sSgPartial.ContainsKey(id) && CloudedIc.Reserve(15, 0, 0) != 1; }`. A failed repair should also call `SgNoScript(id, ...)`, which already gives "refused once, then safety copy"; that may make `sRrFailed` and the guard edit unnecessary (`SgNoScript` is in the partial class, callable from a new file) [verified signature, behaviour from its comment]. Travel and town-move saves are never refused there.
+
+## Session 3 (2026-12-24): built
+- 924f7942e9: `kCloudedRetryRefs` (default on) in `CloudedRetryRefs.cs` + `CloudedRetryRefsCore.cs`. `DisposeLoadedObject` is hooked and ignores a seeded entry (the slot is nulled, no `Dispose()`, the repair counts as failed); no table is seeded unless that hook patched. Package build passes.
+- `node tools/selftest/cloudedretryrefs/run.ts --mutants`: PASS, mutants 15 of 15.
+- `SgNoScript` checked in code (`NoScriptRefuses`, `SgNoScriptRefuse`): the player save is refused once, later saves are written after a full copy; travel and town move never refused.
+- Limit: an entry never bound and then disposed by script code is not detected. The `SgHalve` test op destroys bound objects, so half-load repros now end as a failed repair.
+- Only a game run can prove: the retry's stream has the same count and length as the first (else every repair is refused), native binds the seeded A, no live script reaches bind or dispose, `Dangling=0`.
+- Left: `selftest-all`, queue (counter with appliance, table with chairs, door; `Dangling=` 0 in `recloud in`; NOT armed, dry-run), docs/index.md, PLAN.md, fix ledger, builds.json, gate-check, push.

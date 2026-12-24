@@ -1,0 +1,74 @@
+// Offline self-check of kCloudedRetryRefs (mods/ts3fixes/src/CloudedRetryRefs*.cs). Windows (.NET Framework csc).
+//   node tools/selftest/cloudedretryrefs/run.ts [--mutants]
+import { execFileSync, CSC } from '../csc-shim.ts';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const ROOT = resolve(import.meta.dirname, '..', '..', '..');
+const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
+const out = join(ROOT, 'build', 'selftest');
+mkdirSync(out, { recursive: true });
+const exe = join(out, 'cloudedretryrefs-test.exe');
+const src = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
+
+function test(core: string, game: string, quiet = false): boolean {
+  writeFileSync(join(out, 'rr-core.cs'), core);
+  writeFileSync(join(out, 'rr-game.cs'), game);
+  try {
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:0649', `/out:${exe}`,
+      join(import.meta.dirname, 'RetryRefsTest.cs'), join(out, 'rr-core.cs'), join(out, 'rr-game.cs')], { stdio: 'pipe' });
+    const text = execFileSync(exe, [], { encoding: 'utf8', stdio: 'pipe' });
+    if (!quiet) process.stdout.write(text);
+    return true;
+  } catch (e: any) {
+    if (!quiet) process.stdout.write(String(e.stdout ?? e.message));
+    return false;
+  }
+}
+
+const core = src('CloudedRetryRefsCore.cs'), game = src('CloudedRetryRefs.cs');
+let bad = test(core, game) ? 0 : 1;
+
+// wiring the stubs cannot run
+const wired = (f: string, s: string) => { if (!src(f).includes(s)) { console.log(`FAIL ${f} lacks: ${s}`); bad++; } };
+wired('CloudedReadSlice.cs', 'LrRead(this);\n                if (RsTake(this)) return;');
+wired('CloudedReadSlice.cs', 'RsFinish("bind"); LrBind(index); return BindOrig(proxy, index);');
+wired('CloudedReadSlice.cs', 'RsFinish("end"); LrEnd(); EndOrig();');
+wired('CloudedReadSlice.cs', 'if (!LrDisposeSeeded(index)) DisposeOrig(index);');
+wired('CloudedReadSlice.cs', 'sLrHooked = sRsHooked && ');
+wired('CloudedBorn.cs', 'LrPageInEnd(id, rc);');
+wired('CloudedBorn.cs', 'SgShortReset(); LrReset();');
+wired('CloudedSaveBarrier.cs', 'sLrNoRefuse = CloudedSaveGuardCore.Ignored(travel, kind);');
+wired('Instantiator.cs', '[Tunable] public static bool kCloudedRetryRefs = true;');
+
+if (process.argv.includes('--mutants')) {
+  const C: [string, string, string][] = [
+    ['offset left in place', 'offsets[i >> 8][i & 255] = -1;', ''],
+    ['task states kept', 'if (!keep(o)) { k.Tasks = true; continue; }', 'if (!keep(o)) k.Tasks = true;'],
+    ['no count / length check', 'if (count != k.Count || bytes != k.Bytes)', 'if (false)'],
+    ['no bound check', 'if (!ReferenceEquals(proxy(o), was))', 'if (false)'],
+    ['no destroyed check', 'if (was != null && destroyed(o))', 'if (false)'],
+    ['post-loaded twice', 'foreach (int i in seeded.Keys) tables[i >> 8][i & 255] = null;', ''],
+  ];
+  const G: [string, string, string][] = [
+    ['dispose not guarded', 'sLrReader[(int)index] = null;\n            LrFail(sLrLot, "EA dropped', 'return false;\n            LrFail(sLrLot, "EA dropped'],
+    ['live script bound again', '|| !bound ||', '|| bound ||'],
+    ['travel refused', 'if (!(sSaveBarrier && sLrNoRefuse))', 'if (true)'],
+    ['no failure mark', 'if (!(sSaveBarrier && sLrNoRefuse))', 'if (false)'],
+    ['whole lot keeps the table', 'if (sLrKept.Remove(id))', 'if (sLrKept.ContainsKey(id))'],
+    ['given up keeps the objects', 'sSgNoScript.ContainsKey(id)) last = null;', 'sSgNoScript.ContainsKey(id)) { }'],
+    ['quit keeps the table', 'sLrLast = null; sLrKept.Clear();', 'sLrLast = null;'],
+    ['switch off keeps the table', 'LrReset(); return; }', 'return; }'],
+    ['unreadable task states pass', 'LrFail(sLrLot, "TaskStateCollection unreadable");', ';'],
+  ];
+  let killed = 0;
+  for (const [list, isCore] of [[C, true], [G, false]] as const) for (const [name, a, b] of list) {
+    const base = isCore ? core : game;
+    if (!base.includes(a)) { console.log('FAIL mutant does not apply: ' + name); bad++; continue; }
+    const m = base.replace(a, () => b);
+    if (test(isCore ? m : core, isCore ? game : m, true)) { console.log('SURVIVED ' + name); bad++; } else killed++;
+  }
+  console.log(`mutants killed ${killed} of ${C.length + G.length}`);
+}
+console.log(bad === 0 ? 'cloudedretryrefs: PASS' : `cloudedretryrefs: ${bad} FAIL`);
+process.exit(bad === 0 ? 0 : 1);
