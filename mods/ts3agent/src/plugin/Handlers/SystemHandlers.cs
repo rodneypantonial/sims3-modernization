@@ -74,6 +74,8 @@ namespace Ts3Agent
             RegisterForceSpBedFit(); // ForceSpBedFitHandlers.cs, repro spbedfit-force (docs/4003)
             RegisterBoatGone(); // BoatGoneHandlers.cs
             RegisterForceLetterMailNull(); // ForceLetterMailNullHandlers.cs, repro lettermailnull-force (docs/2529)
+            RegisterForceCEventStale(); // ForceCEventStaleHandlers.cs (repro ceventstale-force)
+            RegisterForceSchoolOppKeep(); // ForceSchoolOppKeepHandlers.cs (repro schooloppkeep-force)
             RegisterBoatGetOutStress(); // BoatGetOutStressHandlers.cs
             RegisterBoatNoPathRepro(); // BoatNoPathReproHandlers.cs, docs/851
             RegisterForceBarBrawlExit(); // ForceBarBrawlExitHandlers.cs, repro barbrawlexit-force (docs/2566)

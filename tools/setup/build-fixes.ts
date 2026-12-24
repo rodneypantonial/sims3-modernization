@@ -949,6 +949,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kInitStackTrace value="True" />
     <kJazzParamRemap value="True" />
     <kActDelay value="False" />
+    <kCEventStale value="True" />
+    <kSchoolOppKeep value="True" />
     <kActDelayLogMs value="500" />
     <kActDelayOutfitLogMs value="200" />
     <kActDelayLinesPerMin value="30" />
