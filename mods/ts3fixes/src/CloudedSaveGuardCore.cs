@@ -175,13 +175,16 @@ namespace Ts3Fixes
         public const string kBusyNotice = "Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
         public static string MoveNotice(string lots) { return "The trip or move is held: these lots could not be loaded back: " + lots + ". A trip home tries again by itself; otherwise try again to go anyway. A safety copy of your save is made first where possible, and their content may be lost."; }
-        public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3;   // what OutWritten says about the copy
+        public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4;   // what OutWritten says about the copy
         public static string OutWritten(string lots, int copy)
         {
             const string file = " (its name ends in .keep- and the time).";
-            return "Saved with lots that could not be loaded back: " + lots + ". Their content may be lost in this save. " + (copy == kOutCopied ? "A safety copy of your old save was made first" + file : copy == kOutEarlier ? "Keep the safety copy made earlier" + file : copy == kOutNoOld ? "There was no old save of this name to copy." : "No safety copy could be made.");
+            return "Saved with lots that could not be loaded back: " + lots + ". Their content may be lost in this save. " + (copy == kOutCopied ? "A safety copy of your old save was made first" + file : copy == kOutCopiedLate ? kCopiedLate : copy == kOutEarlier ? "Keep the safety copy made earlier" + file : copy == kOutNoOld ? "There was no old save of this name to copy." : "No safety copy could be made.");
         }
-        public const string kOutNoCopy = "Not saved: some lots could not be loaded back and no safety copy of your save could be made. Your last save is untouched. Free some disk space and try again.";
+        public const string kEarlierNoCopy = "The last save of this name was written without a safety copy, so the file being copied may already miss content; keep any older copy.";
+        public const string kCopiedLate = "A safety copy of the save file was made first. " + kEarlierNoCopy;
+        // only for a copy that cannot be armed or would not run: disk space is kKeepRefused's case
+        public const string kOutNoCopy = "Not saved: some lots could not be loaded back and no safety copy of your save can be made here (the copy step is not running). Your last save is untouched. Save As with a new name to keep your progress.";
         public const string kGoneLots = "Some lots could not be loaded and are saved empty. The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed.";
         public static string GoneSims(string names) { return "Saved without a Sim for " + names + ". The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed."; }
 
