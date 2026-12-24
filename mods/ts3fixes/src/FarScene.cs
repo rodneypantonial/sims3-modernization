@@ -14,7 +14,7 @@ using FM = Ts3Fixes.FarSimModel;
 
 namespace Ts3Fixes
 {
-    // farscene (F2 of the far-Sim liveness design, 2026-12-18, the scene proof of concept; default off, needs farview and the live
+    // farscene (F2 of the far-Sim liveness design, 2026-12-18, the scene proof of concept; default on, needs farview and the live
     // far driver). Rules: FarSceneCore.cs (selftest tools/selftest/farview). [not compiled] NOT RUN.
     // Once a real second (the farview sample), when the view is settled and close, not held (DrHeld: save, travel, build/buy, CAS;
     // the far frame itself does not run while paused) and an open community lot in view has fewer than 2 NPC Sims on screen:

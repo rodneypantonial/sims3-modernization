@@ -15,15 +15,15 @@ execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `
   join(import.meta.dirname, 'FarSchoolBusTest.cs'), src('FarSchoolBusCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
-// game side, pinned by text: off by default, called from the view frame, never while held, no hook on EA's carpool path,
+// game side, pinned by text: on by default, called from the view frame, never while held, no hook on EA's carpool path,
 // the save flush runs from FpSaveFlush (not the save hook body), scope checked on the driver, the bus placed only unseen
 const sb = readFileSync(src('FarSchoolBus.cs'), 'utf8').replace(/\s+/g, ' ');
 const fw = readFileSync(src('FarWalk.cs'), 'utf8').replace(/\s+/g, ' ');
 const ins = readFileSync(src('Instantiator.cs'), 'utf8'), fx = readFileSync(src('Fixes.cs'), 'utf8');
 const fp = readFileSync(src('FarSimPark.cs'), 'utf8'), ds = readFileSync(src('DisposeSpread.cs'), 'utf8');
 const bf = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
-assert.ok(/public static bool kFarSchoolBus = false;/.test(ins), 'farschoolbus is OFF in code');
-assert.ok(bf.includes('<kFarSchoolBus value="False" />'), 'TUNING_XML holds the switch');
+assert.ok(/public static bool kFarSchoolBus = true;/.test(ins), 'farschoolbus is ON in code');
+assert.ok(bf.includes('<kFarSchoolBus value="True" />'), 'TUNING_XML holds the switch');
 assert.ok(fx.includes('case "farschoolbus": return Instantiator.kFarSchoolBus;'), 'switch map');
 assert.ok(fw.includes('bus = FsbOn();') && fw.includes('FsbGuard(bus);') && fw.includes('if (bus) FsbTick(us);'), 'FwkFrame calls the bus');
 assert.ok(fw.indexOf('if (DrHeld() || CameraController.IsMapViewModeEnabled()) return;') < fw.indexOf('if (bus) FsbTick(us);'), 'no bus while held (pause, save, travel) or in map view');

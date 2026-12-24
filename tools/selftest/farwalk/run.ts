@@ -15,11 +15,11 @@ execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `
   join(import.meta.dirname, 'FarWalkTest.cs'), src('FarWalkCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
-// game side, pinned by text: switches off by default, the frame is called, scope re-checked before every push, the stub does nothing
+// game side, pinned by text: switches on by default, the frame is called, scope re-checked before every push, the stub does nothing
 const fw = readFileSync(src('FarWalk.cs'), 'utf8').replace(/\s+/g, ' ');
 const ins = readFileSync(src('Instantiator.cs'), 'utf8'), fx = readFileSync(src('Fixes.cs'), 'utf8');
 const lv = readFileSync(src('Liveness.cs'), 'utf8').replace(/\s+/g, ' ');
-assert.ok(/public static bool kFarWalk = false;/.test(ins) && /public static bool kFarViewCars = false;/.test(ins), 'both switches default off');
+assert.ok(/public static bool kFarWalk = true;/.test(ins) && /public static bool kFarViewCars = true;/.test(ins), 'both switches default ON');
 assert.ok(fx.includes('case "farwalk": return Instantiator.kFarWalk;') && fx.includes('case "farviewcars": return Instantiator.kFarViewCars;'), 'switch map');
 assert.ok(lv.includes('sLgFrame++; FwkFrame(now);'), 'LgFrame calls the frame before the G switches return');
 assert.ok(fw.includes('if (DrHeld() || CameraController.IsMapViewModeEnabled()) return;'), 'no make while held (pause, save, travel) or in map view');

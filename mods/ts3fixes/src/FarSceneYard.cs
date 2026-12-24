@@ -11,7 +11,7 @@ using YC = Ts3Fixes.FarSceneYardCore;
 
 namespace Ts3Fixes
 {
-    // farsceneyard (F12 home-lot scenes of the far-Sim liveness design, 2026-12-18; default off, needs farscene, farview and the
+    // farsceneyard (F12 home-lot scenes of the far-Sim liveness design, 2026-12-18; default on, needs farscene, farview and the
     // live far driver). Rules: FarSceneYardCore.cs (selftest tools/selftest/farsceneyard). [not compiled] NOT RUN.
     // A yard scene is an F2 scene (FarScene.cs) on an NPC home that is loaded in: built and moved here, then it joins farscene's
     // list (sScnL) and F2's own path does the rest: the fade test, the 1 s fade, the give-up through FS-16's take steps, the save

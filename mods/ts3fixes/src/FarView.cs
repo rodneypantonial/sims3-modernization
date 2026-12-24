@@ -12,7 +12,7 @@ using Queries = Sims3.Gameplay.Queries;   // Sims3.SimIFace has a Queries too (C
 
 namespace Ts3Fixes
 {
-    // farview (F1 of the far-Sim liveness design, 2026-12-18; default off, needs the far driver). Rules: FarViewCore.cs (selftest
+    // farview (F1 of the far-Sim liveness design, 2026-12-18; default on, needs the far driver). Rules: FarViewCore.cs (selftest
     // tools/selftest/farview). [not compiled] NOT RUN. Reads only: no Sim, lot or camera is changed.
     // Once a real second, on the far frame (FarSimShadow.cs FsFrame after FS-16; the far frame does not run while paused), the
     // camera target and position as the far ring reads them (CameraController.GetTarget / GetPosition):

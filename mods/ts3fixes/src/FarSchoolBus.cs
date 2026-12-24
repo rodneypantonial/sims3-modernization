@@ -15,7 +15,7 @@ using SB = Ts3Fixes.FarSchoolBusCore;
 
 namespace Ts3Fixes
 {
-    // farschoolbus (F9 of the far-Sim liveness design 2026-12-18, option A: an ambient bus, cosmetic). Default off. Rules
+    // farschoolbus (F9 of the far-Sim liveness design 2026-12-18, option A: an ambient bus, cosmetic). Default on. Rules
     // without game types: FarSchoolBusCore.cs (selftest tools/selftest/farschoolbus). [not compiled] NOT RUN.
     // EA's facts (PR #3 Read 4 and its follow-ups): the school bus runs only for the active household; NPC children walk or take
     // the NPC car path; a bus with no riders is never made by EA. So this is an addition that no EA path makes.

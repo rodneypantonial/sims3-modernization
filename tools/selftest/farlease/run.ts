@@ -15,12 +15,12 @@ execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `
   join(import.meta.dirname, 'FarLeaseTest.cs'), src('FarLeaseCore.cs'), src('FarSceneCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 
-// game side, pinned by text: switches off by default, the frame is called, the hook points, scope checked before every
+// game side, pinned by text: switches on by default, the frame is called, the hook points, scope checked before every
 // lease, take and member build, one build site, nothing pushed
 const one = (f: string) => readFileSync(src(f), 'utf8').replace(/\/\/.*$/gm, '').replace(/\s+/g, ' ');   // code only, comments cut
 const fl = one('FarLease.cs'), fg = one('FarGroup.cs'), sc = one('FarScene.cs');
 const ins = readFileSync(src('Instantiator.cs'), 'utf8'), fx = readFileSync(src('Fixes.cs'), 'utf8');
-assert.ok(/public static bool kFarSceneLease = false;/.test(ins) && /public static bool kFarSceneGroup = false;/.test(ins), 'both switches default off');
+assert.ok(/public static bool kFarSceneLease = true;/.test(ins) && /public static bool kFarSceneGroup = true;/.test(ins), 'both switches default ON');
 assert.ok(fx.includes('case "farscenelease": return Instantiator.kFarSceneLease;') && fx.includes('case "farscenegroup": return Instantiator.kFarSceneGroup;'), 'switch map');
 assert.ok(/FwkFrame\(now\); FlsFrame\(now\);/.test(one('Liveness.cs')), 'LgFrame calls the lease frame after the walk frame');
 assert.ok(fl.includes('ShortcutOn("farscenelease")') && fg.includes('ShortcutOn("farscenegroup") && ScnOn()'), 'switch names; groups need farscene');

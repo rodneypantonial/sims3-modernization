@@ -13,7 +13,7 @@ using Queries = Sims3.Gameplay.Queries;   // Sims3.SimIFace has a Queries too (C
 
 namespace Ts3Fixes
 {
-    // Far-Sim liveness F3 and F6 (docs/handoff/farsim-liveness-design-1218.md), two switches, both default off; rules without
+    // Far-Sim liveness F3 and F6 (docs/handoff/farsim-liveness-design-1218.md), two switches, both default on; rules without
     // game types: FarWalkCore.cs (selftest tools/selftest/farwalk). [not compiled] NOT RUN.
     //   - farwalk (F3 street walkers): once a real second, a close settled view (FvrView) with fewer than 2 Sims on the street
     //     on screen gets one far Sim, at most 3 of ours at once and one per 20 real s: a community lot whose entry is in walk

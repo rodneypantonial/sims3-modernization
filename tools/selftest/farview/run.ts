@@ -23,7 +23,7 @@ assert.ok(fv.includes('if (s == null || s.HasBeenDestroyed || IsPlayerSim(s)'), 
 assert.ok(fv.includes('if (l == null || !l.IsCommunityLot || l.IsWorldLot || CbOut(l)) continue;'), 'only loaded community lots');
 assert.ok(!/SetPosition|SetOpacity|Instantiate|EcMake|PushSimToLot|FsvPush/.test(fv), 'farview reads only');
 const fx = readFileSync(src('Fixes.cs'), 'utf8'), ins = readFileSync(src('Instantiator.cs'), 'utf8');
-assert.ok(fx.includes('case "farview": return Instantiator.kFarView;') && /public static bool kFarView = false;/.test(ins), 'farview is OFF in code');
+assert.ok(fx.includes('case "farview": return Instantiator.kFarView;') && /public static bool kFarView = true;/.test(ins), 'farview is ON in code');
 const sh = readFileSync(src('FarSimShadow.cs'), 'utf8');
 assert.ok(sh.indexOf('VwFrame(now);') > sh.indexOf('Ft4Frame(now);') && sh.indexOf('VwFrame(now);') < sh.indexOf('LgFrame(now);'), 'the view is read before the floor runs');
 const nat = readFileSync(join(ROOT, 'native', 'ts3native', 'unseenfb.cpp'), 'utf8').replace(/\s+/g, ' ');
@@ -31,7 +31,7 @@ assert.ok(nat.includes('if (code == 41) {') && nat.includes('return UfSphereInVi
 // farscene (F2): household scope at every step, one make site, nothing pushed, the save flush, the switch
 const sc = readFileSync(src('FarScene.cs'), 'utf8').replace(/^\s*\/\/ mutant: .*$/gm, '').replace(/\s+/g, ' ');   // marker lines never satisfy a pin
 assert.ok(sc.includes('static bool ScnOn() { return ShortcutOn("farscene") && VwOn() && FsoLive(); }'), 'farscene needs farview and the live far driver');
-assert.ok(fx.includes('case "farscene": return Instantiator.kFarScene;') && /public static bool kFarScene = false;/.test(ins), 'farscene is OFF in code');
+assert.ok(fx.includes('case "farscene": return Instantiator.kFarScene;') && /public static bool kFarScene = true;/.test(ins), 'farscene is ON in code');
 assert.equal(sc.split('EcMake(').length - 1, 1, 'one make site');
 assert.ok(sc.includes('Sim s = EcMake(d, true, spot);') && sc.indexOf('s.SetOpacity(0f, 0f); // the same step as the build') > sc.indexOf('Sim s = EcMake(d, true, spot);'), 'hidden in the same step as the build');
 assert.ok(sc.includes('if (!EcSpot(sScnAt, out spot) || !UfPosUnseen(spot, kUfSimRadiusM))'), 'built at a hidden spot');

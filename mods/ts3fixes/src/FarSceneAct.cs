@@ -18,7 +18,7 @@ using A = Ts3Fixes.FarSceneActCore;
 
 namespace Ts3Fixes
 {
-    // farsceneact (F7 base activity table) and farscenepacks (F8 pack scenes) of the far-Sim liveness design (2026-12-18); default off,
+    // farsceneact (F7 base activity table) and farscenepacks (F8 pack scenes) of the far-Sim liveness design (2026-12-18); default on,
     // both need farscene (F2), farscenepacks needs farsceneact. Rules and the table: FarSceneActCore.cs (selftest
     // tools/selftest/farsceneact). [not compiled] NOT RUN.
     // F2 builds a far Sim hidden at a footpath spot and asks FsaPlace (one hook line in ScnTry) before its own placement:

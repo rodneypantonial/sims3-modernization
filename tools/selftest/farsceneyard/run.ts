@@ -20,8 +20,8 @@ const y = readFileSync(src('FarSceneYard.cs'), 'utf8').replace(/\s+/g, ' ');
 const fx = readFileSync(src('Fixes.cs'), 'utf8'), ins = readFileSync(src('Instantiator.cs'), 'utf8');
 const bf = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
 assert.ok(y.includes('static bool YrdOn() { return ShortcutOn("farsceneyard") && ScnOn(); }'), 'farsceneyard needs farscene (and so farview and the live far driver)');
-assert.ok(fx.includes('case "farsceneyard": return Instantiator.kFarSceneYard;') && /public static bool kFarSceneYard = false;/.test(ins), 'farsceneyard is OFF in code');
-assert.ok(bf.includes('<kFarSceneYard value="False" />'), 'the bool tunable is in TUNING_XML');
+assert.ok(fx.includes('case "farsceneyard": return Instantiator.kFarSceneYard;') && /public static bool kFarSceneYard = true;/.test(ins), 'farsceneyard is ON in code');
+assert.ok(bf.includes('<kFarSceneYard value="True" />'), 'the bool tunable is in TUNING_XML');
 // homes: residential, never out (nothing asked, nothing paged in), never the active household's, residents only
 assert.ok(y.includes('if (l == null || !l.IsResidentialLot || l.IsWorldLot || CbOut(l)) continue;'), 'homes in view: residential, not out');
 assert.ok(y.includes('act != null && (l == act.LotHome || h == act)'), 'never the active household\'s home');

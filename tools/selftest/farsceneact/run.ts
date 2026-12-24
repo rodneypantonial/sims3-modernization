@@ -20,9 +20,9 @@ const ga = readFileSync(src('FarSceneAct.cs'), 'utf8').replace(/\s+/g, ' ');
 const sc = readFileSync(src('FarScene.cs'), 'utf8').replace(/\s+/g, ' ');
 const fx = readFileSync(src('Fixes.cs'), 'utf8'), ins = readFileSync(src('Instantiator.cs'), 'utf8');
 const bf = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8');
-assert.ok(/public static bool kFarSceneAct = false;/.test(ins) && /public static bool kFarScenePacks = false;/.test(ins), 'both switches OFF in code');
+assert.ok(/public static bool kFarSceneAct = true;/.test(ins) && /public static bool kFarScenePacks = true;/.test(ins), 'both switches ON in code');
 assert.ok(fx.includes('case "farsceneact": return Instantiator.kFarSceneAct;') && fx.includes('case "farscenepacks": return Instantiator.kFarScenePacks;'), 'switch map');
-assert.ok(bf.includes('<kFarSceneAct value="False" />') && bf.includes('<kFarScenePacks value="False" />'), 'TUNING_XML lists both');
+assert.ok(bf.includes('<kFarSceneAct value="True" />') && bf.includes('<kFarScenePacks value="True" />'), 'TUNING_XML lists both');
 assert.ok(ga.includes('static bool FsaOn() { return ShortcutOn("farsceneact") && ScnOn(); }'), 'farsceneact needs farscene');
 assert.ok(ga.includes('bool packs = ShortcutOn("farscenepacks")'), 'pack rows need farscenepacks');
 // hooks in F2: the table is asked before F2's own placement, and a row Sim fades on its row's test

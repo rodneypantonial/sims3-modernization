@@ -9,7 +9,7 @@ using FM = Ts3Fixes.FarSimModel;
 
 namespace Ts3Fixes
 {
-    // farscenelease (F4 of the far-Sim liveness design, 2026-12-18: return to far when the camera leaves; default off, needs the
+    // farscenelease (F4 of the far-Sim liveness design, 2026-12-18: return to far when the camera leaves; default on, needs the
     // live far driver). Rules: FarLeaseCore.cs (selftest tools/selftest/farlease). [not compiled] NOT RUN.
     //   - Lease: every scene Sim once F2's fade is done (FarScene.cs ScnStep) and every street walker F3 pushed (FarWalk.cs
     //     FwkBring) gets a lease that lives only in memory (at most 16; a full table makes no lease, counted).

@@ -13,7 +13,7 @@ using FM = Ts3Fixes.FarSimModel;
 
 namespace Ts3Fixes
 {
-    // farscenegroup (F5 of the far-Sim liveness design, 2026-12-18: groups and all ages; default off, needs farscene). Rules:
+    // farscenegroup (F5 of the far-Sim liveness design, 2026-12-18: groups and all ages; default on, needs farscene). Rules:
     // FarLeaseCore.cs FarGroupCore (selftest tools/selftest/farlease). [not compiled] NOT RUN.
     //   - When F2 casts a lead (FarScene.cs ScnTry), its own relationships are read once through EA's API (Relationship.
     //     GetRelationships, asked only when EA already has an entry for the lead, so no entry is made; GetOtherSimDescription,
