@@ -221,14 +221,17 @@ namespace Ts3Fixes
         }
 
         // ---- a bus kept at a save has no record after the load. No ride owns a school bus that the carpool manager did not make,
-        // that is not the live bus, has no driver (ours is destroyed before a kept bus is saved), and still has a rider. EA only destroys out-of-world cars on load.
+        // that is not the live bus and still has a rider, with no driver or with a pool driver beside a household rider (how a
+        // held bus is saved). EA only destroys out-of-world cars on load.
         // mutant: ["adopt: a carpool manager bus", "!managers && ", ""]
         // mutant: ["adopt: the live bus", "!live && ", ""]
-        // mutant: ["adopt: a foreign driver", "driverFree && ", ""]
+        // mutant: ["adopt: a foreign driver", "(noDriver || (pooledDriver && held))", "true"]
+        // mutant: ["adopt: a held bus with its driver is lost", "(pooledDriver && held)", "false"]
+        // mutant: ["adopt: a pool driver with nobody of the household", "pooledDriver && held", "pooledDriver"]
         // mutant: ["adopt: an empty bus", "riders > 0", "true"]
-        public static bool Orphan(bool schoolBus, bool managers, bool live, bool driverFree, int riders)
+        public static bool Orphan(bool schoolBus, bool managers, bool live, bool noDriver, bool pooledDriver, bool held, int riders)
         {
-            return schoolBus && !managers && !live && driverFree && riders > 0;
+            return schoolBus && !managers && !live && (noDriver || (pooledDriver && held)) && riders > 0;
         }
 
         // A household Sim aboard holds the bus: nothing of it is emptied or destroyed. Unknown scope is not household here.
@@ -238,6 +241,34 @@ namespace Ts3Fixes
         public static bool Held<T>(IList<T> riders, System.Predicate<T> aboard, System.Predicate<T> household)
         {
             foreach (T s in riders) if (household(s) && aboard(s)) return true;
+            return false;
+        }
+
+        // ---- what a held bus does (Rodney 2026-12-24, option B): the pool driver stays aboard, the ride goes on after a save or
+        // load (HResume), and once it has ended the household Sim gets off by EA's exit (HExit). The exit only with the driver
+        // aboard: without one EA destroys the bus as its list empties, also when the Sim did not get out, so it stays parked (HStay).
+        public const int HDrive = 0, HResume = 1, HExit = 2, HStay = 3;
+        // mutant: ["held step: EA's exit with no driver", "if (!driverAboard) return HStay;", ""]
+        // mutant: ["held step: the ride does not go on", "if (resume) return HResume;", ""]
+        // mutant: ["held step: off while driving", "return ended ? HExit : HDrive;", "return HExit;"]
+        public static int HeldStep(bool driverAboard, bool resume, bool ended)
+        {
+            if (!driverAboard) return HStay;
+            if (resume) return HResume;
+            return ended ? HExit : HDrive;
+        }
+
+        // EA's exit for every household rider. EA takes a Sim off the list even when it did not get it out, and then queues the
+        // bus's release on the driver: while one is still aboard, keepBus() takes that release back. exit and keepBus never throw.
+        // True = no household Sim is left aboard.
+        // mutant: ["exit: nobody is let out", "if (household(s) && aboard(s)) exit(s);", ""]
+        // mutant: ["exit: an NPC is let out as household", "if (household(s) && aboard(s)) exit(s);", "if (aboard(s)) exit(s);"]
+        // mutant: ["exit: a failed exit still releases the bus", "keepBus();", ""]
+        public static bool ExitHeld<T>(IList<T> riders, System.Predicate<T> aboard, System.Predicate<T> household, System.Action<T> exit, System.Action keepBus)
+        {
+            foreach (T s in riders) if (household(s) && aboard(s)) exit(s);
+            if (!Held(riders, aboard, household)) return true;
+            keepBus();
             return false;
         }
 

@@ -77,3 +77,9 @@ C. Leave it: parked bus with the Sim in it until the player resets the Sim.
 
 
 Left at this commit: compiles clean (refs check 0 unresolved). NOT done: stage and register a new build (`fsbempty3-1224`; `fsbempty2-1224` and the queue pin are stale, they predate these changes and the queue's `riders expect aboard` step needs the new build), repin `fsbempty-riders-1224`, dry-run, decision on the held bus.
+
+## Option B (Rodney 2026-12-24), WIP commit, fifth agent
+Done: held bus keeps the pool driver through save (queue reset, EA's queued ReleaseNpcCar removed); adopt takes it back (pool driver plus household rider); FsbDrive pushed again to the rider's school; at the ride end EA's `Car.GetOut(s, false)` for household riders only, release taken back while one is still aboard (`FarSchoolBusCore.HeldStep`/`ExitHeld`). No driver = stays parked. Harness modes `board household`, `riders expect held`. farschoolbus selftest passes (new fake-exit cases, `// mutant:` lines).
+Decompile read: `CarNpcWithNpcDriver.OnRouteFinished` with a pool driver is EA's own `GetOut(Passengers)`; `ShouldRelease` = no passengers and driver null or pooled; with a driver `Release` only queues `ReleaseNpcCar`; `mNpcDrivers` is persisted with the singleton [inferred: survives load].
+NOT done: ts3fixes compile (code never compiled), build `fsbempty3-1224` + builds.json, repin `fsbempty-riders-1224`, queue steps (repro `fsbempty-riders-sv`, tools/harness/repros.json ~line 423958: add `board household`, `riders expect aboard`, save, `riders expect held`, wait, `riders expect off`; save and RELOAD mid-ride if the harness can), dry-run, docs/1024 and docs/index.md lines, PLAN.md, selftest-all, gate-check, mutants (merger only).
+Risks (only a game run shows): whether queue reset stops the route or lets the old drive go on; FsbDrive resume from mid-road; pool driver and rider posture after load; a mod's school bus with a pool driver and a household rider would be adopted.

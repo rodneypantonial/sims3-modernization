@@ -61,12 +61,12 @@ static class FarSchoolBusTest
 
     static void Adopts()
     {
-        Eq("adopt: saved bus with a rider", true, FarSchoolBusCore.Orphan(true, false, false, true, 1));
-        Eq("adopt: not a school bus", false, FarSchoolBusCore.Orphan(false, false, false, true, 1));
-        Eq("adopt: EA's running ride", false, FarSchoolBusCore.Orphan(true, true, false, true, 1));
-        Eq("adopt: our live bus", false, FarSchoolBusCore.Orphan(true, false, true, true, 1));
-        Eq("adopt: somebody else drives it", false, FarSchoolBusCore.Orphan(true, false, false, false, 1));
-        Eq("adopt: no riders", false, FarSchoolBusCore.Orphan(true, false, false, true, 0));
+        Eq("adopt: saved bus with a rider", true, FarSchoolBusCore.Orphan(true, false, false, true, false, false, 1));
+        Eq("adopt: not a school bus", false, FarSchoolBusCore.Orphan(false, false, false, true, false, false, 1));
+        Eq("adopt: EA's running ride", false, FarSchoolBusCore.Orphan(true, true, false, true, false, false, 1));
+        Eq("adopt: our live bus", false, FarSchoolBusCore.Orphan(true, false, true, true, false, false, 1));
+        Eq("adopt: somebody else drives it", false, FarSchoolBusCore.Orphan(true, false, false, false, false, false, 1));
+        Eq("adopt: no riders", false, FarSchoolBusCore.Orphan(true, false, false, true, false, false, 0));
     }
 
     // a fake rider on a fake bus. EA's Car.GetOut takes the Sim off the list even when it fails (ReleaseSim in a finally), and
@@ -134,6 +134,29 @@ static class FarSchoolBusTest
         Eq("old world: driver here", false, FarSchoolBusCore.OldWorld(false, true, new bool[0], here));
         // riders as bits: 1 = aboard, 2 = positively known household or selected; unknown scope has no bit 2, like an NPC
         System.Predicate<int> aboard = x => (x & 1) != 0, hh = x => (x & 2) != 0;
+        Eq("adopt: a held bus with its pool driver", true, FarSchoolBusCore.Orphan(true, false, false, false, true, true, 1));
+        Eq("adopt: a pool driver, NPCs only", false, FarSchoolBusCore.Orphan(true, false, false, false, true, false, 1));
+        Eq("step: no driver stays parked", FarSchoolBusCore.HStay, FarSchoolBusCore.HeldStep(false, true, true));
+        Eq("step: after a save or load the ride goes on", FarSchoolBusCore.HResume, FarSchoolBusCore.HeldStep(true, true, false));
+        Eq("step: driving", FarSchoolBusCore.HDrive, FarSchoolBusCore.HeldStep(true, false, false));
+        Eq("step: ride over", FarSchoolBusCore.HExit, FarSchoolBusCore.HeldStep(true, false, true));
+        // EA's exit as read: the Sim leaves the list even when it did not get out; an empty list with the pool driver queues the release
+        foreach (bool fails in new[] { false, true })
+        {
+            var seated = new System.Collections.Generic.List<int> { 3, 1 };   // 3 household, 1 NPC or unknown scope
+            var list = new System.Collections.Generic.List<int>(seated);
+            bool release = false;
+            bool off = FarSchoolBusCore.ExitHeld(seated.ToArray(), x => seated.Contains(x), x => x == 3,
+                x => { if (!fails) seated.Remove(x); list.Remove(x); seated.Remove(1); list.Remove(1); if (list.Count == 0) release = true; },
+                () => release = false);
+            Eq("exit: off " + fails, !fails, off);
+            Eq("exit: the bus is released only when the household Sim is out " + fails, !fails, release);
+        }
+        {
+            int exits = 0;
+            Eq("exit: an NPC-only bus lets nobody out here", true, FarSchoolBusCore.ExitHeld(new[] { 1, 1 }, x => true, x => x == 3, x => exits++, () => { }));
+            Eq("exit: NPC exits", 0, exits);
+        }
         Eq("held: household aboard", true, FarSchoolBusCore.Held(new[] { 3 }, aboard, hh));
         Eq("held: mixed with NPCs", true, FarSchoolBusCore.Held(new[] { 1, 1, 3 }, aboard, hh));
         Eq("held: NPCs and unknown scope only", false, FarSchoolBusCore.Held(new[] { 1, 1 }, aboard, hh));

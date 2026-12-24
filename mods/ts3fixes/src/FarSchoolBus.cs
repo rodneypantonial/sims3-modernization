@@ -42,6 +42,8 @@ namespace Ts3Fixes
     //     (a plain helper, before EA writes; the save hook body is unchanged) and removes the bus whatever the view, so neither
     //     the bus nor our interaction reaches the file. Backstop only: a bus that could not be destroyed there is taken out of
     //     the world, and EA's post-load pass destroys an out-of-world carpool car (IDeletedIfOutOfWorldOnLoad, Read 4).
+    //     Exception, a household Sim aboard: the bus, its riders and our pool driver are saved (our interaction is not), the
+    //     ride goes on after the save or load, and the Sim gets off by EA's own exit when it ends (FsbRide, docs/1024).
     //     Switch off and a new far driver (world) end the record and destroy what is left of the bus.
     // Fixed log lines: "farschoolbus: start", "farschoolbus: end", "farschoolbus: flush"; harness: FarSchoolBusStatus,
     // FarSchoolBusCheck. Counter slots 9962-9988 (kFsbSlots, docs/registry.md `fixes-9962`, PR #3 question 1): FarSchoolBusCore.K
@@ -64,7 +66,7 @@ namespace Ts3Fixes
         sealed class FsbRun
         {
             public CarpoolWithDriver Car; public Sim Driver; public Lot School; public int Win;
-            public long StartUs, TryUs; public bool Seen, Started, Ended, DriveOk, Kept, NoPlace; public int Fails;
+            public long StartUs, TryUs; public bool Seen, Started, Ended, DriveOk, Kept, NoPlace, Resume; public int Fails;
             public readonly List<Sim> Riders = new List<Sim>();   // everybody seen aboard except our driver
         }
 
@@ -79,6 +81,7 @@ namespace Ts3Fixes
                 sFsb.Clear(); sFsbSchools.Clear(); sFsbHh.Clear(); sFsbScanUs = -1; sFsbModel = sFs; sFsbAdopt = true;
             }
             if (on || sFsbRun == null) return;
+            if (FsbHoldsHousehold(sFsbRun)) { FsbRide(sFsbRun, CbNowUs()); return; }
             if (sFsbRun.Kept && !SB.RetryDue(sFsbRun.Fails, sFsbRun.TryUs, CbNowUs())) return;   // a rider is left
             if (FsbDrop(sFsbRun, "off")) sFsb.K[SB.OffDrop]++;
         }
@@ -142,15 +145,30 @@ namespace Ts3Fixes
                 if (d != null && d.HasBeenDestroyed) d = null;
                 List<Sim> riders = seated.FindAll(s => s.Posture.Container == v);
                 if (there) foreach (Sim s in v.Passengers) if (s != null && !riders.Contains(s)) riders.Add(s);
-                if (!SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManager, false, d == null, riders.Count)) continue;
+                bool hh = riders.Exists(FsbHouseholdSim);
+                if (!SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManager, false, d == null, d != null && FsbPooled(d), hh, riders.Count)) continue;
                 FsbRun r = new FsbRun();
-                r.Car = v; r.StartUs = us; r.Ended = true;
+                r.Car = v; r.Driver = d; r.StartUs = us; r.Ended = true;
+                if (d != null)   // a held bus: the ride goes on to a household rider's school
+                {
+                    foreach (Sim s in riders)
+                        if (r.School == null && FsbHouseholdSim(s)) r.School = FsbSchoolOf(s);
+                    r.Ended = false; r.Resume = true;
+                }
                 r.Riders.AddRange(riders);
                 sFsbRun = r;
                 FsbLog("farschoolbus: adopted a saved bus riders=" + riders.Count);
                 return;
             }
             sFsbAdopt = false;
+        }
+
+        static Lot FsbSchoolOf(Sim s)
+        {
+            SimDescription d = s.SimDescription;
+            School sc = d == null || d.CareerManager == null ? null : d.CareerManager.School;
+            Lot l = sc == null || sc.CareerLoc == null || sc.CareerLoc.Owner == null ? null : sc.CareerLoc.Owner.LotCurrent;
+            return l == null || l.IsWorldLot || l.HasBeenDestroyed || CbOut(l) ? null : l;
         }
 
         // Every EA carpool car in the world that is not ours (the household's bus, any other carpool): seen this half day.
@@ -333,6 +351,7 @@ namespace Ts3Fixes
             if (r == null) return;
             bool gone = r.Car == null || r.Car.HasBeenDestroyed;
             bool seen = !gone && r.Car.InWorld && World.IsObjectOnScreen(r.Car.ObjectId);
+            if (FsbHoldsHousehold(r)) { FsbRide(r, us); return; }
             if (seen && !r.Seen) { r.Seen = true; sFsb.K[SB.Seen]++; }
             bool ended = r.Ended || SB.NeverStarted(r.Started, r.StartUs, us);
             if (ended && !r.Started && !r.Ended) { r.Ended = true; sFsb.K[SB.NeverRan]++; }
@@ -341,6 +360,65 @@ namespace Ts3Fixes
             if (r.Kept && !SB.RetryDue(r.Fails, r.TryUs, us)) return;
             if (a == SB.AGone) { if (FsbDrop(r, "gone")) sFsb.K[SB.Gone]++; return; }   // EA released the car: riders still in it, then the driver
             if (FsbDrop(r, a == SB.AForce ? "forced" : eaCarpool ? "carpool" : "removed")) sFsb.K[a == SB.AForce ? SB.Forced : SB.Removed]++;
+        }
+
+        static bool FsbHoldsHousehold(FsbRun r)
+        {
+            try { return r.Car != null && FsbHeld(r, r.Car); }
+            catch (ResetException) { throw; }
+            catch (Exception) { sFsb.K[SB.Errors]++; return true; }   // unreadable: kept
+        }
+
+        // A held bus, once a real second (rules: FarSchoolBusCore.HeldStep). The ride ends when the drive does (EA's own
+        // OnRouteFinished lets everybody off then), at the latest at kHardUs.
+        static void FsbRide(FsbRun r, long us)
+        {
+            CarpoolWithDriver car = r.Car;
+            Sim drv = r.Driver;
+            try
+            {
+                bool aboard = !car.HasBeenDestroyed && drv != null && !drv.HasBeenDestroyed && car.Driver == drv && FsbPooled(drv);
+                bool late = us < r.StartUs || us - r.StartUs >= SB.kHardUs;
+                if (!r.Ended && SB.NeverStarted(r.Started, r.StartUs, us)) r.Ended = true;
+                int step = SB.HeldStep(aboard, r.Resume, r.Ended || late);
+                if (step == SB.HDrive || step == SB.HStay) return;
+                if (step == SB.HResume)
+                {
+                    r.Resume = false; r.Started = false; r.StartUs = us;
+                    FsbDrive inst = r.School == null ? null : FsbDrive.Singleton.CreateInstance(drv, drv, new InteractionPriority(InteractionPriorityLevel.High), false, true) as FsbDrive;
+                    r.Ended = inst == null || !drv.InteractionQueue.Add(inst);   // no way on: the ride ends where the bus stands
+                    FsbLog("farschoolbus: resume push=" + (r.Ended ? 0 : 1));
+                    return;
+                }
+                if (r.TryUs != 0 && !SB.RetryDue(r.Fails, r.TryUs, us)) return;
+                r.TryUs = us;
+                if (!r.Ended) { r.Ended = true; drv.InteractionQueue.OnReset(); }   // the ceiling: the drive stops first
+                if (SB.ExitHeld(r.Riders, s => SB.Aboard(new FsbRider(r, car, s)), s => FsbHouseholdSim(s), s => FsbEaExit(car, s), () => FsbKeepBus(drv)))
+                    FsbLog("farschoolbus: household off");   // the bus is no longer held: the next tend removes it
+                else if (r.Fails < SB.kGetOutTries) r.Fails++;
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { sFsb.K[SB.Errors]++; }
+        }
+
+        static void FsbEaExit(CarpoolWithDriver car, Sim s)
+        {
+            try { car.GetOut(s, false); }
+            catch (ResetException) { throw; }
+            catch (Exception) { sFsb.K[SB.Errors]++; }
+        }
+
+        // EA's release of a bus whose list emptied (CarNpcWithNpcDriver.ReleaseNpcCar, queued on the driver): taken back
+        static void FsbKeepBus(Sim drv)
+        {
+            try
+            {
+                if (drv == null || drv.HasBeenDestroyed || drv.InteractionQueue == null) return;
+                foreach (InteractionInstance i in new List<InteractionInstance>(drv.InteractionQueue.InteractionList))
+                    if (i != null && i.GetType().Name == "ReleaseNpcCar") drv.InteractionQueue.RemoveInteractionByRef(i);
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { sFsb.K[SB.Errors]++; }
         }
 
         // The record ends; what is left of the car and the driver is destroyed. False = a rider is left: nothing was destroyed, the record
@@ -562,23 +640,32 @@ namespace Ts3Fixes
         }
 
         // FpSaveFlush (FarSimPark.cs), before EA writes: our bus never reaches the save, in view or not,
-        // unless a rider could not be let out or placed: then it stays in the save with the rider (logged "kept"), a destroyed seat would lose the Sim; our driver still goes.
+        // unless a household Sim is aboard (held: saved with rider and pool driver, the ride goes on) or a rider could not be let out
+        // or placed (logged "kept", our driver goes): a destroyed seat would lose the Sim.
         static void FsbSaveFlush()
         {
             FsbRun r = sFsbRun;
             if (r == null) return;
             bool seen = r.Car != null && !r.Car.HasBeenDestroyed && r.Car.InWorld && World.IsObjectOnScreen(r.Car.ObjectId);
-            // a kept bus is saved with its rider, but never with our driver: FsbDrive is a ts3fixes type
-            // mutant: ["a kept bus saves our interaction", "FsbDriverGone(r.Driver); return;", "return;"]
+            // a kept bus is never saved with our interaction: FsbDrive is a ts3fixes type
             r.Fails = SB.kGetOutTries;   // no later pass before EA writes: this one places whoever EA's exit leaves aboard
-            if (!FsbDrop(r, "save")) { FsbDriverGone(r.Driver); return; }
+            if (!FsbDrop(r, "save"))
+            {
+                if (!FsbHoldsHousehold(r)) { FsbDriverGone(r.Driver); return; }
+                Sim drv = r.Driver;
+                if (drv == null || drv.HasBeenDestroyed || drv.InteractionQueue == null) return;
+                drv.InteractionQueue.OnReset();   // FsbDrive out of the file; the driver keeps the seat
+                FsbKeepBus(drv);
+                r.Resume = true; r.Ended = false; r.TryUs = 0; r.Fails = 0;
+                return;
+            }
             sFsb.K[SB.SaveDrop]++;
             if (seen) sFsb.K[SB.SaveDropSeen]++;
             FsbLog(sFsb.Line("farschoolbus: flush"));
         }
 
         // The drive, on the driver's own queue. EA's calls: DriveToLotInCar to the school, then DriveOffscreenAndRelease
-        // (Batch589Logic.cs uses both on a carpool bus). Never saved: FsbSaveFlush removes the driver first.
+        // (Batch589Logic.cs uses both on a carpool bus). Never saved: FsbSaveFlush takes it off the driver's queue first.
         static bool FsbDriveRun(Sim a)
         {
             FsbRun r = sFsbRun;
@@ -587,7 +674,11 @@ namespace Ts3Fixes
             sFsb.K[SB.Drive]++;
             bool ok = false;
             try { ok = CarNpcManager.Singleton.DriveToLotInCar(r.Car, a, r.School, false); }
-            finally { r.DriveOk = ok; r.Ended = true; sFsb.K[ok ? SB.DriveOk : SB.DriveNo]++; }   // ended: the tend removes it once unseen
+            finally
+            {
+                r.DriveOk = ok; r.Ended = true; sFsb.K[ok ? SB.DriveOk : SB.DriveNo]++;   // ended: the tend removes it once unseen
+                if (FsbHoldsHousehold(r)) FsbKeepBus(a);   // EA's exit at the route's end failed for them: the bus stays
+            }
             // mutant: ["bus: EA releases it with a rider aboard", "r.Car.InWorld && FsbEmpty(r) && ", "r.Car.InWorld && "]
             if (!r.Car.HasBeenDestroyed && r.Car.InWorld && FsbEmpty(r) && !r.Car.HasBeenDestroyed) r.Car.DriveOffscreenAndRelease(r.School);   // in view at the school: EA drives it off
             return ok;
@@ -633,7 +724,9 @@ namespace Ts3Fixes
             bool live = sFsbRun != null;
             if (what == "arm") { Array.Copy(sFsb.K, sFsbArm, SB.kK); r = "armed: " + FarSchoolBusStatus(); }
             else if (what == "aim") r = FsbAim();
-            else if (what == "board") r = FsbTestBoard();
+            else if (what == "board") r = FsbTestBoard(false);
+            else if (what == "board household") r = FsbTestBoard(true);
+            else if (what == "riders expect held") r = FsbTestHeld();
             else if (what == "riders expect aboard") r = FsbTestAboard();
             else if (what == "riders expect off" || what == "riders expect alive") r = FsbTestRiders(what == "riders expect off");
             else if (what == "wait") r = (clean ? "armed: " : "WRONG: ") + "wait made " + FsbSince(SB.Made) + " seen " + FsbSince(SB.Seen) + " live " + (live ? 1 : 0) + " ended " + (FsbSince(SB.Gone) + FsbSince(SB.Removed) + FsbSince(SB.Forced));
@@ -643,7 +736,7 @@ namespace Ts3Fixes
             else if (what == "save expect clean") r = (!live && FsbSince(SB.SaveDrop) > 0 && clean ? "as expected: " : "WRONG: ") + "live " + (live ? 1 : 0) + " savedrop " + FsbSince(SB.SaveDrop);
             else if (what == "expect broken") r = (!FsbOn() && !live && FsbSince(SB.Made) == 0 ? "as expected: " : "WRONG: ") + "switch off";
             else r = "WRONG: unknown mode";
-            if (what != "arm" && what != "aim" && what != "board") r += " player " + FsbSince(SB.Player) + " made-onscreen " + FsbSince(SB.MadeOnScreen) + " errors " + FsbSince(SB.Errors) + " (" + what + ")";
+            if (what != "arm" && what != "aim" && !what.StartsWith("board")) r += " player " + FsbSince(SB.Player) + " made-onscreen " + FsbSince(SB.MadeOnScreen) + " errors " + FsbSince(SB.Errors) + " (" + what + ")";
             DiagLine("farschoolbus check: " + r);
             if (!r.StartsWith("as expected") && !r.StartsWith("armed") && !r.StartsWith("aimed") && !r.StartsWith("boarded") && !r.StartsWith("hollow")) throw new InvalidOperationException("farschoolbus check: " + r);
             return r;
@@ -651,22 +744,25 @@ namespace Ts3Fixes
 
         // harness only (queue fsbempty-riders): two NPC Sims put aboard the live bus, never a household or unknown-scope one.
         static readonly List<ulong> sFsbTest = new List<ulong>();
-        static string FsbTestBoard()
+        // "board household" (queue fsbempty-riders, harness test save only): one household Sim, not the selected one, instead.
+        static bool sFsbTestHh;
+        static string FsbTestBoard(bool household)
         {
             if (sFsbRun == null || sFsbRun.Car == null || sFsbRun.Car.HasBeenDestroyed) return "hollow: no bus";
-            sFsbTest.Clear();
+            sFsbTest.Clear(); sFsbTestHh = household;
+            int want = household ? 1 : 2;
             string ids = "";
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
-                if (sFsbTest.Count == 2) break;
-                if (s == null || s.HasBeenDestroyed || IsPlayerSim(s) || s == sFsbRun.Driver || !s.InWorld || s.Parent != null || !s.SimDescription.TeenOrAbove || FsbPooled(s)) continue;
+                if (sFsbTest.Count == want) break;
+                if (s == null || s.HasBeenDestroyed || (household ? !FsbHouseholdSim(s) || s == Sim.ActiveActor : IsPlayerSim(s)) || s == sFsbRun.Driver || !s.InWorld || s.Parent != null || !(household ? s.SimDescription.ChildOrAbove : s.SimDescription.TeenOrAbove) || FsbPooled(s)) continue;
                 s.InteractionQueue.CancelAllInteractions();
-                sFsbRun.Car.PutInPassenger(s);   // hh-allow: test hook, IsPlayerSim Sims refused above
+                sFsbRun.Car.PutInPassenger(s);   // hh-allow: test hook; a household Sim only in "board household", on a harness test save
                 if (!SB.Aboard(new FsbRider(sFsbRun, sFsbRun.Car, s))) continue;
                 sFsbTest.Add(s.SimDescription.SimDescriptionId);
                 ids += " 0x" + s.SimDescription.SimDescriptionId.ToString("X16");
             }
-            return sFsbTest.Count == 2 ? "boarded: 2" + ids : "hollow: boarded " + sFsbTest.Count;
+            return sFsbTest.Count == want ? "boarded: " + want + ids : "hollow: boarded " + sFsbTest.Count + (household ? " household" : "");
         }
 
         // asked right before the save: a drive that ended first proves nothing (hollow); a boarded Sim that is gone is a fault
@@ -680,7 +776,15 @@ namespace Ts3Fixes
                 if (s == null || s.HasBeenDestroyed) lost++;
                 else if (sFsbRun != null && sFsbRun.Car != null && SB.Aboard(new FsbRider(sFsbRun, sFsbRun.Car, s))) ok++;
             }
-            return (lost > 0 ? "WRONG: " : ok == 2 ? "as expected: " : "hollow: ") + "riders-aboard " + ok + " of " + sFsbTest.Count;
+            return (lost > 0 ? "WRONG: " : ok > 0 && ok == sFsbTest.Count ? "as expected: " : "hollow: ") + "riders-aboard " + ok + " of " + sFsbTest.Count;
+        }
+
+        // asked right after a save: the household Sim is still aboard the kept bus, which has its pool driver
+        static string FsbTestHeld()
+        {
+            if (!sFsbTestHh || sFsbTest.Count == 0) return "hollow: no household Sim boarded";
+            bool held = sFsbRun != null && sFsbRun.Car != null && !sFsbRun.Car.HasBeenDestroyed && sFsbRun.Car.Driver != null && FsbHoldsHousehold(sFsbRun);
+            return (held ? "as expected: " : "WRONG: ") + "held " + (held ? 1 : 0);
         }
 
         // the boarded Sims are all there, in the world and aboard no bus; "off" also wants no bus of ours
@@ -693,7 +797,8 @@ namespace Ts3Fixes
                 Sim s = d != null ? d.CreatedSim : null;
                 if (s != null && !s.HasBeenDestroyed && s.InWorld && !(s.Parent is CarpoolWithDriver) && !(s.Posture != null && s.Posture.Container is CarpoolWithDriver)) ok++;
             }
-            return (ok == 2 && sFsbTest.Count == 2 && (!wantNoBus || sFsbRun == null) ? "as expected: " : "WRONG: ") + "riders-off " + ok + " of " + sFsbTest.Count;
+            if (sFsbTest.Count == 0) return "hollow: nobody boarded";
+            return (ok == sFsbTest.Count && (!wantNoBus || sFsbRun == null) ? "as expected: " : "WRONG: ") + "riders-off " + ok + " of " + sFsbTest.Count;
         }
 
         // The camera, close and settled, on a road point near the school whose lot is loaded and has the lowest id (the same
