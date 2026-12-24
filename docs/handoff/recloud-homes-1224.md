@@ -27,3 +27,23 @@ Left:
 - Minor 4 and 5 (`gen/recloud-auto-visits-1212.mjs`, `RtCounts` `lost=N`, regexCases, regenerate repros.json entry).
 - Unchecked review points: parties/services read again at commit; mail, bills, cars, plants, death elsewhere, story progression for a home that is out; `CbPageInForSave` with several homes out.
 - Compile (nothing compiled since fix 1), register under a new name, repin, dry-run; selftest-all. `recloud` selftest after fix 3: rc 0, 205 of 205 mutations and 45 wiring mutations caught.
+
+## Fourth agent (2026-12-24, stopped at context limit; no source changed)
+`recloud` selftest on c919f5a6f0: 205/205 mutants caught, 45 wiring mutations caught, 52 sites pinned (log rc.log in temp).
+
+Open review points, read from code (not run in game):
+- Parties/services: Sims are read again at commit (`RtNpcHold`, CloudedRecloudTrigger.cs:362, called from CloudedRecloud.cs:1671/1747) [verified]. Service requests and script refs are read only before the job (CloudedCensus.cs:229-235) [verified]; NPC party hooks page in only a lot already out (CloudedSpawnerSweep.cs:134-141) [verified]; a start inside the job window relies on the arrival guard [inferred].
+- Mail: carrier and newspaper serve household lots only (CloudedCensus.cs, comment on `CldServiceRefers`) [inferred]. Bills: active household only [inferred].
+- Cars: a household-owned vehicle holds the lot (`CldHeld`, CloudedBorn.cs:793) [verified]; NPC cars page out with it [inferred].
+- Plants: catch-up exists (CloudedCatchUp.cs:462), not traced on the re-cloud path [inferred].
+- Death: a household move-out pages in first (`Lot.MoveOut` hook, CloudedBorn.cs:375) [verified]; urn placement for a resident dying elsewhere not checked. Story progression: MoveIn, MoveOut and NPC pick hooked (CloudedBorn.cs:374-376) [verified].
+- `CbPageInForSave` (CloudedBorn.cs:3070) is a harness op that skips every occupied lot: it never picks a home [verified]. Do not use it in item 4.
+- Arrival guard: `BeforeEnter` ignores the page-in result (UnloadDesim.cs:671) [verified]; `VnSim.SetLotHook` calls `CaArrive` (CloudedVenues.cs:340-392), which pages in and retries 300 ticks (CloudedArrive.cs `CaStep`), live state only. Claim holds by reading, not tested.
+- No defect fixed; none found that is clearly real.
+
+Next, in order:
+1. Compile.
+2. Item 5: `RtCounts` (CloudedRecloudTrigger.cs:681) add `lost=N` = `RecloudCore.Missing(snapObjs, objs).Count` (check argument order); in the gen file `SAME` = `^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+`; add regexCases, a recloudtrigger wiring mutant.
+3. Item 4: gen file `homes` steps: `save_game` + reload while `home-outs` >= 1 (before the resident returns), and a second home out before a save (only JHOME exists as a test home now; pick another).
+4. Earlier left item 1 (owned-object count of lane household-leftovers-1224) still open.
+5. Register under a new build name, repin, dry-run, docs index, PLAN.md, full selftest-all, gate-check.
