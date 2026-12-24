@@ -302,6 +302,26 @@ namespace Ts3Fixes
             FfrDone(h.FamilyFunds > had, kFfrOwned);
         }
 
+        // Apart from FfrStartHook: the calls below may wait, so no FfrLoss is in a local or stack slot across them.
+        static bool FfrStartLoss(FireManager m, Lot lot)
+        {
+            bool none = m.EmergencyFireSituation == FireManager.FireSituationTypes.None;
+            FfrLoss l = FfrNew(lot, none && lot.Household != null && lot.Household.IsActive, none ? FfrSecondHouse(lot) : null);
+            sFfrLoss[m] = l;
+            return l.Second != null;
+        }
+
+        static void FfrStartTell(FireManager m, Fire fire, bool isLeafPileFire)
+        {
+            Lot lot = fire.LotCurrent;
+            if (!FfrStartLoss(m, lot) || isLeafPileFire || !FfrTry("fireownedlot", kFfrOwned)) return;
+            string text = Localization.LocalizeString("Gameplay/Fire:FireStart");
+            if (Camera.CameraTargetWithInLot(lot)) StyledNotification.Show(new StyledNotification.Format(text, StyledNotification.NotificationStyle.kGameMessageNegative));
+            else Camera.CameraNotification.ShowNotificationAndFocusToPoint(ObjectGuid.InvalidObjectGuid, text, fire.DisplayPosition, (Camera.LerpParams)sFfrLerp.GetValue(null), fire.Level);
+            Sims3.Gameplay.Gameflow.SetGameSpeed(Sims3.SimIFace.Gameflow.GameSpeed.Normal, Sims3.Gameplay.Gameflow.SetGameSpeedContext.Gameplay);
+            FfrDone(true, kFfrOwned);
+        }
+
         public class FfrStartHook
         {
             public void StartHook(Fire fire, bool isLeafPileFire)
@@ -313,19 +333,7 @@ namespace Ts3Fixes
                 catch (Exception) { PatchCounters()[kFfrOwned + 2]++; }
                 StartOrig(fire, isLeafPileFire);
                 if (!first) return;
-                try
-                {
-                    Lot lot = fire.LotCurrent;
-                    bool none = m.EmergencyFireSituation == FireManager.FireSituationTypes.None;
-                    FfrLoss l = FfrNew(lot, none && lot.Household != null && lot.Household.IsActive, none ? FfrSecondHouse(lot) : null);
-                    sFfrLoss[m] = l;
-                    if (l.Second == null || isLeafPileFire || !FfrTry("fireownedlot", kFfrOwned)) return;
-                    string text = Localization.LocalizeString("Gameplay/Fire:FireStart");
-                    if (Camera.CameraTargetWithInLot(lot)) StyledNotification.Show(new StyledNotification.Format(text, StyledNotification.NotificationStyle.kGameMessageNegative));
-                    else Camera.CameraNotification.ShowNotificationAndFocusToPoint(ObjectGuid.InvalidObjectGuid, text, fire.DisplayPosition, (Camera.LerpParams)sFfrLerp.GetValue(null), fire.Level);
-                    Sims3.Gameplay.Gameflow.SetGameSpeed(Sims3.SimIFace.Gameflow.GameSpeed.Normal, Sims3.Gameplay.Gameflow.SetGameSpeedContext.Gameplay);
-                    FfrDone(true, kFfrOwned);
-                }
+                try { FfrStartTell(m, fire, isLeafPileFire); }
                 catch (ResetException) { throw; }
                 catch (Exception) { PatchCounters()[kFfrOwned + 2]++; }
             }
