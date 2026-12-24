@@ -42,9 +42,16 @@ tight starts). Ledger docs/51 §813. Files: `RecloudTriggerCore.cs` (pure), `Clo
   end the start and out lines and stand before ` round=` in the status.
 
 ## 6. NPC homes, minimum live time, cap (2026-12-12)
-`kCloudedRecloudHomes` (default off, own -homes variant): an NPC home with no Sim on it and none heading there; gate, household-scope
+`kCloudedRecloudHomes` (default ON since 2026-12-24, feature/recloud-homes-1224): an NPC home with no Sim on it and none heading there; gate, household-scope
 resident, unknown scope and the live scan's own rule keep it in; nobody is de-simmed. A lot stays in 300 s after any page-in and goes
 out at most 3 times per rolling real hour (ledger §843). Open game check: docs/handoff/integration-1212d.md, Homes.
+
+2026-12-24 (feature/recloud-homes-1224, compiled, not run in game):
+- Default ON. The commit check repeats the home gate and the household-scope resident test; `recloud-auto: sum` tallies skipped lots per cause.
+- Resident with no live Sim while the home is out, spawned later onto it [verified by reading]: `UdDescHook` (`unloaddesim`, which homes require) pages the lot in before `SimDescription.Instantiate(Lot)` / `InstantiateOffScreen(Lot)` run, and `PosHook` does the same for the position overload; `Sim.InternalOnSetLotCurrent` (`CaArrive`) pages in any Sim that lands on an out lot. Page-out never touches the SimDescription or `LotHome`, so no Sim is lost. Not tested in game.
+- Kept in: a home with a Sim on it or heading there, until the lost-Sim lane is proven in game.
+- Queue `recloud-homes-1224` (not armed, not run): Sim and object counts before, after and after reload; no home paged out = HOLLOW.
+- Static review: diff against this section; no new patch, no new save data. Pre-mortem: a new NPC household after reload makes `new=0` fail (triage, not a lost Sim); an object the game adds to the home between snap and diff makes `classes=differ`.
 
 ## 8. Routes near the lot, and the summary line (2026-12-13, branch bugfix/recloud-route-refusal-1213, NOT RUN)
 Run sv-rcauto-visits, 1212d, about 1229 s from the first start [counted in its log]: 127 starts, 29 outs, 97 retries "a Sim routes to the
