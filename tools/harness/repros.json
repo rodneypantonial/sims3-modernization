@@ -421949,6 +421949,15 @@
         "noMatch": [
           "recloud-auto: on=1 x"
         ]
+      },
+      "^cloudedhouseboats: units out=[1-9][0-9]* npc=[1-9][0-9]*$": {
+        "match": [
+          "cloudedhouseboats: units out=2 npc=1"
+        ],
+        "noMatch": [
+          "cloudedhouseboats: units out=0 npc=0",
+          "cloudedhouseboats: units out=2 npc=0"
+        ]
       }
     },
     "steps": [
@@ -422204,6 +422213,57 @@
           "sameMaxS": 1200,
           "hollow": "the in-play trigger took no unit in 1200 s"
         }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "units-out"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+            "args": [
+              "units-out"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^cloudedhouseboats: units out=[1-9][0-9]* npc=[1-9][0-9]*$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 1200,
+          "sameMaxS": 1200,
+          "hollow": "no unit of an NPC household went out and stayed out"
+        },
+        "note": "an NPC household unit is out (vacant units do not count)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "units-out"
+          ]
+        },
+        "waitS": 120,
+        "note": "trigger still on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedHouseboatCheck",
+          "args": [
+            "units-out"
+          ]
+        },
+        "mustMatch": "^cloudedhouseboats: units out=[1-9][0-9]* npc=[1-9][0-9]*$",
+        "note": "the unit is still out 120 s later"
       },
       {
         "cmd": "reflect_call",

@@ -4,6 +4,7 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.thirdfold1223t-steam167",
   "regexCases": {
+    "^ts3fixes: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} household=npc$": {"match":["ts3fixes: recloud unit out unit=3 houseboat=0x0908001F397A8970 port=0x0908001F397A8A10 household=npc"],"noMatch":["ts3fixes: recloud unit out unit=3 houseboat=0x0908001F397A8970 port=0x0908001F397A8A10 household=none","ts3fixes: recloud unit refused port lot=0x0908001F397A8A10: household sails"]},
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
       "match": [
         "ts3fixes: settings on: kCastFill, kCloudedBorn, kCloudedVacant",
@@ -487,7 +488,8 @@
         "^ts3fixes: recloud save page-in lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ms=[0-9.]+$": 1,
         "^ts3fixes: recloud reload lot=0x[0-9A-F]{16} census=equal ": 1,
         "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
-        "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 1
+        "^ts3fixes: recloud-auto: start lot=0x[0-9A-F]{16} ": 1,
+        "^ts3fixes: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} household=npc$": 1
       },
       "logForbid": {
         "census=differs": 0,

@@ -62,8 +62,7 @@ const need: [string, string, string][] = [
   [trig, '(sRtPending == id || sRtPendingHb == id)', 'both members follow the trigger rules: a Sim refuses, never de-sim'],
   [trig, '|| RtSeen(hb)) return "unit: houseboat near or in view";', 'houseboat lot unseen and far'],
   [unit, 'UnitKeepsHalf(retry, RtOurs(portId), CbNowUs() - sRcNpcT0)', 'trigger never leaves half out across steps'],
-  [unit, 'try { if (sRcUnitHalf != hbId) RcUnitHalfBack(hbId, "unit half"); }', 'any exit with half out brings it back'],
-  [unit, 'CbPageIn(portId, "unit ext failed");', 'unmarked port pages back in'],
+    [unit, 'CbPageIn(portId, "unit ext failed");', 'unmarked port pages back in'],
   [unit, 'return CloudedHouseboatsCore.UndoneAnswer("recloud: " + ul);', 'a paged-back unit is not retried'],
   // docs/370 §78.2 unit re-cloud glue
   [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats && ScOn(); }', 'unit re-cloud switch gate (cloudedrecloud + kCloudedHouseboats + save-complete: no save keeps a unit out)'],
@@ -113,9 +112,6 @@ console.log(`glue shape ok (${need.length})`);
 // mutations: each must turn the selftest red
 const core = readFileSync(coreFile, 'utf8').replace(/\r\n/g, '\n'); // anchors are LF: line-ending agnostic
 const mutants: [string, string, string][] = [
-  ['half: port state ignored', 'return hbOut && !portOut && !retryKept;', 'return hbOut && !retryKept;'],
-  ['half: held retry paged in', 'return hbOut && !portOut && !retryKept;', 'return hbOut && !portOut;'],
-  ['half: houseboat lot state ignored', 'return hbOut && !portOut && !retryKept;', 'return !portOut && !retryKept;'],
   ['half: trigger waits like a harness op', '!UnitUndo(retry && !ours, waitedUs)', '!UnitUndo(retry, waitedUs)'],
   ['household boat allowed', 'if (hull && hullHousehold) return kHouseholdBoat;', ''],
   ['household sails ignored', 'if (householdSails) return kHouseholdSails;', ''],
@@ -136,7 +132,8 @@ const mutants: [string, string, string][] = [
   ['departure ignored', 'if (hull && departSoon) return kDepartSoon;', ''],
   ['departure on an empty dock', 'if (hull && departSoon) return kDepartSoon;', 'if (departSoon) return kDepartSoon;'],
   ['port rule after the conflict', 'if (portHousehold) return kPortHousehold;\n            if (twoHulls) return kTwoHulls;', 'if (twoHulls) return kTwoHulls;\n            if (portHousehold) return kPortHousehold;'],
-  ['paged-back answer still retries', 'return portAnswer.Replace(" in flight", "");', 'return portAnswer;'],
+  ['paged-back answer still retries', 'return portAnswer.Replace(" in flight", "").Replace("(retry)", "(undone)");', 'return portAnswer;'],
+  ['undone unit cools 30 s', '.Replace("(retry)", "(undone)")', ''],
   ['departure before busy', 'if (hull && busy) return kHullBusy;\n            if (hull && departSoon) return kDepartSoon;', 'if (hull && departSoon) return kDepartSoon;\n            if (hull && busy) return kHullBusy;'],
   ['10-arg overload passes departing', 'unitsSoFar, twoHulls, false, false);', 'unitsSoFar, twoHulls, false, true);'],
   ['queued helm ignored', 'if (helmQueued || !alarmKnown) return true;', 'if (!alarmKnown) return true;'],
@@ -180,6 +177,37 @@ for (const [name, from, to] of mutants) {
 }
 if (killed !== mutants.length) process.exit(1);
 console.log(`mutations killed ${killed}/${mutants.length}`);
+
+// the unit op itself: the real RcUnitRun + RcUnitHalfBack text against stubs (UnitRunTest.cs), with mutants on it
+{
+  const a = unit.indexOf('        static string RcUnitRun(string op)'), b = unit.indexOf('        // RcOut, after OutWrite');
+  if (a < 0 || b < a) { console.log('FAIL unit op markers missing'); process.exit(1); }
+  const body = unit.slice(a, b), sliced = join(out, 'UnitRun.slice.cs'), ue = join(out, 'cloudedhouseboats-unitrun.exe');
+  const run = (code: string, quiet: boolean) => {
+    writeFileSync(sliced, 'namespace Ts3Fixes { public static partial class Fixes {\n' + code + '} }\n');
+    execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${ue}`, join(import.meta.dirname, 'UnitRunTest.cs'), sliced, coreFile], { stdio: quiet ? 'ignore' : 'inherit' });
+    execFileSync(ue, [], { stdio: quiet ? 'ignore' : 'inherit' });
+  };
+  run(body, false);
+  const um: [string, string, string][] = [
+    ['success is half-backed', '!whole && sRcUnitHalf', 'sRcUnitHalf'],
+    ['never marked whole', 'whole = true;', ''],
+    ['whole before the port is marked', 'bool whole = false;', 'bool whole = true;'],
+    ['held retry paged back', ' && sRcUnitHalf != hbId', ''],
+    ['no half-back at all', 'RcUnitHalfBack(hbId, portId, "unit half")', 'RcUnitHalfBack(0, 0, "unit half")'],
+    ['port left out', 'if (portId != 0 && RcIsOut(portId)) CbPageIn(portId, why);', ''],
+    ['houseboat lot left out', 'if (RcIsOut(hbId)) CbPageIn(hbId, why);', ''],
+    ['houseboat lot first', 'if (portId != 0 && RcIsOut(portId))', 'if (portId != 0 && RcIsOut(hbId)) CbPageIn(hbId, why);\n            if (portId != 0 && RcIsOut(portId))'],
+  ];
+  for (const [name, from, to] of um) {
+    if (!body.includes(from)) { console.log('FAIL mutant anchor missing: ' + name); process.exit(1); }
+    let red = false;
+    writeFileSync(sliced, '');
+    try { run(body.replace(from, to), true); } catch { red = true; }
+    if (!red) { console.log('FAIL mutant survived: ' + name); process.exit(1); }
+  }
+  console.log(`unit op ok, mutations killed ${um.length}/${um.length}`);
+}
 
 // branch coverage of the core (docs/370 §174): every `if (cond)` and every `cond ? a : b` condition is wrapped in a probe that
 // records which outcomes the test reached; each outcome is one branch. Both outcomes of every condition must be reached.

@@ -200,6 +200,21 @@ namespace Ts3Fixes
                     }
                     return "cloudedhouseboats: household boats owned=" + owned + " home=" + (ah.LotHome != null && ah.LotHome.IsHouseboatLot() ? "boat" : "land");
                 }
+                if (op == "units-out")   // unit members still out, and the out houseboat lots of an NPC household (read-only)
+                {
+                    int n = 0, npc = 0;
+                    Household ah = Household.ActiveHousehold;
+                    for (int i = 0; i < CloudedIc.Count(); i++)
+                    {
+                        ulong id = CloudedIc.Id(i);
+                        if (HbUnitBorn(id) <= 0 || !RcIsOut(id)) continue;
+                        n++;
+                        Lot l = LotManager.GetLot(id);
+                        Household o = l == null || !l.IsHouseboatLot() ? null : l.Household;
+                        if (ah != null && o != null && o != ah && !o.IsActive) npc++;
+                    }
+                    return "cloudedhouseboats: units out=" + n + " npc=" + npc;
+                }
                 if (op == "ports")
                 {
                     int hh = 0, listed = 0, clouded = 0;

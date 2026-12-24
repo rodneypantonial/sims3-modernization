@@ -134,7 +134,7 @@ namespace Ts3Fixes
             if (why == null && hb == null) why = "hull has no houseboat lot";
             if (why != null)
             {
-                RcUnitHalfBack(sRcUnitHalf, "unit gate");   // a retry whose boat or household changed while it waited
+                RcUnitHalfBack(sRcUnitHalf, 0, "unit gate");   // a retry whose boat or household changed while it waited
                 sRcUnitHalf = 0;
                 c[kRcUnitRefused]++;
                 string rl = "recloud unit refused port lot=0x" + (dock == null ? 0 : dock.LotId).ToString("X16") + ": " + why;
@@ -148,6 +148,7 @@ namespace Ts3Fixes
             sRcUnitHb = hbId; sRcUnitPort = portId; sRcUnitHalf = 0;
             bool sail = HsLiveOn() && hb.Household != null && RcHullLotId(hull) == hbId;
             ObjectGuid gId = g.ObjectId, hId = hull.ObjectId;
+            bool whole = false;   // both lots out and marked as one unit: the finally leaves them out
             try
             {
                 if (!hbOut)
@@ -189,6 +190,7 @@ namespace Ts3Fixes
                     DiagLine("recloud unit FAIL port lot=0x" + portId.ToString("X16") + ": PagedExt refused");
                     return "recloud: FAIL unit ext port lot";
                 }
+                whole = true;
                 c[kRcUnitOuts]++;
                 sRcHullPort[hId.Value] = portId;   // docs/370 §206: EA's Gangway.Dispose cleared a live hull's port; RcHullRebind re-pairs it
                 string line = "recloud unit out unit=" + unit + " houseboat=0x" + hbId.ToString("X16") + " port=0x" + portId.ToString("X16")
@@ -199,22 +201,19 @@ namespace Ts3Fixes
             }
             finally
             {
-                try { if (sRcUnitHalf != hbId) RcUnitHalfBack(hbId, "unit half"); }   // also a throw between the two page-outs
+                try { if (!whole && sRcUnitHalf != hbId) RcUnitHalfBack(hbId, portId, "unit half"); }   // also a throw between or after the two page-outs
                 finally { if (!RcIsOut(portId)) sHsKeepPort.Remove(portId); sRcUnitHb = sRcUnitPort = 0; sHbObj.Remove(gId); sHbObj.Remove(hId); }
             }
         }
 
         static ulong sRcUnitHalf;   // houseboat lot left out for a retry of its port lot
 
-        static void RcUnitHalfBack(ulong hbId, string why)
+        // whatever of an unfinished unit is out pages back in, port (hull) first. portId 0 = a held retry: its port lot is in
+        static void RcUnitHalfBack(ulong hbId, ulong portId, string why)
         {
             if (hbId == 0) return;
-            ulong port = 0;
-            Lot hb = LotManager.GetLot(hbId);
-            Houseboat h = hb == null ? null : hb.GetHouseboat();
-            Gangway g = h == null ? null : h.GetPortGangway();
-            if (g != null && g.LotCurrent != null) port = g.LotCurrent.LotId;
-            if (CloudedHouseboatsCore.HalfBack(RcIsOut(hbId), port != 0 && RcIsOut(port), false)) CbPageIn(hbId, why);
+            if (portId != 0 && RcIsOut(portId)) CbPageIn(portId, why);
+            if (RcIsOut(hbId)) CbPageIn(hbId, why);
         }
 
         // RcOut, after OutWrite and before the destroys of a port lot: a hull's Dispose must not delete its (re-clouded) houseboat lot
