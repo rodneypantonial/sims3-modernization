@@ -9,7 +9,7 @@
 //   node tools/harness/propagate.ts status        line x fix table: merged / pending / conflict / blocked / - (out of scope)
 //   node tools/harness/propagate.ts unblock <line> <commit>
 //   node tools/harness/propagate.ts --self-test
-// Base: a row's `base` (add: merge-base with master, or --base) = where the fix was cut. A line that contains it gets a merge; any other line
+// Base: a row's `base` (add: fixStart, or --base; refused when it cannot tell) = where the fix was cut. A line that contains it gets a merge; any other line
 // gets only base..commit cherry-picked (-x), so a fix cut from master never drags master into a lane. A conflict aborts only that fix; fixes merged
 // before it are still built, repinned and committed. A queue whose jobs all carry a pinReason is repinned by text (repin.ts skips it).
 // Scope: a fix applies to a line when scope is "all" or a token is part of the queue name or the worktree's branch.
@@ -146,6 +146,23 @@ export function fixBase(fix: Fix, cwd: string): string | undefined {
   if (fix.base) return fix.base;
   for (const m of ['master', 'main']) { const r = tryGit(cwd, 'merge-base', fix.commit, m); if (r.ok && r.out) return r.out === fix.commit ? undefined : r.out; }
   return undefined;
+}
+// add: where the fix really starts. merge-base with master alone drags a stacked lane's parent files into the fix (false SKIPPED-FIXED).
+// Nearest of: the branch's creation point (reflog), merge-base with master (rebased lane), an earlier row of the same branch.
+// shortcut: a branch `reset` onto a parent lane after creation still starts at its creation point; pass --base then.
+export function fixStart(cwd: string, branch: string, commit: string, rows: Fix[]): string {
+  const no = (why: string): never => { throw new Error(`cannot tell where the fix on ${branch} starts: ${why}; pass --base <commit before the fix's first own commit>`); };
+  const before = (x: string, y: string) => tryGit(cwd, 'merge-base', '--is-ancestor', x, y).ok;
+  const log = tryGit(cwd, 'reflog', 'show', '--format=%H %gs', `refs/heads/${branch}`), born = log.ok ? log.out.split('\n').pop()!.match(/^(\w+) branch: Created from/)?.[1] : undefined;
+  if (!born) no('no reflog entry for the creation of a local branch of that name');
+  if (born === commit || !before(born!, commit)) no(`it was created at ${short(born!)}, which is not an earlier commit of ${short(commit)}`);
+  let base = born!;
+  const m = ['master', 'main'].map(x => tryGit(cwd, 'merge-base', commit, x)).find(r => r.ok && r.out)?.out;
+  for (const c of [m, ...rows.filter(f => !f.dead && f.branch === branch && isSha(f.commit)).map(f => f.commit)])
+    if (c && c !== commit && before(c, commit) && before(base, c)) base = git(cwd, 'rev-parse', c);
+  const merges = tryGit(cwd, 'rev-list', '--merges', `${base}..${commit}`);
+  if (!merges.ok || merges.out) no(`merge commit(s) after ${short(base)} bring in other work`);
+  return base;
 }
 // 'merge' | 'pick' + the commits still to apply (oldest first; already-applied patches are filtered by patch-id)
 export function planFix(cwd: string, fix: Fix): { mode: 'merge' } | { mode: 'pick'; commits: string[] } {
@@ -419,8 +436,10 @@ function main(argv: string[]) {
     if (old) { if (sig && !(old.fixed ?? []).some(s => JSON.stringify(s) === JSON.stringify(sig))) { old.fixed = [...(old.fixed ?? []), sig];
         writeFileSync(LEDGER, readLedger().map(f => JSON.stringify(f.commit === commit ? old : f)).join('\n') + '\n'); console.log(`fix-ledger: ${short(commit)} signature added (${sig.job} ${sig.world})`); return; }
       console.log(`already in the ledger: ${short(commit)}`); return; }
-    const base = arg(a, '--base') ? git(MAIN_ROOT, 'rev-parse', '--verify', `${arg(a, '--base')}^{commit}`) : fixBase({ commit } as Fix, MAIN_ROOT);
-    const row: Fix = { at: stamp(), branch, commit, kind: kind as Fix['kind'], scope, ...(base ? { base } : {}), ...(arg(a, '--note') ? { note: arg(a, '--note') } : {}), ...(sig ? { fixed: [sig] } : {}) };
+    let base: string;
+    try { base = arg(a, '--base') ? git(MAIN_ROOT, 'rev-parse', '--verify', `${arg(a, '--base')}^{commit}`) : fixStart(MAIN_ROOT, branch, commit, readLedger()); }
+    catch (e) { console.error(`add: ${(e as Error).message}`); process.exit(2); }
+    const row: Fix = { at: stamp(), branch, commit, kind: kind as Fix['kind'], scope, base, ...(arg(a, '--note') ? { note: arg(a, '--note') } : {}), ...(sig ? { fixed: [sig] } : {}) };
     appendFileSync(LEDGER, JSON.stringify(row) + '\n'); console.log(`fix-ledger: ${branch} ${short(commit)} ${kind} scope ${scope}${sig ? ` fixed ${sig.job} ${sig.world}` : ''}`);
     if (kind === 'harness') console.log('note: a chain that runs from the main checkout gets this harness fix only through a merge to master (propagate.ts never touches the main checkout)');
     return;
@@ -570,6 +589,17 @@ function selfTest() {
     assert.ok(existsSync(join(wt, 'f7.txt')) && !existsSync(join(wt, 'm.txt')) && !isAncestor(wt, M), 'only the fix commits, not master');
     assert.match(g(wt, 'log', '-1', '--format=%B', '--', 'f7.txt'), /cherry picked from commit/);
     assert.match(propagateLine(l, [f7], st, o), /up to date/, 'applied by patch: not picked twice');
+    // stacked lanes: the fix starts where its branch was cut from the parent lane, not at master
+    g(repo, 'branch', 'parent', 'HEAD'); g(repo, 'checkout', '-q', 'parent'); w(repo, 'parent.txt', 'p\n'); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', 'parent lane');
+    g(repo, 'checkout', '-qb', 'child'); w(repo, 'child.txt', 'c\n'); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', 'child fix');
+    const child = g(repo, 'rev-parse', 'HEAD'), start = fixStart(repo, 'child', child, []);
+    assert.equal(g(repo, 'diff', '--name-only', `${start}..${child}`), 'child.txt', 'only its own files');
+    w(repo, 'child2.txt', 'd\n'); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', 'second fix');
+    assert.equal(fixStart(repo, 'child', g(repo, 'rev-parse', 'HEAD'), [{ branch: 'child', commit: child } as Fix]), child, 'a later fix starts after the earlier row');
+    g(repo, 'branch', 'late', 'HEAD');
+    assert.throws(() => fixStart(repo, 'late', g(repo, 'rev-parse', 'late'), []), /pass --base/, 'branch made on the finished fix: refuse');
+    assert.throws(() => fixStart(repo, 'dev/gone', child, []), /pass --base/, 'no local branch: refuse');
+    g(repo, 'checkout', '-q', 'master');
     // a line that has the base gets a real merge
     const f7b = { ...f7, commit: f7.commit, base: g(wt, 'rev-parse', 'HEAD~0') }; assert.deepEqual(planFix(wt, f7b), { mode: 'merge' });
     // partial progress: clean fix, then a cherry-pick conflict: the clean one is still built, repinned, committed; the conflict is only aborted
@@ -591,7 +621,7 @@ function selfTest() {
       let c = cli('add', 'master', '--kind', 'harness', '--scope', 'all', '--commit', 'pending'); assert.equal(c.status, 2); assert.match(c.stderr, /"pending" is refused/);
       c = cli('add', 'master', '--kind', 'harness', '--scope', 'tools and hooks only'); assert.equal(c.status, 2); assert.match(c.stderr, /tokens must be/);
       assert.equal(readFileSync(led, 'utf8'), '', 'refused adds write nothing');
-      c = cli('add', 'master', '--kind', 'harness', '--scope', 'all; tools only'); assert.equal(c.status, 0, c.stderr); assert.match(c.stdout, /main checkout gets this harness fix only through a merge/);
+      c = cli('add', 'master', '--kind', 'harness', '--scope', 'all; tools only', '--base', 'master~1'); assert.equal(c.status, 0, c.stderr); assert.match(c.stdout, /main checkout gets this harness fix only through a merge/);
       assert.ok(isSha(JSON.parse(readFileSync(led, 'utf8').trim()).commit), 'row carries a real sha');
       writeFileSync(led, JSON.stringify({ at: '2026-12-01T00:00:00', branch: 'master', commit: 'pending', kind: 'harness', scope: 'all' }) + '\n' + JSON.stringify({ at: 'x', branch: 'bugfix/no-such-branch-zz', commit: 'pending', kind: 'harness', scope: 'all' }) + '\n');
       c = cli('fix-pending', '--dry-run'); assert.match(c.stdout, /1 row\(s\) resolved \(dry run\); unresolved \(branch gone\): bugfix\/no-such-branch-zz/, c.stdout + c.stderr); assert.match(readFileSync(led, 'utf8'), /"pending"/, 'dry run writes nothing');
