@@ -182,7 +182,7 @@ function ownedWiring(get: (f: string) => string): string[] {
   // the reason of a household thing (census): OhHousehold's order, each reason named where it is decided; both callers hold on any reason
   order(body(oh, 'static int OhHousehold('), 'reasons: the facts, the owner answer, then only the household holds',
     'bool taken = HmRecorded(g.ObjectId.Value);', 'bool ours = o != null && o != lot && ah != null && (h == ah || HhDeedHolds(ah, o.LotId));', 'who = CloudedLeftoversCore.Who(',
-    'if (who != CloudedLeftoversCore.kWhoHousehold) return CloudedCore.kOwnNone;');
+    'if (who != CloudedLeftoversCore.kWhoHousehold) return CloudedCore.kOwnNone;', 'return grave ? CloudedCore.kOwnGrave');
   need(bare(get('CloudedBorn.cs')).includes('OhHousehold(all[i], lot, hh, ref spawned, out who) != CloudedCore.kOwnNone) owned = true;'), 'held: any reason holds the born lot');
   // census: a test op that reads only, every lot of other households and the community, by the take-out's test, no object ids
   need(body(oh, 'public static string CloudedOwnedHoldCheck(').includes('if (op == "census") return OhCensus();'), 'census: the op is wired');
@@ -351,14 +351,14 @@ const OWN: [string, string, string, string][] = [
   ['CloudedRecloud.cs', 'things not asked before the freeze', 'pre = OhRefusal(lot, vector, null, ohSeen);', 'pre = null;'],
   ['CloudedRecloud.cs', 'things not asked at the write', 'if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);', ''],
   ['CloudedRecloud.cs', 'a yield between the last answer and the write', 'if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);', 'if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen); yield return true;'],
-  ['CloudedOwnedHold.cs', 'a refusal text keeps the chain record', ': owned by a household lot ("', ': owned by a household lot, still leaves ("'],
+  ['CloudedOwnedHold.cs', 'a refusal text keeps the chain record', ': the household\'s ("', ': the household\'s, still leaves ("'],
   ['CloudedOwnedHold.cs', 'a throw text keeps the chain record', 'return "owner check threw "', 'return "owner check threw, desim in flight "'],
   ['CloudedOwnedHold.cs', 'things in a container not asked', 'HmContents(g, ask);', ''],
   ['CloudedOwnedHold.cs', 'owner answers kept over a household switch', 'CloudedCore.OhStale(seen.Gen, sHmGen, seen.Household, hh)', 'seen.Gen != sHmGen'],
   ['CloudedOwnedHold.cs', 'reason: grave named recorded', 'return grave ? CloudedCore.kOwnGrave', 'return grave ? CloudedCore.kOwnRecorded'],
   ['CloudedOwnedHold.cs', 'reason: a recorded thing lets go', 'bool taken = HmRecorded(g.ObjectId.Value);', 'bool taken = false;'],
   ['CloudedOwnedHold.cs', 'take-out: a held reason lets go', 'if (OhHousehold(g, lot, ah, ref spawned, out who) != CloudedCore.kOwnNone) return', 'if (OhHousehold(g, lot, ah, ref spawned, out who) == CloudedCore.kOwnNone) return'],
-  ['CloudedBorn.cs', 'held: a held reason lets the born lot go', 'OhHousehold(all[i], lot, hh, ref spawned) != CloudedCore.kOwnNone)) owned = true;', 'OhHousehold(all[i], lot, hh, ref spawned) == CloudedCore.kOwnNone)) owned = true;'],
+  ['CloudedBorn.cs', 'held: a held reason lets the born lot go', 'OhHousehold(all[i], lot, hh, ref spawned, out who) != CloudedCore.kOwnNone) owned = true;', 'OhHousehold(all[i], lot, hh, ref spawned, out who) == CloudedCore.kOwnNone) owned = true;'],
   ['CloudedOwnedHold.cs', 'census: the op not wired', 'if (op == "census") return OhCensus();', ''],
   ['CloudedOwnedHold.cs', 'census: out lots counted as in', 'if (HpClouded(lot.LotId)) { lotsOut++; continue; }', 'if (HpClouded(lot.LotId)) lotsOut++;'],
   ['CloudedOwnedHold.cs', 'census: every lot settled', '                    if (sHmBase.ContainsKey(lot.LotId)) HmSettle(lot);', '                    HmSettle(lot);'],
