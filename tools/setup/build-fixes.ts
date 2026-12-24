@@ -63,6 +63,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kInnerBeautyAbort value="True" />
     <kSkivviesTest value="True" />
     <kPollenPunch value="True" />
+    <kOptionsWeatherKeep value="True" />
+    <kMoonLockApply value="True" />
+    <kMoonTooltip value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

@@ -46,6 +46,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kInnerBeautyAbort = true;  // ON by default (EA bug fix); innerbeautyabort (docs/6503): the moodlet of an Inner Beauty gift that is cut off gets the end of a finished gift instead of staying for good
         [Tunable] public static bool kSkivviesTest = true;  // ON by default (EA bug fix); skivviestest (docs/6503): no Skivvies trick on a Sim whose clothes cannot change, as for the fairy gifts
         [Tunable] public static bool kPollenPunch = true;  // ON by default (logic improvement); pollenpunch (docs/6503): a cancelled Pollen Punch gives no Fairy Nectar Buzz and counts for no wish
+        [Tunable] public static bool kOptionsWeatherKeep = true;  // ON by default (EA bug fix); optionsweatherkeep (docs/6701): OK in Options re-rolls the weather forecast only when a season or weather setting changed
+        [Tunable] public static bool kMoonLockApply = true;  // ON by default (EA bug fix); moonlockapply (docs/6701): a fixed moon phase equal to tonight's phase is really fixed
+        [Tunable] public static bool kMoonTooltip = true;  // ON by default (EA bug fix); moontooltip (docs/6701): the moon icon's tooltip counts the days to the full moon right on the second day of a phase
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

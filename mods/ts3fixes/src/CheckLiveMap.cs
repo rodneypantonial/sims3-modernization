@@ -640,7 +640,9 @@ namespace Ts3Fixes
                 case "moodtankreset": return EpLive(typeof(BMtHook), 1, "sMtPrev", sMtPrev, null);
                 case "moonbuffsunrise": return EpJoin(EpLive(typeof(GrcHook), 0), EpLive(typeof(MbsHook), 0));
                 case "moondiallistener": return EpLive(typeof(BMdlHook), 1, "sMdlListener", sMdlListener, null);
+                case "moonlockapply": return EpJoin(EpJoin(EpLive(typeof(MoApplyHook), 0, "sMoNew", sMoNew, null, "sMoOld", sMoOld, null, "sMoPhase", sMoPhase, typeof(int), "sMoFixed", sMoFixed, typeof(bool)), EpLive(typeof(MoTipHook), 0, "sMoLast", sMoLast, typeof(uint), "sMoIcon", sMoIcon, null)), EpLive(typeof(MoWeatherHook), 0));
                 case "moonriselistener": return EpJoin(EpLive(typeof(BMrFairyHook), 1), EpLive(typeof(BMrWolfHook), 1));
+                case "moontooltip": return EpJoin(EpJoin(EpLive(typeof(MoApplyHook), 0, "sMoNew", sMoNew, null, "sMoOld", sMoOld, null, "sMoPhase", sMoPhase, typeof(int), "sMoFixed", sMoFixed, typeof(bool)), EpLive(typeof(MoTipHook), 0, "sMoLast", sMoLast, typeof(uint), "sMoIcon", sMoIcon, null)), EpLive(typeof(MoWeatherHook), 0));
                 case "mopclaim": return EpJoin(EpLive(typeof(McPickHook), 1), EpLive(typeof(McRunHook), 1));
                 case "mopclaimhh": return EpJoin(EpLive(typeof(McPickHook), 1), EpLive(typeof(McRunHook), 1));
                 case "mopclaimlog": return EpLive(typeof(McRunHook), 1);
@@ -711,6 +713,7 @@ namespace Ts3Fixes
                 case "opptrackerrelisten": return EpLive(typeof(BOtHook), 1);
                 case "oppupdatefast": return EpLive(typeof(OufHook), 1, "sOufRemoved", sOufRemoved, null);
                 case "optionsnoopapply": return EpLive(typeof(OnaHook), 1);
+                case "optionsweatherkeep": return EpJoin(EpJoin(EpLive(typeof(MoApplyHook), 0, "sMoNew", sMoNew, null, "sMoOld", sMoOld, null, "sMoPhase", sMoPhase, typeof(int), "sMoFixed", sMoFixed, typeof(bool)), EpLive(typeof(MoTipHook), 0, "sMoLast", sMoLast, typeof(uint), "sMoIcon", sMoIcon, null)), EpLive(typeof(MoWeatherHook), 0));
                 case "outerwearautoloop": return EpLive(typeof(OwTestHook), 3);
                 case "outerwearrestore": return EpLive(typeof(OwRunHook), 1);
                 case "outfitidxsync": return EpLive(typeof(OisHook), 0);

@@ -79,6 +79,7 @@ namespace Ts3Agent
             RegisterForceFairyBuffs(); // ForceFairyBuffsHandlers.cs, repros innerbeautyonceapply-force, innerbeautyrepair-force, felicityloadalarm-force, buffloadalarm-force, moonbuffsunrise-force, giftreceiver-force (docs/6401)
             RegisterForceFairyWings(); // ForceFairyWingsHandlers.cs, repros wingshapeinherit-force, hoveralarmonce-force, wingswhilehidden-force, traplaughlot-force (docs/6402)
             RegisterForceFairyGifts(); // ForceFairyGiftsHandlers.cs, repros innerbeautyabort-force, skivviestest-force, pollenpunch-force (docs/6503)
+            RegisterForceMoonOptions(); // ForceMoonOptionsHandlers.cs, repros optionsweatherkeep-force, moonlockapply-force, moontooltip-force (docs/6701)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
