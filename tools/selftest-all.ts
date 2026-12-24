@@ -296,6 +296,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/savecleanup/run.ts': CSC,
   'tools/selftest/slicequeue/run.ts': CSC,
   'tools/selftest/menumaven/run.ts': CSC,
+  'tools/selftest/shwfix1215/run.ts': CSC,
   'tools/selftest/minihomelot/run.ts': CSC,
   'tools/selftest/moneyfix1214/run.ts': CSC,
   'tools/selftest/celfix1214/run.ts': CSC,

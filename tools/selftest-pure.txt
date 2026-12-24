@@ -122,6 +122,7 @@ tools/selftest/doorshare/run.ts
 tools/selftest/easpread/run.ts
 tools/selftest/elevatorlightrig/run.ts
 tools/selftest/elevparked/run.ts
+tools/selftest/shwfix1215/run.ts
 tools/selftest/elevskip/run.ts
 tools/selftest/ssnfix1215/run.ts
 tools/selftest/dcrfix1215/run.ts
