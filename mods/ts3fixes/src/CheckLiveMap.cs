@@ -66,6 +66,8 @@ namespace Ts3Fixes
                 case "bcastorder": return EpLive(typeof(BoHook), 1);
                 case "bedtimeenergydesire": return EpJoin(EpJoin(EpLive(typeof(AfxDecayHook), 3), EpLive(typeof(AfxDesireHook), 1)), EpLive(typeof(AfxPickHook), 1));
                 case "bedtimeenergydesirehh": return EpJoin(EpJoin(EpLive(typeof(AfxDecayHook), 3), EpLive(typeof(AfxDesireHook), 1)), EpLive(typeof(AfxPickHook), 1));
+                case "beeattackstale": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BasCleanHook), 0), EpLive(typeof(BasFeedHook), 0)), EpLive(typeof(BasHarvestHook), 0)), EpLive(typeof(BasResetHook), 0)), EpLive(typeof(BasSmokeHook), 0));
+                case "beeattackstalehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BasCleanHook), 0), EpLive(typeof(BasFeedHook), 0)), EpLive(typeof(BasHarvestHook), 0)), EpLive(typeof(BasResetHook), 0)), EpLive(typeof(BasSmokeHook), 0));
                 case "beehivealarm": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(AsGypsyCleanupHook), 0), EpLive(typeof(AsHoneyHook), 0)), EpLive(typeof(AsSprinklerCleanupHook), 0)), EpLive(typeof(BDb3ArcadeHook), 1)), EpLive(typeof(BDb3DecadesHook), 1)), EpLive(typeof(BDb3PinballHook), 1));
                 case "beeperend": return EpJoin(EpLive(typeof(BeLawHook), 1), EpLive(typeof(BeMedHook), 1));
                 case "beeperendhh": return EpJoin(EpLive(typeof(BeLawHook), 1), EpLive(typeof(BeMedHook), 1));
