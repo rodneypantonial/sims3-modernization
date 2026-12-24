@@ -131,6 +131,34 @@ namespace Ts3Fixes
         // mutant: ["start wait: never", "!started && nowUs - pushUs >= kStartWaitUs", "false"]
         public static bool NeverStarted(bool started, long pushUs, long nowUs) { return !started && nowUs - pushUs >= kStartWaitUs; }
 
+        // ---- emptying our bus. EA's exit first; after kGetOutTries passes that left somebody aboard, place() takes each one off; a
+        // place that fails leaves that rider aboard (the bus is kept) and the passes go on every kSlowUs. getOut and place never
+        // throw (the game side catches). True = nobody is left aboard.
+        public const int kGetOutTries = 5;
+        public const long kQuickUs = 1000000, kSlowUs = 30000000;
+        public static bool EmptyPass<T>(IList<T> riders, System.Predicate<T> aboard, System.Action<T> getOut, System.Predicate<T> place, ref int fails)
+        {
+            bool left = false;
+            // mutant: ["empty: nobody is let out", "if (aboard(s)) getOut(s);", ""]
+            // mutant: ["empty: a rider that stayed is not seen", "if (aboard(s)) left = true;", ""]
+            foreach (T s in riders) { if (aboard(s)) getOut(s); if (aboard(s)) left = true; }
+            if (!left) return true;
+            if (fails < kGetOutTries) fails++;
+            // mutant: ["empty: placed on the first failure", "if (fails < kGetOutTries) return false;", ""]
+            if (fails < kGetOutTries) return false;
+            left = false;
+            // mutant: ["empty: a failed place still empties", "if (aboard(s) && !place(s)) left = true;", "if (aboard(s)) place(s);"]
+            foreach (T s in riders) if (aboard(s) && !place(s)) left = true;   // one that fails does not stop the others
+            return !left;
+        }
+
+        // A kept bus is asked again: once a second while EA's exit is tried, then slowly. A clock that went back asks now.
+        // mutant: ["retry: never slows", "fails < kGetOutTries ? kQuickUs : kSlowUs", "kQuickUs"]
+        public static bool RetryDue(int fails, long lastUs, long nowUs)
+        {
+            return nowUs < lastUs || nowUs - lastUs >= (fails < kGetOutTries ? kQuickUs : kSlowUs);
+        }
+
         // ---- per-window and per-half-day state
         long mWinKey = long.MinValue, mHalfKey = long.MinValue, mLastTryUs = -1;
         int mRuns;

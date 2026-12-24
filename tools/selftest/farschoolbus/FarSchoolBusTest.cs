@@ -14,6 +14,51 @@ static class FarSchoolBusTest
     const long S = 1000000;
     const int Mon = 2, Sat = 64, Weekdays = 2 | 4 | 8 | 16 | 32;   // any one-bit-per-day mask; the rule only ANDs them
 
+    // forced failures: fake riders; outOk = EA's exit works for that rider, placeOk = a routable spot is found
+    sealed class R { public string Name; public bool Aboard = true, OutOk, PlaceOk = true; public int Asked, Placed; }
+    static bool Pass(System.Collections.Generic.List<R> l, ref int fails)
+    {
+        return FarSchoolBusCore.EmptyPass(l, x => x.Aboard, x => { x.Asked++; if (x.OutOk) x.Aboard = false; },
+            x => { x.Placed++; if (x.PlaceOk) x.Aboard = false; return x.PlaceOk; }, ref fails);
+    }
+    static System.Collections.Generic.List<R> L(params R[] r) { return new System.Collections.Generic.List<R>(r); }
+
+    static void Empties()
+    {
+        int n = FarSchoolBusCore.kGetOutTries, fails = 0;
+        R a = new R { OutOk = true };
+        Eq("empty: EA's exit", true, Pass(L(a), ref fails)); Eq("empty: no fail counted", 0, fails); Eq("empty: not placed", 0, a.Placed);
+
+        // GetOut fails: kept for n - 1 passes, placed on pass n
+        R hh = new R { Name = "household" };   // the rule has no scope test: a household rider is taken off like any other
+        var l = L(hh); fails = 0;
+        for (int i = 1; i < n; i++) Eq("empty: kept pass " + i, false, Pass(l, ref fails));
+        Eq("empty: not placed early", 0, hh.Placed);
+        Eq("empty: placed on pass n", true, Pass(l, ref fails)); Eq("empty: household placed", 1, hh.Placed);
+
+        // no routable spot: kept for good, fails capped, the retry slow
+        R stuck = new R { PlaceOk = false }; l = L(stuck); fails = 0;
+        for (int i = 0; i < n + 20; i++) Eq("empty: no spot keeps", false, Pass(l, ref fails));
+        Eq("empty: fails capped", n, fails); Eq("empty: still aboard", true, stuck.Aboard);
+        Eq("retry quick", true, FarSchoolBusCore.RetryDue(n - 1, 0, S));
+        Eq("retry quick early", false, FarSchoolBusCore.RetryDue(n - 1, 0, S - 1));
+        Eq("retry slow early", false, FarSchoolBusCore.RetryDue(n, 0, 29 * S));
+        Eq("retry slow", true, FarSchoolBusCore.RetryDue(n, 0, 30 * S));
+        Eq("retry clock back", true, FarSchoolBusCore.RetryDue(n, 100 * S, S));
+        stuck.PlaceOk = true;
+        Eq("empty: a later pass empties", true, Pass(l, ref fails));
+
+        // two passengers, one fails: the other leaves, the bus stays for the one
+        R ok = new R(), bad = new R { PlaceOk = false }; fails = n - 1;
+        Eq("two: one fails", false, Pass(L(bad, ok), ref fails)); Eq("two: the other is off", false, ok.Aboard); Eq("two: the one stays", true, bad.Aboard);
+
+        // save during emptying: the flush sets fails to n, so its one pass places
+        R mid = new R(); l = L(mid); fails = 0;
+        Pass(l, ref fails);
+        fails = n;
+        Eq("save: one pass places", true, Pass(l, ref fails)); Eq("save: placed", 1, mid.Placed);
+    }
+
     static int Main()
     {
         // windows: [start-1, start) and [finish, finish+1); odd hours give none
@@ -128,6 +173,8 @@ static class FarSchoolBusTest
         Eq("same half keeps", 2, c.SeenCount);
         c.AtHalfDay(5);
         Eq("new half forgets", 0, c.SeenCount);
+
+        Empties();
 
         // counters line
         c.K[FarSchoolBusCore.Made] = 3;

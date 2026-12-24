@@ -423953,5 +423953,375 @@
         "note": "no Sim twice in the world after the yard scenes and the re-cloud"
       }
     ]
+  },
+  {
+    "id": "fsbempty-riders-sv",
+    "bug": "farschoolbus removal with Sims aboard must not lose or strand a Sim",
+    "fix": "ts3fixes FarSchoolBus.cs FsbEmpty / FsbPlace",
+    "save": "menu",
+    "note": "NOT RUN. Two NPCs put aboard by the test hook, save removes the bus, save reloaded. Covers EA's exit only; a failing exit and household riders are offline selftests (tools/selftest/farschoolbus).",
+    "expect": "both riders off the bus, bus gone, both still there after reload",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "eventcrowd": true,
+          "farschoolbus": false
+        },
+        "waitS": 1,
+        "note": "far stack as in the 12-19 package (floor, T4 visits, away, festival crowd on); farschoolbus off first (the off arm)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home (as the street and road tours): EA's household bus still comes for its school children, and ours waits for it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 6
+        },
+        "waitS": 2,
+        "note": "Monday 6:00, before the first window"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "note": "a few view samples"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farschoolbus": true
+        },
+        "waitS": 2,
+        "note": "on: farschoolbus"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farschoolbus: status on=1 ",
+        "note": "visit 1 (morning): switch read-back, counters kept"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "aim"
+          ]
+        },
+        "waitS": 3,
+        "mustMatch": "^aimed: school=0x[0-9A-F]{16} hours=[0-9.]+-[0-9.]+ road=",
+        "note": "visit 1: camera close on a road 40-80 m from the school entry (prints the school's hours)"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 7
+        },
+        "waitS": 2,
+        "note": "visit 1: Monday 7:00, the hour before / after school for a school of 8-14 h [guess: the aim line prints the real hours]"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+            "args": [
+              "wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: wait made [1-9][0-9]* seen [1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "note": "visit 1: our bus made and seen on screen in the settled road view"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "board"
+          ]
+        },
+        "waitS": 10,
+        "mustMatch": "^boarded: 2 0x"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusStatus",
+          "args": []
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-FsbEmpty"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "riders expect off"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: riders-off 2 of 2 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "save expect clean"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: live 0 savedrop [1-9]"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-FsbEmpty.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-FsbEmpty.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSchoolBusCheck",
+          "args": [
+            "riders expect alive"
+          ]
+        },
+        "waitS": 5,
+        "mustMatch": "^as expected: riders-off 2 of 2 "
+      }
+    ]
   }
 ]
