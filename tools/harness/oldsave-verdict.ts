@@ -30,7 +30,7 @@ export function gone(old: M[], neu: M[]): Map<string, string> {
 function packageSums(pkg: string): M[] {
   const dir = mkdtempSync(join(tmpdir(), 'oldsave-'));
   try {
-    execFileSync(process.execPath, [join(ROOT, 'tools', 'extract-assemblies.ts'), dir, pkg], { stdio: 'pipe' });
+    execFileSync(process.execPath, [join(ROOT, 'tools', 'extract-assemblies.ts'), dir, pkg], { stdio: 'pipe', windowsHide: true });
     return methodSums(join(dir, 'Ts3Fixes.dll'), 'Ts3Fixes');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
