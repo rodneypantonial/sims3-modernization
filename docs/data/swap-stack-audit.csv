@@ -1986,3 +1986,4 @@ GcHook.RemovedHook,GroupingSituation,OnParticipantRemoved,GroupieClear.cs,Remove
 FnhHook.EventHook,SharedFridgeInventory,InventoryEventCallback,FridgeNoHome.cs,EventOrig,no,not recomputed (no call graph here),fridgemultnohome (docs/5101; swapped only when on at load): no-home-lot guard,keep
 FnhHook.SpoiledHook,SharedFridgeInventory,FoodSpoiledCallback,FridgeNoHome.cs,SpoiledOrig,no,not recomputed (no call graph here),fridgemultnohome (docs/5101; swapped only when on at load): no-home-lot guard,keep
 FnhHook.MultHook,SharedFridgeInventory,UpdateFridgeSpoilageMultiplier,FridgeNoHome.cs,MultOrig,no,not recomputed (no call graph here),fridgemultnohome (docs/5101; swapped only when on at load): multiplier from the opened fridge lot,keep
+SnvHook.SpoilHook,PreparedFood,ForceSpoil,SpoilNever.cs,SpoilOrig,no,not recomputed (no call graph here),spoilnever (docs/5107; swapped only when on at load): never-spoils fridge keeps the plate,keep

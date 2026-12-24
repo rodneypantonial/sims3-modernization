@@ -1632,6 +1632,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kForecastJump value="True" />
     <kRenoPurchaseFlush value="True" />
     <kFridgeMultNoHome value="True" />
+    <kSpoilNever value="True" />
     <kBunkMakeBedHousehold value="True" />
     <kRakePick value="True" />
     <kRakePickHh value="False" />
