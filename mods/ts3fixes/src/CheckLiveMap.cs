@@ -370,16 +370,20 @@ namespace Ts3Fixes
                 case "fightstaycap": return EpLive(typeof(FightStayCapHook), 1);
                 case "filtergridleak": return EpLive(typeof(FglHook), 0);
                 case "fireblastbake": return EpJoin(EpJoin(EpLive(typeof(WlgEndHook), 0), EpLive(typeof(WlgFireHook), 0, "sWlgGood", sWlgGood, typeof(bool), "sWlgEpic", sWlgEpic, typeof(bool))), EpLive(typeof(WlgJigHook), 0, "sWlgPreSync", sWlgPreSync, typeof(int), "sWlgPreSync", sWlgPreSync, "static"));
+                case "firebravepanic": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfrBraveHook), 0), EpLive(typeof(FfrFireHook), 0, "sFfrLotId", sFfrLotId, typeof(ulong))), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "fireclip": return EpJoin(EpLive(typeof(FcpRemoveHook), 0, "sFcpCur", sFcpCur, null), EpLive(typeof(FcrPlanHook), 0));
                 case "firecliphh": return EpJoin(EpLive(typeof(FcpRemoveHook), 0, "sFcpCur", sFcpCur, null), EpLive(typeof(FcrPlanHook), 0));
                 case "firecount": return EpLive(typeof(FcHook), 3, "sFcSituation", sFcSituation, null);
                 case "firedoorkeep": return EpLive(typeof(FdkJobHook), 2);
                 case "firefightercount": return EpLive(typeof(B13FcHook), 1, "sFcMax", sFcMax, 0);
+                case "fireinsurecar": return EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0, "sFfrLotId", sFfrLotId, typeof(ulong)), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "firenre": return EpJoin(EpJoin(EpLive(typeof(FnJobHook), 1, "sFnChance", sFnChance, typeof(int), "sFnChance", sFnChance, "static", "sFnChance", sFnChance, null), EpLive(typeof(FnSitHook), 1, "sFnSpread", sFnSpread, 0, "sFnWindowSpread", sFnWindowSpread, 0)), EpLive(typeof(FnTnsHook), 1, "sFnSituation", sFnSituation, null, "sFnChance", sFnChance, null));
+                case "fireownedlot": return EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0, "sFfrLotId", sFfrLotId, typeof(ulong)), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "firepitchair": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BoatParkGoneHook), 1), EpLive(typeof(BookHandPutDownHook), 1)), EpLive(typeof(BookHandQueueHook), 1, "sBhActor", sBhActor, null)), EpLive(typeof(BribeHook), 1, "sBribeTable", sBribeTable, null)), EpLive(typeof(CarryHook), 1)), EpLive(typeof(ConvTurnHook), 1)), EpLive(typeof(FireworksFizzleHook), 0)), EpLive(typeof(GraduationAttendHook), 1)), EpLive(typeof(GraduationCityHallHook), 1)), EpLive(typeof(OutfitClearHook), 2)), EpLive(typeof(ThrowHook), 3)), EpLive(typeof(TopicHook), 4));
                 case "firepitjoin": return EpJoin(EpJoin(EpLive(typeof(BnfFireHook), 0), EpLive(typeof(BnfPitHook), 0)), EpLive(typeof(BnfStoryHook), 0));
                 case "fireplaceherb": return EpLive(typeof(FphAddHook), 1);
                 case "fireplacewand": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkSkillHook), 0));
+                case "firesafe": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0, "sFfrLotId", sFfrLotId, typeof(ulong)), EpLive(typeof(FfrFleeHook), 0)), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "firetrapcount": return EpJoin(EpLive(typeof(FtcJobHook), 1, "sFtcSpec", sFtcSpec, null, "sFtcPositions", sFtcPositions, null), EpLive(typeof(FtcSitHook), 2));
                 case "firewalkskill": return EpLive(typeof(FwsHook), 1);
                 case "fireworkswatchlate": return EpLive(typeof(FireworksWatchLateHook), 0);
@@ -755,6 +759,7 @@ namespace Ts3Fixes
                 case "optionsnoopapply": return EpLive(typeof(OnaHook), 1);
                 case "optionsweatherkeep": return EpJoin(EpJoin(EpLive(typeof(MoApplyHook), 0, "sMoNew", sMoNew, null, "sMoOld", sMoOld, null, "sMoPhase", sMoPhase, typeof(int), "sMoFixed", sMoFixed, typeof(bool)), EpLive(typeof(MoTipHook), 0, "sMoLast", sMoLast, typeof(uint), "sMoIcon", sMoIcon, null)), EpLive(typeof(MoWeatherHook), 0));
                 case "orderedmoodends": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmPlayHook), 0));
+                case "orphanroommate": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0, "sFfrLotId", sFfrLotId, typeof(ulong)), EpLive(typeof(FfrHouseHook), 0)), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "outerwearautoloop": return EpLive(typeof(OwTestHook), 3);
                 case "outerwearrestore": return EpLive(typeof(OwRunHook), 1);
                 case "outfitidxsync": return EpLive(typeof(OisHook), 0);

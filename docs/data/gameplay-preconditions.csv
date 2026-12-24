@@ -577,3 +577,8 @@ revivedmemories_force,ForceFamilyKeepHandlers,Live,"none (forced repro, test set
 marrysurname_force,ForceFamilyKeepHandlers,Live,"none (forced repro, test set-up): a townie who stands about; makes a couple, two children and a neighbour and marries the couple",stress,,handler,none
 purgeurnhome_force,ForceFamilyKeepHandlers,Live,"none (forced repro, test set-up): none; makes a test family of seven generations and one grave, runs the nightly clean-up of the family tree",stress,,handler,none
 heirfamilyinv_force,ForceHeirFamilyInvHandlers,Live,"none: makes a throwaway household of two young adults, puts one in the world with three toy boats and calls EA's Sim.MoveInventoryItemsToAFamilyMember on it (the Grim Reaper's call); undo removes them (test set-up, docs/2183)",cheat,"an active Sim to stand next to; no real household or Sim is changed",handler,live
+fireinsurecar_force,ForceFamilyFireHandlers,Live,none: a copied chair burns at home in a fire made for the test and another is sold (docs/12150 repro),stress,,handler,none
+fireownedlot_force,ForceFamilyFireHandlers,Live,none: an empty house is lent to the family and a copied chair burns there (docs/12150 repro),stress,,handler,none
+firebravepanic_force,ForceFamilyFireHandlers,Live,none: EA's own choice of a Sim who helps is called beside a burning test Sim (docs/12150 repro),stress,,handler,none
+firesafe_force,ForceFamilyFireHandlers,Live,none: a bed at home burns for some seconds with a child or pet in the room (docs/12150 repro),stress,,handler,none
+orphanroommate_force,ForceFamilyFireHandlers,Live,none: EA's count of adults and children of a household with a roommate is read (docs/12150 repro),stress,,handler,none
