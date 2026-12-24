@@ -1539,6 +1539,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMakeBedBoth value="True" />
     <kMakeBedBothHousehold value="False" />
     <kMakeBedBothLog value="False" />
+    <kBroomPickUsable value="True" />
     <kBunkMakeBed value="True" />
     <kBunkMakeBedHousehold value="True" />
     <kRakePick value="True" />
