@@ -90,6 +90,7 @@ namespace Ts3Agent
             RegisterForceMournGhost(); // ForceMournGhostHandlers.cs, repros mournghosthome-force, ghosthomeback-force (docs/12220)
             RegisterForcePetSaveOrphan(); // ForcePetSaveOrphanHandlers.cs, repros petsaveorphan-force (docs/12220)
             RegisterForceHomeRepairs(); // ForceHomeRepairsHandlers.cs, repros electricianshock-force, bonerepair-force, troughleak-force, botrepaironce-force, handyself-force (docs/12191)
+            RegisterForceDateParty(); // ForceDatePartyHandlers.cs, repros partybuffstay-force, dateownleave-force, datehalfresult-force, dateageup-force, partyswitchlot-force (docs/12230)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)

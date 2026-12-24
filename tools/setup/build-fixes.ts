@@ -98,6 +98,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kTroughleak value="True" />
     <kBotrepaironce value="True" />
     <kHandyself value="True" />
+    <kPartybuffstay value="True" />
+    <kDateownleave value="True" />
+    <kDatehalfresult value="True" />
+    <kDateageup value="True" />
+    <kPartyswitchlot value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

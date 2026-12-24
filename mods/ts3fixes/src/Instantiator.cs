@@ -81,6 +81,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kTroughleak = true;  // ON by default (EA bug fix); troughleak (docs/12191): the leak of a failed water trough upgrade ends with EA's own maximum of puddles
         [Tunable] public static bool kBotrepaironce = true;  // ON by default (EA bug fix); botrepaironce (docs/12191): a HandiBot's repair counts once
         [Tunable] public static bool kHandyself = true;  // ON by default (EA bug fix); handyself (docs/12191): Sims with the Handy trait repair broken objects at home by themselves, as EA's tuning says
+        [Tunable] public static bool kPartybuffstay = true;  // ON by default (EA bug fix); partybuffstay (docs/12230): Awesome Party and Life of the Party run out after NPC parties and after parties that are cut off
+        [Tunable] public static bool kDateownleave = true;  // ON by default (decided by the user); dateownleave (docs/12230): a good date gives its result when the own Sim falls asleep or goes where the group can not come
+        [Tunable] public static bool kDatehalfresult = true;  // ON by default (EA bug fix); datehalfresult (docs/12230): the Bad Date moodlet goes with the lost liking
+        [Tunable] public static bool kDateageup = true;  // ON by default (EA bug fix); dateageup (docs/12230): a date ends without result as soon as the two no longer fit by age
+        [Tunable] public static bool kPartyswitchlot = true;  // ON by default (decided by the user); partyswitchlot (docs/12230): a party of a family that is not played goes on without its notices
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
