@@ -384,16 +384,28 @@ namespace Ts3Fixes
         static int sUdRecoverRefused;
         static bool UdRecoverRefused(SimDescription d, string mod)
         {
-            bool refuse;
+            bool refuse, gap = false;
             try
             {
                 Lot home = d == null ? null : d.LotHome;
                 SimDescription held;
                 refuse = UnloadDesimCore.RecoverRefused(NraasCompatCore.RecoverGate(UdOn(), ShortcutOn("overwatchshim")), d == null || d.CreatedSim != null, IsPlayerDesc(d),
                     home != null && CbIndex(home.LotId) >= 0, d != null && sFt4Desc.TryGetValue(d.SimDescriptionId, out held) && held == d);
+                long until;
+                if (!refuse && d != null && sDrRecover.TryGetValue(d.SimDescriptionId, out until))
+                    refuse = gap = UnloadDesimCore.RecoverReturnRefused(NraasCompatCore.RecoverGate(UdOn(), ShortcutOn("overwatchshim")), DrOn(), IsPlayerDesc(d), SimClock.CurrentTicks, until);
             }
             catch (Exception) { return false; }   // unreadable: the mod's own answer (unknown scope is never refused)
             if (!refuse) return false;
+            if (gap)
+            {
+                if (sDrRecoverHits++ < 32)   // own cap: UdLog's 200 shared lines may be spent by now
+                {
+                    string l = "clouded-desim: recover-refused-return sim=" + d.FullName + " by=" + mod + " has-sim=" + (d.CreatedSim != null ? 1 : 0) + " n=" + sDrRecoverHits;
+                    ShortcutLog(l); CbDiag(l);
+                }
+                return true;
+            }
             if (sUdRecoverRefused++ < 32) UdLog("clouded-desim: recover-refused sim=" + d.FullName + " by=" + mod + " home=0x" + (d.LotHome == null ? 0UL : d.LotHome.LotId).ToString("X16") + " n=" + sUdRecoverRefused);
             return true;
         }
