@@ -194,14 +194,14 @@ static class UnloadDesimTest
         }
         {
         // travel save rounds: a frame before every round, only the still-missing ones tried, stops when all are built or no yield
-        int waits = 0; List<ulong> srTried = new List<ulong>(), lost = new List<ulong> { 1, 2 };
-        List<ulong> srMade = UnloadDesimCore.SaveRounds(lost, delegate { waits++; return true; },
-            delegate (ulong id, int t) { srTried.Add(id); return id == 1 && waits == 2; });
-        Eq(1, srMade.Count, "save rounds: built in a later round"); Eq(1, lost.Count, "save rounds: the other stays lost");
-        Eq(UnloadDesimCore.kSaveRounds, waits, "save rounds: a frame each, bounded"); Eq(5, srTried.Count, "save rounds: a built one is not tried again");
-        waits = 0; srTried.Clear();
-        Eq(0, UnloadDesimCore.SaveRounds(lost, delegate { return false; }, delegate (ulong id, int t) { srTried.Add(id); return true; }).Count, "save rounds: no yield, nothing");
-        Eq(0, srTried.Count, "save rounds: no yield, no build");
+        int waits = 0; List<ulong> triedR = new List<ulong>(), lost = new List<ulong> { 1, 2 };
+        List<ulong> madeR = UnloadDesimCore.SaveRounds(lost, delegate { waits++; return true; },
+            delegate (ulong id, int t) { triedR.Add(id); return id == 1 && waits == 2; });
+        Eq(1, madeR.Count, "save rounds: built in a later round"); Eq(1, lost.Count, "save rounds: the other stays lost");
+        Eq(UnloadDesimCore.kSaveRounds, waits, "save rounds: a frame each, bounded"); Eq(5, triedR.Count, "save rounds: a built one is not tried again");
+        waits = 0; triedR.Clear();
+        Eq(0, UnloadDesimCore.SaveRounds(lost, delegate { return false; }, delegate (ulong id, int t) { triedR.Add(id); return true; }).Count, "save rounds: no yield, nothing");
+        Eq(0, triedR.Count, "save rounds: no yield, no build");
         }
         {
         // S2: a removed Sim that cannot be read is never made and never skipped; one that reads again on the read-back is judged by that
