@@ -50,3 +50,45 @@ world-type branch was found that would differ. Static, EA script DLLs, not run.
 4. Queues, not armed: Sim count before and after for save/reload, travel out and back, bus case.
 5. Reserve counters and switch slots first (`tools/registry.ts`, `ts3-agent-merge`).
 6. PLAN.md, docs/index.md, ledger.
+
+## Session 2: design settled, no code yet (stopped at the context limit)
+
+Nothing compiled, no selftest, no queue. Scope is the lost-Sim list only (FsbEmpty, paged-out refusals, RecordSkip belong to others).
+Paths are under `mods/ts3fixes/src` unless said.
+
+### Design (read in code, not run)
+- **The list lives in native memory** (new section or file beside `native/ts3native/played.cpp`), so it survives travel and town
+  move with no disk write. A travel save writes no save file (`savewrite.cpp` `SwMarkFile` gives no mark), so it needs none.
+- **Identity = slot key + save mark** (`clouded.cpp` `ClSavedMarkPeek` / `ClLoadedMark`, hash of the written world file). One file per
+  `<PlayedSaveKey>-<mark>`, temp file + `MoveFileExW`, keep the newest 8 per key. An older or other save has another mark.
+- **Channel:** reuse the `played: ` text channel and op 6 (no new UserDiag op, no counter slot). Lines: `lostload <keep> <key>`,
+  `lostadd <id>`, `lostdel <id>`, `lostis <id>`, `lostprobe <key>` (can write?), `lostsave <key>`. `PlAnswer()` today returns 0 while
+  no played file is open: let lost lines answer without it.
+- **Mark consumers:** `PlLoadedMark` needs a third slot (`kPlForLost`). `played: open` with another key zeroes the cache, so
+  `lostload` must run after it (run it from the live-state tick, not the load hook).
+- **lostload:** keep=1 (travel load `GameStates.IsTravelling`, or move `MovingWorldName != null` [inferred, check]) keeps memory;
+  else replace memory with the file of the loaded mark; new game clears.
+- **Record:** in `DsBeforeSave` (`DesimSave.cs` ~599-660), after the rounds: every id in `hhLost` and `n.Lost` that is still in the
+  final lost set (after clearnpc; a cleared NPC is not added), for every save kind that gets written. Paged-out refusals stay as is.
+- **Write:** beside `PlayedSeal()` in `CloudedBorn.cs` `SaveGameHook` (~1931, `r == 0 && !travel`, before `HmSave` consumes the mark).
+  Also check the `copy`/`go` paths in `CloudedSaveBarrier.cs` pass through it.
+- **Cannot be written:** probe before the save; household lost + probe fails = refuse where `UD.SaveRefuses` allows, else
+  `SgNotice` with names. Failed write after a good save = `SgNotice` with names (mark 0 counts as failed).
+- **Rebuild:** on every world load, all world types, walk `Household.EverySimDescription()`, ask `lostis`. `CreatedSim != null`,
+  dead, not valid, or no household = `lostdel`. Away (`UdAway`: boarding school, vacation, passport, placeholder), household not in
+  this world or no home lot = keep. Else `UdRsInstantiate(d, home)` (`UnloadDesim.cs` ~489), verify `CreatedSim`, `lostdel`; on
+  failure keep and log. Not found by id = keep (other world). Do not rebuild anything unlisted.
+- **No duplicates:** by SimDescription id only, `CreatedSim` check right before each make, one pass per load, run after
+  `UdReinstate` in the same tick so its makes are seen. A removed Sim has no SimDescription; travelling-group members at the home
+  world must be skipped (check `GameStates` travel data [not read]).
+- **Switch:** `lostsimkeep`, `[Tunable] kLostSimKeep = true` in `Instantiator.cs` (~1073), case in `Fixes.cs` `SwDefault` (~2596),
+  name list in `FarTake.cs` `sUhSw`, and wherever `repairlostsim` is listed (`PatchHandlers.cs`, `tools/setup/build-fixes.ts`).
+- **Arm/tick:** `UdTick` (`UnloadDesim.cs` ~600) runs from `CbStep`; `UdReinstateArm` from `CloudedBorn.cs` ~3489
+  (`WbCompleteHook`). Check both still run with clouding off; if not, use a `LoopTask` started from the world-load delegate in
+  `Instantiator.cs` ~1857.
+- **Then:** selftests (list damaged, truncated, other save, rebuild fails, Sim present, Sim died, save twice), queue not armed
+  (count before/after travel out and back, save and reload), `docs/index.md`, `PLAN.md`, `docs/registry.md` note on op 6 lines.
+
+### Known gaps of this design
+- Game quit between a travel save and the next game save: memory is gone, but that travel is not a save either [inferred].
+- Saves copied or renamed to another slot do not find their list.
