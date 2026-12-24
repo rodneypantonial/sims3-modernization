@@ -174,3 +174,11 @@ Left: item 4 (above), item 5 (options-menu second save), tests for `sCnGoRes`, `
 ## Round 9
 
 **ready for short-lot-repair-1224 to merge, at dcfb530d12.** clearnpc (shape 65/65, wiring mutants 38/38), travelhold (17/17, shape 22), savebarrier (mutants 8/8, overlap 18/18) and saveguard pass. All five red checks were stale anchors on the SaveRun code; four were red at aa560ce70e, the dialog one since f5c7eef273. travelhold/saveguard `// mutant:` lines not run (fold only).
+
+Done since: item 5 (options-menu second save waits, SbOptionsRefused; 63b044731b), per-save row and move-flag tests (96b499a178, overlap mutants 26/26, savebarrier 8/8). clearnpc, travelhold, saveguard pass on it.
+
+Left (stopped at context limit):
+1. tools/harness/queues/save-pagein-first-1224.json is WIP: dry run exit 2. Register game-copy/ts3fixes.package.save-pagein-first-1224 (main checkout, sha256 a7b514142b6d6fc0a0da855a19f494abd4f8e1783d1e1209047f204f552b4f2f; `builds.ts add` for ts3fixes wants `add -`), repin asi/ini to thirdfold1223t-steam167 and fix the logRequire version regex and regexCases with it, dry-run again. Also P pending-ledger rows from other branches block it. Repro text still says "10 s ceiling" (now 30 s).
+2. docs/index.md line, PLAN.md row, fix-ledger row, static review and pre-mortem sections, gate-check. selftest-all not run.
+3. Read only, not fixed: SbRun computes mustWrite before `MoveCancels = move`, so a town move beside a running move save may read the old flag (very unlikely).
+No background runs alive. Nothing pushed.
