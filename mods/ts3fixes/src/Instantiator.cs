@@ -939,6 +939,7 @@ namespace Ts3Fixes
         [Tunable] public static float kWildLotSkipWalkHours = 8f;      // wildlotskip: sim-hours one GoToLot may run before the guard cancels it
         [Tunable] public static bool kMakeBedBothHousehold = false;  // makebedbothhh: makebedboth for household and selected Sims (stands alone)
         [Tunable] public static bool kLifeguardRelist = true;  // ON by default (water/boats improvements ship ON, 2026-12-22); lifeguardrelist (docs/2257): a beach-survey Sim whose PanicAttack / FakeInjury ended leaves BeachSurvey.mSimsPushed, and a spent list is pruned; the hooks go in only when on at load
+        [Tunable] public static bool kHiddenRoomAmbience = true;  // ON by default (restores EA's intent); hiddenroomambience (docs/4603): Bridgeport hidden-room ambience switches at today's sunrise + 3 h and sunset + 1 h
         [Tunable] public static bool kMakeBedBothLog = false;  // makebedbothlog: one ts3native.log line per act
         [Tunable] public static bool kRakePick = true;  // ON by default (restores EA's intended behavior); rakepick (docs/2503): the autonomous LeafPile.AutonomousRake test also needs Run's own tile (EA's GetClosestLeafPuddle from the Sim's position) to be one the pushed Rake can use (EA's CanLocationBeRakedBySim, no pool, not the world lot, no refused trait), NPCs; the hook goes in only when this or rakepickhh is on at load
         [Tunable] public static bool kRakePickHh = false;  // rakepickhh (docs/2503): the same for household and selected Sims (needs rakepick too)
