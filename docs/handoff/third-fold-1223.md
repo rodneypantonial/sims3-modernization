@@ -165,3 +165,9 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - No Atlas waiver is needed now (Leg 8 options are moot for these two rows). The mutation debt is unchanged.
 - No other Atlas or CAW queue is changed against master, so the gate's selection asks for no Atlas or CAW game run.
 - Dry run after the revert: 8 v0.3.6 candidate queues (srm3-rc5c/d, v036final 1-3, v036rc3 rerun4-6) failed fix-missing: master moved to 20b72d2f94 and now holds the lostsim repair their pinned builds predate. Each job got a `pinReason` (superseded record; repin before a rerun).
+
+## Mutation waiver (2026-12-24, decision only, NOT recorded in the gate)
+- Rodney, in chat, as relayed to the merge agent by the main session: "Waive them here, give them to Redemptor agent and we can check them later as necessary".
+- Scope: the `mutation` gate row of this fold only, for the 29 files under "Owed: mutation runs". No other row or check. Redemptor runs them after landing.
+- The gate does not accept it yet: `applyWaiver` (tools/harness/gate-check.ts) is hard-coded to `WAIVER_BRANCH = 'merge/second-fold-1223'`, and the note is tied to the exact head. The gate was not changed.
+- To record, after the last commit (full selftest included): (1) change the gate as dddd7d5c28 did, for `merge/third-fold-1223` (Rodney or a session he instructs directly), rule review; (2) on the final head: `git notes --ref=waivers add -m '{"check":"mutation","branch":"merge/third-fold-1223","sha":"<final sha>","who":"Rodney","date":"2026-12-24","reason":"runs owed, Redemptor after landing"}' <final sha>`, then push refs/notes/waivers to dev. `applyWaiver` waives the whole row: check that the failing files are still within the 29 (later commits touched tools/pr-preflight.ts, already on the list).

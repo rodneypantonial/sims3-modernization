@@ -96,7 +96,8 @@ export function analyze(x: Input): Finding[] {
   // docs/51 ledger sections the branch adds
   const mbL = ledgerHeads(x.mb.read(LEDGER)), baseL = ledgerHeads(x.base.read(LEDGER)), headL = ledgerHeads(x.head.read(LEDGER));
   const baseRes = reservations(x.base.read(RES)), headRes = reservations(x.head.read(RES)), headIds = new Set(headRes.map(r => r.id));
-  const otherRes = baseRes.filter(r => !headIds.has(r.id));
+  // a reservation the branch moved keeps its timestamp under the new id
+  const otherRes = baseRes.filter(r => !headIds.has(r.id) && !headRes.some(h => h.kind === r.kind && h.at !== undefined && h.at === r.at));
   let nextL = Math.max(0, ...baseL.keys(), ...headL.keys(), ...baseRes.filter(r => r.kind === 'ledger').map(r => r.to)) + 1;
   for (const [n, title] of headL) {
     if (mbL.has(n)) continue;

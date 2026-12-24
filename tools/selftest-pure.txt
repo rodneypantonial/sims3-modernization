@@ -346,6 +346,7 @@ tools/harness/save-reload-report.ts SLOW
 tools/harness/shadow-compare-report.ts SLOW
 tools/harness/sim-budget-report.ts SLOW
 tools/harness/oldsave-verdict.ts PURE
+tools/selftest/oldframes/run.ts TIMING
 tools/harness/sim-gone-diff.ts SLOW
 tools/harness/sim-health-report.ts SLOW
 tools/harness/snap-audit-report.ts SLOW
