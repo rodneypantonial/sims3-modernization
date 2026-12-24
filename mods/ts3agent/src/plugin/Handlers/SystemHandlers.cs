@@ -78,6 +78,7 @@ namespace Ts3Agent
             RegisterForceLotScanOrder(); // ForceLotScanOrderHandlers.cs, repro lotscanorder-force (docs/3405)
             RegisterForceCareerTransferGate(); // ForceCareerTransferGateHandlers.cs, repro careertransfergate-force (docs/3501)
             RegisterForceOppSuppressCards(); // ForceOppSuppressCardsHandlers.cs, repro oppsuppresscards-force (docs/3503)
+            RegisterForceOppUpdateFast(); // ForceOppUpdateFastHandlers.cs, repro oppupdatefast-force (docs/3506)
         }
 
         static object Ping(Args a)
