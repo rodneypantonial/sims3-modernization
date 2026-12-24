@@ -65,6 +65,7 @@ namespace Ts3Agent
             RegisterForceWishTravelList(); // ForceWishTravelListHandlers.cs, repro wishtravellist-force (docs/2900)
             RegisterForceTraitCommodityRows(); // ForceTraitCommodityRowsHandlers.cs, repros petloverdraw-force, culturedraw-force (docs/2907)
             RegisterForceSkillGainMult(); // ForceSkillGainMultHandlers.cs, repro skillgainmult-force (docs/2950)
+            RegisterForceTakeAllRefused(); // ForceTakeAllRefusedHandlers.cs, repro takeallrefused-force (docs/3701)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)

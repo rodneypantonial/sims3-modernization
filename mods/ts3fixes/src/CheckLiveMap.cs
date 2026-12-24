@@ -1032,6 +1032,7 @@ namespace Ts3Fixes
                 case "swiperestore": return EpLive(typeof(SwrRunHook), 1, "sSwrObj", sSwrObj, null, "sSwrFinal", sSwrFinal, null, "sSwrParent", sSwrParent, null, "sSwrSlot", sSwrSlot, null);
                 case "synctime": return EpLive(typeof(SfHook), 1);
                 case "tagunseen": return EpLive(typeof(TagLoopHook), 2);
+                case "takeallrefused": return EpLive(typeof(TarHook), 1, "sTarSim", sTarSim, null);
                 case "takeariskguard": return EpLive(typeof(TakeARiskHook), 1);
                 case "talkoccupationchance": return EpLive(typeof(BTaoHook), 1);
                 case "technophobegame": return EpJoin(EpJoin(EpLive(typeof(TpgGamesHook), 1), EpLive(typeof(TpgPokerHook), 1)), EpLive(typeof(TpgTabletHook), 1));

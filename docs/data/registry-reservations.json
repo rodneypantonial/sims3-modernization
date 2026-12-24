@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-3701",
+      "kind": "doc",
+      "from": 3701,
+      "to": 3701,
+      "by": "inv3-1222",
+      "what": "takeallrefused: Take All keeps refused stacks in the container (fix/takeallrefused)",
+      "at": "2026-12-22T08:04:27.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-35808",
+      "kind": "fixes",
+      "from": 35808,
+      "to": 35815,
+      "by": "inv3-1222",
+      "what": "takeallrefused (fix/takeallrefused, docs/3701): 8 slots; assigned block 35800+ checked free on every origin branch",
+      "at": "2026-12-22T08:04:27.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-2950",
       "kind": "doc",
       "from": 2950,
