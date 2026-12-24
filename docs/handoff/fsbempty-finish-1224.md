@@ -52,3 +52,9 @@ Left, in order:
 - `node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/FarSchoolBusCore.cs --check "node tools/selftest/farschoolbus/run.ts"`; then selftest-all, gate-check.
 
 Ways a rider can still be lost (inferred, needs a game run): the saved posture of a destroyed bus loads with a null container (not recognised); no spot at all and the save does not keep the posture; `GetObjects<Sim>` not returning a riding Sim.
+
+## Third agent (2026-12-24): compiled, registered, repinned
+- ts3fixes compiles clean (refs check 0 unresolved). Registered `ts3fixes.package.fsbempty2-1224` (from 1b3aee2723, lineage fsbempty; `fsbempty-1224` is the old build). Queue repinned to it; regexCases, PLAN.md, index and docs/1024 lines added.
+- Dry-run exit 2: preflight 9 ok 0 fail; left are `V superseded` for the native pair (`node tools/harness/repin.ts thirdfold1223t-ea169 --queues fsbempty-riders-1224` at fold) and `P pending-ledger` rows of other branches.
+- Mutants NOT run: the selftest scope guard allows them only to the merger on a fold/merge/master/release branch. Merger: `node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/FarSchoolBusCore.cs --check "node tools/selftest/farschoolbus/run.ts"`.
+- selftest-all and gate-check not run (another lane's selftest-all was running). Targeted: farschoolbus selftest passes. Not pushed. Next: rule re-review.
