@@ -1107,6 +1107,7 @@ namespace Ts3Fixes
                 case "wishpromisedretest": return EpLive(typeof(WnlMgrHook), 0);
                 case "wishschoolgatehh": return EpLive(typeof(WcSchoolGateHook), 1);
                 case "wishsubjectgone": return EpLive(typeof(W86MgrHook), 3);
+                case "wishtreeguard": return EpLive(typeof(WtgHook), 1);
                 case "wishupdatelost": return EpLive(typeof(W86MgrHook), 3);
                 case "woohootywait": return EpLive(typeof(WooHootyWaitHook), 0);
                 case "wwagonexit": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SwBurAlarmHook), 0), EpLive(typeof(SwBurPetHook), 1)), EpLive(typeof(SwCopKegHook), 0)), EpLive(typeof(SwCopTeenHook), 0)), EpLive(typeof(SwTtLeaveHook), 0)), EpLive(typeof(SwWwHook), 0));
