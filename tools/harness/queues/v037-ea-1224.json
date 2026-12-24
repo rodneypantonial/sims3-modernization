@@ -1,8 +1,8 @@
 {
-  "note": "v0.3.7 final EA run, for the machine with EA 1.69 (not run). Two jobs as v0.3.6 (PR #3 7898096839): start-and-play and the shower plan, set v037-1224-ea169. REPIN after the rebuild: the three pins and agentPackage keep their names (copy the new files over), the read-back 373-v037 and its regexCases move to the rebuilt version (0.36.374 or later).",
+  "note": "v0.3.7 final EA run, for the machine with EA 1.69 (not run). Two jobs as v0.3.6 (PR #3 7898096839): start-and-play and the shower plan, set v037-1225-ea169. Pinned to the rebuilt set.",
   "independentJobs": true,
   "gateBranch": "merge/v037-final-1224",
-  "agentPackage": "game-copy/ts3agent.package.v037-1224-ea169",
+  "agentPackage": "game-copy/ts3agent.package.v037-1225-ea169",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
@@ -1031,12 +1031,13 @@
         "savefail: savefail_ours 0 savefail_game 1 savefail_unknown 0 (session: ours 10 game 1 unknown 0)"
       ]
     },
-    "^ts3native 0[.]36[.]373-v037 ": {
+    "^ts3native 0[.]36[.]374-v037 ": {
       "match": [
-        "ts3native 0.36.373-v037 2026-12-24 12:00:00",
-        "ts3native 0.36.373-v037 2026-12-25 01:02:03"
+        "ts3native 0.36.374-v037 2026-12-24 12:00:00",
+        "ts3native 0.36.374-v037 2026-12-25 01:02:03"
       ],
       "noMatch": [
+        "ts3native 0.36.373-v037 2026-12-24 12:00:00",
         "ts3native 0.36.372-v036rc4 2026-12-19 12:00:00",
         "ts3native 0.36.373-v037rc1 2026-12-24 12:00:00"
       ]
@@ -3102,10 +3103,10 @@
     {
       "id": "v037-smoke-ea",
       "note": "[est 11 min] [natural play, no cheats] EA 1.69, release defaults: load Baseline-BP-Spring, switches read back, fast play, save, load again, read back, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, savefail_ours 0, every shipped v0.3.7 switch in the settings-on line. This shows the hooks load on EA, not that each fix works there.",
-      "asi": "game-copy/ts3native.asi.v037-1224-ea169",
-      "iniBase": "game-copy/ts3native.ini.v037-1224-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1224-ea169",
-      "pinReason": "v0.3.7 final EA run: set v037-1224-ea169 (docs/data/builds.json). After the rebuild (same file names) update the ts3native version read-back and its regexCases by hand: repin.ts skips jobs with pinReason.",
+      "asi": "game-copy/ts3native.asi.v037-1225-ea169",
+      "iniBase": "game-copy/ts3native.ini.v037-1225-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-ea169",
+      "pinReason": "v0.3.7 final EA run: set v037-1225-ea169 (docs/data/builds.json). Version read-back updated by hand (repin skips jobs with pinReason).",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -3118,7 +3119,7 @@
       "timeoutMin": 15,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0[.]36[.]373-v037 ": 1,
+        "^ts3native 0[.]36[.]374-v037 ": 1,
         "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
         "^ts3fixes: settings on: (.*, )?kJazzParamRemap(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kSpellChance(, |$)": 1,
@@ -3432,10 +3433,10 @@
     {
       "id": "v037-showerpeeplan-ea",
       "note": "[est 6 min] showerpeeplan + showerpeeplanhh at the release defaults (Bunch house, Baseline-SV-Spring): Judy Bunch (household) Hygiene -50, Bladder -55, Take Shower on the tub. Pass: the settings-on line has kShowerPeePlan and kShowerPeePlanHh, and a \"showerpeeplan: ... fills the bladder too\" line appears; no such line = FAIL (plan never happened).",
-      "asi": "game-copy/ts3native.asi.v037-1224-ea169",
-      "iniBase": "game-copy/ts3native.ini.v037-1224-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1224-ea169",
-      "pinReason": "v0.3.7 final EA run: set v037-1224-ea169 (docs/data/builds.json). After the rebuild (same file names) update the ts3native version read-back and its regexCases by hand: repin.ts skips jobs with pinReason.",
+      "asi": "game-copy/ts3native.asi.v037-1225-ea169",
+      "iniBase": "game-copy/ts3native.ini.v037-1225-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-ea169",
+      "pinReason": "v0.3.7 final EA run: set v037-1225-ea169 (docs/data/builds.json). Version read-back updated by hand (repin skips jobs with pinReason).",
       "releaseDefaults": true,
       "noiseCheck": false,
       "gameArgs": [
@@ -3454,7 +3455,7 @@
       },
       "timeoutMin": 15,
       "logRequire": {
-        "^ts3native 0[.]36[.]373-v037 ": 1,
+        "^ts3native 0[.]36[.]374-v037 ": 1,
         "^ts3fixes: showerpeeplan: .+ (selected|household), .*fills the bladder too": 1,
         "^ts3fixes: settings on: .*kShowerPeePlan(, |$)": 1,
         "^ts3fixes: settings on: .*kShowerPeePlanHh(, |$)": 1
