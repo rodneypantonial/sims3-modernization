@@ -113,6 +113,8 @@ static class FarSchoolBusTest
         Eq("place: off", false, FarSchoolBusCore.Aboard(a));
         F b = new Bus().Board(new F { Spots = 4 });
         Eq("place: home", true, FarSchoolBusCore.Place(b)); Eq("place: at home", FarSchoolBusCore.kAtHome, b.At);
+        F any = new Bus().Board(new F { Spots = 8 });
+        Eq("place: any spot in the world", true, FarSchoolBusCore.Place(any)); Eq("place: at any", FarSchoolBusCore.kAtAny, any.At);
         F none = new Bus().Board(new F { Spots = 0 });
         Eq("place: no spot", false, FarSchoolBusCore.Place(none)); Eq("place: not touched", "", none.Did); Eq("place: told", 1, none.NoSpots);
         F thrown = new Bus().Board(new F { MoveThrows = true });

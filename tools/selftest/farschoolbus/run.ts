@@ -46,7 +46,7 @@ const asks = drop.indexOf('try { if (!FsbEmpty(r)) return false; } catch (ResetE
 assert.ok(asks > 0 && asks < drop.indexOf('FsbDriverGone(drv);') && asks < drop.indexOf('car.Destroy();'), 'riders leave first; one left or unreadable = nothing destroyed');
 assert.ok(empty.includes('foreach (Sim s in car.Passengers) if (s != null && !r.Riders.Contains(s)) r.Riders.Add(s);') && empty.includes('if (d != null && SB.DriverIsRider(d == r.Driver, IsPlayerSim(d)) && !r.Riders.Contains(d)) r.Riders.Add(d);'), 'riders: every passenger, a foreign or household-scope driver');
 assert.ok(empty.includes('return SB.EmptyPass(r.Riders, s => SB.Aboard(new FsbRider(r, car, s)), s => FsbGetOut(r, car, s), s => FsbPlace(r, car, s), ref r.Fails);'), 'the tested rule empties the bus');
-const out_ = part('static void FsbGetOut('), place = part('static bool FsbPlace('), spot = part('static bool FsbSpot(');
+const out_ = part('static void FsbGetOut('), place = part('static bool FsbPlace('), spot = part('static bool FsbSpot(Sim s, Vector3 near, bool');
 const rider = bus.slice(bus.indexOf('sealed class FsbRider'), bus.indexOf(' static bool FsbLotSpot('));
 assert.ok(out_.includes('SB.LetOut(new FsbRider(r, car, s));') && place.includes('return SB.Place(new FsbRider(r, car, s));'), 'the tested rules run the exit and the placement');
 assert.ok(rider.includes('public void GetOut() { car.GetOut(s, true); }'), "EA's own exit");
@@ -61,7 +61,8 @@ assert.ok(/if \(!FsbDropObjects\(r\)\) \{ sFsbRun = r; r\.Ended = true; .*return
 assert.ok(bus.includes('if (!FsbDrop(r, "save")) { FsbDriverGone(r.Driver); return; }') && bus.includes('drv.InteractionQueue.OnReset()'), 'a kept bus is never saved with our driver or its FsbDrive');
 assert.ok(bus.includes('InWorld && FsbEmpty(r) && !r.Car.HasBeenDestroyed) r.Car.DriveOffscreenAndRelease('), 'EA drives an empty bus off');
 const adopt = part('static void FsbAdopt(long us)');
-assert.ok(adopt.includes('SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManager, false, d == null, v.Passengers.Length)') && adopt.startsWith('static void FsbAdopt(long us) { if (!sFsbAdopt || sFsbRun != null) return;'), 'load pick-up: the tested rule, never while a bus is live');
+assert.ok(adopt.includes('SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManager, false, d == null, riders.Count)') && adopt.startsWith('static void FsbAdopt(long us) { if (!sFsbAdopt || sFsbRun != null) return;'), 'load pick-up: the tested rule, never while a bus is live');
+assert.ok(adopt.includes('s.Posture.Container is CarBusSchool') && adopt.includes('r.Riders.AddRange(riders);'), 'load pick-up: a rider seated by posture only, also on a gone bus');
 assert.ok(!/Destroy\(|FsbEmpty|FsbPlace|GetOut/.test(adopt), 'no second emptying path');
 assert.ok(sb.includes('sFsbModel = sFs; sFsbAdopt = true;') && bus.indexOf('FsbAdopt(us);') < bus.indexOf('bool eaCarpool = FsbEaCarpools();'), 'picked up after a load, before the carpool count');
 assert.equal(bus.split('FsbDropObjects(').length - 1, 2, 'one caller: FsbDrop');

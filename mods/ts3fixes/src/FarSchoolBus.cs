@@ -119,20 +119,35 @@ namespace Ts3Fixes
             }
         }
 
-        // The record of a saved bus, made again; from here it is the live bus: FsbTend empties and removes it (FsbDrop).
+        // The record of a saved bus, made again; from here it is the live bus: FsbTend empties and removes it (FsbDrop). The record
+        // is not ours to save: it is found again from EA's own saved state (passenger list, riders' postures).
         static void FsbAdopt(long us)
         {
             if (!sFsbAdopt || sFsbRun != null) return;
+            List<Sim> seated = new List<Sim>();   // by posture: EA's exit may have dropped them from the list
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                if (s != null && !s.HasBeenDestroyed && s.Posture != null && s.Posture.Container is CarBusSchool) seated.Add(s);
+            List<CarpoolWithDriver> buses = new List<CarpoolWithDriver>();
             foreach (CarpoolWithDriver v in Sims3.Gameplay.Queries.GetObjects<CarpoolWithDriver>())
+                if (v != null && !v.HasBeenDestroyed && v.InWorld) buses.Add(v);
+            foreach (Sim s in seated)
             {
-                if (v == null || v.HasBeenDestroyed || !v.InWorld) continue;
-                Sim d = v.Driver;
+                CarpoolWithDriver v = s.Posture.Container as CarpoolWithDriver;
+                if (v != null && !buses.Contains(v)) buses.Add(v);   // destroyed or out of world
+            }
+            foreach (CarpoolWithDriver v in buses)
+            {
+                bool there = !v.HasBeenDestroyed;
+                Sim d = there ? v.Driver : null;
                 if (d != null && d.HasBeenDestroyed) d = null;
-                if (!SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManager, false, d == null, v.Passengers.Length)) continue;
+                List<Sim> riders = seated.FindAll(s => s.Posture.Container == v);
+                if (there) foreach (Sim s in v.Passengers) if (s != null && !riders.Contains(s)) riders.Add(s);
+                if (!SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManager, false, d == null, riders.Count)) continue;
                 FsbRun r = new FsbRun();
                 r.Car = v; r.StartUs = us; r.Ended = true;
+                r.Riders.AddRange(riders);
                 sFsbRun = r;
-                FsbLog("farschoolbus: adopted a saved bus riders=" + v.Passengers.Length);
+                FsbLog("farschoolbus: adopted a saved bus riders=" + riders.Count);
                 return;
             }
             sFsbAdopt = false;
@@ -397,6 +412,7 @@ namespace Ts3Fixes
             public bool Spot(int at)
             {
                 if (at == SB.kAtBus) return FsbSpot(s, car.Position, out pos, out fwd);
+                if (at == SB.kAtAny) return FsbAnySpot(s, out pos, out fwd);
                 return FsbLotSpot(s, at == SB.kAtSchool ? r.School : s.LotHome, out pos, out fwd);
             }
             public void ResetQueue() { if (s.InteractionQueue != null) s.InteractionQueue.OnReset(); }
@@ -423,11 +439,11 @@ namespace Ts3Fixes
             public void Stand() { if (s.Posture != s.Standing) s.Posture = s.Standing; }
             public void Placed(int at)
             {
-                FsbLog("farschoolbus: placed sim=0x" + s.ObjectId.Value.ToString("X16") + " at=" + (at == SB.kAtBus ? "bus" : at == SB.kAtSchool ? "school" : "home"));
+                FsbLog("farschoolbus: placed sim=0x" + s.ObjectId.Value.ToString("X16") + " at=" + (at == SB.kAtBus ? "bus" : at == SB.kAtSchool ? "school" : at == SB.kAtHome ? "home" : "any"));
             }
             public void NoSpot()
             {
-                if (!r.NoPlace) FsbLog("farschoolbus: noplace sim=0x" + s.ObjectId.Value.ToString("X16") + " (bus kept, asked again slowly)");
+                if (!r.NoPlace) FsbLog("farschoolbus: noplace sim=0x" + s.ObjectId.Value.ToString("X16") + " (rider kept, asked again slowly)");
                 r.NoPlace = true;
             }
         }
@@ -438,12 +454,24 @@ namespace Ts3Fixes
             return l != null && !CbOut(l) && FsbSpot(s, l.Position, out pos, out fwd);
         }
 
+        // Last resort, so a seated Sim is not written into a save: a routable spot by any lot, else any spot EA's search gives by
+        // the Sim, routable or not. Never a clouded lot.
+        static bool FsbAnySpot(Sim s, out Vector3 pos, out Vector3 fwd)
+        {
+            foreach (Lot l in LotManager.AllLots)
+                if (FsbLotSpot(s, l, out pos, out fwd)) return true;
+            return FsbSpot(s, s.Position, false, out pos, out fwd);
+        }
+
         // Never on a clouded lot (CbOut).
-        static bool FsbSpot(Sim s, Vector3 near, out Vector3 pos, out Vector3 fwd)
+        static bool FsbSpot(Sim s, Vector3 near, out Vector3 pos, out Vector3 fwd) { return FsbSpot(s, near, true, out pos, out fwd); }
+
+        static bool FsbSpot(Sim s, Vector3 near, bool routable, out Vector3 pos, out Vector3 fwd)
         {
             World.FindGoodLocationParams fgl = new World.FindGoodLocationParams(near);
-            fgl.BooleanConstraints |= FindGoodLocationBooleans.Routable | FindGoodLocationBooleans.PreferEmptyTiles
+            fgl.BooleanConstraints |= FindGoodLocationBooleans.PreferEmptyTiles
                 | FindGoodLocationBooleans.AllowOnStreets | FindGoodLocationBooleans.AllowOnSideWalks | FindGoodLocationBooleans.AllowOnBridges;
+            if (routable) fgl.BooleanConstraints |= FindGoodLocationBooleans.Routable;
             if (!GlobalFunctions.FindGoodLocation(s, fgl, out pos, out fwd)) return false;
             Lot l = LotManager.GetLotAtPoint(pos);
             return l == null || l.IsWorldLot || !CbOut(l);

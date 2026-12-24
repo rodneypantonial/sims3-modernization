@@ -169,12 +169,13 @@ namespace Ts3Fixes
             int OtherPassengers { get; }
             bool DriverStays { get; }      // the bus has a driver that is not this Sim and not from EA's pool
             void GetOut();                 // EA's exit
-            bool Spot(int at);             // finds and holds a routable spot: kAtBus, kAtSchool, kAtHome
+            bool Spot(int at);             // finds and holds a spot: kAtBus, kAtSchool, kAtHome routable; kAtAny anywhere in the world
             void ResetQueue(); void Detach(); void ReleaseRef(); void Move(); void Stand();
             void Placed(int at);
             void NoSpot();
         }
-        public const int kAtBus = 0, kAtSchool = 1, kAtHome = 2, kAtLast = 2;
+        public const int kAtBus = 0, kAtSchool = 1, kAtHome = 2, kAtAny = 3, kAtLast = kAtAny;
+        // mutant: ["place: no last resort", "kAtLast = kAtAny", "kAtLast = kAtHome"]
 
         // our own driver goes with the car; a foreign or household-scope one is let out like a rider
         // mutant: ["rider: a household driver goes with the car", "!ourDriver || playerSim", "!ourDriver"]

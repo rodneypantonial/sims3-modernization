@@ -41,3 +41,14 @@ Verified in decompiled `Sims3.Gameplay.Objects.Vehicles`: `Car.GetOut(a, bOnRese
 5. Open: compile, stage, register, repin the queue, selftest, dry-run.
 
 Ways a rider could still be lost after this design (inferred): no routable spot at a save with the bus already destroyed; a Sim left aboard by posture only (earlier failed exit) with no spot at a save, so the saved bus has 0 passengers and is not adopted; `InteractionQueue.OnReset` on a seated Sim running EA cleanup that releases the bus (not read).
+
+## Newest (2026-12-24, second agent): review findings fixed, packaging left
+Done: `db74f9393c` adopt needs no driver; `cbf1ca9de0` LetOut/Place in FarSchoolBusCore with fake riders; `30d336ac0b` lost rider (fake-rider test failed 8 checks before the fix); next commit: last-resort spot (any lot, then a non-routable spot by the Sim) and load pick-up of riders seated by posture only, also on a gone bus. `tools/selftest/farschoolbus/run.ts` passes.
+Queue reset on a seated Sim (read): `InteractionQueue.OnReset` only stops interactions and runs their `Cleanup`; it does not reach the posture. `Sim.OnReset` does: `SittingInVehicle.OnReset` calls `vehicle.GetOut(sim, bOnReset: true)`, which can release an empty bus; aboard by posture/parent covers it.
+
+Left, in order:
+- NOT compiled since these changes: build the ts3fixes package (`tools/setup/build-fixes.ts`), stage, register `fsbempty-1224`, repin `fsbempty-riders-1224`, dry-run.
+- PLAN.md, docs/index.md line, regexCases for `riders-off 2 of 2` and `savedrop [1-9]` (repro `fsbempty-riders-sv`, `tools/harness/repros.json` ~line 423958).
+- `node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/FarSchoolBusCore.cs --check "node tools/selftest/farschoolbus/run.ts"`; then selftest-all, gate-check.
+
+Ways a rider can still be lost (inferred, needs a game run): the saved posture of a destroyed bus loads with a null container (not recognised); no spot at all and the save does not keep the posture; `GetObjects<Sim>` not returning a riding Sim.
