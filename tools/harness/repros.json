@@ -272987,7 +272987,8 @@
             }
           ],
           "everyS": 1,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 90
         },
         "note": "on arm: the child is out of the house"
       },
