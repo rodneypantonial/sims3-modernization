@@ -23,7 +23,8 @@ queued task asked `Allowed` after the make and `Instantiation.Perform` reset the
 - PLAN.md, ledger, docs/index.md.
 
 ## Open
-1. Rule review (ts3-rule-reviewer) result: not read when this was written; run again if not reported.
+1. Rule review PASS on 2b5a720ac4, no blockers. Both open minors done (own cap, read-back).
+   Package now `ts3fixes.package.recoverret1225b-steam167` sha256 2f1975f39131a58ad75296fd14b9603c4115fb44d1b35bfd07357e8e5770c1ee.
 2. `node tools/selftest-all.ts > probe-out/selftest-recret.log 2>&1` in this worktree (not run).
 3. Merger: fold the branch into the third fold, set the queue's `gateBranch` to the branch that is gated, gate-check it
    (`--record-mutation` for UnloadDesimCore.cs), then chain `oldsave-third-rerun3-1225`, verdict
