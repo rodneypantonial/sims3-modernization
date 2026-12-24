@@ -723,10 +723,13 @@ static bool SnPatch(u8* site) {
 // game's call; the caller then releases the good texture as it does on a real failure.
 typedef bool(__fastcall* SnCreateFn)(void* img, void*, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD);
 static SnCreateFn g_snCreate = (SnCreateFn)(uintptr_t)SN_CREATE;
-static LONG g_snEvery, g_snCreates;
+static LONG g_snEvery, g_snCreates, g_snForced;
 static bool __fastcall SnCreateRepro(void* img, void*, DWORD a, DWORD b, DWORD c, DWORD d, DWORD e, DWORD f) {
     const bool ok = g_snCreate(img, NULL, a, b, c, d, e, f);
-    return ok && InterlockedIncrement(&g_snCreates) % g_snEvery != 0;
+    if (!ok || InterlockedIncrement(&g_snCreates) % g_snEvery != 0) return ok;
+    const LONG n = InterlockedIncrement(&g_snForced);  // proof the fault was injected: without it a run is hollow
+    if (n <= 8) Log("ea fix: SimNoTextureRepro: forced create failure #%ld", n);
+    return false;
 }
 
 static bool ApplySimNoTexture(const wchar_t* ini) {
