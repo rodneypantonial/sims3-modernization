@@ -63,3 +63,6 @@ Left: full selftest-all, gate-check, re-review of the rule fixes, push.
 - A linked interaction of a household Sim blocks (`HhLinkedNpc` per queued interaction).
 - recloudtrigger reads `CloudedRecloudNpcCancel.cs`: 7 shape checks, `--mutate` 216 killed, 0 survived.
 - Known limit [verified in code]: after the cancel the queued job can still refuse the lot (per-object census refusals in `RcObjectsRefusal`, objects in use, a new NPC). Not moved into the pre-check: they need the census ids, and the cancelled Sims are themselves users. The NPC has then lost its action for nothing; at most one lot per round, one cancel per Sim per 10 min.
+- rhcloud source-shape window widened for the collect block (builder's change had outgrown it).
+- Build `ts3fixes.package.recloud-cancel-npc3-1224` (01f2d3554f36, def9e08f39), queue repinned by hand, dry run exit 0. Selftests: namedwarphold, recloudtrigger (--mutate), recloud, rhcloud, bornensure, cloudedalarmcarry, tokenprune PASS. The reviewer's background selftest sweep (pid 10848) was stopped.
+Left: full selftest-all, gate-check, re-review, push.
