@@ -16,7 +16,7 @@ using Sims3.UI;
 
 namespace Ts3Fixes
 {
-    // inusesweep / inusesweephh / inusesweeplog (docs/961, all default off). EA bug fix: objects stay "in use" or a seat
+    // inusesweep / inusesweephh / inusesweeplog (docs/961; the two fixes on, the log off). EA bug fix: objects stay "in use" or a seat
     // or bed side stays taken after the Sim that took it stopped using it.
     //
     // [verified, decompiled] Two hold kinds:
@@ -41,7 +41,9 @@ namespace Ts3Fixes
     // (RemoveFromUseList: also the SimLine and science component; SetContainedSim(null, ...): also the part callback).
     // Scope (HhSharedCore.Scope): inusesweep = Sims the player does not control, inusesweephh = household and selected
     // Sims; toddlers and babies are never touched (a carer's interaction holds them); a Sim of unknown scope counts as
-    // household. No player order is redirected: only a hold nothing uses any more is dropped. inusesweeplog logs each
+    // household. No player order is redirected: only a hold nothing uses any more is dropped.
+    // inusesweephh edits a use list that is saved, for household Sims too (Rodney 2026-12-24, docs/1024): an EA bug fix that
+    // only removes a hold EA's own cleanup should have released, with the list-version and GroupId checks. inusesweeplog logs each
     // release, and with the fix off runs the pass count-only ("would") as a census.
     //
     // Counters 6340-6355 (kIus*). Check: InUseSweepCheck (run | force | pass | result).
@@ -54,6 +56,14 @@ namespace Ts3Fixes
         static readonly InUseSweepCore.Marks sIusMarks = new InUseSweepCore.Marks();
         static readonly FieldInfo sIusRunning = typeof(InteractionQueue).GetField("mRunningInteractions", kInstAll);
         static readonly FieldInfo sIusExtra = typeof(InteractionInstance).GetField("mAdditionalObjcectsToClearInUse", kInstAll);
+        static readonly FieldInfo sIusListVersion = typeof(List<Sim>).GetField("_version", kInstAll);
+
+        // changes of the object's use list (List<T>._version); -1 = unreadable
+        static int IusVersion(GameObject o)
+        {
+            List<Sim> users = o.ActorsUsingMe;
+            return users == null || sIusListVersion == null ? -1 : (int)sIusListVersion.GetValue(users);
+        }
         static AlarmHandle sIusAlarm = AlarmHandle.kInvalidHandle;
         static ObjectGuid sIusTask = ObjectGuid.InvalidObjectGuid;
         static StopWatch sIusWatch;
@@ -169,17 +179,25 @@ namespace Ts3Fixes
             ulong oid = o.ObjectId.Value, sid = s.ObjectId.Value;
             bool busy = IusBusy(s, o);
             InteractionInstance head = s.InteractionQueue == null ? null : s.InteractionQueue.GetHeadInteraction();
-            ulong headId = head == null ? 0 : head.Id;
+            ulong headId = head == null ? 0 : head.GroupId;
+            int ver = kind == InUseSweepCore.kUseList ? IusVersion(o) : 0;
             float now = SimClock.ElapsedTime(TimeUnit.Minutes);
             InUseSweepCore.Marks.Mark old = default(InUseSweepCore.Marks.Mark);
             bool marked = false;
             if (busy) sIusMarks.Forget(oid, sid, kind);
-            else marked = sIusMarks.Seen(oid, sid, kind, headId, now, out old);
+            else marked = sIusMarks.Seen(oid, sid, kind, headId, now, out old, ver);
             if (!busy && !marked) c[kIusMarked]++;
             bool young = s.SimDescription == null || s.SimDescription.ToddlerOrBelow;
             bool player = IsPlayerSim(s);
             int scope = HhSharedCore.Scope(true, !young, player, ShortcutOn("inusesweep"), ShortcutOn("inusesweephh"));
-            int v = InUseSweepCore.Decide(busy, marked, marked && InUseSweepCore.SameHead(old.Head, headId), marked ? now - old.At : float.NaN, minMin, scope);
+            int v = InUseSweepCore.Decide(busy, marked, marked && InUseSweepCore.SameHead(old.Head, headId), marked ? now - old.At : float.NaN, minMin, scope, marked && InUseSweepCore.Retaken(headId, old.Ver, ver));
+            if (marked && v == InUseSweepCore.kMark)  // retaken: the mark starts over
+            {
+                InUseSweepCore.Marks.Mark gone;
+                sIusMarks.Forget(oid, sid, kind);
+                sIusMarks.Seen(oid, sid, kind, headId, now, out gone, ver);
+                c[kIusMarked]++;
+            }
             if (v == InUseSweepCore.kRelease)
             {
                 if (kind == InUseSweepCore.kUseList) { o.RemoveFromUseList(s); c[kIusUseFreed]++; }
@@ -304,7 +322,7 @@ namespace Ts3Fixes
             pick.AddToUseList(s);
             InUseSweepCore.Marks.Mark old;
             sIusMarks.Forget(pick.ObjectId.Value, s.ObjectId.Value, InUseSweepCore.kUseList);
-            sIusMarks.Seen(pick.ObjectId.Value, s.ObjectId.Value, InUseSweepCore.kUseList, ulong.MaxValue, SimClock.ElapsedTime(TimeUnit.Minutes) - minMin - 1f, out old);
+            sIusMarks.Seen(pick.ObjectId.Value, s.ObjectId.Value, InUseSweepCore.kUseList, ulong.MaxValue, SimClock.ElapsedTime(TimeUnit.Minutes) - minMin - 1f, out old, IusVersion(pick));
             int v = IusHold(pick, s, InUseSweepCore.kUseList, null, minMin, c);
             bool held = pick.IsActorUsingMe(s);
             if (held) pick.RemoveFromUseList(s);

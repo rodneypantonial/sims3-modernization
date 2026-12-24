@@ -104,3 +104,13 @@ While a guarded method runs, `GlobalFunctions.CreateAtGoodLocation("ReservedTile
 ### 7.4 `resetcleanuplog`: InteractionQueue.OnReset with an empty queue (probe, no behaviour change)
 
 `InteractionQueue.OnReset` gathers the transition, baby/toddler-transition and running-stack interactions into a list, but runs their `Cleanup` only inside `while (mInteractionList.Count > 0 && num < 3)`. With an empty queue they get no Cleanup from OnReset. **Not fixed at the root:** every interaction on the running stack was pushed by `RunInteractionWithoutCleanup`, and `RunInteraction` runs `Cleanup` in its own finally when its task unwinds, so a Cleanup from OnReset would run twice for those (EA's own non-empty path already does that). The transition interaction is set only while a queued head transitions, so the queue is not empty then. The probe (riding on `resetinusefree`'s existing `OnReset` hook, InUseLogic.cs) counts resets whose empty queue strands interactions and logs their types (100 lines), so a game run can show whether a stranded case without its own finally exists. [6370] resets, [6371] stranded interactions, [6372] lines, [6373] errors.
+
+## Fixes from the static check (2026-12-24)
+
+- Use-list holds: with a head interaction, released only if the list's `List<T>._version` is unchanged since the mark;
+  a change (the Sim let go and a new interaction took the same object) marks the hold anew. No head: released as before.
+- The head is compared by `GroupId`, so a continuation is the same interaction.
+- **Household (Rodney 2026-12-24):** `inusesweephh` stays on for household and unknown-scope Sims, as an EA bug fix.
+  It edits a saved use list, but only to remove a hold that EA's own cleanup should have released (docs/1024).
+- Open: part holds (seats, beds) have no version, so the same retake is still possible there; the busy test looks one
+  parent up only. Not checked in game.

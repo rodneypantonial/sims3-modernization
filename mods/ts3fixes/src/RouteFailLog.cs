@@ -367,12 +367,13 @@ namespace Ts3Fixes
                 if (!ok) RclPlan(r, sim, kind, res);  // routecauselog (RouteCauseLog.cs, docs/580), logging only
                 if (!ok) PfmPlan(sim, res);  // poolfailmemo (PoolFailMemo.cs, docs/645 §2)
                 if (!ok) TofPlan(sim, res);  // trashoutsidefallback (TrashOutsideFallback.cs, docs/646 §2): note no-path plans
-                if (!ok) OfmPlan(sim, res);  // objfailmemo (ObjFailMemo.cs, docs/650): (NPC, object) no-path memo
                 if (!ok) SlvPlan(sim, res);  // stalelevellog (StaleLevel.cs), logging only: cached level / room against the live lot location
                 if (!ok) StrandPlan(r, sim, kind, res);  // strand lines (StrandLog.cs, docs/183 §8), logging only: the household's cross-level no-path plans
                 if (!ok) PssPlan(sim, res);  // petstartleskip (PetStartleSkip.cs, docs/656 §8.1)
                 if (!ok) WlsPlan(sim, res);  // wildlotskip (WildLotSkip.cs, docs/656 §8.3): note no-path plans
                 if (!ok && RfpPlan(sim, kind, res, r, t0)) return;  // routefailprobe (RhEntry627.cs, docs/627 §2): an NPC spot probe, not this Sim's route
+                if (!ok) OfmPlan(sim, res);  // objfailmemo (ObjFailMemo.cs, docs/650): (NPC, object) no-path memo
+                if (ok) OfmSuccess(sim, kind);  // objfailmemo: a later route that works withdraws the failure
                 if (!ok && sCtAny && res.mType == RoutePlanResultType.FailedBecauseDestinationPortalLocked) CtPlanLocked(sim);  // cartrip lockguard lines (CarTrip.cs, docs/693 §5.3), logging only
                 AfcPlan(sim, ok, res.mType);  // autonomyfailcooldown (AutonomyFailCooldown.cs): did the head's last plan fail
                 if (sim.IsInActiveHousehold) PatchCounters()[866]++;  // fails per plan: same four hooks as the routefail lines (issue #304, kd-household-ab.ts)

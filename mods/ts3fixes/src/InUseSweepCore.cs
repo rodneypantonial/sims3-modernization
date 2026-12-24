@@ -10,6 +10,8 @@ namespace Ts3Fixes
     // container, not carried, not in its inventory). The sweep marks an orphaned hold at one pass and releases it at a
     // later pass only when it is still orphaned, at least kInUseSweepMinutes have passed, and the Sim's head interaction
     // is a different one (or none): the interaction that took the hold has ended, so EA's own release cannot come any more.
+    // With a head, the use list must also be unchanged since the mark: a change may be the Sim letting go and a new
+    // interaction taking the same object again, so the hold is marked anew.
     public static class InUseSweepCore
     {
         public const int kKeep = 0, kMark = 1, kWait = 2, kRelease = 3, kWould = 4, kExempt = 5;
@@ -24,18 +26,24 @@ namespace Ts3Fixes
         //               an idle Sim has nothing left that could release it)
         //   minutes     sim-minutes since the mark; NaN or negative (clock went back, new load) counts as not yet
         //   scope       HhSharedCore.Scope answer for the holder (kGo act, kWould count only, kExempt never)
-        public static int Decide(bool busy, bool marked, bool sameHead, float minutes, float minMinutes, int scope)
+        //   retaken     see Retaken
+        public static int Decide(bool busy, bool marked, bool sameHead, float minutes, float minMinutes, int scope, bool retaken = false)
         {
             if (busy) return kKeep;
             if (!marked) return kMark;
             if (sameHead) return kWait;
+            if (retaken) return kMark;
             if (!(minutes >= minMinutes)) return kWait;  // NaN-safe
             if (scope == HhSharedCore.kGo) return kRelease;
             if (scope == HhSharedCore.kExempt) return kExempt;
             return kWould;
         }
 
-        // Head interaction ids as the mark keeps them: 0 = none. Two "none" are not the same head.
+        // A live head and a use list that changed since the mark. ver is List<T>._version; negative = unreadable, so doubt.
+        // Parts have no version and pass 0.
+        public static bool Retaken(ulong head, int markedVer, int ver) { return head != 0 && (ver < 0 || ver != markedVer); }
+
+        // Head interaction group ids (a continuation shares its group) as the mark keeps them: 0 = none. Two "none" are not the same head.
         public static bool SameHead(ulong markedHead, ulong head) { return markedHead != 0 && markedHead == head; }
 
         public static float MinMinutes(float tunable) { return tunable >= 1f ? tunable : 1f; }  // NaN, 0 and negatives: one minute
@@ -44,7 +52,7 @@ namespace Ts3Fixes
         // dropped at its end (Sweep), so the table only holds what the last pass saw; capped so a broken world cannot grow it.
         public sealed class Marks
         {
-            public struct Mark { public ulong Head; public float At; public int Pass; }
+            public struct Mark { public ulong Head; public float At; public int Pass, Ver; }
             struct Key
             {
                 public ulong Obj, Sim; public int Kind;
@@ -61,7 +69,7 @@ namespace Ts3Fixes
 
             // An orphaned hold seen now. Returns true with the old mark when it was marked before (and keeps the old one);
             // else stores a new mark and returns false.
-            public bool Seen(ulong obj, ulong sim, int kind, ulong head, float now, out Mark old)
+            public bool Seen(ulong obj, ulong sim, int kind, ulong head, float now, out Mark old, int ver = 0)
             {
                 Key k; k.Obj = obj; k.Sim = sim; k.Kind = kind;
                 if (mMarks.TryGetValue(k, out old))
@@ -71,7 +79,7 @@ namespace Ts3Fixes
                     return true;
                 }
                 if (mMarks.Count >= Cap) { mMarks.Clear(); Overflows++; }
-                Mark m; m.Head = head; m.At = now; m.Pass = mPass;
+                Mark m; m.Head = head; m.At = now; m.Pass = mPass; m.Ver = ver;
                 mMarks[k] = m;
                 if (mMarks.Count > High) High = mMarks.Count;
                 return false;

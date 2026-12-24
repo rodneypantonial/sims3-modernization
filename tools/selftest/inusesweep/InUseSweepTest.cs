@@ -25,6 +25,12 @@ static class InUseSweepTest
         Check(InUseSweepCore.Decide(false, true, false, 30f, 30f, G) == R, "orphaned, old enough, other head: released");
         Check(InUseSweepCore.Decide(false, true, false, 30f, 30f, W) == InUseSweepCore.kWould, "switch off: would");
         Check(InUseSweepCore.Decide(false, true, false, 30f, 30f, X) == InUseSweepCore.kExempt, "out of scope: exempt");
+        // same object taken again between two passes (the use list changed)
+        Check(InUseSweepCore.Decide(false, true, false, 30f, 30f, G, true) == M, "list changed under a live head: marked anew");
+        Check(InUseSweepCore.Decide(false, true, true, 30f, 30f, G, true) == Wt, "list changed, same head: wait");
+        Check(InUseSweepCore.Retaken(7, 3, 4) && !InUseSweepCore.Retaken(7, 3, 3), "version changed / unchanged");
+        Check(!InUseSweepCore.Retaken(0, 3, 4), "no head: released as before");
+        Check(InUseSweepCore.Retaken(7, -1, -1), "unreadable version: not released under a live head");
         // head identity
         Check(!InUseSweepCore.SameHead(0, 0), "two idle heads are not the same interaction");
         Check(InUseSweepCore.SameHead(7, 7) && !InUseSweepCore.SameHead(7, 8) && !InUseSweepCore.SameHead(7, 0), "head ids");
@@ -40,6 +46,9 @@ static class InUseSweepTest
         Check(!m.Seen(1, 2, InUseSweepCore.kPart, 5, 10f, out old), "part kind is its own mark");
         Check(!m.Seen(3, 2, InUseSweepCore.kUseList, 5, 10f, out old) && m.Count == 3, "three marks");
         Check(m.Sweep() == 0, "nothing dropped inside its own pass");
+        m.Seen(8, 8, 0, 1, 0f, out old, 42); m.Seen(8, 8, 0, 1, 1f, out old, 43);
+        Check(old.Ver == 42, "the mark keeps the version of the first sighting");
+        m.Forget(8, 8, 0);
         m.BeginPass();
         Check(m.Seen(1, 2, InUseSweepCore.kUseList, 9, 50f, out old) && old.Head == 5 && old.At == 10f, "second sighting keeps the first mark");
         m.Forget(1, 2, InUseSweepCore.kPart);

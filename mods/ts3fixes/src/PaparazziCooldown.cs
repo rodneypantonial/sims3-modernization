@@ -22,9 +22,7 @@ namespace Ts3Fixes
     //     kPaparazziCooldownHours (2) returns false before doing anything (no jig, no route). EA's mFollowingSimId still names
     //     that celebrity, so the role's next pulses pick another celebrity on the lot or none. A follow the celebrity asked
     //     for (CalledToFollow, CallOverPaparazzi) is never refused.
-    // Household rule: a cut/skip, so HouseholdExempt || IsPlayerSim for both Sims. A household (or selected, or unknown-scope)
-    // celebrity keeps EA's paparazzi completely: for the player they are a feature, and a household Sim never counts as
-    // unseen. A household paparazzo likewise.
+    // A throttle, so it applies to every Sim, household included (docs/1024; PpcExempt answers false).
     // Counters [4094] callbacks skipped (stretched checks), [4095] follows refused by the cooldown, [4096] follows left to EA
     // for an exempt Sim, [4097] errors. Log "paparazzicooldown: ...", at most 10 a real minute.
     public static partial class Fixes
@@ -61,6 +59,9 @@ namespace Ts3Fixes
             return h > 0f ? SimClock.ConvertToTicks(h, TimeUnit.Hours) : 0;
         }
 
+        // world load (Instantiator): follows and cooldowns of the old world
+        public static void PaparazziCooldownWorldLoad() { sPpc.Clear(); }
+
         // true = refuse this follow
         static bool PpcBeforeRun(RolePaparazzi.FollowCelebrity fc)
         {
@@ -91,7 +92,7 @@ namespace Ts3Fixes
             float stretch = Instantiator.kPaparazziCooldownCheckMinutes;
             if (stretch <= 0f) return false;
             bool exitDue = ld.mLifeTime > (float)sPpcLoopTime.GetValue(fc) || pap.LotCurrent != celeb.LotCurrent;
-            // exempt Sims are never eligible: IsPlayerSim inside TownieUnseen for the paparazzo, explicitly for the celebrity
+            // TownieUnseen on the paparazzo; the celebrity must be off screen and far from viewers
             bool eligible = !exitDue && !PpcExempt(pap, celeb) && TownieUnseen(pap, null)
                 && !UcOnScreen(celeb) && FarFromViewers(celeb.Position);
             bool first;
