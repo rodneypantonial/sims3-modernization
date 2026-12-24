@@ -829,3 +829,4 @@ tools/harness/detach.ts PURE
 tools/harness/hide-spawns.ts PURE
 tools/git-env.ts PURE
 tools/release/evidence.ts SLOW
+tools/old-frames-table.ts PURE
