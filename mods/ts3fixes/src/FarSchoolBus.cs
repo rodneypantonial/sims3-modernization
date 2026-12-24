@@ -396,7 +396,7 @@ namespace Ts3Fixes
                 }
                 if (r.TryUs != 0 && !SB.RetryDue(r.Fails, r.TryUs, us)) return;
                 r.TryUs = us;
-                if (!r.Ended) { r.Ended = true; drv.InteractionQueue.OnReset(); }   // the ceiling: the drive stops first
+                if (!r.Ended) { r.Ended = true; sFsbCeil++; drv.InteractionQueue.OnReset(); }   // the ceiling: the drive stops first
                 if (SB.ExitHeld(r.Riders, s => SB.Aboard(new FsbRider(r, car, s)), s => FsbHouseholdSim(s), s => FsbEaExit(car, s), () => FsbKeepBus(drv)))
                     FsbLog("farschoolbus: household off");   // the bus is no longer held: the next tend removes it
                 else if (r.Fails < SB.kGetOutTries) r.Fails++;
@@ -730,6 +730,8 @@ namespace Ts3Fixes
             else if (what == "aim") r = FsbAim();
             else if (what == "board") r = FsbTestBoard(false);
             else if (what == "board household") r = FsbTestBoard(true);
+            else if (what == "ride") r = FsbTestRide();
+            else if (what == "posture expect sane") r = FsbTestPosture();
             else if (what == "riders expect held") r = FsbTestHeld();
             else if (what == "riders expect aboard") r = FsbTestAboard();
             else if (what == "riders expect off" || what == "riders expect alive") r = FsbTestRiders(what == "riders expect off");
@@ -750,16 +752,17 @@ namespace Ts3Fixes
         static readonly List<ulong> sFsbTest = new List<ulong>();
         // "board household" (queue fsbempty-riders, harness test save only): one household Sim, not the selected one, instead.
         static bool sFsbTestHh;
+        static int sFsbCeil;   // drives stopped by the hard ceiling since the boarding (harness read-back)
         static string FsbTestBoard(bool household)
         {
             if (sFsbRun == null || sFsbRun.Car == null || sFsbRun.Car.HasBeenDestroyed) return "hollow: no bus";
-            sFsbTest.Clear(); sFsbTestHh = household;
+            sFsbTest.Clear(); sFsbTestHh = household; sFsbCeil = 0;
             int want = household ? 1 : 2;
             string ids = "";
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
             {
                 if (sFsbTest.Count == want) break;
-                if (s == null || s.HasBeenDestroyed || (household ? !FsbHouseholdSim(s) || s == Sim.ActiveActor : IsPlayerSim(s)) || s == sFsbRun.Driver || !s.InWorld || s.Parent != null || !(household ? s.SimDescription.ChildOrAbove : s.SimDescription.TeenOrAbove) || FsbPooled(s)) continue;
+                if (s == null || s.HasBeenDestroyed || (household ? !FsbHouseholdSim(s) || s == Sim.ActiveActor : IsPlayerSim(s)) || s == sFsbRun.Driver || !s.InWorld || s.Parent != null || (household && FsbSchoolOf(s) == null) || !(household ? s.SimDescription.ChildOrAbove : s.SimDescription.TeenOrAbove) || FsbPooled(s)) continue;
                 s.InteractionQueue.CancelAllInteractions();
                 sFsbRun.Car.PutInPassenger(s);   // hh-allow: test hook; a household Sim only in "board household", on a harness test save
                 if (!SB.Aboard(new FsbRider(sFsbRun, sFsbRun.Car, s))) continue;
@@ -791,6 +794,40 @@ namespace Ts3Fixes
             return (held ? "as expected: " : "WRONG: ") + "held " + (held ? 1 : 0);
         }
 
+        // the boarded Sims still there, in the world and aboard no bus
+        static bool FsbTestOff(Sim s) { return s != null && !s.HasBeenDestroyed && s.InWorld && !(s.Parent is CarpoolWithDriver) && !(s.Posture != null && s.Posture.Container is CarpoolWithDriver); }
+
+        // the ride after a reload, for a step's until: never throws while waiting. drive-ok is absolute: a new world cleared it.
+        static string FsbTestRide()
+        {
+            int off = 0;
+            foreach (ulong id in sFsbTest)
+            {
+                SimDescription d = SimDescription.Find(id);
+                Sim s = d != null ? d.CreatedSim : null;
+                if (FsbTestOff(s)) off++;
+                CarpoolWithDriver c = s != null && s.Posture != null ? s.Posture.Container as CarpoolWithDriver : null;
+                if (c != null && c.HasBeenDestroyed) return "WRONG: a boarded Sim sits in a destroyed bus";
+            }
+            return "armed: ride off=" + off + "/" + sFsbTest.Count + " drive-ok=" + sFsb.K[SB.DriveOk] + " ceiling=" + sFsbCeil + " bus=" + (sFsbRun != null ? 1 : 0);
+        }
+
+        // after a reload, once adopted: the bus is alive, its pool driver sits in it, every boarded Sim is aboard with the bus as posture container
+        static string FsbTestPosture()
+        {
+            FsbRun r = sFsbRun;
+            if (r == null) return sFsb.K[SB.DriveOk] > 0 ? "hollow: ride over before the check" : "armed: not adopted yet";
+            CarpoolWithDriver car = r.Car;
+            bool ok = sFsbTest.Count > 0 && car != null && !car.HasBeenDestroyed && r.Driver != null && car.Driver == r.Driver && r.Driver.Posture != null && r.Driver.Posture.Container == car;
+            foreach (ulong id in sFsbTest)
+            {
+                SimDescription d = SimDescription.Find(id);
+                Sim s = d != null ? d.CreatedSim : null;
+                ok = ok && s != null && !s.HasBeenDestroyed && SB.Aboard(new FsbRider(r, car, s)) && s.Posture != null && s.Posture.Container == car;
+            }
+            return (ok ? "as expected: " : "WRONG: ") + "posture sane " + (ok ? 1 : 0);
+        }
+
         // the boarded Sims are all there, in the world and aboard no bus; "off" also wants no bus of ours
         static string FsbTestRiders(bool wantNoBus)
         {
@@ -799,7 +836,7 @@ namespace Ts3Fixes
             {
                 SimDescription d = SimDescription.Find(id);
                 Sim s = d != null ? d.CreatedSim : null;
-                if (s != null && !s.HasBeenDestroyed && s.InWorld && !(s.Parent is CarpoolWithDriver) && !(s.Posture != null && s.Posture.Container is CarpoolWithDriver)) ok++;
+                if (FsbTestOff(s)) ok++;
             }
             if (sFsbTest.Count == 0) return "hollow: nobody boarded";
             return (ok == sFsbTest.Count && (!wantNoBus || sFsbRun == null) ? "as expected: " : "WRONG: ") + "riders-off " + ok + " of " + sFsbTest.Count;
