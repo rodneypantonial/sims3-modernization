@@ -131,7 +131,11 @@ namespace Ts3Fixes
                 if (i >= sUdRsLater.Count || sUdRsLater[i].Key != d) return;   // the world went away during the make
                 wait[s]++;
                 if (s == UD.kRetPageIn) paged = d;
-                else if (s == UD.kRetDrop || s == UD.kRetMake) sUdRsLater.RemoveAt(i--);
+                else if (s == UD.kRetDrop || s == UD.kRetMake)
+                {
+                    if (s == UD.kRetDrop && d.CreatedSim == null) sDrRecover.Remove(d.SimDescriptionId);   // desim-return lets go: NRaas decides again
+                    sUdRsLater.RemoveAt(i--);
+                }
             }
             int at = paged == null ? -1 : sUdRsLater.FindIndex(e => e.Key == paged);
             if (at >= 0) { KeyValuePair<SimDescription, Lot> e = sUdRsLater[at]; sUdRsLater.RemoveAt(at); sUdRsLater.Add(e); }   // a home that does not come in never blocks the next one
@@ -205,7 +209,7 @@ namespace Ts3Fixes
         // harness "cloudedborn desimreturn"
         static string DrStatus()
         {
-            string l = "desimreturn: state on=" + (DrOn() ? 1 : 0) + " keep=" + (KoOn() ? 1 : 0) + " " + DrState(null);
+            string l = "desimreturn: state on=" + (DrOn() ? 1 : 0) + " keep=" + (KoOn() ? 1 : 0) + " " + DrState(null) + " recover-held=" + sDrRecover.Count;
             DiagLine(l);
             return l;
         }
