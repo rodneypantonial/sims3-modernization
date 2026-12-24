@@ -43,7 +43,7 @@ function timingChecks(root: string): Map<string, string[]> {
   const heavy = new Set([...all.slice(i, all.indexOf('\n};', i)).matchAll(/^\s*'([^']+)':/gm)].map(m => m[1]));
   const classes = loadClasses(join(root, 'tools/selftest-pure.txt')), out = new Map<string, string[]>();
   for (const l of list.split(/\r?\n/)) {
-    const m = /^(\S+)\s+self-check: node (\S+)(.*)$/.exec(l);
+    const m = /^(\S+)\s+self-check: node (\S+)(.*?)(?:\s+\[local-only:.*)?$/.exec(l);   // the suffix is a note, not args
     if (m && classOf(m[1], classes, { heavy: heavy.has(m[1]) }) === 'TIMING') out.set(m[1], m[3].trim() ? m[3].trim().split(/\s+/) : []);
   }
   return out;
@@ -70,7 +70,7 @@ async function generate(root: string, only: string[], staleOnly: boolean, dry: b
         r = spawnSync(process.execPath, [join(root, c), ...args], { cwd: root, encoding: 'utf8', timeout: 600_000, maxBuffer: 256 << 20, windowsHide: true,
           env: { ...process.env, NODE_OPTIONS: `--import ${pathToFileURL(HOOK).href}`, TRACE_OUT: out, TRACE_ROOT: root } });
       } finally { rel(); }
-      if (r.status !== 0) { delete db[c]; console.log(`FAIL ${c} (exit ${r.status ?? r.signal}): no entry, static inputs`); continue; }
+      if (r.status !== 0) { delete db[c]; console.log(`FAIL ${c} (exit ${r.status ?? r.signal}): no entry, static inputs\n${`${r.stdout}\n${r.stderr}`.trim().split(/\r?\n/).slice(-15).join("\n").slice(-3000)}`); continue; }
       const traced = [...new Set(readFileSync(out, 'utf8').split(/\r?\n/).filter(Boolean))];
       const rs = readSet(traced, ix);
       db[c] = { unit: ix.blob.get(unitOf(c)) ?? ix.trees.get(unitOf(c)) ?? '', reads: rs };
@@ -97,6 +97,7 @@ async function selfCheck() {
       "fs.readFileSync('docs/a.md'); await fs.promises.readFile('docs/p.md'); fs.readdirSync('docs/sub');",
       "execFileSync('git', ['ls-files', 'docs/gl']); execFileSync('git', ['show', 'HEAD:docs/q.md']);",
       "execFileSync(process.execPath, ['tools/kid.mjs']);",
+      "const { promisify } = await import('node:util'), cp = await import('node:child_process'); if (!(await promisify(cp.execFile)(process.execPath, ['-v'])).stdout || !(await promisify(cp.exec)('git --version')).stdout) process.exit(3);",
     ].join('\n'));
     g('add', '-A'); g('commit', '-q', '-m', 'one');
     const out = join(tmp, 'trace.out'); writeFileSync(out, '');
