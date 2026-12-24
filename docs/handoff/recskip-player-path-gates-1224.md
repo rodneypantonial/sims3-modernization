@@ -272,3 +272,17 @@ The patch script never ran (a stray `cat > /dev/null` blocked the shell). Apply 
   before the nothing-out answer`, `passes its lot to the core` in `tools/selftest/recskipensure/run.ts`.
 - Then: test ops (`gatevenue`, `gatemovein`, `gatepair`, `refreshed N` in `status`) with repro steps and `logRequire` rows,
   check the 2 `CbLotHook` swaps, build/register `.recskip-gates4-1224`, repin, dry run, rule review from a59c4b5101.
+
+## State 2026-12-24 (thirteenth agent: same-tick window fixed; not run in game)
+- Item 1 done (f986a5232d fix, 9aa80c1c7d selftest): `RsFrame` in CbStep, `joined` argument of `RecSkipEnsureCore.Run`, value
+  refresh waits. Fields are `sRsPgSeen` / `sRsPgJoined` (`sRsSeen` was taken by CloudedReadSlice.cs).
+- [verified] recskipensure 23/23 core mutants, 37/37 wiring, 46 pins; householdexempt ok; ts3fixes package compiles. The new
+  cases against the old core (with an ignored `joined` argument) fail 5 of them.
+- Bound [verified by reading]: `sRsPgJoined` is a count of CbStep runs, no signal from any lot: it equals `Stat(3)` at the second
+  CbStep after the last page-in, whether or not a lot ever joins. A gate that can yield sets it itself. So a gate is not left
+  closed for ever; only page-ins on every tick could hold it (the drain pages one lot a second).
+- [inferred] one tick is enough for the objects to join; CbTask keeps ticking in Build/Buy and pause (the gate's own yield
+  already relies on `Simulator.Sleep(0)` returning there). The live gate jobs must show both.
+- Next: the live gate jobs (test ops `gatevenue`, `gatemovein`, `gatepair`, `refreshed N` in `status`, repro steps and
+  `logRequire` rows; 2 `CbLotHook` swaps), build and register a new build (`.recskip-gates4-1224`), repin (the queue still pins
+  `.recskip-gates3-1224`), dry run, rule review from a59c4b5101.
