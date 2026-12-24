@@ -2,6 +2,122 @@
 
 Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub release notes for that tag (`.github/workflows/build.yml`).
 
+## v0.3.7 (unreleased (candidate))
+
+**Candidate, not released.** A contributor release on top of v0.3.6 with 81 of Dalexlol's pull requests: fixes for bugs in the game itself, crash and script-error guards, and speed-ups that give the same result with less work. Pull requests that write save data or change how the game saves and loads were kept out, and so was everything about lot clouding and far-away Sims. **This release is smoke tested only:** our only game test is a short start-and-play test on Steam in three worlds (Bridgeport, Isla Paradiso, Sunset Valley) with every new setting on; it has not run yet. Eight of the changes were reviewed but not tested in the game at all (see the last section). There is no new speed number; the table in the README is from v0.3.1.
+
+Every new fix has its own setting, a tuning value inside `ts3fixes.package`; the name and its default are given after each line. There is no in-game menu yet: turning one fix off means setting its value to `False` with a package editor, or you remove the whole package (see the player guide).
+
+### Proven in game (harness runs)
+
+Each of these was run in the game by Dalexlol with the setting off and on, on their own build, with the test tool's counters read back. Most runs forced the situation; they were not repeated by us on the release build.
+
+#### Crash and script-error guards
+
+- **Boat trips and daycare.** Two script errors of the game when a Sim is missing are gone (`kBoatSameNull`, `kDaycareSitNull`, both on) (#1249, thanks Dalexlol)
+- **Steady gigs.** A steady gig whose venue owner is gone no longer causes a script error when the phone lists gigs (`kSteadyGigNull`, on) (#1409, thanks Dalexlol)
+- **Wishes.** A wish tree with no starting wish no longer causes a script error; it just gives no wishes (`kWishTreeGuard`, on) (#1465, thanks Dalexlol)
+- **Interaction names.** Working out the short name of some interactions no longer fails with a script error (`kShortNameGuard`, on) (#1552, thanks Dalexlol)
+- **Work lots.** NPC Stylists and Firefighters get the salon or station nearest their own home, not yours, and a Sim with no home no longer causes a script error (`kAcLotHome`, on) (#1590, thanks Dalexlol)
+- **Consignment.** A painting whose painter is unknown no longer breaks consignment sales (`kArtSoldNull`, on) (#1636, thanks Dalexlol)
+- **UFO.** Abducting a Sim on a community lot (park, bar, gym) no longer ends in a script error, and before an alien attack each nearby Sim is sent to look once instead of every 5 Sim minutes; a Sim of yours with an order you gave is never touched (`kUfoAbductLot`, `kUfoCrowdOnce`, both on) (#1686, thanks Dalexlol)
+
+#### Less work, same result
+
+- **Technophobe Sims.** Less work each time any object in the world is deleted (`kAntiTvOrder`, on) (#1450, thanks Dalexlol)
+- **Pet food.** The gourmet pet food check stops early when no bowl is empty (`kPetFoodTest`, on) (#1479, thanks Dalexlol)
+- **Game events.** An event is passed only to the listeners that can use it (`kEvIndex`, on) (#1494, thanks Dalexlol)
+- **Put Away Leftovers.** The cheap checks run before the lot's fridges are searched (`kLotScanOrder`, on) (#1495, thanks Dalexlol)
+- **Opportunities.** Sims with no opportunity skip the opportunity update work (`kOppUpdateFast`, on) (#1509, thanks Dalexlol)
+- **Autonomy.** How much a Sim wants a need is worked out once per tick, not for every choice (`kDesireSlope`, on) (#1519, thanks Dalexlol)
+- **Reactions.** Sims who could not react to something anyway are skipped before the line-of-sight checks (`kBcastOrder`, on) (#1521, thanks Dalexlol)
+- **Babies and toddlers at home.** Less work on every walk of an older Sim of the family (`kCaregiverMonitorLazy`, on) (#1526, thanks Dalexlol)
+- **Sims at home.** The town's count of Sims at home is taken once per Sim minute (`kHomeCountMemo`, on) (#1545, thanks Dalexlol)
+- **Interaction menu.** Building the menu reuses its checks within one click (`kPieCacheFacts`, on) (#1556, thanks Dalexlol)
+- **Phone and parties.** Contact lists and party invite lists are built faster (`kPhoneListFast`, `kPartyInviteeSet`, both on) (#1563, thanks Dalexlol)
+- **Raking.** Finding the nearest leaf pile skips a useless check per tile (`kRakeDeadPos`, on) (#1584, thanks Dalexlol)
+- **Gifts.** The Give Gift check stops at the first item that can be given (`kGiftExistFast`, on) (#1610, thanks Dalexlol)
+- **Spoiled food hint.** The one-time hint is checked once instead of per plate (`kSpoilWarnCache`, on) (#1611, thanks Dalexlol)
+- **Cooking.** Cooking checks scan the lot once per tick (`kCanMakeFacts`, `kCleanUpWasher`, both on) (#1628, thanks Dalexlol)
+- **Witches.** Cheaper witch checks with the same results (`kWitchSpellGate`, `kHasWandFast`, both on) (#1646, thanks Dalexlol)
+- **Mood.** The game no longer sends the werewolf change event for every unhappy Sim on every mood update, sends the mood update to the screen only when something changed, and lets the plumbob colour fade as designed (`kMoodFeralGate`, `kMoodLerpGate`, `kPlumbbobFade`, all on) (#1596, thanks Dalexlol)
+
+#### Fixes for the game's own bugs
+
+- **Pool tricks and pet rocks.** A pool trick for tips plays the right animation, and pet rock play uses the right height (`kJazzParamRemap`, on) (#1240, thanks Dalexlol)
+- **Witch spells.** Spells get the full-moon bonus, and Upgrade rolls at its own level (`kSpellChance`, `kSpellChanceHh`, both on) (#1247, thanks Dalexlol)
+- **Interior design.** Clients who are Natural Cooks score stoves the way the game means (`kDesignerCookMetric`, on) (#1248, thanks Dalexlol)
+- **Music boxes.** A music box reset while in use no longer stops Sims from using music boxes on that lot on their own (`kMusicBoxReset`, on) (#1271, thanks Dalexlol)
+- **Dirty dishes.** A dirty dish that is gone no longer keeps Sims reacting to it (`kDishBcastEnd`, on) (#1274, thanks Dalexlol)
+- **Raking.** Sims no longer choose Rake on their own for a spot that cannot be raked (`kRakePick` on; `kRakePickHh`, the same for your own Sims, off) (#1285, thanks Dalexlol)
+- **Brooms.** A broom a Sim cannot use no longer sends them to a taxi when they have a car (`kBroomPickUsable`, on) (#1291, thanks Dalexlol)
+- **Technophobes.** Technophobe Sims stop playing video games after the game's own time limit (`kTechnophobeGame`, on) (#1313, thanks Dalexlol)
+- **Bar brawls.** A bar brawl that ends early goes on to the police lecture as meant (`kBarBrawlExit`, on) (#1323, thanks Dalexlol)
+- **Unicorns.** The timers for unicorns appearing and leaving can be cleaned up as meant (`kUnicornAlarm`, on) (#1329, thanks Dalexlol)
+- **Plumbots and children.** A Plumbot without the RoboNanny chip is not picked to scold a child or teen (`kPunisherBot`, on) (#1342, thanks Dalexlol)
+- **Plumbot rules.** The store sauna cuddle and the computer's Leave University list follow the game's own Plumbot rules (`kBotCopyRules`, on) (#1352, thanks Dalexlol)
+- **Room decor.** Decor scores in mid-sized rooms are no longer backwards (`kDecorRoomSize`, on) (#1343, thanks Dalexlol)
+- **University cooldowns.** Three cooldowns (science lab data, makeshift furniture, business class) no longer carry over from one save into the next one you load in the same session (`kCooldownQuit`, on) (#1359, thanks Dalexlol)
+- **Flying disc.** The skilled throw follows the Athletic skill (`kDiscSkillThrow`, on) (#1362, thanks Dalexlol)
+- **Firewalking.** The firewalk pit's outcome follows the Firewalking skill; the game had it backwards (`kFirewalkSkill`, on) (#1365, thanks Dalexlol)
+- **Fish bowls.** Sims feed fish on their own again after a bowl was sold or the game reloaded (`kFishFeeder`, on) (#1366, thanks Dalexlol)
+- **Gossip.** Made-up gossip is about people, not animals (`kGossipPets`, on) (#1372, thanks Dalexlol)
+- **Leftovers.** Sims who eat leftovers on their own take the plate that spoils first (`kLeftoverSoonest`, on) (#1384, thanks Dalexlol)
+- **NPC parties.** A coming NPC party still shows (Attend or Crash party) after you load a save (`kNpcPartyStatic`, on) (#1389, thanks Dalexlol)
+- **Lifeguards.** A drowning Sim's wait starts over while the lifeguard is rescuing them (`kPanicDrownTimer`, on) (#1392, thanks Dalexlol)
+- **Sea shells.** A sea shell that could not be picked up no longer stays invisible (`kSeashellFade`, on) (#1399, thanks Dalexlol)
+- **Shell challenge.** A message in a bottle no longer counts as a sea shell for the collecting challenge (`kShellBottle`, on) (#1475, thanks Dalexlol)
+- **Snack bowls.** Put out snack bowl at a bar is greyed out when the family cannot pay for it (`kSnackBowlFunds`, on) (#1404, thanks Dalexlol)
+- **Police and firefighters.** They no longer pick a grown pet as the household adult (`kSvcAdultPet`, on) (#1414, thanks Dalexlol)
+- **Beach towels.** Sims no longer lay out a beach towel on their own indoors, in a pool or on a slope (`kTowelOutdoors`, on) (#1417, thanks Dalexlol)
+- **Wishes.** A promised wish is kept while the other Sim is only out of reach for a moment, a dropped wish is removed, and a finished wish counts before it runs out (`kWishPromisedRetest`, `kWishKillRemove`, `kWishCompleteFirst`, all on) (#1463, thanks Dalexlol)
+- **Traits.** Hydrophobic can be rolled again for Sims with no occult type (`kHydrophobicRoll`, on) (#1469, thanks Dalexlol)
+- **Fairies.** Leaving one fairy's aura keeps the effect that another fairy's same aura still gives (`kFairyAuraOverlap`, on) (#1478, thanks Dalexlol)
+- **Laser harp.** Songs learned at a skill level-up count for wishes and achievements (`kHarpComp`, on) (#1493, thanks Dalexlol)
+- **Career transfers.** A transfer offer that would do nothing is not shown (`kCareerTransferGate`, on) (#1504, thanks Dalexlol)
+- **Chance cards.** With "suppress opportunity dialogs" on, careers still get their daily chance cards (`kOppSuppressCards`, on) (#1506, thanks Dalexlol)
+- **Story progression, protection.** An NPC protected only by a role or job no longer counts as known to you (`kSpProtectFlags`, on) (#1512, thanks Dalexlol)
+- **Story progression, jobs.** Young adults get, quit and lose jobs like adults (`kSpJobYa`, on) (#1513, thanks Dalexlol)
+- **Story progression, roommates.** Story roommates respect the household size limit and skip your household (`kSpRoommateCap`, on) (#1514, thanks Dalexlol)
+- **Story progression, moves.** Story moves count cribs as beds (`kSpBedFit`, on) (#1515, thanks Dalexlol)
+- **Autonomy.** One Sim's error while choosing an action no longer hides that action from every Sim on the lot (`kScoreThrowKeep`, on) (#1517, thanks Dalexlol)
+- **Loners.** Loners count only the Sims in the same room as a crowd (`kLonerRoom`, on) (#1520, thanks Dalexlol)
+- **Multiple births.** Twins, triplets and litters no longer come one short of the 10-member household limit (`kHhBirthCap`, on) (#1531, thanks Dalexlol)
+- **Social tooltips.** A greyed-out social shows its own reason, not the one of the social before it (`kSocialTipReset`, on) (#1551, thanks Dalexlol)
+- **Phone calls.** A random call from a Sim who died or left town hangs up when it is answered (`kRandomCallRecheck`, on) (#1560, thanks Dalexlol)
+- **Moodlets.** A vampire at Madly Thirsty or a fairy at aura drain no longer gets a moodlet added and taken away again on every update (`kMotiveTrigFlip`, on) (#1595, thanks Dalexlol)
+- **Pregnancy.** A pregnancy that ends no longer leaves its mood check running (`kPregMoodUnsub`, on) (#1604, thanks Dalexlol)
+- **Stray pets.** The hourly stray pet visit no longer stops for good after an hour with no stray to send (`kStrayEmptyPick`, on) (#1619, thanks Dalexlol)
+- **Chases.** Teen and older Sims in a mean chase play their voice line again (`kChaseVoxName`, on) (#1622, thanks Dalexlol)
+- **Dishwashers.** A dishwasher started by a Heavy Sleeper still makes noise for the others (`kDishNoiseActor`, on) (#1627, thanks Dalexlol)
+- **Witches' magic.** Filling a witch's needs no longer empties their magic (`kMagicIdeal`, on) (#1644, thanks Dalexlol)
+
+#### Off by default (for testers)
+
+- **Route log.** Writes the routing details of a Sim whose plans from one spot all end without a destination; log only (`kHouseboatNoDest`, off) (#1069, thanks Dalexlol)
+- **NRaas Overwatch.** The spot checks the game makes when it places a new NPC are no longer counted as stuck Sims by Overwatch's stuck check (`kOverwatchIgnoreSpawnProbes`, off) (#1156, thanks Dalexlol)
+
+### Reviewed, not tested in game
+
+**These eight were only read and reviewed by us; nobody has run them in the game.** They are small changes (four under 50 lines, four of 51 to 80 lines of fix code) taken under the 2026-12-24 rule for small pull requests. Two of them only change our own log lines or test tools, and one is a code clean-up.
+
+- **Shopping at a register.** Buying at a register whose cashier has no job role no longer causes a script error; the game gives its own "no register" answer instead (`kRegRoleNull`, on, new) (#1259, thanks Dalexlol)
+- **Phone calls.** Dead Sims from other worlds are no longer offered for calls and invitations, the same rule the game already uses for Sims of your own town; playable ghosts still are (`kForeignDead`, on, new) (#1500, thanks Dalexlol)
+- **Mopping burnt floors.** When a Sim can't reach several burnt floor tiles on a lot, one failed try now sets all of them aside for another week of game time, instead of one failed try per tile (`kBurntTileFloor`, on as before) (#850, thanks Dalexlol)
+- **Remembered failed actions.** Three of our memos (failed object actions, the paparazzi cooldown, and the reach cache, which ships off) now tell actions apart reliably, so a new action can no longer inherit an old one's record by chance (`kObjFailMemo`, `kPaparazziCooldown` on, `kReachCache` off, all as before) (#1051, thanks Dalexlol)
+- **Stuck in-use objects.** The clean-up pass for objects left marked as in use runs at most once a minute of real time and checks its time budget more often, against hitches at ultra speed (`kInUseSweep`, `kInUseSweepHousehold`, on as before) (#1255, thanks Dalexlol)
+- **Service workers.** No change in the game: a test tool for the service worker walk-off fix (`kServiceFadeWalk`, on as before) (#1047, thanks Dalexlol)
+- **Venue scores.** No change in the game: a code clean-up (no setting) (#2070, thanks Dalexlol)
+- **Log only.** The route log writes one "end" line per order you give, for that order's own route (no setting) (#1159, thanks Dalexlol)
+
+### Left out
+
+Many more of Dalexlol's pull requests were looked at and are not in this release: no clean in-game proof, they change saved data, they touch lot clouding or far-away Sims, or they did not merge cleanly. Two were taken and then dropped again (#1357, #1631). Nineteen more were taken out of this candidate again on 2026-12-24 and can come in a later version: fifteen because our check of the built mod found a value in a hook that can be waiting while the game saves, which the game cannot write into the save, and four that change our native code and wait for a native review. The list with the reason for each one is linked from the release notes (`docs/release-notes/v0.3.7.md`, "Left out").
+
+### Thanks
+
+- Thank you, Dalexlol (alexvixell35-stack), for every fix in this release.
+
 ## v0.3.6 (2026-12-21, contributor release)
 
 A contributor release on top of v0.3.5. It brings 28 of Dalexlol's pull requests with fixes for bugs in the game itself (moving house, dating, trips, food, pets, careers, Seasons), and many fixes that used to skip your own Sims now work for them too. Lot clouding is in the code and stays off. There is no new speed number; the table in the README is from v0.3.1. **Many of the new fixes have no in-game test yet:** see "Tested" below for which ones do.
