@@ -154,6 +154,7 @@ namespace Ts3Agent
             RegisterForcePhysEd(); // ForcePhysEdHandlers.cs, repro physedsports-force (docs/3401)
             RegisterForceOppCallTime(); // ForceOppCallTimeHandlers.cs, repro oppcalltime-force (docs/3505)
             RegisterForceGhostJobLoad(); // ForceGhostJobLoadHandlers.cs, repro ghostjobload-force (docs/4801)
+            RegisterForceRenoPurchaseFlush(); // ForceRenoPurchaseFlushHandlers.cs, repro renopurchaseflush-force (docs/4902)
         }
 
         static object Ping(Args a)

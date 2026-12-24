@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-4902",
+      "kind": "doc",
+      "from": 4902,
+      "to": 4902,
+      "by": "buildbuy-1222",
+      "what": "renopurchaseflush: renovation build/buy exit leaves purchase list and funds delta",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-43020",
+      "kind": "fixes",
+      "from": 43020,
+      "to": 43029,
+      "by": "buildbuy-1222",
+      "what": "renopurchaseflush 43020-43029 (43020 would, 43021 fixed, 43022 errors, 43023 objects dropped, 43024-43029 spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-4603",
       "kind": "doc",
       "from": 4603,
