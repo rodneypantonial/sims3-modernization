@@ -1581,6 +1581,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kEvIndex value="True" />
     <kLotScanOrder value="True" />
     <kCareerTransferGate value="True" />
+    <kOppSuppressCards value="True" />
     <kHudSelectKeep value="True" />
     <kStaleLevel value="False" />
     <kStaleLevelHh value="False" />
