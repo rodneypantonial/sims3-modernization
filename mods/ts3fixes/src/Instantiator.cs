@@ -49,6 +49,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kOptionsWeatherKeep = true;  // ON by default (EA bug fix); optionsweatherkeep (docs/6701): OK in Options re-rolls the weather forecast only when a season or weather setting changed
         [Tunable] public static bool kMoonLockApply = true;  // ON by default (EA bug fix); moonlockapply (docs/6701): a fixed moon phase equal to tonight's phase is really fixed
         [Tunable] public static bool kMoonTooltip = true;  // ON by default (EA bug fix); moontooltip (docs/6701): the moon icon's tooltip counts the days to the full moon right on the second day of a phase
+        [Tunable] public static bool kFullMoonResume = true;  // ON by default (EA bug fix); fullmoonresume (docs/6702): a save loaded during a full-moon night keeps its zombie spawns and full-moon light
+        [Tunable] public static bool kMoonEndClean = true;  // ON by default (EA bug fix); moonendclean (docs/6702): the zombie spawn alarm and tonight's zombie list end with the world
+        [Tunable] public static bool kZombiePickFit = true;  // ON by default (EA bug fix); zombiepickfit (docs/6702): full-moon zombie picks go only to Sims who can turn
+        [Tunable] public static bool kZombieBiteAgain = true;  // ON by default (EA bug fix); zombiebiteagain (docs/6702): a second bite on a Sim who is already a zombie ends at once instead of waiting for an outfit
+        [Tunable] public static bool kZombieDeathSocials = true;  // ON by default (EA bug fix); zombiedeathsocials (docs/6702): a zombie who is dying offers no socials
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

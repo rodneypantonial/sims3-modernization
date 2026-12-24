@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-6702",
+      "kind": "doc",
+      "from": 6702,
+      "to": 6702,
+      "by": "zombiemoon-build-1222",
+      "what": "fullmoonresume, moonendclean, zombiepickfit, zombiebiteagain, zombiedeathsocials",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-56040",
+      "kind": "fixes",
+      "from": 56040,
+      "to": 56059,
+      "by": "zombiemoon-build-1222",
+      "what": "fullmoonresume 56040-56042, moonendclean 56043-56045, zombiepickfit 56046-56048, zombiebiteagain 56049-56051, zombiedeathsocials 56052-56054, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-6701",
       "kind": "doc",
       "from": 6701,

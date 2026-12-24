@@ -66,6 +66,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kOptionsWeatherKeep value="True" />
     <kMoonLockApply value="True" />
     <kMoonTooltip value="True" />
+    <kFullMoonResume value="True" />
+    <kMoonEndClean value="True" />
+    <kZombiePickFit value="True" />
+    <kZombieBiteAgain value="True" />
+    <kZombieDeathSocials value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
