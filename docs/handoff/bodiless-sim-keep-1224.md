@@ -286,3 +286,11 @@ Rule review of 81b4c3ba65: PASS. Open MINOR items, not fixed:
 - Allowed save after an escaped throw skips only the rest of DsBeforeSave: UhTick, household make pass, DvBeforeSave, SaveMake and rounds, CnPlan (a missed Sim). DhTick(true), stash settle, HeldSaveScan/End run again in DsThrowCleanup. A half done clear (sCn.Broken) stays refused. [inferred, not run]
 - After a warned household-pass throw its members are not added to the lost list.
 - TODO: new managed build (distinct version), register, repin queue lostsim-census-smoke-1224, dry run, test-audit, one ts3-rule-reviewer pass over 8d6cc73dc4..HEAD (the repeated refusal per newly lost Sim without the ASI is waived, unknown-counts-as-household).
+
+## 12-24: review findings on 8cdf21ce1a fixed, 1224d built and queued (not run)
+- Household-pass throw: `SaveCheckFault.NoteHousehold(LsRecordThrown)` notes the bodiless claims before `LsRecord`, on refused and allowed saves. `LsPass` walks every SimDescription, household included, so they are rebuilt at load unless away, no home lot here, or the lot is clouded / held (kept on the list) [verified, read]. Needs `lostsimkeep` and the ASI for the file.
+- First throw on a travel, move or hold save: own notice (`kCheckWritten`); it does not count as told.
+- Decisions in `LostSimCore.SaveCheckFault`, tested by behaviour. lostsim (67 + 30 checks, mutants 61/61), clearnpc, householdexempt, savebarrier, saveguard exit 0.
+- Throw before the drain loop leaving a destroyed, undisposed Sim: no path found. Everything after a `Destroy` and before the drain is in try blocks except the loop condition (`DsDoomed`, `CanYield`) [verified, read; that they cannot throw is inferred].
+- Build `*.bodiless-sim-keep-1224d-steam167` (native 0.36.376-lostsim1224d, version string only; build + native selftest exit 0; full package compile, refs 0 unresolved). Queue repinned, dry run exit 0, test-audit exit 0.
+- Left: rule review of 8cdf21ce1a..HEAD (started, verdict in the session report), PLAN.md (merger), selftest-all, gate-check, push, queue run. Nothing run in game.
