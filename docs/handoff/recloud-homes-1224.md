@@ -53,3 +53,8 @@ Next, in order:
 - Build `ts3fixes.package.recloud-homes-1224b` (lineage `recloud-homes`, so it repins nothing else), queue repinned, dry run rc 0. Docs 0b01b4391d.
 - Next: `node tools/selftest-all.ts --max-hours 1` (started on 0b01b4391d, not finished when this was written; rerun), then `gate-check.ts --branch feature/recloud-homes-1224` with `--record-mutation`.
 - Open: two homes out at one save; urn placement for a resident of a paged-out home who dies elsewhere; owned-object count of lane household-leftovers-1224; minor 1 (`BeforeEnter`) covered only by reading.
+
+## Selftest FAILs fixed (2026-12-24)
+- `faron`: `cloudedrecloudhomes` moved to `switchesOn` in tools/setup/far-on.json (default ON); two stale "off" comments updated.
+- `rhcloud`: shape now requires `{ v = ...kWait; occupied = true; }`; three source mutants caught. Mod source unchanged.
+- `faron`, `rhcloud`, `recloudtrigger` rc 0. Known from base, fixed elsewhere: `farlease`, `farview`, `interaction-sweep-report`.
