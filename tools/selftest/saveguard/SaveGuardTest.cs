@@ -156,7 +156,7 @@ namespace Ts3Fixes
             Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
             CloudedIc.All = CloudedIc.OnSaved = uint.MaxValue; CloudedIc.DefN = 3; CloudedIc.V = 19;
             sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
-            CloudedIc.CountThrows = Instantiator.kCloudedSavePageInFirst = false;
+            CloudedIc.CountThrows = Instantiator.kCloudedSavePageInFirst = false; SgTarget("town", true);   // every write has a save name (CnSave)
             Instantiator.kCloudedSaveRefuseShort = true; SgShortReset(); SgBegin(); Log.Clear();
         }
 
