@@ -460,7 +460,9 @@ static void SwNoteNhd(const u8* info) {
 // that ran out would let the save be written.
 // mutant: ["a copy-only save is written", "if (r == 0 && g_swKeepStrict == 2) {", "if (false) {"]
 // mutant: ["copy only answers as the plain arm", "return strict == 2 ? 2 : 1;", "return 1;"]
-// mutant: ["an unused copy-only request stays", "if (g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;", ""]
+// mutant: ["an unused copy-only request stays", "if (strict == 1 || g_swKeepStrict == 2)", "if (strict == 1)"]
+// mutant: ["a disarm keeps the arm", "if (strict == 1 || g_swKeepStrict == 2)", "if (g_swKeepStrict == 2)"]
+// mutant: ["a disarm keeps the trip's name", "if (strict == 1) g_swKeepName[0] = 0;", ""]
 // mutant: ["an unreadable old save counts as none", "if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;", ""]
 static int g_swKeepArm, g_swKeepRes, g_swKeepStrict, g_swKeepRefused;
 static wchar_t g_swKeepDst[MAX_PATH], g_swKeepOnly[MAX_PATH];  // the last copy's path; the last copy-only one (ClIcCarry op 17)
@@ -518,9 +520,10 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
 }
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
 static int SwKeepThere() { return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2; }
-static int SwKeep(bool arm, int strict = 0) {  // ClIcCarry op 12 (arm the next save; id 1 = strict, 2 = copy only) / op 13 (its result; op 14 = refusals so far)
+static int SwKeep(bool arm, int strict = 0) {  // ClIcCarry op 12 (arm the next save; id 1 = strict, 2 = copy only) / op 13 (its result; id 1 = disarm; op 14 = refusals so far)
     if (!arm) {
-        if (g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;
+        if (strict == 1) g_swKeepName[0] = 0;  // op 13 id 1: a save run begins, what an earlier one armed is stale
+        if (strict == 1 || g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;
         return g_swKeepRes;
     }
     if (!ts3native_counters.saveReady) return 0;  // the save hooks are not in: no info step sees the path

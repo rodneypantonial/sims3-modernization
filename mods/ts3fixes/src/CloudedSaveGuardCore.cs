@@ -191,6 +191,13 @@ namespace Ts3Fixes
             if (urns > 0) s += (s.Length > 0 ? " " : "") + (urns == 1 ? "1 urn or grave" : urns + " urns or graves") + " could not be put into the save: a save made now loses " + (urns == 1 ? "it and its dead Sim." : "them and their dead Sims.");
             return s;
         }
+        // the arm itself failed (save hooks off, carry throws): no copy can be made, so the save is refused once. Trips and town moves never.
+        // A refusal changes no save data: no household exemption needed.
+        public static bool UnarmedRefuses(bool strict, int armed, string kind, bool asked) { return strict && armed != 1 && kind != kMove && !asked; }
+        public static string UnarmedNotice(int shortLots, int noScriptLots, int urns)
+        {
+            return "Not saved yet: " + Damage(shortLots, noScriptLots, urns) + " No safety copy of your save could be made, so nothing was written and the save you loaded is untouched. Save again to write it without a copy.";
+        }
         // right before a save that writes such lots: copy = native took the order to copy the old save first
         public static string KeepNotice(int shortLots, int noScriptLots, bool copy, int urns = 0)
         {

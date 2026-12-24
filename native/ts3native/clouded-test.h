@@ -1205,6 +1205,10 @@ static void TestClouded() {
                     }
                     SwKeep(true), infoR = 4, save(0, 0), infoR = 0, assert(SwKeep(false) == 0 && copies() == 0);  // the info step failed: nothing is written
                     SwKeep(true), skipInfo = true, save(0, 0), skipInfo = false, assert(!g_swKeepArm && copies() == 0);  // no info step: the arm ends with its save
+                    // a save run that threw before EA's: the next run disarms (op 13 id 1), so no stale arm, strict flag or trip name
+                    assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 1) == 1), wcscpy_s(g_swKeepName, L"x.sims3"), ClCarryImpl(13, 1);
+                    assert(!g_swKeepArm && !g_swKeepStrict && !g_swKeepName[0]);
+                    save(0, 0), assert(copies() == 0);
                     RemoveTree(sv), put = NULL, SwKeep(true), save(0, 0), assert(SwKeep(false) == 2 && copies() == 0);  // Save As: no old save of that name
                     {   // strict arm: a failed copy refuses the save before the write; strict off writes as before
                         wchar_t xd[MAX_PATH];

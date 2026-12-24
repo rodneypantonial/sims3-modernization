@@ -170,6 +170,13 @@ using Sims3.SimIFace;
 // mutant: ["a refused lot counts as written", "if (!r && !e.Kept) sSgKeepShort.Add(e);", "if (!e.Kept) sSgKeepShort.Add(e);"]
 // mutant: ["a full copy at every save", "if (!r && !e.Kept) sSgKeepShort.Add(e);", "if (!r) sSgKeepShort.Add(e);"]
 // mutant: ["told at every refusal", "if (r && !before && kind == CloudedSaveGuardCore.kGame) sSgAskShort++;", "if (r) sSgAskShort++;"]
+// mutant: ["an unarmed copy is never refused", "if (CloudedSaveGuardCore.UnarmedRefuses(", "if (false && CloudedSaveGuardCore.UnarmedRefuses("]
+// mutant: ["an unarmed copy is refused at every save", "sSgUnarmed = sSgSave; SgNotice(", "SgNotice("]
+// mutant: ["a background save counts as asked for the copy", "if (kind != CloudedSaveGuardCore.kBackground) { sSgUnarmed", "if (true) { sSgUnarmed"]
+// mutant: ["asked for the copy kept over a successful save", "if (w == 0 && !travel) sSgUnarmed = 0;", ""]
+// mutant: ["asked for the copy kept over an undamaged save", "if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold) sSgUnarmed = 0;", ""]
+// mutant: ["asked for the copy kept over a world quit", "{ sSgUnarmed = 0; ", "{ "]
+// mutant: ["the next save does not disarm", "CloudedIc.Carry(13, 1, 0)", "CloudedIc.Carry(13, 0, 0)"]
 // mutant: ["the copy is not armed", "try { armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); }", "try { }"]
 // mutant: ["no warning before the write", "SgNotice(CloudedSaveGuardCore.KeepNotice(", "if (false) SgNotice(CloudedSaveGuardCore.KeepNotice("]
 // mutant: ["the travel hold arms a copy", "|| kind == CloudedSaveGuardCore.kHold || !CbLive()", "|| !CbLive()"]
@@ -229,8 +236,9 @@ namespace Ts3Fixes
         static int sSgAskShort, sSgAskNoScript;
         static readonly List<SgEntry> sSgKeepShort = new List<SgEntry>();   // this write: short lots written as they are for the first time
         static readonly List<ulong> sSgKeepNoScript = new List<ulong>();   // this write: lots without their scripts written for the first time (sSgNoScriptKept)
+        static int sSgUnarmed;   // the save refused because no full copy could be armed; 0 after a successful save or a world quit
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgSaved = null; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgUnarmed = 0; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgSaved = null; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -752,22 +760,38 @@ namespace Ts3Fixes
         // The write of a save that SgRefuse / SgOutRefuse let through. Lots written as they are: the player is told, native copies the old save
         // whole (savewrite.cpp SwKeepCopy, armed for this save only), then EA writes. A travel save too: it writes only the working copy, but
         // the next save after the trip writes that over the save file with no guard list left. The travel hold writes nothing: no copy.
-        // No copy possible (old native, save hooks off): the save goes on, the notice says so.
+        // No copy possible (old native, save hooks off): a save EA can refuse is refused once and told, the next one goes on with a warning.
         // A copy that FAILS (disk full): native fails the info step before EA's write, the old save stays whole, and the next save copies it
         // again. Every save EA can refuse, whatever RecordSkip is; a travel save and a town move that EA cannot stop are written and warned.
         static uint SgKeepWrite(bool travel, string kind, SgWriteFn ea)
         {
             List<SgEntry> sh = new List<SgEntry>(sSgKeepShort); List<ulong> ns = new List<ulong>(sSgKeepNoScript), us = new List<ulong>(sSgKeepUrn);
             sSgKeepShort.Clear(); sSgKeepNoScript.Clear();   // used
-            if (sh.Count + ns.Count + us.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive()) return ea();   // not live: SgRefuse did not run, the lists are a refused write's
+            if (sh.Count + ns.Count + us.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive())   // not live: SgRefuse did not run, the lists are a refused write's
+            {
+                uint r = ea();
+                if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold) sSgUnarmed = 0;
+                return r;
+            }
             int armed = -1, res = 0;
             bool strict = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
             // a travel save: its info step holds the working folder, not the save. Native copies Saves\<the name given here>; an older native
             // has no such call and would copy the working folder, so it is not armed.
             try { if (!travel || CloudedIc.KeepFrom(SgTripSave()) == 1) armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
-            // unarmed: no refusal. Save As over a name and the Passport delete the old save before this point, a refusal then leaves no save at all
+            // unarmed: refused once, so the player knows before anything is written. Save As over a name and the Passport delete the
+            // target before this point [inferred]: only the save that was loaded is promised untouched
+            if (CloudedSaveGuardCore.UnarmedRefuses(strict, armed, kind, sSgUnarmed > 0 && sSgUnarmed < sSgSave))
+            {
+                PatchCounters()[9581]++;
+                string ul = "save-guard: refused once, no full copy could be armed kind=" + kind + " arm=" + armed + " short=" + sh.Count + " no-scripts=" + ns.Count + " urns=" + us.Count;
+                ShortcutLog(ul); DiagLine(ul);
+                // EA ignores a background save's result: refused, but the player was not asked yet
+                if (kind != CloudedSaveGuardCore.kBackground) { sSgUnarmed = sSgSave; SgNotice(CloudedSaveGuardCore.UnarmedNotice(sh.Count, ns.Count, us.Count)); }
+                return 11;   // eLoadSaveErrorCode.kPreSaveCallbackFailure: nothing written
+            }
             SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count, armed == 1, us.Count));
             uint w = ea();
+            if (w == 0 && !travel) sSgUnarmed = 0;
             if (armed == 1) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
             string l = "save-guard: full copy before the write kind=" + kind + (travel ? " travel" : "") + " short=" + sh.Count + " no-scripts=" + ns.Count + (us.Count > 0 ? " urns=" + us.Count : "") + ": " + CloudedSaveGuardCore.KeepResult(armed, res) + " write=" + w;
             ShortcutLog(l); DiagLine(l);
@@ -788,6 +812,9 @@ namespace Ts3Fixes
             if (res == 1 || res == 2 || !travel && (armed != 1 || w == 0)) { foreach (SgEntry e in sh) e.Kept = true; foreach (ulong id in ns) sSgNoScriptKept[id] = true; foreach (ulong id in us) sBuKept[id] = true; }   // a failed copy is tried again at the next save, but only while the old save is still there: once written over, a copy would hold the loss
             return w;
         }
+
+        // op 13 id 1: drops an arm and the trip's name that a save which threw before EA's left in native. An older native only answers.
+        static void SgDisarm() { try { CloudedIc.Carry(13, 1, 0); } catch (Exception) { } }
 
         // The player's save on a trip. LoadFileName is it at departure; in a vacation world it can be the plain world file (first visit),
         // then EA's travel data holds the home save's name (GameStates.sTravelData.mSaveName, set after the departure save). "" = not known.

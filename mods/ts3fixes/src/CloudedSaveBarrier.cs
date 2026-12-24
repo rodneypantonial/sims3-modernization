@@ -260,6 +260,7 @@ namespace Ts3Fixes
         static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried, out int broke)
         {
             carried = 0; broke = -1;
+            SgDisarm();   // a save that threw before EA's left its arm; this run arms its own later
             long t0 = CbNowUs();
             double ms = 0;
             // first: every NPC we made Sim-less has a Sim in the file (DesimSave.cs); refused = EA's generic save error, nothing written

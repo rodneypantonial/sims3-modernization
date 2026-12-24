@@ -43,8 +43,9 @@ namespace Ts3Fixes
         public static int FromOk = 1; public static string From;   // the save named for a travel save's copy
         public static int KeepFrom(string s) { From = s; return FromOk; }
         public static int Armed = 1, KeepRes = 1;   // native's answers to the full copy: op 12 (armed), op 13 (result)
+        public static int Disarmed;   // op 13 id 1
         public static uint Strict;   // lo of the last arm (1 = a failed copy refuses)
-        public static int Carry(int op, uint lo, uint hi) { Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; return op == 12 ? Armed : op == 13 ? KeepRes : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
+        public static int Carry(int op, uint lo, uint hi) { Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
         public static int ListArmed = 1, ListRes = 1; public static uint ListStrict;   // the list of clouded lots: op 15 (armed), op 16 (result)
         static int ListArm(uint lo) { ListStrict = lo; return ListArmed; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
@@ -614,11 +615,24 @@ namespace Ts3Fixes
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             CloudedIc.KeepRes = 2; Order.Clear(); SgKeepWrite(false, "save", ea); Order.Clear(); SgBegin(); SgRefuse(false, "save");
             Ok(Logged("no old save of that name") && SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "Save As: no copy needed, not asked again"); CloudedIc.KeepRes = 1;
-            // no copy can be made (save hooks off, older native): the save goes on, the notice says so, once
+            // no copy can be made (save hooks off, older native): refused once and told, then written with a warning
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             CloudedIc.Armed = -1; Notices.Clear(); Order.Clear();
-            Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write" && Notices[0].Contains("No copy of your save could be made"), "no copy possible: told, written");
-            SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "no copy possible: told once"); CloudedIc.Armed = 1;
+            int u0 = sC[9581];
+            Ok(SgKeepWrite(false, "save", ea) == 11 && Did() == "carry12,notice" && Notices[0].StartsWith("Not saved yet:") && sC[9581] == u0 + 1, "no copy possible: the damaged save is refused, told");
+            Notices.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write" && Notices[0].Contains("No copy of your save could be made"), "no copy possible: the next save is written, warned");
+            SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "no copy possible: told once");
+            // nothing damaged: never refused. A trip and a town move: never refused
+            Reset(); SgShortReset(); SgBegin(); Order.Clear(); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "cannot arm, nothing damaged: written");
+            Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(true, "travel save"); Order.Clear();
+            Ok(SgKeepWrite(true, "travel save", ea) == 0 && Did() == "carry12,notice,write", "cannot arm, trip: written");
+            SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, CloudedSaveGuardCore.kMove); Order.Clear();
+            Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, ea) == 0 && Did() == "carry12,notice,write", "cannot arm, town move: written");
+            CloudedIc.Armed = 1;
+            // a throw between the arm and EA's save: the next run disarms
+            Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save"); Order.Clear();
+            bool threw = false; try { SgKeepWrite(false, "save", delegate { throw new InvalidOperationException(); }); } catch (InvalidOperationException) { threw = true; }
+            int d0 = CloudedIc.Disarmed; SgDisarm(); Ok(threw && CloudedIc.Disarmed == d0 + 1, "threw after the arm: the next run disarms");
             // a travel save leaves the save file; the travel hold writes nothing; a town move writes the save file
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Notices.Clear(); Order.Clear();
             Ok(!SgRefuse(true, "travel save") && SgKeepWrite(true, "travel save", ea) == 0 && Did() == "carry12,notice,write,carry13" && Notices.Count == 1, "travel save: told, copied (the save after the trip writes it)");
