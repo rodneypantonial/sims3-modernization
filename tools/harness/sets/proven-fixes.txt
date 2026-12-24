@@ -23,6 +23,8 @@ reachmemofirehh
 
 # 2026-12-21, moved to default ON as EA-intent gameplay fixes (EA's own path or outcome; user rule 2026-12-21; so no longer listed): jazzparamremap.
 
+# 2026-12-21, moved to default ON as EA-intent gameplay fixes (EA's own path or outcome; user rule 2026-12-21; so no longer listed): spellchance spellchancehh.
+
 # ---- excluded (default off, not in the set), by reason
 # stairwaitendhh (docs/612 §2, household twin of stairwaitend), built 2026-12-16, not yet run in game (household repro stairwaitendhh-landing pending):
 #   stairwaitendhh
@@ -374,3 +376,4 @@ reachmemofirehh
 # owprobespawn (docs/2075, fix/owprobespawn-1212), default off, built from code 2026-12-12, not yet run in game: spawn-spot probes EA plans with the selected Sim hidden from NRaas Overwatch:
 #   owprobespawn
 # jazzparamremap (docs/2211), built 2026-12-19, not yet run in game:
+# spellchance (docs/2229, wand success chance: full-moon row in percent, Upgrade on its own spell level), built 2026-12-19, not yet run in game:

@@ -51,6 +51,7 @@ namespace Ts3Agent
             RegisterMoveHousehold(); // MoveHouseholdHandlers.cs, repro move-apartment-bp
             RegisterForceOwProbeSpawn(); // ForceOwProbeSpawnHandlers.cs, repro owprobespawn-force (docs/2075)
             RegisterReproJazzParamRemap(); // ReproJazzParamRemapHandlers.cs, repro jazzparamremap-forced (docs/2211)
+            RegisterReproSpellChance(); // ReproSpellChanceHandlers.cs, repro spellchance-forced (docs/2229)
         }
 
         static object Ping(Args a)
