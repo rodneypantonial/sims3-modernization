@@ -3097,6 +3097,23 @@
         "ts3fixes: settings on: kA, kShowerPeePlan, kZ",
         "ts3fixes: settings off: kShowerPeePlanHh"
       ]
+    },
+    "^OK   ea fix: SimNoTexture \\(docs/67 .{1,3}34\\): a Sim request ": {
+      "match": [
+        "OK   ea fix: SimNoTexture (docs/67 §34): a Sim request whose composite texture is missing skips the composite"
+      ],
+      "noMatch": [
+        "OK   ea fix: SimNoTextureAtlas (docs/67 §34.6): a household atlas build whose composite texture is missing skips the composite",
+        "SKIP ea fix: SimNoTexture: bytes at 0x005EBE2D differ: not installed"
+      ]
+    },
+    "^OK   dir watch guard: 0x[0-9A-F]{8} -> DwgStub ": {
+      "match": [
+        "OK   dir watch guard: 0x004DAF06 -> DwgStub (watch thread 0x004DAE00: records walked only inside the bytes read and the 8 KB buffer, "
+      ],
+      "noMatch": [
+        "SKIP dir watch guard: watch thread 0x004DAE00 differs at 0x004DAF06 / 0x00000000 / 0x00000000 (another build or mod), nothing written"
+      ]
     }
   },
   "jobs": [
@@ -3411,7 +3428,9 @@
         "^ts3fixes: settings on: (.*, )?kFiresafe(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kTownMatch(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kContainerGiveBack(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kContainerGiveBack(, |$)": 1,
+        "^OK   ea fix: SimNoTexture \\(docs/67 .{1,3}34\\): a Sim request ": 1,
+        "^OK   dir watch guard: 0x[0-9A-F]{8} -> DwgStub ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -3458,7 +3477,9 @@
         "^ts3native 0[.]36[.]374-v037 ": 1,
         "^ts3fixes: showerpeeplan: .+ (selected|household), .*fills the bladder too": 1,
         "^ts3fixes: settings on: .*kShowerPeePlan(, |$)": 1,
-        "^ts3fixes: settings on: .*kShowerPeePlanHh(, |$)": 1
+        "^ts3fixes: settings on: .*kShowerPeePlanHh(, |$)": 1,
+        "^OK   ea fix: SimNoTexture \\(docs/67 .{1,3}34\\): a Sim request ": 1,
+        "^OK   dir watch guard: 0x[0-9A-F]{8} -> DwgStub ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
