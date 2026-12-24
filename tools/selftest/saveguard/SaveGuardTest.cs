@@ -306,7 +306,7 @@ namespace Ts3Fixes
             SgJudge(k, src, null, 0); Ok(sSgShort.Count == 1, "short again"); SgShortReset(); Ok(!SgRefuse(false, "save"), "world quit clears");
             // review F6: a household or unknown-scope lot is checked too: refused once (also with the test setting), then written after a full copy
             Reset(); Exempt.Add(10); SgJudge(K(10, 3), src, null, 0); Notices.Clear(); Order.Clear();
-            Ok(SgRefuse(false, "save") && Logged("(save refused: EA keeps the old file) household or unknown scope") && Notices.Count == 1, "household / unknown scope: the first save is refused, the player told");
+            Ok(SgAskTell(SgRefuse(false, "save")) && Logged("(save refused: EA keeps the old file) household or unknown scope") && Notices.Count == 1, "household / unknown scope: the first save is refused, the player told");
             SgBegin(); Order.Clear(); Ok(!SgRefuse(false, "save") && Logged("(refused before: written as it is) household or unknown scope") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "household / unknown scope: never refused for good, copied first");
             Exempt.Clear(); SgBegin(); Ok(SgRefuse(false, "save"), "the test setting: another lot is refused at every save");
             // two lots, the first in the list household, the second not
@@ -659,7 +659,7 @@ namespace Ts3Fixes
             Ok(SgRefuse(false, CloudedSaveGuardCore.kBackground) == false && Notices.Count == 0, "background save after the question: written");
             Reset(); Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
             Ok(SgRefuse(false, CloudedSaveGuardCore.kBackground) && Notices.Count == 0, "background save: refused, nobody told");
-            Ok(SgRefuse(false, "save") && Notices.Count == 1, "test setting: told at the first refusal"); SgBegin(); Ok(SgRefuse(false, "save") && Notices.Count == 1, "test setting: told once");
+            Ok(SgAskTell(SgRefuse(false, "save")) && Notices.Count == 1, "test setting: told at the first refusal"); SgBegin(); Ok(SgAskTell(SgRefuse(false, "save")) && Notices.Count == 1, "test setting: told once");
             // a write without the guard (harness guard off) never uses an earlier write's lots
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             sSgOff = true; Order.Clear(); Ok(!SgRefuse(false, "save") && SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "guard off: no copy of an earlier write's lots"); sSgOff = false;
@@ -676,12 +676,12 @@ namespace Ts3Fixes
         static void GoneCases()
         {
             List<string> src = Ls(L(1, "A"), L(2, "A"), L(3, "B"));
-            Reset(); Live = new List<string>(); CloudedIc.Armed = -1; SgTarget("Town.sims3", false); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = new List<string>(); CloudedIc.Armed = -1; SgTarget("Town.sims3", false); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
             Ok(!SgAskTell(SgRefuse(false, "save")) && SgKeepWrite(false, "save", W0) == 0, "gone target: written, not refused");
-            Reset(); CloudedIc.Armed = -1; SgTarget("Town.sims3", true); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.Armed = -1; SgTarget("Town.sims3", true); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
             Ok(SgAskTell(SgRefuse(false, "save")) && Notices.Count == 1 && Notices[0].Contains("No safety copy"), "no copy: one refusal, one message");
             SgBegin(); Ok(!SgAskTell(SgRefuse(false, "save")) && SgKeepWrite(false, "save", W0) == 0, "next try writes");
-            Reset(); CloudedIc.Armed = -1; SgTarget("Other", true); SgJudge(K(10, 3), src, null, 0); SgAskTell(SgRefuse(false, "save"));
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.Armed = -1; SgTarget("Other", true); SgJudge(K(10, 3), src, null, 0); SgAskTell(SgRefuse(false, "save"));
             SgTarget("Third", true); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", W0) == 11, "another name asks again");
             CloudedSaveGuardCore.TargetGone = false; CloudedIc.Armed = 1;
         }
