@@ -345,7 +345,6 @@ The signature also needs the same hard step and world, so this is an upper bound
 Paperwork is in docs/377 "Gate review 2026-12-25". Gate base 604428be5. Slot config: `propbase1.json` in the slot logs folder, not started. Self-tests of propagate.ts and skip-fixed.ts pass; the dry run of route-dest-multileg-1223-rerun1-ea (changed since the base) exits 0.
 
 Left:
-- Decide first: `fixStart` does not detect `git pull --rebase` (base too wide). Fixing it before the gate means a new head, so `sha` in propbase1.json must be updated too.
 - Not done: ts3-rule-reviewer stamp (WARN on a lane, FAIL with --full-timing), mutants of propagate.ts and skip-fixed.ts (needed at the fold), full self-test and gate-check on this head.
 - Question: should the four ledger rows get the scope `all` after the gate? They have `propagate-base-1224` now, so nothing is rolled out.
 - Rows 252, 255, 258, 261 are unchanged; the check above is still open.

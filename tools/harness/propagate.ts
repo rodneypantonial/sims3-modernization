@@ -156,7 +156,7 @@ export function fixStart(cwd: string, branch: string, commit: string, rows: Fix[
   const log = tryGit(cwd, 'reflog', 'show', '--format=%H %gs', `refs/heads/${branch}`), lines = log.ok ? log.out.split('\n') : [], [, born, from] = lines.at(-1)?.match(/^(\w+) branch: Created from (.*)$/) ?? [];
   if (!born) no('no reflog entry for the creation of a local branch of that name');
   if (from!.replace(/^refs\/remotes\//, '').replace(/^[^/]+\//, '') === branch) no(`it was created from ${from}, so the fix may start before that`);
-  const moved = lines.map(l => l.slice(l.indexOf(' ') + 1)).find(s => !s.startsWith('commit') && /^(reset:|rebase\b|branch: Reset to )|: fast-forward$/i.test(s));
+  const moved = lines.map(l => l.slice(l.indexOf(' ') + 1)).find(s => !s.startsWith('commit') && /^(reset:|rebase\b|pull\b.* \(finish\): |branch: Reset to )|: fast-forward$/i.test(s));
   if (moved) no(`the branch moved after its creation (${moved})`);
   if (born === commit || !before(born!, commit)) no(`it was created at ${short(born!)}, which is not an earlier commit of ${short(commit)}`);
   let base = born!;
@@ -613,11 +613,12 @@ function selfTest() {
       const refused = (b: string, why: string) => assert.throws(() => fixStart(repo, b, g(repo, 'rev-parse', b), []), /pass --base/, why);
       g(repo, 'checkout', '-q', 'parent'); g(repo, 'checkout', '-qb', 'seed'); step('pushed1.txt'); g(repo, 'update-ref', 'refs/remotes/dev/pushed', 'HEAD');
       g(repo, 'checkout', '-qb', 'pushed', 'dev/pushed'); step('pushed2.txt'); refused('pushed', 'checked out from its own remote branch');
-      for (const b of ['reset', 'rebased', 'ffed']) g(repo, 'branch', b, 'parent');
+      for (const b of ['reset', 'rebased', 'ffed', 'pulled']) g(repo, 'branch', b, 'parent');
       g(repo, 'checkout', '-q', 'parent'); step('parent2.txt');
       g(repo, 'checkout', '-q', 'reset'); g(repo, 'reset', '-q', '--hard', 'parent'); step('r.txt'); refused('reset', 'reset onto the moved parent');
       g(repo, 'checkout', '-q', 'rebased'); step('b.txt'); g(repo, 'rebase', '-q', 'parent'); refused('rebased', 'rebased onto the moved parent');
-      g(repo, 'checkout', '-q', 'ffed'); g(repo, 'merge', '-q', '--ff-only', 'parent'); step('m.txt'); refused('ffed', 'fast-forward merge of the parent'); }
+      g(repo, 'checkout', '-q', 'ffed'); g(repo, 'merge', '-q', '--ff-only', 'parent'); step('m.txt'); refused('ffed', 'fast-forward merge of the parent');
+      g(repo, 'checkout', '-q', 'pulled'); step('u.txt'); g(repo, 'pull', '-q', '--rebase', '.', 'parent'); refused('pulled', 'pull --rebase onto the moved parent'); }
     g(repo, 'checkout', '-q', 'master');
     // a line that has the base gets a real merge
     const f7b = { ...f7, commit: f7.commit, base: g(wt, 'rev-parse', 'HEAD~0') }; assert.deepEqual(planFix(wt, f7b), { mode: 'merge' });
