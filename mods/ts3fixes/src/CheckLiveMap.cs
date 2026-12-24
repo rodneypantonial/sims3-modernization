@@ -1170,6 +1170,7 @@ namespace Ts3Fixes
                 case "tripregnancymergehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "troughleak": return EpLive(typeof(HrpLeakHook), 0, "sHrpSource", sHrpSource, null);
                 case "tspawninvdup": return EpLive(typeof(TspHook), 1);
+                case "tubboombox": return EpJoin(EpLive(typeof(TwhAddHook), 0), EpLive(typeof(TwhOutHook), 0));
                 case "turnjigskip": return EpLive(typeof(FpYieldHook), 3);
                 case "turnrealwalk": return EpLive(typeof(SfCuTurnReal), 1);
                 case "tutorjigleak": return EpJoin(EpLive(typeof(TulHook), 0), EpLive(typeof(TusRunHook), 0, "sTutorFirst", sTutorFirst, null));
@@ -1319,6 +1320,7 @@ namespace Ts3Fixes
                 case "wishtreeguard": return EpLive(typeof(WtgHook), 1);
                 case "wishtravellist": return EpLive(typeof(WtlHook), 1);
                 case "wishupdatelost": return EpLive(typeof(W86MgrHook), 3);
+                case "woohoopartnernext": return EpLive(typeof(TwhAddHook), 0);
                 case "woohootywait": return EpLive(typeof(WooHootyWaitHook), 0);
                 case "wornjokes": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmPlayHook), 0)), EpLive(typeof(TkmScoreHook), 0, "sTkmSim", sTkmSim, null));
                 case "wwagonexit": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SwBurAlarmHook), 0), EpLive(typeof(SwBurPetHook), 1)), EpLive(typeof(SwCopKegHook), 0)), EpLive(typeof(SwCopTeenHook), 0)), EpLive(typeof(SwTtLeaveHook), 0)), EpLive(typeof(SwWwHook), 0));

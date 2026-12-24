@@ -640,6 +640,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kFairyPartyMood = true;  // fairypartymood (docs/2059): the fairy house party mood average counts guests only, and the last guest too
         [Tunable] public static bool kFairyPartyMoodHh = true;  // fairypartymoodhh (docs/2059): the same for household Sims
         [Tunable] public static bool kSaunaWooHooPreg = true;     // ON by default (2026-12-10 import, docs/500): sauna WooHoo is not offered on a visibly pregnant target (EA tested the actor twice) (EaBugs500.cs)
+        [Tunable] public static bool kTubBoomBox = true;  // ON by default; tubboombox (docs/12306): the last Sim out of a hot tub only takes a boom box of his own household
+        [Tunable] public static bool kWoohooPartnerNext = true;  // ON by default; woohoopartnernext (docs/12306): the partner's half of a WooHoo in the all-in-one bathroom, leaf pile, hay stack and pet house comes next in the queue, not last
         [Tunable] public static bool kVampCureTrait = false;  // vampcuretrait (docs/2036): a Sim cured of vampirism loses VampireHiddenTrait (EA keeps it for a Sim not instantiated and for a child or teen, and the trait makes the Sim a vampire again); never household, selected or unknown-scope Sims
         [Tunable] public static bool kVampCureTraitHh = false;   // vampcuretraithh: vampcuretrait for household and selected Sims too (with vampcuretrait)
         [Tunable] public static bool kCureBite = false;  // curebite (docs/2036, default OFF: design call): The Cure also takes a vampire or werewolf bite, which would turn the Sim when it ends; never household, selected or unknown-scope Sims
