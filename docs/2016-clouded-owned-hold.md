@@ -73,3 +73,23 @@ From the same audit, in order:
 - Library books (`Book.mMyShelf`).
 - `UniqueObject` spawner caches.
 - Fishing from outside the lot edge.
+
+## Part 3: the household's leftovers (`cloudedleftovers`, 2026-12-24, branch `feature/household-leftovers-1224`)
+
+Approved by Rodney 2026-12-24. Built, **not run in game**. Default ON (`Instantiator.kCloudedLeftovers`).
+
+- Only household-owned things hold a lot (`CloudedLeftoversCore.Who`): its grave; owner lot = the active household's home or deeded
+  property; or taken out of its inventory. Unknown and other things page out with the lot, unchanged.
+- At the take-out's last owner test (`CloudedLeftovers.cs`), all or nothing per lot: things owned by the home or a deeded property go to
+  the family inventory; `TrashPile` and spoiled or finished food are deleted. Grave, vehicle, plant, a thing holding something or with
+  something on it, in use, in an inventory, or known only by the taken record: stays, and so does the lot. Then that attempt is refused
+  "(retry)"; one message per lot per session names what was returned.
+
+Static review: diff read against this section (act only at write = true; returns verified in the inventory before any delete).
+Pre-mortem: (1) `TryToAdd` that returns false leaving the object unparented [inferred it stays]; (2) a later gate (`RhRecloudGate`,
+`CiOutGate`) refuses the retry, so things were returned and the lot still stays; (3) `CoHolds` scans all lot objects per held thing
+(cost not measured); (4) without a whole sidecar record most things are unknown and now leave with the lot: unchanged after page-in and
+save/reload is what the queue tests.
+
+Selftests: `cloudedleftovers` 38/0, mutants 33/0 [verified]. Queue `tools/harness/queues/household-leftovers-1224.json` (repro
+`cloudedleftovers-sv`), not armed. Not covered in game: delete path, books, spoiled food.

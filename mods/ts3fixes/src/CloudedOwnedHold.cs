@@ -91,7 +91,7 @@ namespace Ts3Fixes
         }
 
         // test only (repro cloudedownedhold-guitar): a guitar bought at home is put on a park that may go out, then the take-out is asked for real
-        static ulong sOhLot, sOhObj;
+        static ulong sOhLot, sOhObj, sOhGuitar;
         static string OhPark()
         {
             Household ah = Household.ActiveHousehold;
@@ -110,11 +110,44 @@ namespace Ts3Fixes
                     if (g == null || g is Sims3.Gameplay.Actors.Sim || g.Parent != null || g.LotCurrent != lot) continue;
                     try { if (!GlobalFunctions.PlaceAtGoodLocation(guitar, new World.FindGoodLocationParams(g.Position), false)) continue; } catch (Exception) { continue; }
                     if (guitar.LotCurrent != lot) continue;
-                    sOhLot = id; sOhObj = guitar.ObjectId.Value;
+                    sOhLot = id; sOhObj = sOhGuitar = guitar.ObjectId.Value;
                     return OhState();
                 }
             }
             return "ownedhold: none placed";
+        }
+        // test only (repro cloudedleftovers-sv): is the parked guitar in the family inventory
+        static string OhFam()
+        {
+            Household ah = Household.ActiveHousehold;
+            IScriptProxy p = Simulator.GetProxy(new ObjectGuid(sOhGuitar));
+            GameObject g = p == null ? null : p.Target as GameObject;
+            bool family = g != null && ah != null && ah.SharedFamilyInventory != null && ah.SharedFamilyInventory.Inventory != null && ah.SharedFamilyInventory.Inventory.Contains(g);
+            string r = "ownedhold: guitar=" + sOhGuitar.ToString("X16") + " family=" + (family ? 1 : 0);
+            DiagLine(r);
+            return r;
+        }
+        // test only (repro cloudedleftovers-sv): a thing of unknown owner on a lot that may go out, followed by "out" and "state"
+        static string OhPickUnknown()
+        {
+            Household ah = Household.ActiveHousehold;
+            foreach (ulong id in new List<ulong>(sRcBorn.Keys))
+            {
+                Lot lot = LotManager.GetLot(id);
+                int d; string why;
+                if (lot == null || lot.Household != null || lot.IsResidentialLot || CbIndex(id) >= 0 || RcIsOut(id) || !RcPickOk(lot, out d, out why)) continue;
+                Dictionary<ulong, bool> spawned = null;
+                foreach (GameObject g in lot.GetObjects<GameObject>())
+                {
+                    if (g == null || g is Sims3.Gameplay.Actors.Sim || g.Parent != null || g.LotCurrent != lot || g.GetOwnerLot() != lot) continue;
+                    int who;
+                    OhHousehold(g, lot, ah, ref spawned, out who);
+                    if (who != CloudedLeftoversCore.kWhoUnknown) continue;
+                    sOhLot = id; sOhObj = g.ObjectId.Value;
+                    return OhState();
+                }
+            }
+            return "ownedhold: none unknown";
         }
         static string OhState()
         {
@@ -192,6 +225,8 @@ namespace Ts3Fixes
         {
             if (op == "park") return OhPark();
             if (op == "state") return OhState();
+            if (op == "fam") return OhFam();
+            if (op == "unknown") return OhPickUnknown();
             if (op == "family") return OhFamily();
             if (op == "out") return CloudedBornCheck("recloud:" + sOhLot.ToString("X16"));
             if (op == "census") return OhCensus();

@@ -351656,6 +351656,14 @@
         }
       },
       {
+        "cmd": "patches",
+        "args": {
+          "cloudedleftovers": false
+        },
+        "optional": true,
+        "note": "cloudedleftovers (docs/2016 part 3) would return the thing instead of refusing: off for this check; optional for builds without the switch"
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
@@ -351663,7 +351671,7 @@
             "probe"
           ]
         },
-        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} obj=\\S+ before=ok after=object [0-9A-F]{16}: owned by a household lot [(]\\w+[)] restored=ok$",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} obj=\\S+ before=ok after=object [0-9A-F]{16}: (owned by a household lot|the household's) [(]\\w+[)] restored=ok$",
         "note": "a household-owned object refuses the re-cloud; the owner lot put back, the lot is cloudable again"
       }
     ]
@@ -351862,6 +351870,14 @@
           "maxS": 1200,
           "sameMaxS": 660
         }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedleftovers": false
+        },
+        "optional": true,
+        "note": "cloudedleftovers (docs/2016 part 3) would return the thing instead of refusing: off for this check; optional for builds without the switch"
       },
       {
         "cmd": "patches",
@@ -352114,6 +352130,585 @@
         },
         "note": "back with its owner",
         "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=family$"
+      }
+    ]
+  },
+  {
+    "id": "cloudedleftovers-sv",
+    "save": "menu",
+    "bug": "A thing of the household left on a community lot kept that lot from paging out for good (docs/2016 part 3).",
+    "fix": "cloudedleftovers: the thing is sent to the family inventory and the take-out goes on; things of unknown owner go out with the lot unchanged.",
+    "note": "Load steps of cloudedownedhold-guitar. Census, then a guitar on a park (first take-out returns it, second goes out), then a thing of unknown owner through take-out and page-in, then save and reload. The delete path (trash, spoiled food) and books are not run here: tools/selftest/cloudedleftovers only.",
+    "expect": "first take-out refused (retry), guitar family=1; second out; unknown thing same id and owner after page-in and after the reload; guitar still family=1.",
+    "switches": [
+      "cloudedownedhold",
+      "cloudedleftovers"
+    ],
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 264
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 720
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 240
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 480
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900,
+          "sameMaxS": 720
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300,
+          "sameMaxS": 240
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedownedhold": true,
+          "cloudedleftovers": true,
+          "cloudedrecloudauto": false
+        },
+        "waitS": 3
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "census"
+          ]
+        },
+        "note": "some lot holds a thing of unknown owner",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+            "args": [
+              "census"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "lots with unknown things=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 10,
+          "hollow": "no lot had a thing of unknown owner"
+        }
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "Guitar",
+          "free": true
+        },
+        "waitS": 3,
+        "note": "bought at home, so its owner lot is the household home"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "park"
+          ]
+        },
+        "note": "the guitar goes on a park",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=household$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "out"
+          ]
+        },
+        "note": "first take-out: the guitar is sent home",
+        "mustMatch": "^recloud: begun recloud:",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud refused lot=0x[0-9A-F]{16}: .*sent home [(]retry[)]"
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "sameMaxS": 96
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "returned, the lot still in",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=0 owner=\\S+$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "fam"
+          ]
+        },
+        "note": "in the family inventory",
+        "mustMatch": "^ownedhold: guitar=[0-9A-F]{16} family=1$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "out"
+          ]
+        },
+        "note": "second take-out: the park goes",
+        "mustMatch": "^recloud: begun recloud:",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "sameMaxS": 96
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "fam"
+          ]
+        },
+        "note": "still in the family inventory",
+        "mustMatch": "^ownedhold: guitar=[0-9A-F]{16} family=1$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "page the park in again",
+        "mustMatch": "recloud: in asked 1 started 1 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "the page-in and its check end",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "sameMaxS": 240
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "unknown"
+          ]
+        },
+        "note": "a thing of unknown owner on a park",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=park$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "out"
+          ]
+        },
+        "note": "it does not hold the park",
+        "mustMatch": "^recloud: begun recloud:",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* "
+            }
+          ],
+          "everyS": 3,
+          "maxS": 120,
+          "sameMaxS": 96
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "unloaded with the park",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=1 live=0 there=0 owner=-$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud-in"
+          ]
+        },
+        "note": "page the park in again",
+        "mustMatch": "recloud: in asked 1 started 1 "
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RecloudPending"
+        },
+        "note": "the page-in and its check end",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RecloudPending"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 3,
+          "maxS": 300,
+          "sameMaxS": 240
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "same id and owner after the page-in",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=park$"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "CloudedLeftovers-sv"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600,
+          "sameMaxS": 480
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "CloudedLeftovers-sv.sims3"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 480
+        },
+        "note": "reload the save"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "state"
+          ]
+        },
+        "note": "same after save and reload",
+        "mustMatch": "^ownedhold: on=1 lot=0x[0-9A-F]{16} object=[0-9A-F]{16} out=0 live=1 there=1 owner=park$"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedOwnedHoldCheck",
+          "args": [
+            "fam"
+          ]
+        },
+        "note": "guitar still in the family inventory after the reload",
+        "mustMatch": "^ownedhold: guitar=[0-9A-F]{16} family=1$"
       }
     ]
   },

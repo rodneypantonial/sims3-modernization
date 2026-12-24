@@ -108,3 +108,7 @@ Left:
 - build registration, `selftest-all`, `gate-check.ts`;
 - unchecked in code: `CoHolds` scans all lot objects per held thing; a `TryToAdd` that returns false is assumed to leave the object
   where it was [inferred]; in game nothing has run.
+
+## 2026-12-24, agent 3
+Docs, test ops (`CloudedOwnedHoldCheck` "fam" / "unknown"), repro `cloudedleftovers-sv`, queue and build written; the two
+`cloudedownedhold` repros now run with `cloudedleftovers` off. Open: see the PLAN.md row; nothing run in game.
