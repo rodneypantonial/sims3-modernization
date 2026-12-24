@@ -227,3 +227,15 @@ Rule review of 81b4c3ba65: PASS. Open MINOR items, not fixed:
   `... no native, warned before` for nonative, `^ts3fixes: lostsim: save refused, list not writable` x2 for nolist, each with
   regexCases; drop the "noted/rebuilt" requirements that do not apply); queue dry run; PLAN.md (minor 4); ts3-rule-reviewer on the
   final sha. New repro steps are untested: check the second dialog arm and step order on the dry run.
+
+## Session 10: NPC fix, native build, registration, queue done; rule review NOT done (context limit)
+- Confirmed in code: an NPC-only loss without the native refused every game save (repair and clear need the native's safety copy).
+  Fixed in 835f311e3f: with `clearnpc` on, such a save is written with a log line; household, past-household, unknown keep the refusal.
+  docs/1057 updated. lostsim selftest 40 + 18, mutants 40/40; clearnpc, householdexempt, savebarrier, unloaddesim, waitinglocals,
+  saveguard exit 0.
+- Native `build.cmd out-lost` + its selftest: exit 0. Set `*.bodiless-sim-keep-1224b-steam167` registered (lineage
+  `bodiless-sim-keep-1224`; fixes package from 835f311e3f, agent bytes same as before).
+- Queue `lostsim-census-smoke-1224`: repinned, jobs `lostsim-nonative`, `lostsim-nolist` added; dry run 0 warn, 0 fail. Not run.
+- Skipped: in-game check for gap 1 (harness cannot force a clouded home or de-sim hold); no in-game job for the new NPC-only path.
+- **Left:** ts3-rule-reviewer pass on the branch head (81b4c3ba65 passed earlier; review `81b4c3ba65..HEAD`), PLAN.md (minor 4),
+  selftest-all, gate-check, push, queue run.
