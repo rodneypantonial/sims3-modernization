@@ -253,3 +253,22 @@ and other selftests reading changed files. No selftest-all, gate-check, game run
     lot with records out; HOLLOW on `waiting=0`.
 - Note [inferred]: the player list holds community lots without a household only, so move-in reaches a skipped lot only
   after a lot-type change, which is itself gated.
+
+## State 2026-12-24 (twelfth agent: same-tick window analysed, NO code changed, stopped at the context cap)
+The patch script never ran (a stray `cat > /dev/null` blocked the shell). Apply this design:
+- Cause [verified by reading]: the drain runs in `CbTask` (`CbStep` -> `RsTick`, `Sleep(0)` loop) and removes records from
+  `g_rkOut` at once, so a gate later in the same tick passes: early `Stat(2)==0` return, or `pagedIn()==before` in the core.
+  `RsRefreshPaged` at the top of the gate also refreshes that lot too early. The join delay is [inferred].
+- `CloudedRecSkipPlayer.cs`: `static int sRsSeen, sRsJoined;` and `RsFrame(now)` (return if `!RsNative()`; `sRsJoined = sRsSeen;
+  try { RsTick(now); } finally { sRsSeen = Stat(3); }`). `CloudedBorn.cs:2786` calls `RsFrame`. Early return needs
+  `Stat(2)==0 && Stat(3)==sRsJoined`. The yield delegate: `int n = Stat(3); Simulator.Sleep(0); sRsJoined = n;`.
+  `RsRefreshPaged`: return while `Stat(3) != sRsJoined` (before the `moved` check). Pass `delegate { return sRsJoined; }` to the core.
+- `RecSkipEnsureCore.Run`: new last parameter `IntFn joined = null`; `before = joined != null ? joined() : pagedIn()`.
+  Second-caller pass also needs "nothing of its lot unjoined": record the waiter's `pagedIn()` after its step, only if
+  nothing was unjoined before it (`sWaitPaged`, else -1); pass when `peek()==0 && (joined==null || pagedIn()==joined() ||
+  pagedIn()==sWaitPaged)`. A plain `pagedIn()==joined()` test would make the planned `gatepair` job block.
+- Selftest: case "step 0, pagedIn constant 3, joined 0" yields once, and is blocked when it cannot yield (fails today);
+  second-caller cases for both halves; update the core mutant `&& peek() == 0;` and the pins `nothing out`, `refreshes
+  before the nothing-out answer`, `passes its lot to the core` in `tools/selftest/recskipensure/run.ts`.
+- Then: test ops (`gatevenue`, `gatemovein`, `gatepair`, `refreshed N` in `status`) with repro steps and `logRequire` rows,
+  check the 2 `CbLotHook` swaps, build/register `.recskip-gates4-1224`, repin, dry run, rule review from a59c4b5101.
