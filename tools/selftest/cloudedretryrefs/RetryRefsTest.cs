@@ -20,7 +20,7 @@ namespace ScriptCore
     {
         public int mObjectCount; public object[][] mObjectTables; public int[][] mObjectOffsetTables; public FastStreamReader mReader;
         public object this[int i] { get { return mObjectTables[i >> 8][i & 255]; } set { mObjectTables[i >> 8][i & 255] = value; } }
-        public object GetObjectByType(Type t) { foreach (object o in mObjectTables[0]) if (o != null && o.GetType() == t) return o; return null; }
+        public static bool TypeThrows; public object GetObjectByType(Type t) { if (TypeThrows) throw new InvalidOperationException(); foreach (object o in mObjectTables[0]) if (o != null && o.GetType() == t) return o; return null; }
     }
 }
 namespace Sims3.SimIFace { public interface IScriptLogic { object Proxy { get; } }
@@ -175,6 +175,9 @@ namespace Ts3Fixes
 
             First(); LoadSaveManager.Throws = true; Retry(0, new[] { A, F }, null);
             Expect(sSgNoScript.ContainsKey(kLot), "stack restore threw: failed repair");
+
+            First(); PersistReader.TypeThrows = true; Retry(0, new[] { A }, null); PersistReader.TypeThrows = false;
+            Expect(sSgNoScript.ContainsKey(kLot), "end threw on a seeded retry: failed repair");
 
             First(); sLrHooked = false; Retry(0, new[] { A }, null); sLrHooked = true;
             Expect(sSgNoScript.ContainsKey(kLot) && Freed(), "nothing seeded, whole: failed repair");

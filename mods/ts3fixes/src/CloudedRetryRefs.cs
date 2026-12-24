@@ -101,7 +101,11 @@ namespace Ts3Fixes
                 }
                 finally { if (seeded != null) CloudedRetryRefsCore.Unseed(seeded, tables); }
             }
-            catch (Exception x) { LrLog(sLrLot, "end threw " + x.GetType().Name); }
+            catch (Exception x)
+            {
+                if (seeded != null) LrFail(sLrLot, "end threw " + x.GetType().Name);   // the stacks may not be restored
+                else LrLog(sLrLot, "end threw " + x.GetType().Name);
+            }
         }
 
         // A seeded ScriptObjectGroup is not post-loaded again (live objects' stacks must not be restored twice), so what its PostLoad

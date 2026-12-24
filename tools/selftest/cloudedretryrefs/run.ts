@@ -75,6 +75,7 @@ if (process.argv.includes('--mutants')) {
     ['lost mark not stored', 'sLrLast.Lost = sLrLost; ', ''],
     ['quit keeps the table', 'sLrLast = null; sLrKept.Clear();', 'sLrLast = null;'],
     ['switch off keeps the table', 'LrReset(); return; }', 'return; }'],
+    ['end throw passes', 'if (seeded != null) LrFail(sLrLot, "end threw', 'if (seeded == null) LrFail(sLrLot, "end threw'],
     ['unreadable task states pass', 'LrFail(sLrLot, "TaskStateCollection unreadable");', ';'],
   ];
   let killed = 0;

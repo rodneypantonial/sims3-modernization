@@ -345,7 +345,7 @@ namespace Ts3Fixes
             int n;
             if (sSgPartial.TryGetValue(k.Id, out n)) { SgLoadedAgain(k, n); return; }   // tried again, still in part: named and counted already
             sSgPartial[k.Id] = 1;
-            string l = "save-guard: ERROR lot=0x" + k.Id.ToString("X16") + " loaded only in part rc=" + rc + ": its page is kept, " + (SgHold(k.Id) ? "no second load, saves are refused until the world is loaded again" : "the rest is tried again, saves are refused until it is in");
+            string l = "save-guard: ERROR lot=0x" + k.Id.ToString("X16") + " loaded only in part rc=" + rc + ": its page is kept, " + (sSgNoScript.ContainsKey(k.Id) ? "no second load, one save is refused, later ones are written after a safety copy" : SgHold(k.Id) ? "no second load, saves are refused until the world is loaded again" : "the rest is tried again, saves are refused until it is in");
             ShortcutLog(l); DiagLine(l);
             SgJudge(k, null, null, 0);   // an entry, so the write names what is missing
         }
