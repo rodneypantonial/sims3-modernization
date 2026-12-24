@@ -20,3 +20,24 @@ Job preflight 9 ok 0 fail. Blockers: `V superseded` (pins rc1219-fold2-1218-ea16
 - Placement calls and `FsbAdopt` not run in game: passenger list and `CreatedFromCarpoolManager` surviving a load, the rider's posture after load.
 - Adopted bus that stays on screen is emptied at the 8 min ceiling, else once unseen. School fallback is lost after reload (bus spot, then home).
 - A mod's own school bus made outside CarpoolManager with no driver or a pool driver, mid-ride at load, would be adopted.
+
+## Review fixes (2026-12-24): analysed, NOT implemented
+One agent read the code and EA's decompile and stopped at its context limit. No source changed.
+
+Verified in decompiled `Sims3.Gameplay.Objects.Vehicles`: `Car.GetOut(a, bOnReset)` calls `ReleaseSim` in a finally, also on its early return (posture container not the car). `ReleaseSim` drops the Sim from driver/passengers, then `ShouldRelease` (CarNpcWithNpcDriver: no passengers and driver null or pool driver) calls `Release`: no driver = bus destroyed at once, else `ReleaseNpcCar` queued.
+
+1. MAJOR, open. Design:
+   - `FarSchoolBusCore`: `interface IRider { CarGone; InCar (Sim parent or posture container is the bus, also a destroyed one); Listed; PooledDriver; OtherPassengers; DriverStays (driver exists, not this Sim, not pooled); GetOut(); Spot(int at) 0 bus 1 school 2 home; ResetQueue(); Detach(); ReleaseRef(); Move(); Stand(); Placed(int at); NoSpot(); }`.
+   - `Aboard = InCar || (!CarGone && Listed)`.
+   - `LetOut`: PooledDriver = return; `CarGone || (OtherPassengers == 0 && !DriverStays)` = `Place` (never GetOut when the release could follow); else `GetOut`.
+   - `Place`: first spot from (CarGone ? school : bus) to home, none = NoSpot, false. Then ResetQueue, Detach, ReleaseRef only if !CarGone, Move, Stand (posture last); true only if !Aboard.
+   - Keep `EmptyPass` generic; the game side passes `LetOut` / `Place` inside try/catch (rethrow ResetException).
+   - `FsbEmpty`: drop the `car.HasBeenDestroyed` early return (keep `car == null`), skip reading Passengers/Driver when gone, drop `!car.HasBeenDestroyed &&` from the aboard delegate.
+   - `FsbTend`: move the `r.Kept && !RetryDue` check above the `AGone` branch; count `Gone` only when `FsbDrop` succeeds.
+   - Test first: move today's rules into core unchanged, add fake riders (ReleaseSim in finally, bus destroyed at 0 passengers), see it fail, then fix.
+2. Open. `FsbAdopt`: `SB.Orphan(..., d == null, ...)`, remove `pooled`, `r.Driver = null`; update the pin in `run.ts`. Our own saved bus still qualifies: `FsbSaveFlush` destroys our driver on both paths and `FsbAdopt` maps a destroyed driver to null (read in code; if `drv.Destroy` throws it is not adopted).
+3. Open. The `IRider` fakes cover order: Move throws = still aboard (posture not set early), ReleaseRef missing = false, Stand not changing posture = false, no spot = untouched. Household: move `d != r.Driver || IsPlayerSim(d)` into core as `DriverIsRider(ourDriver, playerSim)`; a household last passenger ends placed, not destroyed. Add `// mutant:` markers. How the markers are run was not found yet (`tools/mutate-clouding.ts` has its own operators).
+4. Open: PLAN.md, docs/index.md line for this handoff, regexCases for `riders-off 2 of 2` and `savedrop [1-9]` (in the repro `fsbempty-riders-sv`, `tools/harness/repros.json` near line 423958).
+5. Open: compile, stage, register, repin the queue, selftest, dry-run.
+
+Ways a rider could still be lost after this design (inferred): no routable spot at a save with the bus already destroyed; a Sim left aboard by posture only (earlier failed exit) with no spot at a save, so the saved bus has 0 passengers and is not adopted; `InteractionQueue.OnReset` on a seated Sim running EA cleanup that releases the bus (not read).
