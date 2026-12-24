@@ -73,6 +73,7 @@ namespace Ts3Agent
             RegisterForceTechnophobeGame(); // ForceTechnophobeGameHandlers.cs, technophobegame forced repro (docs/2600)
             RegisterForceBotCopyRules(); // ForceBotCopyRulesHandlers.cs, repro botcopyrules-force (docs/2203)
             RegisterForceTowelOutdoors(); // ForceTowelOutdoorsHandlers.cs, repro toweloutdoors-force (docs/2160)
+            RegisterForceHarpComp(); // ForceHarpCompHandlers.cs, repro harpcomp-force (docs/3403)
         }
 
         static object Ping(Args a)
