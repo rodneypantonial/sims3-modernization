@@ -92,3 +92,35 @@ Paths are under `mods/ts3fixes/src` unless said.
 ### Known gaps of this design
 - Game quit between a travel save and the next game save: memory is gone, but that travel is not a save either [inferred].
 - Saves copied or renamed to another slot do not find their list.
+
+## Session 3: native half built and committed (faa7c8ad13); managed half not written
+
+Built: `native/ts3native/lostsim.cpp` (+ `played.cpp`, `played-test.h`). `build.cmd out-lost` built the asi, its selftest passed
+(cut at every length, changed id, other mark, save twice, prune, cap). Not registered in builds.json; `selftest-all` not run; not pushed.
+
+Channel (send `DiagLine("played: ...")` then `DiagSend(6, 0)` for the answer; no open played file needed):
+`lostload <keep 0|1> <key>` (0 = file damaged: tell the player with SgNotice), `lostadd|lostdel|lostis <id>`, `lostany`,
+`lostprobe <key>`, `lostsave <key>` (0 = list not on disk).
+
+### Answers to the three open points (decompiled code, read, not run)
+1. Town move: `GameStates.MovingWorldName != null` holds from `MoveToNewWorld` through the arrival load, but `LiveModeState`
+   (~line 177-178) runs `SetupPostMoveData` + `ClearMovingData` when live mode starts. So **capture keep before live state**
+   (where `UdReinstateArm` runs, or the world-load delegate): `keep = GameStates.IsTravelling || GameStates.MovingWorldName != null`.
+   A tick that waits for `IsLiveState` and reads it then sees null: that would wrongly load the file (or clear the list).
+2. Travelling group: travel data (`sTravelData.mTravelerIds`, private; `IsIdTravelling` answers only while `IsTravelling`) lives
+   while the trip runs; the home world is loaded again only by the return (`EndVacation`, `IsTravelling` true until
+   `ImportTravellingHousehold` finishes, then `sTravelData = null`). So a rebuild that waits `!IsTravelling` needs no traveller
+   test. [inferred: no path read that loads the home world mid-trip]. A vacation save loaded from the menu is a normal load.
+3. Clouding off: **not checked**. `UdTick` runs from `CbStep`, `UdReinstateArm` from `CloudedBorn.cs` ~3489. Check before using
+   them, else `LoopTask` from `Instantiator.cs` ~1857.
+
+### Left
+- `LostSimCore.cs` (pure): per listed id: not found = keep; has Sim = drop + log; dead / invalid / no household = drop + log;
+  away (`UdAway`, no home lot here, unreadable) = keep; else make (`UdRsInstantiate`, verify `CreatedSim`, drop; failed = keep + log).
+  `LostSim.cs`: that pass once per load (after `UdReinstate`, `IsLiveState`, `!IsTravelling`, active household known).
+- Record at the end of `DsBeforeSave` (`DesimSave.cs` just before `return names.Length == 0`): `lostadd` for ids in `hhLost` and
+  `n.Lost` when the save gets written; `lostprobe` first. Write: `lostsave` in `SaveGameHook` (`CloudedBorn.cs` ~1931,
+  `r == 0 && !travel`, key = `PlayedSaveKey()`, before `HmSave`). `PlayedSeal` only peeks the mark, so order with it is free.
+  Failed probe / write with a lost Sim: refuse where `UD.SaveRefuses` allows, else `SgNotice` with names.
+- Switch `lostsimkeep` ON (`Instantiator.cs` ~1073, `Fixes.cs` ~2596, `FarTake.cs` `sUhSw`, `tools/setup/build-fixes.ts` ~400,
+  `PatchHandlers.cs` list). Managed selftests, queue (not armed), builds.json, registry note, docs/index.md, PLAN.md, ledger.
