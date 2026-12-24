@@ -2189,6 +2189,7 @@ namespace Ts3Fixes
             // docs/370 §205: the travel save skips DisposeSaveHook; the barrier freezes here and stays frozen until World.OnWorldQuit
             public static uint SaveTravelHook()
             {
+                try { FarSaveFlush(); } catch (Exception) { } // as DisposeSaveHook: parked far objects are caught up before the world is written
                 return SbRun(true, "travel save", delegate { uint r = SaveTravelOrig(); SaveNamesLog("save"); return r; });
             }
             // v0.3.5 body of SaveTravelHook, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
