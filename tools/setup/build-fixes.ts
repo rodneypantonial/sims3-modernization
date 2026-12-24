@@ -1554,6 +1554,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kLeftoverSoonest value="True" />
     <kHomeCountMemo value="True" />
     <kRandomCallRecheck value="True" />
+    <kPartyInviteeSet value="True" />
+    <kPhoneListFast value="True" />
     <kBunkMakeBedHousehold value="True" />
     <kRakePick value="True" />
     <kRakePickHh value="False" />
