@@ -1563,6 +1563,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRakeDeadPos value="True" />
     <kAcLotHome value="True" />
     <kGiftExistFast value="True" />
+    <kSpoilWarnCache value="True" />
     <kBunkMakeBedHousehold value="True" />
     <kRakePick value="True" />
     <kRakePickHh value="False" />
