@@ -63,3 +63,13 @@ Next:
 2. Steps 3-6 of the brief: none written (helper, op 17, gates, block message, selftests, main queue).
 3. Main queue: ts3agent `build_mode` only takes the home lot and there is no bulldoze op. Cheapest: two ops in
    `CloudedRecSkip` (buy mode / Lot.Bulldoze on the first RsLotOk lot with records out), no agent build.
+
+## State 2026-12-24 (third agent: count mode built)
+- `ts3native.asi` / `ts3fixes.package` `.recskip-player-1224` built (0.36.376-recskipplayer1224), registered with lineage
+  `recskip-player` (not `register`ed, so no queue repinned). Native selftest passes; queue dry run rc 0. Not run in game.
+- The merged `clouded-recskip-ops.inl` has no lost or doubled line (line counts against both parents). The merged selftest
+  had a shadowed local and a leftover-copy clash between two blocks; both fixed.
+- Not run: full `selftest-all` (only the tests that name the touched files), mutants, gate-check. Skipped-bytes increment in
+  `RkBefore` has no selftest (needs a fake engine stream); the queue prints it.
+- Next: helper, RkIcPick op 17 (check it is still free), buy/bulldoze gates, block message, their selftests, main queue
+  (needs two `CloudedRecSkip` ops: buy mode and Lot.Bulldoze on a listed lot).
