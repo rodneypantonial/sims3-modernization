@@ -36,6 +36,7 @@ namespace Ts3Agent
             RegisterForceHydrophobicRoll(); // ForceHydrophobicRollHandlers.cs, repro hydrophobicroll-force (docs/2909)
             RegisterForceCaregiverMonitor(); // ForceCaregiverMonitorHandlers.cs, repro caregivermonitor-force (docs/4104)
             RegisterForceHhBirthCap(); // ForceHhBirthCapHandlers.cs, repro hhbirthcap-force (docs/3803)
+            RegisterForceHomeCountMemo(); // ForceHomeCountMemoHandlers.cs, repro homecountmemo-force (docs/4304)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
