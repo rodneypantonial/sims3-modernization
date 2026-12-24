@@ -97,8 +97,9 @@ namespace Ts3Fixes
                     List<Job> stray = GjlStrayJobs(ac);
                     if (stray.Count == 0) return ok;
                     if (!ShortcutOn("ghostjobload")) { c[kGjlWould] += stray.Count; return ok; }
-                    foreach (Job j in stray)
+                    for (int i = 0; i < stray.Count; i++)  // by index: no enumerator in a frame that can be saved asleep
                     {
+                        Job j = stray[i];
                         try { j.OnLoadFixup(); c[kGjlFixed]++; }
                         catch (ResetException) { throw; }
                         catch (Exception) { c[kGjlErrors]++; }

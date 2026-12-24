@@ -172,81 +172,108 @@ namespace Ts3Fixes
             foreach (GameObject c in o.GetContainedObjectList<GameObject>(o.GetContainmentSlots())) FfrAdd(to, c);
         }
 
+        // The bodies of FfrFireHook's work are apart from the hooks: a hook's frame can be saved asleep in EA's method, so it must
+        // hold no FfrLoss and no enumerator. The loss is looked up again by its FireManager afterwards.
+        static void FfrBurnBefore(Fire f, out FireManager m, out Dictionary<GameObject, int> had)
+        {
+            m = null;
+            had = null;
+            try
+            {
+                if (FfrOf(f, out m) == null) return;
+                had = new Dictionary<GameObject, int>();
+                foreach (GameObject o in sFfrTile((ulong)sFfrLotId.GetValue(f), (LotLocation)sFfrPlace.GetValue(f))) FfrAdd(had, o);
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { PatchCounters()[kFfrInsure + 2]++; }
+        }
+
+        static void FfrBurnAfter(FireManager m, Dictionary<GameObject, int> had)
+        {
+            try
+            {
+                // What EA puts back later (public rooms, emergencies) is neither gone nor charred here.
+                FfrLoss l;
+                if (had != null && sFfrLoss.TryGetValue(m, out l))
+                    foreach (KeyValuePair<GameObject, int> p in had)
+                        if (p.Key.HasBeenDestroyed || p.Key.Charred) l.Add(p.Key, p.Value);
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { PatchCounters()[kFfrInsure + 2]++; }
+        }
+
+        static void FfrSemi(Fire f)
+        {
+            try
+            {
+                FireManager m;
+                FfrLoss l = FfrOf(f, out m);
+                if (l != null)
+                    foreach (GameObject o in sFfrTile((ulong)sFfrLotId.GetValue(f), (LotLocation)sFfrPlace.GetValue(f)))
+                    {
+                        if (!(o is ISemiBurnable)) continue;
+                        Dictionary<GameObject, int> had = new Dictionary<GameObject, int>();
+                        FfrAdd(had, o);
+                        foreach (KeyValuePair<GameObject, int> p in had)
+                            if (p.Key != o) { l.Add(p.Key, p.Value); l.Fading.Add(p.Key); }
+                    }
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { PatchCounters()[kFfrInsure + 2]++; }
+        }
+
+        // True when this is the last fire of its lot.
+        static bool FfrEndBefore(Fire f, out FireManager m)
+        {
+            m = null;
+            bool last = false;
+            try
+            {
+                FfrLoss l = FfrOf(f, out m);
+                last = m != null && m.FireCount == 1;
+                if (last && l != null) FfrSettle(m, l);
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { PatchCounters()[kFfrInsure + 2]++; }
+            return last;
+        }
+
+        static void FfrEndAfter(FireManager m)
+        {
+            FfrLoss l;
+            sFfrLoss.TryGetValue(m, out l);
+            sFfrLoss.Remove(m);
+            try { if (l != null && l.Second != null) FfrPaySecond(l); }
+            catch (ResetException) { throw; }
+            catch (Exception) { PatchCounters()[kFfrOwned + 2]++; }
+        }
+
         public class FfrFireHook
         {
             public void BurnHook()
             {
-                FfrLoss l = null;
-                Dictionary<GameObject, int> had = null;
-                Fire f = (Fire)(object)this;
-                try
-                {
-                    FireManager m;
-                    l = FfrOf(f, out m);
-                    if (l != null)
-                    {
-                        had = new Dictionary<GameObject, int>();
-                        foreach (GameObject o in sFfrTile((ulong)sFfrLotId.GetValue(f), (LotLocation)sFfrPlace.GetValue(f))) FfrAdd(had, o);
-                    }
-                }
-                catch (ResetException) { throw; }
-                catch (Exception) { PatchCounters()[kFfrInsure + 2]++; }
+                FireManager m;
+                Dictionary<GameObject, int> had;
+                FfrBurnBefore((Fire)(object)this, out m, out had);
                 BurnOrig();
-                try
-                {
-                    // What EA puts back later (public rooms, emergencies) is neither gone nor charred here.
-                    if (had != null)
-                        foreach (KeyValuePair<GameObject, int> p in had)
-                            if (p.Key.HasBeenDestroyed || p.Key.Charred) l.Add(p.Key, p.Value);
-                }
-                catch (ResetException) { throw; }
-                catch (Exception) { PatchCounters()[kFfrInsure + 2]++; }
+                FfrBurnAfter(m, had);
             }
             public void BurnOrig() { }
 
             // The pots on a burning stove fade out and are removed later, so they count now.
             public void SemiHook()
             {
-                Fire f = (Fire)(object)this;
-                try
-                {
-                    FireManager m;
-                    FfrLoss l = FfrOf(f, out m);
-                    if (l != null)
-                        foreach (GameObject o in sFfrTile((ulong)sFfrLotId.GetValue(f), (LotLocation)sFfrPlace.GetValue(f)))
-                        {
-                            if (!(o is ISemiBurnable)) continue;
-                            Dictionary<GameObject, int> had = new Dictionary<GameObject, int>();
-                            FfrAdd(had, o);
-                            foreach (KeyValuePair<GameObject, int> p in had)
-                                if (p.Key != o) { l.Add(p.Key, p.Value); l.Fading.Add(p.Key); }
-                        }
-                }
-                catch (ResetException) { throw; }
-                catch (Exception) { PatchCounters()[kFfrInsure + 2]++; }
+                FfrSemi((Fire)(object)this);
                 SemiOrig();
             }
             public void SemiOrig() { }
 
             public void EndHook()
             {
-                FireManager m = null;
-                FfrLoss l = null;
-                bool last = false;
-                try
-                {
-                    l = FfrOf((Fire)(object)this, out m);
-                    last = m != null && m.FireCount == 1;
-                    if (last && l != null) FfrSettle(m, l);
-                }
-                catch (ResetException) { throw; }
-                catch (Exception) { PatchCounters()[kFfrInsure + 2]++; }
+                FireManager m;
+                bool last = FfrEndBefore((Fire)(object)this, out m);
                 EndOrig();
-                if (!last || m.FireCount != 0) return;
-                sFfrLoss.Remove(m);
-                try { if (l != null && l.Second != null) FfrPaySecond(l); }
-                catch (ResetException) { throw; }
-                catch (Exception) { PatchCounters()[kFfrOwned + 2]++; }
+                if (last && m.FireCount == 0) FfrEndAfter(m);
             }
             public void EndOrig() { }
         }

@@ -120,8 +120,10 @@ namespace Ts3Fixes
                 try
                 {
                     if (list == null || Sim.ActiveActor == null || Sim.ActiveActor.Household == null) return list;
-                    foreach (Sim s in Sim.ActiveActor.Household.Sims)
+                    List<Sim> sims = Sim.ActiveActor.Household.Sims;  // by index: no enumerator of ours in a frame that can be saved asleep
+                    for (int n = 0; n < sims.Count; n++)
                     {
+                        Sim s = sims[n];
                         School school = s.School;
                         // EA's own conditions
                         if (s.SimDescription.Age != age || (s.LotCurrent != startLot && bCheckCurrentLot) || (school != null && school.SimToVisit != null)) continue;
@@ -164,8 +166,10 @@ namespace Ts3Fixes
                 {
                     Occupation job = (Occupation)(object)this;
                     if (list == null || Sim.ActiveActor == null || Sim.ActiveActor.Household == null) return list;
-                    foreach (Sim s in Sim.ActiveActor.Household.Sims)
+                    List<Sim> sims = Sim.ActiveActor.Household.Sims;  // by index, as in PickHook
+                    for (int n = 0; n < sims.Count; n++)
                     {
+                        Sim s = sims[n];
                         Occupation o = s.Occupation;
                         // EA's own conditions
                         if (o == null || !CprAllowed(o) || o.TakeHomeCarpool != job.TakeHomeCarpool || (s.LotCurrent != startLot && bCheckCurrentLot) || s.OpportunityManager == null

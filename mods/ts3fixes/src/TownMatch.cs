@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using Sims3.Gameplay.Academics;
 using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.CAS;
@@ -157,12 +158,20 @@ namespace Ts3Fixes
             public override void UpdateDemographics(IEnumerable<Demographics.Demographic> demographics) { }
             public override void Execute() { }
 
+            // EA's predicate, noting whom it accepts. Made here so no closure of ours is in a hook's frame: the untapped calls must
+            // stay saveable. The tapped ones run SimSearchContext.IsValid (no wait) in StoryProgressionTask, a plain Task.
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            static SimDescriptionPredicate TwmTap(SimDescriptionPredicate predicate, List<SimDescription> accepted)
+            {
+                return delegate (SimDescription s) { if (!predicate(s)) return false; accepted.Add(s); return true; };
+            }
+
             protected SimDescription AnyHook(SimDescriptionPredicate predicate, StoryProgressionService.StoryActionCreationParams actionParams)
             {
                 SimDescription sim = TwmGate(predicate == null ? null : predicate.Target, actionParams.ForcedBucketNumber);
                 if (sim == null) return AnyOrig(predicate, actionParams);
                 List<SimDescription> accepted = new List<SimDescription>();
-                SimDescription pick = AnyOrig(delegate (SimDescription s) { if (!predicate(s)) return false; accepted.Add(s); return true; }, actionParams);
+                SimDescription pick = AnyOrig(TwmTap(predicate, accepted), actionParams);
                 return TwmSafePick(sim, predicate.Target, pick, accepted);
             }
             protected SimDescription AnyOrig(SimDescriptionPredicate predicate, StoryProgressionService.StoryActionCreationParams actionParams) { return null; } // the original
@@ -172,7 +181,7 @@ namespace Ts3Fixes
                 SimDescription sim = TwmGate(predicate == null ? null : predicate.Target, actionParams.ForcedBucketNumber);
                 if (sim == null) return KnownOrig(simA, predicate, actionParams);
                 List<SimDescription> accepted = new List<SimDescription>();
-                SimDescription pick = KnownOrig(simA, delegate (SimDescription s) { if (!predicate(s)) return false; accepted.Add(s); return true; }, actionParams);
+                SimDescription pick = KnownOrig(simA, TwmTap(predicate, accepted), actionParams);
                 return TwmSafePick(sim, predicate.Target, pick, accepted);
             }
             protected SimDescription KnownOrig(SimDescription simA, SimDescriptionPredicate predicate, StoryProgressionService.StoryActionCreationParams actionParams) { return null; } // the original

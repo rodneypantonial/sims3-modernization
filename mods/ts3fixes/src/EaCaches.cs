@@ -245,6 +245,19 @@ namespace Ts3Fixes
             catch (Exception) { PatchCounters()[kEac + 8]++; return null; }
         }
 
+        // The snapshot waits here, not in the hook's frame: that frame can be saved asleep in EA's startup, and a class of ours
+        // cannot be saved. After a load in mid-startup there is none, and SdAfter does nothing.
+        static readonly Dictionary<ulong, SdSnap> sSdPending = new Dictionary<ulong, SdSnap>();
+        static void SdKeep(GameObject o) { SdSnap s = SdBefore(o); if (s != null) sSdPending[o.ObjectId.Value] = s; }
+        static SdSnap SdTake(GameObject o)
+        {
+            SdSnap s;
+            if (sSdPending.TryGetValue(o.ObjectId.Value, out s)) sSdPending.Remove(o.ObjectId.Value);
+            return s;
+        }
+        static void SdFinish(GameObject o) { SdAfter(o, SdTake(o), null); }
+        static void SdFinishHeld(GameObject o, FieldInfo field) { SdAfterHeld(o, SdTake(o), field); }
+
         // After EA's startup: drop the duplicates EA just added. Returns the broadcaster kept in place of a disposed new one
         // (for the field that held the new one), else null.
         static ReactionBroadcaster SdAfter(GameObject o, SdSnap s, ReactionBroadcaster heldNew)
@@ -314,19 +327,19 @@ namespace Ts3Fixes
 
         public abstract class SdStadiumHook : Stadium
         {
-            public void StartHook() { SdSnap s = SdBefore(this); StartOrig(); SdAfter(this, s, null); }
+            public void StartHook() { SdKeep(this); try { StartOrig(); SdFinish(this); } finally { SdTake(this); } }
             public void StartOrig() { }  // receives Stadium.OnStartupRabbitHole
         }
 
         public abstract class SdSolarHook : SolarPanel
         {
-            public void StartHook() { SdSnap s = SdBefore(this); StartOrig(); SdAfter(this, s, null); }
+            public void StartHook() { SdKeep(this); try { StartOrig(); SdFinish(this); } finally { SdTake(this); } }
             public void StartOrig() { }  // receives SolarPanel.OnStartup
         }
 
         public abstract class SdPoolHook : Pool
         {
-            public void StartHook() { SdSnap s = SdBefore(this); StartOrig(); SdAfter(this, s, null); }
+            public void StartHook() { SdKeep(this); try { StartOrig(); SdFinish(this); } finally { SdTake(this); } }
             public void StartOrig() { }  // receives Pool.OnStartup
         }
 
@@ -346,25 +359,25 @@ namespace Ts3Fixes
 
         public abstract class SdFireHook : FireSource
         {
-            public void StartHook() { SdSnap s = SdBefore(this); StartOrig(); SdAfterHeld(this, s, sSdFire); }
+            public void StartHook() { SdKeep(this); try { StartOrig(); SdFinishHeld(this, sSdFire); } finally { SdTake(this); } }
             public void StartOrig() { }  // receives FireSource.OnStartup
         }
 
         public abstract class SdFridgeHook : FridgeReward
         {
-            public void StartHook() { SdSnap s = SdBefore(this); StartOrig(); SdAfterHeld(this, s, sSdFridge); }
+            public void StartHook() { SdKeep(this); try { StartOrig(); SdFinishHeld(this, sSdFridge); } finally { SdTake(this); } }
             public void StartOrig() { }  // receives FridgeReward.OnStartup
         }
 
         public abstract class SdChocoHook : ChocolateFountain
         {
-            public void StartHook() { SdSnap s = SdBefore(this); StartOrig(); SdAfterHeld(this, s, sSdChoco); }
+            public void StartHook() { SdKeep(this); try { StartOrig(); SdFinishHeld(this, sSdChoco); } finally { SdTake(this); } }
             public void StartOrig() { }  // receives ChocolateFountain.OnStartup
         }
 
         public abstract class SdPlaypenHook : PlaypenClassic
         {
-            public void StartHook() { SdSnap s = SdBefore(this); StartOrig(); SdAfterHeld(this, s, sSdPlaypen); }
+            public void StartHook() { SdKeep(this); try { StartOrig(); SdFinishHeld(this, sSdPlaypen); } finally { SdTake(this); } }
             public void StartOrig() { }  // receives PlaypenClassic.OnStartup
         }
 

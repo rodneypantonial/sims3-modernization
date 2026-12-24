@@ -179,7 +179,10 @@ namespace Ts3Fixes
                     c[kFnhMult]++;
                     c[kFnhFixed]++;
                     if (prev != now)
-                        foreach (ISpoilable s in inv.Inventory.FindAll<ISpoilable>(true)) s.UpdateSpoilageTimeFromFridge(prev, now);
+                    {
+                        List<ISpoilable> food = inv.Inventory.FindAll<ISpoilable>(true);  // by index: no enumerator in a frame that can be saved asleep
+                        for (int i = 0; i < food.Count; i++) food[i].UpdateSpoilageTimeFromFridge(prev, now);
+                    }
                 }
                 catch (ResetException) { throw; }
                 catch (Exception) { c[kFnhErrors]++; }

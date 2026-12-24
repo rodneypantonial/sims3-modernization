@@ -63,13 +63,16 @@ namespace Ts3Fixes
                 bool on = ShortcutOn("takeallrefused");
                 if (!on)
                 {
-                    foreach (IInventoryItemStack st in sec.InventoryItems)
-                        if (TarPlan(sim.CanAddNewStackToInventory(new List<ObjectGuid>(st.StackObjects)), false) == 1) c[kTarWould]++;
+                    List<IInventoryItemStack> seen = sec.InventoryItems;
+                    for (int i = 0; i < seen.Count; i++)
+                        if (TarPlan(sim.CanAddNewStackToInventory(new List<ObjectGuid>(seen[i].StackObjects)), false) == 1) c[kTarWould]++;
                     TakeOrig(sender, eventArgs);
                     return;
                 }
-                foreach (IInventoryItemStack st in sec.InventoryItems)
+                List<IInventoryItemStack> stacks = sec.InventoryItems;  // by index: no enumerator in a frame that can be saved asleep
+                for (int i = 0; i < stacks.Count; i++)
                 {
+                    IInventoryItemStack st = stacks[i];
                     List<ObjectGuid> guids = new List<ObjectGuid>(st.StackObjects);
                     if (TarPlan(sim.CanAddNewStackToInventory(new List<ObjectGuid>(guids)), true) == 2) { c[kTarFixed]++; continue; }
                     if (!sec.TryRemoveStackFromInventory(st)) continue;
