@@ -1549,6 +1549,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kUnicornAlarm value="True" />
     <kPunisherBot value="True" />
     <kDecorRoomSize value="True" />
+    <kCooldownQuit value="True" />
     <kBarCloseOrphan value="True" />
     <kSprinklerBasement value="True" />
     <kVenueIntensity value="True" />
