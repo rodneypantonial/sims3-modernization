@@ -412,12 +412,7 @@ namespace Ts3Fixes
                     }
                     ThDaysApply(days, 1);
                 }
-                catch (Exception x)
-                {
-                    ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message);
-                    if (days != null) try { ThDaysApply(days, 1); } catch (Exception y) { ThLog("visa days not given back " + y.GetType().Name); }
-                    return;
-                }   // unknown = a lot may be out
+                catch (Exception x) { ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message); if (days != null) try { ThDaysApply(days, 1); } catch (Exception y) { ThLog("visa days not given back " + y.GetType().Name); } return; }   // unknown = a lot may be out
                 HomeOrig();
             }
             public static void HomeOrig() { }   // GameStates.ReturnFromVacationWorld

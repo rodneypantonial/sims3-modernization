@@ -10375,10 +10375,10 @@ Pre-mortem: (1) copy missing or old: op 18 read-back assert, destroy needs answe
 
 ### 241 decisions (Rodney 2026-12-24; supersede the destroy and op 18 text above)
 
-- Later the same day: every written save (game saves too) marks broken NPC urns in BuSaveRefuse and SgKeepWrite destroys them, without a safety copy (native op 19 is no longer called). They no longer refuse a game save.
+- Later the same day: every written save (game saves too) marks broken NPC urns in BuSaveRefuse and SgKeepWrite destroys them, without a safety copy (native op 19 is no longer called). They no longer refuse a game save. One exception: a game save that has a full copy to make for something else can still be refused (copy failed), so it destroys nothing; the marked urns are left out of it and the next save takes them. `SgKeepWrite` holds the order: after every refusal of ours, before EA writes. A write EA itself fails after that leaves the urn destroyed in memory and the old file unchanged.
 - If the safety copy fails for a trip (for a kept household urn), the trip goes with a warning and there is no repair.
 
-- Household, former household and unclear urns: never destroyed; left broken, the trip goes ("Leave the urn broken"). Copy op is 19, IC version 21; the destroy runs inside the travel write, after every refusal.
+- Household, former household and unclear urns: never destroyed; left broken, the trip goes ("Leave the urn broken"). Copy op is 19, IC version 21; the destroy runs inside the write, after every refusal of ours.
 - Q1: a broken urn of a dead NPC with no living relative and no relationship IS destroyed, even if its family-tree record goes with it.
 - Q2: also an NPC who died after the last save on disk, whom the safety copy lacks, IS destroyed.
 - Q3: "Let trip go ahead, we repair urn latrr": a kept household urn never refuses or stops the trip; repair is a follow-up.

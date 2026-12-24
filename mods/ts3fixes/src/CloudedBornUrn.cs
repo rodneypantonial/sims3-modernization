@@ -511,7 +511,7 @@ namespace Ts3Fixes
                 try
                 {
                     Urnstone f = GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid));
-                    if (p.In || p.Stuck || !BuMayDestroy(p, f)) { kept++; PatchCounters()[9695]++; continue; }
+                    if (!BuDestroyArmed() || p.In || p.Stuck || !BuMayDestroy(p, f)) { kept++; PatchCounters()[9695]++; continue; }
                     f.DeadSimsDescription = null;
                     var inv = f.ItemComp == null ? null : f.ItemComp.InventoryParent;
                     if (inv != null) inv.TryToRemove(f);

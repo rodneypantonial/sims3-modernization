@@ -293,6 +293,7 @@ static class T {
 behaviour('bu-attach', (body) => buStubs(body) + `
   static int Main() {
     BuPark a = new BuPark(); a.Guid = 1; BuPark b = new BuPark(); b.Guid = 2; sBuParked[1] = a; sBuParked[2] = b;
+    Instantiator.kCloudedUrnTripDestroy = false;   // the refuse-once-then-copy rule of a kept urn; the last try and destroy are bu-lasttry
     a.Group.Fail = 9;
     try { BuSaveAttach(); } catch (Exception) { return 1; }
     if (a.In || a.Group.On != 0 || a.Logic.DeadSimsDescription != null) return 2;   // half done: undone
@@ -344,18 +345,12 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
   static int Main() {
     // repaired: the last try attaches it, nothing destroyed
     BuPark p = Park(); Urnstone f = null; p.Group.Fail = 2; if (Home() || !Counts(1, 0, 0) || p.Desc.Fixups != 1 || p.Doomed || p.In || p.Group.On != 0) return 1;
-    // destroyed, out and home: never before the save with its copy; record kept, urn leaves the inventory
+    // destroyed, out and home: never before the save's write, no copy asked; record kept, urn leaves the inventory
     foreach (bool home in new bool[] { false, true }) {
       p = Park(); p.Group.Fail = 99; f = Paged(); f.ItemComp = new ItemComp(); Unloadable(); p.Served = true; sCiHeld[7] = p.Desc; sBuKept[1] = true;
       if ((home ? Home() : Out()) || !p.Doomed || f.Destroyed != 0 || p.Desc.Fixups == 0) return 2;
       Save();
-      if (CloudedIc.Log != "c19d" || f.Destroyed != 1 || f.ItemComp.InventoryParent.Removed != 1 || f.DeadSimsDescription != null || !p.Desc.IsValidDescription || sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7) || counters[9696] != 1) return 3;
-    }
-    // no confirmed copy (no name, Save As, failed, not armed, throw): nothing destroyed, the trip has gone
-    for (int k = 0; k < 5; k++) {
-      p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); if (Out() || !p.Doomed) return 4;
-      if (k == 0) CloudedIc.From = 0; if (k == 1) CloudedIc.Res = 2; if (k == 2) CloudedIc.Res = -1; if (k == 3) CloudedIc.Res = 0; if (k == 4) CloudedIc.Throws = true;
-      Save(); if (f.Destroyed != 0 || !sBuParked.ContainsKey(1) || counters[9696] != 0 || p.Doomed) return 50 + k;
+      if (CloudedIc.Log != "d" || f.Destroyed != 1 || f.ItemComp.InventoryParent.Removed != 1 || f.DeadSimsDescription != null || !p.Desc.IsValidDescription || sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7) || counters[9696] != 1) return 3;
     }
     // an urn still attached for a write is not destroyed
     p = Park(); f = Paged(); p.Stuck = p.Doomed = true; Save(); if (f.Destroyed != 0) return 44;
@@ -407,11 +402,11 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
       left = ""; sSgKeepUrn.Clear(); p.Desc.SimDescriptionId = 0xAB;
       if (BuSaveRefuse(true, "travel") || sSgKeepUrn.Count != 1 || !left.StartsWith("bornurn: left out urn=0x0000000000000001 sim=0x00000000000000AB home=0x")) return 130 + k;
     }
-    // switch off, or a native without op 19: nothing marked or destroyed, the old rule holds the trip
-    for (int k = 0; k < 1; k++) {
+    // switch off: nothing marked or destroyed, the old rule holds the trip
+    {
       p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); Instantiator.kCloudedUrnTripDestroy = false;
-      if (!Out() || p.Doomed || check != "bornurn: trip check, parked 1 not attached 1 to destroy 0 kept 0") return 110 + k;
-      p.Doomed = true; Save(); if (f.Destroyed != 0 || CloudedIc.Log != "") return 112 + k;
+      if (!Out() || p.Doomed || check != "bornurn: trip check, parked 1 not attached 1 to destroy 0 kept 0") return 110;
+      p.Doomed = true; Save(); if (f.Destroyed != 0 || CloudedIc.Log != "") return 112;
     }
     // a frame after a destroy, then the other parked urns are attached again
     p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); Out(); BuPark other = new BuPark(); other.Guid = 2; sBuParked[2] = other; CloudedIdentityCore.Fail = 0;
@@ -425,7 +420,7 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
     p = Park(); p.Group.Fail = 99; sThOut = sThBack = true; sThLast = false; if (!BuTripRefuse() || !Counts(0, 0, 0)) return 40;
     p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); Out(); if (!p.Doomed || f.Destroyed != 0) return 43; sThOut = false; Instantiator.kCloudedUrnTripDestroy = false; BuSaveRefuse(false, "game"); if (p.Doomed) return 41; Instantiator.kCloudedUrnTripDestroy = true;
     // Rodney 2026-12-24: a game save marks a broken NPC urn too, is not refused, asks for no copy and destroys it; a household urn stays
-    p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); CloudedIc.Log = ""; if (BuSaveRefuse(false, "game") || !p.Doomed || sSgKeepUrn.Count != 0) return 44; Save(); if (f.Destroyed != 1 || CloudedIc.Log != "") return 45;
+    p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); CloudedIc.Log = ""; if (BuSaveRefuse(false, "game") || !p.Doomed || sSgKeepUrn.Count != 0) return 44; Save(); if (f.Destroyed != 1 || CloudedIc.Log != "d") return 45;
     p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); p.Logic.mOriginalHouseholdId = 1; BuSaveRefuse(false, "game"); if (p.Doomed) return 46; Save(); if (f.Destroyed != 0 || !sBuParked.ContainsKey(1)) return 47;
     // test ops do nothing without their switch
     sBuTestBreak = 0; if (BuTestOp(true) != "bornurn: test ops off" || sBuTestBreak != 0) return 42;
@@ -483,26 +478,23 @@ static class T {
 wiring('bu-write', (s: string) => method(s, 'static uint SbRunOnce(').split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
   [['not-asked', swap(sbs, ' | BuSaveRefuse(travel, kind)', '')]]);
 
-// ---- the marked urns go only in the travel save's write: past every refusal, never on the copy-only path ----
+// ---- the marked urns go only past every refusal: never on a refused write, never on the copy-only path ----
 const wr = ((m) => m.slice(m.indexOf('write = delegate {'), m.indexOf('uint r = 1;')))(method(sbs, 'static uint SbRunOnce('));
 behaviour('bu-destroy', (body) => `static class T {
   delegate uint W(); static string log; static int no; static bool live = true;
   static bool CbLive() { return live; } static void RsSaveCheck() {}
   static bool CslSaveRefuse(bool t, string k, bool n) { return no == 1; } static bool SgRefuse(bool t, string k) { return no == 2; } static bool BuSaveRefuse(bool t, string k) { return no == 3; }
-  static void BuDestroyAtWrite() { log += "D"; }
-  static uint SgManifestWrite(bool t, string k, W w) { return w(); } static uint SgKeepWrite(bool t, string k, W w) { return w(); } static uint FcL1SaveWrite(W w) { return w(); } static uint CnCopy(W w) { log += "C"; return 11; }
+  static uint SgManifestWrite(bool t, string k, W w) { return w(); } static uint SgKeepWrite(bool t, string k, W w) { log += "K"; return w(); } static uint FcL1SaveWrite(W w) { return w(); } static uint CnCopy(W w) { log += "C"; return 11; }
   static string Run(bool travel, bool copy, int refuse) { log = ""; no = refuse; bool notSettled = false, asked = false; string kind = "x"; W write; W ea = delegate { log += "W"; return 0; };
 ${body}
-    return log + write(); }
+    return write() + log; }
   static int Main() {
-    if (Run(true, false, 0) != "DW0" && log != "DW") return 1;
-    for (int i = 1; i <= 3; i++) if (Run(true, false, i) != "11" || log != "") return 2;
-    if (Run(false, false, 0) != "W0" && log != "W") return 3;
-    for (int i = 0; i <= 3; i++) { Run(true, true, i); if (log.Contains("D")) return 4; }
+    if (Run(true, false, 0) != "0KW" || Run(false, false, 0) != "0KW") return 1;
+    for (int i = 1; i <= 3; i++) if (Run(true, false, i) != "11") return 2;
+    for (int i = 0; i <= 3; i++) if (Run(true, true, i).Contains("K")) return 3;
     return 0;
-  } }`, wr, [['destroy-first', swap(wr, 'if (travel) BuDestroyAtWrite(); ', '').replace('write = delegate { ', 'write = delegate { if (travel) BuDestroyAtWrite(); ')], ['every-save', swap(wr, 'if (travel) BuDestroyAtWrite();', 'BuDestroyAtWrite();')],
-  ['not-destroyed', swap(wr, 'if (travel) BuDestroyAtWrite();', '')], ['on-copy', swap(wr, 'asked = true; if (!CbLive())', 'asked = true; BuDestroyAtWrite(); if (!CbLive())')]]);
-wiring('bu-destroy-only', (s: string) => (s.match(/BuDestroyAtWrite\(\);/g) || []).length === 1 && !fix('CloudedTravelHold.cs').includes('BuDestroy') ? [] : ['one call, in the write delegate'], sbs,
+  } }`, wr, [['refusal-ignored', swap(wr, ' | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite', ')) return 11; return SgManifestWrite')], ['keep-on-copy', swap(wr, ': CnCopy(ea)', ': SgKeepWrite(travel, kind, ea)')]]);
+wiring('bu-destroy-only', (s: string) => (s.match(/BuDestroyAtWrite\(\);/g) || []).length === 0 && (fix('CloudedSaveGuard.cs').match(/BuDestroyAtWrite\(\);/g) || []).length === 1 && !fix('CloudedTravelHold.cs').includes('BuDestroy') ? [] : ['one call, in SgKeepWrite'], sbs,
   [['second-call', sbs + '\nBuDestroyAtWrite();']]);
 
 // ---- a travel save whose copy failed or could not be armed does not count as copied: the old save is still there ----
@@ -517,14 +509,21 @@ static class T {
   static List<SgEntry> sSgKeepShort = new List<SgEntry>(); static List<ulong> sSgKeepNoScript = new List<ulong>(), sSgKeepUrn = new List<ulong>();
   static Dictionary<ulong, bool> sSgNoScriptKept = new Dictionary<ulong, bool>(), sBuKept = new Dictionary<ulong, bool>();
   static bool CbLive() { return true; } static string SgTripSave() { return "a.sims3"; } static void SgThrew(int a, string b, Exception x) {} static void SgNotice(string s) {} static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int[] PatchCounters() { return new int[10000]; }
+  static string order = ""; static void BuDestroyAtWrite() { order += "D"; }
   ${body}
+  static string Write(bool travel, string kind, bool listed) { CloudedIc.Arm = 1; CloudedIc.Res = -1; sSgKeepShort.Clear(); if (listed) sSgKeepShort.Add(new SgEntry()); order = ""; SgKeepWrite(travel, kind, delegate { order += "W"; return 5; }); return order; }
   static bool Marked(bool travel, int arm, int res, uint w) { CloudedIc.Arm = arm; CloudedIc.Res = res; sBuKept.Clear(); sSgKeepUrn.Add(1); SgKeepWrite(travel, "x", delegate { return w; }); return sBuKept.ContainsKey(1); }
   static int Main() {
     if (Marked(true, 1, -1, 0) || Marked(true, 1, -1, 5) || Marked(true, -1, 0, 0)) return 1;
     if (!Marked(true, 1, 1, 0) || !Marked(true, 1, 2, 0)) return 2;
-    return Marked(false, -1, 0, 0) && Marked(false, 1, -1, 0) && !Marked(false, 1, -1, 5) ? 0 : 3;   // an ordinary save writes over the old one
+    if (!Marked(false, -1, 0, 0) || !Marked(false, 1, -1, 0) || Marked(false, 1, -1, 5)) return 3;   // an ordinary save writes over the old one
+    sSgKeepUrn.Clear();
+    // broken NPC urns: destroyed before the write; not on a hold, not before a game save native can refuse (copy to make)
+    if (Write(false, "game", false) != "DW" || Write(true, "travel", false) != "DW" || Write(true, "travel", true) != "DW") return 4;
+    return Write(false, "game", true) == "W" && Write(false, "hold", false) == "W" ? 0 : 5;
   }
-}`, keep, [['unarmed-trip-marked', swap(keep, '!travel && (armed != 1 || w == 0)', 'armed != 1 || !travel && w == 0')], ['failed-trip-marked', swap(keep, 'res == 1 || res == 2 ||', 'res != 0 ||')]]);
+}`, keep, [['refusable-destroys', swap(keep, '(sh.Count + ns.Count + us.Count == 0 || CloudedSaveGuardCore.Written(travel, kind))', 'true')], ['never-destroys', swap(keep, 'BuDestroyAtWrite();', ';')],
+  ['after-write', swap(swap(keep, 'BuDestroyAtWrite();', ';'), 'uint w = ea();', 'uint w = ea(); BuDestroyAtWrite();')], ['unarmed-trip-marked', swap(keep, '!travel && (armed != 1 || w == 0)', 'armed != 1 || !travel && w == 0')], ['failed-trip-marked', swap(keep, 'res == 1 || res == 2 ||', 'res != 0 ||')]]);
 
 // ---- a new freeze clears the mark of a destroyed waiting save ----
 const sf = method(sbs, 'static void SaveFreeze(string why)');
@@ -533,8 +532,8 @@ behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = t
   static int Main() { SaveFreeze("options"); return sSbDead ? 1 : 0; } }`, sf, [['stays-dead', swap(sf, 'sSbDead = false;', '')]]);
 
 // ---- the copy before the write covers the urns ----
-wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['sh.Count + ns.Count + us.Count == 0', 'armed == 1, us.Count)', 'sBuKept[id] = true;'].filter((x) => !m.includes(x)); }, sg,
-  [['urns-not-copied', swap(sg, ' + us.Count == 0', ' == 0')], ['not-kept', swap(sg, 'sBuKept[id] = true;', ';')]]);
+wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['us.Count == 0 || kind', 'armed == 1, us.Count)', 'sBuKept[id] = true;'].filter((x) => !m.includes(x)); }, sg,
+  [['urns-not-copied', swap(sg, ' + us.Count == 0 || kind', ' == 0 || kind')], ['not-kept', swap(sg, 'sBuKept[id] = true;', ';')]]);
 
 // ---- visa days once: EA counts before it asks for the trip home; held back, the trip that goes counts them once ----
 const vd = ['static List<ThDay> ThDaysTake()', 'static void ThDaysApply(List<ThDay> days, int sign)', 'public static void HomeHook()'].map((x) => method(thc, x)).join('\n').replace('public static void HomeHook', 'static void HomeHook');

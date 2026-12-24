@@ -759,7 +759,9 @@ namespace Ts3Fixes
         {
             List<SgEntry> sh = new List<SgEntry>(sSgKeepShort); List<ulong> ns = new List<ulong>(sSgKeepNoScript), us = new List<ulong>(sSgKeepUrn);
             sSgKeepShort.Clear(); sSgKeepNoScript.Clear();   // used
-            if (kind != CloudedSaveGuardCore.kHold && CbLive()) BuDestroyAtWrite();   // the marked broken NPC urns (BuSaveRefuse)
+            // the marked broken NPC urns (BuSaveRefuse) go before EA writes. Not before a write native can refuse (a game save with a
+            // full copy to make): nothing is destroyed for a refused save, the next one takes them
+            if (kind != CloudedSaveGuardCore.kHold && CbLive() && (sh.Count + ns.Count + us.Count == 0 || CloudedSaveGuardCore.Written(travel, kind))) BuDestroyAtWrite();
             if (sh.Count + ns.Count + us.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive()) return ea();   // not live: SgRefuse did not run, the lists are a refused write's
             int armed = -1, res = 0;
             bool strict = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
