@@ -65,7 +65,7 @@ const need: [string, string, string][] = [
   [unit, 'try { if (sRcUnitHalf != hbId) RcUnitHalfBack(hbId, "unit half"); }', 'any exit with half out brings it back'],
   [unit, 'CbPageIn(portId, "unit ext failed");', 'unmarked port pages back in'],
   // docs/370 §78.2 unit re-cloud glue
-  [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats', 'unit re-cloud switch gate (needs cloudedrecloud + kCloudedHouseboats, docs/370 §174)'],
+  [unit, 'RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats && ScOn(); }', 'unit re-cloud switch gate (cloudedrecloud + kCloudedHouseboats + save-complete: no save keeps a unit out)'],
   [unit, 'bool hullHh = CloudedHouseboatsCore.HullHousehold(hh == null, owner == null, owner != null && (owner == hh || owner.IsActive));', 'unit re-cloud: unknown scope counts as household (HullHousehold unit-tested in householdexempt)'],
   [unit, 'CloudedHouseboatsCore.Candidate(HbHouseholdSails(),', 'unit re-cloud: household sails first'],
   [unit, 'CloudedIc.PagedExt(Lo(hbId), Hi(hbId), CloudedHouseboatsCore.UnitBits(unit))', 'unit word on the houseboat page row'],

@@ -26,7 +26,8 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kRcUnitOuts = 6000, kRcUnitRefused = 6001, kRcUnitRebinds = 6002;
-        static bool RcUnitsOn() { return RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats; }   // docs/370 §172: units only with houseboat clouding on
+        // ScOn: without save-complete a save keeps the unit out, and the hull re-parent / re-pair notes below are memory only (lost at reload)
+        static bool RcUnitsOn() { return RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats && ScOn(); }   // docs/370 §172: units only with houseboat clouding on
 
         // the unit op in flight: these two lots pass RcUnitRefusal (the houseboat lot also the houseboat rule)
         static ulong sRcUnitHb, sRcUnitPort;
@@ -125,7 +126,7 @@ namespace Ts3Fixes
         static string RcUnitRun(string op)
         {
             int[] c = PatchCounters();
-            if (!RcUnitsOn()) return "recloud: REFUSED switch cloudedrecloudunits off";
+            if (!RcUnitsOn()) return "recloud: REFUSED switch cloudedrecloudunits off (or houseboats / save-complete off)";
             string why;
             Lot dock = RcUnitPick(op, out why);
             Gangway g = null; Houseboat hull = null; Lot hb = null;
