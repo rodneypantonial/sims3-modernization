@@ -62,6 +62,7 @@ read-back, `scriptErrorsMax: 0`) belongs to the lane build.
 | ReachAssist step 5 / slot snap, blockeduse snap, reachuse slot chores (`RaScope`, `SnapRun`) | household / selected / unknown-scope snap only after EA's route failed and only with the twin ON (`reachuse2hh`, `blockedusehh`, `reachusehh`; ON); seen snaps fade; limits 1.5 / 2 m unchanged. Rodney 2026-12-19 |
 | FireReach.cs:162 (`firecliphh`, ON) | same: after EA's put-out failed; seen or unseen (fade) |
 | seatsnaphh, movefinishhh (OFF), other teleports | unchanged, exempt |
+| `containergiveback` (`ContainerGiveBack.cs`, `kContainerGiveBack`, docs/2185) | ON in Steam and EA builds, household containers included, **no household exemption**, no game test of the item move (Rodney 2026-12-25). It changes save data (stored items move to the family inventory); this decision stands against the exemption rule for that site. |
 
 ## Pre-mortem (native rows)
 
