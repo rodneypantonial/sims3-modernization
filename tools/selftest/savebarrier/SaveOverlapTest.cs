@@ -10,7 +10,13 @@ namespace Sims3.SimIFace
     public class ResetException : Exception { }
     public static class LoadSaveManager { public enum eLoadSaveErrorCode { kOtherError = 1, kPreSaveCallbackFailure = 11 } }
 }
-public static class Simulator { public static Ts3Fixes.SaveBarrierCore.Act OnSleep; public static void Sleep(uint n) { if (OnSleep != null) OnSleep(); } }
+public static class Simulator
+{
+    public struct Task { public ulong Value; }
+    [ThreadStatic] public static ulong Id;   // every model save is its own game task
+    public static Task CurrentTask { get { Task t; t.Value = Id; return t; } }
+    public static Ts3Fixes.SaveBarrierCore.Act OnSleep; public static void Sleep(uint n) { if (OnSleep != null) OnSleep(); }
+}
 
 namespace Ts3Fixes
 {
@@ -32,14 +38,14 @@ namespace Ts3Fixes
         static readonly List<string> sWritten = new List<string>(), sNotices = new List<string>(), sFiles = new List<string>(), sCopied = new List<string>();
         static readonly Dictionary<string, string> sSaw = new Dictionary<string, string>(), sReport = new Dictionary<string, string>();
         [ThreadStatic] static string sRunning;                           // the save whose own code runs now (info is its own in EA too)
-        static string sThrowAt, sThrowArmed;
+        static string sThrowAt, sThrowArmed, sHoldStuck;
         static readonly List<string> sWantCopy = new List<string>(), sWantGo = new List<string>(), sWantCarry = new List<string>(), sDrain = new List<string>();
         static string sArm;                                              // the native's one-shot order for the next write
         delegate void Act();
 
         // the game side of SbRun; what is per save is in SaveRun (the accessor lines run.ts copies), the rest is shared as in the game
         static string sCnAsked;
-        static bool sSbTravel, sSbDead, sThMoveCancel, sSaveBarrier, sSgOff;
+        static bool sSbTravel, sSbDead, sSaveBarrier, sSgOff;
         static int sCnAttempt, sSbPassN, sClock;
         static readonly ClearNpcCore sCn = new ClearNpcCore();
         static Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>(), sRcSavedPose = new Dictionary<ulong, List<string>>();
@@ -55,7 +61,7 @@ namespace Ts3Fixes
         static bool ShortcutOn(string s) { return s == "cloudedcarrysave"; }
         static bool CslNative() { return true; }
         static bool ThOn() { return true; }
-        static bool ThTry(string kind) { return true; }
+        static bool ThTry(string kind) { return sHoldStuck != sRunning; }
         static void ShortcutLog(string s) { }
         static void DiagLine(string s) { if (s.StartsWith("save-report:")) sReport[sRunning] = s; }
         static void SgNotice(string s) { sNotices.Add(s); }
@@ -150,7 +156,7 @@ namespace Ts3Fixes
             Task k = new Task { Name = name };
             k.T = new Thread(delegate()
             {
-                sTask = k; sRunning = name; sCnAsked = name;
+                sTask = k; sRunning = name; sCnAsked = name; Simulator.Id = name[0];
                 try
                 {
                     k.Result = SbRun(travel, kind, delegate
@@ -177,7 +183,7 @@ namespace Ts3Fixes
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); SaveRun.Cur = new SaveRun();
-            sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = null;
+            sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = null; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
             sSaveBarrier = sSbTravel = false;
@@ -198,13 +204,22 @@ namespace Ts3Fixes
             string g = CloudedSaveGuardCore.kGame, m = CloudedSaveGuardCore.kMove, t = "travel save";
             Task a, b;
 
-            // only a move writes sThMoveCancel: another save leaves it, written or thrown
-            World("move flag, a normal save"); sThMoveCancel = true;
-            a = Start("A", false, g); Resume(a);
-            Check("a written save leaves the flag", a.Result == 0 && sThMoveCancel);
-            World("move flag, a normal save throws"); sThMoveCancel = false; sThrowAt = "A";
-            a = Start("A", false, g); Resume(a);
-            Check("a thrown save leaves the flag", !sThMoveCancel);
+            // the move hook reads its own save's answer: a second town move, refused by the hold while the first runs
+            foreach (bool aFails in new[] { false, true })
+            {
+                World("two town moves, A " + (aFails ? "throws" : "is written")); if (aFails) sThrowAt = "A";
+                a = Start("A", false, m); sHoldStuck = "B"; b = Start("B", false, m);
+                Resume(a);   // ends while B's caller still shows EA's error
+                Check("B refused", b.Result == 11);
+                Check("B's move is stopped", SaveRun.MoveTake('B'));
+                Is("A's move is stopped", SaveRun.MoveTake('A').ToString(), aFails.ToString());
+                Check("read once", !SaveRun.MoveTake('B'));
+            }
+            World("a move running, then a normal save");
+            a = Start("A", false, m); b = Start("B", false, g); Resume(b);
+            Check("a normal save has no move answer", !SaveRun.MoveTake('B'));
+            Check("the unfinished move reads as refused", SaveRun.MoveTake('A'));
+            Resume(a);
 
             // the options menu's second save: waits for the first; still running after the wait it is refused and told
             World("options save, the first ends in its wait");

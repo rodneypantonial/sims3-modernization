@@ -70,7 +70,7 @@ const shape: [string, boolean][] = [
   ['freeze read: catch-up scheduling', /static bool CxSyncNow\(\) \{ return !sCbSaveHooked \|\| sSaveBarrier \|\|/.test(cx)],
   ['freeze read: far parking', /excl != FM\.XNone \|\| sSaveBarrier \|\| SaveInProgress\(\) \? kGf1 : 0;/.test(fp)],
   ['options prefix: freeze only, no clouding calls', ds.includes('SaveFreeze("options");') && !/RecloudSavePageIn|ScPageInAll|CbSaveFlush|CslPageInDeferred/.test(ds) && /finally \{ if \(!SbBusy\(\)\) SaveThaw\(\); \}/.test(ds)],
-  ['gate: inner normal save 11, inner travel waits, left in finally', /bool mustWrite = CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| gone;\s*if \(SbBusy\(\) && \(mustWrite \|\| Instantiator\.kCloudedSavePageInFirst\)\)\s*\{\s*SbWait\(kind, t0\);\s*\}\s*if \(SbBusy\(\) && !mustWrite\)[^]{0,600}return 11;[^]{0,1400}int token = SaveGate\.Enter\([^\n]*\n[^]{0,1200}?\n\s*if \(move\) sThMoveCancel = true;[^\n]*\n\s*bool done = false;\s*try\s*\{\s*uint r = SbRunRedo\(travel, kind, write, own\); if \(move\) sThMoveCancel = r != 0;\s*done = true;[^}]*return r;\s*\}\s*finally\s*\{\s*SaveGate\.Leave\(token\);[^}]*if \(travel && !done\) \{ if \(!keepTravel\) sSbTravel = false; if \(!SbBusy\(\)\) SaveThaw\(\); \}\s*\}/.test(sb)],
+  ['gate: inner normal save 11, inner travel waits, left in finally', /bool mustWrite = CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| gone;\s*if \(SbBusy\(\) && \(mustWrite \|\| Instantiator\.kCloudedSavePageInFirst\)\)\s*\{\s*SbWait\(kind, t0\);\s*\}\s*if \(SbBusy\(\) && !mustWrite\)[^]{0,600}return 11;[^]{0,1400}int token = SaveGate\.Enter\([^\n]*\n[^]{0,1200}?\n\s*bool done = false;\s*try\s*\{\s*uint r = SbRunRedo\(travel, kind, write, own\); if \(move\) run\.MoveCancel = r != 0;\s*done = true;[^}]*return r;\s*\}\s*finally\s*\{\s*SaveGate\.Leave\(token\);[^}]*if \(travel && !done\) \{ if \(!keepTravel\) sSbTravel = false; if \(!SbBusy\(\)\) SaveThaw\(\); \}\s*\}/.test(sb)],
   ['options save: waits, then refused and told, before any pre-work', /static bool SbOptionsRefused\(\)[^]{0,200}if \(!SbBusy\(\) \|\| CloudedSaveGuardCore\.Ignored\(false, kind\)\) return false;\s*if \(Instantiator\.kCloudedSavePageInFirst\) SbWait\(/.test(sb) && /if \(SbOptionsRefused\(\)\) return false;\s*try \{ PatchCounters/.test(ds)],
   ['gate: refreshed by every pass and page-in, freed at world quit', /static bool SbPass\([^]{0,90}sSbPassN\+\+; SbAlive\(\);/.test(sb) && /static void SbPagedNote\([^\n]*\n\s*\{\s*SbAlive\(\);/.test(sb) && /static void SbReset\(\) \{[^\n]*SaveGate\.Reset\(\);/.test(sb)],
   // the save guard's refusals are cleared only in CbWorldQuit (load-now fills them before CbWorldLoaded; saveguard counts the calls)
@@ -86,7 +86,7 @@ const saveFiles = readdirSync(SRC).filter(f => /^(CloudedSave|ClearNpc|DesimSave
 const saveText = saveFiles.map(rd).join('\n');
 const waits = saveText.split('\n').filter(l => /Simulator\.Sleep\(|MessageDialog\.Show\(|ButtonDialog\.Show\(/.test(l.split('//')[0]));
 shape.push(['every wait of a save file is in SaveRun.Yield()', waits.length > 0 && waits.every(l => l.includes('using (SaveRun.Yield())'))]);
-const PROCESS_WIDE = 'sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbDead sSbWrote sSgOff sSgFailIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sThLast sSgLastTry sThIn sThBusy sThOk sThMoveCancel sThTask sThHome sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy'.split(' ');
+const PROCESS_WIDE = 'sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbDead sSbWrote sSgOff sSgFailIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy'.split(' ');
 const statics = [...saveText.matchAll(/^\s*(?:(?:internal|public|private) )?static (?!readonly|const)[^=(\n{]*?\bs(?:Sg|Cn|Sb|Hhb|Rp|Th)[A-Z][^(\n{]*;/gm)]
   .flatMap(m => [...m[0].replace(/=[^,;]*/g, '').matchAll(/\b(s(?:Sg|Cn|Sb|Hhb|Rp|Th)[A-Z]\w*)\s*[,;]/g)].map(x => x[1]));
 const fresh = statics.filter(n => !PROCESS_WIDE.includes(n));
@@ -124,8 +124,11 @@ const plain = (n: string): [string, string, string, string] => {
 const over: [string, string, string, string][] = [
   plain('sCnName'), plain('sCnCopy'), plain('sCnGo'), plain('sCnLostNow'), plain('sSbPagedIn'), plain('sSgMove'), plain('sSgT0'),
   plain('sCnGoRes'), plain('sCnWarn'), plain('sSgSaved'), plain('sCarryRedo'),
-  ['a save that is no move clears the move flag', 'sb', 'if (move) sThMoveCancel = r != 0;', 'sThMoveCancel = r != 0;'],
-  ['a save that is no move sets the move flag', 'sb', 'if (move) sThMoveCancel = true;', 'sThMoveCancel = true;'],
+  ['a move answer is read from the current save', 'core', 'return r.MoveCancel; }', 'return Cur.MoveCancel; }'],
+  ['a move is not marked before the hold', 'sb', 'if (move) run.MoveBegin(Simulator.CurrentTask.Value);', ''],
+  ['every save is marked as a move', 'sb', 'if (move) run.MoveBegin(', 'run.MoveBegin('],
+  ['a written move stays refused', 'sb', 'if (move) run.MoveCancel = r != 0;', ''],
+  ['the move answer is read twice', 'core', 'sMoves.Remove(task); ', ''],
   ['TargetGone is one static for all saves', 'core', 'public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }', 'public static bool TargetGone;'],
   ['MoveCancels is one static for all saves', 'core', 'public static bool MoveCancels { get { return SaveRun.Cur.MoveCancels; } set { SaveRun.Cur.MoveCancels = value; } }', 'public static bool MoveCancels;'],
   ['a yield hands nothing back', 'core', 'public void Dispose() { Cur = Run; }', 'public void Dispose() { }'],

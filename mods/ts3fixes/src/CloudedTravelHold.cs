@@ -48,7 +48,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const uint kThDry = 0xFFFFFFFE;   // the dry run's result: not 0, so nothing is committed
-        static bool sThIn, sThBusy, sThOk, sThMoveCancel;
+        static bool sThIn, sThBusy, sThOk;
         static ObjectGuid sThTask = ObjectGuid.InvalidObjectGuid, sThHome = ObjectGuid.InvalidObjectGuid;
 
         static bool ThOn() { return sThIn && Instantiator.kCloudedTravelHold && !sSgOff && CbLive(); }
@@ -65,7 +65,7 @@ namespace Ts3Fixes
         }
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
-        static void ThReset() { sThBusy = sThOk = sThMoveCancel = sThLast = false; sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static void ThReset() { sThBusy = sThOk = sThLast = false; SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
 
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
@@ -290,8 +290,7 @@ namespace Ts3Fixes
 
             public static void MoveHook(Sim sim, IMovingWorldsModel info, bool saved)
             {
-                bool cancel = sThMoveCancel;
-                sThMoveCancel = false;
+                bool cancel = SaveRun.MoveTake(Simulator.CurrentTask.Value);
                 if (!cancel || saved) { MoveOrig(sim, info, saved); return; }
                 GameStates.WorldMoveRequested = false;
                 ThLog("town move cancelled, its save was refused: EA keeps the old file");

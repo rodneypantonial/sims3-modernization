@@ -224,10 +224,11 @@ namespace Ts3Fixes
             string name = sCnAsked; sCnAsked = null;   // CnSave, the line before: this request's own, kept across every wait below
             bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
             string last = sCnName;
-            SaveRun.Cur = new SaveRun();   // this save's own, until it returns; a yield of any other hands it back
+            SaveRun run = SaveRun.Cur = new SaveRun();   // this save's own, until it returns; a yield of any other hands it back
             CnApply(name ?? last, gone);   // the town move's dry run reads it
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
-            if (move && !ThTry(kind) && !gone) { sThMoveCancel = true; return 11; }   // EA shows its save error, MoveHook stops the move
+            if (move) run.MoveBegin(Simulator.CurrentTask.Value);   // stays refused when the save is refused or throws
+            if (move && !ThTry(kind) && !gone) return 11;   // EA shows its save error, MoveHook stops the move
             // never refused: EA ignores the result (travel, town move), or the target file is gone and a refusal leaves none
             bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || gone;
             if (SbBusy() && (mustWrite || Instantiator.kCloudedSavePageInFirst))
@@ -258,11 +259,10 @@ namespace Ts3Fixes
                 }
                 return mustWrite;
             };
-            if (move) sThMoveCancel = true;   // stays when the save throws; only a move writes it, a save beside it does not
             bool done = false;
             try
             {
-                uint r = SbRunRedo(travel, kind, write, own); if (move) sThMoveCancel = r != 0;
+                uint r = SbRunRedo(travel, kind, write, own); if (move) run.MoveCancel = r != 0;
                 done = true;
                 if (travel && sSaveBarrier) sSbTravel = true;   // a save under this one that failed meanwhile cleared it
                 return r;

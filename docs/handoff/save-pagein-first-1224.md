@@ -182,3 +182,16 @@ Left (stopped at context limit):
 2. docs/index.md line, PLAN.md row, fix-ledger row, static review and pre-mortem sections, gate-check. selftest-all not run.
 3. Read only, not fixed: SbRun computes mustWrite before `MoveCancels = move`, so a town move beside a running move save may read the old flag (very unlikely).
 No background runs alive. Nothing pushed.
+
+## Round 10 (2026-12-24, WIP, stopped at the context limit)
+
+Stale town-move flag:
+- Suspected read of `MoveCancels` before it is set: refuted [verified, code]. `mustWrite` uses `Ignored(travel, kind)`, which reads no flag, and each save has a new `SaveRun`.
+- A related race was real in code (not reproduced): the static `sThMoveCancel` was shared by two town-move saves. EA shows its save-failed dialog inside `SaveGameSynchronous` before `TriggerTravelToOtherWorld` [verified, decompiled], so the other save could overwrite a refused save's flag and the move went on unsaved. Needs two town moves at once.
+- Fix: `SaveRun.MoveCancel`, found by MoveHook through the game task (`MoveBegin` / `MoveTake`, cleared by `ThReset`).
+
+Results on this WIP: savebarrier PASS (mutants 8/8, overlap 29/29, shape 22); travelhold 17/17, shape 22 (`// mutant:` lines not run, fold only; same for saveguard).
+
+saveaudit: stubs were stale since the SaveRun change (g22-redo did not compile). Updated, NOT yet green: stops at run.ts:158, mutant anchor `SbAlive(); Simulator` is gone from the flush method. Fix the anchor, then check the later cases (f1, f2 stubs were rewritten and have not run).
+
+Left: saveaudit, recloud selftest (cuts SbRun or names it; not run), package build and register, queue dry run, docs/index.md, PLAN and ledger rows, review and pre-mortem, selftest-all (started once, stopped, no result), gate-check.

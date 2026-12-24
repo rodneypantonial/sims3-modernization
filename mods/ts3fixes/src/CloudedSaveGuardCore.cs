@@ -94,6 +94,13 @@ namespace Ts3Fixes
         public int sSgManifest;
         public bool sCarryRedo;
         public bool TargetGone, MoveCancels;
+        // Town move saves only: true while refused or unfinished. MoveHook runs after SbRun has returned and EA's refusal dialog has let
+        // other saves run, so it finds its own save by the task, never by Cur.
+        public bool MoveCancel;
+        static readonly Dictionary<ulong, SaveRun> sMoves = new Dictionary<ulong, SaveRun>();
+        public void MoveBegin(ulong task) { MoveCancel = true; sMoves[task] = this; }
+        public static bool MoveTake(ulong task) { SaveRun r; if (!sMoves.TryGetValue(task, out r)) return false; sMoves.Remove(task); return r.MoveCancel; }
+        public static void MoveReset() { sMoves.Clear(); }
     }
 
     // Pure rules, no game types. A line is RecloudCore.CensusLine: "ID16:class".
