@@ -736,6 +736,7 @@ namespace Ts3Fixes
             ApplyReachMemo();          // docs/721 (ReachMemo.cs): reachmemofire / reachmemofirehh, off by default; installed only when one is on at load; swaps Fire.PlanRouteToExtinguish after reachuse
             ApplyWindowReachMemo();    // docs/714 (WindowReachMemo.cs): windowreachmemo / windowreachmemohh, off by default; installed only when one is on at load; swaps Windows.PlanRouteToExtinguish, Windows.TestCanBeSetOnFire
             ApplyInvBuffSweep();       // docs/793 (InvBuffSweep.cs): inventorybuffsweep / inventorybuffsweephh, off by default; no swap, its sweep alarm starts at world load only when inventorybuffsweep is on at load
+            ApplyArrivalGuard();       // CloudedVenues.cs: Sim.InternalOnSetLotCurrent, always (arrival guard of every clouded lot)
             ApplyVnInst();             // docs/1016 (CloudedVenues.cs): venue page-in at interaction start, swaps PushRunningInteraction and get_StandardEntryCalled only with kCloudedVenues on
             ApplyVenueGateTuned();     // R12 (CloudedVenueGate.cs): with kCloudedVenues, the test-stage refusal on InteractionQueue.RunTest; with kCloudedVenueRunGate (off) the fallback VnRunGate instead
             ApplyModGuard();  // docs/402 G1 (ModGuard.cs): placement / slot / inventory hooks, patched only with kCloudedModGuardG1 (tuned)

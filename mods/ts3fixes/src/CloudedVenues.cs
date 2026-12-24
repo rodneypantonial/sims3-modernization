@@ -189,6 +189,13 @@ namespace Ts3Fixes
             if (n != 1) AppliedLog().Add("savedstacks: " + owner.Name + "." + method + ": " + n + " methods, want 1");
         }
 
+        static bool sCaGuardOk;   // the arrival guard went in (RtHomesOn)
+        // H8 goes in whatever kCloudedVenues says: its cloudedarrive guard (CloudedArrive.cs) covers every clouded lot, NPC homes too
+        static void ApplyArrivalGuard()
+        {
+            sCaGuardOk = Patch(typeof(Sim), "InternalOnSetLotCurrent", new Type[] { typeof(Lot) }, typeof(VnSim), "SetLotHook", "SetLotOrig");
+        }
+
         // All venue hooks; from ApplyTuned, so the package tuning is read: switch off = not installed, so no save names them
         static void ApplyVnInst()
         {
@@ -201,7 +208,6 @@ namespace Ts3Fixes
             TunedLog("kCloudedVenues", Patch(typeof(InteractionQueue), "InsertInteraction", new Type[] { typeof(InteractionInstance), typeof(int) }, typeof(VnQueue), "InsertHook", "InsertOrig"), "InteractionQueue.InsertInteraction");
             TunedLog("kCloudedVenues", Patch(typeof(Service), "CreateSituation", new Type[] { typeof(Lot), typeof(Sim), typeof(int), typeof(ObjectGuid) }, typeof(VnService), "CreateHook", "CreateOrig"), "Service.CreateSituation");
             TunedLog("kCloudedVenues", Patch(typeof(ServiceSituation), "DoRouteToLot", null, typeof(VnServiceSit), "RouteHook", "RouteOrig"), "ServiceSituation.DoRouteToLot");
-            TunedLog("kCloudedVenues", Patch(typeof(Sim), "InternalOnSetLotCurrent", new Type[] { typeof(Lot) }, typeof(VnSim), "SetLotHook", "SetLotOrig"), "Sim.InternalOnSetLotCurrent");
             TunedLog("kCloudedVenues", Patch(typeof(Sims3.Gameplay.UI.RealEstateModel), "GetPropertiesForSale", null, typeof(VnRealEstate), "ForSaleHook", "ForSaleOrig"), "RealEstateModel.GetPropertiesForSale");
             TunedLog("kCloudedVenues", Patch(typeof(Gig), "PrepareVenueForShow", null, typeof(VnGig), "ShowHook", "ShowOrig"), "Gig.PrepareVenueForShow");
         }
