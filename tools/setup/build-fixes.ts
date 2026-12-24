@@ -1620,6 +1620,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kComputerTeardown value="True" />
     <kBubbleBarStop value="True" />
     <kDigSiteCleanup value="True" />
+    <kJoinBoatLot value="True" />
+    <kResVehDead value="True" />
     <kBunkMakeBed value="True" />
     <kLeftoverSoonest value="True" />
     <kHomeCountMemo value="True" />
