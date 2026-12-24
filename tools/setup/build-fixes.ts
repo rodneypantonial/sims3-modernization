@@ -511,6 +511,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSpawnCapCount value="False" />
     <kMenuMaven value="True" />
     <kDanceFloorListGuard value="True" />
+    <kSeashellFade value="True" />
     <kSwapInvokeDiag value="False" />
     <kBlankTns value="False" />
     <kBoatGetOutDiag value="False" />
