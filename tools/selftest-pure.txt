@@ -678,6 +678,7 @@ tools/ci/pr3-watch.ts PURE
 tools/ci/pr3-watch.ts TIMING
 .claude/hooks/agent-procs.ts TIMING
 tools/selftest/designercookmetric/run.ts PURE
+tools/selftest/petsavechess/run.ts PURE
 tools/selftest/icguard/run.ts PURE
 tools/selftest/identityserial/run.ts PURE
 tools/srm3-match.ts PURE
