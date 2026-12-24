@@ -51,3 +51,15 @@ then buy mode and bulldoze on a listed community lot right after load, paused; o
 RecordSkip=0 arm. Do not call the harness op "pick" (it overwrites the player list).
 
 Also still open from recskip-player-path-build-1224.md: PatchCounters size vs 9710, registry rows, docs, compile check.
+
+## State 2026-12-24 (second agent, stopped at the context cap; nothing compiled or run)
+Done:
+- Step 1, 4e011ebe54: count only. `recskip pick-written rows= bytes=` (eligible, game 1), `recskip: player ... bytes=` and
+  `skipped-bytes=` (skipped), Stat(10). Repro `clouded-recskip-count`, queue `clouding-recskip-count-1224`. Bytes are serialized size.
+- Step 2, 120d18321c: merge of 8eff8f481b. Conflicts only in clouded-recskip-ops.inl, both sides kept. Read, not compiled.
+Next:
+1. Build native + ts3fixes (check `track.ts status` first) as `.recskip-player-1224`, register both, dry-run the count queue
+   again (today it fails only on the two missing builds; its regexCases are otherwise unchecked).
+2. Steps 3-6 of the brief: none written (helper, op 17, gates, block message, selftests, main queue).
+3. Main queue: ts3agent `build_mode` only takes the home lot and there is no bulldoze op. Cheapest: two ops in
+   `CloudedRecSkip` (buy mode / Lot.Bulldoze on the first RsLotOk lot with records out), no agent build.
