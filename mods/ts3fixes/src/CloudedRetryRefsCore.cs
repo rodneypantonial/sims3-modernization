@@ -13,6 +13,7 @@ namespace Ts3Fixes
         {
             public int Count, Bytes, Objects;           // the load it came from; entries held
             public bool Tasks;                          // that load had a TaskStateCollection
+            public bool Lost;                           // EA disposed one of its scripts: not in the table, maybe referenced
             public object[][] Tables;
             public object[][] Proxies;                  // as captured
         }
@@ -40,6 +41,7 @@ namespace Ts3Fixes
         public static string Check(Kept k, int count, int bytes, ProxyOf proxy, Destroyed destroyed)
         {
             if (k == null || k.Tables == null) return "no table of the first load";
+            if (k.Lost) return "EA dropped a script in the first load";
             if (count != k.Count || bytes != k.Bytes) return "the table is from another load";
             for (int i = 0; i < count; i++)
             {

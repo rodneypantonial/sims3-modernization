@@ -24,6 +24,7 @@ namespace Ts3Fixes
         static Dictionary<int, bool> sLrSeeded;              // its seeded indexes -> bound when captured
         static CloudedRetryRefsCore.Kept sLrLast;            // the table of the last load, until its verdict
         static int sLrBytes;                                 // stream length of sLrReader's load
+        static bool sLrLost;                                 // EA disposed a script of this load: its table has a hole
         static readonly Dictionary<ulong, CloudedRetryRefsCore.Kept> sLrKept = new Dictionary<ulong, CloudedRetryRefsCore.Kept>();   // short lots; null = no table
 
         static object LrProxy(object o) { IScriptLogic s = o as IScriptLogic; return s == null ? null : (object)s.Proxy; }
@@ -56,8 +57,8 @@ namespace Ts3Fixes
             try
             {
                 if (!ReferenceEquals(sRsGroupF.GetValue(null), r)) return;
-                sLrArm = 0; sLrReader = r; sLrLot = lot; sLrSeeded = null;
-                sLrBytes = LrBytes(r);
+                int bytes = LrBytes(r);
+                sLrArm = 0; sLrReader = r; sLrLot = lot; sLrSeeded = null; sLrLost = false; sLrBytes = bytes;
                 CloudedRetryRefsCore.Kept k;
                 if (!sLrKept.TryGetValue(lot, out k)) return;   // a first load
                 int count = (int)sRsCountF.GetValue(r);
@@ -70,7 +71,12 @@ namespace Ts3Fixes
             catch (Exception x) { if (sLrKept.ContainsKey(lot)) LrFail(lot, "table unreadable, " + x.GetType().Name); }
         }
 
-        static int LrBytes(PersistReader r) { return ((FastStreamReader)sRsReaderF.GetValue(r)).ToArray().Length; }
+        // the native reader's own length: ToArray() would copy the whole stream
+        static int LrBytes(PersistReader r)
+        {
+            object b = sRsBaseF.GetValue(sRsReaderF.GetValue(r));
+            return (int)b.GetType().GetProperty("Length").GetValue(b, null);
+        }
 
         // EndLoadObjects hook, before EA's body: every bind is done
         static void LrEnd()
@@ -91,7 +97,7 @@ namespace Ts3Fixes
                     if (seeded != null) try { LrStacks(seeded, tables); }
                         catch (Exception x) { LrFail(sLrLot, "saved task stack not restored, " + x.GetType().Name); }
                     sLrLast = CloudedRetryRefsCore.Capture(tables, (int)sRsCountF.GetValue(r), sLrBytes, LrProxy, LrKeep);
-                    sLrLastLot = sLrLot;
+                    sLrLast.Lost = sLrLost; sLrLastLot = sLrLot;
                 }
                 finally { if (seeded != null) CloudedRetryRefsCore.Unseed(seeded, tables); }
             }
@@ -135,18 +141,20 @@ namespace Ts3Fixes
                 if (sLrKept.Remove(id)) LrLog(id, "whole, table freed");
                 return;
             }
+            // a held lot is never loaded again, whatever rc is; a given-up one still is, by a save, so its table stays
+            if (SgHold(id)) { sLrSettled = 0; if (sLrKept.Remove(id)) LrLog(id, "held, table freed"); return; }
             if (!CloudedSaveGuardCore.Partial(rc, objects) || !Instantiator.kCloudedRetryRefs) return;
             sLrSettled = 0;
-            int n; sSgPartial.TryGetValue(id, out n);
-            if (n >= CloudedSaveGuardCore.kShortLoads || SgHold(id)) last = null;
             sLrKept[id] = last;
             LrLog(id, last == null ? "partial, no table" : "partial, table kept objects=" + last.Objects + " lots=" + sLrKept.Count);
         }
 
-        // the native stream reader gives up on a script (0x950418): never Dispose a seeded one, it can be a live object's script
+        // the native stream reader gives up on a script (0x950418): never Dispose a seeded one, it can be a live object's script.
+        // An unseeded one of an armed load is disposed as EA does, and marks the load: siblings may point at it
         static bool LrDisposeSeeded(uint index)
         {
-            if (sLrSeeded == null || !sLrSeeded.ContainsKey((int)index) || !ReferenceEquals(sRsGroupF.GetValue(null), sLrReader)) return false;
+            if (sLrReader == null || !ReferenceEquals(sRsGroupF.GetValue(null), sLrReader)) return false;
+            if (sLrSeeded == null || !sLrSeeded.ContainsKey((int)index)) { if (sLrReader[(int)index] != null) sLrLost = true; return false; }
             sLrReader[(int)index] = null;
             LrFail(sLrLot, "EA dropped a kept script index=" + index);
             return true;

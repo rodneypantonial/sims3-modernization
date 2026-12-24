@@ -5,7 +5,8 @@ using System.Reflection;
 
 namespace ScriptCore
 {
-    public class FastStreamReader { public int Len; public byte[] ToArray() { return new byte[Len]; } }
+    public class BaseReader { public int Length { get; set; } }
+    public class FastStreamReader { public BaseReader mBaseReader; }
     public class TaskStateCollection : Ts3Fixes.Obj { }
     public class ScriptProxy { public Sims3.SimIFace.ObjectGuid ObjectId; }
     public class ScriptObjectGroup : Ts3Fixes.Obj { public System.Collections.Hashtable mStackIndices = new System.Collections.Hashtable(); }
@@ -39,7 +40,7 @@ namespace Ts3Fixes
     }
     public static class Instantiator { public static bool kCloudedRetryRefs = true; }
     public class Shot : Obj, Sims3.SimIFace.ISaveScriptObjectStack { }
-    public static class CloudedSaveGuardCore
+    public static partial class CloudedSaveGuardCore
     {
         public const int kRcShort = -30, kShortLoads = 4;
         public static bool Partial(int rc, int objects) { return (rc == -20 || rc == -99 || rc == kRcShort) && objects > 0; }
@@ -47,7 +48,10 @@ namespace Ts3Fixes
 
     public static partial class Fixes
     {
-        static FieldInfo sRsGroupF, sRsCountF, sRsReaderF;
+        static FieldInfo sRsGroupF, sRsCountF, sRsReaderF, sRsBaseF;
+        static int sSgSave, sSgAskNoScript;
+        static readonly Dictionary<ulong, int> sSgNoScriptAsked = new Dictionary<ulong, int>(), sSgNoScriptKept = new Dictionary<ulong, int>();
+        static readonly List<ulong> sSgKeepNoScript = new List<ulong>();
         static PersistReader sGroup;
         static bool sHold;
         static bool SgHold(ulong id) { return sHold || sSgNoScript.ContainsKey(id); }
@@ -79,7 +83,7 @@ namespace Ts3Fixes
         static PersistReader NewReader(int len)
         {
             PersistReader r = new PersistReader();
-            r.mObjectCount = N; r.mReader = new FastStreamReader { Len = len };
+            r.mObjectCount = N; r.mReader = new FastStreamReader { mBaseReader = new BaseReader { Length = len } };
             r.mObjectTables = new[] { new object[256] }; r.mObjectOffsetTables = new[] { new int[256] };
             return r;
         }
@@ -119,6 +123,7 @@ namespace Ts3Fixes
         {
             sRsGroupF = typeof(Fixes).GetField("sGroup", BindingFlags.Static | BindingFlags.NonPublic);
             sRsCountF = typeof(PersistReader).GetField("mObjectCount"); sRsReaderF = typeof(PersistReader).GetField("mReader");
+            sRsBaseF = typeof(FastStreamReader).GetField("mBaseReader");
             sLrTablesF = typeof(PersistReader).GetField("mObjectTables"); sLrOffsetsF = typeof(PersistReader).GetField("mObjectOffsetTables");
             sLrHooked = true;
             BindingFlags np = BindingFlags.Static | BindingFlags.NonPublic;
@@ -142,6 +147,20 @@ namespace Ts3Fixes
             Retry(0, new int[0], r => { ignored = LrDisposeSeeded(B); other = LrDisposeSeeded(T); });
             Expect(ignored && !a[B].Gone && !other, "dispose of a seeded entry ignored, of an unseeded one not");
             Expect(sSgNoScript.ContainsKey(kLot) && Freed(), "dropped script: failed repair, freed");
+
+            // EA disposes A during the first load: B keeps pointing at the dead one, so the retry must fail
+            First(); LrReset(); bool mine = true;
+            PageIn(CloudedSaveGuardCore.kRcShort, new[] { B }, r => { mine = LrDisposeSeeded(A); r[A] = null; }, 100, false);
+            Retry(0, new[] { A }, null);
+            Expect(!mine && sSgNoScript.ContainsKey(kLot) && Freed(), "disposed in the first load: EA disposes, the retry fails");
+
+            // a travel or town-move save: never refused, the lot stays marked and the copy is queued; the next player save is refused once
+            a = First(); Retry(0, new int[0], r => LrDisposeSeeded(B));
+            sSgSave = 1; sSgKeepNoScript.Clear();
+            Expect(sSgNoScript.ContainsKey(kLot) && !SgNoScriptRefuse(kLot, true, CloudedSaveGuardCore.kGame) && !SgNoScriptRefuse(kLot, false, CloudedSaveGuardCore.kMove), "travel and move save written");
+            Expect(sSgKeepNoScript.Contains(kLot), "travel save gets the copy");
+            Expect(SgNoScriptRefuse(kLot, false, CloudedSaveGuardCore.kGame), "player save refused");
+            sSgSave = 2; Expect(!SgNoScriptRefuse(kLot, false, CloudedSaveGuardCore.kGame), "refused once");
 
             a = First(); object live = a[B].Proxy;
             Retry(0, new[] { B }, null);
@@ -177,15 +196,16 @@ namespace Ts3Fixes
             Expect(Freed(), "no objects: nothing to keep");
 
             First(); sLrKept[kLot] = null; sHold = false; sSgNoScript.Clear(); LrReset(); sHold = true; LrPageInEnd(kLot, -99, 1);
-            Expect(sLrKept.ContainsKey(kLot) && sLrKept[kLot] == null, "held");
+            Expect(Freed(), "held");
+            foreach (int rc in new[] { -22, -24 }) { First(); sHold = true; LrPageInEnd(kLot, rc, 1); sHold = false; Expect(Freed(), "held frees at any rc " + rc); }
             sHold = false; a = First(); sHold = true; Retry(CloudedSaveGuardCore.kRcShort, new int[0], null);
-            Expect(sLrKept[kLot] == null && sLrLast == null, "held lot: objects freed");
+            Expect(Freed(), "held lot: objects freed");
 
             a = First(); Retry(CloudedSaveGuardCore.kRcShort, new int[0], null);
             Expect(sLrKept[kLot] != null && sLrKept[kLot].Objects == 6 && a[A].PostLoads == 1, "short again: kept for the next try");
             Retry(-22, new int[0], null); Expect(sLrKept.ContainsKey(kLot), "not-yet keeps the table");
             sSgPartial[kLot] = CloudedSaveGuardCore.kShortLoads; Retry(CloudedSaveGuardCore.kRcShort, new int[0], null);
-            Expect(sLrKept[kLot] == null && sLrLast == null, "given up: objects freed");
+            Expect(sLrKept[kLot] != null, "given up: a save still loads it, table kept");
             First(); LrReset(); Expect(Freed(), "world quit frees");
             First(); Instantiator.kCloudedRetryRefs = false; LrArm(kLot); Expect(Freed(), "switch off frees");
             a = PageIn(CloudedSaveGuardCore.kRcShort, new[] { B }, null, 100, false); b = Retry(0, new[] { A }, null);

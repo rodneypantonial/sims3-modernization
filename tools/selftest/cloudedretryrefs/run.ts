@@ -11,12 +11,22 @@ mkdirSync(out, { recursive: true });
 const exe = join(out, 'cloudedretryrefs-test.exe');
 const src = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
 
+// the real save-kind rule of a lot without its scripts, lifted out of the guard
+const cut = (f: string, re: RegExp) => { const m = src(f).match(re); if (!m) throw new Error(`${f}: ${re} not found`); return m[0]; };
+const guard = `namespace Ts3Fixes { public static partial class CloudedSaveGuardCore {
+${cut('CloudedSaveGuardCore.cs', /public const string kGame = .*;/)}
+${cut('CloudedSaveGuardCore.cs', /public static bool NoScriptRefuses.*/)}
+} public static partial class Fixes {
+${cut('CloudedSaveGuard.cs', /static bool SgNoScriptRefuse\([\s\S]*?\n        }/)}
+} }`;
+
 function test(core: string, game: string, quiet = false): boolean {
   writeFileSync(join(out, 'rr-core.cs'), core);
   writeFileSync(join(out, 'rr-game.cs'), game);
+  writeFileSync(join(out, 'rr-guard.cs'), guard);
   try {
     execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:0649', `/out:${exe}`,
-      join(import.meta.dirname, 'RetryRefsTest.cs'), join(out, 'rr-core.cs'), join(out, 'rr-game.cs')], { stdio: 'pipe' });
+      join(import.meta.dirname, 'RetryRefsTest.cs'), join(out, 'rr-core.cs'), join(out, 'rr-game.cs'), join(out, 'rr-guard.cs')], { stdio: 'pipe' });
     const text = execFileSync(exe, [], { encoding: 'utf8', stdio: 'pipe' });
     if (!quiet) process.stdout.write(text);
     return true;
@@ -48,6 +58,7 @@ if (process.argv.includes('--mutants')) {
     ['no count / length check', 'if (count != k.Count || bytes != k.Bytes)', 'if (false)'],
     ['no bound check', 'if (!ReferenceEquals(proxy(o), was))', 'if (false)'],
     ['no destroyed check', 'if (was != null && destroyed(o))', 'if (false)'],
+    ['lost table accepted', 'if (k.Lost)', 'if (false)'],
     ['post-loaded twice', 'foreach (int i in seeded.Keys) tables[i >> 8][i & 255] = null;', ''],
   ];
   const G: [string, string, string][] = [
@@ -58,9 +69,10 @@ if (process.argv.includes('--mutants')) {
     ['only short kept', '!CloudedSaveGuardCore.Partial(rc, objects)', 'rc != CloudedSaveGuardCore.kRcShort'],
     ['no stack restore', 'try { LrStacks(seeded, tables); }', 'try { }'],
     ['live stacks restored again', 'else if (!e.Value &&', 'else if ('],
-    ['held lot keeps the objects', 'SgHold(id)) last = null;', 'sSgNoScript.ContainsKey(id)) last = null;'],
+    ['held lot keeps the objects', 'if (SgHold(id)) { sLrSettled', 'if (sSgNoScript.ContainsKey(id)) { sLrSettled'],
     ['whole lot keeps the table', 'if (sLrKept.Remove(id))', 'if (sLrKept.ContainsKey(id))'],
-    ['given up keeps the objects', 'SgHold(id)) last = null;', 'SgHold(id)) { }'],
+    ['first-load disposal unmarked', 'sLrLost = true; return false;', 'return false;'],
+    ['lost mark not stored', 'sLrLast.Lost = sLrLost; ', ''],
     ['quit keeps the table', 'sLrLast = null; sLrKept.Clear();', 'sLrLast = null;'],
     ['switch off keeps the table', 'LrReset(); return; }', 'return; }'],
     ['unreadable task states pass', 'LrFail(sLrLot, "TaskStateCollection unreadable");', ';'],
