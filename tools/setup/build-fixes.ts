@@ -1545,6 +1545,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRakePick value="True" />
     <kRakePickHh value="False" />
     <kTechnophobeGame value="True" />
+    <kBarBrawlExit value="True" />
     <kBarCloseOrphan value="True" />
     <kSprinklerBasement value="True" />
     <kVenueIntensity value="True" />
