@@ -47,3 +47,9 @@ Next, in order:
 3. Item 4: gen file `homes` steps: `save_game` + reload while `home-outs` >= 1 (before the resident returns), and a second home out before a save (only JHOME exists as a test home now; pick another).
 4. Earlier left item 1 (owned-object count of lane household-leftovers-1224) still open.
 5. Register under a new build name, repin, dry-run, docs index, PLAN.md, full selftest-all, gate-check.
+
+## Fifth agent (2026-12-24, stopped at context limit)
+- Compile clean at a1d10bc8d1. Item 5 (`lost=N`) and item 4 (repro `recloud-auto-homesave-sv`, job `sv-rcauto-homesave-1224`) done, 63cdc29ea5; recloudtrigger 210 mutants killed, 0 survived.
+- Build `ts3fixes.package.recloud-homes-1224b` (lineage `recloud-homes`, so it repins nothing else), queue repinned, dry run rc 0. Docs 0b01b4391d.
+- Next: `node tools/selftest-all.ts --max-hours 1` (started on 0b01b4391d, not finished when this was written; rerun), then `gate-check.ts --branch feature/recloud-homes-1224` with `--record-mutation`.
+- Open: two homes out at one save; urn placement for a resident of a paged-out home who dies elsewhere; owned-object count of lane household-leftovers-1224; minor 1 (`BeforeEnter`) covered only by reading.
