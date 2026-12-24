@@ -83,6 +83,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRidehomeveh value="True" />
     <kTeenjobcarpool value="True" />
     <kSchoolbusskip value="True" />
+    <kTraitlearned value="True" />
+    <kOrderedmoodends value="True" />
+    <kWornjokes value="True" />
+    <kFriendicon value="True" />
+    <kDaylecture value="True" />
+    <kBadtalkreact value="True" />
+    <kChildleavestalk value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

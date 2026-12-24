@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-10002",
+      "kind": "doc",
+      "from": 10002,
+      "to": 10002,
+      "by": "talk-build-1222",
+      "what": "traitlearned, orderedmoodends, wornjokes, friendicon, daylecture, badtalkreact, childleavestalk",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-87120",
+      "kind": "fixes",
+      "from": 87120,
+      "to": 87179,
+      "by": "talk-build-1222",
+      "what": "traitlearned 87120-87122, orderedmoodends 87123-87125, wornjokes 87126-87128, friendicon 87129-87131, daylecture 87132-87134, badtalkreact 87135-87137, childleavestalk 87138-87140, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-9301",
       "kind": "doc",
       "from": 9301,

@@ -66,6 +66,13 @@ namespace Ts3Fixes
         [Tunable] public static bool kRidehomeveh = true;  // ON by default (EA bug fix); ridehomeveh (docs/9301): only a Sim who can really drive home himself is left off the bus or carpool home
         [Tunable] public static bool kTeenjobcarpool = true;  // ON by default (EA bug fix); teenjobcarpool (docs/9301): the carpool to a part-time job dresses a teen for work and never calls in sick at school
         [Tunable] public static bool kSchoolbusskip = true;  // ON by default (EA bug fix, crash guard); schoolbusskip (docs/9301): a student who would skip the school bus does not end the ride for everybody
+        [Tunable] public static bool kTraitlearned = true;  // ON by default (EA bug fix); traitlearned (docs/10002): a trait that shows in an insult or a boast is noted for the Sim who has it, not for the other one
+        [Tunable] public static bool kOrderedmoodends = true;  // ON by default (EA bug fix); orderedmoodends (docs/10002): what the player ordered in a talk is forgotten when the talk ends, whoever leaves first
+        [Tunable] public static bool kWornjokes = true;  // ON by default (EA bug fix); wornjokes (docs/10002): a joke or compliment that has worn out is no longer picked like a new one
+        [Tunable] public static bool kFriendicon = true;  // ON by default (EA bug fix); friendicon (docs/10002): the icon for a new relationship shows after the social that made it
+        [Tunable] public static bool kDaylecture = true;  // ON by default (EA bug fix); daylecture (docs/10002): a lecture in the daytime gives no "Caught After Curfew" moodlet
+        [Tunable] public static bool kBadtalkreact = true;  // ON by default (EA bug fix); badtalkreact (docs/10002): a bad talk ends with the reaction EA gave to hot-headed, unlucky, neurotic and vain Sims
+        [Tunable] public static bool kChildleavestalk = true;  // ON by default (EA bug fix); childleavestalk (docs/10002): a Family-Oriented parent gets the good of a talk with a child, also when the child leaves first
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
