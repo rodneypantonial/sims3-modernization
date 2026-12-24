@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-5105",
+      "kind": "doc",
+      "from": 5105,
+      "to": 5105,
+      "by": "fix/giftexistfast",
+      "what": "giftexistfast doc",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-44250",
+      "kind": "fixes",
+      "from": 44250,
+      "to": 44259,
+      "by": "fix/giftexistfast",
+      "what": "giftexistfast counters",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-5007",
       "kind": "doc",
       "from": 5007,
