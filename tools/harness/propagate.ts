@@ -27,7 +27,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { QUEUE_DIR, readOwners } from './hold.ts';
 import { readUsageFile, usageCap } from '../usage-latest.ts';
 import { makeSig, type FailSig } from './skip-fixed.ts';
-import { dryRunWhy, launchFlags } from './repin.ts';
+import { dryRunWhy, launchFlags, setOf } from './repin.ts';
 import { asiVersion, loadDb, packageTuning, saveDb, sha256, tuningMap, tuningXmlOf, type Build } from '../builds.ts';
 import { cleanGitEnv } from '../git-env.ts';
 
@@ -208,6 +208,30 @@ export const versionSlug = (name: string, n: number) => { const s = `${name}p${n
 // the asi row of a set: lane agents register it as ts3native.asi.<set> or, in some lines' builds.json, as native.<set> / asi.<set>
 export const findAsiRow = (db: Build[], set: string) => db.find(b => b.kind === 'asi' && [`ts3native.asi.${set}`, `native.${set}`, `asi.${set}`].includes(b.name));
 
+// lineage of a rebuilt component = that of the row it replaces; a replaced row without one: the nearest row of the same kind and edition on the
+// first-parent history of its commit (a merged-in master never counts as nearer). Not found or two answers = throw: a guessed lineage makes
+// rule 7 (audit/pins.ts) call other queues superseded. builds.ts lineageFor is no source here: it goes by set name, not by component.
+// mutant: ["ancestor of the other edition taken", " && ea(b) === isEa", ""]
+const PIN_KIND = { asi: 'asi', iniBase: 'ini', fixesPackage: 'ts3fixes', agentPackage: 'ts3agent' } as const;
+type LBuild = Build & { lineage?: string; commit?: string };
+export function replacedLineage(db: LBuild[], key: keyof typeof PIN_KIND, pins: Record<string, string[]>, history: (commit: string) => string[]): string {
+  const kind = PIN_KIND[key], ea = (b: { name: string; lineage?: string }) => /-ea(169)?\b/.test(`${b.name} ${b.lineage ?? ''}`);
+  const rowOf = (pin: string, k: string) => { const name = basename(pin), set = setOf(name); return k === 'asi' && set ? findAsiRow(db, set) as LBuild | undefined : db.find(b => b.kind === k && (b.name === name || b.name === set)); };
+  // a -p<n> name does not say its edition, the other pins of the queue do
+  const isEa = Object.entries(PIN_KIND).some(([p, k]) => (pins[p] ?? []).some(v => ea({ name: v }) || ea(rowOf(v, k) ?? { name: '' })));
+  const found = (pins[key] ?? []).flatMap(pin => {
+    const old = rowOf(pin, kind);
+    if (old?.lineage) return [old.lineage];
+    const line = old?.commit ? history(old.commit) : [];
+    const near = db.filter(b => b.kind === kind && b.lineage && b.commit && ea(b) === isEa).map(b => ({ lin: b.lineage!, at: line.findIndex(c => c.startsWith(b.commit!)) })).filter(x => x.at >= 0);
+    const at = Math.min(...near.map(x => x.at)), lins = near.filter(x => x.at === at).map(x => x.lin);
+    return lins.length ? lins : [''];
+  });
+  const lins = [...new Set(found)];
+  if (lins.length !== 1 || !lins[0]) throw new Error(`no lineage for the new ${kind} row (${(pins[key] ?? []).map(p => basename(p)).join(', ') || 'no pin'}: ${lins.filter(Boolean).join(' or ') || 'none on the replaced row or an ancestor'}): builds.ts register <replaced set> --lineage <l> --no-repin, then run again`);
+  return lins[0];
+}
+
 // build what the merges touched into set <line>-p<n>, register it in the worktree's builds.json; throws on any failure
 function buildSet(l: Line, needs: Needs, pins: Record<string, string[]>, log: (m: string) => void): { set: string; built: string[] } | undefined {
   if (!needs.native && !needs.ini && !needs.fixes && !needs.agent) return undefined;
@@ -217,6 +241,9 @@ function buildSet(l: Line, needs: Needs, pins: Record<string, string[]>, log: (m
   if (!existsSync(join(gc, 'assemblies')) && (needs.fixes || needs.agent) || !existsSync(gc)) throw new Error(`game-copy not reachable in ${l.cwd} after queue.ts heal`);
   let n = 1; while (db.some(b => b.name.endsWith(`.${l.name}-p${n}`)) || ['ts3native.asi', 'ts3fixes.package'].some(k => existsSync(join(gc, `${k}.${l.name}-p${n}`)))) n++;
   const set = `${l.name}-p${n}`, out = join(l.cwd, 'build', 'propagate', set), commit = git(l.cwd, 'rev-parse', '--short=9', 'HEAD'), created = stamp();
+  const lin = (k: keyof typeof PIN_KIND) => ({ lineage: replacedLineage(db, k, pins, c => { const r = tryGit(l.cwd, 'rev-list', '--first-parent', c); return r.ok ? r.out.split('\n') : []; }) });
+  // before any build: a missing lineage costs no build and leaves no file
+  const lins = { asi: lin('asi'), ini: needs.ini ? lin('iniBase') : {}, fixes: needs.fixes ? lin('fixesPackage') : {}, agent: needs.agent ? lin('agentPackage') : {} };
   mkdirSync(out, { recursive: true });
   const one = (k: string) => { const v = pins[k] ?? []; if (v.length !== 1) throw new Error(`${k}: ${v.length} different pins in the queue (${v.join(', ')}): repin by hand`); return v[0]; };
   const run = (what: string, cmd: string, args: string[], min = 20) => { const r = spawnSync(cmd, args, { cwd: l.cwd, encoding: 'utf8', windowsHide: true, timeout: min * 60000, env: { ...process.env, TS3_BUILD_DIR: out }, maxBuffer: 64 << 20 });
@@ -230,16 +257,16 @@ function buildSet(l: Line, needs: Needs, pins: Record<string, string[]>, log: (m
     const buf = readFileSync(join(out, 'ts3native.asi'));
     if (asiVersion(buf) !== ver) throw new Error(`built asi reads version ${asiVersion(buf)}, expected ${ver}`);
     copyFileSync(join(out, 'ts3native.asi'), join(gc, `ts3native.asi.${set}`));
-    db.push({ name: `ts3native.asi.${set}`, kind: 'asi', sha256: sha256(buf), version: ver, commit, created, note: `propagate.ts: ${l.name} at ${commit}` }); built.push(`asi ${ver}`);
+    db.push({ name: `ts3native.asi.${set}`, kind: 'asi', sha256: sha256(buf), version: ver, commit, created, note: `propagate.ts: ${l.name} at ${commit}`, ...lins.asi }); built.push(`asi ${ver}`);
   } else { // a set needs its asi entry (repin.ts): the current one under the new name
     const old = basename(one('asi')).replace(/^ts3native\.asi\./, ''), e = findAsiRow(db, old);
     if (!e || !existsSync(join(gc, `ts3native.asi.${old}`))) throw new Error(`asi ${old}: not in builds.json or not in game-copy`);
     copyFileSync(join(gc, `ts3native.asi.${old}`), join(gc, `ts3native.asi.${set}`));
-    db.push({ ...e, name: `ts3native.asi.${set}`, created, note: `propagate.ts: same file as ts3native.asi.${old} (native unchanged)` } as Build);
+    db.push({ ...e, name: `ts3native.asi.${set}`, created, note: `propagate.ts: same file as ts3native.asi.${old} (native unchanged)`, ...lins.asi } as Build);
   }
   if (needs.ini) {
     const f = join(l.cwd, 'native', 'ts3native', 'ts3native.ini'); copyFileSync(f, join(gc, `ts3native.ini.${set}`));
-    db.push({ name: `ts3native.ini.${set}`, kind: 'ini', sha256: sha256(readFileSync(f)), created, note: `propagate.ts: ${l.name} at ${commit}` }); built.push('ini');
+    db.push({ name: `ts3native.ini.${set}`, kind: 'ini', sha256: sha256(readFileSync(f)), created, note: `propagate.ts: ${l.name} at ${commit}`, ...lins.ini }); built.push('ini');
   }
   if (needs.fixes) { // the old package's tunings are carried over as --on k=value where the new defaults differ
     const old = packageTuning(readFileSync(join(gc, basename(one('fixesPackage'))))).tuning, defs = tuningMap(tuningXmlOf(readFileSync(join(l.cwd, 'tools', 'setup', 'build-fixes.ts'), 'utf8')));
@@ -252,12 +279,12 @@ function buildSet(l: Line, needs: Needs, pins: Record<string, string[]>, log: (m
     const buf = readFileSync(join(out, pkg)), t = packageTuning(buf), diff = Object.keys(old).filter(k => k in t.tuning && t.tuning[k] !== old[k]);
     if (diff.length) throw new Error(`ts3fixes tuning not carried over: ${diff.join(', ')}`);
     copyFileSync(join(out, pkg), join(gc, `ts3fixes.package.${set}`));
-    db.push({ name: `ts3fixes.package.${set}`, kind: 'ts3fixes', sha256: sha256(buf), tuningDigest: t.digest, commit, created, note: `propagate.ts: ${l.name} at ${commit}${on.length ? ` --on ${on.join(',')}` : ''}`, tuning: t.tuning }); built.push(`ts3fixes${on.length ? ` (+${on.length} tunings kept)` : ''}`);
+    db.push({ name: `ts3fixes.package.${set}`, kind: 'ts3fixes', sha256: sha256(buf), tuningDigest: t.digest, commit, created, note: `propagate.ts: ${l.name} at ${commit}${on.length ? ` --on ${on.join(',')}` : ''}`, tuning: t.tuning, ...lins.fixes }); built.push(`ts3fixes${on.length ? ` (+${on.length} tunings kept)` : ''}`);
   }
   if (needs.agent) {
     run('build-agent.ts', process.execPath, ['tools/harness/build-agent.ts']);
     const f = join(out, 'ts3agent.package'); copyFileSync(f, join(gc, `ts3agent.package.${set}`));
-    db.push({ name: `ts3agent.package.${set}`, kind: 'ts3agent', sha256: sha256(readFileSync(f)), commit, created, note: `propagate.ts: ${l.name} at ${commit}` }); built.push('ts3agent');
+    db.push({ name: `ts3agent.package.${set}`, kind: 'ts3agent', sha256: sha256(readFileSync(f)), commit, created, note: `propagate.ts: ${l.name} at ${commit}`, ...lins.agent }); built.push('ts3agent');
   }
   saveDb(db, dbPath);
   return { set, built };
@@ -453,6 +480,17 @@ function selfTest() {
   for (const [scope, want] of [['all', false], ['v035', false], ['release', false], ['all,release/v035', true]] as const) assert.equal(inScope({ scope } as Fix, { name: 'release-verify-v035' }, 'release/v035'), want, `release line, scope ${scope}`);
   { const row = (name: string, kind = 'asi') => ({ name, kind, sha256: '0', created: 'x' }) as unknown as Build, d = [row('ts3native.ini.s', 'ini'), row('native.s'), row('ts3native.asi.t')];
     assert.equal(findAsiRow(d, 's')?.name, 'native.s', 'short-named asi row found'); assert.equal(findAsiRow(d, 't')?.name, 'ts3native.asi.t'); assert.equal(findAsiRow(d, 'u'), undefined); }
+  { // lineage per component of a -p<n> set
+    const row = (name: string, kind: string, lineage?: string, commit?: string) => ({ name, kind, sha256: '0', created: 'x', lineage, commit }) as unknown as LBuild, P = 'game-copy/ts3fixes.package.', asi = ['game-copy/ts3native.asi.n-ea169'];
+    const d = [row('ts3native.asi.n-ea169', 'asi', 'integration-ea', 'c1'), row('ts3fixes.package.has-ea169', 'ts3fixes', 'lane-ea169', 'c3'), row('ts3fixes.package.steam', 'ts3fixes', 'lane', 'c4'), row('ts3agent.package.a-ea169', 'ts3agent', 'agent-ea169', 'c4'),
+      row('ts3fixes.package.far-ea169', 'ts3fixes', 'old-ea169', 'c1'), row('bare-ea169', 'ts3fixes', undefined, 'c5'), row('ts3fixes.package.line-p1', 'ts3fixes', undefined, 'c5'), row('ts3fixes.package.orphan-ea169', 'ts3fixes', undefined, 'zz')];
+    const lin = (set: string) => replacedLineage(d, 'fixesPackage', { asi, fixesPackage: [P + set] }, c => c === 'c5' ? ['c5', 'c4', 'c3', 'c2', 'c1'] : []);
+    assert.equal(lin('has-ea169'), 'lane-ea169', 'the replaced row, not the native row of the set');
+    assert.equal(replacedLineage(d, 'asi', { asi, fixesPackage: [P + 'has-ea169'] }, () => []), 'integration-ea', 'native keeps its own');
+    assert.equal(lin('bare-ea169'), 'lane-ea169', 'nearest ancestor of the same kind and edition; short row name found');
+    assert.equal(lin('line-p1'), 'lane-ea169', 'edition of a -p<n> row read from the native pin');
+    assert.throws(() => lin('orphan-ea169'), /no lineage for the new ts3fixes row \(ts3fixes\.package\.orphan-ea169/); assert.throws(() => lin('unregistered-ea169'), /no lineage/);
+    d.push(row('ts3fixes.package.tie-ea169', 'ts3fixes', 'other-ea169', 'c3')); assert.throws(() => lin('bare-ea169'), /lane-ea169 or other-ea169/, 'a tie is no answer'); }
   assert.equal(versionSlug('clouded-integ-1205b', 2), 'cloudedinteg1205bp2'); assert.equal(versionSlug('1205-x', 1), 'p1205xp1');
   assert.match(`ts3native 0.36.311-${versionSlug('clouded-integ-1205b', 2)} %04d`, /ts3native (\d+\.\d+\.\d+[a-z]?(?:-[a-z][a-z0-9]*)?) %04d/, 'slug passes builds.ts asiVersion');
   const pins = queuePins(JSON.stringify({ agentPackage: 'game-copy/ts3agent.package.a', jobs: [{ asi: 'game-copy/ts3native.asi.s', fixesPackage: 'game-copy/ts3fixes.package.f' }, { asi: 'game-copy/ts3native.asi.old', pinReason: 'baseline' }] }));
