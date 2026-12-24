@@ -28,6 +28,7 @@ namespace Ts3Agent
             RegisterForceDesignerCook(); // ForceDesignerCookHandlers.cs, repro designercookmetric-force (docs/2226)
             RegisterForceNullSim(); // ForceNullSimHandlers.cs, repro nullsimguard-force (docs/2235)
             RegisterHoldSims(); // HoldSimsHandlers.cs
+            RegisterForcePunisherBot(); // ForcePunisherBotHandlers.cs, repro punisherbot-force (docs/2145)
             RegisterStairHold(); // StairHoldHandlers.cs, repro stairwaitendhh-hold
             RegisterBuffGridForced(); // BuffGridForcedHandlers.cs, docs/1040 forced test
             RegisterForceRakePick(); // ForceRakePickHandlers.cs, repro rakepick-force (docs/2503)
