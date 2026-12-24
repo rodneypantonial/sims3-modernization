@@ -655,6 +655,7 @@ namespace Ts3Fixes
                 for (int w = 1; w < DirectSaveCore.kWhy; w++) l += " " + DirectSaveCore.kWhyName[w] + "=" + sDv.Why[w];
                 ShortcutLog(l); DiagLine(l);
             }
+            try { LsRecord(hhLost, n.Lost, desc); } catch (Exception) { }   // LostSim.cs
             return names.Length == 0 ? null : names;
         }
 

@@ -1,0 +1,31 @@
+// The lost-Sim list, pure decisions (game side: LostSim.cs, list and file: native/ts3native/lostsim.cpp).
+namespace Ts3Fixes
+{
+    public static class LostSimCore
+    {
+        public const int kDrop = 0, kBuilt = 1, kFailed = 2, kKept = 3;   // kDrop and kBuilt end the entry, the others keep it
+        public delegate bool Make();
+
+        // one listed Sim found in this world. gone = died, invalid or no household. away = away, no home lot here
+        public static int Step(bool hasSim, bool gone, bool away, Make make)
+        {
+            if (hasSim || gone) return kDrop;
+            if (away) return kKept;
+            return make() ? kBuilt : kFailed;
+        }
+
+        // keep = travel or town move: the list in memory is the right one; any other load reads the loaded save's list
+        public static string LoadLine(bool travelling, bool moving, string key) { return "lostload " + (travelling || moving ? "1 " : "0 ") + key; }
+
+        // udPending: UdReinstate has not run yet (only ever cleared while the clouded task runs)
+        public static bool Ready(bool live, bool travelling, bool household, bool udPending) { return live && !travelling && household && !udPending; }
+
+        // readable: a later load can tell which save it loaded (needs the clouding native). null = nothing to tell
+        public static string Notice(string names, bool noted, bool readable)
+        {
+            if (names.Length == 0 || (noted && readable)) return null;
+            return "These Sims have no body and could not be noted down, so the game may not bring them back after loading: " + names + ".";
+        }
+        public const string kDamaged = "The list of Sims without a body is damaged. Sims on it are not brought back. Check your households.";
+    }
+}

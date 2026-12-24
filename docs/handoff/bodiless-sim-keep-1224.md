@@ -124,3 +124,24 @@ Channel (send `DiagLine("played: ...")` then `DiagSend(6, 0)` for the answer; no
   Failed probe / write with a lost Sim: refuse where `UD.SaveRefuses` allows, else `SgNotice` with names.
 - Switch `lostsimkeep` ON (`Instantiator.cs` ~1073, `Fixes.cs` ~2596, `FarTake.cs` `sUhSw`, `tools/setup/build-fixes.ts` ~400,
   `PatchHandlers.cs` list). Managed selftests, queue (not armed), builds.json, registry note, docs/index.md, PLAN.md, ledger.
+
+## Session 4: managed half written, compiles; gate not run
+Done: `LostSimCore.cs`, `LostSim.cs`, record at end of `DsBeforeSave`, `lostsave` in `SaveGameHook`, load task from `CbWorldLoaded`
+(runs with clouding off; `UdTick` and `UdReinstateArm` do not, both need `cloudedborn`), switch `lostsimkeep` ON,
+`tools/selftest/lostsim/run.ts` (18 + 4 checks, 0 FAIL). `build-fixes.ts --tag lost-1224` built (refs check clean). Nothing run in game.
+
+To check first (seen red after the change, not compared with 3d7240c79a):
+- `tools/selftest/clearnpc/run.ts`: "cleared before the names are joined", "the repair only after the normal tries", "no sleep where it aborts".
+- `tools/selftest/unloaddesim/run.ts`: csc fails.
+- `tools/selftest/householdexempt/run.ts`: `CloudedIdentityUrn.cs` scope site (file not touched here).
+
+Cases where a Sim can still be lost:
+- Clouding native off or retail 1.67: there is no load mark, so the file is never read on a later load (the player is told). Travel within one session still works.
+- `DsBeforeSave` throws, or stops early on a half-done clear: nothing is noted.
+- Game quits after a travel save and before a game save.
+- Save copied or renamed to another slot; more than 8 newer saves of the same key.
+- A traveller lost on the way out is rebuilt only back home (no home lot in the vacation world).
+
+Left: `selftest-all`, native build and lostsim.dll registration in builds.json, queue (not armed) and dry-run, docs/index.md, PLAN.md,
+registry note (op 6 `lost*` lines), ledger. Worktree has a `game-copy` junction: remove the worktree only with `tools/worktree-clean.ts`.
+Likely merge conflicts: `DesimSave.cs`, `CloudedBorn.cs`, `Fixes.cs`, `Instantiator.cs`, `FarTake.cs`, `build-fixes.ts`, `PatchHandlers.cs`.
