@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-5201",
+      "kind": "doc",
+      "from": 5201,
+      "to": 5201,
+      "by": "mood-1222",
+      "what": "moodferalgate / moodlerpgate / plumbbobfade: MoodManager.UpdateMoodLerp feral event, per-frame MoodChanged, cut plumbbob fade",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-44810",
+      "kind": "fixes",
+      "from": 44810,
+      "to": 44829,
+      "by": "mood-1222",
+      "what": "MoodLerpGate.cs: 44810-44812 feral would/fixed/transformed, 44813 errors, 44814-44817 gate would/fixed/sent/state skipped, 44818-44820 fade would/fixed/started, 44821-44829 spare",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-5200",
       "kind": "doc",
       "from": 5200,
