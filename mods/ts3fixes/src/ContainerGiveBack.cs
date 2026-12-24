@@ -1,6 +1,20 @@
+// check for the mutants: --check "node tools/selftest/containergiveback/run.ts"
+// mutant: ["a throw after the add destroys the item","if (threw) done = CgbHolds(family, obj);",""]
+// mutant: ["no second try after a throw","attempt < 2","attempt < 1"]
+// mutant: ["a failed remove leaves the item in two inventories","if (CgbHolds(inv, obj)) continue;",""]
+// mutant: ["an item moved elsewhere is added again","!obj.HasBeenDestroyed && !obj.InInventory; attempt++","!obj.HasBeenDestroyed; attempt++"]
+// mutant: ["an item moved elsewhere is destroyed","!obj.HasBeenDestroyed && !obj.InInventory)","!obj.HasBeenDestroyed)"]
+// mutant: ["an item a listener took out is added again","if (!CgbFind(inv, obj, out stack, out held)) continue;","CgbFind(inv, obj, out stack, out held);"]
+// mutant: ["only crafted toys leave a chest","what == kCgbAll || ",""]
+// mutant: ["remove searches with StacksWith","if (sCgbRemove != null)","if (false)"]
+// mutant: ["no fallback after a throwing remove","if (!CgbHolds(inv, obj)) return;","return;"]
+// mutant: ["a null stack list throws","if (stack.List != null) foreach","foreach"]
+// mutant: ["a container with nothing given back counts","if (moved > 0) c[kCgbFixed]++;","c[kCgbFixed]++;"]
+// mutant: ["a Destroy throw ends the loop","try { obj.Destroy(); }\n                    catch (ResetException e) { reset = e; }\n                    catch (Exception) { c[kCgbErrors]++; }","obj.Destroy();"]
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
@@ -24,7 +38,7 @@ namespace Ts3Fixes
     // LotManager.sIsBuildBuyModeOn and "owner lot is the selected Sim's home". It does not for the ones below.
     // Rule with the switch on, at InventoryComponent.Dispose, in buy mode, for a container on a lot the active household
     // owns (its home, or a lot its RealEstateManager owns in full): the stored items go to the active household's family
-    // inventory with EA's Inventory.MoveObjectsTo, then EA's dispose runs on what is left.
+    // inventory one by one (CgbMove), then EA's dispose runs on what is left.
     //   TreasureChest                  everything, when the chest has no treasure info key (a bought chest; a tomb chest
     //                                  spawns its treasure from that key and is left to EA);
     //   NectarRack                     everything, unless the rack is Buyable / Tasteable or still holds generated stock
@@ -137,44 +151,111 @@ namespace Ts3Fixes
             return CgbApplies(true, CgbOwnedLot(lot, active), family != null && family != inv, what, CgbItemCount(inv, what));
         }
 
-        // Returns the items that arrived in the family inventory. What it refuses is destroyed, as EA's MoveObjectsTo does.
+        // Is the object in this inventory's own lists? Inventory.Contains reads the parent and flag, which EA's add sets later.
+        internal static bool CgbHolds(Sims3.Gameplay.Inventory inv, IGameObject obj)
+        {
+            InventoryStack stack; InventoryItem item;
+            return CgbFind(inv, obj, out stack, out item);
+        }
+
+        static bool CgbFind(Sims3.Gameplay.Inventory inv, IGameObject obj, out InventoryStack stack, out InventoryItem item)
+        {
+            foreach (InventoryStack s in inv.InventoryItems.Values)
+                if (s.List != null)
+                    foreach (InventoryItem i in s.List)
+                        if (i.Object == obj) { stack = s; item = i; return true; }
+            stack = null; item = null;
+            return false;
+        }
+
+        // The remove of EA's MoveObjectsTo loop: on the item's own stack, private. RemoveByForce searches for the stack with
+        // StacksWith, which can throw or say no and leave the item behind; it is only the fallback, for a method that is not
+        // there or whose call threw with the item still held.
+        static readonly MethodInfo sCgbRemove = typeof(Sims3.Gameplay.Inventory).GetMethod("RemoveInternal", BindingFlags.Instance | BindingFlags.NonPublic,
+            null, new Type[] { typeof(InventoryItem), typeof(bool), typeof(InventoryStack) }, null);
+
+        static void CgbRemove(Sims3.Gameplay.Inventory inv, InventoryStack stack, InventoryItem item, int[] c)
+        {
+            IGameObject obj = item.Object;
+            if (sCgbRemove != null)
+            {
+                try { sCgbRemove.Invoke(inv, new object[] { item, false, stack }); return; }
+                catch (TargetInvocationException e) { if (e.InnerException is ResetException) throw e.InnerException; c[kCgbErrors]++; }
+                catch (Exception) { c[kCgbErrors]++; }
+                if (!CgbHolds(inv, obj)) return; // unlisted before the throw, or a listener moved it
+            }
+            inv.RemoveByForce(obj);
+        }
+
+        // Returns the items that arrived in the family inventory. One item at a time instead of EA's MoveObjectsTo: a throw
+        // there leaves the item in neither inventory and the rest to be destroyed. In-use items move too, as with EA.
         static int CgbMove(Sims3.Gameplay.Inventory inv, int what, Sims3.Gameplay.Inventory family, int[] c)
         {
-            int before = family.NumItemsStored;
-            if (what == kCgbAll) inv.MoveObjectsTo(family);
-            else
-                foreach (CraftedToyBoxToy toy in inv.FindAll<CraftedToyBoxToy>(false))
+            List<IGameObject> items = new List<IGameObject>();
+            foreach (InventoryStack stack in inv.InventoryItems.Values)
+                if (stack.List != null) foreach (InventoryItem item in stack.List)
+                    if (item.Object != null && !item.Object.HasBeenDestroyed && (what == kCgbAll || item.Object is CraftedToyBoxToy)) items.Add(item.Object);
+            int moved = 0;
+            ResetException reset = null;
+            foreach (IGameObject obj in items)
+            {
+                InventoryStack stack; InventoryItem held;
+                if (!CgbFind(inv, obj, out stack, out held)) continue; // a listener took it out: not ours to add
+                try { CgbRemove(inv, stack, held, c); }
+                catch (ResetException e) { reset = e; }
+                catch (Exception) { c[kCgbErrors]++; }
+                if (CgbHolds(inv, obj)) continue; // never in two inventories: stays for EA's dispose
+                // EA's add lists the item before anything that calls listeners, so after a throw it is often in already.
+                // Only a throw gets the second try, in a new stack: no StacksWith on the items already there.
+                // InInventory on an item the family lists do not hold: a listener put it in another inventory, leave it there.
+                bool done = false, threw = true;
+                for (int attempt = 0; attempt < 2 && threw && !done && !obj.HasBeenDestroyed && !obj.InInventory; attempt++)
                 {
-                    if (!inv.TryToRemove(toy)) continue; // stays for EA's dispose
-                    try { if (!family.TryToAdd(toy)) toy.Destroy(); }
-                    catch (ResetException) { throw; }
-                    catch (Exception) { c[kCgbErrors]++; toy.Destroy(); } // out of both inventories: would stay in the save
+                    threw = false;
+                    try { done = attempt == 0 ? family.TryToAdd(obj) : family.CreateNewStack(obj) != 0; }
+                    catch (ResetException e) { reset = e; threw = true; }
+                    catch (Exception) { c[kCgbErrors]++; threw = true; }
+                    if (threw) done = CgbHolds(family, obj);
                 }
-            int moved = family.NumItemsStored - before;
-            return moved < 0 ? 0 : moved;
+                if (done) moved++;
+                else if (!obj.HasBeenDestroyed && !obj.InInventory)
+                {
+                    // refused, or both adds threw: EA destroys what is refused; kept, it would stay in the save without a parent
+                    try { obj.Destroy(); }
+                    catch (ResetException e) { reset = e; }
+                    catch (Exception) { c[kCgbErrors]++; }
+                }
+            }
+            if (moved > 0) c[kCgbFixed]++;
+            c[kCgbItems] += moved;
+            if (reset != null) throw reset; // only after every item has been handled
+            return moved;
         }
 
         public class CgbHook
         {
             public void DisposeHook()
             {
-                if (LotManager.sIsBuildBuyModeOn)
+                try
                 {
-                    int[] c = PatchCounters();
-                    try
+                    if (LotManager.sIsBuildBuyModeOn)
                     {
-                        int what;
-                        Sims3.Gameplay.Inventory family, inv = ((InventoryComponent)(object)this).Inventory;
-                        if (CgbCase(inv, out what, out family))
+                        int[] c = PatchCounters();
+                        try
                         {
-                            if (!ShortcutOn("containergiveback")) c[kCgbWould]++; // switch flipped off after load: EA's result kept
-                            else { int n = CgbMove(inv, what, family, c); c[kCgbFixed]++; c[kCgbItems] += n; }
+                            int what;
+                            Sims3.Gameplay.Inventory family, inv = ((InventoryComponent)(object)this).Inventory;
+                            if (CgbCase(inv, out what, out family))
+                            {
+                                if (!ShortcutOn("containergiveback")) c[kCgbWould]++; // switch flipped off after load: EA's result kept
+                                else CgbMove(inv, what, family, c);
+                            }
                         }
+                        catch (ResetException) { throw; }
+                        catch (Exception) { c[kCgbErrors]++; }
                     }
-                    catch (ResetException) { throw; }
-                    catch (Exception) { c[kCgbErrors]++; }
                 }
-                DisposeOrig();
+                finally { DisposeOrig(); } // also after a reset: the container is going away
             }
             public void DisposeOrig() { } // the original
         }
