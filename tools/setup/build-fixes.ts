@@ -1560,6 +1560,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFishFeeder value="True" />
     <kNpcPartyStatic value="True" />
     <kSteadyGigNull value="True" />
+    <kShellBottle value="True" />
     <kBarCloseOrphan value="True" />
     <kSvcAdultPet value="True" />
     <kAntiTvOrder value="True" />
