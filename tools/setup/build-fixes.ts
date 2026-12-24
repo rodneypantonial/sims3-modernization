@@ -1617,6 +1617,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCarryBoostOnce value="True" />
     <kInsertTraitOrder value="True" />
     <kHiddenRoomAmbience value="True" />
+    <kComputerTeardown value="True" />
+    <kBubbleBarStop value="True" />
+    <kDigSiteCleanup value="True" />
     <kBunkMakeBed value="True" />
     <kLeftoverSoonest value="True" />
     <kHomeCountMemo value="True" />
