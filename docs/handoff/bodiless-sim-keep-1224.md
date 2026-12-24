@@ -209,3 +209,9 @@ UnloadDesimTest.cs and build-fixes.ts too.
 - **For the merger, overlap with `feature/recskip-player-path-1224` (748a188299):** both edit `CloudedSaveBarrier.cs`,
   `CloudedBorn.cs`, `Instantiator.cs`. It was not touched here; this session's code edits are in `DesimSave.cs` and `LostSim*.cs`.
   Both add save-refusal paths: check that only one dialog shows and that the list refusal (`sLsRefused`) still wins its text.
+
+Rule review of 81b4c3ba65: PASS. Open MINOR items, not fixed:
+1. `DesimSave.cs` ~537: `sLsRefused` is not reset before the `sCn.Broken` early return, so old list text can replace `BrokenText`.
+2. `DesimSave.cs` ~645: if `LsRecord` throws, only `hhLost` refuses; unknown-scope NPCs and earlier-listed household Sims do not.
+3. `lostsim.cpp` `LsProbe` writes zero bytes, so a full disk passes it; `lostsave` then only tells the player.
+4. PLAN.md not updated.
