@@ -114,6 +114,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kTripgrowwish value="True" />
     <kTripgrowpreg value="True" />
     <kTripgrowbed value="True" />
+    <kFleawash value="True" />
+    <kSingedtwin value="True" />
+    <kMagnetroof value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
