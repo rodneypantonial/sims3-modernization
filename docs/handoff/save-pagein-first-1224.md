@@ -23,3 +23,55 @@ Short lot and lot without scripts are "refuse once, then save" and do lose objec
 
 ## Can still refuse
 Lot still out after 30 s; another save still running after 30 s; short lot / lot without scripts (once); no safety copy (once); urns (BuSaveRefuse); Sim-less NPC (DsBeforeSave); native refusals (not mapped).
+
+## Round 3 (stopped early at the context limit; no product code changed)
+Baseline rerun at 6827c814b1: savebarrier PASS (8/8 mutants), saveguard 297/297 (mutant lines not run), clearnpc 65/65 (38/38).
+
+### Q: can a resumed save that was gone over write wrong? YES (read in code, not reproduced). Fix first.
+Path: save A (normal, file exists) is still in SbRun when save B has waited 30 s and must be written (travel/town move,
+or B's target gone) -> B Enters over A (CloudedSaveBarrier.cs SbRun, `SaveGate.Enter`) and CnApply sets sCnName and
+CloudedSaveGuardCore.TargetGone to B's. A resumes while B is on top:
+- TargetGone=true makes Written() true for A (CloudedSaveGuardCore.cs:122), so A is not refused for a lot that is out
+  (CloudedSaveLoad.cs CslSaveRefuse) and overwrites its good file. That can lose a lot or a Sim.
+- GoRun / CopyRun take sCnName (CloudedSaveBarrier.cs `if (go) ea = ...`, CnCopy): safety copy of the wrong save.
+- EA's write itself uses A's own `info`: the slot is not wrong.
+Restoring only the name is not enough: B's run also resets sSgT0, sCnGo/sCnCopy, carry marks (CarryReset), SgDisarm.
+Proposed fix (not applied, not compiled): in SaveGate `public static int Last { get { return sSeq; } }`; in SbRun, just
+before `int token = SaveGate.Enter(`:
+
+    int mine = SaveGate.Last + 1;
+    string ownName = name ?? sCnName; bool ownGone = gone;
+    SaveBarrierCore.Write eaWrite = write;
+    write = delegate
+    {
+        if (SaveGate.Last != mine)
+        {
+            if (!mustWrite) { if (kind == CloudedSaveGuardCore.kGame) SgNotice(CloudedSaveGuardCore.kBusyNotice); return 11; }
+            CnApply(ownName, ownGone);
+        }
+        return eaWrite();
+    };
+
+Gaps in that sketch, close them when applying: it wraps the raw write, so CslSaveRefuse/GoRun/CopyRun run before it
+(a wrong-name safety copy can still be made, then A is refused); the refused A's rollback (SbRunOnce) puts pre-A re-cloud
+keep data back over B's. Better: the same check at the top of the SaveBarrierCore write delegate in SbRunOnce, with the
+token passed in, and skip the rollback when a newer save succeeded. Add a test with savebarrier mutant.
+
+### Found while reading for item 1 (not fixed)
+- Save pressed twice from the options menu never reaches SbRun's wait: DisposeSpread.cs:186 (DisposeSaveHook.SaveHook)
+  refuses at once while another save runs, with only a log line. The player gets no notice from us. Suggest SgNotice(kBusyNotice)
+  for kGame there.
+- CloudedTravelHold.cs ThWait: a caller that cannot yield cancels a town move at once while a save runs (`!SbBusy() && ThAttempt()`),
+  before any page-in failed. ThHold (yielding caller) waits for the save and cancels only when stuck.
+
+### Test plan for item 1
+Extend tools/selftest/saveguard (it already runs real SgRetry / SgOutRefuse / SgLastTry on a model world; knobs PageInAfter,
+sSgT0): extract CslSaveRefuse + SgLotNames text from CloudedSaveLoad.cs into the compile, or move them into CloudedSaveGuard.cs.
+Cases: timeout (notice names lots, 11, next save state), partial (SgHold), in just after the ceiling, second save.
+SbRun itself is in no behaviour test (only the regex shape check in savebarrier/run.ts).
+
+Items 3 (mutants), 4 (build, queue) and 5 (index, PLAN, ledger) not started.
+
+### Note
+A stale /tmp/fix.js from another session (alarm carry edit) was run in this worktree by mistake and changed
+CloudedAlarmCarry.cs, CloudedAlarmCarryCore.cs, AlarmCarryTest.cs. Reverted with git checkout; nothing committed.
