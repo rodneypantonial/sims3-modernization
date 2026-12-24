@@ -22,6 +22,7 @@ On 2026-12-05 a whole chain failed again on bugs that were already fixed: its la
    - a queue whose worktree has a running queue,
    - a queue in the main checkout (propagate those by hand),
    - a worktree with a merge in progress or uncommitted tracked changes.
+   - (not skipped, but left as is) a queue with `gateBranch` and no `gateWaived`: it starts only on the gated set (gate-stamp.ts), so worktree, builds.json and pin stay; one line logs the fix ids not taken (2026-12-24, `cancel-first-ab-rerun8-1224` was refused after a repin). To get the fix in, gate the branch that has it.
 2. **Merges:** for each in-scope fix that is not yet an ancestor (`git merge-base --is-ancestor`), the tool runs `git merge --no-edit` with a gitmoji message. The message ends with `Assisted with AI` (no tool trailers).
 3. **Known conflicts:** first `tools/agent-merge.cjs` (counters, registry, docs/51, PLAN rows, the tuning XML). Then:
    - `docs/data/builds.json`: union of the entries by name,
