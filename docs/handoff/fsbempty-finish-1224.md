@@ -93,3 +93,6 @@ Next, in order (step 3 first, it changes code, so build after it):
 3. Build `fsbempty3-1224`, stage, register (`--lineage fsbempty`), repin, dry-run. Then docs/1024, docs/index.md, PLAN.md, selftest-all, gate-check. Mutants: merger only (command above).
 
 Inferred (game run needed): statics (`sFsbTest`) survive load_save; load makes a new `sFs`, which is what triggers `FsbAdopt` (if not, a held bus is forgotten and never re-adopted); `FsbDriveRun`'s finally sets `Ended` when the save's queue reset unwinds it, possibly after the flush set `Ended = false` (HResume resets it); driver and rider posture after load.
+
+## Seventh agent (2026-12-24): test ops, held-bus job, build
+Done: ops `ride` / `posture expect sane`, `board household` takes only a Sim with a school, repro `fsbempty-held-sv` (household "Goth") as second job, build `fsbempty3-1224` registered and pinned, dry-run preflight ok (left: `V superseded` native pair, repin at fold). `sFs` reload risk: not real (`sFsQuit` calls `FsReset`, `sFs = null`), no fix. NOT run in game. Owed: mutants (merger), game run.
