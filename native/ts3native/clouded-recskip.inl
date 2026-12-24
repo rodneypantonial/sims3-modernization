@@ -265,6 +265,13 @@ static bool RkRowOk(DWORD ctx, const RkRow* row, int start) {
     return false;
 }
 static bool RkLive(DWORD svc, ClU64 obj) { return svc && obj && CL_T2(RK_FIND, svc, (DWORD)obj, (DWORD)(obj >> 32)) != 0; }  // FindById: thiscall svc, (lo, hi), ret 8
+// a load skipped a record of g_rkLot: counted, sized, and out until a page-in
+static void RkNoteSkipped(ClU64 obj, DWORD len) {
+    InterlockedIncrement(&g_rkSkipped);
+    InterlockedExchangeAdd(&g_rkSkippedBytes, (LONG)len);
+    RkNoteSkipLot(g_rkLot);
+    if (g_rkOutN < RK_PICK && !RkHas(g_rkOut, g_rkOutN, g_rkLot, obj)) g_rkOut[g_rkOutN].lot = g_rkLot, g_rkOut[g_rkOutN++].obj = obj;
+}
 // returns 1 when the gate handled the record (seeked over it, *ret = 0), 0 when EA's create runs
 static int RkBefore(DWORD svc, DWORD ctx, ClU64 obj, u8* report, int* start) {
     *start = RkTell(ctx) - 8;
@@ -278,12 +285,7 @@ static int RkBefore(DWORD svc, DWORD ctx, ClU64 obj, u8* report, int* start) {
     if (act != 1) return act == 2 ? 2 : 0;
     if (report) *report = 0;  // no missing-object message for a record we stepped over
     InterlockedIncrement(&g_rkSeeked);
-    if (g_rkMode == 1) {
-        InterlockedIncrement(&g_rkSkipped);
-        InterlockedExchangeAdd(&g_rkSkippedBytes, (LONG)row->len);
-        RkNoteSkipLot(g_rkLot);
-        if (g_rkOutN < RK_PICK && !RkHas(g_rkOut, g_rkOutN, g_rkLot, obj)) g_rkOut[g_rkOutN].lot = g_rkLot, g_rkOut[g_rkOutN++].obj = obj;
-    }
+    if (g_rkMode == 1) RkNoteSkipped(obj, row->len);
     return 1;
 }
 static void RkAfter(DWORD ctx, ClU64 obj, int start, DWORD created) {

@@ -76,3 +76,14 @@ Next:
 - Targeted selftests: 17 of 18 pass. OPEN: `tools/selftest/householdexempt` fails on 3 sites of the player-list writer in
   `CloudedRecSkip.cs` (`RsWritePlayer();`, the `IsPlayerSim` loop, `RsHasPlayerSim(l)`) not listed in its sites.json.
   Review them and list them before selftest-all or a gate.
+
+## State 2026-12-24 (fourth agent: gates written, stopped at the context cap)
+- Done: household sites listed (code was right). RecSkipEnsureCore.cs + CloudedRecSkipPlayer.cs (build / buy / blueprint / bulldoze
+  gates, block message, test ops gatebuy / gatebulldoze), native ops 17 / 18, RkNoteSkipped with its byte test, selftest
+  recskipensure (13/13 mutants), repro clouded-recskip-gates, queue clouding-recskip-gates-1224. Native build + selftest pass
+  (build/rsp; from PowerShell with the VS Installer folder on PATH).
+- NOT done: ts3fixes package build (CloudedRecSkipPlayer.cs never compiled), register .recskip-gates-1224 (native + package),
+  queue dry run, docs/index.md, PLAN.md, ledger, gate-check, full selftest-all.
+- Risks: EA's Patch may refuse a small static TransitionTo* (inlined), then no player list is written. A gate may block where the
+  caller cannot yield (the queue requires "allow" lines). Design-table paths still ungated: place from library (both), move /
+  rotate lot, save to library / export, change lot type, place household; move-in ensure.

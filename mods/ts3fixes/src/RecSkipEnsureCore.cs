@@ -1,0 +1,39 @@
+using System;
+
+namespace Ts3Fixes
+{
+    // RecordSkip player path, pure half (tools/selftest/recskipensure): may a player change (buy, build, bulldoze) start now?
+    // Fail closed: allowed only when every record of the lot is live and, if anything was paged in, had a tick to join.
+    public static class RecSkipEnsureCore
+    {
+        public const int Busy = -6;
+        public const long TimeoutMs = 5000;
+        static long sWaitAt = -1;   // a wait in progress; a stamp older than twice the timeout belonged to a task that died with its world
+
+        // step: pages in, returns records still out (0 = complete), Busy or another negative; pagedIn: running total of page-ins
+        public static bool Run(Func<int> step, Func<int> pagedIn, Func<bool> canYield, Action yield, Func<long> clockMs, Func<bool> cancelled)
+        {
+            long start = clockMs();
+            if (sWaitAt >= 0 && start - sWaitAt < 2 * TimeoutMs) return false;   // a second click while one waits
+            try
+            {
+                int before = pagedIn(), rc = step();
+                while (rc == Busy && canYield() && clockMs() - start < TimeoutMs)
+                {
+                    sWaitAt = start;
+                    yield();
+                    if (cancelled()) return false;
+                    rc = step();
+                }
+                if (rc != 0) return false;
+                if (pagedIn() == before) return true;
+                if (!canYield()) return false;   // the created objects join a tick later: the player tries again
+                sWaitAt = start;
+                yield();
+                return !cancelled();
+            }
+            catch (Exception) { return false; }
+            finally { sWaitAt = -1; }
+        }
+    }
+}

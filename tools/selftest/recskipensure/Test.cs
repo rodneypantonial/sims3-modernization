@@ -1,0 +1,63 @@
+using System;
+using Ts3Fixes;
+
+static class Test
+{
+    static int bad;
+    static void Check(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL " + what); bad++; } }
+
+    // rcs: what each step call returns (the last repeats); pages: page-ins added by each step call
+    static bool Run(int[] rcs, int pages, bool yields, out int steps, out int yielded, int cancelAt = 0, long tick = 10, bool nested = false)
+    {
+        int s = 0, y = 0, paged = 0; long now = 1000000;
+        bool inner = true;
+        bool r = RecSkipEnsureCore.Run(
+            delegate { int rc = rcs[Math.Min(s, rcs.Length - 1)]; s++; paged += pages; return rc; },
+            delegate { return paged; },
+            delegate { return yields; },
+            delegate
+            {
+                y++; now += tick;
+                if (nested && y == 1) inner = RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return now; }, delegate { return false; });
+                if (y > 100000) throw new Exception("never times out");
+            },
+            delegate { return now; },
+            delegate { return cancelAt != 0 && y >= cancelAt; });
+        steps = s; yielded = y;
+        if (nested) Check(!inner, "a second call while one waits is blocked");
+        return r;
+    }
+
+    static int Main()
+    {
+        int s, y;
+        Check(Run(new[] { 0 }, 0, false, out s, out y) && y == 0, "complete and nothing paged: allowed at once, even where it cannot yield");
+        Check(Run(new[] { 0 }, 3, true, out s, out y) && y == 1, "paged in: one tick before the change");
+        Check(!Run(new[] { 0 }, 3, false, out s, out y), "paged in but cannot yield: blocked");
+        Check(!Run(new[] { -7 }, 0, true, out s, out y) && s == 1, "page-in fails: blocked, no retry");
+        Check(!Run(new[] { 4 }, 0, true, out s, out y), "records left out: blocked");
+        Check(Run(new[] { -6, -6, 0 }, 0, true, out s, out y) && s == 3, "busy then complete: allowed");
+        Check(!Run(new[] { -6 }, 0, true, out s, out y) && s > 10 && s < 1000, "busy until the timeout: blocked");
+        Check(!Run(new[] { -6, 0 }, 0, false, out s, out y) && s == 1, "busy and cannot yield: blocked");
+        Check(!Run(new[] { -6, 0 }, 0, true, out s, out y, 1) && s == 1, "world changed during a busy wait: blocked, no further page-in");
+        Check(!Run(new[] { 0 }, 1, true, out s, out y, 1), "world changed during the join tick: blocked");
+        Check(Run(new[] { -6, 0 }, 0, true, out s, out y, 0, 10, true), "the first caller still completes");
+        Check(Run(new[] { 0 }, 0, true, out s, out y), "no wait stays marked after a run");
+        Check(!RecSkipEnsureCore.Run(delegate { throw new InvalidOperationException(); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 0; }, delegate { return false; }), "a throw blocks");
+        // a task that died with its world left its stamp: the next world is not locked out
+        try { RecSkipEnsureCore.Run(delegate { return -6; }, delegate { return 0; }, delegate { return true; }, delegate { Stuck(); }, delegate { return 50; }, delegate { return false; }); } catch (Exception) { }
+        Check(stuckOk, "a stale wait stamp is ignored after twice the timeout");
+        Console.WriteLine(bad == 0 ? "recskipensure cases ok" : "recskipensure cases failed: " + bad);
+        return bad == 0 ? 0 : 1;
+    }
+
+    static bool stuckOk;
+    static void Stuck()   // runs inside a waiting call: the stamp is set on the second yield
+    {
+        if (++stucks < 2) return;
+        stuckOk = !RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 9999; }, delegate { return false; })
+            && RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 50 + 2 * RecSkipEnsureCore.TimeoutMs; }, delegate { return false; });
+        throw new Exception("done");
+    }
+    static int stucks;
+}

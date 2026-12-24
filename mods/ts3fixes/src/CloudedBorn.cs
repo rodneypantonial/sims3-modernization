@@ -393,6 +393,7 @@ namespace Ts3Fixes
             ApplyCloudedTimePortal();  // docs/370 §77, inert while kCloudedTimePortal is off (counts only)
             ApplyCloudedAdvKeys();     // docs/370 §70.4 (CloudedSpecial.cs): pre-hooks on EA's AdventureKeys readers, inert without kExtAdvKeys rows
             ApplyCloudedWeatherStone();   // docs/370 §63
+            ApplyRecSkipPlayer();   // RecordSkip: buy / build / bulldoze page the lot in first, inert while nothing is out
             ApplyCloudedSeasonMutations();   // docs/370 §161: M18 lot type change pages in first (always), M5 egg refresh (inert while off)
             ApplyCloudedSpawnerSweep();   // docs/380 S5 S6 S9 S21 S24 (CloudedSpawnerSweep.cs), inert while its sub-switches are off
             ApplyCatchupTimed();          // docs/404 ranks 1 2 4 (CatchupTimed.cs), inert while their switches are off

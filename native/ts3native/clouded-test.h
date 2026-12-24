@@ -741,6 +741,26 @@ static void TestClouded() {
         g_rkOn = true;
         assert(RkIcPick(11, 0, 0, 0, 0) == 1 && !g_rkClosed);  // an older ts3fixes declares nothing
         assert(RkIcPick(11, 0, 0, 20, 0) == 1 && g_rkClosed);
+        {  // a skipped record is counted, its bytes added, and it is out once
+            const LONG sk0 = g_rkSkipped, by0 = g_rkSkippedBytes;
+            const int out0 = g_rkOutN, lots0 = g_rkSkipLotN;
+            const ClU64 lot0 = g_rkLot;
+            g_rkLot = 7, g_rkOutN = 0;
+            RkNoteSkipped(0xA1, 100), RkNoteSkipped(0xA2, 50);
+            assert(g_rkSkipped == sk0 + 2 && g_rkSkippedBytes == by0 + 150 && g_rkOutN == 2 && RkIcStat(10) == by0 + 150);
+            g_rkSkipped = sk0, g_rkSkippedBytes = by0, g_rkOutN = out0, g_rkSkipLotN = lots0, g_rkLot = lot0;
+        }
+        {  // ops 17 / 18: records out per lot; a page-in that cannot run is a failure, never "complete"
+            const int out0 = g_rkOutN, pick0 = g_rkPickN;
+            const bool player0 = g_rkPlayer;
+            const wchar_t for0 = g_rkFor[0];
+            g_rkOn = true, g_rkPlayer = false, g_rkPickN = 0, g_rkFor[0] = 0;
+            g_rkOutN = 3, g_rkOut[0].lot = 7, g_rkOut[0].obj = 1, g_rkOut[1].lot = 8, g_rkOut[1].obj = 2, g_rkOut[2].lot = 7, g_rkOut[2].obj = 3;
+            assert(RkIcPick(18, 7, 0, 0, 0) == 2 && RkIcPick(18, 8, 0, 0, 0) == 1 && RkIcPick(18, 9, 0, 0, 0) == 0 && RkIcPick(18, 0, 0, 0, 0) == 3);
+            assert(RkIcPick(17, 9, 0, 0, 0) == 0);  // nothing out on this lot: complete
+            assert(RkIcPick(17, 7, 0, 0, 0) == -1 && RkIcPick(17, 0, 0, 0, 0) == -1 && g_rkOutN == 3);  // no world file
+            g_rkOutN = out0, g_rkPickN = pick0, g_rkPlayer = player0, g_rkFor[0] = for0;
+        }
         g_rkOn = on0, g_rkClosed = closed0;
         cl = false;
         assert(RkParsePick(ck + 12, strlen(ck + 12), 0x1234, 0x5678, ck2, 4, &cl) == -1 && !cl);

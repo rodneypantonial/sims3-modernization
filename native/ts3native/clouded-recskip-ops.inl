@@ -314,6 +314,26 @@ static int RkDrainImpl(ClU64 want) {
     return g_rkOutN;
 }
 static int RkDrainGuarded(ClU64 want) { CL_GUARDED(RkDrainImpl(want)) }
+static int RkOutOf(ClU64 lot) {  // records not live now of one lot, 0 = every lot
+    int k = 0;
+    for (int i = 0; i < g_rkOutN; i++) k += !lot || g_rkOut[i].lot == lot;
+    return k;
+}
+// before a player change (buy, build, bulldoze): page the lot (0 = every lot) in; records still out, -6 busy, < 0 failed
+static int RkEnsureImpl(ClU64 want) {
+    RkReconcileList();  // before play can remove anything
+    for (int guard = 0; guard < RK_PICK; guard++) {
+        ClU64 lot = 0;
+        for (int i = 0; i < g_rkOutN && !lot; i++)
+            if (!want || g_rkOut[i].lot == want) lot = g_rkOut[i].lot;
+        if (!lot) break;
+        const int left = g_rkOutN, rc = RkPageInImpl(lot, NULL, 0);
+        if (rc < 0) return rc;
+        if (g_rkOutN == left) return -20;
+    }
+    return RkOutOf(want);
+}
+static int RkEnsureGuarded(ClU64 want) { CL_GUARDED(RkEnsureImpl(want)) }
 // SaveInfoHook, for a save no managed check saw: 0 write as it is, 1 full copy first if one can be made, then write. Never refused: a town
 // move looks like a normal save here, EA ignores its refusal and goes on to the new town without the save.
 // shortcut: every such save makes another copy while records stay out; only a missing or faulting managed check gets here
@@ -361,6 +381,8 @@ static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
         g_rkPickN = 0, g_rkCensusN = 0, g_rkClosed = true, g_rkPlayer = true;
         return 0;
     case 16: return RkDrainGuarded(lot);
+    case 17: return RkEnsureGuarded(lot);
+    case 18: return RkOutOf(lot);
     case 3: return RkFind(lot, obj) ? 1 : 0;
     case 8: return RkDeadScan(RkLiveNow);  // vanilla (measuring) load only: rows not live now are dead in a vanilla load
     case 9: {  // write the vanilla-dead list of this world file

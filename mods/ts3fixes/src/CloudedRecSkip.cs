@@ -234,7 +234,7 @@ namespace Ts3Fixes
             sRsNext = now + 1000000;
             if (!RsOn() || !GameStates.IsLiveState || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState || GameStates.IsTravelling
                 || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;
-            if (sRsEp != sCbEpoch) { sRsEp = sCbEpoch; RsWritePlayer(); }
+            if (sRsGates && sRsEp != sCbEpoch) { sRsEp = sCbEpoch; RsWritePlayer(); }
             Lot a = LotManager.ActiveLot;
             ulong id = a != null ? a.LotId : 0;
             int left = RecSkipNative.Pick(16, Lo(id), Hi(id), 0, 0);
@@ -352,6 +352,7 @@ namespace Ts3Fixes
                 if (op == "pagein") return RsPageInAll();
                 if (op == "pageout") return RsPageOutOne();
                 if (op == "playdelete") return RsPlayDelete();
+                if (op == "gatebuy" || op == "gatebulldoze") return RsGateTest(op == "gatebulldoze");
             }
             catch (Exception e) { DiagLine("recskip: " + op + " threw " + e.GetType().Name + ": " + e.Message); return "recskip: threw"; }
             string s = "recskip: status rows " + RecSkipNative.Stat(0) + " skipped " + RecSkipNative.Stat(1) + " outstanding " + RecSkipNative.Stat(2)
