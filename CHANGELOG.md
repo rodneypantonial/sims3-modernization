@@ -97,7 +97,7 @@ Each of these was run in the game by Dalexlol with the setting off and on, on th
 - **Route log.** Writes the routing details of a Sim whose plans from one spot all end without a destination; log only (`kHouseboatNoDest`, off) (#1069, thanks Dalexlol)
 - **NRaas Overwatch.** The spot checks the game makes when it places a new NPC are no longer counted as stuck Sims by Overwatch's stuck check (`kOverwatchIgnoreSpawnProbes`, off) (#1156, thanks Dalexlol)
 
-### Proven in game by counters (Rodney's 12-24 bar)
+### Proven in game by counters (the 12-24 bar)
 
 Each of these was run in the game by Dalexlol with the setting off and on, on their own build. Taken under the 2026-12-24 rule for proof: the fix's own counters ran during the test and gave the expected results; the bug itself did not have to show up. Most runs forced the situation; they were not repeated by us on the release build.
 
