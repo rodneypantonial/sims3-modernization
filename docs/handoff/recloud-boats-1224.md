@@ -79,3 +79,13 @@ Branch `feature/recloud-boats-1224` from `merge/follow-up-fold-1224` @4213112333
 ## Fourth agent (2026-12-24)
 - Build `ts3fixes.package.recloud-boats-1224b` (307467f55f, sha256 f5741fbc3bf4...), queue repinned, dry-run 3 jobs 0 FAIL.
 - cloudedhouseboats mutants 55/55. selftest-all and gate-check: results in probe-out/selftest (run last).
+- selftest-all on ac8af8b312: 534 PASS, 3 FAIL (farlease, farview, interaction-sweep-report --self-check), 94 TIMING deferred.
+  All three fail from base 4213112333; fix in progress on bugfix/followup-fold-selftests-1224.
+  interaction-sweep-report also needs this branch's 3 recloud-boats-* entries in tools/harness/repros.json moved above the sweep-* block.
+- gate-check: stopped before finishing (coordinator), no result.
+
+## Next steps
+1. Merge the base fix (bugfix/followup-fold-selftests-1224).
+2. Move the 3 recloud-boats-* entries in repros.json above the sweep-* block.
+3. Rerun failed selftests: node tools/selftest-all.ts --failed
+4. gate-check --branch feature/recloud-boats-1224 --base merge/follow-up-fold-1224
