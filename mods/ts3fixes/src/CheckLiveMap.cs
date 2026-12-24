@@ -731,11 +731,15 @@ namespace Ts3Fixes
                 case "oppcalltime": return EpLive(typeof(OctHook), 1);
                 case "oppcategoryprotect": return EpLive(typeof(BOaHook), 1, "sOaShared", sOaShared, null, "sOaShared", sOaShared, "static", "sOaValues", sOaValues, null);
                 case "oppchainworld": return EpLive(typeof(BOcHook), 1, "sOcReqWorld", sOcReqWorld, 0);
+                case "oppcheapest": return EpLive(typeof(OpiTakeHook), 0);
                 case "oppdeadlisteners": return EpLive(typeof(OdlHook), 1);
+                case "oppdoubleall": return EpLive(typeof(OpiRewardHook), 0);
                 case "oppfailcharge": return EpLive(typeof(B13OfHook), 1);
                 case "oppsuppresscards": return EpLive(typeof(OscHook), 1);
                 case "oppshareditems": return EpJoin(EpLive(typeof(Op15ManagerHook), 1), EpLive(typeof(Op15OppHook), 2));
                 case "oppshareditemshh": return EpJoin(EpLive(typeof(Op15ManagerHook), 1), EpLive(typeof(Op15OppHook), 2));
+                case "oppphotocount": return EpLive(typeof(OpiPhotoHook), 0, "sOpiChanged", sOpiChanged, null);
+                case "oppstaylateagain": return EpLive(typeof(OpiStayHook), 0);
                 case "opptrackerrelisten": return EpLive(typeof(BOtHook), 1);
                 case "oppupdatefast": return EpLive(typeof(OufHook), 1, "sOufRemoved", sOufRemoved, null);
                 case "optionsnoopapply": return EpLive(typeof(OnaHook), 1);
