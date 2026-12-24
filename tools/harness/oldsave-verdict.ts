@@ -13,7 +13,7 @@ import { methodSums } from '../il-checksum.ts';
 import { jsonlRowsChecked, classify, queueFile } from './run-verdict.ts';
 import { parseLog } from './sim-gone-diff.ts';
 
-const ROOT = resolve(import.meta.dirname, '..', '..'), QUEUE = 'oldsave-third-1224';
+const ROOT = resolve(import.meta.dirname, '..', '..'), QUEUE = /^oldsave-[\w-]+$/.test(process.argv[2] ?? '') ? process.argv[2] : 'oldsave-third-1224'; // a rerun queue: pass its name
 type M = { type: string; method: string; sum: number };
 type SimRow = { name: string; interaction: string | null; active_household: boolean };
 
