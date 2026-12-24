@@ -519,6 +519,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kFavFoodRange = true;  // favfoodrange (docs/2044): a generated Sim's favorite food can be the first installed one (Bellagian Waffles; EA's roll starts at index 1); not for player-household Sims
         [Tunable] public static bool kCuddleDollLoad = true;  // cuddledollload (docs/2057): the Cuddle Time with imaginary doll moodlet tooltip no longer throws after a load (doll name found again)
         [Tunable] public static bool kCuddleDollLoadHh = true;  // cuddledollloadhh (docs/2057): the same for household Sims
+        [Tunable] public static bool kOppSharedItems = true;  // oppshareditems (docs/2060): two Sims with the same item-collecting opportunity no longer share the required count and progress
+        [Tunable] public static bool kOppSharedItemsHh = true;  // oppshareditemshh (docs/2060): the same for household Sims
         [Tunable] public static bool kVoodooBindWait = true;      // ON by default (2026-12-10 import, docs/500): voodoo Bind's wait for a sleeping Sim ends on cancel or when the sleeper is gone (EaBugs500.cs)
         [Tunable] public static bool kMarryMoveFunds = true;  // marrymovefunds (docs/2030): after a marriage move the NPC family keeps its funds minus EA's transfer (EA subtracts it from the capped 5000 / 20000 and zeroes the rest); never when the family is or becomes the player's household
         [Tunable] public static bool kMarryMoveFundsHh = true;  // marrymovefundshh, default ON: the player's household (the target) gains EA's transfer, what the family loses, not the share of the capped base; and marrymovefunds when the family is or becomes the player's household

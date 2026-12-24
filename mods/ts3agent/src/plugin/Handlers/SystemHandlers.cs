@@ -61,6 +61,7 @@ namespace Ts3Agent
             RegisterForceSimulonVLoad(); // ForceSimulonVLoadHandlers.cs, repro simulonvload-force (docs/2181)
             RegisterForceImpressDecay(); // ForceImpressDecayHandlers.cs, repro impressdecayonce-force (docs/2054)
             RegisterForceFairy(); // ForceFairyHandlers.cs, repros fairygiftweights-force / fairypartymood-force (docs/2059)
+            RegisterForceOppSharedItems(); // ForceOppSharedItemsHandlers.cs, repro oppshareditems-force (docs/2060)
             RegisterTombMummy(); // TombMummyHandlers.cs, docs/607 §3 in-game repro
             RegisterForceUnicornAlarm(); // ForceUnicornAlarmHandlers.cs, docs/2624 forced repro
             RegisterForceSvcAdultPet(); // ForceSvcAdultPetHandlers.cs, repro svcadultpet-force (docs/2139)

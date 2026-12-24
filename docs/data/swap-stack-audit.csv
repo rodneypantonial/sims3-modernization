@@ -1915,3 +1915,6 @@ CfHooks.TryHook,CelebrityManager,TryGetImpressCelebrityPoints,CelFix1214.cs,TryO
 Fy15GiftHook.SuccessHook,SocialCallback,OnAskForFairyGiftSuccess,FairyFix1215.cs,SuccessOrig,yes,SocialCallback::OnAskForFairyGiftSuccess > BuffManager::AddElement > .. 4 .. > Simulator::Sleep,FairyFix1215,"keep, stub remap (SavedStacks.cs)"
 Fy15GiftHook.DemandHook,SocialCallback,OnAskForFairyGiftDemandFailure,FairyFix1215.cs,DemandOrig,yes,SocialCallback::OnAskForFairyGiftDemandFailure > BuffManager::AddElement > .. 4 .. > Simulator::Sleep,FairyFix1215,"keep, stub remap (SavedStacks.cs)"
 Fy15PartyHook.LeaveHook,FairyHouse,LeaveParty,FairyFix1215.cs,LeaveOrig,yes,FairyHouse::LeaveParty > BuffManager::AddElement > .. 4 .. > Simulator::Sleep,FairyFix1215,"keep, stub remap (SavedStacks.cs)"
+Op15ManagerHook.SetupHook,OpportunityManager,SetupTargetItemsRequired,OppFix1215.cs,SetupOrig,no,no path to a yield in 1 overload(s),OppFix1215,keep
+Op15OppHook.LoadHook,Opportunity,PersistPostLoad,OppFix1215.cs,LoadOrig,no,no path to a yield in 1 overload(s),OppFix1215,keep
+Op15OppHook.SetHook,Opportunity,SetTargetInteractionNumberItemsRequired,OppFix1215.cs,SetOrig,no,no path to a yield in 1 overload(s),OppFix1215,keep
