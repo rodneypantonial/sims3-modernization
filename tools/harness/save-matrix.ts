@@ -34,9 +34,10 @@
 // Windows-only by nature (game paths); times UTC.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
+import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { parseArgs } from 'node:util';
 import { readIndex, refpack } from '../extract-assemblies.ts';
 import { GUARD_MS, stallGuard } from './game-alive.ts';
@@ -396,6 +397,13 @@ if (values['self-check']) {
     const tied = `recloud: recloud refused ${L}: a tied Sim routes to the lot: sim=Ann Bo route=near (retry)`;
     for (const m of [[{ name: 'Ann Bo' }], []]) assert.match(await recloudFirst(io(tied, m)), /^FAIL: hollow repro: .*not cancelled/, 'household or unknown scope: hollow, untouched'); }
   assert.deepEqual(scriptNotOn(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c']); assert.deepEqual(scriptNotOn(['a'], undefined), ['a']); assert.deepEqual(scriptNotOn(['a'], { a: true }), []);
+  { // keepSaves copies the folder where save-diff.ts looks under TS3_USER; a missing save is skipped
+    const d = join(tmpdir(), `sm-keep-${process.pid}`), src = join(d, 'src');
+    mkdirSync(join(src, 'Matrix-X-off-1.sims3'), { recursive: true }); writeFileSync(join(src, 'Matrix-X-off-1.sims3', 'w.nhd'), 'x');
+    keepSaves(['Matrix-X-off-1', 'Matrix-X-none-1'], join(d, 'out'), src);
+    assert.equal(readFileSync(join(d, 'out', 'Saves', 'Matrix-X-off-1.sims3', 'w.nhd'), 'utf8'), 'x');
+    rmSync(d, { recursive: true, force: true });
+  }
   console.log('self-check ok');
   process.exit(0);
 }
@@ -587,6 +595,11 @@ function snapshot(dir: string): Snap {
   return out;
 }
 const fileHashes = (dir: string) => existsSync(dir) ? Object.fromEntries(readdirSync(dir).sort().map(f => [f, createHash('sha1').update(readFileSync(join(dir, f))).digest('hex')])) : null;
+
+// a failed identical keeps its save folders (the next job's cleanup deletes Matrix-*): TS3_USER=<dest> node tools/harness/save-diff.ts A B
+export function keepSaves(names: string[], dest: string, saves = SAVES): void {
+  for (const n of names) if (existsSync(join(saves, `${n}.sims3`))) cpSync(join(saves, `${n}.sims3`), join(dest, 'Saves', `${n}.sims3`), { recursive: true });
+}
 
 let unstable: Set<string> | null = null;
 const snaps = new Map<string, Snap>(); // per-fix compares one off save four times
@@ -893,7 +906,19 @@ const CASES: Case[] = [
     const a = await save('off');
     const fixes = await setFixes(allOn);
     const b = await save('on');
-    return { fixes, saves: [a, b], checks: [...availableCheck(fixes), ...ROUTEGATE_NA, ...saveChecks(a), ...saveChecks(b), diffCheck(a, b, 'off vs on')] };
+    const diff = diffCheck(a, b, 'off vs on'), checks = [...availableCheck(fixes), ...ROUTEGATE_NA, ...saveChecks(a), ...saveChecks(b), diff];
+    const saves = [a, b];
+    // a failure gets a closing off save: equal to the on save = the state moved by itself, equal to the first off save = the fixes did it
+    if (diff.status === 'fail' && a.ok && b.ok) {
+      await setFixes({});
+      const e = await save('off');
+      saves.push(e); checks.push(...saveChecks(e));
+      const dest = join(OUT, 'kept', String(Date.now()));
+      keepSaves(saves.map(x => x.name), dest);
+      const vs = (x: SaveRec) => [...differingTypes(snap(x.name), snap(e.name)).keys()].join(', ') || 'none';
+      checks.push({ name: 'identical evidence', status: 'info', why: `${e.ok ? `closing off save differs from the on save in: ${vs(b)}; from the first off save in: ${vs(a)}` : 'closing off save failed'}; saves kept in ${dest}` });
+    }
+    return { fixes, saves, checks };
   } },
   { id: 'per-fix', desc: 'each fix alone on vs all off (an off save before and after), identical check: a type fails only if the fix save differs from both off saves; names the fix that changes a save', run: async () => {
     await setFixes({});
