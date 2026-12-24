@@ -313,3 +313,16 @@ The patch script never ran (a stray `cat > /dev/null` blocked the shell). Apply 
 - Next: resort purchase narrowing (approved by Rodney 2026-12-24: load only the lots the purchase needs; build / buy with no
   game lot stays as it is). Waits on a static check of which lots. The gate takes one lot id (0 = all): `RsGateId` is the
   place to change. Then registered build, repin, rule review.
+
+## State 2026-12-24 (resort purchase narrowed; not run in game, not registered)
+- `BecomeResortOwner` pages in only its targets (`RecSkipEnsureCore.Target`: not this household's, and a community lot, a lot
+  nobody lives in, or the free resort). A target that cannot load no longer refuses the purchase: it is blocked for that call at
+  `EditTownModel.ChangeLotType` (new hook, silent) and `PurchaseVenue` (message). Busy and -3 refuse the whole purchase with
+  "try again in a moment". `PurchaseVenue` for free pages in quietly and never blocks.
+- Free offer: EA sets the flag before it buys, so the hook sets it back when the free lot was not loaded and the flag was clear.
+- 21 patches (the queue holds no swap count to update). recskipensure (40/40 mutants, 49/49 wiring), householdexempt, hookbodies,
+  check-live-map and the package compile pass.
+- Next, not built: `EvictAndBulldozeTask` (EditTownController.cs:590) evicts before the BulldozeLot gate can refuse; ungated
+  uses of cached cost as price (RealEstateManager.cs:352, 405, 416, 885); for-sale list RealEstateModel.cs:160; rabbit hole
+  buy / upgrade RealEstateManager.cs:296, :323; EA 1.69 unchecked.
+- Then: registered build, repin, queue dry run, rule review of the delta from a59c4b5101.

@@ -12,6 +12,7 @@ namespace Ts3Fixes
         public delegate bool BoolFn();
         public delegate void VoidFn();
         public const int Busy = -6;
+        public const int NotReady = -3;   // the world's record file is not open yet: temporary, like Busy
         public const long TimeoutMs = 5000;
         // check for the mutants: --check "node tools/selftest/recskipensure/run.ts"
         // mutant: ["join wait ignores unjoined","int before = joined != null ? joined() : pagedIn();","int before = pagedIn();"]
@@ -22,7 +23,42 @@ namespace Ts3Fixes
         // mutant: ["second caller ignores unjoined","(joined == null || pagedIn() == joined() || pagedIn() == sWaitPaged)","true"]
         // mutant: ["waiter lot not refreshed","|| outBefore > 0",""]
         // mutant: ["listed lot not refreshed","listed.Remove(lot) || ",""]
-        // mutant: ["failure not flagged","Failed = rc != 0 && rc != Busy;",""]
+        // mutant: ["failure not flagged","Failed = rc != 0 && rc != Busy && rc != NotReady;",""]
+        // mutant: ["not ready counts as failed"," && rc != NotReady;",";"]
+        // mutant: ["owned lot is a target","!owned && ","true && "]
+        // mutant: ["occupied lot is a target","|| !household","|| true"]
+        // mutant: ["one failing lot refuses all","if (rc != 0) failed.Add(lot);","if (rc != 0) return rc;"]
+        // mutant: ["failing lot not blocked","if (rc != 0) failed.Add(lot);",""]
+        // mutant: ["busy lot taken as failed","if (rc == Busy || rc == NotReady) return rc;",""]
+        // mutant: ["block not cleared","foreach (ulong lot in lots) sBlocked.Remove(lot);",""]
+        // mutant: ["block survives a world change","epoch == sBlockedEpoch && ",""]
+        // Resort purchase (BecomeResortOwner): the target is picked inside EA's method, so every lot it could change is loaded first
+        public static bool Target(bool owned, bool community, bool household, bool free) { return !owned && (free || community || !household); }
+
+        // pages in each target; one that cannot load goes into failed and does not stop the others
+        public static int Several(System.Collections.Generic.List<ulong> targets, LotFn page, System.Collections.Generic.List<ulong> failed)
+        {
+            foreach (ulong lot in targets)
+            {
+                if (failed.Contains(lot)) continue;
+                int rc = page(lot);
+                if (rc == Busy || rc == NotReady) return rc;
+                if (rc != 0) failed.Add(lot);
+            }
+            return 0;
+        }
+
+        // lots this purchase must neither convert nor buy; the epoch drops what a task that died with its world left behind
+        static readonly System.Collections.Generic.List<ulong> sBlocked = new System.Collections.Generic.List<ulong>();
+        static int sBlockedEpoch;
+        public static void Block(System.Collections.Generic.List<ulong> lots, int epoch)
+        {
+            if (epoch != sBlockedEpoch) { sBlocked.Clear(); sBlockedEpoch = epoch; }
+            sBlocked.AddRange(lots);
+        }
+        public static void Unblock(System.Collections.Generic.List<ulong> lots) { foreach (ulong lot in lots) sBlocked.Remove(lot); }
+        public static bool Blocked(ulong lot, int epoch) { return epoch == sBlockedEpoch && sBlocked.Contains(lot); }
+
         static ulong sWaitLot;      // the lot it waits on, 0 = all
         static int sWaitPaged;      // page-in total the waiter owns; -1 = something else was not joined before its step
         static long sWaitAt = -1;   // a wait in progress; a stamp older than twice the timeout belonged to a task that died with its world
@@ -66,7 +102,7 @@ namespace Ts3Fixes
                     clean = joined == null || pagedIn() == joined();
                     rc = step();
                 }
-                Failed = rc != 0 && rc != Busy;
+                Failed = rc != 0 && rc != Busy && rc != NotReady;
                 if (rc != 0) return false;
                 if (pagedIn() == before) return true;
                 if (!canYield()) return false;   // the created objects join a tick later: the player tries again

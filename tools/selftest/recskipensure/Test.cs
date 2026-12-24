@@ -87,6 +87,8 @@ static class Test
         Check(Join(RecSkipEnsureCore.Gated(0, 4, listed, delegate(ulong l) { return l == 7 ? 1 : 0; })) == "8,5" && Join(listed) == "7",
             "all lots: each listed lot with nothing out is refreshed, the rest stay listed");
         // which message a refusal gets
+        Check(!Run(new[] { -3 }, 0, true, out s, out y) && !RecSkipEnsureCore.Failed, "world not ready is not a failure");
+        Resort();
         foreach (int rc in new[] { -2, -4, -5, -20, 4 }) Check(!Run(new[] { rc }, 0, true, out s, out y) && RecSkipEnsureCore.Failed, "failed, not busy: " + rc);
         Check(!Run(new[] { -6 }, 0, true, out s, out y) && !RecSkipEnsureCore.Failed, "busy until the timeout is not a failure");
         Check(!Run(new[] { -6 }, 0, false, out s, out y) && !RecSkipEnsureCore.Failed, "busy and cannot yield is not a failure");
@@ -99,6 +101,26 @@ static class Test
         Check(stuckOk, "a stale wait stamp is ignored after twice the timeout");
         Console.WriteLine(bad == 0 ? "recskipensure cases ok" : "recskipensure cases failed: " + bad);
         return bad == 0 ? 0 : 1;
+    }
+
+    static void Resort()
+    {
+        Check(RecSkipEnsureCore.Target(false, true, true, false) && RecSkipEnsureCore.Target(false, false, false, false) && RecSkipEnsureCore.Target(false, false, true, true),
+            "community lots, vacant lots and the free resort are loaded");
+        Check(!RecSkipEnsureCore.Target(true, true, false, false) && !RecSkipEnsureCore.Target(true, false, false, true) && !RecSkipEnsureCore.Target(false, false, true, false),
+            "owned and occupied lots are not loaded");
+        List<ulong> targets = new List<ulong> { 5, 6, 7 }, failed = new List<ulong>(), asked = new List<ulong>();
+        int busy = 1;
+        RecSkipEnsureCore.LotFn page = delegate(ulong l) { asked.Add(l); if (l == 5) return -7; if (l == 6 && busy-- > 0) return RecSkipEnsureCore.Busy; return 0; };
+        Check(RecSkipEnsureCore.Run(delegate { return RecSkipEnsureCore.Several(targets, page, failed); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }),
+            "a failing lot does not refuse the purchase");
+        Check(Join(asked) == "5,6,6,7" && Join(failed) == "5", "busy is retried, the failed lot is not, the others load");
+        Check(RecSkipEnsureCore.Several(targets, delegate { return -3; }, new List<ulong>()) == -3, "world not ready refuses the whole purchase");
+        RecSkipEnsureCore.Block(failed, 1);
+        Check(RecSkipEnsureCore.Blocked(5, 1) && !RecSkipEnsureCore.Blocked(6, 1), "only the failed lot is blocked");
+        Check(!RecSkipEnsureCore.Blocked(5, 2), "a block does not outlive its world");
+        RecSkipEnsureCore.Unblock(failed);
+        Check(!RecSkipEnsureCore.Blocked(5, 1), "the block is cleared after the purchase");
     }
 
     // the answer a gate for lot "second" gets while a gate for lot "first" waits
