@@ -75,3 +75,7 @@ Branch `feature/recloud-boats-1224` from `merge/follow-up-fold-1224` @4213112333
 - selftest-all: see gate-check.
 - Gate: NOT DONE. gate-check was stopped with no output (other gate-check and selftest-all runs were active, agent at
   its context cap). Left: selftest-all, gate-check `--base merge/follow-up-fold-1224`, fix-ledger row if it asks.
+
+## Fourth agent (2026-12-24)
+- Build `ts3fixes.package.recloud-boats-1224b` (307467f55f, sha256 f5741fbc3bf4...), queue repinned, dry-run 3 jobs 0 FAIL.
+- cloudedhouseboats mutants 55/55. selftest-all and gate-check: results in probe-out/selftest (run last).
