@@ -380,18 +380,7 @@ namespace Ts3Fixes
             catch (ResetException) { throw; }
             // mutant: ["bus: unreadable counts as empty", "catch (Exception) { sFsb.K[SB.Errors]++; return false; }", "catch (Exception) { sFsb.K[SB.Errors]++; }"]
             catch (Exception) { sFsb.K[SB.Errors]++; return false; }
-            try
-            {
-                if (drv != null && !drv.HasBeenDestroyed && !IsPlayerSim(drv))
-                {
-                    CarNpcManager cm = CarNpcManager.Singleton;
-                    NpcDriversManager pool = cm != null ? cm.NpcDriversManager : null;
-                    if (pool != null) pool.ReleaseNpcDriver(drv);
-                    drv.Destroy();
-                }
-            }
-            catch (ResetException) { throw; }
-            catch (Exception) { sFsb.K[SB.Errors]++; }
+            FsbDriverGone(drv);
             try { if (car != null && !car.HasBeenDestroyed) car.Destroy(); }
             catch (ResetException) { throw; }
             catch (Exception)
@@ -402,14 +391,34 @@ namespace Ts3Fixes
             return true;
         }
 
+        // Our pool driver released to EA and destroyed, its queue (FsbDrive, running or queued) with it; never a household-scope Sim.
+        static void FsbDriverGone(Sim drv)
+        {
+            try
+            {
+                if (drv != null && !drv.HasBeenDestroyed && !IsPlayerSim(drv))
+                {
+                    if (drv.InteractionQueue != null) drv.InteractionQueue.OnReset();   // EA's reset: stops a running one now, not at the next tick
+                    CarNpcManager cm = CarNpcManager.Singleton;
+                    NpcDriversManager pool = cm != null ? cm.NpcDriversManager : null;
+                    if (pool != null) pool.ReleaseNpcDriver(drv);
+                    drv.Destroy();
+                }
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { sFsb.K[SB.Errors]++; }
+        }
+
         // FpSaveFlush (FarSimPark.cs), before EA writes: our bus never reaches the save, in view or not,
-        // unless a rider could not be let out: then it stays in the save with the rider (logged "kept"), a destroyed seat would lose the Sim.
+        // unless a rider could not be let out: then it stays in the save with the rider (logged "kept"), a destroyed seat would lose the Sim; our driver still goes.
         static void FsbSaveFlush()
         {
             FsbRun r = sFsbRun;
             if (r == null) return;
             bool seen = r.Car != null && !r.Car.HasBeenDestroyed && r.Car.InWorld && World.IsObjectOnScreen(r.Car.ObjectId);
-            if (!FsbDrop(r, "save")) return;
+            // a kept bus is saved with its rider, but never with our driver: FsbDrive is a ts3fixes type
+            // mutant: ["a kept bus saves our interaction", "FsbDriverGone(r.Driver); return;", "return;"]
+            if (!FsbDrop(r, "save")) { FsbDriverGone(r.Driver); return; }
             sFsb.K[SB.SaveDrop]++;
             if (seen) sFsb.K[SB.SaveDropSeen]++;
             FsbLog(sFsb.Line("farschoolbus: flush"));

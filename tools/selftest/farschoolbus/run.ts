@@ -49,6 +49,7 @@ assert.ok(empty.includes('if (FsbPooled(d)) left = true;'), "EA's exit destroys 
 assert.ok(/try \{ if \(FsbAboard\(car, s\)\) car\.GetOut\(s, true\); \} catch \(ResetException\) \{ throw; \} catch \(Exception\) \{ sFsb\.K\[SB\.Errors\]\+\+; \} if \(car\.HasBeenDestroyed\) return true; if \(FsbAboard\(car, s\)\) left = true;/.test(empty), "EA's own exit, then asked again whether the Sim is out");
 assert.ok(!empty.includes('.Destroy()'), 'letting riders out destroys nothing');
 assert.ok(/if \(!FsbDropObjects\(r\)\) \{ sFsbRun = r; r\.Ended = true; .*return false; \} if \(sFsbRun == r\) sFsbRun = null;/.test(end), 'a kept bus keeps its record and is tried again');
+assert.ok(bus.includes('if (!FsbDrop(r, "save")) { FsbDriverGone(r.Driver); return; }') && bus.includes('drv.InteractionQueue.OnReset()'), 'a kept bus is never saved with our driver or its FsbDrive');
 assert.ok(bus.includes('InWorld && FsbEmpty(r) && !r.Car.HasBeenDestroyed) r.Car.DriveOffscreenAndRelease('), 'EA drives an empty bus off');
 assert.equal(bus.split('FsbDropObjects(').length - 1, 2, 'one caller: FsbDrop');
 console.log('farschoolbus: source pins ok');
