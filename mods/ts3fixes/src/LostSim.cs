@@ -15,6 +15,10 @@ namespace Ts3Fixes
         static bool sLsTravel, sLsMoving;
         static int sLsEpoch;
         static string sLsRefused;   // this save is refused for these household Sims (DsRefuseText)
+        static readonly Dictionary<ulong, bool> sLsWarned = new Dictionary<ulong, bool>();   // no native: told once; a load from file starts again
+        static List<ulong> sLsWarn;   // no native: refused now, warned once the player was told (DsRefuse)
+        static bool sLsGo;            // no native: warned before, this save is written
+        static int sLsTest;           // test only (RepairLostSimTest): 1 = the list is unwritable, 2 = as if no native
 
         static void LsLog(string s) { ShortcutLog(s); CbDiag(s); }   // not UdLog: its 200-line cap can hide these
         static bool LsAsk(string line) { return DiagLine("played: " + line) && DiagSend(6, 0); }
@@ -25,6 +29,7 @@ namespace Ts3Fixes
         {
             sLsEpoch++;
             sLsTravel = GameStates.IsTravelling; sLsMoving = GameStates.MovingWorldName != null;
+            if (!sLsTravel && !sLsMoving) sLsWarned.Clear();
             if (ShortcutOn("lostsimkeep")) Simulator.AddObject(new LoopTask(LsRun));
         }
 
@@ -92,7 +97,7 @@ namespace Ts3Fixes
         // names the save must be refused for, else null. canRefuse = a game save (EA ignores a travel, move or hold refusal)
         static string LsRecord(List<ulong> household, List<ulong> npc, Dictionary<ulong, SimDescription> desc, bool canRefuse)
         {
-            sLsRefused = null;
+            sLsRefused = null; sLsWarn = null; sLsGo = false;
             if (!ShortcutOn("lostsimkeep")) return null;
             List<ulong> ids = new List<ulong>(household), atRisk = new List<ulong>(household);
             foreach (ulong id in npc)
@@ -112,21 +117,35 @@ namespace Ts3Fixes
                         if (!UdAway(d, h == null ? null : h.LotHome)) { atRisk.Add(id); desc[id] = d; }
                     }
                     catch (Exception e) { LsLog("lostsim: listed check threw " + e.GetType().Name); }
-            if (ids.Count == 0 && atRisk.Count == 0) return null;
-            bool ok = LsAsk("lostprobe " + PlayedSaveKey());
+            // the queue's never-played NPC stands for a household Sim while a list fault is armed
+            if (sLsTest != 0 && npc.Contains(sRpTestId) && !atRisk.Contains(sRpTestId)) atRisk.Add(sRpTestId);
+            List<ulong> lost = new List<ulong>(ids);
+            foreach (ulong id in atRisk) if (!lost.Contains(id)) lost.Add(id);
+            LostSimCore.Prune(sLsWarned, lost);
+            if (lost.Count == 0) return null;
+            bool noNative = sLsTest == 2 || !CbLive();
+            bool ok = sLsTest != 1 && LsAsk("lostprobe " + PlayedSaveKey());
             foreach (ulong id in ids)
             {
                 SimDescription d;
                 sLsNames[id] = desc.TryGetValue(id, out d) ? DsName(d) : id.ToString();
                 if (!LsAsk("lostadd " + id)) ok = false;
             }
-            bool written = ok && CbLive();   // without the clouding native there is no save mark, so lostsave writes nothing
+            bool written = ok && !noNative;   // without the clouding native there is no save mark, so lostsave writes nothing
             LsLog("lostsim: noted " + ids.Count + " written=" + written);   // a queue requires it: no pass with an empty list
             if (!LostSimCore.Refuses(canRefuse, written, atRisk.Count)) { LsTell(ok); return null; }
+            if (noNative && LostSimCore.GoesOn(sLsWarned, lost))
+            {
+                sLsGo = true;
+                LsLog("lostsim: no native, warned before, save goes on, sims=" + lost.Count);
+                LsTell(ok);
+                return null;
+            }
+            if (noNative) sLsWarn = lost;
             List<string> names = new List<string>();
-            foreach (ulong id in atRisk) { SimDescription d; names.Add(desc.TryGetValue(id, out d) ? DsName(d) : id.ToString()); }
+            foreach (ulong id in noNative ? lost : atRisk) { SimDescription d; names.Add(desc.TryGetValue(id, out d) ? DsName(d) : id.ToString()); }
             sLsRefused = string.Join(", ", names.ToArray());
-            LsLog("lostsim: save refused, list not writable, household at risk " + atRisk.Count);
+            LsLog(noNative ? "lostsim: no native, refused once, sims=" + lost.Count : "lostsim: save refused, list not writable, household at risk " + atRisk.Count);
             return sLsRefused;
         }
 

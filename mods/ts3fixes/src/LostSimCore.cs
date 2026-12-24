@@ -25,6 +25,22 @@ namespace Ts3Fixes
             return "The game was not saved: " + names + " has no body and could not be noted down, so saving now would lose them. Free some disk space, check that the Documents folder can be written, and save again.";
         }
 
+        // no clouding native: the list can never be written, so the save is refused once per Sim (Rodney 2026-12-24), not for ever.
+        // Prune: a Sim that has a body again is warned again the next time
+        public static void Prune(Dictionary<ulong, bool> warned, ICollection<ulong> lost)
+        {
+            foreach (ulong id in new List<ulong>(warned.Keys)) if (!lost.Contains(id)) warned.Remove(id);
+        }
+        public static bool GoesOn(Dictionary<ulong, bool> warned, ICollection<ulong> lost)
+        {
+            foreach (ulong id in lost) if (!warned.ContainsKey(id)) return false;
+            return lost.Count > 0;
+        }
+        public static string WarnText(string names)
+        {
+            return "The game was not saved: there is no body for " + names + ". The native plugin (ts3native) is not loaded, so this cannot be noted down and no safety copy of your save can be made. The next save will be written and can lose " + names + " for good. To keep them, quit without saving and load your last save, or first copy your save folder in Documents\\Electronic Arts\\The Sims 3\\Saves somewhere else.";
+        }
+
         public delegate bool Has(ulong id);
 
         // the ids with no body; one that cannot be read counts as without

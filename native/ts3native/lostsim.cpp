@@ -109,8 +109,11 @@ static bool LsProbe(const wchar_t* base, const char* key) {
     if (!LsPathIn(base, key, 0, path) || !PathFmt(tmp, L"%s.probe", path)) return false;
     HANDLE h = CreateFileW(tmp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL);
     if (h == INVALID_HANDLE_VALUE) return false;
+    static const BYTE zero[65536] = {};   // more than the largest list: a full disk must not pass
+    DWORD done = 0;
+    bool ok = WriteFile(h, zero, sizeof(zero), &done, NULL) && done == sizeof(zero) && FlushFileBuffers(h);
     CloseHandle(h);
-    return true;
+    return ok;
 }
 
 static bool LsAdd(u64 id) {

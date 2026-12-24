@@ -35,6 +35,17 @@ class T
         Eq(null, C.Notice("Bob", true, true), "written: quiet");
         Eq(null, C.Notice("", false, false), "nobody lost: quiet");
         Eq("2,3", string.Join(",", C.Bodiless(new ulong[] { 1, 2, 3 }, delegate (ulong id) { if (id == 3) throw new Exception(); return id == 1; }).ConvertAll(delegate (ulong i) { return i.ToString(); }).ToArray()), "half-done save: bodiless and unreadable noted, one with a body not");
+        var w = new System.Collections.Generic.Dictionary<ulong, bool>();
+        Eq(false, C.GoesOn(w, new ulong[] { 1 }), "not told yet: refused");
+        w[1] = true;
+        Eq(true, C.GoesOn(w, new ulong[] { 1 }), "told: saved");
+        Eq(false, C.GoesOn(w, new ulong[] { 1, 2 }), "another Sim: warned again");
+        Eq(false, C.GoesOn(w, new ulong[0]), "nobody lost");
+        w[2] = true;
+        C.Prune(w, new ulong[] { 2 });
+        Eq(false, C.GoesOn(w, new ulong[] { 1 }), "had a body again: warned again");
+        Eq(true, C.GoesOn(w, new ulong[] { 2 }), "still lost: stays told");
+        Eq(true, C.WarnText("Bob").Contains("Bob") && C.WarnText("Bob").Contains("next save"), "warning names the Sim and the risk");
         Console.WriteLine("lostsim: " + checks + " checks, " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }

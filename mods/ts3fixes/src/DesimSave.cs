@@ -407,14 +407,15 @@ namespace Ts3Fixes
 
         public static string RepairLostSimTest(string op)
         {
-            if (op == "arm" || op == "arm-off" || op == "arm-norepair" || op == "arm-nocopy")
+            if (op == "arm" || op == "arm-off" || op == "arm-norepair" || op == "arm-nocopy" || op == "arm-nolist" || op == "arm-nonative")
             {
+                sLsTest = op == "arm-nolist" ? 1 : op == "arm-nonative" ? 2 : 0;
                 if (op == "arm-off") Instantiator.kRepairLostSim = false;   // control arm
                 sRpTest = true; sRpTestId = 0; sRpTestSkips = 0;
-                sRpNoRepair = op == "arm-norepair" || op == "arm-nocopy"; sRpNoCopy = op == "arm-nocopy";
+                sRpNoRepair = op == "arm-norepair" || op == "arm-nocopy" || sLsTest != 0; sRpNoCopy = op == "arm-nocopy";
                 return "repairtest: armed on=" + ShortcutOn("repairlostsim");
             }
-            sRpTest = sRpNoRepair = sRpNoCopy = false;   // any other op ends the fault: later saves and loads build normally
+            sRpTest = sRpNoRepair = sRpNoCopy = false; sLsTest = 0;   // any other op ends the fault: later saves and loads build normally
             SimDescription d = sRpTestId == 0 ? null : SimDescription.Find(sRpTestId);
             string l = "repairtest: skipped=" + sRpTestSkips + " picked=" + (sRpTestId != 0 ? 1 : 0) + " exists=" + (d != null && d.IsValidDescription && !d.IsDead && d.Household != null ? 1 : 0)
                 + " body=" + (d != null && DsHasSim(d) ? 1 : 0) + " sim=" + (d == null ? "?" : DsName(d));
@@ -537,6 +538,7 @@ namespace Ts3Fixes
             sCnGo = false; sCnGoRes = 0; sCnWarn = null;
             sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;
             sCn.Begin();
+            sLsRefused = null; sLsWarn = null; sLsGo = false;   // LostSim.cs: no old list text on the returns before LsRecord
             if (sCn.Broken != null && !(travel || sSgMove || kind == CloudedSaveGuardCore.kHold)) return "?";   // a clear stopped halfway: EA ignores a refusal of the other kinds
             long t0 = CbNowUs();
             sDvFading.Clear();
@@ -642,8 +644,16 @@ namespace Ts3Fixes
             bool canRefuse = !travel && !sSgMove && kind != CloudedSaveGuardCore.kHold;
             string listRisk = null;
             try { listRisk = LsRecord(hhLost, n.Lost, desc, canRefuse); }
-            catch (Exception x) { ShortcutLog("lostsim: record threw " + x.GetType().Name); if (canRefuse && hhLost.Count > 0) listRisk = sLsRefused = names; }
+            catch (Exception x)
+            {
+                ShortcutLog("lostsim: record threw " + x.GetType().Name);
+                // household, earlier listed or unknown scope; an NPC that cannot be read counts
+                if (canRefuse && (hhLost.Count > 0 || sLsNames.Count > 0 || n.Lost.Exists(delegate (ulong id) { try { return !desc.ContainsKey(id) || DsPlayer(desc[id]); } catch (Exception) { return true; } })))
+                    listRisk = sLsRefused = names.Length > 0 ? names : LsNames();
+            }
             if (listRisk != null) { sCnGo = false; sCnWarn = null; if (names.Length == 0) names = listRisk; }
+            if (sLsWarn != null) sCnCopy = false;   // no native: the copy path would refuse without ever counting as told
+            if (sLsGo && !hhThrew) { names = ""; sCnCopy = sCnGo = false; sCnWarn = null; }   // warned before: written
             if (names.Length == 0 || travel || sCnGo) HeldSaveEnd();   // a refused save writes nothing: nothing to clean
             if (far.Count + gone.Count > 0) Ft4Counters();
             bool noActive = false;
@@ -672,7 +682,7 @@ namespace Ts3Fixes
         // ask: the text may say that the next save removes the NPCs
         static string DsRefuseText(string names, bool ask)
         {
-            if (sLsRefused != null) return LostSimCore.RefuseText(sLsRefused);
+            if (sLsRefused != null) return sLsWarn != null ? LostSimCore.WarnText(sLsRefused) : LostSimCore.RefuseText(sLsRefused);
             if (sCn.Broken != null) return ClearNpcCore.BrokenText();
             if (sCnWarn != null || sCnGo) return ClearNpcCore.OnceText(names, sCnAsk, sCn.HasCopy, CnFileThere());
             // before the household text: a member with no home counts as lost there
@@ -704,6 +714,7 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("desimsave: refusal dialog threw " + x.GetType().Name); }
             if (shown) { if (ask) sCn.Tell(); }   // only now may the next save clear them
             else SgNotice(DsRefuseText(names, false));   // a notice does not count as told, so it must not say that the next save removes them
+            if (sLsWarn != null) foreach (ulong id in sLsWarn) sLsWarned[id] = true;   // dialog or notice: the player was told
             if (sCnWarn != null && sCnAsk) sCn.Warn(sCnWarn);   // nothing is removed, so a notice is enough (dialogs can be off)
             return true;
         }

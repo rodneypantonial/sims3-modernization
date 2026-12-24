@@ -19,9 +19,15 @@ const shapes = (patch: Record<string, string> = {}): [string, boolean][] => {
   return [
     ['noted at the end of DsBeforeSave', get('DesimSave.cs').includes('listRisk = LsRecord(hhLost, n.Lost, desc, canRefuse);')],
     ['list refusal stops go-on and is in the names', get('DesimSave.cs').includes('if (listRisk != null) { sCnGo = false; sCnWarn = null; if (names.Length == 0) names = listRisk; }')],
-    ['a throwing record with a household Sim refuses', get('DesimSave.cs').includes('if (canRefuse && hhLost.Count > 0) listRisk = sLsRefused = names;')],
+    ['a throwing record with a household Sim refuses', get('DesimSave.cs').includes('if (canRefuse && (hhLost.Count > 0 || sLsNames.Count > 0 || n.Lost.Exists(') && get('DesimSave.cs').includes('catch (Exception) { return true; } })))')],
+    ['no native: refusal skips the copy path', get('DesimSave.cs').includes('if (sLsWarn != null) sCnCopy = false;')],
+    ['no native: warned before is written', get('DesimSave.cs').includes('if (sLsGo && !hhThrew) { names = ""; sCnCopy = sCnGo = false; sCnWarn = null; }')],
+    ['no native: told only after the dialog or notice', get('DesimSave.cs').includes('if (sLsWarn != null) foreach (ulong id in sLsWarn) sLsWarned[id] = true;')],
+    ['no native: warning text', get('DesimSave.cs').includes('sLsWarn != null ? LostSimCore.WarnText(sLsRefused)')],
+    ['once starts again on a load from file', get('LostSim.cs').includes('if (!sLsTravel && !sLsMoving) sLsWarned.Clear();')],
+    ['old list text is reset before the early returns', get('DesimSave.cs').includes('sLsRefused = null; sLsWarn = null; sLsGo = false;   // LostSim.cs')],
     ['travel, move and hold are never refused', get('DesimSave.cs').includes('bool canRefuse = !travel && !sSgMove && kind != CloudedSaveGuardCore.kHold;')],
-    ['refusal text is the list one', get('DesimSave.cs').includes('if (sLsRefused != null) return LostSimCore.RefuseText(sLsRefused);')],
+    ['refusal text is the list one', get('DesimSave.cs').includes('if (sLsRefused != null) return sLsWarn != null ? LostSimCore.WarnText(sLsRefused) : LostSimCore.RefuseText(sLsRefused);')],
     ['only household or unknown NPCs count', get('LostSim.cs').includes('(!desc.TryGetValue(id, out d) || DsPlayer(d))) atRisk.Add(id);')],
     ['clouded lot and de-sim hold keep the entry', get('LostSim.cs').includes('CbIndex(home.LotId) >= 0 || LsHeld(d)') && get('LostSim.cs').includes('sDs.ContainsKey(id) || sFt4.Has(id) || sFt4Desc.ContainsKey(id) || sDvHold.Contains(d)')],
     ['noted when DsBeforeSave throws', /noSim = DsBeforeSave\(travel, kind\); \} catch \(Exception x\) \{[^\n]*LsRecordThrown\(\);/.test(get('CloudedSaveBarrier.cs'))],
@@ -38,7 +44,11 @@ console.log(`lostsim source: ${shapes().length} checks, ${bad} FAIL`);
 const wiring: [string, string, string][] = [
   ['DesimSave.cs', 'listRisk = LsRecord(hhLost, n.Lost, desc, canRefuse);', ''],
   ['DesimSave.cs', 'sCnGo = false; sCnWarn = null; if (names.Length == 0)', 'if (names.Length == 0)'],
-  ['DesimSave.cs', 'if (canRefuse && hhLost.Count > 0) listRisk = sLsRefused = names;', ''],
+  ['DesimSave.cs', 'if (canRefuse && (hhLost.Count > 0 || sLsNames.Count > 0', 'if (canRefuse && (hhLost.Count > 0'],
+  ['DesimSave.cs', 'if (sLsWarn != null) sCnCopy = false;', ''],
+  ['DesimSave.cs', 'if (sLsGo && !hhThrew)', 'if (false)'],
+  ['DesimSave.cs', 'sLsWarned[id] = true;', ';'],
+  ['LostSim.cs', 'if (!sLsTravel && !sLsMoving) sLsWarned.Clear();', ''],
   ['DesimSave.cs', '!travel && !sSgMove && kind != CloudedSaveGuardCore.kHold;', '!travel;'],
   ['DesimSave.cs', 'if (sLsRefused != null) return', 'if (false) return'],
   ['LostSim.cs', '|| DsPlayer(d))) atRisk.Add(id);', '|| true)) atRisk.Add(id);'],
@@ -63,6 +73,9 @@ const core: [string, string][] = [
   ['live && !travelling && household && !udPending', 'live && household && !udPending'],
   ['live && !travelling && household && !udPending', 'live && !travelling && household'],
   ['(noted && readable)', 'noted'],
+  ['if (!lost.Contains(id)) warned.Remove(id);', ';'],
+  ['if (!warned.ContainsKey(id)) return false;', ';'],
+  ['return lost.Count > 0;', 'return true;'],
 ];
 let killed = 0;
 for (const [f, a, b] of wiring) {

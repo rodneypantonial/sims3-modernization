@@ -215,3 +215,15 @@ Rule review of 81b4c3ba65: PASS. Open MINOR items, not fixed:
 2. `DesimSave.cs` ~645: if `LsRecord` throws, only `hhLost` refuses; unknown-scope NPCs and earlier-listed household Sims do not.
 3. `lostsim.cpp` `LsProbe` writes zero bytes, so a full disk passes it; `lostsave` then only tells the player.
 4. PLAN.md not updated.
+
+## Session 9: option B and minors coded; build registration and queue NOT done (context limit)
+- Done: option B (docs/1057 "Decision 2026-12-24"); minors 1 (reset), 2 (throwing record also refuses for unknown-scope NPCs and
+  earlier-listed Sims), 3 (`LsProbe` writes 64 KB); test ops `arm-nonative`, `arm-nolist`; repros `lostsim-nonative-bp`,
+  `lostsim-nolist-bp`. `lostsim` selftest green (33 checks, 17 shapes, mutants); clearnpc, householdexempt, savebarrier,
+  unloaddesim, waitinglocals, saveguard green (run before the last selftest-only edit). `build-fixes.ts --tag lost-1224` compiles.
+- **Left:** `native/ts3native/build.cmd <out>` (lostsim.cpp changed) + native selftest; register asi, ini, fixes package, agent as a
+  new `*.bodiless-sim-keep-1224b-steam167` set; repin `lostsim-census-smoke-1224` (version regex follows the new native build) and
+  add two jobs for the new repros (copy job `lostsim-census`; logRequire `^ts3fixes: lostsim: no native, refused once` and
+  `... no native, warned before` for nonative, `^ts3fixes: lostsim: save refused, list not writable` x2 for nolist, each with
+  regexCases; drop the "noted/rebuilt" requirements that do not apply); queue dry run; PLAN.md (minor 4); ts3-rule-reviewer on the
+  final sha. New repro steps are untested: check the second dialog arm and step order on the dry run.

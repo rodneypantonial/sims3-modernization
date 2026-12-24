@@ -40,3 +40,14 @@ world load, after `UdReinstate`, exactly the listed Sims that have no body are i
 ## Test queue (not armed)
 `tools/harness/queues/lostsim-census-smoke-1224.json`: `lostsim-census` (two saves, reload, census), `lostsim-travel` (the same
 fault at a travel save, out and back), `lostsim-savematrix` (release mode on the lane builds).
+
+## Decision 2026-12-24 (Rodney, option B): clouding native not loaded
+Without the native the list can never be written, so a household or unknown-scope Sim without a body blocked every game save.
+For this case only: the save is refused once with a warning naming the Sims, the next save is written. "Once" starts again on a
+load from file, for a Sim not named before, and for a Sim that had a body again. **No safety copy is possible**: every copy helper
+is a native call, so the warning says so and tells the player to copy the Saves folder. With the native loaded and the list write
+failing, the refusal is unchanged. Warning: `LostSimCore.WarnText`. Test ops: `RepairLostSimTest` `arm-nonative`, `arm-nolist`
+(repros `lostsim-nonative-bp`, `lostsim-nolist-bp`). Gap 1 (clouded lot or de-sim hold keeps the entry) has no in-game step:
+the harness cannot force which Sim's home is clouded; selftest only.
+Not covered: an NPC-only loss without the native probably still refuses every save (older repair path) [inferred, not run];
+with `lostsimkeep` off the old behaviour stays.
