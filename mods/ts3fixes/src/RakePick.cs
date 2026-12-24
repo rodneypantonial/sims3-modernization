@@ -9,7 +9,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // rakepick / rakepickhh (tunings kRakePick / kRakePickHh; rakepick ON by default: restores EA's intended behavior; rakepickhh off; docs/2503). EA bug fix.
+    // rakepick / rakepickhh (tunings kRakePick / kRakePickHh; both ON by default: they restore EA's intended behavior; docs/2503). EA bug fix.
     //
     // [verified, decompiled LeafPile.AutonomousRake / LeafPile.Rake] AutonomousRake (Seasons; advertised to maids, butlers,
     // babysitters, cleaner bots and Neat Sims) has a Test and a Run that look at different tiles. Test passes when ANY leaf

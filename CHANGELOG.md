@@ -49,7 +49,7 @@ Each of these was run in the game by Dalexlol with the setting off and on, on th
 - **Interior design.** Clients who are Natural Cooks score stoves the way the game means (`kDesignerCookMetric`, on) (#1248, thanks Dalexlol)
 - **Music boxes.** A music box reset while in use no longer stops Sims from using music boxes on that lot on their own (`kMusicBoxReset`, on) (#1271, thanks Dalexlol)
 - **Dirty dishes.** A dirty dish that is gone no longer keeps Sims reacting to it (`kDishBcastEnd`, on) (#1274, thanks Dalexlol)
-- **Raking.** Sims no longer choose Rake on their own for a spot that cannot be raked (`kRakePick` on; `kRakePickHh`, the same for your own Sims, off) (#1285, thanks Dalexlol)
+- **Raking.** Sims no longer choose Rake on their own for a spot that cannot be raked (`kRakePick` on; `kRakePickHh`, the same for your own Sims, on after static analysis only, no game test) (#1285, thanks Dalexlol)
 - **Brooms.** A broom a Sim cannot use no longer sends them to a taxi when they have a car (`kBroomPickUsable`, on) (#1291, thanks Dalexlol)
 - **Technophobes.** Technophobe Sims stop playing video games after the game's own time limit (`kTechnophobeGame`, on) (#1313, thanks Dalexlol)
 - **Bar brawls.** A bar brawl that ends early goes on to the police lecture as meant (`kBarBrawlExit`, on) (#1323, thanks Dalexlol)

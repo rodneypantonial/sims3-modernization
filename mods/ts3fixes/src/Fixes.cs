@@ -703,7 +703,7 @@ namespace Ts3Fixes
             ApplyLifeguardRelist();    // LifeguardRelist.cs (docs/2257): lifeguardrelist ON; swaps Lifeguard.PanicAttack.Cleanup, FakeInjury.Cleanup and BeachSurvey.GetLifeguardEventCandidates only when on at load
             ApplyHiddenRoomAmbience();  // HiddenRoomAmbience.cs (docs/4603): hiddenroomambience, ON (EA intent); hooks go in only when on at load
             ApplyMakeBedBoth();        // docs/686 §13 (MakeBedBoth.cs): makebedboth ON, makebedbothhh off by default (counts either way)
-            ApplyRakePick();            // RakePick.cs (docs/2503): rakepick ON (restores EA intent), rakepickhh off; swaps LeafPile.AutonomousRake.Definition.Test only when one is on at load
+            ApplyRakePick();            // RakePick.cs (docs/2503): rakepick and rakepickhh ON (restore EA intent); swaps LeafPile.AutonomousRake.Definition.Test only when one is on at load
             ApplyBroomPickUsable();     // BroomPickUsable.cs (docs/2526): broompickusable, off; swaps Sim.GetBroomOrMostExpensiveUsableVehicle only when on at load
             ApplyTechnophobeGame();  // TechnophobeGame.cs (docs/2600): technophobegame, ON; swaps the computer/poker/tablet game LoopDel only when on at load
             ApplyBarBrawlExit();   // BarBrawlExit.cs (docs/2566): barbrawlexit, ON; swaps BarBrawlSituation+StartBrawl.Cleanup only when on at load
@@ -3405,7 +3405,7 @@ namespace Ts3Fixes
                 case "hiddenroomambience": return Instantiator.kHiddenRoomAmbience;  // HiddenRoomAmbience.cs (docs/4603): hidden-room day/night ambience alarms follow the Seasons sunrise and sunset instead of the hours of the day the lot became active, ON (EA intent)
                 case "makebedbothlog": return Instantiator.kMakeBedBothLog;  // MakeBedBoth.cs (docs/686 §13): one line per act, off
                 case "rakepick": return Instantiator.kRakePick;  // RakePick.cs (docs/2503): autonomous AutonomousRake test matches Run's tile, NPCs, ON (restores EA intent)
-                case "rakepickhh": return Instantiator.kRakePickHh;  // RakePick.cs: the same for household and selected Sims (with rakepick), off
+                case "rakepickhh": return Instantiator.kRakePickHh;  // RakePick.cs: the same for household and selected Sims (with rakepick), ON
                 case "broompickusable": return Instantiator.kBroomPickUsable;  // BroomPickUsable.cs (docs/2526): when no broom in the list is usable, EA's vehicle pick runs again without the brooms instead of answering null (taxi), ON (restores EA intent)
                 case "technophobegame": return Instantiator.kTechnophobeGame;  // TechnophobeGame.cs (docs/2600): a Technophobe's computer, video poker and tablet games end at EA's unread kTechnophobeTraitMaximumGameTime, not the chat limit, ON (restores EA intent)
                 case "barbrawlexit": return Instantiator.kBarBrawlExit;  // BarBrawlExit.cs (docs/2566): a bar brawl whose master StartBrawl ends early goes to EA's PoliceLecture state (exit, cop sent off), ON (stuck-NPC cleanup through EA's own path)

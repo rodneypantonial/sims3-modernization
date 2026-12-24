@@ -2149,6 +2149,24 @@
         "#1116 comment 7696029196 https://github.com/rodneypantonial/sims3-modernization/pull/1116#issuecomment-7696029196"
       ],
       "reason": "OFF on this branch, as before this entry. Evidence (PR #1116, contributor-reported, transcribed): singedreacthh: arm check `bufffix-check` PASS 6.2 min (hooks 11/11 in his PR, errors 0); soak `bp-basefix-soak4-kc` PASS 28.9 min, counters 0; his default off (needs an A/B first)."
+    },
+    {
+      "id": "rakepickhh",
+      "status": "unverified",
+      "on": {
+        "tunables": {
+          "kRakePickHh": "True"
+        }
+      },
+      "off": {
+        "tunables": {
+          "kRakePickHh": "False"
+        }
+      },
+      "evidence": [
+        "docs/2503-autonomous-rake-pick.md"
+      ],
+      "reason": "ON by default since 2026-12-24 (Rodney): static analysis only, no game test."
     }
   ],
   "knownIssues": [
