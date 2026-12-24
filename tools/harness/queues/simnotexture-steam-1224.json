@@ -59,7 +59,7 @@
   {
    "id": "simnotex-off-crash",
    "note": "[est 6 min] Fix off, every Sim composite texture create fails, a new Sim forces a build. EXPECTED: CRASH (AV read 0x14 at 0x5EBE31). A run without that AV fails logRequire, so it cannot pass hollow; any other crash address is a failure.",
-   "asi": "game-copy/ts3native.asi.simnotexture-steam-1224",
+   "asi": "game-copy/ts3native.asi.simnotexture-steam-1224b",
    "iniBase": "game-copy/ts3native.ini.simnotexture-steam-1224",
    "fixesPackage": "game-copy/ts3fixes.package.simnotexture-steam-1224",
    "pinReason": "bugfix/simnotexture-steam-1224: SimNoTexture back in the Steam asi; own asi, ini and packages, v037 sets untouched; keep this pin",
@@ -84,7 +84,7 @@
   {
    "id": "simnotex-on-world",
    "note": "[est 8 min] Fix on, same forced failure. PASS: world reached, no crash, hit lines.",
-   "asi": "game-copy/ts3native.asi.simnotexture-steam-1224",
+   "asi": "game-copy/ts3native.asi.simnotexture-steam-1224b",
    "iniBase": "game-copy/ts3native.ini.simnotexture-steam-1224",
    "fixesPackage": "game-copy/ts3fixes.package.simnotexture-steam-1224",
    "pinReason": "bugfix/simnotexture-steam-1224: SimNoTexture back in the Steam asi; own asi, ini and packages, v037 sets untouched; keep this pin",

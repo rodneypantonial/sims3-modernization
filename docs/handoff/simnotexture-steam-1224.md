@@ -15,3 +15,7 @@ The worktree has a game-copy junction: remove the worktree only with tools/workt
 The build+queues row wants a builds.json name containing `simnotexture-steam-1224`, so the set was renamed (same files, same sha256: asi 20417d70d927, ini f1dd56a79af8; built from e33f6c2e92, native/ unchanged since). Queue repinned, dry-run rc=0. The chain name stays `simnotexture-1224`.
 
 After this commit: `node tools/selftest-all.ts` in the worktree, then from the main checkout `node tools/harness/gate-check.ts --branch bugfix/simnotexture-steam-1224`. On GATE PASS and a free slot (`chain.ts status` / `track.ts status`), start the chain as in step 3. The result is not recorded here (a later commit would stale the selftest stamp); check `probe-out/chain-simnotexture-1224*` and `track.ts status`. ts3-rule-reviewer is still due before the fold.
+
+## 2026-12-25 rerun
+
+First run hollow (no repro steps). Fixed in e37fe31f87; asi is now `.simnotexture-steam-1224b` (ini and packages unchanged). Rerun chain `simnotexture-rerun3-1225`: off arm must be CRASH with the 0x5EBE31 AV; on arm must PASS. If `forced create failure` is still missing, the state-9 create at 0x5CFB7C is not reached by these steps.

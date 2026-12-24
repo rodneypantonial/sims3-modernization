@@ -1451,7 +1451,7 @@ Selftest (`eafix-test.h`): normal width, too wide, missing with and without the 
 
 `SimNoTextureRepro=N` (test key, off): the call at `0x5CFB7C` (EA `0x5D0D7C`) answers false for every Nth create, after the game's real create, so the caller takes its real failure path. Off arm (`SimNoTexture=0`) must crash at `0x5EBE31`; on arm must run and log hit lines. `tools/harness/repros.json` `ea-sim-no-texture`. Run on EA with the player test build: off crashes at EA `0x5EC891`, on runs clean; rerun on the rc build, see docs/232. Rare-crash rule (`docs/23`, 2026-11-01): seen in play twice, so the key can ship on once this repro passes.
 
-`SimNoTexture=1` is a line of `ts3native.ini` (the EA inis inherit it) since v0.3.7; rule `docs/23`: seen in a player crash, deterministic repro, the fix passes it. Queue for the Steam run: `tools/harness/queues/simnotexture-steam-1224.json` (not run yet).
+`SimNoTexture=1` is a line of `ts3native.ini` (the EA inis inherit it) since v0.3.7; rule `docs/23`: seen in a player crash, deterministic repro, the fix passes it. Queue for the Steam run: `tools/harness/queues/simnotexture-steam-1224.json`. The first Steam run (2026-12-25) was hollow in both arms: the repro had no steps and no forced create was seen [inferred: the Sims of the save came from `simCompositorCache.package`]. The repro now adds a new random Sim and changes outfits, the test key logs `forced create failure #N`, and the queue requires it (the off arm also requires the `0x5EBE31` exception line).
 
 ### 34.6 Sibling read at EA `0x5E16FA` (Steam `0x5E082A`): reachable, off-by-default key, no repro
 
