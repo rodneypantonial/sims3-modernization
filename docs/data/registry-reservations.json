@@ -14163,6 +14163,26 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "doc-8700",
+      "kind": "doc",
+      "from": 8700,
+      "to": 8700,
+      "by": "island-build-1222",
+      "what": "motodeathpark, motoresetstay, motospacekeep, motosnow",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-74000",
+      "kind": "fixes",
+      "from": 74000,
+      "to": 74029,
+      "by": "island-build-1222",
+      "what": "motodeathpark 74000-74002, motoresetstay 74003-74005, motospacekeep 74006-74008, motosnow 74009-74011, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
       "id": "doc-8206",
       "kind": "doc",
       "from": 8206,

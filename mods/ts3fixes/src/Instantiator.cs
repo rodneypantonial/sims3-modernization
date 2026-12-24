@@ -59,6 +59,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kOccultMotiveLock = true;  // ON by default (EA bug fix); occultmotivelock (docs/7100): needs that an occult has turned off stay off after Frozen Solid, Mesmerize, a feast party and the Motive Mobile, and saves that have the fault are repaired at world load
         [Tunable] public static bool kDancegainstop = true;  // ON by default (EA bug fix); dancegainstop (docs/8206): a dance partner stops learning when the dance is cut off
         [Tunable] public static bool kDrillgnome = true;  // ON by default (EA typing error in an object name, no value changes); drillgnome (docs/8206): a drill hole can really give the Egyptian magic gnome
+        [Tunable] public static bool kMotodeathpark = true;  // ON by default (EA bug fix); motodeathpark (docs/8700): the motorcycle of a Sim who is gone goes to a parking space at home or to the family
+        [Tunable] public static bool kMotoresetstay = true;  // ON by default (EA bug fix); motoresetstay (docs/8700): a parked motorcycle that is reset stays where it stands
+        [Tunable] public static bool kMotospacekeep = true;  // ON by default (EA bug fix); motospacekeep (docs/8700): the home space of a motorcycle is held for it, and lent when another household vehicle finds nothing else
+        [Tunable] public static bool kMotosnow = true;  // ON by default (EA bug fix); motosnow (docs/8700): a motorcycle ride wears the snow off the roads
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
