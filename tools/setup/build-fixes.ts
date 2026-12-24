@@ -60,6 +60,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kHoverAlarmOnce value="True" />
     <kWingsWhileHidden value="True" />
     <kTrapLaughLot value="True" />
+    <kInnerBeautyAbort value="True" />
+    <kSkivviesTest value="True" />
+    <kPollenPunch value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
