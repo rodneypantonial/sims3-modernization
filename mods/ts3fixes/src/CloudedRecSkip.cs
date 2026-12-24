@@ -234,6 +234,7 @@ namespace Ts3Fixes
             sRsNext = now + 1000000;
             if (!RsOn() || !GameStates.IsLiveState || GameStates.IsCasState || GameStates.IsBuildBuyLikeState || GameStates.IsEditTownState || GameStates.IsTravelling
                 || Sims3.Gameplay.Gameflow.CurrentGameSpeed == Sims3.SimIFace.Gameflow.GameSpeed.Pause) return;
+            RsReportGates();
             if (sRsGates && sRsEp != sCbEpoch) { sRsEp = sCbEpoch; RsWritePlayer(); }
             Lot a = LotManager.ActiveLot;
             ulong id = a != null ? a.LotId : 0;

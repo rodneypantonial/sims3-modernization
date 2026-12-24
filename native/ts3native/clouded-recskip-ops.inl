@@ -59,8 +59,8 @@ static void RkLoadPick(const wchar_t* world) {
     g_rkPlayer = false;
     ClU64 es = 0, et = 0;
     RkExeStamp(&es, &et);
-    const int pl = RkPlayerList((const char*)p, n, es, et, CL_IC_VERSION, g_rkPickN);
-    if (pl < 0 && g_rkPickN) Log("clouded: recskip player-list-rejected rows=%d (other game or mod build, or incomplete)", g_rkPickN), g_rkPickN = 0;
+    const int pl = RkPlayerList((const char*)p, n, es, et, CL_IC_VERSION, g_rkPickN, g_rkGates);
+    if (pl < 0 && g_rkPickN) Log("clouded: recskip player-list-rejected rows=%d gates=%lx (other game or mod build, incomplete, or the gates are not in this session)", g_rkPickN, g_rkGates), g_rkPickN = 0;
     if (pl == 1) g_rkPlayer = true;
     wchar_t busy[MAX_PATH];
     if (g_rkPlayer && g_rkPickN && RkBusyPath(world, busy)) {
@@ -368,7 +368,7 @@ static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
         if (g_rkPlayer) {
             ClU64 es = 0, et = 0;
             RkExeStamp(&es, &et);
-            o += sprintf_s(buf + o, sizeof buf - o, "p %I64x %I64x %d %d\ne %d\n", es, et, CL_IC_VERSION, RK_VERSION, g_rkPickN);
+            o += sprintf_s(buf + o, sizeof buf - o, "p %I64x %I64x %d %d %lx\ne %d\n", es, et, CL_IC_VERSION, RK_VERSION, g_rkGates, g_rkPickN);
         }
         const bool ok = g_rkSize && g_rkFor[0] && RkPath(g_rkFor, L"pick", 0, f) && ClWriteAll(f, buf, (DWORD)o, true);
         const unsigned long bytes = RkKeyBytes(g_rkPick, g_rkPickN);  // what a later new game would skip, counted before anything is skipped

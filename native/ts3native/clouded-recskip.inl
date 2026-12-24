@@ -131,9 +131,12 @@ static int RkParseTagged(const char* p, size_t n, ClU64 size, ClU64 time, char t
 static int RkParsePick(const char* p, size_t n, ClU64 size, ClU64 time, RkKey* out, int cap, bool* closed = NULL) { return RkParseTagged(p, n, size, time, 's', out, cap, closed); }
 
 // ---- player list (docs/handoff/recskip-player-path-1224.md): written after a measuring load by ts3fixes RsTick ----
-// "p <exe size> <exe time> <ic version> <RK_VERSION>" marks it, "e <count>" closes it. 0 = no "p" line (harness pick list),
-// 1 = player list of this game and mod build with every row present, -1 = anything else (skip nothing). Pure: selftest.
-static int RkPlayerList(const char* p, size_t n, ClU64 exeSize, ClU64 exeTime, int icVer, int rows) {
+// "p <exe size> <exe time> <ic version> <RK_VERSION> <gates>" marks it, "e <count>" closes it. 0 = no "p" line (harness pick list),
+// 1 = player list of this game and mod build with every row present, -1 = anything else (skip nothing). gates = the stamp this
+// session's ts3fixes reported after patching every player-path gate (viewer code 39); 0 = none: no list is usable. Pure: selftest.
+static DWORD g_rkGates;  // process lifetime: RkQuit keeps it (ts3fixes reports at script load, before the world)
+static u8 RkGatesMsg(DWORD stamp) { g_rkGates = stamp; return 1; }
+static int RkPlayerList(const char* p, size_t n, ClU64 exeSize, ClU64 exeTime, int icVer, int rows, DWORD gates) {
     bool player = false, stamp = false;
     int end = -1;
     char line[96];
@@ -146,7 +149,8 @@ static int RkPlayerList(const char* p, size_t n, ClU64 exeSize, ClU64 exeTime, i
         i++, line[j] = 0;
         ClU64 s = 0, t = 0;
         int ic = 0, rk = 0;
-        if (line[0] == 'p') player = true, stamp = sscanf_s(line + 1, "%I64x %I64x %d %d", &s, &t, &ic, &rk) == 4 && s == exeSize && t == exeTime && ic == icVer && rk == RK_VERSION;
+        DWORD g = 0;
+        if (line[0] == 'p') player = true, stamp = sscanf_s(line + 1, "%I64x %I64x %d %d %lx", &s, &t, &ic, &rk, &g) == 5 && s == exeSize && t == exeTime && ic == icVer && rk == RK_VERSION && gates && g == gates;
         if (line[0] == 'e') sscanf_s(line + 1, "%d", &end);
     }
     return !player ? 0 : stamp && end == rows ? 1 : -1;

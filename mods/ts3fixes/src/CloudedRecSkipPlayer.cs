@@ -20,6 +20,16 @@ namespace Ts3Fixes
         const string kRsBlockText = "The lot is still loading its objects. Please try again in a moment.";
 
         static string sRsLast;   // the last gate answer, for the test op
+        static bool sRsReported;  // ts3native has this session's gate state
+
+        // viewer code 39: without it ts3native rejects every saved player list, so a session without the gates skips nothing
+        static void RsReportGates()
+        {
+            if (sRsReported) return;
+            try { sRsReported = ViewerSend(39, sRsGates ? Convert.ToUInt32(typeof(Fixes).Assembly.ManifestModule.ModuleVersionId.ToString("N").Substring(0, 8), 16) | 1u : 0u); }
+            catch (Exception) { }
+            if (sRsReported) DiagLine("recskip: gates reported=" + (sRsGates ? "1" : "0"));
+        }
 
         static void ApplyRecSkipPlayer()
         {
@@ -48,7 +58,8 @@ namespace Ts3Fixes
             ok &= Patch(typeof(RealEstateManager), "BecomeResortOwner", new Type[] { typeof(Sim) }, typeof(RsGateHooks), "ResortOwnerHook", "ResortOwnerOrig");
             ok &= Patch(typeof(RealEstateManager), "ConvertToResort", new Type[] { typeof(Lot) }, typeof(RsGateHooks), "ResortConvertHook", "ResortConvertOrig");
             sRsGates = ok;
-            if (!ok) DiagLine("recskip: gates NOT all patched: no player list is written");
+            if (!ok) DiagLine("recskip: gates NOT all patched: no player list is written or used");
+            RsReportGates();   // now, ahead of the first lot load; RsTick retries
         }
 
         static int RsOutOf(ulong lot) { return RecSkipNative.Pick(18, Lo(lot), Hi(lot), 0, 0); }

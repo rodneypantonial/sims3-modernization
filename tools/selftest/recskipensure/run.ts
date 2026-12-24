@@ -74,6 +74,10 @@ const pins = (p: string, b: string): [string, boolean][] => [
   ['move-in pages in before EA', /if \(!bOnLoad\) RsMoveIn\(\(Lot\)\(object\)this\);\s+MoveInOrig\(household, bOnLoad\);/.test(b)],
   ['move-in is quiet and ignores the answer', /static void RsMoveIn\(Lot lot\) \{ RsGateId\([^;]*, "move-in", true\); \}/.test(p)],
   ['no player list without every gate', sk.includes('if (sRsGates && sRsEp != sCbEpoch) { sRsEp = sCbEpoch; RsWritePlayer(); }')],
+  ['the gate state is reported after patching', p.includes('sRsGates = ok;') && p.includes('RsReportGates();   // now')],
+  ['the stamp is nonzero only with every gate', p.includes('ViewerSend(39, sRsGates ? ') && p.includes('Substring(0, 8), 16) | 1u : 0u);')],
+  ['the report is retried', sk.includes('RsReportGates();\n            if (sRsGates') || sk.includes('RsReportGates();\r\n            if (sRsGates')],
+  ['code 39 reaches recskip', rd('../../../native/ts3native/unseen.cpp').includes('if (code == 39) return RkGatesMsg(lo);')],
   ['nothing out: allowed without a page-in', p.includes('if (!RsNative() || RecSkipNative.Stat(2) == 0) return true;')],
   ['a block tells the player', /if \(!allow && !quiet\) try \{ StyledNotification\.Show\(/.test(p)],
   ['the gate step is op 17', p.includes('return RecSkipNative.Pick(17, Lo(id), Hi(id), 0, 0); },')],
@@ -82,7 +86,7 @@ const shape = pins(player, born);
 for (const [what, ok] of shape) if (!ok) fail(what);
 
 const WIRING: [string, string][] = [...PATHS.map(([, pin, m]): [string, string] => [pin, m]),
-  ['"move-in", true', '"move-in", false'], ['!allow && !quiet', '!allow']];
+  ['"move-in", true', '"move-in", false'], ['sRsGates ? Convert', 'true ? Convert'], ['RsReportGates();   // now', '// now'], ['!allow && !quiet', '!allow']];
 let wired = 0;
 for (const [a, b] of WIRING) {
   if (!player.includes(a)) { fail('wiring anchor gone: ' + a); continue; }

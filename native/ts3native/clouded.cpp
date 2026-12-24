@@ -4151,6 +4151,7 @@ static unsigned __int64 ClSavedMark() { return 0; }   // no mark: the household 
 static unsigned __int64 ClSavedMarkPeek() { return 0; }
 static unsigned __int64 ClLoadedMark() { return 0; }
 static bool IcClLive() { return false; }
+static u8 RkGatesMsg(DWORD) { return 0; }  // no RecordSkip on retail
 static u8 ClReadyMsg() {  // docs/370 §113: CloudedNative never goes live here; stubs at the first ask
     ClRegisterStubs();
     return 0;

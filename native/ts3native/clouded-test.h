@@ -665,10 +665,17 @@ static void TestClouded() {
         static RkKey pkl[4];
         assert(RkParsePick(pk, strlen(pk), 0x1234, 0x5678, pkl, 4) == 2 && pkl[0].obj == 0xA1 && pkl[1].lot == 9 && pkl[1].obj == 0xB1);
         assert(RkParsePick(pk, strlen(pk), 0x1234, 0x5679, pkl, 4) == -1 && RkParsePick(pk, strlen(pk), 0x1234, 0x5678, pkl, 1) == 1);
-        const char* pv = "# 1 2\nk 1\ns 7 a1\np 10 20 19 1\ne 1\n";  // player list: game / mod build and row count
-        assert(RkPlayerList(pk, strlen(pk), 0x10, 0x20, 19, 2) == 0 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 1) == 1);
-        assert(RkPlayerList(pv, strlen(pv), 0x11, 0x20, 19, 1) == -1 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 20, 1) == -1 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 0) == -1);
-        assert(RkPlayerList(pv, strlen(pv) - 4, 0x10, 0x20, 19, 1) == -1);  // half written: no "e" line
+        const char* pv = "# 1 2\nk 1\ns 7 a1\np 10 20 19 1 ab\ne 1\n";  // player list: game / mod build and row count
+        assert(RkPlayerList(pk, strlen(pk), 0x10, 0x20, 19, 2, 0) == 0 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 1, 0xAB) == 1);
+        assert(RkPlayerList(pv, strlen(pv), 0x11, 0x20, 19, 1, 0xAB) == -1 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 20, 1, 0xAB) == -1 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 0, 0xAB) == -1);
+        assert(RkPlayerList(pv, strlen(pv) - 4, 0x10, 0x20, 19, 1, 0xAB) == -1);  // half written: no "e" line
+        // gates: none reported this session, another ts3fixes build, or an old 4-field list: nothing is skipped
+        const char* p4 = "p 10 20 19 1\ne 1\n";
+        assert(RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 1, 0) == -1 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 1, 0xAD) == -1);
+        assert(RkPlayerList(p4, strlen(p4), 0x10, 0x20, 19, 1, 0xAB) == -1 && RkPlayerList(p4, strlen(p4), 0x10, 0x20, 19, 1, 0) == -1);
+        assert(RkGatesMsg(0xAB) == 1 && g_rkGates == 0xAB);
+        RkQuit();
+        assert(g_rkGates == 0xAB && RkGatesMsg(0) == 1 && !g_rkGates);
         assert(RkHas(pkl, 2, 9, 0xB1) && !RkHas(pkl, 2, 9, 0xA1) && RkDrop(pkl, 2, 7, 0xA1) == 1 && pkl[0].obj == 0xB1 && RkDrop(pkl, 1, 7, 0xA1) == 1);
         memcpy(g_rkRow, rr, sizeof rr), g_rkRowN = 3;
         assert(RkFind(7, 0xA2) == &g_rkRow[1] && !RkFind(9, 0xA2) && RkLotRows(7) == 2 && RkLotRows(8) == 0);
