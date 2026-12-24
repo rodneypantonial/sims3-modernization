@@ -566,3 +566,7 @@ raidback_force,ForceCareerBackHandlers,Live,none: an NPC is promoted and demoted
 newsstoryagent_force,ForceCareerBackHandlers,Live,none: an NPC is promoted to Special Agent and on (docs/12330 repro),stress,,handler,none
 newsstorykeep_force,ForceCareerBackHandlers,Live,none: an NPC is promoted and demoted and promoted again in Journalism (docs/12330 repro),stress,,handler,none
 careerback_save,ForceCareerBackHandlers,Live,none: two NPCs in an old save's state; read again after a load (docs/12330 repro),stress,,handler,none
+bonfirecold_force,ForceBonfireSmallHandlers,Live,"none (forced repro, test set-up): a townie who stands about (University Life); makes a bonfire beside him, lights it and puts it out",stress,,handler,none
+firepitjoin_force,ForceBonfireSmallHandlers,Live,"none (forced repro, test set-up): a townie who stands about with nothing to do; makes a fire pit, gives him the orders of an invitation and takes them away again",stress,,handler,none
+ghoststoryend_force,ForceBonfireSmallHandlers,Live,"none (forced repro, test set-up): two townies who stand about (Generations); a story and a listener that never run",stress,,handler,none
+calljarsfree_force,ForceBonfireSmallHandlers,Live,"none (forced repro, test set-up): a townie who stands about (World Adventures); puts six canopic jars into his pocket and takes them out again",stress,,handler,none

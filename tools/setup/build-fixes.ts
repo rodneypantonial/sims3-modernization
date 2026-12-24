@@ -119,6 +119,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMagnetroof value="True" />
     <kBabymachineleft value="True" />
     <kMealguestleft value="True" />
+    <kBonfireCold value="True" />
+    <kFirePitJoin value="True" />
+    <kGhostStoryEnd value="True" />
+    <kCallJarsFree value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

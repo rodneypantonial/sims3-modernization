@@ -2113,3 +2113,8 @@ CrbkLawHook.WorkHook,LawEnforcement,StartWorking,CareerBack.cs,WorkOrig,no,,care
 CrbkPressHook.LevelHook,Journalism,OnPromoteDemote,CareerBack.cs,LevelOrig,no,,careerback: raid and topic after a promotion (docs/12330)
 CrbkPressHook.StartupHook,Journalism,OnStartup,CareerBack.cs,StartupOrig,no,,careerback: raid and topic when a save is loaded (docs/12330)
 CrbkPressHook.WorkHook,Journalism,StartWorking,CareerBack.cs,WorkOrig,no,,careerback: raid and topic at the start of a work day (docs/12330)
+BnfFireHook.StateHook,BonFire,SetFireState,BonfireSmall.cs,StateOrig,yes,BonFire::SetFireState > GameObject::RemoveAlarm > .. 5 .. > StateMachineClient::RequestState,BonfireSmall,"keep, stub remap (SavedStacks.cs)"
+BnfPitHook.PushHook,FirePit.AskToJoinFirePit,PushSitAndWait,BonfireSmall.cs,PushOrig,yes,FirePit+AskToJoinFirePit::PushSitAndWait > Sims3.Gameplay.Interactions.InteractionDefinition`3::CreateInstance > .. 5 .. > StateMachineClient::RequestState,BonfireSmall,"keep, stub remap (SavedStacks.cs)"
+BnfStoryHook.AddHook,Sim.TellGhostStory,add_AudienceDisperseEvent,BonfireSmall.cs,AddOrig,no,no path to a yield in 1 overload(s),BonfireSmall,keep
+BnfListHook.ListHook,Sim.TellGhostStory,GetParticipants,BonfireSmall.cs,ListOrig,no,no path to a yield in 1 overload(s),On his way out the listener asks for the teller's audience; a deleted teller has no lot and EA's body would,keep
+BnfJarHook.JarHook,Sarcophagus,GetMummyIngredients,BonfireSmall.cs,JarOrig,no,no path to a yield in 1 overload(s),"EA marks the first five jars as in use, but returns every jar in the pocket; the order wants exactly five and",keep
