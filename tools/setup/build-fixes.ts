@@ -1558,6 +1558,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCooldownQuit value="True" />
     <kFishFeeder value="True" />
     <kNpcPartyStatic value="True" />
+    <kSteadyGigNull value="True" />
     <kBarCloseOrphan value="True" />
     <kSprinklerBasement value="True" />
     <kVenueIntensity value="True" />
