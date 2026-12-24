@@ -735,6 +735,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCuddleDollLoad value="True" />
     <kCuddleDollLoadHh value="True" />
     <kVoodooBindWait value="True" />
+    <kFairyGiftWeights value="True" />
+    <kFairyGiftWeightsHh value="True" />
+    <kFairyPartyMood value="True" />
+    <kFairyPartyMoodHh value="True" />
     <kSaunaWooHooPreg value="True" />
     <kVampCureTrait value="False" />
     <kVampCureTraitHh value="False" />

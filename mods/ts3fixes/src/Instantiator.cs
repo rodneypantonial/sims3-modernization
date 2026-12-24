@@ -553,6 +553,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kMoveReachGuard = true;  // movereachguard (docs/2048): an exception in a move's arrival or wave callback is logged and EA's Exit() ends the move (EA: the move never ends); never household, selected or unknown-scope Sims
         [Tunable] public static bool kMoveReachGuardHh = true;   // movereachguardhh, default ON: movereachguard for the player's moves
         [Tunable] public static bool kMoveFlagKeep = false;  // moveflagkeep (docs/2048): the move-in-progress flag stays set while another move still walks (the marriage move's second group)
+        [Tunable] public static bool kFairyGiftWeights = true;  // fairygiftweights (docs/2059): asking a low-level fairy for a gift no longer zeroes the gift weights for the whole session
+        [Tunable] public static bool kFairyGiftWeightsHh = true;  // fairygiftweightshh (docs/2059): the same for household Sims
+        [Tunable] public static bool kFairyPartyMood = true;  // fairypartymood (docs/2059): the fairy house party mood average counts guests only, and the last guest too
+        [Tunable] public static bool kFairyPartyMoodHh = true;  // fairypartymoodhh (docs/2059): the same for household Sims
         [Tunable] public static bool kSaunaWooHooPreg = true;     // ON by default (2026-12-10 import, docs/500): sauna WooHoo is not offered on a visibly pregnant target (EA tested the actor twice) (EaBugs500.cs)
         [Tunable] public static bool kVampCureTrait = false;  // vampcuretrait (docs/2036): a Sim cured of vampirism loses VampireHiddenTrait (EA keeps it for a Sim not instantiated and for a child or teen, and the trait makes the Sim a vampire again); never household, selected or unknown-scope Sims
         [Tunable] public static bool kVampCureTraitHh = false;   // vampcuretraithh: vampcuretrait for household and selected Sims too (with vampcuretrait)
