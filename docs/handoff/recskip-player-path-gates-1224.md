@@ -194,3 +194,11 @@ and other selftests reading changed files. No selftest-all, gate-check, game run
 - Verified: native selftest, package refs check, 15 targeted selftests, recskipensure 13/13 core and 22/22 wiring mutants.
 - [inferred] the viewer channel answers at script load; if not, the first world skips nothing (fail closed).
 - Not run: in game, selftest-all, gate-check, mutants. Next: items 2-6 above.
+
+### Rule review of 6620aa596f: FAIL (not fixed, context cap). Do these first
+- MAJOR (reviewer verified): `CloudedBorn.cs:374` drops the `Patch` result of the `Lot.MoveIn` hook, the move-in gate.
+  `sRsGates` excludes it, so a failed patch still sends a nonzero stamp and the list is used without move-in page-in.
+  Fix: fold that result into `sRsGates` (check it runs before `ApplyRecSkipPlayer`), add pin + mutant in recskipensure,
+  rebuild and register a new pair, repin the gates queue.
+- MINOR: queue `clouding-recskip-gates-1224` line 128, the `gates NOT all patched` match example is the old log text
+  (real line ends "written or used").
