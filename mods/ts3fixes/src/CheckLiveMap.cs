@@ -340,6 +340,7 @@ namespace Ts3Fixes
                 case "fairytaglink": return EpJoin(EpLive(typeof(FtlHook), 0, "sTagOther", sTagOther, null), EpLive(typeof(TusRunHook), 0, "sTutorFirst", sTutorFirst, null));
                 case "fakemetabackoff": return EpLive(typeof(FakeMetaFindHook), 1);
                 case "fakemetaseen": return EpLive(typeof(FakeMetaFindHook), 1);
+                case "famappreciate": return EpLive(typeof(FapHook), 1);
                 case "famcursorleak": return EpLive(typeof(CplHook), 0, "sCplDashRemove", sCplDashRemove, 1, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sBilHandle", sBilHandle, "get", "sBilDeregister", sBilDeregister, 1);
                 case "familybath": return EpLive(typeof(FbHook), 1);
                 case "familybathhh": return EpLive(typeof(FbHook), 1);

@@ -300,6 +300,8 @@ reachmemofirehh
 # tripgrowwish, tripgrowpreg, tripgrowbed (docs/12248), built 2026-12-23: default ON, so not listed.
 # fleawash, singedtwin, magnetroof (docs/12251), built 2026-12-23: default ON, so not listed.
 # heirfamilyinv (docs/2183), built 2026-12-22 from code: improvement beyond EA, default ON (a clear improvement), so not listed; not yet run in game (forced repro heirfamilyinv-force built).
+# famappreciate (docs/5104), built 2026-12-22: default OFF by user decision 12-22 (performance; economy unchanged); forced repro famappreciate-force uses a package built --on famappreciate:
+#   famappreciate
 # stairwaitendhh (docs/612 §2, household twin of stairwaitend), built 2026-12-16, not yet run in game (household repro stairwaitendhh-landing pending):
 #   stairwaitendhh
 # outfitidxsync + outfitidxsynchh (docs/2110), built 2026-12-19, not yet run in game:
