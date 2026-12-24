@@ -306,7 +306,7 @@ namespace Ts3Fixes
                 try
                 {
                     // complete and joined right after the gate: EA converts, then buys, and the purchase gate must not refuse between
-                    foreach (ulong lot in all) if (RsOutOf(lot) == 0) { RecSkipEnsureCore.Pass(lot, sCbEpoch); passed.Add(lot); }
+                    foreach (ulong lot in all) if (!unloaded.Contains(lot) && RsOutOf(lot) == 0) { RecSkipEnsureCore.Pass(lot, sCbEpoch); passed.Add(lot); }
                     ResortOwnerOrig(sim);
                 }
                 finally
