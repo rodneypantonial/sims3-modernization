@@ -58,3 +58,21 @@ Next, in order:
 - `faron`: `cloudedrecloudhomes` moved to `switchesOn` in tools/setup/far-on.json (default ON); two stale "off" comments updated.
 - `rhcloud`: shape now requires `{ v = ...kWait; occupied = true; }`; three source mutants caught. Mod source unchanged.
 - `faron`, `rhcloud`, `recloudtrigger` rc 0. Known from base, fixed elsewhere: `farlease`, `farview`, `interaction-sweep-report`.
+
+## Sixth agent (2026-12-24): rule-review minors, stopped at context limit (f72a0c956b)
+Merged bugfix/followup-fold-selftests-1224 (6a5cab2014); unloaddesim test conflict resolved to the bugfix side.
+Done in f72a0c956b (NOT compiled):
+1. `lost=` compares id:class census lines. Ids are kept by EA's lot load for objects in memory at the save (docs/370 D1, verified static); a script that rebuilds an object at load would read as lost (false FAIL, not false PASS).
+2. `moved=N` (resident homeless, moved or in another household) and `residents=N`; repro requires `moved=0`, and `RcIsOut(home)` true directly before `save_game`; regex cases with failing ones; repros.json regenerated.
+3. `ApplyArrivalGuard` returns unless `kCloudedVenues` or `cloudedrecloudhomes`.
+5. Skip tally runs only with NPC homes on.
+4. Documented, no code change [by reading]: `BeforeEnter` (UnloadDesim.cs:671) ignores a failed page-in, the Sim is still made. Backstops: `VnSim.SetLotHook` (CloudedVenues.cs:340) calls `CaArrive` (CloudedArrive.cs:44: household = sync page-in, unseen NPC = far take, else page in); `CaStep` retries 300 ticks with the page-in backoff; then the 1 s `CbScanBody` still sees a Sim on the born lot (SimsOn) and pages in or, for an NPC that may be de-simmed, de-sims it (kept, restored at page-in). Returning null from `InstHook` would break EA callers and could lose the Sim.
+Checks on f72a0c956b content: recloudtrigger --mutate 212 killed, 0 survived; savedlanding ok (32 mutants); gen --self-check ok.
+
+Left, in order:
+1. Compile (managed), build a new package (suggest `ts3fixes.package.recloud-homes-1224c`, lineage `recloud-homes`), register, repin `tools/harness/queues/recloud-homes-1224.json`, dry run.
+2. Run selftests rhcloud, recloudtrigger, faron, unloaddesim, recloud, and others that read the changed files.
+3. Urn case NOT traced: resident dies elsewhere, urn placed on a home that is out. Start at game-copy/decompiled/Sims3GameplaySystems/Sims3.Gameplay.Objects/Urnstone.cs; our side: CloudedBornUrn.cs, `CbKeepUrnOn` (CloudedBorn.cs:277), `Lot.MoveOut` hook (CloudedBorn.cs:375).
+4. `cloudedownedhold` in `RtHomesOn` NOT done: add `&& OhOn()` (CloudedOwnedHold.cs:22) at CloudedRecloudTrigger.cs:75, then update the two shapes for that line in tools/selftest/recloudtrigger/run.ts (line 43 area and its mutants).
+5. Earlier open items above (two homes out, owned-object count, selftest-all, gate-check, PLAN.md, docs index).
+No background runs alive. Not pushed.
