@@ -19,7 +19,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Pick(int op, uint lotLo, uint lotHi, uint a, uint b);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int PageIn(uint lotLo, uint lotHi);              // every record of the lot not live now; created count or < 0
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Out(uint lotLo, uint lotHi, uint oLo, uint oHi);  // after a managed destroy: page it back in later
-        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Stat(int what);  // 0 rows 1 skipped 2 outstanding 3 paged in 4 seeked 5 on 6 refused 7 mismatch
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Stat(int what);  // 0 rows 1 skipped 2 outstanding 3 paged in 4 seeked 5 on 6 refused 7 mismatch 10 skipped record bytes
     }
 
     // recskip (docs/370 §57): harness half of the per-record skip. reflect_call Ts3Fixes.Fixes.CloudedRecSkip with
@@ -237,7 +237,7 @@ namespace Ts3Fixes
             int left = RecSkipNative.Pick(16, Lo(id), Hi(id), 0, 0);
             int skipped = RecSkipNative.Stat(1), paged = RecSkipNative.Stat(3), rejected = RecSkipNative.Stat(6) + RecSkipNative.Stat(7);
             PatchCounters()[9708] = skipped; PatchCounters()[9709] = paged; PatchCounters()[9710] = rejected;
-            string s = "recskip: player skipped=" + skipped + " pagedin=" + paged + " rejected=" + rejected + " left=" + left;
+            string s = "recskip: player skipped=" + skipped + " pagedin=" + paged + " rejected=" + rejected + " left=" + left + " bytes=" + RecSkipNative.Stat(10);
             if (s != sRsLine) { sRsLine = s; ShortcutLog(s); DiagLine(s); }
         }
 

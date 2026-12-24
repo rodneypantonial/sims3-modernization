@@ -142,7 +142,7 @@ static void RkOpen() {
         if (ok) g_rkMeasure = false, g_rkMeasuredNow = true;
         Log("clouded: recskip index-%s rows=%d %S", ok ? "written" : "fail", g_rkRowN, ok ? ClRel(f) : L"");
     }
-    Log("clouded: recskip open rows=%d measured=%ld skipped=%ld outstanding=%d mismatch=%ld layer-ms=%ld", g_rkRowN, (long)g_rkMeasured, (long)g_rkSkipped, g_rkOutN, (long)g_rkMismatch, ms);
+    Log("clouded: recskip open rows=%d measured=%ld skipped=%ld outstanding=%d mismatch=%ld layer-ms=%ld skipped-bytes=%ld", g_rkRowN, (long)g_rkMeasured, (long)g_rkSkipped, g_rkOutN, (long)g_rkMismatch, ms, (long)g_rkSkippedBytes);
 }
 static void RkQuit() {
     wchar_t busy[MAX_PATH];
@@ -331,7 +331,9 @@ static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
             o += sprintf_s(buf + o, sizeof buf - o, "p %I64x %I64x %d %d\ne %d\n", es, et, CL_IC_VERSION, RK_VERSION, g_rkPickN);
         }
         const bool ok = g_rkSize && g_rkFor[0] && RkPath(g_rkFor, L"pick", 0, f) && ClWriteAll(f, buf, (DWORD)o, true);
-        Log("clouded: recskip pick-%s rows=%d lots=%d", ok ? "written" : "fail", g_rkPickN, g_rkCensusN);
+        unsigned long bytes = 0;  // what a later new game would skip, counted before anything is skipped
+        for (int i = 0; i < g_rkPickN; i++) { const RkRow* r = RkFind(g_rkPick[i].lot, g_rkPick[i].obj); bytes += r ? r->len : 0; }
+        Log("clouded: recskip pick-%s rows=%d lots=%d bytes=%lu", ok ? "written" : "fail", g_rkPickN, g_rkCensusN, bytes);
         return ok ? g_rkPickN : -2;
     }
     case 15:  // player writer: only after a measuring load with nothing skipped; then 1 per record and 2, as the harness pick
@@ -379,8 +381,8 @@ static int __cdecl RkIcOut(DWORD lLo, DWORD lHi, DWORD oLo, DWORD oHi) {
     CL_GUARDED(RkPageOutImpl(RkU(lLo, lHi), &obj, 1))
 }
 static int __cdecl RkIcStat(int what) {
-    const LONG v[] = {g_rkRowN, g_rkSkipped, g_rkOutN, g_rkPagedIn, g_rkSeeked, g_rkOn ? 1 : 0, g_rkRefused, g_rkMismatch, g_rkOrphans, g_rkSaveShort};
-    return what >= 0 && what < 10 ? (int)v[what] : -1;
+    const LONG v[] = {g_rkRowN, g_rkSkipped, g_rkOutN, g_rkPagedIn, g_rkSeeked, g_rkOn ? 1 : 0, g_rkRefused, g_rkMismatch, g_rkOrphans, g_rkSaveShort, g_rkSkippedBytes};
+    return what >= 0 && what < 11 ? (int)v[what] : -1;
 }
 // ts3native_clouded (Abi 1, appended): Atlas / any caller, sim thread only
 static int __cdecl RkExportPageIn(DWORD lo, DWORD hi, const ClU64* ids, int n) { CL_GUARDED(RkPageInImpl(RkU(lo, hi), ids, n)) }

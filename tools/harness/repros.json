@@ -417458,5 +417458,205 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
+  },
+{
+ "id": "clouded-recskip-count",
+ "bug": "RecordSkip player path: how many records and record bytes are skipped (new game 1 = first world visit, list only; new game 2 = skips)",
+ "fix": "docs/handoff/recskip-player-path-gates-1224.md",
+ "save": "menu",
+ "note": "NOT RUN. Count only: no save, no pick. Read the log lines \"recskip pick-written rows= bytes=\" (game 1, what a later game would skip) and \"recskip: player skipped= ... bytes=\" (game 2). Bytes are serialized record size, not RAM. skipped=0 is a valid result.",
+ "steps": [
+  {
+   "cmd": "game_state",
+   "until": {
+    "cmd": "auto_dialog",
+    "args": {
+     "accept": true
+    },
+    "all": [
+     {
+      "path": "title"
+     }
+    ],
+    "everyS": 2,
+    "maxS": 330
+   },
+   "note": "accept Mod Scripts Found at the main menu"
+  },
+  {
+   "cmd": "dialog_expect",
+   "args": {
+    "seconds": 1800,
+    "accept_all": true,
+    "all_seconds": 1800
+   },
+   "note": "the autopilot accepts new-game dialogs"
+  },
+  {
+   "cmd": "reflect_set",
+   "args": {
+    "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip",
+    "value": true
+   },
+   "note": "kCloudedRecordSkip on at the main menu, before the first world load (the package keeps its shipped default)"
+  },
+  {
+   "cmd": "reflect_get",
+   "args": {
+    "path": "Ts3Fixes.Instantiator.kCloudedRecordSkip"
+   },
+   "mustMatch": "^true$",
+   "hollow": "kCloudedRecordSkip is off after the set",
+   "note": "switch read-back after the set"
+  },
+  {
+   "cmd": "load_world",
+   "timeoutS": 900,
+   "args": {
+    "file": "Sunset Valley.world",
+    "state": "PlayFlow"
+   },
+   "waitS": 10,
+   "until": {
+    "cmd": "picker_state",
+    "all": [
+     {
+      "path": "controller",
+      "equals": true
+     },
+     {
+      "path": "model_ready",
+      "equals": true
+     }
+    ],
+    "everyS": 10,
+    "maxS": 900
+   },
+   "note": "new game 1 (first visit): every lot loads; native measures every object record and writes lw/clouded/record-index-*.bin at world open"
+  },
+  {
+   "cmd": "picker_play",
+   "args": {},
+   "until": {
+    "cmd": "picker_state",
+    "all": [
+     {
+      "path": "live",
+      "equals": true
+     },
+     {
+      "path": "target_active",
+      "equals": true
+     }
+    ],
+    "everyS": 5,
+    "maxS": 300
+   },
+   "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+  },
+  {
+   "cmd": "set_speed",
+   "args": {
+    "speed": "normal"
+   },
+   "note": "RsTick runs live and unpaused only"
+  },
+  {
+   "cmd": "game_state",
+   "waitS": 60,
+   "note": "game 1: the list is written"
+  },
+  {
+   "cmd": "reflect_call",
+   "args": {
+    "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+    "args": [
+     "status"
+    ]
+   }
+  },
+  {
+   "cmd": "main_menu",
+   "waitS": 5,
+   "until": {
+    "cmd": "game_state",
+    "all": [
+     {
+      "path": "in_world",
+      "equals": false
+     }
+    ],
+    "everyS": 3,
+    "maxS": 600
+   },
+   "note": "quit to the main menu"
+  },
+  {
+   "cmd": "load_world",
+   "timeoutS": 900,
+   "args": {
+    "file": "Sunset Valley.world",
+    "state": "PlayFlow"
+   },
+   "waitS": 10,
+   "until": {
+    "cmd": "picker_state",
+    "all": [
+     {
+      "path": "controller",
+      "equals": true
+     },
+     {
+      "path": "model_ready",
+      "equals": true
+     }
+    ],
+    "everyS": 10,
+    "maxS": 900
+   },
+   "note": "new game 2 from the same .world file: the picked records are seeked over at load, never created"
+  },
+  {
+   "cmd": "picker_play",
+   "args": {},
+   "until": {
+    "cmd": "picker_state",
+    "all": [
+     {
+      "path": "live",
+      "equals": true
+     },
+     {
+      "path": "target_active",
+      "equals": true
+     }
+    ],
+    "everyS": 5,
+    "maxS": 300
+   },
+   "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+  },
+  {
+   "cmd": "set_speed",
+   "args": {
+    "speed": "normal"
+   },
+   "note": "RsTick runs live and unpaused only"
+  },
+  {
+   "cmd": "game_state",
+   "waitS": 60,
+   "note": "game 2: skips at load, drain one lot per second"
+  },
+  {
+   "cmd": "reflect_call",
+   "args": {
+    "path": "Ts3Fixes.Fixes.CloudedRecSkip",
+    "args": [
+     "status"
+    ]
+   }
   }
+ ]
+}
 ]

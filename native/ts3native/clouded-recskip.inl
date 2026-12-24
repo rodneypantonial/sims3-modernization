@@ -43,6 +43,7 @@ static DWORD g_rkNext;           // measuring: where the next record must start
 static ClU64 g_rkSize, g_rkTime; // the world file the rows / pick list belong to
 static wchar_t g_rkFor[MAX_PATH];
 static volatile LONG g_rkMeasured, g_rkSkipped, g_rkPagedIn, g_rkSeeked, g_rkRefused, g_rkMismatch, g_rkSavePageIns;
+static volatile LONG g_rkSkippedBytes;  // serialized record bytes of the skipped records (not RAM)
 
 static ClU64 RkFnv(ClU64 h, const u8* p, DWORD n) {
     for (DWORD i = 0; i < n; i++) h = (h ^ p[i]) * 0x100000001B3ull;
@@ -270,6 +271,7 @@ static int RkBefore(DWORD svc, DWORD ctx, ClU64 obj, u8* report, int* start) {
     InterlockedIncrement(&g_rkSeeked);
     if (g_rkMode == 1) {
         InterlockedIncrement(&g_rkSkipped);
+        InterlockedExchangeAdd(&g_rkSkippedBytes, (LONG)row->len);
         RkNoteSkipLot(g_rkLot);
         if (g_rkOutN < RK_PICK && !RkHas(g_rkOut, g_rkOutN, g_rkLot, obj)) g_rkOut[g_rkOutN].lot = g_rkLot, g_rkOut[g_rkOutN++].obj = obj;
     }
