@@ -175,4 +175,4 @@ Static review: diff vs `da18840e91` is PLAN.md plus those two comment lines; no 
 
 | Site (file) | Decision |
 |---|---|
-| `inusesweep` release (InUseSweep.cs `IusHold`) | Applies to household, selected and unknown-scope Sims, default ON. EA bug fix: it edits a saved use list, but only to remove a hold that EA's own cleanup should have released. Conditions: the use-list version and head `GroupId` checks (docs/961). |
+| `inusesweep` release (InUseSweep.cs `IusHold`) | Applies to household, selected and unknown-scope Sims, default ON. EA bug fix: it edits a saved use list, but only to remove a hold that EA's own cleanup should have released. Conditions: the use-list version check and an idle Sim (no interaction at all, `IusActing`) (docs/961). |
