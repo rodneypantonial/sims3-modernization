@@ -249,37 +249,41 @@ static class T {
 // ---- a parked urn that cannot attach: retried, undone, logged, and the save that would lose it refused ----
 const urn = fix('CloudedBornUrn.cs');
 const bu = ['static void BuReattach()', 'static void BuSaveAttach()', 'static void BuUnattach(BuPark p)', 'static void BuSaveDetach()', 'static bool BuSaveRefuse(bool travel, string kind)', 'static bool BuTripRefuse()', 'static void BuRestoreFailed(BuPark p, string why)',
-  'static bool BuDisposed(SimDescription d)', 'static bool BuMayDestroy(BuPark p, Urnstone f)', 'static void BuLastTry()', 'static void BuUnmark()', 'static bool BuDestroyDoomed()', 'static bool BuUrnHolds(BuPark p, Urnstone f)', 'static void BuOutcome(BuPark p, int slot, string what)'].map((m) => method(urn, m)).join('\n');
+  'static bool BuDisposed(SimDescription d)', 'static bool BuMayDestroy(BuPark p, Urnstone f)', 'static void BuLastTry()', 'static void BuUnmark()', 'static bool BuDestroyDoomed()', 'static bool BuUrnHolds(BuPark p, Urnstone f)', 'static void BuOutcome(BuPark p, int slot, string what)', 'static bool BuDestroyArmed()', 'static bool BuStaysBroken(BuPark p, Urnstone f)',
+  'static bool BuOwnUrn(BuPark p, Urnstone f)', 'static bool BuOwnId(ulong id)'].map((m) => method(urn, m)).join('\n') + '\n' + urn.split('\n').find((l) => l.includes('const int kBuCopyOp'))
+  + '\n' + method(sbs, 'static void BuDestroyAtWrite()');
 const buStubs = (body: string) => `using System;
 using System.Collections.Generic;
 using System.Reflection;
 namespace Sims3.Gameplay.UI { public class Responder { public static Responder Instance = new Responder(); public Responder OptionsModel { get { return this; } } public bool SaveGameInProgress; } }
 class ObjectGuid { public ulong V; public ObjectGuid(ulong v) { V = v; } }
 class IScriptProxy {}
-class SimDescription { public ulong SimDescriptionId = 7; public object CreatedSim = 1; public bool Player, IsValidDescription = true, Throws; public object Household = "h"; public bool IsPlayableGhost; object mGenealogy = 1; public int Fixups; public Action OnFix; public void Fixup() { Fixups++; if (OnFix != null) OnFix(); } public void Drop() { IsValidDescription = false; mGenealogy = null; } }
+public class SimDescription { public ulong SimDescriptionId = 7; public object CreatedSim = 1; public bool Player, IsValidDescription = true, Throws; public object Household = "h"; public bool IsPlayableGhost; object mGenealogy = 1; public int Fixups; public Action OnFix; public void Fixup() { Fixups++; if (OnFix != null) OnFix(); } public int Relatives, Relationships; public bool AfterLastSave; public void Drop() { IsValidDescription = false; mGenealogy = null; } }
 class Id2 { public ulong Value; }
 class WorldBuilderDeathComponent { public Id2 ClaimedGrave = new Id2(); }
 class Sim { public WorldBuilderDeathComponent WorldBuilderDeath; }
 namespace Sims3.Gameplay { public class Queries { public static object[] All = new object[0]; public static X[] GetObjects<X>() where X : class { return Array.ConvertAll(All, o => (X)o); } } }
-class Urnstone { public SimDescription DeadSimsDescription; public IScriptProxy Proxy = new IScriptProxy(); public void CreateAlarmSpawnGhost() {} public object MyGhost; public bool InInventory; public int Destroyed; public void Destroy() { Destroyed++; CloudedIc.Log += "d"; } public ItemComp ItemComp; }
+class Urnstone { public SimDescription DeadSimsDescription; public IScriptProxy Proxy = new IScriptProxy(); public void CreateAlarmSpawnGhost() {} public object MyGhost; public bool InInventory; public int Destroyed; public void Destroy() { Destroyed++; CloudedIc.Log += "d"; } public ItemComp ItemComp; public bool PlayerMoveable; public ulong mOriginalHouseholdId; }
 class Inventory { public int Removed; public void TryToRemove(Urnstone u) { Removed++; } }
 class ItemComp { public Inventory InventoryParent = new Inventory(); }
-class Household { public static Household ActiveHousehold; public List<SimDescription> AllSimDescriptions = new List<SimDescription>(); }
-static class Instantiator { public static bool kCloudedUrnTestOps; }
+public class Household { public static Household ActiveHousehold, NpcHousehold; public ulong HouseholdId; public System.Collections.Generic.List<SimDescription> AllSimDescriptions = new System.Collections.Generic.List<SimDescription>(); }
+namespace Sims3.Gameplay { public static class GameStates { public static Household TravelHousehold; } }
+static class Instantiator { public static bool kCloudedUrnTestOps, kCloudedUrnTripDestroy = true; }
+static class Simulator { public static bool Yields; public static Action OnSleep; public static bool CheckYieldingContext(bool b) { return Yields; } public static void Sleep(int n) { OnSleep(); } }
 static class GameObject { public static Urnstone Back; public static X GetObject<X>(ObjectGuid g) where X : class { return g.V == 1 ? Back as X : null; } }
 enum AlarmHandle { kInvalidHandle }
 class AlarmManager { public static AlarmManager Global = new AlarmManager(); public void RemoveAlarm(AlarmHandle a) {} }
 class Alarm { public object GetValue(object o) { return AlarmHandle.kInvalidHandle; } public void SetValue(object o, object v) {} }
 class Method { public int Fail; public void Invoke(object o, object[] a) { if (Fail > 0) { Fail--; throw new Exception(); } } }
 static class CloudedIdentityCore { public static int Fail; public static bool BornFieldCopies(bool a, bool b, bool c, bool d, string e) { if (Fail > 0) { Fail--; throw new Exception(); } return false; } }   // throws before the record link
-static class CloudedIc { public static int From = 1, Res = 1; public static bool Throws; public static string Log = ""; public static int KeepFrom(string s) { return From; } public static int Carry(int op, uint a, int b) { if (Throws) throw new Exception(); Log += "c" + op; return Res; } }
+static class CloudedIc { public static int From = 1, Res = 1, Ver = 21; public static bool Throws; public static string Log = ""; public static int Version() { return Ver; } public static int KeepFrom(string s) { return From; } public static int Carry(int op, uint a, int b) { if (Throws) throw new Exception(); Log += "c" + op; return Res; } }
 class Group { public int Fail, On; public void AttachObject(Urnstone u) { On++; if (Fail > 0) { Fail--; throw new Exception(); } } public int Stick; public void DetachObject(Urnstone u) { if (Stick > 0) { Stick--; throw new Exception(); } if (On > 0) On--; } }
 class BuPark { public ulong Guid; public Urnstone Logic = new Urnstone(); public Group Group = new Group(); public SimDescription Desc = new SimDescription(); public bool In, Stuck, Logged, Served, HadAlarm, Back, Failed, NoProxy, Doomed, Gone; }
 class Id { public ulong Last; public void SetValue(object o, ObjectGuid g) { Last = g.V; } }
 static class CloudedSaveGuardCore { public const string kHold = "hold"; public const string kGame = "game"; public static bool Written(bool travel, string k) { return travel; } public static bool NoScriptRefuses(bool w, string k, bool asked) { return !w && !asked && (k == kGame || k == "background"); } public static string AskNotice(int a, int b, int n) { return "urns " + n; } public static string UrnTripNotice(int n) { return "trip " + n; } public static string UrnHomeNotice(int n) { return "home " + n; } public static string KeepNotice(int a, int b, bool c, int d) { return ""; } }
 static class T {
   static Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>(); static bool sBuSaveAttached, sSgOff; static Id sBuProxyId = new Id();
-  static void ShortcutLog(string s) {} static int logs; static void DiagLine(string s) { if (s.StartsWith("bornurn: detach threw") || s.StartsWith("bornurn: save detach")) logs++; }
+  static void ShortcutLog(string s) {} static int logs; static string check, left; static bool sPlayedStoreReady = true; static Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); static void DiagLine(string s) { if (s.StartsWith("bornurn: trip check")) check = s; if (s.StartsWith("bornurn: left out")) left = s; if (s.StartsWith("bornurn: detach threw") || s.StartsWith("bornurn: save detach")) logs++; }
   static Dictionary<ulong, SimDescription> sCiHeld = new Dictionary<ulong, SimDescription>(); static Alarm sCiGhostAlarm = new Alarm(); static Method sCiUrnMaterial = new Method(); static int sBuIn, sBuFail; static void CbDiag(string s) {}
   static int sSgSave = 1, told; static void SgNotice(string s) { told++; } static bool sThOut, sThBack, sThLast; static string sThWhy; static Dictionary<ulong, bool> sBuWbClaimed = new Dictionary<ulong, bool>();
   static bool IsPlayerDesc(SimDescription d) { if (d.Throws) throw new Exception(); return d.Player || d.Household == null; }   // the real rule: no household = unknown = household
@@ -326,17 +330,17 @@ behaviour('bu-attach', (body) => buStubs(body) + `
   ['log-every-frame', swap(bu, 'if (!p.Logged) {', '{')], ['reattach-forgets', swap(bu, 'if (p.Stuck) continue; }', '}')], ['freed-not-moved', swap(bu, 'if (freed) BuReattach();', '')], ['never-refused', swap(bu, 'return refuse;', 'return false;')],
   ['twice', swap(bu, 'if (p.In || p.Back) continue;', 'if (p.Back) continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')],
   ['park-gone-first', swap(bu, 'p.Back = true;', 'p.Back = true; sBuParked.Remove(p.Guid);')], ['attach-beside', swap(bu, '|| p.Back) continue;', ') continue;')], ['restore-logged-always', swap(bu, 'if (p.Failed) return;', '')],
-  ['proxy-skipped', swap(bu, 'if (!p.In && !BuUrnHolds(', 'if (!p.In && p.Logic.Proxy != null && !BuUrnHolds(')], ['trip-goes', swap(bu, 'return held > 0;', 'return false;')], ['trip-stays-attached', swap(bu, 'if (!p.Doomed) held++; }\n            BuSaveDetach();', 'if (!p.Doomed) held++; }')],
+  ['proxy-skipped', swap(bu, 'if (p.In || BuUrnHolds(p, f)) continue;', 'if (p.In || p.Logic.Proxy == null || BuUrnHolds(p, f)) continue;')], ['trip-goes', swap(bu, 'return held > 0;', 'return false;')], ['trip-stays-attached', swap(bu, 'else held++;\n            }\n            BuSaveDetach();', 'else held++;\n            }')],
   ['home-checked', swap(bu, '!sThOut || ', '')]]);
 
 // ---- the urn rule on the trip home's last try: repaired, left broken, or (ownerless, after the copy) deleted ----
 behaviour('bu-lasttry', (body) => buStubs(body) + `
-  static BuPark Park() { sBuParked.Clear(); sCiHeld.Clear(); sBuKept.Clear(); sBuAsked.Clear(); BuPark p = new BuPark(); p.Guid = 1; p.Desc.CreatedSim = null; p.Desc.Household = null; sBuParked[1] = p; Array.Clear(counters, 0, counters.Length); GameObject.Back = null; sCiUrnMaterial.Fail = 0; CloudedIdentityCore.Fail = 0; CloudedIc.From = CloudedIc.Res = 1; CloudedIc.Throws = false; CloudedIc.Log = ""; return p; }
+  static BuPark Park() { sBuParked.Clear(); sCiHeld.Clear(); sBuKept.Clear(); sBuAsked.Clear(); BuPark p = new BuPark(); p.Guid = 1; p.Desc.CreatedSim = null; p.Desc.Household = null; p.Logic.mOriginalHouseholdId = 99; sBuParked[1] = p; Household.ActiveHousehold = new Household(); Household.ActiveHousehold.HouseholdId = 1; Household.NpcHousehold = null; Sims3.Gameplay.GameStates.TravelHousehold = null; sPlayed.Clear(); sPlayedStoreReady = true; Instantiator.kCloudedUrnTripDestroy = true; CloudedIc.Ver = 21; Simulator.Yields = false; Array.Clear(counters, 0, counters.Length); GameObject.Back = null; sCiUrnMaterial.Fail = 0; CloudedIdentityCore.Fail = 0; CloudedIc.From = CloudedIc.Res = 1; CloudedIc.Throws = false; CloudedIc.Log = ""; return p; }
   static bool Out() { sThOut = true; sThBack = sThLast = false; return BuTripRefuse(); }
   static bool Home() { sThOut = sThBack = sThLast = true; return BuTripRefuse(); }
   static Urnstone Paged() { return GameObject.Back = new Urnstone(); }
   static bool Counts(int r, int l, int d) { return counters[9694] == r && counters[9695] == l && counters[9696] == d; }
-  static void Save() { sThOut = sThBack = false; BuDestroyDoomed(); }   // the travel save's start (wiring bu-destroy)
+  static void Save() { sThOut = sThBack = false; BuDestroyAtWrite(); }   // inside the travel save's write (bu-write)
   static void Unloadable() { CloudedIdentityCore.Fail = 99; }   // the restore fails before the link: the urn never gets its record
   static int Main() {
     // repaired: the last try attaches it, nothing destroyed
@@ -346,7 +350,7 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
       p = Park(); p.Group.Fail = 99; f = Paged(); f.ItemComp = new ItemComp(); Unloadable(); p.Served = true; sCiHeld[7] = p.Desc; sBuKept[1] = true;
       if ((home ? Home() : Out()) || !p.Doomed || f.Destroyed != 0 || p.Desc.Fixups == 0) return 2;
       Save();
-      if (CloudedIc.Log != "c18d" || f.Destroyed != 1 || f.ItemComp.InventoryParent.Removed != 1 || f.DeadSimsDescription != null || !p.Desc.IsValidDescription || sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7) || counters[9696] != 1) return 3;
+      if (CloudedIc.Log != "c19d" || f.Destroyed != 1 || f.ItemComp.InventoryParent.Removed != 1 || f.DeadSimsDescription != null || !p.Desc.IsValidDescription || sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7) || counters[9696] != 1) return 3;
     }
     // no confirmed copy (no name, Save As, failed, not armed, throw): nothing destroyed, the trip has gone
     for (int k = 0; k < 5; k++) {
@@ -366,9 +370,9 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
     }
     // playable ghost, household member, living, ghost out, unknown record, another record in the urn, claimed: old rule (out blocked, home left broken)
     for (int k = 0; k < 7; k++) {
-      p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); Household.ActiveHousehold = null; Sims3.Gameplay.Queries.All = new object[0];
+      p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); Sims3.Gameplay.Queries.All = new object[0];
       if (k == 0) p.Desc.IsPlayableGhost = true;
-      if (k == 1) { Household.ActiveHousehold = new Household(); Household.ActiveHousehold.AllSimDescriptions.Add(new SimDescription()); }
+      if (k == 1) { Household.ActiveHousehold.AllSimDescriptions.Add(new SimDescription()); }
       if (k == 2) p.Desc.Household = "h";
       if (k == 3) f.MyGhost = 1;
       if (k == 4) p.Desc = null;
@@ -378,7 +382,42 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
       if (Home() || p.Doomed || counters[9695] != 1) return 20 + k;
       Save(); if (f.Destroyed != 0 || !sBuParked.ContainsKey(1)) return 30 + k;
     }
-    Household.ActiveHousehold = null; Sims3.Gameplay.Queries.All = new object[0];
+    Sims3.Gameplay.Queries.All = new object[0];
+    // Rodney 2026-12-24: an NPC with no living relative and no relationship goes too, though its family-tree record may go with it
+    p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); if (Out() || !p.Doomed || p.Desc.Relatives != 0 || p.Desc.Relationships != 0 || check != "bornurn: trip check, parked 1 not attached 1 to destroy 1 kept 0") return 70; Save(); if (f.Destroyed != 1) return 71;
+    // Rodney 2026-12-24: also one who died after the last save on disk, whom the copy does not hold
+    p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); p.Desc.AfterLastSave = true; if (Out() || !p.Doomed) return 65; Save(); if (f.Destroyed != 1) return 66;
+    // the player's or unclear: kept broken and the trip goes; never marked, never destroyed
+    for (int k = 0; k < 11; k++) {
+      p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable();
+      if (k == 0) p.Logic.mOriginalHouseholdId = 1;   // the active household's
+      if (k == 1) { Sims3.Gameplay.GameStates.TravelHousehold = new Household(); Sims3.Gameplay.GameStates.TravelHousehold.HouseholdId = 99; }
+      if (k == 2) sPlayed[99] = true;   // a former household: played once
+      if (k == 3) p.Logic.PlayerMoveable = true;
+      if (k == 4) f.PlayerMoveable = true;
+      if (k == 5) f.mOriginalHouseholdId = 1;
+      if (k == 6) p.Logic.mOriginalHouseholdId = 0;
+      if (k == 7) { Household.NpcHousehold = new Household(); Household.NpcHousehold.HouseholdId = 99; }
+      if (k == 8) Household.ActiveHousehold = null;
+      if (k == 9) sPlayedStoreReady = false;
+      if (k == 10) p.Logic = null;
+      if (k == 10) { if (!BuStaysBroken(p, f) || BuMayDestroy(p, f)) return 90; continue; }
+      if (Out() || p.Doomed || sThWhy != null && k < 0 || check != "bornurn: trip check, parked 1 not attached 1 to destroy 0 kept 1") return 72 + k;
+      p.Doomed = true; Save(); if (f.Destroyed != 0 || !sBuParked.ContainsKey(1)) return 100 + k;   // even if marked
+      // Rodney 2026-12-24 (let the trip go, repair later): written, no refusal, a copy armed, urn and Sim ids logged
+      left = ""; sSgKeepUrn.Clear(); p.Desc.SimDescriptionId = 0xAB;
+      if (BuSaveRefuse(true, "travel") || sSgKeepUrn.Count != 1 || !left.StartsWith("bornurn: left out urn=0x0000000000000001 sim=0x00000000000000AB home=0x")) return 130 + k;
+    }
+    // switch off, or a native without op 19: nothing marked or destroyed, the old rule holds the trip
+    for (int k = 0; k < 2; k++) {
+      p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); if (k == 0) Instantiator.kCloudedUrnTripDestroy = false; else CloudedIc.Ver = 20;
+      if (!Out() || p.Doomed || check != "bornurn: trip check, parked 1 not attached 1 to destroy 0 kept 0") return 110 + k;
+      p.Doomed = true; Save(); if (f.Destroyed != 0 || CloudedIc.Log != "") return 112 + k;
+    }
+    // a frame after a destroy, then the other parked urns are attached again
+    p = Park(); p.Group.Fail = 99; f = Paged(); Unloadable(); Out(); BuPark other = new BuPark(); other.Guid = 2; sBuParked[2] = other; CloudedIdentityCore.Fail = 0;
+    int slept = 0; Simulator.Yields = true; Simulator.OnSleep = delegate { slept++; BuSaveDetach(); }; Save(); if (f.Destroyed != 1 || slept != 1 || !other.In) return 120;
+    Simulator.Yields = false;
     // a disposed record is never Fixup'd; its urn may go
     p = Park(); p.Group.Fail = 99; p.Desc.Drop(); f = Paged(); Unloadable(); if (Out() || !p.Doomed || p.Desc.Fixups != 0) return 8;
     // not loaded: no urn object to destroy
@@ -391,11 +430,19 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
     return 0;
   }
   ${method(urn, 'static string BuTestOp(bool set)')}
-}`, bu, [['no-last-try', swap(bu, 'try { BuLastTry(); }', 'try { }')], ['every-round', swap(bu, 'if (!sThBack || sThLast) try', 'try')], ['no-repair', swap(bu, 'p.Desc.Fixup();\n', ';\n')], ['linked-counted', swap(bu, 'if (!p.In && !BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) {', 'if (!p.In) {')],
-  ['linked-destroyed', swap(bu, ' || BuUrnHolds(p, f)) return false;', ') return false;')], ['linked-left-broken', swap(bu, 'if (BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;', '')],
+}`, bu, [['no-last-try', swap(bu, 'try { BuLastTry(); }', 'try { }')], ['every-round', swap(bu, 'if (!sThBack || sThLast) try', 'try')], ['no-repair', swap(bu, 'p.Desc.Fixup();\n', ';\n')], ['linked-counted', swap(bu, 'if (p.In || BuUrnHolds(p, f)) continue;', 'if (p.In) continue;')],
+  ['relative-less-kept', swap(bu, 'if (sBuWbClaimed.ContainsKey(p.Guid)) return false;', 'if (sBuWbClaimed.ContainsKey(p.Guid) || d.Relatives + d.Relationships == 0) return false;')],
+  ['own-destroyed', swap(bu, ' || BuOwnUrn(p, f)) return false;', ') return false;')], ['own-holds-trip', swap(bu, 'else if (BuStaysBroken(p, f)) own++;', '')],
+  ['former-goes', swap(bu, 'sPlayed.ContainsKey(id) || ', '')], ['travel-goes', swap(bu, '(away != null && id == away.HouseholdId)', 'false')], ['npc-goes', swap(bu, '(npc != null && id == npc.HouseholdId)', 'false')],
+  ['moveable-goes', swap(bu, 'u.PlayerMoveable || ', '')], ['urn-moveable-goes', swap(bu, 'f.PlayerMoveable || ', '')], ['urn-home-goes', swap(bu, '|| (f.mOriginalHouseholdId != 0 && BuOwnId(f.mOriginalHouseholdId))', '')],
+  ['no-id-goes', swap(bu, 'id == 0 || ', '')], ['unread-goes', swap(bu, '!sPlayedStoreReady || ', '')],
+  ['after-save-kept', swap(bu, 'if (sBuWbClaimed.ContainsKey(p.Guid)) return false;', 'if (sBuWbClaimed.ContainsKey(p.Guid) || d.AfterLastSave) return false;')],
+  ['kept-refused', swap(bu, 'return refuse;', 'return refuse || left > 0;')], ['kept-no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')], ['ids-not-logged', swap(bu, 'if (!refuse) foreach', 'if (refuse) foreach')],
+  ['switch-ignored', swap(bu, 'Instantiator.kCloudedUrnTripDestroy && ', '')], ['old-native', swap(bu, 'CloudedIc.Version() >= kBuCopyIc', 'CloudedIc.Version() >= 14')], ['not-reattached', swap(bu, 'try { BuSaveAttach(); } catch (Exception x) { ShortcutLog', 'try { } catch (Exception x) { ShortcutLog')],
+  ['linked-destroyed', swap(bu, ' || BuUrnHolds(p, f) || BuOwnUrn', ' || BuOwnUrn')], ['linked-left-broken', swap(bu, 'if (BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;', '')],
   ['never-destroyed', swap(bu, 'f.Destroy();', ';')], ['stays-in-inventory', swap(bu, 'inv.TryToRemove(f);', ';')],
-  ['copy-ignored', swap(bu, '!copied || ', '')], ['copy-unconfirmed', swap(bu, 'CloudedIc.Carry(18, 0, 0) == 1', 'CloudedIc.Carry(18, 0, 0) != -9')], ['healthy-goes', swap(bu, 'p.In || p.Stuck || !BuMayDestroy', '!BuMayDestroy')], ['ghost-goes', swap(bu, '|| d.IsPlayableGhost ', '')],
-  ['member-goes', swap(bu, 'm.SimDescriptionId == d.SimDescriptionId', 'false')], ['out-blocked', swap(bu, 'if (!p.Doomed) held++;', 'held++;')], ['mark-stays', swap(bu, 'if (!travel && kind != CloudedSaveGuardCore.kHold) BuUnmark();', '')]]);
+  ['copy-ignored', swap(bu, '!copied || ', '')], ['copy-unconfirmed', swap(bu, 'CloudedIc.Carry(kBuCopyOp, 0, 0) == 1', 'CloudedIc.Carry(kBuCopyOp, 0, 0) != -9')], ['healthy-goes', swap(bu, 'p.In || p.Stuck || !BuMayDestroy', '!BuMayDestroy')], ['ghost-goes', swap(bu, '|| d.IsPlayableGhost ', '')],
+  ['member-goes', swap(bu, 'm.SimDescriptionId == d.SimDescriptionId', 'false')], ['out-blocked', swap(bu, 'if (p.Doomed) doomed++;', 'if (p.Doomed) held++;')], ['mark-stays', swap(bu, 'if (!travel && kind != CloudedSaveGuardCore.kHold) BuUnmark();', '')]]);
 
 
 // ---- the outbound boarding check: a lost urn cancels with one notice of ours, a healthy one goes, no parked urn = no hold ----
@@ -434,10 +481,27 @@ static class T {
 wiring('bu-write', (s: string) => method(s, 'static uint SbRunOnce(').split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
   [['not-asked', swap(sbs, ' | BuSaveRefuse(travel, kind)', '')]]);
 
-// ---- the marked urns go only in the travel save: after its last refusal, before the write ----
-wiring('bu-destroy', (s: string) => { const m = method(s, 'static uint SbRunOnce('); const a = m.indexOf('DsRefuse('), d = m.indexOf('if (travel && BuDestroyDoomed()'), w = m.indexOf('SaveBarrierCore.Run(');
-  return a >= 0 && a < d && d < w && !fix('CloudedTravelHold.cs').includes('BuDestroyDoomed') ? [] : ['destroy must sit between the last refusal and the travel write']; }, sbs,
-  [['not-destroyed', swap(sbs, 'if (travel && BuDestroyDoomed()', 'if (travel && false')], ['every-save', swap(sbs, 'if (travel && BuDestroyDoomed()', 'if (BuDestroyDoomed()')]]);
+// ---- the marked urns go only in the travel save's write: past every refusal, never on the copy-only path ----
+const wr = ((m) => m.slice(m.indexOf('write = delegate {'), m.indexOf('uint r = 1;')))(method(sbs, 'static uint SbRunOnce('));
+behaviour('bu-destroy', (body) => `static class T {
+  delegate uint W(); static string log; static int no; static bool live = true;
+  static bool CbLive() { return live; } static void RsSaveCheck() {}
+  static bool CslSaveRefuse(bool t, string k, bool n) { return no == 1; } static bool SgRefuse(bool t, string k) { return no == 2; } static bool BuSaveRefuse(bool t, string k) { return no == 3; }
+  static void BuDestroyAtWrite() { log += "D"; }
+  static uint SgManifestWrite(bool t, string k, W w) { return w(); } static uint SgKeepWrite(bool t, string k, W w) { return w(); } static uint FcL1SaveWrite(W w) { return w(); } static uint CnCopy(W w) { log += "C"; return 11; }
+  static string Run(bool travel, bool copy, int refuse) { log = ""; no = refuse; bool notSettled = false, asked = false; string kind = "x"; W write; W ea = delegate { log += "W"; return 0; };
+${body}
+    return log + write(); }
+  static int Main() {
+    if (Run(true, false, 0) != "DW0" && log != "DW") return 1;
+    for (int i = 1; i <= 3; i++) if (Run(true, false, i) != "11" || log != "") return 2;
+    if (Run(false, false, 0) != "W0" && log != "W") return 3;
+    for (int i = 0; i <= 3; i++) { Run(true, true, i); if (log.Contains("D")) return 4; }
+    return 0;
+  } }`, wr, [['destroy-first', swap(wr, 'if (travel) BuDestroyAtWrite(); ', '').replace('write = delegate { ', 'write = delegate { if (travel) BuDestroyAtWrite(); ')], ['every-save', swap(wr, 'if (travel) BuDestroyAtWrite();', 'BuDestroyAtWrite();')],
+  ['not-destroyed', swap(wr, 'if (travel) BuDestroyAtWrite();', '')], ['on-copy', swap(wr, 'asked = true; if (!CbLive())', 'asked = true; BuDestroyAtWrite(); if (!CbLive())')]]);
+wiring('bu-destroy-only', (s: string) => (s.match(/BuDestroyAtWrite\(\);/g) || []).length === 1 && !fix('CloudedTravelHold.cs').includes('BuDestroy') ? [] : ['one call, in the write delegate'], sbs,
+  [['second-call', sbs + '\nBuDestroyAtWrite();']]);
 
 // ---- a travel save whose copy failed or could not be armed does not count as copied: the old save is still there ----
 const keep = method(fix('CloudedSaveGuard.cs'), 'static uint SgKeepWrite(bool travel, string kind, SgWriteFn ea)');
@@ -500,11 +564,11 @@ ${body.split('//SPLIT')[0]}
     v.UpdateDaysSpentInWorld(WorldName.Egypt, 4); HomeHook(); if (v.N != 0 || Simulator.Added != 1 || sThHeld.Count != 1 || sThHeld[0].Days != 4) return 4;
     HomeHook(); if (sThHeld.Count != 1 || sThHeld[0].Days != 4 || orig != 1) return 5;
     ThDaysApply(sThHeld, 1); if (v.N != 4 || sThDays.Count != 0) return 6;
-    v.N = 0; boom = true; v.UpdateDaysSpentInWorld(WorldName.France, 5); HomeHook(); if (off != 1 || orig != 1) return 7;
+    v.N = 0; boom = true; v.UpdateDaysSpentInWorld(WorldName.France, 5); HomeHook(); if (off != 1 || orig != 1 || v.N != 5) return 7;
     on = false; boom = false; v.N = 0; v.UpdateDaysSpentInWorld(WorldName.France, 5); HomeHook(); return v.N == 5 && orig == 2 && sThDays.Count == 0 ? 0 : 8;
   }
 }`, vd + '//SPLIT' + vh, ([['not-taken-off', 'ThDaysApply(now, -1);', ';'], ['not-given-back', 'ThDaysApply(days, 1);', ';'], ['own-call-counted', 'sThDays.Clear();   // our own call', ';   // our own call'],
-  ['not-held', 'sThHeld = days;\n', ';\n'], ['newest-ignored', 'else if (days.Count > 0) sThHeld = days;', ''], ['other-world', '(world == WorldName.China ||', '(world == WorldName.A || world == WorldName.China ||'],
+  ['not-held', 'sThHeld = days;\n', ';\n'], ['lost-on-throw', 'if (days != null) try', 'if (days == null) try'], ['newest-ignored', 'else if (days.Count > 0) sThHeld = days;', ''], ['other-world', '(world == WorldName.China ||', '(world == WorldName.A || world == WorldName.China ||'],
   ['all-actors-off', 'if (d.Visa == s.VisaManager) now.Add(d);', 'now.Add(d);']] as [string, string, string][]).map(([n, a, b]) => [n, swap(vd + '//SPLIT' + vh, a, b)] as [string, string]));
 
 // ---- travel fare: EA takes it before the boarding check; a Sim reset while it waits in our hold never gets the refund ----

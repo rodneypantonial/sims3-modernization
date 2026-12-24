@@ -359,6 +359,12 @@ namespace Ts3Fixes
             if (told > 0) SgNotice(CloudedSaveGuardCore.AskNotice(0, 0, told));
             string l = "bornurn: " + (refuse ? "save refused, not attached " : kind + " save written without ") + left + " parked urns";
             ShortcutLog(l); DiagLine(l);
+            if (!refuse) foreach (BuPark p in sBuParked.Values) if (!p.In)
+            {   // the ids a later repair of a kept urn starts from (docs/370 §241); the copy's folder is in the native log
+                l = "bornurn: left out urn=0x" + p.Guid.ToString("X16") + " sim=0x" + (p.Desc == null ? 0 : p.Desc.SimDescriptionId).ToString("X16")
+                    + " home=0x" + (p.Logic == null ? 0 : p.Logic.mOriginalHouseholdId).ToString("X16");
+                ShortcutLog(l); DiagLine(l);
+            }
             return refuse;
         }
 

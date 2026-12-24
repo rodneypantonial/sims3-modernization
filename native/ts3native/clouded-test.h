@@ -1200,7 +1200,7 @@ static void TestClouded() {
                         u8* q = ClReadAll(got, &got_n);
                         assert(wcsstr(g_swKeepDst, L"\\Saves\\") && q && got_n == 8 && !memcmp(q, "old save", 8)), free(q);
                         RemoveTree(g_swKeepDst);
-                        {   // op 18, copy now: no save running; the user folder is above our ts3native folder
+                        {   // op 19, copy now: no save running; the user folder is above our ts3native folder
                             wchar_t root[MAX_PATH];
                             _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%sts3native\\lw\\clouded\\", tmp);
                             g_swKeepName[0] = 0, assert(SwKeepNow(root) == -1);  // no name given
