@@ -142,7 +142,7 @@ namespace Ts3Fixes
 
         // The pre-check passed every other gate. Scan and guards run again, whole and in this step (the first pass may be slices old),
         // then the cancel. null = nobody holds the lot any more.
-        static string RtNcCancelNow(Lot lot)
+        static string RtNcCancelNow(Sims3.Gameplay.Core.Lot lot)
         {
             long t0 = CbNowUs();
             RtMovers m;
@@ -180,7 +180,7 @@ namespace Ts3Fixes
         static void RtNcLotOut(ulong lot)
         {
             int n = 0; long now = CbNowUs();
-            foreach (RtNc c in sRtNc.Values) if (c.Sent && c.Lot == lot && CancelKept(now - c.At)) n++;
+            foreach (RtNc c in sRtNc.Values) if (c.Sent && c.Lot == lot && RecloudCore.CancelKept(now - c.At)) n++;
             if (n > 0) DiagLine("recloud npc-cancel lot-out lot=0x" + lot.ToString("X16") + " sims=" + n + " tracked=" + sRtNc.Count);
         }
         static void RtNcCount(RtNc c, int outcome, string what)
