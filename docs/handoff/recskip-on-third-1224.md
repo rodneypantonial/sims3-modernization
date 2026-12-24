@@ -27,3 +27,25 @@ kCloudedRecordSkip true (Instantiator.cs, build-fixes.ts XML), [Clouded] RecordS
 3. Forced copy failure: queue clouding-recskip-copyfail-1220 (DRAFT, not armed; arm it with the new builds, use
    tools/harness/save-lock.ts). Expect "save keep: REFUSED", old save byte-identical, 9581 up, next save writes.
 4. clouding-recskip-reconcile2 rerun (incl. playdel). 5. Travel save with a failed copy: written, warned, 9582.
+
+## Save gaps: confirmed in code, NOT fixed yet (session stopped at the context cap, 2026-12-24)
+Player-path design: docs/handoff/recskip-player-path-1224.md. One commit each, with a selftest case.
+- a. CloudedSaveGuard.cs SgKeepWrite (~l.765): armed != 1 writes with a warning. Depends on the copy when strict
+  (Written(travel, kind) false) and short+no-scripts+urns > 0 and kind != hold. Travel / town move: never refuse.
+  Unarmed is persistent (save hooks off, carry throws), so refuse ONCE: add CloudedSaveGuardCore.UnarmedRefuses(strict,
+  armed, asked) before KeepNotice; remember sSgSave (asked = 0 < n < sSgSave; not for kBackground; reset in SgShortReset);
+  return 11; next save writes with warning 9582. Comment there fears Save As over a name / Passport leaving no file
+  [inferred]: the loaded save is untouched and SgRefuse already refuses those. Rodney to confirm "once".
+  Test: SaveGuardTest.cs (Armed=0: refused, then written; travel written).
+- b. CloudedRecSkip.cs RsSaveCheck gates on RsOn() (includes kCloudedRecordSkip): gate on CbLive() && Stat(5)==1 only.
+  Plus native backstop for no managed check at all: clouded-recskip-ops.inl RkSavePre !g_rkChecked branch sets g_rkUnsafe
+  (true before page-in, then short>0 || g_rkOutN>0, so an SEH fault stays unsafe); SaveInfoHook (savewrite.cpp ~l.595),
+  r==0 and not travel: first time return SW_KEEP_REFUSED, next time arm g_swKeepArm=1, g_swKeepStrict=1 (copy, then write);
+  reset in RkQuit and on a safe save. Stub for the non-clouded build beside ClSavePre (clouded.cpp ~l.4145).
+  Town move looks like a normal save natively [inferred]. Test: clouded-test.h near l.1218.
+- c. Arm cleared only in SaveGameHook (savewrite.cpp:553). Add op 13 id 1 = disarm (arm, strict, g_swKeepName) in
+  ClCarryImpl/SwKeep (today id 1 passes through, ignored for op 13), call it at the start of SbRunOnce
+  (CloudedSaveBarrier.cs ~l.262). Older native just answers the last result.
+- d. No native version check before picking. CL_IC_VERSION is 19 (clouded.cpp:130) and does not say whether strict refusal
+  exists; bump to 20, have RsOn() require CloudedIc.Version() >= 20 (keep RsSaveCheck on the weaker gate of b). An old
+  native still loads an existing pick file: on version < 20 also erase it (Pick(0) then Pick(2)); takes effect next load.
