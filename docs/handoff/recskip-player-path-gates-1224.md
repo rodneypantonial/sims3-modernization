@@ -286,3 +286,17 @@ The patch script never ran (a stray `cat > /dev/null` blocked the shell). Apply 
 - Next: the live gate jobs (test ops `gatevenue`, `gatemovein`, `gatepair`, `refreshed N` in `status`, repro steps and
   `logRequire` rows; 2 `CbLotHook` swaps), build and register a new build (`.recskip-gates4-1224`), repin (the queue still pins
   `.recskip-gates3-1224`), dry run, rule review from a59c4b5101.
+
+## State 2026-12-24 (fourteenth agent: live gate jobs written; not run)
+- Test op `recskip_gate` (RecSkipGateHandlers.cs; package `ts3agent.package.recskip-gates-1224`, registered, pinned).
+  ts3fixes and native unchanged. Queue `clouding-recskip-gates-1224`, 1 job: join (one tick, refresh, tick while paused),
+  lot-less build, build, buy (tick in Build/Buy), pair, venue, bulldoze, move-in. Asserted by repro step mustMatch.
+- **The queue must not run before the repin** of asi and fixes (still `.recskip-gates3-1224`, which lacks f986a5232d):
+  build and register `.recskip-gates4-1224`, repin, dry run again.
+- Dry run: preflight ok, 0 warnings; test-audit `--at write` printed no finding. The old 2 warnings (confirmed: the gate
+  lines are concatenated at run time) went with their `logRequire` rows.
+- Not driven: `EditTownModel.BulldozeLot` and `BulldozeThisLot.Run` (Edit Town / UI-only objects; an op is larger),
+  lot-type, place, store, household, resort, blueprint gates.
+- Risks: needs 7 listed community lots with records out (else HOLLOW). `recskip: ... threw` lines go to the ring only, so
+  the `tick threw` logForbid cannot fire; the op counts them (`ringthrew=0`).
+- Next: rule review of the delta from a59c4b5101, build/register/repin, docs/index.md, PLAN.md, ledger, selftest-all, gate.
