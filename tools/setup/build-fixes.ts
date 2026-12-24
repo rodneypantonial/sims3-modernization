@@ -1337,6 +1337,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kMermaidDehydrateLook value="True" />
     <kMeteorMagnetOrphan value="True" />
     <kDaycareLateAlarm value="True" />
+    <kBoatSameNull value="True" />
+    <kDaycareSitNull value="True" />
     <kBoxOfMysteryWooHoo value="True" />
     <kBodySculptorWeight value="True" />
     <kNectarConsignValue value="True" />
