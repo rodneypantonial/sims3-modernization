@@ -145,3 +145,30 @@ Cases where a Sim can still be lost:
 Left: `selftest-all`, native build and lostsim.dll registration in builds.json, queue (not armed) and dry-run, docs/index.md, PLAN.md,
 registry note (op 6 `lost*` lines), ledger. Worktree has a `game-copy` junction: remove the worktree only with `tools/worktree-clean.ts`.
 Likely merge conflicts: `DesimSave.cs`, `CloudedBorn.cs`, `Fixes.cs`, `Instantiator.cs`, `FarTake.cs`, `build-fixes.ts`, `PatchHandlers.cs`.
+
+## Session 5: red selftests cleared, half-done save noted; build and queue NOT done (context limit)
+
+- Red selftests were already red at 4213112333: clearnpc (3 shape checks) and unloaddesim (csc) since 6b4057311c,
+  householdexempt since 71301c3568. save-pagein-first does not fix them (it lacks 6b4057311c). Fixed here in their own commit.
+- `DsBeforeSave` throws: the barrier's catch now calls `LsRecordThrown` (claims with no body). Early stop on a half-done clear:
+  no change needed, it returns only for saves EA can refuse, so nothing is written. Not covered on a throw: household members
+  bodiless without our claim.
+- `LsRecord` logs `lostsim: noted N written=B`.
+- Green after the edits: lostsim (mutants 15/15), clearnpc 38/38, householdexempt 141/141, savebarrier 7/7, saveguard.
+  Not run: `unloaddesim/run.ts --mutate`, `selftest-all` (another one was running, pid 5876).
+
+### Left
+1. Native build (`native/ts3native/build.cmd <out>`; native sources unchanged since faa7c8ad13),
+   `node tools/setup/build-fixes.ts --tag lost-1224` again (managed sources changed), ts3agent build (PatchHandlers.cs changed), ini;
+   register all as `<kind>.lost-1224-steam167` in docs/data/builds.json with one lineage.
+2. Queue, not armed. Model: `tools/harness/queues/repairlostsim-once-smoke-1223.json`, repros in `tools/harness/repros.json`
+   (`repairlostsim-once-bp`, `travel-roundtrip-bp`, `desimsave-travel-bp`).
+   - Force a lost body: `reflect_call Ts3Fixes.Fixes.RepairLostSimTest ["arm-norepair"]` (one never-played NPC; skips EA's make in
+     the save). It needs that NPC to be taken Sim-less first, as in the model queue.
+   - Require `^ts3fixes: lostsim: noted [1-9]` and `lostsim: (rebuilt|no longer needed) ` so an empty list cannot pass.
+   - At the home world UdReinstate may rebuild before the lost-Sim pass: then the line is "no longer needed".
+3. Missing test hook: nothing seen that reports Sim count and ids, or a Sim present twice. Small op needed, e.g.
+   `Fixes.LostSimTest("census")`: descriptions count, hash of sorted ids, `lostany`, and the number of SimDescription ids found
+   on more than one instantiated Sim.
+4. docs/index.md, PLAN.md, registry note (op 6 `lost*` lines), ledger, gate-check.
+- Scratch extracts of older commits are left in `probe-out/base-*` (ignored; plain files, no junction).

@@ -91,6 +91,7 @@ namespace Ts3Fixes
                 sLsNames[id] = desc.TryGetValue(id, out d) ? DsName(d) : id.ToString();
                 if (!LsAsk("lostadd " + id)) ok = false;
             }
+            UdLog("lostsim: noted " + ids.Count + " written=" + ok);   // a queue requires it: no pass with an empty list
             LsTell(ok);
         }
 
