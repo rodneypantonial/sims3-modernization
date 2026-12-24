@@ -50,6 +50,7 @@ namespace Ts3Agent
             RegisterHangStack(); // HangStackHandlers.cs, TEST-ONLY [HangStack] freeze triggers (docs/885)
             RegisterMoveHousehold(); // MoveHouseholdHandlers.cs, repro move-apartment-bp
             RegisterForceOwProbeSpawn(); // ForceOwProbeSpawnHandlers.cs, repro owprobespawn-force (docs/2075)
+            RegisterReproJazzParamRemap(); // ReproJazzParamRemapHandlers.cs, repro jazzparamremap-forced (docs/2211)
         }
 
         static object Ping(Args a)
