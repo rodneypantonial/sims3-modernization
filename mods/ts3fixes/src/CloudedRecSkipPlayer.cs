@@ -24,6 +24,13 @@ namespace Ts3Fixes
         static string sRsLast;   // the last gate answer, for the test op
         static readonly List<ulong> sRsOutLots = new List<ulong>();   // lots seen with records out, waiting for their value refresh
         static int sRsMoved = -1, sRsMovedEp = -1;
+        // check for the mutants: --check "node tools/selftest/recskipensure/run.ts"
+        // mutant: ["join count not advanced","sRsPgJoined = sRsPgSeen;\n","\n"]
+        // mutant: ["frame total not taken","sRsPgSeen = RecSkipNative.Stat(3);",""]
+        // mutant: ["gate yield does not join","Simulator.Sleep(0); sRsPgJoined = n;","Simulator.Sleep(0);"]
+        // mutant: ["refresh ahead of the join","if (RecSkipNative.Stat(3) != sRsPgJoined) return;",""]
+        // mutant: ["early return ignores unjoined"," && RecSkipNative.Stat(3) == sRsPgJoined) return true;",") return true;"]
+        // mutant: ["gate core gets no join total",", delegate { return sRsPgJoined; });",");"]
         static int sRsPgSeen, sRsPgJoined;   // page-in totals: at the last CbStep's end; old enough that the objects have joined
 
         // once a tick from CbStep: what was paged in by the end of the last one has joined now. A count of ticks, not a signal from the lot

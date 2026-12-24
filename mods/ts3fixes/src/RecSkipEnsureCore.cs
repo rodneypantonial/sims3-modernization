@@ -13,6 +13,13 @@ namespace Ts3Fixes
         public delegate void VoidFn();
         public const int Busy = -6;
         public const long TimeoutMs = 5000;
+        // check for the mutants: --check "node tools/selftest/recskipensure/run.ts"
+        // mutant: ["join wait ignores unjoined","int before = joined != null ? joined() : pagedIn();","int before = pagedIn();"]
+        // mutant: ["waiter before-state ignored","bool clean = joined == null || pagedIn() == joined();\n                int rc","bool clean = true;\n                int rc"]
+        // mutant: ["busy wait not rechecked","clean = joined == null || pagedIn() == joined();\n                    rc = step();","rc = step();"]
+        // mutant: ["waiter total not recorded","sWaitLot = lot; sWaitPaged = clean ? pagedIn() : -1;\n                yield();","sWaitLot = lot;\n                yield();"]
+        // mutant: ["second caller needs all joined"," || pagedIn() == sWaitPaged",""]
+        // mutant: ["second caller ignores unjoined","(joined == null || pagedIn() == joined() || pagedIn() == sWaitPaged)","true"]
         static ulong sWaitLot;      // the lot it waits on, 0 = all
         static int sWaitPaged;      // page-in total the waiter owns; -1 = something else was not joined before its step
         static long sWaitAt = -1;   // a wait in progress; a stamp older than twice the timeout belonged to a task that died with its world

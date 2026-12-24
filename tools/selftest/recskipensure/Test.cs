@@ -48,6 +48,17 @@ static class Test
         Check(!During(5, 5, 0), "the waiting lot itself is blocked");
         Check(!During(0, 6, 0), "while all lots page in, one lot is blocked");
         Check(!During(5, 0, 0), "while one waits, an all-lots gate is blocked");
+        // the drain paged in earlier this tick: nothing left out, nothing paged by this step, but 3 not joined
+        int ys = 0;
+        Check(RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 3; }, delegate { return true; }, delegate { ys++; }, delegate { return 10; }, delegate { return false; }, joined: delegate { return 0; }) && ys == 1,
+            "unjoined page-ins: one tick before the change");
+        Check(!RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 3; }, delegate { return false; }, delegate { }, delegate { return 10; }, delegate { return false; }, joined: delegate { return 0; }),
+            "unjoined page-ins and cannot yield: blocked");
+        Check(Second(0, 0, false, false), "while one waits, the waiter's own page-ins do not block another complete lot");
+        Check(!Second(0, 1, false, false), "a page-in after the waiter's step blocks another lot");
+        Check(!Second(3, 0, false, false), "page-ins not joined before the waiter's step block another lot");
+        Check(Second(3, 0, true, false), "all joined: another complete lot passes");
+        Check(!Second(0, 1, false, true), "a drain page-in during a busy wait blocks another lot");
         Check(!RecSkipEnsureCore.Run(delegate { throw new InvalidOperationException(); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 0; }, delegate { return false; }), "a throw blocks");
         // a task that died with its world left its stamp: the next world is not locked out
         try { RecSkipEnsureCore.Run(delegate { return -6; }, delegate { return 0; }, delegate { return true; }, delegate { Stuck(); }, delegate { return 50; }, delegate { return false; }); } catch (Exception) { }
@@ -63,6 +74,26 @@ static class Test
         RecSkipEnsureCore.Run(delegate { return n++ == 0 ? -6 : 0; }, delegate { return 0; }, delegate { return true; },
             delegate { inner = RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }, second, delegate { return secondOut; }); },
             delegate { return 10; }, delegate { return false; }, first, delegate { return 0; });
+        return inner;
+    }
+
+    // the answer a complete lot 6 gets while lot 5 waits. paged0: unjoined page-ins before; the waiter's last step adds 2; drain: added
+    // by the drain during the wait (busy: during a busy wait, ahead of the step that completes); caughtUp: all joined at the second call
+    static bool Second(int paged0, int drain, bool caughtUp, bool busy)
+    {
+        bool inner = false; int paged = paged0, joined = 0, steps = 0, yields = 0;
+        RecSkipEnsureCore.Run(
+            delegate { if (busy && ++steps < 3) return RecSkipEnsureCore.Busy; paged += 2; return 0; },
+            delegate { return paged; },
+            delegate { return true; },
+            delegate
+            {
+                if (++yields == 1) paged += drain;
+                if (yields != (busy ? 3 : 1)) return;
+                if (caughtUp) joined = paged;
+                inner = RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return paged; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }, 6, delegate { return 0; }, delegate { return joined; });
+            },
+            delegate { return 10; }, delegate { return false; }, 5, delegate { return 0; }, delegate { return joined; });
         return inner;
     }
 

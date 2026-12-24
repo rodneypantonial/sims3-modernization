@@ -8,7 +8,8 @@ const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
-const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r\n/g, '\n');
+// the // mutant: markers repeat the code: drop them, or a pin or a mutant hits the comment
+const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant: .*\n/gm, '');
 const core = rd('RecSkipEnsureCore.cs');
 
 function run(tag: string, text?: string): boolean {
@@ -29,7 +30,13 @@ const MUTANTS: [string, string][] = [
   ['lot != 0 && sWaitLot != 0 && ', 'sWaitLot != 0 && '],
   ['sWaitLot != 0 && lot', 'lot'],
   ['lot != sWaitLot && ', ''],
-  ['&& peek() == 0;', ';'],
+  ['&& peek() == 0', ''],
+  ['int before = joined != null ? joined() : pagedIn();', 'int before = pagedIn();'],
+  ['bool clean = joined == null || pagedIn() == joined();\n                int rc', 'bool clean = true;\n                int rc'],
+  ['clean = joined == null || pagedIn() == joined();\n                    rc = step();', 'rc = step();'],
+  ['sWaitLot = lot; sWaitPaged = clean ? pagedIn() : -1;\n                yield();', 'sWaitLot = lot;\n                yield();'],
+  [' || pagedIn() == sWaitPaged', ''],
+  ['(joined == null || pagedIn() == joined() || pagedIn() == sWaitPaged)', 'true'],
   ['now - sWaitAt < 2 * TimeoutMs', 'now - sWaitAt < 2000 * TimeoutMs'],
   ['rc == Busy && canYield()', 'rc == Busy'],
   ['&& clockMs() - start < TimeoutMs', ''],
@@ -41,7 +48,7 @@ const MUTANTS: [string, string][] = [
   ['return !cancelled();', 'return true;'],
   ['catch (Exception) { return false; }', 'catch (Exception) { return true; }'],
   ['finally { sWaitAt = -1; }', 'finally { }'],
-  ['sWaitAt = start; sWaitLot = lot;\n                    yield();', 'yield();'],
+  ['sWaitAt = start; sWaitLot = lot; sWaitPaged = clean ? pagedIn() : -1;\n                    yield();', 'yield();'],
 ];
 let killed = 0;
 MUTANTS.forEach(([a, b], i) => {
@@ -79,10 +86,14 @@ const pins = (p: string, b: string): [string, boolean][] => [
   ['twenty gates are patched', (p.match(/ok &?= Patch\(/g) ?? []).length === 20],
   ['no refresh while a gate waits', p.includes('if (RecSkipEnsureCore.Waiting(DateTime.UtcNow.Ticks / 10000)) return;')],
   ['a completed lot is refreshed', p.includes('else if (n == 0 && sRsOutLots.Remove(id)) { l.UpdateCachedValues(true);')],
-  ['the gate refreshes before the nothing-out answer', /RsRefreshPaged\(\);[^\n]*\n\s+if \(RecSkipNative\.Stat\(2\) == 0\) return true;/.test(p)],
+  ['the gate refreshes before the nothing-out answer', /RsRefreshPaged\(\);[^\n]*\n\s+if \(RecSkipNative\.Stat\(2\) == 0 && RecSkipNative\.Stat\(3\) == sRsPgJoined\) return true;/.test(p)],
   ['the gate refreshes after its page-in', p.includes('if (allow) RsRefreshPaged();')],
   ['the drain refreshes', sk.includes('RsRefreshPaged();   // ahead')],
-  ['the gate passes its lot to the core', p.includes('id, delegate { return RsOutOf(id); });')],
+  ['the gate passes its lot and join total to the core', p.includes('id, delegate { return RsOutOf(id); }, delegate { return sRsPgJoined; });')],
+  ['the join total is one tick old', p.includes('sRsPgJoined = sRsPgSeen;\n') && p.includes('finally { sRsPgSeen = RecSkipNative.Stat(3); }')],
+  ['CbStep counts the tick', b.includes('try { RsFrame(CbNowUs()); }')],
+  ['a gate yield joins what preceded it', p.includes('int n = RecSkipNative.Stat(3); Simulator.Sleep(0); sRsPgJoined = n;')],
+  ['no refresh of unjoined objects', /if \(RecSkipNative\.Stat\(3\) != sRsPgJoined\) return;[^\n]*\n\s+int moved =/.test(p)],
   ['a skip has no household filter', sk.includes('if (!RsLotOk(l)) continue;')],
   ['the gates are applied with the cloudedborn patches', b.includes('ApplyRecSkipPlayer();')],
   ['move-in pages in before EA', /if \(!bOnLoad\) RsMoveIn\(\(Lot\)\(object\)this\);\s+MoveInOrig\(household, bOnLoad\);/.test(b)],
@@ -94,7 +105,7 @@ const pins = (p: string, b: string): [string, boolean][] => [
   ['the stamp is nonzero only with every gate', p.includes('ViewerSend(39, sRsGates ? ') && p.includes('Substring(0, 8), 16) | 1u : 0u);')],
   ['the report is retried', /RsReportGates\(\);\r?\n\s+RsRefreshPaged/.test(sk)],
   ['code 39 reaches recskip', rd('../../../native/ts3native/unseen.cpp').includes('if (code == 39) return RkGatesMsg(lo);')],
-  ['nothing out: allowed without a page-in', p.includes('if (RecSkipNative.Stat(2) == 0) return true;')],
+  ['nothing out: allowed without a page-in', p.includes('if (RecSkipNative.Stat(2) == 0 && RecSkipNative.Stat(3) == sRsPgJoined) return true;')],
   ['a block tells the player', /if \(!allow && !quiet\) try \{ StyledNotification\.Show\(/.test(p)],
   ['the gate step is op 17', p.includes('return RecSkipNative.Pick(17, Lo(id), Hi(id), 0, 0); },')],
 ];
@@ -103,7 +114,14 @@ for (const [what, ok] of shape) if (!ok) fail(what);
 
 const WIRING: [string, string][] = [...PATHS.map(([, pin, m]): [string, string] => [pin, m]),
   ['"move-in", true', '"move-in", false'], ['sRsGates ? Convert', 'true ? Convert'], ['RsReportGates();   // now', '// now'], ['!allow && !quiet', '!allow'], ['bool ok = sRsMoveInGate;', 'bool ok = true;'],
-  ['sRsOutLots.Remove(id)) { l.UpdateCachedValues(true);', 'sRsOutLots.Remove(id)) {'], ['if (allow) RsRefreshPaged();', ''], ['if (RecSkipEnsureCore.Waiting(DateTime.UtcNow.Ticks / 10000)) return;', ''], ['id, delegate { return RsOutOf(id); });', ');']];
+  ['sRsOutLots.Remove(id)) { l.UpdateCachedValues(true);', 'sRsOutLots.Remove(id)) {'], ['if (allow) RsRefreshPaged();', ''], ['if (RecSkipEnsureCore.Waiting(DateTime.UtcNow.Ticks / 10000)) return;', ''], ['id, delegate { return RsOutOf(id); }, ', 'delegate { return 0; }, '],
+  ['sRsPgJoined = sRsPgSeen;\n', '\n'],
+  ['sRsPgSeen = RecSkipNative.Stat(3);', ''],
+  ['Simulator.Sleep(0); sRsPgJoined = n;', 'Simulator.Sleep(0);'],
+  ['if (RecSkipNative.Stat(3) != sRsPgJoined) return;', ''],
+  [' && RecSkipNative.Stat(3) == sRsPgJoined) return true;', ') return true;'],
+  [', delegate { return sRsPgJoined; });', ');'],
+];
 let wired = 0;
 for (const [a, b] of WIRING) {
   if (!player.includes(a)) { fail('wiring anchor gone: ' + a); continue; }
