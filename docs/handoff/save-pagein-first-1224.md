@@ -101,3 +101,30 @@ the town move is SbRun -> ThTry -> ThHold. A ThWait caller that cannot yield doe
 any page-in; both hooks answer at once, so there is no place to hold them (not invented). ThHold for a town move waits for the
 running save with Simulator.Sleep; from a caller that cannot yield that would throw and cancel before a page-in (whether EA's
 move save can be such a caller: not checked).
+
+## Round 5 (analysis only: context limit; no code or test changed, nothing run)
+Read in code at b700f416f3, not reproduced. "A" = the never-refused save underneath, "B" = the other one.
+
+### The five states
+| State | Harm | Fix (not applied) |
+|---|---|---|
+| sSgT0 (wait start) | B's SgBegin zeroes it: A's next SaveRetry sees `TickCount - 0`, the ceiling is over at once; B's later value can also shorten A's wait. A lot still out is written: LOST | per-save copy, restored after every yield (below) |
+| carry marks (sCarry, native) | B's finally runs CarryReset (also when B throws or is refused mid-settle) while A's carried lots are still out and A has not written: LOT LOST. A copy cannot restore native marks | `if (!SaveGate.Shared()) CarryReset();` in SbRunOnce's finally, and `&& !SaveGate.Shared()` in CarryOn(). Marks stay until the last save; a save beside another pages everything in |
+| go / copy flags | SbRunOnce holds them in locals, but DsBeforeSave resets sCnCopy/sCnGo/sCnWarn/sHhb*/sRp*/sHhbGame BEFORE its drain yield (DesimSave.cs:529-548, 563) and after it only sets them true. B in the drain leaks `copy` into A: A runs CnCopy and writes NOTHING (trip save lost, move cancelled). `there = !TargetGone` (CloudedSaveBarrier.cs, after DsBeforeSave) reads B's too: gone-target A with copy = true writes nothing, file already deleted | move that reset block to after the drain (check DsHouseholdSave(false) does not fill sHhb*/sRp* first), re-apply own name/gone/move there; capture `var lostNow = sCnLostNow;` next to go/copy for the GoRun lambda |
+| sSbPagedIn | only the `save-report:` log line: harmless | own copy through the yield helper |
+| native arm (Carry 12/13) | SgKeepWrite / CnCopy arm right before EA's call inside write(), no yield between (check DsWriteLinked, FcL1SaveWrite): B cannot disarm A. But B throwing between its arm and EA's call leaves a stale arm (can be copy-only = A writes nothing) | re-arming not needed (A arms later itself); add SgDisarm() just before `return write();` |
+
+### Two more, same cause, not in the list
+- sSgMove: B sets it false; A mid-SgRetry then skips SgLastTry (`travel || sSgMove || sThLast`): town move / gone target written with a lot out, LOT LOST. Restore with the others.
+- Round 4 bug: when B is the upper save and A resumes first, A's own() applies A's name/TargetGone/MoveCancels and B's own() returns early (Last == token), so B is judged by A's. Fix: in `own`, mustWrite ALWAYS re-applies (CnApply + MoveCancels), before the Last check. run.ts mutant anchor `if (!mustWrite)\n                {` then needs updating.
+
+### Proposed mechanism for "own copy"
+`SbSleep(uint n)` in CloudedSaveBarrier.cs inside the cut-out block: remember sSgT0, sSgMove, sCnName, TargetGone, MoveCancels, the flags, sSbPagedIn; `try { Simulator.Sleep(n); } finally { restore }`. Use it at every yield of a save: CloudedSaveGuard.cs:553 (SgRetry), DesimSave.cs:563 and :101 (DsWait), CloudedBorn.cs:1880 and :2929, CloudedSliced.cs:577, CloudedRecloud.cs:2799, DvRecheck's waits (find them). Works whether B finished, is still running or threw, both directions. Not for carry marks (rule above). saveguard and clearnpc extract these files: they need SbSleep in their stubs or the helper must sit in a file they compile.
+Test first: SaveOverlapTest's SbPass stub yields through SbSleep (OnSleep = start B); give the stubs real sSgT0 / sCnCopy / CarryReset effects and check A sees its own after a finished, a running and a throwing B.
+
+### Item 2 (options menu): not started, the change above under "Item 2 not started" stands.
+### Item 3 (answered from round 3/4 reading, no new check)
+EA town-move save reaches SbRun -> ThTry -> ThHold, not ThWait. Whether its caller cannot yield is still NOT checked. If it cannot, ThHold's Simulator.Sleep wait would throw and cancel before a page-in; it could only be held before EA calls the save (the move's own task, MoveHook).
+### Item 4: nothing rerun this round; round 4 numbers stand. selftest-all not run.
+### For bugfix/short-lot-repair-1224
+Merge the tip of this branch (code = b700f416f3; later commits are docs). It is not final: the fixes above are missing.
