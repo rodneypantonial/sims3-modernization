@@ -33,6 +33,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kTagJigLeak = true;  // ON by default (EA bug fix); tagjigleak (docs/6400): the invisible social jig of a fairy tag game is destroyed when the game ends
         [Tunable] public static bool kTutorJigLeak = true;  // ON by default (EA bug fix); tutorjigleak (docs/6400): the invisible social jig of a tutoring session is destroyed when the session ends
         [Tunable] public static bool kTutorJigSpot = true;  // ON by default (EA bug fix); tutorjigspot (docs/6400): tutoring looks for a free spot with the shape of its jig, not of the student
+        [Tunable] public static bool kInnerBeautyOnceApply = true;  // ON by default (EA bug fix); innerbeautyonceapply (docs/6401): Inner Beauty given again while active no longer leaves a Charisma boost and a point-and-laugh broadcaster for good
+        [Tunable] public static bool kInnerBeautyRepair = true;  // ON by default (EA bug fix); innerbeautyrepair (docs/6401): a loaded save loses the Charisma boosts Inner Beauty leaked, only where the leaked broadcaster proves them
+        [Tunable] public static bool kFelicityLoadAlarm = true;  // ON by default (EA bug fix); felicityloadalarm (docs/6401): Flight of Felicity ends on a low mood after a load too
+        [Tunable] public static bool kBuffLoadAlarm = true;  // ON by default (EA bug fix); buffloadalarm (docs/6401): Soaked, Soaked pets and Terrified get their alarm back after a load
+        [Tunable] public static bool kMoonBuffSunrise = true;  // ON by default (EA bug fix); moonbuffsunrise (docs/6401): a fairy's moonlight moodlets end at the world's sunrise, not at 5:00
+        [Tunable] public static bool kGiftReceiver = true;  // ON by default (EA bug fix); giftreceiver (docs/6401): asking a fairy for a gift rolls only gifts the asking Sim can get
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

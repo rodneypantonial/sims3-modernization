@@ -50,6 +50,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kTagJigLeak value="True" />
     <kTutorJigLeak value="True" />
     <kTutorJigSpot value="True" />
+    <kInnerBeautyOnceApply value="True" />
+    <kInnerBeautyRepair value="True" />
+    <kFelicityLoadAlarm value="True" />
+    <kBuffLoadAlarm value="True" />
+    <kMoonBuffSunrise value="True" />
+    <kGiftReceiver value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
