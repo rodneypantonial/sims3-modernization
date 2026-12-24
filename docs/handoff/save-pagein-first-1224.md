@@ -140,3 +140,12 @@ Left:
 5. Item 2 (options menu, DisposeSpread.cs:186): not started.
 6. Item 3 (town-move caller): no code needed, [inferred] it can yield: EA's SaveGameForWorldMove shows a prompt, and SaveGameSynchronous sleeps (docs/51 I-1213-8). Not read in EA's caller itself.
 No background runs alive.
+
+## Round 7
+Done: ts3fixes compiles (ba91ef5140). Save overlap test rewritten: `savebarrier/run.ts` PASS, shape 19, mutants 8/8 and overlap 18/18. The 2 old failures were the test (plain model statics, yield without `SaveRun.Yield()`); no product change needed for them.
+Not covered by a test: `sCnGoRes`, `sCnWarn`, `sSgSaved`, `sCarryRedo` per-save; `if (move) sThMoveCancel` only by the shape check.
+Left, in order:
+3. Check in savebarrier/run.ts: no new mutable static sSg/sCn/sSb/sHhb/sRp/sTh field in CloudedSave*, ClearNpc, DesimSave, CloudedTravelHold, CloudedCarry outside SaveRun (allowlist the process-wide ones); no `Simulator.Sleep` there without `SaveRun.Yield()`. Also look at `new ScriptCore.NativeYieldingCall` (CloudedCarry.cs:112): a yield without `SaveRun.Yield()`, not checked whether it can hand control to another save.
+4. saveguard, clearnpc, travelhold with all mutants (not run since the SaveRun change; anchors or stubs probably stale). Then selftest-all.
+5. Options-menu second save (DisposeSpread.cs:186): wait before the pre-work, message if refused. Not started.
+Build: `TS3_REF_DIR=<main checkout>/game-copy/assemblies node tools/setup/build-fixes.ts`. No background runs alive. Nothing pushed.
