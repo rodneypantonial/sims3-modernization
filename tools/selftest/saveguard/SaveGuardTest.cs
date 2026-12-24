@@ -796,6 +796,12 @@ namespace Ts3Fixes
             RuleReset(); sSgKeepUrn.Add(77); SgTarget("town2", false); CloudedIc.KeepRes = 2; Ok(SgKeepWrite(false, "save", W0) == 0 && sBuKept.Count == 0, "Save As, urn: no mark");
             sSgKeepUrn.Add(77); SgTarget("town", true); CloudedIc.KeepRes = 1; Order.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13" && sBuKept.Count == 1, "Save As, urn: the old name copies");
 
+            // a copy counts for the save name it was made of, and for no name
+            ShortLot(); Short("save"); Ok(!Short("save") && SgKeepWrite(false, "save", W0) == 0, "name, short lot: copied"); SgTarget("town2", true); Order.Clear(); Ok(!Short("save") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "name, short lot: another name copies");
+            RuleReset(); sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Order.Clear(); sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write", "name, urn: copied once"); SgTarget("town2", true); sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "name, urn: another name copies");
+            RuleReset(); SgNoScript(12, "t"); Write("save"); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 0, "name, no scripts: copied"); SgTarget("town2", true); Order.Clear(); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "name, no scripts: another name copies");
+            RuleReset(); SgTarget("", true); sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, "save", W0) == 0 && sBuKept.Count == 0, "name: no save name, no mark");
+
             // (c) a town move with no copy goes, warned; the next save is never written without a copy or a word
             OutLot(); CloudedIc.Armed = 0; Ok(WriteTried(move) && !WriteTried(move) && SgKeepWrite(false, move, W0) == 0 && Did() == "carry12,write,notice" && sSgOutKept.Count == 0, "no copy, out lot: the move goes, warned");
             Ok(WriteTried("save") && !WriteTried("save") && SgKeepWrite(false, "save", W0) == 11 && !Did().Contains("write"), "no copy, out lot: the save after the move is refused");
@@ -817,6 +823,8 @@ namespace Ts3Fixes
             CloudedIc.Armed = 1; Ok(!Short("save") && SgKeepWrite(false, "save", W0) == 0 && sSgTold.Count == 0, "told: an armed write clears it");
             SgJudge(K(10, 3), Ls(L(1, "A"), L(2, "B"), L(3, "C")), null, 0); CloudedIc.Armed = -1; Order.Clear(); Short("save"); Ok(SgKeepWrite(false, "save", W0) == 11 && !Did().Contains("write"), "told: a new loss is refused once");
             Ok(!Short("save") && SgKeepWrite(false, "save", W0) == 0, "told: then written");
+            // nothing left to copy: the question is forgotten too
+            ShortLot(); Short("save"); CloudedIc.Armed = -1; Short("save"); SgKeepWrite(false, "save", W0); sSgShort.Clear(); Ok(sSgTold.Count == 1 && !Short("save") && SgKeepWrite(false, "save", W0) == 0 && sSgTold.Count == 0, "told: a clean save forgets it");
             RuleReset(); SgShortReset(); Reset();
         }
 
