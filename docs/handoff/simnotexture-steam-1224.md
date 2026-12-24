@@ -10,3 +10,11 @@ Open:
 5. repros.json: the ea-sim-no-texture entry was moved before the sweep-* block (that block must stay last; interaction-sweep-report self-check).
 
 The worktree has a game-copy junction: remove the worktree only with tools/worktree-clean.ts.
+
+## Gate-check on e3fba73427: GATE FAIL, chain NOT started
+Game slot was free at that check. Next steps, in order:
+1. build+queues row: docs/data/builds.json needs a row whose name contains `simnotexture-steam-1224` (`<kind>.<lane>-<mmdd>`); the rows added are `ts3native.{asi,ini}.simnotexture-1224`. Rename the set (both rows, both game-copy files, the queue's asi/iniBase and lineage) or add the rows the gate expects; rerun the queue dry-run.
+2. selftest row: no stamp for the committed tree. After the last file change, commit, then run `node tools/selftest-all.ts` (about 10 min).
+3. From the main checkout: `node tools/harness/gate-check.ts --branch bugfix/simnotexture-steam-1224`. On GATE PASS and a free slot (`track.ts status`), start the chain as in step 3 above.
+Other warnings seen (not failing): no review file (ts3-rule-reviewer before the fold), household/also-changed/side rows.
+Last `--failed` selftest run: 273 PASS, 0 FAIL, 0 TIMEOUT (before the commit). No background runs of this lane are left.
