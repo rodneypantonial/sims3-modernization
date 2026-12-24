@@ -11,6 +11,13 @@ const ROOT = resolve(import.meta.dirname, '..', '..');
 type Ev = { ms: number; sim: string | null; kind: string; what: string };
 type Run = { job: string; arm: string; res: any };
 
+// mutant: ["instance ids kept", ".replace(/#[0-9A-F]+/g, '')", ""]
+// mutant: ["first result line wins", "if (m) last = m[1];", "if (m && !last) last = m[1];"]
+// mutant: ["event needs one run only", "counts.every(", "counts.some("]
+// mutant: ["differences never seen", "norm(a[i]) !== norm(b[i])", "false"]
+// mutant: ["frame refused in both arms marked", "ours.has(c) && !theirs.has(c)", "ours.has(c)"]
+// mutant: ["refusal in noours ignored", "&& stackRate(noours, s) === 0", ""]
+// mutant: ["missing result is ok", "bad.length === 0 && pair.length > 0", "pair.length > 0"]
 export const norm = (e: Ev) => `${e.kind} ${e.what}`.replace(/#[0-9A-F]+/g, '').replace(/ left=[\d.]+/, '').trim();
 
 // the result JSON of the last sim_gone_load step or cleanup line; null when missing or cut
@@ -115,6 +122,8 @@ function selfCheck() {
   const w = verdict([{ job: 'p', arm: 'pair', res: res([ev(0, 'L', 'exit', 'a')]) }], [{ job: 'n', arm: 'noours', res: res([ev(0, 'L', 'exit', 'b')]) }]);
   assert.ok(w.lines.at(-1)!.includes('not the stack check'));
   assert.equal(verdict([{ job: 'p', arm: 'pair', res: null }], []).ok, false);
+  assert.ok(!verdict(pair, pair).lines.at(-1)!.includes('stack refused'));
+  assert.equal(verdict([{ job: 'p', arm: 'pair', res: null }], noours).ok, false);
   console.log('sim-gone-diff self-check ok');
 }
 

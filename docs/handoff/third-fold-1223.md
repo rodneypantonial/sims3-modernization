@@ -249,3 +249,17 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
   `node tools/harness/attention.ts ack third-fold-1224`
   `TS3_PROPAGATE=0 node tools/harness/chain.ts start third-fold-1224b "$PWD/tools/harness/queues/oldsave-third-1224.json" "$PWD/tools/harness/queues/save-matrix-third-fold-1224.json"`
   About 27 min of game time (15 + 12, dry-run estimate).
+
+## Leg 13 (2026-12-24): markers for the last 4 owed files; no mutant run yet
+- Rodney, 2026-12-24 (relayed): run the 11 owed files outside the waiver, do not waive them. Still waived: `gate-check.ts`, `pr-preflight.ts`, `selftest-all.ts`. Never widen. Of the 56 files in the 29+ lists discussed, 11 are on the waiver list, not 2 (Leg 12's "Only UnloadDesimCore.cs and gate-check.ts" is wrong; count as given by the main session, not rechecked here).
+- NOT run: `.claude/hooks/selftest-scope-guard.ts` denies `run-mutants` to agent ts3-lane-builder. A `ts3-merger` agent in this worktree must run them.
+- Markers added (all apply, none run): sim-gone-diff.ts 7, oldsave-verdict.ts 10, old-frames.ts 9, log-sinks.ts 10, plus asserts meant to kill them. Their `--self-check` passes unmutated.
+- Already had markers: FarChildBeeperCore.cs 21, FarSimT4Core.cs 14, RecloudCore.cs 22, recloud-free.ts 18, waiting-hook-callees/locals/sleep.ts 4/5/4. All of Duet's markers (bd49f823f) are in HEAD.
+- Records on dev `records/mutation`: RecloudCore and recloud-free have one for the current blob (22/0, 17/0 + 1 invalid) but the gate calls it stale (selftest inputs changed). FarChildBeeper and FarSimT4 records are for older content (21/0, 14/0). waiting-hook x3: none.
+- Run, from this worktree, one file at a time:
+  `TS3_SELFTEST_FULL=1 node tools/harness/run-mutants.ts <file>` for the 7 above, `tools/harness/sim-gone-diff.ts`, `tools/harness/oldsave-verdict.ts`, `tools/harness/log-sinks.ts`, and
+  `TS3_SELFTEST_FULL=1 node tools/harness/run-mutants.ts tools/old-frames.ts --check "node tools/selftest/oldframes/run.ts --self-check"` (old-frames has no own self-check; whether the gate accepts that record is not checked).
+- A survivor: strengthen the test, do not drop the mutant; report a real game-code bug, do not change game code.
+- Store records need the token helper for the gate's fetch, else they look missing:
+  `GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= GIT_CONFIG_KEY_1=credential.helper GIT_CONFIG_VALUE_1='!f(){ echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f' node <main>/tools/harness/gate-check.ts --branch merge/third-fold-1223 --base master`
+- After that: incremental selftest (not run for this commit), a fresh rule-review stamp on the final sha, then the gate.

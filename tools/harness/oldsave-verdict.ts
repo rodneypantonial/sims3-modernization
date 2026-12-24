@@ -18,6 +18,8 @@ type M = { type: string; method: string; sum: number };
 type SimRow = { name: string; interaction: string | null; active_household: boolean };
 
 // checksum (8 hex, as the agent writes it) -> released hook methods with a body no method of the new build has
+// mutant: ["non-hook methods listed", "/Hook/.test(m.type) && ", ""]
+// mutant: ["kept bodies listed as gone", "!have.has(m.sum)", "true"]
 export function gone(old: M[], neu: M[]): Map<string, string> {
   const have = new Set(neu.map(m => m.sum)), out = new Map<string, string>();
   for (const m of old) if (/Hook/.test(m.type) && !have.has(m.sum)) {
@@ -45,6 +47,14 @@ function counts(log: string, at: 'first' | 'last') {
   return { household: household(pick('sims_activity')), sims: pick('list_sims').length as number };
 }
 
+// mutant: ["no dropped frame is not hollow", "if (!hit.length)", "if (false)"]
+// mutant: ["changed household or Sim count passes", "fail ||= !same;", "fail ||= false;"]
+// mutant: ["nothing refused passes", "v: fail ? 'FAIL' : 'HOLLOW'", "v: fail ? 'FAIL' : 'PASS'"]
+// mutant: ["one moved Sim is enough", "moved.length < refused.length", "moved.length < 1"]
+// mutant: ["going idle counts as new", "!/-> null$/.test(e.what)", "true"]
+// mutant: ["idle at the end counts as new", "end !== null && ", ""]
+// mutant: ["events before the refusal count", "ev.slice(at + 1)", "ev"]
+// mutant: ["every Sim is household", "filter(x => x.active_household)", "filter(x => x)"]
 export function judge(make: string, load: string, reload: string, lost: Map<string, string>): { v: 'PASS' | 'FAIL' | 'HOLLOW'; lines: string[] } {
   const lines: string[] = [];
   const res = parseLog(load), dropped: string[] = res?.sim_gone_load_methods?.droppedChecksums ?? [];
@@ -92,6 +102,9 @@ function selfCheck() {
   assert.equal(run(census() + result(['00000001'], [fail]) + census(2, 'Read')), 'PASS'); // other interaction at the end
   assert.equal(run(census(2, 'Walk', 2) + result(['00000001'], [fail, next]) + census()), 'FAIL'); // a Sim lost
   assert.equal(run(census() + result(['00000001'], [fail, next]), census(), census(1)), 'FAIL'); // household changed at reload
+  assert.equal(run(census() + result(['00000001'], [fail, { ...next, what: 'Read -> null' }])), 'FAIL'); // only went idle
+  assert.equal(run(census() + result(['00000001'], [fail]) + census(2, null)), 'FAIL'); // idle at the end
+  assert.equal(run(census() + result(['00000001'], [next, fail])), 'FAIL'); // only acted before the refusal
   console.log('oldsave-verdict self-check OK');
 }
 
