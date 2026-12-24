@@ -1,5 +1,5 @@
 {
-  "note": "far-take teen/elder correctness (docs/1040), first run",
+  "note": "far-take teen/elder correctness (docs/1056), first run",
   "agentPackage": "game-copy/ts3agent.package.far-take-teen-elder-1221-ea169",
   "gateBranch": "feature/far-take-teen-elder-1221",
   "edition": "ea",
@@ -1096,7 +1096,7 @@
   "jobs": [
     {
       "id": "fte-sv",
-      "note": "[forced repro, correctness] first run of far-take-teen-elder-sv (docs/1040): fartakete on (read back via patches + census line), teen/elder takes counted, must0=0, scriptErrorsMax 0; menu save, nothing saved (household save untouched).",
+      "note": "[forced repro, correctness] first run of far-take-teen-elder-sv (docs/1056): fartakete on (read back via patches + census line), teen/elder takes counted, must0=0, scriptErrorsMax 0; menu save, nothing saved (household save untouched).",
       "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
       "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
       "fixesPackage": "game-copy/ts3fixes.package.far-take-teen-elder-1221-ea169",

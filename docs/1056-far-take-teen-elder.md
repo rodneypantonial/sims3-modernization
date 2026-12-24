@@ -1,4 +1,4 @@
-# 1040: far-take of teen and elder NPCs (FS-16, 2026-12-21)
+# 1056: far-take of teen and elder NPCs (FS-16, 2026-12-21)
 
 Branch `feature/far-take-teen-elder-1221`. Built (both editions), NOT RUN. Decision by Rodney 2026-12-21: far-take also
 takes teen and elder NPCs; children stay refused, `Medical` / `LawEnforcement` careers stay refused.

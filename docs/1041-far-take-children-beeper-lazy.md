@@ -433,7 +433,7 @@ and `DaycareChildManager.ChildDied` (event handler). The customer pick itself wa
 verifiable yet: C8 and C9 stay (I-874-16). Build task: read `DaycareWorkdaySituation` and the transport situations'
 child pick; drop C8 if it reads descriptions or builds via `Instantiate`.
 
-### R4. Teen-elder lane fit (branch at `abc4e4430`, docs/1040)
+### R4. Teen-elder lane fit (branch at `abc4e4430`, docs/1056)
 
 Its shape [verified]: `Ft4AgeOk = Ft4HumanAgeOk && FwOccultOk` (`FarSimT4.cs:63`), `Ft4HumanAgeOk` in a new
 `FarTakeAge.cs:28-31` calls `T4.AgeTake(FteAge(d), human, fartakete, hookA, ghost)`; `AgeTake` (`FarSimT4Core.cs:53-61`)
@@ -443,7 +443,7 @@ codes age 0 = child or younger or unknown, 1 teen, 2 YA/adult, 3 elder. Exact ch
 2. `AgeTake`: sixth input `child` (= `farsimchild` and `FchOk(d)`); `age == 4` passes only with `child` and `hookA`
    (Hook A wakes before the age-up alarm, as for elders), ghost rule as for teens. New mutants for both lines.
 3. Census reasons: child refusals reuse its `ANo` / `ANoHook` / `AGhost` codes plus §7's own reasons.
-4. This lane edits `FarTakeAge.cs` and `FarSimT4Core.cs` and rebases after 1040 folds; §2's "one line" holds.
+4. This lane edits `FarTakeAge.cs` and `FarSimT4Core.cs` and rebases after 1056 folds; §2's "one line" holds.
 
 ## 16. Decisions (Rodney 2026-12-21)
 
@@ -648,7 +648,7 @@ Conservative readings (open for Rodney):
    pool; the wake-and-place answer (an NPC placed on the school lot) is a new detour and placement, not built.
 2. **Home-schooled child (NRaas `School` subclass): refused** (`schoolModded`, 9831). §16.1 says take, but whether a daily
    Hook A rebuild costs more than it saves is a census number.
-3. **Hook A required** for a child (age-up alarm, as the elder rule of docs/1040) and for a beeper career (LawEnforcement's
+3. **Hook A required** for a child (age-up alarm, as the elder rule of docs/1056) and for a beeper career (LawEnforcement's
    work-day-end handler has no null test when `farcareer` is off, C-a).
 4. **A running page outside a take is refused** (`beeperPage`, 9628): hold at load and hold at save have no B1 site
    (`DirectSave.cs` is not this lane's), so a description saved mid-page is not held.

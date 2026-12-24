@@ -40,7 +40,7 @@ namespace Ts3Fixes
             return ROk;
         }
 
-        // Age rule of every take, hold at load and hold at save (docs/1040, Rodney 2026-12-21). age: 0 child or younger (or
+        // Age rule of every take, hold at load and hold at save (docs/1056, Rodney 2026-12-21). age: 0 child or younger (or
         // unknown), 1 teen, 2 young adult or adult, 3 elder. teenElder = switch fartakete; hookA = FS-8 Hook A patched and its
         // queue reader found: it wakes the held record before EA's description-owned age alarm, without it an elder with no
         // Sim is never killed by old age (AgingManager.AgeTransitionWithoutCake, CreatedSim == null) [verified, IL ea169].

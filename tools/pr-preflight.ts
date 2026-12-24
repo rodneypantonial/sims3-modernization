@@ -61,6 +61,7 @@ export function registryRows(t: string | null) {
 // mutant: ["open PR number given as free", "while (taken.has(next) || x.openClaims.has(next)) next++;", "while (taken.has(next)) next++;"]
 // mutant: ["index line not flagged", "bad('index',", "ok('index',"]
 // mutant: ["slot overlap missed", "a <= d && c <= b", "a < c && d < b"]
+// mutant: ["moved row still a clash", "&& !moved(k)), baseNat", "), baseNat"]
 // mutant: ["status edit is a claim", "mbR.fixes.has(line) || mbSlots.has(`${a}-${b}`)", "mbR.fixes.has(line)"]
 // mutant: ["native version clash missed", "baseNat.find(([, w]) => w === v)", "baseNat.find(([, w]) => w !== w)"]
 // mutant: ["version behind accepted", "if (bumped && cmpVer(vHead, vBase) <= 0 && !x.ranges)", "if (false)"]
@@ -106,7 +107,10 @@ export function analyze(x: Input): Finding[] {
   }
   // counter slots and versions: rows the branch adds against rows and reservations the base has and the branch does not
   const mbR = registryRows(x.mb.read(REGISTRY)), baseR = registryRows(x.base.read(REGISTRY)), headR = registryRows(x.head.read(REGISTRY));
-  const baseFix = [...baseR.fixes].filter(([k]) => !headR.fixes.has(k)), baseNat = [...baseR.native].filter(([k]) => !headR.native.has(k));
+  // a merge-base row the branch moved (same text, other numbers) is not the base's claim on the old slots
+  const shape = (l: string) => l.replace(/\d+/g, '#'), headShapes = new Set([...headR.fixes.keys()].map(shape));
+  const moved = (k: string) => mbR.fixes.has(k) && headShapes.has(shape(k));
+  const baseFix = [...baseR.fixes].filter(([k]) => !headR.fixes.has(k) && !moved(k)), baseNat = [...baseR.native].filter(([k]) => !headR.native.has(k));
   // a row whose slots or version the merge base already had is an edit of that row (status text), not a new claim
   const mbSlots = new Set([...mbR.fixes.values()].map(([a, b]) => `${a}-${b}`)), mbVers = new Set(mbR.native.values());
   const oldFix = (line: string, a: number, b: number) => mbR.fixes.has(line) || mbSlots.has(`${a}-${b}`);
@@ -308,6 +312,9 @@ async function selfCheck() {
     t(has('ledger', '§3 "mine": main has §3 "theirs"; next free: §4'), 'ledger clash');
     t(has('registry', 'ts3fixes slots 4-5: main already uses them'), 'fixes slots');
     t(has('registry', 'ts3native counters v2: main already has it'), 'native version');
+    const rows = (...r: string[]) => ({ read: (p: string) => (p === REGISTRY ? reg(r, []) : null), docs: [] });
+    const lane = rows('| 8-9 | lane `fixes-8` | walks |'), mvd = analyze({ ...x, mb: lane, base: lane, head: rows('| 8-9 | far | takes |', '| 20-21 | lane `fixes-20` | walks |') });
+    t(!mvd.some(i => i.problem && i.kind === 'registry'), 'moved row frees its old slots');
     t(has('version', 'TS3NATIVE_VERSION 0.36.11: main is already at 0.36.12; use 0.36.13'), 'version bump behind');
     t(has('version', 'CLAUDE.md names ts3native 0.36.11'), 'version named in docs');
     t(has('conflict', 'shared.txt') && has('conflict', LEDGER), 'merge-tree conflicts');

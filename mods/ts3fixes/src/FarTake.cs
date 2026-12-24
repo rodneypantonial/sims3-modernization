@@ -554,7 +554,7 @@ namespace Ts3Fixes
                     if (w == "age" && (Ft4HumanAgeOk(d) || FchAgeOk(d))) w = "occult";   // Ft4AgeOk also refuses occults (FarSimWho.cs)
                     why.TryGetValue(w, out c);
                     why[w] = c + 1;
-                    if (w == "eligible") { int ag = FteAge(d); if (ag == 1) eTeen++; else if (ag == 3) eElder++; }   // docs/1040 census split
+                    if (w == "eligible") { int ag = FteAge(d); if (ag == 1) eTeen++; else if (ag == 3) eElder++; }   // docs/1056 census split
                     // old and new moodlet rule (far-buff-rule-1212.md to-do 2): the switch is not flipped, the rule is asked both ways.
                     // The tie and every later fact are asked again, so a Sim the new rule lets through must still pass them.
                     int cls = FbClass(s);
@@ -574,7 +574,7 @@ namespace Ts3Fixes
             }
             string l = "clouded-desim: far census npc=" + npc + " held=" + held + " far=" + far + " nobody=" + nobody + " twice=" + twice + " household=" + hh + " why";
             foreach (KeyValuePair<string, int> w in why) l += " " + w.Key + "=" + w.Value;
-            { int[] kc = PatchCounters(); l += " routewait=" + kc[9668] + "/" + kc[9669] + "/" + kc[9670] + " eligible-teen=" + eTeen + " eligible-elder=" + eElder + " fte takes=" + kc[kFte] + "/" + kc[kFte + 1] + " returns=" + kc[kFte + 2] + "/" + kc[kFte + 3] + " nohook=" + kc[kFte + 4] + " must0=" + kc[kFte + 5]; }   // docs/1040: counters 9611-9616, teen/elder
+            { int[] kc = PatchCounters(); l += " routewait=" + kc[9668] + "/" + kc[9669] + "/" + kc[9670] + " eligible-teen=" + eTeen + " eligible-elder=" + eElder + " fte takes=" + kc[kFte] + "/" + kc[kFte + 1] + " returns=" + kc[kFte + 2] + "/" + kc[kFte + 3] + " nohook=" + kc[kFte + 4] + " must0=" + kc[kFte + 5]; }   // docs/1056: counters 9611-9616, teen/elder
             DiagLine(l);
             // counters 9365-9369 (fixes-9365; 9340-9344 until the 12-13 merge): the last census, not a sum. far-old / far-new = held + NPCs with a body that could go far now
             string l2 = "clouded-desim: far buffcensus far-old=" + farOld + " far-new=" + farNew + " buff-end=" + bEnd + " buff-other=" + bOther + " buff-carry=" + bCarry + " rule-on=" + (buffsOn ? 1 : 0);

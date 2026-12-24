@@ -413096,9 +413096,9 @@
   {
     "id": "far-take-teen-elder-sv",
     "bug": "far-take refused every teen and elder NPC (age rule YA/adult only); Sunset Valley far-away: 12 of 18 offered refused by age",
-    "fix": "docs/1040 (fartakete)",
+    "fix": "docs/1056 (fartakete)",
     "save": "menu",
-    "note": "docs/1040 §6; correctness only, no A/B",
+    "note": "docs/1056 §6; correctness only, no A/B",
     "expect": "census shows eligible teens/elders; teen or elder takes > 0 (fte takes), must0=0, no script errors",
     "steps": [
       {

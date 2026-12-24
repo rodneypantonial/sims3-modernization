@@ -9,7 +9,7 @@ Status (third agent, 2026-12-21 PM): census split done (FarTake.cs UhCensus appe
 returns=T/E nohook=N must0=N`); `kFarTakeTeenElder` added to TUNING_XML (build-fixes.ts); COMPILED ts3fixes + ts3agent for EA
 (TS3_REF_DIR=<main>/game-copy/assemblies-ea169) and Steam (assemblies); outputs only in the worktree `build/` (build/ts3fixes.package
 = EA after the census change; build/ts3agent.package = Steam; rebuild per edition before staging). faron selftest OK with `fartakete`
-only in switchesOn. Docs done: docs/1040 (design, per-tick note §5, pre-mortem, static review), index line, docs/51 §873, docs/355
+only in switchesOn. Docs done: docs/1056 (design, per-tick note §5, pre-mortem, static review), index line, docs/51 §873, docs/355
 rows, docs/349 P6, registry row, PLAN.md, fix ledger. Repro `far-take-teen-elder-sv` (repros.json) + queue
 `tools/harness/queues/far-take-teen-elder-1221.json` (gateBranch, regexCases) written, NOT dry-run.
 LEFT: (1) stage builds to main game-copy as `ts3fixes.package.far-take-teen-elder-1221-ea169`, `ts3agent.package.far-take-teen-elder-1221-ea169`
@@ -17,7 +17,7 @@ LEFT: (1) stage builds to main game-copy as `ts3fixes.package.far-take-teen-elde
 (4) gate-check --base 0ccaaf3c5 from main tools; (5) push dev, chain (one autoshare --after running chains), PR #3 comment.
 
 Earlier status: CODE WRITTEN, NOT COMPILED, NOT GATED (second agent stopped at its context cap, 2026-12-21). Reserved: counters
-9611-9616 (`fixes-9611`, docs/registry.md), doc number 1040 (`doc-1040`), docs/51 §873 (`ledger-873`). Switch `fartakete` /
+9611-9616 (`fixes-9611`, docs/registry.md), doc number 1056 (`doc-1056`), docs/51 §873 (`ledger-873`). Switch `fartakete` /
 tuning `kFarTakeTeenElder` = true (Instantiator.cs, Fixes.cs SwDefault case, PatchHandlers.cs name list, FarTake.cs read-back
 group "take", tools/setup/far-on.json switchesOn). Rule: `FarSimT4Core.AgeTake` (pure; teen/elder only with the switch, elder
 needs Hook A = `sFhIn && sFhsRead`, ghost teen/elder refused, YA/adult unchanged) + 8 checks in FarSimT4Test.cs (PASS, 4 mutant
@@ -28,7 +28,7 @@ still no Sim after the due-alarm wake in Ft4DueWake). FteTake at the 4 sFt4Desc 
 removes sUhNoPh] so prom needs nothing more. Ghosts: FwOccultOk does not test IsGhost (OccultTypes has no ghost) -> AgeTake refuses.
 
 Left: (a) census split (FarTake.cs UhCensus: append ` eligible-teen=N eligible-elder=N` after the why loop, not inside it);
-(b) compile both editions + ts3agent, fix errors; (c) docs/1040 (design, pre-mortem, static review) + index line, docs/51 §873,
+(b) compile both editions + ts3agent, fix errors; (c) docs/1056 (design, pre-mortem, static review) + index line, docs/51 §873,
 docs/355 §8.7 rows 547/548, docs/349 P6, PLAN.md, fix ledger; (d) repros.json entry + trigger + queue (gateBranch, regexCases),
 dry-run; (e) build register, selftest-all incremental, gate-check --base 0ccaaf3c5, push dev, chain, PR #3 comment. Decision by Rodney 2026-12-21: far-take also
 takes TEEN and ELDER NPCs; children stay refused, Medical / LawEnforcement stay refused.

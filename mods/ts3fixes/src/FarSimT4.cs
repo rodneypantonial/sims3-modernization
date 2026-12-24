@@ -31,7 +31,7 @@ namespace Ts3Fixes
     //     by the description or its occupation (FS-8's Hook A: go-to-work, work-day end, ageing), and before every FS-14
     //     story entry (Household.Add / Remove incl. death, job join / leave incl. the career cleanup, AgeUp.Execute).
     //     Careers with the work-day-end and beeper throw sites (Medical, LawEnforcement: C-a, C-c, W-1, W-2) and children
-    //     are never demoted; teens and elders only with fartakete (docs/1040: Hook A wakes them before age-up, old age, school;
+    //     are never demoted; teens and elders only with fartakete (docs/1056: Hook A wakes them before age-up, old age, school;
     //     prom builds teens, P4 drops the record; an elder is refused when Hook A is not patched; ghost teens / elders refused). Pregnant, situations, services, ties: FsExcl.
     //   - Rebuild by the frame: inside R_far of a viewer point or on screen (2 a frame), scope (the description joined the
     //     active household), aged out of young adult / adult, invalid. P4: a Sim built by any other path (household switch,
@@ -62,7 +62,7 @@ namespace Ts3Fixes
         static bool Ft4On() { return ShortcutOn("farsimt4") && FsoLive() && ShortcutOn("farhold"); }
         // Not a plumbot: Sim.Dispose runs TraitChipManager.CleanupTraitChips, which destroys every installed chip [verified, decompiled].
         static bool Ft4AgeOk(SimDescription d) { return (Ft4HumanAgeOk(d) || FchAgeOk(d)) && FwOccultOk(d); }   // + no occult, no alien (FarSimWho.cs); child term FarChildBeeper.cs (farsimchild, docs/1041 §4)
-        // Ft4HumanAgeOk: FarTakeAge.cs (young adult / adult; teen and elder with fartakete, docs/1040)
+        // Ft4HumanAgeOk: FarTakeAge.cs (young adult / adult; teen and elder with fartakete, docs/1056)
         // Still refused with farcareer on. Its detach removes the work-day-end alarm (docs/349 C-a), but the end of a running beeper page
         // is an alarm on the Sim: it dies with the Sim, mPunishForMissingWork stays set and HoursUntilWork is 0 for good [verified, read].
         static bool Ft4CareerOk(SimDescription d) { return FbpCareerOk(d, false); }   // FarChildBeeper.cs: farsimbeeper off = refused as above; on = taken, a page closed at a take site (docs/1041 B1)

@@ -11,7 +11,7 @@ namespace Ts3Fixes
 
         // The child term of the one age test (FarSimT4.cs Ft4AgeOk). child = description age Child, human = human and no plumbot.
         // hookA = FS-8 Hook A patched and its queue reader found: it wakes the held child before its description-owned age-up alarm
-        // (docs/1041 §15 R4, as for elders in docs/1040); ghosts need the Sim (as the teen / elder rule).
+        // (docs/1041 §15 R4, as for elders in docs/1056); ghosts need the Sim (as the teen / elder rule).
         // mutant: ["child: switch ignored","if (!on || !child || !human) return CNo;","if (!child || !human) return CNo;"]
         // mutant: ["child: ghosts taken","if (ghost) return CGhost;",""]
         // mutant: ["child: taken without Hook A","if (!hookA) return CNoHook;",""]

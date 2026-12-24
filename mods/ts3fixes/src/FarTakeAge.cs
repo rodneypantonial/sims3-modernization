@@ -6,7 +6,7 @@ using T4 = Ts3Fixes.FarSimT4Core;
 
 namespace Ts3Fixes
 {
-    // Far-take of teen and elder NPCs (docs/1040, Rodney 2026-12-21; switch fartakete, tuning kFarTakeTeenElder, ON with the
+    // Far-take of teen and elder NPCs (docs/1056, Rodney 2026-12-21; switch fartakete, tuning kFarTakeTeenElder, ON with the
     // clouding fold). Ft4HumanAgeOk is the one age test of every take, hold at load, hold at save and the T4 frame (a held
     // record that stops passing it, e.g. the switch turned off, is rebuilt by the frame). The rule itself: FarSimT4Core.AgeTake.
     // Children and Medical / LawEnforcement careers stay refused (Ft4CareerOk unchanged). Household, selected and unknown scope

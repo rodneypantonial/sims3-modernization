@@ -15375,60 +15375,60 @@
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\rea-clouding-facts-1222"
     },
     {
-      "id": "fixes-9618",
+      "id": "fixes-9657",
       "kind": "fixes",
-      "from": 9618,
-      "to": 9618,
+      "from": 9657,
+      "to": 9657,
       "by": "recloud-scripttask",
       "what": "re-cloud refused: lot holds a script-task object",
       "at": "2026-12-22T09:56:33.298Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\recloud-scripttask-1222"
     },
     {
-      "id": "fixes-9619",
+      "id": "fixes-9658",
       "kind": "fixes",
-      "from": 9619,
-      "to": 9621,
+      "from": 9658,
+      "to": 9660,
       "by": "recloud-scripttask",
       "what": "re-cloud script-task walk: count, max us, total us (docs/handoff/recloud-scripttask-refuse-1222.md)",
       "at": "2026-12-22T10:35:17.484Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\recloud-scripttask-1222"
     },
     {
-      "id": "fixes-9622",
+      "id": "fixes-9680",
       "kind": "fixes",
-      "from": 9622,
-      "to": 9629,
+      "from": 9680,
+      "to": 9687,
       "by": "lostsim-recreate",
       "what": "desimsave recreatelostsim and lost-Sim drop/refusal counters (DesimSave.cs kDsRe)",
       "at": "2026-12-22T13:21:54.067Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
-      "id": "fixes-9630",
+      "id": "fixes-9688",
       "kind": "fixes",
-      "from": 9630,
-      "to": 9632,
+      "from": 9688,
+      "to": 9690,
       "by": "save-trip-hold-1222",
       "what": "urn trip hold: trips cancelled, urns without proxy, restores failed",
       "at": "2026-12-22T13:35:53.454Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\save-audit-1222"
     },
     {
-      "id": "fixes-9633",
+      "id": "fixes-9691",
       "kind": "fixes",
-      "from": 9633,
-      "to": 9635,
+      "from": 9691,
+      "to": 9693,
       "by": "save-trip-hold-1222",
       "what": "trip hold: visa days held back, urn check gave way on the trip home, travel fare refunded",
       "at": "2026-12-22T13:55:15.275Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\save-audit-1222"
     },
     {
-      "id": "fixes-9636",
+      "id": "fixes-9694",
       "kind": "fixes",
-      "from": 9636,
-      "to": 9638,
+      "from": 9694,
+      "to": 9696,
       "by": "save-trip-hold-1222",
       "what": "urn trip home last try: urns repaired, left broken, deleted",
       "at": "2026-12-22T14:03:10.940Z",
@@ -15453,6 +15453,16 @@
       "what": "WorldAlt 0xC4 search context (was 875; the fold uses 875)",
       "at": "2026-12-21T23:52:53.064Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\route-landmarks-1222"
+    },
+    {
+      "id": "doc-1056",
+      "kind": "doc",
+      "from": 1056,
+      "to": 1056,
+      "by": "ts3-merger",
+      "what": "far-take-teen-elder",
+      "at": "2026-12-24T00:12:48.358Z",
+      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\merge-third-fold-1223"
     }
   ]
 }
