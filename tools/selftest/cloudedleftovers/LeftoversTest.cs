@@ -37,6 +37,10 @@ static class LeftoversTest
         Eq(U, CloudedLeftoversCore.Who(false, false, true, true, false, true, false, true, false), "made while a household Sim was there: no proof");
         Eq(U, CloudedLeftoversCore.Who(false, false, true, true, false, true, false, false, true), "no whole record");
         Eq(O, CloudedLeftoversCore.Who(false, false, true, false, false, false, false, false, false), "no family owns the owner lot, active unknown");
+        Eq(true, CloudedLeftoversCore.Ours(0, 7), "taken while the active household was unknown");
+        Eq(true, CloudedLeftoversCore.Ours(7, 0), "active household unknown now");
+        Eq(true, CloudedLeftoversCore.Ours(7, 7), "the active household's take");
+        Eq(false, CloudedLeftoversCore.Ours(8, 7), "another household's take");
         Eq("household,other,unknown", CloudedLeftoversCore.WhoName(H) + "," + CloudedLeftoversCore.WhoName(O) + "," + CloudedLeftoversCore.WhoName(U), "names");
         // (householdKnown, home, ownedByHousehold, deeded, active, playerOn, queued)
         Eq(true, CloudedLeftoversCore.LotOk(true, false, false, false, false, false, false), "a lot nobody of ours is at");

@@ -23,7 +23,7 @@ namespace Ts3Fixes
     // the lot it belongs to, not made by a spawner and not a book in a bookshelf, holds its lot too.
     public static partial class Fixes
     {
-        static readonly Dictionary<ulong, ulong> sHmMine = new Dictionary<ulong, ulong>();   // object id: the household out of whose inventory it came
+        static readonly Dictionary<ulong, ulong> sHmMine = new Dictionary<ulong, ulong>();   // object id: the household out of whose inventory it came, 0 = active household unknown then
         static readonly Dictionary<ulong, bool> sHmMade = new Dictionary<ulong, bool>();    // object id: new on a lot a household Sim was on
         static readonly Dictionary<ulong, bool> sHmAsked = new Dictionary<ulong, bool>();   // object id: the sidecar's answer
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sHmBase = new Dictionary<ulong, Dictionary<ulong, bool>>();   // visited lot: the ids there when the first household Sim came
@@ -34,8 +34,9 @@ namespace Ts3Fixes
         {
             Household ah = Household.ActiveHousehold;
             ulong was;
-            if (id == 0 || ah == null || (sHmMine.TryGetValue(id, out was) && was == ah.HouseholdId)) return;
-            sHmMine[id] = ah.HouseholdId; sHmGen++;
+            ulong by = ah == null ? 0 : ah.HouseholdId;
+            if (id == 0 || (sHmMine.TryGetValue(id, out was) && was == by)) return;
+            sHmMine[id] = by; sHmGen++;
         }
 
         static void HmWorldQuit()
@@ -90,7 +91,7 @@ namespace Ts3Fixes
             HmLoad();
             ulong by;
             if (!CoOn() && sHmMade.ContainsKey(id)) return true;
-            if (sHmMine.TryGetValue(id, out by)) return !CoOn() || Household.ActiveHousehold == null || by == Household.ActiveHousehold.HouseholdId;
+            if (sHmMine.TryGetValue(id, out by)) return !CoOn() || CloudedLeftoversCore.Ours(by, Household.ActiveHousehold == null ? 0 : Household.ActiveHousehold.HouseholdId);
             if (!sHmStored) return false;
             bool r;
             if (!sHmAsked.TryGetValue(id, out r)) sHmAsked[id] = r = DiagLine("played: ownhas " + id) && DiagSend(6, 0);
@@ -182,8 +183,8 @@ namespace Ts3Fixes
         {
             Sim s = owner as Sim;
             Household ah = Household.ActiveHousehold;
-            if (item == null || ah == null) return;
-            if (!CoOn())   // any household's takes count
+            if (item == null) return;
+            if (!CoOn() || ah == null)   // any household's takes count; active unknown counts as ours
             {
                 if (s != null ? UdPlayer(s) : owner is IHouseholdInventory) HmRecord(item.ObjectId.Value);
                 return;

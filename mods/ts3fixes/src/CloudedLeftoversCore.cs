@@ -19,6 +19,9 @@ namespace Ts3Fixes
             return carriable ? kReturn : kLeave;
         }
 
+        // a taken record counts for the active household; 0 = unknown, then or now, counts as ours
+        public static bool Ours(ulong by, ulong active) { return by == 0 || active == 0 || by == active; }
+
         public delegate bool Step(int i);
 
         // All returns are asked before the first one moves; a thing counts as returned only when it is seen in the inventory. The first

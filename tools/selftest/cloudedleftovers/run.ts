@@ -17,6 +17,9 @@ run(CORE, join(out, 'cloudedleftovers-test.exe'), false);
 
 if (!process.argv.includes('--quick')) {
   const mutants: [string, string, string][] = [
+    ['taken while unknown dropped', 'by == 0 || active', 'active'],
+    ['active unknown drops the record', '|| active == 0 ||', '||'],
+    ['any household taken is ours', '|| by == active;', '|| by != 0;'],
     ['grave ignored', 'if (grave) return kWhoHousehold;', ''],
     ['our owner lot not proof', 'activeKnown && ownerOurs) return kWhoHousehold;', 'activeKnown && ownerOurs && taken) return kWhoHousehold;'],
     ['any owner lot ours', 'activeKnown && ownerOurs)', 'activeKnown)'],
@@ -61,6 +64,9 @@ if (!process.argv.includes('--quick')) {
     ['CloudedOwnedHold.cs', 'held[id] = g;'],
     ['CloudedRecloud.cs', 'ohSeen.Write = true;'],
     ['CloudedHouseholdMade.cs', 'if (s != null ? UdPlayer(s) && s.Household == ah : HmOurShared(ah, owner)) HmRecord(item.ObjectId.Value);'],
+    ['CloudedHouseholdMade.cs', 'ulong by = ah == null ? 0 : ah.HouseholdId;'],
+    ['CloudedHouseholdMade.cs', 'if (!CoOn() || ah == null)'],
+    ['CloudedHouseholdMade.cs', 'CloudedLeftoversCore.Ours(by, Household.ActiveHousehold == null ? 0 : Household.ActiveHousehold.HouseholdId)'],
     ['CloudedHouseholdMade.cs', 'ah.SharedFridgeInventory.Inventory.Owner == owner'],
   ];
   for (const [f, s] of pins) if (!readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').includes(s)) { console.log(`FAIL wiring: ${f}: ${s}`); process.exit(1); }
