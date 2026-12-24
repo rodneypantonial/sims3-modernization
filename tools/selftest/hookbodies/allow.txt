@@ -20,23 +20,23 @@ MtHooks.AddSupHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset,
 MtHooks.AddSupOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtHooks.TargetHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): TargetHook > MtNeed > CbPageIn > CbClearEnsure > .. > StateMachineClient::RequestState
 MtHooks.TargetOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.GuidHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.GuidHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtHooks.GuidOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.LotIdHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.LotIdHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtHooks.LotIdOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.CustomHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.CustomHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtHooks.CustomOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.PosHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.PosHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtHooks.PosOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.FilterHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.FilterHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtHooks.FilterOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtHooks.AlwaysHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a sleep is not ruled out (unresolved call below Sims3.Gameplay.MapTags.RabbitHoleMapTag::get_AlwaysShow)
 MtHooks.AlwaysOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.PlumbHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.PlumbHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtHooks.PlumbOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.OthersHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.OthersHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtHooks.OthersOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtHooks.InsideHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtHooks.InsideHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtHooks.InsideOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtHooks.AddrHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): AddrHook > RabbitHoleMapTag::get_LotAddress > Lot::get_Address > ..8 > .. > Simulator::Sleep
 MtHooks.AddrOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
@@ -46,9 +46,9 @@ MtHooks.IconsHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, 
 MtHooks.IconsOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtHooks.WinHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): WinHook > MapTagWin::Update > HudModel::GetThumbnailForGameObject > ..6 > .. > Simulator::Sleep
 MtHooks.WinOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtShellHooks.LotIdHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.LotIdHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtShellHooks.LotIdOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtShellHooks.FilterHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.FilterHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtShellHooks.FilterOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtShellHooks.NameHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): NameHook > Lot::get_Name > Lot::get_RawName > ..8 > .. > Simulator::Sleep
 MtShellHooks.NameOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
@@ -58,11 +58,11 @@ MtShellHooks.HoursHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Re
 MtShellHooks.HoursOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 MtShellHooks.GlowHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update). A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a sleep is not ruled out (not in callgraph: Sims3.Gameplay.Utilities.PairedListDictionary`2<Sims3.Gameplay.Interfaces.IMetaObject,Sims3.Gameplay.Autonomy.HotSpotNotification>::TryGetValue(!0,!1&))
 MtShellHooks.GlowOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtShellHooks.PlumbHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.PlumbHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtShellHooks.PlumbOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtShellHooks.OthersHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.OthersHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtShellHooks.OthersOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
-MtShellHooks.InsideHook@v0.3.5  map-tag UI hook (MapTag getters, MapTagManager.Reset, MapTagWin.Update): nothing under it yields, no Sim stack holds the frame
+MtShellHooks.InsideHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 MtShellHooks.InsideOrig@v0.3.5  stub (static -> instance form): its own body never runs, its frame carries the game's IL checksum
 BDlHook.RemoveHook@v0.3.5  BDlHook.RemoveHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): RemoveHook > Household::Remove > Household::Remove > ..3 > .. > StateMachineClient::RequestState
 BSpAcquireHook.AcquireHook@v0.3.5  BSpAcquireHook.AcquireHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): AcquireHook > SpPensionText > SimDescription::get_IsFemale > Localization::LocalizeString > .. > Simulator::Sleep
@@ -98,10 +98,10 @@ FtaHook.AdultTestHook@v0.3.5  FieldTripSituation.FindRandomAdultTest is a predic
 FtaHook.BringHook@v0.3.5  FtaNoChaperone moved to FieldTripAdultCore with the same body; a v0.3.5 frame resumes here with only that callee renamed (pinned in oldframes/allow.txt). Call graph: a sleep under it is not ruled out
 FtaHook.CarpoolHook@v0.3.5  FtaCarpool moved to FieldTripAdultCore with the same body; a v0.3.5 frame resumes here with only that callee renamed (pinned in oldframes/allow.txt). Call graph: a sleep under it is not ruled out
 SpawnFixHook.TrySpawnHook@v0.3.5  SpawnFixHook.TrySpawnHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): TrySpawnHook > ObjectSpawner::TrySpawnObject > MinorPetSpawner::SpawnObject > MinorPet::Make > .. > StateMachineClient::RequestState
-IpCowHook.CowHook@v0.3.5  object creation is a native call; managed code under it has no yielding context
+IpCowHook.CowHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 IpSimHook.CreHook@v0.3.5  IpSimHook.CreHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): CreHook > Sim::OnCreation > Sim::SacsInit > Sim::set_Posture > .. > StateMachineClient::RequestState; runs under native object creation, where it may not be able to sleep [inferred, not checked]
 IpSimHook.StartHook@v0.3.5  IpSimHook.StartHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): StartHook > Sim::OnStartup > OverlayData::GetGenericStateMachine > StateMachineClient::Acquire > .. > SACS::SACS_AcquireDriverImpl; runs under native object creation, where it may not be able to sleep [inferred, not checked]
-MopFloorHook.MoppableHook@v0.3.5  Sim.MopFloor.IsLocationMoppableBySim is a predicate; does not yield
+MopFloorHook.MoppableHook@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 PlayHooks.PlayExistingHook@v0.3.5  PlayFlowModel.PlayExisting: UI play flow before live mode, no Sim task, no save possible
 PlayHooks.PlayBinHook@v0.3.5  as PlayHooks.PlayExistingHook (PlayBinHousehold)
 QwAddHook.AddedHook@v0.3.5  QwAddHook.AddedHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): AddedHook > InteractionInstance::OnAddedToQueue > BBallHoop+BBallHoopBall::get_InUse > ..2 > .. > StateMachineClient::RequestState
@@ -109,7 +109,7 @@ WildflowerTaskHook.GrowHook@v0.3.5  Wildflower.OnGrowWildflowersOnLot is an alar
 SeasonImposterHook.RegenHook@v0.3.5  SeasonImposterHook.RegenHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): RegenHook > SeasonImposterDefer > Simulator::AddObject > Simulator::AddObject > .. > SACS::SACS_AcquireDriverImpl
 UdDescHook.PosHook@v0.3.5  UdDescHook.PosHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): PosHook > CbProxyHome > CbFirst > CbPageIn > .. > StateMachineClient::RequestState; runs under native object creation, where it may not be able to sleep [inferred, not checked]
 UdHooks.GoHomeHook@v0.3.5  UdHooks.GoHomeHook. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): GoHomeHook > Sim::get_FullName > SimDescriptionCore::get_FullName > ..9 > .. > Simulator::Sleep
-RouteBackoffHook.BtWho@v0.3.5  pure check (boat scope), calls nothing that yields
+RouteBackoffHook.BtWho@v0.3.5  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 RouteBackoffHook.BtStart@v0.3.5  RouteBackoffHook.BtStart. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a static path to a sleep exists (over-approximate, not proof of a run-time sleep): BtStart > UfWhy > UfWhyBody > UfHbvSeen > .. > Simulator::Sleep
 RouteBackoffHook.AsyncEligible@v0.3.5  RouteBackoffHook.AsyncEligible. A v0.3.5 frame is dropped (never resumed in another body), so a task asleep in it restarts or is lost once on load. Call graph: a sleep is not ruled out (delegate invoke System.Predicate`1<object>::Invoke(!0))
 SteadyGigHook.MissedHook#locals@v0.3.5  false match: local j is EA's Sims3.Gameplay.Careers.Job, not the new FarCareerCore.Job struct; body unchanged, frames land as before
@@ -145,7 +145,7 @@ WildflowerTaskHook.GrowHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the
 UdDescHook.PosHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
 UdHooks.GoHomeHook#locals@v0.3.5  no frame of v0.3.5 resumes in it (the old frame is dropped, see above)
 # Household exemption audit (docs/1024, reviewed 2026-12-17): each body below only dropped or narrowed a household / selected / unknown-scope exemption (the lane's own diff); a Sim asleep in it restarts once on first load after the update, same as any changed hook body [inferred]
-CfmHook.CarpetHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
+CfmHook.CarpetHook  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 PrHook.RouteHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 PoolNoLaneHook.TestHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 PoolNoLaneHook.DTestHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
@@ -160,12 +160,12 @@ TneLoopHook.LoopHook  household-exemption audit, docs/1024: exemption test dropp
 TofPutHook.PutHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 TofTestHook.TestHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 UnseenParkHook.AddHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
-NpcExitHook.ExitHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
+NpcExitHook.ExitHook  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 VenueIntensityHook.IntensityHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 WrmHook.PlanHook  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 RouteBackoffHook.BtmPre  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 RouteBackoffHook.AsyncKindStart  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
-RouteBackoffHook.IaSim  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
+RouteBackoffHook.IaSim  no call under the released body can sleep, so the frame is never in a save (tools/waiting-hook-sleep.ts:106 analyze, class "no", on the built DLL; read through tools/old-frames.ts:70 methodsOf, 2026-12-24)
 RouteBackoffHook.UrxBegin  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 RouteBackoffHook.UblRefused  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
 RouteBackoffHook.UfPlanBody  household-exemption audit, docs/1024: exemption test dropped or moved to UfWhyCut/SafeUfWhyCut; a Sim asleep in it resets once on load
@@ -180,10 +180,6 @@ RhHhCostHook.CostHook#locals  the added int local holds CostOrig's result for th
 RideRunHook.MountHook@v0.3.5  the v0.3.5 body (RideNoteRun(this); return MountOrig();) has the same IL checksum as DismountHook, BeingDismountedHook and 10+ other tiny hooks, so a kept MountHook_v035 is refused by SsRemap (docs/1032, `ssremap --dll --old --tag v035`); a Sim asleep in Sim.Mount.Run resets once on load. The horsemountltr swap (PfMountBefore/After) needs the try/finally in this body [verified]; accepted by Rodney 2026-12-19 (docs/1032)
 RideRunHook.MountHook@06fe70f0b4  same as RideRunHook.MountHook@v0.3.5 (06fe70f0b4 is the commit of release/v035-final-6, the published v0.3.5 build): docs/1032
 # Unsavable frames (docs/handoff/unsavable-frames-rc4-1220.md, reviewed 2026-12-20): the old body held a class of ours in a local across the wait, so a Sim saved asleep in it failed the whole save; the save never exists with that frame, and a frame with a null local resets once on load
-VenuePickHook.PickHook  old frame held VpPick across PickOrig (unsavable); new body keeps a bool and finds the open pick by task; resets once on load
-VenuePickHook.FindHook  old frame held VpPick across FindOrig (unsavable); new body looks the pick up again after the wait; resets once on load
-VenuePickHook.PickHook#locals  local types changed (see VenuePickHook.PickHook above): the old frame held a class of ours and was unsavable; a Sim asleep in an old frame resets once on load
-VenuePickHook.FindHook#locals  local types changed (see VenuePickHook.FindHook above): the old frame held a class of ours and was unsavable; a Sim asleep in an old frame resets once on load
 # v0.3.5 -> v0.3.6 save stack group G4 (2026-12-20): the ghost line goes into SaveHold (a token in the frame instead of a UfGhostLine), same plans and counters
 # v0.3.6 -> clouding fold (read against c3c16155c9, 2026-12-22; docs/handoff/v036-into-fold-1222.md leg 4):
 RouteBackoffHook.UfPre@v0.3.6  sleeps in UfHold: a v0.3.6 frame (long ghost-line token) has no landing place, the kept _v035 body has the old object local; an unseen Sim asleep in the hold restarts once on load. Change: the clouded teleport gate (TgRefuse) before the hand-off
