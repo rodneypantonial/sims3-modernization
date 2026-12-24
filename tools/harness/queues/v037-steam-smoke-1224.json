@@ -1,5 +1,5 @@
 {
-  "note": "v0.3.7 candidate Steam smoke (2026-12-24, DRAFT, not run): 3 worlds (Bridgeport, Isla Paradiso, Sunset Valley), the v0.3.6 smoke steps (repro v036-smoke) with all 283 new switches ON: 84 of the 73 game-proven PRs (group 1) (kHouseboatNoDest, kOverwatchIgnoreSpawnProbes, kRakePickHh ship off and are on here) and 2 of group 2b (kRegRoleNull #1259, kForeignDead #1500, both ship on); the other group-2 and group-2b PRs add no switch; 12 of group 3 (counter proof, 12-24 bar): kStatueArrowQuit #1195, kContemplateRoom and kContemplateRoomHh #1273, kDiscourageTrait #1281, kLetterMailNull #1294, kCelebGatePet #1319, kTombFogSkip and kScubaLotSkip #1458, kCelebPickFilter #1559, kSpellWaitCap, kSpellTips and kFireBlastBake #1642 (all ship on); #1125 adds no switch (counters for the v0.3.6 kDesignerFunds, on by release defaults). Rebuilt 12-24 without 19 PRs (15 waitinglocals FAILs, 4 native PRs waiting for review): their switches are not in this list. Final candidate (merge/v037-final-1224): also #1136 (kCuddleDollLoad, kCuddleDollLoadHh), #1701 (kFoodTruckDrive, kFoodTruckBusy, kFoodTruckPlate) and #1882 (kFuturetub, kHoloforum, kTeddyauto), all ship on: 106 new switches. Group 4 (save recheck, counter proof, on duet/v037-candidate-1224 over the final candidate): kWeddingStateCleanup #1302, kSimulonVLoad #1401, kRhTypeIndex #1483 (all ship on): 109 new switches. Group 5 (Rodney's 12-24 save rule: bug fixes that touch saves, 84 PRs): 175 new switches, all ship on except kGhosthomeback (#1886, on in this package) and the test aid kGhostSpawnCapTest (#1630, never on in play: must read back off, logForbid): 283 new switches on. Log check: CastSpell.Cleanup: ok twice, no \"already compiled\".",
+  "note": "v0.3.7 candidate Steam smoke (2026-12-24, DRAFT, not run): 3 worlds (Bridgeport, Isla Paradiso, Sunset Valley), the v0.3.6 smoke steps (repro v036-smoke) with all 292 new switches ON (group 6: its own defaults): 84 of the 73 game-proven PRs (group 1) (kHouseboatNoDest, kOverwatchIgnoreSpawnProbes, kRakePickHh ship off and are on here) and 2 of group 2b (kRegRoleNull #1259, kForeignDead #1500, both ship on); the other group-2 and group-2b PRs add no switch; 12 of group 3 (counter proof, 12-24 bar): kStatueArrowQuit #1195, kContemplateRoom and kContemplateRoomHh #1273, kDiscourageTrait #1281, kLetterMailNull #1294, kCelebGatePet #1319, kTombFogSkip and kScubaLotSkip #1458, kCelebPickFilter #1559, kSpellWaitCap, kSpellTips and kFireBlastBake #1642 (all ship on); #1125 adds no switch (counters for the v0.3.6 kDesignerFunds, on by release defaults). Rebuilt 12-24 without 19 PRs (15 waitinglocals FAILs, 4 native PRs waiting for review): their switches are not in this list. Final candidate (merge/v037-final-1224): also #1136 (kCuddleDollLoad, kCuddleDollLoadHh), #1701 (kFoodTruckDrive, kFoodTruckBusy, kFoodTruckPlate) and #1882 (kFuturetub, kHoloforum, kTeddyauto), all ship on: 106 new switches. Group 4 (save recheck, counter proof, on duet/v037-candidate-1224 over the final candidate): kWeddingStateCleanup #1302, kSimulonVLoad #1401, kRhTypeIndex #1483 (all ship on): 109 new switches. Group 5 (Rodney's 12-24 save rule: bug fixes that touch saves, 84 PRs): 175 new switches, all ship on except kGhosthomeback (#1886, on in this package) and the test aid kGhostSpawnCapTest (#1630, never on in play: must read back off, logForbid): 283 new switches on. Group 6 (taken as they are on Rodney's 12-24 decision, 5 PRs, their own defaults): kStartDup and kActiveActorNull #1029, kHeirFamilyInv #1377, kFireinsurecar, kFireownedlot, kFirebravepanic and kFiresafe #1885, kTownMatch and kTownJobs #2078 ship on and are read back on; kAgingScan #1029, kFamAppreciate #1609 and kOrphanroommate #1885 ship off and stay off here (logForbid): 292 new switches on. Log check: CastSpell.Cleanup: ok twice, no \"already compiled\".",
   "independentJobs": true,
   "gateBranch": "merge/v037-final-1224",
   "agentPackage": "game-copy/ts3agent.package.v037-1224-steam167",
@@ -2940,16 +2940,136 @@
         "ts3fixes: settings on: kAaa, kGhostSpawnCapTestX",
         "ts3fixes: settings off: kGhostSpawnCapTest"
       ]
+    },
+    "^ts3fixes: settings on: (.*, )?kStartDup(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kStartDup, kZzz",
+        "ts3fixes: settings on: kStartDup"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kStartDupX, kZzz",
+        "ts3fixes: settings off: kAaa, kStartDup, kZzz"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kActiveActorNull(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kActiveActorNull, kZzz",
+        "ts3fixes: settings on: kActiveActorNull"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kActiveActorNullX, kZzz",
+        "ts3fixes: settings off: kAaa, kActiveActorNull, kZzz"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kHeirFamilyInv(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kHeirFamilyInv, kZzz",
+        "ts3fixes: settings on: kHeirFamilyInv"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kHeirFamilyInvX, kZzz",
+        "ts3fixes: settings off: kAaa, kHeirFamilyInv, kZzz"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFireinsurecar(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kFireinsurecar, kZzz",
+        "ts3fixes: settings on: kFireinsurecar"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kFireinsurecarX, kZzz",
+        "ts3fixes: settings off: kAaa, kFireinsurecar, kZzz"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFireownedlot(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kFireownedlot, kZzz",
+        "ts3fixes: settings on: kFireownedlot"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kFireownedlotX, kZzz",
+        "ts3fixes: settings off: kAaa, kFireownedlot, kZzz"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFirebravepanic(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kFirebravepanic, kZzz",
+        "ts3fixes: settings on: kFirebravepanic"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kFirebravepanicX, kZzz",
+        "ts3fixes: settings off: kAaa, kFirebravepanic, kZzz"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kFiresafe(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kFiresafe, kZzz",
+        "ts3fixes: settings on: kFiresafe"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kFiresafeX, kZzz",
+        "ts3fixes: settings off: kAaa, kFiresafe, kZzz"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kTownMatch(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kTownMatch, kZzz",
+        "ts3fixes: settings on: kTownMatch"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kTownMatchX, kZzz",
+        "ts3fixes: settings off: kAaa, kTownMatch, kZzz"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kTownJobs, kZzz",
+        "ts3fixes: settings on: kTownJobs"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kTownJobsX, kZzz",
+        "ts3fixes: settings off: kAaa, kTownJobs, kZzz"
+      ]
+    },
+    "^ts3fixes: settings on: .*kAgingScan(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kAgingScan, kZzz",
+        "ts3fixes: settings on: kAgingScan"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kAgingScanX",
+        "ts3fixes: settings off: kAgingScan"
+      ]
+    },
+    "^ts3fixes: settings on: .*kFamAppreciate(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kFamAppreciate, kZzz",
+        "ts3fixes: settings on: kFamAppreciate"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kFamAppreciateX",
+        "ts3fixes: settings off: kFamAppreciate"
+      ]
+    },
+    "^ts3fixes: settings on: .*kOrphanroommate(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kOrphanroommate, kZzz",
+        "ts3fixes: settings on: kOrphanroommate"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAaa, kOrphanroommateX",
+        "ts3fixes: settings off: kOrphanroommate"
+      ]
     }
   },
   "jobs": [
     {
       "id": "v037-smoke-bp-steam",
-      "note": "[est 12 min] [natural play, no cheats] Bridgeport: load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 283 new v0.3.7 switches in the settings-on line (the four that ship off are on in this package; the test aid kGhostSpawnCapTest stays off).",
+      "note": "[est 12 min] [natural play, no cheats] Bridgeport: load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 292 new v0.3.7 switches in the settings-on line (the four that ship off are on in this package; the test aid kGhostSpawnCapTest and the three group-6 switches that ship off, kAgingScan, kFamAppreciate and kOrphanroommate, stay off).",
       "asi": "game-copy/ts3native.asi.v037-1224-steam167",
       "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167-on",
-      "pinReason": "v0.3.7 candidate (dev merge/v037-final-1224): set v037-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh,kGhosthomeback --name ts3fixes.package.v037-1224-steam167-on (the four new switches that ship off, turned on for the smoke; the test aid kGhostSpawnCapTest stays off; every other new switch ships on)",
+      "pinReason": "v0.3.7 candidate (dev merge/v037-final-1224): set v037-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh,kGhosthomeback --name ts3fixes.package.v037-1224-steam167-on (the four new switches that ship off, turned on for the smoke; the test aid kGhostSpawnCapTest and the group-6 switches that ship off (kAgingScan, kFamAppreciate, kOrphanroommate) stay off, at their own defaults; every other new switch ships on)",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -3247,7 +3367,16 @@
         "^ts3fixes: settings on: (.*, )?kRevivedMemories(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kMarrySurname(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kPurgeUrnHome(, |$)": 1,
-        "CastSpell[.]Cleanup: ok": 2
+        "CastSpell[.]Cleanup: ok": 2,
+        "^ts3fixes: settings on: (.*, )?kStartDup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kActiveActorNull(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kHeirFamilyInv(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFireinsurecar(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFireownedlot(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFirebravepanic(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFiresafe(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kTownMatch(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -3257,16 +3386,19 @@
         "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0,
         "savefail_ours [1-9]": 0,
         ": already compiled": 0,
-        "^ts3fixes: settings on: .*kGhostSpawnCapTest(, |$)": 0
+        "^ts3fixes: settings on: .*kGhostSpawnCapTest(, |$)": 0,
+        "^ts3fixes: settings on: .*kAgingScan(, |$)": 0,
+        "^ts3fixes: settings on: .*kFamAppreciate(, |$)": 0,
+        "^ts3fixes: settings on: .*kOrphanroommate(, |$)": 0
       }
     },
     {
       "id": "v037-smoke-ip-steam",
-      "note": "[est 12 min] [natural play, no cheats] Isla Paradiso: load Baseline-IP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 283 new v0.3.7 switches in the settings-on line (the four that ship off are on in this package; the test aid kGhostSpawnCapTest stays off).",
+      "note": "[est 12 min] [natural play, no cheats] Isla Paradiso: load Baseline-IP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 292 new v0.3.7 switches in the settings-on line (the four that ship off are on in this package; the test aid kGhostSpawnCapTest and the three group-6 switches that ship off, kAgingScan, kFamAppreciate and kOrphanroommate, stay off).",
       "asi": "game-copy/ts3native.asi.v037-1224-steam167",
       "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167-on",
-      "pinReason": "v0.3.7 candidate (dev merge/v037-final-1224): set v037-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh,kGhosthomeback --name ts3fixes.package.v037-1224-steam167-on (the four new switches that ship off, turned on for the smoke; the test aid kGhostSpawnCapTest stays off; every other new switch ships on)",
+      "pinReason": "v0.3.7 candidate (dev merge/v037-final-1224): set v037-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh,kGhosthomeback --name ts3fixes.package.v037-1224-steam167-on (the four new switches that ship off, turned on for the smoke; the test aid kGhostSpawnCapTest and the group-6 switches that ship off (kAgingScan, kFamAppreciate, kOrphanroommate) stay off, at their own defaults; every other new switch ships on)",
       "releaseDefaults": true,
       "save": "Baseline-IP-Spring",
       "gameArgs": [
@@ -3564,7 +3696,16 @@
         "^ts3fixes: settings on: (.*, )?kRevivedMemories(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kMarrySurname(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kPurgeUrnHome(, |$)": 1,
-        "CastSpell[.]Cleanup: ok": 2
+        "CastSpell[.]Cleanup: ok": 2,
+        "^ts3fixes: settings on: (.*, )?kStartDup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kActiveActorNull(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kHeirFamilyInv(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFireinsurecar(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFireownedlot(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFirebravepanic(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFiresafe(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kTownMatch(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -3574,16 +3715,19 @@
         "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0,
         "savefail_ours [1-9]": 0,
         ": already compiled": 0,
-        "^ts3fixes: settings on: .*kGhostSpawnCapTest(, |$)": 0
+        "^ts3fixes: settings on: .*kGhostSpawnCapTest(, |$)": 0,
+        "^ts3fixes: settings on: .*kAgingScan(, |$)": 0,
+        "^ts3fixes: settings on: .*kFamAppreciate(, |$)": 0,
+        "^ts3fixes: settings on: .*kOrphanroommate(, |$)": 0
       }
     },
     {
       "id": "v037-smoke-sv-steam",
-      "note": "[est 12 min] [natural play, no cheats] Sunset Valley: load Baseline-SV-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 283 new v0.3.7 switches in the settings-on line (the four that ship off are on in this package; the test aid kGhostSpawnCapTest stays off).",
+      "note": "[est 12 min] [natural play, no cheats] Sunset Valley: load Baseline-SV-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and all 292 new v0.3.7 switches in the settings-on line (the four that ship off are on in this package; the test aid kGhostSpawnCapTest and the three group-6 switches that ship off, kAgingScan, kFamAppreciate and kOrphanroommate, stay off).",
       "asi": "game-copy/ts3native.asi.v037-1224-steam167",
       "iniBase": "game-copy/ts3native.ini.v037-1224-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.v037-1224-steam167-on",
-      "pinReason": "v0.3.7 candidate (dev merge/v037-final-1224): set v037-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh,kGhosthomeback --name ts3fixes.package.v037-1224-steam167-on (the four new switches that ship off, turned on for the smoke; the test aid kGhostSpawnCapTest stays off; every other new switch ships on)",
+      "pinReason": "v0.3.7 candidate (dev merge/v037-final-1224): set v037-1224-steam167, to be built and registered by the build step; ts3fixes.package.v037-1224-steam167-on is the same DLL built with build-fixes.ts --on kHouseboatNoDest,kOverwatchIgnoreSpawnProbes,kRakePickHh,kGhosthomeback --name ts3fixes.package.v037-1224-steam167-on (the four new switches that ship off, turned on for the smoke; the test aid kGhostSpawnCapTest and the group-6 switches that ship off (kAgingScan, kFamAppreciate, kOrphanroommate) stay off, at their own defaults; every other new switch ships on)",
       "releaseDefaults": true,
       "save": "Baseline-SV-Spring",
       "gameArgs": [
@@ -3881,7 +4025,16 @@
         "^ts3fixes: settings on: (.*, )?kRevivedMemories(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kMarrySurname(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kPurgeUrnHome(, |$)": 1,
-        "CastSpell[.]Cleanup: ok": 2
+        "CastSpell[.]Cleanup: ok": 2,
+        "^ts3fixes: settings on: (.*, )?kStartDup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kActiveActorNull(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kHeirFamilyInv(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFireinsurecar(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFireownedlot(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFirebravepanic(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kFiresafe(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kTownMatch(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -3891,7 +4044,10 @@
         "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0,
         "savefail_ours [1-9]": 0,
         ": already compiled": 0,
-        "^ts3fixes: settings on: .*kGhostSpawnCapTest(, |$)": 0
+        "^ts3fixes: settings on: .*kGhostSpawnCapTest(, |$)": 0,
+        "^ts3fixes: settings on: .*kAgingScan(, |$)": 0,
+        "^ts3fixes: settings on: .*kFamAppreciate(, |$)": 0,
+        "^ts3fixes: settings on: .*kOrphanroommate(, |$)": 0
       }
     }
   ]
