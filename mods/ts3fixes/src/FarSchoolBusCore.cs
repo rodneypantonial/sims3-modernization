@@ -160,7 +160,7 @@ namespace Ts3Fixes
         }
 
         // ---- a bus kept at a save has no record after the load. No ride owns a school bus that the carpool manager did not make,
-        // that is not the live bus, has no driver but a pool one, and still has a rider. EA only destroys out-of-world cars on load.
+        // that is not the live bus, has no driver (ours is destroyed before a kept bus is saved), and still has a rider. EA only destroys out-of-world cars on load.
         // mutant: ["adopt: a carpool manager bus", "!managers && ", ""]
         // mutant: ["adopt: the live bus", "!live && ", ""]
         // mutant: ["adopt: a foreign driver", "driverFree && ", ""]

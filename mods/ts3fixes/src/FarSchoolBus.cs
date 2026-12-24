@@ -128,10 +128,9 @@ namespace Ts3Fixes
                 if (v == null || v.HasBeenDestroyed || !v.InWorld) continue;
                 Sim d = v.Driver;
                 if (d != null && d.HasBeenDestroyed) d = null;
-                bool pooled = d != null && FsbPooled(d) && !IsPlayerSim(d);
-                if (!SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManager, false, d == null || pooled, v.Passengers.Length)) continue;
+                if (!SB.Orphan(v is CarBusSchool, v.CreatedFromCarpoolManager, false, d == null, v.Passengers.Length)) continue;
                 FsbRun r = new FsbRun();
-                r.Car = v; r.Driver = pooled ? d : null; r.StartUs = us; r.Ended = true;
+                r.Car = v; r.StartUs = us; r.Ended = true;
                 sFsbRun = r;
                 FsbLog("farschoolbus: adopted a saved bus riders=" + v.Passengers.Length);
                 return;
