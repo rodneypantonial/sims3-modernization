@@ -1865,3 +1865,4 @@ PhoneListFastHook.TexteesHook,Phone.Call,GetAllValidTextees,PhoneListFast.cs,Tex
 PhoneListFastHook.CallersHook,Phone.Call,GetAppropriateCallers,PhoneListFast.cs,CallersOrig,no,"hand: builds a list, no yield",phonelistfast (docs/3608): relationship-first random-caller list; swapped only when on at load,keep
 PhoneListFastHook.InviteesHook,Phone.Call,GetAllValidInviteesForPartyAlreadyCreated,PhoneListFast.cs,InviteesOrig,no,"hand: builds a list, no yield",partyinviteeset (docs/3608): one guest set; swapped only when on at load,keep
 RdpHook.ClosestHook,LeafPile.Rake,GetClosestLeafPuddle,RakeDeadPos.cs,ClosestOrig,no,no path to a yield in 1 overload(s),RakeDeadPos,keep
+AlhHook.NearestHook,ActiveCareer,GetNearestLotForActiveCareer,AcLotHome.cs,NearestOrig,no,no path to a yield in 1 overload(s),"aclothome (docs/4815): work lot measured from the owner's home, no throw on a missing home; swapped only when on at load",keep

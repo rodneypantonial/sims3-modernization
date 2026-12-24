@@ -1557,6 +1557,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPartyInviteeSet value="True" />
     <kPhoneListFast value="True" />
     <kRakeDeadPos value="True" />
+    <kAcLotHome value="True" />
     <kBunkMakeBedHousehold value="True" />
     <kRakePick value="True" />
     <kRakePickHh value="False" />
