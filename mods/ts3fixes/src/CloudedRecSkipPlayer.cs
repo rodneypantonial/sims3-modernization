@@ -2,6 +2,8 @@ using System;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Core;
 using Sims3.SimIFace;
+using Sims3.SimIFace.CustomContent;
+using Sims3.Gameplay.Actors;
 using Sims3.UI;
 using Sims3.UI.GameEntry;
 
@@ -20,6 +22,7 @@ namespace Ts3Fixes
         static void ApplyRecSkipPlayer()
         {
             Type editTown = typeof(GameStates).Assembly.GetType("Sims3.Gameplay.EditTownModel");   // internal
+            Type binCommon = typeof(GameStates).Assembly.GetType("Sims3.Gameplay.BinCommon");   // internal
             bool ok = Patch(typeof(GameStates), "TransitionToBuildMode", new Type[0], typeof(RsGateHooks), "BuildHook", "BuildOrig");
             ok &= Patch(typeof(GameStates), "TransitionToBuildMode", new Type[] { typeof(Lot), typeof(EventArgs) }, typeof(RsGateHooks), "BuildLotHook", "BuildLotOrig");
             ok &= Patch(typeof(GameStates), "TransitionToBuyMode", new Type[0], typeof(RsGateHooks), "BuyHook", "BuyOrig");
@@ -28,6 +31,12 @@ namespace Ts3Fixes
             ok &= Patch(editTown, "BeginPlaceLotContents", new Type[] { typeof(UIBinInfo), typeof(ulong), typeof(int).MakeByRefType() }, typeof(RsGateHooks), "PlaceHook", "PlaceOrig");
             ok &= Patch(typeof(PlayFlowModel), "BeginPlaceLotContents", new Type[] { typeof(IExportBinContents), typeof(ulong), typeof(int).MakeByRefType() }, typeof(RsGateHooks), "NewPlaceHook", "NewPlaceOrig");
             ok &= Patch(editTown, "BeginMoveRotateLotContents", new Type[] { typeof(UIBinInfo), typeof(ulong), typeof(int).MakeByRefType() }, typeof(RsGateHooks), "MoveRotateHook", "MoveRotateOrig");
+            // save to library, export, move pickup: one native entry, every caller treats 0 as failed
+            ok &= Patch(typeof(DownloadContent), "StoreLotContents", new Type[] { typeof(IExportableContent), typeof(ulong) }, typeof(RsGateHooks), "StoreHook", "StoreOrig");
+            ok &= Patch(editTown, "PlaceFromGameBin", new Type[] { typeof(UIBinInfo), typeof(ulong), typeof(PlaceAction) }, typeof(RsGateHooks), "GameBinHook", "GameBinOrig");
+            ok &= Patch(editTown, "PlaceFromExportBin", new Type[] { typeof(UIBinInfo), typeof(ulong), typeof(PlaceAction), typeof(bool) }, typeof(RsGateHooks), "ExportBinHook", "ExportBinOrig");
+            // new game places a household past the model (PlayFlowModel)
+            ok &= Patch(binCommon, "PlaceFromExportBin", new Type[] { typeof(ExportBinContents), typeof(Lot), typeof(PlaceAction), typeof(bool), typeof(Sim).MakeByRefType() }, typeof(RsGateHooks), "BinPlaceHook", "BinPlaceOrig");
             ok &= Patch(typeof(Lot), "Bulldoze", new Type[] { typeof(bool), typeof(bool), typeof(bool), typeof(bool) }, typeof(RsGateHooks), "BulldozeHook", "BulldozeOrig");
             sRsGates = ok;
             if (!ok) DiagLine("recskip: gates NOT all patched: no player list is written");
@@ -73,6 +82,14 @@ namespace Ts3Fixes
 
         public class RsGateHooks
         {
+            public static ulong StoreHook(IExportableContent c, ulong lotId) { return RsGateId(lotId, "store", false) ? StoreOrig(c, lotId) : 0; }
+            public static ulong StoreOrig(IExportableContent c, ulong lotId) { return 0; }
+            public PlaceResult GameBinHook(UIBinInfo info, ulong lotId, PlaceAction a) { return RsGateId(lotId, "household", false) ? GameBinOrig(info, lotId, a) : PlaceResult.ContentFailure; }
+            public PlaceResult GameBinOrig(UIBinInfo info, ulong lotId, PlaceAction a) { return PlaceResult.ContentFailure; }
+            public PlaceResult ExportBinHook(UIBinInfo info, ulong lotId, PlaceAction a, bool confirm) { return RsGateId(lotId, "household", false) ? ExportBinOrig(info, lotId, a, confirm) : PlaceResult.ContentFailure; }
+            public PlaceResult ExportBinOrig(UIBinInfo info, ulong lotId, PlaceAction a, bool confirm) { return PlaceResult.ContentFailure; }
+            public static PlaceResult BinPlaceHook(ExportBinContents c, Lot lot, PlaceAction a, bool furnished, ref Sim active) { return RsGate(lot, "household") ? BinPlaceOrig(c, lot, a, furnished, ref active) : PlaceResult.ContentFailure; }
+            public static PlaceResult BinPlaceOrig(ExportBinContents c, Lot lot, PlaceAction a, bool furnished, ref Sim active) { return PlaceResult.ContentFailure; }
             // false = EA's own "could not start" answer: nothing is imported, kicked or changed yet
             public bool PlaceHook(UIBinInfo info, ulong lotId, out int rot) { rot = 0; return RsGateId(lotId, "place", false) && PlaceOrig(info, lotId, out rot); }
             public bool PlaceOrig(UIBinInfo info, ulong lotId, out int rot) { rot = 0; return false; }
