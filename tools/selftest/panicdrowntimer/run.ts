@@ -20,7 +20,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // wiring by source text (the game DLLs are not loadable here)
 const fail = (m: string) => { console.log('FAIL ' + m); process.exit(1); };
-const rd = (n: string) => readFileSync(join(SRC, n), 'utf8');
+const rd = (n: string) => readFileSync(join(SRC, n), 'utf8').replace(/\r\n/g, '\n');
 const inst = rd('Instantiator.cs'), glue = rd('PanicDrownTimer.cs'), fixes = rd('Fixes.cs');
 if (!inst.includes('[Tunable] public static bool kPanicDrownTimer = true;')) fail('kPanicDrownTimer must exist, default true');
 if (!fixes.includes('case "panicdrowntimer": return Instantiator.kPanicDrownTimer;')) fail('panicdrowntimer not wired');

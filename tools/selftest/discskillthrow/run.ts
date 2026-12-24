@@ -20,7 +20,7 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // wiring by source text (the game DLLs are not loadable here)
 const fail = (m: string) => { console.log('FAIL ' + m); process.exit(1); };
-const rd = (n: string) => readFileSync(join(SRC, n), 'utf8');
+const rd = (n: string) => readFileSync(join(SRC, n), 'utf8').replace(/\r\n/g, '\n');
 const inst = rd('Instantiator.cs'), glue = rd('DiscSkillThrow.cs'), fixes = rd('Fixes.cs');
 if (!inst.includes('[Tunable] public static bool kDiscSkillThrow = true;')) fail('kDiscSkillThrow must exist, default true');
 if (!fixes.includes('case "discskillthrow": return Instantiator.kDiscSkillThrow;')) fail('discskillthrow not wired');
