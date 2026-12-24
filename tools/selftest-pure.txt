@@ -401,6 +401,7 @@ tools/selftest/npcstallend/run.ts SLOW
 tools/selftest/objshare/run.ts SLOW
 tools/selftest/outfitwait/run.ts SLOW
 tools/selftest/overwatchspread/run.ts SLOW
+tools/selftest/panicdrowntimer/run.ts SLOW
 tools/selftest/replanlog/run.ts SLOW
 tools/selftest/routesrc/run.ts SLOW
 tools/selftest/savecomplete/run.ts SLOW

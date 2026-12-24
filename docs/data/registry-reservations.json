@@ -14163,6 +14163,24 @@
       "worktree": "bugfix-fireclip-stuck-1220"
     },
     {
+      "id": "fixes-28516",
+      "kind": "fixes",
+      "from": 28516,
+      "to": 28519,
+      "by": "deepvalues-1222",
+      "what": "panicdrowntimer (fix/panicdrowntimer): would / fixed / errors / spare; reserved by hand under the registry lock",
+      "at": "2026-12-22T01:56:17.000Z"
+    },
+    {
+      "id": "doc-2747",
+      "kind": "doc",
+      "from": 2747,
+      "to": 2747,
+      "by": "deepvalues-1222",
+      "what": "panicdrowntimer (fix/panicdrowntimer), deep-values-1222",
+      "at": "2026-12-22T01:55:46.000Z"
+    },
+    {
       "id": "doc-2186",
       "kind": "doc",
       "from": 2186,
