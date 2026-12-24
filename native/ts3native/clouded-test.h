@@ -1245,6 +1245,8 @@ static void TestClouded() {
                         assert(ClCarryImpl(17, 0) == 2);  // copies() removed it: deleted by the player, op 17 says so
                         g_swKeepOnly[0] = 0, assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 1) == 1), save(0, 0), assert(ClCarryImpl(17, 0) == 2 && copies() == 1);  // a plain copy is not the copy-only one
                         assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 2) == 2 && ClCarryImpl(13, 0) == 0 && !g_swKeepArm && !g_swKeepStrict);  // no save came: op 13 ends the request
+                        assert(ClCarryImpl(12, 1) == 1 && g_swKeepStrict == 1 && ClCarryImpl(13, 1) == 0 && !g_swKeepArm && !g_swKeepStrict);  // a left-over arm is dropped
+                        assert(ClCarryImpl(12, 2) == 2 && ClCarryImpl(13, 1) == 0 && g_swKeepArm && g_swKeepStrict == 2 && ClCarryImpl(13, 0) == 0);  // copy only stays
                         save(0, 0), assert(oldIs("new save") && copies() == 0);
                         assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 2) == 2 && ClCarryImpl(12, 1) == 1), save(0, 0), assert(oldIs("new save") && copies() == 1);  // a later arm replaces it
                         assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 3) == 1 && !g_swKeepStrict), save(0, 0), assert(oldIs("new save") && copies() == 1);  // an unknown id is the plain arm

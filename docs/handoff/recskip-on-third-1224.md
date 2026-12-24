@@ -66,3 +66,13 @@ Player-path design: docs/handoff/recskip-player-path-1224.md. One commit each, w
 4. Pins: keepidentity/run.ts:45 "1[3-9]," -> "(1[3-9]|2[0-9]),"; rhcloud/run.ts:70 "1[4-9]" -> "(1[4-9]|2[0-9])". cloudedindex,
    cloudedlotjournal, cloudedcarry (kIcVersion 15) are fine. clouded-test.h ~l.750 ck "k 1" -> "k 2", add "k 1" not closed
    and RkIcPick(11) with a=0 / a=20. saveguard/run.ts: shape pins for the RsOn version gate and the erase.
+
+## Town move / trip, gap c, gap d DONE (not built, not run)
+- Native backstop never refuses (town move looks like a normal save natively): copy if possible, then write. Supersedes the
+  "refuse once" text in gaps b and above; `g_rkAsked` is now unused, delete after the player-path merge.
+- Gap c: ClCarry op 13 id 1 drops a left-over keep arm, called at the start of SbRunOnce.
+- Gap d: IC 20 as in the steps above.
+- Still open: gap a (CloudedSaveGuard.cs unarmed). The travel hold with MoveCancels still refuses a town move and cancels
+  it itself (third fold, unchanged).
+- Build and test: native selftest, ts3fixes build, selftest-all (saveguard, keepidentity, rhcloud).
+
