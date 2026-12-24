@@ -120,3 +120,10 @@ Docs, test ops (`CloudedOwnedHoldCheck` "fam" / "unknown"), repro `cloudedleftov
 Next: check those against base 4213112333, rerun `selftest-all --failed`, `gate-check.ts --branch` (never run), record mutants 33/0.
 
 Fold 12-24: merged bugfix/followup-fold-selftests-1224 (fc738f4284), repros.json union checked; farlease, farview, unloaddesim, sweep self-check, pr-preflight self-check pass; dry run of household-leftovers-1224 exit 0 (WARN: pinned package older than the last ts3fixes source change). No selftest-all, gate, game, build or push.
+
+## 2026-12-24, review-fix agent
+Fixed the rule review of 979b4f8fd5: `cloudedleftovers` off now gives the old hold, record and sidecar write (`CloudedCore.OwnedHold`
+and its self-check restored, so the six `owned hold:` census mutant anchors exist again); sidecar keeps every taken id; a throw in
+`CloudedLeftoversCore.Run` logs "FAILED"; header, PLAN.md wording, docs, `sites.json` cites and 3 unlisted harness sites.
+Run: `cloudedleftovers`, `cloudedcensus`, `householdexempt` with `--quick`, all ok; package builds. NOT run: their mutants, `selftest-all`,
+gate, game. Left: `ts3-rule-reviewer` on the final sha; the registered build (builds.json) predates these source changes, register again.

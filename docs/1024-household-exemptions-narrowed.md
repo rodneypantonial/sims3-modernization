@@ -387,5 +387,5 @@ Static review: diff vs `da18840e91` is PLAN.md plus those two comment lines; no 
 ## Lot page-out: household leftovers (Rodney 2026-12-24, branch `feature/household-leftovers-1224`)
 
 Approved: a lot whose objects have an unknown owner may page out; the household's own things are sent back to it and its trash is
-deleted (`cloudedleftovers`, default ON, docs/2016 part 3). This moves household objects on purpose; graves, vehicles, plants and
+deleted (`cloudedleftovers`, default ON, docs/2016 part 3). With the switch off the older hold stays (unknown counts as household). This moves household objects on purpose; graves, vehicles, plants and
 anything in doubt stay. No new exemption: household-owned things still hold the lot when they cannot be resolved.

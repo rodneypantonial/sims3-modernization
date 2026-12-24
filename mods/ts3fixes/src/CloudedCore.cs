@@ -2595,6 +2595,16 @@ namespace Ts3Fixes
         {
             return ownerKnown && ownerIsOtherLot && !ownerHouseholdExempt;
         }
+        // docs/2016, the hold while cloudedleftovers is off: an object standing on a lot is a household thing. No owner lot: unknown, so
+        // household. Owned by the lot it stands on: no. Owner lot with a household: the active one, or any while the active one is unknown.
+        // Owner lot without one: an empty home (the household may have moved out of it) or a property the household bought.
+        public static bool OwnedHold(bool ownerKnown, bool onOwnerLot, bool ownerHasHousehold, bool activeKnown, bool ownerActive, bool ownerIsHome, bool ownerBought)
+        {
+            if (!ownerKnown) return true;
+            if (onOwnerLot) return false;
+            if (ownerHasHousehold) return !activeKnown || ownerActive;
+            return ownerIsHome || ownerBought;
+        }
         // docs/2016 part 2, objects EA says belong to the lot they are on, when a household Sim leaves it. seen: the lot was read when the
         // first one came; then what was not there is the household's. Not seen: anything a Sim can carry. A spawner's find is nobody's.
         public static bool MadeHere(bool seen, bool wasThere, bool carriable, bool spawned)

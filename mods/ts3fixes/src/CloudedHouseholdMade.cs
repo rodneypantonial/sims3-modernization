@@ -89,7 +89,8 @@ namespace Ts3Fixes
         {
             HmLoad();
             ulong by;
-            if (sHmMine.TryGetValue(id, out by)) return Household.ActiveHousehold == null || by == Household.ActiveHousehold.HouseholdId;
+            if (!CoOn() && sHmMade.ContainsKey(id)) return true;
+            if (sHmMine.TryGetValue(id, out by)) return !CoOn() || Household.ActiveHousehold == null || by == Household.ActiveHousehold.HouseholdId;
             if (!sHmStored) return false;
             bool r;
             if (!sHmAsked.TryGetValue(id, out r)) sHmAsked[id] = r = DiagLine("played: ownhas " + id) && DiagSend(6, 0);
@@ -182,6 +183,11 @@ namespace Ts3Fixes
             Sim s = owner as Sim;
             Household ah = Household.ActiveHousehold;
             if (item == null || ah == null) return;
+            if (!CoOn())   // any household's takes count
+            {
+                if (s != null ? UdPlayer(s) : owner is IHouseholdInventory) HmRecord(item.ObjectId.Value);
+                return;
+            }
             if (s != null ? UdPlayer(s) && s.Household == ah : HmOurShared(ah, owner)) HmRecord(item.ObjectId.Value);
         }
 
@@ -213,8 +219,11 @@ namespace Ts3Fixes
                 if (!HmForeign(lot) || HpClouded(lot.LotId)) continue;   // a lot that is out holds none
                 if (sHmBase.ContainsKey(lot.LotId) || HmPlayerOn(lot, null)) HmSettle(lot);   // also a visit without a first look
                 int was = n;
+                Dictionary<ulong, bool> spawned = null;
                 foreach (GameObject g in HmThings(lot))
-                    if (HmRecorded(g.ObjectId.Value)) { n++; DiagLine("played: ownput " + g.ObjectId.Value); }
+                    // every taken id, also another household's: the player may switch back
+                    if (sHmMine.ContainsKey(g.ObjectId.Value) || HmRecorded(g.ObjectId.Value)
+                        || (!CoOn() && (g.GetOwnerLot() ?? lot) == lot && HmUnknown(g, lot, ref spawned))) { n++; DiagLine("played: ownput " + g.ObjectId.Value); }
                 if (n > was) lots++;
             }
             DiagLine("played: ownend");

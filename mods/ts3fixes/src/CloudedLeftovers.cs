@@ -65,8 +65,11 @@ namespace Ts3Fixes
             if (!write) return null;
             string at = " lot=0x" + lot.LotId.ToString("X16");
             List<string> names = new List<string>();
-            int returned, deleted;
-            bool ok = CloudedLeftoversCore.Run(acts,
+            int returned = 0, deleted = 0;
+            bool ok = false;
+            try
+            {
+                ok = CloudedLeftoversCore.Run(acts,
                 delegate(int n) { return fam.CanAdd(held[n]); },
                 delegate(int n) { return fam.TryToAdd(held[n]); },
                 delegate(int n)
@@ -87,6 +90,8 @@ namespace Ts3Fixes
                     DiagLine("cloudedleftovers: deleted " + what + at);
                     return true;
                 }, out returned, out deleted);
+            }
+            catch (Exception x) { DiagLine("cloudedleftovers: threw " + x.GetType().Name + at); }   // things may have moved: FAILED below
             DiagLine("cloudedleftovers: " + (ok ? "done" : "FAILED, the lot stays") + at + " returned=" + returned + " deleted=" + deleted + " of " + held.Count);
             if (names.Count > 0 && !sCoTold.ContainsKey(lot.LotId))
             {

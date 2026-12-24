@@ -10,19 +10,18 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // cloudedownedhold (docs/2016, default on): an object whose EA owner lot (GameObject.GetOwnerLot, persisted, set at its first lot)
-    // is another lot of the active household is a household thing, wherever it stands: a lot holding one is never re-clouded, and a
-    // born lot holding one loads with the world. Before, RcObjectsRefusal had no owner test and the census counted such objects in
-    // (CloudedCore.ForeignOwnedOut: household-owned = counted, strict), so a household guitar, tent or book left on a park went out
-    // with the park: destroyed and made again. CldHeld held only household vehicles. Team rule: household Sims, selected Sims and
-    // their things are never touched; unknown counts as household, so while the active household is unknown any household's object
-    // standing off its own lot holds. It only narrows clouding (more lots stay in); nothing is saved.
+    // cloudedownedhold (docs/2016, default on): a lot holding a household thing is never re-clouded, and a born lot holding one loads
+    // with the world. What counts depends on cloudedleftovers (default on, docs/2016 part 3, Rodney 2026-12-24):
+    //   on: only what is the household's by CloudedLeftoversCore.Who (its grave, owner lot = its home or deeded property, taken out of
+    //       its inventory); unknown and other things page out with the lot, untouched.
+    //   off: the hold of parts 1-2: an owner lot of the household (CloudedCore.OwnedHold), and unknown counts as household.
+    // Household Sims' things are never destroyed. Nothing is saved here.
     public static partial class Fixes
     {
         static bool OhOn() { return ShortcutOn("cloudedownedhold"); }
 
         // Who owns g, standing on lot (CloudedLeftoversCore.Who). The reason it holds the lot (CloudedCore.kOwn*) when the household does,
-        // else kOwnNone. From what the game has: the owner lot, the deed, what left a household inventory, what was on the lot when the
+        // else kOwnNone (cloudedleftovers off: also when it could be theirs). From what the game has: the owner lot, the deed, what left a household inventory, what was on the lot when the
         // first household Sim came, spawner finds. A field read for nearly every object: it belongs to its lot
         static int OhHousehold(GameObject g, Lot lot, Household ah, ref Dictionary<ulong, bool> spawned, out int who)
         {
@@ -33,10 +32,15 @@ namespace Ts3Fixes
             Household h = o == null ? null : o.Household;
             bool ours = o != null && o != lot && ah != null && (h == ah || HhDeedHolds(ah, o.LotId));
             bool onOwn = o == lot;
+            bool unknown = onOwn && HmUnknown(g, lot, ref spawned);
             who = CloudedLeftoversCore.Who(grave, taken, o != null, onOwn, h != null, ah != null, ours,
-                onOwn && sHmMade.ContainsKey(g.ObjectId.Value), onOwn && HmUnknown(g, lot, ref spawned));
-            if (who != CloudedLeftoversCore.kWhoHousehold) return CloudedCore.kOwnNone;
-            return grave ? CloudedCore.kOwnGrave : ours ? CloudedCore.kOwnHouseholdOwner : CloudedCore.kOwnRecorded;
+                onOwn && sHmMade.ContainsKey(g.ObjectId.Value), unknown);
+            bool holds = who == CloudedLeftoversCore.kWhoHousehold;
+            // cloudedleftovers off: unknown counts as household
+            if (!CoOn()) holds = grave || taken || (onOwn ? unknown : CloudedCore.OwnedHold(o != null, false, h != null, ah != null, h == ah,
+                o != null && o.IsResidentialLot, o != null && h == null && HhDeedHolds(ah, o.LotId)));
+            if (!holds) return CloudedCore.kOwnNone;
+            return grave ? CloudedCore.kOwnGrave : !ours && taken ? CloudedCore.kOwnRecorded : CloudedCore.kOwnHouseholdOwner;
         }
 
         // one take-out attempt's owner answer: the objects already found to be no household thing, and the record they were asked against

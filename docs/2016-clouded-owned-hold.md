@@ -78,7 +78,8 @@ From the same audit, in order:
 
 Approved by Rodney 2026-12-24. Built, **not run in game**. Default ON (`Instantiator.kCloudedLeftovers`).
 
-- Only household-owned things hold a lot (`CloudedLeftoversCore.Who`): its grave; owner lot = the active household's home or deeded
+- Switch off: the hold, the record and the sidecar write of parts 1-2 (unknown counts as household).
+- Switch on: only household-owned things hold a lot (`CloudedLeftoversCore.Who`): its grave; owner lot = the active household's home or deeded
   property; or taken out of its inventory. Unknown and other things page out with the lot, unchanged.
 - At the take-out's last owner test (`CloudedLeftovers.cs`), all or nothing per lot: things owned by the home or a deeded property go to
   the family inventory; `TrashPile` and spoiled or finished food are deleted. Grave, vehicle, plant, a thing holding something or with
