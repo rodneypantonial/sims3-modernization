@@ -976,6 +976,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kResidentSpawnSlot value="True" />
     <kTalkOccupationChance value="True" />
     <kDiscSkillThrow value="True" />
+    <kFirewalkSkill value="True" />
     <kShellDoorSummon value="True" />
     <kDisposeBase value="True" />
     <kBoardingSchoolMoney value="True" />
