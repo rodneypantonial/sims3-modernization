@@ -98,6 +98,10 @@ namespace Ts3Fixes
             if (r.Phase == FarSceneCore.PFading) { if (us - r.Us >= FarSceneCore.kFadeDoneUs) { sScnL.RemoveAt(i); FlsLease(s, r.D, r.L, false); } return; }   // FlsLease: farscenelease (F4, FarLease.cs) takes it over
             if (IsPlayerSim(s)) { sScnL.RemoveAt(i); s.SetOpacity(1f, 0f); sScn.K[FarSceneCore.Player]++; ScnLog("player", r); return; }
             if (CameraController.IsMapViewModeEnabled()) { sScnL.RemoveAt(i); sScn.K[FarSceneCore.MapView]++; ScnGiveUp(r, "map-view"); return; }   // its map tag ignores opacity (PR #3 Read 2)
+            // an unload take or a desim walk has it now (as YrdWatch hands off): F2 neither hides, fades nor takes it
+            bool walking = false;
+            foreach (UdWalk w in sUdWalks) if (w.S == s) walking = true;
+            if (walking || UhTaken(s)) { sScnL.RemoveAt(i); ScnShow(s); sScn.K[FarSceneCore.Lost]++; ScnLog("handed", r); return; }
             s.SetOpacity(0f, 0f);
             ScnLowLod(s);
             int st = FarSceneCore.Step(us - r.Us, ScnLooksRight(r, us));
