@@ -312,7 +312,8 @@ namespace Ts3Fixes
             string noSim = null;
             try { noSim = DsBeforeSave(travel, kind); } catch (Exception x) { noSim = "?"; sCnCopy = sCnGo = false; sCnWarn = null; ShortcutLog("desimsave: threw " + x.GetType().Name + ": " + x.Message); }
             bool there = !CloudedSaveGuardCore.TargetGone, copy = there && noSim != null && sCnCopy, go = there && noSim != null && sCnGo, asked = false;   // kClearLostNpc: refused as well, but the old save is copied first
-            if (noSim != null && !copy && !go && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }
+            int saves = SaveRun.Saves;
+            if (noSim != null && !copy && !go && DsRefuse(travel || sSgMove || kind == CloudedSaveGuardCore.kHold, noSim)) { if (saves == SaveRun.Saves) DvClear(); SaveThaw(); return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError; }   // a later save's list is not ours to clear
             List<ulong> paged = new List<ulong>();
             // rollback data: an EA write that failed keeps the last good save's re-cloud keep data
             Dictionary<ulong, List<string>> rcSaved = new Dictionary<ulong, List<string>>(sRcSaved), rcPose = new Dictionary<ulong, List<string>>(sRcSavedPose);

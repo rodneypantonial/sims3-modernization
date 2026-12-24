@@ -113,7 +113,7 @@ namespace Ts3Fixes
             bool ok = sDsBuilds.Build(delegate
             {
                 sNoYield++;
-                try { build(); }
+                try { using (SaveRun.Yield()) build(); }   // EA's instantiate can sleep (outfit wait)
                 catch (Exception x) { ShortcutLog("desimsave: make threw " + x.GetType().Name + " sim=" + DsName(d) + " " + what); }
                 finally { sNoYield--; }
                 if (!DsHasSim(d)) return false;
@@ -660,16 +660,17 @@ namespace Ts3Fixes
             }
             bool ask = sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk && !ShortcutOn("repairlostsim");
             bool shown = false;
+            int saves = SaveRun.Saves;
             try
             {
                 if (ModalDialog.EnableModalDialogs)   // EA's Show does nothing without it
                 {
-                    SimpleMessageDialog.Show("Save not written", DsRefuseText(names, ask), ModalDialog.PauseMode.PauseSimulator);
+                    using (SaveRun.Yield()) SimpleMessageDialog.Show("Save not written", DsRefuseText(names, ask), ModalDialog.PauseMode.PauseSimulator);   // waits: another save can run
                     shown = true;
                 }
             }
             catch (Exception x) { ShortcutLog("desimsave: refusal dialog threw " + x.GetType().Name); }
-            if (shown) { if (ask) sCn.Tell(); }   // only now may the next save clear them
+            if (shown) { if (ask && saves == SaveRun.Saves) sCn.Tell(); }   // only now may the next save clear them; a save under the dialog may have added Sims not shown
             else SgNotice(DsRefuseText(names, false));   // a notice does not count as told, so it must not say that the next save removes them
             if (sCnWarn != null && sCnAsk) sCn.Warn(sCnWarn);   // nothing is removed, so a notice is enough (dialogs can be off)
             return true;
