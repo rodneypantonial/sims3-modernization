@@ -190,6 +190,34 @@ namespace Ts3Fixes
         static int sSbWrote;   // saves EA wrote: a save gone over does not roll back a newer good one's keep data
         delegate bool SbOwnFn();
 
+        // waits up to 30 s for the running save to end; throws when this save's task is destroyed
+        static void SbWait(string kind, int t0)
+        {
+            while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
+                catch (Sims3.SimIFace.ResetException)
+                {   // audit J3b-1: this task was destroyed, do not write
+                    sSbDead = true;
+                    string d = "save-barrier: a waiting save was destroyed, nothing written kind=" + kind;
+                    ShortcutLog(d); DiagLine(d); throw;
+                }
+                catch (Exception) { break; }   // not in a task: the other save cannot go on
+            }
+            string l = "save-barrier: " + kind + " waited for another save ms=" + unchecked(System.Environment.TickCount - t0) + " still-running=" + (SbBusy() ? 1 : 0);
+            ShortcutLog(l); DiagLine(l);
+        }
+
+        // the options menu's save, before its pre-work: a refused save must do none, else its tail would undo the running save's (BuSaveDetach)
+        static bool SbOptionsRefused()
+        {
+            string kind = SgSaveKind();
+            if (!SbBusy() || CloudedSaveGuardCore.Ignored(false, kind)) return false;
+            if (Instantiator.kCloudedSavePageInFirst) SbWait(kind, System.Environment.TickCount);
+            if (!SbBusy()) return false;
+            ShortcutLog("save-barrier: refused before its pre-work, another save is still running");
+            if (kind == CloudedSaveGuardCore.kGame) SgNotice(CloudedSaveGuardCore.kBusyNotice);
+            return true;
+        }
+
         static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)
         {
             int t0 = System.Environment.TickCount;
@@ -204,17 +232,7 @@ namespace Ts3Fixes
             bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || gone;
             if (SbBusy() && (mustWrite || Instantiator.kCloudedSavePageInFirst))
             {
-                while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
-                    catch (Sims3.SimIFace.ResetException)
-                    {   // audit J3b-1: this task was destroyed, do not write
-                        sSbDead = true;
-                        string d = "save-barrier: a waiting save was destroyed, nothing written kind=" + kind;
-                        ShortcutLog(d); DiagLine(d); throw;
-                    }
-                    catch (Exception) { break; }   // not in a task: the other save cannot go on
-                }
-                string l = "save-barrier: " + kind + " waited for another save ms=" + unchecked(System.Environment.TickCount - t0) + " still-running=" + (SbBusy() ? 1 : 0);
-                ShortcutLog(l); DiagLine(l);
+                SbWait(kind, t0);
             }
             if (SbBusy() && !mustWrite)
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file

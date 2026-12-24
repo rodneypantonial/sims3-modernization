@@ -70,7 +70,8 @@ const shape: [string, boolean][] = [
   ['freeze read: catch-up scheduling', /static bool CxSyncNow\(\) \{ return !sCbSaveHooked \|\| sSaveBarrier \|\|/.test(cx)],
   ['freeze read: far parking', /excl != FM\.XNone \|\| sSaveBarrier \|\| SaveInProgress\(\) \? kGf1 : 0;/.test(fp)],
   ['options prefix: freeze only, no clouding calls', ds.includes('SaveFreeze("options");') && !/RecloudSavePageIn|ScPageInAll|CbSaveFlush|CslPageInDeferred/.test(ds) && /finally \{ if \(!SbBusy\(\)\) SaveThaw\(\); \}/.test(ds)],
-  ['gate: inner normal save 11, inner travel waits, left in finally', /bool mustWrite = CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| gone;\s*if \(SbBusy\(\) && \(mustWrite \|\| Instantiator\.kCloudedSavePageInFirst\)\)\s*\{\s*while \(SaveGate\.Wait\([^]{0,1500}if \(SbBusy\(\) && !mustWrite\)[^]{0,600}return 11;[^]{0,1400}int token = SaveGate\.Enter\([^\n]*\n[^]{0,1200}?\n\s*if \(move\) sThMoveCancel = true;[^\n]*\n\s*bool done = false;\s*try\s*\{\s*uint r = SbRunRedo\(travel, kind, write, own\); if \(move\) sThMoveCancel = r != 0;\s*done = true;[^}]*return r;\s*\}\s*finally\s*\{\s*SaveGate\.Leave\(token\);[^}]*if \(travel && !done\) \{ if \(!keepTravel\) sSbTravel = false; if \(!SbBusy\(\)\) SaveThaw\(\); \}\s*\}/.test(sb)],
+  ['gate: inner normal save 11, inner travel waits, left in finally', /bool mustWrite = CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| gone;\s*if \(SbBusy\(\) && \(mustWrite \|\| Instantiator\.kCloudedSavePageInFirst\)\)\s*\{\s*SbWait\(kind, t0\);\s*\}\s*if \(SbBusy\(\) && !mustWrite\)[^]{0,600}return 11;[^]{0,1400}int token = SaveGate\.Enter\([^\n]*\n[^]{0,1200}?\n\s*if \(move\) sThMoveCancel = true;[^\n]*\n\s*bool done = false;\s*try\s*\{\s*uint r = SbRunRedo\(travel, kind, write, own\); if \(move\) sThMoveCancel = r != 0;\s*done = true;[^}]*return r;\s*\}\s*finally\s*\{\s*SaveGate\.Leave\(token\);[^}]*if \(travel && !done\) \{ if \(!keepTravel\) sSbTravel = false; if \(!SbBusy\(\)\) SaveThaw\(\); \}\s*\}/.test(sb)],
+  ['options save: waits, then refused and told, before any pre-work', /static bool SbOptionsRefused\(\)[^]{0,200}if \(!SbBusy\(\) \|\| CloudedSaveGuardCore\.Ignored\(false, kind\)\) return false;\s*if \(Instantiator\.kCloudedSavePageInFirst\) SbWait\(/.test(sb) && /if \(SbOptionsRefused\(\)\) return false;\s*try \{ PatchCounters/.test(ds)],
   ['gate: refreshed by every pass and page-in, freed at world quit', /static bool SbPass\([^]{0,90}sSbPassN\+\+; SbAlive\(\);/.test(sb) && /static void SbPagedNote\([^\n]*\n\s*\{\s*SbAlive\(\);/.test(sb) && /static void SbReset\(\) \{[^\n]*SaveGate\.Reset\(\);/.test(sb)],
   // the save guard's refusals are cleared only in CbWorldQuit (load-now fills them before CbWorldLoaded; saveguard counts the calls)
   ['gate reset keeps the save guard refusals', /static void SbReset\(\) \{[^\n]*\}/.test(sb) && !/static void SbReset\(\) \{[^\n]*SgShortReset\(/.test(sb)],
@@ -132,6 +133,8 @@ const over: [string, string, string, string][] = [
   ['nobody notices a save on top', 'sb', 'if (SaveGate.Last == token) return true;', 'return true;'],
   ['a gone-over save is written', 'sb', 'return mustWrite;\n', 'return true;\n'],
   ['rollback over the newer save', 'sb', 'if (sSbWrote != wrote) return;', ''],
+  ['the options save does not wait', 'sb', 'if (Instantiator.kCloudedSavePageInFirst) SbWait(kind, System.Environment.TickCount);', ''],
+  ['the options refusal is not told', 'sb', 'if (kind == CloudedSaveGuardCore.kGame) SgNotice(CloudedSaveGuardCore.kBusyNotice);\n            return true;', 'return true;'],
   ['rows of its own over the newer save', 'sb', 'if (!over) SbSnapshot(travel, kind, paged);', 'SbSnapshot(travel, kind, paged);'],
 ];
 let okOver = 0;

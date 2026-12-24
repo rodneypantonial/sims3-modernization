@@ -60,6 +60,7 @@ namespace Ts3Fixes
         static void DiagLine(string s) { if (s.StartsWith("save-report:")) sReport[sRunning] = s; }
         static void SgNotice(string s) { sNotices.Add(s); }
         static void SaveFreeze(string why) { sSaveBarrier = true; }
+        static string SgSaveKind() { return CloudedSaveGuardCore.kGame; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }
         static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
         static void SgManifestTell() { }
@@ -190,6 +191,16 @@ namespace Ts3Fixes
         {
             string g = CloudedSaveGuardCore.kGame, m = CloudedSaveGuardCore.kMove, t = "travel save";
             Task a, b;
+
+            // the options menu's second save: waits for the first; still running after the wait it is refused and told
+            World("options save, the first ends in its wait");
+            a = Start("A", false, g);
+            Simulator.OnSleep = delegate { Simulator.OnSleep = delegate { throw new InvalidOperationException(); }; Resume(a); };
+            Check("goes on", !SbOptionsRefused()); Check("A written", sWritten.Contains("A")); Check("no notice", sNotices.Count == 0);
+            World("options save, the first still runs");
+            a = Start("A", false, g);
+            Check("refused", SbOptionsRefused()); Check("told", sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
+            Resume(a);
 
             // name, gone target, town move, wait start, paged-in list: each save keeps its own, whoever resumes first, B throwing too
             foreach (string order in new[] { "A first", "B first", "B throws, A first", "B throws first" })

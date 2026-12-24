@@ -182,8 +182,8 @@ namespace Ts3Fixes
         {
             public bool SaveHook(bool synchronous, bool forceUseSaveName, bool forceSaveAs)
             {
-                // save guard R6.1: refused before any pre-work, else our tail would undo the running save's (BuSaveDetach)
-                if (SbBusy() && !CloudedSaveGuardCore.Ignored(false, SgSaveKind())) { ShortcutLog("save-barrier: refused before its pre-work, another save is still running"); return false; }
+                // save guard R6.1: waits or refuses before any pre-work (CloudedSaveBarrier.cs)
+                if (SbOptionsRefused()) return false;
                 try { PatchCounters(); DisposeSpreadFlush(); } catch (Exception) { } // never block a save
                 try { SeasonImposterFlush(); } catch (Exception) { } // seasonimposter: the save holds fresh imposters (SeasonImposter.cs)
                 try { PreferredServiceSweep(); } catch (Exception) { } // preferredservice (EaFixes.cs)
