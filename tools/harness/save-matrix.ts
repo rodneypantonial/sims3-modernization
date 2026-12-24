@@ -246,6 +246,9 @@ export function compareReload(on: ReloadSide, off: ReloadSide): Check[] {
 // Resets (Sims that start over, ObjectStackLoadFailed) are a known limit: counted, never a FAIL; an unarmed counter is a FAIL (a false 0).
 // mutant: ["lost lot not judged","lost.length ? 'fail' : 'pass', why: lost.length ? `${lost.length} lot","false ? 'fail' : 'pass', why: lost.length ? `${lost.length} lot"]
 // mutant: ["unarmed reset count accepted","if (!c?.resets_armed)","if (false)"]
+// agentArm sim_gone_load keeps delegates of the agent on the household Sims until 60 s after the load, and a save writes
+// them with the Sims: a save inside that window and one after it differ in the script state with no fix involved
+export const simWatchOver = (r: any): boolean => !!r && (!r.sim_gone_load_armed || r.sim_gone_load_done === true);
 export type Census = { lots: string[]; objects: string[]; simsHh: string[]; simsOther: string[] };
 export const MOVING_OBJECT = /Sim$|Vehicle|Car|Food|Meal|Plate|Dish|Snack|Drink|Cup|Mug|Bottle|Book|Newspaper|Letter|Bill|Trash|Garbage|Fish|Bug|Insect|Gem|Metal|Fruit|Vegetable|Seed|Pet|Cat|Dog|Horse|Baby|Toddler|Fetus|Coin|Flower|Bouquet|Cake|Pizza|Serving/i;
 export const stableObjects = (rows: { id: string; type: string }[]): string[] => rows.filter(r => !MOVING_OBJECT.test(r.type)).map(r => String(r.id)).sort();
@@ -324,6 +327,7 @@ if (values['self-check']) {
     assert.equal(st(censusChecks(b, b, armed), 'Sims reset at load'), 'info', 'a reset is no FAIL');
     assert.equal(st(censusChecks(b, b, { resets_armed: false }), 'Sims reset at load'), 'fail', 'unarmed counter');
     assert.equal(st(censusChecks(b, b, null), 'Sims reset at load'), 'fail', 'no answer');
+    assert.deepEqual([undefined, {}, { sim_gone_load_armed: true, sim_gone_load_done: false }, { sim_gone_load_armed: true, sim_gone_load_done: true }].map(simWatchOver), [false, true, false, true], 'saves wait for the load watch to end');
     assert.deepEqual(stableObjects([{ id: '1', type: 'Sofa' }, { id: '2', type: 'CarHatchback' }, { id: '3', type: 'FoodPlate' }]), ['1'], 'moving types left out'); }
   const side = (sigs: string[], hh = ['A:2']) => ({ save: 's', households: hh, files: sigs.map((_, i) => `f${i}`), sigs });
   const book = errSig(xe('ReadBook: no carry state machine')), ours = errSig(xe('NullReferenceException at Ts3Fixes.X'));
@@ -1190,6 +1194,7 @@ for (const [f, why] of Object.entries(notReady)) if (why) log(`${f} not availabl
 log(`cases: ${want.join(', ')}`);
 // a killed earlier run (queue timeout) can leave Sims with autonomy off in this game: take back what the agent tracked
 await restoreAutonomy(true);
+await until('sim_gone_load watch over', 120, async () => simWatchOver((await ag('sim_gone_load')).result));
 // autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
 await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
 if (values['recloud-first']) {
