@@ -1,6 +1,8 @@
 # 2185. Buy-mode sell of a storage object gives the stored items back (containergiveback, 2026-12-22)
 
-Status: built from code, NOT RUN in game. Switch `containergiveback` (tuning `kContainerGiveBack`), default ON: it is an
+Status: built from code, checked statically and offline (`tools/selftest/containergiveback/run.ts`). One game run is
+recorded for the simulated treasure chest only (PR job `r39-big01` at PR head 98bf2eede4, `docs/handoff/v037-switch-audit-1224.md`;
+its result file is not in this repo). It ran the older move code; the per-item move of 2026-12-24 and the other containers have NOT RUN. Switch `containergiveback` (tuning `kContainerGiveBack`), default ON: it is an
 improvement that extends an EA rule to objects EA left out, not a restored EA behavior, and ON because it is a clear improvement. Source
 `mods/ts3fixes/src/ContainerGiveBack.cs`, check `Fixes.ContainerGiveBackCheck run|result` (`ContainerGiveBackChecks.cs`).
 
@@ -21,9 +23,19 @@ improvement that extends an EA rule to objects EA left out, not a restored EA be
 
 A swap of `InventoryComponent.Dispose()` (method-body swap with an original stub). Only while
 `LotManager.sIsBuildBuyModeOn` is set, and only for a container whose owner lot (`GetOwnerLot()`, else `LotCurrent`) belongs
-to the active household, the stored items go to the active household's family inventory with EA's
-`Inventory.MoveObjectsTo` (it destroys what the target refuses; the family inventory refuses only
-`ICanNotAddToFamilyInventory` objects). EA's dispose then runs on what is left.
+to the active household, the stored items go to the active household's family inventory, one by one (`CgbMove`; what the
+target refuses is destroyed, as in EA's `Inventory.MoveObjectsTo`; the family inventory refuses only
+`ICanNotAddToFamilyInventory` objects). EA's dispose then runs on what is left, also after a reset.
+
+Why not EA's loop (2026-12-24, static review):
+- [verified, decompiled] `MoveObjectsTo` has no catch: when a remove or add listener throws, that item can be in neither
+  inventory and the items after it are destroyed by the dispose. `CgbMove` catches per item.
+- [verified] EA's add puts the item in the stack list before it sets the parent and calls listeners, so after a throw the item
+  is usually already in the family inventory. It is kept then (the old code destroyed it). `Inventory.Contains` reads the
+  parent, so `CgbHolds` looks in the lists. EA's load pass (`MakeChildrenParentConsistent`) repairs a parent not set yet.
+- [verified] A throw before the item is listed (`StacksWith` on an item already there) gets one more try in a new stack.
+- [verified] Crafted toys in use in the toy box (`PlayInToyBox`) were left behind and destroyed; they move now, as in EA's loop.
+- An item still in the container after a failed remove is left to EA's dispose, so it is never in two inventories.
 
 | Container | Given back | Left to EA |
 |---|---|---|
@@ -74,7 +86,7 @@ package: the switch is on at load, so the hook is in). The agent step `container
 creates a treasure chest owned by the home lot (SIMULATED: EA's chest class on the scrap model, buy mode's catalogue has no
 treasure chest), stores two toy boats in it and destroys it with the buy-mode flag
 set for that one call. Off must show `would` 28824 and both toys destroyed; on must show `fixed` 28825, both toys in the
-family inventory and errors 0. Built from code, not yet run in game.
+family inventory and errors 0. Run state: see Status at the top.
 
 `containergiveback-sandbox-force` (second job of the queue) does the same with a catalogue sandbox and two toys put in with
 the call "Bury" ends with. It does not play the digging and needs a sandbox in the catalogue.

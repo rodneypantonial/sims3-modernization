@@ -1,6 +1,11 @@
+// check for the mutants: --check "node tools/selftest/containergiveback/run.ts"
+// mutant: ["a throw after the add destroys the item","if (threw) done = CgbHolds(family, obj);",""]
+// mutant: ["no second try after a throw","attempt < 2","attempt < 1"]
+// mutant: ["a failed remove leaves the item in two inventories","if (CgbHolds(inv, obj)) continue;",""]
 using System;
 using System.Collections.Generic;
 using System.Reflection;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
@@ -24,7 +29,7 @@ namespace Ts3Fixes
     // LotManager.sIsBuildBuyModeOn and "owner lot is the selected Sim's home". It does not for the ones below.
     // Rule with the switch on, at InventoryComponent.Dispose, in buy mode, for a container on a lot the active household
     // owns (its home, or a lot its RealEstateManager owns in full): the stored items go to the active household's family
-    // inventory with EA's Inventory.MoveObjectsTo, then EA's dispose runs on what is left.
+    // inventory one by one (CgbMove), then EA's dispose runs on what is left.
     //   TreasureChest                  everything, when the chest has no treasure info key (a bought chest; a tomb chest
     //                                  spawns its treasure from that key and is left to EA);
     //   NectarRack                     everything, unless the rack is Buyable / Tasteable or still holds generated stock
@@ -137,44 +142,74 @@ namespace Ts3Fixes
             return CgbApplies(true, CgbOwnedLot(lot, active), family != null && family != inv, what, CgbItemCount(inv, what));
         }
 
-        // Returns the items that arrived in the family inventory. What it refuses is destroyed, as EA's MoveObjectsTo does.
+        // Is the object in this inventory's own lists? Inventory.Contains reads the parent and flag, which EA's add sets later.
+        internal static bool CgbHolds(Sims3.Gameplay.Inventory inv, IGameObject obj)
+        {
+            foreach (InventoryStack stack in inv.InventoryItems.Values)
+                if (stack.List != null)
+                    foreach (InventoryItem item in stack.List)
+                        if (item.Object == obj) return true;
+            return false;
+        }
+
+        // Returns the items that arrived in the family inventory. One item at a time instead of EA's MoveObjectsTo: a throw
+        // there leaves the item in neither inventory and the rest to be destroyed. In-use items move too, as with EA.
         static int CgbMove(Sims3.Gameplay.Inventory inv, int what, Sims3.Gameplay.Inventory family, int[] c)
         {
-            int before = family.NumItemsStored;
-            if (what == kCgbAll) inv.MoveObjectsTo(family);
-            else
-                foreach (CraftedToyBoxToy toy in inv.FindAll<CraftedToyBoxToy>(false))
+            List<IGameObject> items = new List<IGameObject>();
+            foreach (InventoryStack stack in inv.InventoryItems.Values)
+                foreach (InventoryItem item in stack.List)
+                    if (item.Object != null && !item.Object.HasBeenDestroyed && (what == kCgbAll || item.Object is CraftedToyBoxToy)) items.Add(item.Object);
+            int moved = 0;
+            ResetException reset = null;
+            foreach (IGameObject obj in items)
+            {
+                try { inv.RemoveByForce(obj); }
+                catch (ResetException e) { reset = e; }
+                catch (Exception) { c[kCgbErrors]++; }
+                if (CgbHolds(inv, obj)) continue; // never in two inventories: stays for EA's dispose
+                // EA's add lists the item before anything that calls listeners, so after a throw it is often in already.
+                // Only a throw gets the second try, in a new stack: no StacksWith on the items already there.
+                bool done = false, threw = true;
+                for (int attempt = 0; attempt < 2 && threw && !done && !obj.HasBeenDestroyed; attempt++)
                 {
-                    if (!inv.TryToRemove(toy)) continue; // stays for EA's dispose
-                    try { if (!family.TryToAdd(toy)) toy.Destroy(); }
-                    catch (ResetException) { throw; }
-                    catch (Exception) { c[kCgbErrors]++; toy.Destroy(); } // out of both inventories: would stay in the save
+                    threw = false;
+                    try { done = attempt == 0 ? family.TryToAdd(obj) : family.CreateNewStack(obj) != 0; }
+                    catch (ResetException e) { reset = e; threw = true; }
+                    catch (Exception) { c[kCgbErrors]++; threw = true; }
+                    if (threw) done = CgbHolds(family, obj);
                 }
-            int moved = family.NumItemsStored - before;
-            return moved < 0 ? 0 : moved;
+                if (done) moved++;
+                else if (!obj.HasBeenDestroyed) obj.Destroy(); // refused: EA destroys it too; kept, it would stay in the save without a parent
+            }
+            if (reset != null) throw reset; // only after every item has a home
+            return moved;
         }
 
         public class CgbHook
         {
             public void DisposeHook()
             {
-                if (LotManager.sIsBuildBuyModeOn)
+                try
                 {
-                    int[] c = PatchCounters();
-                    try
+                    if (LotManager.sIsBuildBuyModeOn)
                     {
-                        int what;
-                        Sims3.Gameplay.Inventory family, inv = ((InventoryComponent)(object)this).Inventory;
-                        if (CgbCase(inv, out what, out family))
+                        int[] c = PatchCounters();
+                        try
                         {
-                            if (!ShortcutOn("containergiveback")) c[kCgbWould]++; // switch flipped off after load: EA's result kept
-                            else { int n = CgbMove(inv, what, family, c); c[kCgbFixed]++; c[kCgbItems] += n; }
+                            int what;
+                            Sims3.Gameplay.Inventory family, inv = ((InventoryComponent)(object)this).Inventory;
+                            if (CgbCase(inv, out what, out family))
+                            {
+                                if (!ShortcutOn("containergiveback")) c[kCgbWould]++; // switch flipped off after load: EA's result kept
+                                else { int n = CgbMove(inv, what, family, c); c[kCgbFixed]++; c[kCgbItems] += n; }
+                            }
                         }
+                        catch (ResetException) { throw; }
+                        catch (Exception) { c[kCgbErrors]++; }
                     }
-                    catch (ResetException) { throw; }
-                    catch (Exception) { c[kCgbErrors]++; }
                 }
-                DisposeOrig();
+                finally { DisposeOrig(); } // also after a reset: the container is going away
             }
             public void DisposeOrig() { } // the original
         }
