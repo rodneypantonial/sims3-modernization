@@ -117,3 +117,20 @@ Refactor RsGate to take a lot id (0 = all); add a quiet mode for move-in.
   nothing out and pass.
 - Still to do: gates 1-7 + tests/mutants, register .recskip-gates-1224, queue dry run, docs/index.md, PLAN.md, ledger,
   selftest-all, gate-check.
+
+## State 2026-12-24 (sixth agent: all census paths gated; code and targeted tests only)
+- Gated (CloudedRecSkipPlayer.cs, 15 patches): place from library (EditTownModel and PlayFlowModel Begin), move / rotate
+  (source and target), StoreLotContents (returns 0), place household (game bin, export bin, BinCommon for a new game), change
+  lot type (at EditTownController.ChangeLotTypeTask, so EA's "delete invalid objects" dialog is never reached), forced venue
+  (at EditTownPlaceTool.AutoPlaceLotTask; blocked = UI restored, wizard step prompts again). Move-in: quiet page-in in
+  CbLotHook.MoveInHook, never blocks. Records that stay out remain listed: the 1/s drain retries (stops after a hard
+  page-in fail), and a game save still lacking them is refused once, then written after a safety copy (read in code, not run).
+- Verified: ts3fixes package compiles; recskipensure 13/13 core mutants, 18/18 wiring mutants, 24 pins; householdexempt ok
+  (no new filter site). Patcher check (offline, `powershell.exe` 5.1, not pwsh): all 15 EA targets and hooks have inline
+  shape 0. One dependency failed to load ReflectionOnly there; every target was still listed.
+- Not gated: RealEstateManager resort purchase calls the static EditTownModel.ChangeLotType in live mode and deletes invalid
+  objects without a page-in [verified call, effect inferred].
+- Not checked: in-game behaviour; callers' UI answer to false / 0 / ContentFailure was not re-read beyond the census; the
+  venue restore is untested at runtime.
+- Next: register `.recskip-gates-1224` (rebuild package), queue dry run, docs/index.md, PLAN.md, ledger, selftest-all,
+  gate-check.
