@@ -207,3 +207,23 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
   `git notes --ref=waivers add -m '{"check":"mutation","branch":"merge/third-fold-1223","sha":"<full final sha>","who":"Rodney","date":"2026-12-24","reason":"Waive them here, give them to Redemptor agent and we can check them later as necessary (PR #3 comment 8014323748)"}' <full final sha>`
   then `git push dev refs/notes/waivers`.
 - Atlas build+queues FAILs (leg 8) still have no waiver path.
+
+## Leg 10 (2026-12-24): the two selftest FAILs and four review findings fixed; no builds
+- 5417bf9712 repros.json: six oldsave-{make,load,reload}-{035,036} entries sat after the sweep-* block. Order change only (1890
+  entries, each deep-equal); --gen-repros then changes 0 bytes.
+- 8f7dbfc52e hide-spawns: code, not the machine. oldsave-verdict.ts:33 (new in this fold) lacked `windowsHide`. Master
+  20b72d2f94 passes; the file is not there.
+- 8f067c8109 old-frames.ts: NO_SELF_CHECK entry, tools/selftest/oldframes/run.ts exercises it.
+- Review: 805d3a2077 oldsave-verdict FAILs when any refused household Sim stays idle; 6eebe7486d pr-preflight counts a
+  reservation as moved only with a new id, same text and same size (findings on this branch unchanged); 06885eadc4 log-sinks:
+  confirmed by a failing case, then fixed (foreach step skipped in a body that calls ShortcutLog; changed queues 0 problems).
+- 84788ccd18 oldsave-third-1224: load and reload require kRepairLostSim in "settings on:". **Owed at the repin:** add the
+  version read-back `^ts3native 0[.]36[.]NNN-<tag> ` (logRequire + regexCases) to both jobs; the build name is not known yet.
+- Atlas: atlas-hs1-terrain-1126 (6 rules) and atlas-tile-pager-1126 (2 rules) still FAIL a dry run: "diag: mem ... mark
+  ev=<tag>" "no build string holds edittown / bulldozed / squeezed". Both queue files and preflight.ts equal master. False FAIL:
+  memdiag.cpp prints the tag through %s, and the repro's own mem_mark step supplies it. A repin cannot fix it. The gate's
+  selection against master picks no atlas queue now, so they do not block this fold. Not changed. Options: leave until Atlas
+  resumes; or teach preflight.ts that mem_mark tags of the job's repro are run-time values (gate code, own lane and review).
+  `preflightExternal` would silence it but is meant for other modules' lines.
+- Changed files are all under tools/ and docs/: nothing in native/ or mods/.
+- Next: full selftest on the new head, then Leg 9's "Next" from step 2.
