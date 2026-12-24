@@ -1,5 +1,5 @@
 {
- "note": "RecordSkip player-path gates: buy mode and bulldoze on a skipped lot page it in first. New game 1 writes the list, new game 2 skips, no save. Needs builds .recskip-gates2-1224. HOLLOW if nothing was skipped or no gate fired. Not armed.",
+ "note": "RecordSkip player-path gates: buy mode and bulldoze on a skipped lot page it in first. New game 1 writes the list, new game 2 skips, no save. Needs builds .recskip-gates3-1224. HOLLOW if nothing was skipped or no gate fired. Not armed.",
  "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
  "gateBranch": "feature/recskip-player-path-1224",
  "edition": "steam",
@@ -148,9 +148,9 @@
   {
    "id": "recskip-gates-1224",
    "note": "buy and bulldoze gates",
-   "asi": "game-copy/ts3native.asi.recskip-gates2-1224",
+   "asi": "game-copy/ts3native.asi.recskip-gates3-1224",
    "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.recskip-gates2-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.recskip-gates3-1224",
    "pinReason": "recskip-gates-1224 lane build",
    "releaseDefaults": true,
    "noiseCheck": false,
