@@ -835,6 +835,7 @@ namespace Ts3Agent
             if (c.Length > 37624) { r["sproommatecap_would"] = c[37620]; r["sproommatecap_fixed_played"] = c[37621]; r["sproommatecap_fixed_cap"] = c[37622]; r["sproommatecap_fixed_lot"] = c[37623]; r["sproommatecap_errors"] = c[37624]; } // SpRoommateCap.cs
             if (c.Length > 37633) { r["spbedfit_would"] = c[37630]; r["spbedfit_fixed_little"] = c[37631]; r["spbedfit_fixed_big"] = c[37632]; r["spbedfit_errors"] = c[37633]; } // SpBedFit.cs
             if (c.Length > 36432) { r["hhbirthcap_would"] = c[36430]; r["hhbirthcap_fixed"] = c[36431]; r["hhbirthcap_errors"] = c[36432]; } // HhBirthCap.cs (docs/3803)
+            if (c.Length > 8719) { r["servicefadewalk_walked"] = c[8714]; r["servicefadewalk_would"] = c[8715]; r["servicefadewalk_unseen"] = c[8716]; r["servicefadewalk_nospot"] = c[8717]; r["servicefadewalk_deferred"] = c[8718]; r["fadewalk_errors"] = c[8719]; } // VhomeFadeWalk.cs (docs/783 S3)
             r["unseenboat_log"] = d.GetData("ts3fixes.unseenboat.log"); // docs/248: first refusals per reason
             if (c.Length > 28614) { r["snackbowlfunds_would"] = c[28612]; r["snackbowlfunds_fixed"] = c[28613]; r["snackbowlfunds_errors"] = c[28614]; } // SnackBowlFunds.cs
             r["unseenboat_ms"] = d.GetData("ts3fixes.unseenboat.ms"); // docs/247 §11.3: boat replan ms per refusal reason (boatreplanlog on)
