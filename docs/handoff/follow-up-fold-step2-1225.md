@@ -844,3 +844,21 @@ Still red:
 - E (3): MtShellHooks.NameHook, MtShellHooks.AddrHook, UdDescHook.PosHook
 - C (1): LsfGhostHook.GhostHook
 - B (1): WildflowerTaskHook.GrowHook
+
+## Step: frozen-copy waitinglocals lines audited (2026-12-25)
+
+No source change. Argument used (inferred, I-873-1/-3): a released save cannot hold a non-null own object in a frame, so a resumed local is one that
+really was null; null handling is the released path. The only new risk would be a resumed copy assigning the local later and sleeping (that save is
+then refused for the Sim, same as the release). If the writer instead wrote Null for a refused value (not re-traced), this whole argument falls.
+- _v036 (AlwaysHook, FixHook masked, CreHook, StartHook): null branch is complete in all four (read in source). masked wording corrected.
+- FixHook_v036 RhHeld stays red. In source h is null at FixOrig (assigned after), and the only later sleepable call, d.FullName, holds h non-null.
+  A v0.3.6 save resumed at FixOrig runs the same body as released v0.3.6 (ssremap match): no regression. Proposed line, not added:
+  `allow Ts3Fixes.Fixes+RhHook::FixHook_v036( Ts3Fixes.Fixes+RhHeld # docs/51 I-873-1 (inferred): h is null at FixOrig; d.FullName holds it non-null, so no save keeps that frame`
+- Reworded with a proof: PushHook, FwShower, FwDj, PeBreak x2, VehicleLeg, SpkPlace, RouteJig, RouteReach2 x2, FdkJob, SwCheck, Scl (_v035).
+- Left as they were, proof missing. A call before the assignment was not shown sleep-free; a frame resumed inside it assigns the local and sleeps
+  holding it, and a save made then is refused for that Sim (it is reset on load): RouteUse WhsCase/BuCase (WhsBegin, BuBegin), RouteReach RuCase
+  (RuBegin), RouteView VlCase, RouteSocial SrCase, RouteStuck UnCase (their Begin), RunHook VwfTrip (PlhBefore, ShortcutToLot), WaitFixes SwStat
+  (Rf/Sue/Nbp/PpwCallback), OjsRh OjsRhWait (OjsRhBegin), BkRoute BkCase (BkBegin), LdsQueue LswWait (ShsLine, OjsServeLine, CpLineHook),
+  LfsAfterPlan LfsCase (LfsFailed). Wording says "never a live stack", which is false for all of them.
+- Also left: PenPick, PenSocial (PenPred delegate), SwePortal and ErrorTrapSpread CheckHook (closures): I-873-1 does not cover delegates or closures.
+- Not checked: IL, sleep classes of the calls named above, the save writer, lines 125-129 and 141 (other wording), game.
