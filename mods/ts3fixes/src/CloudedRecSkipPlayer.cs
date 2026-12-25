@@ -324,7 +324,7 @@ namespace Ts3Fixes
                 return (lot == null || !RecSkipEnsureCore.Blocked(lot.LotId, sCbEpoch)) && ResortTypeOrig(lot, t, c, r);
             }
             public static bool ResortTypeOrig(Lot lot, LotType t, CommercialLotSubType c, ResidentialLotSubType r) { return false; }
-            public void ResortConvertHook(Lot lot) { if (RsGate(lot, "resort")) ResortConvertOrig(lot); }
+            public void ResortConvertHook(Lot lot) { if ((lot == null || !RecSkipEnsureCore.Blocked(lot.LotId, sCbEpoch)) && RsGate(lot, "resort")) ResortConvertOrig(lot); }
             public void ResortConvertOrig(Lot lot) { }
             public void LotTypeHook(object o)
             {

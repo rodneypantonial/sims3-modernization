@@ -121,7 +121,7 @@ const PATHS: [string, string, string][] = [
   ['resort lists complete lots too', 'all.Add(id);\n                if (RsOutOf(id) == 0) continue;', 'if (RsOutOf(id) == 0) continue;\n                all.Add(id);'],
   ['a cleared lot still gets its values refreshed', '{ RsRefreshGated(id, 0); return true; }   // cleared', 'return true;   // cleared'],
   ['resort type change, unloaded lot', '(lot == null || !RecSkipEnsureCore.Blocked(lot.LotId, sCbEpoch)) && ResortTypeOrig(', 'ResortTypeOrig('],
-  ['convert to resort', 'if (RsGate(lot, "resort")) ResortConvertOrig(lot);', 'ResortConvertOrig(lot);'],
+  ['convert to resort', '(lot == null || !RecSkipEnsureCore.Blocked(lot.LotId, sCbEpoch)) && RsGate(lot, "resort")) ResortConvertOrig(lot);', 'ResortConvertOrig(lot);'],
   ['forced venue placement', `${G('id', 'venue')}) VenueOrig(o);\n                else RsVenueBlocked(this);`, 'true) VenueOrig(o);'],
   ['bulldoze this lot, unreadable lot', 'catch (Exception x) { RsHookThrew("bulldoze", x); return false; }', 'catch (Exception) { lot = null; }'],
   ['forced venue placement, unreadable lot', 'catch (Exception x) { RsHookThrew("venue", x); RsVenueBlocked(this); return; }', 'catch (Exception) { id = 0; }'],

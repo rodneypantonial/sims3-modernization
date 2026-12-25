@@ -701,13 +701,13 @@ namespace Ts3Fixes
         {
             public Sim InstHook(Lot lot, ResourceKey outfitKey)
             {
-                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate", ((SimDescription)(object)this).FullName); } catch (Exception x) { ShortcutLog("clouded: pre-instantiate page-in threw " + x.GetType().Name); }
                 return InstOrig(lot, outfitKey);
             }
             public Sim InstOrig(Lot lot, ResourceKey outfitKey) { return null; } // receives SimDescription.Instantiate(Lot,ResourceKey)
             public Sim OffHook(Lot lot, ResourceKey outfitKey)
             {
-                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate offscreen", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate offscreen", ((SimDescription)(object)this).FullName); } catch (Exception x) { ShortcutLog("clouded: pre-instantiate page-in threw " + x.GetType().Name); }
                 return OffOrig(lot, outfitKey);
             }
             public Sim OffOrig(Lot lot, ResourceKey outfitKey) { return null; } // receives SimDescription.InstantiateOffScreen(Lot,ResourceKey)
@@ -715,7 +715,7 @@ namespace Ts3Fixes
             // first; after EA's body the resident gets its stashed inventory back (UdRestore)
             public Sim PosHook(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate)
             {
-                try { CbProxyHome((SimDescription)(object)this); if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                try { CbProxyHome((SimDescription)(object)this); if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception x) { ShortcutLog("clouded: pre-instantiate page-in threw " + x.GetType().Name); }
                 bool had = ((SimDescription)(object)this).CreatedSim != null;
                 // every overload ends here, EA's callers too: a new Sim that EA destroys inside its own creation stays our claim
                 int claim = DsHold(((SimDescription)(object)this).SimDescriptionId);
