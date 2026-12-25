@@ -324,8 +324,23 @@ status read warnings, prunable worktrees (folder present: fail; folder gone: nam
   values counts every value. Two self-check cases fail on the old resolver. DRY scan of 9766-9783 after the fix
   (`--own-branch bugfix/cancelfirst-port-1226`, 523 worktrees, 58 s): no source holds a slot; the only holder is that
   branch's own reservation `fixes-9766`.
-- Open: a same-named constant inherited or qualified from another class in a file that also defines the name resolves
-  to the file's own value only.
+- Fixed by a second review: `Class.kX`, `c[kX + variable]`, `k[..]` reads and ternary offsets were not seen;
+  fix rows with `and` or comma lists were skipped by `--at` and `check`; `--at` with no value allocated a normal block.
+  An index with a variable part counts its constant base as used, and `--at` refuses from that base up to the next
+  registered block. Every index of the counter array that is not fully constant is printed as a warning with file:line.
+- A one-line helper `void F(int i) { c[kX + i]++; }` has its calls resolved. Dry scan after these fixes: 9256, 9257,
+  9260, 9265, 9292, 9293, 9298, 915, 919 and 925 are used; no source holds or reaches 9766-9783; 534 distinct
+  warnings over all branches; 180 s (58 s before: each source tree is now evaluated more fully).
+- Open: the scan matches text; it is not a C# compiler. A slot can still look free when:
+  - the index has no constant part (`c[i]`, `c[slot + bit]`, `c[F(x)]`, a local or `static readonly` variable): warned,
+    never refused;
+  - a variable index reaches past the next registered block, or below its base (`kX - i`);
+  - the counter array is passed on under a name other than `c`, `k` or one set from `PatchCounters()`, or a helper
+    other than `Count(..)` takes the slot (the helper's own `c[i]` is warned);
+  - the constant is an enum value, is computed with `*`, `<<` or a cast, or comes from another assembly;
+  - an unqualified constant is inherited from another class in a file that also defines the name.
+- Open: plain `reserve` (no `--at`) still ignores `and` / comma rows when it picks the highest taken slot, and does
+  not use the variable-index reach.
 - A broken ref, or one prunable worktree whose folder still exists, stops every `--at` reservation until repaired.
 - A worktree whose folder is gone loses its uncommitted slots; its HEAD and branch tip still count.
 - A locked worktree with its folder gone still stops the scan.

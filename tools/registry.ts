@@ -135,43 +135,122 @@ export function fixNext(text: string): string {
 }
 
 
-// Slots the C# source really uses: `const int kX = 1981` / `kY = kX + 3` constants resolved across the files, then the ones
-// indexed as counters (`c[kX]`, `c[kX + 2]`, `Count(kX)`, `c[1234]`). Heuristic: an unrelated array indexed by a k-constant
-// shows up as a false positive in `check`; it never lowers what the allocator treats as taken.
-interface Parsed { d: [string, string][]; u: [string, number][]; l: number[] }
+// Slots the C# source really uses: every index into the counter array (c[..], k[..], a name set from PatchCounters(),
+// Count(..)) is evaluated from the integer constants. A k-constant indexing any other array counts as used too (a false
+// positive there never lowers what the allocator treats as taken). Text matching, not a C# compiler: see docs/1015 §13.
+interface Use { e: string; line: number; counter: boolean }
+interface Parsed { d: [string, string, string][]; u: Use[] } // d: name, expression, class
+const blank = (s: string) => s.replace(/[^\n]/g, ' ');
+// Top-level split on one of the separator characters (brackets kept whole).
+const splits = new Map<string, string[]>();
+function split(s: string, seps: string): string[] {
+  const hit = splits.get(seps + s); if (hit) return hit;
+  const out: string[] = []; let depth = 0, at = 0;
+  for (let i = 0; i < s.length; i++) {
+    if ('([{'.includes(s[i])) depth++; else if (')]}'.includes(s[i])) depth--;
+    else if (!depth && seps.includes(s[i])) { out.push(s.slice(at, i)); at = i + 1; }
+  }
+  out.push(s.slice(at)); splits.set(seps + s, out);
+  return out;
+}
 function parseSrc(t: string): Parsed {
-  const p: Parsed = { d: [], u: [], l: [] };
-  for (const m of t.matchAll(/\b(k[A-Z]\w*)\s*=\s*(\d+|k[A-Z]\w*(?:\s*[+-]\s*\d+)?)\s*(?=[,;])/g)) p.d.push([m[1], m[2].replace(/\s+/g, '')]);
-  for (const m of t.matchAll(/(?:(?<!\bnew\s+[\w.<>]+)\[|\bCount\()\s*(k[A-Z]\w*)(?:\s*([+-])\s*(\d+))?\s*[\])]/g)) p.u.push([m[1], (m[2] === '-' ? -1 : 1) * +(m[3] ?? 0)]);
-  for (const m of t.matchAll(/\bc\[(\d{2,5})\]/g)) p.l.push(+m[1]);
+  const token = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|@"(?:[^"]|"")*"|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'/g;
+  const code = t.replace(token, m => m[0] === '/' ? blank(m) : m), bare = t.replace(token, blank);
+  const classes: [number, string][] = [], stack: string[] = []; let pending = '';
+  for (const m of bare.matchAll(/\b(?:class|struct)\s+(\w+)|[{}]/g)) {
+    if (m[1]) { pending = m[1]; continue; }
+    if (m[0] === '{') { stack.push(pending || stack.at(-1) || ''); pending = ''; } else stack.pop();
+    classes.push([m.index, stack.at(-1) ?? '']);
+  }
+  const cls = (at: number) => classes.findLast(c => c[0] < at)?.[1] ?? '';
+  const p: Parsed = { d: [], u: [] };
+  for (const m of bare.matchAll(/\bconst\s+(?:int|uint|long|short|ushort|byte)\s+([^;]*);/g))
+    for (const part of split(m[1], ',')) { const d = part.match(/^\s*(\w+)\s*=([\s\S]*)$/); if (d) p.d.push([d[1], d[2].trim(), cls(m.index)]); }
+  for (const m of bare.matchAll(/\b(k[A-Z]\w*)\s*=\s*(\d+|k[A-Z]\w*(?:\s*[+-]\s*\d+)?)\s*(?=[,;])/g)) if (!p.d.some(d => d[0] === m[1])) p.d.push([m[1], m[2], cls(m.index)]);
+  const counters = new Set(['c', 'k', 'PatchCounters()', ...[...code.matchAll(/\b(\w+)\s*=\s*PatchCounters\(\)/g)].map(m => m[1])]);
+  let line = 1, seen = 0;
+  // A one-line helper that adds its argument to a base (void F(int i) { c[kX + i]++; }): its calls name the slots.
+  const helpers = new Map([...code.matchAll(/\bvoid\s+(\w+)\s*\(\s*int\s+(\w+)\s*\)\s*(?:\{|=>)\s*(?:PatchCounters\(\)|c|k)\[\s*(k\w+)\s*\+\s*\2\s*\]/g)].map(m => [m[1], m[3]]));
+  for (const m of code.matchAll(new RegExp(`\\[|(?<![\\w.])(?:${['Count', ...helpers.keys()].join('|')})\\(`, 'g'))) {
+    const open = m.index + m[0].length - 1, count = m[0] !== '[';
+    const before = count ? null : code.slice(Math.max(0, m.index - 80), m.index).match(/(\bnew\s+)?(PatchCounters\(\)|[\w.<>]+)?\s*$/)!;
+    if (before?.[1]) continue; // new T[n]: a size
+    let end = open + 1;
+    for (let depth = 0; end < code.length; end++) {
+      if ('(['.includes(code[end])) depth++;
+      else if (')]'.includes(code[end])) { if (!depth) break; depth--; }
+    }
+    let e = code.slice(open + 1, end).trim();
+    const counter = count || counters.has(before![2] ?? '');
+    if (!e || /^(?:int|string)\s/.test(e) || (!counter && !/^(?:\w+\.)*k[A-Z]/.test(e))) continue;
+    for (; seen < open; seen++) if (code[seen] === '\n') line++;
+    const base = count ? helpers.get(m[0].slice(0, -1)) : undefined;
+    if (base) e = `${base} + (${e})`;
+    p.u.push({ e, line, counter });
+  }
   return p;
 }
-// A name means the file's own definition; defined only elsewhere with different values, every one of them counts as used.
-function resolveSlots(files: Parsed[]): Set<number> {
-  const all = new Map<string, [number, string][]>(), local = files.map(() => new Map<string, string[]>()), memo = new Map<string, number[]>();
-  files.forEach((f, i) => { for (const [k, e] of f.d) { (all.get(k) ?? all.set(k, []).get(k)!).push([i, e]); (local[i].get(k) ?? local[i].set(k, []).get(k)!).push(e); } });
-  const get = (i: number, n: string, d = 0): number[] => {
-    const key = `${i} ${n}`, hit = memo.get(key);
+// A bare name means the file's own constant; otherwise (and for Class.kX of an unknown class) every definition counts.
+// open: the known base of an index with a variable part, so how far it reaches is unknown. warns: file + index -> line.
+interface Slots { used: Set<number>; open: Set<number>; warns: Map<string, number> }
+function resolveSlots(files: [string, Parsed][]): Slots {
+  type Def = [number, string, string]; // file, expression, class
+  interface Val { v: number[]; var: boolean }
+  const all = new Map<string, Def[]>(), local = files.map(() => new Map<string, Def[]>()), memo = new Map<string, Val>();
+  files.forEach(([, f], i) => { for (const [k, e, c] of f.d) { const d: Def = [i, e, c]; (all.get(k) ?? all.set(k, []).get(k)!).push(d); (local[i].get(k) ?? local[i].set(k, []).get(k)!).push(d); } });
+  const uniq = (v: number[]) => [...new Set(v)];
+  const name = (i: number, q: string, n: string, depth: number): Val => {
+    const key = i + ' ' + q + '.' + n, hit = memo.get(key);
     if (hit) return hit;
-    if (d > 8) return [];
-    const defs: [number, string][] = local[i].get(n)?.map((e): [number, string] => [i, e]) ?? all.get(n) ?? [];
-    const vals = [...new Set(defs.flatMap(([at, e]) => {
-      const m = e.match(/^(?:(\d+)|(k\w+?)(?:([+-])(\d+))?)$/); if (!m) return [];
-      return m[1] != null ? [+m[1]] : get(at, m[2], d + 1).map(v => v + (m[3] === '-' ? -1 : 1) * +(m[4] ?? 0));
-    }))];
-    if (vals.length) memo.set(key, vals);
-    return vals;
+    let defs = q ? all.get(n)?.filter(d => d[2] === q) : local[i].get(n);
+    if (!defs?.length) defs = all.get(n) ?? [];
+    if (!defs.length || depth > 8) return { v: [], var: true };
+    const got = defs.map(d => value(d[0], d[1], depth + 1));
+    const out = { v: uniq(got.flatMap(g => g.v)), var: got.some(g => g.var) };
+    memo.set(key, out);
+    return out;
   };
-  const out = new Set<number>();
-  files.forEach((f, i) => {
-    for (const [k, off] of f.u) for (const b of get(i, k)) out.add(b + off);
-    for (const n of f.l) out.add(n);
+  // v: the constant part's possible values. A sum with a variable term keeps the sum of its constant terms.
+  const value = (i: number, e: string, depth = 0): Val => {
+    e = e.trim();
+    const test = split(e.replace(/\?\?|\?(?=[.[])/g, '  '), '?')[0].length; // top-level ternary, not ?. or ??
+    if (test < e.length) {
+      const rest = e.slice(test + 1), first = split(rest, ':')[0];
+      const a = value(i, first, depth), b = value(i, rest.slice(first.length + 1), depth);
+      return { v: uniq([...a.v, ...b.v]), var: a.var || b.var };
+    }
+    const terms = split(e, '+-');
+    if (terms.length > 1) {
+      let sum = [0], vary = false, at = -1, known = false;
+      for (const term of terms) {
+        const sign = at >= 0 && e[at] === '-' ? -1 : 1, x = value(i, term, depth);
+        at += term.length + 1;
+        if (x.var) vary = true;
+        if (x.v.length) { known = true; sum = uniq(sum.flatMap(s => x.v.map(v => s + sign * v))); }
+      }
+      return { v: known ? sum : [], var: vary };
+    }
+    if (e.startsWith('(') && e.endsWith(')')) return value(i, e.slice(1, -1), depth);
+    if (/^(?:\d+|0x[0-9a-fA-F]+)$/.test(e)) return { v: [Number(e)], var: false };
+    const n = e.match(/^(?:(?:\w+\.)*?(\w+)\.)?([A-Za-z_]\w*)$/);
+    return n ? name(i, n[1] ?? '', n[2], depth) : { v: [], var: true };
+  };
+  const out: Slots = { used: new Set(), open: new Set(), warns: new Map() };
+  files.forEach(([file, f], i) => {
+    for (const u of f.u) {
+      const x = value(i, u.e), v = /^\d+$/.test(u.e) ? x.v.filter(n => n >= 10) : x.v;
+      for (const n of v) if (!x.var || n >= 10) out.used.add(n); // a constant part under 10 is an offset, not a base
+      if (!u.counter) continue;
+      if (x.var) for (const n of v) if (n >= 10) out.open.add(n);
+      if (x.var || !x.v.length) out.warns.set(file + ': c[' + u.e.replace(/\s+/g, ' ') + ']', u.line);
+    }
   });
   return out;
 }
-export const srcSlots = (texts: string[]): Set<number> => resolveSlots(texts.map(parseSrc));
+export const srcSlots = (texts: string[]): Set<number> => resolveSlots(texts.map((t, i) => [`${i}.cs`, parseSrc(t)])).used;
 const csFiles = (root: string): string[] => { const d = join(root, 'mods', 'ts3fixes', 'src'); return existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.cs')).map(f => join(d, f)) : []; };
-const srcOf = (roots: string[]) => srcSlots(roots.flatMap(csFiles).map(f => readFileSync(f, 'utf8')));
+const srcOf = (roots: string[]) => resolveSlots(roots.flatMap(csFiles).map(f => [basename(f), parseSrc(readFileSync(f, 'utf8'))]));
+const warnText = (w: Map<string, number>) => [...w].map(([k, line]) => `warning: slot index not fully resolved: ${k.replace(': ', `:${line}: `)}`).join('\n');
 // `git cat-file <mode>` over many names in one process; each answer goes to `on` as it arrives, nothing is kept here.
 function catFile(main: string, mode: '--batch' | '--batch-check', names: string[], on: (i: number, type: string, sha: string, body: Buffer) => void): Promise<void> {
   return new Promise((res, rej) => {
@@ -206,7 +285,8 @@ const SRC = 'mods/ts3fixes/src';
 // from the shared object store) plus each worktree's dirty, untracked and ignored source files. ownBranch: that branch's
 // refs and worktree are left out (its own source is why it asks). Anything unreadable throws; a prunable worktree whose
 // folder is gone is named and passed over (its branch tip and HEAD are still counted).
-export async function scanSlots(main: string, ownBranch?: string): Promise<Map<number, string[]>> {
+export type Scan = Map<number, string[]> & { open: Map<number, string[]>; warns: Map<string, number> };
+export async function scanSlots(main: string, ownBranch?: string): Promise<Scan> {
   const git = (...a: string[]) => execFileSync('git', ['-C', main, ...a], { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28 });
   let phase = 'listing', done = 0, total = 0;
   const t0 = Date.now(), tick = setInterval(() => console.error(`scan ${Math.round((Date.now() - t0) / 1000)} s: ${phase} ${done}/${total}`), 10_000);
@@ -257,9 +337,10 @@ export async function scanSlots(main: string, ownBranch?: string): Promise<Map<n
       if (type !== 'blob') throw new Error(`blob ${blobs[i]} unreadable`);
       parsed.set(blobs[i], parseSrc(body.toString('utf8'))); done++;
     });
-    const out = new Map<number, string[]>();
-    const take = (slots: Set<number>, who: string[]) => { for (const n of slots) (out.get(n) ?? out.set(n, []).get(n)!).push(...who); };
-    for (const [tree, m] of files) take(resolveSlots([...m.values()].map(b => parsed.get(b)!)), treeHolders.get(tree)!);
+    const out: Scan = Object.assign(new Map<number, string[]>(), { open: new Map<number, string[]>(), warns: new Map<string, number>() });
+    const add = (to: Map<number, string[]>, slots: Set<number>, who: string[]) => { for (const n of slots) (to.get(n) ?? to.set(n, []).get(n)!).push(...who); };
+    const take = (s: Slots, who: string[]) => { add(out, s.used, who); add(out.open, s.open, who); for (const [k, line] of s.warns) out.warns.set(k, line); };
+    for (const [tree, m] of files) take(resolveSlots([...m].map(([n, b]) => [n, parsed.get(b)!])), treeHolders.get(tree)!);
 
     phase = 'dirty files'; total = trees.length; done = 0;
     const run = promisify(execFile), big = { windowsHide: true, maxBuffer: 1 << 26 };
@@ -287,7 +368,7 @@ export async function scanSlots(main: string, ownBranch?: string): Promise<Map<n
               if (code.toUpperCase() !== 'S') view.delete(basename(p));
             }
           }
-          if (disk.size) take(resolveSlots([...view.keys()].sort().map(n => view.get(n)!)), [`${shownPath(w.dir)} (uncommitted)`]);
+          if (disk.size) take(resolveSlots([...view.keys()].sort().map(n => [n, view.get(n)!])), [`${shownPath(w.dir)} (uncommitted)`]);
         }
         done++;
       }
@@ -297,15 +378,15 @@ export async function scanSlots(main: string, ownBranch?: string): Promise<Map<n
   } finally { clearInterval(tick); }
 }
 const inRuns = (rs: number[][], n: number) => rs.some(([a, b]) => n >= a && n <= b);
+// Every range and single number in a fix row's first cell (`9256-9282 and 9290-9299`, `4170-4180, 4196`).
+export const rowRanges = (l: string): [number, number][] => [...(l.match(/^\|\s*(\d[^|]*)\|/)?.[1] ?? '').matchAll(/(\d+)(?:\s*-\s*(\d+))?/g)].map(m => [+m[1], +(m[2] ?? m[1])]);
+const fixRanges = (doc: string) => { const L = doc.split(/\r?\n/), [s, e] = section(L, FIX_HEAD); return s < 0 ? [] : L.slice(s, e).flatMap(rowRanges); };
 const runsText = (ns: number[]) => { const s = [...ns].sort((a, b) => a - b), o: string[] = []; for (let i = 0; i < s.length;) { let j = i; while (s[j + 1] === s[j] + 1) j++; o.push(j > i ? `${s[i]}-${s[j]}` : `${s[i]}`); i = j + 1; } return o.join(', '); };
 // Problems: slots used in source but in no doc row and no reservation; doc rows or reservations that overlap each other.
 export function checkSlots(doc: string, res: Res[], used: Set<number>): string[] {
-  const L = doc.split(/\r?\n/), [s, e] = section(L, FIX_HEAD), rows: { r: number[]; line: string }[] = [], out: string[] = [];
-  for (let i = s; s >= 0 && i < e; i++) { const r = fixRow(L[i]); if (r) rows.push({ r, line: L[i] });
-    const cell = L[i].match(/^\| ([\d, -]+) \|/)?.[1]; // `| 4170-4180, 4196-4198 |` covers every listed range
-    if (cell?.includes(',')) for (const m of cell.matchAll(/(\d+)(?:-(\d+))?/g)) rows.push({ r: [+m[1], +(m[2] ?? m[1])], line: L[i] }); }
+  const out: string[] = [];
   const fr = res.filter(x => x.kind === 'fixes');
-  const covered = [...rows.map(x => x.r), ...fr.map(x => [x.from, x.to])];
+  const covered = [...fixRanges(doc), ...fr.map(x => [x.from, x.to])];
   const unres = [...used].filter(n => !inRuns(covered, n));
   if (unres.length) out.push(`slots used in source but in no doc row and no reservation: ${runsText(unres)}`);
   for (let i = 0; i < fr.length; i++) for (let j = i + 1; j < fr.length; j++) if (fr[i].from <= fr[j].to && fr[j].from <= fr[i].to) out.push(`reservations ${fr[i].id} (${fr[i].by}, ${fr[i].from}-${fr[i].to}) and ${fr[j].id} (${fr[j].by}, ${fr[j].from}-${fr[j].to}) overlap`);
@@ -395,7 +476,8 @@ async function reserve(args: string[], c: boolean) {
     const cur = spawnSync('git', ['-C', wt, 'symbolic-ref', '-q', '--short', 'HEAD'], { windowsHide: true, encoding: 'utf8' }).stdout?.trim();
     if (!own || own !== cur) throw new Error(`--own-branch ${own ?? ''}: not the branch of ${wt} (${cur || 'detached or no git'})`);
   }
-  const scanned = opt(args, '--at') == null ? null : existsSync(join(main, '.git')) ? await scanSlots(main, own) : new Map([...srcOf([wt, main])].map(n => [n, ['source']]));
+  if (args.includes('--at') && !opt(args, '--at')) throw new Error('--at <from>: no slot given');
+  const scanned = opt(args, '--at') == null ? null : existsSync(join(main, '.git')) ? await scanSlots(main, own) : (s => Object.assign(new Map([...s.used].map(n => [n, ['source']])), { open: new Map([...s.open].map(n => [n, ['source']])), warns: s.warns }))(srcOf([wt, main]));
   return withLock(join(main, 'docs', 'registry.md.lock'), () => {
     const res = loadRes(main);
     const u = docs.map(d => scanDoc(readFileSync(d, 'utf8')));
@@ -410,13 +492,23 @@ async function reserve(args: string[], c: boolean) {
       if (kind !== 'fixes' || !(Number.isInteger(from) && from >= 0)) throw new Error('--at <from>: reserve fixes only, a slot number');
       const hit = (a: number, b: number) => a <= from + n - 1 && from <= b;
       const busy: string[] = res.filter(x => x.kind === 'fixes' && hit(x.from, x.to)).map(x => `${x.id} (${x.by})`);
-      for (const d of docs) { const L = readFileSync(d, 'utf8').split(/\r?\n/), [s, e] = section(L, FIX_HEAD); for (let i = s; s >= 0 && i < e; i++) { const r2 = fixRow(L[i]); if (r2 && hit(r2[0], r2[1])) busy.push(`registry.md row ${r2[0]}-${r2[1]}`); } }
+      const rows = docs.flatMap(d => fixRanges(readFileSync(d, 'utf8')));
+      for (const [a, b] of rows) if (hit(a, b)) busy.push(`registry.md row ${a}-${b}`);
+      // Unknown reach (c[kX + i]): from the base up to the next block (row or reservation) that starts above it; with none
+      // above, to the end of the block holding the base, and without one either, everything above.
+      const blocks = [...rows, ...res.filter(x => x.kind === 'fixes').map(x => [x.from, x.to])];
+      for (const [base, who] of scanned!.open) {
+        const next = Math.min(...blocks.filter(x => x[0] > base).map(x => x[0]));
+        const own = blocks.filter(x => x[0] <= base && base <= x[1]).map(x => x[1]);
+        if (hit(base, next < Infinity ? next - 1 : own.length ? Math.max(...own) : Infinity)) busy.push(`index ${base} + variable in source of ${[...new Set(who)].slice(0, 2).join(' + ')} can reach it`);
+      }
+      if (scanned!.warns.size) console.error(warnText(scanned!.warns));
       for (const [n2, who] of scanned!) if (hit(n2, n2)) busy.push(`slot ${n2} in source of ${[...new Set(who)].slice(0, 4).join(' + ')}${new Set(who).size > 4 ? ` + ${new Set(who).size - 4} more` : ''}`);
       // mutant: ["taken block handed out", "if (busy.length) throw", "if (false) throw"]
       if (busy.length) throw new Error(`--at ${from}: ${from}-${from + n - 1} is taken: ${[...new Set(busy)].join(', ')}`);
       fixesMax = from - 1;
     } else if (kind === 'fixes') {
-      for (const n2 of srcOf([wt, main])) if (c ? isContribFix(n2) && n2 < 4200 : isMaintFix(n2)) fixesMax = Math.max(fixesMax, n2);
+      for (const n2 of srcOf([wt, main]).used) if (c ? isContribFix(n2) && n2 < 4200 : isMaintFix(n2)) fixesMax = Math.max(fixesMax, n2);
       if (!c) {
         const from = contribFrom(MAINT_FIXES, fixesMax, n);
         if (from < 0) throw new Error(`maintainer ts3fixes blocks ${rangesText(MAINT_FIXES)} are full (highest taken ${fixesMax}, ${n} asked): everything else belongs to contributors (docs/registry.md "Contributor ranges"); ask Rodney for a new maintainer block`);
@@ -469,7 +561,10 @@ function release(args: string[]) {
 async function check(args: string[]) {
   const { wt, main } = roots(args);
   const all = args.includes('--worktrees') && existsSync(join(main, '.git'));
-  const used = all ? new Set((await scanSlots(main)).keys()) : srcOf([...new Set([wt, main])]), probs = checkSlots(readFileSync(join(wt, 'docs', 'registry.md'), 'utf8'), loadRes(main), used);
+  const s = all ? await scanSlots(main) : srcOf([...new Set([wt, main])]);
+  const used = s instanceof Map ? new Set(s.keys()) : s.used;
+  if (s.warns.size) console.error(warnText(s.warns));
+  const probs = checkSlots(readFileSync(join(wt, 'docs', 'registry.md'), 'utf8'), loadRes(main), used);
   for (const p of probs) console.log('PROBLEM: ' + p);
   console.log(`${used.size} source slots scanned in ${all ? 'all tips and worktrees' : `${new Set([wt, main]).size} checkout(s)`}, ${probs.length} problem(s)`);
   if (probs.length) process.exitCode = 1;
@@ -566,6 +661,21 @@ async function selfCheck() {
     // bug 1 (2026-12-05): slots used in source but unreserved were handed out again; maintainers never get 2000+ (contributor range)
     ok([...srcSlots(['const int kOd = 1981;\nconst int kA = kOd, kB = kOd + 3;\nc[kA]++; c[kB]++; Count(kOd + 18);'])].sort((a, b) => a - b).join() === '1981,1984,1999', 'srcSlots: constants resolved through kX + n, c[..] and Count(..)');
     ok(srcSlots(['const int kN = 8192;\nvar a = new int[kN]; var b = new Foo<int>[kN]; c[kN]++;']).size === 1 && srcSlots(['const int kN = 8192;\nvar a = new int[kN];']).size === 0, 'srcSlots: `new T[kN]` allocation sizes are not counter slots');
+    ok([...srcSlots(['const int kQ = 9256, A = 0, B = 1;\nstatic void Q(int i) { PatchCounters()[kQ + i]++; }\nvoid F() { Q(A); Q(x ? B : 4); }'])].sort().join() === '9256,9257,9260', 'srcSlots: the calls of a one-line base + argument helper name its slots');
+    ok(['static class Fq { internal const int kA = 915; }\nstatic class Z { internal const int kA = 5000; }', 'c[Fq.kA]++;'].length === 2 && [...srcSlots(['static class Fq { internal const int kA = 915; }\nstatic class Z { internal const int kA = 5000; }', 'c[Fq.kA]++;'])].join() === '915' && [...srcSlots(['const int kQ = 9256, kB = 9292, Hh = 1;\nvoid F(int i) { c[kQ + i]++; x = k[kB + (i > 0 ? Hh : 6)]; }'])].sort().join() === '9256,9293,9298', 'srcSlots: Class.kX, kX + variable, k[..] reads and a ternary offset');
+    {
+      const r = mkdtempSync(join(tmpdir(), 'registry-reach-'));
+      mkdirSync(join(r, 'docs')); mkdirSync(join(r, 'mods', 'ts3fixes', 'src'), { recursive: true });
+      writeFileSync(join(r, 'docs', 'registry.md'), [FIX_HEAD, '', '| Slots | Owner | Meaning |', '|---|---|---|', '| 100-101 and 110-112 | a | b |', '| 9500, 9600 | a | b |', ''].join('\n'));
+      writeFileSync(join(r, 'mods', 'ts3fixes', 'src', 'X.cs'), 'const int kQ = 9400, kN = 9700;\nvoid F(int i) { c[kQ + i]++; var a = new int[9]; a[kN + i]++; }');
+      const at = (from: number) => new Promise<number>(res => spawn(process.execPath, [self, 'reserve', 'fixes', '1', '--at', String(from), '--by', 'u', '--what', 'x', '--root', r], { windowsHide: true, stdio: 'ignore' }).on('exit', c => res(c ?? 1)));
+      ok(await at(9450) !== 0 && await at(9701) === 0, '--at: a slot a variable index can reach is refused, a plain array is not');
+      ok(await at(110) !== 0 && await at(9600) !== 0 && checkSlots(readFileSync(join(r, 'docs', 'registry.md'), 'utf8'), [], new Set([101, 111, 9600])).length === 0, 'rows: every range and number in the first cell is taken, for --at and check');
+      const before = loadRes(r).length;
+      const bare = await new Promise<number>(res => spawn(process.execPath, [self, 'reserve', 'fixes', '1', '--by', 'u', '--what', 'x', '--root', r, '--at'], { windowsHide: true, stdio: 'ignore' }).on('exit', c => res(c ?? 1)));
+      ok(bare !== 0 && loadRes(r).length === before, '--at without a value is refused');
+      rmSync(r, { recursive: true, force: true });
+    }
     const sl = (...f: string[]) => [...srcSlots(f)].sort((a, b) => a - b).join();
     ok(sl('const int kA = 10;', 'const int kA = 20, kB = kA + 1;\nc[kA]++; c[kB]++;') === '20,21', 'srcSlots: a file\'s own constant wins over another file\'s same name');
     ok(sl('const int kA = 10;', 'const int kA = 20;', 'const int kB = kA + 1;\nc[kA]++; c[kB]++;') === '10,11,20,21', 'srcSlots: a name defined only elsewhere with different values counts every value');
