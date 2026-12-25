@@ -1,5 +1,5 @@
 {
- "note": "save fault fix (docs/1016): is a save with a Sim in the plan wait clean with fixes build semroutable-save-1226? Cause inferred until a run proves it. New save names only (Matrix-*, auto-numbered).",
+ "note": "save fault fix (docs/1016): is a save with a Sim in the plan wait clean with fixes build semroutable-save-1226? Cause inferred until a run proves it. New save names only (Matrix-*, auto-numbered). A PASS alone does not prove the fix: compare with ssf-hold of safespot-savefail-1226-ea (old package), which must show savefail_ours above 0.",
  "agentPackage": "game-copy/ts3agent.package.safespot-savefail-1226-ea169",
  "gateBranch": "bugfix/semroutable-save-1226",
  "edition": "ea",

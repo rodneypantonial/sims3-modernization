@@ -3024,6 +3024,7 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.throws(() => pj({ expectFail: 'yes' }), /expectFail/);
     assert.throws(() => pj({ probeTestSqueeze: 1 }), /probeTestSqueeze/); assert.equal(pj({ probeTestSqueeze: true }).probeTestSqueeze, true);
     assert.throws(() => pj({ agentPackage: 'game-copy/x.asi' }), /agentPackage/);
+    assert.throws(() => pj({ hollowRequire: ['b'] }), /hollowRequire must list logRequire keys/);
     const adb = [{ name: 'ts3agent.package.t1', kind: 'ts3agent', sha256: 'ab'.repeat(32), created: '' }] as Build[];
     assert.deepEqual(agentDbProblem(adb, 'game-copy/ts3agent.package.t1', 'ab'.repeat(32)), { text: '', refuse: false });
     assert.equal(agentDbProblem(adb, 'game-copy\\ts3agent.package.t1', 'cd'.repeat(32)).refuse, true, 'registered name, other bytes');
