@@ -32,4 +32,39 @@ namespace Ts3Fixes
             return ++mDry >= kDryTries ? kStuck : kAgain;
         }
     }
+
+    // the travel cost of an outbound trip whose Sim waits in our hold. EA takes it before the boarding check and gives it back when the
+    // check says no; a Sim reset or destroyed while it waits never gets there. Each method returns what to pay the household now.
+    public sealed class CloudedTravelFare
+    {
+        public const int kIdleYields = 100;
+        readonly int mCost;
+        int mBeat, mSeen, mIdle;
+        bool mDone, mBack;   // mBack: we paid it back
+
+        public CloudedTravelFare(int cost) { mCost = cost; }
+        public void Beat() { mBeat++; }   // the waiting Sim is alive
+        public bool Over { get { return mDone || mBack; } }
+
+        // the watcher, once per yield
+        public int Watch()
+        {
+            if (Over) return 0;
+            if (mBeat != mSeen) { mSeen = mBeat; mIdle = 0; return 0; }
+            if (++mIdle < kIdleYields) return 0;
+            mBack = true;
+            return mCost;
+        }
+
+        // the boarding check is over. returned = EA's code runs on and refunds a refusal itself: a refund of ours is taken back
+        public int End(bool returned)
+        {
+            if (mDone) return 0;
+            mDone = true;
+            if (returned) return mBack ? -mCost : 0;
+            if (mBack) return 0;
+            mBack = true;
+            return mCost;
+        }
+    }
 }

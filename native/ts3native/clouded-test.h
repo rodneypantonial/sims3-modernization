@@ -1232,7 +1232,7 @@ static void TestClouded() {
                         if (h != INVALID_HANDLE_VALUE) FindClose(h);
                         return n;
                     };
-                    RemoveTree(sv), assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8));
+                    copies(), RemoveTree(sv), assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8));   // copies(): leftovers of an aborted run
                     const LONG ready0 = ts3native_counters.saveReady;
                     ts3native_counters.saveReady = 0, assert(SwKeep(true) == 0 && !g_swKeepArm);  // no save hooks: nothing can be armed
                     ts3native_counters.saveReady = 1, to = kn, put = "new save";
@@ -1265,6 +1265,17 @@ static void TestClouded() {
                         u8* q = ClReadAll(got, &got_n);
                         assert(wcsstr(g_swKeepDst, L"\\Saves\\") && q && got_n == 8 && !memcmp(q, "old save", 8)), free(q);
                         RemoveTree(g_swKeepDst);
+                        {   // op 19, copy now: no save running; the user folder is above our ts3native folder
+                            wchar_t root[MAX_PATH];
+                            _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%sts3native\\lw\\clouded\\", tmp);
+                            g_swKeepName[0] = 0, assert(SwKeepNow(root) == -1);  // no name given
+                            wcscpy_s(g_swKeepName, L"t\x00e9.sims3"), assert(SwKeepNow(tmp) == -1);
+                            assert(SwKeepNow(root) == 1 && !g_swKeepName[0] && wcsstr(g_swKeepDst, L"\\Saves\\"));
+                            _snwprintf_s(got, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", g_swKeepDst);
+                            got_n = 0, q = ClReadAll(got, &got_n);  // read back: the copy holds the old save
+                            assert(q && got_n == 8 && !memcmp(q, "old save", 8)), free(q), RemoveTree(g_swKeepDst);
+                        }
+                        wcscpy_s(g_swKeepName, L"t\x00e9.sims3");
                         SwKeep(true), save(1, 0), assert(SwKeep(false) == 1 && !g_swKeepName[0]);  // through the hook; the name ends with its save
                         RemoveTree(sd);
                     }

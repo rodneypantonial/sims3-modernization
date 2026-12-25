@@ -139,7 +139,7 @@ namespace Ts3Fixes
         static void CbLeftDuringWait(ulong id, CbLotState st) { st.Count += LeftN; }
         static bool CarryExempt(Lot lot) { return Exempt.Contains(lot.LotId); }
         public static List<string> Order = new List<string>(), Notices = new List<string>();   // what the full-copy write did, in order; the player's notices
-        static readonly List<ulong> sSgKeepUrn = new List<ulong>(); static readonly Dictionary<ulong, string> sBuKept = new Dictionary<ulong, string>();
+        static void BuDestroyAtWrite() { } static readonly List<ulong> sSgKeepUrn = new List<ulong>(); static readonly Dictionary<ulong, string> sBuKept = new Dictionary<ulong, string>();
         static void SgNotice(string text) { Notices.Add(text); Order.Add("notice"); }
         static bool LiveCb = true;
         static bool CbLive() { return LiveCb; }
@@ -656,7 +656,7 @@ namespace Ts3Fixes
             Ok(SgTripSave() == "Home.sims3", "travel copy: the home save's name from the travel data"); Sims3.Gameplay.GameStates.LoadFileName = "Town.sims3"; Sims3.Gameplay.GameStates.sTravelDataSet = null;
             CloudedIc.FromOk = -1; SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, "save"); Order.Clear(); Ok(!SgRefuse(true, "travel save") && SgKeepWrite(true, "travel save", ea) == 0 && !Did().Contains("carry12"), "travel copy: a native without the call is not armed"); CloudedIc.FromOk = 1; SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, "save"); Order.Clear();
             CloudedIc.KeepRes = -1; Notices.Clear(); Order.Clear(); rf0 = sC[9581]; w0 = sC[9582];
-            Ok(SgKeepWrite(true, "travel save", ea) == 0 && CloudedIc.Strict == 0 && sC[9581] == rf0 && sC[9582] == w0 + 1 && Notices[1] == CloudedSaveGuardCore.kKeepFailed, "travel save, copy failed: written, warned, counted");
+            Ok(SgKeepWrite(true, "travel save", ea) == 0 && CloudedIc.Strict == 0 && sC[9581] == rf0 && sC[9582] == w0 + 1 && Notices[1] == CloudedSaveGuardCore.kKeepFailedTrip, "travel save, copy failed: written, warned, counted");
             CloudedIc.KeepRes = 1; SgBegin(); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save"); Order.Clear(); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "travel save, copy failed: the save file was not touched, the next save copies it");
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, CloudedSaveGuardCore.kMove);
             CloudedIc.KeepRes = -1; Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, ea) == 0 && CloudedIc.Strict == 0, "town move, copy failed: not strict, written");

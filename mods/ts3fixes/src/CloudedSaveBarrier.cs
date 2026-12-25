@@ -304,6 +304,15 @@ namespace Ts3Fixes
             return r;
         }
 
+        // marked urns go only in the travel save's own write, past every check of ours that can refuse it (never on the copy-only
+        // path, which is a refusal). A frame for the destroy, then the parked urns again: a detach may have run in it
+        static void BuDestroyAtWrite()
+        {
+            if (!BuDestroyDoomed() || !Simulator.CheckYieldingContext(false)) return;
+            using (SaveRun.Yield()) Simulator.Sleep(0);
+            try { BuSaveAttach(); } catch (Exception x) { ShortcutLog("bornurn: save attach threw " + x.GetType().Name); }
+        }
+
         static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried)
         {
             int broke;

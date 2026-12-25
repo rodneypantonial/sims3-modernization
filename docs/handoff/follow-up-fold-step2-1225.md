@@ -75,3 +75,14 @@ urn aecfb30c1b: tried and aborted (tree clean). Conflicts in 17 files. The hard 
 Then: petregex 8e804cb512, age-up c2485662a11ae7039061bfd9e674514d415f1b10 (exact sha). Age-up carries early far-wake commits that change save paths: **the fold needs a save matrix run before release.**
 
 ClImpKick: the native function that sends EA's imposter rebuild message (native/ts3native/clouded.cpp). Finding in branch feature/fn-names-chain-lots-1224 (cc1afa4b20, fd0b96decd; its docs/handoff/fn-names-chain-lots-1224.md and docs/51): it returns true even when 0xAB4BC0 sends nothing (lot +0xC9 set, +0x364 0, or no server), so the lot can keep its imposter until it goes inactive and active again (visual only, [inferred]). Fix suggested there, not made. PR #3 comments: no mention.
+
+## Step 5 (2026-12-25): urn aecfb30c1b merged as WIP, stopped at the context cap
+
+Nothing compiled or run. Not pushed, not gated.
+- Resolved: SgKeepWrite keeps the per-name copy bookkeeping + BuDestroyAtWrite (condition also counts ouNew) + trip keep-failed notice; BuSaveRefuse sends a hold to BuTripRefuse (the wrapper returned false before); TravelHold joins SaveRun/SgOutCount with sThOut/fare/BuUnmark (BuUnmark then ThLotNotice); BuDestroyAtWrite sleeps in `using (SaveRun.Yield())`; native keeps op 18 (carry broke) and 19 (full copy, unused by managed), IC 21, version 0.36.376-followfold1224; urn doc section is now §245 with Rodney's rule.
+- urn's new statics in CloudedTravelHold (sThOut, sThBack, sThFare, sThDays, sThHeld, sThWhy) stay static (one hold's state): check the savebarrier scan.
+- **NOT MERGED: `tools/selftest/saveaudit/run.ts` is HEAD's version. The urn tests are missing although git counts the branch as merged.** Redo with `git merge-file -p --diff3` of that file at 1df350394a (ours), dad363edfb (base), aecfb30c1b (theirs), 6 hunks: `bu` list = theirs + BuSaveRefuseRun; stubs = theirs buStubs + ours sSgAskUrn/sSgRefused/kSgUrnThrew/SgChecked, sBuKept is `Dictionary<ulong,string>`; keep ours bu-told and bu-write (SB_RUN_ONCE, once) and add theirs bu-attach mutants, bu-lasttry, th-board; keep-travel = ours string marks + theirs destroy-order asserts and mutants (stubs need UrnGoneNotice, kKeepFailedTrip, BuDestroyAtWrite); keep ours bu-copy + savewrite block and add theirs visa-days and travel-fare.
+- Resolved but unrun: clearnpc (ours), pageincollections (theirs regex anchors, ours mutant line), travelhold (5 hooks + ours town-move checks), saveguard stub, householdexempt/sites.json union.
+- A travelhold mutant line `if (!ThWaitTry(\"travel\")) {` in CloudedTravelHold.cs may no longer match the merged BoardHook: check, drop if stale.
+- Then: compile ts3fixes, ts3agent, native; petregex 8e804cb512 and age-up c2485662a still unmerged.
+- Re-cloud question (is 9e80545571 Lenovo's "re-cloud refusal" fix?): not checked.

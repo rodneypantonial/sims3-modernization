@@ -10711,3 +10711,4 @@ Read in the decompiled ScriptCore `PersistedClass.Init`, `PersistedClassDB.GetPe
 - [inferred] A page-out refused or failed after the save leaves small pets, bird cages and marine life frozen until reload. Confirm: run a failed write on a lot with them.
 - [inferred] A placed `BirdCage` is refused: the class returns `ScriptExecuteType.Threaded` (V-617-7; `FishTank` / `FishBowlBase` do not), but that `GetScriptExecuteType` of a freshly bought cage reads it is not run. Confirm: queue `recloud-scripttask-1222` (its refusal line).
 - [inferred] Slotted and inventory objects outside the native lot vector are checked too; whether the lot save writes them is not read.
+- [inferred] (save-trip-hold-1222, docs/370 §241) The urn destroyed just before the travel save is absent from the written home world (the destroy may be deferred; one frame and the settle are given). Confirm with a trip out and home in game.

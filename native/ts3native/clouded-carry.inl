@@ -431,6 +431,7 @@ static int ClCarryImpl(int op, ClU64 id) {
     // then, never on EA's own failure (its copy over the old save returns the same codes). Answered with CarrySave off too; a native
     // older than this op answers -1 (unknown op), which managed reads as "no redo".
     if (op == 18) return g_clCarryBroken ? 1 : 0;
+    if (op == 19) return SwKeepNow(ClRoot() ? g_clRoot : L"");  // the named save's full copy now, before a trip destroys an urn
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {
     case 0: return ClFind(g_clSet, g_clSetN, id) >= 0 ? ClCarryPrepare(id) : 0;

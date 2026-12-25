@@ -10402,3 +10402,36 @@ Static review: ts3-rule-reviewer PASS on 2b5a720ac4, no blockers. Not checked: t
 ## 244. Decision: a trip without a safety copy (2026-12-25, Rodney)
 
 A trip without a safety copy goes on with a warning and no repair. The code and its full section are on `bugfix/save-trip-hold-1222` (its §241, "Trip save and parked urns"), not merged yet; on that merge renumber it (§241 is taken here) and fold this note into it.
+## 245. Trip save and parked urns (2026-12-22/24, `bugfix/save-trip-hold-1222`, ts3fixes and ts3native, NOT RUN in game)
+
+Extends §71.4. A trip must not write a save that loses the urn of a clouded Sim.
+
+- Outbound trip and each round of the trip home: the trip hold attaches every parked urn. An urn whose logic already holds its own record is fine (no block, no destroy).
+- Urn that cannot be repaired (Rodney 2026-12-23): the outbound trip and the last round home mark it. It is destroyed only just before the travel save, and only after native op 18 has copied `Saves\<save>` and answered 1. Any other answer: nothing destroyed, urn left broken, trip goes. A refused boarding, a failed hold or a game save clears the mark.
+- Never destroyed: playable ghost, household member, record with a household or live Sim, ghost out, claimed, no record, urn holding another record, urn not loaded. These block the outbound trip with one notice; the trip home gives up after 3 rounds and can be asked again. Game saves are not blocked by the hold.
+- A game save with a parked urn that does not attach is refused once with a notice; the next one writes.
+- Counters [9688-9696] (docs/registry.md). Test ops need `kCloudedUrnTestOps` (test package only).
+
+Static review: destroy sits in `SbRunOnce` after the save refusal return; a travel save that fails after it leaves the urn destroyed, with the full copy.
+
+Pre-mortem: (1) copy missing or old: op 18 read-back assert, destroy needs answer 1; (2) trip cancelled after the destroy: urn gone, copy holds it; (3) hold without end: 3 tries without progress is stuck; (4) household urn destroyed: kept by the rule above.
+
+### 245 decisions (Rodney 2026-12-24; supersede the destroy and op 18 text above)
+
+- Later the same day: every written save (game saves too) marks broken NPC urns in BuSaveRefuse and SgKeepWrite destroys them, without a safety copy (native op 19 is no longer called). They no longer refuse a game save. One exception: a game save that has a full copy to make for something else can still be refused (copy failed), so it destroys nothing; the marked urns are left out of it and the next save takes them. `SgKeepWrite` holds the order: after every refusal of ours, before EA writes. A write EA itself fails after that leaves the urn destroyed in memory and the old file unchanged.
+- If the safety copy fails for a trip (for a kept household urn), the trip goes with a warning and there is no repair.
+
+- Household, former household and unclear urns: never destroyed; left broken, the trip goes ("Leave the urn broken"). Copy op is 19, IC version 21; the destroy runs inside the write, after every refusal of ours.
+- Q1: a broken urn of a dead NPC with no living relative and no relationship IS destroyed, even if its family-tree record goes with it.
+- Q2: also an NPC who died after the last save on disk, whom the safety copy lacks, IS destroyed.
+- Q3: "Let trip go ahead, we repair urn latrr": a kept household urn never refuses or stops the trip; repair is a follow-up.
+- All three pinned in `tools/selftest/saveaudit` (bu-lasttry, with mutants).
+
+What survives for a later repair of a kept urn:
+- [verified, `CloudedBornUrn.cs` BuSaveRefuse, `SgKeepWrite`] a written travel save that leaves it out arms a full copy of the home save first, unless a copy was already made since this world load.
+- [verified, `savewrite.cpp` SwKeepCopy] the copy is the whole `<name>.sims3` folder, as `<name>.sims3.keep-<UTC time>` beside it; never written over, only a half copy is removed; no code of ours deletes it. The player can. [inferred] EA's saves and Delete Save leave the sibling folder alone.
+- [verified] no copy when the save name is unknown, under Save As, on an old native, with save hooks off, or when the copy fails (disk full): the trip save is written with a warning. A trip cannot be refused (EA ignores the result, docs/51). No few-line fix within Q3.
+- [inferred] the copy holds the urn and its Sim record because the parked urn was loaded from that save. Not true for a world loaded from travel data (trip home): a household Sim who died after the last save on disk is not in the copy. Left then: the record the travel save keeps through genealogy references (names, family links), if relatives or relationships hold it. No urn object.
+- [verified] the log names them: `bornurn: left out urn=0x.. sim=0x.. home=0x..` (added now); the native log names the copy (`save keep: full copy of the old save made`).
+
+Rule (Rodney, 2026-12-25 fold): broken NPC urns are destroyed, also with no relatives or when the Sim died after the last save. A household urn is kept, the trip goes on, repair later. No copy available: the trip goes on with a warning and no repair.

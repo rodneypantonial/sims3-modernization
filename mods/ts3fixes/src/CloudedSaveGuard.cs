@@ -934,6 +934,9 @@ namespace Ts3Fixes
                 ShortcutLog(al); DiagLine(al);
                 SgNotice(CloudedSaveGuardCore.kCheckThrewAgain);
             }
+            // the marked broken NPC urns (BuSaveRefuse) go before EA writes. Not before a write native can refuse (a game save with a
+            // full copy to make): nothing is destroyed for a refused save, the next one takes them
+            if (kind != CloudedSaveGuardCore.kHold && CbLive() && (sh.Count + ns.Count + us.Count + ouNew.Count == 0 || CloudedSaveGuardCore.Written(travel, kind))) BuDestroyAtWrite();
             if (sh.Count + ns.Count + us.Count + ouNew.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive())   // not live: SgRefuse did not run, the lists are a refused write's
             {
                 uint r = ea();
@@ -991,7 +994,7 @@ namespace Ts3Fixes
                 SgNotice(CloudedSaveGuardCore.kKeepRefused);
                 return w;   // native failed the info step: the game wrote nothing
             }
-            if (warned && armed == 1) SgNotice(CloudedSaveGuardCore.kKeepFailed);
+            if (warned && armed == 1) SgNotice(travel ? CloudedSaveGuardCore.kKeepFailedTrip : CloudedSaveGuardCore.kKeepFailed);
             bool late = res == 1 && sSgNoCopy.ContainsKey(name);   // the copy is of a file that was itself written without one
             // mutant: ["Save As keeps the displaced note", "if (res == 1 || res == 2) sSgNoRun", "if (res == 1) sSgNoRun"]
             if (res == 1 || res == 2) sSgNoRun = false;   // copied, or no old file to copy: our hook ran
