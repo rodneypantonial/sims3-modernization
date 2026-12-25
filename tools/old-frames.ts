@@ -22,6 +22,9 @@ export type M = { id: string; key: string; type: string; name: string; sig: stri
 export type Frames = { fail: { key: string; why: string; id: string; diff: string }[]; dropped: M[]; same: number };
 
 // The method a saved frame of `b` goes on in: its own name, else the only method of ours with the checksum; null = the frame drops.
+// mutant: ["own name with another checksum taken", " && h.sum === b.sum);", ");"]
+// mutant: ["own name not preferred", "if (own) return own;", ""]
+// mutant: ["first of two twins taken", "twins.length === 1 ? twins[0] : null", "twins[0] ?? null"]
 export function landing(b: M, head: M[]): M | null {
   const own = head.find(h => h.id === b.id && h.sum === b.sum);
   if (own) return own;
@@ -30,6 +33,7 @@ export function landing(b: M, head: M[]): M | null {
 }
 
 // The changed elements of two lists, each with its count; lists of another length in full.
+// mutant: ["lists of other length compared by element", "if (x.length !== y.length)", "if (false)"]
 function delta(a: string, b: string): string {
   const x = a.split(','), y = b.split(',');
   if (x.length !== y.length) return `[${a}]>[${b}]`;
@@ -38,6 +42,11 @@ function delta(a: string, b: string): string {
   return [...n].map(([k, c]) => `${k} x${c}`).join(' ');
 }
 
+// mutant: ["never-sleeping frames compared", "if (b.sleep === 'no') continue;", ""]
+// mutant: ["kept release body not recognised", ".replace(/_v\\d+$/, '')", ""]
+// mutant: ["changed locals pass", "if (h.locals !== b.locals)", "if (false)"]
+// mutant: ["changed stack passes", "if (h.stack !== b.stack)", "if (false)"]
+// mutant: ["changed callees pass", "if (h.callees !== b.callees)", "if (false)"]
 export function compareFrames(base: M[], head: M[]): Frames {
   const out: Frames = { fail: [], dropped: [], same: 0 };
   for (const b of base) {

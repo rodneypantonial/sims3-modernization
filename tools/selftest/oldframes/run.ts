@@ -31,6 +31,15 @@ function selfCheck(): void {
   const rows = compareFrames([m('LsfGhostHook', 'GhostHook', 'static (Urnstone) bool', 'bool')], [m('BfxSingedHook', 'AddHook', 'static (Sim) void', 'int')]).fail;
   assert.equal(rows.length, 1, 'same checksum, other method and types: caught');
   assert.equal(rows[0].diff, 'resumes BfxSingedHook::AddHook; locals bool>int x1');
+  const a = m('C', 'F', 'static () void', 'int,bool'), one = (b: M, ...head: M[]) => compareFrames([b], head);
+  const twin = m('C', 'G', 'static () void', 'int,bool');
+  assert.equal(one(a, a, twin).same, 1, 'own name wins over a twin');
+  assert.equal(one(a, { ...a, sum: 8 }).dropped.length, 1, 'own name, other checksum: the frame drops');
+  assert.equal(one(a, twin, { ...twin, id: 'C::H', name: 'H' }).dropped.length, 1, 'two twins: the frame drops');
+  assert.equal(one({ ...a, sleep: 'no' }, { ...a, locals: 'x' }).fail.length, 0, 'never on a saved stack');
+  assert.equal(one(a, { ...a, id: 'C::F_v036', name: 'F_v036' }).same, 1, 'the kept release body');
+  for (const k of ['locals', 'stack', 'callees'] as const) assert.equal(one(a, { ...a, [k]: 'zz' }).fail.length, 1, `changed ${k}`);
+  assert.equal(one(a, { ...a, locals: 'int' }).fail[0].diff, 'locals [int,bool]>[int]');
   const line = `LsfGhostHook.GhostHook@v0.3.6\t${rows[0].diff}\twhy`;
   assert.deepEqual(check(rows, 'v0.3.6', line), { bad: [], unused: [] }, 'its line allows it');
   assert.equal(check(rows, 'v0.3.5', line).bad.length, 1, 'a line of another base does not');

@@ -167,6 +167,7 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - Dry run after the revert: 8 v0.3.6 candidate queues (srm3-rc5c/d, v036final 1-3, v036rc3 rerun4-6) failed fix-missing: master moved to 20b72d2f94 and now holds the lostsim repair their pinned builds predate. Each job got a `pinReason` (superseded record; repin before a rerun).
 
 ## Mutation waiver (2026-12-24, decision only, NOT recorded in the gate)
+- Superseded in scope and gate state by Leg 9 and Leg 15: three files only, runs owed only.
 - Rodney, in chat, as relayed to the merge agent by the main session: "Waive them here, give them to Redemptor agent and we can check them later as necessary".
 - Scope: the `mutation` gate row of this fold only, for the 29 files under "Owed: mutation runs". No other row or check. Redemptor runs them after landing.
 - The gate does not accept it yet: `applyWaiver` (tools/harness/gate-check.ts) is hard-coded to `WAIVER_BRANCH = 'merge/second-fold-1223'`, and the note is tied to the exact head. The gate was not changed.
@@ -238,3 +239,98 @@ Duet's merged runs (`69954a52d`) are in the fold. These 29 files still have no c
 - The matrix runs shipped defaults only (no `--script-on unloaddesimhomewake`, no `--travel`).
 - Full selftest started after this commit, log probe-out/selftest-third-fold-leg11.log (--max-hours 5); result not read.
 - Next: read that log; smoke, oldsave, matrix game runs; gate; waiver note on the final sha (Leg 9).
+
+## Leg 12 (2026-12-24): gate run on 710c00c560, only the mutation row FAILs; no waiver, no chain
+- Selftest `--full` on 710c00c560: 752 PASS, 1 FAIL (`tools/harness/rewind-smoke.ts`), rerun `--failed`: 625 PASS, 0 FAIL. Gate reads 801 PASS. Rule review PASS on 710c00c560.
+- `gate-check.ts --branch merge/third-fold-1223 --base master`: GATE FAIL, the only FAIL row is `mutation` (log probe-out/gate-third-fold-710c.log). household, also-changed, side, lenovo are WARN.
+- `mutation` lists 38 files. Only `UnloadDesimCore.cs` and `gate-check.ts` are on the 29-file "Owed" list that the recorded waiver is scoped to. The other 36 are not. No waiver note written.
+- Needed from Rodney: does the mutation waiver cover every file in the gate's `mutation` row for this fold? Or check first whether the records store holds them (merger handoff, "The store needs the personal login": set GIT_CONFIG_* before the gate).
+- Then, on the final head (this commit moved it): rule review, the gate, and if Rodney says yes the Leg 9 waiver note plus `git push dev refs/notes/waivers`, gate again.
+- After GATE PASS, from this worktree:
+  `node tools/harness/attention.ts ack third-fold-1224`
+  `TS3_PROPAGATE=0 node tools/harness/chain.ts start third-fold-1224b "$PWD/tools/harness/queues/oldsave-third-1224.json" "$PWD/tools/harness/queues/save-matrix-third-fold-1224.json"`
+  About 27 min of game time (15 + 12, dry-run estimate).
+
+## Leg 13 (2026-12-24): markers for the last 4 owed files; no mutant run yet
+- Rodney, 2026-12-24 (relayed): run the 11 owed files outside the waiver, do not waive them. Still waived: `gate-check.ts`, `pr-preflight.ts`, `selftest-all.ts`. Never widen. Of the 56 files in the 29+ lists discussed, 11 are on the waiver list, not 2 (Leg 12's "Only UnloadDesimCore.cs and gate-check.ts" is wrong; count as given by the main session, not rechecked here).
+- NOT run: `.claude/hooks/selftest-scope-guard.ts` denies `run-mutants` to agent ts3-lane-builder. A `ts3-merger` agent in this worktree must run them.
+- Markers added (all apply, none run): sim-gone-diff.ts 7, oldsave-verdict.ts 10, old-frames.ts 9, log-sinks.ts 10, plus asserts meant to kill them. Their `--self-check` passes unmutated.
+- Already had markers: FarChildBeeperCore.cs 21, FarSimT4Core.cs 14, RecloudCore.cs 22, recloud-free.ts 18, waiting-hook-callees/locals/sleep.ts 4/5/4. All of Duet's markers (bd49f823f) are in HEAD.
+- Records on dev `records/mutation`: RecloudCore and recloud-free have one for the current blob (22/0, 17/0 + 1 invalid) but the gate calls it stale (selftest inputs changed). FarChildBeeper and FarSimT4 records are for older content (21/0, 14/0). waiting-hook x3: none.
+- Run, from this worktree, one file at a time:
+  `TS3_SELFTEST_FULL=1 node tools/harness/run-mutants.ts <file>` for the 7 above, `tools/harness/sim-gone-diff.ts`, `tools/harness/oldsave-verdict.ts`, `tools/harness/log-sinks.ts`, and
+  `TS3_SELFTEST_FULL=1 node tools/harness/run-mutants.ts tools/old-frames.ts --check "node tools/selftest/oldframes/run.ts --self-check"` (old-frames has no own self-check; whether the gate accepts that record is not checked).
+- A survivor: strengthen the test, do not drop the mutant; report a real game-code bug, do not change game code.
+- Store records need the token helper for the gate's fetch, else they look missing:
+  `GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0= GIT_CONFIG_KEY_1=credential.helper GIT_CONFIG_VALUE_1='!f(){ echo username=x-access-token; echo "password=$PERSONAL_GITHUB_TOKEN"; }; f' node <main>/tools/harness/gate-check.ts --branch merge/third-fold-1223 --base master`
+- After that: incremental selftest (not run for this commit), a fresh rule-review stamp on the final sha, then the gate.
+
+## Leg 14 (2026-12-24): the 11 owed files have mutant records
+- On 9e328e6f25, records local to this PC (not published): RecloudCore.cs 22/0, FarChildBeeperCore.cs 21/0, FarSimT4Core.cs 14/0, recloud-free.ts 17/0 + 1 invalid, sim-gone-diff.ts 7/0, oldsave-verdict.ts 10/0, log-sinks.ts 10/0, old-frames.ts 9/0, waiting-hook-callees.ts 4/0, -locals.ts 5/0, -sleep.ts 4/0 (killed/survived).
+- A `.cs` file or a waiting-hook tool needs `--check`, or the default check selects nothing and reports a failure or survivors: `node tools/selftest/{recloud,farchildbeeper,farsimt4,waitinglocals}/run.ts`.
+- Next: trace --stale, selftest --full, rule review, gate on the final sha. No chain started.
+
+## Leg 15 (2026-12-24): waiver narrowed to the three gate tools
+- `applyWaiver` now waives the `mutation` row only when every finding is on `tools/harness/gate-check.ts`, `tools/pr-preflight.ts` or `tools/selftest-all.ts`. Any other file keeps the row FAIL. Go relayed by the main session; Rodney's words are under "Mutation waiver" above.
+- The waiting-hook-callees and -sleep records on this PC are from the rerun (4 killed, 0 survived each), not the first run.
+- Open, reported as a tool bug: `run-mutants` writes a record even when mutants survive. `checkMutation` FAILs such a record (`surviving mutant(s)`), so no false pass was seen.
+- Open: Redemptor handover of the three files (PR #3 comment 8014323748 is cited as the reason text): delivery not verified here.
+
+## Leg 16 (2026-12-24): stopped on the context limit before selftest, review stamp and gate
+- 8bdd9bcec8: the waiver covers only "no mutation record" / "record is stale" on the three gate tools; a survivor keeps the row FAIL. `gate-check --self-check` ok. Rule review PASS on 4f3dfada1c with two minors, both fixed in 8bdd9bcec8; the re-review of that delta was stopped, no verdict.
+- No full selftest finished after 9e328e6f25 (last full: 710c00c560). Runs of legs 14 and 15 were stopped. `selftest-trace --stale` (48 of 83 stale at the start) may be partly done: probe-out/trace-third-fold-15.log.
+- Next, in this worktree, on the final head (this commit):
+  1. `node tools/selftest-trace.ts --stale`, then `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full` (background, no edits while it runs).
+  2. `ts3-rule-reviewer` on the head (delta 710c00c560..head; name the gate change).
+  3. `git notes --ref=waivers add -m '{"check":"mutation","branch":"merge/third-fold-1223","sha":"<full final sha>","who":"Rodney","date":"2026-12-24","reason":"Rodney, relayed by the main session: Waive them here, give them to Redemptor agent and we can check them later as necessary (PR #3 comment 8014323748)"}' <full final sha>`, push refs/notes/waivers to dev.
+  4. Gate from this worktree with the store token helper (Leg 13), `--base master`. Push refs/notes/gates. Stop before the chain.
+- docs/handoff/fn-names-lane-E.md (untracked) belongs to the function-names lane E agent; not added, not removed.
+
+## Leg 17 (2026-12-24): selftest and review done, gate stops at mutation; stopped on the context limit
+- On ba49fea9b1 plus retraced inputs (ad9c30ffc2): trace --stale ok; `selftest-all --full` 801 PASS, 0 FAIL, 0 TIMEOUT (probe-out/selftest-third-fold-16.log). Rule review PASS sha=ad9c30ffc2.
+- Open minor from that review: `gate-check.ts` reports a stale record before looking at its survivors, so the waiver could cover a stale record that had survivors. Not changed.
+- Waiver note added on ad9c30ffc2 and pushed (void now, the head moved).
+- Gate on ad9c30ffc2 (probe-out/gate-third-fold-16.log): every row PASS except `mutation` (WARN rows: also-changed, side, lenovo). Findings: gate-check.ts no record, log-sinks.ts record stale, pr-preflight.ts 1 survivor.
+- Done since: log-sinks.ts 10 killed, 0 survived. 9d610a1599 fixes the weak pr-preflight self-check case; pr-preflight.ts 16/0, gate-check.ts 43/0 (records local to this PC). Only selftest-all.ts of the three waived files may still lack a record (gate will say).
+- `pre-push: pr-preflight skipped` cause: tools/githooks/hook.ts:125 gives it 20 s; `--no-prs --no-checks` took 144 s here (6571 findings to review, 4751 of the printed lines `check: regexCases`). Warn only.
+- Next, on the final head: trace --stale (commit tools/selftest-inputs.json if changed, before the full run), `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`, rule review (delta ad9c30ffc2..head), push, gate (Leg 13 token helper, `--base master --max-hours 3`). If the mutation row FAILs only on selftest-all.ts "no record"/"stale": same waiver note as Leg 16 step 3 on the new sha. A stale record on another file after retrace: rerun its mutants (`run-mutants.ts <file>`), no new commit needed. Then push refs/notes/gates. No chain.
+
+## Leg 18 (2026-12-24): frame-drop and save-matrix branches folded
+- Merged: bugfix/hookbodies-oldframes-1224 (0c1423498d, then 48dbc1fa6a) and bugfix/savematrix-identical-evidence-1224 (b2c46b35da). Conflicts: run records only, both sides kept.
+- Shipped source now equals c0ee3285f2, so no rebuild: queue oldsave-third-rerun2-1224 pins ts3fixes.package.vpickv035-steam167 with the thirdfold1223t asi, ini and agent.
+- Against master 20b72d2f94: the four OPEN hooks (MtShellHooks.NameHook/AddrHook, PoolNoLaneHook.TestHook/DTestHook) keep master's frames. RhHhCareerHook.LeaveHook and RhHhSchoolLeaveHook.LeaveHook changed again in this fold (list local to long): a frame saved by a master build drops.
+- The gate runs hookbodies against v0.3.5 only (no --base); oldframes covers v0.3.5 and v0.3.6 and passes.
+- tools/old-frames-table.ts listed under NO_SELF_CHECK.
+
+## Leg 21 (2026-12-24 ~23:15 PHT): pushed; gate FAIL; chain refused; stopped on the context limit
+- VpYield without `!IsPlayerSim`: not a regression. Removed on purpose in b2c8c06c49 (docs/1024), already on master; a yield is no teleport, fake or save change.
+- fn-names-lane-E.md (version in aa2332ea14): naming notes only. 8c8b2709db pushed to dev. Full selftest on it: 801 PASS, 0 FAIL.
+- Gate on 8c8b2709db (probe-out/gate-third-fold-21.log): FAIL `mutation` and `build+queues`; review, pushed, selftest, docs PASS; also-changed, side, lenovo, household WARN.
+- `build+queues` cause: `V superseded` on the two finished queues (oldsave-third-1224, -rerun1). The `pending-ledger` lines are proposals only; no fix-pending run. Fixed here with a per-job `pinReason`; both dry-runs exit 0.
+- Chain oldsave-third-rerun2-1224 started 22:53, no job ran: queue.ts refused ("no gate pass for the sha the pinned set ... was built from", stamp 8f12100049 lacks vpickv035 in builds.json). It needs a gate PASS first. STALE-PIN = TS3_PROPAGATE=0 only. Attention acked. Still needed: rerun1 (3/3 PASS) ran thirdfold1223t, not the shipped vpickv035 fixes package.
+- Left for the next agent:
+  1. `old-frames-table.ts` has no selftest (coverage gap): add a small `--self-check` with one mutant marker, run its mutants, drop its NO_SELF_CHECK row in selftest-all.ts.
+  2. `mutation`: the waiver in this branch covers only gate-check.ts, pr-preflight.ts, selftest-all.ts. log-sinks.ts (stale), oldsave-verdict.ts and save-matrix.ts (no record) are outside it, so either run their mutants (`TS3_SELFTEST_FULL=1 node tools/harness/run-mutants.ts <file>`) or get Rodney's word to widen it. Not widened. An interrupted run leaves a mutant in the file: check `git status`.
+  3. Then trace --stale, selftest --full, rule review, push, waiver note for selftest-all.ts (Leg 16 step 3), gate from this worktree with `--base master`, push notes, start the chain.
+- Missing mutant runs, to do later: selftest-all.ts (waived once the note is written).
+
+## Leg 22 (2026-12-25 PHT): owed mutants done; stopped on the context limit before selftest, review, gate, chain
+- 86d7376b4e: old-frames-table has `--self-check` (1 mutant killed), listed PURE, NO_SELF_CHECK row removed.
+- 331466de0d: the oldsave-verdict marker "no dropped frame is not hollow" no longer matched the guard; repaired. 10 killed, 0 survived.
+- log-sinks.ts 10 killed, 0 survived; save-matrix.ts 4 killed, 0 survived. Records local to this PC. No mutant left in any file.
+- VenuePickTime VpYield without `!IsPlayerSim`: right per docs/1024 (a yield is no teleport, fake or save change; removed in b2c8c06c49). Not restored.
+- A full selftest run was started and stopped at once (trace --stale unfinished, nothing changed). No run of this agent is alive.
+- Next, on the final head: `node tools/selftest-trace.ts --stale` (commit tools/selftest-inputs.json if changed), `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`, ts3-rule-reviewer (delta 8c8b2709db..head), push, waiver note for selftest-all.ts (Leg 16 step 3, new sha), gate `--base master`, push notes, then start chain oldsave-third-rerun2-1224 from this worktree (TS3_PROPAGATE=0). Do not land.
+
+## Leg 23 (2026-12-25 PHT): gate PASS on b229ce0964; old-save chain not started (game slot busy)
+- trace --stale done (b229ce0964). Full selftest: 801 PASS, 1 FAIL (rewind-smoke.ts, `case files: FAIL gone != nullptr`); `--failed` rerun 626 PASS, 0 FAIL. Flake also seen in leg 12; cause not looked at. Rule review PASS on b229ce0964.
+- Gate: first run FAIL only on `selftest-all.ts` "no mutation record"; waiver note on b229ce0964 (one of the three waived files), pushed; second run GATE PASS (probe-out/gate-third-fold-23b.log).
+- Chain oldsave-third-rerun2-1224 NOT started: chain-simnotexture-rerun3-1225 (worktree simnotexture-steam-1224) held the game slot.
+- Next: when `track.ts status` shows no chain and no game, from this worktree: `TS3_PROPAGATE=0 node tools/harness/chain.ts start oldsave-third-rerun2-1224 "$PWD/tools/harness/queues/oldsave-third-rerun2-1224.json"`, then check that a game job really starts. This docs commit moved the head; the gate pass and waiver are on b229ce0964. If queue.ts refuses for no gate pass, rerun the gate (waiver note on the new head, same single file).
+- Still blocks landing: that old-save run on the vpickv035 fixes package; mutant run of selftest-all.ts owed.
+
+## Leg 24 (2026-12-25 PHT): refusal fix folded; full selftest 741 PASS, 1 FAIL fixed; gate and chain NOT done (context limit)
+- Fix gate PASS (deb955bccd), folded at d62adf32f4; rerun3 queue gated on `merge/third-fold-1223`, fixes package `ts3fixes.package.recover-refused-desimreturn-1225` sha256 2f1975f39131a58ad75296fd14b9603c4115fb44d1b35bfd07357e8e5770c1ee (same source as the fold, no rebuild needed). Inputs retraced.
+- Full selftest on the retrace commit: 741 PASS, 1 FAIL (householdexempt: new scope site unlisted). Listed in sites.json in the commit after. No full rerun since.
+- Next, from this worktree: (1) selftest-all --failed, or full again if the gate wants a full stamp on this head; (2) `TS3_SELFTEST_FULL=1 node tools/harness/gate-check.ts --run-mutants tools/selftest-all.ts` (owed; same for any other core file the gate names); (3) ts3-rule-reviewer on the head (fold gate FAILs without its review stamp); (4) gate-check the fold, same base as leg 23; if the only FAIL is the selftest-all.ts mutation row, stop (no new waiver); (5) track.ts status, then `TS3_PROPAGATE=0 node tools/harness/chain.ts start oldsave-third-rerun3-1225 "$PWD/tools/harness/queues/oldsave-third-rerun3-1225.json"` (v0.3.7 smoke first if armed), check a game job starts.
+- Untracked `docs/handoff/fn-names-lane-E.md` here belongs to the function-names lane E, not this fold; it may fail the gate's clean-worktree row (move it, do not delete).

@@ -233,6 +233,16 @@ export function loadMap(root = ROOT): SinkMap {
 }
 const repoUserDiag = () => { try { return !/=\s*0\s*$/.test(iniLine(readFileSync(join(NATIVE_SRC, 'ts3native.ini'), 'utf8'), 'UserDiag.Enabled')); } catch { return true; } };
 
+// mutant: ["ShortcutLog counts as the file", "ShortcutLog: 'ring' };", "ShortcutLog: 'file' };"]
+// mutant: ["foreach rows tainted beside ShortcutLog", "if (!/\\bShortcutLog\\s*\\(/.test(body)) ", ""]
+// mutant: ["foreach wrapper not followed", "foreach\\s*\\(\\s*", "foreachx\\s*\\(\\s*"]
+// mutant: ["buffered lines not followed", "KEEP.test(c.name) && c.recv", "false && c.recv"]
+// mutant: ["optional character kept in the literal", "lit = lit.slice(0, -1); break;", "break;"]
+// mutant: ["alternation keeps the first branch", "c === '|' && depth === 0", "false"]
+// mutant: ["whole match ranks as partial", "return 3;", "return 2;"]
+// mutant: ["overlap may cut a word", "&& !wordCut(lit, k)", ""]
+// mutant: ["ring-only never reported", "r(ringOnly ? 'ring-only' : 'unknown'", "r('unknown'"]
+// mutant: ["UserDiag off ignored", "v.verdict === 'diag' && off", "false"]
 function selfCheck(): void {
   // literal scan: a call's own literal, concatenation, holes, comments and char literals
   const s = scanCs('F("a {0} b", x); // G("no")\nchar c = \'"\'; G($"p{q("z")}r {{s}}" + @"v""w");');
