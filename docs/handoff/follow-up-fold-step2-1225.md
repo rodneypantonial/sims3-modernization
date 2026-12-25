@@ -961,3 +961,13 @@ Next: 1) `node tools/setup/build-fixes.ts` (`TS3_REF_DIR=<main>/game-copy/assemb
 - Not run: selftest-all, mutants, gate, game chain, push. No runs left alive.
 
 Next: ts3-rule-reviewer since the last review PASS; selftest-trace --stale; selftest-all --full; mutants; gate-check (after other agents' gate and chain); PASS: ff push to dev/master, local master untouched.
+
+## Step (2026-12-26): review, full selftest; stopped at the context cap, NOT landed
+- Rule review of 0c0f324de4..c305435c55: PASS (merge 3d17aebc4c has no `Assisted with AI` line; left).
+- selftest-trace --stale done; first --full: 821 PASS / 4 FAIL, all source-shape checks. Fixed in 7529f8d293 and ecae512da6. Second --full started on ecae512da6 (`probe-out/selftest-full2-1226.log`).
+- OPEN, blocks landing: ecae512da6 exempts `CloudedWorldTypes.cs:PassHook_v036` in cloudednativeguard. Orchestrator: prove the body cannot reach the unguarded `CloudedNative.Count/Id` after a v0.3.6 load, else fix and drop the exemption.
+  Known: (1) its only caller is EA `GameStates.OnArrivalAtVacationWorld`, from `LiveModeState.Startup` (travel arrival, a task that can Sleep, loading screen still up); a saved frame needs a save taken in that window: not proven impossible (allow.txt: sleep path PassHook > CbPageIn > .. RequestState is over-approximate).
+  (2) Icalls (live ClRegisterIcs and Born=0 stubs) are registered only at the first viewer code 38 ask (`ClReadyMsg`, clouded.cpp). CbWorldLoaded asks CbLive (CloudedBorn.cs:490, :563); not checked that this runs before a saved frame resumes in every configuration (switch off, cloudedborn off).
+  (3) Changing the body to CloudedIc changes its IL: the released frame would be refused (new old-save row, needs Rodney).
+  Options: prove the save writer never stores the GameStates task stack; or call CbLive() unconditionally at hook install (safe call, exemption stays, asi-missing case same as released v0.3.6); or Rodney approves dropping/changing the body.
+- Then: ts3-rule-reviewer on c305435c55..HEAD, selftest-all --full, mutants (`gate-check.ts --run-mutants <file>` per changed core file), gate-check, ff push to dev/master; local master untouched.
