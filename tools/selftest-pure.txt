@@ -838,3 +838,5 @@ tools/git-env.ts PURE
 tools/release/evidence.ts SLOW
 tools/old-frames-table.ts PURE
 tools/selftest/cloudedretryrefs/run.ts PURE
+tools/selftest/petstock/run.ts SLOW
+tools/selftest/petbreak/run.ts PURE

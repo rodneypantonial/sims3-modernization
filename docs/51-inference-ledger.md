@@ -10712,3 +10712,13 @@ Read in the decompiled ScriptCore `PersistedClass.Init`, `PersistedClassDB.GetPe
 - [inferred] A placed `BirdCage` is refused: the class returns `ScriptExecuteType.Threaded` (V-617-7; `FishTank` / `FishBowlBase` do not), but that `GetScriptExecuteType` of a freshly bought cage reads it is not run. Confirm: queue `recloud-scripttask-1222` (its refusal line).
 - [inferred] Slotted and inventory objects outside the native lot vector are checked too; whether the lot save writes them is not read.
 - [inferred] (save-trip-hold-1222, docs/370 §241) The urn destroyed just before the travel save is absent from the written home world (the destroy may be deferred; one frame and the settle are given). Confirm with a trip out and home in game.
+## Recreate a lost Sim (lostsim-recreate-1222, 2026-12-22; static only, no game run)
+
+| id | source | claim | basis | test | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-LR-1 | handoff lostsim-recreate-facts-1222 a | an engine create failure from a throwing script Init ends as a FailureObject | docs/200 §8.2; GlobalFunctions.cs 314-343 | live arm, one broken record | FailureObject at the spot | no object, or a throw reaches us | open |
+| I-LR-2 | handoff lostsim-recreate-facts-1222 b | an initializer XML entry calls PostLoadFixUp by name | Initializers mechanism read; no direct caller | read the initializer XML | entry found | no entry | open |
+| I-LR-3 | handoff lostsim-recreate-facts-1222 d | no healthy kind (teen, pet, horse, fairy, vampire, witch, mermaid, robot, imaginary friend, playable ghost, service, role, roommate) throws late in Instantiate; the listed components: static pass, no healthy kind found lacking one. Inferred, needs a live run | Sim.cs 51921, 52933 | switch off: late-throws counter and "late throw" lines per Sim kind | no late throw on healthy Sims | a healthy Sim throws late or misses a part | open |
+| I-LR-4 | handoff lostsim-recreate-facts-1222 e | a second SetupForInstantiatedSim on a robot does not double hidden traits and skill | AddHiddenElement not read | read AddHiddenElement | guarded | doubles | open |
+| I-LR-5 | handoff lostsim-recreate-facts-1222 e | Dispose runs at most once on a body whose OnCreation threw when we dispose it ourselves | engine behaviour not readable in script code | selftest plus live arm | one Dispose seen | two Disposes | open |
+| I-LR-6 | handoff lostsim-recreate-facts-1222 f | a job can be remade at a read career and level | path not read | selftest, live arm 2, read DoTransferOfOccupation | same career and level after | no such path | open |

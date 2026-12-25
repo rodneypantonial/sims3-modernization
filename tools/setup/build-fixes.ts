@@ -399,6 +399,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kClearLostNpc value="True" />
     <kRepairLostSim value="True" />
     <kLostSimKeep value="True" />
+    <kRecreateLostSim value="False" />
     <kHouseholdBodyRepair value="True" />
     <kDirectSimSave value="False" />
     <kUnloadDesimFarSave value="True" />

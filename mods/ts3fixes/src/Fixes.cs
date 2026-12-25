@@ -2596,6 +2596,7 @@ namespace Ts3Fixes
                 case "hhbodiless": return Instantiator.kHouseholdBodyRepair;  // DesimSave.cs HhbSave: repair or reset a household Sim left without a body before a save
                 case "lostsimkeep": return Instantiator.kLostSimKeep;  // LostSim.cs: rebuild noted bodiless Sims on load
                 case "repairlostsim": return Instantiator.kRepairLostSim;  // DesimSave.cs DsRepair: repair a Sim the save cannot rebuild
+                case "recreatelostsim": return Instantiator.kRecreateLostSim;  // DesimSave.cs DsRecreate
                 case "clearnpc": return Instantiator.kClearLostNpc;  // ClearNpc.cs: an NPC that stays unreadable is cleared from the save
                 case "directsimitems": return Instantiator.kDirectSimItems;  // DirectSave.cs (docs/1004 §8)
                 case "directsimsave": return Instantiator.kDirectSimSave;  // DirectSave.cs (docs/1004)
@@ -5132,6 +5133,7 @@ namespace Ts3Fixes
             List<object> log = RecentLog();
             if (log.Count >= 40) log.RemoveAt(0);
             log.Add(line);
+            if (sDsTrace) DiagLine(line);
         }
 
         // Every Sim a shortcut moved this session (name -> last move and where it was placed), so a stuck Sim found
