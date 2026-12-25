@@ -14161,6 +14161,15 @@
       "what": "fireclip react repair by kind: flee 7980, ring 7981, stay 7982 (no flee place: EA's plan left as it is); registry.ts reserve refuses (maintainer blocks 0-1999 and 6000-6999 are full, 7xxx is outside them), entered by hand",
       "at": "2026-12-20T10:00:00.000Z",
       "worktree": "bugfix-fireclip-stuck-1220"
+    },
+    {
+      "id": "fixes-4255",
+      "kind": "fixes",
+      "from": 4255,
+      "to": 4258,
+      "by": "Dalexlol",
+      "what": "dognospot (DogNoSpot.cs) 4255-4258, reserved by hand in the 4240-4339 gap: no 4255-4258 in main source, registry rows, reservations or open PR diffs",
+      "at": "2026-12-04T15:00:00.000Z"
     }
   ]
 }
