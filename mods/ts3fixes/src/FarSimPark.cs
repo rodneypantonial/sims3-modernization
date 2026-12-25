@@ -123,25 +123,33 @@ namespace Ts3Fixes
         }
 
         // The park point, end of LoopIdleHook.IdleHook. One record lookup for every Sim that is not GoFarPending.
+        // This frame sleeps (in FpSleep): it holds me, d and id only. Everything with a record of ours is in FpTryPark, which returns
+        // before the sleep (an FM.Rec local here gets the Sim's whole task refused at a save, docs/handoff/sleepers-triage-1225.md).
         static void FpIdle(Sim me)
         {
             if (sFs == null || me == null) return;
             SimDescription d = me.SimDescription;
             if (d == null) return;
             ulong id = d.SimDescriptionId;
+            if (FpTryPark(me, d, id)) FpSleep(me, id);  // yields; a ResetException passes through after the undo
+        }
+
+        // true = parked now, the caller sleeps
+        static bool FpTryPark(Sim me, SimDescription d, ulong id)
+        {
             FM.Rec r = sFs.Find(id);
-            if (r == null || r.State != FM.GoFarPending || !FsoLive() || (SimFrozenOrNotLive() && !sFsvLoadOpen)) return;  // FS-12: a load window may park
+            if (r == null || r.State != FM.GoFarPending || !FsoLive() || (SimFrozenOrNotLive() && !sFsvLoadOpen)) return false;  // FS-12: a load window may park
             long tried;
-            if (sFpTried.TryGetValue(id, out tried) && tried == r.EnteredAt) return;  // the hold refused this episode: T3 at the timeout
+            if (sFpTried.TryGetValue(id, out tried) && tried == r.EnteredAt) return false;  // the hold refused this episode: T3 at the timeout
             long now = SimClock.CurrentTicks;
             int res;
             try
             {
                 // nothing here yields; an error must never reach EA's loop (it would reset the Sim)
                 int excl, bad = FpGate(me, out excl);
-                if ((bad & kGf1) != 0) { sFs.Boundary(id, now, excl, 0, false, false, false, 0); return; }  // T2; a scope reason counts farsimHhBlockedAtGoFar
-                if (bad != 0) { sFpWait++; return; }  // wait for the next idle pass (GF7)
-                if (!FrGoFarOk()) { sFpWait++; return; }  // FS-11 spread queue: this frame's parks are used up
+                if ((bad & kGf1) != 0) { sFs.Boundary(id, now, excl, 0, false, false, false, 0); return false; }  // T2; a scope reason counts farsimHhBlockedAtGoFar
+                if (bad != 0) { sFpWait++; return false; }  // wait for the next idle pass (GF7)
+                if (!FrGoFarOk()) { sFpWait++; return false; }  // FS-11 spread queue: this frame's parks are used up
                 if (!sFsSnap.ContainsKey(id)) FsSnapTake(me, d, id, now);  // GF4: the snapshot before the first write
                 res = Fp.Park(id, IsPlayerSim(me), FpOpsFor(me));
                 if (res == FarSimParkCore.kAborted) sFs.Forced(id, now, FM.WNoSafePoint);  // GF5: undone, then T2
@@ -153,13 +161,13 @@ namespace Ts3Fixes
                 }
                 if (res != FarSimParkCore.kOk) FpkCounters();
             }
-            catch (Exception) { PatchCounters()[kFsErrors]++; return; }
-            if (res != FarSimParkCore.kOk) return;
+            catch (Exception) { PatchCounters()[kFsErrors]++; return false; }
+            if (res != FarSimParkCore.kOk) return false;
             sFpSims[id] = me;
             if (sFsvLoadOpen) PatchCounters()[kFsv + 6]++;  // FS-12: parked inside a load window
             FpkCounters();
             try { FslPhase(me, id); } catch (Exception) { PatchCounters()[kFsl + 8]++; }  // FS-9: the model's motive phase (FarSimLive.cs)
-            FpSleep(me, id);  // yields; a ResetException passes through after the undo
+            return true;
         }
 
         // Mechanism c (docs/355 §3.2 step 6): the Sim's own task sleeps with EA's forever value until a wake.
