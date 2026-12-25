@@ -270679,6 +270679,95 @@
     ]
   },
   {
+    "id": "cavesurfaceshow-forced",
+    "bug": "docs/2152: a Sim whose cave tunnel ends at a surface marker surfaces with its model hidden until reset",
+    "fix": "ts3fixes CaveSurfaceShow.cs: cavesurfaceshow(hh) shows the Sim after EA's Explore.Run when its flags are exactly EA's Model hide",
+    "save": "Baseline-IP (Isla Paradiso, Island Paradise content: a dive lot with underwater caves)",
+    "note": "SIMULATED. EA's Explore.Run registers HideSimCallback (HiddenFlags.Model); after an accepted tunnel to a surface marker it calls CancelPosture instead of the Exit state, so ShowSimCallback never runs (read in EA's code). The step prepares that end (destination = a surface marker, model hidden) on EA's Explore and calls its Run for the active Sim, who is on land: the way to the cave cannot be planned, Run ends at once and our hook sees the end. It tests the fix at that end, not EA's dive, dialog or warp; the earlier form needed a dive and a dialog and never got there. cavesurfaceshowhh stays on in both arms because the active Sim is used. Not yet run in game.",
+    "expect": "off: 'verdict: BROKEN' (cavesurfaceshow_would 10901 up). on: 'verdict: FIXED' (cavesurfaceshow_shown 10900 up). errors 10903 = 0.",
+    "fixesRequire": "cavesurfaceshow_would>=1,cavesurfaceshow_shown>=1,cavesurfaceshow_errors<1",
+    "regexCases": {
+      "\"cavesurfaceshow\":false": {
+        "match": [
+          "{\"cavesurfaceshow\":false,\"x\":1}"
+        ],
+        "noMatch": [
+          "{\"cavesurfaceshow\":true}"
+        ]
+      },
+      "\"cavesurfaceshow\":true": {
+        "match": [
+          "{\"cavesurfaceshow\":true,\"x\":1}"
+        ],
+        "noMatch": [
+          "{\"cavesurfaceshow\":false}"
+        ]
+      },
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\":\"cavesurfaceshow force (switch off): SIMULATED, at the end of the cave tunnel to the surface the Sim stays hidden True; would 1, shown 0, errors 0; verdict: BROKEN\",\"real_marker\":true}"
+        ],
+        "noMatch": [
+          "{\"line\":\"cavesurfaceshow force (switch on): SIMULATED, at the end of the cave tunnel to the surface the Sim stays hidden False; would 0, shown 1, errors 0; verdict: FIXED\",\"real_marker\":true}",
+          "{\"line\":\"cavesurfaceshow force (switch off): SIMULATED, at the end of the cave tunnel to the surface the Sim stays hidden True; would 0, shown 0, errors 0; verdict: NOBUG\",\"real_marker\":true}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\":\"cavesurfaceshow force (switch on): SIMULATED, at the end of the cave tunnel to the surface the Sim stays hidden False; would 0, shown 1, errors 0; verdict: FIXED\",\"real_marker\":true}"
+        ],
+        "noMatch": [
+          "{\"line\":\"cavesurfaceshow force (switch off): SIMULATED, at the end of the cave tunnel to the surface the Sim stays hidden True; would 1, shown 0, errors 0; verdict: BROKEN\",\"real_marker\":true}",
+          "{\"line\":\"cavesurfaceshow force (switch off): SIMULATED, at the end of the cave tunnel to the surface the Sim stays hidden True; would 0, shown 0, errors 0; verdict: NOBUG\",\"real_marker\":true}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "cavesurfaceshow": false,
+          "cavesurfaceshowhh": true
+        },
+        "mustMatch": "\"cavesurfaceshow\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "cavesurfaceshow_force",
+        "args": {},
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm: the Sim stays hidden"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cavesurfaceshow": true,
+          "cavesurfaceshowhh": true
+        },
+        "mustMatch": "\"cavesurfaceshow\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "cavesurfaceshow_force",
+        "args": {},
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm: the Sim is shown"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "cavesurfaceshow": true,
+          "cavesurfaceshowhh": true
+        },
+        "note": "back to the Instantiator defaults"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
