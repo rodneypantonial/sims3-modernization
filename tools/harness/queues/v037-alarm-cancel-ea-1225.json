@@ -3521,7 +3521,7 @@
     },
     {
       "id": "v037alarm-ageup-leftover-ea",
-      "agentPackage": "game-copy/ts3agent.package.v037ageup2-1226-ea169",
+      "agentPackage": "game-copy/ts3agent.package.v037ageup3-1226-ea169",
       "note": "[est 20 min] docs/512: control ages twice, fix one stage with the alarm cancelled (+1).",
       "asi": "game-copy/ts3native.asi.v037-1226-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-1226-ea169",
@@ -3549,7 +3549,7 @@
     },
     {
       "id": "v037alarm-ageup-leftover-save-ea",
-      "agentPackage": "game-copy/ts3agent.package.v037ageup2-1226-ea169",
+      "agentPackage": "game-copy/ts3agent.package.v037ageup3-1226-ea169",
       "note": "[est 15 min] Both fix completions cancel, then save.",
       "asi": "game-copy/ts3native.asi.v037-1226-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-1226-ea169",
@@ -3691,7 +3691,7 @@
     },
     {
       "id": "v037alarm-ageup-alarm-save-ea",
-      "agentPackage": "game-copy/ts3agent.package.v037ageup2-1226-ea169",
+      "agentPackage": "game-copy/ts3agent.package.v037ageup3-1226-ea169",
       "note": "[est 15 min] Both cancels, both alarms read as none, ids kept, save.",
       "asi": "game-copy/ts3native.asi.v037-1226-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-1226-ea169",
@@ -3719,7 +3719,7 @@
     },
     {
       "id": "v037alarm-ageup-alarm-reload-ea",
-      "agentPackage": "game-copy/ts3agent.package.v037ageup2-1226-ea169",
+      "agentPackage": "game-copy/ts3agent.package.v037ageup3-1226-ea169",
       "note": "[est 20 min] Same two Sims after the reload and after a day pass: no alarm, same age. Needs the job before it.",
       "asi": "game-copy/ts3native.asi.v037-1226-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-1226-ea169",
@@ -3747,7 +3747,7 @@
     },
     {
       "id": "v037alarm-ageup-abort-save-ea",
-      "agentPackage": "game-copy/ts3agent.package.v037ageup2-1226-ea169",
+      "agentPackage": "game-copy/ts3agent.package.v037ageup3-1226-ea169",
       "note": "[est 15 min] Two caught aborts, then save; no cancel here.",
       "asi": "game-copy/ts3native.asi.v037-1226-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-1226-ea169",
@@ -3775,7 +3775,7 @@
     },
     {
       "id": "v037alarm-ageup-abort-reload-ea",
-      "agentPackage": "game-copy/ts3agent.package.v037ageup2-1226-ea169",
+      "agentPackage": "game-copy/ts3agent.package.v037ageup3-1226-ea169",
       "note": "[est 60 min] Completion after the reload cancels the alarm; the next birthday proves the daily pass armed a new one.",
       "asi": "game-copy/ts3native.asi.v037-1226-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-1226-ea169",
@@ -3803,7 +3803,7 @@
     },
     {
       "id": "v037alarm-ageup-outfits-save-ea",
-      "agentPackage": "game-copy/ts3agent.package.v037ageup2-1226-ea169",
+      "agentPackage": "game-copy/ts3agent.package.v037ageup3-1226-ea169",
       "note": "[est 15 min] Same with the outfit check, save half.",
       "asi": "game-copy/ts3native.asi.v037-1226-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-1226-ea169",
@@ -3831,7 +3831,7 @@
     },
     {
       "id": "v037alarm-ageup-outfits-reload-ea",
-      "agentPackage": "game-copy/ts3agent.package.v037ageup2-1226-ea169",
+      "agentPackage": "game-copy/ts3agent.package.v037ageup3-1226-ea169",
       "note": "[est 60 min] Reload half with outfit ages; same cancel and re-arm assert.",
       "asi": "game-copy/ts3native.asi.v037-1226-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-1226-ea169",
