@@ -198,3 +198,16 @@ Separate, ASI loaded but clouded Born off (not traced further): busy/kept can oc
 - Selftests: householdexempt, savecomplete, directsave, travelhold PASS. saveaudit FAIL: extracted `bu-attach.cs(306)` has no `SaveRun` stub. savebarrier FAIL: `saveoverlap.cs` lacks stubs for BuSaveAttach, BuDestroyDoomed, Simulator.CheckYieldingContext, ScnTravelShow, ScnSaveFlush, FsbSaveFlush, FpSaveFlush, sDsInSave and possibly more. Both look like test harness gaps from the urn and other merges [inferred], not fixed. Logs: build/st-<name>.log.
 - Not done: the two fixes, version read-back repin to 0.36.376-followfold1224, full selftest, gate.
 - Question "ASI loaded, clouded Born off": yes, a save can be refused every time [verified by reading; reachability inferred]. ClReadyMsg returns 0 when Born is off, so CbLive() is false, CloudedIc.Carry is -1, CnCopy returns 11 and no copy can exist. Busy/kept need copy() true, so only a verifiably never-played NPC (!NeedsCopy). "kept" repeats while the same items or reserved car stay on the body; "busy" while the Sim stays carried or riding. The id is in sDsShortRefused, which blocks sLsGo and NpcGoesOn, and the warn path needs a copy that always returns 11. Household Sims take the wait path of step 11 (same as without the ASI).
+
+## Step 14 (2026-12-25 12:04): two stale tests fixed, stopped at the context cap
+
+- adc25b369e: savebarrier PASS (mutants 8/8, 33/33). f1a3373eac: saveaudit PASS. Both were stale test stubs; product code unchanged, step 13 hashes still valid.
+- recloud: NOT finished, stopped by me in the mutants. Before the stop: selftest PASS 358/0, random PASS 63/0, 226 mutants "FAIL as expected", none survived so far.
+- recloudtrigger: 3 source-shape FAILs in build/st-recloudtrigger.log (log from the 11:50 run of the previous agent; not rerun by me). Probably stale regexes in tools/selftest/recloudtrigger/run.ts [inferred by reading]:
+  - line 53 "skips": source is now `if (homes && RtSkipAdd(...)) gated = true;` (CloudedRecloudTrigger.cs:268).
+  - line 86 "CbStep": `ScStep`/`ScCost` added around RcStep/RtStep (CloudedBorn.cs:2808-2811: `if (rt0 != 0) RtJobCost(...); ScCost(sc0);`).
+  - line 107 "pre-check": warp is now `CbWarpRefusal(lot, false) ?? RcTaskPre(id)` (CloudedRecloudTrigger.cs:395).
+  Keep what each check and its mutants assert.
+- Not run: clearnpc, cloudedalarmcarry, cloudedsliced, pageincollections, saveguard, farcareer, farrhl1, petbreak, petstock, unloaddesim.
+- Version read-back repin NOT done. No ts3native set for 0.36.376-followfold1224 is registered in builds.json, which tools/harness/repin.ts needs. Suggested: register followfold-1224 with its own lineage and `--no-repin` (the fold is not gated, so the integration queues must not move), then `repin.ts <set> --queues <this fold's not-started queues>`.
+- Then: selftest-all and the gate. No process of this agent is left running.
