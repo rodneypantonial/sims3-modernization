@@ -25,7 +25,7 @@ export function lockTarget(user: string, a: { name?: string; file?: string }): s
   return join(dir, file);
 }
 
-const HOLDER = `$p=$args[0];$m=$args[1];$s=[int]$args[2];$pp=[int]$args[3];$f=[IO.File]::Open($p,'Open','Read','None');[Console]::Out.WriteLine('LOCKED');[Console]::Out.Flush();$t=[Diagnostics.Stopwatch]::StartNew();while(-not(Test-Path -LiteralPath $m) -and $t.Elapsed.TotalSeconds -lt $s -and (Get-Process -Id $pp -ErrorAction SilentlyContinue)){Start-Sleep -Milliseconds 200};$f.Dispose()`;
+const HOLDER = `$p=$env:SL_PATH;$m=$env:SL_MARK;$s=[int]$env:SL_MAX;$pp=[int]$env:SL_PPID;$f=[IO.File]::Open($p,'Open','Read','None');[Console]::Out.WriteLine('LOCKED');[Console]::Out.Flush();$t=[Diagnostics.Stopwatch]::StartNew();while(-not(Test-Path -LiteralPath $m) -and $t.Elapsed.TotalSeconds -lt $s -and (Get-Process -Id $pp -ErrorAction SilentlyContinue)){Start-Sleep -Milliseconds 200};$f.Dispose()`;
 
 function release(h: { marker: string }) { try { writeFileSync(h.marker, 'x'); } catch { /* the holder ends on its own */ } }
 process.on('exit', () => { for (const h of held.values()) release(h); });
@@ -38,7 +38,7 @@ export async function saveLockStep(user: string, cmd: string, args: { name?: str
       const path = lockTarget(user, a), file = path.split(/[\\/]/).at(-1)!;
       const marker = join(mkdtempSync(join(tmpdir(), 'savelock-')), 'release');
       const maxS = Math.min(900, Math.max(5, a.maxS ?? 300));
-      const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', HOLDER, path, marker, String(maxS), String(process.pid)], { stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+      const child = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', HOLDER], { env: { ...process.env, SL_PATH: path, SL_MARK: marker, SL_MAX: String(maxS), SL_PPID: String(process.pid) }, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
       const ok = await new Promise<boolean>(res => { let out = ''; const to = setTimeout(() => res(false), 20000); child.stdout!.on('data', d => { out += d; if (out.includes('LOCKED')) { clearTimeout(to); res(true); } }); child.on('exit', () => res(false)); });
       if (!ok) { release({ marker }); throw new Error(`save_lock: the holder did not lock ${file}`); }
       held.set(a.name!, { child, marker, file });

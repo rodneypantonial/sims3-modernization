@@ -843,3 +843,4 @@ tools/selftest/petbreak/run.ts PURE
 tools/selftest/lostsim/run.ts PURE
 tools/selftest/nativegate/run.ts PURE
 tools/selftest/recskipensure/run.ts TIMING
+tools/harness/save-lock.ts TIMING
