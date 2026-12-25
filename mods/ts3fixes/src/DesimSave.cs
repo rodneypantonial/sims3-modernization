@@ -124,7 +124,7 @@ namespace Ts3Fixes
                 // the body is kept, as with the switch off
                 bool fresh = d.CreatedSim == null, strict = fresh && ShortcutOn("repairlostsim") && (!ClearNpcCore.NeedsCopy(delegate(ulong i) { return CnScope(d); }, d.SimDescriptionId, delegate { return CnPast(d); })
                     || sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry)), threw = false;
-                List<FailureObject> had = strict ? DsFailures() : null;
+                List<FailureObject> fails = strict ? DsFailures() : null;
                 Sim back = null;
                 Exception late = null;
                 if (!sDsStrict.Strict(d, strict, delegate
@@ -140,7 +140,7 @@ namespace Ts3Fixes
                     // no copy, so not dropped: kept, and remembered for DsShortSave
                     if (miss != null && !strict && ShortcutOn("repairlostsim") && DsHasSim(d)) sDsShort[d] = d.CreatedSim;
                     return miss == null;
-                }, delegate { DsCount(kDsReDrop); DsDropBody(d); DsDropFailure(had, at); FcBodyDropped(d); }, delegate { DsAccept(d); })) return false;
+                }, delegate { DsCount(kDsReDrop); DsDropBody(d); DsDropFailure(fails, at); FcBodyDropped(d); }, delegate { DsAccept(d); })) return false;
                 if (!DsHasSim(d)) return false;
                 made = d.CreatedSim;
                 return true;
@@ -1155,7 +1155,7 @@ namespace Ts3Fixes
                     {
                         bool hbn = sHhbNames.Length > 0;
                         names = sHhbNames = "";
-                        foreach (ulong id in hhLost) { SimDescription d; if (!desc.TryGetValue(id, out d)) continue; DsAddName(ref names, d); if (hbn) DsAddName(ref sHhbNames, d); }
+                        foreach (ulong id in hhLost) { SimDescription d; if (!desc.TryGetValue(id, out d)) continue; DsAddName(ref names, d); if (hbn) DsAddName(ref SaveRun.Cur.sHhbNames, d); }
                     }
                     string more = "desimsave: built in a later round n=" + built.Count + " kind=" + kind;
                     ShortcutLog(more); DiagLine(more);
