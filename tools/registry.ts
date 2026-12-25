@@ -4,7 +4,7 @@
 //   node tools/registry.ts reserve native <n-int32> --by <who> --what <text>
 //   node tools/registry.ts reserve fixes <n-slots> --by <who> --what <text> [--at <from> [--own-branch <b>]]   --at: that exact block (past the full
 //        registry blocks), refused when a reservation, a registry.md row or ts3fixes source (every branch/remote tip and every
-//        worktree's uncommitted files; --own-branch <b> leaves the asking branch out) holds a slot of it
+//        worktree's uncommitted files; --own-branch <b> leaves the asking branch out) holds a slot of it or a variable index can reach it. Without --at: the next such free block, same scan (~180 s)
 //   node tools/registry.ts reserve ledger --for <topic> [--by <who>]      next free docs/51 `## N.` section (max of the
 //        headings in this worktree's and the main checkout's docs/51 and of every ledger reservation, + 1); docs/51 not touched
 //        --n <N>: that exact section (one already written, e.g. renumbered at a merge); refused if a reservation holds it
@@ -286,6 +286,7 @@ const SRC = 'mods/ts3fixes/src';
 // refs and worktree are left out (its own source is why it asks). Anything unreadable throws; a prunable worktree whose
 // folder is gone is named and passed over (its branch tip and HEAD are still counted).
 export type Scan = Map<number, string[]> & { open: Map<number, string[]>; warns: Map<string, number> };
+const OPEN_REACH = 100;
 export async function scanSlots(main: string, ownBranch?: string): Promise<Scan> {
   const git = (...a: string[]) => execFileSync('git', ['-C', main, ...a], { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28 });
   let phase = 'listing', done = 0, total = 0;
@@ -477,48 +478,57 @@ async function reserve(args: string[], c: boolean) {
     if (!own || own !== cur) throw new Error(`--own-branch ${own ?? ''}: not the branch of ${wt} (${cur || 'detached or no git'})`);
   }
   if (args.includes('--at') && !opt(args, '--at')) throw new Error('--at <from>: no slot given');
-  const scanned = opt(args, '--at') == null ? null : existsSync(join(main, '.git')) ? await scanSlots(main, own) : (s => Object.assign(new Map([...s.used].map(n => [n, ['source']])), { open: new Map([...s.open].map(n => [n, ['source']])), warns: s.warns }))(srcOf([wt, main]));
+  const scanned = kind !== 'fixes' ? null : existsSync(join(main, '.git')) ? await scanSlots(main, own) : (s => Object.assign(new Map([...s.used].map(n => [n, ['source']])), { open: new Map([...s.open].map(n => [n, ['source']])), warns: s.warns }))(srcOf([wt, main]));
   return withLock(join(main, 'docs', 'registry.md.lock'), () => {
     const res = loadRes(main);
     const u = docs.map(d => scanDoc(readFileSync(d, 'utf8')));
     let fixesMax = Math.max(...u.map(x => c ? x.cFixesMax : x.fixesMax)), nativeVer = Math.max(...u.map(x => c ? x.cNativeVer : x.nativeVer)), nativeEnd = Math.max(...u.map(x => x.nativeEnd));
     for (const r of res) if (r.kind === 'fixes') { if (isContribFix(r.from) === c) fixesMax = Math.max(fixesMax, r.to); } else if (r.kind === 'native') { if (isContribVer(r.version!) === c) nativeVer = Math.max(nativeVer, r.version!); nativeEnd = Math.max(nativeEnd, r.to); }
     const atText = opt(args, '--at');
-    if (atText != null) {
-      // --at <from>: a block past the full registry blocks (the 9200+ area every branch took by hand before). Refused when
-      // any slot is reserved, in a docs/registry.md row, or used by ts3fixes source (scanSlots). --own-branch <b>: the
-      // asking branch's own source does not count.
-      const from = Number(atText);
-      if (kind !== 'fixes' || !(Number.isInteger(from) && from >= 0)) throw new Error('--at <from>: reserve fixes only, a slot number');
-      const hit = (a: number, b: number) => a <= from + n - 1 && from <= b;
-      const busy: string[] = res.filter(x => x.kind === 'fixes' && hit(x.from, x.to)).map(x => `${x.id} (${x.by})`);
+    if (atText != null && kind !== 'fixes') throw new Error('--at <from>: reserve fixes only, a slot number');
+    if (kind === 'fixes') {
+      // One check for --at and for the next free block: not reserved, in a docs/registry.md row, used by ts3fixes source
+      // (scanSlots) or within reach of a variable index. --own-branch <b>: the asking branch's own source does not count.
       const rows = docs.flatMap(d => fixRanges(readFileSync(d, 'utf8')));
-      for (const [a, b] of rows) if (hit(a, b)) busy.push(`registry.md row ${a}-${b}`);
-      // Unknown reach (c[kX + i]): from the base up to the next block (row or reservation) that starts above it; with none
-      // above, to the end of the block holding the base, and without one either, everything above.
       const blocks = [...rows, ...res.filter(x => x.kind === 'fixes').map(x => [x.from, x.to])];
-      for (const [base, who] of scanned!.open) {
+      // Reach of c[kX + i] (docs/1015 §13): up to the next block (row or reservation) that starts above the base; with none
+      // above, to the end of the block holding the base; without one either, OPEN_REACH slots, warned.
+      const reach = [...scanned!.open].map(([base, who]) => {
         const next = Math.min(...blocks.filter(x => x[0] > base).map(x => x[0]));
         const own = blocks.filter(x => x[0] <= base && base <= x[1]).map(x => x[1]);
-        if (hit(base, next < Infinity ? next - 1 : own.length ? Math.max(...own) : Infinity)) busy.push(`index ${base} + variable in source of ${[...new Set(who)].slice(0, 2).join(' + ')} can reach it`);
-      }
+        const src = [...new Set(who)].slice(0, 2).join(' + ');
+        const end = next < Infinity ? next - 1 : own.length ? Math.max(...own) : base + OPEN_REACH - 1;
+        if (next === Infinity && !own.length) console.error(`warning: index ${base} + variable in source of ${src} has no registry block: reach ASSUMED ${base}-${end}; add its row to docs/registry.md`);
+        return { base, end, src };
+      });
+      const busyAt = (from: number) => {
+        const hit = (a: number, b: number) => a <= from + n - 1 && from <= b;
+        const busy: string[] = res.filter(x => x.kind === 'fixes' && hit(x.from, x.to)).map(x => `${x.id} (${x.by})`);
+        for (const [a, b] of rows) if (hit(a, b)) busy.push(`registry.md row ${a}-${b}`);
+        for (const x of reach) if (hit(x.base, x.end)) busy.push(`index ${x.base} + variable in source of ${x.src} can reach it`);
+        for (const [n2, who] of scanned!) if (hit(n2, n2)) busy.push(`slot ${n2} in source of ${[...new Set(who)].slice(0, 4).join(' + ')}${new Set(who).size > 4 ? ` + ${new Set(who).size - 4} more` : ''}`);
+        return [...new Set(busy)];
+      };
       if (scanned!.warns.size) console.error(warnText(scanned!.warns));
-      for (const [n2, who] of scanned!) if (hit(n2, n2)) busy.push(`slot ${n2} in source of ${[...new Set(who)].slice(0, 4).join(' + ')}${new Set(who).size > 4 ? ` + ${new Set(who).size - 4} more` : ''}`);
-      // mutant: ["taken block handed out", "if (busy.length) throw", "if (false) throw"]
-      if (busy.length) throw new Error(`--at ${from}: ${from}-${from + n - 1} is taken: ${[...new Set(busy)].join(', ')}`);
-      fixesMax = from - 1;
-    } else if (kind === 'fixes') {
-      for (const n2 of srcOf([wt, main]).used) if (c ? isContribFix(n2) && n2 < 4200 : isMaintFix(n2)) fixesMax = Math.max(fixesMax, n2);
-      if (!c) {
-        const from = contribFrom(MAINT_FIXES, fixesMax, n);
-        if (from < 0) throw new Error(`maintainer ts3fixes blocks ${rangesText(MAINT_FIXES)} are full (highest taken ${fixesMax}, ${n} asked): everything else belongs to contributors (docs/registry.md "Contributor ranges"); ask Rodney for a new maintainer block`);
+      if (atText != null) {
+        // --at <from>: a block past the full registry blocks (the 9200+ area every branch took by hand before).
+        const from = Number(atText);
+        if (!(Number.isInteger(from) && from >= 0)) throw new Error('--at <from>: reserve fixes only, a slot number');
+        const busy = busyAt(from);
+        // mutant: ["taken block handed out", "if (busy.length) throw", "if (false) throw"]
+        if (busy.length) throw new Error(`--at ${from}: ${from}-${from + n - 1} is taken: ${busy.join(', ')}`);
         fixesMax = from - 1;
+      } else {
+        for (const [a, b] of rows) if (isContribFix(a) === c) fixesMax = Math.max(fixesMax, b);
+        for (const n2 of scanned!.keys()) if (c ? isContribFix(n2) && n2 < 4200 : isMaintFix(n2)) fixesMax = Math.max(fixesMax, n2);
+        for (;;) {
+          const from = c ? contribFixFrom(fixesMax, n) : contribFrom(MAINT_FIXES, fixesMax, n);
+          if (from < 0) throw new Error(c ? `contributor slot ranges ${rangesText(CONTRIB.fixes)}: no block has ${n} free slots in a row past ${fixesMax}`
+            : `maintainer ts3fixes blocks ${rangesText(MAINT_FIXES)} are full (highest taken ${fixesMax}, ${n} asked): everything else belongs to contributors (docs/registry.md "Contributor ranges"); ask Rodney for a new maintainer block`);
+          if (!busyAt(from).length) { fixesMax = from - 1; break; }
+          fixesMax = from;
+        }
       }
-    }
-    if (c && kind === 'fixes') {
-      const from = contribFixFrom(fixesMax, n);
-      if (from < 0) throw new Error(`contributor slot ranges ${rangesText(CONTRIB.fixes)}: no block has ${n} free slots in a row past ${fixesMax}`);
-      fixesMax = from - 1;
     }
     const at = new Date().toISOString();
     let r: Res, row: string;
@@ -675,6 +685,20 @@ async function selfCheck() {
       const bare = await new Promise<number>(res => spawn(process.execPath, [self, 'reserve', 'fixes', '1', '--by', 'u', '--what', 'x', '--root', r, '--at'], { windowsHide: true, stdio: 'ignore' }).on('exit', c => res(c ?? 1)));
       ok(bare !== 0 && loadRes(r).length === before, '--at without a value is refused');
       rmSync(r, { recursive: true, force: true });
+    }
+    {
+      const mkR = (row: string, src: string) => {
+        const r = mkdtempSync(join(tmpdir(), 'registry-plain-'));
+        mkdirSync(join(r, 'docs')); mkdirSync(join(r, 'mods', 'ts3fixes', 'src'), { recursive: true });
+        writeFileSync(join(r, 'docs', 'registry.md'), [FIX_HEAD, '', '| Slots | Owner | Meaning |', '|---|---|---|', row, ''].join('\n'));
+        writeFileSync(join(r, 'mods', 'ts3fixes', 'src', 'X.cs'), src); return r;
+      };
+      const go = (r: string, ...a: string[]) => new Promise<number>(res => spawn(process.execPath, [self, 'reserve', 'fixes', '1', '--by', 'u', '--what', 'x', '--root', r, ...a], { windowsHide: true, stdio: 'ignore' }).on('exit', c => res(c ?? 1)));
+      const p = mkR('| 0-10 and 20-30 | a | b |', ''), q = mkR('| 0-1999 | a | b |', 'const int kQ = 6000;\nvoid F(int i) { c[kQ + i]++; }');
+      ok(await go(p) === 0 && await go(q) === 0 && loadRes(p)[0]?.from === 31 && loadRes(q)[0]?.from === 6100, 'plain reserve: skips an "and" row and the reach of a variable index');
+      const o = mkR('| 0-1 | a | b |', 'const int kQ = 9400;\nvoid F(int i) { c[kQ + i]++; }');
+      ok(await go(o, '--at', '9499') !== 0 && await go(o, '--at', '9500') === 0, '--at: a variable base with no block above or around it reaches 100 slots, not everything');
+      for (const r of [p, q, o]) rmSync(r, { recursive: true, force: true });
     }
     const sl = (...f: string[]) => [...srcSlots(f)].sort((a, b) => a - b).join();
     ok(sl('const int kA = 10;', 'const int kA = 20, kB = kA + 1;\nc[kA]++; c[kB]++;') === '20,21', 'srcSlots: a file\'s own constant wins over another file\'s same name');

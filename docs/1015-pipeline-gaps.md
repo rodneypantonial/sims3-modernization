@@ -339,13 +339,21 @@ status read warnings, prunable worktrees (folder present: fail; folder gone: nam
     other than `Count(..)` takes the slot (the helper's own `c[i]` is warned);
   - the constant is an enum value, is computed with `*`, `<<` or a cast, or comes from another assembly;
   - an unqualified constant is inherited from another class in a file that also defines the name.
-- Open: plain `reserve` (no `--at`) still ignores `and` / comma rows when it picks the highest taken slot, and does
-  not use the variable-index reach.
-- A broken ref, or one prunable worktree whose folder still exists, stops every `--at` reservation until repaired.
+- Fixed: plain `reserve fixes` (no `--at`) ignored `and` / comma rows and the variable-index reach. It now runs the
+  same scan and the same check as `--at`: it starts above the highest registered or used slot of the pool and skips
+  every block that is taken or in reach. It therefore costs one scan (about 180 s).
+- Reach rule for `c[kX + variable]`: from `kX` up to the next registered block (row or reservation) that starts above
+  it; with none above, to the end of the block holding `kX`; with neither, 100 slots from `kX` (`OPEN_REACH`), printed
+  as a warning. Before this, the last case refused everything above `kX`. An index that runs past 100 slots there is
+  not seen.
+  Dry scan of 20-slot blocks from 9784 (2026-12-26, 528 worktrees, 159 s): starts 9784-9889 and 9958-9979 refused (real
+  reservations, rows, source slots, bounded reach of 9775, 9842, 9884); no base needed the 100-slot rule. Plain
+  `reserve fixes` would give 9980 (highest used in source: 9979); 9890-9957 stays free for `--at`.
+- A broken ref, or one prunable worktree whose folder still exists, stops every `reserve fixes` until repaired.
 - A worktree whose folder is gone loses its uncommitted slots; its HEAD and branch tip still count.
 - A locked worktree with its folder gone still stops the scan.
 
 ### Static review (§13)
-- Only `--at` and `check --worktrees` use the scan; plain `reserve`, `release` and `list` are unchanged.
+- `reserve fixes` and `check --worktrees` use the scan; `reserve native|ledger|doc`, `release` and `list` do not.
 - Every new failure path throws before the registry lock, so nothing is half-reserved.
 - Extra cost: one `git ls-files -v` per worktree; 523 worktrees scanned in 42 s.
