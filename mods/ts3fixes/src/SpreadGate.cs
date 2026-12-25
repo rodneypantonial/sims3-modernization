@@ -49,7 +49,8 @@ namespace Ts3Fixes
             }
         }
 
-        // Released body (v0.3.5, v0.3.6), reached only through EtSleep(Gate): a saved frame lands here. Do not change.
+        // Released body (v0.3.5, v0.3.6): a saved frame lands here. Do not change. Also called by the kept _v035 bodies
+        // SleepHook, PerformHook, SelectHook and RoutableHook, and by EtSleep(Gate) (kept CheckHook bodies).
         static int WaitWhileFrozen(int slot, Gate stop)
         {
             int[] c = PatchCounters();

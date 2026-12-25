@@ -791,3 +791,27 @@ other calls then need the same look. The delegate four need a runtime or decompi
   that fails if those bodies pass non-strings; rerun users (managed-callgraph.ts, old-frames*.ts, waiting-hook-callees/locals.ts).
   (b) DONE: `LfsWait` allow-listed (docs/51 I-878-3). mCallbackId0/1 are EA `Sim.PillowFight` fields and the wait does not touch them.
       `waitinglocals` now reports only `UfHold`.
+
+## Step: source pass 1 for saved frames (2026-12-25)
+
+Added: `RevertHook_v036`, `AddHook_v036` (PfLazyHook), `UfPre_v036`, `UfArrive_v036`, `UfGhostCut_v036`, `UfHold_v035`
+(the 825-byte ghost-line body, with `UfGhostStep` / `UfGhostSnap` line overloads that call the token versions).
+`ssremap --tag v036` against a local build of tag v0.3.6: 6 of 6 kept bodies match and are unique (includes CheckHook_v036).
+`UfHold_v035` passes `--tag v035`. Compared with source builds of the tags, not with the published DLLs.
+Allow: `LsfFruitHook.ExtendHook@v0.3.6` added; the three stale `UfPre/UfArrive/UfGhostCut@v0.3.6` lines removed.
+SpreadGate.cs comment fixed: the `Gate` overload is also called directly by `SleepHook_v035`, `PerformHook_v035`,
+`SelectHook_v035` and `RoutableHook_v035`, not only through `EtSleep(Gate)`.
+
+Results: hookbodies v0.3.6 FAIL (rows 114 to 111), v0.3.5 PASS; oldframes PASS (0 FAIL, both bases); waitinglocals FAIL 1
+(`UfHold(.., UfGhostLine)`, the same row as before).
+
+Not added, needs a decision:
+- `GhostHook_v036`: its checksum equals the released v0.3.5 / v0.3.6 `BfxSingedHook.AddHook`. With the copy in, oldframes
+  FAILs: a singed-buff frame resumes in the ghost hook (can sleep: yes). Row stays red, no allow line.
+- `UfHold` 10-byte body (3-arg): checksum shared with `CbState`, `VnDestOf` and others, so SsRemap refuses it. Stacks
+  through the 3-arg overload (lot trip, far hold, unseen boat) stay lost.
+
+Found, not fixed:
+- `UdDescHook.InstHook_v035` / `OffHook_v035` do not have the released checksum (0x3dd3dfd, released 0x38a80b1):
+  `BeforeEnter` now returns bool, so the copies gain a `pop`. `ssremap --tag v035` FAILs on these two, also before this pass.
+  A void `BeforeEnter` wrapper fixes the checksum, but the two released bodies share one checksum, so SsRemap would still refuse.
