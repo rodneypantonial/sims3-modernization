@@ -830,3 +830,17 @@ Allow: the five proven no-sleep hooks in hookbodies; five frozen-copy lines in w
 
 Results: hookbodies v0.3.6 FAIL rows 111 to 94 (93 changed bodies, 1 local-types), v0.3.5 PASS; oldframes 0 FAIL both bases;
 waitinglocals 1 (UfHold). Not run: full selftest-all, other selftests, game.
+
+## Step: groups A and B of the v0.3.6 old-save check (2026-12-25)
+
+- waitinglocals: the five frozen-copy lines from 8ec3f51d93 did not hold (a copy that receives a resumed frame is a live stack). Four replaced by the I-873-1 argument (value assigned before the first sleepable call, never reassigned; relies on that inferred rule). FixHook_v036 RhHeld removed: assigned after FixOrig and d.FullName may sleep. waitinglocals now reds FixHook_v036 RhHeld and UfHold.
+- The same own-class reasoning is used by the older `_v035` frozen-copy lines in waiting-hooks.txt: not re-checked.
+- Allowed: 25 Orig stubs, 16 cannot-sleep hooks (+6 #locals), 3 FtaHook, UbwPreSim#locals.
+- WildflowerTaskHook.GrowHook not allowed (can sleep). A _v036 copy was tried and reverted: its closure locals red waitinglocals.
+- hookbodies v0.3.6: 49 changed rows red, 0 local types; v0.3.5 PASS; oldframes 0 FAIL both bases. No selftest-all, no game run.
+
+Still red:
+- DROP-accepted (44): BDlHook.RemoveHook, BSpAcquireHook.AcquireHook, BDvHook.DisposeHook, CbLotHook.MoveInHook, CbLotHook.MoveOutHook, MtHooks.ResetHook, MtHooks.TargetHook, MtHooks.AddrHook, MtHooks.IconHook, MtHooks.IconsHook, MtHooks.WinHook, MtShellHooks.HoursHook, RhHhSchoolHook.AssignHook, RhHhOfficeHook.OfficeHook, RhHhSimHook.LocHook, RhHhSimHook.WorklotHook, RhHhSimHook.GradHook, RhHhStaticHooks.GradHook, RhHhOppHook.ReqHook, RhHhOppMgrHook.SetupHook, RhHhOppMgrHook.TargetHook, RhHhOppMgrHook.DoneHook, RhHhCareerHook.HolidayHook, RhHhCareerHook.LeaveHook, RhHhSchoolLeaveHook.LeaveHook, RhHhManagerHook.JobHook, RhHhManagerHook.SchoolHook, RhHhCarMenuHook.AddHook, RhLiveQueryHook.GetObjectsHook, RhLiveLocHook.LocHook, RhqHelperHook.OfTypeHook, VnQueue.InsertHook, VnService.CreateHook, CbStoneHook.SpawnHook, DrPlDestroyHook.DestroyHook, DoorGenHouseholdHook.AddHook, LeaveJobDisposeHook.LeaveHook, EtdHook.PerformHook, FoLotHook.ReactHook, FoLotHook.DoorHook, SpawnFixHook.TrySpawnHook, QwAddHook.AddedHook, SeasonImposterHook.RegenHook, RouteBackoffHook.BtStart
+- E (3): MtShellHooks.NameHook, MtShellHooks.AddrHook, UdDescHook.PosHook
+- C (1): LsfGhostHook.GhostHook
+- B (1): WildflowerTaskHook.GrowHook
