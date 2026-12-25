@@ -672,3 +672,12 @@ Close to 3 of 30: the fix removes our part of the fault. Close to 18 of 30: the 
 One NPC, 4 saves in one run (EA 1.69, branch `bugfix/far-rebuild-visible-1225`): `savefail_ours 1`, `why=method`, task asleep under `Fixes::SafeSpotLoop` with 11 more frames not logged [measured]. `why=method` only says the first hook frame is ours; it is not the reason. The reason (the writer's message) and the inner frames were not logged. The sleep is probably the `spotasync` plan wait (`ufplan: kind 2 126187 ms ... src spot:visit`) [inferred].
 
 The detector now writes a second line per task of ours: `savefail-detail: task=<id> msg=<writer's message> vals= <frame>.<slot>:<type> ... inner= <frame>:<method> ...`. Frame 0 is the outermost; slot is `this0`, `s<k>` (eval stack) or `f<k>` (field). `msg` and the type at the failing frame name the value to remove from the waiting frame.
+
+### savefail run: build, test switch, queue (2026-12-26, not run)
+
+- Log lines: `savefail-detail:` per failed task of ours; `savefail-wait: spot tasks=N` at a save with N > 0 tasks in an async spot check whose job started.
+- Test switch `spotwaithold` (default off): `ReadyOwnBusy` answers busy for a spot check, so the unseen NPC sleeps in the real `AsyncWait` frames up to the 1000-poll cap. `SpotAsync` excludes household, selected and unknown scope. No existing command or switch could hold this state.
+- Candidate `SpotCtx was` (own struct, string + bool): by the I-873 type rule an own struct with persistable fields passes, so it is probably not the value [inferred; the writer was not read for this].
+- Static review (diff from d55edaf54): detector code runs in try blocks and only reads; `savefail-wait` is in its own try; the hold changes no save call. A failing `DiagLine` of the detail line counts that task twice (ours and unknown).
+- Pre-mortem: no unseen NPC does a spot check near a save (job A gets no result); the hold ends at the poll cap before the save; `ReadyOwnBusy` is not reached with `jobyieldready` or `readyowndone` off; the longer wait changes what the Sim does next (test saves only).
+- Queue `tools/harness/queues/safespot-savefail-1226-ea.json`: `ssf-hold` (switch on) and `ssf-default` (release defaults, `sim_gone_load`).
