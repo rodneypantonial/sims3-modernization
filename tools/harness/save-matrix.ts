@@ -76,18 +76,24 @@ const log = (m: string) => console.log(`${stamp()} ${m}`);
 // --new-game <file.world> (queue save "menu"): the only dialogs it answers, by exact title: the menu's Mod Scripts notice and the
 // new game's phone notice (the one new-game dialog with a button in old EA logs). Any other dialog with a button fails the job.
 export const NEW_GAME_DIALOGS = ['Mod Scripts Found', 'Check Out Your Smart Phone!'];
-// null = in the new game in live mode, else what did not happen. pending_dialogs reads without clicking; auto_dialog only for a listed title.
+// The one title check of a --new-game job, start to end. pending_dialogs reads without clicking; auto_dialog only for a listed title.
+export async function answerListed(io: { ag: (c: string, a?: object) => Promise<any>; log: (m: string) => void }): Promise<{ bad: string; clicked?: string }> {
+  const d = (await io.ag('pending_dialogs')).result;
+  const title = String(d?.dialog?.text?.[0] ?? ''), buttons: string[] = d?.dialog?.buttons ?? [];
+  if (!d?.open || !buttons.length && !d.dialog?.picker_rows) return { bad: '' }; // "Loading..." has nothing to click
+  if (!NEW_GAME_DIALOGS.includes(title)) return { bad: `unknown dialog "${title}" (buttons ${buttons.join(', ')}), not answered` };
+  // shortcut: a dialog that replaces this one between the two calls gets the click; a title-bound answer needs a ts3agent change
+  const c = (await io.ag('auto_dialog', { accept: true })).result;
+  io.log(`new-game: dialog "${title}" -> ${c?.clicked}`);
+  return { bad: '', clicked: title };
+}
+// null = in the new game in live mode, else what did not happen.
 export async function newGame(file: string, io: { ag: (c: string, a?: object) => Promise<any>; sleep: (ms: number) => Promise<unknown>; now: () => number; log: (m: string) => void }): Promise<string | null> {
   let bad = '', menu = false;
   const answer = async () => {
-    const d = (await io.ag('pending_dialogs')).result;
-    const title = String(d?.dialog?.text?.[0] ?? ''), buttons: string[] = d?.dialog?.buttons ?? [];
-    if (!d?.open || !buttons.length && !d.dialog?.picker_rows) return; // "Loading..." has nothing to click
-    if (!NEW_GAME_DIALOGS.includes(title)) { bad = `unknown dialog "${title}" (buttons ${buttons.join(', ')}), not answered`; return; }
-    // shortcut: a dialog that replaces this one between the two calls gets the click; a title-bound answer needs a ts3agent change
-    const c = (await io.ag('auto_dialog', { accept: true })).result;
-    io.log(`new-game: dialog "${title}" -> ${c?.clicked}`);
-    if (title === NEW_GAME_DIALOGS[0]) menu = true;
+    const r = await answerListed(io);
+    bad = r.bad;
+    if (r.clicked === NEW_GAME_DIALOGS[0]) menu = true;
   };
   const until = async (what: string, maxS: number, probe: () => Promise<boolean>) => {
     for (const t0 = io.now(); io.now() - t0 < maxS * 1000; await io.sleep(5000)) {
@@ -99,6 +105,7 @@ export async function newGame(file: string, io: { ag: (c: string, a?: object) =>
     return false;
   };
   const picker = async (...keys: string[]) => { const r = (await io.ag('picker_state')).result; return keys.every(k => r?.[k] === true); };
+  await io.ag('autopilot', { dialogs: false }); // the in-game autopilot clicks unknown dialogs: off for the whole job
   if (!await until('menu', 330, async () => menu)) return bad || 'no main menu';
   await io.ag('load_world', { file, state: 'PlayFlow' }); // the answer can be lost to the load: the picker state decides
   if (!await until('family picker', 600, () => picker('controller', 'model_ready'))) return bad || `no family picker for ${file}`;
@@ -469,6 +476,14 @@ if (values['self-check']) {
     let t = 0; const seen: string[] = [];
     assert.match((await newGame('X.world', { now: () => t, sleep: async ms => { t += ms; }, log: () => {}, ag: async c => { seen.push(c); return { result: { open: true, dialog: { text: ['Delete save?'], buttons: ['Yes'] } } }; } }))!, /^unknown dialog "Delete save\?"/, 'at the menu too');
     assert.ok(!seen.includes('auto_dialog') && !seen.includes('load_world'), 'unknown menu dialog: no click, no load');
+    assert.ok(yes.cmds.indexOf('autopilot') === 0, 'autopilot dialogs off before anything else');
+    const src = readFileSync(import.meta.filename, 'utf8');
+    assert.ok(!/ag\('autopilot'[^)]*dialogs: true/.test(src), 'no step turns autopilot dialogs back on in a --new-game job');
+    assert.match(src, /async function dialogs\(accept = false\) \{ if \(values\['new-game'\]\) return newGameDialogs\(\);/, 'late dialogs go through the title check');
+    assert.match(src, /if \(newGameBad\) record\(/, 'an unlisted dialog fails the job');
+    const late: string[] = [];
+    assert.match((await answerListed({ log: () => {}, ag: async c => { late.push(c); return { result: { open: true, dialog: { text: ['Delete save?'], buttons: ['Yes'] } } }; } })).bad, /"Delete save\?"/);
+    assert.deepEqual(late, ['pending_dialogs'], 'late unknown dialog: read, not clicked');
     assert.match(readFileSync(join(ROOT, 'mods', 'ts3agent', 'src', 'plugin', 'Handlers', 'ControlHandlers.cs'), 'utf8'), /Register\("pending_dialogs"[\s\S]*d\["text"\] = texts;[\s\S]*d\["buttons"\] = buttons;/, 'the fields newGame reads');
   }
   console.log('self-check ok');
@@ -585,7 +600,9 @@ function nextName(label: string): string {
 // accept: a dialog this step opened itself (trip confirm, PlayFlow venue prompt); else the agent's safe button (docs/236 #3)
 // accept also arms the in-game accept-on-match for 60 s (dialog_expect accept:true, ts3agent 413f985: the agent clicks it the frame it opens,
 // kDialogRules still apply); older agents ignore accept and leave the dialog to this call (03e2bfe)
-async function dialogs(accept = false) { if (accept) await ag('dialog_expect', { seconds: 60, accept: true }); const d = await ag('auto_dialog', accept ? { accept: true } : {}); if (d.ok && d.result?.open) log(`dialog "${String(d.result.title ?? '').slice(0, 60)}" -> ${d.result.clicked}`); }
+let newGameBad = '';
+async function newGameDialogs() { const r = await answerListed({ ag, log }); if (r.bad) throw new Error(newGameBad = r.bad); }
+async function dialogs(accept = false) { if (values['new-game']) return newGameDialogs(); if (accept) await ag('dialog_expect', { seconds: 60, accept: true }); const d = await ag('auto_dialog', accept ? { accept: true } : {}); if (d.ok && d.result?.open) log(`dialog "${String(d.result.title ?? '').slice(0, 60)}" -> ${d.result.clicked}`); }
 async function pause() { await ag('set_speed', { speed: 'pause' }); }
 
 // label: new save Matrix-<world>-<label>-<n>; overwrite: that existing Matrix-* name again. Always by name: a nameless
@@ -1096,7 +1113,7 @@ const CASES: Case[] = [
     const checks = [...(values.stay ? [] : availableCheck(fixes, false)), ...saveChecks(s0)];
     if (!s0.ok) return { fixes, saves: [s0], checks };
     const home = (await ag('travel_state')).result?.world;
-    await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
+    await ag('autopilot', { enabled: true, speed: 'none', dialogs: !values['new-game'] });
     // --to university | future use their own trip actions (same save function, different data); anything else is a vacation world.
     // Default the real queued trip (moving van / portal Travel) after prepTrip; --direct skips the interaction (agent direct: true)
     const uni = values.to === 'university', fut = values.to === 'future', direct = !!values.direct && (uni || fut);
@@ -1219,7 +1236,7 @@ if (values['reload-check']) {
     if (p.census) checks.push(...censusChecks(p.census, await takeCensus(ag, p.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
   const before = await counters();
   log('running 60 s at speed 3');
-  await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: true });
+  await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: !values['new-game'] });
   await sleep(60000);
   const t = (await ag('time')).result;
   await ag('autopilot', { enabled: false }); await pause();
@@ -1263,7 +1280,7 @@ log(`cases: ${want.join(', ')}`);
 await restoreAutonomy(true);
 await until('sim_gone_load watch over', 120, async () => simWatchOver((await ag('sim_gone_load')).result));
 // autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
-await ag('autopilot', { enabled: true, speed: 'none', dialogs: true });
+await ag('autopilot', { enabled: true, speed: 'none', dialogs: !values['new-game'] });
 if (values['recloud-first']) {
   await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
   const v = await recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
@@ -1285,6 +1302,12 @@ for (const id of want) {
   deadline = Infinity;
   record(c, r, err, before, await counters());
   if (err && /case timeout/.test(err)) { log('case timed out: stopping, game state unknown'); break; }
+  if (newGameBad) break;
+}
+// a dialog no step polled, or a throw a case swallowed: the job still fails and names the title
+if (values['new-game']) {
+  await newGameDialogs().catch(() => {});
+  if (newGameBad) record({ id: 'dialog', desc: 'only listed dialogs' }, null, newGameBad, null, null);
 }
 
 await scriptOn('at the end', false);
@@ -1299,7 +1322,7 @@ try {
   if (ready.routeasync) await get('native?routeasync=1').catch(() => null); // ready = on at start
   if (ready.discourage) await nx('name=ts3native_counters&offset=0x1074&value=1');
   await restoreAutonomy(true);
-  if (ap0) await ag('autopilot', { enabled: ap0.enabled, speed: ap0.speed, dialogs: ap0.dialogs });
+  if (ap0) await ag('autopilot', { enabled: ap0.enabled, speed: ap0.speed, dialogs: !values['new-game'] && ap0.dialogs });
   const sp: Record<string, string> = { Normal: 'normal', Double: 'fast', Triple: 'ultra' };
   await ag('set_speed', { speed: sp[speed0] ?? 'pause' });
 } catch (e) { log(`restore: ${e}`); }
