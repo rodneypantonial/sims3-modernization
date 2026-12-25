@@ -146,22 +146,27 @@ function parseSrc(t: string): Parsed {
   for (const m of t.matchAll(/\bc\[(\d{2,5})\]/g)) p.l.push(+m[1]);
   return p;
 }
+// A name means the file's own definition; defined only elsewhere with different values, every one of them counts as used.
 function resolveSlots(files: Parsed[]): Set<number> {
-  const defs = new Map<string, string>(), val = new Map<string, number>();
-  for (const f of files) for (const [k, e] of f.d) if (!defs.has(k)) defs.set(k, e);
-  const get = (n: string, d = 0): number | undefined => {
-    if (val.has(n)) return val.get(n);
-    const e = defs.get(n); if (e == null || d > 8) return undefined;
-    const m = e.match(/^(?:(\d+)|(k\w+?)(?:([+-])(\d+))?)$/); if (!m) return undefined;
-    const v = m[1] != null ? +m[1] : (get(m[2], d + 1) ?? NaN) + (m[3] === '-' ? -1 : 1) * +(m[4] ?? 0);
-    if (Number.isFinite(v)) { val.set(n, v); return v; }
-    return undefined;
+  const all = new Map<string, [number, string][]>(), local = files.map(() => new Map<string, string[]>()), memo = new Map<string, number[]>();
+  files.forEach((f, i) => { for (const [k, e] of f.d) { (all.get(k) ?? all.set(k, []).get(k)!).push([i, e]); (local[i].get(k) ?? local[i].set(k, []).get(k)!).push(e); } });
+  const get = (i: number, n: string, d = 0): number[] => {
+    const key = `${i} ${n}`, hit = memo.get(key);
+    if (hit) return hit;
+    if (d > 8) return [];
+    const defs: [number, string][] = local[i].get(n)?.map((e): [number, string] => [i, e]) ?? all.get(n) ?? [];
+    const vals = [...new Set(defs.flatMap(([at, e]) => {
+      const m = e.match(/^(?:(\d+)|(k\w+?)(?:([+-])(\d+))?)$/); if (!m) return [];
+      return m[1] != null ? [+m[1]] : get(at, m[2], d + 1).map(v => v + (m[3] === '-' ? -1 : 1) * +(m[4] ?? 0));
+    }))];
+    if (vals.length) memo.set(key, vals);
+    return vals;
   };
   const out = new Set<number>();
-  for (const f of files) {
-    for (const [k, off] of f.u) { const b = get(k); if (b != null) out.add(b + off); }
+  files.forEach((f, i) => {
+    for (const [k, off] of f.u) for (const b of get(i, k)) out.add(b + off);
     for (const n of f.l) out.add(n);
-  }
+  });
   return out;
 }
 export const srcSlots = (texts: string[]): Set<number> => resolveSlots(texts.map(parseSrc));
@@ -561,6 +566,9 @@ async function selfCheck() {
     // bug 1 (2026-12-05): slots used in source but unreserved were handed out again; maintainers never get 2000+ (contributor range)
     ok([...srcSlots(['const int kOd = 1981;\nconst int kA = kOd, kB = kOd + 3;\nc[kA]++; c[kB]++; Count(kOd + 18);'])].sort((a, b) => a - b).join() === '1981,1984,1999', 'srcSlots: constants resolved through kX + n, c[..] and Count(..)');
     ok(srcSlots(['const int kN = 8192;\nvar a = new int[kN]; var b = new Foo<int>[kN]; c[kN]++;']).size === 1 && srcSlots(['const int kN = 8192;\nvar a = new int[kN];']).size === 0, 'srcSlots: `new T[kN]` allocation sizes are not counter slots');
+    const sl = (...f: string[]) => [...srcSlots(f)].sort((a, b) => a - b).join();
+    ok(sl('const int kA = 10;', 'const int kA = 20, kB = kA + 1;\nc[kA]++; c[kB]++;') === '20,21', 'srcSlots: a file\'s own constant wins over another file\'s same name');
+    ok(sl('const int kA = 10;', 'const int kA = 20;', 'const int kB = kA + 1;\nc[kA]++; c[kB]++;') === '10,11,20,21', 'srcSlots: a name defined only elsewhere with different values counts every value');
     ok(checkSlots('## ts3fixes counters\n\n| Slots | Owner | Meaning |\n|---|---|---|\n| 10-12, 20-21 | a | b |\n', [], new Set([11, 20, 21])).length === 0, 'check: a comma-list row covers every listed range');
     const mk = (src: string, docRows: string[], resv: Res[]) => {
       const r = mkdtempSync(join(tmpdir(), 'registry-src-'));

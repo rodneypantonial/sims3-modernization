@@ -319,9 +319,13 @@ Review found ways it could call a taken slot free; fixed: uncommitted rename / d
 status read warnings, prunable worktrees (folder present: fail; folder gone: named, passed over). Self-check covers each.
 
 ### Pre-mortem (§13)
-- Open: slot constants are merged by name across files (first definition wins, as before this change), so two files that
-  give one name different values can hide a slot (19 such names on 2026-12-26). 9766-9783 was checked with file-local
-  definitions as well: free.
+- Fixed: slot constants were merged by name across files (first definition wins), so a used slot could look free (19
+  such names on 2026-12-26). Now the file's own definition wins; a name defined only in other files with different
+  values counts every value. Two self-check cases fail on the old resolver. DRY scan of 9766-9783 after the fix
+  (`--own-branch bugfix/cancelfirst-port-1226`, 523 worktrees, 58 s): no source holds a slot; the only holder is that
+  branch's own reservation `fixes-9766`.
+- Open: a same-named constant inherited or qualified from another class in a file that also defines the name resolves
+  to the file's own value only.
 - A broken ref, or one prunable worktree whose folder still exists, stops every `--at` reservation until repaired.
 - A worktree whose folder is gone loses its uncommitted slots; its HEAD and branch tip still count.
 - A locked worktree with its folder gone still stops the scan.
