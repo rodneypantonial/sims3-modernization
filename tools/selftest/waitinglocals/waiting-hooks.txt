@@ -112,9 +112,6 @@ allow Ts3Fixes.Fixes::CbJudgeLateRun(Ts3Fixes.Fixes+CbCheck,Sims3.Gameplay.Core.
 allow Ts3Fixes.Fixes::RcSaveFinish(Ts3Fixes.Fixes+RcSaveIn) Ts3Fixes.Fixes+CbCheck # save path or CbTask: plain Task, never written (SaveObjectStack needs a ScriptProxy)
 allow Ts3Fixes.Fixes::RcSaveFinish(Ts3Fixes.Fixes+RcSaveIn) Ts3Fixes.Fixes+RcLot # save path or CbTask: plain Task, never written (SaveObjectStack needs a ScriptProxy)
 allow Ts3Fixes.Fixes::RcSaveFinish(Ts3Fixes.Fixes+RcSaveIn) Ts3Fixes.Fixes+RcSaveIn # save path or CbTask: plain Task, never written (SaveObjectStack needs a ScriptProxy)
-allow Ts3Fixes.Fixes+RouteBackoffHook::UfPre_v035(Sims3.Gameplay.Actors.Sim,Sims3.SimIFace.Vector3,Sims3.SimIFace.RoutePlanResult&) Ts3Fixes.Fixes+UfGhostLine # resumed v0.3.5 frames only, line is null there
-allow Ts3Fixes.Fixes+RouteBackoffHook::UfArrive_v035(Sims3.Gameplay.Actors.Sim,Sims3.SimIFace.Vector3,Sims3.SimIFace.Vector3,float,Sims3.SimIFace.RoutePlanResult&) Ts3Fixes.Fixes+UfGhostLine # resumed v0.3.5 frames only, line is null there
-allow Ts3Fixes.Fixes+RouteBackoffHook::UfGhostCut_v035(Sims3.Gameplay.Actors.Sim,Sims3.SimIFace.Vector3,Sims3.SimIFace.RoutePlanResult&,bool) Ts3Fixes.Fixes+UfGhostLine # resumed v0.3.5 frames only, line is null there
 allow Ts3Fixes.Fixes::CbEnsureLate(string,bool) Ts3Fixes.Fixes+CbCheck # save path or CbTask: plain Task, never written (SaveObjectStack needs a ScriptProxy)
 allow Ts3Fixes.Fixes::RcSavePageInAll(System.Collections.Generic.List`1<ulong>) System.Collections.Generic.List`1<Ts3Fixes.Fixes+RcSaveIn> # save path or CbTask: plain Task, never written (SaveObjectStack needs a ScriptProxy)
 allow Ts3Fixes.Fixes::RcSavePageInAll(System.Collections.Generic.List`1<ulong>) Ts3Fixes.Fixes+RcLot # save path or CbTask: plain Task, never written (SaveObjectStack needs a ScriptProxy)

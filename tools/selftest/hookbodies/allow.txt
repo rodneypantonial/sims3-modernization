@@ -353,3 +353,10 @@ DrPlDestroyHook.DestroyHook#locals@v0.3.6  restart once accepted, Rodney 2026-12
 EtdHook.PerformHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
 FoLotHook.DoorHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
 WildflowerTaskHook.GrowHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+# v0.3.5 UfPre / UfArrive / UfGhostCut copies dropped (2026-12-26): their 4-arg UfHold held a UfGhostLine while asleep. Plain unseen-Sim route holds, restart once.
+RouteBackoffHook.UfPre@v0.3.5  restart once accepted, Rodney 2026-12-26
+RouteBackoffHook.UfArrive@v0.3.5  restart once accepted, Rodney 2026-12-26
+RouteBackoffHook.UfGhostCut@v0.3.5  restart once accepted, Rodney 2026-12-26
+RouteBackoffHook.UfPre#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)
+RouteBackoffHook.UfArrive#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)
+RouteBackoffHook.UfGhostCut#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)

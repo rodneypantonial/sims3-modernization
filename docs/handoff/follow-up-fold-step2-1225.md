@@ -908,3 +908,20 @@ Next:
    (`@v0.3.5` for UdDescHook.InstHook, OffHook, RouteBackoffHook.UfHold); rerun hookbodies (both bases), waitinglocals.
 3. Queue pins not started: save-audit-1222 (marked EA, pins Steam), rc1219d2-fpidle-rerun1-1220 and recloud-cancel-npc-1224 (no
    edition). bf3b58a30d was the wrong edition change, 5929c72b4 is right.
+
+## Step (2026-12-26): allow lines added, v0.3.5 UfHold(.., UfGhostLine) path dropped (stopped at the context cap)
+
+- 37e8e5a1e7: 48 bodies + 27 `#locals` lines `@v0.3.6`. Harm review refused none. All 48 IL checksums differ from a local
+  v0.3.6 source build [verified], so no old frame resumes with other locals. hookbodies v0.3.6 PASS.
+- Dropped from UnseenFallback.cs: `UfHold(.., UfGhostLine)`, `UfHold_v035`, `UfGhostStep(.., UfGhostLine, ..)`,
+  `UfGhostSnap(.., UfGhostLine, ..)`, `UfPre_v035`, `UfArrive_v035`, `UfGhostCut_v035`; their 3 waiting-hooks lines removed;
+  6 allow lines `@v0.3.5`. Compiles. Note: those three v0.3.5 frames did land before (checksums matched), so a v0.3.5 save
+  asleep in an unseen-Sim route hold now restarts once. Report to Rodney. v0.3.6 has no such bodies.
+- oldframes PASS (both bases), savebarrier PASS.
+
+Open:
+1. waitinglocals: "stale no-sleep proof(s)" (rerun `node tools/waiting-hook-sleep.ts build/_cur/Ts3Fixes.dll --emit-allow`,
+   update waiting-hooks.txt, rerun).
+2. Queue pins not started: save-audit-1222, rc1219d2-fpidle-rerun1-1220, recloud-cancel-npc-1224.
+3. ssremap `--tag v035` FAILs on InstHook_v035 / OffHook_v035 (known, restart accepted).
+4. selftests of changed files beyond the ones above not run.
