@@ -277,3 +277,29 @@ Next, from this worktree:
 2. `node tools/selftest-trace.ts --stale`
 3. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`
 4. `node tools/harness/gate-check.ts --branch merge/follow-up-fold-1224 --base master --full-timing`
+
+## Step 19 (2026-12-25): selftest triage, stopped at the context cap
+
+From build/st-incr-1225e.log (242 PASS, 18 FAIL, 1 TIMEOUT). Nothing fixed. No result checked on master 0a2614b4f0 (only: SaveRun, ResortOwnerHook, DaysHook do not exist there, so those frames are new; BoardHook there has no own-class local).
+The test-only fix in tools/harness/save-lock.ts + tools/selftest-pure.txt stays uncommitted.
+
+First signature per check [read in the log, causes not confirmed]:
+- cloudedretryrefs: build/selftest/rr-guard.cs compile, `IsThrowKey`, `sSgAskThrew` missing (inferred stale test extraction)
+- sibhits: Extracted.cs compile, `DsActive` missing (same kind)
+- farview: assert run.ts:99 "direct save: both flushes right before DsBeforeSave"
+- playpick: "wait must run in a yielding task"
+- interaction-sweep-report: repros.json rows after the sweep-* block (move the block last; merge artefact)
+- fix-repro-check + fixes-require: regexCases missing mustMatch (recloud-scripttask-sv, clouded-retry-refs-sv, recloud-boats-auto); fix-repro-check also: lostsimkeep has no repro, cloudedleftovers / cloudedrecloudnpccancel / recreatelostsim missing from PatchHandlers.cs names list
+- proven-fixes: farview, farscene, farwalk, farviewcars "not a default-off ts3fixes switch" (check against the clouding-ON rule)
+- selftest-all --self-check: cloudedleftovers/run.ts not in LOCAL_ONLY
+- bornensure: two "wiring:" lines; cloudedcarry: "native answer must be read before CarryReset"; cloudedcensus: "open runs drained before the write"; desimrefs: shape S1 (DsBeforeSave pass order); namedwarphold: RtPreRefusal wiring line (step 4 put CbWarpRefusal ?? RcTaskPre)
+- deadrefs: "held refs: mutant survived: save scan gone"; realism, swap-stack-audit: not read
+- saveaudit: TIMEOUT 60 s, also alone (it was still passing cases when cut; no FAIL seen)
+
+### waitinglocals (possible real save bug, look first)
+9 new frames. Callers [verified, callgraph index]: FinalBoardingCall and ReturnFromVacationWorld are reached from Sim interaction Run() (saved stacks).
+- BoardHook: locals `CloudedTravelFare fare`, `ThWatch w` (from the urn merge) live in a frame that sleeps in ThWaitTry. A save during the hold would write our types into the save [inferred: saves not blocked during the hold, not checked]. Master's BoardHook has no such local. Fix: keep the fare in statics behind a helper with an int token (a second board may overlap).
+- HomeHook: `List<ThDay> days` across ThWork() (sleeps). Same fix.
+- ResortOwnerHook: List<ulong> foreach enumerator; use index loops.
+- ArriveHook, BoardHook, HomeHook, CbTask.Simulate, CbSaveFlush, SgRetry: `SaveRun.Resume` local (holds SaveRun). CbTask/CbSaveFlush/SgRetry are plain tasks: same allow reason as waiting-hooks.txt lines 153-171. ArriveHook (LiveModeState.Startup) probably the same, check. Sim-stack hooks need Resume out of the frame.
+- DaysHook: `ThDay` local, tool says `# no-sleep da39a3ee5e: no call in the live range` (add that allow line).
