@@ -6,9 +6,25 @@
  "rewind": "off",
  "independentJobs": true,
  "auditWaive": {
-  "unregistered-pin": "registered in this lane branch builds.json; master has no row until the fold"
+  "unregistered-pin": "asi and ini pins rc1219d-fold-1219-ea169 have no builds.json row on this branch or master"
  },
  "regexCases": {
+  "^ts3native 0.36.370-rc1219n ": {
+   "match": [
+    "ts3native 0.36.370-rc1219n loaded"
+   ],
+   "noMatch": [
+    "ts3native 0.36.266-mb1116 loaded"
+   ]
+  },
+  "savefail: savefail_ours": {
+   "match": [
+    "savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0"
+   ],
+   "noMatch": [
+    "savefail-wait: spot tasks=2"
+   ]
+  },
   "^FAIL\\b": {
    "match": [
     "FAIL cas trim: WriteTrap=1 needs Detect=1 (the save's inventory pass picks the cells): off",
@@ -85,7 +101,7 @@
    "run": {
     "matrix": [
      "--script-on",
-     "spotwaithold,unloaddesimhomewake",
+     "spotwaithold",
      "--travel"
     ]
    },
@@ -96,6 +112,8 @@
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: settings on: ": 1,
+    "^ts3native 0.36.370-rc1219n ": 1,
+    "savefail: savefail_ours": 1,
     "savefail-wait: spot tasks=[1-9]": 1
    },
    "logForbid": {
@@ -124,8 +142,6 @@
    },
    "run": {
     "matrix": [
-     "--script-on",
-     "unloaddesimhomewake",
      "--travel"
     ]
    },
@@ -135,7 +151,9 @@
    "timeoutMin": 90,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3fixes: settings on: ": 1
+    "^ts3fixes: settings on: ": 1,
+    "^ts3native 0.36.370-rc1219n ": 1,
+    "savefail: savefail_ours": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
