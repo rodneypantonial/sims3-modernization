@@ -24,6 +24,10 @@ const BODY_READ = new Set([0x73cf00, 0x73cee0, 0x73d730, 0x740fd0, 0x741820, 0x7
   0x775ba0, 0x784430, 0x7846e0, 0x796190, 0xc95d40, 0xd82b10, 0xec4b20, 0x75da40, 0x7426a0, 0x742540]);
 
 /** name -> declared slots; null when a type size is unknown or overloads disagree. */
+// mutant: ["instance call has no this","m[1] ? 0 : 1","0"]
+// mutant: ["no hidden result pointer","if (HIDDEN.has(m[2])) add(1);","if (false) add(1);"]
+// mutant: ["ref passed by value","/^(ref|out) |\\[\\]$/.test(t) ? 1 :",""]
+// mutant: ["overloads not merged","out.has(m[3]) && out.get(m[3]) !== n ? null : n","n"]
 export function declared(source: string): Map<string, number | null> {
   const out = new Map<string, number | null>();
   let s = source, before: string;

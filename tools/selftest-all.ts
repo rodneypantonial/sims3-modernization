@@ -576,7 +576,6 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/harness/warm-cache.ts': 'reads local game files into the OS cache; no logic to test',
   'tools/harness/watchdog.ts': LIVE,
   'tools/ic-safety-classify.ts': ONE_OFF,
-  'tools/internal-calls-map.ts': 'needs TS3W.exe; asserts the Route_Plan address on every run',
   'tools/mono-host-ics.ts': ONE_OFF,
   'tools/old-frames.ts':'compares a built release DLL with ours (needs game script assemblies); tools/selftest/oldframes/run.ts exercises it',
   'tools/mts-helper/ext/src/bg.ts': MTS_EXT,

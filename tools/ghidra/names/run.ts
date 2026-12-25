@@ -13,6 +13,10 @@ import path from "node:path";
 
 const [name, ...args] = process.argv.slice(2), win = process.platform === "win32", home = os.homedir();
 const die = (s: string) => { console.error(s); process.exit(2); };
+// mutant: ["path in log name","|| /[\\\\/]/.test(n)",""]
+// mutant: ["original project accepted","/^ghidra(-122)?$/i","/^ghidra$/i"]
+// mutant: ["warnings kept","&& !/WARN/.test(l)",""]
+// mutant: ["script error exits 0","status || (out.some","status || (!out.some"]
 const badArgs = (n?: string, a: string[] = []) => !n || !a.length || /[\\/]/.test(n);
 const isOriginal = (d: string) => /^ghidra(-122)?$/i.test(path.basename(d));
 const keep = (text: string) => text.split(/\r?\n/).filter((l) => /> |ERROR|Exception|REPORT: (Save|Post)/.test(l) && !/WARN/.test(l));

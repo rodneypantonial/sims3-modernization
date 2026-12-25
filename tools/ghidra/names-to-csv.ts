@@ -9,6 +9,12 @@ import fs from 'node:fs'
 
 const q = (s: string) => (/[",]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s)
 
+// mutant: ["taken address overwritten","if (byAddr.has(a)) {","if (false) {"]
+// mutant: ["taken name reused","if (byName.has(m[2])) {","if (false) {"]
+// mutant: ["placeholder counts as a name","if (!n || /__h\\d+$/.test(n)) continue","if (!n) continue"]
+// mutant: ["verified not counted","verified++","verified"]
+// mutant: ["rows unsorted","rows.sort((x, y) => x[0] - y[0])","rows.sort(() => 0)"]
+// mutant: ["quote not doubled","s.replaceAll('\"', '\"\"')","s"]
 export function convert(text: string, existing: { file: string; text: string }[], doc: string) {
   const byAddr = new Map<number, string>(), byName = new Map<string, number>()
   for (const e of existing)

@@ -14,6 +14,10 @@ type Class = "meaningful" | "structural" | "none";
 // A slot of a class with a known name (Class::vf_07) counts as meaningful: it is a method of that class.
 const STRUCT = /^(vt_|shared_vf_|static_(init|exit)_|thunk_|j_|calls_|uses_|src_\w+::fn_|str_|ret_|(get|set)_(field|global)_|addr_of_field_|lib_)|::writes_vtable/;
 const AUTO_STRUCT = /^(trivial-body|returns-string|tag-context|source-path|jump-thunk|import-thunk|import-one-call|crt-init-table|atexit-callback|vtable-shared|vtable-unnamed|.*-unnamed)$/;
+// mutant: ["placeholder counts","/__h\\d+$/.test(name)","false"]
+// mutant: ["structural name counts","STRUCT.test(name) || AUTO_STRUCT.test(kind)","AUTO_STRUCT.test(kind)"]
+// mutant: ["structural kind counts","STRUCT.test(name) || AUTO_STRUCT.test(kind)","STRUCT.test(name)"]
+// mutant: ["context note counts",".test(note) ? \"structural\" : \"meaningful\"",".test(\"\") ? \"structural\" : \"meaningful\""]
 export function classify(name: string, kind: string, note: string): Class {
     if (/^(FUN|sub)_/.test(name) || /__h\d+$/.test(name) || /placeholder/.test(note)) return "none"; // position in the call tree only
     if (STRUCT.test(name) || AUTO_STRUCT.test(kind)) return "structural";

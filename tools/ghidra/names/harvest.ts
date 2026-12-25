@@ -16,14 +16,28 @@ for (const l of fs.readFileSync(path.join(SYM, "ts3w-1.67.symbols.csv"), "utf8")
     if (m[3] === "function" || m[3] === "icall") known.set(+m[1], m[2]);
     else if (m[3] === "data" && m[2].startsWith("vt_")) knownVt.set(+m[1], m[2].slice(3));
 }
-if (process.argv[2] === "--check") {
-    const names = new Set<string>(), rows = fs.readFileSync(OUT, "utf8").trim().split(/\r?\n/).slice(1);
+// mutant: ["bad shape accepted","!m || known.has","false && !m || known.has"]
+// mutant: ["symbol row overridden","known.has(+m[1]) || ",""]
+// mutant: ["duplicate name accepted"," || names.has(m[2])",""]
+// mutant: ["duplicate address accepted"," || names.has(m[1])",""]
+function checkRows(rows: string[], known: Map<number, string>): number {
+    const names = new Set<string>();
     for (const r of rows) {
         const m = /^(0x[0-9A-F]{8}),([\w:~]+),([a-z0-9-]+),(.*),(verified|inferred)$/.exec(r);
         if (!m || known.has(+m[1]) || names.has(m[2]) || names.has(m[1])) throw new Error("bad row: " + r);
         names.add(m[1]).add(m[2]);
     }
-    console.log(`PASS ${rows.length} rows`);
+    return rows.length;
+}
+if (process.argv[2] === "--check") {
+    const ok = "0x00401000,A::b,tag,note,inferred", taken = new Map([[0x402000, "x"]]);
+    if (checkRows([ok], taken) !== 1) throw new Error("good row refused");
+    for (const bad of [["junk"], ["0x00402000,C,tag,n,verified"], [ok, "0x00401004,A::b,tag,n,verified"], [ok, "0x00401000,C,tag,n,verified"]]) {
+        let threw = false;
+        try { checkRows(bad, taken); } catch { threw = true; }
+        if (!threw) throw new Error("bad rows accepted: " + bad.join(" / "));
+    }
+    console.log(`PASS ${checkRows(fs.readFileSync(OUT, "utf8").trim().split(/\r?\n/).slice(1), known)} rows`);
     process.exit(0);
 }
 

@@ -199,6 +199,16 @@ function context(links: Graph["links"], targets: number[], graded: Map<number, {
     return [...out].filter(a => !own.has(a) && /^(confirmed|registered)$/.test(graded.get(a)?.grade ?? "")).sort((a, b) => a - b).map(a => [a, graded.get(a)!.name, graded.get(a)!.grade]);
 }
 /** The entry of the function that holds `addr`, or undefined. Ends are inclusive or exclusive by the dump: both work. */
+// mutant: ["end inside function","addr < g.ends.get(e)!","addr <= g.ends.get(e)! + 0x1000"]
+// mutant: ["hub passes links on","if (blocked(q[i])) continue;",""]
+// mutant: ["many names counted","return / \\| /.test(comment) ? [] : [\"game-data\"];","return [\"game-data\"];"]
+// mutant: ["structure makes confirmed","filter(k => k !== \"structure\").length","filter(k => k !== \"\").length"]
+// mutant: ["clash ignored","openConflict || clash ? \"conflict\"","openConflict ? \"conflict\""]
+// mutant: ["shared stub is an anchor","shared !== \"0\" || WEAK_RUNS","WEAK_RUNS"]
+// mutant: ["failed row keeps confirmed","return base.grade === \"confirmed\" ? { ...base, grade: \"single\" } : base;","return base;"]
+// mutant: ["confirmed stays in the work order","if (confirmed.has(addr)) continue;",""]
+// mutant: ["unknown subsystem used","sub !== \"unknown\" && d < far","d < far"]
+// mutant: ["opposite verb accepted","return !flip && ","return "]
 export function container(g: Graph, addr: number): number | undefined {
     const i = g.entries.findLastIndex(e => e <= addr), e = g.entries[i];
     return e !== undefined && (e === addr || addr < g.ends.get(e)!) ? e : undefined;

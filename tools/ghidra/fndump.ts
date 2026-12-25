@@ -29,6 +29,9 @@ export class Exe {
 const REGS = ['EAX', 'EBX', 'ECX', 'EDX', 'ESI', 'EDI', 'EBP']
 
 /** Straight-line symbolic pass. Values: this, in:REG, ret:addr, [v+off], v+off, #imm; joins take the first saved state (approximation). */
+// mutant: ["no com detection","com: args[0] === m[1] && r.ECX !== m[1]","com: false"]
+// mutant: ["slot read as decimal","parseInt(m[2] ?? '0', 16)","parseInt(m[2] ?? '0', 10)"]
+// mutant: ["device slot off by one","D3D9[o / 4]","D3D9[o / 4 + 1]"]
 export function track(f: Fn) {
   let r: Record<string, string> = { ECX: 'this', EAX: 'in:EAX', EDX: 'in:EDX', ESI: 'in:ESI', EDI: 'in:EDI', EBX: 'in:EBX', EBP: 'in:EBP' }
   let st: string[] = [], dead = false

@@ -85,7 +85,21 @@ F6D670|online|UPnP, HTTP client|medium|9|UPnP and HTTP strings
 F7CCDC|CRT|C runtime glue, import thunks, exception handlers|medium|9|verified entry point; unwind bodies after 0xF7F000
 `.trim().split('\n').map(l => { const p = l.split('|'); assert.equal(p.length, 6, l); return [parseInt(p[0], 16), p[1], p[2], p[3], +p[4], p[5]]; });
 
-if (process.argv.includes('--self-check')) { // the hand-set seeds stay in address order with a known confidence
+// index of the gap near i that the least weight crosses; each function of distance costs 0.05
+// mutant: ["heaviest gap wins","< gap[best - 1]","> gap[best - 1]"]
+// mutant: ["distance ignored","+ Math.abs(j - i) * 0.05 <","<"]
+// mutant: ["window too small","i - 15","i - 1"]
+function snap(gap: ArrayLike<number>, i: number): number {
+  let best = i;
+  for (let j = Math.max(1, i - 15); j <= Math.min(gap.length - 1, i + 15); j++) if (gap[j - 1] + Math.abs(j - i) * 0.05 < gap[best - 1] + Math.abs(best - i) * 0.05) best = j;
+  return best;
+}
+
+if (process.argv.includes('--self-check')) {
+  const flat = Array(40).fill(1);
+  assert.equal(snap(flat, 20), 20, 'equal gaps: stay');
+  const low = [...flat]; low[9] = 0; assert.equal(snap(low, 20), 10, 'a free gap 10 away wins');
+  const near = [...flat]; near[9] = 0.9; assert.equal(snap(near, 20), 20, 'a small saving does not pay for 10 functions'); // the hand-set seeds stay in address order with a known confidence
   SEEDS.forEach(([a, sub, , conf, rank], k) => { assert(sub && a > (k ? SEEDS[k - 1][0] : 0), 'seed order ' + a.toString(16)); assert(/^(high|medium|none)$/.test(conf) && rank >= 1 && rank <= 9); });
   console.log('ok: ' + SEEDS.length + ' seeds'); process.exit(0);
 }
@@ -112,9 +126,7 @@ const names = new Set(readFileSync(new URL('./symbols/ts3w-1.67.symbols.csv', im
   .filter(l => /,(function|icall),/.test(l) && l.includes('[verified')).map(l => parseInt(l, 16)));
 const starts = SEEDS.map(([a], k) => {
   if (!k) return 0;
-  const i = F.findIndex(f => f.a >= a); let best = i;
-  for (let j = Math.max(1, i - 15); j <= Math.min(F.length - 1, i + 15); j++) if (gap[j - 1] + Math.abs(j - i) * 0.05 < gap[best - 1] + Math.abs(best - i) * 0.05) best = j;
-  return best;
+  return snap(gap, F.findIndex(f => f.a >= a));
 });
 const hex = (n: number) => '0x' + n.toString(16).toUpperCase().padStart(8, '0');
 const tot: Record<string, number> = {}; let sum = 0;
