@@ -38,7 +38,7 @@ import { guardExit, killTree, track } from '../proctree.ts';
 import { isSteamGame } from './game-exe.ts';
 import { inflightDir, mutantGateRefusal, runMutantsCli, textHash } from './run-mutants.ts';
 
-type Status = 'PASS' | 'FAIL' | 'WARN';
+type Status = 'PASS' | 'FAIL' | 'WARN' | 'WAIVED';
 type Row = { check: string; status: Status; detail: string[] };
 export type Change = { status: string; path: string };
 export type Ctx = {
@@ -281,6 +281,15 @@ export function mutantState(mutDir: string): { hashes: Set<string>; inflight: st
   return { hashes, inflight };
 }
 export const runChecks = (c: Ctx): Row[] => [checkSelftest(c), checkMutation(c), checkDocs(c), checkBuild(c), checkHousehold(c), checkAudit(c)];
+
+// One-off waiver (Rodney 2026-12-25, v0.3.7 only): the mutation row of this one fold, for the one head named in the note on refs/notes/waivers
+// ({"check":"mutation","branch","sha","who","date","reason"}). A note sits outside the tree, so recording it does not move the head.
+const WAIVER_BRANCH = 'merge/v037-final-1224';
+export function applyWaiver(rows: Row[], w: any, branch: string, head: string): Row[] {
+  const good = branch === WAIVER_BRANCH && w?.check === 'mutation' && w.branch === branch && w.sha === head && w.who && w.date && w.reason;
+  return rows.map(r => good && r.check === 'mutation' && r.status === 'FAIL' ? { check: r.check, status: 'WAIVED', detail: [`waived by ${w.who} on ${w.date}: ${w.reason} (${r.detail.length} finding(s) not run)`] } : r);
+}
+const waiverNote = (root: string, sha: string): any => { try { return JSON.parse(git(root, 'notes', '--ref=waivers', 'show', sha)); } catch { return undefined; } };
 
 // ---------------------------------------------------------------- real repo wiring
 const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 28 });
@@ -539,6 +548,13 @@ async function selfCheck() {
   ok(checkHousehold(hh('// skip this')).status === 'PASS', 'comment ignored');
   ok(checkHousehold(hh('int x = 1;')).status === 'PASS', 'plain line ok');
   ok(render(runChecks(mk())).split('\n').length >= 6, 'render rows');
+  // one-off mutation waiver
+  { const h = 'a'.repeat(40), b = WAIVER_BRANCH, w = { check: 'mutation', branch: b, sha: h, who: 'x', date: 'd', reason: 'r' };
+    const st = (n: any, br = b, head = h) => applyWaiver([{ check: 'mutation', status: 'FAIL', detail: ['m'] }, { check: 'review', status: 'FAIL', detail: ['v'] }], n, br, head).map(r => r.status).join();
+    ok(st(w) === 'WAIVED,FAIL', 'waived head accepted, the other failing row still FAILs');
+    ok(st(w, b, 'c'.repeat(40)) === 'FAIL,FAIL', 'other sha refused');
+    ok(st(w, 'merge/other') === 'FAIL,FAIL' && st({ ...w, branch: 'merge/other' }, 'merge/other') === 'FAIL,FAIL', 'other branch refused');
+    ok(st(undefined) === 'FAIL,FAIL' && st({ ...w, who: '' }) === 'FAIL,FAIL' && st({ ...w, check: 'review' }) === 'FAIL,FAIL', 'no note, unsigned note, other row: refused'); }
   // mutant-left (docs/1015 12-12)
   ok(checkMutantLeft([{ path: 'a.ts', texts: ['x = 2\r\n', undefined] }], new Set([textHash('x = 2\n')]), []).status === 'FAIL', 'a file equal to a recorded mutant FAILs (CRLF-blind)');
   ok(checkMutantLeft([{ path: 'a.ts', texts: ['x = 1\n'] }], new Set([textHash('x = 2\n')]), []).status === 'PASS', 'other content passes');
@@ -612,6 +628,7 @@ async function main() {
   { const ms = mutantState(join(mainRoot(root), 'probe-out', 'mutation')), rd = (p: string) => { try { return wt ? readFileSync(join(wt, p), 'utf8') : undefined; } catch { return undefined; } };
     rows.push(checkMutantLeft(c.changes.filter(x => !x.status.startsWith('D')).map(x => ({ path: x.path, texts: [c.read(x.path), rd(x.path)] })), ms.hashes, ms.inflight)); }
   console.error(`gate-check: ${qs.length} dry-run(s) ${Math.round((t1 - t0) / 1000)} s, other rows ${Math.round((Date.now() - t1) / 1000)} s`);
+  rows = applyWaiver(rows, waiverNote(root, c.head), v.branch, c.head);
   const fail = rows.some(r => r.status === 'FAIL');
   if (v.json) console.log(JSON.stringify({ branch: v.branch, base, sha: c.head, pass: !fail, rows }, null, 1));
   else console.log(`gate-check ${v.branch} (${c.head.slice(0, 10)}) vs ${base}: ${c.changes.length} changed files\n${render(rows)}\nGATE ${fail ? 'FAIL' : 'PASS'}`);
