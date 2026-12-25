@@ -17,8 +17,9 @@ EA itself has already cleared it, so `ThFlagDrop` takes no protection away. From
 - [verified] The non-debug callers of `FinalBoardingCall(.., isWorldMove: false)` are the vacation car, the university van
   and the two time portal interactions. Each runs it inside `Run()`'s try, and `finally` sets
   `TravelUtil.PlayerMadeTravelRequest = false`, whether the call said yes or no. So a refused B is cleared by its own caller.
+  Our own caller, `mods/ts3fixes/src/TravelFix1214.cs:272` (portalboarding pre-call), has no `finally` of its own but is nested in the portal interaction's `finally`.
 - [verified] After a yes, `GameStates.TravelToVacationWorld` only sets travel state and adds the `SwitchWorlds` task; no
-  sleep in it. A's own `finally` then clears the flag. EA never keeps the flag set for a boarded trip.
+  sleep in it. A's own `finally` then clears the flag. EA keeps it only until the interaction's `Run` ends (the time portal plays exit animations and sends events first).
 - [inferred] Two trips can be held at once: our code allows it (`sThFares` holds several), and the hold re-sets the flag
   while it sleeps. Whether the game lets two requests reach boarding was not shown. It does not change the result.
 - Flag release is therefore unchanged: EA's `finally` (and the van's `Cleanup`), `ThFlagDrop` for a gone
