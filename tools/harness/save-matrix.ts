@@ -22,6 +22,7 @@
 //     hollow repro: ..." and exit 1 before any case, never a PASS.
 //   --new-game <file.world>: the job starts at the main menu (queue save "menu") and makes a new game on that world first; only the
 //     NEW_GAME_DIALOGS titles are clicked there, any other dialog with a button fails the job and is named.
+//     --strict-dialogs (set by queue.ts on both reload loads of such a job, also cycle.ts --save): the same title check, no new game.
 //   --fixes shipped: release mode (queue job key "saveMatrix": {"fixes": "shipped"}). The save fixes stay as the shipped ini and
 //     ts3fixes defaults set them (never switched); "fixes" in every case = the shipped routing features [RouteAsync]
 //     (/native?routeasync) and [Discourage] (counters +0x1074): "all on" = both on, "all off" = both off. [RouteGate] has no
@@ -47,12 +48,14 @@ import { matchKnown } from './known-script-errors.ts';
 import { BIN } from './game-exe.ts';
 import { vanilla } from './vanilla.ts';
 import { recloudFree, type FreeIO } from './recloud-free.ts';
+import { answerListed, NEW_GAME_DIALOGS, strictArgs } from './listed-dialogs.ts';
+export { answerListed, NEW_GAME_DIALOGS };
 
 const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
   to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, stay: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
   trips: { type: 'string', default: '1' }, 'mem-marks': { type: 'boolean' }, port: { type: 'string', default: '47891' }, 'clear-recovery': { type: 'boolean' }, fixes: { type: 'string', default: 'all' }, 'script-on': { type: 'string', default: '' },
-  'recloud-first': { type: 'boolean' }, 'new-game': { type: 'string' },
+  'recloud-first': { type: 'boolean' }, 'new-game': { type: 'string' }, 'strict-dialogs': { type: 'boolean' },
 } });
 if (!['all', 'shipped'].includes(values.fixes!)) { console.error(`--fixes must be all or shipped, not ${values.fixes}`); process.exit(2); }
 const SHIPPED = values.fixes === 'shipped';
@@ -73,23 +76,6 @@ const log = (m: string) => console.log(`${stamp()} ${m}`);
 
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
 
-// --new-game <file.world> (queue save "menu"): the only dialogs it answers, by exact title: the menu's Mod Scripts notice and the
-// new game's phone notice (the one new-game dialog with a button in old EA logs). Any other dialog with a button fails the job.
-export const NEW_GAME_DIALOGS = ['Mod Scripts Found', 'Check Out Your Smart Phone!'];
-// The one title check of a --new-game job, start to end. pending_dialogs reads without clicking; auto_dialog only for a listed title.
-export async function answerListed(io: { ag: (c: string, a?: object) => Promise<any>; log: (m: string) => void }): Promise<{ bad: string; clicked?: string }> {
-  const d = (await io.ag('pending_dialogs')).result;
-  const title = String(d?.dialog?.text?.[0] ?? ''), buttons: string[] = d?.dialog?.buttons ?? [];
-  if (!d?.open || !buttons.length && !d.dialog?.picker_rows) return { bad: '' }; // "Loading..." has nothing to click
-  if (!NEW_GAME_DIALOGS.includes(title)) return { bad: `unknown dialog "${title}" (buttons ${buttons.join(', ')}), not answered` };
-  // auto_dialog takes no title, and dialog_expect {title} leaves every other dialog to the autopilot, so: no accept, no rules.
-  // shortcut: a dialog that replaces this one between the two calls still gets its only button or safe word (the job then
-  // fails naming it); closing that needs a title argument in ts3agent auto_dialog.
-  const c = (await io.ag('auto_dialog', { rules: false })).result;
-  io.log(`new-game: dialog "${title}" -> ${c?.clicked}`);
-  if (c?.title != null && c.title !== title) return { bad: `unknown dialog "${c.title}" replaced "${title}", got ${c.clicked}` };
-  return { bad: '', clicked: title };
-}
 // null = in the new game in live mode, else what did not happen.
 export async function newGame(file: string, io: { ag: (c: string, a?: object) => Promise<any>; sleep: (ms: number) => Promise<unknown>; now: () => number; log: (m: string) => void }): Promise<string | null> {
   let bad = '', menu = false, silent = ''; // silent: the newest reply was missing or slow
@@ -493,7 +479,7 @@ if (values['self-check']) {
     assert.ok(yes.cmds.indexOf('autopilot') === 0, 'autopilot dialogs off before anything else');
     const src = readFileSync(import.meta.filename, 'utf8');
     assert.ok(!/ag\('autopilot'[^)]*dialogs: true/.test(src), 'no step turns autopilot dialogs back on in a --new-game job');
-    assert.match(src, /async function dialogs\(accept = false\) \{ if \(values\['new-game'\]\) return newGameDialogs\(\);/, 'late dialogs go through the title check');
+    assert.match(src, /async function dialogs\(accept = false\) \{ if \(strict\) return newGameDialogs\(\);/, 'late dialogs go through the title check');
     assert.match(src, /if \(newGameBad\) record\(/, 'an unlisted dialog fails the job');
     const late: string[] = [];
     assert.match((await answerListed({ log: () => {}, ag: async c => { late.push(c); return { result: { open: true, dialog: { text: ['Delete save?'], buttons: ['Yes'] } } }; } })).bad, /"Delete save\?"/);
@@ -504,6 +490,15 @@ if (values['self-check']) {
     assert.deepEqual(sent, [{ rules: false }], 'the click never asks to accept');
     assert.match(swap.bad, /^unknown dialog "Delete save\?" replaced "Mod Scripts Found"/, 'a swapped dialog fails the job by name');
     assert.match(readFileSync(join(ROOT, 'mods', 'ts3agent', 'src', 'plugin', 'Handlers', 'ControlHandlers.cs'), 'utf8'), /Register\("pending_dialogs"[\s\S]*d\["text"\] = texts;[\s\S]*d\["buttons"\] = buttons;/, 'the fields newGame reads');
+    // the reload case's two loads of a --new-game job (queue.ts): the same title check, every other job as before
+    assert.deepEqual(strictArgs(['--cases', 'reload', '--new-game', 'X.world']), ['--strict-dialogs']);
+    assert.deepEqual(strictArgs(['--cases', 'reload']), []);
+    const q = readFileSync(join(ROOT, 'tools', 'harness', 'queue.ts'), 'utf8'), c = readFileSync(join(ROOT, 'tools', 'harness', 'cycle.ts'), 'utf8');
+    assert.match(q, /H\('cycle\.ts'\), '--save', saveFile\(name\), \.\.\.strictArgs\(j\.run\.matrix\)/, 'reload load');
+    assert.match(q, /'--reload-check', [^\n]*\.\.\.strictArgs\(j\.run\.matrix\)\]/, 'reload check');
+    assert.equal(c.match(/agent\('auto_dialog'/g)!.length, c.match(/(strict \?|else \{|^ {8})[^\n]*agent\('auto_dialog'/gm)!.length, 'no auto_dialog of a strict load skips the title check');
+    assert.match(c, /dialogs: !strict \}/, 'autopilot dialogs off in a strict load');
+    assert.match(src, /if \(strict\) \{ const r = await answerListed[^\n]*'only listed dialogs'/, 'reload check names a waiting dialog');
   }
   console.log('self-check ok');
   process.exit(0);
@@ -619,9 +614,11 @@ function nextName(label: string): string {
 // accept: a dialog this step opened itself (trip confirm, PlayFlow venue prompt); else the agent's safe button (docs/236 #3)
 // accept also arms the in-game accept-on-match for 60 s (dialog_expect accept:true, ts3agent 413f985: the agent clicks it the frame it opens,
 // kDialogRules still apply); older agents ignore accept and leave the dialog to this call (03e2bfe)
+// --new-game, or a reload load of such a job: no default accept anywhere
+const strict = !!(values['new-game'] || values['strict-dialogs']);
 let newGameBad = '';
 async function newGameDialogs() { const r = await answerListed({ ag, log }); if (r.bad) throw new Error(newGameBad = r.bad); }
-async function dialogs(accept = false) { if (values['new-game']) return newGameDialogs(); if (accept) await ag('dialog_expect', { seconds: 60, accept: true }); const d = await ag('auto_dialog', accept ? { accept: true } : {}); if (d.ok && d.result?.open) log(`dialog "${String(d.result.title ?? '').slice(0, 60)}" -> ${d.result.clicked}`); }
+async function dialogs(accept = false) { if (strict) return newGameDialogs(); if (accept) await ag('dialog_expect', { seconds: 60, accept: true }); const d = await ag('auto_dialog', accept ? { accept: true } : {}); if (d.ok && d.result?.open) log(`dialog "${String(d.result.title ?? '').slice(0, 60)}" -> ${d.result.clicked}`); }
 async function pause() { await ag('set_speed', { speed: 'pause' }); }
 
 // label: new save Matrix-<world>-<label>-<n>; overwrite: that existing Matrix-* name again. Always by name: a nameless
@@ -988,7 +985,8 @@ async function householdsNow() {
 }
 
 function printReload(name: string, flag: string) {
-  console.log(`\nreload: run these yourself (restart closes the game):\n  node tools/harness/cycle.ts --restart\n  python tools/probe/ts3probe.py serve --launch\n  node tools/harness/cycle.ts --save ${name}.sims3\n  node tools/harness/save-matrix.ts --reload-check${flag}\n`);
+  const s = strict ? ' --strict-dialogs' : '';
+  console.log(`\nreload: run these yourself (restart closes the game):\n  node tools/harness/cycle.ts --restart\n  python tools/probe/ts3probe.py serve --launch\n  node tools/harness/cycle.ts --save ${name}.sims3${s}\n  node tools/harness/save-matrix.ts --reload-check${flag}${s}\n`);
 }
 
 const CASES: Case[] = [
@@ -1132,7 +1130,7 @@ const CASES: Case[] = [
     const checks = [...(values.stay ? [] : availableCheck(fixes, false)), ...saveChecks(s0)];
     if (!s0.ok) return { fixes, saves: [s0], checks };
     const home = (await ag('travel_state')).result?.world;
-    await ag('autopilot', { enabled: true, speed: 'none', dialogs: !values['new-game'] });
+    await ag('autopilot', { enabled: true, speed: 'none', dialogs: !strict });
     // --to university | future use their own trip actions (same save function, different data); anything else is a vacation world.
     // Default the real queued trip (moving van / portal Travel) after prepTrip; --direct skips the interaction (agent direct: true)
     const uni = values.to === 'university', fut = values.to === 'future', direct = !!values.direct && (uni || fut);
@@ -1255,10 +1253,11 @@ if (values['reload-check']) {
     if (p.census) checks.push(...censusChecks(p.census, await takeCensus(ag, p.census.lot), c)); else checks.push({ name: 'reload census', status: 'fail', why: 'pending file has no census (saved by an older tool): run case reload again' }); }
   const before = await counters();
   log('running 60 s at speed 3');
-  await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: !values['new-game'] });
+  await ag('autopilot', { enabled: true, speed: 'ultra', dialogs: !strict });
   await sleep(60000);
   const t = (await ag('time')).result;
   await ag('autopilot', { enabled: false }); await pause();
+  if (strict) { const r = await answerListed({ ag, log }); checks.push({ name: 'only listed dialogs', status: r.bad ? 'fail' : 'pass', why: r.bad || 'no unknown dialog open' }); }
   checks.push({ name: 'sim clock runs', status: t?.minutes_total ? 'pass' : 'fail', why: t ? `day ${t.day_number} ${t.clock}` : 'time: no answer' });
   // files since the save, minus those the other load already counted (both loads come after the save)
   const errs = await settledList(() => readdirSync(USER_DIR).filter(f => /^ScriptError_.*\.xml$/i.test(f) && statSync(join(USER_DIR, f)).mtimeMs > p.t && !(p[other]?.files ?? []).includes(f)).sort());
@@ -1299,7 +1298,7 @@ log(`cases: ${want.join(', ')}`);
 await restoreAutonomy(true);
 await until('sim_gone_load watch over', 120, async () => simWatchOver((await ag('sim_gone_load')).result));
 // autopilot clears dialogs (a modal blocks save_game) but must not hold a speed
-await ag('autopilot', { enabled: true, speed: 'none', dialogs: !values['new-game'] });
+await ag('autopilot', { enabled: true, speed: 'none', dialogs: !strict });
 if (values['recloud-first']) {
   await ag('set_speed', { speed: 'normal' }); // the visits that refuse it end and their Sims route away only while the clock runs
   const v = await recloudFirst({ ag, sleep, now: Date.now, out: l => log(l), log: () => logFrom(Math.max(0, logSize() - (1 << 24))) });
@@ -1324,7 +1323,7 @@ for (const id of want) {
   if (newGameBad) break;
 }
 // a dialog no step polled, or a throw a case swallowed: the job still fails and names the title
-if (values['new-game']) {
+if (strict) {
   await newGameDialogs().catch(() => {});
   if (newGameBad) record({ id: 'dialog', desc: 'only listed dialogs' }, null, newGameBad, null, null);
 }
@@ -1341,7 +1340,7 @@ try {
   if (ready.routeasync) await get('native?routeasync=1').catch(() => null); // ready = on at start
   if (ready.discourage) await nx('name=ts3native_counters&offset=0x1074&value=1');
   await restoreAutonomy(true);
-  if (ap0) await ag('autopilot', { enabled: ap0.enabled, speed: ap0.speed, dialogs: !values['new-game'] && ap0.dialogs });
+  if (ap0) await ag('autopilot', { enabled: ap0.enabled, speed: ap0.speed, dialogs: !strict && ap0.dialogs });
   const sp: Record<string, string> = { Normal: 'normal', Double: 'fast', Triple: 'ultra' };
   await ag('set_speed', { speed: sp[speed0] ?? 'pause' });
 } catch (e) { log(`restore: ${e}`); }
