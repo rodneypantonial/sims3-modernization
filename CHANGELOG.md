@@ -5,6 +5,7 @@ Player-facing changes per release. Each `## vX.Y.Z` section becomes the GitHub r
 ## v0.3.7 (2026-12-25, contributor release)
 
 - **A Sim could age up twice.** When an age-up was interrupted while the Sim was being loaded into the world, a fix of ours (also in v0.3.6 and earlier) left the age-up marked as still waiting, so the next time the Sim was loaded they aged again. The mark is now cleared and the normal age-up follows. A failed age-up also no longer gives the next age with the old outfits. Both apply to your household too. One new limit: when a Sim's new outfits are only partly built, that one creation now fails and is tried again later (v0.3.6 created the Sim at the next age), so a household Sim can be missing until the next attempt. **A save where a Sim is already marked like this is not repaired:** that Sim can still age one extra time. Not tested in the game in this form.
+- **A leftover aging alarm is cancelled.** A Sim that was not yet in the world could still age twice after a delayed age-up, because the aging alarm stayed armed: a new Elder could die. The leftover alarm is now cancelled once the delayed age-up has finished (same switch, `ageupabort`, on; all Sims). Found by reading the game's code, not seen in game.
 
 - **Missing Sim texture crash, Steam too.** `ts3native.ini` `[EaCrashFixes]` `SimNoTexture=1` is back in the Steam and retail builds, as in v0.2.8 to v0.2.10 (later Steam releases lacked it): a Sim whose combined texture cannot be created skips it instead of crashing.
 
