@@ -96,3 +96,27 @@ Nothing compiled (chain v037-smoke-1225 was running). Not pushed, not gated.
 - Decided rules, read in source: hold. Bus FarSchoolBus.cs:536-572 (FsbEmpty, FsbHeld, FsbHouseholdSim). Lot repair CloudedRetryRefs.cs:44-50, CloudedSaveGuard.cs:423-430, CloudedSaveGuardCore.cs:328. Urns CloudedBornUrn.cs:375-399, 443-453, 475-481.
 
 Next: merge petregex 8e804cb512 (step 1 is clean; not started), then compile ts3fixes, ts3agent, native once no chain/gate/selftest runs, run saveaudit and the list under "Next", then age-up only when allowed.
+
+## Step 7 (2026-12-25 11:2x): petregex 8e804cb512 merged (5110069ae0)
+
+Not compiled, no behaviour selftest run (chain v037-smoke-1225 running at 11:09). Not pushed, not gated.
+
+Merge choices:
+- Fixes.cs conflicted as a whole file only in the worktree; LF merge of the three blobs is clean.
+- DsBuild keeps `using (SaveRun.Yield())` around theirs' `build()`.
+- `sDsInSave`, `sDsShortBusy/Left/Named` moved into `SaveRun`; `sRpOldTold` added to PROCESS_WIDE (savebarrier/run.ts).
+- New rule, review it: a short body still refused (`sDsShortNamed > 0`) blocks "warned before, go on" (`sCnGo`, `sLsGo`, `NpcGoesOn`), else it would be written short. No test covers it.
+- kRecreateLostSim stays default OFF as the branch set it; counters 9680-9687 as reserved.
+
+Lost-hunk check over all 59 files (added lines against merge base 340319293a): the only missing lines are the adaptations above, the combined test lines and one builds.json row that differs by an empty field.
+
+Static selftest run (compilers and exes stubbed, preload script; compare against HEAD 66f0f182d5): directsave, savecomplete, savebarrier, saveaudit, householdexempt give the same FAIL lines before and after; farcareer, farrhl1, petstock, petbreak, saveguard, travelhold rc 0.
+
+**Open, check first after compile:**
+- clearnpc, 5 source-shape FAILs: CC part / pet preset, queued pet, pet far record, stock clothes (all 4 also fail on an archive of 8e804cb512 itself, inferred CRLF or environment), and "watched link put back right before the write" (NOT checked against theirs' behaviour: DsResumeTick merge).
+- unloaddesim "G2: the save asks SaveScope" (also fails on the 8e804cb512 archive). "save refuses" fails on HEAD before this merge too.
+- savebarrier: `sThOut sThBack sThFare sThWhy` scan and "every wait in SaveRun.Yield()" fail on HEAD already (urn merge, step 5). Fix before the gate.
+- savecomplete: mutation anchor "snapshot (staging) moved before the settle" missing, also on HEAD.
+- householdexempt: unlisted urn scope sites in CloudedBorn*.cs, also on HEAD.
+
+Next: compile ts3fixes, ts3agent, native; run saveaudit and the list under "Next"; fix the items above; age-up c2485662a only when allowed. Repin version read-backs with the new build.
