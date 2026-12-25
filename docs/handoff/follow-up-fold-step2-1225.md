@@ -550,3 +550,28 @@ Callers (our side only, direct calls and ldftn; scratch `build/wl/who.ts`, `ROOT
 - CompactGo: root `CompactSaveTaskHook.TaskHook` = OptionsModel.SaveGameTask (triage: plain task).
 
 Next: ThWait/HomeHook read, then FpChecks, then the CbTask-only allow lines (each proof naming the single root).
+
+## Step: waitinglocals judging, part 2 (2026-12-25), stopped at the context cap
+
+Counts of the 63: 0 safe, 0 fixed, 0 confirmed risk, 63 open. No product code changed.
+- Planted test for the lone-closure count added (f64a26f2fe); it fails with the old DisplayClass-only count. `waitinglocals` still FAIL.
+
+ThWait / HomeHook [verified, our source]: all hold work that waits runs on `ThTask` / `ThHomeTask` (plain OneShotFunctionTask). `ThWait` runs
+`ThAttempt` inline only when `CheckYieldingContext(false)` is false (that context cannot sleep, [inferred]). ThWait's own `SaveRun outer`
+is assigned only in that branch; easiest fix: move the branch into a `ThOnce(why)` helper, then run hookbodies (frame layout changes).
+
+Who calls EA SaveGame / SaveTravel (callgraph index, call/cv/cons edges; dlg edges listed):
+- [verified, decompiled] launched as plain tasks: SwitchWorlds, EditOtherTownSwitchWorlds, SaveGameTask, TriggerSaveAndTravel (Phone and Computer),
+  ExitToMainMenu(NoCancelLogout), TransitionToGameStateQuitTask.
+- AutoSave is a plain ITask. CASLogic is an IScriptLogic (has a proxy) but does not list ISaveScriptObjectStack [check the interface chain].
+- Not read yet: game-state `Startup` roots (Live/InWorld/Build/Buy/Blueprint/PlayFlow/EditTown, run by StateMachine : ITask [inferred]),
+  `ShowStage+SetupStage::Cleanup` > TransitionToLiveMode (may be a Sim's stack: read this first), `*[ifaceN]` UI entry points.
+- Note: the frozen `SaveGameHook_v034/_v035` bodies say a Sim can be saved asleep in them, so do not allow the save group without those reads.
+  Also every frame between SaveGameHook and SaveGameOrig is on the stack during the write itself, not only while asleep.
+- Other callers: `DsRepair` also from CbTask; `ShuffleboardCheck` (test) reaches SbRun.
+
+Scratch: build/wl/ea.cjs (callers), up.cjs (roots). `build-fixes.ts` into build/wl exited 1 (see build/wl/build.log, not read); the who.ts
+caller tree ran on the DLL already there. Read that log before trusting a new DLL.
+
+Next: SetupStage::Cleanup read, then close or fix the save group; FpChecks (not started); CbTask-only four (RcSliceStep, UdTick,
+DsResumeTick, DsPetTick; single root CbTask::Simulate, allow lines not written); rest of the 63.
