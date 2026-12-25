@@ -840,3 +840,6 @@ tools/old-frames-table.ts PURE
 tools/selftest/cloudedretryrefs/run.ts PURE
 tools/selftest/petstock/run.ts SLOW
 tools/selftest/petbreak/run.ts PURE
+tools/selftest/lostsim/run.ts PURE
+tools/selftest/nativegate/run.ts PURE
+tools/selftest/recskipensure/run.ts TIMING
