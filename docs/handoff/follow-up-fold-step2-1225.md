@@ -303,3 +303,26 @@ First signature per check [read in the log, causes not confirmed]:
 - ResortOwnerHook: List<ulong> foreach enumerator; use index loops.
 - ArriveHook, BoardHook, HomeHook, CbTask.Simulate, CbSaveFlush, SgRetry: `SaveRun.Resume` local (holds SaveRun). CbTask/CbSaveFlush/SgRetry are plain tasks: same allow reason as waiting-hooks.txt lines 153-171. ArriveHook (LiveModeState.Startup) probably the same, check. Sim-stack hooks need Resume out of the frame.
 - DaysHook: `ThDay` local, tool says `# no-sleep da39a3ee5e: no call in the live range` (add that allow line).
+
+## Step 20 (2026-12-25): waitinglocals fixed, neighbour tests not yet; stopped at the context cap
+Base 3af381ca60. Code is in the worktree, UNCOMMITTED. No game run, nothing pushed.
+
+Can a save happen during the hold [verified in decompiled scripts]: not through EA's own save paths, normally. Both
+OptionsModel save paths (AutoSave goes through them) ask Gameflow.IsSaveDisabled. The five FinalBoardingCall sites: moves
+skip the hold; time portal holds a DisableSave lock; car and university van only have TravelUtil.PlayerMadeTravelRequest,
+a global static that any of those interactions' finally/Cleanup clears. Not a guarantee: that shared flag [inferred], and
+a mod calling LoadSaveManager.SaveGame directly (not checked).
+
+Done (waitinglocals exit 0, travelhold ok):
+- SaveRun.Resume holds an int slot, not the SaveRun (fixes every yield site, also helpers the tool does not see, e.g. ThWait)
+- BoardHook: fare and watcher behind ThFareStart/ThFareEnd (int number); HomeHook: field sThNow instead of the list local
+- ResortOwnerHook: index loops; DaysHook allow line with its no-sleep proof
+- tools/selftest/recskipensure/run.ts: one mutant string moved to the index loop
+
+Left:
+1. recskipensure: wiring anchors (line 118 and the two FAILs) still name the old foreach; move them to `all[i]`.
+2. saveaudit: its extracted th-board.cs needs ThFareStart, ThFareEnd and their fields (CS0103); then see if it still times out.
+3. savebarrier: "no new plain static per-save field: sThNow sThFareNo". Both are process-wide, not per save (same reason as
+   sThFare in its comment). Adding them to PROCESS_WIDE is a list entry with that reason; needs the orchestrator's ok, not done.
+4. Run the other checks that read the four touched sources, then commit code and tests together.
+build/fix-wl.ts (scratch, gitignored) may be left. No processes running.
