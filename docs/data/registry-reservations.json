@@ -15345,10 +15345,10 @@
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\clear-npc-gametest-1222"
     },
     {
-      "id": "fixes-9614",
+      "id": "fixes-9661",
       "kind": "fixes",
-      "from": 9614,
-      "to": 9617,
+      "from": 9661,
+      "to": 9664,
       "by": "recloud-slice-1222",
       "what": "save-complete re-cloud step cost: max step us, total us, steps, walk retries",
       "at": "2026-12-22T09:36:34.615Z",

@@ -392,7 +392,7 @@ namespace Ts3Fixes
             }
             if (r == CloudedCore.kCloudable)
             {
-                string warp = CbWarpRefusal(lot, false);   // docs/370 §234, before the job clears Sims and routes
+                string warp = CbWarpRefusal(lot, false) ?? RcTaskPre(id);   // docs/370 §234, before the job clears Sims and routes
                 return warp != null || p.Movers.Nc.Count == 0 ? warp : RtNcCancelNow(lot, p);   // cancel only when nothing else holds the lot
             }
             return (home ? "home: " : "") + CloudedCore.Name(r);

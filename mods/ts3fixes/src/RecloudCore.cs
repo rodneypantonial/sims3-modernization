@@ -438,6 +438,25 @@ namespace Ts3Fixes
         public const int kFxOwned = 0, kFxOrphanDrop = 1, kFxOwnerOffLot = 2;
         // the object pins of a re-cloud refusal (one source: RcObjectsRefusal and the catch-up pick, 1209f hollow sv-clouded-alarmcarry)
         public static string PinReason(bool rabbitHole, bool urnstone, bool idsOn) { return rabbitHole ? "pinned: rabbit hole" : urnstone && !idsOn ? "pinned: urnstone" : null; }
+        // The lot save ends the script task of every Threaded object it writes, so a page-out that fails after it leaves the lot
+        // loaded without them: refuse before the save. Not a "(retry)" reason. A probe that throws refuses (unknown scope).
+        // `inside` (null = none): what an object holds, inventory items and slot children; walked to any depth, each id once.
+        public static string TaskRefusal(IEnumerable<ulong> ids, Converter<ulong, bool> threaded, Converter<ulong, IEnumerable<ulong>> inside)
+        {
+            List<ulong> all = new List<ulong>(ids);
+            Dictionary<ulong, bool> seen = new Dictionary<ulong, bool>();
+            for (int i = 0; i < all.Count; i++)
+            {
+                ulong id = all[i];
+                if (seen.ContainsKey(id)) continue;
+                seen[id] = true;
+                try { if (threaded(id)) return "object " + id.ToString("X16") + " (id " + id + ") runs a script task the save would end"; }
+                catch (Exception x) { return "object " + id.ToString("X16") + " script task probe threw " + x.GetType().Name + " (unknown scope)"; }
+                try { if (inside != null) all.AddRange(inside(id)); }
+                catch (Exception x) { return "object " + id.ToString("X16") + " contents walk threw " + x.GetType().Name + " (unknown scope)"; }
+            }
+            return null;
+        }
         public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
 
         // docs/370 §217.7: a native-only effect slotted to a parent at the page-out (Egypt tomb doors, effect D1E6729E) can come back

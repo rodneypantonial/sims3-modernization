@@ -86,6 +86,8 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kRcOuts = 5230, kRcInOk = 5231, kRcInDiffer = 5232, kRcRefused = 5233, kRcWritten = 5234, kRcRead = 5235;
+        const int kRcTask = 9657;   // re-cloud refused: an object the save would write runs a script task
+        const int kRcTaskWalks = 9658, kRcTaskUsMax = 9659, kRcTaskUs = 9660;   // that test's unsliced walk: count, longest us, total us
         const int kRcFxReslot = 6034, kRcFxReslotGone = 6035, kRcFxReslotFailed = 9576;   // docs/370 §217.7 (L1 spare block 6034-6035; failed moved to 9576, fixes-9552: 6036 is readyowndone)
         static readonly string[] kRcGameplay = { "Sims3GameplaySystems", "Sims3GameplayObjects", "Sims3StoreObjects" };
 
@@ -182,6 +184,72 @@ namespace Ts3Fixes
             IScriptProxy p = Simulator.GetProxy(new ObjectGuid(o));
             GameObject g = p == null ? null : p.Target as GameObject;
             return g != null && CbRandomObj(g);
+        }
+
+        // Script-task test over the raw native lot vector (the save writes kept objects too) plus the page set's paged, kept and
+        // riding objects. `omit`: ids the save leaves out (houseboat hull and gangway). Sims are not lot content here: other
+        // refusals keep a lot with a Sim on it.
+        static string RcTaskRefusal(ulong id, Dictionary<ulong, int> kinds, Dictionary<ulong, bool> omit)
+        {
+            long t0 = CbNowUs();
+            try { return RcTaskWalk(id, kinds, omit); }
+            finally
+            {
+                int[] c = PatchCounters();
+                int us = (int)Math.Min(CbNowUs() - t0, int.MaxValue);
+                c[kRcTaskWalks]++; c[kRcTaskUs] += us; if (us > c[kRcTaskUsMax]) c[kRcTaskUsMax] = us;
+            }
+        }
+
+        static string RcTaskWalk(ulong id, Dictionary<ulong, int> kinds, Dictionary<ulong, bool> omit)
+        {
+            List<ulong> ids = new List<ulong>();
+            int n = CloudedIc.LotCount(Lo(id), Hi(id));
+            for (int i = 0; i < n; i++) ids.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));
+            if (kinds != null)
+                foreach (KeyValuePair<ulong, int> e in kinds)
+                    if (e.Value >= RecloudCore.kPaged && e.Value <= RecloudCore.kRiding) ids.Add(e.Key);
+            return RecloudCore.TaskRefusal(ids, o =>
+            {
+                if (omit != null && omit.ContainsKey(o)) return false;
+                GameObject g = RcObj(o);
+                return g != null && !(g is Sim) && g.GetScriptExecuteType() == ScriptExecuteType.Threaded;
+            }, RcInside);
+        }
+
+        // inventory items and slot children of one object (a Sim's are not lot content)
+        static IEnumerable<ulong> RcInside(ulong id)
+        {
+            List<ulong> held = new List<ulong>();
+            GameObject g = RcObj(id);
+            if (g == null || g is Sim) return held;
+            if (g.Inventory != null)
+                foreach (InventoryStack s in g.Inventory.InventoryItems.Values)
+                    if (s != null && s.List != null)
+                        foreach (InventoryItem it in s.List)
+                            if (it != null && it.Object != null) held.Add(it.Object.ObjectId.Value);
+            foreach (Slot s in Slots.GetContainmentSlotNames(g.ObjectId))
+                foreach (ObjectGuid c in Slots.GetChildren(g.ObjectId, s)) held.Add(c.Value);
+            return held;
+        }
+
+        // the task test before any side effect (trigger pre-check, job pre-check, harness picks): no page set yet, so the contents
+        // are walked from the lot vector. A dock's omit list is HsKeepPlan's; a plan that refuses leaves its lot to the job.
+        static string RcTaskPre(ulong id)
+        {
+            try
+            {
+                Dictionary<ulong, bool> omit = null;
+                if (sHsKeepPort.ContainsKey(id))
+                {
+                    List<ulong> vector = new List<ulong>();
+                    int n = CloudedIc.LotCount(Lo(id), Hi(id));
+                    for (int i = 0; i < n; i++) vector.Add(CloudedIc.LotObject(Lo(id), Hi(id), i));
+                    if (HsKeepPlan(id, vector, out omit) != null) return null;
+                }
+                return RcTaskRefusal(id, null, omit);
+            }
+            catch (Exception x) { return "script task check threw " + x.GetType().Name + " (unknown scope)"; }
         }
 
         static List<string> RcCensus(ulong id, List<ulong> ids)
@@ -1571,7 +1639,7 @@ namespace Ts3Fixes
             // generation stamp (RcGen) is read again before the facts act and at the commit: changed = no page-out (stale, retry later).
             RcSlicedWalk sw = null; long swGen = 0;
             // docs/370 §187 / rerun7: the born-second-pass feed op slices its walk too (two unsliced ~41k-object household walks per refused attempt before)
-            if (CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id)))
+            if (CloudedCore.RecloudSlicedWalk(stepped, RtOurs(id), Cb2Feeding(id), ScSlices(id)))
             {
                 RcStage("walk-sliced");
                 swGen = RcGen(id);
@@ -1588,6 +1656,9 @@ namespace Ts3Fixes
             List<string> before = RcCensus(id, vector);
             string rkWhy = RkBegin(lot, id, vector);   // docs/1003 RabbitHoleCloud: kept rabbit holes + door jigs leave the vector (off: null, nothing trimmed)
             if (rkWhy != null) { c[kRcRefused]++; string rkl = "recloud refused lot=0x" + id.ToString("X16") + ": " + rkWhy; DiagLine(rkl); ans[0] = "recloud: " + rkl; yield break; }
+            // before any side effect (freeze reset, ClearArea)
+            string taskWhy = RcTaskPre(id);
+            if (taskWhy != null) { c[kRcTask]++; c[kRcRefused]++; string tsl = "recloud refused lot=0x" + id.ToString("X16") + ": " + taskWhy; DiagLine(tsl); ans[0] = "recloud: " + tsl; yield break; }
             OhSeen ohSeen = new OhSeen();
             if (stepped)
             {
@@ -1751,6 +1822,7 @@ namespace Ts3Fixes
             if (stepped && why == null) why = FlRefusal(lot);   // docs/1002 G6: sim time passed over the frozen steps; a festival window, kick or notice that opened meanwhile keeps the lot
             ohSeen.Write = true;   // cloudedleftovers acts only here, the last owner test
             if (why == null) why = OhRefusal(lot, rkDrop, kept, ohSeen);   // docs/2016: no yield from here to the write; asks only what came since the first answer
+            if (why == null && (why = RcTaskRefusal(id, kinds, sHsKeepPort.ContainsKey(id) ? rkKept : null)) != null) c[kRcTask]++;   // same step as OutBegin / OutWrite
             if (why == null) why = RhRecloudGate(lot);   // docs/370 sec. 159 (G5): refusal + job detach before any rabbit hole is destroyed (a refused later step: the parked jobs rebind in RhTick)
             if (why == null) { RcStage("ids-release"); why = CiOutGate(lot); }   // docs/370 §65.1: catalogue release last, all-or-nothing
             if (why != null)
@@ -1824,7 +1896,7 @@ namespace Ts3Fixes
             DiagLine("recloud-seed: lot=0x" + id.ToString("X16") + " ms=" + (seedTm[0] * tk).ToString("F1") + " sliceable=" + ((seedTm[0] - seedTm[1]) * tk).ToString("F1")
                 + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2]);
             if (rc == -20 || rc == -99) { sRcDamaged = sRcNativeFault = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL write " + rc + " tokens " + seeded); { ans[0] = "recloud: FAIL write " + rc; yield break; } }
-            if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot untouched)"); { ans[0] = "recloud: FAIL write " + rc + " (lot untouched)"; yield break; } }
+            if (rc != 0) { CiReattach(id); DiagLine("recloud: out lot=0x" + id.ToString("X16") + " fail write " + rc + " (lot stays loaded, script tasks may have ended)"); { ans[0] = "recloud: FAIL write " + rc + " (lot stays loaded, script tasks may have ended)"; yield break; } }
             // native ignores same=1 when the set has no .world source (the lot stays a page row): the row says what was written
             int state = CloudedIc.PagedState(lo, hi);
             same = same && !RecloudCore.SavePageIn(state);
@@ -2979,6 +3051,7 @@ namespace Ts3Fixes
                 if (sRcJob == null) sRcHeldSince = 0; else if (sRcHeldSince == 0) sRcHeldSince = CbNowUs();
                 return;
             }
+            if (sRcHeldSince != 0 && sFpoIt != null && Instantiator.kCloudedSliceSaveComplete) sFpoUs = RecloudCore.UnheldT0(sFpoUs, sRcHeldSince, CbNowUs());   // docs/1056 H1: the freeze cap counts unheld time too
             if (sRcHeldSince != 0) { sRcNpcT0 = RecloudCore.UnheldT0(sRcNpcT0, sRcHeldSince, CbNowUs()); sRcHeldSince = 0; }
             if (sRcRetryAt > CbNowUs()) return;   // docs/370 §78.3: a waiting retry reruns once per gap, not every frame
             string op = sRcJob;
@@ -3204,7 +3277,7 @@ namespace Ts3Fixes
             {
                 string rkWhy = RkBegin(lot, lot.LotId, ids, true);
                 d = CloudedCore.RecloudDecide(RcFacts(lot, ids));
-                obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) : null;
+                obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) ?? RcTaskPre(lot.LotId) : null;
                 return d == CloudedCore.kCloudable && obj == null;
             }
             finally { sRkKeep = keep; sRkInside = inside; sRkLot = rk; }
@@ -3384,7 +3457,7 @@ namespace Ts3Fixes
                 try
                 {
                     int d = CloudedCore.RecloudDecide(RcFacts(lot, ids));
-                    string obj = d == CloudedCore.kCloudable ? RcObjectsRefusal(lot, ids) : null;
+                    string obj = d == CloudedCore.kCloudable ? RcObjectsRefusal(lot, ids) ?? RcTaskPre(lot.LotId) : null;
                     if (d != CloudedCore.kCloudable || obj != null) { skips.Add(e.Key.ToString("X16") + " " + (obj ?? CloudedCore.Name(d))); continue; }
                 }
                 catch (Exception x) { skips.Add(e.Key.ToString("X16") + " threw " + x.GetType().Name); continue; }
@@ -3472,7 +3545,8 @@ namespace Ts3Fixes
             }
             string r = "recloud: status out " + sRcLots.Count + " reload equal " + equal + " differs " + differ + " pending " + pending + " damaged " + (sRcDamaged ? 1 : 0)
                 + " counters outs " + c[kRcOuts] + " in-ok " + c[kRcInOk] + " in-differ " + c[kRcInDiffer] + " refused " + c[kRcRefused] + " written " + c[kRcWritten] + " read " + c[kRcRead]
-                + " pose equal " + poseEqual + " differs " + poseDiffer;
+                + " pose equal " + poseEqual + " differs " + poseDiffer
+                + " task-walks " + c[kRcTaskWalks] + " task-us-max " + c[kRcTaskUsMax] + " task-us-total " + c[kRcTaskUs];
             DiagLine(r);
             return r;
         }

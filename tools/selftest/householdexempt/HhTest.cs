@@ -177,10 +177,12 @@ static class HhTest
         Eq(false, CloudedCore.SecondFeedDue(true, true, false, false, true, false), "second feed: household unknown (counts as household)");
         Eq(false, CloudedCore.SecondFeedDue(true, true, false, true, false, false), "second feed: not live");
         Eq(false, CloudedCore.SecondFeedDue(true, true, false, true, true, true), "second feed: a save runs");
-        Eq(true, CloudedCore.RecloudSlicedWalk(true, false, true), "recloud walk: the second-pass feed op slices its walk (rerun7 lot-limit)");
-        Eq(true, CloudedCore.RecloudSlicedWalk(true, true, false), "recloud walk: the in-play trigger op slices its walk");
-        Eq(false, CloudedCore.RecloudSlicedWalk(false, true, true), "recloud walk: a one-call op walks in one call");
-        Eq(false, CloudedCore.RecloudSlicedWalk(true, false, false), "recloud walk: a repro harness op keeps its own walk");
+        Eq(true, CloudedCore.RecloudSlicedWalk(true, false, true, false), "recloud walk: the second-pass feed op slices its walk (rerun7 lot-limit)");
+        Eq(true, CloudedCore.RecloudSlicedWalk(true, true, false, false), "recloud walk: the in-play trigger op slices its walk");
+        Eq(false, CloudedCore.RecloudSlicedWalk(false, true, true, false), "recloud walk: a one-call op walks in one call");
+        Eq(false, CloudedCore.RecloudSlicedWalk(true, false, false, false), "recloud walk: a repro harness op keeps its own walk");
+        Eq(true, CloudedCore.RecloudSlicedWalk(true, false, false, true), "recloud walk: the save-complete op slices its walk (docs/1056 H1)");
+        Eq(false, CloudedCore.RecloudSlicedWalk(false, false, false, true), "recloud walk: a one-call save-complete op walks in one call");
 
         Console.WriteLine(sFail == 0 ? "householdexempt ok" : "householdexempt FAILED " + sFail);
         // ---- docs/370 §216 homes at load (CloudedHomesCore, kCloudedHomesAtLoad) ----
