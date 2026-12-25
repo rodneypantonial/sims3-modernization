@@ -367,3 +367,7 @@ reachmemofirehh
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# docs/904 reachcensus (post/reach-1204): read-only census of route fails the shared reach key predicts, default off, diagnostics only:
+#   reachcensus
+# docs/904 §6 reachskip (post/reach-1204): skips route plans the shared reach key refuses, default off until its off/on proof is merged:
+#   reachskip reachskiphh
