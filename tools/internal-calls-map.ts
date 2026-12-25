@@ -5,7 +5,14 @@ import { readFileSync } from 'node:fs';
 
 const NAME = /^(ScriptCore|Sims3)[\w.]*::\w+$/;
 
+/** One table row: at = address of the {fn, name} pair, run = 1-based number of the null-ended run it sits in. */
+export interface BindingRow { at: number; fn: number; name: string; run: number }
+
 export function bindingTable(exe: Buffer): Map<string, number> {
+  return new Map(bindingRows(exe).map(r => [r.name, r.fn]));
+}
+
+export function bindingRows(exe: Buffer): BindingRow[] {
   const pe = exe.readUInt32LE(0x3c);
   const nSec = exe.readUInt16LE(pe + 6), opt = pe + 24, secs = opt + exe.readUInt16LE(pe + 20);
   const base = exe.readUInt32LE(opt + 28);
@@ -26,13 +33,15 @@ export function bindingTable(exe: Buffer): Map<string, number> {
     const s = exe.toString('latin1', o, exe.indexOf(0, o));
     return NAME.test(s) ? s : null;
   };
-  const map = new Map<string, number>();
+  const rows: BindingRow[] = [];
   for (let o = data.raw + 4; o + 4 <= data.raw + data.rsize; o += 4) {
     const name = nameAt(exe.readUInt32LE(o));
     const fn = exe.readUInt32LE(o - 4); // fn precedes its name (verified: 41 of 42 runs start with a code pointer, none ends with one)
-    if (name && isCode(fn)) map.set(name, fn);
+    if (!name || !isCode(fn)) continue;
+    const at = data.va + o - 4 - data.raw, last = rows.at(-1);
+    rows.push({ at, fn, name, run: !last ? 1 : last.run + (at === last.at + 8 ? 0 : 1) });
   }
-  return map;
+  return rows;
 }
 
 if (process.argv[1]?.endsWith('internal-calls-map.ts')) {

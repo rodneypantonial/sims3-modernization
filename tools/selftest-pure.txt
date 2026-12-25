@@ -61,6 +61,9 @@ tools/hook-sites.ts
 tools/indirect-live-vs-static.ts
 tools/install-lot.ts
 tools/local-re/coverage.ts
+tools/ghidra/names/anchors.ts
+tools/ghidra/names/pairing.ts
+tools/ghidra/names/run.ts
 tools/local-re/score.ts
 tools/mem-report.ts
 tools/memory/gc-build-strings.ts
@@ -830,3 +833,4 @@ tools/harness/hide-spawns.ts PURE
 tools/git-env.ts PURE
 tools/release/evidence.ts SLOW
 tools/old-frames-table.ts PURE
+tools/ghidra/subsystem-map.ts PURE

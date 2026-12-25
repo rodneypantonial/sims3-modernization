@@ -15,7 +15,7 @@ Markers: [V] read in the disassembly / decompiled code (this doc or the cited on
 |---|---|---|
 | One 64-bit id per object, stored in the native object at `+0x08/+0x0C`; the native id hash is the object chain itself (1,033 buckets, `id % 0x409`, next link at `+0x10`) | `ObjectId_Lookup 0x939100` | [V] |
 | `ObjectService_ReserveId 0x9399F0`: id 0 -> `ObjectService_NewUniqueId 0x939680`; a non-zero id is returned only when no live object holds it, else 0 (create fails) | decompile | [V] |
-| `0x939680` draws random ids from `0x7CFC00` and redraws (with a 1 ms sleep) until the hash misses | decompile | [V] |
+| `0x939680` draws clock-and-counter ids (not random, corrected 2026-12-24) from `0x7CFC00` and redraws (with a 1 ms sleep) until the hash misses | decompile | [V] |
 | Script creates pass id 0 (random id); stream creates (world load, lot load, save load, our page-in) pass the stored id | docs/344 §2.2, `0xD7BAC8` | [V] |
 | `ObjectService_DestroyById 0x939420`: event 5, owner vcall `+0x3C` (the lot drops it from its vector), update-list unlink, flag `0x400000` at `obj+0x28`, hash erase, event 6, refcount release. The id is free at once, so the same id can come back through a stream create in the same frame | decompile | [V] |
 | Managed half: a `ScriptProxy` (id, target) in the host maps; `Simulator.GetProxy(id)` is the id -> object resolve; `ObjectGuid.ObjectFromId` (SimIFace `ObjectGuid.cs`) goes through it | docs/344 §2.1, §3.1 | [V] |
