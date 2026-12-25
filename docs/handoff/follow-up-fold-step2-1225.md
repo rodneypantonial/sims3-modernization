@@ -364,3 +364,5 @@ farview). None waits for the package rebuild/repin, none is flaky.
 | swap-stack-audit | new swaps (RsGateHooks, CloudedRecSkipPlayer.cs and more) not in the table: --recompute and review (docs/242) | open |
 
 No product code changed in this step. No push, build or game run. Scratch: build/s22.
+
+selfcheck after step 22: cloudedretryrefs added to LOCAL_ONLY as well; --self-check NOT rerun since, it may name a further file.
