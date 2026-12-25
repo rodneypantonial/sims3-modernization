@@ -45,9 +45,9 @@ const MUT: [string, string, string][] = [
   ['perf floor lost at level 1', 'else p = t.Min;', 'else { }'],
   // Seasons holiday (docs/409 rows 15 / 16)
   ['holiday still a shift', '                    s.Holidays++;\n', '                    s.Holidays++; s.Shifts++;\n'],
-  ['holiday unpaid', '                    s.Pay += (long)(j.Pay * j.Length);\n                    continue;', '                    continue;'],
-  ['holiday gives performance', '                    s.Pay += (long)(j.Pay * j.Length);\n                    continue;', '                    s.Pay += (long)(j.Pay * j.Length);\n                    r.Perf += 5f;\n                    continue;'],
-  ['holiday paid per hour only', '                    s.Pay += (long)(j.Pay * j.Length);\n                    continue;', '                    s.Pay += (long)j.Pay;\n                    continue;'],
+  ['holiday unpaid', 's.Pay += (long)(int)(j.PtoPay * j.Length);', ''],
+  ['holiday gives performance', 's.Pay += (long)(int)(j.PtoPay * j.Length);', 's.Pay += (long)(int)(j.PtoPay * j.Length); r.Perf += 5f;'],
+  ['holiday paid per hour only', 's.Pay += (long)(int)(j.PtoPay * j.Length);', 's.Pay += (long)(int)j.PtoPay;'],
   ['holiday probe ignored', 'if (t.Holiday != null && t.Holiday(d))', 'if (false)'],
   ['holiday probe wrong day', 'if (t.Holiday != null && t.Holiday(d))', 'if (t.Holiday != null && t.Holiday(d + 1))'],
   ['holiday waits for shift end', '                if (st >= toH) break;\n                if (t.Holiday', '                if (st >= toH) break;\n                if (en > toH && !close) { next = st; break; }\n                if (t.Holiday'],
