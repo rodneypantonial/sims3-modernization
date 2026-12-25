@@ -263,3 +263,17 @@ Next, from this worktree:
 2. `node tools/selftest-trace.ts --stale`
 3. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`
 4. `node tools/harness/gate-check.ts --branch merge/follow-up-fold-1224 --base master --full-timing`
+
+## Step 18 (2026-12-25): lostsim fixed, EA selftest C0000005 fixed; EA selftest still not green
+
+- lostsim: the 2 "live" mutants were stale anchors (the source gained `sDsShortRefused.Count == 0 &&`; 47972de008 updated the shape checks only), so nothing was mutated. Re-anchored, 2 mutants added for that condition: PASS, 67 + 30 checks, 63/63 killed. No product code changed.
+- EA C0000005: test bug. `TestMonoThreadM5` copied the Steam bytes of the P4 blocks into fake code; with `TS3A_TABLE` `MtBuildP4` looks for EA addresses, rewrote nothing, and the block wrote to Steam global 0x011F4170 (unmapped). Fix: copy `ExpectedAt(...)` bytes (monothread-test.h). The product reads the live EA block and was not affected. Steam selftest (selftest-only.cmd) exit 0.
+- EA selftest next fails: `arenatail-test.h:100` assert (raw Steam address 0x00D718CC in the test). More may follow: the test headers (140, about 39k lines) use Steam literals with about 30 `TS3A(` uses, and no doc or script builds the EA selftest [inferred: it never passed]. Wrapping 151/152 in `TS3A()` gave C2975 (cause not looked at), so lines 99-101 first.
+- Build EA selftest: `native/ts3native/out-eadbg/dbg-ea.cmd` (untracked: `set CL=/DTS3A_TABLE`, `call ..\build.cmd out-eadbg`), log build/st-ea-selftest.log.
+- No package or asi source changed: set followfold1224b hashes stay valid, no repin.
+
+Next, from this worktree:
+1. Decide whether the EA selftest is required; if yes, port the test literals (one assert per ~2 min build).
+2. `node tools/selftest-trace.ts --stale`
+3. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`
+4. `node tools/harness/gate-check.ts --branch merge/follow-up-fold-1224 --base master --full-timing`
