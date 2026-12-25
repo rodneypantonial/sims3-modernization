@@ -862,3 +862,16 @@ then refused for the Sim, same as the release). If the writer instead wrote Null
   LfsAfterPlan LfsCase (LfsFailed). Wording says "never a live stack", which is false for all of them.
 - Also left: PenPick, PenSocial (PenPred delegate), SwePortal and ErrorTrapSpread CheckHook (closures): I-873-1 does not cover delegates or closures.
 - Not checked: IL, sleep classes of the calls named above, the save writer, lines 125-129 and 141 (other wording), game.
+
+## Step: UdDescHook.PosHook row settled (2026-12-25)
+
+Test limit. hookbodies compares source; `PosHook_v036` differs from released only by the `UdReleasedCalls.` qualifier.
+Built DLLs (local tag v0.3.6 and head, `old-frames.ts` `methodsOf`) [verified]: released `PosHook` and `PosHook_v036` have
+checksum 6f25fd2a and equal locals, evaluation stack and callee returns; `ssremap --tag v036` 19 of 19 unique.
+The helper forwards to `Fixes.BeforeEnter`, the released body plus a bool return. Allow lines: `UdDescHook.PosHook@v0.3.6`
+and `#locals@v0.3.6`. No source change.
+Results: hookbodies v0.3.6 48 changed (was 49), v0.3.5 PASS; oldframes 0 FAIL both bases; waitinglocals 2 (as before).
+
+Found, not fixed: a frame saved inside `Fixes.BeforeEnter` itself does not land. Released checksum 90afde5a, head c45e0b3a
+(bool return), `UdReleasedCalls.BeforeEnter` c5358663. Call graph says it can sleep (over-approximate; whether a save ever
+holds it is not checked). Applies to every released caller of `BeforeEnter` (PosHook, InstHook, OffHook, GoHomeHook).
