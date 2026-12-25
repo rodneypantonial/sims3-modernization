@@ -33,7 +33,7 @@ must(!/class \w+ : (Rabbit\w*)?MapTag\b/.test(m), 'no new MapTag subclass');
 // unknown access: Target pages in first, then EA's field
 must(/if \(lot != 0\) MtNeed\(t, lot, "target"\);\s*return TargetOrig\(\);/.test(m), 'Target: page-in before the read');
 // docs/04 F8: every target is an instance method, so hooks and stubs are instance methods (a static stub ran AddTag with a null this, 0xE51F25)
-must(!/public static class Mt(Shell)?Hooks\b/.test(m) && !/public static \w+(<\w+>)?(\[\])? \w+Orig\((MapTagManager|MapTag|RabbitHoleMapTag|ShellMapTag|MapTagsModel|MapTagWin) /.test(m), 'instance hooks + instance stubs (no static stub on an instance target)');
+must(!/public static class Mt(Shell)?Hooks\b/.test(m) && !/public static \w+(<\w+>)?(\[\])? \w+Orig\((MapTagManager|MapTag|RabbitHoleMapTag|ShellMapTag|MapTagsModel|MapTagWin) /.test(m.replace(/public class MtReleasedStubs\s*\{(?:[^{}]|\{[^{}]*\})*\}/, '') /* plain calls for the kept _v036 bodies, never patched in */), 'instance hooks + instance stubs (no static stub on an instance target)');
 must(/while \(!ok && CloudedMapTagCore\.RetryPageIn\(tries\)\) \{ tries\+\+; ok = CbPageIn\(lot, "maptag " \+ what\); \}/.test(m) && /MtReattachLot\(lot, ok\);/.test(m), 'bounded page-in retries, then reattach');
 must(/if \(CloudedMapTagCore\.PinAfter\(tries, ok\) && !sMtPinned\.ContainsKey\(lot\)\)/.test(m) && /if \(sMtPinned\.ContainsKey\(lot\.LotId\)\) return "map tag page-in failed/.test(m), 'failed page-in pins the lot (re-cloud refused)');
 must(/if \(!same && !lotIn\) return false;/.test(m), 'no dangling verdict on a lot that did not come in');

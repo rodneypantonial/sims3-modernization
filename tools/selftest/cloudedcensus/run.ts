@@ -190,7 +190,7 @@ const cl = day.slice(day.indexOf('static string CbCleanupReplay('), day.indexOf(
 const iUnk = cl.indexOf('if (active == null || Household.ActiveHousehold == null) return "unknown-scope'), iHh = cl.indexOf('lot.Household == Household.ActiveHousehold) return "household'), iLoop = cl.indexOf('foreach (GameObject item in lot.FindAllObjectsToClean())');
 if (iUnk < 0 || iHh < 0 || iLoop < 0 || iUnk > iLoop || iHh > iLoop) { console.log('FAIL CbCleanupReplay: unknown-scope / household exits before the object loop'); process.exit(1); }
 if (!cl.includes('if (runs <= 0) return "none";') || !cl.includes('CloudedCore.DailyRunsBetween(t0, SimClock.CurrentTicks, tph, 3.0)') || !cl.includes('if (item == null || item.InUse) continue;')) { console.log('FAIL CbCleanupReplay: only after a missed 3:00 run, in-use objects skipped'); process.exit(1); }
-if (!/sCbBornT0 = SimClock\.CurrentTicks;/.test(born) || !/sCbEpoch\+\+; sCbBornT0 = -1;/.test(born)) { console.log('FAIL born clock: set at the mark, reset at world load'); process.exit(1); }
+if (!/sCbBornT0 = SimClock\.CurrentTicks;/.test(born) || !/sCbEpoch\+\+; (RecSkipEnsureCore\.Clear\(\); )?sCbBornT0 = -1;/.test(born)) { console.log('FAIL born clock: set at the mark, reset at world load'); process.exit(1); }
 if (!day.includes('typeof(Bartending.BartendingVenueHelper).GetMethod("TurnOnAllLightsOnLot"') || !day.includes('SimClock.IsTimeBetweenTimes(data.HourOpen, data.HourClose)')) { console.log('FAIL CbBarReplay: EA open test and EA light switch'); process.exit(1); }
 console.log('day replay (cleanup, flags, bar) after the check, household / unknown skip ok');
 
