@@ -71,6 +71,10 @@ if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches no
   if (two.filter((v) => v.includes('<LamTwo>b__') && v.includes(': this ')).length !== 2) fail('an ambiguous line must allow nothing');
   const tt = check(pa, 'allow Ts3Fixes.PlantedLambdas::TwoTypes( Ts3Fixes.PlantedLambdas+<>c__DisplayClass1' + p).violations;
   if (!tt.some((v) => /TwoTypes.*ambiguous, matches 1 method\(s\) and 2 type/.test(v))) fail('a type matching two closure classes must fail as ambiguous:\n' + tt.join('\n'));
+  // `x2`: one line for exactly two closure classes of one method; one class more or fewer fails and allows nothing.
+  const counted = (n: string) => check(pa, 'allow Ts3Fixes.PlantedLambdas::TwoTypes( Ts3Fixes.PlantedLambdas+<>c__DisplayClass1 ' + n + p).violations.filter((v) => v.includes('TwoTypes') && /\(closure|ambiguous/.test(v));
+  if (counted('x2').length) fail('x2 must cover two closure classes:\n' + counted('x2').join('\n'));
+  for (const n of ['x1', 'x3']) { const v = counted(n); if (!v.some((l) => /ambiguous, matches 1 method\(s\) and 2 type/.test(l)) || v.length < 3) fail(n + ' on two closure classes must fail and allow nothing:\n' + v.join('\n')); }
   if (!check(pa, shift('allow Ts3Fixes.PlantedLambdas+<>c__DisplayClass1::<Gone>b__2 Ts3Fixes.OwnC') + p).violations.some((v) => /matches nothing/.test(v))) fail('a stale numbered line must still be reported');
 }
 

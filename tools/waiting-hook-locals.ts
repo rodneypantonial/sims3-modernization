@@ -6,6 +6,7 @@
 // one of those (transitively), because their frames sit below it on the same stack.
 // Usage: node tools/waiting-hook-locals.ts <Ts3Fixes.dll> [--allow <waiting-hooks.txt>] [--discover]
 //   allow lines: allow <method id prefix> <type> # one-line proof that this method cannot be saved asleep with such a value (reason required)
+//   `<type> x2`: one line for that many closure classes of ONE method; any other number of classes FAILs
 //   --discover: print every checked method with its findings
 //   node tools/waiting-hook-locals.ts --self-check
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -242,15 +243,15 @@ export function inspect(a: Asm, m: Method, set: Set<Method>): Finding[] {
   return f;
 }
 
-export function parseAllow(txt: string): { allow: { id: string; type: string; reason: string }[]; errors: string[] } {
-  const allow: { id: string; type: string; reason: string }[] = [], errors: string[] = [];
+export function parseAllow(txt: string): { allow: { id: string; type: string; reason: string; n?: number }[]; errors: string[] } {
+  const allow: { id: string; type: string; reason: string; n?: number }[] = [], errors: string[] = [];
   for (const raw of txt.split(/\r?\n/)) {
     const hash = raw.indexOf('#'); const l = (hash < 0 ? raw : raw.slice(0, hash)).trim(); if (!l) continue;
     const reason = hash < 0 ? '' : raw.slice(hash + 1).trim();
-    const m = /^allow\s+(\S+)\s+(\S+)$/.exec(l);
+    const m = /^allow\s+(\S+)\s+(\S+)(?:\s+x([1-9]\d*))?$/.exec(l);
     if (!m) { errors.push(`bad line (only "allow <method prefix> <type> # proof" lines; the hand list of hooks is gone, hooks are discovered): ${raw.trim()}`); continue; }
     if (reason.length < 12) errors.push(`allow ${m[1]} ${m[2]}: a one-line proof is required after #`);
-    allow.push({ id: m[1], type: m[2], reason });
+    allow.push({ id: m[1], type: m[2], reason, n: m[3] ? Number(m[3]) : undefined });
   }
   return { allow, errors };
 }
@@ -268,10 +269,10 @@ export function check(a: Asm, allowTxt: string, baseline?: Set<string>): Result 
   // A line that names compiler-numbered things must still mean one method and one type, else it allows nothing.
   const ambiguous = new Set<number>();
   allow.forEach((x, k) => {
-    if (!/<>c__DisplayClass|>b__/.test(x.id + x.type)) return;
+    if (x.n === undefined && !/<>c__DisplayClass|>b__/.test(x.id + x.type)) return;
     const ids = set.filter((m) => covers(x, m.id)).map((m) => m.id);
     const types = new Set(found.filter((e) => covers(x, e.m.id)).flatMap((e) => e.fs.map((f) => f.type).filter((t) => stableType(t) === stableType(x.type))));
-    if (ids.length > 1 || types.size > 1) { ambiguous.add(k); violations.push(`allow ${x.id} ${x.type}: ambiguous, matches ${ids.length} method(s) and ${types.size} type(s): ${[...ids, ...types].join(', ')}`); }
+    if (x.n === undefined ? ids.length > 1 || types.size > 1 : ids.length !== 1 || types.size !== x.n) { ambiguous.add(k); violations.push(`allow ${x.id} ${x.type}${x.n ? ' x' + x.n : ''}: ambiguous, matches ${ids.length} method(s) and ${types.size} type(s): ${[...ids, ...types].join(', ')}`); }
   });
   for (const { m, fs } of found) for (const f of fs) {
     const k = allow.findIndex((x, i) => !ambiguous.has(i) && covers(x, m.id) && stableType(x.type) === stableType(f.type));
