@@ -31,6 +31,7 @@ namespace Ts3Agent
             RegisterSaveCensus(); // SaveCensusHandlers.cs, docs/1016
             RegisterPreSaveDump(); // PreSaveDump.cs, srm3 save-fail series
             RegisterAlarmAudit(); // AlarmAuditHandlers.cs, docs/546 row 5
+            RegisterAgingAlarm(); // AgingAlarmHandlers.cs, docs/512 §6
             RegisterDoors(); // DoorHandlers.cs, docs/546 §8
             RegisterForceDesignerCook(); // ForceDesignerCookHandlers.cs, repro designercookmetric-force (docs/2226)
             RegisterForceNullSim(); // ForceNullSimHandlers.cs, repro nullsimguard-force (docs/2235)

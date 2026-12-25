@@ -48,3 +48,33 @@ Branch `bugfix/v037-alarm-cancel-1225` from 979e535137. Port of 70e1a21ae, 91016
 - Done: `until.progress` port (commit 7e97fabb2), EA queue dry run exit 0; repins of `v037-ea-1224` (exit 0), `v037-savematrix-1225`, `townmatch-1223` (exit 2 before and after: Steam v037-1226 asi/ini absent in game-copy, rewind-spike.exe not built); docs/51 §880, PLAN, docs/512 rows.
 - Refs check `ForceWitchWandsHandlers.cs:151`: file identical at 6fbfa17e17 (test agent only, not shipped fixes). The line reads the `Singleton` field of `JellyBeanBush.EatJellyBeanAutonomously`; edition not determined.
 - Open: save-after-cancel alarm read (needs a mods/ change, ledger §880); independent review from 6fbfa17e17.
+
+## 4th session (2026-12-25): aging_alarm command; move of the check code NOT started
+
+Done:
+- Agent command `aging_alarm {"due":"young fix"}` or `{"id":"..."}` (`mods/ts3agent/.../AgingAlarmHandlers.cs`), returns
+  id, name, age, `state: "handle=invalid|valid left=..h alarms=N oldEnough=True|False"` (failed reads say `unreadable`).
+  Compiles (Steam refs); the `due` path reflects `Ts3Fixes.Fixes.sAuDue`, so it must change with the move below.
+- CHANGELOG and release notes: "The cancel itself has not run in the game yet." Correct this after the EA run.
+- Release fixes package after the move: `v037alarm-1225-steam167` / `-ea169`, sha256
+  `51c4d0662f56464353e0fff4640fba9ce45f117df605523f5183040354597b9b` (both); game-copy files match builds.json.
+  `git diff 6fbfa17e17 HEAD -- mods/ts3fixes tools/setup` = only the two check files.
+
+Left (coordinator, 2026-12-25: test code must leave the release package; nothing of it is done):
+1. Move `AgeUpLeftoverCheck.cs` + `AgeUpCheckCore.cs` to `mods/ts3agent` (all or nothing). Internals to reach by
+   reflection: PatchCounters, ShortcutOn, ShortcutLog, IsPlayerDesc, Bind, sCancelAging, sAuDeferred/Task/State/Abort,
+   AgeUpAbortCore.kCancelSlots. Fix `tools/selftest/ageupabort/run.ts` source path. Then
+   `git diff 6fbfa17e17 -- mods/ts3fixes` must be empty.
+2. Release notes and queues from v037alarm2-1225 fixes back to v037alarm-1225; keep the alarm2 rows as history.
+3. repros.json reflect_call targets to the agent's place.
+4. Repros `ageup-alarm-save` / `-reload` (new, save `AgeUpAlarm-BP-v037`): patches + ShortcutOn read-back, `due young`,
+   `due adult`, wait for `ageupabort_alarm_cancelled` >= 2 (hollow), pause, `aging_alarm due`, keep id and age
+   (`keepTo`), save; reload (`keepFrom`), `aging_alarm id`. mustMatch both times
+   `handle=invalid alarms=0 oldEnough=False` and same age. Why: cancel leaves no alarm; only
+   `AgingManager.DayPassedCallback` arms one (about 00:06), so an alarm must exist again after a later day pass for a
+   Sim old enough; a just-aged Sim is not. No game time passes between cancel and read.
+5. Agent set under a new name, both editions, after the move (game-copy `ts3agent.package.v037agent3-1225-*` are
+   unregistered and predate the last edit: rebuild over them); refs check (the `ForceWitchWandsHandlers.cs:151`
+   "missing Singleton" line is old); builds.ts register; gameplay-preconditions.csv row for `aging_alarm`;
+   queue jobs; `queue.ts --dry-run`; selftests; docs/51 §880.
+6. savematrix / townmatch dry-run question (which machine built v037-1226): unanswered.
