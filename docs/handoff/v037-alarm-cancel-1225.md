@@ -9,3 +9,19 @@ Branch `bugfix/v037-alarm-cancel-1225` from 979e535137. Port of 70e1a21ae, 91016
   CloudedHouseholdCore.cs missing). Untracked copy of it left in C:\ts3wt\_selftest-logs.
 - Not done: independent review, gate, selftest-all, any game run, merge into merge/v037-final-1224, repin of
   `v037-savematrix-1225` and `townmatch-1223` (both still on v037-1226).
+
+## Test-code port (2026-12-25, part 1; stopped at the context cap)
+
+- Done: `AgeUpLeftoverCheck.cs` (`Fixes.AgeUpLeftoverCheck`: due, after, keep) and `AgeUpCheckCore.cs`, ageupabort
+  selftest PASS, one Steam-layout package compile (`--tag v037alarm2-1225`, exit 0, not registered).
+- Docs: release notes point at set `v037alarm-1225` (native stays v037-1226); docs/1024 and 512 state the approval.
+- Repin also needed: `v037-savematrix-1225` and `townmatch-1223` (both still on v037-1226).
+- Left: (1) `repro.ts` keepTo/keepFrom from 5a3fa4daf (`git apply --3way` conflicts in repro.ts; apply by hand;
+  walk-target.ts applies cleanly). (2) repros from bugfix/ageup-abort-outfits-1224: `ageup-leftover`,
+  `ageup-leftover-save`, `ageup-abort-save`, `ageup-abort-reload`, `ageup-outfits-save`, `ageup-outfits-reload`;
+  change the path of every due/after/keep step to `Ts3Fixes.Fixes.AgeUpLeftoverCheck`.
+  (3) New check for "a next aging alarm exists": only true after the next daily pass (00:06), Sim old enough, aging on;
+  accept alarm armed with time left or one further stage, HOLLOW if no pass ran; read it again after save and reload.
+  (4) Register `v037alarm2-1225` rows for both editions, repin the EA queue, add the jobs with new save names
+  (suffix `-v037`), dry-run. (5) preconditions CSV only if a new agent command is added (none so far).
+  (6) Run ageupswap, hookbodies, waitinglocals selftests again (not rerun after this part).

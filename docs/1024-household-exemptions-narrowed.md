@@ -184,3 +184,4 @@ Static review: diff vs `da18840e91` is PLAN.md plus those two comment lines; no 
 |---|---|---|---|
 | `AgeUpAbort.cs` `AgeUpAbortHook.PreHook` | `ageupabort` (ON) | a caught abort clears `SimBuilderTaskDeferred`, so the Sim does not age twice | Rodney 2026-12-23 |
 | `EaFixes.cs` `AgeUpOutfitHook.SwapHook` | `ageupkeepoutfits` (ON) | partial next-age outfits of a failed build are dropped, so the age is not set with old outfits | Rodney 2026-12-23 |
+| `AgeUpAbort.cs` `AgeUpAbortHook.PreHook` (leftover alarm) | `ageupabort` (ON) | the leftover aging alarm after a deferred age-up is cancelled, so it is not saved; all Sims, household included (EA bug fix) | Rodney 2026-12-25, on condition that EA code arms the next valid aging alarm after the cancel: met (static reading of EA code, 1.67 and 1.69; not run in game) |
