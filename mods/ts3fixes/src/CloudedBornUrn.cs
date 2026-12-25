@@ -534,7 +534,7 @@ namespace Ts3Fixes
             ShortcutLog(l); DiagLine(l);
         }
 
-        // ---- harness ops "urnbreak" / "urnmend" (test only): one parked urn is not restored; refuses the active household's dead ----
+        // ---- harness ops "urnbreak" / "urnmend" (test only): one parked urn is not restored; skips household, selected and unknown ----
         static ulong sBuTestBreak;   // 0 = none; only these ops set it
 
         static string BuTestOp(bool set)
@@ -543,7 +543,7 @@ namespace Ts3Fixes
             sBuTestBreak = 0;
             if (set)
                 foreach (BuPark p in sBuParked.Values)
-                    if (!p.In && p.Desc != null && (p.Desc.Household == null || p.Desc.Household != Household.ActiveHousehold)) { sBuTestBreak = p.Guid; break; }
+                    if (!p.In && p.Desc != null && p.Desc.CreatedSim == null && p.Desc.Household == null && !p.Desc.IsPlayableGhost && !BuStaysBroken(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) { sBuTestBreak = p.Guid; break; }
             if (!set) BuReattach();
             string r = set ? (sBuTestBreak == 0 ? "bornurn: testbreak none parked" : "bornurn: testbreak urn=0x" + sBuTestBreak.ToString("X16")) : "bornurn: testmend parked " + sBuParked.Count;
             DiagLine(r);
