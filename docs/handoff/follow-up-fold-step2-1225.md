@@ -602,3 +602,25 @@ DsResumeTick, DsPetTick; single root CbTask::Simulate, allow lines not written);
 - ThAttempt inline "cannot sleep" stays [inferred]: with YieldingDisabled it still reaches native SleepImpl (Simulator.cs:292,454).
 - Not checked: `Passport::Notify` (Passport.cs:378, native callback that saves without a yield check, stack undetermined); UI
   roots VerifyHost, PuckCommon.cs:452,465, OptionsModel.cs:566; CASLogic > ReturnFromCAS; callers of FinalBoardingCall and EditWorld.
+
+## Step: waitinglocals stale lines and travel hold (2026-12-25), stopped at the context cap
+
+- Count: the last run before the CbTask/FpChecks commits was 111 = 63 findings + 48 stale lines, so "63" was right for findings.
+- 830aef339c: the 48 "matches nothing" lines removed. Every method is still in the DLL and checked, with the same local: the type now
+  passes the tool's two type rules (42 struct List/Dictionary enumerators, 6 lone closure classes). The tool is not blind.
+- 11c27221a3: ThWait's one-try branch is `ThOnce`; `SaveRun.Hold()` replaces the `SaveRun outer` local in ThOnce and ThHold;
+  `CloudedTravelHoldCore` is a struct. 3 findings closed (52 -> 49). Not in any released body (hookbodies PASS).
+- PASS: hookbodies, savestacka, savestackb, householdexempt, travelhold, saveaudit. `waitinglocals` FAIL: 49 findings, 0 stale.
+- No allow line added. Nothing run in game.
+
+Open 49, by root (call and ldftn edges inside our DLL only; `build/wl/roots.ts`, `ROOTS=1` after writing build/wl/run.log).
+EA callers of the hooked methods were not read, so whose stack it is is not proven for any of them.
+- Save path (SaveGameHook / SaveTravelHook / ThHooks): SbRunOnce and its lambda, RcSaveWait, DsBeforeSave, DsShortSave,
+  DsShortRepair and b__323, DsRepair (also CbTask). Needs the untraced EA callers listed above.
+- Interaction-looking hooks, likely a Sim's stack [inferred], so likely real risks to fix in code: PenWait (arg PenPred),
+  StageNear (arg StageLeadIn), CpRhIn / OjsRhWaitLoop (arg OjsRhWait), UfHold (arg UfGhostLine), LfsWait (arg LfsCase),
+  BuApproach / SrGrace / SjcBegin / TryResolve (BuRouteHook), SingHook / BandHook lambdas, PwStart lambda.
+- WaitWhileFrozen and EtSleep (arg Gate), OwInventoryPass, the ErrorTrapSpread lambdas, CompactGo: several hook and task roots.
+- Not tried: `tools/waiting-hook-sleep.ts --emit-allow` printed no allow lines (build/wl/ns.txt); read its output before relying on it.
+
+Next: PenWait, StageNear, OjsRh and UfHold arguments to plain values (check hookbodies for `_v035` callers), then the save group.
