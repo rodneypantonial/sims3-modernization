@@ -74,6 +74,7 @@
 // ts3agent package copied into build/ts3agent.package before the game starts, put back at the end (night-plan.ts, 2026-11-24).
 // probeTestSqueeze: true starts ts3probe with --test-squeeze, the only switch that allows its TEST-ONLY address-space squeeze
 // (docs/51 §635, Atlas docs/040 §8 T1b); every other job's probe refuses it.
+// hollowRequire: [logRequire keys] -> when only these miss, the tested state never happened: the row reads HOLLOW, not FAIL.
 // logForbid: { "<regex>": max lines } over the same copy (0 = the line must not appear, e.g. a replay audit MISMATCH); more turns the row FAIL.
 // apexLogRequire / apexLogForbid: the same two rules over the job's kept -ApexRadiance_LOG.txt copy (this job's lines only, keepApexLogs):
 // Apex switch and version read-back (docs/301); failed rules say "apex log /re/ ...", a missing copy is FAIL UNKNOWN.
@@ -440,7 +441,7 @@ const SRC_VERSION_RE = /#define TS3NATIVE_VERSION "(\d+\.\d+\.\d+(?!\d|-rftest)[
 // machine column / jsonl field only off the main machine: main-machine results stay byte-identical (docs/TESTING.md)
 function machineCols(tag: string) { return tag ? { head: ' machine |', sep: '---|', cell: (m: string) => ` ${m} |` } : { head: '', sep: '', cell: (_m: string) => '' }; }
 function machineField(tag: string): { machineTag?: string } { return tag ? { machineTag: tag } : {}; }
-type Job = { id: string; note?: string; asi: string; atlasSet?: AtlasSet; extraAsi?: { asi: string; ini?: Record<string, string | number>; logRequire?: Record<string, number>; logForbid?: Record<string, number>; sha256?: string }; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
+type Job = { id: string; hollowRequire?: string[]; note?: string; asi: string; atlasSet?: AtlasSet; extraAsi?: { asi: string; ini?: Record<string, string | number>; logRequire?: Record<string, number>; logForbid?: Record<string, number>; sha256?: string }; ini?: Record<string, string | number | boolean>; fixes?: { install?: string[]; uninstall?: string[] };
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; clearUserDirs?: string[]; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; routelockDiag?: boolean; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string; loadWorld?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; memAtLoad?: boolean; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; foldGroup?: string; soloRepro?: string; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; agentPackage?: string; probeTestSqueeze?: true };
@@ -468,7 +469,7 @@ function versionPinMiss(j: { asi?: string; logRequire?: Record<string, number> }
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'foldGroup', 'soloRepro', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze']);
+const JOB_KEYS = new Set(['id', 'hollowRequire', 'foldGroup', 'soloRepro', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'agentPackage', 'extraAsi', 'probeTestSqueeze']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -734,6 +735,7 @@ export function parseQueue(json: unknown): Job[] {
     for (const k of ['logRequire', 'apexLogRequire'] as const) if (j[k] !== undefined) for (const [re, n] of Object.entries(j[k]!)) { new RegExp(re); if (!(Number.isInteger(n) && n > 0)) throw new Error(`${at}: ${k} "${re}" must map to a positive integer`); }
     for (const k of ['logForbid', 'apexLogForbid'] as const) if (j[k] !== undefined) for (const [re, n] of Object.entries(j[k]!)) { new RegExp(re); if (!(Number.isInteger(n) && n >= 0)) throw new Error(`${at}: ${k} "${re}" must map to an integer >= 0`); }
     checkCheckAt(j.checkAt, j.logRequire, at);
+    if (j.hollowRequire !== undefined && !(Array.isArray(j.hollowRequire) && j.hollowRequire.every(re => j.logRequire?.[re] !== undefined))) throw new Error(`${at}: hollowRequire must list logRequire keys`);
     if (j.expectFail !== undefined && typeof j.expectFail !== 'boolean') throw new Error(`${at}: expectFail must be true or false`);
     if (j.probeTestSqueeze !== undefined && j.probeTestSqueeze !== true) throw new Error(`${at}: probeTestSqueeze must be true (or left out)`);
     if (j.agentPackage === undefined && !Array.isArray(json) && (json as any).agentPackage !== undefined) j.agentPackage = (json as any).agentPackage; // queue-level default
@@ -1171,6 +1173,9 @@ export function hollowWhy(lines: string[], windows?: { verdict?: string[] }[]): 
 // the repro event line of a job (who '') or of one profile.repros window (who '<id>: '): PASS, HOLLOW (hollowWhy) or FAIL
 export const eventsLine = (fails: string[], hollow: string, who = ''): string => !fails.length ? `PASS: ${who}repro events fired`
   : hollow ? `HOLLOW: ${who}events not fired: ${fails.join('; ')} (hollow run: ${hollow.slice(0, 160)})` : `FAIL: ${who}events not fired: ${fails.join('; ')}`;
+// hollowRequire: logRequire keys that say the tested state happened at all; when only those lines miss, nothing was tested: HOLLOW, not FAIL
+export const preconditionMiss = (fails: string[], keys: string[] = []): string =>
+  fails.length && fails.every(f => keys.some(k => f.startsWith(`log /${k}/ `))) ? 'N/A: precondition never seen (hollowRequire)' : '';
 // early logRequire (Rodney 2026-11-24: bp-lanea-travel-reload sat ~20 min in the profile window after its required line was already
 // missing at the travel step). profile-world.ts prints CHECKPOINT_RE lines: "repro checkpoint [..regexes]" after a step with an
 // expectLog key (its regexes, or "*" for every early rule) and "repro checkpoint *end" when the repro's last step is done.
@@ -3033,6 +3038,9 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     // hollow run (hollowWhy / eventsLine): a logRequire miss of a run that reported its own non-event reads HOLLOW, a real miss FAIL
     const miss = ['log /^ts3fixes: x done/ 0 lines (want >= 1)'], hr = 'FAIL: hollow repro: no Sim left the lot; go_here until [] not met in 60 s';
     assert.equal(hollowWhy(['PASS: profile 10 min', hr]), hr);
+    const pre = logFails('x', { 'savefail-wait: n=[1-9]': 1 });
+    assert.ok(eventsLine(pre, preconditionMiss(pre, ['savefail-wait: n=[1-9]'])).startsWith('HOLLOW: '), 'only the precondition missing => HOLLOW');
+    assert.equal(preconditionMiss([...pre, ...logFails('x', { other: 1 })], ['savefail-wait: n=[1-9]']), '', 'another miss too => stays FAIL');
     assert.equal(eventsLine(miss, hollowWhy(['PASS: profile 10 min', hr])), `HOLLOW: events not fired: ${miss[0]} (hollow run: ${hr})`, 'hollow condition + missing line => HOLLOW');
     assert.ok(!isFail(eventsLine(miss, hr)), 'a HOLLOW line is no FAIL line (no regex-miss triage, no queue exit 1 from it)');
     const sm = '12:00:00 FAIL: hollow repro: h; reflect_call until [] : answer 3 unchanged for 90 s (sameMaxS 60)'; // repro.ts sameMaxS stop (hollowTag)
@@ -3083,7 +3091,7 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.match(code, /\[H\('test-audit\.ts'\), '--at', 'write', \.\.\.\(process\.env\.TS3_AUDIT_BASE \? \['--base', process\.env\.TS3_AUDIT_BASE\] : \[\]\), resolve\(file\) \+ \(values\.only \|\| values\.from \? `\?\$\{\[values\.only && `--only=\$\{values\.only\}`, values\.from && `--from=\$\{values\.from\}`\]\.filter\(Boolean\)\.join\('&'\)\}` : ''\)\]/, 'dry-run audit sees the --only/--from slice');
     assert.match(code, /\n\s*process\.exit\(audit\.status === 2 && process\.env\.TS3_AUDIT_EXIT !== '0' \? 2 : 0\);/, 'audit failure exits 2 unless TS3_AUDIT_EXIT=0');
     // the job's and each window's events line go through eventsLine with hollowWhy; logForbid keeps its own FAIL line
-    assert.match(code, /\n\s*row\.verdict\.push\(eventsLine\(fails, fails\.length \? hollowWhy\(row\.verdict, row\.repros\) : ''\)\);[^\n]*\n\s*if \(fails\.length\) row\.pass = false;/, 'job events line: eventsLine + hollowWhy, row not passed');
+    assert.match(code, /\n\s*row\.verdict\.push\(eventsLine\(fails, fails\.length \? hollowWhy\(row\.verdict, row\.repros\) \|\| preconditionMiss\(fails, j\.hollowRequire\) : ''\)\);[^\n]*\n\s*if \(fails\.length\) row\.pass = false;/, 'job events line: eventsLine + hollowWhy, row not passed');
     assert.match(code, /rr\.verdict\.push\(eventsLine\(f, f\.length \? hollowWhy\(rr\.verdict\) : '', `\$\{it\.id\}: `\)\);\s*if \(f\.length\) rr\.exitCode \|\|= 1;/, 'window events line: eventsLine + hollowWhy');
     assert.match(code, /if \(!logGone\) row\.verdict\.push\(bad\.length \? `FAIL: forbidden log lines: /, 'a forbidden line stays FAIL');
     const outside = code.slice(0, code.indexOf("if (values['self-check']) {")) + code.slice(code.indexOf("console.log('self-check ok');"));
@@ -4897,7 +4905,7 @@ for (const [n, j] of jobs.entries()) {
     const fails = [...(j.nativeRequire ? checkRequire(j.nativeRequire, row.nativeDelta) : []),
       ...(j.nativeRequire && row.nativeSegLost ? ['nativeRequire: /native not read before a mid-job reload, that game\'s counts are missing'] : []),
       ...(j.logRequire ? logFails(ruleLog, j.logRequire) : [])];
-    row.verdict.push(eventsLine(fails, fails.length ? hollowWhy(row.verdict, row.repros) : '')); // a hollow run's miss reads HOLLOW (hollowWhy)
+    row.verdict.push(eventsLine(fails, fails.length ? hollowWhy(row.verdict, row.repros) || preconditionMiss(fails, j.hollowRequire) : '')); // a hollow run's miss reads HOLLOW (hollowWhy)
     if (fails.length) row.pass = false;
   }
   if (forbid) {  // correctness lines that must not appear (a replay audit MISMATCH, a clone-run fault, savefail_ours in a saving job)

@@ -685,6 +685,13 @@ The detector now writes a second line per task of ours: `savefail-detail: task=<
 ## SemRoutable and RoutableCheck: memo objects out of the waiting frame (2026-12-26, cause inferred until a run proves it)
 
 - `SemRoutable` held `SemLot` and `SemEntry`, its caller `RoutableCheck` held `SpotVerdicts`, across calls that can sleep [source; `waitinglocals` flags all three]. That this is the SafeSpot save failure is [inferred]: no run named the refused value, and `RoutableCheck`'s value only exists with `routablecache` on.
-- Now both hold ids, structs and flags only; non-sleeping helpers look the entry up again after the call. An entry or record gone during the wait is not learned or cached.
+- Now the waiting frames hold plain numbers and engine types only (ids, flags, the verdict key as `KeyParts`; no struct or object of ours); non-sleeping helpers look the entry up again after the call. An entry or record gone during the wait, or replaced (`SemLot.Serial`, `SpotVerdicts.Serial`), is not learned or cached.
 - Kept bodies `SemRoutable_v036` and `RoutableCheck_v036`: a v0.3.6 save can hold these frames from the paths that sleep before the object is assigned (spotedgememo off, ineligible spot, no route profile; routablecache off). A frame with the object set fails the save, so no save holds one [inferred from the type rule, docs/51 section 873].
-- Not run: no game run, no old-save load, SsRemap checksum match not checked against built release DLLs (`ssremap --dll --old`).
+- Build `ts3fixes.package.semroutable-save-1226-ea169`. `ssremap --old` v0.3.5: 47 kept bodies match. v0.3.6: 1 of 9 fails, `ScGateHook::StrayHook_v036` (from master, not this lane), being fixed on `bugfix/strayhook-remap-1226`; **known blocker** for release.
+- Not run: no game run, no old-save load. Cause inferred until a run proves it.
+
+### static review and pre-mortem (2026-12-26)
+
+- Static review (858fd9c00..e5949deee): waiting frames hold plain numbers and engine types, the key is taken before the wait, serials start at 1, `_v036` bodies of SemRoutable and RoutableCheck untouched. `waitinglocals` passes structs of ours, so it does not guard the struct removal.
+- Pre-mortem: (1) the refused value is not in these frames, the save still fails (`savefail-detail:` names it). (2) No Sim waits at a save: `srs-hold` reads HOLLOW. (3) `savefail-wait` does not say which frames the Sim waits in; that it went through SemRoutable is inferred. (4) `routablecache` is off in release defaults, so the queue does not exercise the RoutableCheck change. (5) An old v0.3.6 save with a kept frame fails to remap (blocker above covers StrayHook only).
+- Queue `tools/harness/queues/semroutable-save-1226-ea.json` (not run): `srs-hold` (PASS needs `savefail-wait` and `savefail_ours 0`; nobody waiting = HOLLOW, queue key `hollowRequire`), `srs-default` (release defaults, `sim_gone_load`).

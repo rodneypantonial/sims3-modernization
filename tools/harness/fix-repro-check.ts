@@ -136,7 +136,7 @@ export const EXEMPT: Record<string, string> = {
   ladderkeephh: 'household gate of ladderkeep (docs/992), same rule and selftest',
   spiralkeep: 'docs/992: ladderkeep for spiral stairs, same code path; 1 of 36 spiral uses in the logs; not yet run in game; rule LadderKeepCore in tools/selftest/ladderkeep',
   spiralkeephh: 'household gate of spiralkeep (docs/992), same rule and selftest',
-  spotwaithold: 'test-only, off by default, no ini key (docs/1016): keeps an unseen NPC spot check in the plan wait so a save meets it; turned on by save-matrix --script-on in queue safespot-savefail-1226-ea job ssf-hold, not by a repro step',
+  spotwaithold: 'test-only, off by default, no ini key (docs/1016): keeps an unseen NPC spot check in the plan wait so a save meets it; turned on by save-matrix --script-on in queue safespot-savefail-1226-ea job ssf-hold and queue semroutable-save-1226-ea job srs-hold, not by a repro step',
   spotwaitattr: DIAG + ' (log and counters only, docs/641: slow lot-edge check waits split frame-bound / job-bound; read in natural play with ufplansplit)',
   gohomespot2: 'docs/802 (Dalexlol PR 481): second SafeSpot search for the GoHome shortcut, judged by his Sunset Valley and Bridgeport GoHome runs gm4 vs gm6; no forced repro',
   petidletrace: DIAG + ' (one log line per pet idle pick, docs/891 §7; swap installed only with kPetIdleTrace True at load; read in play with tools/pet-idle-clips.ts; the fix it found has repro pet-idle-version)',

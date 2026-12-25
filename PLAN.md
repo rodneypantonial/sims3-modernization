@@ -2179,6 +2179,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 ## Where things stand
 
 - safespot savefail (branch `bugfix/safespot-savefail-1226`, docs/1016 last section): detail log lines and EA 1.69 build registered, queue `safespot-savefail-1226-ea` written; not run, cause unproven.
+- semroutable save fault (branch `bugfix/semroutable-save-1226`, docs/1016 last section): SemRoutable / RoutableCheck waiting frames hold no memo of ours, EA 1.69 package registered, queue `semroutable-save-1226-ea` written; not run, cause inferred until a run proves it. Blocker: ssremap v036 `StrayHook_v036` (from master; `bugfix/strayhook-remap-1226`).
 
 - 12-24 simnotexture-steam-1224 (bugfix/simnotexture-steam-1224, built, RUN 12-25, chain simnotexture-rerun3-1225, fix proven): [EaCrashFixes] SimNoTexture=1 back in the Steam and retail builds (f7daa3d89a had gated it to EA; docs/67 §34b). Off arm crashes (`exception C0000005 at 0x005EBE31`), on arm passes (`SimNoTexture #1 ... composite skipped`, 0 new script errors).
 - 12-20 review-five-fixes-1220 (bugfix/review-five-fixes-1220, compiled, hookbodies PASS, NOT RUN): horsemountltr no longer swaps the shared saddle static (refuses before EA's Run, docs/2038); forcedtraitroom restores removed traits on an exception; supervampelder tests Elder before HasTrait; stale default comments in the five fix files. litterboxnausea cast confirmed fine (field is int).
