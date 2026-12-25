@@ -147,3 +147,13 @@ Static runs with compilers stubbed: clearnpc rc 0 (96/96 shape, 70/70 mutants); 
 - householdexempt untouched.
 
 Next: householdexempt (other agent); once no chain, gate or selftest runs, compile ts3fixes, ts3agent, native, run saveaudit and the list under "Next", repin version read-backs; then full selftest + gate.
+
+## Step 10 (2026-12-25 11:30): householdexempt inventory done, sThOut second look, stopped at the context cap
+
+Nothing compiled (chain v037-smoke-1225 running at 11:28). Not pushed, not gated.
+- householdexempt: 3937ed440c lists the 24 swept sites after source review; no code change needed. The 2 pins: `Household hh = Household.ActiveHousehold;` is now twice in CloudedRecloudTrigger.cs (commit re-check added); the BuOwnerless line went with its method, replaced by BuOwnUrn / BuMayDestroy, exemption kept. `--quick` with the HhTest compile stripped: ok (inventory 647, shape 72). Behaviour cases and core mutants not run.
+- Minor, not changed: test op `urnbreak` (CloudedBornUrn.cs:546, off without kCloudedUrnTestOps) can pick a dead household member's urn (Household is null for the dead) although its comment says it refuses them. Destroy gate still keeps that urn; the test save is written without it.
+- sThOut (CloudedTravelHold.cs): the process-wide reasoning holds. One gap: a second BoardHook that cannot yield runs one try and its `finally` sets `sThOut = false` while the first hold sleeps; that hold's next try then skips the parked-urn check (BuTripRefuse) and can answer go. FinalBoardingCall in a non-yielding context during a running boarding is inferred unreachable. Fix, not applied: in BoardHook `bool was = sThOut;` and both clears become `if (!was) sThOut = false;` (only the first setter clears; restoring `was` would leave it stuck true). Update the anchors: travelhold/run.ts:19, saveaudit th-board mutant `flag-left-on`.
+- Short body without the ASI: not looked at further; step 9's open question stands (do busy / other non-done results occur without the ASI).
+
+Next: apply the sThOut fix if wanted; answer the short-body question; once no chain, gate or selftest runs, compile ts3fixes, ts3agent, native, run saveaudit, savebarrier, savecomplete, directsave, householdexempt and the list under "Next"; repin version read-backs; then full selftest + gate.
