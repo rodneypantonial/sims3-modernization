@@ -452,3 +452,23 @@ whether EA's own bodies yield; whether each persisted caller remaps after a load
 - Still red: `waitinglocals` (harmless/legacy helpers; next: make the audit rule precise, no allowlisting), `hookbodies`
   (UdDescHook.InstHook and OffHook differ from v0.3.5 with no kept body; UnloadDesim.cs, changed by the fold before this step: keep the released
   bodies or list them with a proof). FhsDue still open. Rebuild, repin, incremental selftest-all, gate and game run still to do.
+
+## Step 5 (2026-12-25): sleeper fixes, stopped at the context cap
+
+Nothing compiled or run in game.
+
+Done:
+- `UdDescHook.InstHook_v035` / `OffHook_v035` keep the released bodies (3471db9e33). hookbodies vs v0.3.5 PASS. Checksum landing not checked with built DLLs (`ssremap --dll --old`).
+- FhsDue: path confirmed in code (Ft4DueWake > Ft4Wake > sFt4.Wake > Ft4Ops.Rebuild > Instantiate > FiEnter). The walk and wake loops are helpers with no FhsHeap local; a description another path is building counts as `Going`, so a T4 rebuild never reaches FiEnter's wait (52dc61e044 and the next commit).
+
+Not done: the waitinglocals audit rule (tool unchanged, test FAIL, 84 findings).
+
+Findings for the next agent:
+- hookbodies vs v0.3.6 (`--base=v0.3.6`) FAILS: 113 changed methods (PosHook, GoHomeHook, BtWho, BtStart, AsyncEligible, MtHooks, RhHh* and more) plus `RouteBackoffHook.UbwPreSim#locals`. v0.3.6 has no clouding; which of these can sleep is not judged. The default base is v0.3.5 only.
+- Audit rule: only type rules are sound with the current tool. (a) struct `List/Dictionary+Enumerator` whose type args pass; (b) closure type that is the only one in its declaring type and whose fields pass. "Local assigned after the sleep" is NOT sound on known sites only: the existing rule also covers EA calls that sleep, which the tool cannot see (a dead local keeps its value in the frame).
+- Possible hazard, triage called it harmless: `FpSleep`, `FpInline`, `FpRestore` hold an `FpOps` local over `Fp.Unpark` / `FpRestore`, and a restore "can yield (the line-8 fallback)" (FarHoldSims.cs comment at FhsDue). Not confirmed.
+- Remaining: if EA's own Instantiate sleeps (deferred age-up) inside a T4 rebuild, FarSimT4Core and Ft4Ops frames are on the stack. Whether a held description can have a pending age-up: not checked.
+- `FhsWakeDue` shows as a new waitinglocals finding (struct `List<ulong>` enumerator); rule (a) clears it.
+- `venuepickfast` has no tools/selftest/venuepickfast/run.ts; find its test.
+
+Next: rules (a) and (b) in tools/waiting-hook-locals.ts with a planted bad case (FarSimModel+Rec local, old FpIdle shape) kept failing; judge the remaining findings; v0.3.6 bodies; then build and selftests (item 2 under Next above).

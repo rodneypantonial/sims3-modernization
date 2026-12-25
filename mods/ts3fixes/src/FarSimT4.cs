@@ -75,7 +75,7 @@ namespace Ts3Fixes
             public bool HasSim(ulong id) { SimDescription d; return sFt4Desc.TryGetValue(id, out d) && d != null && d.CreatedSim != null; }
             // sFi.Building: another build of this Sim is in progress, so the record stays held; FiEnter would wait for it inside this
             // rebuild, with our objects on a saved stack.
-            public bool Going(ulong id) { SimDescription d; return sFi.Building(id) || (sFt4Desc.TryGetValue(id, out d) && d != null && DsDoomed(d)); }
+            public bool Going(ulong id) { SimDescription d; if (sFi.Building(id)) return true; return sFt4Desc.TryGetValue(id, out d) && d != null && DsDoomed(d); }
             public bool Rebuild(ulong id)
             {
                 // Kept synchronous (sNoYield, RouteBackoff.cs): the rebuild creates the Sim, then EA's safe-spot test plans routes
