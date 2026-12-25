@@ -446,3 +446,9 @@ whether EA's own bodies yield; whether each persisted caller remaps after a load
 ## Step: RsGateId save risk fixed (2026-12-25)
 - See docs/handoff/rsgate-sleep-1225.md. Still red: `waitinglocals` (other helpers, triage elsewhere), `householdexempt`
   (CloudedTravelHold.cs sites, not touched here). Rebuild and repin still to do.
+
+## Step: sleepers save hazards fixed (2026-12-25)
+- travelhold-minors (c9b35f6a31) merged; householdexempt green. Four sleeping-frame hazards fixed (docs/handoff/sleepers-triage-1225.md).
+- Still red: `waitinglocals` (harmless/legacy helpers; next: make the audit rule precise, no allowlisting), `hookbodies`
+  (UdDescHook.InstHook and OffHook differ from v0.3.5 with no kept body; UnloadDesim.cs, changed by the fold before this step: keep the released
+  bodies or list them with a proof). FhsDue still open. Rebuild, repin, incremental selftest-all, gate and game run still to do.
