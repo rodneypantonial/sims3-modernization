@@ -517,3 +517,25 @@ EA laptop: another Windows user took the console (our session `Disc`), and every
 - `queue.ts` runs the `ts3probe.py session-check` (the same check that produces the refusal) before EACH job, which includes the queue's first job. Not ok: `hold.ts` `waitConsole` writes the hold `console-inactive: session N Disconnected, console held by another user @ <UTC> owner=<checkout>`, checks every 30 s (a line every 5 min; waiting is not a failure) and removes the hold when the console is back, only if this preflight set it. A hold that already exists (Rodney's) is never overwritten or removed. Chains gate on the hold file, so they keep waiting. Dry runs skip it.
 - A refusal that still gets through (the console went between the check and the launch) is row VOID "console inactive, no data (rerun)": `verdict.ts` answers VOID / RERUN with no `voidErr` and no `unclear`, so `needsAgent` is false (no triage, no skip-fixed gate); the queue does not stop and the "no ts3native.log copy" FAIL is not added.
 - Self-checks: `hold.ts` (active console: no hold; Disc + other user: hold with reason and owner, cleared on return; another hold left alone), `verdict.ts` (refusal row = VOID, RERUN, no agent), `queue.ts` (`consoleRefusal`). No game run.
+
+## Save matrix `--new-game`: only listed dialogs are clicked (2026-12-26, branch bugfix/savematrix-newgame-port-1226, harness only, NOT RUN)
+
+Marks: [verified] = read in this branch's code or a check run; [inferred] = reasoned. This has not run in the game.
+
+`save-matrix.ts --new-game <file.world>` starts at the main menu, makes a new game on that world and then runs the cases. [verified] The older `--new-game` (still run by `save-matrix-farhomes-pin8-1224` from its own worktree) accepted game dialogs it did not know, so a run could answer a prompt nobody had read. Now:
+
+- [verified, code] The only dialogs clicked are those titled `Mod Scripts Found` or `Check Out Your Smart Phone!`, by exact match (`listed-dialogs.ts`). Any other dialog with a button or picker rows fails the job and prints its title.
+- [verified, code] The same check covers both reload loads of such a job: `queue.ts` passes `--strict-dialogs` to `cycle.ts --save` and `--reload-check`.
+- [verified, code] Autopilot dialogs stay off and `accept_all` is never armed. The `travel` case is the exception to "no accept", below.
+- [verified, code] Jobs without `--new-game` run the same commands as before.
+
+### Pre-mortem
+
+- [inferred] A harmless unlisted popup (the Edit Town save prompt, a lifetime wish notice) fails a good run. The job names the title; add it to the list only after reading it.
+- [inferred] A dialog replaces a listed one between `pending_dialogs` and `auto_dialog` and gets its only button or safe word. The job then fails naming it, but the click has happened. The fix is a title argument in the test agent's `auto_dialog`.
+- [verified, code] The opt-in `travel` case (`--travel` or `--cases travel`) still arms `dialog_expect accept:true` for 60 s, twice, with no title, also under `--new-game`. The agent then accepts whatever dialog opens in that window (its dialog rules still apply), unlisted ones included. This must be fixed before any job uses `--new-game` with travel.
+- [inferred] In the same case the venue and trip prompts that `dialogs(true)` used to accept are unlisted, so one that reaches the harness fails the job.
+
+### Static review
+
+Rule review: PASS at cf7725a3f. The `listed-dialogs.ts --self-check` (398d92951) was added after that review. [verified] It covers both listed titles, refusal of unknown and near-match titles with no click, a swapped dialog and `strictArgs`. [verified, code] `save-matrix.ts --self-check` holds the cases for the new-game steps and the call sites; it was not run for this section.
