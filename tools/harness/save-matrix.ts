@@ -20,6 +20,8 @@
 //     cleared first, non-household Sims only; household and unknown scope never touched) until a lot is out (objects>=1), so the
 //     cases save with a lot out (save-matrix-recloud-slot 2026-12-19: no lot out, every save-report carried=0). None out = "FAIL:
 //     hollow repro: ..." and exit 1 before any case, never a PASS.
+//   --new-game <file.world>: the job starts at the main menu (queue save "menu") and makes a new game on that world first; only the
+//     NEW_GAME_DIALOGS titles are clicked there, any other dialog with a button fails the job and is named.
 //   --fixes shipped: release mode (queue job key "saveMatrix": {"fixes": "shipped"}). The save fixes stay as the shipped ini and
 //     ts3fixes defaults set them (never switched); "fixes" in every case = the shipped routing features [RouteAsync]
 //     (/native?routeasync) and [Discourage] (counters +0x1074): "all on" = both on, "all off" = both off. [RouteGate] has no
@@ -50,7 +52,7 @@ const { values } = parseArgs({ options: {
   cases: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, travel: { type: 'boolean' },
   to: { type: 'string', default: 'france' }, direct: { type: 'boolean' }, stay: { type: 'boolean' }, 'reload-check': { type: 'boolean' }, off: { type: 'boolean' }, 'case-timeout': { type: 'string', default: '900' },
   trips: { type: 'string', default: '1' }, 'mem-marks': { type: 'boolean' }, port: { type: 'string', default: '47891' }, 'clear-recovery': { type: 'boolean' }, fixes: { type: 'string', default: 'all' }, 'script-on': { type: 'string', default: '' },
-  'recloud-first': { type: 'boolean' },
+  'recloud-first': { type: 'boolean' }, 'new-game': { type: 'string' },
 } });
 if (!['all', 'shipped'].includes(values.fixes!)) { console.error(`--fixes must be all or shipped, not ${values.fixes}`); process.exit(2); }
 const SHIPPED = values.fixes === 'shipped';
@@ -70,6 +72,41 @@ const stamp = () => new Date().toISOString().slice(11, 19);
 const log = (m: string) => console.log(`${stamp()} ${m}`);
 
 // ---------------------------------------------------------------- pure parts (covered by --self-check)
+
+// --new-game <file.world> (queue save "menu"): the only dialogs it answers, by exact title: the menu's Mod Scripts notice and the
+// new game's phone notice (the one new-game dialog with a button in old EA logs). Any other dialog with a button fails the job.
+export const NEW_GAME_DIALOGS = ['Mod Scripts Found', 'Check Out Your Smart Phone!'];
+// null = in the new game in live mode, else what did not happen. pending_dialogs reads without clicking; auto_dialog only for a listed title.
+export async function newGame(file: string, io: { ag: (c: string, a?: object) => Promise<any>; sleep: (ms: number) => Promise<unknown>; now: () => number; log: (m: string) => void }): Promise<string | null> {
+  let bad = '', menu = false;
+  const answer = async () => {
+    const d = (await io.ag('pending_dialogs')).result;
+    const title = String(d?.dialog?.text?.[0] ?? ''), buttons: string[] = d?.dialog?.buttons ?? [];
+    if (!d?.open || !buttons.length && !d.dialog?.picker_rows) return; // "Loading..." has nothing to click
+    if (!NEW_GAME_DIALOGS.includes(title)) { bad = `unknown dialog "${title}" (buttons ${buttons.join(', ')}), not answered`; return; }
+    // shortcut: a dialog that replaces this one between the two calls gets the click; a title-bound answer needs a ts3agent change
+    const c = (await io.ag('auto_dialog', { accept: true })).result;
+    io.log(`new-game: dialog "${title}" -> ${c?.clicked}`);
+    if (title === NEW_GAME_DIALOGS[0]) menu = true;
+  };
+  const until = async (what: string, maxS: number, probe: () => Promise<boolean>) => {
+    for (const t0 = io.now(); io.now() - t0 < maxS * 1000; await io.sleep(5000)) {
+      await io.ag('dialog_expect', { seconds: 900 }); // no accept: the in-game autopilot leaves every dialog to this loop
+      await answer();
+      if (bad) return false;
+      if (await probe()) { io.log(`new-game: ${what}`); return true; }
+    }
+    return false;
+  };
+  const picker = async (...keys: string[]) => { const r = (await io.ag('picker_state')).result; return keys.every(k => r?.[k] === true); };
+  if (!await until('menu', 330, async () => menu)) return bad || 'no main menu';
+  await io.ag('load_world', { file, state: 'PlayFlow' }); // the answer can be lost to the load: the picker state decides
+  if (!await until('family picker', 600, () => picker('controller', 'model_ready'))) return bad || `no family picker for ${file}`;
+  await io.ag('picker_play');
+  if (!await until('live', 300, () => picker('live', 'target_active'))) return bad || 'picker_play did not reach live mode';
+  await io.ag('dialog_expect', { seconds: 0 });
+  return null;
+}
 
 const SAVE_FIXES = ['fastreftable', 'cachedreflection', 'footprint', 'compress', 'flush'] as const;
 const ROUTE_FIXES = ['routeasync', 'discourage'] as const; // --fixes shipped
@@ -407,6 +444,32 @@ if (values['self-check']) {
     keepSaves(['Matrix-X-off-1', 'Matrix-X-none-1'], join(d, 'out'), src);
     assert.equal(readFileSync(join(d, 'out', 'Saves', 'Matrix-X-off-1.sims3', 'w.nhd'), 'utf8'), 'x');
     rmSync(d, { recursive: true, force: true });
+  }
+  { const game = async (title: string, buttons = ['OK'], at = 'pending_dialogs') => { // --new-game: what gets a click
+      let t = 0; const clicks: string[] = [], cmds: string[] = []; let shown = '';
+      const e = await newGame('X.world', { now: () => t, sleep: async ms => { t += ms; }, log: () => {}, ag: async (c, a: any) => {
+        cmds.push(c);
+        if (c === 'load_world') shown = 'load';
+        if (c === 'auto_dialog') clicks.push(shown === 'load' ? title : 'Mod Scripts Found');
+        if (c === 'dialog_expect') assert.ok(!a.accept && !a.accept_all, 'nothing in the game may accept a dialog');
+        if (c === at) return { result: shown !== 'load' ? { open: true, dialog: { text: ['Mod Scripts Found'], buttons: ['OK'] } }
+          : { open: !clicks.includes(title), dialog: { text: [title], buttons } } };
+        return { result: { controller: true, model_ready: true, live: true, target_active: true } };
+      } });
+      return { e, clicks, cmds };
+    };
+    const no = await game('Delete save?');
+    assert.equal(no.e, 'unknown dialog "Delete save?" (buttons OK), not answered');
+    assert.deepEqual(no.clicks, ['Mod Scripts Found'], 'an unknown dialog gets no click');
+    assert.ok(!no.cmds.includes('picker_play'), 'and the job stops there');
+    const yes = await game('Check Out Your Smart Phone!');
+    assert.equal(yes.e, null);
+    assert.deepEqual(yes.clicks, ['Mod Scripts Found', 'Check Out Your Smart Phone!'], 'a listed dialog is clicked once');
+    assert.deepEqual((await game('Loading...', [])).clicks, ['Mod Scripts Found'], 'no buttons: nothing to click');
+    let t = 0; const seen: string[] = [];
+    assert.match((await newGame('X.world', { now: () => t, sleep: async ms => { t += ms; }, log: () => {}, ag: async c => { seen.push(c); return { result: { open: true, dialog: { text: ['Delete save?'], buttons: ['Yes'] } } }; } }))!, /^unknown dialog "Delete save\?"/, 'at the menu too');
+    assert.ok(!seen.includes('auto_dialog') && !seen.includes('load_world'), 'unknown menu dialog: no click, no load');
+    assert.match(readFileSync(join(ROOT, 'mods', 'ts3agent', 'src', 'plugin', 'Handlers', 'ControlHandlers.cs'), 'utf8'), /Register\("pending_dialogs"[\s\S]*d\["text"\] = texts;[\s\S]*d\["buttons"\] = buttons;/, 'the fields newGame reads');
   }
   console.log('self-check ok');
   process.exit(0);
@@ -1127,6 +1190,10 @@ function writeMd(title: string) {
 }
 
 const { watchGame } = await import('./game-alive.ts');
+if (values['new-game']) {
+  const e = await newGame(values['new-game'], { ag, sleep, now: Date.now, log });
+  if (e) { console.error(`new-game: ${e}`); process.exit(2); }
+}
 const st = await ag('game_state');
 if (!st.ok || !st.result?.in_world) { console.error(`not in a world: ${JSON.stringify(st)}`); process.exit(2); }
 world = String((await ag('travel_state')).result?.world ?? 'World').replace(/[^A-Za-z0-9]/g, '');
