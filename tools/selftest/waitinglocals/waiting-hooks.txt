@@ -13,7 +13,7 @@ allow Ts3Fixes.Fixes+AkHook::RemoveHook(object,bool) System.Delegate # no-sleep 
 allow Ts3Fixes.Fixes+BarOrderLogHook::OrderHook() System.Collections.Generic.IEnumerator`1<Sims3.Gameplay.Interactions.InteractionInstance> # no-sleep c1526b9923: 2 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+BBtHook::ShowHook(Sims3.Gameplay.Actors.Sim,Sims3.Gameplay.CAS.SimDescription) Ts3Fixes.Fixes+BtLocFn # no-sleep da39a3ee5e: no call in the live range
 allow Ts3Fixes.Fixes+BPgHook::RemoveHook() System.Predicate`1<ulong> # no-sleep 15f2d4b4aa: 3 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+BSpComboHook::UpdateHook(System.Collections.Generic.IEnumerable`1<Sims3.Gameplay.StoryProgression.Demographics+Demographic>) System.Collections.Generic.IEnumerator`1<Sims3.Gameplay.StoryProgression.Demographics+Demographic> # no-sleep 3c294a9de1: 9 call(s) closed and sleep-free
+allow Ts3Fixes.Fixes+BSpComboHook::UpdateHook(System.Collections.Generic.IEnumerable`1<Sims3.Gameplay.StoryProgression.Demographics+Demographic>) System.Collections.Generic.IEnumerator`1<Sims3.Gameplay.StoryProgression.Demographics+Demographic> # no-sleep 3fdfe449b0: 9 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+B12LpHook::PruneHook(System.Collections.Generic.List`1<ulong>) System.Collections.IDictionaryEnumerator # no-sleep f5be2fd412: 11 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+B12StHook::CleanupHook() System.Collections.Generic.IEnumerator`1<Sims3.Gameplay.Interactions.InteractionInstance> # no-sleep 63d4dd43b4: 4 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+B12DpHook::UpdateHook() System.Delegate # no-sleep a43829e0ab: 2 call(s) closed and sleep-free
@@ -38,7 +38,7 @@ allow Ts3Fixes.Fixes+BEp4BpHook::RunHook() System.Collections.Generic.IEnumerato
 allow Ts3Fixes.Fixes+BEp5SaHook::MuralHook(Sims3.Gameplay.Skills.StreetArtSkill+Type,int,string&,string&,float&,bool&) System.Collections.IEnumerator # no-sleep 9accc1682c: 5 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+FtaHook::BringHook() System.Collections.Generic.IEnumerator`1<Sims3.Gameplay.Actors.Sim> # no-sleep 63cb5672ab: 3 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+FdkJobHook::LockHook(int,System.Collections.Generic.List`1<int>) System.Collections.Generic.Dictionary`2<Sims3.Gameplay.Abstracts.Door,Ts3Fixes.FdkState> # no-sleep f30bad5acc: 3 call(s) closed and sleep-free
-allow Ts3Fixes.Fixes+FtcJobHook::PosHook() System.Collections.Generic.Dictionary`2+KeyCollection+Enumerator<Sims3.SimIFace.Vector3,Sims3.SimIFace.Vector3> # no-sleep 06db65b23b: 9 call(s) closed and sleep-free
+allow Ts3Fixes.Fixes+FtcJobHook::PosHook() System.Collections.Generic.Dictionary`2+KeyCollection+Enumerator<Sims3.SimIFace.Vector3,Sims3.SimIFace.Vector3> # no-sleep f94a2a6b44: 9 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+HcInstHook::CowHook(string,Sims3.SimIFace.ProductVersion,Sims3.SimIFace.Vector3,int,Sims3.SimIFace.Vector3,System.Collections.Hashtable,Sims3.SimIFace.Simulator+ObjectInitParameters) Ts3Fixes.Fixes+HcRst # no-sleep 522cf9af1e: 3 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+IpCowHook::CowHook(string,Sims3.SimIFace.ProductVersion,Sims3.SimIFace.Vector3,int,Sims3.SimIFace.Vector3,System.Collections.Hashtable,Sims3.SimIFace.Simulator+ObjectInitParameters) Ts3Fixes.Fixes+IpEv # no-sleep 4d1a0686f4: 6 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+LswExitHook::ExitHook(Sims3.Gameplay.Actors.Sim,float,Sims3.Gameplay.Actors.ExitReason) Ts3Fixes.Fixes+LswWait # no-sleep 19116c24ae: 2 call(s) closed and sleep-free

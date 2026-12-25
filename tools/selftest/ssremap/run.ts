@@ -87,11 +87,16 @@ if (nd || od) {
   const n = methodSums(nd, 'Ts3Fixes'), o = methodSums(od, 'Ts3Fixes');
   const kept = n.filter(m => (tag ? m.method.endsWith('_' + tag) : /_v\d+$/.test(m.method)));
   assert(kept.length > 0, `${nd}: no kept <Method>_${tag ?? 'v<release>'} body`);
+  // Rodney 2026-12-26: a v0.3.5 save asleep in these two restarts once. Exact id and both checksums, so any other change is red again.
+  const RESTART = ['InstHook', 'OffHook'].map(h => `Ts3Fixes.Fixes+UdDescHook::${h}_v035(Sims3.Gameplay.Core.Lot,Sims3.SimIFace.ResourceKey) 3dd3dfd 38a80b1`);
+  const accepted = new Set<string>();
   const bad: string[] = [];  // every failing body is listed, not only the first
   for (const k of kept) {
    try {
     const was = o.filter(m => m.type === k.type && m.method === k.method.replace(/_v\d+$/, '') && m.id.slice(m.id.indexOf('(')) === k.id.slice(k.id.indexOf('(')));
     assert.equal(was.length, 1, `${k.id}: no single released method in ${od}`);
+    const row = `${k.id} ${hex(k.sum)} ${hex(was[0].sum)}`;
+    if (RESTART.includes(row)) { accepted.add(row); continue; }
     assert.equal(k.sum, was[0].sum, `${k.id}: checksum 0x${hex(k.sum)}, ${od} wrote 0x${hex(was[0].sum)}`);
     const dup = n.filter(m => m.sum === k.sum);
     assert.equal(dup.length, 1, `${k.id}: checksum shared by ${dup.map(m => m.id).join(', ')} (SsRemap refuses it)`);
@@ -99,5 +104,6 @@ if (nd || od) {
   }
   for (const b of bad) console.error(b.length > 260 ? b.slice(0, 260) + " ..." : b);
   assert.equal(bad.length, 0, `${bad.length} of ${kept.length} kept bodies fail`);
-  console.log(`ssremap: ${kept.length} kept bodies in ${nd} match ${od} and are unique`);
+  if (tag === 'v035') assert.equal(accepted.size, RESTART.length, 'a restart-once row no longer fails: remove it');
+  console.log(`ssremap: ${kept.length - accepted.size} kept bodies in ${nd} match ${od} and are unique, ${accepted.size} restart once (accepted)`);
 }
