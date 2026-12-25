@@ -136,3 +136,14 @@ Still open (static FAILs):
 - householdexempt: 23 unlisted urn / re-cloud scope sites (CloudedBorn*.cs, CloudedRecloud{Trigger,NpcCancel}.cs) and 2 pinned sites "gone or changed" (CloudedRecloudTrigger.cs `Household hh = Household.ActiveHousehold;`, CloudedBornUrn.cs `IsPlayerDesc(d) || ...`): review each, do not just list.
 - unloaddesim 2: "G2: the save asks SaveScope", "save refuses".
 - directsave, saveaudit: no non-mutant FAIL in the stubbed run; need the real run.
+
+## Step 9 (2026-12-25 11:25): step 8's static FAILs fixed, except householdexempt
+
+Nothing of ts3fixes, ts3agent or native compiled (chain v037-smoke-1225 still running at 11:25). Not pushed, not gated.
+Static runs with compilers stubbed: clearnpc rc 0 (96/96 shape, 70/70 mutants); unloaddesim rc 0; lostsim 30 checks 0 FAIL; savebarrier and savecomplete have no shape FAIL (their compiled mutants need the real run). One savebarrier run before the stub was in place did call csc while the chain ran.
+- savebarrier: ThWatch's wait is in `SaveRun.Yield()`. `sThOut/Back/Fare/Why` were NOT moved into SaveRun: the trip hook sets them and the hold reads them in its own task, where `SaveRun.Cur` can be another save's, so a lost `sThOut` would skip the parked-urn check. Listed in PROCESS_WIDE. Residual [inferred, unreachable in play]: a second `BoardHook` that cannot wait would clear `sThOut` in its finally while the first hold sleeps.
+- unloaddesim, savecomplete, lostsim, clearnpc: tests were stale; code unchanged. clearnpc's four behaviours are all still in PetStock.cs (DsCc, three-try queue + DsPetReset).
+- Short body without the ASI (read only, DesimSave.cs:643-662, 1174-1218): a repair that waits for a copy that can never come is written as it is. A result of busy or any other non-done, non-wait is added to `sDsShortRefused`, which blocks `sLsGo` / `NpcGoesOn` and has no copy: **the save can be refused each time while that result lasts.** Whether those results occur without the ASI was not checked. Not changed.
+- householdexempt untouched.
+
+Next: householdexempt (other agent); once no chain, gate or selftest runs, compile ts3fixes, ts3agent, native, run saveaudit and the list under "Next", repin version read-backs; then full selftest + gate.
