@@ -270679,6 +270679,200 @@
     ]
   },
   {
+    "id": "blogrelisten-check",
+    "bug": "docs/2116: after a save is loaded, SocialNetworkingSkill.AddEventListeners returns early on the saved sBlogAppEventListener and registers nothing, so blog donations never pay and blog topics give no Gotta Blog About",
+    "fix": "ts3fixes BlogRelisten.cs: blogrelisten / blogrelistenhh (default off) drop the stale listener object so EA registers it again (app open and the daily donation roll)",
+    "save": "any save; live case: a household Sim with a blog whose app was opened before the save was made",
+    "note": "Arms the switches and reads the hooks and counters back. Live case: load the save, advance to the next day's mail: off would>0 and no donation money; on dropped=1 atmail=1 and the donation is paid at the next delivery.",
+    "expect": "status lines: hooks=2/2 errors=0; switch=0 hh=0 then switch=1 hh=1. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "blogrelisten": false,
+          "blogrelistenhh": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BlogRelistenCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: switch=0 hh=0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "blogrelisten": true,
+          "blogrelistenhh": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BlogRelistenCheck",
+          "args": [
+            "on"
+          ]
+        },
+        "waitS": 1,
+        "note": "on: switch=1 hh=1, hooks=2/2"
+      }
+    ]
+  },
+  {
+    "id": "blogrelisten-forced",
+    "bug": "docs/2116: SocialNetworkingSkill.AddEventListeners returns early when the saved field sBlogAppEventListener is set; after a load EventTracker is empty, so nothing is registered again: no Gotta Blog About moodlet, blog donations never paid",
+    "fix": "ts3fixes BlogRelisten.cs (blogrelisten / blogrelistenhh, default on): drops the saved listener object when it has no kGetMailSuccess registration this session, so EA's AddEventListeners registers it again (app open and the daily donation roll); counters 10300 dropped, 10301 of them at the donation roll, 10302 household exempt, 10303 would (off), 10304 errors",
+    "save": "Baseline-BP (any world with an instantiated NPC and a selected Sim; University Life content for the Social Networking skill)",
+    "note": "SIMULATED, one command per arm. EA's code: SocialNetworkingSkill.sBlogAppEventListener is saved with the skill; AddEventListeners returns at once when it is set, else it makes a new SmartPhoneBlogAppListener and registers kGetMailSuccess and the topic events; InitBlogApp (the blog app opens) runs ParseXMLForTopicData and then AddEventListeners. The step gives an NPC and the selected Sim the skill if they lack it, sets the field to a listener object this session's EventTracker does not hold (what a loaded save leaves) and runs those two lines of InitBlogApp twice; mail = kGetMailSuccess registrations of that blogger. All of it is undone in the same command. Off: EA returns early, mail 0 (BROKEN), would 10303 >= 2. On (the selected Sim needs blogrelistenhh): the stale object is dropped and EA registers a new one, once (FIXED), 10300 = 2. Until 2026-12-25 the test called AddEventListeners without ParseXMLForTopicData: with the topic table still empty EA's code threw KeyNotFoundException in the on arm (jobs bp1221c, r22-abasegame19); the off arm showed BROKEN in both jobs. This form has not run in the game yet.",
+    "expect": "off: 'verdict: BROKEN', blogrelisten_would >= 1. on: 'verdict: FIXED', blogrelisten_fixed >= 1, errors 0. 0 script errors.",
+    "switches": [
+      "blogrelisten",
+      "blogrelistenhh"
+    ],
+    "fixesRequire": "blogrelisten_would>=1,blogrelisten_fixed>=1,blogrelisten_errors<1",
+    "regexCases": {
+      "\"blogrelisten\":false": {
+        "match": [
+          "{\"applied\":\"ok\",\"blogrelisten\":false,\"blogrelistenhh\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"ok\",\"blogrelisten\":true,\"blogrelistenhh\":false}"
+        ]
+      },
+      "verdict: BROKEN": {
+        "match": [
+          "{\"line\":\"blogrelisten forced: npc mail 0, selected mail 0; deltas fixed 10300=0, exempt 10302=0, would 10303=4, errors 10304=0; verdict: BROKEN\",\"verdict\":\"BROKEN\"}"
+        ],
+        "noMatch": [
+          "{\"line\":\"blogrelisten forced: npc mail 1, selected mail 1; deltas fixed 10300=2, exempt 10302=0, would 10303=0, errors 10304=0; verdict: FIXED\",\"verdict\":\"FIXED\"}"
+        ]
+      },
+      "\"blogrelisten_would\":[1-9]": {
+        "match": [
+          "{\"applied\":\"ok\",\"blogrelisten\":false,\"blogrelisten_would\":2,\"blogrelisten_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"ok\",\"blogrelisten\":false,\"blogrelisten_would\":0,\"blogrelisten_errors\":0}"
+        ]
+      },
+      "\"blogrelisten\":true": {
+        "match": [
+          "{\"applied\":\"ok\",\"blogrelisten\":true,\"blogrelistenhh\":true}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"ok\",\"blogrelisten\":false,\"blogrelistenhh\":true}"
+        ]
+      },
+      "verdict: FIXED": {
+        "match": [
+          "{\"line\":\"blogrelisten forced: npc mail 1, selected mail 1; deltas fixed 10300=2, exempt 10302=0, would 10303=0, errors 10304=0; verdict: FIXED\",\"verdict\":\"FIXED\"}"
+        ],
+        "noMatch": [
+          "{\"line\":\"blogrelisten forced: npc mail 0, selected mail 0; deltas fixed 10300=0, exempt 10302=0, would 10303=4, errors 10304=0; verdict: BROKEN\",\"verdict\":\"BROKEN\"}"
+        ]
+      },
+      "\"blogrelisten_fixed\":[1-9]": {
+        "match": [
+          "{\"applied\":\"ok\",\"blogrelisten\":true,\"blogrelisten_fixed\":1,\"blogrelisten_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"ok\",\"blogrelisten\":true,\"blogrelisten_fixed\":0,\"blogrelisten_errors\":0}"
+        ]
+      },
+      "\"blogrelisten_errors\":0[,}]": {
+        "match": [
+          "{\"applied\":\"ok\",\"blogrelisten\":true,\"blogrelisten_errors\":0,\"blogrelisten_would\":2}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"ok\",\"blogrelisten\":true,\"blogrelisten_errors\":1}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "setup": true,
+        "note": "live game"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "blogrelisten": false,
+          "blogrelistenhh": false
+        },
+        "waitS": 1,
+        "note": "OFF arm: switch read-back",
+        "mustMatch": "\"blogrelisten\":false"
+      },
+      {
+        "cmd": "repro_blogrelisten",
+        "args": {},
+        "note": "OFF: a stale listener for an NPC and the selected Sim, the blog app opens twice",
+        "mustMatch": "verdict: BROKEN"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "OFF: would-fix counted",
+        "mustMatch": "\"blogrelisten_would\":[1-9]"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "blogrelisten": true,
+          "blogrelistenhh": true
+        },
+        "waitS": 1,
+        "note": "ON arm: switch read-back",
+        "mustMatch": "\"blogrelisten\":true"
+      },
+      {
+        "cmd": "repro_blogrelisten",
+        "args": {},
+        "note": "ON: a stale listener for an NPC and the selected Sim, the blog app opens twice",
+        "mustMatch": "verdict: FIXED"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "ON: fixed counted (NPC)",
+        "mustMatch": "\"blogrelisten_fixed\":[1-9]"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "ON: errors 0",
+        "mustMatch": "\"blogrelisten_errors\":0[,}]"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "blogrelisten": true,
+          "blogrelistenhh": true
+        },
+        "note": "back to the defaults (Instantiator: both on)"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
