@@ -738,3 +738,12 @@ Open before allow lines:
 3. Then add one allow line per finding (RcSaveWait, SbRunOnce + lambda, DsBeforeSave, DsShortSave, DsShortRepair + lambda, DsRepair).
    `%TEMP%/waitinglocals-triage-1224.md` leg 3 judged the save path SAFE on the same rule.
 Frames live across EA's write (SbRunOnce, SbRun lambda) are on the saving task itself, covered by the same rule, not by sleep order.
+
+## Step: save-path waitinglocals group allow-listed (2026-12-25)
+
+28 findings (26 allow lines, two `x2`) cleared; `waitinglocals` 39 -> 11. Proof block "SAVE ROOTS" in `tools/selftest/waitinglocals/waiting-hooks.txt`.
+- Hooks are on `LoadSaveManager.SaveGame` / `SaveTravel` (CloudedBorn.cs:412-413), so NRaas Traveler `GameStatesEx.cs:1599,1716` also reaches `SaveTravelHook` (FunctionTask, plain). The older root list missed this.
+- [verified] roots: reverse IL graph `build/wl/callers.ts build/Ts3Fixes.dll` plus decompiled callers. No host is a `OneShotFunction`.
+- [inferred] UI, dialog and social-features callback hosts (not a `OneShotFunction`); NRaas Traveler's own callers of `SwitchWorlds` read by grep only.
+- Limit: a third-party mod saving synchronously from a `OneShotFunction` or alarm would write these frames.
+- Results: `waitinglocals` FAIL with the other 11; `hookbodies` PASS (v0.3.5, 0 changed); `oldframes` 0 FAIL. `waitinglocals` builds its own dll from this tree. Not run: selftest-all, gate, `hookbodies --base=v0.3.6`, game.
