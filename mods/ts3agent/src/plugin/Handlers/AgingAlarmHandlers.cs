@@ -14,7 +14,8 @@ namespace Ts3Agent
     //   aging_alarm {"id":"123"}         by SimDescriptionId (survives a restart)
     // state: "handle=invalid|valid left=N.NNh|unreadable alarms=N|unreadable oldEnough=True|False|unreadable".
     // alarms counts AgeTransition* timers of this Sim in every AlarmManager, so an alarm whose handle was lost still shows.
-    // Then " managers=N scanned=M"; anything that would count short prints alarms=unreadable(reason).
+    // Then " managers=N scanned=M nullcb=K"; anything that would count short prints alarms=unreadable(reason).
+    // A timer with no callback (nullcb) counts short only if its owner is this Sim or cannot be told apart from it.
     public static partial class Handlers
     {
         static void RegisterAgingAlarm() { Dispatcher.Register("aging_alarm", AgingAlarm); }
@@ -50,19 +51,19 @@ namespace Ts3Agent
                 if (handle == "valid") handle += " left=" + AlarmManager.Global.GetTimeLeft(h, TimeUnit.Hours).ToString("0.00") + "h";
             }
             catch (Exception) { }
-            int managers = 0, scanned = 0;
-            try { alarms = AgingTimers(st, sd, ref managers, ref scanned).ToString(); }
+            int managers = 0, scanned = 0, nullcb = 0;
+            try { alarms = AgingTimers(st, sd, ref managers, ref scanned, ref nullcb).ToString(); }
             catch (Exception e) { alarms = "unreadable(" + e.Message + ")"; }
             try { old = typeof(AgingManager).GetMethod("SimIsOldEnoughToTransition", all, null, new Type[] { typeof(AgingState) }, null).Invoke(AgingManager.Singleton, new object[] { st }).ToString(); }
             catch (Exception) { }
 
-            r["state"] = "handle=" + handle + " alarms=" + alarms + " oldEnough=" + old + " managers=" + managers + " scanned=" + scanned;
+            r["state"] = "handle=" + handle + " alarms=" + alarms + " oldEnough=" + old + " managers=" + managers + " scanned=" + scanned + " nullcb=" + nullcb;
             return r;
         }
 
         // AgeTransition* timers of this Sim. Throws rather than count short: a failed lot, a renamed field, an unresolved callback
         // or an empty scan must never read as "alarms=0". Not AllAlarmManagers: it swallows lot errors.
-        static int AgingTimers(AgingState st, SimDescription sd, ref int managers, ref int scanned)
+        static int AgingTimers(AgingState st, SimDescription sd, ref int managers, ref int scanned, ref int nullcb)
         {
             if (AlarmManager.Global == null) throw new InvalidOperationException("no global alarm manager");
             List<AlarmManager> mgrs = new List<AlarmManager>();
@@ -88,8 +89,17 @@ namespace Ts3Agent
                         if (fc == null || fo == null) throw new InvalidOperationException("no CallBack or ObjectRef field");
                         Delegate cb = fc.GetValue(t) as Delegate;
                         object owner = fo.GetValue(t);
+                        if (cb == null)
+                        {
+                            nullcb++;
+                            Sims3.Gameplay.Actors.Sim actor = owner as Sims3.Gameplay.Actors.Sim;
+                            SimDescription od = actor != null ? actor.SimDescription : owner as SimDescription;
+                            if (owner == null || owner == st || od == sd || (actor != null && od == null))
+                                throw new InvalidOperationException("null callback, owner " + LcTypeName(owner));
+                            continue;
+                        }
                         string method = LcMethod(cb);
-                        if (cb == null || method == "?") throw new InvalidOperationException("unresolved callback, owner " + LcTypeName(owner));
+                        if (method == "?") throw new InvalidOperationException("unresolved callback, owner " + LcTypeName(owner));
                         scanned++;
                         if ((cb.Target == st || owner == sd) && method.Contains("AgeTransition")) n++;
                     }
