@@ -15,7 +15,10 @@ namespace Ts3Fixes
         public static int BadLocalClass() { OwnC c = new OwnC(); int r = GameOrig(); return r + c.X; }
         public static int BadClosure(int k) { Func<int> f = () => k + 1; int r = GameOrig(); return r + f(); }
         public static int BadDelegate() { Func<int> f = () => 1; int r = GameOrig(); return r + f(); }
-        public static int BadEnumerator(List<int> l) { int r = 0; foreach (int x in l) { r += GameOrig() + x; } return r; }
+        public static int OkEnumerator(List<int> l) { int r = 0; foreach (int x in l) { r += GameOrig() + x; } return r; }
+        public static int OkDictEnumerator(Dictionary<int, string> d) { int r = 0; foreach (KeyValuePair<int, string> x in d) { r += GameOrig() + x.Key; } return r; }
+        public static int BadEnumerator(List<OwnC> l) { int r = 0; foreach (OwnC x in l) { r += GameOrig(); } return r; }
+        public static int BadIEnumerator(IEnumerable<int> l) { int r = 0; foreach (int x in l) { r += GameOrig() + x; } return r; }
         public static int BadArg(OwnC c) { return GameOrig() + (c == null ? 0 : 1); }
         public static void BadStack() { Take(new OwnC(), GameOrig()); }
         public static int BadStruct1() { BadStruct s = new BadStruct(); int r = GameOrig(); return r + (s.C == null ? 0 : 1); }
@@ -25,7 +28,11 @@ namespace Ts3Fixes
         public static int OkPlain(string s, OkStruct o, OkEnum e) { OkStruct t = o; OkEnum u = e; int r = GameOrig(); return r + s.Length + (int)t.A + (int)u; }
         public static int AllowedLocal() { OwnC c = new OwnC(); int r = GameOrig(); return r + c.X; }
         public static int NotAHook() { OwnC c = new OwnC(); return c.X; }
+        public static int SecondClosure(int k) { Func<int> f = () => k; return f(); }  // two closure classes: BadClosure stays refused
     }
+    // A lone closure class in its declaring type: passes with plain fields, fails with a field of ours.
+    public static class PlantedOneClosure { public static int Ok(int k) { Func<int> f = () => k + 1; int r = Planted.GameOrig(); return r + f(); } }
+    public static class PlantedOneBadClosure { public static int Bad(OwnC c) { Func<int> f = () => c.X; int r = Planted.GameOrig(); return r + f(); } }
     // The three slot shapes of CloudedRhGateSlots.cs (stub named O): Old* hold the list as before 2026-12-22, New* the SaveHold number.
     public static class PlantedSlots
     {
@@ -49,6 +56,7 @@ namespace Ts3Fixes
     public static class PlantedHelper
     {
         static bool OldRun(Func<int> step, Action yield) { while (step() != 0) yield(); return true; }
+        static int Second(int k) { Func<int> f = () => k; return f(); }  // a second closure class
         static bool OldGate(int id) { return OldRun(() => id, () => Sims3.SimIFace.Simulator.Sleep(0)); }
         static bool NewGate(int id) { while (id-- > 0) Sims3.SimIFace.Simulator.Sleep(0); return true; }
         public static void OldHook(int id) { if (OldGate(id)) OldHookOrig(id); }

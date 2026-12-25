@@ -23,6 +23,16 @@ const OURS_RE = /Ts3Fixes\.[^<>,\[\]\s&*]+/g;
  * Without an assembly every type of ours counts as bad. Returns the reason or ''.
  */
 export function badType(t: string, a?: Asm, seen = new Set<string>()): string {
+  // A struct List/Dictionary enumerator is saved as a struct: only its type arguments decide (docs/handoff/sleepers-triage-1225.md).
+  const em = /^System\.Collections\.Generic\.(?:List`1|Dictionary`2)\+Enumerator<(.*)>$/.exec(t);
+  if (em) return badType(em[1], a, seen);
+  // A closure class passes when its declaring type has exactly one (same doc, SAVE RULES) and every field passes.
+  const cl = /^(.*\+)<>c__DisplayClass[0-9a-f_]+$/.exec(t);
+  if (cl && a) {
+    const td = a.types.find((x) => x.full === t);
+    const n = a.types.filter((x) => x.full.startsWith(cl[1] + '<>c__DisplayClass') && !x.full.slice(cl[1].length).includes('+')).length;
+    if (td && n === 1 && td.fields.every((f) => f.flags & 0x10 || !badType(fieldTokTypeOf(a, f), a, seen))) return '';
+  }
   if (/<>c__DisplayClass|<>c__Iterator|CS\$<>8__locals|<>c\b|<[A-Za-z0-9_]+>d__\d+/.test(t)) return 'closure';
   if (DELEGATE_RE.test(t)) return 'delegate';
   if (/Enumerator/.test(t)) return 'enumerator';
