@@ -2649,6 +2649,14 @@ namespace Ts3Fixes
                 RequiredOrig();
                 try { EvrQueue(); } catch (Exception x) { ShortcutLog("cloudedborn: ep-venue recloud queue threw " + x.GetType().Name); }   // docs/405 §10: after EA's placement returned
             }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public void RequiredHook_v036()
+            {
+                try { if (InWorldSubState.ShouldPlaceRequiredEPVenues()) CbEpVenues("ep venue placement"); }   // EA's own first gate
+                catch (Exception x) { ShortcutLog("cloudedborn: ep venue placement threw " + x.GetType().Name); }
+                RequiredOrig();
+            }
             public void RequiredOrig() { } // receives InWorldSubState.PlaceRequiredEPVenues's original body
 
             public void WizardHook()
@@ -3501,6 +3509,19 @@ namespace Ts3Fixes
                 try { CphWorldStart(); } catch (Exception x) { DiagLine("childplaceholder: world-start threw " + x.GetType().Name); }   // clouded-mutations-objtime §4.4: saves our earlier builds damaged
                 try { UdReinstateArm(); } catch (Exception) { }   // docs/370 §42.4: de-simmed NPC residents of loaded homes, after the snapshot
                 try { if (ShortcutOn("cloudedborn")) HlArrivalWorldStart(); } catch (Exception x) { ShortcutLog("cloudedborn: homes-at-load world-start threw " + x.GetType().Name); }   // §216
+                // last post-world initializer done: the mark sees EA's whole world-start state, the one a page-in replay rebuilds
+                if (!sCbMarkPending) return;
+                sCbMarkPending = false;
+                try { if (ShortcutOn("cloudedborn")) CbMark(); }
+                catch (Exception x) { string t = "cloudedborn: mark threw " + x.GetType().Name + ": " + x.Message; ShortcutLog(t); DiagLine(t); }
+            }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public static void WbCompleteHook_v036()
+            {
+                try { if (ShortcutOn("cloudedborn")) sCbWbData = Sims3.Gameplay.WorldBuilderUtil.WorldBuilderData.HasData ? 1 : 0; } catch (Exception) { sCbWbData = -1; }
+                WbCompleteOrig();
+                try { if (ShortcutOn("cloudedborn")) { CbActiveLotLine("world-start"); CbTombWorldStart(); CbAdvKeysSeed("world-start"); DiagLine("cloudedborn: venue-type set from list " + sCbVenueSet + " lots"); } } catch (Exception) { }
                 // last post-world initializer done: the mark sees EA's whole world-start state, the one a page-in replay rebuilds
                 if (!sCbMarkPending) return;
                 sCbMarkPending = false;

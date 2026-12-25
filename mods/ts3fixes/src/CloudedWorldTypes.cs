@@ -371,6 +371,43 @@ namespace Ts3Fixes
                 sCwtPass = pass;
                 if (pass >= 0) DiagLine("cloudedworldtypes: arrival pass=" + pass + " born=" + sCwtBornAtPass.Count);
             }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public void PassHook_v036()
+            {
+                int pass = -1;
+                try
+                {
+                    if (CwtOn())
+                    {
+                        FieldInfo f = typeof(CauseEffectService).GetField("sPersistableData", BindingFlags.Static | BindingFlags.NonPublic);
+                        object pd = f == null ? null : f.GetValue(null);
+                        FieldInfo d = pd == null ? null : pd.GetType().GetField("WorldStateDirty");
+                        if (d != null)
+                        {
+                            bool dirty = (bool)d.GetValue(pd);
+                            bool dys = ((CauseEffectService)(object)this).GetCurrentCauseEffectWorldState() == CauseEffectWorldState.kDystopiaState;
+                            pass = !dirty ? 0 : dys ? 2 : 1;
+                        }
+                        // lever 3c: EA's spawner clear + repopulate runs on live objects only (CloudedWorldTypes.PassPageIn)
+                        List<ulong> ids = new List<ulong>();
+                        for (int i = 0; i < CloudedNative.Count(); i++) ids.Add(CloudedNative.Id(i));
+                        int paged = 0;
+                        foreach (ulong id in ids)
+                            if (CloudedWorldTypes.PassPageIn(pass != 0, CwtRowOf(id))) { CbPageIn(id, "cause-effect pass"); paged++; }
+                        if (paged > 0) DiagLine("cloudedworldtypes: pass paged-in=" + paged + " (spawner lots or rows without lever bits, dirty=" + (pass != 0) + ")");
+                        sCwtBornAtPass.Clear();
+                        for (int i = 0; i < CloudedNative.Count(); i++) sCwtBornAtPass[CloudedNative.Id(i)] = true;
+                        // shortcut: dirty unread (EA field renamed) = no replay, logged; born lots then miss EA's cleanup pass.
+                        // Upgrade to a mark-time refusal if this line is ever seen.
+                        if (pass < 0) DiagLine("cloudedworldtypes: arrival pass state unknown, no replay");
+                    }
+                }
+                catch (Exception x) { DiagLine("cloudedworldtypes: pass hook threw " + x.GetType().Name); pass = -1; }
+                PassOrig();
+                sCwtPass = pass;
+                if (pass >= 0) DiagLine("cloudedworldtypes: arrival pass=" + pass + " born=" + sCwtBornAtPass.Count);
+            }
             public void PassOrig() { } // receives CauseEffectService.PostFutureWorldLoadProcess's original body
 
             // FutureDescendantService.BuildAvailableLotLists, EA's loop with a lot still born at the pick served from the

@@ -461,6 +461,41 @@ namespace Ts3Fixes
                 if (job != null) h.Job = job;
                 if (school != null) h.School = school;
             }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public void FixHook_v036()
+            {
+                CareerManager cm = (CareerManager)(object)this;
+                Occupation job = null, school = null;
+                SimDescription d = null;
+                List<RhHhMask> masked = null;
+                try
+                {
+                    sCbChecked = false;   // the hook runs during world load, before CbWorldLoaded re-reads native's state
+                    if (!sRhRebind && CbCount() > 0 && CbRhOut())
+                    {
+                        masked = RhHhMaskAll(cm);   // docs/370 sec. 74: household scope keeps EA's setup, only the bind is skipped (no-op when off)
+                        job = RhTake(cm, sRhJob); school = RhTake(cm, sRhSchool);
+                        Occupation o = job ?? school;
+                        d = o == null ? null : o.OwnerDescription;
+                        if (d == null && (job != null || school != null))
+                        {   // no owner to rebind later: give it back, EA decides now
+                            if (job != null) sRhJob.SetValue(cm, job);
+                            if (school != null) sRhSchool.SetValue(cm, school);
+                            job = school = null;
+                        }
+                    }
+                }
+                catch (Exception) { job = school = null; }
+                try { FixOrig(); }
+                finally { if (masked != null) RhHhUnmask(cm, masked); }
+                if (d == null) return;
+                // held: the manager stays without the job until the rebind (no reader sees a half-fixed career)
+                RhHeld h;
+                if (!sRhHeld.TryGetValue(d, out h)) { sRhHeld[d] = h = new RhHeld(); if (sRhHeld.Count <= 20) CbDiag("cloudedborn: rabbit-hole hold sim=" + d.FullName + " job=" + (job != null) + " school=" + (school != null)); }
+                if (job != null) h.Job = job;
+                if (school != null) h.School = school;
+            }
             public void FixOrig() { } // receives CareerManager.OnLoadFixup()
         }
     }

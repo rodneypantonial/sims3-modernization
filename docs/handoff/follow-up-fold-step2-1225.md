@@ -815,3 +815,18 @@ Found, not fixed:
 - `UdDescHook.InstHook_v035` / `OffHook_v035` do not have the released checksum (0x3dd3dfd, released 0x38a80b1):
   `BeforeEnter` now returns bool, so the copies gain a `pop`. `ssremap --tag v035` FAILs on these two, also before this pass.
   A void `BeforeEnter` wrapper fixes the checksum, but the two released bodies share one checksum, so SsRemap would still refuse.
+
+## Step: source pass 2 for saved frames (2026-12-25)
+
+`_v036` copies added: GoHomeHook, PosHook, WbCompleteHook, RequiredHook, PassHook, CreHook, StartHook, AddSupHook, AlwaysHook,
+FixHook, SetLotHook, PlayExistingHook, PlayBinHook. All 13 match the released checksum and are unique in both DLLs
+(`ssremap --tag v036`: 19 of 19; local build of tag v0.3.6, not the published DLL).
+Helpers: `UdReleasedCalls.BeforeEnter` (void, so no `pop`), `MtReleasedStubs` (static call forms of the two MtHooks stubs, on a
+base class so `Patch` still finds one stub per name). GoHomeHook now names `Fixes.BeforeEnter` (same opcodes).
+`UdDescHook.PosHook` stays red in hookbodies: its copy calls `UdReleasedCalls.BeforeEnter` by class name (an unqualified name
+there would also rebind `InstHook_v035`, left alone). Checksum and oldframes are right; no allow line.
+Allow: the five proven no-sleep hooks in hookbodies; five frozen-copy lines in waitinglocals `waiting-hooks.txt`
+(AlwaysHook_v036, FixHook_v036 x2 types, CreHook_v036, StartHook_v036).
+
+Results: hookbodies v0.3.6 FAIL rows 111 to 94 (93 changed bodies, 1 local-types), v0.3.5 PASS; oldframes 0 FAIL both bases;
+waitinglocals 1 (UfHold). Not run: full selftest-all, other selftests, game.

@@ -360,6 +360,21 @@ namespace Ts3Fixes
                 else try { CaArrive((Sim)(object)this, lot, sVnTeleArm || sCaArm ? "harness" : "arrival"); } catch (Exception) { }   // docs/391 MP-1 cloudedarrive: every clouded state, lever or not
                 SetLotOrig(lot);
             }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public void SetLotHook_v036(Lot lot)
+            {
+                try
+                {
+                    if (lot != null && VnOn() && CbCount() > 0 && CbIndex(lot.LotId) >= 0)
+                    {
+                        if (sVnMissed++ < 50) CbDiag("cloudedborn: venue-missed lot=0x" + lot.LotId.ToString("X16") + " sim=" + ((Sim)(object)this).FullName);
+                        VnDest(lot, "arrival");
+                    }
+                }
+                catch (Exception) { }
+                SetLotOrig(lot);
+            }
             public void SetLotOrig(Lot lot) { } // receives Sim.InternalOnSetLotCurrent(Lot)
         }
 

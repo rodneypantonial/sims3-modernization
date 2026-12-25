@@ -239,11 +239,27 @@ namespace Ts3Fixes
                     catch (Exception e) { DiagLine("play: PlayExisting threw " + e.GetType().Name + ": " + e.Message); throw; }
                 });
             }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public void PlayExistingHook_v036(ulong lotId)
+            {
+                DiagLine("play: Play pressed (existing family), lot " + lotId + ", live " + GameStates.IsLiveState + ", holds " + UfHolds().Count);
+                try { PlayExistingOrig(lotId); DiagLine("play: PlayExisting returned"); }
+                catch (Exception e) { DiagLine("play: PlayExisting threw " + e.GetType().Name + ": " + e.Message); throw; }
+            }
             public void PlayExistingOrig(ulong lotId) { }
             public void PlayBinHook(Sims3.UI.GameEntry.IExportBinContents bin, ulong lotId, bool buyFurnished)
             {
                 DiagLine("play: Play pressed (bin family), lot " + lotId + ", furnished " + buyFurnished);
                 PwLotWhole(lotId);
+                try { PlayBinOrig(bin, lotId, buyFurnished); DiagLine("play: PlayBinHousehold returned"); }
+                catch (Exception e) { DiagLine("play: PlayBinHousehold threw " + e.GetType().Name + ": " + e.Message); throw; }
+            }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public void PlayBinHook_v036(Sims3.UI.GameEntry.IExportBinContents bin, ulong lotId, bool buyFurnished)
+            {
+                DiagLine("play: Play pressed (bin family), lot " + lotId + ", furnished " + buyFurnished);
                 try { PlayBinOrig(bin, lotId, buyFurnished); DiagLine("play: PlayBinHousehold returned"); }
                 catch (Exception e) { DiagLine("play: PlayBinHousehold threw " + e.GetType().Name + ": " + e.Message); throw; }
             }

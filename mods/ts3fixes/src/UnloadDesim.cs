@@ -749,18 +749,41 @@ namespace Ts3Fixes
                 if (s != null) HeldBackTick();   // HeldRefs.cs: the new body takes over the references kept for it
                 return s;
             }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public Sim PosHook_v036(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate)
+            {
+                try { CbProxyHome((SimDescription)(object)this); if (UdOn()) UdReleasedCalls.BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                Sim s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate);
+                if (s != null && sUdStash.Count > 0) UdRestore(s);
+                return s;
+            }
             public Sim PosOrig(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate) { return null; } // receives SimDescription.Instantiate(Vector3,ResourceKey,bool,bool)
         }
 
-        public class UdHooks
+        // the released bodies called a void BeforeEnter: the same name and return keep the _v036 copies' opcodes (no pop) and the
+        // callee oldframes reads. A base class, so only UdHooks binds to it unqualified (InstHook and its copies are unmoved).
+        public class UdReleasedCalls
+        {
+            public static void BeforeEnter(Lot lot, string why, string who) { Fixes.BeforeEnter(lot, why, who); }
+        }
+
+        public class UdHooks : UdReleasedCalls
         {
             public static bool GoHomeHook(Sim sim, bool driven, InteractionPriority pri, Sim.WalkStyle ws, Sims3.Gameplay.Autonomy.Callback a, Sims3.Gameplay.Autonomy.Callback b, Sims3.Gameplay.Autonomy.Callback c)
             {
                 bool was = false;
-                try { if (sim != null) was = BeforeEnter(sim.LotHome, "go home", sim.FullName); } catch (Exception) { }
+                try { if (sim != null) was = Fixes.BeforeEnter(sim.LotHome, "go home", sim.FullName); } catch (Exception) { }
                 bool sent = GoHomeOrig(sim, driven, pri, ws, a, b, c);
                 if (was) try { Lot h = sim.LotHome; sUdNatHome = "clouded-desim: gohome-check sim=" + sim.FullName + " lot=0x" + h.LotId.ToString("X16") + " paged=" + (CbIndex(h.LotId) < 0) + " instantiated=True gohome=" + sent + " via=natural"; } catch (Exception) { }
                 return sent;
+            }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public static bool GoHomeHook_v036(Sim sim, bool driven, InteractionPriority pri, Sim.WalkStyle ws, Sims3.Gameplay.Autonomy.Callback a, Sims3.Gameplay.Autonomy.Callback b, Sims3.Gameplay.Autonomy.Callback c)
+            {
+                try { if (sim != null) BeforeEnter(sim.LotHome, "go home", sim.FullName); } catch (Exception) { }
+                return GoHomeOrig(sim, driven, pri, ws, a, b, c);
             }
             public static bool GoHomeOrig(Sim sim, bool driven, InteractionPriority pri, Sim.WalkStyle ws, Sims3.Gameplay.Autonomy.Callback a, Sims3.Gameplay.Autonomy.Callback b, Sims3.Gameplay.Autonomy.Callback c) { return false; } // receives Sim.MakeSimGoHome (7 args)
         }
