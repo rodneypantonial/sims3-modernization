@@ -2796,7 +2796,7 @@ namespace Ts3Fixes
                     if (vis < nat) unready++;   // log: finished with objects that have not started (the cap)
                 }
                 if (wait == 0 || frames >= cap) break;
-                try { Simulator.Sleep(0); } catch (Exception) { break; } // not in a task: check what is there
+                try { using (SaveRun.Yield()) Simulator.Sleep(0); } catch (Exception) { break; } // not in a task: check what is there
             }
             sRcSaveWaited += frames;
             if (lots > 0 || frames > 0) DiagLine("recloud save wait lots=" + lots + " frames=" + frames + " ms=" + ((CbNowUs() - t0) / 1000.0).ToString("F1") + " unready=" + unready + " save-frames=" + sRcSaveWaited);

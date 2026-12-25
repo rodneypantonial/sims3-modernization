@@ -50,7 +50,7 @@ namespace Ts3Fixes
                 int t0 = System.Environment.TickCount, last = t0;
                 while (gen == sPpGen && !GameStates.IsWorldShuttingDown && CloudedPlayPickCore.WaitMore(HlBorn(lotId), unchecked(System.Environment.TickCount - t0)))
                 {
-                    Simulator.Sleep(0);
+                    using (SaveRun.Yield()) Simulator.Sleep(0);
                     if (unchecked(System.Environment.TickCount - last) < CloudedPlayPickCore.kStepMs) continue;
                     last = System.Environment.TickCount;
                     HlPage(lotId, "play pick wait");

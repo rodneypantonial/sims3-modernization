@@ -1180,6 +1180,15 @@ static void TestClouded() {
                     const LONG ready0 = ts3native_counters.saveReady;
                     ts3native_counters.saveReady = 0, assert(SwKeep(true) == 0 && !g_swKeepArm);  // no save hooks: nothing can be armed
                     ts3native_counters.saveReady = 1, to = kn, put = "new save";
+                    const DWORD site0 = g_swInfoSite;
+                    u8 call[5] = {0xE8};
+                    auto aim = [&](DWORD to_) { *(DWORD*)(call + 1) = to_ - ((DWORD)(uintptr_t)call + 5); };
+                    g_swInfoSite = (DWORD)(uintptr_t)call;
+                    aim((DWORD)(uintptr_t)SaveInfoHook + 16);  // another mod took the info call over: nothing is armed, before any write
+                    assert(SwKeep(true, 1) == 0 && SwKeep(true, 2) == 0 && !g_swKeepArm);
+                    aim((DWORD)(uintptr_t)SaveInfoHook), call[0] = 0xE9;  // no call there any more
+                    assert(SwKeep(true) == 0 && !g_swKeepArm);
+                    call[0] = 0xE8;
                     save(0, 0), assert(copies() == 0 && SwKeep(false) == 0);  // not armed: no copy
                     assert(ClWriteAll(kn, "old save", 8) && SwKeep(true) == 1 && g_swKeepArm);
                     save(0, 0), assert(SwKeep(false) == 1 && !g_swKeepArm && copies() == 1);  // the old save, taken before the write
@@ -1205,6 +1214,10 @@ static void TestClouded() {
                     }
                     SwKeep(true), infoR = 4, save(0, 0), infoR = 0, assert(SwKeep(false) == 0 && copies() == 0);  // the info step failed: nothing is written
                     SwKeep(true), skipInfo = true, save(0, 0), skipInfo = false, assert(!g_swKeepArm && copies() == 0);  // no info step: the arm ends with its save
+                    // a save run that threw before EA's: the next run disarms (op 13 id 1), so no stale arm, strict flag or trip name
+                    assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 1) == 1), wcscpy_s(g_swKeepName, L"x.sims3"), ClCarryImpl(13, 1);
+                    assert(!g_swKeepArm && !g_swKeepStrict && !g_swKeepName[0]);
+                    save(0, 0), assert(copies() == 0);
                     RemoveTree(sv), put = NULL, SwKeep(true), save(0, 0), assert(SwKeep(false) == 2 && copies() == 0);  // Save As: no old save of that name
                     {   // strict arm: a failed copy refuses the save before the write; strict off writes as before
                         wchar_t xd[MAX_PATH];
@@ -1278,7 +1291,7 @@ static void TestClouded() {
                     HANDLE th = CreateThread(NULL, 0, [](void* h) -> DWORD { return Sleep(300), CloseHandle((HANDLE)h), 0; }, hs, 0, NULL);
                     assert(th && SwRename(part, half) && GetFileAttributesW(part) == INVALID_FILE_ATTRIBUTES);
                     WaitForSingleObject(th, INFINITE), CloseHandle(th), RemoveTree(half);
-                    ts3native_counters.saveReady = ready0, to = nsrc;
+                    ts3native_counters.saveReady = ready0, to = nsrc, g_swInfoSite = site0;
                 }
                 DeleteFileW(as), DeleteFileW(fresh), DeleteFileW(other);
                 g_saveGameOrig = sg, g_saveInfoOrig = si, ts3native_counters.saveMode = mode0, g_swTravel = tr0;

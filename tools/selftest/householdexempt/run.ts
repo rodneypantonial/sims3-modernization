@@ -128,8 +128,8 @@ const SHAPES: [string, string][] = [
   ['CloudedCensus.cs', 'if (r == CloudedCore.kCloudable) r = CloudedCore.HeldGate(r, CldHeld(lot, hh));'],
   // docs/370 sec. 187: second mark pass, its home / held gate, the row read in the pass, the pass-1 deferral hook
   ['CloudedBorn.cs', 'if (r == CloudedCore.kHomeUnknownHh && hbUnit == 0) Cb2Defer(lot, markSp);'],
-  ['CloudedSaveBarrier.cs', 'write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && (CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };'],
-  ['CloudedSaveGuard.cs', 'while (CloudedCore.SaveRetry(left, travel || sSgMove, unchecked(System.Environment.TickCount - sSgT0)))'],
+  ['CloudedSaveBarrier.cs', 'write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && SgAskTell(CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };'],
+  ['CloudedSaveGuard.cs', 'while (CloudedCore.SaveRetry(left, travel || sSgMove || Instantiator.kCloudedSavePageInFirst, unchecked(System.Environment.TickCount - sSgT0)))'],
   ['CloudedSaveGuard.cs', 'bool hh = CarryExempt(LotManager.GetLot(e.Id));'],
   ['CloudedSaveGuard.cs', 'bool r = CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, '],
   ['CloudedSaveLoad.cs', 'bool refuse = SgOutRefuse(ids, ignored, why);'],

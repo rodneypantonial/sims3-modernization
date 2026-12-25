@@ -42,6 +42,18 @@ wiring('a3-drop', (s: string) => {
   ['empty-early', swap(swap(rc, 'RcEmpty(empty);   //', '//'), 'sl.Detached = RcDetach(kept, empty);', 'sl.Detached = RcDetach(kept, empty); RcEmpty(empty);')],
 ]);
 
+// what SbRun names beside its own logic: a per-save object, the name guard and the gate's words
+const runStubs = (pageInFirst: boolean) => `delegate bool SbOwnFn();
+static class Instantiator { public static bool kCloudedSavePageInFirst = ${pageInFirst}; }
+class SaveRun { public static SaveRun Cur = new SaveRun(), Move; public bool MoveCancel;
+  public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); }
+  public void MoveBegin(ulong task) { MoveCancel = true; Move = this; } }`;
+const runMembers = `static string sCnAsked, sCnName; static int sCnAttempt;
+  static bool CnThere(string n) { return true; } static void CnApply(string n, bool gone) {} static bool CnOn() { return false; } static bool HhbOn() { return false; } static bool ShortcutOn(string s) { return false; }
+  static void SgNotice(string s) {}`;
+const guardStub = (ignored: string) => `static class CloudedSaveGuardCore { public const string kMove = "move", kGame = "game", kBusyNotice = "busy"; public static bool MoveCancels, TargetGone; public static bool Ignored(bool travel, string k) { return ${ignored}; } }`;
+const simStub = (body: string) => `static class Simulator { public struct Task { public ulong Value; } public static Task CurrentTask { get { return new Task(); } } ${body} }`;
+
 // ---- G2-2: a failed save is written again only when native says backup and copy were never entered ----
 const two = method(fix('CloudedSaveBarrier.cs'), 'static uint SbRunTwice(');
 // the real redo gate (docs/1001 §10, native says OUR carry write broke) is cut from CloudedCarryCore.cs, not stubbed
@@ -50,14 +62,15 @@ const gate = ['bool BrokeKnown(', 'bool RedoAllowed(', 'bool Redo(', 'bool RedoR
 behaviour('g22-redo', (body) => `using System;
 static class CloudedCarryCore { ${gate} }
 static class SaveBarrierCore { public delegate uint Write(); }
+delegate bool SbOwnFn();
 static class CloudedIc { public static int V = 3; public static uint A = 1; public static int Version() { return V; } public static uint PageInCost(int w) { if (A == 9) throw new Exception(); return w == 101 ? A : 0; } }
 static class T {
   static bool sCarryRedo; static int writes, refused;
   static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int CslDeferCount() { return 0; } static void CarryRedoRefuse(uint r, int carried, int broke) { refused++; }
   static int Broke = 1;
-  static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write w, out int carried, out int broke) { carried = 1; broke = Broke; return w(); }
+  static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own, out int carried, out int broke) { carried = 1; broke = Broke; return w(); }
   ${body}
-  static int Run(int ver, uint answer) { writes = 0; CloudedIc.V = ver; CloudedIc.A = answer; SbRunTwice(false, "save", delegate { writes++; return 16; }); return writes; }
+  static int Run(int ver, uint answer) { writes = 0; CloudedIc.V = ver; CloudedIc.A = answer; SbRunTwice(false, "save", delegate { writes++; return 16; }, null); return writes; }
   // native says the break was EA's own (0) or does not know (-1): one write, the refusal is booked; our break (1) books none
   static int Main() { return Run(3, 1) == 2 && refused == 0 && Run(3, 0) == 1 && Run(3, 9) == 1 && Run(2, 1) == 1 && refused == 0 && NotOurs(0) == 1 && refused == 1 && NotOurs(-1) == 1 && refused == 2 ? 0 : 1; }
   static int NotOurs(int b) { Broke = b; return Run(3, 1); }
@@ -79,26 +92,29 @@ wiring('g22-native', (s: string[]) => {
 const sbs = fix('CloudedSaveBarrier.cs');
 const f1 = method(sbs, 'static uint SbRun(bool travel');
 behaviour('f1-gate', (body) => `using System;
-static class CloudedSaveGuardCore { public const string kMove = "move"; public static bool MoveCancels; public static bool Ignored(bool travel, string k) { return travel || k == kMove; } }
+${guardStub('travel || k == kMove')}
 static class SaveBarrierCore { public delegate uint Write(); }
-static class Simulator { public static void Sleep(int n) {} }
+${simStub('public static void Sleep(int n) {}')}
+${runStubs(false)}
 namespace Sims3.SimIFace { public class ResetException : Exception {} }
 ${method(sbs, 'public static class SaveGate')}
 static class T {
   static bool sSbTravel, sSaveBarrier, sSbDead; static void SaveThaw() {}
-  static bool sThMoveCancel; static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
+  ${runMembers}
+  static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
-  static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w) { return w(); }
+  static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { return w(); }
+  static void SbWait(string kind, int t0) {}
   ${body}
   static int Main() {
     bool ran = false;
     uint r = SbRun(false, "move", delegate {
       uint second = SbRun(false, "save", delegate { ran = true; return 0; });
-      return second == 11 && CloudedSaveGuardCore.MoveCancels && sThMoveCancel ? 16u : 0u; });
-    return r == 16 && !ran && sThMoveCancel ? 0 : 1;
+      return second == 11 && CloudedSaveGuardCore.MoveCancels && SaveRun.Move.MoveCancel ? 16u : 0u; });
+    return r == 16 && !ran && SaveRun.Move.MoveCancel ? 0 : 1;
   }
-}`, f1, [['flags-before-gate', swap(f1, 'int t0 = System.Environment.TickCount;', 'int t0 = System.Environment.TickCount; CloudedSaveGuardCore.MoveCancels = kind == "move"; sThMoveCancel = false;')]]);
+}`, f1, [['flags-before-gate', swap(f1, 'int t0 = System.Environment.TickCount;', 'int t0 = System.Environment.TickCount; CloudedSaveGuardCore.MoveCancels = kind == "move";')]]);
 
 // ---- F6: the parked urns are attached again right before the write ----
 const snap = method(sbs, 'static void SbSnapshot(');
@@ -122,6 +138,7 @@ const flush = method(fix('CloudedBorn.cs'), 'static int CbSaveFlush(bool travel,
 const g1stubs = (body: string, main: string) => `using System; using System.Collections.Generic;
 namespace Sims3.SimIFace { public class ResetException : Exception {} }
 class Lot {} class ObjectGuid {} class Dict : Dictionary<ObjectGuid, bool> {}
+class SaveRun { public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); } }
 class CbCheck { public ulong Id; public bool Replayed, Replaying, PreStart; public uint Flags; public int ReplayFail; public List<ObjectGuid> Dropped; public Dictionary<ObjectGuid, bool> WbdPre; }
 static class LotManager { public static Lot GetLot(ulong id) { return new Lot(); } }
 static class Simulator { public static Exception Boom; public static void Sleep(int n) { if (Boom != null) throw Boom; } }
@@ -139,17 +156,17 @@ static class T {
   ${body}
   static int Main() { ${main} }
 }`;
-behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); return alive == 3 ? 0 : 1;'), flush, [['no-alive', swap(flush, 'SbAlive(); Simulator', 'Simulator')]]);
+behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); return alive == 3 ? 0 : 1;'), flush, [['no-alive', swap(flush, 'SbAlive(); using', 'using')]]);
 
 // ---- a save task destroyed in a yield goes no further: each broad catch lets ResetException through ----
 behaviour('reset-drain', (body) => g1stubs(body, 'K(1); Simulator.Boom = new Sims3.SimIFace.ResetException(); try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) {} Simulator.Boom = new InvalidOperationException(); CbSaveFlush(false, true); return 0;'), flush,
   [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }', '')]]);
-const SB_RUN_ONCE = 'static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, out int carried, out int broke)';   // the body, not the overload
+const SB_RUN_ONCE = 'static uint SbRunOnce(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own, out int carried, out int broke)';   // the body, not the overload
 const pass = 'catch (Sims3.SimIFace.ResetException) { throw; }';
 wiring('reset-settle', (s: string) => method(s, SB_RUN_ONCE).replace(/\/\/.*/g, '').replace(/\s+/g, ' ').includes('try { return SbPass(travel, paged); } ' + pass + ' catch (Exception x)') ? [] : ['the settle catch must rethrow ResetException'], sbs,
   [['swallowed', swap(sbs, pass + '   // destroyed: rollback', '// destroyed: rollback')]]);
 const sg = fix('CloudedSaveGuard.cs');
-wiring('reset-retry', (s: string) => method(s, 'static int SgRetry(').includes('try { Simulator.Sleep(0); } ' + pass + ' catch (Exception)') ? [] : ['the retry sleep must rethrow ResetException'], sg,
+wiring('reset-retry', (s: string) => method(s, 'static int SgRetry(').includes('try { using (SaveRun.Yield()) Simulator.Sleep(0); } ' + pass + ' catch (Exception)') ? [] : ['the retry sleep must rethrow ResetException'], sg,
   [['swallowed', swap(sg, pass + ' catch (Exception) { } }   // not in a task: wall', 'catch (Exception) { } }   // not in a task: wall')]]);
 
 // ---- G1: a check list that changes while a replay yields does not cut the flush short ----
@@ -217,20 +234,21 @@ wiring('f4-thaw', (s: string) => s.split('\n').filter((l) => !/^\s*\/\//.test(l)
   [['edit-stays', swap(thc, '{\n            if (!SbBusy()) SaveThaw();', '{\n            SaveThaw();')]]);
 
 // ---- F2 travel + J3b-1: an unwound travel save thaws; a destroyed waiting save does not go on to write ----
-const sbRun = method(sbs, 'static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)');
+const sbRun = method(sbs, 'static void SbWait(string kind, int t0)') + '\n' + method(sbs, 'static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)');
 behaviour('f2-travel', (body) => `using System;
 namespace Sims3.SimIFace { public class ResetException : Exception {} }
-static class Simulator { public static Exception Boom; public static void Sleep(int n) { if (Boom != null) throw Boom; SaveGate.Reset(); } }
-static class CloudedSaveGuardCore { public const string kMove = "move"; public static bool MoveCancels; public static bool Ignored(bool t, string k) { return t; } }
+${simStub('public static Exception Boom; public static void Sleep(int n) { if (Boom != null) throw Boom; SaveGate.Reset(); }')}
+${guardStub('travel')}
+${runStubs(true)}
 static class SaveBarrierCore { public delegate uint Write(); }
 ${method(sbs, 'public static class SaveGate')}
 static class T {
-  static bool sSaveBarrier, sSbTravel, sThMoveCancel, sSbDead, boom; static int wrote;
+  static bool sSaveBarrier, sSbTravel, sSbDead, boom; static int wrote; ${runMembers}
   static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   ${method(sbs, 'static void SaveThaw()')}
   static bool drop;
-  static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w) { sSaveBarrier = true; if (travel) sSbTravel = true; if (drop) sSbTravel = false; if (boom) throw new Exception(); wrote++; return 0; }
+  static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { sSaveBarrier = true; if (travel) sSbTravel = true; if (drop) sSbTravel = false; if (boom) throw new Exception(); wrote++; return 0; }
   ${body}
   static bool Threw(bool travel) { try { SbRun(travel, "travel", null); return false; } catch (Exception) { return true; } }
   static int Main() {
@@ -257,7 +275,7 @@ static class T {
 
 // ---- a parked urn that cannot attach: retried, undone, logged, and the save that would lose it refused ----
 const urn = fix('CloudedBornUrn.cs');
-const bu = ['static void BuReattach()', 'static void BuSaveAttach()', 'static void BuUnattach(BuPark p)', 'static void BuSaveDetach()', 'static bool BuSaveRefuse(bool travel, string kind)'].map((m) => method(urn, m)).join('\n');
+const bu = ['static void BuReattach()', 'static void BuSaveAttach()', 'static void BuUnattach(BuPark p)', 'static void BuSaveDetach()', 'static bool BuSaveRefuse(bool travel, string kind)', 'static bool BuSaveRefuseRun(bool travel, string kind)'].map((m) => method(urn, m)).join('\n');
 behaviour('bu-attach', (body) => `using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -280,8 +298,9 @@ static class T {
   static Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>(); static bool sBuSaveAttached, sSgOff; static Id sBuProxyId = new Id();
   static void ShortcutLog(string s) {} static int logs; static void DiagLine(string s) { if (s.StartsWith("bornurn: detach threw") || s.StartsWith("bornurn: save detach")) logs++; }
   static Dictionary<ulong, SimDescription> sCiHeld = new Dictionary<ulong, SimDescription>(); static Alarm sCiGhostAlarm = new Alarm(); static Method sCiUrnMaterial = new Method(); static int sBuIn, sBuFail; static void CbDiag(string s) {}
-  static int sSgSave = 1, told; static void SgNotice(string s) { told++; }
-  static Dictionary<ulong, int> sBuAsked = new Dictionary<ulong, int>(); static Dictionary<ulong, bool> sBuKept = new Dictionary<ulong, bool>(); static List<ulong> sSgKeepUrn = new List<ulong>();
+  static int sSgSave = 1, sSgAskUrn; static bool sSgRefused;   // sSgAskUrn: urns SgAskTell is to tell of, this write
+  const ulong kSgUrnThrew = 1; delegate bool SgCheckFn(); static bool SgChecked(ulong key, string what, bool travel, string kind, SgCheckFn check) { return check(); }   // the rule: tools/selftest/saveguard
+  static Dictionary<ulong, int> sBuAsked = new Dictionary<ulong, int>(); static Dictionary<ulong, string> sBuKept = new Dictionary<ulong, string>(); static List<ulong> sSgKeepUrn = new List<ulong>();
   ${body}
   static int Main() {
     BuPark a = new BuPark(); a.Guid = 1; BuPark b = new BuPark(); b.Guid = 2; sBuParked[1] = a; sBuParked[2] = b;
@@ -289,11 +308,11 @@ static class T {
     try { BuSaveAttach(); } catch (Exception) { return 1; }
     if (a.In || a.Group.On != 0 || a.Logic.DeadSimsDescription != null) return 2;   // half done: undone
     if (!b.In || b.Group.On != 1) return 3;
-    if (!BuSaveRefuse(false, "background") || told != 0) return 4;   // background: refused, the player not asked yet
-    if (!BuSaveRefuse(false, "game") || told != 1 || sSgKeepUrn.Count != 0 || !BuSaveRefuse(false, "game") || told != 1) return 7;   // told once; the same save's redo refuses again
+    if (!BuSaveRefuse(false, "background") || sSgAskUrn != 0) return 4;   // background: refused, the player not asked yet
+    if (!BuSaveRefuse(false, "game") || sSgAskUrn != 1 || sSgKeepUrn.Count != 0 || !BuSaveRefuse(false, "game") || sSgAskUrn != 0) return 7;   // told once; the same save's redo refuses again
     if (BuSaveRefuse(true, "travel") || sSgKeepUrn.Count != 1 || BuSaveRefuse(false, "hold") || sSgKeepUrn.Count != 0) return 8;   // travel: written, copy armed
     sSgSave = 2; if (BuSaveRefuse(false, "game") || sSgKeepUrn.Count != 1) return 9;   // the next save: written after the copy
-    sBuKept[1] = true; if (BuSaveRefuse(false, "game") || sSgKeepUrn.Count != 0) return 10;   // one copy, never a second over the loss
+    sBuKept[1] = "|a|"; if (BuSaveRefuse(false, "game")) return 10;   // not refused again (SgKeepWrite skips the second copy: keep-travel)
     a.Group.Fail = 1; BuSaveAttach(); if (!a.In || a.Group.On != 1 || b.Group.On != 1 || BuSaveRefuse(false, "game")) return 5;   // one retry, no double attach
     BuSaveDetach(); if (a.In || b.In || a.Group.On != 0 || b.Group.On != 0 || sBuSaveAttached || sBuProxyId.Last != 0 || sBuAsked.Count != 0 || sBuKept.Count != 0) return 6;   // healed: asked again next time
     BuSaveAttach(); a.Group.Stick = 1; BuSaveDetach();
@@ -307,10 +326,13 @@ static class T {
     BuReattach(); if (!sBuParked.ContainsKey(1) || !sCiHeld.ContainsKey(7) || GameObject.Back.DeadSimsDescription != null) return 16;   // detach throws: the park stays
     a.Group.Stick = 0; BuSaveDetach(); return !sBuParked.ContainsKey(1) && a.Group.On == 0 && GameObject.Back.DeadSimsDescription == a.Desc ? 0 : 17;   // freed: moved to the paged-in urn
   }
-}`, bu, [['unbounded', swap(bu, 'refuse |= r;', 'refuse |= !written;')], ['no-notice', swap(bu, 'if (told > 0) SgNotice', 'if (false) SgNotice')], ['no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')],
+}`, bu, [['unbounded', swap(bu, 'refuse |= r;', 'refuse |= !written;')], ['no-notice', swap(bu, 'sSgAskUrn++;', ';')], ['no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')],
   ['detach-forgets', swap(bu, 'return;\n            }\n            p.In = p.Stuck = false;', '}\n            p.In = p.Stuck = false;')], ['no-undo', swap(bu, '                        BuUnattach(p);\n', '')], ['no-retry', swap(bu, 'i < 2', 'i < 1')],
   ['log-every-frame', swap(bu, 'if (!p.Logged) {', '{')], ['reattach-forgets', swap(bu, 'if (p.Stuck) continue; }', '}')], ['freed-not-moved', swap(bu, 'if (freed) BuReattach();', '')], ['never-refused', swap(bu, 'return refuse;', 'return false;')],
   ['twice', swap(bu, '|| p.In) continue;', ') continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')]]);
+const ask = method(sg, 'static bool SgAskTell(bool refuse)');
+wiring('bu-told', (s: string) => ['u = sSgAskUrn,', 's + n + u + t == 0', 'AskNotice(s, n, u, t)', 'UnarmedNotice(s, n, u, t)'].filter((x) => !s.includes(x)).map((x) => 'SgAskTell must tell the parked urns: ' + x), ask,
+  [['urns-not-told', swap(ask, 'u = sSgAskUrn,', 'u = 0,')]]);
 wiring('bu-write', (s: string) => method(s, SB_RUN_ONCE).split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
   [['not-asked', swap(sbs, ' | BuSaveRefuse(travel, kind)', '')]]);
 
@@ -318,22 +340,32 @@ wiring('bu-write', (s: string) => method(s, SB_RUN_ONCE).split('| BuSaveRefuse(t
 const keep = method(fix('CloudedSaveGuard.cs'), 'static uint SgKeepWrite(bool travel, string kind, SgWriteFn ea)');
 behaviour('keep-travel', (body) => `using System; using System.Collections.Generic;
 delegate uint SgWriteFn();
-class SgEntry { public bool Kept; }
-static class CloudedSaveGuardCore { public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public static string KeepNotice(int a, int b, bool c, int d) { return ""; } public static string KeepResult(int a, int r) { return ""; }
-  public static bool KeepWarned(int a, int r, uint w) { return false; } public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const string kKeepRefused = "", kKeepFailed = ""; }
-static class CloudedIc { public static int Arm, Res; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { return op == 12 ? Arm : Res; } }
+class SgEntry { public string Kept; }
+static class CloudedSaveGuardCore { public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e) { return ""; } public static string KeepResult(int a, int r) { return ""; }
+  public static bool KeepWarned(int a, int r, uint w) { return false; } public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4; public const string kEarlierNoCopy = "", kKeepRefused = "", kKeepFailed = "", kOutNoCopy = "", kBackground = "background save", kMove = "move save"; public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
+  ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool UnarmedRefuses(')} }
+static class CloudedIc { public static int Arm, Res, Arms; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { if (op == 12) Arms++; return op == 12 ? Arm : Res; } }
 static class T {
   static List<SgEntry> sSgKeepShort = new List<SgEntry>(); static List<ulong> sSgKeepNoScript = new List<ulong>(), sSgKeepUrn = new List<ulong>();
-  static Dictionary<ulong, bool> sSgNoScriptKept = new Dictionary<ulong, bool>(), sBuKept = new Dictionary<ulong, bool>();
+  const ulong kSgOutThrew = ulong.MaxValue - 1, kSgShortThrew = ulong.MaxValue - 2, kSgUrnThrew = ulong.MaxValue - 3; static bool IsThrowKey(ulong id) { return id >= kSgUrnThrew && id <= kSgOutThrew; }
+  static Dictionary<ulong, string> sSgNoScriptKept = new Dictionary<ulong, string>(), sBuKept = new Dictionary<ulong, string>(), sSgOutKept = new Dictionary<ulong, string>(); static List<ulong> sSgKeepOut = new List<ulong>(); static void SgOutWarn(List<ulong> a, int how) {}
+  static Dictionary<string, int> sSgTold = new Dictionary<string, int>(); static int sSgSave = 1; static string sSgName = "a";
+  static bool sSgNoRun; static Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>(); static bool SgStrictNative() { return true; } static void SgDisarm() {}
   static bool CbLive() { return true; } static string SgTripSave() { return "a.sims3"; } static void SgThrew(int a, string b, Exception x) {} static void SgNotice(string s) {} static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int[] PatchCounters() { return new int[10000]; }
   ${body}
   static bool Marked(bool travel, int arm, int res, uint w) { CloudedIc.Arm = arm; CloudedIc.Res = res; sBuKept.Clear(); sSgKeepUrn.Add(1); SgKeepWrite(travel, "x", delegate { return w; }); return sBuKept.ContainsKey(1); }
   static int Main() {
-    if (Marked(true, 1, -1, 0) || Marked(true, 1, -1, 5) || Marked(true, -1, 0, 0)) return 1;
-    if (!Marked(true, 1, 1, 0) || !Marked(true, 1, 2, 0)) return 2;
-    return Marked(false, -1, 0, 0) && Marked(false, 1, -1, 0) && !Marked(false, 1, -1, 5) ? 0 : 3;   // an ordinary save writes over the old one
+    if (Marked(true, 1, -1, 0) || Marked(true, 1, -1, 5) || Marked(true, -1, 0, 0) || Marked(true, 1, 2, 0)) return 1;   // no copy made, or none to make
+    if (!Marked(true, 1, 1, 0)) return 2;
+    if (Marked(false, -1, 0, 0)) return 4;   // unarmed: refused once, nothing marked
+    sSgSave++;
+    if (Marked(false, -1, 0, 0) || Marked(false, 1, -1, 0) || Marked(false, 1, -1, 5) || Marked(false, 1, 2, 0)) return 3;
+    if (!Marked(false, 1, 1, 0)) return 5;
+    CloudedIc.Arms = 0; sSgKeepUrn.Add(1); SgKeepWrite(false, "x", delegate { return 0; });
+    return CloudedIc.Arms == 0 ? 0 : 6;   // one copy per save name
   }
-}`, keep, [['unarmed-trip-marked', swap(keep, '!travel && (armed != 1 || w == 0)', 'armed != 1 || !travel && w == 0')], ['failed-trip-marked', swap(keep, 'res == 1 || res == 2 ||', 'res != 0 ||')]]);
+}`, keep, [['unarmed-marked', swap(keep, 'res == 1 && name', '(res == 1 || armed != 1) && name')], ['failed-marked', swap(keep, 'res == 1 && name', 'res != 0 && name')], ['no-file-marked', swap(keep, 'res == 1 && name', '(res == 1 || res == 2) && name')],
+  ['copied-twice', swap(keep, 'sBuKept.TryGetValue(o, out m) && m.Contains(name)', 'false')]]);
 
 // ---- a new freeze clears the mark of a destroyed waiting save ----
 const sf = method(sbs, 'static void SaveFreeze(string why)');
@@ -342,8 +374,8 @@ behaviour('freeze-new', (body) => `static class T { static bool sSaveBarrier = t
   static int Main() { SaveFreeze("options"); return sSbDead ? 1 : 0; } }`, sf, [['stays-dead', swap(sf, 'sSbDead = false;', '')]]);
 
 // ---- the copy before the write covers the urns ----
-wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['sh.Count + ns.Count + us.Count == 0', 'armed == 1, us.Count)', 'sBuKept[id] = true;'].filter((x) => !m.includes(x)); }, sg,
-  [['urns-not-copied', swap(sg, ' + us.Count == 0', ' == 0')], ['not-kept', swap(sg, 'sBuKept[id] = true;', ';')]]);
+wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite('); return ['sh.Count + ns.Count + us.Count + ouNew.Count == 0', 'armed == 1, us.Count, t)', 'sBuKept[id] = m + name;'].filter((x) => !m.includes(x)); }, sg,
+  [['urns-not-copied', swap(sg, ' + us.Count + ouNew.Count == 0', ' + ouNew.Count == 0')], ['not-kept', swap(sg, 'sBuKept[id] = m + name;', ';')]]);
 
 // ---- savewrite.cpp (native, no Win32 run here): the save's mark, the keep copy, the strict and copy-only refusals ----
 // Ordered source rules per function (comments dropped, spaces folded). Their mutants are the file's own `// mutant:` lines, applied
@@ -375,8 +407,9 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
       'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;', 'if (r == 0 && g_swKeepStrict == 2) {', 'g_swKeepStrict = 0;', 'return SW_KEEP_REFUSED;',
       'if (r == 0 && ClSaveInfo(g_swNhd, (travelSave & 0xFF) != 0)) return SW_KEEP_REFUSED;']),
     // op 12 / 13: no arm without the save hooks; strict as asked; copy only answers 2; a result read ends an unused copy-only request
-    ...inOrder('SwKeep', method(s, 'static int SwKeep('), ['if (!arm) {', 'if (g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;', 'return g_swKeepRes;',
-      'if (!ts3native_counters.saveReady) return 0;', 'g_swKeepArm = 1, g_swKeepRes = 0;', 'g_swKeepStrict = strict;', 'return strict == 2 ? 2 : 1;']),
+    ...inOrder('SwKeep', method(s, 'static int SwKeep('), ['if (!arm) {', 'if (strict == 1) g_swKeepName[0] = 0;', 'if (strict == 1 || g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;', 'return g_swKeepRes;',
+      'if (!ts3native_counters.saveReady) return 0;', 'if (!SwInfoHookLive()) return 0;', 'g_swKeepArm = 1, g_swKeepRes = 0;', 'g_swKeepStrict = strict;', 'return strict == 2 ? 2 : 1;']),
+    ...inOrder('SwInfoHookLive', method(s, 'static bool SwInfoHookLive('), ['return Readable(p, 5) && p[0] == 0xE8 && g_swInfoSite + 5 + *(const DWORD*)(p + 1) == (DWORD)(uintptr_t)SaveInfoHook;']),
     ...inOrder('SwKeepThere', method(s, 'static int SwKeepThere('), ['return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;']),
     // the .part rename is retried while a file is held, 20 times at most
     ...inOrder('SwRename', method(s, 'static bool SwRename('), ['if (MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH)) return true;',

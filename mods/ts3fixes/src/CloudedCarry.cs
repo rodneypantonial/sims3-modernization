@@ -19,7 +19,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, long> sCarry = new Dictionary<ulong, long>();   // carried in this save: lot -> its T0
         static readonly Dictionary<ulong, int> sCarryTries = new Dictionary<ulong, int>();   // fallback page-ins tried in this save
 
-        static bool sCarryRedo;   // the second write of a failed save runs: nothing is carried
+        static bool sCarryRedo { get { return SaveRun.Cur.sCarryRedo; } set { SaveRun.Cur.sCarryRedo = value; } }   // the second write of a failed save runs: nothing is carried
 
         // docs/1001 §10: did OUR carry write break in this save? native op 18 (g_clCarryBroken): 1 yes, 0 no. An older native answers
         // -1 (unknown op), so does a throw or a native without carry: the save barrier never redoes then (fail safe).
@@ -36,7 +36,7 @@ namespace Ts3Fixes
             string l = CloudedCarryCore.RedoRefusedLine(r, carried, broke, sCarryRedoRefused);
             ShortcutLog(l); DiagLine(l);
         }
-        static bool CarryOn() { return !sCarryRedo && Instantiator.kCloudedCarrySave && ShortcutOn("cloudedcarrysave") && CslNative() && CloudedCarryCore.IcOk(CloudedIc.Version()); }
+        static bool CarryOn() { return !sCarryRedo && !SaveGate.Shared() && Instantiator.kCloudedCarrySave && ShortcutOn("cloudedcarrysave") && CslNative() && CloudedCarryCore.IcOk(CloudedIc.Version()); }
 
         // household home or property (bought while the lot was out), a household / selected Sim or a household-owned object on the lot,
         // or unknown scope (no active household): never carried. A save change: HouseholdToo never lifts it, so not HouseholdExempt.

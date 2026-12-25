@@ -88,7 +88,7 @@ namespace Ts3Fixes
                     Lot home = household == null ? null : household.LotHome;
                     if (!CloudedTimePortalCore.ArriveWait(TpOn(), home != null, home != null ? CbCount() : 0, home != null ? CbIndex(home.LotId) : -1)) return;
                     int f = 0;
-                    while (CloudedTimePortalCore.ArriveMore(CbIndex(home.LotId) >= 0, f, sCbFails.ContainsKey(home.LotId))) { Simulator.Sleep(0u); f++; CbFirst(home, "travel arrival"); }
+                    while (CloudedTimePortalCore.ArriveMore(CbIndex(home.LotId) >= 0, f, sCbFails.ContainsKey(home.LotId))) { using (SaveRun.Yield()) Simulator.Sleep(0u); f++; CbFirst(home, "travel arrival"); }
                     bool inLot = CbIndex(home.LotId) < 0;
                     DiagLine("cloudedborn: travel arrival lot=0x" + home.LotId.ToString("X16") + " frames=" + f + (inLot ? " paged" : " still out (EA spawns without the lot's portal)"));
                 }

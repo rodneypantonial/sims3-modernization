@@ -20,14 +20,14 @@ namespace Ts3Fixes
     {
         static readonly CN sCn = new CN();
         static int sCnAttempt;    // saves that came through the game-save hook
-        static string sCnName;    // the name this save is written under, null = unreadable
-        static bool sCnCopy;      // the last DsBeforeSave refused, and the old save may be copied
+        static string sCnName { get { return SaveRun.Cur.sCnName; } set { SaveRun.Cur.sCnName = value; } }   // the name this save is written under, null = unreadable
+        static bool sCnCopy { get { return SaveRun.Cur.sCnCopy; } set { SaveRun.Cur.sCnCopy = value; } }   // the last DsBeforeSave refused, and the old save may be copied
 
-        static List<ulong> sCnLost = new List<ulong>();   // every id this clear is about, also after the first is gone
+        static List<ulong> sCnLost { get { return SaveRun.Cur.sCnLost; } set { SaveRun.Cur.sCnLost = value; } }   // every id this clear is about, also after the first is gone
 
-        static bool sCnOver;      // more NPCs used up their tries at the refused save than one save may clear
-        static int sCnNamed;      // how many Sims the names of the refused save hold
-        static bool sCnAsk;       // the refused save made its copy: the player is told that the next save clears
+        static bool sCnOver { get { return SaveRun.Cur.sCnOver; } set { SaveRun.Cur.sCnOver = value; } }   // more NPCs used up their tries at the refused save than one save may clear
+        static int sCnNamed { get { return SaveRun.Cur.sCnNamed; } set { SaveRun.Cur.sCnNamed = value; } }   // how many Sims the names of the refused save hold
+        static bool sCnAsk { get { return SaveRun.Cur.sCnAsk; } set { SaveRun.Cur.sCnAsk = value; } }   // the refused save made its copy: the player is told that the next save clears
 
         // EA's internal class StoryProgression.KillSim, by reflection. A delegate, not Invoke: EA's body may sleep
         delegate void CnKillFn(SimDescription d, SimDescription.DeathType t);
@@ -48,12 +48,17 @@ namespace Ts3Fixes
 
         static bool CnOn() { return ShortcutOn("clearnpc"); }
 
-        // from SaveGameHook, before the barrier. A save that comes in while another one runs must not change that one's name
+        // from SaveGameHook, before the barrier: only notes what this request was asked to write. SbRun takes it at once and
+        // applies it when the save is its turn, so a save that waits never changes the running one's name
+        static string sCnAsked;   // "" = unreadable
         static void CnSave(LoadSaveFileInfo info)
         {
-            if ((!CnOn() && !HhbOn() && !ShortcutOn("repairlostsim")) || SbBusy()) return;
-            sCnAttempt++;
-            try { sCnName = info.ID; } catch (Exception) { sCnName = null; }
+            try { sCnAsked = info.ID ?? ""; } catch (Exception) { sCnAsked = ""; }
+        }
+        static void CnApply(string name, bool gone)
+        {
+            sCnName = string.IsNullOrEmpty(name) ? null : name;
+            SgTarget(sCnName, !gone);
         }
 
         // as EA's LiveModeState.SaveFileNameExists
@@ -61,6 +66,7 @@ namespace Ts3Fixes
         {
             // EA's save name (info.ID) carries ".sims3" (CloudedSaveGuardCore.TripSave): bare on both sides, or no save is ever found
             string want = name.ToLower();
+            if (want.IndexOf(':') >= 0) want = want.Substring(0, want.IndexOf(':'));
             if (want.EndsWith(".sims3")) want = want.Substring(0, want.Length - 6);
             foreach (string f in new WorldFileSearch(1u))
             {
@@ -71,7 +77,8 @@ namespace Ts3Fixes
             return false;
         }
 
-        static bool sCnSureAsked, sCnSure;   // ClearNpcCore.Sure is asked once per save
+        static bool sCnSureAsked { get { return SaveRun.Cur.sCnSureAsked; } set { SaveRun.Cur.sCnSureAsked = value; } }   // ClearNpcCore.Sure is asked once per save
+        static bool sCnSure { get { return SaveRun.Cur.sCnSure; } set { SaveRun.Cur.sCnSure = value; } }
         static bool CnSureNow()
         {
             if (sCnSureAsked) return sCnSure;
@@ -82,10 +89,13 @@ namespace Ts3Fixes
             return sCnSure;
         }
         // the file under this save name is there now, so a refusal leaves it as it was
-        static bool CnFileThere()
+        static bool CnFileThere() { return CnThere(sCnName); }
+        // mutant: ["an unreadable save list reads as no file", "catch (Exception) { return true; }", "catch (Exception) { return false; }"]
+        static bool CnThere(string name)
         {
-            try { return !string.IsNullOrEmpty(sCnName) && CnExists(sCnName); }
-            catch (Exception) { return false; }
+            try { return !string.IsNullOrEmpty(name) && CnExists(name); }
+            // unreadable list: the file may be there, never write over it unprotected
+            catch (Exception) { return true; }
         }
 
         // household, selected and unknown scope. DsScope alone answers "NPC" with no active household, PlayerDescRead does not
@@ -214,7 +224,7 @@ namespace Ts3Fixes
             Urnstone u = Urnstone.FindGhostsGrave(d);
             if (u == null) { d.Dispose(true, false, true); return; }
             u.Destroy();   // its Dispose, which ends the description, may only run in the next tick
-            for (int k = 0; k < 3 && d.IsValidDescription; k++) Simulator.Sleep(0);
+            for (int k = 0; k < 3 && d.IsValidDescription; k++) using (SaveRun.Yield()) Simulator.Sleep(0);
         }
 
         static bool CnGone(ulong id, SimDescription d)

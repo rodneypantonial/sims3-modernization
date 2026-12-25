@@ -152,6 +152,18 @@ static class SaveBarrierTest
         Check(!SaveGate.Shared() && SaveGate.Busy(30000), "gate: the older one left, the travel save holds it");
         SaveGate.Leave(gb); Check(!SaveGate.Busy(30000), "gate: both left, other order");
         SaveGate.Alive(5); Check(!SaveGate.Busy(5), "gate: a sign of life outside a save does not take it");
+        // save A runs, Save As B waits and then goes over it: each keeps its own file name and "target gone"
+        for (int i = 0; i < 2; i++)
+        {
+            bool aGone = i == 0;
+            SaveGate.Reset(); int sa = SaveGate.Enter(0, "A", aGone); int sb = SaveGate.Enter(30000, "B", !aGone);
+            Check(SaveGate.Name == "B" && SaveGate.Gone == !aGone, "gate: the save on top reads its own target");
+            SaveGate.Leave(sb);
+            Check(SaveGate.Name == "A" && SaveGate.Gone == aGone, "gate: the save under it gets its own target back");
+            SaveGate.Leave(sa);
+            SaveGate.Reset(); sa = SaveGate.Enter(0, "A", aGone); sb = SaveGate.Enter(30000, "B", !aGone); SaveGate.Leave(sa);
+            Check(SaveGate.Name == "B" && SaveGate.Gone == !aGone, "gate: the older one leaving does not change the newer one's target");
+        }
         SaveGate.Enter(5); SaveGate.Reset(); Check(!SaveGate.Busy(5), "gate: a world quit frees it");
 
         Check(SaveBarrierCore.Line("save", 2, true, 12.34, 3, 0, 0) == "save-barrier: passes=2 ms=12.3 paged=3 kind=save r=0", "log line");

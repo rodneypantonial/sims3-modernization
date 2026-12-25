@@ -574,7 +574,7 @@ namespace Ts3Fixes
                     if (st >= 2 && !ceilingLogged) { ceilingLogged = true; PatchCounters()[6026]++; DiagLine(CloudedSlicedCore.CeilingLine(id, Math.Max(0, SpiWorkMs(id) - (sSpiFlight == id ? sSpiFlightRec.NativeMs : 0)))); }
                     if (st >= 2 && sSpiFlight != id && !CloudedSlicedCore.Queued(sSpiQueue, sSpiWantId, id, sSpiCloudedNow)) { SpiActivate(id, "ceiling"); break; }   // native part in: visible, go on
                     if (st == 3) { SpiBeforeSync(id); SpiActivate(id, "hard-cap"); break; }
-                    Simulator.Sleep(0);
+                    using (SaveRun.Yield()) Simulator.Sleep(0);
                     long now = CbNowUs();
                     if (Sims3.Gameplay.Gameflow.CurrentGameSpeed != Sims3.SimIFace.Gameflow.GameSpeed.Pause) waited += Math.Min(100.0, (now - last) / 1000.0);
                     last = now;

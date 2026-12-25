@@ -24,7 +24,7 @@ namespace Ts3Fixes
 
     public static partial class Fixes
     {
-        static int sSgManifest;   // native's last bad answer in this save: -1 refused, -2 written without the list
+        static int sSgManifest { get { return SaveRun.Cur.sSgManifest; } set { SaveRun.Cur.sSgManifest = value; } }   // native's last bad answer in this save: -1 refused, -2 written without the list
 
         // One of the save's writes. Only notes the answer: a failed save may be written again at once (SbRunRedo), SgManifestTell speaks at the end.
         static uint SgManifestWrite(bool travel, string kind, SgWriteFn ea)

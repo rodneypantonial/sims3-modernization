@@ -45,7 +45,7 @@ namespace Ts3Fixes
         static bool sBuSaveAttached;
         // urns that stayed out of a save, cleared once attached again: refused once, then written after a full copy (SgKeepWrite)
         static readonly Dictionary<ulong, int> sBuAsked = new Dictionary<ulong, int>();   // urn guid -> the save the player was told at
-        static readonly Dictionary<ulong, bool> sBuKept = new Dictionary<ulong, bool>();   // a full copy was made before it was left out
+        static readonly Dictionary<ulong, string> sBuKept = new Dictionary<ulong, string>();   // a full copy was made before it was left out
         static readonly List<ulong> sSgKeepUrn = new List<ulong>();   // this write: urns written without for the first time
         static Sim[] sBuMarkSims;
 
@@ -321,12 +321,13 @@ namespace Ts3Fixes
 
         // the write's refusal while a parked urn is not attached, as for a lot without its scripts: once, with the reason; later saves
         // are written after a full copy of the old save. A travel or town move save EA cannot stop is written after the copy too
-        static bool BuSaveRefuse(bool travel, string kind)
+        static bool BuSaveRefuse(bool travel, string kind) { if (kind == CloudedSaveGuardCore.kHold) { sSgKeepUrn.Clear(); sSgAskUrn = 0; return false; } return SgChecked(kSgUrnThrew, "urn check", travel, kind, delegate { return BuSaveRefuseRun(travel, kind); }); }
+        static bool BuSaveRefuseRun(bool travel, string kind)
         {
-            sSgKeepUrn.Clear();   // this write
+            sSgKeepUrn.Clear(); sSgAskUrn = 0;   // this write
             if (kind == CloudedSaveGuardCore.kHold || sSgOff) return false;   // a hold save attaches no urns
             bool written = CloudedSaveGuardCore.Written(travel, kind), refuse = false;
-            int left = 0, told = 0;
+            int left = 0;
             foreach (BuPark p in sBuParked.Values)
             {
                 if (p.Logic.Proxy == null) continue;
@@ -334,12 +335,11 @@ namespace Ts3Fixes
                 left++;
                 int a;
                 bool r = CloudedSaveGuardCore.NoScriptRefuses(written, kind, sBuAsked.TryGetValue(p.Guid, out a) && a < sSgSave);
-                if (r && kind == CloudedSaveGuardCore.kGame && !sBuAsked.ContainsKey(p.Guid)) { sBuAsked[p.Guid] = sSgSave; told++; }
-                if (!r && !sBuKept.ContainsKey(p.Guid)) sSgKeepUrn.Add(p.Guid);
-                refuse |= r;
+                if (r && kind == CloudedSaveGuardCore.kGame && !sBuAsked.ContainsKey(p.Guid)) { sBuAsked[p.Guid] = sSgSave; sSgAskUrn++; }
+                if (!r) sSgKeepUrn.Add(p.Guid);
+                refuse |= r; sSgRefused |= r;
             }
             if (left == 0) return false;
-            if (told > 0) SgNotice(CloudedSaveGuardCore.AskNotice(0, 0, told));
             string l = "bornurn: " + (refuse ? "save refused, not attached " : kind + " save written without ") + left + " parked urns";
             ShortcutLog(l); DiagLine(l);
             return refuse;

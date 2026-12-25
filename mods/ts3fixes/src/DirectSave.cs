@@ -104,7 +104,7 @@ namespace Ts3Fixes
         // before the fallback: what is armed leaves ids
         static void DvBeforeSave(bool travel, List<ulong> ids, Dictionary<ulong, SimDescription> desc)
         {
-            DvClear();   // a save that overlaps a failed clear
+            if (!SaveGate.Shared()) DvClear();   // a save that overlaps a failed clear; never a running save's alarms
             if (!DvOn(travel)) return;
             sDv.Arm(ids, delegate(ulong id) { return DsDecide(desc[id]); }, delegate(ulong id) { return DvSort(id, desc[id]); },
                 delegate(ulong id, double min)
