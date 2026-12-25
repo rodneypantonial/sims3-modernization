@@ -198,7 +198,7 @@ Order is earliest deadline first: household, then camera / active lot, then the 
     `0xD745A0`. That only queues the id on the pending-destroy list (iface +0xBFC = host +0xC04) when the id has a handle in iface
     +0x1658 / +0x1678 (or marks a pending-add entry, +0xBDC byte +0x2D) and returns 1 then. `HasBeenDestroyed` = `GetProxy` =
     `0x76CA60` -> `0xD74240`, which reads exactly those maps (+0x1660/+0x1680/+0xBE4 host-relative); `0xD803B0` (slot +0x12C,
-    called last) only touches the wake map +0xB80. So **an object reads as dead only after the next ScriptTick drain**
+    called last) changes the task map +0xB80 and the scheduler maps, not these (docs/51, batch 40). So **an object reads as dead only after the next ScriptTick drain**
     (V-631-10), never right after `Destroy()`. No E8/E9 call and no absolute reference to `0xD745A0` exists in `.text`; the other
     +0x1658/+0x1660 users in `0xD70000-0xD90000` are finds (`0xD726F0`) or the object-list exclusion filter `0xD74C00` [verified].
     Consequence for r2j: a death our step N caused drains between steps and step N+1's absorb booked it as the game's (masked),

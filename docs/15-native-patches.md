@@ -800,7 +800,7 @@ Also v21: `vfOverlap[4]` (+0x890), `vfFdbPublishes` (+0x8A0: `0x593600` on the s
 | 48 | `monoCctorSlow` | `0xEA3382` in `mono_runtime_class_init`: mid-function, after the fast exit `jne 0xEA36C7`; the logged caller is `[esp+0x1C]` | count | I-58-3 | `vfMonoEA3382` |
 | 49 | `monoThunk` | `tramp_create_thunk 0xE51400` | thread | I-58-4 | `vfMonoE51400` |
 | 50 | `monoGcHandle` | GC handle alloc `0xE78780` | thread | I-58-5 | `vfMonoE78780` |
-| 51 | `monoRtMethod` | `mono_interp_get_runtime_method 0xE53070` | thread | I-58-6 | `vfMonoE53070` |
+| 51 | `monoRtMethod` | `mono_create_method_pointer 0xE53070` | thread | I-58-6 | `vfMonoE53070` |
 | 52-55 | `rtLotContains`, `rtExitBuildBuy`, `rtRebuildLot`, `rtDestroy` | `0x628A90`, `0x835240`, `0x835110`, `ObjectService_DestroyById 0x939420` (docs/60 §2 gate sites 13-15, destroy drain) | thread | I-60-1..I-60-5 | `vfRt628A90`, `vfRt835240`, `vfRt835110`, `vfRt939420` |
 | 56 | `rtShapeRelease` | `PhysShape_Release 0x682760`, counted only when the return address is `0xC2A896` (the terrain swap's release) | count | I-60-6, I-60-7 | `vfRt682760` |
 | 57 | `evPump` | `JobManager_RunJobs 0x59A430` (opens a pass per thread; skipped under `[LotStream]`) | thread, timed | I-61-2 | `vfEv59A430` |

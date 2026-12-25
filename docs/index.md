@@ -1,4 +1,52 @@
 - `docs/handoff/travelhold-minors-1225.md` (2026-12-25, branch `bugfix/travelhold-minors-1225`, NOT RUN in game): three trip hold fixes in `CloudedTravelHold.cs` (each held trip beats its own fare; the last trip out clears EA's travel flag; a held trip that is off drops it); switch `kCloudedTravelHold` (default ON), no new switch, counter or queue; refused second trip vs boarded trip checked: no gap, EA's `finally` in every trip caller clears `TravelUtil.PlayerMadeTravelRequest` itself
+- `docs/data/fn-names-lane-G1.md`: Function names, lane G1 (2026-12-24).
+- `docs/data/fn-names-lane-G2.md`: Lane G2: last 15 of the second 30 of lane F (2026-12-24).
+- `docs/handoff/fn-names-chain-lots-1224.md`: Lot names from proven call chains: handoff (2026-12-24).
+- `docs/handoff/fn-names-chain-resource-1224.md`: Resource names by call chain: first batch (2026-12-24).
+- `docs/handoff/fn-names-lane11-1224.md`: Function names, lane 11: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane12-1224.md`: Function names, lane 12: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane13-1224.md`: Function names, lane 13: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane14-1224.md`: Function names, lane 14: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane19-1224.md`: Function names, lane 19: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane20-1224.md`: Function names, lane 20: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane21-1224.md`: Function names, lane 21: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane22-1224.md`: Function names, lane 22: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane5-1224.md`: Function names, lane 5: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane6-1224.md`: Function names, lane 6: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane6b-1224.md`: Function names, lane 6b: handoff (2026-12-24).
+- `docs/handoff/fn-names-map-1224.md`: Function names lane B: handoff (2026-12-24, after leg 3).
+- `docs/handoff/fn-names-merge-1225.md`: Function names merge (2026-12-25).
+- `docs/handoff/fn-names-new-lane15.md`: Function names, lane 15: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane16.md`: Function names, lane 16: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane17.md`: Function names, lane 17: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane18.md`: Function names, lane 18: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane23.md`: Function names, lane 23: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane24.md`: Function names, lane 24: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane25.md`: Function names, lane 25: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane26.md`: Function names, lane 26: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane27.md`: Function names, lane 27: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane28.md`: Function names, lane 28: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane29-closed.md`: Function names, lane 29: closed parts.
+- `docs/handoff/fn-names-new-lane29.md`: Function names, lane 29: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane30.md`: Function names, lane 30: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane31-done.md`: Function names, lane 31: finished parts and EA bug notes.
+- `docs/handoff/fn-names-new-lane31.md`: Function names, lane 31: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane32-archive.md`: Function names, lane 32: finished parts (archive).
+- `docs/handoff/fn-names-new-lane32.md`: Function names, lane 32: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane33.md`: Function names, lane 33: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane34-archive.md`: Function names, lane 34: finished parts.
+- `docs/handoff/fn-names-new-lane34.md`: Function names, lane 34: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane35.md`: Function names, lane 35: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane36.md`: Function names, lane 36: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane37.md`: Function names, lane 37: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane38.md`: Function names, lane 38: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane39.md`: Function names, lane 39: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane40.md`: Function names, lane 40: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane41.md`: Function names, lane 41: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane42.md`: Function names, lane 42: handoff (2026-12-25).
+- `docs/handoff/fn-names-regrade-lots-1224.md`: Lots names graded again: handoff (2026-12-24).
+- `docs/handoff/fn-names-regrade-routing1-1224.md`: Routing names, grading again, first half: stopped (2026-12-24).
+- `docs/handoff/fn-names-regrade-routing2-1224.md`: Routing re-grade, second half: stopped before row 1 (2026-12-24).
 - `docs/handoff/recover-refused-desimreturn-1225.md`: 2026-12-25 (branch `bugfix/recover-refused-desimreturn-1225` off `merge/third-fold-1223`, NOT RUN in game): NRaas recovery of an NPC desim-return removed or just returned is refused (ceiling 60 sim-min, then 10 sim-min after the return; household, selected, unknown scope unchanged); build `ts3fixes.package.recover-refused-desimreturn-1225`, queue `oldsave-third-rerun3-1225`. Handoff `docs/handoff/recover-refused-desimreturn-1225.md`.
 - `docs/handoff/save-pagein-first-1224.md` (2026-12-24, built, NOT RUN): a save pages clouded lots in before it refuses (`kCloudedSavePageInFirst`, ON), per-save `SaveRun` state; queue `save-pagein-first-1224`
 - `docs/1057-lost-sim-list.md` (2026-12-24, built, NOT RUN): lost-Sim list (`lostsimkeep`): design, static review (clouded-lot keep and unwritable-list refusal closed, not run), pre-mortem, queue `lostsim-census-smoke-1224`.
@@ -927,9 +975,12 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `tools/claude-tools.ts` (2026-12-17, tooling, no game run; listed in docs/README.md): no-AI toggle for this project's heavy Claude Code tools in `~/.claude.json`: `status`, `rea on|off` (server definition parked in gitignored `.claude/local/rea-server.json`), `chrome on|off` (`disabledMcpServers`); backup in `~/.claude/backups/`, atomic write, `--self-check`.
 - `docs/1031-scripterr-allow-recover-missing.md` (2026-12-19, harness fix, selftest only, NOT RUN): scriptErrorsAllow bare-name regex counts only under `-- Recover Missing Logs --`; names shown as REPORT.
 - `docs/frida-ucrt-readback-1220.md`: Frida attach race ("Unable to resolve strcspn", `TS3_CRT_WAIT_S`, ts3probe `wait_for_crt`) and triage-pack stale-log read-back (STALE-LOG)
+- `docs/1058-plain-load-repeats.md` (2026-12-24, static, design only, not built): which code uses the uncached resource load (manager slot `0x18`, `0x4B0810`, live slot `0x736610` at `0xFFE268`), what already counts reads, and a per-key repeat measurement (proposed `[MemDiag] PlainLoads=0`).
 - `docs/1039-clouding-holds-cancel-first-audit.md` (2026-12-21, static audit, NOT RUN): every clouding hold/refusal/retry caused by Sims vs the cancel-first rule (CANCEL / BETTER-EXISTING / KEEP-HH / KEEP-SAFETY / UNCLEAR), rule-3 feasibility (far household destination stays clouded until camera or near arrival), build order.
 - `docs/1028-rc1219-lotlimit-wait.md` (2026-12-17, built, selftest only, NOT RUN): queued take-out wait counts unheld time only (`RecloudCore.UnheldT0`, `sRcNpcT0`), fixes `lot-limit: queued-take-out ... end=refused` after a pause or save.
 - `docs/415-cloud-venues-resorts.md` (2026-12-11, built, queues NOT RUN; ledger §810): cloud venues and resorts, SV untagged venue lots (`CloudedVenueType.cs`, `kCloudedVenues`), queue `clouded-venues-resort-1211`.
+- `docs/1047-exe-subsystem-map.md` (2026-12-24, static, patched Ghidra 12.2): subsystem map of the whole TS3W.exe 1.67, 77 address ranges with label, evidence, confidence and stutter rank (`docs/data/subsystem-map-1224.csv`; `tools/ghidra/FnFacts.java`, `tools/ghidra/subsystem-map.ts`), order of the next naming legs; no new function names yet
+- `docs/handoff/fn-names-resource-1224.md` (2026-12-24, static): naming lane F, resource / DBPF / file streaming functions of TS3W.exe 1.67: 159 names in `tools/ghidra/symbols/ts3w-1.67.resource.csv`; the docs/39 lock constants are deadlines, the locks are per object (package +0x270, manager +0x170, cache +0x58).
 - `docs/handoff/fold-farsim-1222.md` (2026-12-22, bugfix/fold-farsim-1222, built, NOT run): six far-Sim review findings (save flush after a failed rebuild, FcReattach, alarms stripped before the record, far take / demote throws, per-Sim catch in the T4 frame).
 - `docs/handoff-precheck-1210.md` (2026-12-10, WIP handoff): `tools/harness/precheck.ts` needs checkers and PreGuard, queue.ts `needs` key (docs/400).
 - `docs/handoff/fold-hh-bodiless-1222.md` (2026-12-22, built, NOT RUN): household Sim whose body our code lost at save time: Rodney's decisions, switch `hhbodiless` (`HhbSave`, `UD.HouseholdFix`: repair, copy, reset at home, else refuse), clear cap `kMaxClear = 3`, game test needs.
@@ -1034,3 +1085,22 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [handoff/lostsim-recreate-1222.md](handoff/lostsim-recreate-1222.md): design, recreate a Sim on its own record when the repair fails (switch recreatelostsim, built, default off, not run in game): causes, options, order of steps, completeness test, leftovers.
 - [handoff/lostsim-recreate-facts-1222.md](handoff/lostsim-recreate-facts-1222.md): facts for recreatelostsim read in EA's code (failed build, PostLoadFixUp, setters, completeness test, second run, no job) and Rodney's two decisions.
 - `docs/handoff/sleepers-triage-1225.md` (2026-12-25): sleeping helpers on savable stacks (waitinglocals): four save hazards fixed (FpIdle, unseenfbghost, unseenfbfinish, venuepickfast), FhsDue open, CompactGo (also v0.3.7) not a hazard by the plain-Task rule; NOT RUN
+- [handoff/fn-names-render-1224.md](handoff/fn-names-render-1224.md): renderer function names of TS3W.exe 1.67 (`tools/ghidra/symbols/ts3w-1.67.render.csv`), frame call tree, instruction dump tools `FnDump.java`, `fndump.ts`, `names-to-csv.ts`.
+- `docs/handoff/third-fold-1223.md` (2026-12-23): carried over from the second clouding fold: farcost census commits not merged, 29 files owing mutation runs.
+- `docs/handoff/fn-names-mono-1224.md` (2026-12-24, static): function names for the embedded Mono 1.2.3 and Boehm GC block `0xE44800`-`0xEBF800`, 623 new names in `tools/ghidra/symbols/ts3w-1.67.mono-names.csv`, conflicts, line drift = where EA changed the source, leg 2 plan
+- [handoff/fn-names-anchors-1224.md](handoff/fn-names-anchors-1224.md): TS3W.exe function naming, confirmed starting set and work order: rules, sources with licences, grades, target list per lane, blind accuracy test of names from code alone A-F (`tools/ghidra/names/targets-*.csv`), lane rules, scoring; hidden sample not made
+- [handoff/fn-names-collect-1224.md](handoff/fn-names-collect-1224.md): naming lanes C, D, E, F, A17, B2 and C2 on one branch (`docs/data/fn-names-lane-*.csv`), older names corrected or marked doubtful, corlib icall table `0x10B4EA0` / `0x10B5838` checked, open name conflicts.
+- [handoff/fn-names-outward-1224.md](handoff/fn-names-outward-1224.md): count of named, comment-only and unread functions per branch (`tools/ghidra/names/count.py`), functions named by behaviour (`docs/data/fn-names-outward.csv`, `fn-names-outward-2.csv`), tagged classes (`fn-names-class.csv`) and by script (`fn-names-vtable.csv`, `fn-names-mechanical.csv`: Lua tables, constructors by allocation tag), reach of each mechanical source, next starting points. Batch 5: vtable inheritance from constructor chains (`docs/data/vtable-bases.csv`, `fn-names-base.csv`). Batch 8: Lua 5.1.1, LuaSocket 2.0.2, zlib 1.1.3, libpng 1.0.5 (`docs/data/fn-names-library.csv`). Batches 15 and 16: libjpeg 6a, 0x419CE0-0x4303E0 (`docs/data/fn-names-jpeg.csv`).
+- [handoff/fn-names-new-lane1.md](handoff/fn-names-new-lane1.md): naming lane 1 of the unused-function list, 61 names (saves database, downloaded content, containers) in `docs/data/fn-names-new-lane1.csv`.
+- [handoff/fn-names-new-lane2.md](handoff/fn-names-new-lane2.md): naming lane 2 of the unused-function list, 60 names (world and routing) in `docs/data/fn-names-new-lane2.csv`.
+- [handoff/fn-names-new-lane3.md](handoff/fn-names-new-lane3.md): naming lane 3 of the unused-function list, 55 names (world and routing; 5 open) in `docs/data/fn-names-new-lane3.csv`.
+- [handoff/fn-names-new-lane4.md](handoff/fn-names-new-lane4.md): naming lane 4 of the unused-function list, 60 names (world and script boundary) in `docs/data/fn-names-new-lane4.csv`.
+- [handoff/fn-names-new-lane7.md](handoff/fn-names-new-lane7.md): naming lane 7 of the unused-function list, 60 names (lot and roof geometry, routing, resources) in `docs/data/fn-names-new-lane7.csv`.
+- [handoff/fn-names-new-lane8.md](handoff/fn-names-new-lane8.md): naming lane 8 of the unused-function list, 59 names (resources, wall geometry, script boundary; 0xD82C38 open) in `docs/data/fn-names-new-lane8.csv`.
+- [handoff/fn-names-new-lane9.md](handoff/fn-names-new-lane9.md): naming lane 9 of the unused-function list, 60 names (saves, downloaded content, world import) in `docs/data/fn-names-new-lane9.csv`.
+- [handoff/fn-names-new-lane10.md](handoff/fn-names-new-lane10.md): naming lane 10 of the unused-function list, 60 names (lot placement, save rename and install, wall renderer, scene culling) in `docs/data/fn-names-new-lane10.csv`.
+- [handoff/fn-names-new-bugs.md](handoff/fn-names-new-bugs.md): the one list of possible EA bugs from the naming lanes (1-4, 7-10): address, proof, player effect, fix status; likely crash, freeze or data loss first; none checked in game.
+- [handoff/fn-names-regrade-resource-1224.md](handoff/fn-names-regrade-resource-1224.md): the 159 resource and file streaming names graded again (`docs/data/fn-names-regrade-resource.csv`), 8 kept, wrong-name patterns.
+- [data/native-call-names.csv](data/native-call-names.csv): the 1,758 native calls TS3W.exe (Steam 1.67) registers for its scripts, by address, name, run, shared flag and check result; pairing checked by `tools/ghidra/names/pairing.ts` (handoff above).
+- `docs/handoff/fn-names-auto-1224.md` (2026-12-24, static only): automatic names for TS3W.exe 1.67 from allocation tags, vtables, tables and imports: `tools/ghidra/NameFacts.java`, `tools/ghidra/names/` (`harvest.ts`, `run.ts`, `coverage.ts`), `symbols/ts3w-1.67.auto-names.csv`; combined count over all name lists.
+- `docs/handoff/fn-names-lots-1224.md` (2026-12-24, static): naming lane E, lots / LOD / save 0xAAB320-0xB08938: `ts3w-1.67.lots.csv`, 110 names, working files and next batch.
