@@ -245,3 +245,21 @@ Waiting for an EA 1.69 build of the set (not repinned): farsim-live-{act-packs-1
 Left as is: 3 `repin: false`, 6 started, and pet-recreate-rerun7-1224 (deliberate pin; `ts3fixes.package.lostsim-petregex-1224a` is in neither the main checkout nor any worktree, so the queue cannot run until rebuilt or repinned on purpose).
 
 Left before the gate: `node tools/selftest-trace.ts --stale`, `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`, then gate-check `--full-timing`.
+
+## Step 17 (2026-12-25): ASI gate merged and built; stopped at the context cap
+
+- Merged feature/asi-missing-mod-off-1225 (132c676206), no conflicts, no compile errors. Added tools/selftest/nativegate, README note, classes for lostsim/nativegate/recskipensure.
+- Set followfold1224b (+ `-ea169`) registered, lineage followfold. asi steam 9cec4f94b926, ea169 9ac10ea63de5, retail167 57fa1c2c6d60 (built, not registered), ts3fixes b2a24bb0d4d0, ts3agent daf64551f7be.
+- EA asi selftest exe crashes C0000005 after "mono thread M5"; same at 5225427845. Cause not looked at; master not checked.
+- 17 queues repinned (dry run OK). Not: farsim-live-{lease-group,view-scene}-1218, act-packs-1218-sv-ea169 (kCloudedRecordSkip on in the EA package = logForbid; farview/farscene require "matches no format").
+- kDirectSimSave with the mod off: cannot act [verified by reading]. Only call chain DvBeforeSave < DsBeforeSave < SbRunOnce, whose hooks come from Fixes.Apply, skipped by the gate. Alarms already in a save are EA's SendSimHome.
+- Wrong pair number turns the package off only; the ASI's own hooks stay on (not traced).
+- PASS: nativegate (4/4 mutants), savecomplete, directsave, savebarrier, saveguard, householdexempt; compile gate; Steam native selftest. FAIL: lostsim (build/st-lostsim.log, not analysed; check whether it also fails at 5225427845).
+- `selftest-all --changed` ran nothing (unclassified checks, now listed): 114 checks still to run.
+- Left: nativegate smoke queue with no ASI, ledger/PLAN row, static review + pre-mortem doc.
+
+Next, from this worktree:
+1. `node tools/selftest/lostsim/run.ts` and fix.
+2. `node tools/selftest-trace.ts --stale`
+3. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`
+4. `node tools/harness/gate-check.ts --branch merge/follow-up-fold-1224 --base master --full-timing`
