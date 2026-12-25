@@ -270679,6 +270679,137 @@
     ]
   },
   {
+    "id": "gaspsurface-force",
+    "bug": "EndScubaDive.Run idles DoTimedLoop(kScubaEndScubaDiveIdleTime, 8 sim-min) before Surface even for a Sim out of air (GaspingForAir, 60 sim-min then ScubaDrown) or mauled by a shark; the buff goes only at the posture change after Surface (docs/2159)",
+    "fix": "ts3fixes GaspSurface.cs: gaspsurface (default ON, water/beach rule 12-22), docs/2159",
+    "save": "Baseline-IP-Spring",
+    "note": "Case trace: the only exit-reason test of EndScubaDive.Run before Surface is the DoTimedLoop (ExitReason.Default). SIMULATED in one command (2026-12-25), nobody dives: for one call the active Sim on land has EA's ScubaDiving posture and GaspingForAir, and EA's EndScubaDive.Run is called for him. Off: no reason that ends the idle comes (would 28689); the Sim has no lot in that call, so EA's Run stops at its first look at the lot, before it changes anything. On: the hook gives the reason first (fixed 28688). EA's idle, animation and way up are not run. The hook installs at load (kGaspSurface True in the default package); the arms flip the runtime switch. Not yet run in game.",
+    "expect": "off: 'verdict: BROKEN' (would 28689 up). on: 'verdict: FIXED' (fixed 28688 up). errors 28690 = 0.",
+    "switches": [
+      "gaspsurface"
+    ],
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "gaspsurface": false
+        },
+        "mustMatch": "\"gaspsurface\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "gaspsurface_force",
+        "args": {},
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm: EA's EndScubaDive.Run for a Sim out of air (SIMULATED, one call)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.GaspSurfaceCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "gaspsurface": true
+        },
+        "mustMatch": "\"gaspsurface\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "gaspsurface_force",
+        "args": {},
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm: the same call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.GaspSurfaceCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "gaspsurface": true
+        },
+        "note": "switch back to the default (on)"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"gaspsurface force (switch off): SIMULATED, a diver out of air is told to surface: EA's idle ends at once False; would 1, fixed 0, errors 0; verdict: BROKEN\"}"
+        ],
+        "noMatch": [
+          "{\"line\": \"gaspsurface force (switch on): SIMULATED, a diver out of air is told to surface: EA's idle ends at once True; would 0, fixed 1, errors 0; verdict: FIXED\"}",
+          "{\"line\": \"gaspsurface force (switch off): SIMULATED, a diver out of air is told to surface: EA's idle ends at once False; would 1, fixed 0, errors 0; verdict: NOBUG\"}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"gaspsurface force (switch on): SIMULATED, a diver out of air is told to surface: EA's idle ends at once True; would 0, fixed 1, errors 0; verdict: FIXED\"}"
+        ],
+        "noMatch": [
+          "{\"line\": \"gaspsurface force (switch off): SIMULATED, a diver out of air is told to surface: EA's idle ends at once False; would 1, fixed 0, errors 0; verdict: BROKEN\"}",
+          "{\"line\": \"gaspsurface force (switch on): SIMULATED, a diver out of air is told to surface: EA's idle ends at once True; would 0, fixed 1, errors 0; verdict: NOBUG\"}"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "gaspsurface result (switch off): would 28689=1, fixed 28688=0, not surfaced 28691=0, last run 28692=112 tenths sim-min, errors 28690=0"
+        ],
+        "noMatch": [
+          "gaspsurface result (switch off): would 28689=0, fixed 28688=0, not surfaced 28691=0, last run 28692=112 tenths sim-min, errors 28690=0",
+          "gaspsurface result (switch on): would 28689=1, fixed 28688=1, not surfaced 28691=0, last run 28692=11 tenths sim-min, errors 28690=0"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "gaspsurface result (switch on): would 28689=1, fixed 28688=1, not surfaced 28691=0, last run 28692=11 tenths sim-min, errors 28690=0"
+        ],
+        "noMatch": [
+          "gaspsurface result (switch on): would 28689=1, fixed 28688=0, not surfaced 28691=1, last run 28692=3 tenths sim-min, errors 28690=0",
+          "gaspsurface result (switch on): would 28689=1, fixed 28688=1, not surfaced 28691=0, last run 28692=11 tenths sim-min, errors 28690=2",
+          "gaspsurface result (switch off): would 28689=1, fixed 28688=0, not surfaced 28691=0, last run 28692=112 tenths sim-min, errors 28690=0"
+        ]
+      },
+      "\"gaspsurface\":false": {
+        "match": [
+          "{\"gaspsurface\":false,\"contemplateroom\":true}"
+        ],
+        "noMatch": [
+          "{\"gaspsurface\":true}",
+          "{\"gaspsurfacex\":false}"
+        ]
+      },
+      "\"gaspsurface\":true": {
+        "match": [
+          "{\"gaspsurface\":true,\"contemplateroom\":false}"
+        ],
+        "noMatch": [
+          "{\"gaspsurface\":false}",
+          "{\"gaspsurfacex\":true}"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
