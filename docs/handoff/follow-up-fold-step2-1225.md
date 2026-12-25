@@ -944,3 +944,11 @@ Open:
 ## Decision 2026-12-26: dropped v0.3.5 UfHold resume path approved
 Rodney, own words: "Accept the restart: a Sim saved in the middle of such a wait restarts that action once after loading."
 Covers UfHold_v035 / UfPre_v035 / UfArrive_v035 (f47e44bfd6); closes "Pending with Rodney" above. Also recorded next to the 6 v0.3.5 allow lines in `tools/selftest/hookbodies/allow.txt`.
+
+## Step (2026-12-26): approval recorded, dev/master merged; stopped at the context cap
+- f3b3adb68c: restart approval recorded (above). 3d17aebc4c: merge of dev/master bfdb19e1af (docs kept from both sides, `tools/selftest-inputs.json` merged by check name; no duplicate ledger ids added; dev side changed nothing under native/ or mods/). Nothing built, no selftest run, not gated, not pushed.
+- `git remote` fetch needs the token helper (plain fetch answers "repository not found").
+- Build scope: ts3fixes and ts3agent (PatchHandlers.cs) changed since followfold1224b (2954cffc34); native changed only in `monothread-test.h`, so the 1224b asi / ini bytes can be registered again under the new set (version read-back stays `0.36.376-followfold1224b`, or rebuild to rename it).
+- Rows to mirror in `docs/data/builds.json`: 4 `followfold1224b` + 4 `-ea169` (lineages followfold, followfold-ea169; EA ts3fixes / ts3agent are the Steam bytes). Register followfold lineage with `--no-repin`.
+
+Next: 1) `node tools/setup/build-fixes.ts` (`TS3_REF_DIR=<main>/game-copy/assemblies`), agent build, register `followfold1226` + `-ea169`, and `-ea169-arrive` with kCloudedRecordSkip off (see the `--on`/`--name` variant path near build-fixes.ts:1900); 2) repin rc1219d2-fpidle-rerun1-1220, recloud-cancel-npc-1224 (Steam) and save-audit-1222 (`repin.ts <set>-ea169 --queues save-audit-1222 --include-pinned` with the arrive variant), dry runs exit 0; 3) hookbodies (v0.3.5, v0.3.6), oldframes, savebarrier, waitinglocals, ssremap v035/v036; 4) ts3-rule-reviewer since the last review PASS; 5) selftest-trace --stale, selftest-all --full, mutants, gate-check (another agent's gate-check for bugfix/yumi-vanish-log-1226 and its chain come first); 6) PASS: ff push to dev/master, local master untouched.
