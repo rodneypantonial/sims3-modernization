@@ -4,7 +4,7 @@
 //        node tools/ghidra/names/pairing.ts --self-check
 // out.csv gets one line per table row: address,name,run,shared (1 = the address serves several names), then the checks of
 // that row: args (match, more = body reads more than declared, fewer; empty = not countable) and body (match = body read).
-import assert from 'node:assert';
+import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bindingRows } from '../../internal-calls-map.ts';

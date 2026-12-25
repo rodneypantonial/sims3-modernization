@@ -32,9 +32,9 @@ function checkRows(rows: string[], known: Map<number, string>): number {
 if (process.argv[2] === "--check") {
     const ok = "0x00401000,A::b,tag,note,inferred", taken = new Map([[0x402000, "x"]]);
     if (checkRows([ok], taken) !== 1) throw new Error("good row refused");
-    for (const bad of [["junk"], ["0x00402000,C,tag,n,verified"], [ok, "0x00401004,A::b,tag,n,verified"], [ok, "0x00401000,C,tag,n,verified"]]) {
+    for (const bad of [["junk"], ["0x00402004,C,tag,n,maybe"], ["0x00402000,C,tag,n,verified"], [ok, "0x00401004,A::b,tag,n,verified"], [ok, "0x00401000,C,tag,n,verified"]]) {
         let threw = false;
-        try { checkRows(bad, taken); } catch { threw = true; }
+        try { checkRows(bad, taken); } catch (e) { threw = (e as Error).message.startsWith("bad row: "); } // a crash is not a refusal
         if (!threw) throw new Error("bad rows accepted: " + bad.join(" / "));
     }
     console.log(`PASS ${checkRows(fs.readFileSync(OUT, "utf8").trim().split(/\r?\n/).slice(1), known)} rows`);

@@ -367,8 +367,8 @@ function selfCheck() {
     const map: [number, number, string][] = [[10, 20, "routing"], [30, 40, "unknown"], [50, 60, "renderer"], [70, 80, "UI"]];
     assert.deepEqual([laneOf(15, [], map), laneOf(32, [], map), laneOf(45, ["A"], map), laneOf(75, [], map), laneOf(75, ["A", "F", "E"], map)], ["B", "B", "D", "A", "E"]);
 
-    assert.deepEqual([["IC_Camera_GetZoom", "Camera_GetZoomDistance"], ["IC_Camera_GetZoom", "Camera_SetZoom"], ["IC_Camera_GetZoom", "Camera_GetTarget"], ["IC_World_ObjectSetHiddenFlagsImpl", "Object_WriteHiddenFlags"]]
-        .map(([x, y]) => sameName(x, y)), [true, false, false, true]);
+    assert.deepEqual([["IC_Camera_GetZoom", "Camera_GetZoomDistance"], ["IC_Camera_GetZoom", "Camera_SetZoom"], ["IC_Camera_GetZoom", "Camera_GetTarget"], ["IC_World_ObjectSetHiddenFlagsImpl", "Object_WriteHiddenFlags"], ["IC_Camera_GetZoomDistance", "Camera_SetZoomDistance"]]
+        .map(([x, y]) => sameName(x, y)), [true, false, false, true, false]);
     const sc = score([["0x1", "Zoom_Get", "function", "[verified: body read] x"], ["0x2", "Door_Open", "function", "[verified: assert string] x"], ["0x3", "unnamed", "", "", "", ""], ["0x5", "X_GetZoom", "function", "[unverified: inferred] x"]],
         [1, 2, 3, 4, 5], new Map([1, 2, 3, 4, 5].map(a => [a, "IC_Camera_GetZoom"])));
     assert.deepEqual([[...sc.by], sc.unnamed, sc.wrong.length], [[["body-read", { right: 1, wrong: 0 }], ["game-data", { right: 0, wrong: 1 }], ["inferred", { right: 1, wrong: 0 }]], 2, 1]);

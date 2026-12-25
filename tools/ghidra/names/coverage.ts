@@ -25,7 +25,7 @@ export function classify(name: string, kind: string, note: string): Class {
 }
 if (process.argv[2] === "--selftest") {
     const t: [string, string, string, Class][] = [["A__h3", "function", "", "none"], ["Sim::vf_02", "vtable-slot", "", "meaningful"], ["vt_00F97F88::ctor", "ctor-unnamed", "", "structural"], ["uses_Lot_00401000", "tag-context", "", "structural"],
-        ["GC_free", "function", "[verified: body read]", "meaningful"], ["World_Lot", "function", "[unverified: name from an EA heap/config tag in the body; x]", "structural"], ["thunk_GC_free", "icall", "", "structural"], ["ctorless", "ctor", "", "meaningful"]];
+        ["GC_free", "function", "[verified: body read]", "meaningful"], ["World_Lot", "function", "[unverified: name from an EA heap/config tag in the body; x]", "structural"], ["thunk_GC_free", "icall", "", "structural"], ["ctorless", "ctor", "", "meaningful"], ["AppMain", "crt-init-table", "", "structural"]];
     for (const [n, k, c, want] of t) assert.equal(classify(n, k, c), want, n);
     console.log("PASS coverage classes");
     process.exit(0);

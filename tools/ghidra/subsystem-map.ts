@@ -99,7 +99,8 @@ if (process.argv.includes('--self-check')) {
   const flat = Array(40).fill(1);
   assert.equal(snap(flat, 20), 20, 'equal gaps: stay');
   const low = [...flat]; low[9] = 0; assert.equal(snap(low, 20), 10, 'a free gap 10 away wins');
-  const near = [...flat]; near[9] = 0.9; assert.equal(snap(near, 20), 20, 'a small saving does not pay for 10 functions'); // the hand-set seeds stay in address order with a known confidence
+  const near = [...flat]; near[9] = 0.9; assert.equal(snap(near, 20), 20, 'a small saving does not pay for 10 functions');
+  const edge15 = [...flat]; edge15[34] = 0.9; assert.equal(snap(edge15, 20), 20, 'nor at the far edge of the window, where only the distance cost holds it back'); // the hand-set seeds stay in address order with a known confidence
   SEEDS.forEach(([a, sub, , conf, rank], k) => { assert(sub && a > (k ? SEEDS[k - 1][0] : 0), 'seed order ' + a.toString(16)); assert(/^(high|medium|none)$/.test(conf) && rank >= 1 && rank <= 9); });
   console.log('ok: ' + SEEDS.length + ' seeds'); process.exit(0);
 }
