@@ -61,6 +61,7 @@ allow Ts3Fixes.Fixes+RhLiveLocHook::LocHook() Ts3Fixes.Fixes+RhLiveLocHook+<>c__
 allow Ts3Fixes.Fixes+RhqHelperHook::OfTypeHook(Sims3.Gameplay.Abstracts.RabbitHoleType) Ts3Fixes.Fixes+RhqPend # no-sleep c2b32a5d9a: 2 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+RhqHelperHook::OfTypeHook(Sims3.Gameplay.Abstracts.RabbitHoleType) System.Collections.Generic.List`1<Ts3Fixes.Fixes+RhqRec> # no-sleep c2b32a5d9a: 5 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+AgeUpOutfitHook::SwapHook() System.Collections.IEnumerator # no-sleep 9c6a7ae0f8: 3 call(s) closed and sleep-free
+allow Ts3Fixes.Fixes+AgeUpOutfitHook::SwapHook_v036() System.Collections.IEnumerator # no-sleep 9c6a7ae0f8: 3 call(s) closed and sleep-free; SwapOrig after the loop can sleep, but only on SimBuilderTask's own plain Task, whose stack is never saved (see "plain Tasks" in run.ts)
 allow Ts3Fixes.Fixes+PreferredServiceHook::RemoveHook(Sims3.Gameplay.CAS.SimDescription) System.Collections.Generic.Dictionary`2+Enumerator<ulong,Sims3.Gameplay.CAS.SimDescription> # no-sleep ee3e559ffb: 5 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+PreferredServiceHook::RemoveHook(Sims3.Gameplay.CAS.SimDescription) System.Collections.Generic.List`1+Enumerator<ulong> # no-sleep ee3e559ffb: 3 call(s) closed and sleep-free
 allow Ts3Fixes.Fixes+EskRideHook::StartHook(Sims3.Gameplay.Actors.Sim) Ts3Fixes.Fixes+EskLaunch # no-sleep cfaa5a56e0: 6 call(s) closed and sleep-free
