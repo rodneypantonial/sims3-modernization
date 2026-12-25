@@ -25,12 +25,12 @@ Proposal, not built: when `CnCopy` returns 11 (a copy can never exist), take the
 ## Question 5: docs promise, and existing saves with the mod off
 - No sentence found promising the package works without the ASI (searched README.md, mods/ts3fixes/README.md, docs outside archive). But mods/ts3fixes/README.md describes per-switch behaviour without ts3native ("every Sim counts as seen" and similar) and docs/04 line 301 too: now stale, update before merge. README.md:9 promises saves load without the mods.
 - Lots: with `kCloudedSaveComplete` = true (default) every out lot pages in before the write, so the save holds it as vanilla does (CloudedSaveAll.cs:13-18). Exception: carried lots (docs/1001, `CarryPick`) stay out; not traced whether their rows are complete in the .sims3.
-- OPEN, settle before merge: unloaded Sims. `kUnloadDesimFarSave` = true keeps clouding far takes held at save (not rebuilt), and reinstating at load (`UdReinstate`, `cloudedsaveloadnpc`) is managed code that the gate now turns off. Whether such an NPC is lost or EA brings it back is NOT established. No data loss proven, none ruled out. The task says stop and report if data could be lost: this is that report; do not merge before it is answered.
+- Unloaded Sims: a normal save already contains them. `kUnloadDesimFarSave` = true only stops the pre-save flush from rebuilding far takes on their clouded lots; `DsBeforeSave` then rebuilds them beside their homes during the save (`UD.SaveMake`, DesimSave.cs:1070-1139; verified by reading), travel saves included. So loading such a save with the mod off does not depend on `UdReinstate`. Accepted exception: in the rare case that a Sim cannot be rebuilt, after the existing retries and warning, the save can go ahead without that Sim; household Sims keep their fallbacks. `kDirectSimSave` (default false) saves armed NPCs as EA alarms instead; not traced with the mod off.
 - Also unchecked: AlwaysPersisted alarms in an existing save with ts3fixes callbacks still fire with the mod off; none checked for reaching a native call (without the ASI an unregistered icall crashes).
 
 ## Question 6: is every clouded lot completed on save?
 - Lots: yes by default. `kCloudedSaveComplete` = true, `kCloudedSavePageInFirst` = true (Instantiator.cs:1106-1107). Game saves page in, then re-cloud; travel saves page in at once. Carried lots excepted. `cloudedborn` default not rechecked. The CloudedSaveAll.cs:13 comment still says "default off" (stale).
-- Unloaded Sims: no, not all. `kUnloadDesimFarSave` = true (Instantiator.cs ~1061) keeps them held. Other de-sim paths (`DsBeforeSave`) not traced.
+- Unloaded Sims: yes by default. `DsBeforeSave` rebuilds them during the save (DesimSave.cs:1070-1139), apart from the accepted exception above.
 
 ## Side effect to check
 Any queue or setup that runs this package with no ASI or an older ASI now runs mod-off. Queues must pin the ASI and package from the same build.
