@@ -53738,6 +53738,13 @@
       },
       {
         "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"ageupabort_cleared_npc\":0\\b",
+        "waitS": 1,
+        "note": "off arm: counter 9847 (NPC deferred flag cleared) has not moved"
+      },
+      {
+        "cmd": "patches",
         "args": {
           "ageupabort": true
         },
@@ -53764,9 +53771,34 @@
         },
         "note": "on: the fix: no exception, seen +1, caught +1, age and outfit key unchanged (throws otherwise)",
         "waitS": 1
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"ageupabort_cleared_npc\":[1-9]",
+        "waitS": 1,
+        "note": "on arm: counter 9847 moved: the fix cleared the deferred flag, so a later body does not age the Sim again"
       }
     ],
-    "cleanup": []
+    "cleanup": [],
+    "regexCases": {
+      "\"ageupabort_cleared_npc\":0\\b": {
+        "match": [
+          "{\"ageupabort_cleared_npc\":0,\"x\":1}"
+        ],
+        "noMatch": [
+          "{\"ageupabort_cleared_npc\":1,\"x\":1}"
+        ]
+      },
+      "\"ageupabort_cleared_npc\":[1-9]": {
+        "match": [
+          "{\"ageupabort_cleared_npc\":1,\"x\":1}"
+        ],
+        "noMatch": [
+          "{\"ageupabort_cleared_npc\":0,\"x\":1}"
+        ]
+      }
+    }
   },
   {
     "id": "unseen-rm-snapback",

@@ -3099,6 +3099,26 @@
         "ts3fixes: fireblastbake result (switch on): would 52046=1, fixed 52047=1, errors 52048=0",
         "ts3fixes: fireblastbake result (switch off): would 52046=1, fixed 52047=0, errors 52048=0"
       ]
+    },
+    "^ts3fixes: settings on: (.*, )?kAgeUpAbort(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kAgeUpAbort, kZzz",
+        "ts3fixes: settings on: kAgeUpAbort"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAgeUpAbortX",
+        "ts3fixes: settings off: kAgeUpAbort"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kAgeUpKeepOutfits(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kAaa, kAgeUpKeepOutfits, kZzz",
+        "ts3fixes: settings on: kAgeUpKeepOutfits"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kAgeUpKeepOutfitsX",
+        "ts3fixes: settings off: kAgeUpKeepOutfits"
+      ]
     }
   },
   "jobs": [
@@ -3458,6 +3478,33 @@
       },
       "logForbid": {
         "^ts3fixes: fireblastbake result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
+      }
+    },
+    {
+      "id": "v037-ageupabort-steam",
+      "note": "[est 8 min] double age-up fix: an age-up build aborted while the townie is instantiated. ageupabort off throws (counter 9847 stays 0), on is caught, age and outfit unchanged, deferred flag cleared (counter 9847 up).",
+      "asi": "game-copy/ts3native.asi.v037-1226-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1226-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
+      "pinReason": "v0.3.7 release package (dev merge/v037-final-1224): set v037-1226-steam167, plain ts3fixes package as published for both editions, no build-fixes.ts --on switches",
+      "releaseDefaults": true,
+      "save": "Baseline-BP-Spring",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "run": {
+        "repro": "age-up-abort-check"
+      },
+      "timeoutMin": 18,
+      "logRequire": {
+        "^ts3native 0[.]36[.]374-v037 ": 1,
+        "^ts3fixes: settings on: (.*, )?kAgeUpAbort(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kAgeUpKeepOutfits(, |$)": 1
+      },
+      "logForbid": {
         "^FAIL\\b": 0
       }
     },
