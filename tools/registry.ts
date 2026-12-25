@@ -15,7 +15,7 @@
 //   node tools/registry.ts list | check [--worktrees] | release <id> [--by <who>] | fix-next <file> | --self-check
 //        check: slots used in the ts3fixes source but in no doc row/reservation, overlapping reservations and doc rows; exit 1 on a problem
 // Options: --root <dir> uses <dir> as both worktree and main checkout (tests).
-import { execFile, execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn, spawnSync } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
@@ -199,7 +199,8 @@ function catFile(main: string, mode: '--batch' | '--batch-check', names: string[
 const SRC = 'mods/ts3fixes/src';
 // Every ts3fixes slot in use, with who holds it: each branch/remote tip and worktree HEAD (distinct trees and blobs read once
 // from the shared object store) plus each worktree's dirty, untracked and ignored source files. ownBranch: that branch's
-// refs and worktree are left out (its own source is why it asks). Anything unreadable throws.
+// refs and worktree are left out (its own source is why it asks). Anything unreadable throws; a prunable worktree whose
+// folder is gone is named and passed over (its branch tip and HEAD are still counted).
 export async function scanSlots(main: string, ownBranch?: string): Promise<Map<number, string[]>> {
   const git = (...a: string[]) => execFileSync('git', ['-C', main, ...a], { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28 });
   let phase = 'listing', done = 0, total = 0;
@@ -207,21 +208,31 @@ export async function scanSlots(main: string, ownBranch?: string): Promise<Map<n
   try {
     const commits = new Map<string, string[]>(); // commit -> holder names
     const hold = (sha: string, who: string) => { if (!/^0+$/.test(sha)) (commits.get(sha) ?? commits.set(sha, []).get(sha)!).push(who); };
-    for (const l of git('for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/remotes').split('\n').filter(Boolean)) {
+    const refs = spawnSync('git', ['-C', main, 'for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/remotes'], { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28 });
+    if (refs.status !== 0 || /^(warning|error|fatal):/m.test(refs.stderr)) throw new Error(`git for-each-ref: ${refs.stderr.trim()}`); // git skips a broken ref with only a warning
+    for (const l of refs.stdout.split('\n').filter(Boolean)) {
       const [sha, ref] = l.split(' '), short = ref.replace(/^refs\/(heads|remotes)\//, '');
       if (ownBranch && (ref === `refs/heads/${ownBranch}` || (ref.startsWith('refs/remotes/') && short.slice(short.indexOf('/') + 1) === ownBranch))) continue;
       hold(sha, short);
     }
     const trees = git('worktree', 'list', '--porcelain').split(/\r?\n\r?\n/).filter(b => b.startsWith('worktree ') && !/^bare$/m.test(b))
-      .map(b => ({ dir: b.match(/^worktree (.+?)\r?$/m)![1], head: b.match(/^HEAD (\w+)/m)?.[1] ?? '', branch: b.match(/^branch refs\/heads\/(.+?)\r?$/m)?.[1] }))
-      .filter(w => !(ownBranch && w.branch === ownBranch));
-    for (const w of trees) { if (!existsSync(w.dir)) throw new Error(`worktree cannot be read: ${w.dir} (run git worktree prune if it is gone)`); hold(w.head, shownPath(w.dir)); }
+      .map(b => ({ dir: b.match(/^worktree (.+?)\r?$/m)![1], head: b.match(/^HEAD (\w+)/m)?.[1] ?? '', branch: b.match(/^branch refs\/heads\/(.+?)\r?$/m)?.[1], prunable: /^prunable\b/m.test(b) }))
+      .filter(w => !(ownBranch && w.branch === ownBranch))
+      .filter(w => {
+        hold(w.head, shownPath(w.dir));
+        const there = existsSync(w.dir);
+        if (w.prunable && !there) { console.error(`scan: worktree folder gone, uncommitted files not read: ${shownPath(w.dir)}`); return false; }
+        if (w.prunable || !there) throw new Error(`worktree cannot be read: ${w.dir} (git worktree repair, or prune if it is gone)`);
+        return true;
+      });
 
     const shas = [...commits.keys()], treeHolders = new Map<string, string[]>(), treeOf = new Map<string, string>();
     phase = 'resolving tips'; total = shas.length; done = 0;
-    await catFile(main, '--batch-check', shas.map(s => `${s}:${SRC}`), (i, type, sha) => {
+    await catFile(main, '--batch-check', shas.flatMap(s => [`${s}^{commit}`, `${s}:${SRC}`]), (i, type, sha) => {
+      const c = shas[i >> 1];
+      if (!(i & 1)) { if (type !== 'commit') throw new Error(`commit ${c} (${commits.get(c)!.join(', ')}) cannot be resolved`); return; }
       done++; if (type !== 'tree') return; // that commit has no ts3fixes source
-      treeOf.set(shas[i], sha); (treeHolders.get(sha) ?? treeHolders.set(sha, []).get(sha)!).push(...commits.get(shas[i])!);
+      treeOf.set(c, sha); (treeHolders.get(sha) ?? treeHolders.set(sha, []).get(sha)!).push(...commits.get(c)!);
     });
     const treeShas = [...treeHolders.keys()], files = new Map<string, Map<string, string>>(); // tree -> name -> blob
     phase = 'reading trees'; total = treeShas.length; done = 0;
@@ -246,19 +257,32 @@ export async function scanSlots(main: string, ownBranch?: string): Promise<Map<n
     for (const [tree, m] of files) take(resolveSlots([...m.values()].map(b => parsed.get(b)!)), treeHolders.get(tree)!);
 
     phase = 'dirty files'; total = trees.length; done = 0;
-    const status = promisify(execFile);
+    const run = promisify(execFile), big = { windowsHide: true, maxBuffer: 1 << 26 };
     let next = 0;
     await Promise.all(Array.from({ length: 8 }, async () => {
       for (let w = trees[next++]; w; w = trees[next++]) {
-        const { stdout } = await status('git', ['--no-optional-locks', '-C', w.dir, 'status', '--porcelain', '-z', '--no-renames', '-uall', '--ignored=matching', '--', SRC], { windowsHide: true, maxBuffer: 1 << 26 });
-        const changed = stdout.split('\0').filter(Boolean).map(l => l.slice(3));
-        if (changed.length) {
+        const [st, ls] = await Promise.all([
+          run('git', ['--no-optional-locks', '-C', w.dir, 'status', '--porcelain', '-z', '--no-renames', '-uall', '--ignored=matching', '--', SRC], big),
+          run('git', ['-C', w.dir, 'ls-files', '-v', '-z', '--', SRC], big)]);
+        if (/could not |unable to /i.test(st.stderr)) throw new Error(`git status in ${w.dir}: ${st.stderr.trim()}`);
+        const changed = new Map<string, string>(); // path -> status code, or the ls-files tag of a file status never shows
+        for (const l of ls.stdout.split('\0')) if (/^(?:[a-z]|S) /.test(l)) changed.set(l.slice(2), l[0]); // assume-unchanged, skip-worktree
+        for (const l of st.stdout.split('\0').filter(Boolean)) changed.set(l.slice(3), l.slice(0, 2));
+        if (changed.size) {
           const view = new Map<string, Parsed>();
           for (const [n, b] of files.get(treeOf.get(w.head) ?? '') ?? []) view.set(n, parsed.get(b)!);
-          const disk = changed.some(p => p.endsWith('/')) ? csFiles(w.dir) : changed.filter(p => p.endsWith('.cs') && dirname(p) === SRC).map(p => join(w.dir, p));
-          let read = 0;
-          for (const f of disk) if (existsSync(f)) { view.set(basename(f), parseSrc(readFileSync(f, 'utf8'))); read++; }
-          if (read) take(resolveSlots([...view.keys()].sort().map(n => view.get(n)!)), [`${shownPath(w.dir)} (uncommitted)`]);
+          const disk = new Set([...changed.keys()].filter(p => p.endsWith('.cs') && dirname(p) === SRC));
+          if ([...changed.keys()].some(p => p.endsWith('/'))) for (const f of csFiles(w.dir)) disk.add(`${SRC}/${basename(f)}`);
+          for (const p of disk) {
+            try { view.set(basename(p), parseSrc(readFileSync(join(w.dir, p), 'utf8'))); }
+            catch (e: any) {
+              const code = changed.get(p) ?? '';
+              if (e.code !== 'ENOENT' || !(code.includes('D') || /^(?:[a-z]|S)$/.test(code))) throw e;
+              // Gone: its constants must stop shadowing other files' (HEAD's slots are counted already). skip-worktree: absent on purpose, kept.
+              if (code.toUpperCase() !== 'S') view.delete(basename(p));
+            }
+          }
+          if (disk.size) take(resolveSlots([...view.keys()].sort().map(n => view.get(n)!)), [`${shownPath(w.dir)} (uncommitted)`]);
         }
         done++;
       }
@@ -362,6 +386,10 @@ async function reserve(args: string[], c: boolean) {
   if (!docs.length) throw new Error('docs/registry.md not found');
   // Scanned before the lock: a lock older than 120 s counts as stale. A root without git (tests) is read from disk.
   const own = opt(args, '--own-branch');
+  if (args.includes('--own-branch')) { // another branch's name would hide its slots, a misspelt one would do nothing
+    const cur = spawnSync('git', ['-C', wt, 'symbolic-ref', '-q', '--short', 'HEAD'], { windowsHide: true, encoding: 'utf8' }).stdout?.trim();
+    if (!own || own !== cur) throw new Error(`--own-branch ${own ?? ''}: not the branch of ${wt} (${cur || 'detached or no git'})`);
+  }
   const scanned = opt(args, '--at') == null ? null : existsSync(join(main, '.git')) ? await scanSlots(main, own) : new Map([...srcOf([wt, main])].map(n => [n, ['source']]));
   return withLock(join(main, 'docs', 'registry.md.lock'), () => {
     const res = loadRes(main);
@@ -576,9 +604,32 @@ async function selfCheck() {
       ok(held.get(90010)?.join() === 'side' && held.get(90020)?.[0].endsWith('(uncommitted)') === true, 'scan: a slot on a branch tip and one in a dirty worktree are found, with the holder');
       ok(await at(90010) !== 0 && await at(90020) !== 0 && await at(90030) !== 0, '--at: branch tip, dirty file and reservation each refuse the slot');
       ok(await at(90040) === 0 && loadRes(g).some(r => r.id === 'fixes-90040'), '--at: a free block is accepted');
-      ok(await at(90010, '--own-branch', 'side') === 0, '--at --own-branch: the asking branch\'s own source does not block it');
+      ok(await at(90010, '--own-branch', 'side') !== 0 && await at(90041, '--own-branch', 'nope') !== 0, '--at --own-branch: a name other than the current branch is refused');
+      git('update-ref', 'refs/remotes/dev/side', 'side'); git('checkout', '-q', 'side');
+      ok(await at(90010, '--own-branch', 'side') === 0, '--at --own-branch: the asking branch\'s own source and its remote copy do not block it');
+      git('checkout', '-q', 'main');
+      // remote-only tip, detached HEAD commit, ignored file
+      const tree = (name: string, ...a: string[]) => { git('worktree', 'add', '-q', ...a, join(d, name), 'main'); return join(d, name); };
+      const wg = (w: string, ...a: string[]) => execFileSync('git', ['-C', w, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { windowsHide: true, stdio: 'ignore' });
+      const put = (w: string, f: string, text: string) => writeFileSync(join(w, SRC, f), text);
+      const det = tree('det', '--detach'); put(det, 'Det.cs', 'c[90200]++;\n'); wg(det, 'add', '-A'); wg(det, 'commit', '-qm', 'det');
+      const rem = tree('rem', '--detach'); put(rem, 'Rem.cs', 'c[90100]++;\n'); wg(rem, 'add', '-A'); wg(rem, 'commit', '-qm', 'rem'); wg(rem, 'update-ref', 'refs/remotes/dev/far', 'HEAD'); wg(rem, 'checkout', '-q', '--detach', 'main');
+      writeFileSync(join(g, '.git', 'info', 'exclude'), 'Ig.cs\n'); put(det, 'Ig.cs', 'c[90300]++;\n');
+      // rename and delete: the gone file's constant must not shadow the one on disk
+      const ren = tree('ren', '-b', 'ren'); rmSync(join(ren, SRC, 'A.cs')); put(ren, 'Z.cs', 'const int kA = 91000;\nc[kA]++;\n');
+      const del = tree('del', '-b', 'del'); put(del, 'D1.cs', 'const int kD = 92000;\n'); put(del, 'D2.cs', 'const int kD = 92100;\nc[kD]++;\n'); wg(del, 'add', '-A'); wg(del, 'commit', '-qm', 'del'); rmSync(join(del, SRC, 'D1.cs'));
+      const asu = tree('asu', '-b', 'asu'); wg(asu, 'update-index', '--assume-unchanged', `${SRC}/A.cs`); put(asu, 'A.cs', 'c[93000]++;\n');
+      const skw = tree('skw', '-b', 'skw'); wg(skw, 'update-index', '--skip-worktree', `${SRC}/A.cs`); put(skw, 'A.cs', 'c[94000]++;\n');
+      const s2 = await scanSlots(g);
+      ok(s2.has(90100), 'scan: remote-only tip'); ok(s2.has(90200), 'scan: detached HEAD commit'); ok(s2.has(90300), 'scan: ignored file');
+      ok(s2.has(91000), 'scan: uncommitted rename, the new file\'s constant wins'); ok(s2.has(92100), 'scan: uncommitted delete alone');
+      ok(s2.has(93000), 'scan: assume-unchanged edit'); ok(s2.has(94000), 'scan: skip-worktree edit');
       rmSync(join(d, 'w'), { recursive: true, force: true });
-      ok(await at(90050) !== 0 && !loadRes(g).some(r => r.id === 'fixes-90050'), '--at: an unreadable worktree fails, nothing reserved');
+      ok(await at(90050) === 0, '--at: a prunable worktree whose folder is gone is passed over');
+      rmSync(join(del, '.git'));
+      ok(await at(90060) !== 0 && !loadRes(g).some(r => r.id === 'fixes-90060'), '--at: a prunable worktree with its folder present fails, nothing reserved');
+      wg(g, 'worktree', 'prune'); writeFileSync(join(g, '.git', 'refs', 'heads', 'broken'), `${'1'.repeat(40)}\n`);
+      ok(await at(90060) !== 0, '--at: a ref whose commit is missing fails');
     }
     // bug 2: release removed another owner's doc row that merely names the same id (MenuMaven.cs row naming `fixes-2000`)
     const t2 = mk('', ['| 2000-2001 | `MenuMaven.cs` (`fixes-2000`, contributor range 2000-2199), `menumaven` | built |', '| 2000-2005 | reserved (a, `fixes-2000`) | mine |'], [R('fixes-2000', 2000, 2005, 'a')]);
