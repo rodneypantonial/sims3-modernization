@@ -85,4 +85,4 @@ Nothing compiled or run. Not pushed, not gated.
 - Resolved but unrun: clearnpc (ours), pageincollections (theirs regex anchors, ours mutant line), travelhold (5 hooks + ours town-move checks), saveguard stub, householdexempt/sites.json union.
 - A travelhold mutant line `if (!ThWaitTry(\"travel\")) {` in CloudedTravelHold.cs may no longer match the merged BoardHook: check, drop if stale.
 - Then: compile ts3fixes, ts3agent, native; petregex 8e804cb512 and age-up c2485662a still unmerged.
-- Re-cloud question (is 9e80545571 Lenovo's "re-cloud refusal" fix?): not checked.
+- Re-cloud: different work. Lenovo-style rerun3 "recloud-refused-hold" is on dev/bugfix/recloud-refused-ledger-1224 (f2a3e49b48, 658342a1f9), not in HEAD, does not contain 9e80545571 (script-task refusal, merged 4c78a73080). Inferred that it is the one Lenovo meant.
