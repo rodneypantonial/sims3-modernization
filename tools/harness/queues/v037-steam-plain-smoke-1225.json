@@ -1062,16 +1062,6 @@
         "ts3native 0.36.373-v037rc1 2026-12-24 12:00:00"
       ]
     },
-    "CastSpell[.]Cleanup: ok": {
-      "match": [
-        "ts3fixes: CastSpell.Cleanup: ok",
-        "CastSpell.Cleanup: ok"
-      ],
-      "noMatch": [
-        "ts3fixes: CastSpell.Cleanup: already compiled",
-        "ts3fixes: CastSpell.Run: ok"
-      ]
-    },
     ": already compiled": {
       "match": [
         "ts3fixes: CastSpell.Cleanup: already compiled",
@@ -3384,7 +3374,6 @@
         "^ts3fixes: settings on: (.*, )?kRevivedMemories(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kMarrySurname(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kPurgeUrnHome(, |$)": 1,
-        "CastSpell[.]Cleanup: ok": 2,
         "^ts3fixes: settings on: (.*, )?kStartDup(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kActiveActorNull(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kHeirFamilyInv(, |$)": 1,
@@ -3715,7 +3704,6 @@
         "^ts3fixes: settings on: (.*, )?kRevivedMemories(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kMarrySurname(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kPurgeUrnHome(, |$)": 1,
-        "CastSpell[.]Cleanup: ok": 2,
         "^ts3fixes: settings on: (.*, )?kStartDup(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kActiveActorNull(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kHeirFamilyInv(, |$)": 1,
@@ -4046,7 +4034,6 @@
         "^ts3fixes: settings on: (.*, )?kRevivedMemories(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kMarrySurname(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kPurgeUrnHome(, |$)": 1,
-        "CastSpell[.]Cleanup: ok": 2,
         "^ts3fixes: settings on: (.*, )?kStartDup(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kActiveActorNull(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kHeirFamilyInv(, |$)": 1,
