@@ -925,3 +925,16 @@ Open:
 2. Queue pins not started: save-audit-1222, rc1219d2-fpidle-rerun1-1220, recloud-cancel-npc-1224.
 3. ssremap `--tag v035` FAILs on InstHook_v035 / OffHook_v035 (known, restart accepted).
 4. selftests of changed files beyond the ones above not run.
+
+## Step (2026-12-26): waitinglocals, ssremap, two queue repins green; save-audit-1222 left
+
+- waitinglocals PASS (two proof hashes refreshed). ssremap v035/v036 PASS (InstHook/OffHook restart-once listed with checksums).
+- hookbodies v0.3.5/v0.3.6, oldframes, savebarrier PASS; repin self-test PASS.
+- builds.json: followfold*-ea169 lineage now followfold-ea169 (tools/builds.ts:165).
+- rc1219d2-fpidle-rerun1-1220 and recloud-cancel-npc-1224 repinned to followfold1224b, no edition mark (as before).
+  recloud-cancel-npc-1224 dry run still exit 2: `V wait-progress` on repro recloud-auto-out-sv (waits #1, #7).
+- save-audit-1222 unchanged (edition ea, Steam second-fold pins). ea169 repin fails: package has kCloudedRecordSkip on.
+  After the rebuild: make `<set>-ea169-arrive` (kCloudedRecordSkip off), then
+  `node tools/harness/repin.ts <set>-ea169 --queues save-audit-1222 --include-pinned`. Steam gate skips this queue.
+- Pending with Rodney: f47e44bfd6 (v0.3.5 UfHold_v035 path dropped), not approved.
+- No runs left alive.
