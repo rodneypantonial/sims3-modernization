@@ -3531,7 +3531,12 @@
       ],
       "scriptErrorsMax": 0,
       "run": {
-        "repro": "age-up-abort-check"
+        "profile": {
+          "minutes": 3,
+          "noSamplers": true,
+          "repro": "age-up-abort-check",
+          "fixesRequire": "ageupabort_caught>=1,ageupabort_ran>=1,ageupabort_cleared_npc>=1"
+        }
       },
       "timeoutMin": 18,
       "logRequire": {
