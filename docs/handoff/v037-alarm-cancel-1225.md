@@ -25,3 +25,20 @@ Branch `bugfix/v037-alarm-cancel-1225` from 979e535137. Port of 70e1a21ae, 91016
   (4) Register `v037alarm2-1225` rows for both editions, repin the EA queue, add the jobs with new save names
   (suffix `-v037`), dry-run. (5) preconditions CSV only if a new agent command is added (none so far).
   (6) Run ageupswap, hookbodies, waitinglocals selftests again (not rerun after this part).
+
+## State after the second port session (2026-12-25, stopped at the context cap)
+
+- Done: set `v037alarm2-1225` (Steam, EA) registered, release notes point at it; repro.ts keepTo/keepFrom; repros
+  `ageup-leftover`, `-leftover-save`, `-abort-save`, `-abort-reload`, `-outfits-save`, `-outfits-reload` (not run);
+  EA queue `v037-alarm-cancel-ea-1225` repinned with 7 more jobs incl. the save matrix; repro-loop.ts allows
+  `delta` in until.all (the repro runner already reads it). ageupabort, ageupswap, hookbodies, waitinglocals PASS.
+- Cancel reached by: ageup-leftover, ageup-leftover-save, ageup-abort-reload, ageup-outfits-reload. The reload jobs
+  assert `ageupabort_alarm_cancelled` (HOLLOW); the control's next birthday after its cancel shows EA's day pass
+  armed a new alarm after a reload. No check saves and reloads after a cancel and reads the alarm again.
+- BLOCKER: queue dry-run exits 2. The `keep state` waits of the two reload repros use `until.progress`, which this
+  tree's repro.ts does not read. Fix: port progressSignal / progressStuck / progressBad (and the import) from
+  `bugfix/ageup-abort-outfits-1224` repro.ts and its helper, then dry-run again. Do not just delete the key
+  (the wait-progress gate then fails).
+- Left: the blocker; step 5 repin `v037-savematrix-1225`, `townmatch-1223`, smoke jobs of `v037-ea-1224`
+  (`node tools/harness/repin.ts v037alarm2-1225-steam167 --queues <q>`; check no running chain first); step 6
+  docs/51 entry on the re-arm inference, PLAN/docs/512 rows.

@@ -204,7 +204,7 @@ export function ignoredKeys(e: any, runner: 'repro' | 'prof'): string[] {
       keys(s.until, UNTIL_KEYS[run], `${where} until`);
       if (s.until.moves !== undefined) keys(s.until.moves, 'times minM x z', `${where} until.moves`); // walk-target.ts movesSeen
       for (const c of s.until.all ?? []) {
-        keys(c, `path ${COMPARE.join(' ')}`, `${where} until.all`);
+        keys(c, `path ${run === 'repro' ? 'delta ' : ''}${COMPARE.join(' ')}`, `${where} until.all`);
         const cmp = COMPARE.filter(k => c[k] !== undefined);
         if (cmp.length > 1) out.push(`${where} until.all ${c.path}: only one of ${cmp.join(', ')} is tested`);
       }

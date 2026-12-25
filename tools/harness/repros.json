@@ -328428,7 +328428,7 @@
     "bug": "docs/512 §6: after a deferred age-up done at instantiation the aging alarm stays armed and ages the Sim again; a new Elder dies",
     "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) cancels the alarm, counters 9875 cancelled / 9876 failed",
     "save": "Baseline-BP",
-    "note": "Fix arms only, then a save under a new name (AgeUpLeftover-BP-1224) for the save matrix job. A rerun needs a new name.",
+    "note": "Fix arms only, then a save under a new name (AgeUpLeftover-BP-v037) for the save matrix job. A rerun needs a new name.",
     "expect": "both fix checks pass and the save completes",
     "steps": [
       {
@@ -328532,7 +328532,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "AgeUpLeftover-BP-1224"
+          "name": "AgeUpLeftover-BP-v037"
         },
         "waitS": 5,
         "until": {
@@ -328556,7 +328556,7 @@
     "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) clears the flag after the caught abort",
     "save": "Baseline-BP",
     "keepTo": "ageup-abort-1224",
-    "note": "First of two repros: two bodiless NPC townies get a forced abort, then a save under a new name (AgeUpAbort-BP-1224; a rerun needs a new name). fix = the flag as the fix leaves it, control = the flag put back. The Sim ids go to probe-out/repro-keep, not into the save. Cheat: the abort is forced.",
+    "note": "First of two repros: two bodiless NPC townies get a forced abort, then a save under a new name (AgeUpAbort-BP-v037; a rerun needs a new name). fix = the flag as the fix leaves it, control = the flag put back. The Sim ids go to probe-out/repro-keep, not into the save. Cheat: the abort is forced.",
     "expect": "both aborts are caught, the ids are kept and the save completes",
     "steps": [
       {
@@ -328660,7 +328660,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "AgeUpAbort-BP-1224"
+          "name": "AgeUpAbort-BP-v037"
         },
         "waitS": 5,
         "until": {
@@ -328682,7 +328682,7 @@
     "id": "ageup-abort-reload",
     "bug": "docs/512 §7: an age-up aborted at instantiation leaves the waiting flag set; a save carries it and the Sim ages at its next creation, and again at its birthday",
     "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) clears the flag after the caught abort",
-    "save": "AgeUpAbort-BP-1224",
+    "save": "AgeUpAbort-BP-v037",
     "keepFrom": "ageup-abort-1224",
     "note": "Second of two repros, in a new game process on the save of ageup-abort-save; hollow without its kept ids. Cheats: the Sims are made old enough (as EA's DEBUG_MakeOldEnoughToAgeTomorrow) and created through PreInstantiateSim.",
     "expect": "fix Sim: 0 stages on creation, 1 after its birthday, still 1 a day and a half later. Control: 1, 2, 2",
@@ -329091,7 +329091,7 @@
     "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) clears the flag after the caught abort",
     "save": "Baseline-BP",
     "keepTo": "ageup-outfits-1224",
-    "note": "First of two repros: two bodiless NPC townies get a forced abort, then a save under a new name (AgeUpOutfit-BP-1224; a rerun needs a new name). fix = the flag as the fix leaves it, control = the flag put back. The Sim ids go to probe-out/repro-keep, not into the save. Cheat: the abort is forced.",
+    "note": "First of two repros: two bodiless NPC townies get a forced abort, then a save under a new name (AgeUpOutfit-BP-v037; a rerun needs a new name). fix = the flag as the fix leaves it, control = the flag put back. The Sim ids go to probe-out/repro-keep, not into the save. Cheat: the abort is forced.",
     "expect": "both aborts are caught, the ids are kept and the save completes",
     "regexCases": {
       "^true$": {
@@ -329221,7 +329221,7 @@
       {
         "cmd": "save_game",
         "args": {
-          "name": "AgeUpOutfit-BP-1224"
+          "name": "AgeUpOutfit-BP-v037"
         },
         "waitS": 5,
         "until": {
@@ -329243,7 +329243,7 @@
     "id": "ageup-outfits-reload",
     "bug": "docs/512 §7: an age-up aborted at instantiation leaves the waiting flag set; a save carries it and the Sim ages at its next creation, and again at its birthday",
     "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) clears the flag after the caught abort",
-    "save": "AgeUpOutfit-BP-1224",
+    "save": "AgeUpOutfit-BP-v037",
     "keepFrom": "ageup-outfits-1224",
     "note": "Second of two repros, in a new game process on the save of ageup-outfits-save; hollow without its kept ids. Cheats: the Sims are made old enough (as EA's DEBUG_MakeOldEnoughToAgeTomorrow) and created through PreInstantiateSim.",
     "expect": "fix Sim: 0 stages on creation, 1 after its birthday, still 1 a day and a half later. Control: 1, 2, 2. At every check each outfit is of the Sim's current age",
