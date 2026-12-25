@@ -33,6 +33,8 @@ namespace Ts3Fixes
     // A lone closure class in its declaring type: passes with plain fields, fails with a field of ours.
     public static class PlantedOneClosure { public static int Ok(int k) { Func<int> f = () => k + 1; int r = Planted.GameOrig(); return r + f(); } }
     public static class PlantedOneBadClosure { public static int Bad(OwnC c) { Func<int> f = () => c.X; int r = Planted.GameOrig(); return r + f(); } }
+    // A lone closure beside an iterator class: the game counts both nested "<..." classes, so the closure is refused.
+    public static class PlantedClosureAndIterator { public static IEnumerable<int> It() { yield return 1; } public static int Bad(int k) { Func<int> f = () => k + 1; int r = Planted.GameOrig(); return r + f(); } }
     // The three slot shapes of CloudedRhGateSlots.cs (stub named O): Old* hold the list as before 2026-12-22, New* the SaveHold number.
     public static class PlantedSlots
     {
