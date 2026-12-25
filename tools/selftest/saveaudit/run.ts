@@ -308,6 +308,7 @@ static class CloudedIc { public static int From = 1, Res = 1, Ver = 21; public s
 class Group { public int Fail, On; public void AttachObject(Urnstone u) { On++; if (Fail > 0) { Fail--; throw new Exception(); } } public int Stick; public void DetachObject(Urnstone u) { if (Stick > 0) { Stick--; throw new Exception(); } if (On > 0) On--; } }
 class BuPark { public ulong Guid; public Urnstone Logic = new Urnstone(); public Group Group = new Group(); public SimDescription Desc = new SimDescription(); public bool In, Stuck, Logged, Served, HadAlarm, Back, Failed, NoProxy, Doomed, Gone; }
 class Id { public ulong Last; public void SetValue(object o, ObjectGuid g) { Last = g.V; } }
+class SaveRun { public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); } }
 static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public const string kGame = "game"; public static bool Written(bool travel, string k) { return travel; } public static bool NoScriptRefuses(bool w, string k, bool asked) { return !w && !asked && (k == kGame || k == "background"); } public static string AskNotice(int a, int b, int n) { return "urns " + n; } public static string UrnTripNotice(int n) { return "trip " + n; } public static string UrnHomeNotice(int n) { return "home " + n; } public static string KeepNotice(int a, int b, bool c, int d) { return ""; } }
 static class T {
   static Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>(); static bool sBuSaveAttached, sSgOff; static Id sBuProxyId = new Id();
@@ -488,7 +489,7 @@ class ThWatch { public Household Home; public CloudedTravelFare Fare; public voi
 class StyledNotification { public enum NotificationStyle { kSystemMessage } public class Format { public Format(string s, NotificationStyle n) {} } public static int Ea; public static void Show(Format f) { Ea++; } }
 namespace Sims3.Gameplay.Utilities { public static class Localization { public static string LocalizeString(string s) { return s; } } }
 static class T {
-  static bool sThOut, urnBad; static string sThWhy; static Out none = new Out(); static Out SgOut() { return none; }
+  static bool sThOut, urnBad; static string sThWhy; static Out none = new Out(); static Out SgOut() { return none; } static int SgOutCount() { return SgOut().Count; }
   static List<ulong> sSgNoScript = new List<ulong>(), sSgShort = new List<ulong>(), sCbChecks = new List<ulong>(), sSpiLoading = new List<ulong>(); static object sFpoIt, sRcSlice; static int sSpiFlight;
   static Dictionary<ulong, int> sBuParked = new Dictionary<ulong, int>();
   static CloudedTravelFare sThFare; static int ThCost(List<Sim> s) { return 0; } static void ThPay(Household h, int a) {}
@@ -517,7 +518,7 @@ wiring('bu-write', (s: string) => method(s, SB_RUN_ONCE).split('| BuSaveRefuse(t
 const wr = ((m) => m.slice(m.indexOf('write = delegate {'), m.indexOf('uint r = 1;')))(method(sbs, SB_RUN_ONCE));
 behaviour('bu-destroy', (body) => `static class T {
   delegate uint W(); static string log; static int no; static bool live = true;
-  static bool CbLive() { return live; } static void RsSaveCheck() {}
+  static bool CbLive() { return live; } static void RsSaveCheck() {} static bool SgAskTell(bool r) { return r; }   // no ask counts here: SgAskTell hands refuse back
   static bool CslSaveRefuse(bool t, string k, bool n) { return no == 1; } static bool SgRefuse(bool t, string k) { return no == 2; } static bool BuSaveRefuse(bool t, string k) { return no == 3; }
   static uint SgManifestWrite(bool t, string k, W w) { return w(); } static uint SgKeepWrite(bool t, string k, W w) { log += "K"; return w(); } static uint FcL1SaveWrite(W w) { return w(); } static uint CnCopy(W w) { log += "C"; return 11; }
   static string Run(bool travel, bool copy, int refuse) { log = ""; no = refuse; bool notSettled = false, asked = false; string kind = "x"; W write; W ea = delegate { log += "W"; return 0; };
