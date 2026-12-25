@@ -1540,6 +1540,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCasPropagateExtra value="True" />
     <kCasDefaultSkin value="True" />
     <kCasOccultLog value="False" />
+    <kPrefVenueDefer value="True" />
     <kHudSelectKeep value="True" />
     <kStaleLevel value="False" />
     <kStaleLevelHh value="False" />
@@ -1585,6 +1586,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kViewLenientHousehold value="True" />
     <kViewLenientLog value="False" />
     <kSocialReach value="True" />
+    <kPrefVenueMemo value="True" />
     <kSocialReachHousehold value="True" />
     <kSocialReachLog value="False" />
     <kUnstuck value="True" />
