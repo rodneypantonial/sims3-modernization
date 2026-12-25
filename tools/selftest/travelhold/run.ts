@@ -16,12 +16,12 @@ execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n').replace(/^\/\/ mutant:.*\n/gm, '');
 const th = rd('CloudedTravelHold.cs'), sb = rd('CloudedSaveBarrier.cs'), core = rd('CloudedSaveGuardCore.cs');
 const shape: [string, boolean][] = [
-  ['a stuck trip is EA\'s own cancel, before its boarding check', /try \{ held = ThWaitTry\("travel"\); \} finally \{ if \(!was\) sThOut = false; \}\n\s*if \(!held\)\n\s*\{[^]*?\}\n\s*else\n\s*\{\n\s*SaveFreeze\("travel"\);[^]*?go = BoardOrig\(/.test(th)],
+  ['a stuck trip is EA\'s own cancel, before its boarding check', /try \{ held = ThWaitTry\("travel", fare\); \} finally \{ if \(!was\) sThOut = false; \}\n\s*if \(!held\)\n\s*\{[^]*?\}\n\s*else\n\s*\{\n\s*SaveFreeze\("travel"\);[^]*?go = BoardOrig\(/.test(th)],
   ['a trip EA cancels thaws re-clouding', /finally \{ if \(!go && !SbBusy\(\)\) SaveThaw\(\); \}/.test(th)],
   ['a refused town move stops and is no longer requested', /if \(!cancel \|\| saved\) \{ MoveOrig\(sim, info, saved\); return; \}\n\s*GameStates\.WorldMoveRequested = false;/.test(th)],
   ['a trip home goes only after a good hold', /go = ThHomeHold\(\); \}\n[^\n]*\n\s*if \(!go\) return;\n\s*SaveFreeze\("travel home"\);\n\s*bool ok = false;\n\s*ThDaysApply\(sThHeld, 1\);\n\s*try \{ ThHooks\.HomeOrig\(\);/.test(th) && /if \(ok\) return true;\n\s*if \(!SbBusy\(\)\) SaveThaw\(\);/.test(th)],
   ['the last round of the trip home loads beside, and only that round', /sThLast = !CloudedTravelHoldCore\.HomeAgain\(round\);\n[^\n]*\n[^\n]*finally \{ sThLast = sThOut = sThBack = false; \}/.test(th) && /\(travel \|\| sSgMove \|\| sThLast\)\) left = SgLastTry/.test(rd('CloudedSaveGuard.cs'))],
-  ['edit town is held before its state is set and stays open when stuck', /"EditWorld", new Type\[\]/.test(th) && /if \(!ThWaitTry\("edit other town"\)\) \{ ThEditStays\(\); return; \}/.test(th) && /h\.SetValue\(null, true\)/.test(th) && /m\.Invoke\(puck, new object\[\] \{ false \}\)/.test(th)],
+  ['edit town is held before its state is set and stays open when stuck', /"EditWorld", new Type\[\]/.test(th) && /if \(!ThWaitTry\("edit other town", 0\)\) \{ ThEditStays\(\); return; \}/.test(th) && /h\.SetValue\(null, true\)/.test(th) && /m\.Invoke\(puck, new object\[\] \{ false \}\)/.test(th)],
   ['the dry run never commits', /const uint kThDry = 0xFFFFFFFE;/.test(th) && /delegate \{ return kThDry; \}/.test(th)],
   ['one hold is one save for "asked before", nothing carried', /sCarryRedo = true;[^]*?finally \{ sCarryRedo = false; SaveGate\.Leave\(token\); \}/.test(th)],
   ['the switch is read at the call', /static bool ThOn\(\) \{ return sThIn && Instantiator\.kCloudedTravelHold && /.test(th)],
