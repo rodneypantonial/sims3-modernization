@@ -328251,6 +328251,1354 @@
     "switches": []
   },
   {
+    "id": "ageup-leftover",
+    "bug": "docs/512 §6: after a deferred age-up done at instantiation the aging alarm stays armed and ages the Sim again; a new Elder dies",
+    "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) cancels the alarm, counters 9875 cancelled / 9876 failed",
+    "save": "Baseline-BP",
+    "note": "Forced setup (test-only): the deferred flag and EA's alarm (12 h) are set by the check, not by a day pass. Four townies, one load: two controls (switch off), two with the fix.",
+    "expect": "nofix: alarm still armed after the completion and a second age-up (or death) within a day. fix: alarm clear, exactly one stage, alive, cancelled +1, failed +0.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupabort": false,
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupabort"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^false$",
+        "note": "switch read-back: ageupabort off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "due young"
+          ]
+        },
+        "waitS": 20,
+        "note": "arms EA's aging alarm on a bodiless child, teen or young adult townie with a deferred age-up, then PreInstantiateSim; refusals are logged and the next townie tried"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "due adult"
+          ]
+        },
+        "waitS": 20,
+        "note": "arms EA's aging alarm on a bodiless Adult (next stage Elder) townie with a deferred age-up, then PreInstantiateSim; refusals are logged and the next townie tried"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupabort": true,
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupabort"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupabort on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "due young"
+          ]
+        },
+        "waitS": 20,
+        "note": "arms EA's aging alarm on a bodiless child, teen or young adult townie with a deferred age-up, then PreInstantiateSim; refusals are logged and the next townie tried"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "due adult"
+          ]
+        },
+        "waitS": 20,
+        "note": "arms EA's aging alarm on a bodiless Adult (next stage Elder) townie with a deferred age-up, then PreInstantiateSim; refusals are logged and the next townie tried"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1,
+        "note": "one game day on the game clock",
+        "until": {
+          "cmd": "time",
+          "all": [
+            {
+              "path": "minutes_total",
+              "atLeast": 1440,
+              "delta": true
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1800,
+          "sameMaxS": 300,
+          "hollow": "the game clock did not move one day"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "after young nofix"
+          ]
+        },
+        "waitS": 1,
+        "note": "control: throws hollow unless the second age-up happened"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "after adult nofix"
+          ]
+        },
+        "waitS": 1,
+        "note": "control: the Adult aged twice or died"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "after young fix"
+          ]
+        },
+        "waitS": 1,
+        "note": "fix: one stage, alarm clear, cancel counted"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "after adult fix"
+          ]
+        },
+        "waitS": 1,
+        "note": "fix: a new Elder, alive after the day"
+      }
+    ],
+    "cleanup": []
+  },
+  {
+    "id": "ageup-leftover-save",
+    "bug": "docs/512 §6: after a deferred age-up done at instantiation the aging alarm stays armed and ages the Sim again; a new Elder dies",
+    "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) cancels the alarm, counters 9875 cancelled / 9876 failed",
+    "save": "Baseline-BP",
+    "note": "Fix arms only, then a save under a new name (AgeUpLeftover-BP-1224) for the save matrix job. A rerun needs a new name.",
+    "expect": "both fix checks pass and the save completes",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupabort": true,
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupabort"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupabort on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "due young"
+          ]
+        },
+        "waitS": 20,
+        "note": "arms EA's aging alarm on a bodiless child, teen or young adult townie with a deferred age-up, then PreInstantiateSim; refusals are logged and the next townie tried"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "due adult"
+          ]
+        },
+        "waitS": 20,
+        "note": "arms EA's aging alarm on a bodiless Adult (next stage Elder) townie with a deferred age-up, then PreInstantiateSim; refusals are logged and the next townie tried"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1,
+        "note": "one game day on the game clock",
+        "until": {
+          "cmd": "time",
+          "all": [
+            {
+              "path": "minutes_total",
+              "atLeast": 1440,
+              "delta": true
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1800,
+          "sameMaxS": 300,
+          "hollow": "the game clock did not move one day"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "after young fix"
+          ]
+        },
+        "waitS": 1,
+        "note": "one stage, alarm clear"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "after adult fix"
+          ]
+        },
+        "waitS": 1,
+        "note": "new Elder alive"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "AgeUpLeftover-BP-1224"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      }
+    ],
+    "cleanup": []
+  },
+  {
+    "id": "ageup-abort-save",
+    "bug": "docs/512 §7: an age-up aborted at instantiation leaves the waiting flag set; a save carries it and the Sim ages at its next creation, and again at its birthday",
+    "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) clears the flag after the caught abort",
+    "save": "Baseline-BP",
+    "keepTo": "ageup-abort-1224",
+    "note": "First of two repros: two bodiless NPC townies get a forced abort, then a save under a new name (AgeUpAbort-BP-1224; a rerun needs a new name). fix = the flag as the fix leaves it, control = the flag put back. The Sim ids go to probe-out/repro-keep, not into the save. Cheat: the abort is forced.",
+    "expect": "both aborts are caught, the ids are kept and the save completes",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupabort": true,
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupabort"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupabort on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupkeepoutfits"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupkeepoutfits on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep arm fix"
+          ]
+        },
+        "waitS": 20,
+        "note": "abort race on the first NPC townie that qualifies, the flag stays as the fix leaves it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep arm control"
+          ]
+        },
+        "waitS": 20,
+        "note": "same on a second townie, then the flag is put back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep armed fix"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^fix:\\d+:\\d+$",
+        "keep": {
+          "fix": ""
+        },
+        "note": "abort caught, flag clear, age same; answers who:id:age"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep armed control"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^control:\\d+:\\d+$",
+        "keep": {
+          "control": ""
+        },
+        "note": "abort caught, flag put back; answers who:id:age"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "AgeUpAbort-BP-1224"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      }
+    ],
+    "cleanup": []
+  },
+  {
+    "id": "ageup-abort-reload",
+    "bug": "docs/512 §7: an age-up aborted at instantiation leaves the waiting flag set; a save carries it and the Sim ages at its next creation, and again at its birthday",
+    "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) clears the flag after the caught abort",
+    "save": "AgeUpAbort-BP-1224",
+    "keepFrom": "ageup-abort-1224",
+    "note": "Second of two repros, in a new game process on the save of ageup-abort-save; hollow without its kept ids. Cheats: the Sims are made old enough (as EA's DEBUG_MakeOldEnoughToAgeTomorrow) and created through PreInstantiateSim.",
+    "expect": "fix Sim: 0 stages on creation, 1 after its birthday, still 1 a day and a half later. Control: 1, 2, 2",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupabort": true,
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupabort"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupabort on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupkeepoutfits"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupkeepoutfits on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep loaded {{fix}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "same Sim and age, flag clear after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep loaded {{control}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "flag still set after the reload: proves that the save carries it"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{fix}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{control}}"
+          ]
+        },
+        "waitS": 20,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{fix}} 0"
+          ]
+        },
+        "waitS": 1,
+        "note": "fix Sim: no age-up on creation"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{control}} 1"
+          ]
+        },
+        "waitS": 1,
+        "note": "control Sim: the carried flag ages it on creation"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep due {{fix}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "old enough; EA's day pass, alarm and callback do the rest"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep due {{control}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "old enough"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep state {{fix}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "EA's day pass and aging alarm come on the game clock: the fix Sim's birthday",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+            "args": [
+              "keep state {{fix}}"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "age-up waiting True|, [1-9] stage"
+            }
+          ],
+          "everyS": 15,
+          "maxS": 3000,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          },
+          "hollow": "no birthday came for the fix Sim (a Sim with a body ages in EA's own interaction)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep state {{control}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "EA's day pass and aging alarm come on the game clock: the control Sim's birthday",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+            "args": [
+              "keep state {{control}}"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "age-up waiting True|, [2-9] stage"
+            }
+          ],
+          "everyS": 15,
+          "maxS": 3000,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          },
+          "hollow": "no birthday came for the control Sim (a Sim with a body ages in EA's own interaction)"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{fix}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{control}}"
+          ]
+        },
+        "waitS": 20,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{fix}} 1"
+          ]
+        },
+        "waitS": 1,
+        "note": "fix Sim: its birthday aged it once"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{control}} 2"
+          ]
+        },
+        "waitS": 1,
+        "note": "control Sim: aged a second time"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1,
+        "note": "36 game hours: past the next day pass (00:06) and the latest aging alarm (22 h)",
+        "until": {
+          "cmd": "time",
+          "all": [
+            {
+              "path": "minutes_total",
+              "atLeast": 2160,
+              "delta": true
+            }
+          ],
+          "everyS": 20,
+          "maxS": 2700,
+          "sameMaxS": 300,
+          "hollow": "the game clock did not move 36 hours"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{fix}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{control}}"
+          ]
+        },
+        "waitS": 20,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{fix}} 1"
+          ]
+        },
+        "waitS": 1,
+        "note": "fix Sim: still exactly one stage since the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{control}} 2"
+          ]
+        },
+        "waitS": 1,
+        "note": "control Sim: still two"
+      }
+    ],
+    "cleanup": []
+  },
+  {
+    "id": "ageup-outfits-save",
+    "bug": "docs/512 §7: an age-up aborted at instantiation leaves the waiting flag set; a save carries it and the Sim ages at its next creation, and again at its birthday",
+    "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) clears the flag after the caught abort",
+    "save": "Baseline-BP",
+    "keepTo": "ageup-outfits-1224",
+    "note": "First of two repros: two bodiless NPC townies get a forced abort, then a save under a new name (AgeUpOutfit-BP-1224; a rerun needs a new name). fix = the flag as the fix leaves it, control = the flag put back. The Sim ids go to probe-out/repro-keep, not into the save. Cheat: the abort is forced.",
+    "expect": "both aborts are caught, the ids are kept and the save completes",
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "^fix:\\d+:\\d+$": {
+        "match": [
+          "fix:8123456789012345:32"
+        ],
+        "noMatch": [
+          "fix: no candidate"
+        ]
+      },
+      "^control:\\d+:\\d+$": {
+        "match": [
+          "control:8123456789012345:32"
+        ],
+        "noMatch": [
+          "control: no candidate"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupabort": true,
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupabort"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupabort on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupkeepoutfits"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupkeepoutfits on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep arm fix"
+          ]
+        },
+        "waitS": 20,
+        "note": "abort race on the first NPC townie that qualifies, the flag stays as the fix leaves it"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep arm control"
+          ]
+        },
+        "waitS": 20,
+        "note": "same on a second townie, then the flag is put back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep armed fix"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^fix:\\d+:\\d+$",
+        "keep": {
+          "fix": ""
+        },
+        "note": "abort caught, flag clear, age same; answers who:id:age"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep armed control"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^control:\\d+:\\d+$",
+        "keep": {
+          "control": ""
+        },
+        "note": "abort caught, flag put back; answers who:id:age"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "AgeUpOutfit-BP-1224"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      }
+    ],
+    "cleanup": []
+  },
+  {
+    "id": "ageup-outfits-reload",
+    "bug": "docs/512 §7: an age-up aborted at instantiation leaves the waiting flag set; a save carries it and the Sim ages at its next creation, and again at its birthday",
+    "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) clears the flag after the caught abort",
+    "save": "AgeUpOutfit-BP-1224",
+    "keepFrom": "ageup-outfits-1224",
+    "note": "Second of two repros, in a new game process on the save of ageup-outfits-save; hollow without its kept ids. Cheats: the Sims are made old enough (as EA's DEBUG_MakeOldEnoughToAgeTomorrow) and created through PreInstantiateSim.",
+    "expect": "fix Sim: 0 stages on creation, 1 after its birthday, still 1 a day and a half later. Control: 1, 2, 2. At every check each outfit is of the Sim's current age",
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "body False": {
+        "match": [
+          "as expected; create fix: A B id 1 age YoungAdult, 0 stage(s) since the save, age-up waiting False, years 0.0, body False, dead False"
+        ],
+        "noMatch": [
+          "has a body, not created again; create fix: A B id 1 age YoungAdult, 0 stage(s) since the save, age-up waiting False, years 0.0, body True, dead False"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupabort": true,
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupabort"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupabort on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupkeepoutfits"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupkeepoutfits on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep loaded {{fix}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "same Sim and age, flag clear after the reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep loaded {{control}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "flag still set after the reload: proves that the save carries it"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{fix}}"
+          ]
+        },
+        "mustMatch": "body False",
+        "waitS": 1,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{control}}"
+          ]
+        },
+        "mustMatch": "body False",
+        "waitS": 20,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{fix}} 0"
+          ]
+        },
+        "waitS": 1,
+        "note": "fix Sim: no age-up on creation"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{control}} 1"
+          ]
+        },
+        "waitS": 1,
+        "note": "control Sim: the carried flag ages it on creation"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep due {{fix}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "old enough; EA's day pass, alarm and callback do the rest"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep due {{control}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "old enough"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep state {{fix}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "EA's day pass and aging alarm come on the game clock: the fix Sim's birthday",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+            "args": [
+              "keep state {{fix}}"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "age-up waiting True|, [1-9] stage"
+            }
+          ],
+          "everyS": 15,
+          "maxS": 3000,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          },
+          "hollow": "no birthday came for the fix Sim (a Sim with a body ages in EA's own interaction)"
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep state {{control}}"
+          ]
+        },
+        "waitS": 1,
+        "note": "EA's day pass and aging alarm come on the game clock: the control Sim's birthday",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+            "args": [
+              "keep state {{control}}"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "age-up waiting True|, [2-9] stage"
+            }
+          ],
+          "everyS": 15,
+          "maxS": 3000,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 300
+          },
+          "hollow": "no birthday came for the control Sim (a Sim with a body ages in EA's own interaction)"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{fix}}"
+          ]
+        },
+        "mustMatch": "body False",
+        "waitS": 1,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{control}}"
+          ]
+        },
+        "mustMatch": "body False",
+        "waitS": 20,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{fix}} 1"
+          ]
+        },
+        "waitS": 1,
+        "note": "fix Sim: its birthday aged it once"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{control}} 2"
+          ]
+        },
+        "waitS": 1,
+        "note": "control Sim: aged a second time"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1,
+        "note": "36 game hours: past the next day pass (00:06) and the latest aging alarm (22 h)",
+        "until": {
+          "cmd": "time",
+          "all": [
+            {
+              "path": "minutes_total",
+              "atLeast": 2160,
+              "delta": true
+            }
+          ],
+          "everyS": 20,
+          "maxS": 2700,
+          "sameMaxS": 300,
+          "hollow": "the game clock did not move 36 hours"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{fix}}"
+          ]
+        },
+        "mustMatch": "body False",
+        "waitS": 1,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep create {{control}}"
+          ]
+        },
+        "mustMatch": "body False",
+        "waitS": 20,
+        "note": "as Instantiate does: PreInstantiateSim"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{fix}} 1"
+          ]
+        },
+        "waitS": 1,
+        "note": "fix Sim: still exactly one stage since the save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
+          "args": [
+            "keep ages {{control}} 2"
+          ]
+        },
+        "waitS": 1,
+        "note": "control Sim: still two"
+      }
+    ],
+    "cleanup": []
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

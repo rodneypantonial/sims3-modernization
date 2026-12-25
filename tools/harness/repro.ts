@@ -25,7 +25,7 @@ import { armWait, condMet, hollowTag, ignoredKeys, sameStuck, showKeys as show, 
 import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
-import { fillStep, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
+import { fillStep, keepLoad, keepOpen, keepStore, keepVars, movesSeen, newMoves, walkTarget } from './walk-target.ts';
 import { runTiers, TIER_HOLLOW } from './tiers.ts';
 import { clockSteps, notWritten, retryStep, rereadVerdict, saveRefused } from './setup-retry.ts';
 
@@ -187,7 +187,12 @@ for (const s of stepFrom ? (r.steps as any[]).slice(0, stepFrom).filter(x => x.c
 let prev: any = null, stepNo = stepFrom - 1;
 // "keep": {name: path} keeps a value of this step's answer; a later step's args, until and mustMatch name it as {{name}}
 // (walk-target.ts keepVars / fillStep: make_household's lot for walk_target). A name no earlier step kept fails that step.
-const vars: Record<string, string> = {};
+// Entry keys "keepTo" / "keepFrom": <name>: the kept values go to / come from a side file of another job's repro (keepStore, keepLoad).
+// mutant: ["keepFrom not read", "if (r.keepFrom) try", "if (false) try"]
+// mutant: ["keepTo not written", "if (r.keepTo) keepStore(", "if (false) keepStore("]
+const vars: Record<string, string> = {}, keepFile = (name: string) => join(ROOT, 'probe-out', 'repro-keep', `${name}.json`);
+if (r.keepTo && !stepFrom) keepOpen(keepFile(r.keepTo));
+if (r.keepFrom) try { Object.assign(vars, keepLoad(keepFile(r.keepFrom))); console.log(`${stamp()} kept values from ${r.keepFrom}: ${JSON.stringify(vars)}`); } catch (e: any) { await fail(`FAIL: ${e.message}`); }
 for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   stepNo++;
   let s: any = s0;
@@ -250,7 +255,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
   const vf = verdictFail(r.expect, resF);
   if (vf) await bad(s, stepNo, 'FAIL: ' + vf);
   if (resF.ok) prev = resF.result;
-  if (s.keep) try { console.log(`${stamp()}   kept ${keepVars(s.keep, resF.ok ? resF.result : undefined, vars)}`); } catch (e: any) { await bad(s, stepNo, `FAIL: ${e.message}`); }
+  if (s.keep) try { console.log(`${stamp()}   kept ${keepVars(s.keep, resF.ok ? resF.result : undefined, vars)}`); if (r.keepTo) keepStore(keepFile(r.keepTo), vars); } catch (e: any) { await bad(s, stepNo, `FAIL: ${e.message}`); }
   // mutant: ["waitUntil not waited for", "const waited = await armed.wait()", "const waited = await Promise.resolve({ t0: 0, why: 'signal' })"]
   const waited = await armed.wait().catch(async (e: Error) => { await bad(s, stepNo, `${stamp()} FAIL: ${e.message}`); return null; });
   if (waited && s.waitUntil) console.log(`${stamp()}   waitUntil met after ${((Date.now() - waited.t0) / 1000).toFixed(0)} s`);
