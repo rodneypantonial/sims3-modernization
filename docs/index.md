@@ -1,3 +1,51 @@
+- `docs/data/fn-names-lane-G1.md`: Function names, lane G1 (2026-12-24).
+- `docs/data/fn-names-lane-G2.md`: Lane G2: last 15 of the second 30 of lane F (2026-12-24).
+- `docs/handoff/fn-names-chain-lots-1224.md`: Lot names from proven call chains: handoff (2026-12-24).
+- `docs/handoff/fn-names-chain-resource-1224.md`: Resource names by call chain: first batch (2026-12-24).
+- `docs/handoff/fn-names-lane11-1224.md`: Function names, lane 11: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane12-1224.md`: Function names, lane 12: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane13-1224.md`: Function names, lane 13: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane14-1224.md`: Function names, lane 14: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane19-1224.md`: Function names, lane 19: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane20-1224.md`: Function names, lane 20: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane21-1224.md`: Function names, lane 21: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane22-1224.md`: Function names, lane 22: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane5-1224.md`: Function names, lane 5: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane6-1224.md`: Function names, lane 6: handoff (2026-12-24).
+- `docs/handoff/fn-names-lane6b-1224.md`: Function names, lane 6b: handoff (2026-12-24).
+- `docs/handoff/fn-names-map-1224.md`: Function names lane B: handoff (2026-12-24, after leg 3).
+- `docs/handoff/fn-names-merge-1225.md`: Function names merge (2026-12-25).
+- `docs/handoff/fn-names-new-lane15.md`: Function names, lane 15: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane16.md`: Function names, lane 16: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane17.md`: Function names, lane 17: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane18.md`: Function names, lane 18: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane23.md`: Function names, lane 23: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane24.md`: Function names, lane 24: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane25.md`: Function names, lane 25: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane26.md`: Function names, lane 26: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane27.md`: Function names, lane 27: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane28.md`: Function names, lane 28: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane29-closed.md`: Function names, lane 29: closed parts.
+- `docs/handoff/fn-names-new-lane29.md`: Function names, lane 29: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane30.md`: Function names, lane 30: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane31-done.md`: Function names, lane 31: finished parts and EA bug notes.
+- `docs/handoff/fn-names-new-lane31.md`: Function names, lane 31: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane32-archive.md`: Function names, lane 32: finished parts (archive).
+- `docs/handoff/fn-names-new-lane32.md`: Function names, lane 32: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane33.md`: Function names, lane 33: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane34-archive.md`: Function names, lane 34: finished parts.
+- `docs/handoff/fn-names-new-lane34.md`: Function names, lane 34: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane35.md`: Function names, lane 35: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane36.md`: Function names, lane 36: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane37.md`: Function names, lane 37: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane38.md`: Function names, lane 38: handoff (2026-12-24).
+- `docs/handoff/fn-names-new-lane39.md`: Function names, lane 39: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane40.md`: Function names, lane 40: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane41.md`: Function names, lane 41: handoff (2026-12-25).
+- `docs/handoff/fn-names-new-lane42.md`: Function names, lane 42: handoff (2026-12-25).
+- `docs/handoff/fn-names-regrade-lots-1224.md`: Lots names graded again: handoff (2026-12-24).
+- `docs/handoff/fn-names-regrade-routing1-1224.md`: Routing names, grading again, first half: stopped (2026-12-24).
+- `docs/handoff/fn-names-regrade-routing2-1224.md`: Routing re-grade, second half: stopped before row 1 (2026-12-24).
 - `docs/handoff/recover-refused-desimreturn-1225.md`: 2026-12-25 (branch `bugfix/recover-refused-desimreturn-1225` off `merge/third-fold-1223`, NOT RUN in game): NRaas recovery of an NPC desim-return removed or just returned is refused (ceiling 60 sim-min, then 10 sim-min after the return; household, selected, unknown scope unchanged); build `ts3fixes.package.recover-refused-desimreturn-1225`, queue `oldsave-third-rerun3-1225`. Handoff `docs/handoff/recover-refused-desimreturn-1225.md`.
 - `docs/handoff/old-save-load-1224.md` (2026-12-24, queue written, NOT RUN): does a save made with released v0.3.5 load on the third fold; queue `oldsave-third-1224` (3 jobs, about 15 min), verdict `tools/harness/oldsave-verdict.ts`, v0.3.6 has no game proof.
 - `docs/handoff/savematrix-identical-evidence.md` (2026-12-24): save-matrix "identical" check fix (wait for the `sim_gone_load` watch before the first save), evidence of a failed check.

@@ -3,7 +3,7 @@
 Branch `feature/fn-names-merge-1225`: one squash of the finished naming lanes on master 0a2614b4f0. On the private dev repo only; master untouched.
 
 ## Left
-- Master merge: full selftest with TIMING and gate-check, not run.
+- Master merge: full selftest and gate-check run on `merge/fn-names-1226` before landing.
 - Lanes 19-22 (partial lanes) added as a follow-up: proven rows only, 29 + 19 + 20 + 20 = 88; 0x63DBDC and 0x66A380 left out. Their remaining rows are unnamed.
 - Comment fixes in `native/ts3native/fglprof-core.h`, `fglprof.cpp`, `treedrop.cpp` and one line in `.claude/agents/ts3-static-re.md` (merge/fn-names-lanes-1224) left out.
 
