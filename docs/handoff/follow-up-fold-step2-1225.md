@@ -1,0 +1,39 @@
+# Follow-up fold, step 2 (2026-12-25): partial, stopped at the context cap
+
+Branch `merge/follow-up-fold-1224`, worktree `.claude/worktrees/merge-follow-up-fold-1224`. Not built, selftested, gated or pushed.
+
+## Done
+- Fast-forward to fc738f4284, merge of master 0a2614b4f0 (clean).
+- Lenovo picks: 12 cherry-picked. f73c4de05 skipped: its 331 lines are already in the doc through the later picks.
+- Merged: save-pagein-first d48d047195 (last commit reviewed: PASS), bodiless-sim-keep da62da74f8, lot-retry-refs 0ed2120ab7,
+  household-leftovers 484b6535fb, recskip-player-path d70f9e4d78, recloud-homes 87b8f3adcc. short-lot-repair dcfb530d12 was
+  already in through save-pagein-first.
+- Fixes: ResortConvertHook Blocked check; UdDescHook catches log.
+- Native version string is now 0.36.376-followfold1224 (version read-backs need the repin).
+
+## Conflict choices to re-check
+- CloudedSaveBarrier.cs: da62 catch (DsCheckThrew, DsThrowCleanup) + HEAD `there &&`, `SaveRun.Saves`, `SaveGate.Shared`.
+- DesimSave.cs: every save-path Sleep sits in `using (SaveRun.Yield())`, the travel build rounds too; lost-Sim WrittenNotice
+  kept ahead of the GoneSims / HbWarnText branch.
+- clearnpc/run.ts: assertions combined by hand (3 sleeps, `!sLsFault.Fault && sLsRefused == null` in the ask pattern).
+- sites.json: CloudedIdentityUrn row takes the household-leftovers test text.
+
+## Open (code)
+- LostSim.cs per-save statics (sLsTravel, sLsMoving, sLsRefused, sLsWarn, sLsGo, sLsFault) came in from bodiless-sim-keep,
+  which predates SaveRun. SaveRun's rule: per-save values live there (saves can overlap). Move them, or show no overlap.
+
+## Not merged, in order
+c2485662a (age-up, 2 commits already in by patch id), 879e513e7c (fsbempty), 8d3e82d19d (boats), 7ba427339a (cancel-npc),
+8e804cb512 (petregex), 9e80545571 (scripttask), 8041bcfa23 (lotguard-ids), aecfb30c1b (urn, branch save-trip-hold-1222).
+ClImpKick: no branch of that name (only the old seasonimposter-season-kick-1125); check docs before assuming.
+Duet's six farsim-live items: not searched yet (step 1 merged dev/merge/farsim-live-duet-1223 26cd645c99).
+`agent-merge.cjs finish` not run for any merged branch (needs push and removes worktrees).
+
+## Merge helpers (machine temp, may be gone)
+repros.json: keyed-json driver refuses the file's format, so merge by id keeping raw row text.
+
+## Next
+1. Merge the rest, keeping Rodney's decisions (bus option B, broken NPC urns destroyed, household urn kept, no-safety-copy
+   trip goes on with a warning and no repair: add to docs/370 s241, refuse-once on failed lot repair, all clouding ON).
+2. After the v0.3.7 gate frees the machine: build ts3fixes, ts3agent, native; selftests (savebarrier, saveguard, saveaudit,
+   travelhold, clearnpc, unloaddesim, householdexempt, recskipensure, far*, hookbodies, cloudinggates); then full + gate.
