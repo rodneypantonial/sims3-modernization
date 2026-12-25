@@ -640,3 +640,23 @@ Next: PenWait, StageNear, OjsRh and UfHold arguments to plain values (check hook
   CompactGo (CpRecord local into a helper).
 - WaitWhileFrozen(Gate) / EtSleep(Gate) (2): add int stop-kind versions for live callers; keep the Gate ones, CheckHook_v035 calls EtSleep.
 - Save group (29, untouched): RcSaveWait, SbRunOnce + lambda, DsBeforeSave, DsShortSave, DsShortRepair + b__323, DsRepair.
+
+## Step: waitinglocals six, partial (2026-12-25), stopped at the context cap
+
+- Fixed: `OwInventoryPass` (delegates built in `OwCollect` / `OwUnits`), `CompactGo` (`CpArm`). 47 -> 45 findings.
+- PASS: hookbodies, savestacka, savestackb, householdexempt, travelhold, saveaudit. `waitinglocals` FAIL, 45. Nothing run in game.
+- Not committed as code, full diff in `follow-up-fold-waitfrozen-wip-1225.diff` (it also holds the two fixes above; apply by file).
+  It compiles and clears Sing, Band, Ow, Compact (43), but `hookbodies` FAILs 6 (v0.3.5 and v0.3.6):
+  - `SingHook` / `BandHook`: no path to a yield (docs/data/swap-stack-audit.csv:222-223, not re-proven), so add hookbodies
+    allow.txt entries; a kept copy would bring the lambda back.
+  - `PetSleepHook.SleepHook`, `OwAlarmHook.PerformHook`, `OverwatchStuckHook.RoutableHook`, `OverwatchSelectHook.SelectHook`:
+    need released bodies kept as `_v035` (they call `WaitWhileFrozen(slot, Gate)`).
+  - `WaitWhileFrozen(Gate)` / `EtSleep(Gate)` stay as findings either way (frozen bodies land there). The diff only takes the
+    delegate off live stacks. `CheckHook_v036` is already in it. Non-hook helpers whose body changes (RunSliced, RunUnits,
+    LotCleanupTask, DecayTask, ...) got no kept copy (said to be plain tasks, not proven). `oldframes` not run.
+- 4 lambdas (PwStart, ErrorTrapSpreadNow, CheckHook_v035, EtStart): callers proven (only ldftn is the creator, passed to
+  `new LoopTask`, which is a plain `Task`, PlayTrace.cs:28). No allow line: `check()` matches `m.id.startsWith(x.id)` and the
+  lambda id holds the compiler's closure number, which shifted in the very next build. Needs `stableType` applied to ids too
+  in tools/waiting-hook-locals.ts (with a self-test case), then four lines.
+- hookbodies `--base=v0.3.6` FAILs on many methods untouched by this step (e.g. MopFloorHook.MoppableHook, UdHooks.GoHomeHook,
+  CbLotHook.MoveInHook). The default base is v0.3.5; if v0.3.6 is published, someone must decide which base applies.

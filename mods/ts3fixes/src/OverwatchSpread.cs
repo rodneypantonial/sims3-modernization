@@ -377,6 +377,10 @@ namespace Ts3Fixes
             return n[0] + n[1] + n[2] + n[3] + n[4] + n[5];
         }
 
+        // The delegates are built here so OwInventoryPass's sleeping frame holds no closure (waitinglocals).
+        static Action<GameObject> OwCollect(List<Inventory> all) { return delegate(GameObject o) { if (!o.HasBeenDestroyed && o.Inventory != null) all.Add(o.Inventory); }; }
+        static PartnersOf<Inventory, SpreadUnit> OwUnits(int[] n) { return delegate(Inventory inv) { return OwInventoryUnits(inv, n); }; }
+
         // Our inventory cleanup, sliced over sim ticks. Runs in its own one-shot task.
         static void OwInventoryPass(bool verify)
         {
@@ -394,7 +398,7 @@ namespace Ts3Fixes
             List<Inventory> all = new List<Inventory>();
             Simulator.Sleep(0);
             ticks++;
-            if (WorldGone() || !RunSliced(new SlicedPass<GameObject>(objects), delegate(GameObject o) { if (!o.HasBeenDestroyed && o.Inventory != null) all.Add(o.Inventory); },
+            if (WorldGone() || !RunSliced(new SlicedPass<GameObject>(objects), OwCollect(all),
                     OverwatchSpreadCore.kMaxScanPerSlice, 1731, ref ticks, ref maxUs))
             {
                 OwLog("inventory pass stopped: world gone");
@@ -402,7 +406,7 @@ namespace Ts3Fixes
             }
             OwHouseholdInventories(all);
             // the budget counts items, not inventories: one inventory with hundreds of items continues in the next tick
-            if (!RunUnits(all, delegate(Inventory inv) { return OwInventoryUnits(inv, n); }, OverwatchSpreadCore.kMaxItemsPerSlice, n, 1731, ref ticks, ref maxUs, ref mostItems))
+            if (!RunUnits(all, OwUnits(n), OverwatchSpreadCore.kMaxItemsPerSlice, n, 1731, ref ticks, ref maxUs, ref mostItems))
             {
                 OwLog("inventory pass stopped: world gone");
                 return;

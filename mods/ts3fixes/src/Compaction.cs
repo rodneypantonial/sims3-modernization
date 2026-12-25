@@ -187,9 +187,17 @@ namespace Ts3Fixes
             CompactGo();
         }
 
+        // Out of CompactGo's frame: it sleeps, and a CpRecord of ours must not be a local there (waitinglocals).
+        static void CpArm(string file)
+        {
+            CpRecord r = CpRecordNow(file);
+            CpAsk(4);
+            PatchCounters()[428]++;
+            sCpPending = r;
+        }
+
         static void CompactGo()
         {
-            int[] c = PatchCounters();
             string file = GameStates.LoadFileName;
             SaveGameMetadata meta = new SaveGameMetadata();
             meta.mSaveFile = file;
@@ -201,10 +209,7 @@ namespace Ts3Fixes
                 DiagLine("compaction: main menu route wanted but the MainMenuState hook is missing: direct route");
                 menu = false;
             }
-            CpRecord r = CpRecordNow(file);
-            CpAsk(4);
-            c[428]++;
-            sCpPending = r;
+            CpArm(file);
             bool screen = false;
             try
             {
