@@ -505,10 +505,11 @@ static class T {
     urnBad = true; if (BoardHook(null, null, WorldName.A, false) || ea != 2 || ours != 1 || StyledNotification.Ea != 0 || counters[9688] != 1 || sThOut || sThWhy != null) return 3;
     ThNotice(); if (StyledNotification.Ea != 1 || ours != 1) return 4;
     urnBad = false; unmarks = 0; if (!BoardHook(null, null, WorldName.A, false) || unmarks != 0) return 5;   // goes: the marks wait for the travel save
-    eaNo = true; return !BoardHook(null, null, WorldName.A, false) && unmarks == 1 ? 0 : 6;   // cancelled by EA: no urn goes
+    sThOut = true; BoardHook(null, null, WorldName.A, false); if (!sThOut) return 7; sThOut = false;   // a sleeping hold's flag outlives a second board
+    unmarks = 0; eaNo = true; return !BoardHook(null, null, WorldName.A, false) && unmarks == 1 ? 0 : 6;   // cancelled by EA: no urn goes
   }
 }`, board, [['silent', swap(board, 'ThNotice(); }   // else', '}   // else')], ['two-notices', swap(board, 'SgNotice(sThWhy); sThWhy = null; return;', 'SgNotice(sThWhy); sThWhy = null;')],
-  ['urns-not-counted', swap(board, '|| sThOut && sBuParked.Count > 0', '')], ['every-hold', swap(board, 'sThOut && sBuParked', 'sBuParked')], ['flag-left-on', swap(board, 'finally { sThOut = false; }', 'finally { }')], ['goes-anyway', swap(board, 'if (!held)', 'if (!held && sThWhy == null)')], ['cancel-keeps-mark', swap(board, 'if (!go) BuUnmark();', '')]]);
+  ['urns-not-counted', swap(board, '|| sThOut && sBuParked.Count > 0', '')], ['every-hold', swap(board, 'sThOut && sBuParked', 'sBuParked')], ['flag-left-on', swap(board, 'finally { if (!was) sThOut = false; }', 'finally { }')], ['second-board-clears', swap(board, 'finally { if (!was) sThOut = false; }', 'finally { sThOut = false; }')], ['goes-anyway', swap(board, 'if (!held)', 'if (!held && sThWhy == null)')], ['cancel-keeps-mark', swap(board, 'if (!go) BuUnmark();', '')]]);
 wiring('bu-write', (s: string) => method(s, SB_RUN_ONCE).split('| BuSaveRefuse(travel, kind)').length === 3 ? [] : ['both write delegates must refuse a lost urn'], sbs,
   [['not-asked', swap(sbs, ' | BuSaveRefuse(travel, kind)', '')]]);
 

@@ -323,6 +323,7 @@ namespace Ts3Fixes
                 bool held, go = false, returned = false;
                 int cost = 0;
                 CloudedTravelFare fare = null;
+                bool was = sThOut;   // a second board that cannot wait must not clear the sleeping hold's flag
                 sThOut = true; sThWhy = null;
                 try
                 {
@@ -331,7 +332,7 @@ namespace Ts3Fixes
                         ThWatch w = new ThWatch(); w.Home = household; w.Fare = fare = sThFare = new CloudedTravelFare(cost);
                         Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(w.Run));
                     }
-                    try { held = ThWaitTry("travel"); } finally { sThOut = false; }
+                    try { held = ThWaitTry("travel"); } finally { if (!was) sThOut = false; }
                     if (!held)
                     {
                         ThLog("board refused by the hold " + BoardState(household, sims));
@@ -351,7 +352,7 @@ namespace Ts3Fixes
                 }
                 finally
                 {
-                    sThOut = false;
+                    if (!was) sThOut = false;
                     if (!go) BuUnmark();   // the trip is cancelled: no urn goes
                     if (fare != null) { ThPay(household, fare.End(returned)); if (sThFare == fare) sThFare = null; }
                 }
