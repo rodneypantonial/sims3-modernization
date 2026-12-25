@@ -940,6 +940,40 @@ namespace Ts3Fixes
         // far-claims-tied-1221 (Rodney 2026-12-21): a non-household Sim whose running situation names a route to the lot has the route cancelled
         // and the lot is clouded; household, selected and unknown-scope Sims (household = true) keep the refusal and retry.
         public static bool RouteCancelsKeeper(bool household, bool on) { return on && !household; }
+
+        // cloudedrecloudnpccancel (docs/handoff/recloud-cancel-npc-1224.md): who the trigger may send EA's cancel to. null = may.
+        // tieHeld = pregnant, or a guest / party / phone tie to the household (romance alone is not acting with it).
+        public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool tieHeld, bool withHousehold, bool protectedAct, bool otherSituation)
+        {
+            if (unknownOrPlayer) return "household or unknown scope";
+            if (seen) return "seen";
+            if (roleOrService) return "service or role Sim";
+            if (tieHeld) return "pregnant or household guest / phone tie";
+            if (withHousehold) return "acting with a household Sim";
+            if (protectedAct) return "protected action";
+            return otherSituation ? "situation" : null;
+        }
+        // interaction type names that are never cancelled (births, deaths, weddings, parties, jobs): by substring, so wide on purpose
+        static readonly string[] kNpcProtected = { "Death", "Die", "Kill", "Grim", "Reap", "Birth", "Labor", "Baby", "Marry", "Wedding", "Propos",
+            "Funeral", "Mourn", "Party", "Arrest", "Fire", "Extinguish", "Burgl", "Repair", "Repo", "Deliver", "Clean", "Work", "Job", "Perform",
+            "School", "Child", "Toddler", "AgeUp", "Adopt" };
+        public static bool NpcProtectedAct(string typeName, bool ea)
+        {
+            if (typeName == null || !ea) return true;   // a mod's interaction: what it does is unknown
+            foreach (string k in kNpcProtected) if (typeName.IndexOf(k, StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
+        // the only running situations whose NPC may be cancelled; every other one (parties, weddings, services, roles, mods) holds the lot
+        public static bool NpcSituationOk(string name, bool ea) { return ea && (name == "VisitSituation" || name == "GoHereWithSituation"); }
+        public const int kNcSend = 0, kNcWait = 1, kNcTimedOut = 2;
+        public const long kNcCeilingUs = 10000000L;
+        public static int NpcCancelStep(bool sent, long sinceUs)
+        {
+            if (!sent || !CancelKept(sinceUs)) return kNcSend;
+            return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;
+        }
+        public const int kNcRoute = 0, kNcUse = 1, kNcTied = 2, kNcSituation = 3;
+        public static int NpcCancelReason(bool tied, bool situation, string hold) { return tied ? kNcTied : situation ? kNcSituation : hold == null || hold == "route" ? kNcRoute : kNcUse; }
         // cloudedrecloudroutewait: a sliced op whose routing NPCs were just cancelled waits for them inside the try, not through a retry
         // that walks everything again. left = cancelled Sims still in the way; past the ceiling the retry (fresh walk, then the fade) decides.
         // Ported from the gap2-faraway15 lane (92afa61b6, 55529d7dd): cancel-first rerun4, 7 + 2 lot-limit queued-take-out lines after

@@ -233,6 +233,20 @@ const MUTATIONS: [string, string, string][] = [
   ['rc1219 JobLot: an unparsable id or other op is a lot', 'out id) ? id : 0UL; }', 'out id) ? id : 1UL; }'],
   ['rc1219 JobLot: a single lot is not named', 'out id) ? id : 0UL; }', 'out id) ? 0UL : 0UL; }'],
   ['rc1219 JobLot: any recloud op names a lot', 'op != null && op.StartsWith("recloud:0x", StringComparison.Ordinal) && op.IndexOf', 'op != null && op.StartsWith("recloud", StringComparison.Ordinal) && op.IndexOf'],
+  ['npc-cancel household guard', 'if (unknownOrPlayer) return "household or unknown scope";', ''],
+  ['npc-cancel seen guard', 'if (seen) return "seen";', ''],
+  ['npc-cancel service guard', 'if (roleOrService) return "service or role Sim";', ''],
+  ['npc-cancel tie guard', 'if (tieHeld) return "pregnant or household guest / phone tie";', ''],
+  ['npc-cancel with household guard', 'if (withHousehold) return "acting with a household Sim";', ''],
+  ['npc-cancel protected guard', 'if (protectedAct) return "protected action";', ''],
+  ['npc-cancel situation guard', 'return otherSituation ? "situation" : null;', 'return null;'],
+  ['npc-cancel unnamed action', 'if (typeName == null || !ea) return true;', 'if (!ea) return true;'],
+  ['npc-cancel mod interaction', 'if (typeName == null || !ea) return true;', 'if (typeName == null) return true;'],
+  ['npc-cancel child actions', '"School", "Child", "Toddler", "AgeUp", "Adopt" };', '"School" };'],
+  ['npc-cancel mod situation', 'return ea && (name ==', 'return (name =='],
+  ['npc-cancel no wait', 'return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;', 'return kNcTimedOut;'],
+  ['npc-cancel no time limit', 'return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;', 'return kNcWait;'],
+  ['npc-cancel cancel again each ask', 'if (!sent || !CancelKept(sinceUs)) return kNcSend;', 'if (!sent || sinceUs >= 0) return kNcSend;'],
 ];
 const text = readFileSync(core, 'utf8').replace(/^[ \t]*\/\/ mutant:.*\r?\n/gm, '');   // the marker lines of run-mutants.ts repeat the anchors
 let bad = 0;

@@ -597,6 +597,27 @@ static class RecloudTest
         Chk(RecloudCore.CancelKept(0) && RecloudCore.CancelKept(450000000L) && !RecloudCore.CancelKept(600000000L) && !RecloudCore.CancelKept(-1), "a kept cancel covers the 60 s queues and the 8 stone tries, ends at 10 minutes");
         Chk(RecloudCore.RouteCancelsKeeper(false, true) && !RecloudCore.RouteCancelsKeeper(true, true) && !RecloudCore.RouteCancelsKeeper(false, false),
             "situation-named route: non-household is cancelled, household / unknown scope keeps the refusal, switch off keeps the hold");
+        // cloudedrecloudnpccancel: who may get EA's cancel
+        Chk(RecloudCore.NpcCancelBlock(false, false, false, false, false, false, false) == null, "npc cancel: an unseen free NPC may be cancelled");
+        for (int i = 0; i < 7; i++)
+            Chk(RecloudCore.NpcCancelBlock(i == 0, i == 1, i == 2, i == 3, i == 4, i == 5, i == 6) != null, "npc cancel: each guard alone blocks " + i);
+        Chk(RecloudCore.NpcCancelBlock(true, true, true, true, true, true, true) == "household or unknown scope", "npc cancel: household is named first");
+        foreach (string t in new[] { "Die", "DeathReaction", "KillSim", "GrimReaper", "ReapSoul", "GiveBirth", "GoIntoLabor", "FeedBaby", "Marry", "WeddingToast", "ProposeSim",
+            "Funeral", "MournAtStone", "PartyToast", "ArrestSim", "PutOutFire", "ExtinguishSim", "Burglarize", "RepairSink", "RepoObject", "DeliverPizza", "CleanCounter", "WorkInRabbitHole", "JobTask", "PerformSong" })
+            Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.X+" + t, true), "npc cancel: protected action " + t);
+        Chk(!RecloudCore.NpcProtectedAct("Sims3.Gameplay.Objects.Seating.Chair+Sit", true) && RecloudCore.NpcProtectedAct(null, true)
+            && RecloudCore.NpcProtectedAct("Mod.Sit", false), "npc cancel: sitting is cancellable, an unnamed action is not");
+        foreach (string t in new string[] { "GoToSchoolInRabbitHole", "AgeUp", "PickUpChild", "PutDownChild", "PutChildInCrib", "FeedToddlerInHighChair", "Adopt" })
+            Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.X+" + t, true), "npc cancel: protected child action " + t);
+        Chk(RecloudCore.NpcSituationOk("VisitSituation", true) && RecloudCore.NpcSituationOk("GoHereWithSituation", true), "npc cancel: visit and go-here-with are cancellable");
+        Chk(!RecloudCore.NpcSituationOk("VisitSituation", false) && !RecloudCore.NpcSituationOk("HouseParty", true) && !RecloudCore.NpcSituationOk("NpcParty", true), "npc cancel: parties and mod situations hold");
+        Chk(RecloudCore.NpcCancelStep(false, 0) == RecloudCore.kNcSend, "npc cancel: first ask sends");
+        Chk(RecloudCore.NpcCancelStep(true, 0) == RecloudCore.kNcWait && RecloudCore.NpcCancelStep(true, 9999999L) == RecloudCore.kNcWait, "npc cancel: waits under 10 s");
+        Chk(RecloudCore.NpcCancelStep(true, 10000000L) == RecloudCore.kNcTimedOut && RecloudCore.NpcCancelStep(true, 599999999L) == RecloudCore.kNcTimedOut, "npc cancel: timed out, no second cancel");
+        Chk(RecloudCore.NpcCancelStep(true, 600000000L) == RecloudCore.kNcSend, "npc cancel: a later try after 10 minutes cancels again");
+        Chk(RecloudCore.NpcCancelReason(true, true, "route") == RecloudCore.kNcTied && RecloudCore.NpcCancelReason(false, true, "route") == RecloudCore.kNcSituation
+            && RecloudCore.NpcCancelReason(false, false, "route") == RecloudCore.kNcRoute && RecloudCore.NpcCancelReason(false, false, null) == RecloudCore.kNcRoute
+            && RecloudCore.NpcCancelReason(false, false, "queued interaction") == RecloudCore.kNcUse, "npc cancel: counted by reason");
         // cloudedrecloudroutewait (docs/416 sec. 8c; ported for cancel-first rerun4's lot-limit queued-take-out lines)
         Chk(RecloudCore.RouteWaitStep(0, 0L) == RecloudCore.kRwGo && RecloudCore.RouteWaitStep(0, 1500000L) == RecloudCore.kRwGo && RecloudCore.RouteWaitStep(0, 2000000L) == RecloudCore.kRwGo, "route wait: no cancelled Sim left = go, at once, within 2 s or at 2 s");
         Chk(RecloudCore.RouteWaitStep(1, 0L) == RecloudCore.kRwWait && RecloudCore.RouteWaitStep(3, 1999999L) == RecloudCore.kRwWait, "route wait: one left below 2 s = wait");

@@ -32,7 +32,7 @@ const wired = (s: Src): string[] => {
   body('CloudedRecloud.cs', 'static string RcObjectsRefusal(', 'static List<ulong> RcNativeOnly(', ['string warp = CbWarpRefusal(lot, false);', 'if (warp != null) return warp;', 'foreach (ulong id in ids)']);
   body('CloudedRecloud.cs', 'CloudedCore.LotFacts rf = RcFacts(lot, vector, RkStoneOnly(rkKept));', 'catch (Exception x)', ['why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);']);
   body('CloudedRecloud.cs', 'static void RcWorldLoaded()', 'static bool sRcQuitHold;', ['CbWarpWorldReset();']);
-  body('CloudedRecloudTrigger.cs', 'static string RtPreRefusal(', 'static string RtNpcHold(', ['if (r == CloudedCore.kCloudable) return CbWarpRefusal(lot, false);']);
+  body('CloudedRecloudTrigger.cs', 'static string RtPreRefusal(', 'static string RtNpcHold(', ['string warp = CbWarpRefusal(lot, false);', 'return warp != null || p.Movers.Nc.Count == 0 ? warp : RtNcCancelNow(lot, p);']);
   body('CloudedSaveLoad.cs', 'static void CslStage()', 'static string CslCensusDump()', ['if (CbWarpRefusal(lot, true) != null) { warpKept++; continue; }', 'CloudedIc.DeferStage(vac || npc ? 4 : 1', '"named warp " + warpKept']);
   body('CloudedCarry.cs', 'static int CarryWhy(', 'static void CarryTotals()', ['if (go && CbWarpPageIn(id)) return CloudedCarryCore.kWhyWarpLinks;', 'CloudedIc.Carry(0,']);
   return miss;
@@ -58,7 +58,7 @@ if (!/case kWhyWarpLinks: return "warp-links";/.test(real['CloudedCarryCore.cs']
 const G = 'CloudedSpecial.cs', C = 'CloudedSpecialCore.cs';
 const MUTS: [string, string, string, string][] = [
   ['re-cloud job does not ask', 'CloudedRecloud.cs', 'if (warp != null) return warp;', ''],
-  ['re-cloud pre-check does not ask', 'CloudedRecloudTrigger.cs', 'return CbWarpRefusal(lot, false);', 'return null;'],
+  ['re-cloud pre-check does not ask', 'CloudedRecloudTrigger.cs', 'return warp != null || p.Movers.Nc.Count == 0 ? warp : RtNcCancelNow(lot, p);', 'return p.Movers.Nc.Count == 0 ? null : RtNcCancelNow(lot, p);'],
   ['save-load list does not ask', 'CloudedSaveLoad.cs', 'if (CbWarpRefusal(lot, true) != null) { warpKept++; continue; }', ''],
   ['carry never pages an unread lot in', 'CloudedCarry.cs', 'if (go && CbWarpPageIn(id)) return CloudedCarryCore.kWhyWarpLinks;', ''],
   ['what was read outlives the world', 'CloudedRecloud.cs', 'CbWarpWorldReset();', ''],
