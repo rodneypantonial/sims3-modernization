@@ -21,7 +21,7 @@ import { COMBASE_KEPT, rewindExeState, rewindReady, rewindSession, SETTLE_S, ste
 import { pidOf } from './rewind-smoke.ts';
 import { readSwitches } from './session-reuse.ts';
 import { mustMatchFail, mustMatchRetry, verdictFail } from './fixes-require.ts';
-import { armWait, condMet, hollowTag, ignoredKeys, sameStuck, showKeys as show, softGate, softVerdict, untilUnlocked } from './repro-loop.ts';
+import { armWait, condMet, hollowTag, ignoredKeys, progressBad, progressSignal, progressStuck, sameStuck, showKeys as show, softGate, softVerdict, untilUnlocked } from './repro-loop.ts';
 import { deleteScratch } from './scratch-files.ts';
 import { homedir } from 'node:os';
 import { probeReader, readLine } from './read-chain.ts';
@@ -271,10 +271,16 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
     const ok = (res: any) => { const moved = mv ? movesSeen(mv, u.moves, res, Date.now()) : true; return moved && res?.ok && u.all.every((c: any) => condMet(c, get(res.result, c.path))); };
     let last: any = null, met = true;
     const seenSame: { v?: string; since?: number } = {};
+    const pr = u.progress, seenPr: { v?: string; since?: number } = {}, signal = pr ? progressSignal(pr, { ag, log: join(BIN, 'ts3native.log'), saves: join(process.env.TS3_USER ?? join(homedir(), 'Documents', 'Electronic Arts', 'The Sims 3'), 'Saves') }) : null;
+    const prBad = pr ? progressBad(pr, u.maxS ?? 300) : '';
+    if (prBad) await fail(`${stamp()} FAIL: harness: step ${stepNo}: ${prBad}`);
     const guard = stallGuard(`${s.cmd} until`); // progress every 30 s, two misses fail (docs/236 #18)
     while (!ok(last = await ag(u.cmd, u.args ?? {}, u.timeoutS))) {
       const why = await guard();
       if (why) await fail(`${stamp()} FAIL: ${why}`);
+      // "progress": neither the polled values nor the signal moved for progress.maxS (repro-loop.ts progressStuck)
+      const still = pr ? progressStuck(seenPr, { ok: last?.ok, value: u.all.map((x: any) => get(last?.result, x.path)) }, await signal!(), Date.now(), pr) : '';
+      if (still && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${still}`)) { met = false; break; }
       // mutant: ["sameMaxS ignored", "if (same && await bad(", "if (false && await bad("]
       // mutant: ["sameMaxS runs on through silence", "if (!last?.ok) seenSame.since = undefined;", ""]
       if (!last?.ok) seenSame.since = undefined; // a silent game (load, blocked sim thread) is stallGuard's
