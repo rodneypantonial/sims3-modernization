@@ -520,3 +520,33 @@ Fixes::UdTick: local Fixes+UdWalk (own class)
 Fixes::UfHold: arg Fixes+UfGhostLine (own class)
 Fixes::WaitWhileFrozen: arg Gate (own class)
 ```
+
+## Step: judging the 63 waitinglocals findings (2026-12-25), stopped at the context cap
+
+No finding judged safe or fixed yet (all 63 open). `waitinglocals` still FAIL, 63 lines, same count after the tool fix below.
+No product code, build, game run or push. hookbodies, savestacka, savestackb, householdexempt not rerun (their inputs did not change).
+
+Save rule, read in the decompiled ScriptCore [verified]:
+- Only `ScriptObjectGroup.PreSave` calls `SaveObjectStack`, for keys that are `ISaveScriptObjectStack`; no ScriptProxy = -1.
+- `PersistedClass.Init`: a type named `<...` is refused when its declaring type has more than one nested CLASS named `<...`
+  (iterator classes count too, not only DisplayClass). The reader picks the only one. So the lone-closure rule holds;
+  the tool counted DisplayClass only. Fixed (stricter). A planted case with one closure plus one iterator is not written yet.
+- `PersistWriter` writes a method named `<X>b__n` as `<X>`; `PersistReader` gives up when two methods match. So a sleeping
+  lambda frame with a sibling lambda in the same method fails to restore even with a lone closure [verified read; no finding judged on it].
+
+Callers (our side only, direct calls and ldftn; scratch `build/wl/who.ts`, `ROOTS=1 node build/wl/who.ts x`; build first with
+`TS3_REF_DIR=<main>/game-copy/assemblies TS3_BUILD_DIR=build/wl node tools/setup/build-fixes.ts`):
+- Only from `CbTask.Simulate` (our plain Task, not saved by the rule above): RcSliceStep, UdTick, DsResumeTick, DsPetTick.
+  Likely safe; allow lines not written. DsRepair is ALSO reached from the save path, so not this group.
+- FpChecks: roots include `LoopIdleHook.IdleHook` (FpIdle > FpSleep > FpInline), `FhAlarmHook.SimHook`, `FhsLevelHook.*`,
+  `FsnPark.Wake`, so it can be on a saved stack if anything in it waits. Triage's "kLive/kRefuse only" covers Decide, not the
+  rest of FarSimBuild. Fix is cheap: move the FM.Rec and Motive loop work into helpers that do not call FarSimBuild.
+- Save path (SbRunOnce, its lambda, DsBeforeSave, DsShortSave, DsShortRepair + b__323, DsRepair, RcSaveWait, ThHold, ThWait):
+  roots are `CbSaveHook.SaveGameHook/SaveTravelHook`, `ShuffleboardCheck` AND `ThHooks.BoardHook/EditHook/HomeHook`.
+  `ThWait` starts `ThTask` and `HomeHook` starts `ThHomeTask` (OneShotFunctionTask, plain, not saved). Not yet read: which of
+  the hook paths call ThTry/SbRun inline on the Sim's stack (`ThWaitTry`, lines ~146-175: when the caller cannot yield it may
+  run ThAttempt itself, and then it does not sleep). If every sleeping run is on ThTask/ThHomeTask or a plain SaveGameTask,
+  the whole group is safe apart from ThWait itself (SaveRun.Resume is an int, so check its two locals only).
+- CompactGo: root `CompactSaveTaskHook.TaskHook` = OptionsModel.SaveGameTask (triage: plain task).
+
+Next: ThWait/HomeHook read, then FpChecks, then the CbTask-only allow lines (each proof naming the single root).

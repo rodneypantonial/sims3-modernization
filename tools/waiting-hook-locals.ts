@@ -30,7 +30,7 @@ export function badType(t: string, a?: Asm, seen = new Set<string>()): string {
   const cl = /^(.*\+)<>c__DisplayClass[0-9a-f_]+$/.exec(t);
   if (cl && a) {
     const td = a.types.find((x) => x.full === t);
-    const n = a.types.filter((x) => x.full.startsWith(cl[1] + '<>c__DisplayClass') && !x.full.slice(cl[1].length).includes('+')).length;
+    const n = a.types.filter((x) => x.full.startsWith(cl[1] + '<') && !x.full.slice(cl[1].length).includes('+')).length;  // PersistedClass.Init counts every nested class named "<...", iterators too
     if (td && n === 1 && td.fields.every((f) => f.flags & 0x10 || !badType(fieldTokTypeOf(a, f), a, seen))) return '';
   }
   if (/<>c__DisplayClass|<>c__Iterator|CS\$<>8__locals|<>c\b|<[A-Za-z0-9_]+>d__\d+/.test(t)) return 'closure';
