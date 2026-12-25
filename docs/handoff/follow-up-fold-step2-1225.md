@@ -337,3 +337,30 @@ Step 19 still open: cloudedretryrefs (IsThrowKey, sSgAskThrew missing), bornensu
 playpick, interaction-sweep-report (repros.json order), fix-repro-check + fixes-require (regexCases, names list, lostsimkeep repro),
 proven-fixes (farview*), selftest-all --self-check (cloudedleftovers not in LOCAL_ONLY), cloudedcarry, cloudedcensus, desimrefs,
 namedwarphold, deadrefs, realism, swap-stack-audit.
+
+## Step 22 (2026-12-25): step 19 checks sorted and being fixed
+Each check run once alone on 59a72e7dc1 and on a `git archive` export of master 0a2614b4f0 (build/s22/master, scratch).
+All of them fail because of a fold change: they pass on master or the check is new with the fold (cloudedretryrefs,
+farview). None waits for the package rebuild/repin, none is flaky.
+
+| check | cause | result |
+|---|---|---|
+| cloudedretryrefs | extracted guard lacked IsThrowKey / sSgAskThrew | test fixed |
+| bornensure | LrPageInEnd and target-gone notice between pinned lines | test fixed |
+| cloudedcarry | CarryReset now behind SaveGate.Shared() | test fixed |
+| sibhits | IsPlayerDesc now calls DsActive | test fixed |
+| playpick | sleep inside SaveRun.Yield() | test fixed |
+| farview | sDsInSave = true before DsBeforeSave | test fixed |
+| desimrefs | second DhTick(true) in DsThrowCleanup, yield scope | test fixed |
+| namedwarphold | RcTaskPre joined to the warp pre-refusal | test fixed |
+| cloudedcensus | write follows if (!DvRecheck) instead of a ternary | test fixed |
+| deadrefs | DsThrowCleanup scans first, mutant hit the wrong call | test fixed |
+| saveaudit | 80-100 s against 60 s | TIMEOUT_S 240 |
+| selftest-all --self-check | cloudedleftovers not in LOCAL_ONLY | listed |
+| interaction-sweep-report | repros.json rows after the sweep-* block (merge) | open |
+| fix-repro-check, fixes-require | missing regexCases mustMatch (recloud-scripttask-sv, clouded-retry-refs-sv, recloud-boats-auto); cloudedleftovers, cloudedrecloudnpccancel, recreatelostsim not in PatchHandlers.cs names list; lostsimkeep has no repro | open |
+| proven-fixes | farview* not default-off ts3fixes switches: check against the clouding-ON rule | open, may need a decision |
+| realism | a registered agent command has no CSV row | open |
+| swap-stack-audit | new swaps (RsGateHooks, CloudedRecSkipPlayer.cs and more) not in the table: --recompute and review (docs/242) | open |
+
+No product code changed in this step. No push, build or game run. Scratch: build/s22.
