@@ -120,3 +120,19 @@ Static selftest run (compilers and exes stubbed, preload script; compare against
 - householdexempt: unlisted urn scope sites in CloudedBorn*.cs, also on HEAD.
 
 Next: compile ts3fixes, ts3agent, native; run saveaudit and the list under "Next"; fix the items above; age-up c2485662a only when allowed. Repin version read-backs with the new build.
+
+## Step 8 (2026-12-25 11:2x): short-body rule fixed, stopped at the context cap
+
+Nothing compiled (chain v037-smoke-1225 running, TS3W up). Static runs only (compilers stubbed, so `mutant lives/survived/killed` lines mean nothing there).
+- Short body: the merge guard contradicted "refuse once, then write with a copy". Fixed: `sDsShortRefused` ids join `lost` in DsBeforeSave. Pinned in clearnpc (source shape + mutant, mutant not run).
+- The `sDsShortRefused.Count == 0` guards on `sLsGo` and `NpcGoesOn` (no native, no copy possible) stay. A short NPC there that needs no copy and is busy/kept/failed would refuse each save: inferred unreachable without the native, not checked.
+- clearnpc "watched link": test formatting only; `DsWatchTick(false)` still runs right before the snapshot and write.
+
+Still open (static FAILs):
+- clearnpc 4: `IsCustomContent(p.Key) ||`, `sDsPetWait.RemoveAt(0);`, `!DsRepair(d, Vector3.Zero, false) || !sFt4Desc.ContainsKey(`, `IsCustomContent(((CASPart)p.Item).Key)` not in PetStock.cs. Inferred stale tests from the last petregex commits (8e804cb512, f1ac3791fc: CC test without outfit layer, three pet tries). Read those commits, confirm, update checks and their mutants.
+- savebarrier 2: `sThOut sThBack sThFare sThWhy` plain statics, one wait outside SaveRun.Yield() (urn merge; CloudedTravelHold.cs).
+- lostsim 2 (new in this list): run.ts:26,29 expect the `sLsGo` / `NpcGoesOn` lines without the short-body condition.
+- savecomplete 1: mutation anchor "snapshot (staging) moved before the settle".
+- householdexempt: 23 unlisted urn / re-cloud scope sites (CloudedBorn*.cs, CloudedRecloud{Trigger,NpcCancel}.cs) and 2 pinned sites "gone or changed" (CloudedRecloudTrigger.cs `Household hh = Household.ActiveHousehold;`, CloudedBornUrn.cs `IsPlayerDesc(d) || ...`): review each, do not just list.
+- unloaddesim 2: "G2: the save asks SaveScope", "save refuses".
+- directsave, saveaudit: no non-mutant FAIL in the stubbed run; need the real run.
