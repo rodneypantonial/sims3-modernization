@@ -85,9 +85,9 @@
  "jobs": [
   {
    "id": "npc-cancel-on",
-   "asi": "game-copy/ts3native.asi.second-fold-1223-steam167",
-   "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.recloud-cancel-npc3-1224",
+   "asi": "game-copy/ts3native.asi.followfold1224b",
+   "iniBase": "game-copy/ts3native.ini.followfold1224b",
+   "fixesPackage": "game-copy/ts3fixes.package.followfold1224b",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -123,8 +123,7 @@
     "clouded-desim: household-touched": 0,
     "^ts3fixes: recloud npc-cancel .* tracked=(25[7-9]|2[6-9][0-9]|[3-9][0-9]{2}|[0-9]{4,})( |$)": 0,
     "recloud npc-cancel household-touched": 0
-   },
-   "pinReason": "ts3fixes.recloud-cancel-npc3-1224 on the second-fold-1223 native pair"
+   }
   }
  ]
 }
