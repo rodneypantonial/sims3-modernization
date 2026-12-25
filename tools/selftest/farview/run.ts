@@ -96,6 +96,6 @@ assert.ok(sw.includes('if (sFs != null && !GameStates.IsGameShuttingDown && !Gam
 // no take without the save hook; the barrier flushes scene and bus before it makes the taken Sims again
 assert.ok(sim.includes('static bool ScnTake(ScnRec r) { Sim s = r.S; SimDescription d = r.D; if (!sCbSaveHooked) return false;'), 'take: refused without the save hook, group take away too');
 assert.ok(code('FarTake.cs').includes('sFs.StoodDown ? 12 : !sCbSaveHooked ? 13 : 0;') && code('FarTake.cs').includes('"stood down", "save hook" };'), 'unload takes and load holds: gate closed without the save hook');
-assert.ok(code('CloudedSaveBarrier.cs').includes('try { ScnSaveFlush(); } catch (Exception) { } try { FsbSaveFlush(); } catch (Exception) { } try { FpSaveFlush(); } catch (Exception) { } try { noSim = DsBeforeSave(travel, kind); }'), 'direct save: both flushes right before DsBeforeSave');
+assert.ok(code('CloudedSaveBarrier.cs').includes('try { ScnSaveFlush(); } catch (Exception) { } try { FsbSaveFlush(); } catch (Exception) { } try { FpSaveFlush(); } catch (Exception) { } try { sDsInSave = true; noSim = DsBeforeSave(travel, kind); }'), 'direct save: both flushes right before DsBeforeSave');
 assert.ok(code('FarLease.cs').includes('if (kFsgSlots >= 0 && FsgOn()) KMirror('), 'group counters mirrored only while on');
 console.log('farview: source pins ok');
