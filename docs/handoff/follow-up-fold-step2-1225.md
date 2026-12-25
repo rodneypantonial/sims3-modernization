@@ -472,3 +472,51 @@ Findings for the next agent:
 - `venuepickfast` has no tools/selftest/venuepickfast/run.ts; find its test.
 
 Next: rules (a) and (b) in tools/waiting-hook-locals.ts with a planted bad case (FarSimModel+Rec local, old FpIdle shape) kept failing; judge the remaining findings; v0.3.6 bodies; then build and selftests (item 2 under Next above).
+
+## Step: FpOps and waitinglocals rules (2026-12-25), stopped at the context cap
+
+No build, game run or push.
+- FpSleep, FpInline, FpRestore, FpAbandon no longer hold an FpOps across the restore; FpDone no longer holds the FM.Rec across the visit push. Whether those calls wait was not proven either way (EA safe-spot test, interaction push).
+- FpOps locals left in FpFrame (FsTask, a plain Task, not saved) and FarSimParkCheck (test code).
+- waiting-hook-locals: accepts struct List/Dictionary enumerators with safe arguments and a lone closure class with safe fields; planted bad cases kept failing. waitinglocals findings 84 -> 63, still FAIL.
+- PASS: farsimshells (100 s), farsimt4, farsimpark, householdexempt, travelhold, savestacka, savestackb, hookbodies (default base v0.3.5).
+
+Not judged (no proof written, no allow line added): all findings below. Start with FpChecks (FM.Rec and the Motive IEnumerator live over FarSimBuild; triage: Decide returns only kLive/kRefuse there), then DsBeforeSave/DsShort*/SbRunOnce/ThHold/ThWait/DsRepair (save path, own task?), then legacy _v035 bodies and no-sleep lambdas (triage line 19).
+
+```
+Fixes+<>c__DisplayClass1f3::<SbRunOnce>b__1e8: this Fixes+<>c__DisplayClass1f3 (closure)
+Fixes+<>c__DisplayClass32b::<DsShortRepair>b__323: this Fixes+<>c__DisplayClass32b (closure)
+Fixes+<>c__DisplayClass3d1::<ErrorTrapSpreadNow>b__3d0: this Fixes+<>c__DisplayClass3d1 (closure)
+Fixes+<>c__DisplayClass5ac::<PwStart>b__5ab: this Fixes+<>c__DisplayClass5ac (closure)
+Fixes+B12CnHook+<>c__DisplayClass764::<SingHook>b__763: this Fixes+B12CnHook+<>c__DisplayClass764 (closure)
+Fixes+B12CnHook+<>c__DisplayClass767::<BandHook>b__766: this Fixes+B12CnHook+<>c__DisplayClass767 (closure)
+Fixes+ErrorTrapSpreadHook+<>c__DisplayClass7a5::<CheckHook_v035>b__7a4: this Fixes+ErrorTrapSpreadHook+<>c__DisplayClass7a5 (closure)
+Fixes+ErrorTrapSpreadHook+<>c__DisplayClass7a8::<EtStart>b__7a7: this Fixes+ErrorTrapSpreadHook+<>c__DisplayClass7a8 (closure)
+Fixes+ReachAssist::TryResolve: local Fixes+ReachResult (own class); arg ReachPolicy (own class)
+Fixes::BuApproach: arg Fixes+BuCase (own class)
+Fixes::CompactGo: local Fixes+CpRecord (own class)
+Fixes::CpRhIn: arg Fixes+OjsRhWait (own class)
+Fixes::DsBeforeSave: local KeyValuePair`2<ulong,Fixes+DsRec> (own class); local UnloadDesimCore+SaveRule (own class); local UnloadDesimCore+SaveTry (own class); local UnloadDesimCore+SaveCount (own cl
+Fixes::DsPetTick: local Fixes+DsRec (own class)
+Fixes::DsRepair: local ClearNpcCore+ThrewFn (own class); local Fixes+<>c__DisplayClass35b (closure)
+Fixes::DsResumeTick: local List`1<KeyValuePair`2<ulong,Fixes+DsRec>> (own class); local KeyValuePair`2<ulong,Fixes+DsRec> (own class); local Fixes+DsRec (own class); local Fixes+UhTake (own class); lo
+Fixes::DsShortRepair: local ClearNpcCore+BodyFn (own class); local ClearNpcCore+UndoFn (own class); local Fixes+<>c__DisplayClass32b (closure)
+Fixes::DsShortSave: local ClearNpcCore+BodyFn (own class); local Fixes+<>c__DisplayClass312 (closure); local Fixes+<>c__DisplayClass30e (closure)
+Fixes::EtSleep: arg Gate (own class)
+Fixes::FpChecks: local FarSimModel+Rec (own class); local IEnumerator`1<Motive> (enumerator)
+Fixes::LfsWait: arg Fixes+LfsCase (own class)
+Fixes::OjsRhWaitLoop: arg Fixes+OjsRhWait (own class)
+Fixes::OwInventoryPass: local Fixes+<>c__DisplayClass544 (closure)
+Fixes::PenWait: arg Fixes+PenPred (own class)
+Fixes::RcSaveWait: local Fixes+RcSaveIn (own class); local List`1+Enumerator<Fixes+RcSaveIn> (own class); arg List`1<Fixes+RcSaveIn> (own class)
+Fixes::RcSliceStep: local Fixes+RcSlice (own class)
+Fixes::SbRunOnce: arg SaveBarrierCore+Write (own class); local SaveBarrierCore+Act (own class); local SaveBarrierCore+Pass (own class); local SaveBarrierCore+Write (own class); local Fixes+<>c__Displa
+Fixes::SjcBegin: arg Fixes+SjcCase (own class)
+Fixes::SrGrace: local Fixes+BuCase (own class)
+Fixes::StageNear: arg Fixes+StageLeadIn (own class)
+Fixes::ThHold: local CloudedTravelHoldCore (own class); local SaveRun (own class)
+Fixes::ThWait: local SaveRun (own class)
+Fixes::UdTick: local Fixes+UdWalk (own class)
+Fixes::UfHold: arg Fixes+UfGhostLine (own class)
+Fixes::WaitWhileFrozen: arg Gate (own class)
+```
