@@ -328785,6 +328785,24 @@
         "waitS": 2
       },
       {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "docs/512 §6: the control's completion cancelled its alarm; its next birthday below needs EA's daily pass to arm a new one (HOLLOW if it never comes), after the reload",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "ageupabort_alarm_cancelled",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "hollow": "the leftover aging alarm cancel did not run"
+        }
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
@@ -328938,6 +328956,24 @@
           "speed": "pause"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "docs/512 §6: both second completions cancelled their alarm (control, fix, control)",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "ageupabort_alarm_cancelled",
+              "atLeast": 3
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "hollow": "the leftover aging alarm cancel did not run"
+        }
       },
       {
         "cmd": "reflect_call",
@@ -329330,6 +329366,24 @@
         "waitS": 2
       },
       {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "docs/512 §6: the control's completion cancelled its alarm; its next birthday below needs EA's daily pass to arm a new one (HOLLOW if it never comes), after the reload",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "ageupabort_alarm_cancelled",
+              "atLeast": 1
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "hollow": "the leftover aging alarm cancel did not run"
+        }
+      },
+      {
         "cmd": "reflect_call",
         "args": {
           "path": "Ts3Fixes.Fixes.AgeUpLeftoverCheck",
@@ -329485,6 +329539,24 @@
           "speed": "pause"
         },
         "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "docs/512 §6: both second completions cancelled their alarm (control, fix, control)",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "ageupabort_alarm_cancelled",
+              "atLeast": 3
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30,
+          "hollow": "the leftover aging alarm cancel did not run"
+        }
       },
       {
         "cmd": "reflect_call",
