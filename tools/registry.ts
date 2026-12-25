@@ -2,8 +2,9 @@
 // ts3fixes counter slots, plus docs/51 inference-ledger section numbers. Parallel worktrees see each other through docs/data/registry-reservations.json in the
 // MAIN checkout (found via `git rev-parse --git-common-dir`), guarded by an O_EXCL lock file next to its registry.md.
 //   node tools/registry.ts reserve native <n-int32> --by <who> --what <text>
-//   node tools/registry.ts reserve fixes <n-slots> --by <who> --what <text> [--at <from>]   --at: that exact block (past the full
-//        registry blocks), refused when a reservation, a registry.md row or any worktree's ts3fixes source holds a slot of it
+//   node tools/registry.ts reserve fixes <n-slots> --by <who> --what <text> [--at <from> [--own-branch <b>]]   --at: that exact block (past the full
+//        registry blocks), refused when a reservation, a registry.md row or ts3fixes source (every branch/remote tip and every
+//        worktree's uncommitted files; --own-branch <b> leaves the asking branch out) holds a slot of it
 //   node tools/registry.ts reserve ledger --for <topic> [--by <who>]      next free docs/51 `## N.` section (max of the
 //        headings in this worktree's and the main checkout's docs/51 and of every ledger reservation, + 1); docs/51 not touched
 //        --n <N>: that exact section (one already written, e.g. renumbered at a merge); refused if a reservation holds it
@@ -14,10 +15,11 @@
 //   node tools/registry.ts list | check [--worktrees] | release <id> [--by <who>] | fix-next <file> | --self-check
 //        check: slots used in the ts3fixes source but in no doc row/reservation, overlapping reservations and doc rows; exit 1 on a problem
 // Options: --root <dir> uses <dir> as both worktree and main checkout (tests).
-import { execFileSync, spawn } from 'node:child_process';
+import { execFile, execFileSync, spawn } from 'node:child_process';
 import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, statSync, unlinkSync, writeFileSync, writeSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import { promisify } from 'node:util';
 
 type Kind = 'fixes' | 'native' | 'ledger' | 'doc';
 // A reservation's stored worktree must not name the machine's user (AGENTS.md: no personal paths in commits).
@@ -136,9 +138,17 @@ export function fixNext(text: string): string {
 // Slots the C# source really uses: `const int kX = 1981` / `kY = kX + 3` constants resolved across the files, then the ones
 // indexed as counters (`c[kX]`, `c[kX + 2]`, `Count(kX)`, `c[1234]`). Heuristic: an unrelated array indexed by a k-constant
 // shows up as a false positive in `check`; it never lowers what the allocator treats as taken.
-export function srcSlots(texts: string[]): Set<number> {
+interface Parsed { d: [string, string][]; u: [string, number][]; l: number[] }
+function parseSrc(t: string): Parsed {
+  const p: Parsed = { d: [], u: [], l: [] };
+  for (const m of t.matchAll(/\b(k[A-Z]\w*)\s*=\s*(\d+|k[A-Z]\w*(?:\s*[+-]\s*\d+)?)\s*(?=[,;])/g)) p.d.push([m[1], m[2].replace(/\s+/g, '')]);
+  for (const m of t.matchAll(/(?:(?<!\bnew\s+[\w.<>]+)\[|\bCount\()\s*(k[A-Z]\w*)(?:\s*([+-])\s*(\d+))?\s*[\])]/g)) p.u.push([m[1], (m[2] === '-' ? -1 : 1) * +(m[3] ?? 0)]);
+  for (const m of t.matchAll(/\bc\[(\d{2,5})\]/g)) p.l.push(+m[1]);
+  return p;
+}
+function resolveSlots(files: Parsed[]): Set<number> {
   const defs = new Map<string, string>(), val = new Map<string, number>();
-  for (const t of texts) for (const m of t.matchAll(/\b(k[A-Z]\w*)\s*=\s*(\d+|k[A-Z]\w*(?:\s*[+-]\s*\d+)?)\s*(?=[,;])/g)) if (!defs.has(m[1])) defs.set(m[1], m[2].replace(/\s+/g, ''));
+  for (const f of files) for (const [k, e] of f.d) if (!defs.has(k)) defs.set(k, e);
   const get = (n: string, d = 0): number | undefined => {
     if (val.has(n)) return val.get(n);
     const e = defs.get(n); if (e == null || d > 8) return undefined;
@@ -148,16 +158,115 @@ export function srcSlots(texts: string[]): Set<number> {
     return undefined;
   };
   const out = new Set<number>();
-  for (const t of texts) {
-    for (const m of t.matchAll(/(?:(?<!\bnew\s+[\w.<>]+)\[|\bCount\()\s*(k[A-Z]\w*)(?:\s*([+-])\s*(\d+))?\s*[\])]/g)) {
-      const b = get(m[1]); if (b != null) out.add(b + (m[2] === '-' ? -1 : 1) * +(m[3] ?? 0));
-    }
-    for (const m of t.matchAll(/\bc\[(\d{2,5})\]/g)) out.add(+m[1]);
+  for (const f of files) {
+    for (const [k, off] of f.u) { const b = get(k); if (b != null) out.add(b + off); }
+    for (const n of f.l) out.add(n);
   }
   return out;
 }
+export const srcSlots = (texts: string[]): Set<number> => resolveSlots(texts.map(parseSrc));
 const csFiles = (root: string): string[] => { const d = join(root, 'mods', 'ts3fixes', 'src'); return existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.cs')).map(f => join(d, f)) : []; };
 const srcOf = (roots: string[]) => srcSlots(roots.flatMap(csFiles).map(f => readFileSync(f, 'utf8')));
+// `git cat-file <mode>` over many names in one process; each answer goes to `on` as it arrives, nothing is kept here.
+function catFile(main: string, mode: '--batch' | '--batch-check', names: string[], on: (i: number, type: string, sha: string, body: Buffer) => void): Promise<void> {
+  return new Promise((res, rej) => {
+    if (!names.length) return res();
+    const p = spawn('git', ['-C', main, 'cat-file', mode], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] });
+    let buf = Buffer.alloc(0), i = 0, head: string[] | null = null;
+    p.stdout.on('data', (c: Buffer) => {
+      try {
+        buf = buf.length ? Buffer.concat([buf, c]) : c;
+        for (;;) {
+          if (!head) {
+            const nl = buf.indexOf(10); if (nl < 0) break;
+            const line = buf.toString('utf8', 0, nl); buf = buf.subarray(nl + 1);
+            if (line.endsWith(' missing')) { on(i++, 'missing', '', Buffer.alloc(0)); continue; }
+            head = line.split(' ');
+            if (mode === '--batch-check') { on(i++, head[1], head[0], Buffer.alloc(0)); head = null; continue; }
+          }
+          const n = +head[2]; if (buf.length < n + 1) break;
+          on(i++, head[1], head[0], buf.subarray(0, n)); buf = buf.subarray(n + 1); head = null;
+        }
+      } catch (e) { p.kill(); rej(e); }
+    });
+    p.on('error', rej);
+    p.on('close', code => code === 0 && i === names.length ? res() : rej(new Error(`git cat-file ${mode}: exit ${code}, ${i} of ${names.length} answers`)));
+    p.stdin.on('error', rej);
+    p.stdin.end(names.join('\n') + '\n');
+  });
+}
+
+const SRC = 'mods/ts3fixes/src';
+// Every ts3fixes slot in use, with who holds it: each branch/remote tip and worktree HEAD (distinct trees and blobs read once
+// from the shared object store) plus each worktree's dirty, untracked and ignored source files. ownBranch: that branch's
+// refs and worktree are left out (its own source is why it asks). Anything unreadable throws.
+export async function scanSlots(main: string, ownBranch?: string): Promise<Map<number, string[]>> {
+  const git = (...a: string[]) => execFileSync('git', ['-C', main, ...a], { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28 });
+  let phase = 'listing', done = 0, total = 0;
+  const t0 = Date.now(), tick = setInterval(() => console.error(`scan ${Math.round((Date.now() - t0) / 1000)} s: ${phase} ${done}/${total}`), 10_000);
+  try {
+    const commits = new Map<string, string[]>(); // commit -> holder names
+    const hold = (sha: string, who: string) => { if (!/^0+$/.test(sha)) (commits.get(sha) ?? commits.set(sha, []).get(sha)!).push(who); };
+    for (const l of git('for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/remotes').split('\n').filter(Boolean)) {
+      const [sha, ref] = l.split(' '), short = ref.replace(/^refs\/(heads|remotes)\//, '');
+      if (ownBranch && (ref === `refs/heads/${ownBranch}` || (ref.startsWith('refs/remotes/') && short.slice(short.indexOf('/') + 1) === ownBranch))) continue;
+      hold(sha, short);
+    }
+    const trees = git('worktree', 'list', '--porcelain').split(/\r?\n\r?\n/).filter(b => b.startsWith('worktree ') && !/^bare$/m.test(b))
+      .map(b => ({ dir: b.match(/^worktree (.+?)\r?$/m)![1], head: b.match(/^HEAD (\w+)/m)?.[1] ?? '', branch: b.match(/^branch refs\/heads\/(.+?)\r?$/m)?.[1] }))
+      .filter(w => !(ownBranch && w.branch === ownBranch));
+    for (const w of trees) { if (!existsSync(w.dir)) throw new Error(`worktree cannot be read: ${w.dir} (run git worktree prune if it is gone)`); hold(w.head, shownPath(w.dir)); }
+
+    const shas = [...commits.keys()], treeHolders = new Map<string, string[]>(), treeOf = new Map<string, string>();
+    phase = 'resolving tips'; total = shas.length; done = 0;
+    await catFile(main, '--batch-check', shas.map(s => `${s}:${SRC}`), (i, type, sha) => {
+      done++; if (type !== 'tree') return; // that commit has no ts3fixes source
+      treeOf.set(shas[i], sha); (treeHolders.get(sha) ?? treeHolders.set(sha, []).get(sha)!).push(...commits.get(shas[i])!);
+    });
+    const treeShas = [...treeHolders.keys()], files = new Map<string, Map<string, string>>(); // tree -> name -> blob
+    phase = 'reading trees'; total = treeShas.length; done = 0;
+    await catFile(main, '--batch', treeShas, (i, type, _s, body) => {
+      if (type !== 'tree') throw new Error(`tree ${treeShas[i]} unreadable`);
+      const m = new Map<string, string>(), id = treeShas[i].length / 2;
+      for (let at = 0; at < body.length;) {
+        const sp = body.indexOf(32, at), nul = body.indexOf(0, sp), name = body.toString('utf8', sp + 1, nul);
+        if (name.endsWith('.cs') && body[at] === 49) m.set(name, body.toString('hex', nul + 1, nul + 1 + id)); // mode 1xxxxx: a file
+        at = nul + 1 + id;
+      }
+      files.set(treeShas[i], m); done++;
+    });
+    const blobs = [...new Set([...files.values()].flatMap(m => [...m.values()]))], parsed = new Map<string, Parsed>();
+    phase = 'reading blobs'; total = blobs.length; done = 0;
+    await catFile(main, '--batch', blobs, (i, type, _s, body) => {
+      if (type !== 'blob') throw new Error(`blob ${blobs[i]} unreadable`);
+      parsed.set(blobs[i], parseSrc(body.toString('utf8'))); done++;
+    });
+    const out = new Map<number, string[]>();
+    const take = (slots: Set<number>, who: string[]) => { for (const n of slots) (out.get(n) ?? out.set(n, []).get(n)!).push(...who); };
+    for (const [tree, m] of files) take(resolveSlots([...m.values()].map(b => parsed.get(b)!)), treeHolders.get(tree)!);
+
+    phase = 'dirty files'; total = trees.length; done = 0;
+    const status = promisify(execFile);
+    let next = 0;
+    await Promise.all(Array.from({ length: 8 }, async () => {
+      for (let w = trees[next++]; w; w = trees[next++]) {
+        const { stdout } = await status('git', ['--no-optional-locks', '-C', w.dir, 'status', '--porcelain', '-z', '--no-renames', '-uall', '--ignored=matching', '--', SRC], { windowsHide: true, maxBuffer: 1 << 26 });
+        const changed = stdout.split('\0').filter(Boolean).map(l => l.slice(3));
+        if (changed.length) {
+          const view = new Map<string, Parsed>();
+          for (const [n, b] of files.get(treeOf.get(w.head) ?? '') ?? []) view.set(n, parsed.get(b)!);
+          const disk = changed.some(p => p.endsWith('/')) ? csFiles(w.dir) : changed.filter(p => p.endsWith('.cs') && dirname(p) === SRC).map(p => join(w.dir, p));
+          let read = 0;
+          for (const f of disk) if (existsSync(f)) { view.set(basename(f), parseSrc(readFileSync(f, 'utf8'))); read++; }
+          if (read) take(resolveSlots([...view.keys()].sort().map(n => view.get(n)!)), [`${shownPath(w.dir)} (uncommitted)`]);
+        }
+        done++;
+      }
+    }));
+    console.error(`scan done in ${((Date.now() - t0) / 1000).toFixed(1)} s: ${shas.length} commits, ${treeShas.length} trees, ${blobs.length} blobs, ${trees.length} worktrees`);
+    return out;
+  } finally { clearInterval(tick); }
+}
 const inRuns = (rs: number[][], n: number) => rs.some(([a, b]) => n >= a && n <= b);
 const runsText = (ns: number[]) => { const s = [...ns].sort((a, b) => a - b), o: string[] = []; for (let i = 0; i < s.length;) { let j = i; while (s[j + 1] === s[j] + 1) j++; o.push(j > i ? `${s[i]}-${s[j]}` : `${s[i]}`); i = j + 1; } return o.join(', '); };
 // Problems: slots used in source but in no doc row and no reservation; doc rows or reservations that overlap each other.
@@ -243,7 +352,7 @@ function reserveDoc(args: string[], c: boolean) {
   });
 }
 
-function reserve(args: string[], c: boolean) {
+async function reserve(args: string[], c: boolean) {
   if (args[1] === 'ledger') return reserveLedger(args, c);
   if (args[1] === 'doc') return reserveDoc(args, c);
   const kind = args[1] as Kind, n = Number(args[2]), by = opt(args, '--by'), what = opt(args, '--what');
@@ -251,6 +360,9 @@ function reserve(args: string[], c: boolean) {
   const { wt, main } = roots(args);
   const docs = [...new Set([join(wt, 'docs', 'registry.md'), join(main, 'docs', 'registry.md')])].filter(existsSync);
   if (!docs.length) throw new Error('docs/registry.md not found');
+  // Scanned before the lock: a lock older than 120 s counts as stale. A root without git (tests) is read from disk.
+  const own = opt(args, '--own-branch');
+  const scanned = opt(args, '--at') == null ? null : existsSync(join(main, '.git')) ? await scanSlots(main, own) : new Map([...srcOf([wt, main])].map(n => [n, ['source']]));
   return withLock(join(main, 'docs', 'registry.md.lock'), () => {
     const res = loadRes(main);
     const u = docs.map(d => scanDoc(readFileSync(d, 'utf8')));
@@ -259,15 +371,14 @@ function reserve(args: string[], c: boolean) {
     const atText = opt(args, '--at');
     if (atText != null) {
       // --at <from>: a block past the full registry blocks (the 9200+ area every branch took by hand before). Refused when
-      // any slot is reserved, in a docs/registry.md row, or used by ts3fixes source in any worktree of this checkout.
+      // any slot is reserved, in a docs/registry.md row, or used by ts3fixes source (scanSlots). --own-branch <b>: the
+      // asking branch's own source does not count.
       const from = Number(atText);
       if (kind !== 'fixes' || !(Number.isInteger(from) && from >= 0)) throw new Error('--at <from>: reserve fixes only, a slot number');
-      const roots3 = [wt, main];
-      try { for (const m of execFileSync('git', ['-C', main, 'worktree', 'list', '--porcelain'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).matchAll(/^worktree (.+)$/gm)) roots3.push(m[1]); } catch { /* no git */ }
       const hit = (a: number, b: number) => a <= from + n - 1 && from <= b;
       const busy: string[] = res.filter(x => x.kind === 'fixes' && hit(x.from, x.to)).map(x => `${x.id} (${x.by})`);
       for (const d of docs) { const L = readFileSync(d, 'utf8').split(/\r?\n/), [s, e] = section(L, FIX_HEAD); for (let i = s; s >= 0 && i < e; i++) { const r2 = fixRow(L[i]); if (r2 && hit(r2[0], r2[1])) busy.push(`registry.md row ${r2[0]}-${r2[1]}`); } }
-      for (const n2 of srcOf([...new Set(roots3)].filter(existsSync))) if (hit(n2, n2)) busy.push(`slot ${n2} in source`);
+      for (const [n2, who] of scanned!) if (hit(n2, n2)) busy.push(`slot ${n2} in source of ${[...new Set(who)].slice(0, 4).join(' + ')}${new Set(who).size > 4 ? ` + ${new Set(who).size - 4} more` : ''}`);
       // mutant: ["taken block handed out", "if (busy.length) throw", "if (false) throw"]
       if (busy.length) throw new Error(`--at ${from}: ${from}-${from + n - 1} is taken: ${[...new Set(busy)].join(', ')}`);
       fixesMax = from - 1;
@@ -322,12 +433,12 @@ function release(args: string[]) {
   });
 }
 
-function check(args: string[]) {
-  const { wt, main } = roots(args), roots2 = [wt, main];
-  if (args.includes('--worktrees')) try { for (const m of execFileSync('git', ['worktree', 'list', '--porcelain'], { encoding: 'utf8', windowsHide: true }).matchAll(/^worktree (.+)$/gm)) roots2.push(m[1]); } catch { /* no git */ }
-  const used = srcOf([...new Set(roots2)]), probs = checkSlots(readFileSync(join(wt, 'docs', 'registry.md'), 'utf8'), loadRes(main), used);
+async function check(args: string[]) {
+  const { wt, main } = roots(args);
+  const all = args.includes('--worktrees') && existsSync(join(main, '.git'));
+  const used = all ? new Set((await scanSlots(main)).keys()) : srcOf([...new Set([wt, main])]), probs = checkSlots(readFileSync(join(wt, 'docs', 'registry.md'), 'utf8'), loadRes(main), used);
   for (const p of probs) console.log('PROBLEM: ' + p);
-  console.log(`${used.size} source slots scanned in ${new Set(roots2).size} checkout(s), ${probs.length} problem(s)`);
+  console.log(`${used.size} source slots scanned in ${all ? 'all tips and worktrees' : `${new Set([wt, main]).size} checkout(s)`}, ${probs.length} problem(s)`);
   if (probs.length) process.exitCode = 1;
 }
 
@@ -449,6 +560,26 @@ async function selfCheck() {
     ok(checkSlots(readFileSync(join(t1, 'docs', 'registry.md'), 'utf8'), [], new Set([1981, 1982, 1990])).some(p => p.includes('1981-1982, 1990')), 'check: slots used in source but unreserved are reported');
     ok(checkSlots('', [R('a', 5, 9, 'x'), R('b', 9, 12, 'y')], new Set()).some(p => p.includes('overlap')), 'check: overlapping reservations are reported');
     rmSync(t1, { recursive: true, force: true });
+    // --at against a real repo: branch tip, dirty file and reservation each hold a slot
+    {
+      const g = join(d, 'g'), src = join(g, SRC), git = (...a: string[]) => execFileSync('git', ['-C', g, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { windowsHide: true, stdio: 'ignore' });
+      mkdirSync(src, { recursive: true }); mkdirSync(join(g, 'docs', 'data'), { recursive: true });
+      writeFileSync(join(g, 'docs', 'registry.md'), readFileSync(join(d, 'docs', 'registry.md')));
+      writeFileSync(join(src, 'A.cs'), 'const int kA = 90000;\nc[kA]++;\n');
+      git('init', '-q', '-b', 'main'); git('add', '-A'); git('commit', '-qm', 'a');
+      git('checkout', '-qb', 'side'); writeFileSync(join(src, 'B.cs'), 'c[kA + 10]++;\n'); git('add', '-A'); git('commit', '-qm', 'b'); git('checkout', '-q', 'main');
+      git('worktree', 'add', '-q', '-b', 'dirty', join(d, 'w'));
+      writeFileSync(join(d, 'w', SRC, 'New.cs'), 'const int kN = kA + 20;\nCount(kN);\n');
+      saveRes(g, [{ id: 'fixes-90030', kind: 'fixes', from: 90030, to: 90030, by: 'other', what: 'w', at: '', worktree: 'w' }]);
+      const at = (from: number, ...x: string[]) => runIn(g, ['reserve', 'fixes', '1', '--at', String(from), '--by', 'g', '--what', 'g', ...x]);
+      const held = await scanSlots(g);
+      ok(held.get(90010)?.join() === 'side' && held.get(90020)?.[0].endsWith('(uncommitted)') === true, 'scan: a slot on a branch tip and one in a dirty worktree are found, with the holder');
+      ok(await at(90010) !== 0 && await at(90020) !== 0 && await at(90030) !== 0, '--at: branch tip, dirty file and reservation each refuse the slot');
+      ok(await at(90040) === 0 && loadRes(g).some(r => r.id === 'fixes-90040'), '--at: a free block is accepted');
+      ok(await at(90010, '--own-branch', 'side') === 0, '--at --own-branch: the asking branch\'s own source does not block it');
+      rmSync(join(d, 'w'), { recursive: true, force: true });
+      ok(await at(90050) !== 0 && !loadRes(g).some(r => r.id === 'fixes-90050'), '--at: an unreadable worktree fails, nothing reserved');
+    }
     // bug 2: release removed another owner's doc row that merely names the same id (MenuMaven.cs row naming `fixes-2000`)
     const t2 = mk('', ['| 2000-2001 | `MenuMaven.cs` (`fixes-2000`, contributor range 2000-2199), `menumaven` | built |', '| 2000-2005 | reserved (a, `fixes-2000`) | mine |'], [R('fixes-2000', 2000, 2005, 'a')]);
     const bad = await runIn(t2, ['release', 'fixes-2000', '--by', 'someone-else']);
@@ -474,10 +605,10 @@ const contributor = process.argv.includes('--contributor') || opt(process.argv, 
 const args = process.argv.slice(2).filter((a, i, v) => a !== '--contributor' && a !== '--range' && v[i - 1] !== '--range');
 if (process.argv[1]?.endsWith('registry.ts')) try {  // importable (tools/pr-preflight.ts)
   if (args[0] === '--self-check') await selfCheck();
-  else if (args[0] === 'reserve') reserve(args, contributor);
+  else if (args[0] === 'reserve') await reserve(args, contributor);
   else if (args[0] === 'release') release(args);
   else if (args[0] === 'list') list(args);
-  else if (args[0] === 'check') check(args);
+  else if (args[0] === 'check') await check(args);
   else if (args[0] === 'fix-next') {
     const t = readFileSync(args[1], 'utf8'), out = fixNext(t);
     if (out !== t) writeFileSync(args[1], out);
