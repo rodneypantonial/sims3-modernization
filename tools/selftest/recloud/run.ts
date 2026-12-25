@@ -413,7 +413,7 @@ console.log(`recloud wiring: ${WIRING.length} call sites ok, ${WIRING.length} mu
     ['1209f the pick predicate is the re-cloud decision + object refusal', 'CloudedRecloud.cs', 'obj = d == CloudedCore.kCloudable ? rkWhy ?? RcObjectsRefusal(lot, ids) ?? OhRefusal(lot, ids, null, new OhSeen()) : null;', 'return false;'],
     ['1209f the object refusal takes its pins from RecloudCore.PinReason', 'CloudedRecloud.cs', 'RecloudCore.PinReason(g is RabbitHole, g is IUrnstone, CiOn())', 'null'],
     ['rc1219 harness begin restarts the retry clock', 'CloudedRecloud.cs', '                RcBegin(op);', ''],
-    ['rc1219 trigger begin restarts the retry clock', 'CloudedRecloudTrigger.cs', 'RcBegin("recloud:0x" + id.ToString("X16"));', ''],
+    ['rc1219 trigger begin restarts the retry clock', 'CloudedRecloudTrigger.cs', 'RcBegin(RtOp(id, p.UnitHb != 0));', ''],
     ['rc1219 ep-venue begin restarts the retry clock', 'CloudedBorn.cs', 'RcHand(sEvrJob, sEvrFirst);', ''],
     ['rc1219 save-complete begin restarts the retry clock', 'CloudedSaveAll.cs', 'RcHand("recloud:0x" + next.ToString("X16"), sScFirst[next]);', ''],
     ['rc1219 RcBegin restarts the clock', 'CloudedRecloud.cs', 'static void RcBegin(string job) { sRcNpcT0 = CbNowUs(); sRcNpcPick = 0; sRcJob = job;', ''],

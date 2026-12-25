@@ -24,7 +24,7 @@ namespace Ts3Fixes
         public static int After(string answer, long firstUs, long nowUs)
         {
             if (answer == null) return 1;
-            if (answer.Contains("recloud out lot=") && !answer.Contains("FAIL")) return 0;
+            if ((answer.Contains("recloud out lot=") || answer.Contains("recloud unit out unit=")) && !answer.Contains("FAIL")) return 0;
             if (answer.Contains("(retry)") && nowUs - firstUs < kRetryUs) return 2;
             return 1;
         }
