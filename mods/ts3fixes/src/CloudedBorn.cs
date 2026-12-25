@@ -798,7 +798,8 @@ namespace Ts3Fixes
                     for (int i = 0; i < all.Count && i < 20000 && !owned; i++)
                     {
                         HmContents(all[i], all);
-                        if (HmRecorded(all[i].ObjectId.Value) || (all[i].GetOwnerLot() != null && OhHousehold(all[i], lot, hh, ref spawned) != CloudedCore.kOwnNone)) owned = true;
+                        int who;
+                        if (HmRecorded(all[i].ObjectId.Value) || ((CoOn() || all[i].GetOwnerLot() != null) && OhHousehold(all[i], lot, hh, ref spawned, out who) != CloudedCore.kOwnNone)) owned = true;
                     }
                 }
                 return CloudedCore.Held(sim, suitcase, car || owned);

@@ -679,6 +679,7 @@ tools/selftest/fo6oracle/run.ts TIMING
 tools/selftest/frozenpageout/run.ts PURE
 tools/selftest/genericcatchup/run.ts PURE
 tools/selftest/hbsail/run.ts PURE
+tools/selftest/cloudedleftovers/run.ts PURE
 tools/selftest/householdexempt/run.ts TIMING
 tools/selftest/identitykeep/run.ts PURE
 tools/selftest/keepidentity/run.ts PURE
