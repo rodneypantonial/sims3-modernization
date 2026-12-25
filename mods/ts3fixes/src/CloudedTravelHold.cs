@@ -278,7 +278,7 @@ namespace Ts3Fixes
             {
                 while (!Fare.Over && !GameStates.IsWorldShuttingDown && !GameStates.IsGameShuttingDown)
                 {
-                    Simulator.Sleep(0);
+                    using (SaveRun.Yield()) Simulator.Sleep(0);
                     ThPay(Home, Fare.Watch());
                 }
             }

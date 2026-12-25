@@ -689,6 +689,7 @@ namespace Sims3.Gameplay { public class OneShotFunctionTask { public Action A; p
 enum WorldName { A }
 static class TravelUtil { public class SitInCarToTriggerTravel { public int TravelCost; } public class SitInMovingVanToTriggerTravelToUniversity { public int TravelCost; } }
 static class GameStates { public static bool IsWorldShuttingDown, IsGameShuttingDown; }
+class SaveRun { public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); } }
 class Sim { public bool HasBeenDestroyed; public object CurrentInteraction; }
 class Household { public int Funds; public void ModifyFamilyFunds(int n) { Funds += n; } }
 static class Simulator { public static Action Task; public static Action OnSleep; public static void Sleep(uint t) { OnSleep(); } public static bool CheckYieldingContext(bool b) { return true; } public static void AddObject(Sims3.Gameplay.OneShotFunctionTask t) { Task = t.A; } }
