@@ -158,7 +158,7 @@ namespace Ts3Fixes
             {
                 VpPick p = sVpPicks.Count == 0 ? null : VpOpen();
                 if (p == null) return FindOrig(commodity, lot, prioritizeDistance, searchType, flags);
-                if (ShortcutOn("venuepickfast")) VpYield();
+                if (ShortcutOn("venuepickfast")) VpYield(p);
                 uint t0 = SrcNowUs();
                 InteractionInstance r = null;
                 try { r = FindOrig(commodity, lot, prioritizeDistance, searchType, flags); return r; }
@@ -168,6 +168,9 @@ namespace Ts3Fixes
 
         // venuepickfast: one tick before a motive search, only in the Sim's own task where a Sleep is safe (MayYield,
         // RouteBackoff.cs); a reset during the Sleep ends the task as it would at EA's own Sleep
+        // for the kept FindHook_v035 only (its IL must stay as released); a saved frame of that body never reaches this call (p was null)
+        static void VpYield(VpPick p) { VpYield(); }
+
         // No VpPick across the sleep (a class of ours in the frame fails the save): the pick is looked up again after it.
         static void VpYield()
         {

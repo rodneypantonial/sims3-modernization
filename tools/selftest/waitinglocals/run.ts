@@ -91,6 +91,16 @@ execFileSync('node', [join(ROOT, 'tools', 'setup', 'build-fixes.ts')], { cwd: RO
 const a = loadStandalone(join(dir, 'Ts3Fixes.dll'), 'Ts3Fixes');
 const base = new Set(readFileSync(join(import.meta.dirname, 'known-offenders.txt'), 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')));
 const real = check(a, readFileSync(join(import.meta.dirname, 'waiting-hooks.txt'), 'utf8'), base);
+// Fixed families (docs/handoff/sleepers-triage-1225.md): checked before the ratchet, so another red method does not hide them.
+const back = real.violations.filter((v) => /::(FpIdle|FpTryPark|UfGhostTick|UfGhostStep|UfGhostSnap|UfFinishPlace|VpYield(?=\(\))|VpFindBefore)\(/.test(v));
+if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n' + back.join('\n'));
+// Record gone after the wait (a load): no placement, and the tick says "record gone".
+{
+  const s = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'UnseenFallback.cs'), 'utf8');
+  const fn = (n: string) => s.slice(s.indexOf(' ' + n + '('), s.indexOf('\n        }', s.indexOf(' ' + n + '(')));
+  for (const n of ['UfGhostStep', 'UfGhostSnap']) if (!/TgRefuse\(.*!UfGhostPlaced\([\s\S]*PlaceSim\(/.test(fn(n))) fail(n + ': the record must be fetched again after TgRefuse and before PlaceSim');
+  if (!/UfGhostStep\([\s\S]*if \(UfGhostGone\(gh\)\) return 2;[\s\S]*UfGhostSnap\([\s\S]*UfGhostGone\(gh\) \? 2 : 1/.test(fn('UfGhostTick'))) fail('UfGhostTick: a record gone after a wait must answer 2');
+}
 if (real.violations.length) fail('new save-unsafe hook frame(s) (fix, or allow-list with a proof in waiting-hooks.txt):\n' + real.violations.join('\n'));
 
 // Allow lines "# no-sleep <hash>" are proofs from the sleep triage: recompute from the real DLL and the callgraph index; stale = fail.
