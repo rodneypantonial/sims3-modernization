@@ -416,6 +416,12 @@ static int UdSavePeak(bool start);  // userdiag.cpp
 // mutant: ["op 18 never says our carry broke", "if (op == 18) return g_clCarryBroken ? 1 : 0;", "if (op == 18) return 0;"]
 static int ClCarryImpl(int op, ClU64 id) {
     if (op == 10) return UdSavePeak(!id);  // report only: the save-memory sampler, with CarrySave off too
+    // id 1 = drop an arm no save used (ts3fixes threw between arming and EA's write): a later trip or town move must not be refused for it.
+    // A copy-only request stays. An older native answers its last result and drops nothing.
+    if (op == 13 && id == 1) {
+        if (g_swKeepStrict != 2) g_swKeepArm = g_swKeepStrict = 0, g_swKeepName[0] = 0;
+        return 0;
+    }
     if (op == 12 || op == 13) return SwKeep(op == 12, id == 1 || id == 2 ? (int)id : 0);
     if (op == 14) return g_swKeepRefused;  // refused saves (copy failed)
     if (op == 15) return g_clPendRes = 0, g_clPendStrict = id == 1, 1;  // the next save: id 1 = refused when its born manifest cannot be written

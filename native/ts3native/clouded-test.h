@@ -665,9 +665,22 @@ static void TestClouded() {
         static RkKey pkl[4];
         assert(RkParsePick(pk, strlen(pk), 0x1234, 0x5678, pkl, 4) == 2 && pkl[0].obj == 0xA1 && pkl[1].lot == 9 && pkl[1].obj == 0xB1);
         assert(RkParsePick(pk, strlen(pk), 0x1234, 0x5679, pkl, 4) == -1 && RkParsePick(pk, strlen(pk), 0x1234, 0x5678, pkl, 1) == 1);
+        const char* pv = "# 1 2\nk 1\ns 7 a1\np 10 20 19 1 ab\ne 1\n";  // player list: game / mod build and row count
+        assert(RkPlayerList(pk, strlen(pk), 0x10, 0x20, 19, 2, 0) == 0 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 1, 0xAB) == 1);
+        assert(RkPlayerList(pv, strlen(pv), 0x11, 0x20, 19, 1, 0xAB) == -1 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 20, 1, 0xAB) == -1 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 0, 0xAB) == -1);
+        assert(RkPlayerList(pv, strlen(pv) - 4, 0x10, 0x20, 19, 1, 0xAB) == -1);  // half written: no "e" line
+        // gates: none reported this session, another ts3fixes build, or an old 4-field list: nothing is skipped
+        const char* p4 = "p 10 20 19 1\ne 1\n";
+        assert(RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 1, 0) == -1 && RkPlayerList(pv, strlen(pv), 0x10, 0x20, 19, 1, 0xAD) == -1);
+        assert(RkPlayerList(p4, strlen(p4), 0x10, 0x20, 19, 1, 0xAB) == -1 && RkPlayerList(p4, strlen(p4), 0x10, 0x20, 19, 1, 0) == -1);
+        assert(RkGatesMsg(0xAB) == 1 && g_rkGates == 0xAB);
+        RkQuit();
+        assert(g_rkGates == 0xAB && RkGatesMsg(0) == 1 && !g_rkGates);
         assert(RkHas(pkl, 2, 9, 0xB1) && !RkHas(pkl, 2, 9, 0xA1) && RkDrop(pkl, 2, 7, 0xA1) == 1 && pkl[0].obj == 0xB1 && RkDrop(pkl, 1, 7, 0xA1) == 1);
         memcpy(g_rkRow, rr, sizeof rr), g_rkRowN = 3;
         assert(RkFind(7, 0xA2) == &g_rkRow[1] && !RkFind(9, 0xA2) && RkLotRows(7) == 2 && RkLotRows(8) == 0);
+        const RkKey bk[3] = {{7, 0xA1}, {7, 0xA2}, {9, 0xA2}};  // last has no row
+        assert(RkKeyBytes(bk, 3) == 52 && RkKeyBytes(bk, 1) == 40 && RkKeyBytes(bk, 0) == 0);
         g_rkRowN = 0;
     }
     // recskip reconcile / save check (docs/handoff/clouding-save-root-cause-1220.md 6.1): an orphan row is added once, a vanilla-dead row never,
@@ -724,10 +737,38 @@ static void TestClouded() {
         assert(RkSaveCheckAll(fn) == 0);
         g_rkSaveLotN = 0, g_rkSaveShort = 0;
         g_rkRowN = 0, g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkOrphans = 0, g_rkGen++;
-        const char* ck = "# 1234 5678\nk 1\ns 7 a1\nd 7 a3\n";
+        const char* ck = "# 1234 5678\nk 2\ns 7 a1\nd 7 a3\n";
         bool cl = false;
         static RkKey ck2[4];
         assert(RkParsePick(ck, strlen(ck), 0x1234, 0x5678, ck2, 4, &cl) == 1 && cl && RkParseTagged(ck, strlen(ck), 0x1234, 0x5678, 'd', ck2, 4, NULL) == 1 && ck2[0].obj == 0xA3);
+        const char* ck1 = "# 1234 5678\nk 1\ns 7 a1\n";  // written by an older pair: not closed, so RkLoadPick erases it
+        cl = false;
+        assert(RkParsePick(ck1, strlen(ck1), 0x1234, 0x5678, ck2, 4, &cl) == 1 && !cl);
+        const bool on0 = g_rkOn, closed0 = g_rkClosed;
+        g_rkOn = true;
+        assert(RkIcPick(11, 0, 0, 0, 0) == 1 && !g_rkClosed);  // an older ts3fixes declares nothing
+        assert(RkIcPick(11, 0, 0, 20, 0) == 1 && g_rkClosed);
+        {  // a skipped record is counted, its bytes added, and it is out once
+            const LONG sk0 = g_rkSkipped, by0 = g_rkSkippedBytes;
+            const int out0 = g_rkOutN, lots0 = g_rkSkipLotN;
+            const ClU64 lot0 = g_rkLot;
+            g_rkLot = 7, g_rkOutN = 0;
+            RkNoteSkipped(0xA1, 100), RkNoteSkipped(0xA2, 50);
+            assert(g_rkSkipped == sk0 + 2 && g_rkSkippedBytes == by0 + 150 && g_rkOutN == 2 && RkIcStat(10) == by0 + 150);
+            g_rkSkipped = sk0, g_rkSkippedBytes = by0, g_rkOutN = out0, g_rkSkipLotN = lots0, g_rkLot = lot0;
+        }
+        {  // ops 17 / 18: records out per lot; a page-in that cannot run is a failure, never "complete"
+            const int out0 = g_rkOutN, pick0 = g_rkPickN;
+            const bool player0 = g_rkPlayer;
+            const wchar_t for0 = g_rkFor[0];
+            g_rkOn = true, g_rkPlayer = false, g_rkPickN = 0, g_rkFor[0] = 0;
+            g_rkOutN = 3, g_rkOut[0].lot = 7, g_rkOut[0].obj = 1, g_rkOut[1].lot = 8, g_rkOut[1].obj = 2, g_rkOut[2].lot = 7, g_rkOut[2].obj = 3;
+            assert(RkIcPick(18, 7, 0, 0, 0) == 2 && RkIcPick(18, 8, 0, 0, 0) == 1 && RkIcPick(18, 9, 0, 0, 0) == 0 && RkIcPick(18, 0, 0, 0, 0) == 3);
+            assert(RkIcPick(17, 9, 0, 0, 0) == 0);  // nothing out on this lot: complete
+            assert(RkIcPick(17, 7, 0, 0, 0) == -1 && RkIcPick(17, 0, 0, 0, 0) == -1 && g_rkOutN == 3);  // no world file
+            g_rkOutN = out0, g_rkPickN = pick0, g_rkPlayer = player0, g_rkFor[0] = for0;
+        }
+        g_rkOn = on0, g_rkClosed = closed0;
         cl = false;
         assert(RkParsePick(ck + 12, strlen(ck + 12), 0x1234, 0x5678, ck2, 4, &cl) == -1 && !cl);
     }
@@ -1265,6 +1306,8 @@ static void TestClouded() {
                         assert(ClCarryImpl(17, 0) == 2);  // copies() removed it: deleted by the player, op 17 says so
                         g_swKeepOnly[0] = 0, assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 1) == 1), save(0, 0), assert(ClCarryImpl(17, 0) == 2 && copies() == 1);  // a plain copy is not the copy-only one
                         assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 2) == 2 && ClCarryImpl(13, 0) == 0 && !g_swKeepArm && !g_swKeepStrict);  // no save came: op 13 ends the request
+                        assert(ClCarryImpl(12, 1) == 1 && g_swKeepStrict == 1 && ClCarryImpl(13, 1) == 0 && !g_swKeepArm && !g_swKeepStrict);  // a left-over arm is dropped
+                        assert(ClCarryImpl(12, 2) == 2 && ClCarryImpl(13, 1) == 0 && g_swKeepArm && g_swKeepStrict == 2 && ClCarryImpl(13, 0) == 0);  // copy only stays
                         save(0, 0), assert(oldIs("new save") && copies() == 0);
                         assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 2) == 2 && ClCarryImpl(12, 1) == 1), save(0, 0), assert(oldIs("new save") && copies() == 1);  // a later arm replaces it
                         assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 3) == 1 && !g_swKeepStrict), save(0, 0), assert(oldIs("new save") && copies() == 1);  // an unknown id is the plain arm
@@ -1283,6 +1326,33 @@ static void TestClouded() {
                         const SYSTEMTIME tb = {2026, 12, 2, 22, 1, 2, 3, 0};
                         assert(SwKeepCopy(bad, tb) == -1);  // Windows could not look: failed, not "no old save"
                         RemoveTree(sv), put = NULL;
+                    }
+                    {   // recskip backstop: no managed check, a record that cannot be paged back in
+                        const auto rkOn0 = g_rkOn;
+                        const int pick0 = g_rkPickN, rec0 = g_rkRecLotN;
+                        wchar_t for0[MAX_PATH];
+                        wcscpy_s(for0, g_rkFor);
+                        wchar_t xd[MAX_PATH];
+                        _snwprintf_s(xd, MAX_PATH, _TRUNCATE, L"%s\\x.dat", sv);
+                        auto oldIs = [&](const char* want) { DWORD ln = 0; u8* q = ClReadAll(kn, &ln); const bool ok = q && ln == strlen(want) && !memcmp(q, want, ln); free(q); return ok; };
+                        assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && ClWriteAll(xd, "x", 1));
+                        to = kn, put = "new save";
+                        g_rkOn = true, g_rkFor[0] = 0, g_rkPickN = 0, g_rkRecLotN = 0, g_rkChecked = false, g_rkAsked = false, g_rkOutN = 1, g_rkOut[0].lot = 7, g_rkOut[0].obj = 0xA1;
+                        save(0, 0), assert(oldIs("new save") && copies() == 1);  // no managed check: written behind the copy, never refused (a town move looks like this)
+                        HANDLE lk = CreateFileW(xd, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+                        assert(lk != INVALID_HANDLE_VALUE && ClWriteAll(kn, "old save", 8)), g_rkOutN = 1;
+                        save(0, 0), assert(oldIs("new save")), CloseHandle(lk);  // the copy fails: written too
+                        assert(ClWriteAll(kn, "old save", 8));
+                        save(1, 0), assert(oldIs("new save"));  // a trip is never refused
+                        wcscpy_s(g_rkFor, kn), g_rkUnsafe = true, g_swKeepName[0] = 0;
+                        assert(RkSaveBackstop(true) == 1 && wcsstr(g_swKeepName, L".sims3") && !wcschr(g_swKeepName, L'\\'));  // a trip names its own copy source
+                        g_swKeepName[0] = 0, g_rkFor[0] = 0;
+                        assert(ClWriteAll(kn, "old save", 8) && ClCarryImpl(12, 2) == 2), save(0, 0), assert(oldIs("old save"));  // copy only is left as it is
+                        g_rkChecked = true, save(0, 0), assert(oldIs("new save") && !g_rkChecked);  // the managed check decides
+                        assert(ClWriteAll(kn, "old save", 8)), g_rkOutN = 0;
+                        save(0, 0), assert(oldIs("new save"));  // nothing out: written as it is
+                        g_rkOn = rkOn0, wcscpy_s(g_rkFor, for0), g_rkPickN = pick0, g_rkRecLotN = rec0;
+                        copies(), RemoveTree(sv), put = NULL;  // copies() also removes this block's leftovers, which the next block counts
                     }
                     SYSTEMTIME t0 = {2026, 12, 1, 14, 20, 15, 7, 0};
                     assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && SwKeepCopy(kn, t0) == 1 && ClWriteAll(kn, "new save", 8));

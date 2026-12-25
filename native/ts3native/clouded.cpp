@@ -80,6 +80,7 @@ typedef void* ClP;
 // 16 = LodDist (docs/1007, clouding under Apex lot streaming) + TakeRequest (docs/1008, clouded lot query export), merge 1212: both lanes added the icalls at 15
 // 17 = DeferRow what 4 (saved objects on the lot now, docs/370 sec. 233), bugfix/born-double-mailbox-1213; 18 is feature/dive-lots-cloud-1213
 // 19 = DeferRow what 5 (how many objects the save's list names for the lot), bugfix/born-gaps-1213
+// 20 = RecordSkip: a save with records missing gets a full copy from native too; pick list key "k 2" (Pick 11 takes the managed version)
 // docs/370 sec. 233 (tools/harness/gate-check.ts --run-mutants native/ts3native/clouded.cpp --check "node tools/selftest/bornensure/native-check.ts"):
 // mutant: ["a list of another save defers", "listMark != fileMark ?", "false ?"]
 // mutant: ["the mark is not asked", "const char* bad = g_clDefListN ? ClDeferMarkBad(mark, mark ? ClFileMark(src) : 0) : NULL", "const char* bad = NULL"]
@@ -127,7 +128,7 @@ typedef void* ClP;
 // mutant: ["the ext word of a row is not told", "if (what == 5) return k < 0", "if (what == 99) return k < 0"]
 // mutant: ["a failed save leaves its rows staged", "if (result) g_clStageN = -1;", ""]
 // mutant: ["a good save drops its rows", "if (result) g_clStageN = -1;", "g_clStageN = -1;"]
-static const int CL_VERSION = 1, CL_IC_VERSION = 19, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+static const int CL_VERSION = 1, CL_IC_VERSION = 20, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -1719,7 +1720,7 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
     } __except (ClOurFault(GetExceptionInformation()) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
         why = 9;
     }
-    if (!why && g_rkOn && RkPickedLot(id)) why = 12;  // §57: its records are skipped one by one, the lot loads
+    if (!why && g_rkOn && !g_rkPlayer && RkPickedLot(id)) why = 12;  // §57: its records are skipped one by one, the lot loads
     if (why) {
         g_clWhy[why]++;
         return RkEaLoad(lot, ctx, table, set, flag);  // §57: rows / record skips on a world-file load (EA as is when RecordSkip is off)
@@ -4169,12 +4170,14 @@ extern "C" __declspec(dllexport) int __cdecl ts3native_lot_query_version() { ret
 extern "C" __declspec(dllexport) int __cdecl ts3native_lot_clouded(unsigned __int64) { return -1; }
 extern "C" __declspec(dllexport) int __cdecl ts3native_lot_pagein_request(unsigned __int64) { return -1; }
 static void ClSavePre() {}
+static int RkSaveBackstop(bool) { return 0; }
 static bool ClSaveInfo(const wchar_t*, bool) { return false; }
 static void ClSavePost(DWORD, const wchar_t*) {}
 static unsigned __int64 ClSavedMark() { return 0; }   // no mark: the household things list never counts as whole
 static unsigned __int64 ClSavedMarkPeek() { return 0; }
 static unsigned __int64 ClLoadedMark() { return 0; }
 static bool IcClLive() { return false; }
+static u8 RkGatesMsg(DWORD) { return 0; }  // no RecordSkip on retail
 static u8 ClReadyMsg() {  // docs/370 §113: CloudedNative never goes live here; stubs at the first ask
     ClRegisterStubs();
     return 0;

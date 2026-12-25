@@ -427,7 +427,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedCreateDetect value="True" />
     <kFridgeSkip value="True" />
     <kFridgeSkipHh value="False" />
-    <kCloudedRecordSkip value="False" />
+    <kCloudedRecordSkip value="True" />
     <kCloudedStableIds value="True" />
     <kCloudedPinUnderRe value="False" />
     <kCloudedSecondMark value="True" />

@@ -62,3 +62,21 @@ Processes started by me: none running (build finished).
 - Native asi source unchanged (clouded-test.h only), so the staged set recskip-reconcile-1220-steam167 stays valid.
 - repros.json: recskip repros moved before the sweep-* block (interaction-sweep-report self-check requires the sweep block last).
 - saveMatrix job sv-savematrix-recskip-rec added to the queue (gate rule 25: CloudedSave*.cs touched); dry-run green.
+
+## Copy-fail refusal (bugfix/recskip-copyfail-refuse-1220, 2026-12-20, Rodney's decision)
+With [Clouded] RecordSkip on, a save that needs the guard's full copy is refused when the copy fails or cannot be armed. Native: strict arm
+(ClIcCarry op 12 id 1) makes SaveInfoHook return 11 after SwKeepCopy == -1 (nothing written, old save whole; counter op 14). Managed: SgKeepWrite
+refuses before the write when armed != 1 (counter fixes-9581, notice kKeepRefused). RecordSkip off: strict 0, unchanged. Not covered: armed but no
+info step reached (res 0) writes already happened. Queue draft: tools/harness/queues/clouding-recskip-copyfail-1220.json (needs a file-lock step).
+
+## Copy-fail test side, WIP handoff (2026-12-20, stopped at context cap)
+Done: `tools/harness/save-lock.ts` (steps save_lock / save_unlock, Repro-* names only, PowerShell holder ends on release marker, parent exit or maxS). NOT working yet: `--self-test` fails at save_lock (result undefined; check the error text, likely PowerShell arg quoting of HOLDER via -Command with $args, use -File with a temp .ps1 instead). Not yet wired: repro.ts dispatch (after save_hash line), reach-check.ts LOCAL_OPS, repro-order-check, fix-repro-check.
+Plan for the repro (copy clouded-save-refused-sv steps 0-17, add kCloudedRecordSkip set + read-back at the menu): saveguard-fail; save_game (refused, asks); save_hash good; save_lock; save_game expectRefused (second save is "written as is", so the copy runs and fails); log_match `save keep: full copy of the old save FAILED` with mustMatch + hollow text; save_unlock; save_check same:good; saveguard-on; save_game succeeds; main_menu; load_save. Arm B: RecordSkip off, same steps, save written (no REFUSED). Names must stay Repro-*.
+Queue draft logRequire still lists the old placeholder repro; replace with the new one. Not done: builds.json registration, 7 mutants, dry-run, selftest-all.
+Coordinator findings still to fix on this branch BEFORE any live run: (1) never refuse a travel save (EA ignores SaveTravel result): write and warn; (2) Save As over an existing name: DeleteSaveFile runs before our refusal, so refuse before the delete or write and warn; check the Passport delete path (LiveModeState.cs:204); (3) fix comment: armed copy with result 0 means nothing was written for stock code. Add tests and queue jobs for travel and Save As overwrite with forced copy failure; findings to docs/51.
+
+## Copy-fail safety code done (bugfix/recskip-copyfail-refuse-1220, 2026-12-20, third agent)
+- SgKeepWrite: strict arm only for non-travel (`KeepStrict`); travel save and unarmed copy are written and warned (log `written with a warning, not refused`, counter fixes-9582, existing notices); refusal only for an armed copy that failed (-1; native answers 2 when the old save is already gone). RecordSkip off unchanged.
+- docs/51 section "RecordSkip copy-fail refusal"; native comment on armed result 0. Mutants: 5 managed (record skip lines in CloudedSaveGuard.cs) + 3 native (savewrite.cpp) all killed (manual runner, run-mutants.ts needs TS3_SELFTEST_FULL).
+- NOT done: ts3fixes package build + builds.json registration (no package build script found in the repo; ask the merger/builder), queue jobs for travel and Save As overwrite, tools/harness/save-lock.ts (self-test still fails: PowerShell arg quoting, use -File with a temp .ps1), PLAN.md row, live proof.
+- Package build: tools/setup/build-fixes.ts (found late); incremental selftest-all stops at 'save-lock.ts in no class' (add to tools/selftest-pure.txt when that file is finished), so nothing ran.
