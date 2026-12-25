@@ -8476,4 +8476,7 @@ Read in the decompiled ScriptCore `PersistedClass.Init`, `PersistedClassDB.GetPe
 | Id | Doc | Claim | Evidence | Test | Pass | Fail | Status |
 |---|---|---|---|---|---|---|---|
 | I-880-1 | 512 §6 | After the cancel, the next daily pass arms the next stage's alarm once the Sim is old enough and aging is on, also after save and reload, so no birthday is lost | Verified statically (1.67, 1.69): only `AgingManager.DayPassedCallback` arms the aging alarms. Inferred: that it happens in play | `ageup-abort-reload` second birthdays | second stage reached | no age-up | OPEN, not run |
-| I-880-2 | 512 §6 | A save made after the cancel does not bring the cancelled alarm back | Inferred: a removed alarm is not persisted | read the alarm after save and reload | no alarm armed | alarm armed | OPEN, no check exists |
+| I-880-2 | 512 §6 | A save made after the cancel does not bring the cancelled alarm back | Inferred: a removed alarm is not persisted | `ageup-alarm-save` / `-reload`: `aging_alarm` after the cancel, after the reload and after a day pass, control Sim with `ageupabort` off | `handle=invalid alarms=0`, same age; control `alarms=1` | alarm armed | OPEN, check written, not run |
+| I-880-3 | 512 §6 | A timer with no callback in an alarm manager may be normal in a real town; one owned by neither this Sim nor its aging state is not this Sim's aging alarm, so `aging_alarm` only counts it (`nullcb=K`) | Inferred: not observed in game | the `nullcb=` value in the first run | alarm jobs read `alarms=N` | `alarms=unreadable(null callback, ...)` | OPEN, not run |
+
+Nothing of the cancel has run in the game. Verified offline only: the cause in code (1.67, 1.69), queue dry runs, selftests. Membership in AgingManager's list cannot be read.
