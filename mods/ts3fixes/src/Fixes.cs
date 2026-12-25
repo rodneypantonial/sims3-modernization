@@ -4274,6 +4274,14 @@ namespace Ts3Fixes
             {
                 if (!ShortcutOn("stagedarrival")) return;
                 Sims3.Gameplay.Actors.Sim a = Actor;
+                StageNear(a, Target.EntryPoint(), Target, kStageGoHome, UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")), true);
+            }
+
+            // frozen released v0.3.5 body, same text (hookbodies keeps a body by text); live code never calls it
+            void Stage_v035()
+            {
+                if (!ShortcutOn("stagedarrival")) return;
+                Sims3.Gameplay.Actors.Sim a = Actor;
                 StageNear(a, Target.EntryPoint(), Target, kStageGoHome, UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")), delegate
                 {
                     Sims3.Gameplay.Situations.VisitSituation.OnSimLeavingLot(a);
@@ -5177,7 +5185,7 @@ namespace Ts3Fixes
                     if (lot != null && !lot.IsWorldLot && a.LotCurrent != lot && (a.Position - door).Length() > kShortcutMinDistance && doorSeen)
                     {
                         // stagedarrival: only the door is in view
-                        if (ShortcutOn("stagedarrival")) StageNear(a, door, lot, kStageRabbit, UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")), null);
+                        if (ShortcutOn("stagedarrival")) StageNear(a, door, lot, kStageRabbit, UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")), false);
                     }
                     else if (lot != null && !lot.IsWorldLot && a.LotCurrent != lot && (a.Position - door).Length() > kShortcutMinDistance)
                     {
@@ -5217,7 +5225,7 @@ namespace Ts3Fixes
             if (!TownieUnseen(sim, null) || (sim.Position - lot.Position).Length() <= kShortcutMinDistance) return false;
             // stagedarrival: only the destination is in view: walk on from the nearest unseen street point (true = staged, so the
             // visit hooks preset no followers, as for a shortcut)
-            if (!FarFromViewers(lot.Position)) return ShortcutOn("stagedarrival") && StageNear(sim, lot.EntryPoint(), lot, kStageLot, mode, null);
+            if (!FarFromViewers(lot.Position)) return ShortcutOn("stagedarrival") && StageNear(sim, lot.EntryPoint(), lot, kStageLot, mode, false);
             Sims3.SimIFace.Vector3 pos, fwd;
             if (!SafeSpot(sim, lot, lot.EntryPoint(), out pos, out fwd, name, true)) { c[idx + 2]++; return false; }
             // spotcheck (default ON): the gate judged the lot's position; the spot itself must be out of view too

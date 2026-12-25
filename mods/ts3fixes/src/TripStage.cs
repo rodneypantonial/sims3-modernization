@@ -27,10 +27,13 @@ namespace Ts3Fixes
             kCStRej = 1412, kCStRing = 1417, kCStEntryPlaced = 1418, kCStEntryTested = 1419, kCStSimColour = 1420;
 
         // stagedarrival: true = the Sim stands at the staging point facing `dest`; the caller then runs the game's own trip.
-        // mode 2 (UfPreCore.TripMode): D's walk-time hold for the skipped leg first. leadIn runs right before the move (GoHome:
-        // the game's leaving bookkeeping on the lot the Sim leaves, as the go-home shortcut does).
+        // mode 2 (UfPreCore.TripMode): D's walk-time hold for the skipped leg first. leaving = the game's leaving bookkeeping on the
+        // lot the Sim leaves, right before the move (GoHome, as the go-home shortcut does). A bool, not a delegate: this frame
+        // sleeps in StageHold and may be saved.
+        // for the kept v0.3.5 GoHomeHook.Stage_v035 only: its lead-in is the go-home bookkeeping that `leaving` does
         delegate void StageLeadIn();  // the game's mscorlib (2.0) has no plain Action
-        static bool StageNear(Sim sim, Vector3 dest, Lot lot, int kind, int mode, StageLeadIn leadIn)
+        static bool StageNear(Sim sim, Vector3 dest, Lot lot, int kind, int mode, StageLeadIn leadIn) { return StageNear(sim, dest, lot, kind, mode, leadIn != null); }
+        static bool StageNear(Sim sim, Vector3 dest, Lot lot, int kind, int mode, bool leaving)
         {
             int[] c = PatchCounters();
             c[kCStAsked]++;
@@ -46,7 +49,11 @@ namespace Ts3Fixes
                 Vector3 h;
                 if (!StageFind(sim, dest, dist, n, lot, out h)) { c[kCStNoSpot]++; return false; }
                 if (mode == 2 && !StageHold(sim, h)) { c[kCStHold]++; return false; }
-                if (leadIn != null) leadIn();
+                if (leaving)
+                {
+                    Sims3.Gameplay.Situations.VisitSituation.OnSimLeavingLot(sim);
+                    Sims3.Gameplay.Situations.GroupingSituation.RemoveSimFromGroupSituation(sim);
+                }
                 Vector3 fwd = dest - h;
                 fwd.y = 0f;
                 fwd = fwd.LengthSqr() > 0.01f ? fwd / fwd.Length() : sim.ForwardVector;

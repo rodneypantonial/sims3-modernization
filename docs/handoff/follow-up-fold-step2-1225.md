@@ -624,3 +624,19 @@ EA callers of the hooked methods were not read, so whose stack it is is not prov
 - Not tried: `tools/waiting-hook-sleep.ts --emit-allow` printed no allow lines (build/wl/ns.txt); read its output before relying on it.
 
 Next: PenWait, StageNear, OjsRh and UfHold arguments to plain values (check hookbodies for `_v035` callers), then the save group.
+
+## Step: StageNear and SrGrace plain values (2026-12-25), stopped at the context cap
+
+- Fixed 2 (49 -> 47, 0 stale): `StageNear` takes `bool leaving` in place of a delegate; `SrGrace` reads its BuCase in `SrGraceEnd`.
+  `GoHomeHook.Stage` changed, so the v0.3.5 body is kept as `Stage_v035` with a `StageLeadIn` overload for it alone.
+- PASS: hookbodies (0 changed), savestacka, savestackb, householdexempt, tripstage, doorseat. `waitinglocals` FAIL, 47. No allow line.
+  Nothing run in game, no gate.
+- Frozen-only (8; `build/wl/roots.ts`: the only callers are `_v034`/`_v035` bodies; the signature cannot change without changing a
+  released body): BuApproach(BuCase), SjcBegin(SjcCase), LfsWait(LfsCase), UfHold(UfGhostLine), PenWait, CpRhIn, OjsRhWaitLoop,
+  ReachAssist.TryResolve. Live code already uses the token overloads.
+- Allow candidates (4): lambdas of PwStart, ErrorTrapSpreadNow, CheckHook_v035, EtStart are LoopTask bodies (plain task). Check each
+  has no other ldftn, then one allow line each naming LoopTask.
+- Fix next (4): SingHook / BandHook (inline CnImport, no lambda); OwInventoryPass (closure into a helper that never waits);
+  CompactGo (CpRecord local into a helper).
+- WaitWhileFrozen(Gate) / EtSleep(Gate) (2): add int stop-kind versions for live callers; keep the Gate ones, CheckHook_v035 calls EtSleep.
+- Save group (29, untouched): RcSaveWait, SbRunOnce + lambda, DsBeforeSave, DsShortSave, DsShortRepair + b__323, DsRepair.
