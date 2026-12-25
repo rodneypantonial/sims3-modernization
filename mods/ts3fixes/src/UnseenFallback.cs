@@ -985,43 +985,85 @@ namespace Ts3Fixes
             p[n - 1] = h;
             return p;
         }
-        // physical step: the Sim stands on point idx now (outdoor routable ground only; a point that fails is skipped, the next step tries a later one)
-        static bool UfGhostStep(Sim sim, UfGhostLine g, int idx)
+        // The sleeping frames (UfGhostTick / Step / Snap: TgRefuse can hold) keep the SaveHold token and plain values only; these
+        // helpers touch the line and return before any wait. A record gone after the wait (a load) = no placement, the hold ends.
+        static bool UfGhostGone(long gh) { return SaveHold.Get<UfGhostLine>(gh) == null; }
+        static bool UfGhostDue(long gh, float el, float minutes, out int idx, out Vector3 goal, out bool due)
         {
-            if (idx <= g.LastStep) return false;
-            Vector3 p = g.P[idx], f = p - sim.Position;
-            if (!UfOutdoorGround(p) || !g.Routable(p) || TgRefuse(sim, p, "unseenfbghost step")) return false;
-            f.y = 0f;
-            PlaceSim(sim, p, f.LengthSqr() > 0.01f ? f / f.Length() : sim.ForwardVector, "unseenfbghost step");
+            idx = 0; goal = Vector3.Origin; due = false;
+            UfGhostLine g = SaveHold.Get<UfGhostLine>(gh);
+            if (g == null) return false;
+            idx = UfGhostCore.IndexAt(UfGhostCore.Frac(el, minutes), g.P.Length);
+            goal = g.P[idx];
+            due = UfGhostCore.StepDue(el, g.LastStepMin, UfCamDist(goal));
+            return true;
+        }
+        static bool UfGhostStepPoint(long gh, int idx, out Vector3 p)
+        {
+            p = Vector3.Origin;
+            UfGhostLine g = SaveHold.Get<UfGhostLine>(gh);
+            if (g == null || idx <= g.LastStep) return false;
+            p = g.P[idx];
+            return UfOutdoorGround(p) && g.Routable(p);
+        }
+        static bool UfGhostSnapPoint(long gh, int idx, out int si, out Vector3 q)
+        {
+            si = 0; q = Vector3.Origin;
+            UfGhostLine g = SaveHold.Get<UfGhostLine>(gh);
+            if (g == null) return false;
+            Vector3 p = g.P[idx];
+            si = UfGhostCore.SnapIndex(idx, UfOutdoorGround(p) && g.Routable(p), g.LastStep);
+            if (si == g.LastStep) return false;
+            q = g.P[si];
+            return true;
+        }
+        static bool UfGhostPlaced(long gh, int idx)
+        {
+            UfGhostLine g = SaveHold.Get<UfGhostLine>(gh);
+            if (g == null) return false;
             g.LastStep = idx;
             return true;
         }
-        // camera turned to the Sim: onto its virtual point (the jump is at most the steps since the last placement)
-        static void UfGhostSnap(Sim sim, UfGhostLine g, int idx)
-        {
-            Vector3 p = g.P[idx];
-            int si = UfGhostCore.SnapIndex(idx, UfOutdoorGround(p) && g.Routable(p), g.LastStep);
-            if (si != g.LastStep)
-            {
-                Vector3 f = g.P[si] - sim.Position;
-                f.y = 0f;
-                if (TgRefuse(sim, g.P[si], "unseenfbghost snap")) return;
-                PlaceSim(sim, g.P[si], f.LengthSqr() > 0.01f ? f / f.Length() : sim.ForwardVector, "unseenfbghost snap");
-                g.LastStep = si;
-            }
-        }
-        // one ghost check of UfHold (no sleep): 0 keep holding, 1 stop "seen or moved", 2 record gone
-        static int UfGhostTick(long gh, Sim sim, float el, float minutes, ref Vector3 at)
+        static void UfGhostStepped(long gh, float el)
         {
             UfGhostLine g = SaveHold.Get<UfGhostLine>(gh);
-            if (g == null) return 2;
-            int idx = UfGhostCore.IndexAt(UfGhostCore.Frac(el, minutes), g.P.Length);
-            if (UfGhostCore.StepDue(el, g.LastStepMin, UfCamDist(g.P[idx])) && UfGhostStep(sim, g, idx)) { at = sim.Position; g.LastStepMin = el; }
+            if (g != null) g.LastStepMin = el;
+        }
+        // physical step: the Sim stands on point idx now (outdoor routable ground only; a point that fails is skipped, the next step tries a later one)
+        static bool UfGhostStep(Sim sim, long gh, int idx)
+        {
+            Vector3 p;
+            if (!UfGhostStepPoint(gh, idx, out p) || TgRefuse(sim, p, "unseenfbghost step") || !UfGhostPlaced(gh, idx)) return false;
+            Vector3 f = p - sim.Position;
+            f.y = 0f;
+            PlaceSim(sim, p, f.LengthSqr() > 0.01f ? f / f.Length() : sim.ForwardVector, "unseenfbghost step");
+            return true;
+        }
+        // camera turned to the Sim: onto its virtual point (the jump is at most the steps since the last placement)
+        static void UfGhostSnap(Sim sim, long gh, int idx)
+        {
+            int si;
+            Vector3 q;
+            if (!UfGhostSnapPoint(gh, idx, out si, out q) || TgRefuse(sim, q, "unseenfbghost snap") || !UfGhostPlaced(gh, si)) return;
+            Vector3 f = q - sim.Position;
+            f.y = 0f;
+            PlaceSim(sim, q, f.LengthSqr() > 0.01f ? f / f.Length() : sim.ForwardVector, "unseenfbghost snap");
+        }
+        // one ghost check of UfHold: 0 keep holding, 1 stop "seen or moved", 2 record gone. A placement on a clouded lot waits
+        // inside Step / Snap (TgRefuse, TgHold), so no UfGhostLine may be a local here.
+        static int UfGhostTick(long gh, Sim sim, float el, float minutes, ref Vector3 at)
+        {
+            int idx;
+            Vector3 goal;
+            bool due;
+            if (!UfGhostDue(gh, el, minutes, out idx, out goal, out due)) return 2;
+            if (due && UfGhostStep(sim, gh, idx)) { at = sim.Position; UfGhostStepped(gh, el); }
+            if (UfGhostGone(gh)) return 2;
             bool moved = (sim.Position - at).LengthSqr() > 0.01f;
-            if (moved || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(g.P[idx]))
+            if (moved || UfWhy(sim) != 0 || !TownieUnseen(sim, null) || !UfGoalUnseen(goal))
             {
-                if (!moved) UfGhostSnap(sim, g, idx);  // moved by something else: left alone, as D's hold
-                return 1;
+                if (!moved) UfGhostSnap(sim, gh, idx);  // moved by something else: left alone, as D's hold
+                return UfGhostGone(gh) ? 2 : 1;
             }
             return 0;
         }
