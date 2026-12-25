@@ -82,9 +82,12 @@ export async function answerListed(io: { ag: (c: string, a?: object) => Promise<
   const title = String(d?.dialog?.text?.[0] ?? ''), buttons: string[] = d?.dialog?.buttons ?? [];
   if (!d?.open || !buttons.length && !d.dialog?.picker_rows) return { bad: '' }; // "Loading..." has nothing to click
   if (!NEW_GAME_DIALOGS.includes(title)) return { bad: `unknown dialog "${title}" (buttons ${buttons.join(', ')}), not answered` };
-  // shortcut: a dialog that replaces this one between the two calls gets the click; a title-bound answer needs a ts3agent change
-  const c = (await io.ag('auto_dialog', { accept: true })).result;
+  // auto_dialog takes no title, and dialog_expect {title} leaves every other dialog to the autopilot, so: no accept, no rules.
+  // shortcut: a dialog that replaces this one between the two calls still gets its only button or safe word (the job then
+  // fails naming it); closing that needs a title argument in ts3agent auto_dialog.
+  const c = (await io.ag('auto_dialog', { rules: false })).result;
   io.log(`new-game: dialog "${title}" -> ${c?.clicked}`);
+  if (c?.title != null && c.title !== title) return { bad: `unknown dialog "${c.title}" replaced "${title}", got ${c.clicked}` };
   return { bad: '', clicked: title };
 }
 // null = in the new game in live mode, else what did not happen.
@@ -484,6 +487,11 @@ if (values['self-check']) {
     const late: string[] = [];
     assert.match((await answerListed({ log: () => {}, ag: async c => { late.push(c); return { result: { open: true, dialog: { text: ['Delete save?'], buttons: ['Yes'] } } }; } })).bad, /"Delete save\?"/);
     assert.deepEqual(late, ['pending_dialogs'], 'late unknown dialog: read, not clicked');
+    const sent: any[] = [];
+    const swap = await answerListed({ log: () => {}, ag: async (c, a) => c === 'pending_dialogs' ? { result: { open: true, dialog: { text: ['Mod Scripts Found'], buttons: ['OK'] } } }
+      : (sent.push(a), { result: { open: true, title: 'Delete save?', clicked: '#1 ok (only button)' } }) });
+    assert.deepEqual(sent, [{ rules: false }], 'the click never asks to accept');
+    assert.match(swap.bad, /^unknown dialog "Delete save\?" replaced "Mod Scripts Found"/, 'a swapped dialog fails the job by name');
     assert.match(readFileSync(join(ROOT, 'mods', 'ts3agent', 'src', 'plugin', 'Handlers', 'ControlHandlers.cs'), 'utf8'), /Register\("pending_dialogs"[\s\S]*d\["text"\] = texts;[\s\S]*d\["buttons"\] = buttons;/, 'the fields newGame reads');
   }
   console.log('self-check ok');
