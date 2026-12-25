@@ -1,4 +1,5 @@
 {
+  "rewind": "auto",
   "note": "Issue #166 build 32 (docs/512): repro of ageupabort, off then on in one load. Run it with the original core mod: a core with the player's Build 32 never throws here.",
   "jobs": [
     {

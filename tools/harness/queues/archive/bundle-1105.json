@@ -1,4 +1,5 @@
 {
+  "rewind": false,
   "note": "bundle-1105 (2026-11-05, Rodney): correctness on the 2026-11-05 imports. Not timing: no A/B numbers, every job noiseCheck false, so queue.ts never smokes. Identify the build by counters v907, the version string equals v0.2.5. Rules: contributor correctness and A/B results are trusted; a repro that does not trigger here counts as N/A (not FAIL), judge side effects only: new exceptions, stuck Sims, crashes. queue.ts cannot mark that N/A itself, so a fixesRequire miss or a repro expect throw with no crash or exception side effect reads as N/A in the morning read. Fail-fast: early gates on profile jobs; repro bundles gate only on a native liveness counter so one non-trigger cannot stop the other windows; the matrix job has the save-matrix.ts guards (TESTING.md fail-fast table). routingFailFast on the play jobs. Off arms in forced repros are the one in-load off/on of each repro.",
   "stopQueueOnFail": false,
   "jobs": [

@@ -7,10 +7,10 @@
     {
       "id": "force-firebravepanic",
       "note": "[est 8 min] firebravepanic off then on (runtime switch, default on): the second Sim burns for a moment and the first one's fire reaction asks whether he helps; off = BROKEN (would 109806), on = FIXED (fixed 109807).",
-      "asi": "game-copy/ts3native.asi.v037-1225-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037-1225-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167",
-      "agentPackage": "game-copy/ts3agent.package.v037-1225-steam167",
+      "asi": "game-copy/ts3native.asi.v037-1226-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1226-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
+      "agentPackage": "game-copy/ts3agent.package.v037-1226-steam167",
       "noiseCheck": false,
       "gameArgs": [
         "-disablestoryprogression"
