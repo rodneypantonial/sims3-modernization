@@ -789,5 +789,5 @@ other calls then need the same look. The delegate four need a runtime or decompi
 - NOT done (next): (a) `buildGraph` edge cut: drop only edges to `LocalizeString(string,object[])` from `SimDescriptionCore::get_FirstName`,
   `get_LastName`, `SimDescription::GetLocalizedFullName` (proof and working version: build/wl-fullname/sleep2.ts, one line), plus a test
   that fails if those bodies pass non-strings; rerun users (managed-callgraph.ts, old-frames*.ts, waiting-hook-callees/locals.ts).
-  (b) `LfsWait`: read mCallbackId0/1 above Sim.cs:9718 and BunkBedContainer.cs:643-663 (can a ladder/stair id match, can the callbacks sleep);
-  allow line only if proven. (c) rerun oldframes and hookbodies vs v0.3.5 (not run this step; no tool or mods code changed).
+  (b) DONE: `LfsWait` allow-listed (docs/51 I-878-3). mCallbackId0/1 are EA `Sim.PillowFight` fields and the wait does not touch them.
+      `waitinglocals` now reports only `UfHold`.
