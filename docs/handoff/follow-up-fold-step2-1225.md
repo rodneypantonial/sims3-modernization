@@ -401,3 +401,21 @@ Left, causes found:
   Not looked at.
 - selftest-all --self-check: not rerun.
 Scratch: build/s24.
+
+## Step 25 (2026-12-25): open checks, stopped at the context cap (local, not pushed)
+Done and committed: fix-repro-check PASS + fixes-require PASS (89b80916d2); realism --self-check PASS (acb30818b5).
+
+Left:
+- swap-stack-audit (still FAIL, table untouched, no hook reviewed for stack shape yet). Found:
+  1. `--recompute` crashes: tools/swap-stack-audit.ts parsePatches takes `typeof(GameStates).Assembly.GetType("...BulldozeThisLot")`
+     as the target name and byKey builds an invalid regex. Parser needs that form (plus a fixture).
+  2. CloudedRecSkipPlayer.cs targets `editTown` / `binCommon` are variables: add TARGET_VARS entries
+     (Sims3.Gameplay.EditTownModel, Sims3.Gameplay.BinCommon), else the rows are "not found in the index".
+  3. Every gate hook except ResortTypeHook yields in its OWN body (RsGateId > RecSkipEnsureCore.Run > Simulator.Sleep(0)):
+     needs kHookYields entries, else the call graph may say "no".
+  4. Review: compare each hook with EA's declaration (static/instance, args, return; ilspycmd is installed). PlaceHook,
+     NewPlaceHook, MoveRotateHook (`out int rot`) and BinPlaceHook (`ref Sim`) hold a byref across that Sleep: check
+     whether such a frame can be in a save [open].
+- proven-fixes: not done. Cause and plan in step 24; read proven-fixes.txt's excluded-block meaning first.
+- selftest-all --self-check and the final six-check rerun: not run (interaction-sweep-report last green in step 24).
+- Rebuild (after the CloudedTravelHold merge): ts3agent package (PatchHandlers.cs names), then repin queues that use it.
