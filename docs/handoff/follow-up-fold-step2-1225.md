@@ -86,3 +86,13 @@ Nothing compiled or run. Not pushed, not gated.
 - A travelhold mutant line `if (!ThWaitTry(\"travel\")) {` in CloudedTravelHold.cs may no longer match the merged BoardHook: check, drop if stale.
 - Then: compile ts3fixes, ts3agent, native; petregex 8e804cb512 and age-up c2485662a still unmerged.
 - Re-cloud: different work. Lenovo-style rerun3 "recloud-refused-hold" is on dev/bugfix/recloud-refused-ledger-1224 (f2a3e49b48, 658342a1f9), not in HEAD, does not contain 9e80545571 (script-task refusal, merged 4c78a73080). Inferred that it is the one Lenovo meant.
+
+## Step 6 (2026-12-25): urn saveaudit tests ported, stopped at the context cap
+
+Nothing compiled (chain v037-smoke-1225 was running). Not pushed, not gated.
+- `tools/selftest/saveaudit/run.ts`: the lost urn hunks ported. Also: added a `SwKeepNow` order rule (the urn's native marker had none), `refusable-destroys` / `urns-not-copied` mutants follow the `ouNew` condition, `wr` takes `SB_RUN_ONCE`.
+- Static check only: run.ts with `behaviour()` removed passes (mutant anchors, wiring rules). The C# behaviour blocks (bu-attach, bu-lasttry, th-board, keep-travel, visa-days, travel-fare) are NOT compiled or run.
+- Urn branch vs merge base dad363edfb, all files, added lines missing from HEAD: only intended adaptations (version string, SaveRun moves, ouNew, string copy marks, section number 245). Nothing else lost.
+- Decided rules, read in source: hold. Bus FarSchoolBus.cs:536-572 (FsbEmpty, FsbHeld, FsbHouseholdSim). Lot repair CloudedRetryRefs.cs:44-50, CloudedSaveGuard.cs:423-430, CloudedSaveGuardCore.cs:328. Urns CloudedBornUrn.cs:375-399, 443-453, 475-481.
+
+Next: merge petregex 8e804cb512 (step 1 is clean; not started), then compile ts3fixes, ts3agent, native once no chain/gate/selftest runs, run saveaudit and the list under "Next", then age-up only when allowed.
