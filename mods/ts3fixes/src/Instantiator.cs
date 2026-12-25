@@ -1860,6 +1860,8 @@ namespace Ts3Fixes
 
         static Instantiator()
         {
+            // no matching ts3native.asi: nothing is patched or subscribed, only the notice (NativeGate.cs)
+            if (Fixes.NativeGateOff()) { World.OnWorldLoadFinishedEventHandler += delegate { try { Fixes.NativeGateNotice(); } catch (Exception) { } }; return; }
             SaveHold.Log = Fixes.SaveHoldLog;
             try { Fixes.Apply(); } // never take the game down at startup
             catch (Exception e) { try { Fixes.AppliedLog().Add("Fixes.Apply stopped: " + e.GetType().Name + ": " + e.Message); } catch (Exception) { } }  // later Apply* calls did not run

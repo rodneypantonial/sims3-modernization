@@ -1,0 +1,52 @@
+using System;
+using System.Collections.Generic;
+using Sims3.SimIFace;
+
+namespace Ts3Fixes
+{
+    // Rodney 2026-12-25: without a matching ts3native.asi the whole mod stays off for the session, so no save hook can
+    // refuse a save that can never get its safety copy (docs/handoff/asi-missing-mod-off-1225.md).
+    // Pure rules (selftest tools/selftest/nativegate).
+    public static class NativeGateCore
+    {
+        // bumped on every release, together with TS3N_PAIR in native/ts3native/unseen.cpp
+        public const uint kPair = 1;
+        public const int kReady = 0, kNotReady = 1, kMissing = 2, kWrongVersion = 3;
+        public const string kNotice = "ts3native.asi is missing or does not match this mod. The mod is turned off for this session. Reinstall both files (ts3native.asi and the ts3fixes package).";
+
+        // ask(0) = "is ts3native there", ask(kPair) = "is it the matching one". A probe that throws is not an answer:
+        // the mod stays on (no false alarm on a healthy install).
+        public static int Decide(Predicate<uint> ask)
+        {
+            try { return !ask(0) ? kMissing : ask(kPair) ? kReady : kWrongVersion; }
+            catch (Exception) { return kNotReady; }
+        }
+
+        public static bool Off(int state) { return state == kMissing || state == kWrongVersion; }
+    }
+
+    public static partial class Fixes
+    {
+        static bool sNgTold;
+
+        // Asked once, before the first patch. ts3native installs in DllMain, before the exe's entry point, so by the time
+        // any script runs it is either there or it never will be.
+        internal static bool NativeGateOff()
+        {
+            int s = NativeGateCore.Decide(delegate(uint v) { return ViewerSend(40, v); });
+            if (s == NativeGateCore.kReady) return false;
+            AppliedLog().Add("native gate: " + (s == NativeGateCore.kNotReady ? "ts3native could not be asked, mod left on"
+                : (s == NativeGateCore.kMissing ? "ts3native gave no answer (missing, not loaded or older)" : "ts3native does not match package pair " + NativeGateCore.kPair)
+                    + ", MOD OFF for this session"));
+            return NativeGateCore.Off(s);
+        }
+
+        // the first moment a notification can be shown: the first world of the session
+        internal static void NativeGateNotice()
+        {
+            if (sNgTold) return;
+            sNgTold = true;
+            Sims3.UI.StyledNotification.Show(new Sims3.UI.StyledNotification.Format(NativeGateCore.kNotice, Sims3.UI.StyledNotification.NotificationStyle.kSystemMessage));
+        }
+    }
+}
