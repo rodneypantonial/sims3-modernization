@@ -311406,6 +311406,13 @@
       "fireblastbake"
     ],
     "steps": [
+        {
+          "cmd": "patches",
+          "args": {},
+          "mustMatch": "\"CastSpell\\.Cleanup: ok\".*\"CastSpell\\.Cleanup: ok\"",
+          "waitS": 1,
+          "note": "both CastSpell.Cleanup swaps went in at load (spelltargetend and fireblastbake hooks); installed, not exercised"
+        },
       {
         "cmd": "clock_hour",
         "args": {
@@ -311544,6 +311551,15 @@
       }
     ],
     "regexCases": {
+      "\"CastSpell\\.Cleanup: ok\".*\"CastSpell\\.Cleanup: ok\"": {
+        "match": [
+          "{\"applied\":[\"CastSpell.Cleanup: ok\",\"CastFireBlast.AdditionalInteractionPreparation: ok\",\"CastSpell.Cleanup: ok\"]}"
+        ],
+        "noMatch": [
+          "{\"applied\":[\"CastSpell.Cleanup: ok\",\"CastSpell.Cleanup: already compiled\"]}",
+          "{\"applied\":[\"CastSpell.Cleanup: ok\",\"AttemptToCastSpell.Cleanup: ok\"]}"
+        ]
+      },
       "\\(switch off\\).*verdict: BROKEN": {
         "match": [
           "{\"line\": \"fireblastbake force (switch off): failed Fire Blast, open outfit change on the target True, outfit pending True; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}"

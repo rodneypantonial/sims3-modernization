@@ -993,7 +993,7 @@
       ],
       "noMatch": [
         "ts3fixes: settings on: kAaa, kFireBlastBakeX, kZzz",
-        "ts3fixes: settings off: kAaa, kFireBlastBake, kZzz"
+        "ts3fixes: settings on: kAaa, kZzz"
       ]
     },
     "^FAIL\\b": {
@@ -3070,6 +3070,35 @@
         "OK   ea fix: SimNoTextureAtlas (docs/67 §34.6): a household atlas build whose composite texture is missing skips the composite",
         "SKIP ea fix: SimNoTexture: bytes at 0x005EBE2D differ: not installed"
       ]
+    },
+    "^ts3fixes: fireblastbake result \\(switch off\\): would \\d+=[1-9]": {
+      "match": [
+        "ts3fixes: fireblastbake result (switch off): would 52046=1, fixed 52047=0, errors 52048=0"
+      ],
+      "noMatch": [
+        "ts3fixes: fireblastbake result (switch off): would 52046=0, fixed 52047=0, errors 52048=0",
+        "ts3fixes: fireblastbake result (switch on): would 52046=1, fixed 52047=1, errors 52048=0",
+        "fireblastbake result (switch off): would 52046=1, fixed 52047=0, errors 52048=0"
+      ]
+    },
+    "^ts3fixes: fireblastbake result \\(switch on\\): .*fixed \\d+=[1-9]": {
+      "match": [
+        "ts3fixes: fireblastbake result (switch on): would 52046=1, fixed 52047=1, errors 52048=0"
+      ],
+      "noMatch": [
+        "ts3fixes: fireblastbake result (switch on): would 52046=1, fixed 52047=0, errors 52048=0",
+        "ts3fixes: fireblastbake result (switch off): would 52046=1, fixed 52047=0, errors 52048=0",
+        "fireblastbake result (switch on): would 52046=1, fixed 52047=1, errors 52048=0"
+      ]
+    },
+    "^ts3fixes: fireblastbake result .*errors \\d+=[1-9]": {
+      "match": [
+        "ts3fixes: fireblastbake result (switch on): would 52046=1, fixed 52047=1, errors 52048=2"
+      ],
+      "noMatch": [
+        "ts3fixes: fireblastbake result (switch on): would 52046=1, fixed 52047=1, errors 52048=0",
+        "ts3fixes: fireblastbake result (switch off): would 52046=1, fixed 52047=0, errors 52048=0"
+      ]
     }
   },
   "jobs": [
@@ -3401,6 +3430,35 @@
         "^ts3fixes: settings on: (.*, )?kHouseboatNoDest(, |$)": 0,
         "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 0,
         "^ts3fixes: settings on: (.*, )?kGhosthomeback(, |$)": 0
+      }
+    },
+    {
+      "id": "v037-plain-fireblastbake-steam",
+      "note": "[est 8 min] plain package: both CastSpell.Cleanup hooks installed, then fireblastbake off (BROKEN, would 52046) and on (FIXED, fixed 52047) through the game's hooked CastFireBlast preparation.",
+      "asi": "game-copy/ts3native.asi.v037-1225-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1225-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167",
+      "pinReason": "v0.3.7 release package (dev merge/v037-final-1224): set v037-1225-steam167, plain ts3fixes package as published for both editions, no build-fixes.ts --on switches",
+      "releaseDefaults": true,
+      "save": "Baseline-BP-Spring",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "run": {
+        "repro": "fireblastbake-force"
+      },
+      "timeoutMin": 18,
+      "logRequire": {
+        "^ts3native 0[.]36[.]374-v037 ": 1,
+        "^ts3fixes: settings on: (.*, )?kFireBlastBake(, |$)": 1,
+        "^ts3fixes: fireblastbake result \\(switch off\\): would \\d+=[1-9]": 1,
+        "^ts3fixes: fireblastbake result \\(switch on\\): .*fixed \\d+=[1-9]": 1
+      },
+      "logForbid": {
+        "^ts3fixes: fireblastbake result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
       }
     },
     {
