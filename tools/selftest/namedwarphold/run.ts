@@ -32,7 +32,7 @@ const wired = (s: Src): string[] => {
   body('CloudedRecloud.cs', 'static string RcObjectsRefusal(', 'static List<ulong> RcNativeOnly(', ['string warp = CbWarpRefusal(lot, false);', 'if (warp != null) return warp;', 'foreach (ulong id in ids)']);
   body('CloudedRecloud.cs', 'CloudedCore.LotFacts rf = RcFacts(lot, vector, RkStoneOnly(rkKept));', 'catch (Exception x)', ['why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);']);
   body('CloudedRecloud.cs', 'static void RcWorldLoaded()', 'static bool sRcQuitHold;', ['CbWarpWorldReset();']);
-  body('CloudedRecloudTrigger.cs', 'static string RtPreRefusal(', 'static string RtNpcHold(', ['string warp = CbWarpRefusal(lot, false);', 'return warp != null || p.Movers.Nc.Count == 0 ? warp : RtNcCancelNow(lot, p);']);
+  body('CloudedRecloudTrigger.cs', 'static string RtPreRefusal(', 'static string RtNpcHold(', ['string warp = CbWarpRefusal(lot, false) ?? RcTaskPre(id);', 'return warp != null || p.Movers.Nc.Count == 0 ? warp : RtNcCancelNow(lot, p);']);
   body('CloudedSaveLoad.cs', 'static void CslStage()', 'static string CslCensusDump()', ['if (CbWarpRefusal(lot, true) != null) { warpKept++; continue; }', 'CloudedIc.DeferStage(vac || npc ? 4 : 1', '"named warp " + warpKept']);
   body('CloudedCarry.cs', 'static int CarryWhy(', 'static void CarryTotals()', ['if (go && CbWarpPageIn(id)) return CloudedCarryCore.kWhyWarpLinks;', 'CloudedIc.Carry(0,']);
   return miss;
