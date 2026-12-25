@@ -575,3 +575,12 @@ caller tree ran on the DLL already there. Read that log before trusting a new DL
 
 Next: SetupStage::Cleanup read, then close or fix the save group; FpChecks (not started); CbTask-only four (RcSliceStep, UdTick,
 DsResumeTick, DsPetTick; single root CbTask::Simulate, allow lines not written); rest of the 63.
+
+## Step: waitinglocals, CbTask four and FpChecks (2026-12-25)
+
+- a1c7d812e0: 9 findings in RcSliceStep, UdTick, DsResumeTick, DsPetTick allowed (one caller each down to `CbTask::Simulate`).
+- 2f5f8cb3e2: 2 findings in FpChecks fixed (FpRecWhy, FpMotivesInRange). Not in v0.3.4 to v0.3.6, so no old body.
+- Real run now: 100 lines = 52 findings + 48 stale allow lines ("matches nothing"); before these commits 111. The "63" in the
+  sections above does not match this count.
+- PASS: hookbodies, savestacka, savestackb, householdexempt. `waitinglocals` still FAIL.
+- Next: judge the 52 (save-path group separately), then remove the stale allow lines.
