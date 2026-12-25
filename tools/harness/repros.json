@@ -270679,6 +270679,152 @@
     ]
   },
   {
+    "id": "grouprideleave-force",
+    "bug": "GoHereWithSituation+GoToPointState.PreCarRouteCallback (and the boat / hover train twins) keeps the leader, already in the vehicle, in `while ((mSimsRouting.Count > 1 || FollowersStarted < Followers.Count) && IsRunning) Sleep(0)`; a follower whose FollowerMeetUpAtPoint never gets to run keeps both tests true, and the only exit is the 60 sim-minute GoHereWith_TimeoutAlarm, which ends the whole trip (docs/2745)",
+    "fix": "ts3fixes GroupRideLeave.cs: grouprideleave (default ON, wait kGroupRideLeaveMinutes), docs/2745",
+    "save": "Baseline-BP",
+    "note": "SIMULATED, one command per arm, no trip: the step builds EA's GoHereWithSituation in its GoToPointState with the active Sim as leader and one town Sim as follower, whose FollowerMeetUpAtPoint never went into a queue and still holds its route request; then it calls our check (Fixes.GrlTick) as our alarm does and reads EA's own loop test before and after. Nobody walks or gets an order; EA's Exit ends the situation in the same command. Not covered: the hook on EA's callback and the alarm's time; those ran on a real trip in r22-abasegame10 (off arm, would 1). This form has not run in game yet.",
+    "expect": "off: 'verdict: BROKEN' (EA's test still holds the leader, would up, follower still in the group). on: 'verdict: FIXED' (follower taken out, EA's test no longer holds). errors 0. Counters: off would 29951 up; on fixed 29950 up; errors 29952 = 0.",
+    "switches": [
+      "grouprideleave"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "grouprideleave": false
+        },
+        "mustMatch": "\"grouprideleave\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "groupride_force",
+        "args": {
+          "op": "run"
+        },
+        "waitS": 1,
+        "note": "off arm: one command, the waiting group built and our check called; EA's test still holds the leader",
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.GroupRideLeaveCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "grouprideleave": true
+        },
+        "mustMatch": "\"grouprideleave\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "groupride_force",
+        "args": {
+          "op": "run"
+        },
+        "waitS": 1,
+        "note": "on arm: one command, the waiting group built and our check called; the follower is out of the group, the leader is free",
+        "mustMatch": "\\(switch on\\).*verdict: FIXED"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.GroupRideLeaveCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "grouprideleave": true
+        },
+        "note": "switch back to the default (on)"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\":\"grouprideleave force (switch off): simulated, a leader and one town Sim whose meet-up never starts; leader held before True, after True, follower in the group True, trip running True; would 1, fixed 0, errors 0; verdict: BROKEN\",\"would_29951\":1}"
+        ],
+        "noMatch": [
+          "{\"line\":\"grouprideleave force (switch on): simulated, a leader and one town Sim whose meet-up never starts; leader held before True, after False, follower in the group False, trip running True; would 0, fixed 1, errors 0; verdict: FIXED\",\"would_29951\":0}",
+          "{\"line\":\"grouprideleave force (switch off): simulated, a leader and one town Sim whose meet-up never starts; leader held before True, after True, follower in the group True, trip running True; would 0, fixed 0, errors 0; verdict: NOBUG\",\"would_29951\":0}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\":\"grouprideleave force (switch on): simulated, a leader and one town Sim whose meet-up never starts; leader held before True, after False, follower in the group False, trip running True; would 0, fixed 1, errors 0; verdict: FIXED\",\"would_29951\":0}"
+        ],
+        "noMatch": [
+          "{\"line\":\"grouprideleave force (switch off): simulated, a leader and one town Sim whose meet-up never starts; leader held before True, after True, follower in the group True, trip running True; would 1, fixed 0, errors 0; verdict: BROKEN\",\"would_29951\":1}",
+          "{\"line\":\"grouprideleave force (switch on): simulated, a leader and one town Sim whose meet-up never starts; leader held before True, after True, follower in the group True, trip running True; would 0, fixed 0, errors 0; verdict: NOBUG\",\"would_29951\":0}"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "grouprideleave result (switch off): would 29951=1, fixed 29950=0, armed 29953=1, household 29954=0, over 29955=0, errors 29952=0"
+        ],
+        "noMatch": [
+          "grouprideleave result (switch off): would 29951=0, fixed 29950=0, armed 29953=1, household 29954=0, over 29955=1, errors 29952=0",
+          "grouprideleave result (switch on): would 29951=1, fixed 29950=1, armed 29953=2, household 29954=0, over 29955=0, errors 29952=0"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "grouprideleave result (switch on): would 29951=1, fixed 29950=1, armed 29953=2, household 29954=0, over 29955=0, errors 29952=0"
+        ],
+        "noMatch": [
+          "grouprideleave result (switch on): would 29951=1, fixed 29950=0, armed 29953=2, household 29954=0, over 29955=1, errors 29952=0",
+          "grouprideleave result (switch on): would 29951=1, fixed 29950=1, armed 29953=2, household 29954=0, over 29955=0, errors 29952=2",
+          "grouprideleave result (switch off): would 29951=1, fixed 29950=0, armed 29953=1, household 29954=0, over 29955=0, errors 29952=0"
+        ]
+      },
+      "\"grouprideleave\":false": {
+        "match": [
+          "{\"grouprideleave\":false,\"other\":true}"
+        ],
+        "noMatch": [
+          "{\"grouprideleave\":true}",
+          "{\"grouprideleavex\":false}"
+        ]
+      },
+      "\"grouprideleave\":true": {
+        "match": [
+          "{\"grouprideleave\":true,\"other\":false}"
+        ],
+        "noMatch": [
+          "{\"grouprideleave\":false}",
+          "{\"grouprideleavex\":true}"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
