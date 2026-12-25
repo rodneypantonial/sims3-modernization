@@ -675,3 +675,22 @@ Nothing built or run in game. `hookbodies` FAILs 2 on this commit (default base 
   (OverwatchSpread.cs:527), `OwStartTask` (:292,294,511, SpreadGate.cs:94), DeadRefs.cs:333 and SaveCleanupSpread.cs:91 methods.
   Callers only listed, not classified.
 - Open: part 1 (stableType on allow ids in tools/waiting-hook-locals.ts, self-test case, 4 LoopTask allow lines) not started.
+
+## Step: build, hookbodies, helper triage (2026-12-25), stopped at the context cap
+
+- ts3fixes builds clean (tools/setup/build-fixes.ts, 0 `error CS`).
+- 905e2817df: hookbodies allow lines for B12CnHook SingHook / BandHook (no sleep, IL call graph). PASS vs v0.3.5.
+- Released helper frames with no landing (compareFrames dropped, both bases): DrWaitWhileFrozen, DeadRefSweepRun, RunSliced, RunUnits,
+  LotCleanupTask, DecayTask, EtPass, OwChainTheirs, OwInventoryPass, ScWaitWhileFrozen, plus lambdas.
+  - Plain LoopTask only (LoopTask never saved per docs/1043 G5, not re-read): DrWaitWhileFrozen, DeadRefSweepRun, ScWaitWhileFrozen,
+    LotCleanupTask, DecayTask, OwChainTheirs, EtPass (EtRun runs inline only when mode != Ours, v0.3.5 / v0.3.6 / head).
+  - NOT closed: RunSliced, RunUnits, OwInventoryPass. LoopTask paths are safe, but OverwatchSpreadHook.PerformHook enters them whenever
+    the global sOwChaining is set, so another caller of Overwatch PerformAlarm during a chain's sleep would sleep on its own stack
+    [inferred; such a caller was not looked for].
+    Next: add `RunSliced_v035`, `RunUnits_v035`, `OwInventoryPass_v035` (released source equal at v0.3.5 and v0.3.6, one copy each;
+    text via `git show v0.3.5:mods/ts3fixes/src/{EaSpread,OverwatchSpread}.cs`), or prove no such caller.
+  - Other dropped lambdas (56 at v0.3.5, 63 at v0.3.6) not classified one by one.
+- Checks on 905e2817df: waitinglocals FAIL (43 finding lines, 0 stale; includes kept Gate overloads EtSleep / WaitWhileFrozen);
+  oldframes FAIL 1 per base (GoHomeHook `<Stage>` lambda resumes in Stage_v035's lambda, can sleep yes; file not touched by the WIP);
+  hookbodies, savestacka, savestackb, householdexempt, travelhold, saveaudit, compaction, overwatchnotice, overwatchspread PASS.
+- Not done: part 1 (stableType on allow ids), save-path group, 8 released bodies, `--base=v0.3.6`. No game run, push, gate.
