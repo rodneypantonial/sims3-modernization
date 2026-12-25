@@ -480,6 +480,7 @@ namespace Ts3Fixes
             sCbChecked = false; sCbMarkedWorld = null; sCbWorldStarted = false; SpTravelHook(); SmWorldLoaded();   // docs/370 §161 season log
             RcWorldLoaded();   // re-cloud (CloudedRecloud.cs): this world's state starts empty
             try { HmLoad(); } catch (Exception) { }   // docs/2016: household Sims' visits are followed from here on
+            try { LsWorldLoaded(); } catch (Exception) { }   // LostSim.cs, clouding or not
             SpiReset();   // docs/384
             if (!CbLive()) return;
             SgLoadLine();
@@ -1929,6 +1930,7 @@ namespace Ts3Fixes
                     // docs/2016: right after EA's write, as the clouded set's own list. OptionsModel.SaveGame only queues a task when it is
                     // not synchronous and returns before the file exists
                     if (r == 0 && !travel) try { PlayedSyncKey(); PlayedSeal(); HmSave(); } catch (Exception) { }
+                    if (r == 0 && !travel) try { LsWrite(); } catch (Exception) { }
                     return r;
                 });
             }

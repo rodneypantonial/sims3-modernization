@@ -38,6 +38,7 @@ namespace Ts3Agent
             Dispatcher.Register("camera_sweep", CameraSweep);
             Dispatcher.Register("camera_line", CameraLine);
             Dispatcher.Register("camera_to_tagged", CameraToTagged);
+            Dispatcher.Register("sim_census", SimCensus);
         }
 
         const string kWearOutfit = "Ts3AgentWear";
@@ -286,6 +287,38 @@ namespace Ts3Agent
             r["simObjects"] = Sims3.Gameplay.Queries.GetObjects<Sim>().Length;
             r["simDescriptions"] = descs;
             r["tracked"] = SpawnedSims().Count;
+        }
+
+        // test only, read-only. sim_census {"mark":true} remembers the description ids (survives a load); sim_census {} compares.
+        // missing: marked ids no household has now; dupes: an id listed twice, or on more than one Sim object
+        static object SimCensus(Args a)
+        {
+            List<ulong> marked = DomainState<List<ulong>>("ts3agent.content.census");
+            Dictionary<ulong, bool> ids = new Dictionary<ulong, bool>();
+            Dictionary<ulong, bool> bodies = new Dictionary<ulong, bool>();
+            int dupes = 0, missing = 0, noBody = 0;
+            foreach (Household h in Household.sHouseholdList)
+                foreach (SimDescription d in h.AllSimDescriptions)
+                {
+                    if (ids.ContainsKey(d.SimDescriptionId)) dupes++;
+                    ids[d.SimDescriptionId] = true;
+                    if (d.CreatedSim == null) noBody++;
+                }
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                if (s.SimDescription == null) continue;
+                if (bodies.ContainsKey(s.SimDescription.SimDescriptionId)) dupes++;
+                bodies[s.SimDescription.SimDescriptionId] = true;
+            }
+            if (a.Bool("mark", false)) { marked.Clear(); marked.AddRange(ids.Keys); }
+            foreach (ulong id in marked) if (!ids.ContainsKey(id)) missing++;
+            Dictionary<string, object> r = new Dictionary<string, object>();
+            r["marked"] = marked.Count;
+            r["ids"] = ids.Count;
+            r["noBody"] = noBody;
+            r["missing"] = missing;
+            r["dupes"] = dupes;
+            return r;
         }
 
         // Horses only go where they can walk in: a household whose lot has a box stall first; else a lot with no elevator,

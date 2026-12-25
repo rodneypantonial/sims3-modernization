@@ -129,4 +129,62 @@ static void TestPlayed() {
     DeleteFileW(a), DeleteFileW(b);
     g_plOwnN = 0, g_plOwnNhd = 0, g_plOpen = open0, g_plKey[0] = 0;
 #endif
+    // lost-Sim list (lostsim.cpp): channel answers without an open file, save twice, another save's mark, cut and changed files
+    g_plOpen = false;
+    auto lost = [](const char* l) { PlLine(l); return PlAnswer() == 1; };
+    g_lsN = 0;
+    assert(!lost("lostany") && lost("lostadd 11") && lost("lostadd 11") && lost("lostadd 12") && g_lsN == 2);
+    assert(lost("lostany") && lost("lostis 11") && !lost("lostis 13") && !lost("ask 11"));
+    assert(lost("lostdel 11") && !lost("lostis 11") && !lost("lostadd x") && !lost("lostload 0 ../x"));
+    assert(lost("lostload 1 AnyKey") && g_lsN == 1);  // travel: memory stays
+    wchar_t base[MAX_PATH], path[MAX_PATH];
+    GetTempPathW(MAX_PATH, path);
+    swprintf_s(base, L"%sts3lost-%lu", path, GetCurrentProcessId());
+    CreateDirectoryW(base, NULL);
+    assert(LsProbe(base, "K") && !LsProbe(L"", "K") && !LsWrite(L"", "K", 5));
+    assert(LsWrite(base, "K", 5) && LsWrite(base, "K", 5));  // save twice
+    g_lsN = 0;
+    assert(LsRead(base, "K", 5) && g_lsN == 1 && g_ls[0] == 12);
+    assert(LsRead(base, "K", 6) && g_lsN == 0);  // another save's mark
+    assert(LsRead(base, "K", 5) && LsRead(base, "Other", 5) && g_lsN == 0);
+    assert(LsRead(base, "K", 0) && g_lsN == 0);
+    assert(LsWrite(base, "K", 7) && LsRead(base, "K", 7) && g_lsN == 0);  // an empty list is a whole list
+    u64 got[4];
+    char good[96];
+    const u64 two[2] = {11, 12};
+    int len = sprintf_s(good, "# lost 1\n11\n12\n# end 2 %llu\n", LsCheck(two, 2));
+    assert(LsParse(good, len, got, 4) == 2 && got[1] == 12);
+    for (int cut = 0; cut < len; cut++) assert(LsParse(good, cut, got, 4) == -1);  // truncated anywhere
+    assert(LsParse(good, len, got, 1) == -1);
+    good[10] = '3';  // damaged id: 11 -> 31
+    assert(LsParse(good, len, got, 4) == -1);
+    assert(LsPathIn(base, "K", 5, path));
+    HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    DWORD w;
+    WriteFile(h, good, (DWORD)len, &w, NULL);
+    CloseHandle(h);
+    g_lsN = 1;
+    assert(!LsRead(base, "K", 5) && g_lsN == 0);
+    for (int i = 0; i < kLsMax; i++) assert(LsAdd(1000 + i));
+    assert(!LsAdd(5) && LsAdd(1000));
+    for (u64 m = 20; m < 40; m++) assert(LsWrite(base, "P", m));  // pruned to the newest kLsKeep
+    int files = 0;
+    WIN32_FIND_DATAW f;
+    wchar_t pat[MAX_PATH];
+    swprintf_s(pat, L"%s\\ts3native\\lost\\*", base);
+    HANDLE fh = FindFirstFileW(pat, &f);
+    do {
+        if (f.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+        files += f.cFileName[0] == L'P';
+        swprintf_s(path, L"%s\\ts3native\\lost\\%s", base, f.cFileName);
+        DeleteFileW(path);
+    } while (FindNextFileW(fh, &f));
+    FindClose(fh);
+    assert(files == kLsKeep);
+    swprintf_s(path, L"%s\\ts3native\\lost", base);
+    RemoveDirectoryW(path);
+    swprintf_s(path, L"%s\\ts3native", base);
+    RemoveDirectoryW(path);
+    RemoveDirectoryW(base);
+    g_lsN = 0;
 }
