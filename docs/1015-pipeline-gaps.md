@@ -310,3 +310,23 @@ Measured (probe, 63 TIMING checks, before = 43 docs-only / 41 code-only): docs-o
 - A data file that lists paths can shift the read set without making the entry stale; bounded by CARRY_DEPTH 3, `--stale` after folds and `--full-timing`.
 - A check that reads a file only on some runs traces one path.
 - 4 checks stay untraced (broad), so they rerun on most diffs.
+
+## 13. `reserve fixes --at` scan (2026-12-26, branch `bugfix/registry-reserve-scan-1226`, harness tooling only, no game run)
+
+The scan reads each git blob once (all branch and remote tips, worktree HEADs) plus each worktree's changed source files.
+Review found ways it could call a taken slot free; fixed: uncommitted rename / delete, `assume-unchanged` and
+`skip-worktree` edits, unchecked `--own-branch` (must be the current branch), unresolvable commits and broken refs, git
+status read warnings, prunable worktrees (folder present: fail; folder gone: named, passed over). Self-check covers each.
+
+### Pre-mortem (§13)
+- Open: slot constants are merged by name across files (first definition wins, as before this change), so two files that
+  give one name different values can hide a slot (19 such names on 2026-12-26). 9766-9783 was checked with file-local
+  definitions as well: free.
+- A broken ref, or one prunable worktree whose folder still exists, stops every `--at` reservation until repaired.
+- A worktree whose folder is gone loses its uncommitted slots; its HEAD and branch tip still count.
+- A locked worktree with its folder gone still stops the scan.
+
+### Static review (§13)
+- Only `--at` and `check --worktrees` use the scan; plain `reserve`, `release` and `list` are unchanged.
+- Every new failure path throws before the registry lock, so nothing is half-reserved.
+- Extra cost: one `git ls-files -v` per worktree; 523 worktrees scanned in 42 s.
