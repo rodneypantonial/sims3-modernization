@@ -329671,6 +329671,332 @@
     "cleanup": []
   },
   {
+    "id": "ageup-alarm-save",
+    "bug": "docs/512 §6: after a deferred age-up done at instantiation the aging alarm stays armed and ages the Sim again; a new Elder dies",
+    "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) cancels the alarm, counters 9875 cancelled / 9876 failed",
+    "save": "Baseline-BP",
+    "keepTo": "ageup-alarm-1226",
+    "note": "Cause as ageup-leftover-save, no game day. After the cancel the aging alarm of both Sims is read (aging_alarm), id and age go to probe-out/repro-keep, then a save under a new name (AgeUpAlarm-BP-v037; a rerun needs a new name). Second half: ageup-alarm-reload.",
+    "expect": "both cancels counted, both alarms handle=invalid alarms=0, the save completes",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupabort": false,
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupabort"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^false$",
+        "note": "switch read-back: ageupabort off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.AgeUpChecks.AgeUpLeftoverCheck",
+          "args": [
+            "due young"
+          ]
+        },
+        "waitS": 20,
+        "note": "arms EA's aging alarm on a bodiless child, teen or young adult townie with a deferred age-up, then PreInstantiateSim; refusals are logged and the next townie tried"
+      },
+      {
+        "cmd": "aging_alarm",
+        "args": {
+          "due": "young nofix"
+        },
+        "waitS": 1,
+        "mustMatch": "^(?!.*unreadable)",
+        "note": "positive control: ageupabort off leaves the alarm armed; unreadable FAILs"
+      },
+      {
+        "cmd": "aging_alarm",
+        "args": {
+          "due": "young nofix"
+        },
+        "waitS": 1,
+        "mustMatch": "\"state\":\"handle=valid left=[0-9.]+h alarms=1 ",
+        "hollow": "the reader does not see the armed alarm",
+        "note": "positive control: ageupabort off leaves the alarm armed",
+        "keep": {
+          "ctlId": "id"
+        }
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupabort": true,
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupabort"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupabort on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.AgeUpChecks.AgeUpLeftoverCheck",
+          "args": [
+            "due young"
+          ]
+        },
+        "waitS": 20,
+        "note": "arms EA's aging alarm on a bodiless child, teen or young adult townie with a deferred age-up, then PreInstantiateSim; refusals are logged and the next townie tried"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.AgeUpChecks.AgeUpLeftoverCheck",
+          "args": [
+            "due adult"
+          ]
+        },
+        "waitS": 20,
+        "note": "arms EA's aging alarm on a bodiless Adult (next stage Elder) townie with a deferred age-up, then PreInstantiateSim; refusals are logged and the next townie tried"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "waitS": 1,
+        "note": "both completions cancelled their alarm",
+        "until": {
+          "cmd": "patches",
+          "all": [
+            {
+              "path": "ageupabort_alarm_cancelled",
+              "atLeast": 2
+            }
+          ],
+          "everyS": 5,
+          "maxS": 60,
+          "hollow": "the leftover aging alarm cancel did not run"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.AgeUpChecks.AgeUpLeftoverCheck",
+          "args": [
+            "after young fix"
+          ]
+        },
+        "waitS": 1,
+        "note": "one stage, alarm clear, cancel counted"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Agent.AgeUpChecks.AgeUpLeftoverCheck",
+          "args": [
+            "after adult fix"
+          ]
+        },
+        "waitS": 1,
+        "note": "new Elder alive"
+      },
+      {
+        "cmd": "aging_alarm",
+        "args": {
+          "due": "young fix"
+        },
+        "waitS": 1,
+        "mustMatch": "\"age\":\"\\w+\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)",
+        "note": "right after the cancel: no alarm; keeps young id and age",
+        "keep": {
+          "youngId": "id",
+          "youngAge": "age"
+        }
+      },
+      {
+        "cmd": "aging_alarm",
+        "args": {
+          "due": "adult fix"
+        },
+        "waitS": 1,
+        "mustMatch": "\"age\":\"\\w+\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)",
+        "note": "right after the cancel: no alarm; keeps adult id and age",
+        "keep": {
+          "adultId": "id",
+          "adultAge": "age"
+        }
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "AgeUpAlarm-BP-v037"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      }
+    ],
+    "cleanup": []
+  },
+  {
+    "id": "ageup-alarm-reload",
+    "bug": "docs/512 §6: after a deferred age-up done at instantiation the aging alarm stays armed and ages the Sim again; a new Elder dies",
+    "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) cancels the alarm, counters 9875 cancelled / 9876 failed",
+    "save": "AgeUpAlarm-BP-v037",
+    "keepFrom": "ageup-alarm-1226",
+    "note": "New game process on the save of ageup-alarm-save; hollow without its kept ids. Reads the same two Sims right after the load and again after one game day (past the 00:06 day pass). A just-aged Sim is not due, so EA arms no alarm then: none is expected. A Sim no household holds any more stops the read (no Sim for id). Membership in AgingManager's list is not readable.",
+    "expect": "same age, handle=invalid alarms=0 after the reload; after a day the same, and not old enough",
+    "steps": [
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ageupabort": true,
+          "ageupkeepoutfits": true
+        },
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ShortcutOn",
+          "args": [
+            "ageupabort"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^true$",
+        "note": "switch read-back: ageupabort on"
+      },
+      {
+        "cmd": "aging_alarm",
+        "args": {
+          "id": "{{ctlId}}"
+        },
+        "waitS": 1,
+        "mustMatch": "^(?!.*unreadable)",
+        "note": "positive control: the control Sim's alarm is still read after the reload; unreadable FAILs"
+      },
+      {
+        "cmd": "aging_alarm",
+        "args": {
+          "id": "{{ctlId}}"
+        },
+        "waitS": 1,
+        "mustMatch": "\"state\":\"handle=valid left=[0-9.]+h alarms=1 ",
+        "hollow": "the reader does not see the armed alarm",
+        "note": "positive control: the control Sim's alarm is still read after the reload"
+      },
+      {
+        "cmd": "aging_alarm",
+        "args": {
+          "id": "{{youngId}}"
+        },
+        "waitS": 1,
+        "mustMatch": "\"age\":\"{{youngAge}}\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)",
+        "note": "young: after the reload the old alarm is not back"
+      },
+      {
+        "cmd": "aging_alarm",
+        "args": {
+          "id": "{{adultId}}"
+        },
+        "waitS": 1,
+        "mustMatch": "\"age\":\"{{adultAge}}\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)",
+        "note": "adult: after the reload the old alarm is not back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "time",
+        "args": {},
+        "waitS": 1,
+        "note": "one game day on the game clock",
+        "until": {
+          "cmd": "time",
+          "all": [
+            {
+              "path": "minutes_total",
+              "atLeast": 1440,
+              "delta": true
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1800,
+          "sameMaxS": 300,
+          "hollow": "the game clock did not move one day"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "aging_alarm",
+        "args": {
+          "id": "{{youngId}}"
+        },
+        "waitS": 1,
+        "mustMatch": "\"age\":\"{{youngAge}}\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)oldEnough=False ",
+        "note": "young: after the day pass"
+      },
+      {
+        "cmd": "aging_alarm",
+        "args": {
+          "id": "{{adultId}}"
+        },
+        "waitS": 1,
+        "mustMatch": "\"age\":\"{{adultAge}}\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)oldEnough=False ",
+        "note": "adult: after the day pass"
+      }
+    ],
+    "cleanup": []
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
