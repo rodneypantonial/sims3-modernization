@@ -4,7 +4,7 @@
  "stopQueueOnFail": false,
  "rewind": "off",
  "rewindReason": "one job, save and reload inside the repro",
- "agentPackage": "game-copy/ts3agent.package.followfold1224b",
+ "agentPackage": "game-copy/ts3agent.package.followfold1226",
  "regexCases": {
   "^ts3fixes: settings on: (.*, )?kCloudedRecloudNpcCancel(, |$)": {
    "match": [
@@ -85,9 +85,9 @@
  "jobs": [
   {
    "id": "npc-cancel-on",
-   "asi": "game-copy/ts3native.asi.followfold1224b",
-   "iniBase": "game-copy/ts3native.ini.followfold1224b",
-   "fixesPackage": "game-copy/ts3fixes.package.followfold1224b",
+   "asi": "game-copy/ts3native.asi.followfold1226",
+   "iniBase": "game-copy/ts3native.ini.followfold1226",
+   "fixesPackage": "game-copy/ts3fixes.package.followfold1226",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
