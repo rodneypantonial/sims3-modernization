@@ -5,13 +5,10 @@
  "edition": "ea",
  "rewind": "off",
  "independentJobs": true,
- "auditWaive": {
-  "unregistered-pin": "asi and ini pins rc1219d-fold-1219-ea169 have no builds.json row on this branch or master"
- },
  "regexCases": {
-  "^ts3native 0.36.370-rc1219n ": {
+  "^ts3native 0.36.374-v037 ": {
    "match": [
-    "ts3native 0.36.370-rc1219n 2026-12-19 10:00:00"
+    "ts3native 0.36.374-v037 2026-12-19 10:00:00"
    ],
    "noMatch": [
     "ts3native 0.36.266-mb1116 2026-11-16 10:00:00"
@@ -93,8 +90,8 @@
   {
    "id": "srs-hold",
    "note": "[est 40 min] spotwaithold keeps unseen NPC spot checks in the plan wait while the matrix saves. PASS needs a savefail-wait line (a Sim in the wait at a save) and savefail_ours 0; no savefail-wait line = HOLLOW.",
-   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
-   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "asi": "game-copy/ts3native.asi.v037-1226-ea169",
+   "iniBase": "game-copy/ts3native.ini.v037-1226-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.semroutable-save-1226-ea169",
    "pinReason": "lane build semroutable-save-1226 (commit e5949deee)",
    "releaseDefaults": true,
@@ -121,7 +118,7 @@
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: settings on: ": 1,
-    "^ts3native 0.36.370-rc1219n ": 1,
+    "^ts3native 0.36.374-v037 ": 1,
     "savefail: savefail_ours": 1,
     "savefail-wait: spot tasks=[1-9]": 1
    },
@@ -139,8 +136,8 @@
   {
    "id": "srs-default",
    "note": "[est 40 min] release defaults, frv-savematrix plus sim_gone_load; savefail_ours must be 0. Read savefail: / savefail-detail: lines.",
-   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
-   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "asi": "game-copy/ts3native.asi.v037-1226-ea169",
+   "iniBase": "game-copy/ts3native.ini.v037-1226-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.semroutable-save-1226-ea169",
    "pinReason": "lane build semroutable-save-1226 (commit e5949deee)",
    "releaseDefaults": true,
@@ -165,7 +162,7 @@
    "scriptErrorsMax": 0,
    "logRequire": {
     "^ts3fixes: settings on: ": 1,
-    "^ts3native 0.36.370-rc1219n ": 1,
+    "^ts3native 0.36.374-v037 ": 1,
     "savefail: savefail_ours": 1
    },
    "logForbid": {
