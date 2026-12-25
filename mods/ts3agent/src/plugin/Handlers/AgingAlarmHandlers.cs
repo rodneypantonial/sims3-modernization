@@ -9,7 +9,7 @@ using Sims3.Gameplay.Utilities;
 namespace Ts3Agent
 {
     // aging_alarm (read only; docs/512 §6): one Sim's aging alarm, to compare before a save and after its reload.
-    //   aging_alarm {"due":"young fix"}  the Sim of ts3fixes' "ageupabort due young" (this game process only)
+    //   aging_alarm {"due":"young fix"}  the Sim of AgeUpChecks' "due young" (this game process only)
     //   aging_alarm {"id":"123"}         by SimDescriptionId (survives a restart)
     // state: "handle=invalid|valid left=N.NNh|unreadable alarms=N|unreadable oldEnough=True|False|unreadable".
     // alarms counts AgeTransition* timers of this Sim in every AlarmManager, so an alarm whose handle was lost still shows.
@@ -24,11 +24,8 @@ namespace Ts3Agent
             SimDescription sd = null;
             if (due != "")
             {
-                Type check = null;
-                foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
-                    if (check == null) check = asm.GetType("Ts3Fixes.Fixes", false);
-                Type rec = check == null ? null : check.GetNestedType("AuDue", all);
-                FieldInfo map = check == null ? null : check.GetField("sAuDue", all);
+                Type rec = typeof(AgeUpChecks).GetNestedType("AuDue", all);
+                FieldInfo map = typeof(AgeUpChecks).GetField("sAuDue", all);
                 IDictionary dues = map == null || rec == null ? null : map.GetValue(null) as IDictionary;
                 if (dues == null || !dues.Contains(due)) throw new InvalidOperationException("hollow repro: no due record " + due);
                 sd = LcGet(dues[due], "Sim") as SimDescription;

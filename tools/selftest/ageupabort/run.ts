@@ -11,7 +11,7 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'ageupabort-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
-  join(import.meta.dirname, 'AgeUpAbortTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'AgeUpAbortCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'AgeUpCheckCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'PlayerScopeCore.cs')], { stdio: 'inherit' });
+  join(import.meta.dirname, 'AgeUpAbortTest.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'AgeUpAbortCore.cs'), join(ROOT, 'mods', 'ts3agent', 'src', 'plugin', 'AgeUpCheckCore.cs'), join(ROOT, 'mods', 'ts3fixes', 'src', 'PlayerScopeCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
 // the hooks use the decisions the test covers
 const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');

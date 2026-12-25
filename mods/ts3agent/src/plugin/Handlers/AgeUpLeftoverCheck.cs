@@ -7,12 +7,55 @@ using Sims3.SimIFace;
 using Sims3.SimIFace.CAS;
 using Sims3.Gameplay.Utilities;
 
-namespace Ts3Fixes
+namespace Ts3Agent
 {
-    // Test-only agent checks for docs/512 §6-7, in their own file so AgeUpAbort.cs stays as reviewed. Nothing calls
-    // this but an agent reflect_call.
-    public static partial class Fixes
+    // Test-only checks for docs/512 §6-7, an agent reflect_call (Ts3Agent.AgeUpChecks.AgeUpLeftoverCheck). ts3fixes is not
+    // referenced: its internals are reached by reflection, and a missing one throws.
+    public static class AgeUpChecks
     {
+        const BindingFlags kInstAll = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        const BindingFlags kStaticAll = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        static readonly FieldInfo sAuTask = typeof(AgingState).GetField("SimBuilderTask", kInstAll);
+        static readonly FieldInfo sAuDeferred = typeof(AgingState).GetField("SimBuilderTaskDeferred", kInstAll);
+        static readonly FieldInfo sAuState = typeof(SimDescription).GetField("AgingState", kInstAll);
+        static readonly MethodInfo sAuAbort = typeof(AgingState).GetMethod("AbortSimBuilderTask", kInstAll, null, Type.EmptyTypes, null);
+        static readonly MethodInfo sCancelAging = typeof(AgingManager).GetMethod("CancelAgingAlarmsForSim", kInstAll, null, new Type[] { typeof(AgingState) }, null);
+        delegate void DrCancelAgingFn(AgingState state);
+
+        static Type FxType(string name)
+        {
+            foreach (Assembly asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type t = asm.GetType(name, false);
+                if (t != null) return t;
+            }
+            throw new InvalidOperationException("hollow repro: " + name + " not loaded");
+        }
+        static object Fx(string method, params object[] args)
+        {
+            MethodInfo m = FxType("Ts3Fixes.Fixes").GetMethod(method, kStaticAll);
+            if (m == null) throw new InvalidOperationException("hollow repro: Ts3Fixes.Fixes." + method + " not found");
+            return m.Invoke(null, args);
+        }
+        static bool ShortcutOn(string name) { return (bool)Fx("ShortcutOn", name); }
+        static void ShortcutLog(string line) { Fx("ShortcutLog", line); }
+        static bool IsPlayerDesc(SimDescription d) { return (bool)Fx("IsPlayerDesc", d); }
+        static int[] PatchCounters() { return (int[])Fx("PatchCounters"); }
+        static Delegate Bind(Type t, object target, MethodInfo m) { return (Delegate)Fx("Bind", t, target, m); }
+        static int CancelSlots() { return (int)FxType("Ts3Fixes.AgeUpAbortCore").GetField("kCancelSlots", kStaticAll).GetValue(null); }
+
+        sealed class LoopTask : Task
+        {
+            readonly Sims3.Gameplay.Function mFunction;
+            public LoopTask(Sims3.Gameplay.Function f) { mFunction = f; }
+            public override void Simulate()
+            {
+                try { mFunction(); }
+                catch (Exception) { }
+                finally { Simulator.DestroyObject(ObjectId); }
+            }
+        }
+
         public static string AgeUpLeftoverCheck(string what)
         {
             if (what == "due young" || what == "due adult") return AuDueArm(what.Substring(4));
@@ -69,7 +112,7 @@ namespace Ts3Fixes
                             CASAgeGenderFlags age = sd.Age;
                             AuArm(st, sd);
                             if (!AuArmed(st)) { AuRefuse(r, sd, "alarm did not arm"); continue; }
-                            int c0 = PatchCounters()[AgeUpAbortCore.kCancelSlots], f0 = PatchCounters()[AgeUpAbortCore.kCancelSlots + 1];
+                            int c0 = PatchCounters()[CancelSlots()], f0 = PatchCounters()[CancelSlots() + 1];
                             ResourceKey key0 = sd.GetOutfit(OutfitCategories.Everyday, 0).Key;
                             string threw = "";
                             sAuDeferred.SetValue(st, true);
@@ -83,8 +126,8 @@ namespace Ts3Fixes
                                 continue;
                             }
                             r.Sim = sd; r.Age = age; r.Armed = true; r.Still = AuArmed(st);
-                            r.Cancelled = PatchCounters()[AgeUpAbortCore.kCancelSlots] - c0;
-                            r.Failed = PatchCounters()[AgeUpAbortCore.kCancelSlots + 1] - f0;
+                            r.Cancelled = PatchCounters()[CancelSlots()] - c0;
+                            r.Failed = PatchCounters()[CancelSlots() + 1] - f0;
                             return;
                         }
                     }

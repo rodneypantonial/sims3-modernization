@@ -1,4 +1,5 @@
 using System;
+using Ts3Agent;
 using Ts3Fixes;
 
 // Offline self-check of AgeUpAbortCore (issue #166 build 32, docs/512): every exception kind x task field x deferred flag x switch.

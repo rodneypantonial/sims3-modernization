@@ -1,6 +1,6 @@
-namespace Ts3Fixes
+namespace Ts3Agent
 {
-    // Game-independent part of AgeUpLeftoverCheck.cs. Self-check: tools/selftest/ageupabort.
+    // Game-independent part of Handlers/AgeUpLeftoverCheck.cs. Self-check: tools/selftest/ageupabort.
     public static class AgeUpCheckCore
     {
         // Verdict of "keep ages": one age (AgeGenderSpecies & AgeMask) per outfit, 0 = could not be read. A known other age
