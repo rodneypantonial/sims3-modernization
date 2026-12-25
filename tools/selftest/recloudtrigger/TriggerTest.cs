@@ -197,6 +197,24 @@ static class TriggerTest
         System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<ulong>> sm = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.List<ulong>>();
         sm["out"] = new System.Collections.Generic.List<ulong>(new ulong[] { 1, 2 }); sm["x"] = new System.Collections.Generic.List<ulong>(new ulong[] { 3, 3, 4 });
         Eq("sum min=10 out=2 refused=3 asks/lots: x=3/2", RecloudTriggerCore.SumLine(sm, 10), "summary line");
+        {
+            int cR = RecloudTriggerCore.kReady, cW = RecloudTriggerCore.kWait, cB = RecloudTriggerCore.kBusy, cS = RecloudTriggerCore.kSkip;
+            Eq(null, RecloudTriggerCore.SkipCause(cR, false, false, false, false, false, true, false), "cause: ready");
+            Eq(null, RecloudTriggerCore.SkipCause(cS, false, false, true, false, false, true, false), "cause: out already");
+            Eq("household", RecloudTriggerCore.SkipCause(cS, true, true, false, true, false, false, false), "cause: household first");
+            Eq("home-off", RecloudTriggerCore.SkipCause(cS, false, true, false, true, false, false, false), "cause: homes switch off");
+            Eq("held", RecloudTriggerCore.SkipCause(cB, false, false, false, true, false, false, false), "cause: held");
+            Eq("near", RecloudTriggerCore.SkipCause(cB, false, false, false, false, false, false, false), "cause: near");
+            Eq("view", RecloudTriggerCore.SkipCause(cB, false, false, false, false, true, true, false), "cause: in view");
+            Eq("occupied", RecloudTriggerCore.SkipCause(cW, false, false, false, false, false, true, true), "cause: a Sim on it");
+            Eq("wait", RecloudTriggerCore.SkipCause(cW, false, false, false, false, false, true, false), "cause: idle or cooldown");
+            Eq("home-gate", RecloudTriggerCore.SkipCause(cS, false, false, false, false, false, true, false), "cause: home gate");
+            var sk = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.Dictionary<ulong, int>>();
+            Eq(" skipped lots/objects: none", RecloudTriggerCore.SkipLine(sk), "skip line empty");
+            sk["view"] = new System.Collections.Generic.Dictionary<ulong, int>(); sk["view"][1] = 100; sk["view"][2] = 201;
+            sk["near"] = new System.Collections.Generic.Dictionary<ulong, int>(); sk["near"][3] = 7;
+            Eq(" skipped lots/objects: near=1/7; view=2/150", RecloudTriggerCore.SkipLine(sk), "skip line");
+        }
         Eq("ready", RecloudTriggerCore.Name(R), "name");
         if (fails == 0) Console.WriteLine("recloudtrigger rules ok");
         return fails == 0 ? 0 : 1;

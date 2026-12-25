@@ -688,11 +688,12 @@ namespace Ts3Fixes
             return true;
         }
 
+        static bool sUdInstOk;   // all three page-in hooks went in: without them a Sim can be made on an out home (RtHomesOn)
         static void ApplyUnloadDesim()
         {
-            Patch(typeof(SimDescription), "Instantiate", new Type[] { typeof(Lot), typeof(ResourceKey) }, typeof(UdDescHook), "InstHook", "InstOrig");
-            Patch(typeof(SimDescription), "InstantiateOffScreen", new Type[] { typeof(Lot), typeof(ResourceKey) }, typeof(UdDescHook), "OffHook", "OffOrig");
-            Patch(typeof(SimDescription), "Instantiate", new Type[] { typeof(Vector3), typeof(ResourceKey), typeof(bool), typeof(bool) }, typeof(UdDescHook), "PosHook", "PosOrig");   // D4: every overload ends here
+            sUdInstOk = Patch(typeof(SimDescription), "Instantiate", new Type[] { typeof(Lot), typeof(ResourceKey) }, typeof(UdDescHook), "InstHook", "InstOrig")
+                & Patch(typeof(SimDescription), "InstantiateOffScreen", new Type[] { typeof(Lot), typeof(ResourceKey) }, typeof(UdDescHook), "OffHook", "OffOrig")
+                & Patch(typeof(SimDescription), "Instantiate", new Type[] { typeof(Vector3), typeof(ResourceKey), typeof(bool), typeof(bool) }, typeof(UdDescHook), "PosHook", "PosOrig");   // D4: every overload ends here
             Patch(typeof(Sim), "MakeSimGoHome", new Type[] { typeof(Sim), typeof(bool), typeof(InteractionPriority), typeof(Sim.WalkStyle), typeof(Sims3.Gameplay.Autonomy.Callback), typeof(Sims3.Gameplay.Autonomy.Callback), typeof(Sims3.Gameplay.Autonomy.Callback) }, typeof(UdHooks), "GoHomeHook", "GoHomeOrig");   // the overload the shorter two call
         }
 

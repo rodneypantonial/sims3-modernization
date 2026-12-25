@@ -30,7 +30,8 @@ const fpoc = readFileSync(join(SRC, 'CloudedFrozenPageOutCore.cs'), 'utf8').repl
 const xml = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8').replace(/\r\n/g, '\n');
 const arr = readFileSync(join(SRC, 'CloudedArrive.cs'), 'utf8').replace(/\r\n/g, '\n');
 const ven = readFileSync(join(SRC, 'CloudedVenues.cs'), 'utf8').replace(/\r\n/g, '\n');
-function shapes(S: Record<string, string>): [string, boolean][] { const { rt, born, rcl, fpo, fpoc, arr, inst, fx, xml } = S; return [
+const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8').replace(/\r\n/g, '\n');
+function shapes(S: Record<string, string>): [string, boolean][] { const { rt, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud, ven } = S; return [
   ['distance settings: defaults 370 / 390 in code and TUNING_XML', /float kCloudedRecloudDistance = 370f;/.test(inst) && /float kCloudedRecloudCamDistance = 390f;/.test(inst) && /<kCloudedRecloudDistance value="370" \/>/.test(xml) && /<kCloudedRecloudCamDistance value="390" \/>/.test(xml)],
   ['distance: household setting with its ring', /RtDistM\(0, Instantiator\.kCloudedRecloudDistance, RecloudTriggerCore\.kOutM, RecloudTriggerCore\.RingM\(kCldFarM\)\)/.test(rt)],
   ['distance: camera setting with the live ring', /RtDistM\(1, Instantiator\.kCloudedRecloudCamDistance, RecloudTriggerCore\.kCamOutM, RecloudTriggerCore\.CamRingM\(kCldFarM, CldCamNearM\(\)\)\)/.test(rt)],
@@ -38,12 +39,17 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, bo
   ['distance: read at every scan slice', /float outM = RtOutM\(\), camM = RtCamM\(\);\s*\n\s*while \(p\.At < p\.Lots\.Count\)/.test(rt) && /Far\(dA, CldDist\(p\.Cam, lot\), CldDist\(p\.Eye, lot\), outM, camM\)/.test(rt)],
   ['distance: printed on the start, out and status lines', /" tight=" \+ \(p\.Tight \? 1 : 0\) \+ RtDistText\(\);/.test(rt) && /: ans\) \+ \(a == 0 \? RtDistText\(\) : ""\);/.test(rt) && /sRtCapped \+ RtDistText\(\) \+ " round="/.test(rt)],
   ['distance: the stamp uses the same distances', /Near\(CldDist\(s\.Position, lot\), RtOutM\(\)\)/.test(rcl) && /Near\(CldDist\(e, lot\), RtOutM\(\)\)/.test(rcl)],
-  ['homes: default off in code and TUNING_XML, own switch', /kCloudedRecloudHomes = false;/.test(inst) && /<kCloudedRecloudHomes value="False" \/>/.test(xml) && /case "cloudedrecloudhomes": return Instantiator\.kCloudedRecloudHomes;/.test(fx)],
-  ['homes: needs the trigger and unloaddesim', /static bool RtHomesOn\(\) \{ return RtOn\(\) && ShortcutOn\("cloudedrecloudhomes"\) && UdOn\(\); \}/.test(rt)],
+  ['homes: default on in code and TUNING_XML, own switch', /kCloudedRecloudHomes = true;/.test(inst) && /<kCloudedRecloudHomes value="True" \/>/.test(xml) && /case "cloudedrecloudhomes": return Instantiator\.kCloudedRecloudHomes;/.test(fx)],
+  ['homes: needs the trigger and unloaddesim', /static bool RtHomesOn\(\) \{ return RtOn\(\) && ShortcutOn\("cloudedrecloudhomes"\) && UdOn\(\) && OhOn\(\) && sUdInstOk && sCaGuardOk; \}/.test(rt)],
+  ['homes: a lot on fire stays in', /static string RcObjectsRefusal\(Lot lot, List<ulong> ids\)[\s\S]{0,600}if \(lot\.FireManager != null && lot\.FireManager\.FireCount > 0\) return "lot on fire/.test(rcl)],
+  ['homes: arrival guard in with venues or NPC homes, not otherwise', /static void ApplyArrivalGuard\(\)\s*\{\s*if \(!Instantiator\.kCloudedVenues && !ShortcutOn\("cloudedrecloudhomes"\)\) return;\s*sCaGuardOk = Patch\(typeof\(Sim\), "InternalOnSetLotCurrent"/.test(ven) && /^\s*ApplyArrivalGuard\(\);/m.test(fx)],
+  ['homes: all three Instantiate hooks must be in', /sUdInstOk = Patch\([^\n]*"InstOrig"\)\s*& Patch\([^\n]*"OffOrig"\)\s*& Patch\([^\n]*"PosOrig"\);/.test(ud)],
   ['homes: switch off = skipped in the scan and refused in the pre-check', /npcHome = home && !homes;/.test(rt) && /if \(!RtHomesOn\(\)\) return "home: switch off";/.test(rt)],
   ['homes: scan gate, unknown household = skip', /if \(ah == null \|\| Cb2HomeGate\(lot, CloudedCore\.kCloudable, ah\) != CloudedCore\.kCloudable\) v = RecloudTriggerCore\.kSkip;/.test(rt)],
   ['homes: pre-check gate and household-scope resident', /if \(hg != CloudedCore\.kCloudable\) return "home: " \+/.test(rt) && /if \(RkExemptSimOn\(lot\)\) return "home: a household-scope Sim lives there/.test(rt)],
   ['homes: home rules lifted only with a known walk that does not reach the lot', /f\.DesimClear = CldB\(home && p\.RefsKnown && !house\);/.test(rt)],
+  ['homes: household rules re-checked at the commit', /Cb2HomeGate\(lot, CloudedCore\.kCloudable, hh\) != CloudedCore\.kCloudable \|\| RkExemptSimOn\(lot\)\) return "home: household-scope or unknown at the commit";/.test(rt)],
+  ['skips: counted once per lot after the verdict, on the one summary line', /if \(RtSkipAdd\(RecloudTriggerCore\.SkipCause\(v, exempt, npcHome, clouded, held, seen, far, occupied\), id, lot\)\) gated = true;/.test(rt) && /if \(lots\.ContainsKey\(id\)\) return false;/.test(rt) && /SumLine\(sRtSum,[^\n]*\+ RecloudTriggerCore\.SkipLine\(sRtSkip\)\);/.test(rt) && /sRtSum\.Clear\(\); sRtSkip\.Clear\(\); sRtSumAt = now;/.test(rt)],
   ['homes: what the live scan would page back in stays', /r = CloudedCore\.Decide\(f, false, VnOn\(\)\);[^\n]*\n\s*if \(r != CloudedCore\.kCloudable\) return "home: would page back in: "/.test(rt)],
   ['live time: every page-in marks the lot, any cause', /\n\s*RtIn\(id, why\);/.test(born) && /l\.InAt = now;\s*\n\s*if \(!l\.Out\) return;/.test(rt)],
   ['live time and cap hold a lot back like the cooldown', /live = RecloudTriggerCore\.LiveLeftS\(\(now - rl\.InAt\) \/ 1e6, p\.Force\);/.test(rt) && /cap = RecloudTriggerCore\.CapLeftS\(rl\.Outs, now\);/.test(rt) && /Math\.Max\(\(cool - now\) \/ 1e6, Math\.Max\(live, cap\)\)/.test(rt)],
@@ -65,11 +71,14 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, bo
   ['route cross: an op scan that threw holds the Sim', /scan\.LotId = lot\.LotId; \}\s*\n\s*catch \(Exception\) \{ return true; \}/.test(rt)],
   ['route cross: unreadable or blind holds', rt.includes('if (box == null) return RtHeld(') && rt.includes('if (x.Blind != null) return RtHeld(x.Blind);') && rt.includes('x.Blind = "route threw";') && (rt.match(/blind = "segment-unreadable";/g) ?? []).length === 2],
   ['summary: refusals, job answers and outs noted, at most one line per kSumS', /RtSumAdd\(why, id\);/.test(rt) && /RtSumAdd\(a == 0 \? null : ans, id\);/.test(rt) && /now - sRtSumAt < \(long\)\(RecloudTriggerCore\.kSumS \* 1e6\)\) return;/.test(rt) && /RtSumStep\(now\);/.test(rt)],
+  ['skip tally walks objects only with NPC homes on', /if \(homes && RtSkipAdd\(/.test(rt)],
+  ['test counts: residents keep household and home', /h\.LotHome\.LotId == id\) res\[d\.SimDescriptionId\] = h\.HouseholdId;/.test(rt) && /if \(!res\.TryGetValue\(e\.Key, out now\) \|\| now != e\.Value\) moved\+\+;/.test(rt)],
+  ['test counts: lost = snapped objects now missing, so an added object is no failure', /" lost=" \+ RecloudCore\.Missing\(sRtSnapObjs, objs\)\.Count/.test(rt)],
   ['no Sim on the lot or heading there: pre-check, before the facts act, at the commit', /string hold = RtNpcHold\(lot, p\.Movers, [^\n]*\); if \(hold != null\) return hold;/.test(rt) && /if \(RtOurs\(id\)\) why = RtNpcHold\(lot\);[^\n]*\n\s*if \(why == null && KoOurs\(id\)\) why = KoHold\(lot\);[^\n]*\n\s*if \(why == null && rf\.DesimClear == CloudedCore\.kYes\) why = RcBeforeTakes\(id\);[^\n]*\n(?:\s*if \(why == null && rf\.DesimClear == CloudedCore\.kYes && UhOn\(\)\) RcRouteCancelEarly\(lot\);[^\n]*\n)?\s*if \(why != null\) \{ \}\s*\n\s*else if \([^\n]*!ClearArea\(lot, "recloud"/.test(rcl) && /ans\[0\] = st; yield break; \}\s*\n\s*why = RtNpcHold\(lot\);[^\n]*\n\s*\}\s*\n\s*if \(why == null\) FpoGlobalRelease/.test(rcl)],
   ['hold: on the lot, mid-use or queued target, planned route; threw = hold', /s\.LotCurrent == lot \? "on the lot" : RcSimUses\(s, lot\);\s*\n/.test(rt) && /RtRouteTo\(x, lot, until\)\) r = "route";/.test(rt) && /catch \(Exception x\) \{ return "Sim check threw "/.test(rt)],
   ['our job never cancels an NPC: routes, object users, arrivals', /if \(RtOurs\(lot\.LotId\)\) return "a Sim routes to the lot:"/.test(rcl) && /if \(RtOurs\(lot\.LotId\)\) foreach \(GameObject g in busy\)/.test(fpo) && /if \(!player && !RtOurs\(lot\.LotId\)\) return false;/.test(fpo) && /if \(RtOurs\(lot\.LotId\) && !IsPlayerSim\(sim\) && FpoArriveCancel\(lot, sim\)\) return;/.test(arr)],
   ['household-scope Sims: an object user refuses before the NPC rule, an arrival ends F, as without the trigger', /if \(IsPlayerSim\(u\)\) \{ c\[kFpo \+ 22\]\+\+; return FrozenPageOutCore\.HouseholdUser[\s\S]*?if \(RtOurs\(lot\.LotId\)\) foreach \(GameObject g in busy\)/.test(fpo) && /FpoFCancel\(lot\.LotId, player \? "household" : "npc arrives \(retry\)"\);/.test(fpo)],
-  ['an occupied lot is not ready', /v == RecloudTriggerCore\.kReady && lot\.GetSimsCount\(\) != 0\)[^\n]*\n[^]{0,160}if \(RtOccupied\(lot\)\) v = RecloudTriggerCore\.kWait;/.test(rt)],
+  ['an occupied lot is not ready', /v == RecloudTriggerCore\.kReady && lot\.GetSimsCount\(\) != 0\)[^\n]*\n[^]{0,160}if \(RtOccupied\(lot\)\) \{ v = RecloudTriggerCore\.kWait;/.test(rt)],
   ['switch default on (clouding line) and in TUNING_XML', /kCloudedRecloudAuto = true;/.test(inst) && /<kCloudedRecloudAuto value="True" \/>/.test(xml)],
   ['switch gate: switch cloudedrecloudauto + harness off + cloudedrecloud', /ShortcutOn\("cloudedrecloudauto"\) && !sRtHarnessOff && RecloudOn\(\)/.test(rt)],
   ['switch default from the tuning', /case "cloudedrecloudauto": return Instantiator\.kCloudedRecloudAuto;/.test(fx)],
@@ -118,7 +127,7 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, bo
   ['harness status: hh-out counts re-clouded household-scope lots (FarLotExempt)', /" hh-out=" \+ RtHhOut\(\)/.test(rt) && /RcIsOut\(l\.LotId\) && FarLotExempt\(l\)\) n\+\+;/.test(rt)],
   ['Drive: a step that yields false ends the sim step', /if \(!it\.MoveNext\(\)\) return kRunDone;\s*\n\s*if \(!it\.Current\) return kRunMore;/.test(fpoc)],
 ]; }
-const files: Record<string, string> = { rt, born, rcl, fpo, fpoc, arr, inst, fx, xml };
+const files: Record<string, string> = { rt, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud, ven };
 const shape = shapes(files);
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
@@ -216,7 +225,7 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'pre-check skips the Sim hold', 'if (hold != null) return hold;', ''],
     ['rt', 'hold ignores a Sim on the lot', 's.LotCurrent == lot ? "on the lot" : RcSimUses(s, lot);', 'RcSimUses(s, lot);'],
     ['rt', 'hold ignores routes', 'if (r == null && !far && RtRouteTo(x, lot, until)) r = "route";', ''],
-    ['rt', 'occupied lot ready', 'if (RtOccupied(lot)) v = RecloudTriggerCore.kWait;', ''],
+    ['rt', 'occupied lot ready', 'if (RtOccupied(lot)) { v = RecloudTriggerCore.kWait;', ''],
     ['rt', 'household distance without its ring', 'RecloudTriggerCore.kOutM, RecloudTriggerCore.RingM(kCldFarM))', 'RecloudTriggerCore.kOutM, 0)'],
     ['rt', 'camera distance ignores the live Lot LOD ring', 'RecloudTriggerCore.CamRingM(kCldFarM, CldCamNearM())', 'RecloudTriggerCore.CamRingM(kCldFarM, 0)'],
     ['rt', 'distance line on every read', 'if (m != set && m != sRtDist[i]) DiagLine', 'if (m != set) DiagLine'],
@@ -227,12 +236,22 @@ if (process.argv.includes('--mutate')) {
     ['rcl', 'stamp: camera band from a fixed distance', 'lot), RtCamM()) ? 1 : 0', 'lot), 390f) ? 1 : 0'],
     ['inst', 'default household distance changed', 'kCloudedRecloudDistance = 370f;', 'kCloudedRecloudDistance = 300f;'],
     ['xml', 'default camera distance changed in the tuning', '<kCloudedRecloudCamDistance value="390" />', '<kCloudedRecloudCamDistance value="300" />'],
-    ['inst', 'homes on by default', 'kCloudedRecloudHomes = false;', 'kCloudedRecloudHomes = true;'],
-    ['xml', 'homes on in the tuning', '<kCloudedRecloudHomes value="False" />', '<kCloudedRecloudHomes value="True" />'],
+    ['inst', 'homes off by default', 'kCloudedRecloudHomes = true;', 'kCloudedRecloudHomes = false;'],
+    ['xml', 'homes off in the tuning', '<kCloudedRecloudHomes value="True" />', '<kCloudedRecloudHomes value="False" />'],
     ['fx', 'homes switch reads another tuning', 'return Instantiator.kCloudedRecloudHomes;', 'return Instantiator.kCloudedRecloudAuto;'],
     ['rt', 'homes without unloaddesim', 'ShortcutOn("cloudedrecloudhomes") && UdOn()', 'ShortcutOn("cloudedrecloudhomes")'],
+    ['rt', 'homes without the Instantiate hooks', ' && sUdInstOk && ', ' && '],
+    ['rt', 'homes without the household-owned hold', ' && OhOn()', ''],
+    ['rt', 'homes without the arrival guard', ' && sCaGuardOk; }', '; }'],
+    ['ven', 'arrival guard behind the venue switch', 'sCaGuardOk = Patch(', 'if (Instantiator.kCloudedVenues) sCaGuardOk = Patch('],
+    ['rcl', 'a lot on fire pages out', 'lot.FireManager.FireCount > 0) return "lot on fire', 'lot.FireManager.FireCount < 0) return "lot on fire'],
+    ['fx', 'arrival guard never installed', '            ApplyArrivalGuard();', '            //'],
+    ['ud', 'a failed page-in hook ignored', '"OffOrig")\n                & Patch', '"OffOrig");\n                Patch'],
     ['rt', 'homes scanned with the switch off', 'npcHome = home && !homes;', 'npcHome = false;'],
     ['rt', 'homes pre-checked with the switch off', 'if (!RtHomesOn()) return "home: switch off";', ''],
+    ['rt', 'homes: no resident re-check at the commit', ' || RkExemptSimOn(lot)) return "home: household-scope', ') return "home: household-scope'],
+    ['rt', 'skips: a lot counted every scan', 'if (lots.ContainsKey(id)) return false;', ''],
+    ['rt', 'skips: tally never cleared', 'sRtSum.Clear(); sRtSkip.Clear(); sRtSumAt = now;', 'sRtSum.Clear(); sRtSumAt = now;'],
     ['rt', 'homes: unknown household accepted in the scan', 'if (ah == null || Cb2HomeGate', 'if (ah != null && Cb2HomeGate'],
     ['rt', 'homes: pre-check gate dropped', 'if (hg != CloudedCore.kCloudable) return', 'if (false) return'],
     ['rt', 'homes: household-scope resident accepted', 'if (RkExemptSimOn(lot)) return', 'if (false) return'],
@@ -300,7 +319,7 @@ if (process.argv.includes('--mutate')) {
     ['rcl', 'route wait: freezes the frame', 'do { yield return false; long rwt', 'do { long rwt'],
     ['rcl', 'route wait: a reach Sim passes at 2 s', 'last && !sRcRouters.Exists(x => x.S == s && x.Reach)', 'last'],
     ['rcl', 'route wait: unreadable Sim passes', 'if (rc == null) return false;   // unreadable: holds', 'if (rc == null) return true;'],
-    ['rcl', 'route wait: a crossing Sim passes at 2 s', ' && !(cross && RtCrosses(s, lot));', ';'],
+    ['rcl', 'route wait: a crossing Sim passes at 2 s', ' && !(RtCrossOn() && RtCrossesOp(s, lot, ref scan));', ';'],
     ['xml', 'route wait off in the tuning', '<kCloudedRecloudRouteWait value="True" />', '<kCloudedRecloudRouteWait value="False" />'],
     ['rcl', 'sRcOp not restored', 'finally { sRcOp = keepF; }', ''],
     ['rcl', 'no stale check', 'string st = RcStale(id, vector, swGen);', 'string st = null;'],
@@ -335,6 +354,9 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'round not sliced', 'long until = now + RecloudTriggerCore.kSliceUs;', 'long until = long.MaxValue;'],
     ['rt', 'household walk cap ignored', 'if (st == 0) p.Complete = false;', ''],
     ['rt', 'hh-out ignores the exemption', 'RcIsOut(l.LotId) && FarLotExempt(l)) n++;', 'RcIsOut(l.LotId)) n++;'],
+    ['rt', 'skip tally walks objects with homes off', 'if (homes && RtSkipAdd(', 'if (RtSkipAdd('],
+    ['rt', 'a moved resident is not counted', '|| now != e.Value) moved++;', ') moved++;'],
+    ['rt', 'lost counts added objects', 'RecloudCore.Missing(sRtSnapObjs, objs)', 'RecloudCore.Missing(objs, sRtSnapObjs)'],
     ['rt', 'round cost not counted', 'finally { RtMax(kRt2, CbNowUs() - t0); }', 'finally { }'],
   ];
   for (const [f, n, a, b] of wire) {
