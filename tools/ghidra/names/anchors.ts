@@ -394,7 +394,7 @@ function main() {
     const names = new Map<number, Name[]>(), banned = new Set<number>(), inLane = new Map<number, Set<string>>(), missing: string[] = [];
     const put = (a: number, n: Name) => (names.get(a) ?? names.set(a, []).get(a)!).push(n);
     const show = (b: string, f: string) => {
-        try { return parseCsv(execFileSync("git", ["-C", repo, "show", `feature/fn-names-${b}-1224:${f ? `tools/ghidra/symbols/ts3w-1.67.${f}.csv` : "docs/data/subsystem-map-1224.csv"}`], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "ignore"] })); }
+        try { return parseCsv(execFileSync("git", ["-C", repo, "show", `feature/fn-names-${b}-1224:${f ? `tools/ghidra/symbols/ts3w-1.67.${f}.csv` : "docs/data/subsystem-map-1224.csv"}`], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "ignore"], windowsHide: true })); }
         catch { missing.push(`${b}:${f}`); return []; }
     };
     for (const [a, name, type, comment] of parseCsv(readFileSync(join(here, "../symbols/ts3w-1.67.symbols.csv"), "utf8"))) {

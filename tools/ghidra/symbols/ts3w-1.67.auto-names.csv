@@ -13731,7 +13731,6 @@ address,name,evidence,detail,confidence
 0x00E991B0,src_marshal_c::fn_00E991B0,source-path,marshal.c,inferred
 0x00E99770,src_marshal_c::fn_00E99770,source-path,marshal.c,inferred
 0x00E99A50,mono_corlib_PtrToStructure_intptr_object,mono-corlib-table,"PtrToStructure(intptr,object) [399]",verified
-0x00E99B10,mono_corlib_PtrToStructure_intptr_System_Type,mono-corlib-table,"PtrToStructure(intptr,System.Type) [398]",verified
 0x00E99BA0,mono_corlib_GetDelegateForFunctionPointerInternal,mono-corlib-table,GetDelegateForFunctionPointerInternal [387],verified
 0x00E99BC0,mono_marshal_free_asany,mono-jit-icall,mono_marshal_free_asany,verified
 0x00E9A470,src_metadata_c::fn_00E9A470,source-path,metadata.c,inferred

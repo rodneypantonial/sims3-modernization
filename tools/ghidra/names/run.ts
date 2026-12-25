@@ -27,11 +27,11 @@ if (name === "--self-check") {
   process.exit(0);
 }
 if (badArgs(name, args)) die("usage: node tools/ghidra/names/run.ts <log name> <analyzeHeadless args...>");
-const common = execFileSync("git", ["-C", import.meta.dirname, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8" }).trim();
+const common = execFileSync("git", ["-C", import.meta.dirname, "rev-parse", "--path-format=absolute", "--git-common-dir"], { encoding: "utf8", windowsHide: true }).trim();
 const dir = path.resolve(process.env.NAMES_DIR ?? path.join(common, "..", "game-copy", "ghidra-names-a"));
 if (isOriginal(dir)) die("refusing to touch an original project: " + dir);
 if (!fs.existsSync(path.join(dir, "fix8g.gpr"))) die("no fix8g.gpr in " + dir);
-if (/^\s*ts3w/im.test(execFileSync(win ? "tasklist" : "ps", win ? [] : ["-eo", "comm"], { encoding: "utf8" }))) die("a game is running, try later");
+if (/^\s*ts3w/im.test(execFileSync(win ? "tasklist" : "ps", win ? [] : ["-eo", "comm"], { encoding: "utf8", windowsHide: true }))) die("a game is running, try later");
 if (os.freemem() < 8 * 2 ** 30) die("less than 8 GB RAM free, try later");
 const ghidra = process.env.GHIDRA_INSTALL_DIR ?? path.join(home, "tools", "ghidra_12.2", "ghidra_12.2_PUBLIC"), jdk = path.join(home, "tools", "jdk-25-temurin", "jdk-25.0.5.1+2");
 const env = { ...process.env, GHIDRA_INSTALL_DIR: ghidra, GHIDRA_HEADLESS_MAXMEM: process.env.HEAP ?? "4G", ...(fs.existsSync(jdk) ? { JAVA_HOME: jdk } : {}) };
@@ -40,7 +40,7 @@ const log = path.join(dir, "work", name + ".log"), fd = fs.openSync(log, "w");
 os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); // the child inherits it
 const all = [dir, "fix8g", "-process", "TS3W.exe", "-scriptPath", path.dirname(import.meta.dirname), ...args];
 const bat = path.join(ghidra, "support", win ? "analyzeHeadless.bat" : "analyzeHeadless");
-const r = win ? spawnSync(`"${bat}" ${all.map((a) => `"${a}"`).join(" ")}`, { env, shell: true, stdio: ["ignore", fd, fd] }) : spawnSync(bat, all, { env, stdio: ["ignore", fd, fd] });
+const r = win ? spawnSync(`"${bat}" ${all.map((a) => `"${a}"`).join(" ")}`, { env, shell: true, stdio: ["ignore", fd, fd], windowsHide: true }) : spawnSync(bat, all, { env, stdio: ["ignore", fd, fd], windowsHide: true });
 const out = keep(fs.readFileSync(log, "utf8"));
 console.log(out.slice(-8).map((l) => l.slice(0, 220)).join("\n"));
 process.exit(exitCode(r.status, out));

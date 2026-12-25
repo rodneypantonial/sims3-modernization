@@ -32,7 +32,7 @@ const count = () => ({ meaningful: 0, structural: 0, none: 0 }), table: Record<s
 for (const [list, branch] of LISTS) {
     const f = `ts3w-1.67.${list}.csv`, own = path.join(sym, f);
     let text = "";
-    try { text = fs.existsSync(own) ? fs.readFileSync(own, "utf8") : execFileSync("git", ["-C", sym, "show", `${branch}:tools/ghidra/symbols/${f}`], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "ignore"] }); } catch { console.log("missing: " + f); continue; }
+    try { text = fs.existsSync(own) ? fs.readFileSync(own, "utf8") : execFileSync("git", ["-C", sym, "show", `${branch}:tools/ghidra/symbols/${f}`], { encoding: "utf8", maxBuffer: 1 << 26, stdio: ["ignore", "pipe", "ignore"], windowsHide: true }); } catch { console.log("missing: " + f); continue; }
     const n = count(), decided = count();
     let elsewhere = 0;
     for (const l of text.split(/\r?\n/).slice(1)) {

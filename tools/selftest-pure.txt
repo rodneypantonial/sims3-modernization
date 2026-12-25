@@ -834,3 +834,7 @@ tools/git-env.ts PURE
 tools/release/evidence.ts SLOW
 tools/old-frames-table.ts PURE
 tools/ghidra/subsystem-map.ts PURE
+tools/ghidra/fndump.ts PURE
+tools/ghidra/names-to-csv.ts PURE
+tools/ghidra/names/coverage.ts PURE
+tools/ghidra/names/harvest.ts PURE

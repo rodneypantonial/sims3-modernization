@@ -58,6 +58,8 @@ const SKIP_DIRS = new Set(['node_modules', 'bin', 'obj', 'build', 'out']);
 
 // Self-checks not started with --self-check / --self-test: the args that run them.
 const ARGS: Record<string, string[]> = {
+  'tools/ghidra/fndump.ts': ['--selftest'], 'tools/ghidra/names-to-csv.ts': ['--selftest'],
+  'tools/ghidra/names/coverage.ts': ['--selftest'], 'tools/ghidra/names/harvest.ts': ['--check'],
   '.claude/hooks/orchestrator-guard.ts': ['--self-check'],
   '.claude/hooks/night-ask-guard.ts': ['--self-check'],
   '.claude/hooks/night-window.ts': ['--self-check'],
