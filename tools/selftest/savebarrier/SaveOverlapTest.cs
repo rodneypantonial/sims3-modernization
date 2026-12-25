@@ -15,6 +15,7 @@ public static class Simulator
     public struct Task { public ulong Value; }
     [ThreadStatic] public static ulong Id;   // every model save is its own game task
     public static Task CurrentTask { get { Task t; t.Value = Id; return t; } }
+    public static bool CheckYieldingContext(bool b) { return true; }
     public static Ts3Fixes.SaveBarrierCore.Act OnSleep; public static void Sleep(uint n) { if (OnSleep != null) OnSleep(); }
 }
 
@@ -89,6 +90,16 @@ namespace Ts3Fixes
         static bool DsRefuse(bool travel, string names) { return true; }
         static readonly List<string> sDvList = new List<string>(), sWantDv = new List<string>(), sWantRefuse = new List<string>();   // the shared direct-save list
         static void DvClear() { sDvList.Clear(); }
+        // not under test here: urn destroy at the write, the scene/bus/parked flushes, and the cleanup after a throwing DsBeforeSave
+        static bool BuDestroyDoomed() { return false; }
+        static void BuSaveAttach() { }
+        static void ScnTravelShow() { }
+        static void ScnSaveFlush() { }
+        static void FsbSaveFlush() { }
+        static void FpSaveFlush() { }
+        static bool DsCheckThrew(string what, Exception x, bool household) { Console.WriteLine("FAIL [" + sRow + "] " + what + " threw " + x); sBad++; return true; }
+        static void LsRecordThrown() { }
+        static void DsThrowCleanup() { }
         static bool DvRecheck(bool b) { return true; }
         static int SbSims() { return 1; }
         static uint DsWriteLinked(SaveBarrierCore.Write w) { return w(); }

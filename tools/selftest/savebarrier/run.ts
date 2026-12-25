@@ -28,8 +28,8 @@ if (!run(sb, '')) process.exit(1);
 // saves at once: SbRun .. SbRunOnce cut out of the source, with the pure rules of the same file, the real per-save accessors and CarryOn
 const lf = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
 const core = lf('CloudedSaveGuardCore.cs');
-const perSave = ['ClearNpc.cs', 'DesimSave.cs', 'CloudedSaveBarrier.cs', 'CloudedSaveGuard.cs', 'CloudedCarry.cs'].map(lf).join('\n');
-const lines = ['sCnName', 'sCnCopy', 'sCnGo', 'sCnGoRes', 'sCnWarn', 'sCnLostNow', 'sSbPagedIn', 'sSgSaved', 'sSgMove', 'sSgT0', 'sCarryRedo'].map(n => {
+const perSave = ['ClearNpc.cs', 'DesimSave.cs', 'PetStock.cs', 'CloudedSaveBarrier.cs', 'CloudedSaveGuard.cs', 'CloudedCarry.cs'].map(lf).join('\n');
+const lines = ['sCnName', 'sCnCopy', 'sCnGo', 'sCnGoRes', 'sCnWarn', 'sCnLostNow', 'sSbPagedIn', 'sSgSaved', 'sSgMove', 'sSgT0', 'sCarryRedo', 'sDsInSave'].map(n => {
   const m = perSave.match(new RegExp(`^ *static [^=\\n]*\\b${n} \\{ get \\{ return SaveRun\\.Cur\\.${n}; \\}.*$`, 'm'));
   if (!m) { console.log('FAIL overlap test: no SaveRun accessor for ' + n); process.exit(1); }
   return m[0];
