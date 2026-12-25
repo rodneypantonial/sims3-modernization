@@ -107,7 +107,7 @@ namespace Ts3Fixes
         public static int Count() { return Fixes.CbLive() ? CloudedNative.Count() : 0; }
         public static ulong Id(int i) { return Fixes.CbLive() ? CloudedNative.Id(i) : 0; }
         public static uint Expect(uint lo, uint hi, int what) { return Fixes.CbLive() ? CloudedNative.Expect(lo, hi, what) : 0; }
-        public static int PageIn(uint lo, uint hi) { return Fixes.CbLive() ? CloudedNative.PageIn(lo, hi) : -1; }
+        public static int PageIn(uint lo, uint hi) { if (!Fixes.CbLive()) return -1; Fixes.LrArm((ulong)hi << 32 | lo); try { return CloudedNative.PageIn(lo, hi); } finally { Fixes.LrArm(0); } }
         public static int Done(uint lo, uint hi, int rc, int censusOk) { return Fixes.CbLive() ? CloudedNative.Done(lo, hi, rc, censusOk) : -1; }
         public static int Mark(int op, uint lo, uint hi, uint count, uint census, uint worth, uint flags) { return Fixes.CbLive() ? CloudedNative.Mark(op, lo, hi, count, census, worth, flags) : -1; }
         public static int MarkExt(uint lo, uint hi, uint ext) { return Fixes.CbLive() ? CloudedNative.MarkExt(lo, hi, ext) : -1; }
@@ -155,7 +155,7 @@ namespace Ts3Fixes
         public static uint ScriptPair(int i, int what) { return Fixes.CbLive() ? CloudedNative.ScriptPair(i, what) : 0; }
         public static uint PageInCost(int what) { return Fixes.CbLive() ? CloudedNative.PageInCost(what) : 0; }   // callers check Version() >= 3 first
         // docs/384 §12: without P2 (ic version < 5) the icall is not registered: today's single call instead (done at once)
-        public static int PageInSlice(uint lo, uint hi, int budgetUs) { return Fixes.CbLive() && CloudedNative.Version() < 5 ? CloudedNative.PageIn(lo, hi) : Fixes.CbLive() ? CloudedNative.PageInSlice(lo, hi, budgetUs) : -40; }
+        public static int PageInSlice(uint lo, uint hi, int budgetUs) { Fixes.LrArm((ulong)hi << 32 | lo); try { return Fixes.CbLive() && CloudedNative.Version() < 5 ? CloudedNative.PageIn(lo, hi) : Fixes.CbLive() ? CloudedNative.PageInSlice(lo, hi, budgetUs) : -40; } finally { Fixes.LrArm(0); } }
         public static uint PageInSliced(int what) { return Fixes.CbLive() && CloudedNative.Version() >= 5 ? CloudedNative.PageInSliced(what) : 0; }
         public static int ImposterGate(int op, uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 6 ? CloudedNative.ImposterGate(op, lo, hi) : -1; }   // docs/382 §8: -1 = off or older ts3native
         public static int DestroyRec(int op, int arg) { return Fixes.CbLive() && CloudedNative.Version() >= 7 ? CloudedNative.DestroyRec(op, arg) : -1; }   // docs/384 §4.1 r2k: -1 = off or older ts3native
@@ -541,7 +541,7 @@ namespace Ts3Fixes
             sSmPend.Clear();
             sCbEpoch++; sCbHold = false; sCbFreezeChecks = false; sCbWbData = -1; sCbMarkPending = false; sCbWorldStarted = false; UdReset(); RhReset();
             TkpWorldQuit();   // docs/370 §242 (cloudedtokenprune; off: only its own state): before RcWorldQuit drops the token maps
-            RcWorldQuit(); VgReset(); ScReset(); EvrReset(); SgShortReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
+            RcWorldQuit(); VgReset(); ScReset(); EvrReset(); SgShortReset(); LrReset(); /* only here: load-now fills the lists before CbWorldLoaded */ sSpRecs.Clear(); SpiReset(); BuReset(); BsReset(); TpWorldQuit(); CiEpReset();
             sCbChecks.Clear(); sCbEnsureHeld.Clear(); sCbJudgeLate.Clear(); sCbEnsureBase.Clear(); sCslNoReader.Clear(); sCbKept.Clear(); sCbReplayKept.Clear(); sCbLedger.Clear(); sCbArch.Clear(); sCbWbdOurs.Clear(); sCbWbdForeign.Clear(); sCbWbdPreAt.Clear(); sCbSitPreAt.Clear(); sCbWbdKept.Clear();   // §92: not at the next load
             CbWbdJReset();   // docs/389 N2
             sCbPlaced.Clear();   // §104 R2b
@@ -1753,6 +1753,7 @@ namespace Ts3Fixes
             // loaded 0 objects: native kept the row, so the lot is still out (this used to count as in and queue a check)
             if (rc == -21 && !sSgOff && CbIndex(id) >= 0) rc = -22;
             SgPageInEnd(k, rc);
+            LrPageInEnd(id, rc, CloudedIc.LotCount(Lo(id), Hi(id)));
             try { CslBlindIn(id, blind, rc); } catch (Exception x) { SgThrew(id, "blind page-in", x); }   // sec. 233
             k.Rc = rc; k.Ms = spi ? spiMs : (CbNowUs() - t0) / 1000.0;
             // -21 = native's count right after the load, before script init and EnsureLotObjects: the lot is in, the check decides

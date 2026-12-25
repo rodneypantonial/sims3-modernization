@@ -82,7 +82,7 @@ export function stubCheck(stubs: string, cs: string): string[] {
   for (const m of cs.matchAll(/public static (\w+) (\w+)\([^)]*\)\s*\{([^\n]*)\}/g)) {
     if (!rows.has(m[2])) continue;
     const body = m[3], want = rows.get(m[2])!;
-    const f = m[1] === 'void' ? '0' : (/:\s*([~\-\w]+)\s*;\s*$/.exec(body.trim()) ?? [])[1];
+    const f = m[1] === 'void' ? '0' : (/^if \(!Fixes\.CbLive\(\)\) return ([~\-\w]+);/.exec(body.trim()) ?? /:\s*([~\-\w]+)\s*;(?:\s*\}\s*finally\s*\{[^{}]*\})?\s*$/.exec(body.trim()) ?? [])[1];
     if (f === undefined || !(f in FALLBACK)) bad.push(`CloudedIc.${m[2]}: fallback not read (${body.trim().slice(0, 60)})`);
     else if (FALLBACK[f] !== want) bad.push(`CloudedIc.${m[2]} falls back to ${f}, its native stub returns ${want}`);
   }
