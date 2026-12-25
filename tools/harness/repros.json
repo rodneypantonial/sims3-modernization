@@ -270679,6 +270679,472 @@
     ]
   },
   {
+    "id": "simblockmemo-force",
+    "bug": "A walking Sim whose route failed replans the same route again and again with nothing changed (stand-and-wait cycles, PerformAction's forced first replan): each repeat costs a full plan on the sim thread for the same failure (docs/977 §1)",
+    "fix": "ts3fixes SimBlockMemo.cs / SimBlockMemoCore.cs: simblockmemo / simblockmemohh (default off): a Replan of a route that still holds its last failure, with the scene, route signature and nearby world unchanged, returns that failure without planning (docs/977 §2)",
+    "save": "Baseline-SV-Spring",
+    "note": "Case trace (RouteBackoff.cs ReplanHook, the swap of ScriptCore.Route.Replan installed at every load): SbmNote remembers a real failed Replan; the next Replan of the same route meets SbmAnswer, where SimBlockMemoCore.Decide needs the same result, blocker, scene (walker and Sims within 6 m, to 5 cm), route signature and no world change near. With the switch off EA plans again (would), on it returns the failure (answered). SIMULATED, one command per arm: a people-blocked (BlockedByPeople set, as the stand-and-wait sets it) route of a Sim who is not walking, to a point far outside the world (EA's planner fails it), then Replan twice with no yield between, so nothing can change. Arms: NPC off, NPC on, household with simblockmemohh on; household with simblockmemohh off is a control (exempt, EA plans). Before 2026-12-25 the control printed 'verdict: BROKEN' with the switch on, which the runner takes for a failure, and set-up and trigger were two commands. In the game with the old form: NPC off BROKEN and on FIXED for simblockmemo (r22-abasegame24), NPC off BROKEN for replanmemo (r22-abasegame23). This form has not run in the game yet.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. household switch off: 'answer: EXEMPT'. errors 0. simblockmemo_would >= 1, simblockmemo_fixed >= 2 (npc + household), simblockmemo_exempt >= 1",
+    "switches": [
+      "simblockmemo",
+      "simblockmemohh"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 3,
+        "note": "daytime"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "simblockmemo": false,
+          "simblockmemohh": false
+        },
+        "mustMatch": "\"simblockmemo\":false"
+      },
+      {
+        "cmd": "replanmemo_force",
+        "args": {
+          "who": "npc",
+          "people": true
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimBlockMemoCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "simblockmemo result \\(switch off\\): would \\d+=[1-9]"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "simblockmemo": true
+        },
+        "mustMatch": "\"simblockmemo\":true"
+      },
+      {
+        "cmd": "replanmemo_force",
+        "args": {
+          "who": "npc",
+          "people": true
+        },
+        "mustMatch": "\\(switch on\\): hh off, .*\\(npc\\).*verdict: FIXED"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimBlockMemoCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "simblockmemo result \\(switch on\\): [^|]*fixed \\d+=[1-9][^|]*errors \\d+=0\\b"
+      },
+      {
+        "cmd": "replanmemo_force",
+        "args": {
+          "who": "hh",
+          "people": true
+        },
+        "mustMatch": "force control: hh off, .*\\(household\\).*answer: EXEMPT",
+        "note": "control: a household Sim keeps EA's plan while the household switch is off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimBlockMemoCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "simblockmemo result \\(switch on\\): [^|]*exempt \\d+=[1-9]"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "simblockmemohh": true
+        },
+        "mustMatch": "\"simblockmemohh\":true"
+      },
+      {
+        "cmd": "replanmemo_force",
+        "args": {
+          "who": "hh",
+          "people": true
+        },
+        "mustMatch": "\\(switch on\\): hh on, .*\\(household\\).*verdict: FIXED"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimBlockMemoCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "simblockmemo result \\(switch on\\): [^|]*fixed \\d+=([2-9]|\\d\\d+)[^|]*errors \\d+=0\\b[^|]*; hh on"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "simblockmemo": false,
+          "simblockmemohh": false
+        },
+        "mustMatch": "\"simblockmemo\":false"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "simblockmemo": false,
+          "simblockmemohh": false
+        }
+      }
+    ],
+    "regexCases": {
+      "\"simblockmemo\":false": {
+        "match": [
+          "{\"applied\":1,\"simblockmemo\":false,\"x\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":1,\"simblockmemo\":true}"
+        ]
+      },
+      "\"simblockmemo\":true": {
+        "match": [
+          "{\"applied\":1,\"simblockmemo\":true,\"x\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":1,\"simblockmemo\":false}"
+        ]
+      },
+      "\"simblockmemohh\":true": {
+        "match": [
+          "{\"applied\":1,\"simblockmemohh\":true,\"x\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":1,\"simblockmemohh\":false}"
+        ]
+      },
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "simblockmemo force (switch off): hh off, (npc) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +1 fixed +0 exempt +0 errors +0 asks +1; verdict: BROKEN"
+        ],
+        "noMatch": [
+          "simblockmemo force (switch on): hh off, (npc) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED",
+          "simblockmemo force (switch off): hh off, (npc) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +0 exempt +0 errors +0 asks +1; verdict: NOBUG"
+        ]
+      },
+      "\\(switch on\\): hh off, .*\\(npc\\).*verdict: FIXED": {
+        "match": [
+          "simblockmemo force (switch on): hh off, (npc) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED"
+        ],
+        "noMatch": [
+          "simblockmemo force (switch off): hh off, (npc) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +1 fixed +0 exempt +0 errors +0 asks +1; verdict: BROKEN",
+          "simblockmemo force (switch on): hh off, (household) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED"
+        ]
+      },
+      "force control: hh off, .*\\(household\\).*answer: EXEMPT": {
+        "match": [
+          "simblockmemo force control: hh off, (household) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +0 exempt +1 errors +0 asks +1; answer: EXEMPT"
+        ],
+        "noMatch": [
+          "simblockmemo force (switch on): hh on, (household) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED",
+          "simblockmemo force control: hh off, (household) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +0 exempt +0 errors +0 asks +1; answer: WRONG"
+        ]
+      },
+      "\\(switch on\\): hh on, .*\\(household\\).*verdict: FIXED": {
+        "match": [
+          "simblockmemo force (switch on): hh on, (household) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED"
+        ],
+        "noMatch": [
+          "simblockmemo force (switch on): hh off, (household) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +0 exempt +1 errors +0 asks +1; verdict: BROKEN",
+          "simblockmemo force (switch on): hh on, (npc) people yes: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED"
+        ]
+      },
+      "simblockmemo result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "simblockmemo result (switch off): would 6543=1, fixed 6542=0, errors 6547=0, exempt 6548=0, asks 6540=1, remembered 6541=2; hh off | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off"
+        ],
+        "noMatch": [
+          "simblockmemo result (switch off): would 6543=0, fixed 6542=0, errors 6547=0, exempt 6548=0, asks 6540=0, remembered 6541=2; hh off | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off",
+          "simblockmemo result (switch on): would 6543=1, fixed 6542=0, errors 6547=0, exempt 6548=0, asks 6540=1, remembered 6541=2; hh off | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off"
+        ]
+      },
+      "simblockmemo result \\(switch on\\): [^|]*fixed \\d+=[1-9][^|]*errors \\d+=0\\b": {
+        "match": [
+          "simblockmemo result (switch on): would 6543=1, fixed 6542=1, errors 6547=0, exempt 6548=0, asks 6540=2, remembered 6541=2; hh off | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off"
+        ],
+        "noMatch": [
+          "simblockmemo result (switch on): would 6543=1, fixed 6542=0, errors 6547=0, exempt 6548=0, asks 6540=1, remembered 6541=2; hh off | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off",
+          "simblockmemo result (switch on): would 6543=1, fixed 6542=1, errors 6547=1, exempt 6548=0, asks 6540=2, remembered 6541=2; hh off | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off"
+        ]
+      },
+      "simblockmemo result \\(switch on\\): [^|]*exempt \\d+=[1-9]": {
+        "match": [
+          "simblockmemo result (switch on): would 6543=1, fixed 6542=1, errors 6547=0, exempt 6548=1, asks 6540=3, remembered 6541=2; hh off | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off"
+        ],
+        "noMatch": [
+          "simblockmemo result (switch on): would 6543=1, fixed 6542=1, errors 6547=0, exempt 6548=0, asks 6540=2, remembered 6541=2; hh off | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off"
+        ]
+      },
+      "simblockmemo result \\(switch on\\): [^|]*fixed \\d+=([2-9]|\\d\\d+)[^|]*errors \\d+=0\\b[^|]*; hh on": {
+        "match": [
+          "simblockmemo result (switch on): would 6543=1, fixed 6542=2, errors 6547=0, exempt 6548=1, asks 6540=4, remembered 6541=2; hh on | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off"
+        ],
+        "noMatch": [
+          "simblockmemo result (switch on): would 6543=1, fixed 6542=1, errors 6547=0, exempt 6548=1, asks 6540=3, remembered 6541=2; hh on | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off",
+          "simblockmemo result (switch on): would 6543=1, fixed 6542=2, errors 6547=0, exempt 6548=1, asks 6540=4, remembered 6541=2; hh off | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off",
+          "simblockmemo result (switch on): would 6543=1, fixed 6542=2, errors 6547=2, exempt 6548=1, asks 6540=4, remembered 6541=2; hh on | replanmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off"
+        ]
+      }
+    }
+  },
+  {
+    "id": "replanmemo-force",
+    "bug": "A walking Sim whose route failed replans the same route again and again with nothing changed (stand-and-wait cycles, PerformAction's forced first replan): each repeat costs a full plan on the sim thread for the same failure (docs/977 §1)",
+    "fix": "ts3fixes SimBlockMemo.cs / SimBlockMemoCore.cs: replanmemo / replanmemohh (default off): a Replan of a route that still holds its last failure, with the scene, route signature and nearby world unchanged, returns that failure without planning (docs/977 §7)",
+    "save": "Baseline-SV-Spring",
+    "note": "Case trace (RouteBackoff.cs ReplanHook, the swap of ScriptCore.Route.Replan installed at every load): SbmNote remembers a real failed Replan; the next Replan of the same route meets SbmAnswer, where SimBlockMemoCore.Decide needs the same result, blocker, scene (walker and Sims within 6 m, to 5 cm), route signature and no world change near. With the switch off EA plans again (would), on it returns the failure (answered). SIMULATED, one command per arm: a not people-blocked route of a Sim who is not walking, to a point far outside the world (EA's planner fails it), then Replan twice with no yield between, so nothing can change. Arms: NPC off, NPC on, household with replanmemohh on; household with replanmemohh off is a control (exempt, EA plans). Before 2026-12-25 the control printed 'verdict: BROKEN' with the switch on, which the runner takes for a failure, and set-up and trigger were two commands. In the game with the old form: NPC off BROKEN and on FIXED for simblockmemo (r22-abasegame24), NPC off BROKEN for replanmemo (r22-abasegame23). This form has not run in the game yet.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. household switch off: 'answer: EXEMPT'. errors 0. replanmemo_would >= 1, replanmemo_fixed >= 2 (npc + household), replanmemo_exempt >= 1",
+    "switches": [
+      "replanmemo",
+      "replanmemohh"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 3,
+        "note": "daytime"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "replanmemo": false,
+          "replanmemohh": false
+        },
+        "mustMatch": "\"replanmemo\":false"
+      },
+      {
+        "cmd": "replanmemo_force",
+        "args": {
+          "who": "npc",
+          "people": false
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimBlockMemoCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "replanmemo result \\(switch off\\): would \\d+=[1-9]"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "replanmemo": true
+        },
+        "mustMatch": "\"replanmemo\":true"
+      },
+      {
+        "cmd": "replanmemo_force",
+        "args": {
+          "who": "npc",
+          "people": false
+        },
+        "mustMatch": "\\(switch on\\): hh off, .*\\(npc\\).*verdict: FIXED"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimBlockMemoCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "replanmemo result \\(switch on\\): [^|]*fixed \\d+=[1-9][^|]*errors \\d+=0\\b"
+      },
+      {
+        "cmd": "replanmemo_force",
+        "args": {
+          "who": "hh",
+          "people": false
+        },
+        "mustMatch": "force control: hh off, .*\\(household\\).*answer: EXEMPT",
+        "note": "control: a household Sim keeps EA's plan while the household switch is off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimBlockMemoCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "replanmemo result \\(switch on\\): [^|]*exempt \\d+=[1-9]"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "replanmemohh": true
+        },
+        "mustMatch": "\"replanmemohh\":true"
+      },
+      {
+        "cmd": "replanmemo_force",
+        "args": {
+          "who": "hh",
+          "people": false
+        },
+        "mustMatch": "\\(switch on\\): hh on, .*\\(household\\).*verdict: FIXED"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.SimBlockMemoCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "replanmemo result \\(switch on\\): [^|]*fixed \\d+=([2-9]|\\d\\d+)[^|]*errors \\d+=0\\b[^|]*; hh on"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "replanmemo": false,
+          "replanmemohh": false
+        },
+        "mustMatch": "\"replanmemo\":false"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "replanmemo": false,
+          "replanmemohh": false
+        }
+      }
+    ],
+    "regexCases": {
+      "\"replanmemo\":false": {
+        "match": [
+          "{\"applied\":1,\"replanmemo\":false,\"x\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":1,\"replanmemo\":true}"
+        ]
+      },
+      "\"replanmemo\":true": {
+        "match": [
+          "{\"applied\":1,\"replanmemo\":true,\"x\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":1,\"replanmemo\":false}"
+        ]
+      },
+      "\"replanmemohh\":true": {
+        "match": [
+          "{\"applied\":1,\"replanmemohh\":true,\"x\":false}"
+        ],
+        "noMatch": [
+          "{\"applied\":1,\"replanmemohh\":false}"
+        ]
+      },
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "replanmemo force (switch off): hh off, (npc) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +1 fixed +0 exempt +0 errors +0 asks +1; verdict: BROKEN"
+        ],
+        "noMatch": [
+          "replanmemo force (switch on): hh off, (npc) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED",
+          "replanmemo force (switch off): hh off, (npc) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +0 exempt +0 errors +0 asks +1; verdict: NOBUG"
+        ]
+      },
+      "\\(switch on\\): hh off, .*\\(npc\\).*verdict: FIXED": {
+        "match": [
+          "replanmemo force (switch on): hh off, (npc) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED"
+        ],
+        "noMatch": [
+          "replanmemo force (switch off): hh off, (npc) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +1 fixed +0 exempt +0 errors +0 asks +1; verdict: BROKEN",
+          "replanmemo force (switch on): hh off, (household) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED"
+        ]
+      },
+      "force control: hh off, .*\\(household\\).*answer: EXEMPT": {
+        "match": [
+          "replanmemo force control: hh off, (household) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +0 exempt +1 errors +0 asks +1; answer: EXEMPT"
+        ],
+        "noMatch": [
+          "replanmemo force (switch on): hh on, (household) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED",
+          "replanmemo force control: hh off, (household) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +0 exempt +0 errors +0 asks +1; answer: WRONG"
+        ]
+      },
+      "\\(switch on\\): hh on, .*\\(household\\).*verdict: FIXED": {
+        "match": [
+          "replanmemo force (switch on): hh on, (household) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED"
+        ],
+        "noMatch": [
+          "replanmemo force (switch on): hh off, (household) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +0 exempt +1 errors +0 asks +1; verdict: BROKEN",
+          "replanmemo force (switch on): hh on, (npc) people no: replan 1 FailedOutOfRange, replan 2 FailedOutOfRange, counters would +0 fixed +1 exempt +0 errors +0 asks +1; verdict: FIXED"
+        ]
+      },
+      "replanmemo result \\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch off): would 6567=1, fixed 6566=0, errors 6578=0, exempt 6573=0, asks 6564=1, remembered 6565=2; hh off"
+        ],
+        "noMatch": [
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch off): would 6567=0, fixed 6566=0, errors 6578=0, exempt 6573=0, asks 6564=0, remembered 6565=2; hh off",
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch on): would 6567=1, fixed 6566=0, errors 6578=0, exempt 6573=0, asks 6564=1, remembered 6565=2; hh off"
+        ]
+      },
+      "replanmemo result \\(switch on\\): [^|]*fixed \\d+=[1-9][^|]*errors \\d+=0\\b": {
+        "match": [
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch on): would 6567=1, fixed 6566=1, errors 6578=0, exempt 6573=0, asks 6564=2, remembered 6565=2; hh off"
+        ],
+        "noMatch": [
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch on): would 6567=1, fixed 6566=0, errors 6578=0, exempt 6573=0, asks 6564=1, remembered 6565=2; hh off",
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch on): would 6567=1, fixed 6566=1, errors 6578=1, exempt 6573=0, asks 6564=2, remembered 6565=2; hh off"
+        ]
+      },
+      "replanmemo result \\(switch on\\): [^|]*exempt \\d+=[1-9]": {
+        "match": [
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch on): would 6567=1, fixed 6566=1, errors 6578=0, exempt 6573=1, asks 6564=3, remembered 6565=2; hh off"
+        ],
+        "noMatch": [
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch on): would 6567=1, fixed 6566=1, errors 6578=0, exempt 6573=0, asks 6564=2, remembered 6565=2; hh off"
+        ]
+      },
+      "replanmemo result \\(switch on\\): [^|]*fixed \\d+=([2-9]|\\d\\d+)[^|]*errors \\d+=0\\b[^|]*; hh on": {
+        "match": [
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch on): would 6567=1, fixed 6566=2, errors 6578=0, exempt 6573=1, asks 6564=4, remembered 6565=2; hh on"
+        ],
+        "noMatch": [
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch on): would 6567=1, fixed 6566=1, errors 6578=0, exempt 6573=1, asks 6564=3, remembered 6565=2; hh on",
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch on): would 6567=1, fixed 6566=2, errors 6578=0, exempt 6573=1, asks 6564=4, remembered 6565=2; hh off",
+          "simblockmemo result (switch off): would 1=0, fixed 2=0, errors 3=0, exempt 4=0, asks 5=0, remembered 6=0; hh off | replanmemo result (switch on): would 6567=1, fixed 6566=2, errors 6578=2, exempt 6573=1, asks 6564=4, remembered 6565=2; hh on"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

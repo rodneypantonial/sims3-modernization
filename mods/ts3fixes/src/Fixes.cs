@@ -3013,6 +3013,13 @@ namespace Ts3Fixes
                 case "privacyshoo": return Instantiator.kPrivacyShoo;  // PrivacyShoo.cs (docs/686 ยง49), EA bug fix, NPC shooers, off
                 case "privacyshoohh": return Instantiator.kPrivacyShooHousehold;  // PrivacyShoo.cs, household and selected shooers too, off
                 case "privacyshoolog": return Instantiator.kPrivacyShooLog;  // PrivacyShoo.cs, one line per room clearing, off
+                case "simblockmemo": return Instantiator.kSimBlockMemo;  // SimBlockMemo.cs (docs/977 ง2), people-blocked replans with nothing moved answered from the last failure, NPC walkers, off
+                case "simblockmemohh": return Instantiator.kSimBlockMemoHousehold;  // SimBlockMemo.cs, household and selected walkers, off
+                case "replanmemo": return Instantiator.kReplanMemo;  // SimBlockMemo.cs (docs/977 ง7), failed replans with nothing changed near the walker or goal answered from the last failure, NPC walkers, off
+                case "replanmemohh": return Instantiator.kReplanMemoHousehold;  // SimBlockMemo.cs, household and selected walkers, off
+                case "simdetour": return Instantiator.kSimDetour;  // SimDetour.cs (docs/977 ง3), the route kept instead of a long detour round standing Sims, NPC walkers, off
+                case "simdetourhh": return Instantiator.kSimDetourHousehold;  // SimDetour.cs, household and selected walkers, off
+                case "simdetourlog": return Instantiator.kSimDetourLog;  // SimDetour.cs, one line per long detour, off
                 case "fridgeline": return Instantiator.kFridgeLine;  // FridgeBusy.cs, NPCs, ON (#738)
                 case "fridgelinehh": return Instantiator.kFridgeLineHousehold;  // FridgeBusy.cs, household and selected Sims, off
                 case "fridgelinefill": return Instantiator.kFridgeLineFill;  // FridgeBusy.cs, wash hands while the line is full, off
