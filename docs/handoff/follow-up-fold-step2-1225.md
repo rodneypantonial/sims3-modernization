@@ -875,3 +875,13 @@ Results: hookbodies v0.3.6 48 changed (was 49), v0.3.5 PASS; oldframes 0 FAIL bo
 Found, not fixed: a frame saved inside `Fixes.BeforeEnter` itself does not land. Released checksum 90afde5a, head c45e0b3a
 (bool return), `UdReleasedCalls.BeforeEnter` c5358663. Call graph says it can sleep (over-approximate; whether a save ever
 holds it is not checked). Applies to every released caller of `BeforeEnter` (PosHook, InstHook, OffHook, GoHomeHook).
+
+## Step: waitinglocals lines rechecked against the save writer (2026-12-25; static only)
+
+- The writer is read (docs/51 section 879): a non-null direct frame value of a class without a persistable base is refused. Verified, Steam 1.67.
+- All 21 lines citing I-873-1/-3 stand (classes checked at HEAD, v0.3.5, v0.3.6: no attribute, no base). Cited as I-879-1/-2; old rows keep their ids.
+- Added the FixHook_v036 `RhHeld` line. Same behaviour as released v0.3.6.
+- SwePortal StartHook_v035: proof stands (two closure classes; allocation at entry inferred).
+- ErrorTrapSpread CheckHook_v035: old wording was wrong (a v0.3.5 save can hold the frame: only closure class then). Harmless, reads nothing after EtSleep.
+- Still unproven: PenPick, PenSocial (need the compiler class count of their types and the delegate load path), and the `_v035` lines listed under "Left as they were".
+- No defect found, no line removed. waitinglocals: 1 red (UfHold, expected). selftest-all not run.
