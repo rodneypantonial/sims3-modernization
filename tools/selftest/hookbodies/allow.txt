@@ -274,3 +274,82 @@ MtShellHooks.LotIdHook#locals@v0.3.6  as MtShellHooks.LotIdHook: the released bo
 IpCowHook.CowHook#locals@v0.3.6  as IpCowHook.CowHook: the released body cannot sleep, so its locals are never saved (2026-12-25)
 UdDescHook.PosHook@v0.3.6  test limit: PosHook_v036 keeps the released body; its source differs only by the `UdReleasedCalls.` qualifier (unqualified would rebind InstHook_v035). Built DLLs (tag v0.3.6 and head): checksum 6f25fd2a, locals, stack and callee returns equal the released PosHook, unique (ssremap --tag v036); the helper forwards to Fixes.BeforeEnter, same body as released but for the bool return. Not covered: the Fixes.BeforeEnter frame itself (2026-12-25)
 UdDescHook.PosHook#locals@v0.3.6  as UdDescHook.PosHook: a released frame resumes in PosHook_v036 (released local [Sim]); the live body has another checksum (167cef97, released 6f25fd2a), so no released frame reads its locals (2026-12-25)
+# Rodney 2026-12-26: an old save asleep in a changed body may restart that script once after loading. Harm review of the released v0.3.6 bodies
+# (household data, player orders): none refused; RhHh* lend bodies cannot sit in a save with a lent list (own class in the frame) [inferred].
+# Also covers, for v0.3.5 saves, the second RouteBackoffHook.UfHold body and UdDescHook.InstHook / OffHook (kept bodies, no line needed).
+BDlHook.RemoveHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+BSpAcquireHook.AcquireHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+BDvHook.DisposeHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+CbLotHook.MoveInHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+CbLotHook.MoveOutHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtHooks.ResetHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtHooks.TargetHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtHooks.AddrHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtHooks.IconHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtHooks.IconsHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtHooks.WinHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtShellHooks.NameHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtShellHooks.AddrHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtShellHooks.HoursHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhSchoolHook.AssignHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhOfficeHook.OfficeHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhSimHook.LocHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhSimHook.WorklotHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhSimHook.GradHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhStaticHooks.GradHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhOppHook.ReqHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhOppMgrHook.SetupHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhOppMgrHook.TargetHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhOppMgrHook.DoneHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhCareerHook.HolidayHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhCareerHook.LeaveHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhSchoolLeaveHook.LeaveHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhManagerHook.JobHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhManagerHook.SchoolHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhCarMenuHook.AddHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhLiveQueryHook.GetObjectsHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhLiveLocHook.LocHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhqHelperHook.OfTypeHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+VnQueue.InsertHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+VnService.CreateHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+CbStoneHook.SpawnHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+DrPlDestroyHook.DestroyHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+DoorGenHouseholdHook.AddHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+LeaveJobDisposeHook.LeaveHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+EtdHook.PerformHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+FoLotHook.ReactHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+FoLotHook.DoorHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+SpawnFixHook.TrySpawnHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+LsfGhostHook.GhostHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+QwAddHook.AddedHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+WildflowerTaskHook.GrowHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+SeasonImposterHook.RegenHook@v0.3.6  restart once accepted, Rodney 2026-12-26
+RouteBackoffHook.BtStart@v0.3.6  restart once accepted, Rodney 2026-12-26
+# #locals of the rows above: IL checksum of all 48 differs, v0.3.6 build vs this head (tools/il-checksum.ts) [verified], so no old frame resumes with these locals.
+MtHooks.ResetHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtHooks.TargetHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtHooks.AddrHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtHooks.IconHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+MtHooks.IconsHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhSchoolHook.AssignHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhOfficeHook.OfficeHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhSimHook.LocHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhSimHook.WorklotHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhSimHook.GradHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhStaticHooks.GradHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhOppHook.ReqHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhOppMgrHook.SetupHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhOppMgrHook.TargetHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhOppMgrHook.DoneHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhCareerHook.HolidayHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhCareerHook.LeaveHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhSchoolLeaveHook.LeaveHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhManagerHook.JobHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhManagerHook.SchoolHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+RhHhCarMenuHook.AddHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+VnQueue.InsertHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+CbStoneHook.SpawnHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+DrPlDestroyHook.DestroyHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+EtdHook.PerformHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+FoLotHook.DoorHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
+WildflowerTaskHook.GrowHook#locals@v0.3.6  restart once accepted, Rodney 2026-12-26
