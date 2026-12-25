@@ -184,3 +184,9 @@ Separate, ASI loaded but clouded Born off (not traced further): busy/kept can oc
 3. Repin queue version read-backs to native `0.36.376-followfold1224` (match and noMatch regexCases, dry-run).
 4. Full selftest-all (TIMING) and gate-check.
 5. Still to fold: age-up exactly c2485662a11ae7039061bfd9e674514d415f1b10, then cherry-pick 75ff0f2ee. Age-up changes save paths: save matrix run before release.
+
+## Step 12 (2026-12-25 11:34): stopped before any build, smoke queue process still running
+
+- 75ff0f2ee is already in by patch id (`git cherry`): no cherry-pick. Age-up not folded (Lenovo holds it).
+- Still alive at 11:34 PHT, not killed: chain.ts run v037-smoke-1225 (pid 17204), queue.ts (pid 9916), its child `cleanup.ts worktrees --apply` (pid 40168, started 11:26). No TS3W.exe. Queue results were written at 11:26.
+- Not done: compile, selftests, repin to 0.36.376-followfold1224, the clouded-Born-off save question. Start from "Next agent" under step 11 once pid 40168 has ended.
