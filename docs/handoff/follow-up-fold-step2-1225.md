@@ -211,3 +211,22 @@ Separate, ASI loaded but clouded Born off (not traced further): busy/kept can oc
 - Not run: clearnpc, cloudedalarmcarry, cloudedsliced, pageincollections, saveguard, farcareer, farrhl1, petbreak, petstock, unloaddesim.
 - Version read-back repin NOT done. No ts3native set for 0.36.376-followfold1224 is registered in builds.json, which tools/harness/repin.ts needs. Suggested: register followfold-1224 with its own lineage and `--no-repin` (the fold is not gated, so the integration queues must not move), then `repin.ts <set> --queues <this fold's not-started queues>`.
 - Then: selftest-all and the gate. No process of this agent is left running.
+
+## Step 15 (2026-12-25): selftests done, set registered, stopped (v0.3.7 needs the machine)
+
+Stale selftests only; no product fault found, no product code changed since eb7281701a.
+- 5d625acaab recloudtrigger (homes skip tally, ScCost line, script-task pre-check, sliced-walk and job-check mutant anchors): shape 100, mutants 230/0.
+- 44bda28e1d clearnpc (`had` renamed `fails` by eb7281701a; 96/96, 70/70) and farcareer (holiday pay line of b58cfffa40; 32/32, 151/0, mutants 58/58).
+- PASS: savebarrier, saveaudit, householdexempt, savecomplete, directsave, travelhold, recloudtrigger, clearnpc, cloudedalarmcarry, cloudedsliced, pageincollections, saveguard, farcareer, farrhl1, petbreak, petstock, unloaddesim, recloud (358/0, random 63/0, 226/226, wiring 48/48). Nothing listed is left unrun. Logs: build/st-<name>.log.
+- 83bd1a65b4: followfold1224 (asi, ini, ts3fixes, ts3agent) in game-copy and builds.json, lineage followfold, `--no-repin`. asi and ts3fixes `builds.ts check` OK.
+
+Repin: DRY RUN ONLY, no queue written (build/repin-dry.log; queue list build/fold-queues.txt, 31 queues changed by the fold).
+- 16 OK: farsim-live-{act-packs-1218-bp-steam167, bus-1218-sv-ea169, cars-1218-bp-steam167, walk-1218-sv-ea169, yard-1218-bp-steam167, yard-1218-sv-ea169}, fsbempty-riders-1224, household-leftovers-1224, lostsim-census-smoke-1224, pet-recreate-1223, recloud-{boats,cancel-npc,homes}-1224, recloud-scripttask-1222, recloud-slice-savecomplete-1222, save-pagein-first-1224.
+- Note: some are `-ea169` queues; check the dry-run output picks a fitting build before writing those (no EA 1.69 port of followfold1224 is built).
+- 3 skip (`repin: false`): clouding-recskip-count-1224, clouding-recskip-gates-1224, lot-retry-refs-1224. 6 skip started: pet-recreate-rerun1..6-1223.
+- 6 fail the queue.ts dry run on the repinned copy: clouding-recskip-copyfail-1220 (logRequire "0" not a positive integer), farsim-live-{act-packs-1218-sv-ea169, lease-group-1218, view-scene-1218} (exit 1; one is a regexCases path case), pet-recreate-rerun7-1224, save-trip-hold-1222 (exit 2). Not checked whether they also fail without the repin.
+
+Next commands (only when the main session says so), from this worktree:
+1. `while read f; do n=${f##*/}; node tools/harness/repin.ts followfold1224 --queues "${n%.json}"; done < build/fold-queues.txt` (failed ones are not written); look at the 6 fails; commit the queue files.
+2. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`, then `node tools/harness/gate-check.ts --branch merge/follow-up-fold-1224 --base <master> --full-timing` (retrace harness changes first: `node tools/selftest-trace.ts --stale`).
+Still open from before: build-retail.cmd not run; age-up c2485662a not folded (Lenovo holds it). No push.
