@@ -270679,6 +270679,209 @@
     ]
   },
   {
+    "id": "rolelazylists-force",
+    "bug": "RoleManagerTask.Simulate builds Household.AllSimsLivingInWorld() and AllTownieSimDescriptions() at the top of every role pass, though only FillInWorldRole reads them and most passes fill no role (docs/3007; efficiency, exact)",
+    "fix": "ts3fixes RoleLazyLists.cs: rolelazylists (default on, exact), docs/3007",
+    "save": "Baseline-BP-Spring (any world with in-world NPC roles: bartenders, proprietors, ...)",
+    "note": "Case trace: Simulate calls VerifyRoleGivingObjectRoles, then the two builders, then FillRoleGiverObjects (FillInWorldRole for a role-giver object without a role; Sleep(0) only after a fill) and FillRoles (FillInWorldRole per empty slot UpdateAndGetRolesThatNeedPeople reports). SIMULATED, one command per arm: VerifyRoleGivingObjectRoles and the two builders are called in EA's order with no role to fill, then the first call once more, which closes the pass. The forced passes of the town in r44-new02 all filled a role, so the case did not come. Off: the lists are built and unused (would 31648, BROKEN). On: a pass built none (fixed 31649, FIXED). The late build at a role fill was compared with EA's lists in an earlier run (r22-abasegame21: no difference).",
+    "expect": "off 'verdict: BROKEN', on 'verdict: FIXED'; mismatches 31653 = 0; errors 31650 = 0.",
+    "switches": [
+      "rolelazylists"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 11
+        },
+        "waitS": 1,
+        "note": "daytime, roles active",
+        "setup": true
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "rolelazylists": false
+        },
+        "mustMatch": "\"rolelazylists\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RoleLazyListsCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "mustMatch": "builders repeat the same lists True; verdict: BROKEN",
+        "note": "arm off: rule rows and live builders"
+      },
+      {
+        "cmd": "rolelazylists_force",
+        "args": {
+          "op": "pass"
+        },
+        "note": "arm off: SIMULATED, one command: the calls at the top of EA's role pass, no role to fill"
+      },
+      {
+        "cmd": "rolelazylists_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "arm off verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RoleLazyListsCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "arm off counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "rolelazylists": true
+        },
+        "mustMatch": "\"rolelazylists\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RoleLazyListsCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "mustMatch": "builders repeat the same lists True; verdict: FIXED",
+        "note": "arm on: rule rows and live builders"
+      },
+      {
+        "cmd": "rolelazylists_force",
+        "args": {
+          "op": "pass"
+        },
+        "note": "arm on: SIMULATED, one command: the calls at the top of EA's role pass, no role to fill"
+      },
+      {
+        "cmd": "rolelazylists_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "arm on verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RoleLazyListsCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9]\\d*, errors \\d+=0, .*mismatches \\d+=0,",
+        "note": "arm on counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "rolelazylists": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "rolelazylists": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\":\"rolelazylists force (switch off): passes 2, Sims listed 100; built and unused 1, skipped 0, built late 0 (compared 0, mismatches 0), errors 0; verdict: BROKEN\",\"would_31648\":1}"
+        ],
+        "noMatch": [
+          "{\"line\":\"rolelazylists force (switch on): passes 2, Sims listed 0; built and unused 0, skipped 1, built late 1 (compared 1, mismatches 0), errors 0; verdict: FIXED\",\"would_31648\":0}",
+          "{\"line\":\"rolelazylists force (switch off): passes 2, Sims listed 0; built and unused 0, skipped 0, built late 1 (compared 1, mismatches 1), errors 0; verdict: NOBUG\",\"would_31648\":0}"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "rolelazylists result (switch off): would 31648=1, fixed 31649=0, errors 31650=0, late 31651=1, compares 31652=1, mismatches 31653=0, passes 31654=6"
+        ],
+        "noMatch": [
+          "rolelazylists result (switch on): would 31648=1, fixed 31649=1, errors 31650=0, late 31651=1, compares 31652=1, mismatches 31653=0, passes 31654=6",
+          "rolelazylists result (switch off): would 31648=0, fixed 31649=0, errors 31650=0, late 31651=1, compares 31652=1, mismatches 31653=0, passes 31654=6"
+        ]
+      },
+      "builders repeat the same lists True; verdict: BROKEN": {
+        "match": [
+          "rolelazylists check (switch off): rows=True; live: residents 40, townies 60, builders repeat the same lists True; verdict: BROKEN; would 31648=0"
+        ],
+        "noMatch": [
+          "rolelazylists check (switch off): rows=True; live: residents 40, townies 60, builders repeat the same lists False; verdict: UNEXPECTED; would 31648=0"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\":\"rolelazylists force (switch on): passes 2, Sims listed 0; built and unused 0, skipped 1, built late 1 (compared 1, mismatches 0), errors 0; verdict: FIXED\",\"would_31648\":0}"
+        ],
+        "noMatch": [
+          "{\"line\":\"rolelazylists force (switch off): passes 2, Sims listed 100; built and unused 1, skipped 0, built late 0 (compared 0, mismatches 0), errors 0; verdict: BROKEN\",\"would_31648\":1}",
+          "{\"line\":\"rolelazylists force (switch on): passes 2, Sims listed 0; built and unused 0, skipped 0, built late 1 (compared 1, mismatches 1), errors 0; verdict: NOBUG\",\"would_31648\":0}"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9]\\d*, errors \\d+=0, .*mismatches \\d+=0,": {
+        "match": [
+          "rolelazylists result (switch on): would 31648=1, fixed 31649=1, errors 31650=0, late 31651=1, compares 31652=1, mismatches 31653=0, passes 31654=6",
+          "rolelazylists result (switch on): would 31648=1, fixed 31649=57, errors 31650=0, late 31651=1, compares 31652=1, mismatches 31653=0, passes 31654=6"
+        ],
+        "noMatch": [
+          "rolelazylists result (switch off): would 31648=1, fixed 31649=1, errors 31650=0, late 31651=1, compares 31652=1, mismatches 31653=0, passes 31654=6",
+          "rolelazylists result (switch on): would 31648=0, fixed 31649=0, errors 31650=0, late 31651=1, compares 31652=1, mismatches 31653=0, passes 31654=6",
+          "rolelazylists result (switch on): would 31648=1, fixed 31649=1, errors 31650=2, late 31651=1, compares 31652=1, mismatches 31653=0, passes 31654=6",
+          "rolelazylists result (switch on): would 31648=1, fixed 31649=1, errors 31650=0, late 31651=1, compares 31652=1, mismatches 31653=1, passes 31654=6"
+        ]
+      },
+      "builders repeat the same lists True; verdict: FIXED": {
+        "match": [
+          "rolelazylists check (switch on): rows=True; live: residents 40, townies 60, builders repeat the same lists True; verdict: FIXED; would 31648=0"
+        ],
+        "noMatch": [
+          "rolelazylists check (switch on): rows=True; live: residents 40, townies 60, builders repeat the same lists False; verdict: UNEXPECTED; would 31648=0"
+        ]
+      },
+      "\"rolelazylists\":false": {
+        "match": [
+          "{\"x\":1,\"rolelazylists\":false}"
+        ],
+        "noMatch": [
+          "{\"rolelazylists\":true}"
+        ]
+      },
+      "\"rolelazylists\":true": {
+        "match": [
+          "{\"x\":1,\"rolelazylists\":true}"
+        ],
+        "noMatch": [
+          "{\"rolelazylists\":false}"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
