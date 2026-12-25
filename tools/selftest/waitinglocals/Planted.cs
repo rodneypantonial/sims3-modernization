@@ -42,6 +42,21 @@ namespace Ts3Fixes
         public class NewRhSLj { public void H(bool showTNS, OkEnum r) { long l = Gate(this); if (l == -1) return; try { O(showTNS, r); } finally { Unlend(l); } } public void O(bool showTNS, OkEnum r) { } }
     }
 }
+// The RsGateId shape before 2026-12-25 (docs/1016 19.2): a helper hands closures to a runner that invokes its sleeping delegate.
+namespace Sims3.SimIFace { public static class Simulator { public static void Sleep(uint ticks) { } } }
+namespace Ts3Fixes
+{
+    public static class PlantedHelper
+    {
+        static bool OldRun(Func<int> step, Action yield) { while (step() != 0) yield(); return true; }
+        static bool OldGate(int id) { return OldRun(() => id, () => Sims3.SimIFace.Simulator.Sleep(0)); }
+        static bool NewGate(int id) { while (id-- > 0) Sims3.SimIFace.Simulator.Sleep(0); return true; }
+        public static void OldHook(int id) { if (OldGate(id)) OldHookOrig(id); }
+        public static void OldHookOrig(int id) { }
+        public static void NewHook(int id) { if (NewGate(id)) NewHookOrig(id); }
+        public static void NewHookOrig(int id) { }
+    }
+}
 // Sleep triage fixtures (tools/waiting-hook-sleep.ts): Sims3.Fake.Game stands for game methods; the run.ts builds a synthetic callgraph for them.
 namespace Sims3.Fake
 {

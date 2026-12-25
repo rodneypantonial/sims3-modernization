@@ -93,9 +93,9 @@ const kNoStub = new Set<string>();
 // hooks whose OWN body yields while the original does not (the call graph only follows the original): CbSaveFlush drains page-ins with
 // Simulator.Sleep(0) before EA's save runs, on every normal save (docs/370 §53)
 const kHookYields = new Map<string, string>([['CbSaveHook.SaveGameHook', 'hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save)'], ['CbSaveHook.SaveTravelHook', 'hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save)'],
-  // RecordSkip gates page a lot in (RsGate / RsGateId > RecSkipEnsureCore.Run > Simulator.Sleep) before EA's body runs
+  // RecordSkip gates page a lot in (RsGate / RsGateId > Simulator.Sleep) before EA's body runs
   ...['EtBulldozeHook', 'EvictBulldozeHook', 'ThisLotHook', 'VenueBuyHook', 'ResortOwnerHook', 'ResortConvertHook', 'LotTypeHook', 'VenueHook', 'StoreHook', 'GameBinHook', 'ExportBinHook', 'BinPlaceHook', 'PlaceHook', 'NewPlaceHook', 'MoveRotateHook', 'BuildHook', 'BuildLotHook', 'BuyHook', 'BuyLotHook', 'BlueprintHook', 'BulldozeHook']
-    .map((h): [string, string] => [`RsGateHooks.${h}`, 'hook body: RsGateId > RecSkipEnsureCore.Run > Simulator::Sleep (page-in before EA\'s body)'])]);
+    .map((h): [string, string] => [`RsGateHooks.${h}`, 'hook body: RsGateId > Simulator::Sleep (page-in before EA\'s body)'])]);
 
 // top-level commas only
 export function splitArgs(s: string): string[] {

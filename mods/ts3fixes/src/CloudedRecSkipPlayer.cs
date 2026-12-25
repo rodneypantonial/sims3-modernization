@@ -153,7 +153,23 @@ namespace Ts3Fixes
 
         // quiet = no message, for a path that runs whatever the answer is (move-in)
         // targets (with id 0) = only these lots page in; one that cannot goes into unloaded and does not refuse the action
+        // Sleeps on the caller's savable stack (move-in excepted). RULE (docs/1016 19.2): no closure, delegate, exception local or
+        // other unsavable value in this method or in a hook that calls it; all of that lives in RsBegin / RsEnd and the core's table.
         static bool RsGateId(ulong id, string what, bool quiet, List<ulong> targets = null, List<ulong> unloaded = null)
+        {
+            if (RsNothingOut(id)) return true;
+            int before = RsCount(id);
+            long token = RsBegin(id, targets, unloaded, true);
+            bool allow = false;
+            try
+            {
+                while (RecSkipEnsureCore.Pending(token, id)) { int n = RecSkipNative.Stat(3); Simulator.Sleep(0); RsSlept(token, id, n); }
+            }
+            finally { allow = RsEnd(token, id, what, quiet, before); }
+            return allow;
+        }
+
+        static bool RsNothingOut(ulong id)
         {
             try
             {
@@ -161,23 +177,49 @@ namespace Ts3Fixes
                 if (RecSkipEnsureCore.Passed(id, sCbEpoch, RsOutOf)) { RsRefreshGated(id, 0); return true; }   // cleared before the eviction / resort purchase
                 RsRefreshPaged();   // lots completed since the last look, ahead of the nothing-out answer
                 if (RecSkipNative.Stat(2) == 0 && RecSkipNative.Stat(3) == sRsPgJoined) { RsRefreshGated(id, 0); return true; }
+                return false;
             }
             catch (Exception) { return true; }   // no native: nothing was skipped
-            bool allow = false, failed = false;
-            int before = 0, epoch = sCbEpoch;
+        }
+
+        static int RsCount(ulong id)
+        {
+            try { return id != 0 ? RsOutOf(id) : RecSkipNative.Stat(2); }
+            catch (Exception) { return 0; }
+        }
+
+        // 0 = could not even start
+        static long RsBegin(ulong id, List<ulong> targets, List<ulong> unloaded, bool mayWait)
+        {
             try
             {
-                before = id != 0 ? RsOutOf(id) : RecSkipNative.Stat(2);
+                int epoch = sCbEpoch;
                 RecSkipEnsureCore.LotFn page = delegate(ulong l) { return RecSkipNative.Pick(17, Lo(l), Hi(l), 0, 0); };
-                allow = RecSkipEnsureCore.Run(
+                return RecSkipEnsureCore.Begin(
                     delegate { return targets == null ? page(id) : RecSkipEnsureCore.Several(targets, page, unloaded); },
                     delegate { return RecSkipNative.Stat(3); },
-                    delegate { return CanYield(); },
-                    delegate { int n = RecSkipNative.Stat(3); Simulator.Sleep(0); sRsPgJoined = n; },
+                    delegate { return mayWait && CanYield(); },
                     delegate { return DateTime.UtcNow.Ticks / 10000; },
                     delegate { return sCbEpoch != epoch; },
                     id, delegate { return RsOutOf(id); }, delegate { return sRsPgJoined; });
-                failed = RecSkipEnsureCore.Failed;
+            }
+            catch (Exception x) { ShortcutLog("recskip: gate threw " + x.GetType().Name); return 0; }
+        }
+
+        static void RsSlept(long token, ulong id, int paged)
+        {
+            if (!RecSkipEnsureCore.Has(token, id)) return;   // a load: the number on the stack is from another run
+            sRsPgJoined = paged;
+            RecSkipEnsureCore.Slept(token, id);
+        }
+
+        static bool RsEnd(long token, ulong id, string what, bool quiet, int before)
+        {
+            bool allow = false, failed = true;
+            try
+            {
+                allow = RecSkipEnsureCore.End(token, id);
+                if (token != 0) failed = RecSkipEnsureCore.Failed;
                 if (allow) { RsRefreshGated(id, before); RsRefreshPaged(); }   // the paged objects have joined
             }
             catch (Exception x) { failed = true; ShortcutLog("recskip: gate threw " + x.GetType().Name); }
@@ -187,6 +229,13 @@ namespace Ts3Fixes
             DiagLine(s);
             if (!allow && !quiet) RsTell(failed ? kRsFailText : kRsBlockText);
             return allow;
+        }
+
+        // listed lots get their cached values again once complete and joined (RsRefreshPaged)
+        static void RsListOut(ulong id)
+        {
+            if (sRsMovedEp != sCbEpoch) { sRsMovedEp = sCbEpoch; sRsMoved = -1; sRsOutLots.Clear(); }
+            if (!sRsOutLots.Contains(id)) sRsOutLots.Add(id);
         }
 
         // the lots a resort purchase can change: not this household's, and community lots, lots nobody lives in and the free resort
@@ -243,9 +292,19 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("recskip: venue restore threw " + x.GetType().Name); }
         }
 
-        // move-in: page in, never block (the household would be stranded). Records still out stay listed: the 1/s drain pages
-        // them in, and a save that still lacks them is refused once, then written after a safety copy (RsSaveCheck)
-        static void RsMoveIn(Lot lot) { RsGateId(lot != null ? lot.LotId : 0, "move-in", true); }
+        // move-in: page in, never block (the household would be stranded) and never sleep (MoveInHook's stack would be saved).
+        // Records still out stay listed: the 1/s drain pages them in, and a save that still lacks them is refused once, then
+        // written after a safety copy (RsSaveCheck)
+        static void RsMoveIn(Lot lot)
+        {
+            ulong id = 0;
+            try { if (lot != null) id = lot.LotId; }
+            catch (Exception) { }
+            if (RsNothingOut(id)) return;
+            int before = RsCount(id);
+            if (id != 0 && before > 0) RsListOut(id);
+            RsEnd(RsBegin(id, null, null, false), id, "move-in", true, before);
+        }
 
         public class RsGateHooks
         {

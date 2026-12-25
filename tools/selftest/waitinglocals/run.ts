@@ -30,6 +30,10 @@ for (const s of ['RhSProm', 'RhSLjn', 'RhSLj']) {
   if (!checkedIds.some((id) => id.includes('New' + s + '::H('))) fail('slot hook not checked: ' + s);
   if (r.violations.some((v) => v.includes('New' + s + '::'))) fail('slot hook with a number flagged: ' + s);
 }
+// a helper that sleeps for a hook: the old gate shape is found, the token shape passes
+const hh = (n: string) => r.violations.some((v) => v.includes('PlantedHelper::' + n + '('));
+if (!hh('OldGate')) fail('sleeping helper with closures not found\n' + r.violations.join('\n'));
+if (hh('NewGate') || hh('NewHook')) fail('sleeping helper with plain values flagged');
 if (!r.violations.some((v) => /BadStack.*stack/.test(v))) fail('BadStack must be found as an evaluation-stack value');
 if (!r.violations.some((v) => /BadArg.*arg/.test(v))) fail('BadArg must be found as an argument');
 if (!check(pa, 'allow Ts3Fixes.Planted::AllowedLocal Ts3Fixes.OwnC\n').violations.some((v) => /proof is required/.test(v))) fail('an allow line without a proof must fail');

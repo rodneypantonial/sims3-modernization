@@ -1,95 +1,74 @@
-# RsGateId save risk, WIP handoff (2026-12-25)
+# RsGateId save risk (2026-12-25)
 
-Branch merge/follow-up-fold-1224, started at 7fe308f19a. NOT MERGEABLE: the save risk is NOT fixed, and `waitinglocals` is red.
+Branch merge/follow-up-fold-1224. RsGateId is fixed (docs/1016 19.2); the branch is NOT mergeable while the checks below are red.
 
-## Done
-`tools/waiting-hook-locals.ts`: new `sleepHelpers` (helpers that sleep on behalf of a hook); closure `this` is now a finding.
-On the unchanged mod code it flags `RsGateId` (closure and delegate locals). `node tools/selftest/waitinglocals/run.ts` FAILS.
+## Checks
+- PASS: recskipensure (mutants 50/50, wiring 67/67), saveaudit, savebarrier.
+- `waitinglocals` FAIL: planted cases pass and no RsGate frame is listed; the other helpers below stay red, not allowlisted.
+- `householdexempt` FAIL: five CloudedTravelHold.cs scope sites unlisted or changed (that file is not touched by this fix).
 
-## Not done (in order)
-1. Fix `RsGateId` (mods/ts3fixes/src/CloudedRecSkipPlayer.cs:156-190). Design, not yet written or tested:
-   - `RecSkipEnsureCore.Run` holds delegates and sleeps inside itself. Split it into a static pending table: `Begin(...)` returns an
-     int token, `Step(token)` returns "sleep again", `End(token)` returns allow. Delegates live only in the table entry.
-   - `RsGateId` frame: ids, bools, the int token, base-library lists; `while (RsStep(t)) { Simulator.Sleep(0); RsSlept(t); }`.
-     No `using`, lambda or delegate in that method. A lambda anywhere in it creates a closure local.
-   - Token missing or other `sCbEpoch`: block, tell the player (unless quiet). Statics survive a world load but not a process
-     restart, so seed the token counter per process and also compare the entry's lot id, or a loaded token can hit a new entry.
-   - Clear the table where `sCbEpoch++` happens (CloudedBorn.cs:493 and 547).
-2. Move-in (`RsMoveIn`, line 248): never yield (simplest; no EA caller was shown to tolerate one). Add the lot to `sRsOutLots` when
-   records were out, or `RsRefreshPaged` never refreshes it. Also check `HlPageSync` / `CbFirst` in `CbLotHook.MoveInHook`
-   (CloudedBorn.cs:3414-3424) for a sleep on the same stack: not looked at.
-3. Selftests (tools/selftest/recskipensure): normal path, token missing after load, world quit with entries pending, two pending.
-   Its mutant and pin strings quote the current `Run` and gate text and must be updated.
-4. Audit self-test case in waitinglocals Planted.cs: hook > helper with lambdas > runner `Invoke` > `Sims3.SimIFace.Simulator.Sleep`
-   (declare a fake Simulator there).
-5. Triage the other new audit rows below, then docs/1016 section 19.2 and a step in follow-up-fold-step2-1225.md.
-6. Rebuild and repin: not done here, done once after the trip hold merge.
+## Not done
+- No game run, package rebuild, repin, selftest-all, gate or push. Save and load mid-wait is not reproduced live.
+- Sleeps inside game methods are not seen by the audit.
 
-Other callers of `RsGateId` (all via `RsGate` or direct, CloudedRecSkipPlayer.cs 252-377) already treat false as "refused", so the
-core fix covers them. `ResortOwnerHook` frame holds `List<ulong>` and `RealEstateManager` only (read, not IL-checked).
-
-## Extended audit output (untriaged)
-The rows are NOT proven hazards: some lambdas may run as their own tasks, whose stacks are never saved (docs/1043 G5), and the
-runner rule (`Fn|Func|...::Invoke`) is a heuristic. Sleeps inside game methods are not seen.
-
+## Still red (rows per method)
 ```
-      1 Fixes+<>c__DisplayClass1f6::<SbRunOnce>b__1eb
-      1 Fixes+<>c__DisplayClass32e::<DsShortRepair>b__326
-      1 Fixes+<>c__DisplayClass3d4::<ErrorTrapSpreadNow>b__3d3
-      1 Fixes+<>c__DisplayClass5af::<PwStart>b__5ae
-      1 Fixes+B12CnHook+<>c__DisplayClass767::<SingHook>b__766
-      1 Fixes+B12CnHook+<>c__DisplayClass76a::<BandHook>b__769
-      1 Fixes+BCsHook::CsRun
-      1 Fixes+CbSaveHook+<>c__DisplayClass790::<SaveGameHook>b__78f
-      1 Fixes+ErrorTrapSpreadHook+<>c__DisplayClass7a8::<CheckHook_v035>b__7a7
-      1 Fixes+ErrorTrapSpreadHook+<>c__DisplayClass7ab::<EtStart>b__7aa
-      1 Fixes+GoHomeHook::Stage
-      1 Fixes+PlayHooks+<>c__DisplayClass7cc::<PlayExistingHook>b__7cb
-      2 Fixes+ReachAssist::TryResolve
-      1 Fixes+SwAbuseWaitHook+<>c__DisplayClass7ec::<InitHook>b__7ea
-      1 Fixes+SwAdoptWaitHook+<>c__DisplayClass7f0::<InitHook>b__7ee
-      1 Fixes+SwPetAdoptWaitHook+<>c__DisplayClass7f4::<InitHook>b__7f2
-      1 Fixes+SwPutUpWaitHook+<>c__DisplayClass7f8::<InitHook>b__7f6
-      1 Fixes::BuApproach
-      1 Fixes::CastFillRun
-      1 Fixes::CompactGo
-      1 Fixes::CpRhIn
-     10 Fixes::DsBeforeSave
-      1 Fixes::DsPetTick
-      2 Fixes::DsRepair
-      6 Fixes::DsResumeTick
-      3 Fixes::DsShortRepair
-      4 Fixes::DsShortSave
-      1 Fixes::EtSleep
-      1 Fixes::EvrStepAside
-      2 Fixes::FhsDue
-      2 Fixes::FpChecks
-      1 Fixes::FpIdle
-      1 Fixes::FpInline
-      1 Fixes::FpRestore
-      1 Fixes::FpSleep
-      2 Fixes::LfsWait
-      1 Fixes::OjsRhWaitLoop
-      1 Fixes::OwInventoryPass
-      1 Fixes::PenWait
-      1 Fixes::PwBody
-      3 Fixes::RcSaveWait
-      1 Fixes::RcSliceStep
-      4 Fixes::RsGateId
-      8 Fixes::SbRunOnce
-      1 Fixes::SjcBegin
-      1 Fixes::SrGrace
-      1 Fixes::StageNear
-      1 Fixes::TagLap
-      2 Fixes::ThHold
-      1 Fixes::ThWait
-      1 Fixes::UdTick
-      1 Fixes::UfFinishPlace
-      1 Fixes::UfGhostSnap
-      1 Fixes::UfGhostStep
-      1 Fixes::UfGhostTick
-      1 Fixes::UfHold
-      1 Fixes::VpFindBefore
-      1 Fixes::VpYield
-      1 Fixes::WaitWhileFrozen
+1 Ts3Fixes.Fixes+<>c__DisplayClass1f3::<SbRunOnce>b__1e8
+1 Ts3Fixes.Fixes+<>c__DisplayClass32b::<DsShortRepair>b__323
+1 Ts3Fixes.Fixes+<>c__DisplayClass3d1::<ErrorTrapSpreadNow>b__3d0
+1 Ts3Fixes.Fixes+<>c__DisplayClass5ac::<PwStart>b__5ab
+1 Ts3Fixes.Fixes+B12CnHook+<>c__DisplayClass764::<SingHook>b__763
+1 Ts3Fixes.Fixes+B12CnHook+<>c__DisplayClass767::<BandHook>b__766
+1 Ts3Fixes.Fixes+BCsHook::CsRun
+1 Ts3Fixes.Fixes+CbSaveHook+<>c__DisplayClass78d::<SaveGameHook>b__78c
+1 Ts3Fixes.Fixes+ErrorTrapSpreadHook+<>c__DisplayClass7a5::<CheckHook_v035>b__7a4
+1 Ts3Fixes.Fixes+ErrorTrapSpreadHook+<>c__DisplayClass7a8::<EtStart>b__7a7
+1 Ts3Fixes.Fixes+GoHomeHook::Stage
+1 Ts3Fixes.Fixes+PlayHooks+<>c__DisplayClass7c9::<PlayExistingHook>b__7c8
+2 Ts3Fixes.Fixes+ReachAssist::TryResolve
+1 Ts3Fixes.Fixes+SwAbuseWaitHook+<>c__DisplayClass7e9::<InitHook>b__7e7
+1 Ts3Fixes.Fixes+SwAdoptWaitHook+<>c__DisplayClass7ed::<InitHook>b__7eb
+1 Ts3Fixes.Fixes+SwPetAdoptWaitHook+<>c__DisplayClass7f1::<InitHook>b__7ef
+1 Ts3Fixes.Fixes+SwPutUpWaitHook+<>c__DisplayClass7f5::<InitHook>b__7f3
+1 Ts3Fixes.Fixes::BuApproach
+1 Ts3Fixes.Fixes::CastFillRun
+1 Ts3Fixes.Fixes::CompactGo
+1 Ts3Fixes.Fixes::CpRhIn
+10 Ts3Fixes.Fixes::DsBeforeSave
+1 Ts3Fixes.Fixes::DsPetTick
+2 Ts3Fixes.Fixes::DsRepair
+6 Ts3Fixes.Fixes::DsResumeTick
+3 Ts3Fixes.Fixes::DsShortRepair
+4 Ts3Fixes.Fixes::DsShortSave
+1 Ts3Fixes.Fixes::EtSleep
+1 Ts3Fixes.Fixes::EvrStepAside
+2 Ts3Fixes.Fixes::FhsDue
+2 Ts3Fixes.Fixes::FpChecks
+1 Ts3Fixes.Fixes::FpIdle
+1 Ts3Fixes.Fixes::FpInline
+1 Ts3Fixes.Fixes::FpRestore
+1 Ts3Fixes.Fixes::FpSleep
+2 Ts3Fixes.Fixes::LfsWait
+1 Ts3Fixes.Fixes::OjsRhWaitLoop
+1 Ts3Fixes.Fixes::OwInventoryPass
+1 Ts3Fixes.Fixes::PenWait
+1 Ts3Fixes.Fixes::PwBody
+3 Ts3Fixes.Fixes::RcSaveWait
+1 Ts3Fixes.Fixes::RcSliceStep
+8 Ts3Fixes.Fixes::SbRunOnce
+1 Ts3Fixes.Fixes::SjcBegin
+1 Ts3Fixes.Fixes::SrGrace
+1 Ts3Fixes.Fixes::StageNear
+1 Ts3Fixes.Fixes::TagLap
+2 Ts3Fixes.Fixes::ThHold
+1 Ts3Fixes.Fixes::ThWait
+1 Ts3Fixes.Fixes::UdTick
+1 Ts3Fixes.Fixes::UfFinishPlace
+1 Ts3Fixes.Fixes::UfGhostSnap
+1 Ts3Fixes.Fixes::UfGhostStep
+1 Ts3Fixes.Fixes::UfGhostTick
+1 Ts3Fixes.Fixes::UfHold
+1 Ts3Fixes.Fixes::VpFindBefore
+1 Ts3Fixes.Fixes::VpYield
+1 Ts3Fixes.Fixes::WaitWhileFrozen
 ```

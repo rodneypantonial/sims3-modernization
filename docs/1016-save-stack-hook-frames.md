@@ -625,6 +625,15 @@ Measured on Steam, saves with at least one failed task: 3 of 30 without mods, 16
 
 No object of our own classes in a frame that waits. The record stays in its static table; the waiting frame keeps a flag, primitives and game types. After the wait a helper looks the record up again, and "not there" is a valid answer (after a load, a world change or a cleared table). Closures are created in a helper that returns before the wait. Our types do not get `[Persistable]`: that would write them into saves, and removing the mod would then break them.
 
+RecordSkip gates (2026-12-25, static, not run in game). `RsGateId` sleeps for move-in, resort conversion, venue buy and lot
+buy/build/bulldoze, and held closures and delegates there. Now the delegates live in `RecSkipEnsureCore`'s static table and the
+sleeping frame holds only the lot id, a `long` token, ints, bools, the name string and base-library lists. The token starts at the
+process's clock and only grows; the lot id is compared too; world quit and load clear the table. A gate resumed from a save finds
+no entry and refuses the action (message "still loading, try again"), except the free venue buy, which never blocks. Move-in no
+longer sleeps: it pages one step, lists the lot for the value refresh, and the drain finishes. An entry whose Sim is destroyed is
+dropped by the next gate after twice the timeout. `HlPageSync` and `CbFirst` do not sleep in our code. The audit now also checks
+helpers that sleep for a hook.
+
 ### 19.3 Hooks changed
 
 | Place | Held before | Now |

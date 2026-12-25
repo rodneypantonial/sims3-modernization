@@ -442,3 +442,7 @@ whether EA's own bodies yield; whether each persisted caller remaps after a load
 - PASS: interaction-sweep-report, fix-repro-check, fixes-require, realism, swap-stack-audit, proven-fixes, self-check.
 - Still to do: merge bugfix/travelhold-minors-1225, then rebuild the ts3agent package (PatchHandlers.cs names) and repin
   queues that use it. Not run: incremental selftest-all, --full, gate-check, game.
+
+## Step: RsGateId save risk fixed (2026-12-25)
+- See docs/handoff/rsgate-sleep-1225.md. Still red: `waitinglocals` (other helpers, triage elsewhere), `householdexempt`
+  (CloudedTravelHold.cs sites, not touched here). Rebuild and repin still to do.

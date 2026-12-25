@@ -15,7 +15,7 @@ namespace Ts3Fixes
         public const int NotReady = -3;   // the world's record file is not open yet: temporary, like Busy
         public const long TimeoutMs = 5000;
         // check for the mutants: --check "node tools/selftest/recskipensure/run.ts"
-        // mutant: ["join wait ignores unjoined","int before = joined != null ? joined() : pagedIn();","int before = pagedIn();"]
+        // mutant: ["join wait ignores unjoined","w.Before = joined != null ? joined() : pagedIn();","int before = pagedIn();"]
         // mutant: ["waiter before-state ignored","bool clean = joined == null || pagedIn() == joined();\n                int rc","bool clean = true;\n                int rc"]
         // mutant: ["busy wait not rechecked","clean = joined == null || pagedIn() == joined();\n                    rc = step();","rc = step();"]
         // mutant: ["waiter total not recorded","sWaitLot = lot; sWaitPaged = clean ? pagedIn() : -1;\n                yield();","sWaitLot = lot;\n                yield();"]
@@ -81,7 +81,7 @@ namespace Ts3Fixes
 
         public static bool Waiting(long now) { return sWaitAt >= 0 && now - sWaitAt < 2 * TimeoutMs; }
 
-        // the last Run was refused because the records cannot page in, not because it is busy or still joining
+        // the last End was refused because the records cannot page in, not because it is busy or still joining
         public static bool Failed;
 
         // Lots whose cached values an allowed gate refreshes itself: the drain's refresh skips while a gate waits or the drain's
@@ -96,38 +96,101 @@ namespace Ts3Fixes
             return r;
         }
 
+        // A gate that may wait. The caller sleeps, not this class, and holds only the token: a save writes the sleeping stack, so
+        // nothing of ours that cannot be saved may be on it (docs/1016 19.2). Delegates stay in this table.
+        sealed class Wait
+        {
+            public IntFn Step, PagedIn, Joined; public BoolFn CanYield, Cancelled; public LongFn Clock;
+            public ulong Lot; public long Start, Seen; public int Before;
+            public bool Clean, JoinTick, Done, Allow, Failed;
+        }
+        static readonly System.Collections.Generic.Dictionary<long, Wait> sWaits = new System.Collections.Generic.Dictionary<long, Wait>();
+        static long sToken = System.DateTime.UtcNow.Ticks;   // never reused: a token in a save from another process is older than this
+        static long sWaitOwner;
+        public static int Count { get { return sWaits.Count; } }
+
+        // world quit and load: every waiting gate of the old world is refused
+        public static void Clear() { sWaits.Clear(); sWaitAt = -1; }
+
+        static Wait Find(long token, ulong lot) { Wait w; return sWaits.TryGetValue(token, out w) && w.Lot == lot ? w : null; }
+        public static bool Has(long token, ulong lot) { return Find(token, lot) != null; }
+        // true = the caller sleeps once, then calls Slept
+        public static bool Pending(long token, ulong lot) { Wait w = Find(token, lot); return w != null && !w.Done; }
+
         // joined: page-in total that has had its tick (the drain takes records off before their objects join)
         // step: pages in, returns records still out (0 = complete), Busy or another negative; pagedIn: running total of page-ins
-        public static bool Run(IntFn step, IntFn pagedIn, BoolFn canYield, VoidFn yield, LongFn clockMs, BoolFn cancelled, ulong lot = 0, IntFn peek = null, IntFn joined = null)
+        public static long Begin(IntFn step, IntFn pagedIn, BoolFn canYield, LongFn clockMs, BoolFn cancelled, ulong lot = 0, IntFn peek = null, IntFn joined = null)
         {
-            Failed = false;
-            long start = clockMs();
-            if (Waiting(start))   // while one waits: a repeat is blocked, another lot that is complete passes
-                return lot != 0 && sWaitLot != 0 && lot != sWaitLot && peek() == 0
-                    && (joined == null || pagedIn() == joined() || pagedIn() == sWaitPaged);
+            long token = ++sToken;
+            Wait w = new Wait { Step = step, PagedIn = pagedIn, Joined = joined, CanYield = canYield, Cancelled = cancelled, Clock = clockMs, Lot = lot };
             try
             {
-                int before = joined != null ? joined() : pagedIn();
-                bool clean = joined == null || pagedIn() == joined();
-                int rc = step();
-                while (rc == Busy && canYield() && clockMs() - start < TimeoutMs)
+                w.Start = w.Seen = clockMs();
+                // a destroyed Sim's gate is never resumed: what was not stepped for twice the timeout goes
+                System.Collections.Generic.List<long> dead = new System.Collections.Generic.List<long>();
+                foreach (System.Collections.Generic.KeyValuePair<long, Wait> e in sWaits) if (w.Start - e.Value.Seen >= 2 * TimeoutMs) dead.Add(e.Key);
+                foreach (long t in dead) sWaits.Remove(t);
+                sWaits[token] = w;
+                if (Waiting(w.Start))   // while one waits: a repeat is blocked, another lot that is complete passes
                 {
-                    sWaitAt = start; sWaitLot = lot; sWaitPaged = clean ? pagedIn() : -1;
-                    yield();
-                    if (cancelled()) return false;
-                    clean = joined == null || pagedIn() == joined();
-                    rc = step();
+                    w.Done = true;
+                    w.Allow = lot != 0 && sWaitLot != 0 && lot != sWaitLot && peek() == 0
+                        && (joined == null || pagedIn() == joined() || pagedIn() == sWaitPaged);
+                    return token;
                 }
-                Failed = rc != 0 && rc != Busy && rc != NotReady;
-                if (rc != 0) return false;
-                if (pagedIn() == before) return true;
-                if (!canYield()) return false;   // the created objects join a tick later: the player tries again
-                sWaitAt = start; sWaitLot = lot; sWaitPaged = clean ? pagedIn() : -1;
-                yield();
-                return !cancelled();
+                w.Before = joined != null ? joined() : pagedIn();
+                w.Clean = joined == null || pagedIn() == joined();
+                Advance(token, w, step());
             }
-            catch (Exception) { Failed = true; return false; }
-            finally { sWaitAt = -1; }
+            catch (Exception) { sWaits[token] = w; w.Failed = true; Finish(token, w, false); }
+            return token;
+        }
+
+        static void Advance(long token, Wait w, int rc)
+        {
+            if (!(rc == Busy && w.CanYield() && w.Clock() - w.Start < TimeoutMs))
+            {
+                w.Failed = rc != 0 && rc != Busy && rc != NotReady;
+                if (rc != 0) { Finish(token, w, false); return; }
+                if (w.PagedIn() == w.Before) { Finish(token, w, true); return; }
+                if (!w.CanYield()) { Finish(token, w, false); return; }   // the created objects join a tick later: the player tries again
+                w.JoinTick = true;
+            }
+            sWaitOwner = token; sWaitAt = w.Start; sWaitLot = w.Lot; sWaitPaged = w.Clean ? w.PagedIn() : -1;
+        }
+
+        static void Finish(long token, Wait w, bool allow)
+        {
+            w.Done = true; w.Allow = allow;
+            if (sWaitOwner == token) sWaitAt = -1;
+        }
+
+        // after the caller's sleep
+        public static void Slept(long token, ulong lot)
+        {
+            Wait w = Find(token, lot);
+            if (w == null || w.Done) return;
+            try
+            {
+                w.Seen = w.Clock();
+                if (w.Cancelled()) { Finish(token, w, false); return; }
+                if (w.JoinTick) { Finish(token, w, true); return; }
+                w.Clean = w.Joined == null || w.PagedIn() == w.Joined();
+                Advance(token, w, w.Step());
+            }
+            catch (Exception) { w.Failed = true; Finish(token, w, false); }
+        }
+
+        // the answer, and the entry goes. No entry (world quit, a load, another process): refused
+        public static bool End(long token, ulong lot)
+        {
+            Failed = false;
+            Wait w = Find(token, lot);
+            if (w == null) return false;
+            if (!w.Done) Finish(token, w, false);
+            sWaits.Remove(token);
+            Failed = w.Failed;
+            return w.Allow;
         }
     }
 }

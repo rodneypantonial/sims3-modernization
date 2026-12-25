@@ -8,19 +8,64 @@ static class Test
     static int bad;
     static void Check(bool ok, string what) { if (!ok) { Console.WriteLine("FAIL " + what); bad++; } }
 
+    // the mod's driver (CloudedRecSkipPlayer RsGateId): the caller sleeps, the core only holds the state
+    static bool Gate(RecSkipEnsureCore.IntFn step, RecSkipEnsureCore.IntFn pagedIn, RecSkipEnsureCore.BoolFn canYield, RecSkipEnsureCore.VoidFn yield,
+        RecSkipEnsureCore.LongFn clockMs, RecSkipEnsureCore.BoolFn cancelled, ulong lot = 0, RecSkipEnsureCore.IntFn peek = null, RecSkipEnsureCore.IntFn joined = null)
+    {
+        long t = RecSkipEnsureCore.Begin(step, pagedIn, canYield, clockMs, cancelled, lot, peek, joined);
+        try { while (RecSkipEnsureCore.Pending(t, lot)) { yield(); RecSkipEnsureCore.Slept(t, lot); } return RecSkipEnsureCore.End(t, lot); }
+        finally { if (RecSkipEnsureCore.Has(t, lot)) RecSkipEnsureCore.End(t, lot); }
+    }
+
+    // a gate left asleep, as a save would write it: only the token and the lot
+    static long Sleeper(ulong lot, long now)
+    {
+        return RecSkipEnsureCore.Begin(delegate { return -6; }, delegate { return 0; }, delegate { return true; }, delegate { return now; }, delegate { return false; }, lot, delegate { return 0; });
+    }
+
+    static void Tokens()
+    {
+        RecSkipEnsureCore.Clear();
+        long t = Sleeper(5, 1000);
+        Check(RecSkipEnsureCore.Pending(t, 5) && RecSkipEnsureCore.Count == 1, "normal path: a busy gate is pending");
+        Check(t > DateTime.UtcNow.Ticks - TimeSpan.TicksPerDay, "tokens start at this process's clock");
+        Check(!RecSkipEnsureCore.Pending(t, 6) && !RecSkipEnsureCore.End(t, 6) && RecSkipEnsureCore.Count == 1, "another lot's token matches nothing");
+        Check(!RecSkipEnsureCore.Pending(t - 1000, 5) && !RecSkipEnsureCore.End(t - 1000, 5), "a token from an earlier process matches nothing");
+        long second = Sleeper(6, 1000);   // while one waits, the second answers at once
+        Check(second != t && !RecSkipEnsureCore.Pending(second, 6) && RecSkipEnsureCore.End(second, 6) && RecSkipEnsureCore.Pending(t, 5), "a second gate does not disturb the first");
+        long late = Sleeper(7, 1000 + RecSkipEnsureCore.TimeoutMs * 3 / 2);
+        Check(!RecSkipEnsureCore.Pending(late, 7), "a waiting lot blocks a repeat until the stamp is stale");
+        RecSkipEnsureCore.End(late, 7);
+        RecSkipEnsureCore.Clear();   // world quit / load with a gate pending
+        Check(RecSkipEnsureCore.Count == 0 && !RecSkipEnsureCore.Waiting(1000) && !RecSkipEnsureCore.Pending(t, 5), "world quit drops what is pending");
+        Gate(delegate { return -7; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 0; }, delegate { return false; });
+        Check(!RecSkipEnsureCore.End(t, 5) && !RecSkipEnsureCore.Failed, "token missing after load: refused, not a failure");
+        long after = Sleeper(5, 1000);
+        Check(after > t && !RecSkipEnsureCore.Pending(t, 5), "a token is never reused");
+        // the first one's Sim is destroyed: never resumed. A later gate drops it
+        long next = Sleeper(8, 1000 + 2 * RecSkipEnsureCore.TimeoutMs);
+        Check(RecSkipEnsureCore.Count == 1 && RecSkipEnsureCore.Pending(next, 8) && !RecSkipEnsureCore.Pending(after, 5), "an abandoned entry does not stay");
+        RecSkipEnsureCore.Clear();
+        long a = Sleeper(5, 1000), b = Sleeper(6, 1000 + 2 * RecSkipEnsureCore.TimeoutMs - 1);
+        Check(a != b && RecSkipEnsureCore.Count == 2, "two entries at once");
+        RecSkipEnsureCore.End(b, 6);
+        Check(RecSkipEnsureCore.Pending(a, 5) && RecSkipEnsureCore.Count == 1, "ending one leaves the other");
+        RecSkipEnsureCore.Clear();
+    }
+
     // rcs: what each step call returns (the last repeats); pages: page-ins added by each step call
     static bool Run(int[] rcs, int pages, bool yields, out int steps, out int yielded, int cancelAt = 0, long tick = 10, bool nested = false)
     {
         int s = 0, y = 0, paged = 0; long now = 1000000;
         bool inner = true;
-        bool r = RecSkipEnsureCore.Run(
+        bool r = Gate(
             delegate { int rc = rcs[Math.Min(s, rcs.Length - 1)]; s++; paged += pages; return rc; },
             delegate { return paged; },
             delegate { return yields; },
             delegate
             {
                 y++; now += tick;
-                if (nested && y == 1) inner = RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return now; }, delegate { return false; });
+                if (nested && y == 1) inner = Gate(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return now; }, delegate { return false; });
                 if (y > 100000) throw new Exception("never times out");
             },
             delegate { return now; },
@@ -52,31 +97,31 @@ static class Test
         Check(!During(5, 0, 0), "while one waits, an all-lots gate is blocked");
         // the drain paged in earlier this tick: nothing left out, nothing paged by this step, but 3 not joined
         int ys = 0;
-        Check(RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 3; }, delegate { return true; }, delegate { ys++; }, delegate { return 10; }, delegate { return false; }, joined: delegate { return 0; }) && ys == 1,
+        Check(Gate(delegate { return 0; }, delegate { return 3; }, delegate { return true; }, delegate { ys++; }, delegate { return 10; }, delegate { return false; }, joined: delegate { return 0; }) && ys == 1,
             "unjoined page-ins: one tick before the change");
-        Check(!RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 3; }, delegate { return false; }, delegate { }, delegate { return 10; }, delegate { return false; }, joined: delegate { return 0; }),
+        Check(!Gate(delegate { return 0; }, delegate { return 3; }, delegate { return false; }, delegate { }, delegate { return 10; }, delegate { return false; }, joined: delegate { return 0; }),
             "unjoined page-ins and cannot yield: blocked");
         Check(Second(0, 0, false, false), "while one waits, the waiter's own page-ins do not block another complete lot");
         Check(!Second(0, 1, false, false), "a page-in after the waiter's step blocks another lot");
         Check(!Second(3, 0, false, false), "page-ins not joined before the waiter's step block another lot");
         Check(Second(3, 0, true, false), "all joined: another complete lot passes");
         Check(!Second(0, 1, false, true), "a drain page-in during a busy wait blocks another lot");
-        Check(!RecSkipEnsureCore.Run(delegate { throw new InvalidOperationException(); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 0; }, delegate { return false; }), "a throw blocks");
+        Check(!Gate(delegate { throw new InvalidOperationException(); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 0; }, delegate { return false; }), "a throw blocks");
         // the refresh ahead of EA's read of the lot, in the two states where the drain's own refresh skips
         bool waiting = false; var got = "";
         var listed = new List<ulong> { 6 };
         int n5 = 0, y5 = 0;
-        RecSkipEnsureCore.Run(delegate { return n5++ == 0 ? -6 : 0; }, delegate { return 0; }, delegate { return true; },
+        Gate(delegate { return n5++ == 0 ? -6 : 0; }, delegate { return 0; }, delegate { return true; },
             delegate
             {
-                if (!RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }, 6, delegate { return 0; })) return;
+                if (!Gate(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }, 6, delegate { return 0; })) return;
                 waiting = RecSkipEnsureCore.Waiting(10);
                 got = Join(RecSkipEnsureCore.Gated(6, 0, listed, delegate { return 0; }));
             },
             delegate { return 10; }, delegate { return false; }, 5, delegate { return 0; });
         Check(waiting && got == "6" && listed.Count == 0, "second caller: a lot the drain completed is refreshed while another gate waits");
         int paged = 0, joined = 0;
-        bool allowed = RecSkipEnsureCore.Run(delegate { paged += 2; return 0; }, delegate { return paged; }, delegate { return true; },
+        bool allowed = Gate(delegate { paged += 2; return 0; }, delegate { return paged; }, delegate { return true; },
             delegate { joined = paged; paged += 1; y5++; },   // the drain pages lot 7 during the waiter's yield
             delegate { return 10; }, delegate { return false; }, 5, delegate { return 0; }, delegate { return joined; });
         listed = new List<ulong>();
@@ -89,15 +134,16 @@ static class Test
         // which message a refusal gets
         Check(!Run(new[] { -3 }, 0, true, out s, out y) && !RecSkipEnsureCore.Failed, "world not ready is not a failure");
         Resort();
+        Tokens();
         foreach (int rc in new[] { -2, -4, -5, -20, 4 }) Check(!Run(new[] { rc }, 0, true, out s, out y) && RecSkipEnsureCore.Failed, "failed, not busy: " + rc);
         Check(!Run(new[] { -6 }, 0, true, out s, out y) && !RecSkipEnsureCore.Failed, "busy until the timeout is not a failure");
         Check(!Run(new[] { -6 }, 0, false, out s, out y) && !RecSkipEnsureCore.Failed, "busy and cannot yield is not a failure");
         Check(!Run(new[] { 0 }, 3, false, out s, out y) && !RecSkipEnsureCore.Failed, "paged in but not joined is not a failure");
         Run(new[] { -7 }, 0, true, out s, out y);
         Check(!Run(new[] { -6 }, 0, true, out s, out y, 1) && !RecSkipEnsureCore.Failed, "the failure does not stick to a later cancelled wait");
-        Check(!RecSkipEnsureCore.Run(delegate { throw new InvalidOperationException(); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 0; }, delegate { return false; }) && RecSkipEnsureCore.Failed, "a throw is a failure");
+        Check(!Gate(delegate { throw new InvalidOperationException(); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 0; }, delegate { return false; }) && RecSkipEnsureCore.Failed, "a throw is a failure");
         // a task that died with its world left its stamp: the next world is not locked out
-        try { RecSkipEnsureCore.Run(delegate { return -6; }, delegate { return 0; }, delegate { return true; }, delegate { Stuck(); }, delegate { return 50; }, delegate { return false; }); } catch (Exception) { }
+        try { Gate(delegate { return -6; }, delegate { return 0; }, delegate { return true; }, delegate { Stuck(); }, delegate { return 50; }, delegate { return false; }); } catch (Exception) { }
         Check(stuckOk, "a stale wait stamp is ignored after twice the timeout");
         Console.WriteLine(bad == 0 ? "recskipensure cases ok" : "recskipensure cases failed: " + bad);
         return bad == 0 ? 0 : 1;
@@ -112,7 +158,7 @@ static class Test
         List<ulong> targets = new List<ulong> { 5, 6, 7 }, failed = new List<ulong>(), asked = new List<ulong>();
         int busy = 1;
         RecSkipEnsureCore.LotFn page = delegate(ulong l) { asked.Add(l); if (l == 5) return -7; if (l == 6 && busy-- > 0) return RecSkipEnsureCore.Busy; return 0; };
-        Check(RecSkipEnsureCore.Run(delegate { return RecSkipEnsureCore.Several(targets, page, failed); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }),
+        Check(Gate(delegate { return RecSkipEnsureCore.Several(targets, page, failed); }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }),
             "a failing lot does not refuse the purchase");
         Check(Join(asked) == "5,6,6,7" && Join(failed) == "5", "busy is retried, the failed lot is not, the others load");
         Check(RecSkipEnsureCore.Several(targets, delegate { return -3; }, new List<ulong>()) == -3, "world not ready refuses the whole purchase");
@@ -135,8 +181,8 @@ static class Test
     static bool During(ulong first, ulong second, int secondOut)
     {
         bool inner = false; int n = 0;
-        RecSkipEnsureCore.Run(delegate { return n++ == 0 ? -6 : 0; }, delegate { return 0; }, delegate { return true; },
-            delegate { inner = RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }, second, delegate { return secondOut; }); },
+        Gate(delegate { return n++ == 0 ? -6 : 0; }, delegate { return 0; }, delegate { return true; },
+            delegate { inner = Gate(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }, second, delegate { return secondOut; }); },
             delegate { return 10; }, delegate { return false; }, first, delegate { return 0; });
         return inner;
     }
@@ -146,7 +192,7 @@ static class Test
     static bool Second(int paged0, int drain, bool caughtUp, bool busy)
     {
         bool inner = false; int paged = paged0, joined = 0, steps = 0, yields = 0;
-        RecSkipEnsureCore.Run(
+        Gate(
             delegate { if (busy && ++steps < 3) return RecSkipEnsureCore.Busy; paged += 2; return 0; },
             delegate { return paged; },
             delegate { return true; },
@@ -155,7 +201,7 @@ static class Test
                 if (++yields == 1) paged += drain;
                 if (yields != (busy ? 3 : 1)) return;
                 if (caughtUp) joined = paged;
-                inner = RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return paged; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }, 6, delegate { return 0; }, delegate { return joined; });
+                inner = Gate(delegate { return 0; }, delegate { return paged; }, delegate { return true; }, delegate { }, delegate { return 10; }, delegate { return false; }, 6, delegate { return 0; }, delegate { return joined; });
             },
             delegate { return 10; }, delegate { return false; }, 5, delegate { return 0; }, delegate { return joined; });
         return inner;
@@ -165,8 +211,8 @@ static class Test
     static void Stuck()   // runs inside a waiting call: the stamp is set on the second yield
     {
         if (++stucks < 2) return;
-        stuckOk = !RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 9999; }, delegate { return false; })
-            && RecSkipEnsureCore.Run(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 50 + 2 * RecSkipEnsureCore.TimeoutMs; }, delegate { return false; });
+        stuckOk = !Gate(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 9999; }, delegate { return false; })
+            && Gate(delegate { return 0; }, delegate { return 0; }, delegate { return true; }, delegate { }, delegate { return 50 + 2 * RecSkipEnsureCore.TimeoutMs; }, delegate { return false; });
         throw new Exception("done");
     }
     static int stucks;
