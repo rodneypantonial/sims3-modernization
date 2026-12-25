@@ -49,6 +49,7 @@ const TARGET_VARS: Record<string, string> = {
   'CachedReflection.cs:db': 'ScriptCore.PersistedClassDB', 'FewerPlans.cs:helper': 'LotManager+RunStuckCheckHelper',
   'RouteSources.cs:watch': 'VelvetRopes+WatchDoor', 'PlayTrace.cs:flow': 'Sims3.UI.GameEntry.PlayFlowInWorldFlow',
   'UiCaches.cs:bar': 'MotivesPanel+MotiveBar', 'MapViewKeep.cs:mvc': 'Sims3.UI.Hud.MapViewController', 'UiCaches.cs:panel': 'MotivesPanel', 'EaVacation.cs:sVacBack': 'ParentsLeavingTownSituation+ParentsAreBack',
+  'CloudedRecSkipPlayer.cs:editTown': 'Sims3.Gameplay.EditTownModel', 'CloudedRecSkipPlayer.cs:binCommon': 'Sims3.Gameplay.BinCommon',
   'Fixes.cs:t': 'mod-subclass:VisitCommunityLot', 'typeof:AutonomyT': 'Sims3.Gameplay.Autonomy.Autonomy',
   'AutShadow.cs:soil': 'Sims3.Gameplay.Objects.Gardening.Soil', 'AutShadow.cs:hoop': 'Sims3.Store.Objects.BBallHoop+BBallHoopBall',
   'AutShadow.cs:arcade': 'Sims3.Store.Objects.BBallArcade+BBallArcadeBall', 'AutShadow.cs:skewer': 'Sims3.Store.Objects.ChocolateFountain+ChocolateFountainSkewer',
@@ -91,7 +92,10 @@ const TARGET_VARS: Record<string, string> = {
 const kNoStub = new Set<string>();
 // hooks whose OWN body yields while the original does not (the call graph only follows the original): CbSaveFlush drains page-ins with
 // Simulator.Sleep(0) before EA's save runs, on every normal save (docs/370 §53)
-const kHookYields = new Map<string, string>([['CbSaveHook.SaveGameHook', 'hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save)'], ['CbSaveHook.SaveTravelHook', 'hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save)']]);
+const kHookYields = new Map<string, string>([['CbSaveHook.SaveGameHook', 'hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save)'], ['CbSaveHook.SaveTravelHook', 'hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save)'],
+  // RecordSkip gates page a lot in (RsGate / RsGateId > RecSkipEnsureCore.Run > Simulator.Sleep) before EA's body runs
+  ...['EtBulldozeHook', 'EvictBulldozeHook', 'ThisLotHook', 'VenueBuyHook', 'ResortOwnerHook', 'ResortConvertHook', 'LotTypeHook', 'VenueHook', 'StoreHook', 'GameBinHook', 'ExportBinHook', 'BinPlaceHook', 'PlaceHook', 'NewPlaceHook', 'MoveRotateHook', 'BuildHook', 'BuildLotHook', 'BuyHook', 'BuyLotHook', 'BlueprintHook', 'BulldozeHook']
+    .map((h): [string, string] => [`RsGateHooks.${h}`, 'hook body: RsGateId > RecSkipEnsureCore.Run > Simulator::Sleep (page-in before EA\'s body)'])]);
 
 // top-level commas only
 export function splitArgs(s: string): string[] {
@@ -122,7 +126,7 @@ export function parsePatches(text: string, file: string): Patch[] {
     if (!a[1].startsWith('"')) continue; // forwarder: Patch(target, method, ...)
     const [hookE, rep, stub] = a.slice(-3);
     const hook = /typeof\((.+)\)/.exec(hookE)?.[1] ?? hookE.replace(/\[.*$/, '[]');
-    const tv = a[0], ty = /^typeof\((.+?)\)$/.exec(tv)?.[1], tm = ty && !tv.includes('GetNestedType') ? TARGET_VARS[`typeof:${ty}`] ?? ty : (tv.includes('GetNestedType') ? `${/typeof\((.+?)\)/.exec(tv)![1]}+${/"(\w+)"/.exec(tv)![1]}` : TARGET_VARS[`${file}:${tv}`] ?? tv);
+    const tv = a[0], byName = /\.Assembly\.GetType\("([\w.+]+)"\)$/.exec(tv)?.[1], ty = /^typeof\((.+?)\)$/.exec(tv)?.[1], tm = byName ?? (ty && !tv.includes('GetNestedType') ? TARGET_VARS[`typeof:${ty}`] ?? ty : (tv.includes('GetNestedType') ? `${/typeof\((.+?)\)/.exec(tv)![1]}+${/"(\w+)"/.exec(tv)![1]}` : TARGET_VARS[`${file}:${tv}`] ?? tv));
     out.push({ hook: `${hook}.${rep.replace(/"/g, '')}`, target: tm, method: a[1].replace(/"/g, ''), file, stub: stub === 'null' ? '' : stub.replace(/"/g, '') });
   }
   return out;
@@ -362,9 +366,10 @@ function selfCheck(): void {
     Hook(failed, typeof(Lot), "Open", null, typeof(H4), "OpenH", "OpenO");
     Patch(typeof(Sim.Inner), "Run",
           new Type[] { typeof(Sim) }, typeof(H2), "RunH", null);
+    Patch(typeof(Lot).Assembly.GetType("A.B.Hidden"), "Run", typeof(H5), "RunH", "RunO");
     Patch(typeof(Lot).GetNestedType("Help", BindingFlags.NonPublic), "Go", typeof(H3), "GoH", "GoO");`;
   const p = parsePatches(src, 'X.cs');
-  assert.deepEqual(p.map((x) => `${x.target}.${x.method}/${x.hook}/${x.stub}`), ['Sim.DoRoute/RouteHook.RouteH/RouteO', 'Lot.Open/H4.OpenH/OpenO', 'Sim.Inner.Run/H2.RunH/', 'Lot+Help.Go/H3.GoH/GoO']);
+  assert.deepEqual(p.map((x) => `${x.target}.${x.method}/${x.hook}/${x.stub}`), ['Sim.DoRoute/RouteHook.RouteH/RouteO', 'Lot.Open/H4.OpenH/OpenO', 'Sim.Inner.Run/H2.RunH/', 'A.B.Hidden.Run/H5.RunH/RunO', 'Lot+Help.Go/H3.GoH/GoO']);
   const row = (x: Patch): Row => ({ ...x, yields: 'yes', proof: 'a > b, "q"', purpose: 'p', action: 'keep' });
   assert.deepEqual(parseCsv(toCsv([row(p[0])]))[0], row(p[0]));
   assert.equal(gate(p.slice(0, 1), [row(p[0])]).length, 0);

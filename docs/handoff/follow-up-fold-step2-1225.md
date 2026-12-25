@@ -419,3 +419,16 @@ Left:
 - proven-fixes: not done. Cause and plan in step 24; read proven-fixes.txt's excluded-block meaning first.
 - selftest-all --self-check and the final six-check rerun: not run (interaction-sweep-report last green in step 24).
 - Rebuild (after the CloudedTravelHold merge): ts3agent package (PatchHandlers.cs names), then repin queues that use it.
+
+## Step 26 (2026-12-25): swap-stack-audit green, RsGateHooks reviewed (local, not pushed)
+By-ref across the gate's `Simulator.Sleep`: no code change.
+- [verified, decompiled] `TaskStateCollection.WriteTask` saves a by-ref field as a `TaskFieldReference` (`TaskControl.ResolveFieldReference`);
+  an unresolved one fails that task's stack only (`SaveFailure`, dropped on load), no bad pointer is written.
+- [verified, decompiled] every caller of the four by-ref targets passes a local of its own frame (`rotationCount`, `newActiveSim`).
+- [verified, decompiled] the Edit Town / import placement callers run in UI `OneShotFunctionTask`s, which do not implement
+  `ISaveScriptObjectStack` (only Gameplay `OneShotFunction` was found to).
+- [inferred] so these stacks are not saved at all; native resolve of a by-ref into a caller frame not read in disassembly.
+Audit: parser handles `Assembly.GetType("X")` targets (fixture added); `TARGET_VARS` and `kHookYields` entries; 22 rows added
+(static/instance, args, return compared with EA's declarations: all match; refusal values are EA failure values). Gate and `--self-check` PASS.
+Not checked: saved `RsGateId` helper frames (closures) on a task whose stack IS saved (move-in, `Lot.Bulldoze`, resort callers);
+whether EA's own bodies yield; whether each persisted caller remaps after a load (helper frames are not on `sSmHelpers`).
