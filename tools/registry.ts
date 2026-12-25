@@ -139,7 +139,7 @@ export function fixNext(text: string): string {
 // Count(..)) is evaluated from the integer constants. A k-constant indexing any other array counts as used too (a false
 // positive there never lowers what the allocator treats as taken). Text matching, not a C# compiler: see docs/1015 §13.
 interface Use { e: string; line: number; counter: boolean }
-interface Parsed { d: [string, string, string][]; u: Use[] } // d: name, expression, class
+interface Parsed { d: [string, string, string][]; u: Use[]; n: number[] } // d: name, expression, class; n: integer literals
 const blank = (s: string) => s.replace(/[^\n]/g, ' ');
 // Top-level split on one of the separator characters (brackets kept whole).
 const splits = new Map<string, string[]>();
@@ -163,14 +163,14 @@ function parseSrc(t: string): Parsed {
     classes.push([m.index, stack.at(-1) ?? '']);
   }
   const cls = (at: number) => classes.findLast(c => c[0] < at)?.[1] ?? '';
-  const p: Parsed = { d: [], u: [] };
+  const p: Parsed = { d: [], u: [], n: [...new Set([...bare.matchAll(/(?<![\w.])(0x[\da-f_]+|\d[\d_]*)[ul]*(?![\w.])/gi)].map(m => Number(m[1].replaceAll('_', ''))))] };
   for (const m of bare.matchAll(/\bconst\s+(?:int|uint|long|short|ushort|byte)\s+([^;]*);/g))
     for (const part of split(m[1], ',')) { const d = part.match(/^\s*(\w+)\s*=([\s\S]*)$/); if (d) p.d.push([d[1], d[2].trim(), cls(m.index)]); }
   for (const m of bare.matchAll(/\b(k[A-Z]\w*)\s*=\s*(\d+|k[A-Z]\w*(?:\s*[+-]\s*\d+)?)\s*(?=[,;])/g)) if (!p.d.some(d => d[0] === m[1])) p.d.push([m[1], m[2], cls(m.index)]);
   const counters = new Set(['c', 'k', 'PatchCounters()', ...[...code.matchAll(/\b(\w+)\s*=\s*PatchCounters\(\)/g)].map(m => m[1])]);
   let line = 1, seen = 0;
-  // A one-line helper that adds its argument to a base (void F(int i) { c[kX + i]++; }): its calls name the slots.
-  const helpers = new Map([...code.matchAll(/\bvoid\s+(\w+)\s*\(\s*int\s+(\w+)\s*\)\s*(?:\{|=>)\s*(?:PatchCounters\(\)|c|k)\[\s*(k\w+)\s*\+\s*\2\s*\]/g)].map(m => [m[1], m[3]]));
+  // A one-line helper indexing by its argument, with or without a base (void F(int i) { c[kX + i]++; }): its calls name the slots.
+  const helpers = new Map([...code.matchAll(/\bvoid\s+(\w+)\s*\(\s*int\s+(\w+)\s*\)\s*(?:\{|=>)\s*(?:PatchCounters\(\)|c|k)\[\s*(?:(k\w+)\s*\+\s*)?\2\s*\]/g)].map(m => [m[1], m[3]]));
   for (const m of code.matchAll(new RegExp(`\\[|(?<![\\w.])(?:${['Count', ...helpers.keys()].join('|')})\\(`, 'g'))) {
     const open = m.index + m[0].length - 1, count = m[0] !== '[';
     const before = count ? null : code.slice(Math.max(0, m.index - 80), m.index).match(/(\bnew\s+)?(PatchCounters\(\)|[\w.<>]+)?\s*$/)!;
@@ -192,7 +192,8 @@ function parseSrc(t: string): Parsed {
 }
 // A bare name means the file's own constant; otherwise (and for Class.kX of an unknown class) every definition counts.
 // open: the known base of an index with a variable part, so how far it reaches is unknown. warns: file + index -> line.
-interface Slots { used: Set<number>; open: Set<number>; warns: Map<string, number> }
+// named: every integer literal and constant value, whatever it is for; a slot named in a shape the parser does not know is still refused.
+interface Slots { used: Set<number>; named: Set<number>; open: Set<number>; warns: Map<string, number> }
 function resolveSlots(files: [string, Parsed][]): Slots {
   type Def = [number, string, string]; // file, expression, class
   interface Val { v: number[]; var: boolean }
@@ -235,8 +236,9 @@ function resolveSlots(files: [string, Parsed][]): Slots {
     const n = e.match(/^(?:(?:\w+\.)*?(\w+)\.)?([A-Za-z_]\w*)$/);
     return n ? name(i, n[1] ?? '', n[2], depth) : { v: [], var: true };
   };
-  const out: Slots = { used: new Set(), open: new Set(), warns: new Map() };
+  const out: Slots = { used: new Set(), named: new Set(files.flatMap(([, f]) => f.n)), open: new Set(), warns: new Map() };
   files.forEach(([file, f], i) => {
+    for (const [, e] of f.d) if (!/^\d+$/.test(e)) for (const n of value(i, e).v) out.named.add(n);
     for (const u of f.u) {
       const x = value(i, u.e), v = /^\d+$/.test(u.e) ? x.v.filter(n => n >= 10) : x.v;
       for (const n of v) if (!x.var || n >= 10) out.used.add(n); // a constant part under 10 is an offset, not a base
@@ -285,7 +287,22 @@ const SRC = 'mods/ts3fixes/src';
 // from the shared object store) plus each worktree's dirty, untracked and ignored source files. ownBranch: that branch's
 // refs and worktree are left out (its own source is why it asks). Anything unreadable throws; a prunable worktree whose
 // folder is gone is named and passed over (its branch tip and HEAD are still counted).
-export type Scan = Map<number, string[]> & { open: Map<number, string[]>; warns: Map<string, number> };
+export type Scan = Map<number, string[]> & { open: Map<number, string[]>; warns: Map<string, number>; named: Map<number, string>; blocks: Map<string, Block> };
+interface Block { from: number; to: number; text: string; who: string }
+const REG = 'docs/registry.md', RES = 'docs/data/registry-reservations.json';
+// Slot blocks a registry.md or reservations file names. A file that is there but cannot be understood throws.
+function docBlocks(path: string, text: string, who: string): Block[] {
+  try {
+    if (path === REG) {
+      if (section(text.split(/\r?\n/), FIX_HEAD)[0] < 0) throw new Error(`no "${FIX_HEAD}" section`);
+      return fixRanges(text).map(([from, to]) => ({ from, to, text: `registry.md row ${from}-${to}`, who }));
+    }
+    return (JSON.parse(text).reservations as Res[]).filter(r => r.kind === 'fixes').map(({ id, by, from, to }) => {
+      if (!Number.isInteger(from) || !Number.isInteger(to)) throw new Error(`reservation ${id} has no slot range`);
+      return { from, to, text: `${id} (${by})`, who };
+    });
+  } catch (e: any) { throw new Error(`${path} of ${who}: ${e.message}`); }
+}
 const OPEN_REACH = 100;
 export async function scanSlots(main: string, ownBranch?: string): Promise<Scan> {
   const git = (...a: string[]) => execFileSync('git', ['-C', main, ...a], { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28 });
@@ -294,12 +311,19 @@ export async function scanSlots(main: string, ownBranch?: string): Promise<Scan>
   try {
     const commits = new Map<string, string[]>(); // commit -> holder names
     const hold = (sha: string, who: string) => { if (!/^0+$/.test(sha)) (commits.get(sha) ?? commits.set(sha, []).get(sha)!).push(who); };
-    const refs = spawnSync('git', ['-C', main, 'for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/remotes'], { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28 });
+    const refs = spawnSync('git', ['-C', main, 'for-each-ref', '--format=%(objectname) %(refname)', 'refs/heads', 'refs/remotes', 'refs/stash'], { windowsHide: true, encoding: 'utf8', maxBuffer: 1 << 28 });
     if (refs.status !== 0 || /^(warning|error|fatal):/m.test(refs.stderr)) throw new Error(`git for-each-ref: ${refs.stderr.trim()}`); // git skips a broken ref with only a warning
     for (const l of refs.stdout.split('\n').filter(Boolean)) {
       const [sha, ref] = l.split(' '), short = ref.replace(/^refs\/(heads|remotes)\//, '');
-      if (ownBranch && (ref === `refs/heads/${ownBranch}` || (ref.startsWith('refs/remotes/') && short.slice(short.indexOf('/') + 1) === ownBranch))) continue;
-      hold(sha, short);
+      if (ownBranch && ref === `refs/heads/${ownBranch}`) continue;
+      if (ownBranch && ref.startsWith('refs/remotes/') && short.slice(short.indexOf('/') + 1) === ownBranch) { // a diverged remote copy is somebody else's work
+        const r = spawnSync('git', ['-C', main, 'merge-base', '--is-ancestor', sha, `refs/heads/${ownBranch}`], { windowsHide: true, encoding: 'utf8' });
+        if (r.status === 0) continue;
+        if (r.status !== 1) throw new Error(`git merge-base ${short}: ${r.stderr}`);
+      }
+      if (ref !== 'refs/stash') { hold(sha, short); continue; }
+      // Every stash: the commit is its files, parent 2 its index, parent 3 its untracked files.
+      for (const s of git('log', '-g', '--format=%H %P', 'refs/stash').split('\n').filter(Boolean)) { const [c, , ...ps] = s.split(' '); for (const x of [c, ...ps]) hold(x, 'a stash'); }
     }
     const trees = git('worktree', 'list', '--porcelain').split(/\r?\n\r?\n/).filter(b => b.startsWith('worktree ') && !/^bare$/m.test(b))
       .map(b => ({ dir: b.match(/^worktree (.+?)\r?$/m)![1], head: b.match(/^HEAD (\w+)/m)?.[1] ?? '', branch: b.match(/^branch refs\/heads\/(.+?)\r?$/m)?.[1], prunable: /^prunable\b/m.test(b) }))
@@ -312,35 +336,55 @@ export async function scanSlots(main: string, ownBranch?: string): Promise<Scan>
         return true;
       });
 
-    const shas = [...commits.keys()], treeHolders = new Map<string, string[]>(), treeOf = new Map<string, string>();
+    // Paths are walked tree by tree: a name missing from a tree that was read is absent, an object git cannot give throws.
+    const shas = [...commits.keys()], rootOf = new Map<string, string>(), trees_ = new Map<string, Map<string, { sha: string; file: boolean }>>();
     phase = 'resolving tips'; total = shas.length; done = 0;
-    await catFile(main, '--batch-check', shas.flatMap(s => [`${s}^{commit}`, `${s}:${SRC}`]), (i, type, sha) => {
-      const c = shas[i >> 1];
-      if (!(i & 1)) { if (type !== 'commit') throw new Error(`commit ${c} (${commits.get(c)!.join(', ')}) cannot be resolved`); return; }
-      done++; if (type !== 'tree') return; // that commit has no ts3fixes source
-      treeOf.set(c, sha); (treeHolders.get(sha) ?? treeHolders.set(sha, []).get(sha)!).push(...commits.get(c)!);
+    await catFile(main, '--batch-check', shas.map(s => `${s}^{tree}`), (i, type, sha) => {
+      if (type !== 'tree') throw new Error(`commit ${shas[i]} (${commits.get(shas[i])!.join(', ')}) cannot be resolved`);
+      rootOf.set(shas[i], sha); done++;
     });
-    const treeShas = [...treeHolders.keys()], files = new Map<string, Map<string, string>>(); // tree -> name -> blob
-    phase = 'reading trees'; total = treeShas.length; done = 0;
-    await catFile(main, '--batch', treeShas, (i, type, _s, body) => {
-      if (type !== 'tree') throw new Error(`tree ${treeShas[i]} unreadable`);
-      const m = new Map<string, string>(), id = treeShas[i].length / 2;
-      for (let at = 0; at < body.length;) {
-        const sp = body.indexOf(32, at), nul = body.indexOf(0, sp), name = body.toString('utf8', sp + 1, nul);
-        if (name.endsWith('.cs') && body[at] === 49) m.set(name, body.toString('hex', nul + 1, nul + 1 + id)); // mode 1xxxxx: a file
-        at = nul + 1 + id;
-      }
-      files.set(treeShas[i], m); done++;
-    });
+    const load = async (want: Iterable<string>) => {
+      const ids = [...new Set(want)].filter(s => !trees_.has(s));
+      phase = 'reading trees'; total = ids.length; done = 0;
+      await catFile(main, '--batch', ids, (i, type, _s, body) => {
+        if (type !== 'tree') throw new Error(`tree ${ids[i]} unreadable`);
+        const m = new Map<string, { sha: string; file: boolean }>(), id = ids[i].length / 2;
+        for (let at = 0; at < body.length;) {
+          const sp = body.indexOf(32, at), nul = body.indexOf(0, sp);
+          m.set(body.toString('utf8', sp + 1, nul), { sha: body.toString('hex', nul + 1, nul + 1 + id), file: body[at] === 49 }); // mode 1xxxxx: a file
+          at = nul + 1 + id;
+        }
+        trees_.set(ids[i], m); done++;
+      });
+    };
+    const find = async (path: string) => { // commit -> object at path, commits without it left out
+      let cur = rootOf;
+      for (const part of path.split('/')) { await load(cur.values()); cur = new Map([...cur].flatMap(([c, s]) => { const e = trees_.get(s)!.get(part); return e ? [[c, e.sha] as [string, string]] : []; })); }
+      return cur;
+    };
+    const holders = (of: Map<string, string>) => { const m = new Map<string, string[]>(); for (const [c, o] of of) (m.get(o) ?? m.set(o, []).get(o)!).push(...commits.get(c)!); return m; };
+    const treeOf = await find(SRC), docOf = new Map([[REG, await find(REG)], [RES, await find(RES)]]);
+    await load(treeOf.values());
+    const treeHolders = holders(treeOf), files = new Map<string, Map<string, string>>(); // tree -> name -> blob
+    for (const t of treeHolders.keys()) files.set(t, new Map([...trees_.get(t)!].filter(([n, e]) => e.file && n.endsWith('.cs')).map(([n, e]) => [n, e.sha])));
     const blobs = [...new Set([...files.values()].flatMap(m => [...m.values()]))], parsed = new Map<string, Parsed>();
     phase = 'reading blobs'; total = blobs.length; done = 0;
     await catFile(main, '--batch', blobs, (i, type, _s, body) => {
       if (type !== 'blob') throw new Error(`blob ${blobs[i]} unreadable`);
       parsed.set(blobs[i], parseSrc(body.toString('utf8'))); done++;
     });
-    const out: Scan = Object.assign(new Map<number, string[]>(), { open: new Map<number, string[]>(), warns: new Map<string, number>() });
+    const out: Scan = Object.assign(new Map<number, string[]>(), { open: new Map<number, string[]>(), warns: new Map<string, number>(), named: new Map<number, string>(), blocks: new Map<string, Block>() });
+    const addBlocks = (path: string, text: string, who: string) => { for (const b of docBlocks(path, text, who)) { const k = `${b.from}-${b.to} ${b.text}`; if (!out.blocks.has(k)) out.blocks.set(k, b); } };
+    phase = 'reading registry files';
+    for (const [path, of] of docOf) {
+      const byBlob = holders(of), ids = [...byBlob.keys()]; total = ids.length; done = 0;
+      await catFile(main, '--batch', ids, (i, type, _s, body) => {
+        if (type !== 'blob') throw new Error(`${path} of ${byBlob.get(ids[i])!.join(', ')} unreadable`);
+        addBlocks(path, body.toString('utf8'), byBlob.get(ids[i])![0]); done++;
+      });
+    }
     const add = (to: Map<number, string[]>, slots: Set<number>, who: string[]) => { for (const n of slots) (to.get(n) ?? to.set(n, []).get(n)!).push(...who); };
-    const take = (s: Slots, who: string[]) => { add(out, s.used, who); add(out.open, s.open, who); for (const [k, line] of s.warns) out.warns.set(k, line); };
+    const take = (s: Slots, who: string[]) => { add(out, s.used, who); add(out.open, s.open, who); for (const n of s.named) if (!out.named.has(n)) out.named.set(n, who[0]); for (const [k, line] of s.warns) out.warns.set(k, line); };
     for (const [tree, m] of files) take(resolveSlots([...m].map(([n, b]) => [n, parsed.get(b)!])), treeHolders.get(tree)!);
 
     phase = 'dirty files'; total = trees.length; done = 0;
@@ -349,16 +393,33 @@ export async function scanSlots(main: string, ownBranch?: string): Promise<Scan>
     await Promise.all(Array.from({ length: 8 }, async () => {
       for (let w = trees[next++]; w; w = trees[next++]) {
         const [st, ls] = await Promise.all([
-          run('git', ['--no-optional-locks', '-C', w.dir, 'status', '--porcelain', '-z', '--no-renames', '-uall', '--ignored=matching', '--', SRC], big),
-          run('git', ['-C', w.dir, 'ls-files', '-v', '-z', '--', SRC], big)]);
+          run('git', ['--no-optional-locks', '-C', w.dir, 'status', '--porcelain', '-z', '--no-renames', '-uall', '--ignored=matching', '--', SRC, REG, RES], big),
+          run('git', ['-C', w.dir, 'ls-files', '-v', '-s', '-z', '--', SRC, REG, RES], big)]);
         if (/could not |unable to /i.test(st.stderr)) throw new Error(`git status in ${w.dir}: ${st.stderr.trim()}`);
         const changed = new Map<string, string>(); // path -> status code, or the ls-files tag of a file status never shows
-        for (const l of ls.stdout.split('\0')) if (/^(?:[a-z]|S) /.test(l)) changed.set(l.slice(2), l[0]); // assume-unchanged, skip-worktree
+        const index = ls.stdout.split('\0').filter(Boolean).map(l => { const m = l.match(/^(\S) \d+ (\w+) \d\t([\s\S]+)$/); if (!m) throw new Error(`git ls-files in ${w.dir}: ${l}`); return { tag: m[1], sha: m[2], path: m[3] }; });
+        for (const e of index) if (/[a-z]|S/.test(e.tag)) changed.set(e.path, e.tag); // assume-unchanged, skip-worktree
         for (const l of st.stdout.split('\0').filter(Boolean)) changed.set(l.slice(3), l.slice(0, 2));
+        const isDoc = (p: string) => p === REG || p === RES, isSrc = (p: string) => p.endsWith('.cs') && dirname(p) === SRC, me = shownPath(w.dir);
+        // The index can hold a version that is neither HEAD's nor the disk's (and up to three of a conflicted file).
+        const headSrc = files.get(treeOf.get(w.head) ?? ''), src = index.filter(e => isSrc(e.path));
+        const staged = src.some(e => headSrc?.get(basename(e.path)) !== e.sha) ? src : [];
+        const want = [...staged.filter(e => !parsed.has(e.sha)), ...index.filter(e => isDoc(e.path) && docOf.get(e.path)!.get(w.head) !== e.sha)];
+        await catFile(main, '--batch', want.map(e => e.sha), (i, type, _s, body) => {
+          if (type !== 'blob') throw new Error(`staged ${want[i].path} in ${w.dir} unreadable`);
+          if (isDoc(want[i].path)) addBlocks(want[i].path, body.toString('utf8'), `${me} (staged)`); else parsed.set(want[i].sha, parseSrc(body.toString('utf8')));
+        });
+        if (staged.length) take(resolveSlots(staged.map(e => [basename(e.path), parsed.get(e.sha)!])), [`${me} (staged)`]);
+        for (const p of [REG, RES]) if ([...changed.keys()].some(k => k === p || (k.endsWith('/') && p.startsWith(k)))) {
+          let text: string;
+          try { text = readFileSync(join(w.dir, p), 'utf8'); }
+          catch (e: any) { if (e.code === 'ENOENT') continue; throw e; } // gone from disk: HEAD's and the index's are counted
+          addBlocks(p, text, `${me} (uncommitted)`);
+        }
         if (changed.size) {
           const view = new Map<string, Parsed>();
           for (const [n, b] of files.get(treeOf.get(w.head) ?? '') ?? []) view.set(n, parsed.get(b)!);
-          const disk = new Set([...changed.keys()].filter(p => p.endsWith('.cs') && dirname(p) === SRC));
+          const disk = new Set([...changed.keys()].filter(isSrc));
           if ([...changed.keys()].some(p => p.endsWith('/'))) for (const f of csFiles(w.dir)) disk.add(`${SRC}/${basename(f)}`);
           for (const p of disk) {
             try { view.set(basename(p), parseSrc(readFileSync(join(w.dir, p), 'utf8'))); }
@@ -369,18 +430,19 @@ export async function scanSlots(main: string, ownBranch?: string): Promise<Scan>
               if (code.toUpperCase() !== 'S') view.delete(basename(p));
             }
           }
-          if (disk.size) take(resolveSlots([...view.keys()].sort().map(n => [n, view.get(n)!])), [`${shownPath(w.dir)} (uncommitted)`]);
+          if (disk.size) take(resolveSlots([...view.keys()].sort().map(n => [n, view.get(n)!])), [`${me} (uncommitted)`]);
         }
         done++;
       }
     }));
-    console.error(`scan done in ${((Date.now() - t0) / 1000).toFixed(1)} s: ${shas.length} commits, ${treeShas.length} trees, ${blobs.length} blobs, ${trees.length} worktrees`);
+    console.error(`scan done in ${((Date.now() - t0) / 1000).toFixed(1)} s: ${shas.length} commits, ${files.size} trees, ${blobs.length} blobs, ${trees.length} worktrees`);
     return out;
   } finally { clearInterval(tick); }
 }
 const inRuns = (rs: number[][], n: number) => rs.some(([a, b]) => n >= a && n <= b);
-// Every range and single number in a fix row's first cell (`9256-9282 and 9290-9299`, `4170-4180, 4196`).
-export const rowRanges = (l: string): [number, number][] => [...(l.match(/^\|\s*(\d[^|]*)\|/)?.[1] ?? '').matchAll(/(\d+)(?:\s*-\s*(\d+))?/g)].map(m => [+m[1], +(m[2] ?? m[1])]);
+// Every range and single number in a fix row's first cell (`9256-9282 and 9290-9299`, `4170-4180, 4196`), whatever is around
+// it; only the generated next-free row (`**9300+**`) is not a claim.
+export const rowRanges = (l: string): [number, number][] => [...(l.match(/^\s*\|(?!\s*\*\*\d+\+\*\*)([^|]*)\|/)?.[1] ?? '').matchAll(/(\d+)(?:\s*-\s*(\d+))?/g)].map(m => [+m[1], +(m[2] ?? m[1])]);
 const fixRanges = (doc: string) => { const L = doc.split(/\r?\n/), [s, e] = section(L, FIX_HEAD); return s < 0 ? [] : L.slice(s, e).flatMap(rowRanges); };
 const runsText = (ns: number[]) => { const s = [...ns].sort((a, b) => a - b), o: string[] = []; for (let i = 0; i < s.length;) { let j = i; while (s[j + 1] === s[j] + 1) j++; o.push(j > i ? `${s[i]}-${s[j]}` : `${s[i]}`); i = j + 1; } return o.join(', '); };
 // Problems: slots used in source but in no doc row and no reservation; doc rows or reservations that overlap each other.
@@ -463,6 +525,29 @@ function reserveDoc(args: string[], c: boolean) {
   });
 }
 
+// Who holds any of the n slots from `from` on; empty: free. named: every row and reservation.
+export function busyCheck(scanned: Scan, named: Block[], n: number): (from: number) => string[] {
+  const blocks = named.map(x => [x.from, x.to]);
+  // Reach of c[kX + i] (docs/1015 §13): up to the next block (row or reservation) that starts above the base; with none
+  // above, to the end of the block holding the base; without one either, OPEN_REACH slots, warned.
+  const reach = [...scanned.open].map(([base, who]) => {
+    const next = Math.min(...blocks.filter(x => x[0] > base).map(x => x[0]));
+    const own = blocks.filter(x => x[0] <= base && base <= x[1]).map(x => x[1]);
+    const src = [...new Set(who)].slice(0, 2).join(' + ');
+    const end = next < Infinity ? next - 1 : own.length ? Math.max(...own) : base + OPEN_REACH - 1;
+    if (next === Infinity && !own.length) console.error(`warning: index ${base} + variable in source of ${src} has no registry block: reach ASSUMED ${base}-${end}; add its row to docs/registry.md`);
+    return { base, end, src };
+  });
+  return (from: number) => {
+    const hit = (a: number, b: number) => a <= from + n - 1 && from <= b;
+    const busy: string[] = named.filter(x => hit(x.from, x.to)).map(x => `${x.text} in ${x.who}`);
+    for (const [n2, who] of scanned.named) if (hit(n2, n2) && !scanned.has(n2)) busy.push(`number ${n2} in source of ${who}`);
+    for (const x of reach) if (hit(x.base, x.end)) busy.push(`index ${x.base} + variable in source of ${x.src} can reach it`);
+    for (const [n2, who] of scanned) if (hit(n2, n2)) busy.push(`slot ${n2} in source of ${[...new Set(who)].slice(0, 4).join(' + ')}${new Set(who).size > 4 ? ` + ${new Set(who).size - 4} more` : ''}`);
+    return [...new Set(busy)];
+  };
+}
+
 async function reserve(args: string[], c: boolean) {
   if (args[1] === 'ledger') return reserveLedger(args, c);
   if (args[1] === 'doc') return reserveDoc(args, c);
@@ -478,7 +563,7 @@ async function reserve(args: string[], c: boolean) {
     if (!own || own !== cur) throw new Error(`--own-branch ${own ?? ''}: not the branch of ${wt} (${cur || 'detached or no git'})`);
   }
   if (args.includes('--at') && !opt(args, '--at')) throw new Error('--at <from>: no slot given');
-  const scanned = kind !== 'fixes' ? null : existsSync(join(main, '.git')) ? await scanSlots(main, own) : (s => Object.assign(new Map([...s.used].map(n => [n, ['source']])), { open: new Map([...s.open].map(n => [n, ['source']])), warns: s.warns }))(srcOf([wt, main]));
+  const scanned = kind !== 'fixes' ? null : existsSync(join(main, '.git')) ? await scanSlots(main, own) : (s => Object.assign(new Map([...s.used].map(n => [n, ['source']])), { open: new Map([...s.open].map(n => [n, ['source']])), warns: s.warns, named: new Map([...s.named].map(n => [n, 'source'])), blocks: new Map<string, Block>() }))(srcOf([wt, main]));
   return withLock(join(main, 'docs', 'registry.md.lock'), () => {
     const res = loadRes(main);
     const u = docs.map(d => scanDoc(readFileSync(d, 'utf8')));
@@ -487,28 +572,10 @@ async function reserve(args: string[], c: boolean) {
     const atText = opt(args, '--at');
     if (atText != null && kind !== 'fixes') throw new Error('--at <from>: reserve fixes only, a slot number');
     if (kind === 'fixes') {
-      // One check for --at and for the next free block: not reserved, in a docs/registry.md row, used by ts3fixes source
-      // (scanSlots) or within reach of a variable index. --own-branch <b>: the asking branch's own source does not count.
-      const rows = docs.flatMap(d => fixRanges(readFileSync(d, 'utf8')));
-      const blocks = [...rows, ...res.filter(x => x.kind === 'fixes').map(x => [x.from, x.to])];
-      // Reach of c[kX + i] (docs/1015 §13): up to the next block (row or reservation) that starts above the base; with none
-      // above, to the end of the block holding the base; without one either, OPEN_REACH slots, warned.
-      const reach = [...scanned!.open].map(([base, who]) => {
-        const next = Math.min(...blocks.filter(x => x[0] > base).map(x => x[0]));
-        const own = blocks.filter(x => x[0] <= base && base <= x[1]).map(x => x[1]);
-        const src = [...new Set(who)].slice(0, 2).join(' + ');
-        const end = next < Infinity ? next - 1 : own.length ? Math.max(...own) : base + OPEN_REACH - 1;
-        if (next === Infinity && !own.length) console.error(`warning: index ${base} + variable in source of ${src} has no registry block: reach ASSUMED ${base}-${end}; add its row to docs/registry.md`);
-        return { base, end, src };
-      });
-      const busyAt = (from: number) => {
-        const hit = (a: number, b: number) => a <= from + n - 1 && from <= b;
-        const busy: string[] = res.filter(x => x.kind === 'fixes' && hit(x.from, x.to)).map(x => `${x.id} (${x.by})`);
-        for (const [a, b] of rows) if (hit(a, b)) busy.push(`registry.md row ${a}-${b}`);
-        for (const x of reach) if (hit(x.base, x.end)) busy.push(`index ${x.base} + variable in source of ${x.src} can reach it`);
-        for (const [n2, who] of scanned!) if (hit(n2, n2)) busy.push(`slot ${n2} in source of ${[...new Set(who)].slice(0, 4).join(' + ')}${new Set(who).size > 4 ? ` + ${new Set(who).size - 4} more` : ''}`);
-        return [...new Set(busy)];
-      };
+      // One rule for --at and for the next free block: a slot is free only if no registry row, reservation or ts3fixes source
+      // of any tip, stash, index or worktree (scanSlots) names it and no variable index can reach it. --own-branch <b>: the asking branch's own source does not count.
+      const named = [...scanned!.blocks.values(), ...docs.flatMap(d => docBlocks(REG, readFileSync(d, 'utf8'), shownPath(d))), ...docBlocks(RES, JSON.stringify({ reservations: res }), 'this checkout')];
+      const busyAt = busyCheck(scanned!, named, n);
       if (scanned!.warns.size) console.error(warnText(scanned!.warns));
       if (atText != null) {
         // --at <from>: a block past the full registry blocks (the 9200+ area every branch took by hand before).
@@ -519,7 +586,7 @@ async function reserve(args: string[], c: boolean) {
         if (busy.length) throw new Error(`--at ${from}: ${from}-${from + n - 1} is taken: ${busy.join(', ')}`);
         fixesMax = from - 1;
       } else {
-        for (const [a, b] of rows) if (isContribFix(a) === c) fixesMax = Math.max(fixesMax, b);
+        for (const x of named) if (isContribFix(x.from) === c) fixesMax = Math.max(fixesMax, x.to);
         for (const n2 of scanned!.keys()) if (c ? isContribFix(n2) && n2 < 4200 : isMaintFix(n2)) fixesMax = Math.max(fixesMax, n2);
         for (;;) {
           const from = c ? contribFixFrom(fixesMax, n) : contribFrom(MAINT_FIXES, fixesMax, n);
@@ -701,6 +768,8 @@ async function selfCheck() {
       for (const r of [p, q, o]) rmSync(r, { recursive: true, force: true });
     }
     const sl = (...f: string[]) => [...srcSlots(f)].sort((a, b) => a - b).join();
+    ok(rowRanges('| `9500` / ~9510-9512 | a |').join('|') === '9500,9500|9510,9512' && !rowRanges('| **9513+** | next free |').length, 'rows: a decorated first cell still claims its numbers, the next-free row does not');
+    ok(sl('const int kM = 9604;\nvoid LsfCount(int slot) { PatchCounters()[slot]++; }\nvoid F() { LsfCount(kM); }') === '9604', 'srcSlots: the calls of a helper without a base name their slots');
     ok(sl('const int kA = 10;', 'const int kA = 20, kB = kA + 1;\nc[kA]++; c[kB]++;') === '20,21', 'srcSlots: a file\'s own constant wins over another file\'s same name');
     ok(sl('const int kA = 10;', 'const int kA = 20;', 'const int kB = kA + 1;\nc[kA]++; c[kB]++;') === '10,11,20,21', 'srcSlots: a name defined only elsewhere with different values counts every value');
     ok(checkSlots('## ts3fixes counters\n\n| Slots | Owner | Meaning |\n|---|---|---|\n| 10-12, 20-21 | a | b |\n', [], new Set([11, 20, 21])).length === 0, 'check: a comma-list row covers every listed range');
@@ -766,6 +835,26 @@ async function selfCheck() {
       ok(s2.has(90100), 'scan: remote-only tip'); ok(s2.has(90200), 'scan: detached HEAD commit'); ok(s2.has(90300), 'scan: ignored file');
       ok(s2.has(91000), 'scan: uncommitted rename, the new file\'s constant wins'); ok(s2.has(92100), 'scan: uncommitted delete alone');
       ok(s2.has(93000), 'scan: assume-unchanged edit'); ok(s2.has(94000), 'scan: skip-worktree edit');
+      // Named only on a side branch, with no source: a registry row; a reservation (on a branch without registry.md)
+      const head = readFileSync(join(g, REG), 'utf8').split('\n').filter(l => !/9\d{4}/.test(l)).join('\n');
+      const row = tree('row', '-b', 'row'); writeFileSync(join(row, REG), head.replace(/(\n\|---[^\n]*)/, '$1\n| 90400-90401 | a | b |')); wg(row, 'commit', '-qam', 'row'); wg(row, 'checkout', '-q', '--detach', 'main');
+      const rsv = tree('rsv', '-b', 'rsv'); wg(rsv, 'rm', '-q', REG); saveRes(rsv, [R('fixes-90410', 90410, 90411, 'a')]); wg(rsv, 'add', '-A'); wg(rsv, 'commit', '-qm', 'rsv'); wg(rsv, 'checkout', '-q', '--detach', 'main');
+      ok(await at(90401) !== 0, '--at: a row only on a side branch refuses the slot');
+      ok(await at(90411) !== 0, '--at: a reservation only on a side branch refuses the slot; a branch without registry.md is no error');
+      const idx = tree('idx', '--detach'), a0 = readFileSync(join(idx, SRC, 'A.cs')); put(idx, 'A.cs', 'c[90430]++;\n'); wg(idx, 'add', '-A'); writeFileSync(join(idx, SRC, 'A.cs'), a0);
+      saveRes(idx, [R('fixes-90440', 90440, 90440, 'a')]); wg(idx, 'add', RES); rmSync(join(idx, RES));
+      ok(await at(90430) !== 0 && await at(90440) !== 0, '--at: a slot or reservation only in the index refuses the slot');
+      const sts = tree('sts', '--detach'); put(sts, 'A.cs', 'c[90450]++;\n'); wg(sts, 'stash'); put(sts, 'A.cs', 'c[90451]++;\n'); wg(sts, 'stash');
+      ok(await at(90450) !== 0 && await at(90451) !== 0, '--at: a slot in any stash refuses it');
+      put(sts, 'Odd.cs', 'Odd(90460);\n');
+      ok(await at(90460) !== 0, '--at: a number the parser cannot tie to the counter array still refuses the slot');
+      const div = tree('div', '--detach'); put(div, 'Div.cs', 'c[90420]++;\n'); wg(div, 'add', '-A'); wg(div, 'commit', '-qm', 'div'); wg(div, 'update-ref', 'refs/remotes/dev/asker', 'HEAD'); wg(div, 'checkout', '-q', '--detach', 'main');
+      git('checkout', '-q', '-b', 'asker');
+      ok(await at(90420, '--own-branch', 'asker') !== 0, '--at --own-branch: a diverged remote copy still refuses the slot');
+      git('checkout', '-q', 'main');
+      const badDoc = tree('bad', '--detach'); mkdirSync(join(badDoc, 'docs', 'data'), { recursive: true }); writeFileSync(join(badDoc, RES), '{ <<<<<<<');
+      ok(await at(90470) !== 0, '--at: an unreadable reservations file fails'); rmSync(join(badDoc, RES));
+      ok(await at(90470) === 0, '--at: and passes once it is gone');
       rmSync(join(d, 'w'), { recursive: true, force: true });
       ok(await at(90050) === 0, '--at: a prunable worktree whose folder is gone is passed over');
       rmSync(join(del, '.git'));
