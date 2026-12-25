@@ -1,7 +1,7 @@
 {
  "note": "docs/1056 H1 sliced save-complete re-cloud, needs quiet machine (timing). SMOKE first (on arm, proves max-step-us / total-us / steps / walk-retries are logged), then ABBA: A (switch off, current behaviour, baseline), B (switch on), B2, A2, same SV save round trip with ~24 born lots out. Read from the final `clouded-savecomplete: lots=` line of each arm: longest freeze = max-step-us, total frozen = total-us, lots clouded again = reclouded, counted retries = walk-retries; recloud-ms is wall time. NOT ARMED.",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.cfold1222e-steam167",
+ "agentPackage": "game-copy/ts3agent.package.followfold1224",
  "gateBranch": "bugfix/recloud-slice-savecomplete-1222",
  "rewind": "off",
  "rewindReason": "one new game per world (Sunset Valley, Bridgeport): no two jobs share a start",

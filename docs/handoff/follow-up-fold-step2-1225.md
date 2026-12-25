@@ -230,3 +230,18 @@ Next commands (only when the main session says so), from this worktree:
 1. `while read f; do n=${f##*/}; node tools/harness/repin.ts followfold1224 --queues "${n%.json}"; done < build/fold-queues.txt` (failed ones are not written); look at the 6 fails; commit the queue files.
 2. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`, then `node tools/harness/gate-check.ts --branch merge/follow-up-fold-1224 --base <master> --full-timing` (retrace harness changes first: `node tools/selftest-trace.ts --stale`).
 Still open from before: build-retail.cmd not run; age-up c2485662a not folded (Lenovo holds it). No push.
+
+## Step 16 (2026-12-25): queue repin applied (queues and this note only)
+
+Repinned to followfold1224, `queue.ts --dry-run` exit 0 (13): farsim-live-{act-packs,cars,yard}-1218-bp-steam167, household-leftovers-1224, lostsim-census-smoke-1224, pet-recreate-1223, recloud-{boats,cancel-npc,homes}-1224, recloud-scripttask-1222, recloud-slice-savecomplete-1222, save-pagein-first-1224, save-trip-hold-1222.
+
+Queue errors fixed (all present without the repin):
+- clouding-recskip-copyfail-1220 (stays pinned): `logRequire` was a list, now pattern to 1; regexCases added for every pattern (copied from sibling queues; `save keep: REFUSED` from savewrite.cpp). Dry run 0.
+- farsim-live-{act-packs-1218-sv-ea169,lease-group-1218,view-scene-1218}: regexCases match line `D:/somedir/` did not match `[/]Users[/]`, now `C:/Users/user/`.
+- save-trip-hold-1222: version read-back named `saveaudit1222b`, registered for no build; now the followfold1224 version. Its old pinned asi / fixes files were also gone.
+
+Waiting for an EA 1.69 build of the set (not repinned): farsim-live-{act-packs-1218-sv,bus-1218-sv,walk-1218-sv,yard-1218-sv}-ea169, farsim-live-lease-group-1218, farsim-live-view-scene-1218, fsbempty-riders-1224 (EA asi under rc1219-fold2-1218-ea169/). Their pinned ea169 files are not in this worktree (the three checked in dry run). On a Steam repin, lease-group and view-scene also failed `require /^ts3fixes: farview: view settled=1 close=1 /` ("matches no format in the pinned build"); check that on the EA build.
+
+Left as is: 3 `repin: false`, 6 started, and pet-recreate-rerun7-1224 (deliberate pin; `ts3fixes.package.lostsim-petregex-1224a` is in neither the main checkout nor any worktree, so the queue cannot run until rebuilt or repinned on purpose).
+
+Left before the gate: `node tools/selftest-trace.ts --stale`, `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`, then gate-check `--full-timing`.

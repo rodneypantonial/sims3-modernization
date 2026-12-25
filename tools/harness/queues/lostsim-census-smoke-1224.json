@@ -1,6 +1,6 @@
 {
  "note": "lostsimkeep: one NPC left without a body through two saves and reload, the two refusal paths, out and back through a trip, then the save matrix. Not armed.",
- "agentPackage": "game-copy/ts3agent.package.bodiless-sim-keep-1224d-steam167",
+ "agentPackage": "game-copy/ts3agent.package.followfold1224",
  "gateBranch": "bugfix/bodiless-sim-keep-1224",
  "edition": "steam",
  "rewind": "off",

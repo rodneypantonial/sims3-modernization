@@ -4,7 +4,7 @@
  "stopQueueOnFail": false,
  "rewind": "off",
  "rewindReason": "one job, save and reload inside the repro",
- "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
+ "agentPackage": "game-copy/ts3agent.package.followfold1224",
  "regexCases": {
   "^ts3fixes: settings on: (.*, )?kCloudedRecloudNpcCancel(, |$)": {
    "match": [

@@ -4,7 +4,7 @@
  "rewind": "off",
  "rewindReason": "one tour, the two visits of a stop are the repeat",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.farsim-live-act-packs-1218-steam167",
+ "agentPackage": "game-copy/ts3agent.package.followfold1224",
  "regexCases": {
   "clouded: native fault": {
    "match": [
@@ -171,9 +171,9 @@
  "jobs": [
   {
    "id": "bp-farscenepacks-latenight-tour",
-   "asi": "game-copy/ts3native.asi.farsim-live-act-packs-1218-steam167",
-   "iniBase": "game-copy/ts3native.ini.farsim-live-act-packs-1218-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.farsim-live-act-packs-1218-steam167",
+   "asi": "game-copy/ts3native.asi.followfold1224",
+   "iniBase": "game-copy/ts3native.ini.followfold1224",
+   "fixesPackage": "game-copy/ts3fixes.package.followfold1224",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",

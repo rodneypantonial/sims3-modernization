@@ -1,7 +1,7 @@
 {
   "note": "NOT ARMED. Re-cloud refusal for script-task objects (BirdCage on one lot). Unproven: nothing run in game; that the cage lands on the lot.",
   "stopQueueOnFail": true,
-  "agentPackage": "game-copy/ts3agent.package.cfold1222e-steam167",
+  "agentPackage": "game-copy/ts3agent.package.followfold1224",
   "gateBranch": "bugfix/recloud-scripttask-refuse-1222",
   "regexCases": {
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
