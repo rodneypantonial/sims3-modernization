@@ -2695,6 +2695,7 @@ namespace Ts3Fixes
         {
             switch (name)
             {
+                case "spotwaithold": return false;  // test only (RouteBackoff.cs ReadyOwnBusy, docs/1016)
                 case "savestackmap": return false;  // SaveStackHooks.cs (docs/1016 §9): off until its game tests have passed
                 case "traitweights": return Instantiator.kTraitWeights;  // EA bug fix, off (TraitWeights.cs, docs/2092)
                 case "gohome": return Instantiator.kGoHomeShortcut;
@@ -5188,9 +5189,11 @@ namespace Ts3Fixes
         // exact route profile (RouteProfile, read back from a route built the same way), never by IsHuman alone. Kept for
         // one sim-day, and dropped when the lot's household changes (a move-in or move-out refurnishes it), the lot moved
         // (a houseboat at another dock) or the clock went back (another save or world was loaded).
+        static int sSpotSerial;
         class SpotVerdicts
         {
             public long Created;
+            public int Serial;  // tells a replaced record apart, also one replaced in the same sim tick
             public ulong Household;
             public Sims3.SimIFace.Vector3 LotPos;
             public bool NoSpotSet;                       // safespotnospot: a fresh FindGoodLocation from NoSpotNear found nothing at NoSpotAt
@@ -5220,6 +5223,7 @@ namespace Ts3Fixes
             {
                 v = new SpotVerdicts();
                 v.Created = now;
+                v.Serial = ++sSpotSerial;
                 v.Household = hh;
                 v.LotPos = lot.Position;
                 sSpotVerdicts[lot.LotId] = v;
@@ -5290,6 +5294,8 @@ namespace Ts3Fixes
         struct SpotCtx { public string Who; public bool AsyncOk; }
         static readonly Dictionary<ulong, SpotCtx> sSpotCtx = new Dictionary<ulong, SpotCtx>();  // by script task: SafeSpot's caller
         static readonly Dictionary<ulong, int> sSpotAsyncTasks = new Dictionary<ulong, int>();  // tasks whose check may go async -> jobs started
+        // savefail-wait (log only): script tasks inside an async spot check whose job started, i.e. a Sim in the plan wait
+        static int SpotWaiting() { int n = 0; foreach (int starts in sSpotAsyncTasks.Values) if (starts > 0) n++; return n; }
         static string SpotWhoHere()
         {
             SpotCtx sc;

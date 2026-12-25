@@ -1,0 +1,167 @@
+{
+ "note": "safespot save failure: name the value the game cannot write. New save names only (Matrix-*).",
+ "agentPackage": "game-copy/ts3agent.package.safespot-savefail-1226-ea169",
+ "gateBranch": "bugfix/safespot-savefail-1226",
+ "edition": "ea",
+ "rewind": "off",
+ "independentJobs": true,
+ "auditWaive": {
+  "unregistered-pin": "asi and ini pins rc1219d-fold-1219-ea169 have no builds.json row on this branch or master"
+ },
+ "regexCases": {
+  "^ts3native 0.36.370-rc1219n ": {
+   "match": [
+    "ts3native 0.36.370-rc1219n 2026-12-26 05:00:00"
+   ],
+   "noMatch": [
+    "ts3native 0.36.266-mb1116 loaded"
+   ]
+  },
+  "savefail: savefail_ours": {
+   "match": [
+    "savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0"
+   ],
+   "noMatch": [
+    "savefail-wait: spot tasks=2"
+   ]
+  },
+  "^FAIL\\b": {
+   "match": [
+    "FAIL cas trim: WriteTrap=1 needs Detect=1 (the save's inventory pass picks the cells): off",
+    "FAIL uaf check: ring (err 8)"
+   ],
+   "noMatch": [
+    "OK   cas trim realm shape sites: 5 call sites",
+    "FAILED to open x",
+    "SKIP uaf check: EA heap Free not as expected"
+   ]
+  },
+  "clouded: native fault": {
+   "match": [
+    "clouded: native fault 0xC0000005 at 0x00000000, step 'x'."
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1"
+   ]
+  },
+  "clouded: fault in": {
+   "match": [
+    "clouded: fault in teardown (0x00AB5130)"
+   ],
+   "noMatch": [
+    "clouded: born list x lots=1"
+   ]
+  },
+  "[/]Users[/][^<]": {
+   "match": [
+    "path C:/Users/someone/x",
+    "path C:/Users/someone/Documents"
+   ],
+   "noMatch": [
+    "no path here",
+    "path <user>/Documents"
+   ]
+  },
+  "^ts3fixes: settings on: ": {
+   "match": [
+    "ts3fixes: settings on: kCloudedBorn"
+   ],
+   "noMatch": [
+    "ts3fixes: settings off"
+   ]
+  },
+  "savefail-wait: spot tasks=[1-9]": {
+   "match": [
+    "savefail-wait: spot tasks=2"
+   ],
+   "noMatch": [
+    "savefail-wait: spot tasks=0",
+    "savefail: savefail_ours 1"
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "ssf-hold",
+   "note": "[est 40 min] spotwaithold keeps unseen NPC spot checks in the plan wait; no savefail-wait line = nobody was in the wait at a save = no result. With the line, savefail-detail names a failing value; with no savefail-detail the Sim in the wait saved cleanly (read savefail_ours).",
+   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.safespot-savefail-1226-ea169",
+   "pinReason": "lane build safespot-savefail-1226 (commit 6d1aa2c65)",
+   "releaseDefaults": true,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "ini": {
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "matrix": [
+     "--script-on",
+     "spotwaithold",
+     "--travel"
+    ]
+   },
+   "saveMatrix": {
+    "fixes": "shipped"
+   },
+   "timeoutMin": 90,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3fixes: settings on: ": 1,
+    "^ts3native 0.36.370-rc1219n ": 1,
+    "savefail: savefail_ours": 1,
+    "savefail-wait: spot tasks=[1-9]": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "[/]Users[/][^<]": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0
+   }
+  },
+  {
+   "id": "ssf-default",
+   "note": "[est 40 min] release defaults, frv-savematrix as before plus sim_gone_load. Read savefail: / savefail-detail: lines.",
+   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.safespot-savefail-1226-ea169",
+   "pinReason": "lane build safespot-savefail-1226 (commit 6d1aa2c65)",
+   "releaseDefaults": true,
+   "save": "Baseline-BP-Spring",
+   "gameArgs": [
+    "-disablestoryprogression"
+   ],
+   "noiseCheck": false,
+   "ini": {
+    "Clouded.Verbose": 0,
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "matrix": [
+     "--travel"
+    ]
+   },
+   "saveMatrix": {
+    "fixes": "shipped"
+   },
+   "timeoutMin": 90,
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "^ts3fixes: settings on: ": 1,
+    "^ts3native 0.36.370-rc1219n ": 1,
+    "savefail: savefail_ours": 1
+   },
+   "logForbid": {
+    "^FAIL\\b": 0,
+    "[/]Users[/][^<]": 0,
+    "clouded: native fault": 0,
+    "clouded: fault in": 0
+   },
+   "agentArm": "sim_gone_load"
+  }
+ ]
+}

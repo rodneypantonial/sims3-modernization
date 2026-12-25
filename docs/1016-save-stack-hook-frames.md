@@ -666,3 +666,33 @@ Queue `srm3-fixarm-1220`: a smoke job, then `srm3-sf-fix-steam`, 30 saves with t
 | rc4b plus this fix | not run |
 
 Close to 3 of 30: the fix removes our part of the fault. Close to 18 of 30: the cause is elsewhere, start with the `BuRouteHook` rule frames. In between: part of it is fixed; name the hooks on the remaining failed tasks before deciding. With 30 saves a difference of a few saves is chance. Fewer than 30 saves scanned, or a failed smoke job, is no result. Steam only: the EA set is built, without a queue.
+
+## SafeSpot save failure (2026-12-26): cause open, detail logging added
+
+One NPC, 4 saves in one run (EA 1.69, branch `bugfix/far-rebuild-visible-1225`): `savefail_ours 1`, `why=method`, task asleep under `Fixes::SafeSpotLoop` with 11 more frames not logged [measured]. `why=method` only says the first hook frame is ours; it is not the reason. The reason (the writer's message) and the inner frames were not logged. The sleep is probably the `spotasync` plan wait (`ufplan: kind 2 126187 ms ... src spot:visit`) [inferred].
+
+The detector now writes a second line per task of ours: `savefail-detail: task=<id> msg=<writer's message> vals= <frame>.<slot>:<type> ... inner= <frame>:<method> ...`. Frame 0 is the outermost; slot is `this0`, `s<k>` (eval stack) or `f<k>` (field). `msg` and the type at the failing frame name the value to remove from the waiting frame.
+
+### savefail run: build, test switch, queue (2026-12-26, not run)
+
+- Log lines: `savefail-detail:` per failed task of ours; `savefail-wait: spot tasks=N` at a save with N > 0 tasks in an async spot check whose job started.
+- Test switch `spotwaithold` (default off): `ReadyOwnBusy` answers busy for a spot check, so the unseen NPC sleeps in the real `AsyncWait` frames up to the 1000-poll cap. `SpotAsync` excludes household, selected and unknown scope. No existing command or switch could hold this state.
+- Candidate `SpotCtx was` (own struct, string + bool): by the I-873 type rule an own struct with persistable fields passes, so it is probably not the value [inferred; the writer was not read for this].
+- Static review (diff from d55edaf54): detector code runs in try blocks and only reads; `savefail-wait` is in its own try; the hold changes no save call. A failing `DiagLine` of the detail line counts that task twice (ours and unknown).
+- Pre-mortem: no unseen NPC does a spot check near a save (job A gets no result); the hold ends at the poll cap before the save; `ReadyOwnBusy` is not reached with `jobyieldready` or `readyowndone` off; the longer wait changes what the Sim does next (test saves only).
+- Queue `tools/harness/queues/safespot-savefail-1226-ea.json`: `ssf-hold` (switch on) and `ssf-default` (release defaults, `sim_gone_load`).
+
+## SemRoutable and RoutableCheck: memo objects out of the waiting frame (2026-12-26, cause inferred until a run proves it)
+
+- `SemRoutable` held `SemLot` and `SemEntry`, its caller `RoutableCheck` held `SpotVerdicts`, across calls that can sleep [source; `waitinglocals` flags all three]. That this is the SafeSpot save failure is [inferred]: no run named the refused value, and `RoutableCheck`'s value only exists with `routablecache` on.
+- Now the waiting frames hold plain numbers and engine types only (ids, flags, the verdict key as `KeyParts`; no struct or object of ours); non-sleeping helpers look the entry up again after the call. An entry or record gone during the wait, or replaced (`SemLot.Serial`, `SpotVerdicts.Serial`), is not learned or cached.
+- Kept bodies `SemRoutable_v036` and `RoutableCheck_v036`: a v0.3.6 save can hold these frames from the paths that sleep before the object is assigned (spotedgememo off, ineligible spot, no route profile; routablecache off). A frame with the object set fails the save, so no save holds one [inferred from the type rule, docs/51 section 873].
+- Build `ts3fixes.package.semroutable-save-1226-ea169`. `ssremap --old` v0.3.5: 47 kept bodies match. v0.3.6: 1 of 9 fails, `ScGateHook::StrayHook_v036` (from master, not this lane). The row reports a harmless duplicate, not a blocker for v0.3.7: the stack swap handles it (SavedStacks.cs:72-75, SsRemapCore.cs:30), so a v0.3.6 frame resumes correctly; `bugfix/strayhook-remap-1226` removes it later.
+- Not run: no game run, no old-save load. Cause inferred until a run proves it.
+- Test limit: the wait count (`savefail-wait: spot tasks=`) is logged after the save, so it does not by itself prove a Sim was asleep when the stacks were written.
+
+### static review and pre-mortem (2026-12-26)
+
+- Static review (858fd9c00..e5949deee): waiting frames hold plain numbers and engine types, the key is taken before the wait, serials start at 1, `_v036` bodies of SemRoutable and RoutableCheck untouched. `waitinglocals` passes structs of ours, so it does not guard the struct removal.
+- Pre-mortem: (1) the refused value is not in these frames, the save still fails (`savefail-detail:` names it). (2) No Sim waits at a save: `srs-hold` reads HOLLOW. (3) `savefail-wait` does not say which frames the Sim waits in; that it went through SemRoutable is inferred. (4) `routablecache` is off in release defaults, so the queue does not exercise the RoutableCheck change. (5) An old v0.3.6 save with a kept frame fails to remap.
+- Queue `tools/harness/queues/semroutable-save-1226-ea.json` (not run): `srs-hold` (PASS needs `savefail-wait` and `savefail_ours 0`; nobody waiting = HOLLOW, queue key `hollowRequire`), `srs-default` (release defaults, `sim_gone_load`).
