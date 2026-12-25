@@ -89,7 +89,35 @@ export function discoverSet(a: Asm): Method[] {
     grew = false;
     for (const [m, s] of callees) if (!set.has(m) && !isOrigName(m.name) && [...s].some((c) => set.has(c))) { set.add(m); grew = true; }
   }
+  for (const m of sleepHelpers(a, set)) set.add(m);
   return [...set];
+}
+const isSleep = (t: string) => /Simulator::Sleep\(/.test(t);
+/** Helpers that sleep on behalf of a hook (docs/1016 19.2): called (directly, on the same stack) from the set and reaching
+ *  Simulator::Sleep. A delegate body counts only where its creator also calls one of our methods that runs delegates: a delegate
+ *  handed to a new task sleeps on that task's stack, not on the hook's. Limit: a game method that sleeps inside is not seen here. */
+export function sleepHelpers(a: Asm, set: Set<Method>): Method[] {
+  const calls = new Map<Method, Method[]>(), ftns = new Map<Method, Method[]>(); const sleeps = new Set<Method>(), runners = new Set<Method>();
+  for (const m of a.methods) {
+    const d = body(a, m); if (!d || isOrigName(m.name)) continue; const c: Method[] = [], f: Method[] = [];
+    for (const x of decodeAll(d.b, d.start, d.len).ins) {
+      const ftn = x.op === 0xfe06 || x.op === 0xfe07;
+      if (!isCallOp(x.op) && !ftn) continue;
+      const t = tokenText(a, x.tok);
+      if (isSleep(t)) sleeps.add(m);
+      if (/(Fn|Func|Action|Predicate|Delegate|Handler)(`\d+)?(<.*>)?::Invoke\(/.test(t)) runners.add(m);
+      if (x.tok >>> 24 === 0x06) (ftn ? f : c).push(a.methods[(x.tok & 0xffffff) - 1]);
+    }
+    calls.set(m, c); ftns.set(m, f);
+  }
+  const inline = (m: Method): Method[] => [...(calls.get(m) ?? []), ...((calls.get(m) ?? []).some((c) => runners.has(c)) ? ftns.get(m) ?? [] : [])];
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const m of calls.keys()) if (!sleeps.has(m) && inline(m).some((c) => sleeps.has(c))) { sleeps.add(m); grew = true; }
+  }
+  const reached = new Set<Method>(set); const q = [...set];
+  while (q.length) for (const c of inline(q.pop()!)) if (!reached.has(c)) { reached.add(c); q.push(c); }
+  return [...reached].filter((m) => sleeps.has(m) && !set.has(m));
 }
 
 // ---- evaluation stack simulation ------------------------------------------------------------
@@ -187,14 +215,14 @@ export function inspect(a: Asm, m: Method, set: Set<Method>): Finding[] {
   for (const t of new Set(methodLocals(m))) { const w = badType(t, a); if (w) f.push({ kind: 'local', type: t, why: w }); }
   for (const t of new Set(m.params ? splitParams(m.params) : [])) { const w = badType(t, a); if (w) f.push({ kind: 'arg', type: t, why: w }); }
   if (!(m.flags & 0x10) && !(m.type.flags & 0x20)) {
-    const w = badType(m.type.full, a); if (w === 'own class') f.push({ kind: 'this', type: m.type.full, why: w });
+    const w = badType(m.type.full, a); if (w === 'own class' || w === 'closure') f.push({ kind: 'this', type: m.type.full, why: w });
   }
   const seen = new Set<string>();
   for (const s of callSites(a, m)) {
     const callee = s.calleeName;
     const toOrig = isOrigName(callee);
     const toSet = [...set].some((c) => c.id === s.callee || s.callee.startsWith(c.id));
-    if (!toOrig && !toSet) continue;
+    if (!toOrig && !toSet && !isSleep(s.callee)) continue;
     // an Orig call carries its arguments into the game frame too; a call to a set member only leaves the values below its arguments live
     const live = toOrig ? s.stack : s.stack.slice(0, Math.max(0, s.stack.length - s.consumed));
     for (const t of live) {
