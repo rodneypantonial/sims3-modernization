@@ -252,24 +252,37 @@ namespace Ts3Fixes
             catch (Exception) { FpMust0(2); }
         }
 
+        // FpChecks helpers (docs/1016): they never wait, so no FM.Rec or motive enumerator lives in a frame that can be saved.
+        static int FpRecWhy(ulong id)
+        {
+            FM.Rec r = sFs != null ? sFs.Find(id) : null;
+            return r != null ? r.Why : -1;
+        }
+
+        static bool FpMotivesInRange(Sim s)
+        {
+            bool ok = true;
+            if (s.Autonomy != null && s.Autonomy.Motives != null)
+                foreach (Motive m in s.Autonomy.Motives.AllMotives) if (m != null && (m.Value < -100.5f || m.Value > 100.5f)) ok = false;
+            return ok;
+        }
+
         // Restore checks of lines 1-6 (docs/355 §4); bits = 1 << line. inline: the Sim's own task (foreign wake).
         static int FpChecks(Sim s, ulong id, bool inline, int driftBad)
         {
             FarSimParkCore.Facts f = new FarSimParkCore.Facts();
             SimDescription d = s.SimDescription;
-            FM.Rec r = sFs != null ? sFs.Find(id) : null;
+            int why = FpRecWhy(id);
             try
             {
                 f.OneInstance = d != null && d.CreatedSim == s && FarSimBuild(d, null) == s;  // FS-5: returns the live Sim, never a second
                 f.Owned = Fp.Own.Owned(id);
                 f.SpotFromEa = s.InWorld && s.LotCurrent != null;  // stage 2a: the object never moved since EA put it there
                 f.OnScreen = World.IsObjectOnScreen(s.ObjectId);
-                f.ViewReason = r != null && r.Why == FM.WObserved;
-                f.MotivesInRange = true;
-                if (s.Autonomy != null && s.Autonomy.Motives != null)
-                    foreach (Motive m in s.Autonomy.Motives.AllMotives) if (m != null && (m.Value < -100.5f || m.Value > 100.5f)) f.MotivesInRange = false;
+                f.ViewReason = why == FM.WObserved;
+                f.MotivesInRange = FpMotivesInRange(s);
                 f.QueueEmpty = s.InteractionQueue != null && s.InteractionQueue.Count == 0;
-                f.EaPush = inline || (r != null && r.Why == FM.WEaPush);
+                f.EaPush = inline || why == FM.WEaPush;
                 f.OutfitOk = s.CurrentOutfitCategory != OutfitCategories.None;
                 f.AgeOk = d != null && (d.AgingState == null || !d.AgingState.IsAgingInProgress());
                 f.AtWork = s.IsAtWork;
