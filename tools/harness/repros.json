@@ -330551,7 +330551,12 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "progress": {
+           "cmd": "game_state",
+           "path": "sub_state",
+           "maxS": 150
+          }
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -330654,6 +330659,7 @@
           ],
           "everyS": 10,
           "maxS": 600,
+          "sameMaxS": 150,
           "hollow": "no auto re-cloud in 600 s (the status line names the last answer)"
         }
       },

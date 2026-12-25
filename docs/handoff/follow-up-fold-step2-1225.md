@@ -938,3 +938,5 @@ Open:
   `node tools/harness/repin.ts <set>-ea169 --queues save-audit-1222 --include-pinned`. Steam gate skips this queue.
 - Pending with Rodney: f47e44bfd6 (v0.3.5 UfHold_v035 path dropped), not approved.
 - No runs left alive.
+- recloud-cancel-npc-1224: repro recloud-auto-out-sv waits #1 (progress game_state.sub_state 150 s) and #7 (sameMaxS 150 on the status line) guarded;
+  dry run exit 0 (one pin WARN: fixes package older than last source change), test-audit write/start 0. Not run live.
