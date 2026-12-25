@@ -6,7 +6,7 @@
       "note": "Correctness (6 min): repro bp-ageup-outfits-check. Pass: off result 'outfits 0' (EA's wipe reproduced), on result = the townie's count before, ageupkeepoutfits_kept 1, log line 'ageupkeepoutfits: ... kept its outfits; builder failed: OperationCanceledException'; applied log 'SimBuilderTask.FinishOutfitSwap: ok'; no crash. If off does not wipe, the abort landed before the builder ran (fix the repro, not the switch)",
       "asi": "tested",
       "save": "Baseline-BP",
-      "run": { "profile": { "minutes": 6, "seed": 12345, "noSamplers": true, "repro": "bp-ageup-outfits-check" } },
+      "run": { "profile": { "minutes": 6, "seed": 12345, "noSamplers": true, "repro": "bp-ageup-outfits-check", "fixesRequire": "ageupkeepoutfits_kept>=1,ageupkeepoutfits_ran>=1" } },
       "gameArgs": ["-disablestoryprogression"],
       "timeoutMin": 15
     },

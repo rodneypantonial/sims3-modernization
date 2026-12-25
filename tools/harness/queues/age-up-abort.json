@@ -14,7 +14,7 @@
           "seed": 12345,
           "noSamplers": true,
           "repro": "age-up-abort-check",
-          "fixesRequire": "ageupabort_caught>=1"
+          "fixesRequire": "ageupabort_caught>=1,ageupabort_ran>=1,ageupabort_cleared_npc>=1"
         }
       },
       "gameArgs": [
