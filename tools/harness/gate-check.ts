@@ -622,7 +622,8 @@ async function main() {
   const dirty = () => wt ? git(wt, 'status', '--porcelain', '--untracked-files=no', '--', 'tools', 'mods', 'docs/data').split('\n').filter(Boolean) : [];
   const edits = dirty();
   await c.prefetch!(qs);
-  const t1 = Date.now(), rows = runChecks(c), tip = git(root, 'rev-parse', v.branch).trim();
+  const t1 = Date.now(), tip = git(root, 'rev-parse', v.branch).trim();
+  let rows = runChecks(c);
   rows.push(checkTip(c.head, tip, [...new Set([...edits, ...dirty()])]));
   rows.push(...pipelineRows(root, v.branch, base, c.head, !!c.fullTiming, c.changes));
   { const ms = mutantState(join(mainRoot(root), 'probe-out', 'mutation')), rd = (p: string) => { try { return wt ? readFileSync(join(wt, p), 'utf8') : undefined; } catch { return undefined; } };
