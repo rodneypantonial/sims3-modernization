@@ -11,7 +11,7 @@
  "regexCases": {
   "^ts3native 0.36.370-rc1219n ": {
    "match": [
-    "ts3native 0.36.370-rc1219n loaded"
+    "ts3native 0.36.370-rc1219n 2026-12-26 05:00:00"
    ],
    "noMatch": [
     "ts3native 0.36.266-mb1116 loaded"
