@@ -163,6 +163,28 @@ namespace Ts3Fixes
             finally { h.Target = null; }
         }
 
+        // FhsDue's callees can sleep (the restore, a rebuild), and a local of our type on that saved stack drops the task:
+        // no FhsHeap local here or in FhsDue.
+        static int FhsWalk(object am, int[] c)
+        {
+            FhsLoad(sFhsHeap, am);
+            int v0 = FarHoldSimCore.Visited, n = FarHoldSimCore.Due(sFhsHeap, SimClock.CurrentTicks, sFhsIds);
+            c[kFhs + 9] += FarHoldSimCore.Visited - v0;
+            return n;
+        }
+
+        static void FhsWakeDue()
+        {
+            foreach (ulong id in sFhsIds)
+            {
+                Sim s = sFhsHeap.Sims[id];
+                object t = sFhsHeap.First[id];
+                bool desc = sFhsRef.GetValue(t) is SimDescription;
+                if (sFhsLines++ < kFhsLogCap) ShortcutLog("farhold: " + s.FullName + " leaves the park before its alarm " + FhsCbName(t) + (desc ? " (description owner)" : "") + " fires");
+                FhsWake(s, desc ? kFhs + 4 : kFhs + 3);
+            }
+        }
+
         // Hook A, before EA's Simulate, for every manager it simulates. A restore can yield (the line-8 fallback), and EA
         // reads the clock after us, so the walk runs again until nothing due is held; a third find is a late fire.
         static void FhsDue(object am)
@@ -174,10 +196,7 @@ namespace Ts3Fixes
             {
                 for (int pass = 0; pass < 3; pass++)
                 {
-                    FhsHeap h = sFhsHeap;
-                    FhsLoad(h, am);
-                    int v0 = FarHoldSimCore.Visited, n = FarHoldSimCore.Due(h, SimClock.CurrentTicks, sFhsIds);
-                    c[kFhs + 9] += FarHoldSimCore.Visited - v0;
+                    int n = FhsWalk(am, c);
                     Ft4DueWake();  // FS-16 (FarSimT4.cs): placeholders with a due alarm rebuilt before EA fires it
                     if (n == 0) return;
                     if (pass == 2)
@@ -186,14 +205,7 @@ namespace Ts3Fixes
                         if (sFhsLines++ < kFhsLogCap) ShortcutLog("farhold: " + n + " Sim(s) still held with an alarm due after two wake passes (farholdLateFire, must be 0)");
                         return;
                     }
-                    foreach (ulong id in sFhsIds)
-                    {
-                        Sim s = h.Sims[id];
-                        object t = h.First[id];
-                        bool desc = sFhsRef.GetValue(t) is SimDescription;
-                        if (sFhsLines++ < kFhsLogCap) ShortcutLog("farhold: " + s.FullName + " leaves the park before its alarm " + FhsCbName(t) + (desc ? " (description owner)" : "") + " fires");
-                        FhsWake(s, desc ? kFhs + 4 : kFhs + 3);
-                    }
+                    FhsWakeDue();
                 }
             }
             catch (Exception) { c[kFhs + 8]++; }
