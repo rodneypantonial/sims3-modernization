@@ -51,8 +51,19 @@ static class AgeUpAbortTest
         Check(StageAfterAlarm(0, true, false, true, true, out r) == 2 && r == "not cancelled: InvalidOperationException", "a cancel that throws is swallowed and reported");
     }
 
+    // "keep ages" outfit verdict: ages are CASAgeGenderFlags age bits (16 teen, 32 young adult), 0 = unreadable.
+    static void Outfits()
+    {
+        Check(AgeUpCheckCore.OutfitVerdict(32, new int[] { 32, 32 }) == "ok", "outfits of the Sim's age");
+        Check(AgeUpCheckCore.OutfitVerdict(32, new int[] { 32, 16 }) == "WRONG", "one outfit of the old age");
+        Check(AgeUpCheckCore.OutfitVerdict(32, new int[] { 0, 16 }) == "WRONG", "wrong wins over unreadable");
+        Check(AgeUpCheckCore.OutfitVerdict(32, new int[] { 32, 0 }) == "UNREADABLE", "one unreadable");
+        Check(AgeUpCheckCore.OutfitVerdict(32, new int[0]) == "UNREADABLE", "no outfit");
+    }
+
     static void Main()
     {
+        Outfits();
         Exception[] es = { new NullReferenceException(), new InvalidOperationException(), new OperationCanceledException(), null };
         bool[] tf = { false, true };
         foreach (Exception e in es)
@@ -76,7 +87,7 @@ static class AgeUpAbortTest
         Check(!AgeUpAbortCore.ClearDeferred(AgeUpAbortCore.kPass) && !AgeUpAbortCore.ClearDeferred(AgeUpAbortCore.kSeen), "flag untouched when not caught");
         foreach (bool failed in tf) foreach (bool sim in tf)
             Check(AgeUpAbortCore.DropPartial(failed, sim) == (failed && !sim), "DropPartial " + failed + sim);
-        // docs/1024 §4: both faults are fixed in every scope; the scope only picks the counter. PlayerDesc args: descNull,
+        // docs/1024 ï¿½4: both faults are fixed in every scope; the scope only picks the counter. PlayerDesc args: descNull,
         // householdNull, activeNull, sameHousehold, selectedOrSelectable.
         string[] names = { "household", "selected", "unknown scope", "NPC" };
         bool[] scopes = { PlayerScopeCore.PlayerDesc(false, false, false, true, false), PlayerScopeCore.PlayerDesc(false, false, false, false, true),
