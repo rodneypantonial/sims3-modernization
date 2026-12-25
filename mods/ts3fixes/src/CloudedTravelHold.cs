@@ -50,7 +50,6 @@ namespace Ts3Fixes
     {
         const uint kThDry = 0xFFFFFFFE;   // the dry run's result: not 0, so nothing is committed
         static bool sThIn, sThBusy, sThOk, sThOut, sThBack;   // sThOut: the running hold checks the parked urns; sThBack: for the trip home
-        static CloudedTravelFare sThFare;   // the running outbound trip's cost
         sealed class ThDay { public VisaManager Visa; public WorldName World; public int Days; }
         static List<ThDay> sThDays = new List<ThDay>(), sThHeld = new List<ThDay>();   // counted by EA just now; held back for the trip home
         static List<ThDay> sThNow;   // taken off by the running HomeHook; a field, not its local: its frame may be saved
@@ -72,7 +71,7 @@ namespace Ts3Fixes
         }
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
-        static void ThReset() { sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThWhy = null; sThFare = null; sThFares.Clear(); sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static void ThReset() { sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThWhy = null; sThFares.Clear(); sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
 
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
@@ -144,7 +143,7 @@ namespace Ts3Fixes
         }
 
         // The hold runs in a task of its own: a reset Sim must not end it half way. The Sim waits in frames, the game runs on.
-        static bool ThWait(string why)
+        static bool ThWait(string why, int fare)   // fare = this trip's own number, 0 = none
         {
             if (!ThWork()) return true;
             if (!Simulator.CheckYieldingContext(false))
@@ -167,7 +166,7 @@ namespace Ts3Fixes
             // was cancelled silently (rc1219). ThTask's finally ends sThBusy; a task gone without a result is logged below.
             while (sThBusy && Simulator.GetTask(sThTask) != null)
             {
-                if (sThFare != null) sThFare.Beat();
+                ThBeat(fare);   // by number: no object of ours in the sleeping frame
                 // another trip's finally clears EA's flag mid-hold, a save then doubles the refund: EA's finally still clears it after us
                 if (why == "travel" && !GameStates.IsWorldShuttingDown && !GameStates.IsGameShuttingDown) TravelUtil.PlayerMadeTravelRequest = true;
                 using (SaveRun.Yield()) Simulator.Sleep(0);
@@ -176,9 +175,9 @@ namespace Ts3Fixes
             return sThOk;   // a hold that died counts as stuck: cancelled, nothing written
         }
 
-        static bool ThWaitTry(string why)
+        static bool ThWaitTry(string why, int fare)
         {
-            try { return ThWait(why); }
+            try { return ThWait(why, fare); }
             catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return false; }
         }
 
@@ -288,7 +287,7 @@ namespace Ts3Fixes
                     using (SaveRun.Yield()) Simulator.Sleep(0);
                     if (!sThFares.ContainsKey(No)) return;   // ended, or a frame from a loaded save: that load's refund is EA's
                     ThPay(Home, Fare.Watch());
-                    if (Fare.Gone) TravelUtil.PlayerMadeTravelRequest = false;   // the waiter is gone, EA's finally may not have run
+                    if (Fare.Gone) ThFlagDrop();   // the waiter is gone, EA's finally may not have run
                 }
             }
         }
@@ -299,10 +298,16 @@ namespace Ts3Fixes
 
         static int ThFareStart(Household household, int cost)
         {
-            ThWatch w = new ThWatch(); w.Home = household; w.Fare = sThFare = new CloudedTravelFare(cost);
+            ThWatch w = new ThWatch(); w.Home = household; w.Fare = new CloudedTravelFare(cost);
             sThFares[w.No = ++sThFareNo] = w.Fare;
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(w.Run));
             return sThFareNo;
+        }
+
+        static void ThBeat(int no)
+        {
+            CloudedTravelFare fare;
+            if (sThFares.TryGetValue(no, out fare)) fare.Beat();
         }
 
         static void ThFareEnd(int no, Household household, bool returned)
@@ -311,11 +316,18 @@ namespace Ts3Fixes
             if (!sThFares.TryGetValue(no, out fare)) return;
             sThFares.Remove(no);
             ThPay(household, fare.End(returned));
-            if (sThFare == fare) sThFare = null;
         }
 
         // EA's callers set this before they ask and only EA's trip home clears it: left on, every new request is greyed out and every save is refused
         static void ThHomeOff() { TravelUtil.PlayerMadeTravelRequest = false; }
+
+        // a trip that is off or whose Sim is gone: the last one out clears the flag, never under another held trip or the trip home.
+        // A request that has not reached its boarding check is not seen; EA greys a new one out while the flag is set.
+        static void ThFlagDrop()
+        {
+            foreach (CloudedTravelFare f in sThFares.Values) if (!f.Over) return;
+            if (Simulator.GetTask(sThHome) == null) TravelUtil.PlayerMadeTravelRequest = false;
+        }
 
         static void ThNotice()   // our reason when we have one, else EA's own "the trip is off" text; a closed world has no Sim to ask
         {
@@ -362,7 +374,7 @@ namespace Ts3Fixes
                     {   // a free trip too: the watcher also clears the flag behind a waiter that is gone
                         fare = ThFareStart(household, ThCost(sims)); paid = true;
                     }
-                    try { held = ThWaitTry("travel"); } finally { if (!was) sThOut = false; }
+                    try { held = ThWaitTry("travel", fare); } finally { if (!was) sThOut = false; }
                     if (!held)
                     {
                         ThLog("board refused by the hold " + BoardState(household, sims));
@@ -385,7 +397,8 @@ namespace Ts3Fixes
                     if (!was) sThOut = false;
                     if (!go) BuUnmark();   // the trip is cancelled: no urn goes
                     if (paid) ThFareEnd(fare, household, returned);
-                    if (!asked) TravelUtil.PlayerMadeTravelRequest = false;   // our hold set it, this caller never asked
+                    // never asked: our hold set it. A held trip that is off drops it too, `asked` may be another waiter's set
+                    if (!asked || paid && !go) ThFlagDrop();
                 }
             }
 
@@ -470,7 +483,7 @@ namespace Ts3Fixes
                 bool froze = ThOn();
                 if (froze)
                 {
-                    if (!ThWaitTry("edit other town")) { ThEditStays(); return; }
+                    if (!ThWaitTry("edit other town", 0)) { ThEditStays(); return; }
                     SaveFreeze("edit other town");
                 }
                 bool ok = false;

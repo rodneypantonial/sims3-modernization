@@ -215,7 +215,7 @@ using System.Collections.Generic;
 enum WorldName { A }
 static class T {
   static bool frozen, request, on = true;
-  static bool SbBusy() { return busy; } static bool busy; static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string s) { return true; } static void ThEditStays() {}
+  static bool SbBusy() { return busy; } static bool busy; static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string why, int fare) { return true; } static void ThEditStays() {}
   static void SaveFreeze(string s) { frozen = true; } static void SaveThaw() { frozen = false; }
   static class ThHooks { public static void HomeOrig() { if (boom) throw new Exception(); } }
   static List<int> days = new List<int>(); static object sThHeld; static void ThDaysApply(object d, int sign) { days.Add(sign); }
@@ -479,12 +479,12 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
 
 // ---- the outbound boarding check: a lost urn cancels with one notice of ours, a healthy one goes, no parked urn = no hold ----
 const th = fix('CloudedTravelHold.cs');
-const board = [method(th, 'static bool ThWork()'), method(th, 'static void ThNotice()'), method(th, 'public static bool BoardHook('), method(th, 'static int ThFareStart('), method(th, 'static void ThFareEnd(')].join('\n');
+const board = [method(th, 'static bool ThWork()'), method(th, 'static void ThNotice()'), method(th, 'public static bool BoardHook('), method(th, 'static int ThFareStart('), method(th, 'static void ThFareEnd('), method(th, 'static void ThFlagDrop()')].join('\n');
 behaviour('th-board', (body) => `using System; using System.Collections.Generic;
 class Household {} class Sim {} enum WorldName { A } class Out { public int Count; } static class TravelUtil { public static bool PlayerMadeTravelRequest; }
-static class Simulator { public static bool CheckYieldingContext(bool b) { return false; } public static void AddObject(object o) {} }
+static class Simulator { public static bool CheckYieldingContext(bool b) { return false; } public static void AddObject(object o) {} public static object GetTask(int g) { return null; } }
 namespace Sims3.Gameplay { public class OneShotFunctionTask { public OneShotFunctionTask(Action a) {} } }
-class CloudedTravelFare { public CloudedTravelFare(int c) {} public int End(bool r) { return 0; } }
+class CloudedTravelFare { public CloudedTravelFare(int c) {} public bool Over { get { return false; } } public int End(bool r) { return 0; } }
 class ThWatch { public Household Home; public CloudedTravelFare Fare; public int No; public void Run() {} }
 class StyledNotification { public enum NotificationStyle { kSystemMessage } public class Format { public Format(string s, NotificationStyle n) {} } public static int Ea; public static void Show(Format f) { Ea++; } }
 namespace Sims3.Gameplay.Utilities { public static class Localization { public static string LocalizeString(string s) { return s; } } }
@@ -493,13 +493,13 @@ static class T {
   static List<ulong> sSgNoScript = new List<ulong>(), sSgShort = new List<ulong>(), sCbChecks = new List<ulong>(), sSpiLoading = new List<ulong>(); static object sFpoIt, sRcSlice; static int sSpiFlight;
   static Dictionary<ulong, int> sBuParked = new Dictionary<ulong, int>();
   static Dictionary<int, CloudedTravelFare> sThFares = new Dictionary<int, CloudedTravelFare>(); static int sThFareNo;
-  static CloudedTravelFare sThFare; static int ThCost(List<Sim> s) { return 0; } static void ThPay(Household h, int a) {}
+  static int sThHome; static int ThCost(List<Sim> s) { return 0; } static void ThPay(Household h, int a) {}
   static int ours, holds, ea; static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
   static int unmarks; static bool eaNo; static void BuUnmark() { unmarks++; }
   static void SgNotice(string s) { ours++; } static void ThLog(string s) {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbBusy() { return false; } static bool ThOn() { return true; }
   static string BoardState(Household h, List<Sim> s) { return ""; } static string BoardRefusal(List<Sim> s, WorldName w) { return ""; }
   static bool BoardOrig(Household h, List<Sim> s, WorldName w, bool move) { ea++; return !sThOut && !eaNo; }
-  static bool ThWaitTry(string why) { if (!ThWork()) return true; holds++; if (!urnBad) return true; sThWhy = "trip 1"; return false; }
+  static bool ThWaitTry(string why, int fare) { if (!ThWork()) return true; holds++; if (!urnBad) return true; sThWhy = "trip 1"; return false; }
   ${body}
   static int Main() {
     if (!BoardHook(null, null, WorldName.A, false) || holds != 0 || ea != 1) return 1;   // no parked urn: no hold
@@ -685,7 +685,7 @@ ${body.split('//SPLIT')[0]}
 
 // ---- travel fare: EA takes it before the boarding check; a Sim reset while it waits in our hold never gets the refund ----
 const tfare = method(fix('CloudedTravelHoldCore.cs'), 'public sealed class CloudedTravelFare');
-const tf = tfare + '\n' + ['static int ThCost(List<Sim> sims)', 'static void ThPay(Household h, int amount)', 'sealed class ThWatch', 'static int ThFareStart(', 'static void ThFareEnd(', 'public static bool BoardHook('].map((x) => method(thc, x)).join('\n').replace('public static bool BoardHook', 'static bool BoardHook');
+const tf = tfare + '\n' + ['static int ThCost(List<Sim> sims)', 'static void ThPay(Household h, int amount)', 'sealed class ThWatch', 'static int ThFareStart(', 'static void ThFareEnd(', 'static void ThFlagDrop()', 'public static bool BoardHook('].map((x) => method(thc, x)).join('\n').replace('public static bool BoardHook', 'static bool BoardHook');
 behaviour('travel-fare', (body) => `using System;
 using System.Collections.Generic;
 namespace Sims3.Gameplay { public class OneShotFunctionTask { public Action A; public OneShotFunctionTask(Action a) { A = a; } } }
@@ -695,11 +695,11 @@ static class GameStates { public static bool IsWorldShuttingDown, IsGameShutting
 class SaveRun { public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); } }
 class Sim { public bool HasBeenDestroyed; public object CurrentInteraction; }
 class Household { public int Funds; public void ModifyFamilyFunds(int n) { Funds += n; } }
-static class Simulator { public static Action Task; public static Action OnSleep; public static void Sleep(uint t) { OnSleep(); } public static bool CheckYieldingContext(bool b) { return true; } public static void AddObject(Sims3.Gameplay.OneShotFunctionTask t) { Task = t.A; } }
+static class Simulator { public static Action Task; public static Action OnSleep; public static void Sleep(uint t) { OnSleep(); } public static bool CheckYieldingContext(bool b) { return true; } public static void AddObject(Sims3.Gameplay.OneShotFunctionTask t) { Task = t.A; } public static object GetTask(int g) { return null; } }
 static class T {
   static Dictionary<int, CloudedTravelFare> sThFares = new Dictionary<int, CloudedTravelFare>(); static int sThFareNo;
-  static CloudedTravelFare sThFare; static bool sThOut, work = true, held, boards, boom; static string sThWhy; static Action wait; static int mid;
-  static bool ThOn() { return true; } static bool ThWork() { return work; } static bool ThWaitTry(string s) { wait(); return held; }
+  static int sThHome; static bool sThOut, work = true, held, boards, boom; static string sThWhy; static Action wait; static int mid;
+  static bool ThOn() { return true; } static bool ThWork() { return work; } static bool ThWaitTry(string s, int fare) { wait(); return held; }
   static bool BoardOrig(Household h, List<Sim> s, WorldName w, bool m) { if (boom) throw new Exception(); return boards; }
   static string BoardState(Household h, List<Sim> s) { return ""; } static string BoardRefusal(List<Sim> s, WorldName w) { return ""; }
   static void BuUnmark() {} static void ThLog(string s) {} static void ThNotice() {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbBusy() { return false; }
@@ -711,11 +711,11 @@ static class T {
     List<Sim> sims = new List<Sim> { null, new Sim() }; sims[1].CurrentInteraction = new TravelUtil.SitInCarToTriggerTravel { TravelCost = 100 };
     wait = delegate {
       int left = yields; if (Simulator.Task == null) return;
-      Simulator.OnSleep = delegate { if (alive) sThFare.Beat(); if (--left <= 0) GameStates.IsWorldShuttingDown = true; };
+      Simulator.OnSleep = delegate { if (alive) sThFares[sThFareNo].Beat(); if (--left <= 0) GameStates.IsWorldShuttingDown = true; };
       Simulator.Task(); GameStates.IsWorldShuttingDown = false; mid = home.Funds;
     };
     try { Board(home, sims); } catch (Exception) {}
-    return sThFare == null && !sThOut ? home.Funds : 9999;
+    return sThFares.Count == 0 && !sThOut ? home.Funds : 9999;
   }
   static void Board(Household h, List<Sim> s) { if (!BoardHook(h, s, WorldName.A, false)) h.Funds += 100; }   // EA's caller refunds a refusal
   static int Main() {
@@ -746,7 +746,7 @@ static class T {
   ['watch-unpaid', 'ThPay(Home, Fare.Watch());', 'Fare.Watch();'], ['unknown-fare-paid', 'if (!sThFares.ContainsKey(No)) return;', ''], ['dead-sim-cost', ' || s.HasBeenDestroyed', ''], ['van-free', 'if (van != null) return van.TravelCost;', '']] as [string, string, string][]).map(([n, a, b]) => [n, swap(tf, a, b)] as [string, string]));
 
 // ---- travel flag: another trip's finally clears EA's PlayerMadeTravelRequest while ours still waits ----
-const tg = tf + '\n' + ['static bool ThWait(string why)', 'static bool ThWaitTry(string why)'].map((x) => method(thc, x)).join('\n');
+const tg = tf + '\n' + ['static bool ThWait(string why, int fare)', 'static bool ThWaitTry(string why, int fare)', 'static void ThBeat(int no)'].map((x) => method(thc, x)).join('\n');
 behaviour('travel-flag', (body) => `using System;
 using System.Collections.Generic;
 namespace Sims3.Gameplay { public class OneShotFunctionTask { public Action A; public OneShotFunctionTask(Action a) { A = a; } } }
@@ -758,10 +758,10 @@ class SaveRun { public static SaveRun Cur = new SaveRun(); public static int Sav
 class Sim { public bool HasBeenDestroyed; public object CurrentInteraction; }
 class Household { public int Funds; public void ModifyFamilyFunds(int n) { Funds += n; } }
 static class Simulator { public static List<Action> Added = new List<Action>(); public static Action OnSleep; public static void Sleep(uint t) { OnSleep(); } public static bool CheckYieldingContext(bool b) { return true; }
-  public static ObjectGuid AddObject(Sims3.Gameplay.OneShotFunctionTask t) { Added.Add(t.A); return new ObjectGuid(); } public static object GetTask(ObjectGuid g) { return ""; } }
+  public static ObjectGuid AddObject(Sims3.Gameplay.OneShotFunctionTask t) { Added.Add(t.A); return new ObjectGuid(); } public static object GetTask(ObjectGuid g) { return g.N == 1 && !homeRuns ? null : ""; } public static bool homeRuns; }
 static class T {
   static Dictionary<int, CloudedTravelFare> sThFares = new Dictionary<int, CloudedTravelFare>(); static int sThFareNo, sSgSave;
-  static CloudedTravelFare sThFare; static bool sThOut, sThBusy, sThOk, boards, boom; static string sThWhy; static ObjectGuid sThTask;
+  static bool sThOut, sThBusy, sThOk, boards, boom; static string sThWhy; static ObjectGuid sThTask, sThHome = new ObjectGuid { N = 1 };
   static bool ThOn() { return true; } static bool ThWork() { return true; } static bool SgTripOk() { return true; } static bool ThAttempt() { return true; } static void ThTask() {}
   static bool BoardOrig(Household h, List<Sim> s, WorldName w, bool m) { if (boom) throw new Exception(); return boards; }
   static string BoardState(Household h, List<Sim> s) { return ""; } static string BoardRefusal(List<Sim> s, WorldName w) { return ""; }
@@ -782,8 +782,8 @@ static class T {
     foreach (bool[] c in new bool[][] { new bool[] { true, true, false }, new bool[] { true, false, false }, new bool[] { false, false, false }, new bool[] { true, true, true } }) {
       Simulator.Added.Clear(); if (!Board(false, c[0], c[1], c[2]) || TravelUtil.PlayerMadeTravelRequest || Simulator.Added.Count != 2) return 2;   // a caller that never asked: go, EA refuses, held back, throw
     }
-    Arm(true); TravelUtil.PlayerMadeTravelRequest = false; ThWait("edit other town"); if (sleeps != 3 || TravelUtil.PlayerMadeTravelRequest || unset != 3) return 3;
-    Arm(true); GameStates.IsWorldShuttingDown = true; TravelUtil.PlayerMadeTravelRequest = false; ThWait("travel"); GameStates.IsWorldShuttingDown = false; if (unset != 3) return 4;   // quitting: EA's clear stands
+    Arm(true); TravelUtil.PlayerMadeTravelRequest = false; ThWait("edit other town", 0); if (sleeps != 3 || TravelUtil.PlayerMadeTravelRequest || unset != 3) return 3;
+    Arm(true); GameStates.IsWorldShuttingDown = true; TravelUtil.PlayerMadeTravelRequest = false; ThWait("travel", 0); GameStates.IsWorldShuttingDown = false; if (unset != 3) return 4;   // quitting: EA's clear stands
     foreach (int cost in new int[] { 0, 100 }) {
       Household h = new Household(); Simulator.Added.Clear(); int no = ThFareStart(h, cost), n = 0;
       TravelUtil.PlayerMadeTravelRequest = true; Simulator.OnSleep = delegate { if (++n > 500) GameStates.IsWorldShuttingDown = true; };
@@ -794,10 +794,42 @@ static class T {
     Household a = new Household(); Simulator.Added.Clear(); ThFareStart(a, 100); int m = 0;
     TravelUtil.PlayerMadeTravelRequest = true; Simulator.OnSleep = delegate { sThFares[sThFareNo].Beat(); if (++m > 500) GameStates.IsWorldShuttingDown = true; };
     Simulator.Added[0](); GameStates.IsWorldShuttingDown = false;
-    return TravelUtil.PlayerMadeTravelRequest && a.Funds == 0 ? 0 : 7;   // alive: left set, nothing paid
+    if (!TravelUtil.PlayerMadeTravelRequest || a.Funds != 0) return 7;   // alive: left set, nothing paid
+    // two held trips, each waiter beats its own fare: B free or paid, joining paid A
+    foreach (int cost in new int[] { 0, 70 }) {
+      sThFares.Clear(); Simulator.Added.Clear(); Household p = new Household(), q = new Household();
+      int na = ThFareStart(p, 100), nb = ThFareStart(q, cost), k = 0; CloudedTravelFare fa = sThFares[na], fb = sThFares[nb];
+      sThBusy = false; Simulator.OnSleep = delegate { fa.Watch(); fb.Watch(); if (++k == 300) { sThOk = true; sThBusy = false; } };
+      ThWait("travel", na);
+      if (fa.Over || !fb.Over) return 8;   // A waits and beats A only
+      k = 0; fb = new CloudedTravelFare(cost); fa = new CloudedTravelFare(100); sThFares[na] = fa; sThFares[nb] = fb; sThBusy = false;
+      ThWait("travel", nb);
+      if (fb.Over || !fa.Over) return 9;
+    }
+    // a gone waiter while another held trip is alive: the flag stays until that one is off too
+    sThFares.Clear(); Simulator.Added.Clear(); Household g = new Household(); ThFareStart(g, 100); int other = ThFareStart(g, 0), z = 0;
+    TravelUtil.PlayerMadeTravelRequest = true; Simulator.OnSleep = delegate { sThFares[other].Beat(); if (++z > 500) GameStates.IsWorldShuttingDown = true; };
+    Simulator.Added[0](); GameStates.IsWorldShuttingDown = false;
+    if (!TravelUtil.PlayerMadeTravelRequest || g.Funds != 100) return 10;
+    ThFareEnd(other, g, false); ThFlagDrop(); if (TravelUtil.PlayerMadeTravelRequest) return 11;   // the gone one does not count: not set for good
+    // the same while the trip home is held
+    sThFares.Clear(); Simulator.Added.Clear(); ThFareStart(g, 0); Simulator.homeRuns = true; z = 0;
+    TravelUtil.PlayerMadeTravelRequest = true; Simulator.OnSleep = delegate { if (++z > 500) GameStates.IsWorldShuttingDown = true; };
+    Simulator.Added[0](); GameStates.IsWorldShuttingDown = false; Simulator.homeRuns = false;
+    if (!TravelUtil.PlayerMadeTravelRequest) return 12;
+    // a second board that never asked reads the first waiter's set, then that waiter is gone and its watcher has run
+    foreach (bool go in new bool[] { false, true }) {
+      sThFares.Clear(); Simulator.Added.Clear(); int first = ThFareStart(g, 0); sThFares[first].Watch(); 
+      for (int i = 0; i < CloudedTravelFare.kIdleYields; i++) sThFares[first].Watch();
+      if (!Board(true, true, go, false) || TravelUtil.PlayerMadeTravelRequest != go) return 13;   // off: cleared; going: the trip is under way
+    }
+    // a second board that never asked and is off leaves the flag to the live first one
+    sThFares.Clear(); ThFareStart(g, 0); Board(true, true, false, false); Arm(true); 
+    return TravelUtil.PlayerMadeTravelRequest ? 0 : 14;
   }
 }`, tg, ([['flag-not-kept', 'TravelUtil.PlayerMadeTravelRequest = true;\n', ';\n'], ['flag-any-hold', 'why == "travel" && ', ''], ['flag-at-quit', ' && !GameStates.IsWorldShuttingDown && !GameStates.IsGameShuttingDown) Travel', ') Travel'],
-  ['flag-left-unasked', 'if (!asked) TravelUtil.PlayerMadeTravelRequest = false;', ''], ['flag-left-gone', 'if (Fare.Gone) TravelUtil.PlayerMadeTravelRequest = false;', ''],
+  ['flag-left-unasked', 'if (!asked || paid && !go) ThFlagDrop();', 'if (paid && !go) ThFlagDrop();'], ['flag-left-asked-off', 'if (!asked || paid && !go) ThFlagDrop();', 'if (!asked) ThFlagDrop();'], ['flag-left-gone', 'if (Fare.Gone) ThFlagDrop();', ''],
+  ['beats-nothing', 'ThBeat(fare);   //', ';   //'], ['beats-newest', 'ThBeat(fare);   //', 'ThBeat(sThFareNo);   //'], ['drop-under-live', 'if (!f.Over) return;', 'if (f == null) return;'], ['gone-counts-live', 'if (!f.Over) return;', 'return;'], ['drop-under-home', 'if (Simulator.GetTask(sThHome) == null) Travel', 'Travel'],
   ['free-unwatched', 'fare = ThFareStart(household, ThCost(sims)); paid', 'paid']] as [string, string, string][]).map(([n, a, b]) => [n, swap(tg, a, b)] as [string, string]));
 
 process.exit(failures() === 0 ? 0 : 1);
