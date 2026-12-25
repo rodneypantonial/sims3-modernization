@@ -11,8 +11,17 @@ request out while the flag is set, and a trip past the check is cleared by EA's 
 Checks OK: travelhold, waitinglocals, recskipensure, savebarrier, saveguard, saveaudit, householdexempt.
 Not done: selftest-all, gate-check, push, merge, package rebuild, game run.
 
-Open known gap (from reading the code, not reproduced, not fixed): `ThFlagDrop` sees only live fares in `sThFares` and the
-trip-home task. A boarded trip is in neither once its `BoardHook` has ended (`ThFareEnd` removes the fare). If two trips
-were held together, A boards and finishes `BoardHook`, and B is then refused (`paid && !go`), B's `ThFlagDrop` sets
-`TravelUtil.PlayerMadeTravelRequest` to false while A's trip is under way. [inferred] Until EA clears it itself, a new trip
-request is not greyed out and a save is not refused for A's trip.
+Closed, no code change (2026-12-25): "a refused B clears EA's travel flag while boarded A's trip is under way".
+EA itself has already cleared it, so `ThFlagDrop` takes no protection away. From the local decompile:
+
+- [verified] The non-debug callers of `FinalBoardingCall(.., isWorldMove: false)` are the vacation car, the university van
+  and the two time portal interactions. Each runs it inside `Run()`'s try, and `finally` sets
+  `TravelUtil.PlayerMadeTravelRequest = false`, whether the call said yes or no. So a refused B is cleared by its own caller.
+- [verified] After a yes, `GameStates.TravelToVacationWorld` only sets travel state and adds the `SwitchWorlds` task; no
+  sleep in it. A's own `finally` then clears the flag. EA never keeps the flag set for a boarded trip.
+- [inferred] Two trips can be held at once: our code allows it (`sThFares` holds several), and the hold re-sets the flag
+  while it sleeps. Whether the game lets two requests reach boarding was not shown. It does not change the result.
+- Flag release is therefore unchanged: EA's `finally` (and the van's `Cleanup`), `ThFlagDrop` for a gone
+  waiter, `ClearTravelStatics` and EA's trip home on world change.
+
+Not checked: script mods that replace these interactions, the debug time portal interaction (no `finally`), a run in game.
