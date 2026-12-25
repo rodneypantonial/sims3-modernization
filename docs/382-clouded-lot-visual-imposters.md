@@ -78,7 +78,7 @@ for inactive lots are gone [verified Atlas 021 §3].
   group hooks the same address (docs/68) [verified]; readers of `+0xC1` not traced. Prefer the render-only veto.
 - **Page-in:** drop the veto and re-post EA's activation message when the lot is scored active (built that way, §8:
   `Lot_SetActive` returns early when `+0xC1` already matches, so the score pass alone would never re-send it [verified]).
-- **Exemptions:** never veto the household lot, the active lot `WM+0x170`, a household Sim's destination, Edit Town /
+- **Exemptions:** never veto the household lot, the active lot (id `WM+0x170`), a household Sim's destination, Edit Town /
   build (`WM+0x1B4`) [design].
 - **What is missing:** nothing in EA's code; only lots without stored imposter keys have nothing to draw (§1).
   Caveat: a lot changed this session and then clouded shows its last saved look [inferred].
@@ -164,7 +164,7 @@ Option (a) only. Native `0.36.312-imp1206` + ts3fixes; not run in game yet (queu
   mask 1), `0xAEA5F1` (mask 1).
 - **Exemptions** (`ClImpWhy`, reason codes 1-8): no veto without a fresh ts3fixes push (older than 3 s, or none: unknown
   scope counts as household), when the push says not live (CAS, Build/Buy, Edit Town, travel), in an edit mode
-  (`WM+0x1B4`), for the household's lot `WM+0xB0` and the active lot `WM+0x170`, for any lot a household-scope Sim
+  (`WM+0x1B4`), for the household's home lot (ts3fixes' push) and the active lot (64-bit id `WM+0x170/+0x174`), for any lot a household-scope Sim
   (`IsPlayerSim`: household, selected, selectable, unknown) is on or heads to (current and queued interaction targets,
   current route end; a route end that cannot be read makes the push "not live"), while that lot pages in, and when the
   renderer, lot or world manager cannot be read. ts3fixes pushes once a second from `CbScan` (`CloudedNative.ImposterGate`,
@@ -190,3 +190,12 @@ Option (a) only. Native `0.36.312-imp1206` + ts3fixes; not run in game yet (queu
   lots without a stored imposter still show nothing (option (c) cloud, parked by Rodney's decision); visual check needs a
   game run (the queue only proves the counters and the round trip).
 - **Queue:** `tools/harness/queues/clouded-imposter-veto-1206.json` (correctness, Bridgeport + Sunset Valley, not run).
+
+## Lot guard fix (2026-12-24, `bugfix/cl-lotguard-ids-1224`, built, NOT RUN)
+
+The native guards compared a lot pointer with `WM+0xB0` (the world lot object `0xC88FD0` returns, not a lot switch target)
+and `WM+0x170` (the active lot's 64-bit id, written by `0xC63040`), so they never matched [verified disassembly]. Now:
+`ClIsActiveLot` compares both id halves (ImposterVeto, HouseboatVisual); ts3fixes' push adds the active household's home
+lot, and an unknown household makes the push "not live". Static review: render-only paths, no save data, no new switch.
+Pre-mortem: home lot fills one of the `CL_IMP_EX` slots (overflow already means no veto); HouseboatVisual still has no
+home-lot check of its own (household units are exempt at the mark).

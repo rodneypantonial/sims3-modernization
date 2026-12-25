@@ -1602,6 +1602,8 @@ static int ClBindRows(const ClRow* r, int n, bool stacksOn, const ClBindOps* o, 
     }
     return k;
 }
+// The active lot is the 64-bit lot id at WM+0x170/+0x174 (written by 0xC63040), not the object WM+0xB0 (world lot, 0xC88FD0).
+static bool ClIsActiveLot(DWORD wm, ClU64 id) { return (CL_RD(wm + 0x170) | (ClU64)CL_RD(wm + 0x174) << 32) == id; }
 #include "clouded-hbvis.inl"  // docs/394 §14 [Clouded] HouseboatVisual: docked clouded houseboat units show the boat (render-only)
 static void ClReadList(const wchar_t* world) {
     if (!_wcsicmp(world, g_clSkipFor)) return;
@@ -3706,8 +3708,8 @@ static ClU64 g_clImpEx[CL_IMP_EX];
 static volatile LONG64 g_clImpPass;  // the lot whose page-in started: no longer vetoed
 static ClU64 g_clImpKicked;          // the lot ClImpPageIn re-activated (sim thread)
 // 0 = veto bit 1; else why it passes: 1 not a bit-1 raise or switch off, 2 no fresh live-mode push (unknown scope), 3 renderer
-// or lot unreadable (unknown scope), 4 edit mode WM+0x1B4, 5 not clouded, 6 paging in, 7 the household's lot WM+0xB0 or the
-// active lot WM+0x170, 8 a household Sim's destination
+// or lot unreadable (unknown scope), 4 edit mode WM+0x1B4, 5 not clouded, 6 paging in, 7 the active lot (id at WM+0x170),
+// 8 the household's home lot or a household Sim's destination (ts3fixes' push)
 static int ClImpWhy(DWORD wm, DWORD r, DWORD mask, DWORD on, DWORD now) {
     if (!g_clImpOn || !on || !(mask & 1)) return 1;
     const LONG seq = g_clImpSeq;
@@ -3720,7 +3722,7 @@ static int ClImpWhy(DWORD wm, DWORD r, DWORD mask, DWORD on, DWORD now) {
     const ClU64 id = CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32;
     if (ClFind(g_clSet, g_clSetN, id) < 0) return 5;
     if ((ClU64)InterlockedCompareExchange64(&g_clImpPass, 0, 0) == id || g_clReq == id) return 6;
-    if (CL_RD(wm + 0xB0) == lot || CL_RD(wm + 0x170) == lot) return 7;
+    if (ClIsActiveLot(wm, id)) return 7;
     const LONG n = g_clImpExN;
     for (LONG i = 0; i < n && i < CL_IMP_EX; i++)
         if (g_clImpEx[i] == id) return 8;

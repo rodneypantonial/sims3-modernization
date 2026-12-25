@@ -440,6 +440,9 @@ namespace Ts3Fixes
                 try
                 {
                     CbImpLot(active);
+                    Household ah = Household.ActiveHousehold;
+                    if (ah == null) live = false;   // unknown household = no veto
+                    else CbImpLot(ah.LotHome);
                     foreach (Sim s in sims)
                     {
                         if (s == null || s.HasBeenDestroyed || !IsPlayerSim(s)) continue;

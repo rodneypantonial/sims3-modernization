@@ -1898,8 +1898,14 @@ static void TestClouded() {
         assert(ClImpWhy(iW, iR, 2, 1, now) == 1 && ClImpWhy(iW, iR, 1, 0, now) == 1);  // other bits and clears always pass
         assert(ClImpWhy(iW, iR, 1, 1, now + CL_IMP_STALE_MS + 1) == 2);  // stale push (ts3fixes stopped): unknown
         *(DWORD*)(wmm + 0x1B4) = 1, assert(ClImpWhy(iW, iR, 1, 1, now) == 4), *(DWORD*)(wmm + 0x1B4) = 0;  // Edit Town / build
-        *(DWORD*)(wmm + 0xB0) = iL, assert(ClImpWhy(iW, iR, 1, 1, now) == 7), *(DWORD*)(wmm + 0xB0) = 0;    // the household's lot
-        *(DWORD*)(wmm + 0x170) = iL, assert(ClImpWhy(iW, iR, 1, 1, now) == 7), *(DWORD*)(wmm + 0x170) = 0;  // the active lot
+        // game layout: WM+0xB0 = the world lot object (never this lot), WM+0x170/+0x174 = the active lot's id
+        static u8 wl[0x50];
+        *(DWORD*)(wmm + 0xB0) = (DWORD)(uintptr_t)wl;
+        *(DWORD*)(wmm + 0x170) = 0x2B, *(DWORD*)(wmm + 0x174) = 0xA;
+        assert(ClImpWhy(iW, iR, 1, 1, now) == 7 && ClIsActiveLot(iW, iid));  // the active lot
+        *(DWORD*)(wmm + 0x174) = 0xB, assert(ClImpWhy(iW, iR, 1, 1, now) == 0 && !ClIsActiveLot(iW, iid));  // high half differs
+        *(DWORD*)(wmm + 0x170) = 0x2C, *(DWORD*)(wmm + 0x174) = 0xA, assert(ClImpWhy(iW, iR, 1, 1, now) == 0);  // low half differs
+        *(DWORD*)(wmm + 0x170) = 0, *(DWORD*)(wmm + 0x174) = 0;
         *(DWORD*)(lm + 0x364) = iR + 4, assert(ClImpWhy(iW, iR, 1, 1, now) == 3), *(DWORD*)(lm + 0x364) = iR;  // renderer not the lot's
         *(DWORD*)lm = 0, assert(ClImpWhy(iW, iR, 1, 1, now) == 3), *(DWORD*)lm = CL_LOT_VT;  // not a lot
         assert(ClImpWhy(0, iR, 1, 1, now) == 3 && ClImpWhy(iW, 0, 1, 1, now) == 3);
