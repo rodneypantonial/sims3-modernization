@@ -694,3 +694,15 @@ Nothing built or run in game. `hookbodies` FAILs 2 on this commit (default base 
   oldframes FAIL 1 per base (GoHomeHook `<Stage>` lambda resumes in Stage_v035's lambda, can sleep yes; file not touched by the WIP);
   hookbodies, savestacka, savestackb, householdexempt, travelhold, saveaudit, compaction, overwatchnotice, overwatchspread PASS.
 - Not done: part 1 (stableType on allow ids), save-path group, 8 released bodies, `--base=v0.3.6`. No game run, push, gate.
+
+## Step: stable allow ids, 4 LoopTask lines (2026-12-25)
+
+`check()` now normalizes `DisplayClass` and `>b__` numbers on allow ids; a line with such numbers that covers two methods or two closure types FAILs and allows nothing. Self-test cases in waitinglocals/run.ts (`PlantedLambdas`). Allow lines added: lambdas of PwStart, ErrorTrapSpreadNow, CheckHook_v035, EtStart. None for LoopTask itself (no finding names it).
+
+waitinglocals: 43 finding lines, 0 stale before; now 41 finding lines + 1 ambiguous allow line, 0 stale. hookbodies and savestacka PASS. Nothing built for release, gated or run in game.
+
+Remaining by cause:
+- Ambiguous line (1 + 2 findings): `SwePortalHook::StartHook_v035` allow line covers two closure classes (the old match allowed both silently). Decide: a way to write "all closure classes of this method" (for example a literal `DisplayClass*` in the line), or a narrower tool rule.
+- Save path group (28): RcSaveWait, SbRunOnce + lambda, DsBeforeSave, DsShortSave, DsShortRepair + lambda, DsRepair.
+- Frozen-only callers, signature fixed by released bodies (9): BuApproach, SjcBegin, LfsWait, UfHold, PenWait, CpRhIn, OjsRhWaitLoop, ReachAssist.TryResolve.
+- `Gate` overloads that frozen bodies land in (2): EtSleep, WaitWhileFrozen.
