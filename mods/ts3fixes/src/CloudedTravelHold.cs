@@ -165,7 +165,13 @@ namespace Ts3Fixes
             }
             // GetTask, not GetProxy: our plain task has no proxy, GetProxy was always null, the wait ended at once and every held trip
             // was cancelled silently (rc1219). ThTask's finally ends sThBusy; a task gone without a result is logged below.
-            while (sThBusy && Simulator.GetTask(sThTask) != null) { if (sThFare != null) sThFare.Beat(); using (SaveRun.Yield()) Simulator.Sleep(0); }
+            while (sThBusy && Simulator.GetTask(sThTask) != null)
+            {
+                if (sThFare != null) sThFare.Beat();
+                // another trip's finally clears EA's flag mid-hold, a save then doubles the refund: EA's finally still clears it after us
+                if (why == "travel" && !GameStates.IsWorldShuttingDown && !GameStates.IsGameShuttingDown) TravelUtil.PlayerMadeTravelRequest = true;
+                using (SaveRun.Yield()) Simulator.Sleep(0);
+            }
             if (sThBusy) { sThBusy = false; ThLog("STUCK " + why + ": the hold task ended without a result"); }
             return sThOk;   // a hold that died counts as stuck: cancelled, nothing written
         }
@@ -274,13 +280,15 @@ namespace Ts3Fixes
         // a task of its own: it goes on when the waiting Sim's does not
         sealed class ThWatch
         {
-            public Household Home; public CloudedTravelFare Fare;
+            public Household Home; public CloudedTravelFare Fare; public int No;
             public void Run()
             {
                 while (!Fare.Over && !GameStates.IsWorldShuttingDown && !GameStates.IsGameShuttingDown)
                 {
                     using (SaveRun.Yield()) Simulator.Sleep(0);
+                    if (!sThFares.ContainsKey(No)) return;   // ended, or a frame from a loaded save: that load's refund is EA's
                     ThPay(Home, Fare.Watch());
+                    if (Fare.Gone) TravelUtil.PlayerMadeTravelRequest = false;   // the waiter is gone, EA's finally may not have run
                 }
             }
         }
@@ -292,7 +300,7 @@ namespace Ts3Fixes
         static int ThFareStart(Household household, int cost)
         {
             ThWatch w = new ThWatch(); w.Home = household; w.Fare = sThFare = new CloudedTravelFare(cost);
-            sThFares[++sThFareNo] = w.Fare;
+            sThFares[w.No = ++sThFareNo] = w.Fare;
             Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(w.Run));
             return sThFareNo;
         }
@@ -343,15 +351,16 @@ namespace Ts3Fixes
             {
                 if (move || !ThOn()) return BoardOrig(household, sims, world, move);   // the town move was saved and judged before
                 bool held, go = false, returned = false;
-                int cost = 0, fare = 0;
+                int fare = 0;
+                bool asked = TravelUtil.PlayerMadeTravelRequest;
                 bool paid = false;
                 bool was = sThOut;   // a second board that cannot wait must not clear the sleeping hold's flag
                 sThOut = true; sThWhy = null;
                 try
                 {
-                    if (ThWork() && Simulator.CheckYieldingContext(false) && (cost = ThCost(sims)) > 0)
-                    {
-                        fare = ThFareStart(household, cost); paid = true;
+                    if (ThWork() && Simulator.CheckYieldingContext(false))
+                    {   // a free trip too: the watcher also clears the flag behind a waiter that is gone
+                        fare = ThFareStart(household, ThCost(sims)); paid = true;
                     }
                     try { held = ThWaitTry("travel"); } finally { if (!was) sThOut = false; }
                     if (!held)
@@ -376,6 +385,7 @@ namespace Ts3Fixes
                     if (!was) sThOut = false;
                     if (!go) BuUnmark();   // the trip is cancelled: no urn goes
                     if (paid) ThFareEnd(fare, household, returned);
+                    if (!asked) TravelUtil.PlayerMadeTravelRequest = false;   // our hold set it, this caller never asked
                 }
             }
 

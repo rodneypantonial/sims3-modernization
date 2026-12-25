@@ -45,6 +45,7 @@ namespace Ts3Fixes
         public CloudedTravelFare(int cost) { mCost = cost; }
         public void Beat() { mBeat++; }   // the waiting Sim is alive
         public bool Over { get { return mDone || mBack; } }
+        public bool Gone { get { return mBack && !mDone; } }   // no beat any more while the boarding check was open
 
         // the watcher, once per yield
         public int Watch()

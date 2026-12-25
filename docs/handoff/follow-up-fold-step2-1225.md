@@ -366,3 +366,19 @@ farview). None waits for the package rebuild/repin, none is flaky.
 No product code changed in this step. No push, build or game run. Scratch: build/s22.
 
 selfcheck after step 22: cloudedretryrefs added to LOCAL_ONLY as well; --self-check NOT rerun since, it may name a further file.
+
+## Step 23 (2026-12-25): trip hold keeps EA's travel flag (local, not pushed)
+Fix in CloudedTravelHold.cs, under kCloudedTravelHold, no new switch or counter, all Sims.
+- ThWait sets PlayerMadeTravelRequest before each sleep of a "travel" hold, not while the world or game shuts down.
+- ThWatch now runs for every held trip (cost 0 too). Waiter gone (100 yields without a beat): flag cleared, fare paid once. It stops
+  without paying when its fare number is not in sThFares. A BoardHook caller that came with the flag off gets it back off.
+Exits [verified in decompiled scripts]: car Run finally (not its Cleanup), van Run finally + Cleanup, both time portal Run finally;
+ClearTravelStatics on return to the main menu and on a base world with travel data. Not verified: whether EA's finally runs when the
+held Sim is reset, hence the watcher.
+Known limits: a clear by another task stays until our next step (one frame). A clear during the last sleep is not set again (no yield
+follows). Two trips held at once share sThFare beats (older behaviour): the first may be refunded and charged again, and the watcher
+then clears the flag, which the live waiter sets again.
+Green: travelhold, waitinglocals, recskipensure, savebarrier, saveguard, saveaudit (new travel-flag block, 6 mutants killed).
+No game run, rebuild or repin. selftest-all and gate-check not run.
+Part B not started (context cap): every row marked open in step 22 is still open, including the farview answer for proven-fixes, and
+selftest-all --self-check has not been rerun.
