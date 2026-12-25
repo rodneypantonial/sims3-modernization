@@ -4,7 +4,7 @@
  "rewind": "off",
  "rewindReason": "one tour, the two visits of a stop are the repeat",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.rc1219-fold2-1218-ea169",
+ "agentPackage": "game-copy/ts3agent.package.followfold1224b-ea169",
  "regexCases": {
   "clouded: native fault": {
    "match": [
@@ -85,7 +85,7 @@
    "id": "sv-farschoolbus-road",
    "asi": "game-copy/rc1219-fold2-1218-ea169/ts3native.asi",
    "iniBase": "game-copy/rc1219-fold2-1218-ea169/ts3native.ini",
-   "fixesPackage": "game-copy/ts3fixes.package.farsim-live-schoolbus-1218",
+   "fixesPackage": "game-copy/ts3fixes.package.followfold1224b-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",

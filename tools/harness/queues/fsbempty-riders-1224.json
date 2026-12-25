@@ -3,7 +3,7 @@
  "note": "NOT ARMED, NOT RUN. farschoolbus: job 1 two NPC riders, save removes the bus; job 2 a household rider (Goth child) keeps the bus through save and reload and gets off. Native pair copied from the 12-18 bus queue, repin at fold.",
  "rewind": "off",
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.rc1219-fold2-1218-ea169",
+ "agentPackage": "game-copy/ts3agent.package.followfold1224b-ea169",
  "regexCases": {
   "^boarded: 2 0x": {
    "match": [
@@ -180,7 +180,7 @@
    "id": "fsbempty-riders",
    "asi": "game-copy/rc1219-fold2-1218-ea169/ts3native.asi",
    "iniBase": "game-copy/rc1219-fold2-1218-ea169/ts3native.ini",
-   "fixesPackage": "game-copy/ts3fixes.package.fsbempty3-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.followfold1224b-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -221,7 +221,7 @@
    "id": "fsbempty-held",
    "asi": "game-copy/rc1219-fold2-1218-ea169/ts3native.asi",
    "iniBase": "game-copy/rc1219-fold2-1218-ea169/ts3native.ini",
-   "fixesPackage": "game-copy/ts3fixes.package.fsbempty3-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.followfold1224b-ea169",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
