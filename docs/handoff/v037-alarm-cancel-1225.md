@@ -78,3 +78,11 @@ Left (coordinator, 2026-12-25: test code must leave the release package; nothing
    "missing Singleton" line is old); builds.ts register; gameplay-preconditions.csv row for `aging_alarm`;
    queue jobs; `queue.ts --dry-run`; selftests; docs/51 §880.
 6. savematrix / townmatch dry-run question (which machine built v037-1226): unanswered.
+
+## 5th session (2026-12-26): check code moved to the test agent
+
+- Done (supersedes 4th session "Left" 1-3 and 5): `Ts3Agent.AgeUpChecks` (reflection into ts3fixes); `git diff 6fbfa17e17 HEAD -- mods/ts3fixes native` empty.
+- Release files: set `v037alarm-1225` (both editions): ts3fixes `51c4d0662f56464353e0fff4640fba9ce45f117df605523f5183040354597b9b`, ts3agent `175be2b8d90e57ad496deebebd8948a0e9860b37572682de43d2ac0ec912a8cb`. Release notes and queues point at it; `v037alarm2` rows stay as history.
+- Test-only agent `v037ageup-1225` (lineage `testagent-v037ageup`, never a release file): steam167 `2a688a21b9bd59927afbb45faf5fdf5b8f850116e21ca8a80b0733a7ff1f9c7b`, ea169 `fbbf997e5950ca5626c51a59dd47f9b2bb9fa9ce599723748251e6fbedb0dadf`. Pinned on the six ageup jobs of `v037-alarm-cancel-ea-1225` only. Rows hand-appended to builds.json (`builds.ts add` takes no agent file), then `builds.ts register --no-repin`.
+- v037-1226 steam167 asi/ini: builds.json rows say same bytes as v037-1225-steam167, commit 3f8f314a8d, not rebuilt; neither set's Steam files are in this machine's main game-copy. Gate on EA skips Steam-pinned queues (savematrix, townmatch), and their `gateBranch` is `merge/v037-final-1224`.
+- Left: `ageup-alarm-save` / `-reload` repro (4th session item 4, separate job), docs/51 §880, independent review from 6fbfa17e17, live runs.
