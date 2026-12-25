@@ -2050,6 +2050,7 @@ if (values['self-check']) {
       assert.equal(why, ': agentPackage pin 878787878787, but the ts3agent.package to run is fefefefefefe (refused before touching the game)', 'pinWhy on real uncaught output, not the source line');
       assert.equal(pinWhy(uncaught(`throw new Error('no agentPackage pin here')`)), '', 'another uncaught error is not a pin refusal');
       for (const l of [false, true]) assert.ok(harnessSetupError(`reload: cycle.ts --restart exit 1${why}`, l), 'pin refusal = VOID + stop, also at a reload'); }
+    assert.ok(closeGame.toString().includes('jobGuard = null'), 'a deliberate close drops the fail-fast guard: a restart over 60 s was killed as "probe server exited"');
     { // heal: build/ created, dangling link relinked, real dir / foreign link refused
       const ex = new Set(['/main/game-copy', '/main/game-copy/ts3native.asi.ok', '/main/wt/game-copy', '/main/wt/game-copy/ts3native.asi.ok']), dirs: string[] = [], logs: string[] = [];
       const h = (kind: 'none' | 'link' | 'other', real = '/main/game-copy') => ({ ...o('/main/wt', ex), kind: () => kind, real: (p: string) => norm(p) === '/main/game-copy' ? '/main/game-copy' : real, unlink: () => {}, mkdir: (p: string) => { dirs.push(norm(p)); }, log: (m: string) => logs.push(m) });
@@ -4218,6 +4219,8 @@ const noGameDeadline = (deadline: number) => Math.min(deadline, Date.now() + 15 
 const node = (args: string[], logFile: string, deadline: number, onLine?: (l: string) => void, plannedEnd = false) => run(process.execPath, args, logFile, deadline, onLine, plannedEnd);
 
 async function closeGame(probePid?: number) {
+  // the game and probe go away on purpose: a guard still watching them fail-fasts the restart after 60 s (2026-12-25 bp/ip reload, cycle.ts --restart took 66 s); startProbe re-arms it
+  jobGuard = null;
   await get('detach', 10000); // detach first: killing a host mid-call can take the game down
   killTree(probePid);
   // the kill is retried every 10 s: one kill did not take (2026-11-17), the game ran on for 2 min with the asi locked,
