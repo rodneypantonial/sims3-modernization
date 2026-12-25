@@ -660,3 +660,18 @@ Next: PenWait, StageNear, OjsRh and UfHold arguments to plain values (check hook
   in tools/waiting-hook-locals.ts (with a self-test case), then four lines.
 - hookbodies `--base=v0.3.6` FAILs on many methods untouched by this step (e.g. MopFloorHook.MoppableHook, UdHooks.GoHomeHook,
   CbLotHook.MoveInHook). The default base is v0.3.5; if v0.3.6 is published, someone must decide which base applies.
+
+## Step: parked waitfrozen diff applied, WIP (2026-12-25), stopped at the context cap
+
+Nothing built or run in game. `hookbodies` FAILs 2 on this commit (default base v0.3.5). `waitinglocals` and the other checks not run.
+- Parked diff applied (its Compaction / OwInventoryPass parts were already in) and removed.
+- `SleepHook_v035`, `PerformHook_v035`, `SelectHook_v035`, `RoutableHook_v035` added. Source of the four hooks (and of `SingHook` / `BandHook`)
+  is equal at v0.3.5, v0.3.6 and e64203296d, so one copy serves both releases. hookbodies reports all four as kept.
+- Open: `SingHook` / `BandHook` FAIL. No-yield not re-proven (only swap-stack-audit.csv:222-223). Either prove it from EA's
+  `ImportCompositions`, `IPropertyStreamReader.ReadString` and `CnDrop` and add allow.txt lines, or restore the released bodies as
+  `_v035` with `CnImport` (their lambdas then return as waitinglocals findings).
+- Open: plain-task proof for `RunSliced` / `RunUnits` (callers EaSpread.cs:371,381, OverwatchSpread.cs:442,450), `LotCleanupTask`
+  (:436), `PetTask` (EaSpread.cs:529,787, SpreadGate.cs:91), `DecayTask` (:764), `EtPass` (ErrorTrapSpread.cs:236), `OwChainTheirs`
+  (OverwatchSpread.cs:527), `OwStartTask` (:292,294,511, SpreadGate.cs:94), DeadRefs.cs:333 and SaveCleanupSpread.cs:91 methods.
+  Callers only listed, not classified.
+- Open: part 1 (stableType on allow ids in tools/waiting-hook-locals.ts, self-test case, 4 LoopTask allow lines) not started.
