@@ -17,6 +17,9 @@ const guard = `namespace Ts3Fixes { public static partial class CloudedSaveGuard
 ${cut('CloudedSaveGuardCore.cs', /public const string kGame = .*;/)}
 ${cut('CloudedSaveGuardCore.cs', /public static bool NoScriptRefuses.*/)}
 } public static partial class Fixes {
+${cut('CloudedSaveGuard.cs', /const ulong kSgOutThrew = .*;/)}
+${cut('CloudedSaveGuard.cs', /static bool IsThrowKey.*/)}
+static int sSgAskThrew;
 ${cut('CloudedSaveGuard.cs', /static bool SgNoScriptRefuse\([\s\S]*?\n        }/)}
 } }`;
 
