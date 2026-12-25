@@ -24,7 +24,10 @@ const s = read('SibHits.cs'), ps = read('PlayerSims.cs');
 let hook = block(s, /public class ShFbHook\b/, 'ShFbHook');
 hook = sub(hook, /public void AddOrig\(BuffManager bm, BuffInstance bi, bool travelReaddition\) \{ \}/,
   'public void AddOrig(BuffManager bm, BuffInstance bi, bool travelReaddition) { EaAdd(bm); }', 'AddOrig');
+const ds = read('DesimSave.cs');
 const parts: string[] = [
+  line(ds, /^[ \t]*static Household sDsDeselected;.*$/m, 'sDsDeselected'),
+  line(ds, /^[ \t]*static Household DsActive\(\).*$/m, 'DsActive'),
   line(s, /^[ \t]*const int kShWsFreed = .*$/m, 'kShFb constants'),
   line(s, /^[ \t]*const int kShFbPlayerEa = .*$/m, 'kShFbPlayerEa'),
   line(s, /^[ \t]*static readonly Dictionary<ulong, bool> sFbRec = .*$/m, 'sFbRec'),
