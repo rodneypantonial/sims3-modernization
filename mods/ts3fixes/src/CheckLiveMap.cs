@@ -582,6 +582,7 @@ namespace Ts3Fixes
                 case "npcageocculthh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "npcanimalbigpark": return EpLive(typeof(SpnParkHook), 1);
                 case "npccarexit": return EpLive(typeof(NpcExitHook), 1);
+                case "npccarownerlot": return EpJoin(EpLive(typeof(NcoBikeHook), 0), EpLive(typeof(NcoCarHook), 0));
                 case "npcdriverpool": return EpLive(typeof(NpcDriverPoolHook), 1);
                 case "npcloopexit": return EpLive(typeof(NleLoopHook), 0);
                 case "npcpopcensus": return EpJoin(EpJoin(EpLive(typeof(NpcPopInstHook), 0), EpLive(typeof(NpcPopRoleHook), 0)), EpLive(typeof(NpcPopTaskHook), 0));
