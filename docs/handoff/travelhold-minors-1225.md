@@ -10,3 +10,9 @@ request out while the flag is set, and a trip past the check is cleared by EA's 
 
 Checks OK: travelhold, waitinglocals, recskipensure, savebarrier, saveguard, saveaudit, householdexempt.
 Not done: selftest-all, gate-check, push, merge, package rebuild, game run.
+
+Open known gap (from reading the code, not reproduced, not fixed): `ThFlagDrop` sees only live fares in `sThFares` and the
+trip-home task. A boarded trip is in neither once its `BoardHook` has ended (`ThFareEnd` removes the fare). If two trips
+were held together, A boards and finishes `BoardHook`, and B is then refused (`paid && !go`), B's `ThFlagDrop` sets
+`TravelUtil.PlayerMadeTravelRequest` to false while A's trip is under way. [inferred] Until EA clears it itself, a new trip
+request is not greyed out and a save is not refused for A's trip.
