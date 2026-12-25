@@ -903,7 +903,7 @@ Checked on 99701b2c45:
 Next:
 1. Harm review of the 48 + 3 released bodies (`git show v0.3.6:mods/ts3fixes/src/...`). Look first at CbLotHook.MoveIn/MoveOutHook,
    RhHh* (career, grade, opportunity state), QwAddHook, DrPlDestroyHook, LeaveJobDisposeHook, DoorGenHouseholdHook, BDvHook.
-   scratch build/bodies.cjs (extractor) hung and wrote nothing; do not reuse.
+   Extracted v0.3.6 bodies: build/bodies.txt (scratch, build/bodies.cjs; slow, finished late, not read; check for MISSING rows).
 2. Add one line per passing body to tools/selftest/hookbodies/allow.txt, `Class.Method@v0.3.6  restart once accepted, Rodney 2026-12-26`
    (`@v0.3.5` for UdDescHook.InstHook, OffHook, RouteBackoffHook.UfHold); rerun hookbodies (both bases), waitinglocals.
 3. Queue pins not started: save-audit-1222 (marked EA, pins Steam), rc1219d2-fpidle-rerun1-1220 and recloud-cancel-npc-1224 (no
