@@ -8,7 +8,10 @@ namespace Ts3Fixes
     // broken: a clear stopped halfway, that save stays refused
     public sealed class SaveCheckFault
     {
-        bool mTold;   // since the world load
+        readonly bool[] mShared;   // saves can overlap: each has its own object, "told" is shared
+        bool mTold { get { return mShared[0]; } set { mShared[0] = value; } }   // since the world load
+        public SaveCheckFault() : this(new bool[1]) { }
+        public SaveCheckFault(bool[] told) { mShared = told; }
         bool mHousehold;   // the household pass of this save threw
         public bool Fault;   // this save is refused because our own check threw
         public delegate void Act();

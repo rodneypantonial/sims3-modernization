@@ -93,6 +93,10 @@ namespace Ts3Fixes
         public string sSgName = "";
         public int sSgManifest;
         public bool sCarryRedo;
+        public string sLsRefused;   // LostSim.cs
+        public List<ulong> sLsWarn;
+        public bool sLsGo;
+        public object sLsFault;   // a SaveCheckFault; object so this file compiles without LostSimCore.cs
         public bool TargetGone, MoveCancels;
         // Town move saves only: true while refused or unfinished. MoveHook runs after SbRun has returned and EA's refusal dialog has let
         // other saves run, so it finds its own save by the task, never by Cur.

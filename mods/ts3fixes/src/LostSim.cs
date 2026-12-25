@@ -14,11 +14,12 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, string> sLsNames = new Dictionary<ulong, string>();   // noted and not yet rebuilt, for the notice
         static bool sLsTravel, sLsMoving;
         static int sLsEpoch;
-        static string sLsRefused;   // this save is refused for these household Sims (DsRefuseText)
+        static string sLsRefused { get { return SaveRun.Cur.sLsRefused; } set { SaveRun.Cur.sLsRefused = value; } }   // this save is refused for these household Sims (DsRefuseText)
         static readonly Dictionary<ulong, bool> sLsWarned = new Dictionary<ulong, bool>();   // no native: told once; a load from file starts again
-        static List<ulong> sLsWarn;   // no native: refused now, warned once the player was told (DsRefuse)
-        static bool sLsGo;            // no native: warned before, this save is written
-        static readonly SaveCheckFault sLsFault = new SaveCheckFault();
+        static List<ulong> sLsWarn { get { return SaveRun.Cur.sLsWarn; } set { SaveRun.Cur.sLsWarn = value; } }   // no native: refused now, warned once the player was told (DsRefuse)
+        static bool sLsGo { get { return SaveRun.Cur.sLsGo; } set { SaveRun.Cur.sLsGo = value; } }   // no native: warned before, this save is written
+        static readonly bool[] sLsTold = new bool[1];   // the check fault warning was shown, since the world load: for all saves
+        static SaveCheckFault sLsFault { get { SaveRun r = SaveRun.Cur; if (r.sLsFault == null) r.sLsFault = new SaveCheckFault(sLsTold); return (SaveCheckFault)r.sLsFault; } }
         static int sLsTest;           // test only (RepairLostSimTest): 1 = the list is unwritable, 2 = as if no native
 
         static void LsLog(string s) { ShortcutLog(s); CbDiag(s); }   // not UdLog: its 200-line cap can hide these
