@@ -173,3 +173,8 @@ allow Ts3Fixes.Fixes::DsShortRepair(Sims3.Gameplay.CAS.SimDescription) Ts3Fixes.
 allow Ts3Fixes.Fixes::DsShortRepair(Sims3.Gameplay.CAS.SimDescription) Ts3Fixes.ClearNpcCore+UndoFn # reached only through SbRun (SaveGameHook, SaveTravelHook, ThTask, ThHomeTask), all plain tasks, never written: see SAVE ROOTS
 allow Ts3Fixes.Fixes::DsShortRepair(Sims3.Gameplay.CAS.SimDescription) Ts3Fixes.Fixes+<>c__DisplayClass32b # reached only through SbRun (SaveGameHook, SaveTravelHook, ThTask, ThHomeTask), all plain tasks, never written: see SAVE ROOTS
 allow Ts3Fixes.Fixes+<>c__DisplayClass32b::<DsShortRepair>b__323() Ts3Fixes.Fixes+<>c__DisplayClass32b # reached only through SbRun (SaveGameHook, SaveTravelHook, ThTask, ThHomeTask), all plain tasks, never written: see SAVE ROOTS
+# RELEASED CALLER NEVER SAVED (2026-12-25). Each helper has one caller, a frozen released body (IL call graph, this tree). In the v0.3.5 DLL and the v0.3.6 _v035 copy
+# that caller holds our own class (refused by PersistedClass.Init, docs/51 I-873-1) at every call that can sleep, so no loadable save has its frame and the helper never runs.
+allow Ts3Fixes.Fixes::SjcBegin( Ts3Fixes.Fixes+SjcCase # only RouteJig_v035; it stores the SjcCase before its first call, so SjcBegin and RouteOrig both run with it held
+allow Ts3Fixes.Fixes+ReachAssist::TryResolve( Ts3Fixes.Fixes+ReachResult # only RouteReach2_v035; it holds its ReachPolicy at TryResolve and after; the one earlier call, RaPointCase, is sleep-free (waiting-hook-sleep)
+allow Ts3Fixes.Fixes+ReachAssist::TryResolve( Ts3Fixes.ReachPolicy # same proof as the line above

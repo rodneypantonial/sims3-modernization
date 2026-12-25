@@ -747,3 +747,29 @@ Frames live across EA's write (SbRunOnce, SbRun lambda) are on the saving task i
 - [inferred] UI, dialog and social-features callback hosts (not a `OneShotFunction`); NRaas Traveler's own callers of `SwitchWorlds` read by grep only.
 - Limit: a third-party mod saving synchronously from a `OneShotFunction` or alarm would write these frames.
 - Results: `waitinglocals` FAIL with the other 11; `hookbodies` PASS (v0.3.5, 0 changed); `oldframes` 0 FAIL. `waitinglocals` builds its own dll from this tree. Not run: selftest-all, gate, `hookbodies --base=v0.3.6`, game.
+
+## Step: the last 11 waitinglocals findings (2026-12-25): 3 recorded, 8 left red
+
+`waitinglocals` FAIL with 8, no stale line. `hookbodies` PASS (v0.3.5), `oldframes` 0 FAIL. No code change. Not run: selftest-all, gate, game.
+
+Recorded (block "RELEASED CALLER NEVER SAVED" in waiting-hooks.txt): `SjcBegin(SjcCase)`, `TryResolve` local `ReachResult`, `TryResolve` arg `ReachPolicy`.
+Premise: docs/51 I-873-1 (the game refuses a class of ours).
+
+Method used: released DLLs built from `git archive v0.3.5|v0.3.6 mods tools native/ts3native` into `build/wl/rel-<tag>` (absolute `TS3_BUILD_DIR`,
+`ref/` and `refs/` copied into its `out/`); scratch `build/wl/zz_tmp_pre.ts` + `zz_tmp_sleep.ts` (copy into `tools/` to run) lists each released
+caller's call sites, sleep class and own-class stores in IL order.
+
+Left red, each with what blocks a proof (all helpers are reached only from released bodies, verified by IL call graph, except the Gate pair's live
+namesakes which use int stop kinds):
+- `BuApproach`: `RouteUse_v035`/`_v034` call `WhsBegin` and `BuBegin` with the case still null; both are sleep class "yes".
+- `LfsWait`: `LfsAfterPlan` calls `LfsFailed` (yes) before the case is stored.
+- `CpRhIn`, `OjsRhWaitLoop`: `WaitHook` calls `OjsRhBegin` (yes) before `w` is stored.
+- `UfHold`: `UfPre`/`UfArrive`/`UfGhostCut` call may-sleep helpers (`UfGhostHandOff`, `UfHandOff`, `UfVerdict`, ...); order around a null line not judged per path.
+- `PenWait`: the argument is a delegate (`PenPred`). I-873-4 says the game persists delegates, so an old save may well hold this frame; the finding
+  may be tool strictness, not proven either way.
+- `EtSleep(Gate)`, `WaitWhileFrozen(int, Gate)`: same delegate question (`Gate`); frozen bodies land in these frames.
+
+Possible next step: every "yes" above has a witness ending `Sim::get_FullName > SimDescriptionCore::get_FullName > ..9 >
+CauseEffectService::CreateTimeTravelerSim > Simulator::Sleep` (BuBegin, WhsBegin, OjsRhBegin, LfsFailed; `--no-dlg` not tried). That is probably the
+call graph over-approximating (inferred). Reading that chain in EA's code could close `BuApproach`, `CpRhIn`, `OjsRhWaitLoop` and `LfsWait`; each caller's
+other calls then need the same look. The delegate four need a runtime or decompiled check of delegate persistence with an own-class target.
