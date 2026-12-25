@@ -2650,3 +2650,5 @@ Route plans per real second rise only because the sim runs faster (same plans pe
 
 **Multi-worker note (Rodney, 2026-10-19):** when P4/P5 gets 2-3 route workers, size each worker's private pool region at least 64 MB (96 MB if the budget allows) (currently one region of 96 MB; most used live 19.9 MB).
 
+
+- 2026-12-25 (merge/v037-final-1224): double age-up fix (72fcd4f579, 63bd94d4ce, 6e9f89d8b7, ed0c883071, selftest 85a24a79d9 of bugfix/ageup-flag-1223) is in v0.3.7; offline tests only, no game run; a flag already stale in a save is not repaired.
