@@ -86,3 +86,12 @@ Left (coordinator, 2026-12-25: test code must leave the release package; nothing
 - Test-only agent `v037ageup-1225` (lineage `testagent-v037ageup`, never a release file): steam167 `2a688a21b9bd59927afbb45faf5fdf5b8f850116e21ca8a80b0733a7ff1f9c7b`, ea169 `fbbf997e5950ca5626c51a59dd47f9b2bb9fa9ce599723748251e6fbedb0dadf`. Pinned on the six ageup jobs of `v037-alarm-cancel-ea-1225` only. Rows hand-appended to builds.json (`builds.ts add` takes no agent file), then `builds.ts register --no-repin`.
 - v037-1226 steam167 asi/ini: builds.json rows say same bytes as v037-1225-steam167, commit 3f8f314a8d, not rebuilt; neither set's Steam files are in this machine's main game-copy. Gate on EA skips Steam-pinned queues (savematrix, townmatch), and their `gateBranch` is `merge/v037-final-1224`.
 - Left: `ageup-alarm-save` / `-reload` repro (4th session item 4, separate job), docs/51 §880, independent review from 6fbfa17e17, live runs.
+
+## 6th session (2026-12-26): alarm repros; stopped at the context cap
+
+- Done: `ageup-alarm-save` / `-reload` (not run), EA queue jobs, dry run exit 0. `aging_alarm` prints `alarms=unreadable(reason)` plus `managers=N scanned=M`. Agent `v037ageup2-1226` steam167 `f8ee2e9d1ae5c276c376e1cdfca50c9d9ffd9445e837377fa52cb06a151086ae`, ea169 `1c1307f26b8df0c32f8af028b2b446a618a38933c802bfb320577e5d8ccf6a08` (commit of the code row: see builds.json).
+- Risk: any timer with a null callback anywhere reads as unreadable (FAIL), as asked; first run shows whether EA has such timers.
+- Open, in order:
+  1. Steam queue `v037-alarm-cancel-steam-1225` (none exists): same jobs as EA, "edition": "steam", steam167 pins of v037alarm-1225 (native as `v037-steam-smoke-1224` / savematrix do) and agent `v037ageup2-1226-steam167`; dry run, report missing Steam files.
+  2. `v037-savematrix-1225.json` and `townmatch-1223.json` jobs lack pinReason while `v037alarm2-1225` (test code in ts3fixes) is newer in lineage release-v037: add pinReason; check `repin.ts` superseded() / pin tools do not offer alarm2 (use the existing way to mark not-for-release, do not delete rows); run the pin audit read-only on the four v0.3.7 queues.
+  3. docs/51 §880 update; selftests reprostep, repro-loop, ageupabort, `queue-wiring-selftest --self-check`.
