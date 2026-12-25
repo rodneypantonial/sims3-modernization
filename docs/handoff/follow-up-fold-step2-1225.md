@@ -157,3 +157,30 @@ Nothing compiled (chain v037-smoke-1225 running at 11:28). Not pushed, not gated
 - Short body without the ASI: not looked at further; step 9's open question stands (do busy / other non-done results occur without the ASI).
 
 Next: apply the sThOut fix if wanted; answer the short-body question; once no chain, gate or selftest runs, compile ts3fixes, ts3agent, native, run saveaudit, savebarrier, savecomplete, directsave, householdexempt and the list under "Next"; repin version read-backs; then full selftest + gate.
+
+## Step 11 (2026-12-25): sThOut and urnbreak fixed, short body traced
+
+Nothing compiled, no selftest, gate or game run. Not pushed. Static check only: the travelhold / saveaudit source anchors and the householdexempt pin match the new source.
+- sThOut: BoardHook clears only if it set it (CloudedTravelHold.cs). New saveaudit case (return 7) and mutant `second-board-clears`. Residual [inferred]: if a first hold's task died without its `finally`, the flag now stays set until ThReset (next load) instead of clearing at the next board.
+- urnbreak: picks only a dead, homeless Sim whose urn is not the player's own (CloudedBornUrn.cs BuTestOp).
+
+### Short body without the ASI: yes, a save can be refused every time. Not changed, needs Rodney
+Source trace [verified by reading; reachability in play inferred]:
+- `CbLive()` false, `CloudedIc.Carry` = -1; played store never ready, so `NeedsCopy` is true for every Sim.
+- `ShortRepair` can then return only done or wait (or throw). Busy, kept, failed: unreachable without the ASI.
+- A body still incomplete after its rebuild goes into `sDsShort` (DesimSave.cs, `!strict`); `repairlostsim` is default ON.
+- Wait + an old save file of that name: `ShortWrites` is false (`CannotConfirm` is false because nothing was ever copied), so the Sim is named and refused. The copy path returns 11 at `!CbLive()` and never copies, so it is never "warned"; `sDsShortRefused` also blocks `sLsGo` and `NpcGoesOn`. Every later save is refused. Save As under a new name is written (no old file).
+- A persistent throw in the short-body check locks the same way.
+
+Rodney's rule "refuse once, then save after a copy (no copy = refused)" cannot give "refuse once" here: without the ASI no copy can exist. Decide:
+- A: keep it (no copy = refused, every time; the player can Save As a new name or install the ASI).
+- B: as LostSim already does without the native (warn once, later saves are written): drop the two `sDsShortRefused.Count == 0` guards when there is no native, and warn once for short bodies. Saves with no safety copy.
+
+Separate, ASI loaded but clouded Born off (not traced further): busy/kept can occur for a never-played NPC and `CnCopy` cannot run either.
+
+### Next agent
+1. Compile ts3fixes, ts3agent, native (no chain, gate or selftest running).
+2. Selftests: householdexempt, saveaudit, savebarrier, savecomplete, directsave, travelhold.
+3. Repin queue version read-backs to native `0.36.376-followfold1224` (match and noMatch regexCases, dry-run).
+4. Full selftest-all (TIMING) and gate-check.
+5. Still to fold: age-up exactly c2485662a11ae7039061bfd9e674514d415f1b10, then cherry-pick 75ff0f2ee. Age-up changes save paths: save matrix run before release.
