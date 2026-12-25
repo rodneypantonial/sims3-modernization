@@ -54,3 +54,24 @@ Not merged (none contained; unmerged commits by `git cherry`, then files `git me
 - c2485662a age-up (62): 13 sources (DesimSave, DirectSave, FarSim*, Fixes, Instantiator, LifeStageFix*, ...), repro.ts, repro-loop.ts, selftest-all.ts.
 
 Merge helper used: union for .md/.jsonl, repros.json three-way by id with `JSONDecoder.raw_decode` (rows can be one line).
+
+## Step 4 (2026-12-25): scripttask merged, stopped at the context cap
+
+Not compiled, no selftest run.
+- 4c78a73080 merges 9e80545571 (scripttask). Its WIP commit 1fb3a080bb (repro control re-cloud, cage id check, walk count and time on recloud-status) says "not rebuilt or repinned"; the tip 9e80545571 pins recloudtask-1222c.
+- Resolutions: kept SaveRun / NPC-cancel / native-fault lines; `CbWarpRefusal ?? RcTaskPre(id)` before the NPC cancel; save-complete final line is `ScCostLine() + ScWalkTail()` (costlines selftest regex updated); repros.json merged by id (+1 row).
+- Counters moved: script-task 9618-9621 to 9657-9660 (master had reserved them); save-complete cost 9614-9617 to 9661-9664 (9614-9617 belong to FarTakeAge / FarChildBeeper). recloudtask-1222c and recloudslice pins still carry the old numbers: repin with a new build.
+- `tools/registry.ts reserve fixes --at` runs out of heap with 382 worktrees; 9661-9664 was added to the reservations JSON by hand. The fold's JSON is not in the main checkout's copy.
+- The prompt excludes "re-cloud refusal" but names scripttask to merge, which is a re-cloud refusal: merged as named; confirm with Rodney that the exclusion means something else.
+
+urn aecfb30c1b: tried and aborted (tree clean). Conflicts in 17 files. The hard ones are semantic, not textual:
+- CloudedSaveGuard.cs SgKeepWrite: ours tracks copies per save name (`sBuKept` is `Dictionary<ulong,string>`, sSgKeepUrn filtered by name); urn keeps the old bool dictionaries and adds `BuDestroyAtWrite()` when `sh+ns+us == 0 || Written(travel, kind)`. Port that call onto ours; keep ours' bookkeeping; test stub in SaveGuardTest.cs needs `BuDestroyAtWrite` plus the string dictionary.
+- CloudedTravelHold.cs: 6 hunks (SaveRun.MoveReset/Yield vs sThMoveCancel/sThOut/sThBack/fare). Per-save values go to SaveRun.
+- CloudedBornUrn.cs: keep `sSgAskUrn = 0` and add urn's BuUnmark / BuTripRefuse / BuLastTry block.
+- Native: CL_IC_VERSION is 20 (ours) vs 21 (urn): take 21 or higher. Op 18 is taken by ours (g_clCarryBroken); urn's full-copy op is 19: keep both, and check urn's C# calls 19, not 18. Version string: keep a new followfold string.
+- docs/370: urn's section 241 goes to the next free number after 244; fix references; add Rodney's rule (broken NPC urns destroyed even with no relatives or died after the last save; household urn kept, trip goes on; no copy: trip goes on with a warning, no repair).
+- selftests with hunks: saveaudit 7, pageincollections 2 (take the stricter regex form), travelhold, clearnpc (combine), saveguard; householdexempt/sites.json union.
+
+Then: petregex 8e804cb512, age-up c2485662a11ae7039061bfd9e674514d415f1b10 (exact sha). Age-up carries early far-wake commits that change save paths: **the fold needs a save matrix run before release.**
+
+ClImpKick: the native function that sends EA's imposter rebuild message (native/ts3native/clouded.cpp). Finding in branch feature/fn-names-chain-lots-1224 (cc1afa4b20, fd0b96decd; its docs/handoff/fn-names-chain-lots-1224.md and docs/51): it returns true even when 0xAB4BC0 sends nothing (lot +0xC9 set, +0x364 0, or no server), so the lot can keep its imposter until it goes inactive and active again (visual only, [inferred]). Fix suggested there, not made. PR #3 comments: no mention.
