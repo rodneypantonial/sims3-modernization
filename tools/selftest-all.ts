@@ -335,6 +335,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/wishcontent/run.ts': CSC,
   'tools/selftest/woohoosnap/run.ts': CSC,
   'tools/selftest/slotretry/run.ts': CSC,
+  'tools/selftest/rslot/run.ts': CSC,
   'tools/selftest/queuewake/run.ts': CSC,
   'tools/selftest/autqueue/run.ts': CSC,
   'tools/selftest/partnerpull/run.ts': CSC,

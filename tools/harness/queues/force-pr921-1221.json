@@ -1,0 +1,154 @@
+{
+  "note": "Forced repros of #921 rslot: rslotfull and rslotnear (+ hh, rslotlog). Out of this queue, read in EA's code, not forced in game: rslotclaim, rslotlist, rslotdust (each needs a real walk) and rslothide (order refused, then a crash in the game's memory code); reasons in the repros' notes. Every rslot hook installs at every load (ApplyRouteSlot / ApplySlotRetry are not switch-gated), so no proof package is needed: the switches flip at runtime.",
+  "stopQueueOnFail": false,
+  "rewind": "auto",
+  "jobs": [
+    {
+      "id": "force-rslotfull",
+      "note": "[est 8 min] rslotfull-force on Baseline-BP-Spring: A Sim's own pick of a bed whose sides are all taken: SimRoutingComponent.PlanToUnusedPart computes 'some part is free' and never reads it, so the Sim walks there (to the near-the-object ring) and fails. Arms NPC off/on, household hh off/on. Pass: off result line (would), hh-on result line (fixed >= 2), no errors.",
+      "asi": "tested",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "rslotfull-force"
+      },
+      "timeoutMin": 20,
+      "logRequire": {
+        "^ts3fixes: rslotfull result \\(switch off\\): would \\d+=[1-9]": 1,
+        "^ts3fixes: rslotfull result \\(switch on\\): .*fixed \\d+=([2-9]|\\d\\d+), errors \\d+=0\\b.*; hh on": 1,
+        "^ts3fixes: rslotfull force \\(switch on\\): household, hh on, .*verdict: FIXED": 1,
+        "^ts3fixes: rslot: full, no walk: ": 1
+      },
+      "logForbid": {
+        "^ts3fixes: rslotfull result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: rslotfull result \\(switch off\\): would \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: rslotfull result (switch off): would 6582=1, fixed 6581=0, errors 6610=0; hh off"
+          ],
+          "noMatch": [
+            "ts3fixes: rslotfull result (switch off): would 6582=0, fixed 6581=0, errors 6610=0; hh off",
+            "rslotfull result (switch off): would 6582=1"
+          ]
+        },
+        "^ts3fixes: rslotfull result \\(switch on\\): .*fixed \\d+=([2-9]|\\d\\d+), errors \\d+=0\\b.*; hh on": {
+          "match": [
+            "ts3fixes: rslotfull result (switch on): would 6582=1, fixed 6581=2, errors 6610=0, exempt 6584=1; hh on"
+          ],
+          "noMatch": [
+            "ts3fixes: rslotfull result (switch on): would 6582=1, fixed 6581=1, errors 6610=0; hh on",
+            "ts3fixes: rslotfull result (switch on): would 6582=1, fixed 6581=2, errors 6610=0; hh off"
+          ]
+        },
+        "^ts3fixes: rslotfull force \\(switch on\\): household, hh on, .*verdict: FIXED": {
+          "match": [
+            "ts3fixes: rslotfull force (switch on): household, hh on, Jane Doe (household) -> BedDoubleModern (2 parts), every part held by another Sim: result False, walked 0.0 m, counters would +0 fixed +1 cases +1 exempt +0 errors +0; verdict: FIXED"
+          ],
+          "noMatch": [
+            "ts3fixes: rslotfull force (switch on): household, hh off, Jane Doe (household) -> BedDoubleModern (2 parts), every part held by another Sim: result False, walked 9.1 m, counters would +0 fixed +0 cases +1 exempt +1 errors +0; verdict: BROKEN"
+          ]
+        },
+        "^ts3fixes: rslotfull result .*errors \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: rslotfull result (switch on): would 6582=1, fixed 6581=2, errors 6610=3; hh on"
+          ],
+          "noMatch": [
+            "ts3fixes: rslotfull result (switch on): would 6582=1, fixed 6581=2, errors 6610=0; hh on"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x",
+            "SKIP uaf check: x"
+          ]
+        },
+        "^ts3fixes: rslot: full, no walk: ": {
+          "match": [
+            "ts3fixes: rslot: full, no walk: npc Jane Doe, RsfWalk -> BedDoubleModern (2 parts, all taken)"
+          ],
+          "noMatch": [
+            "ts3fixes: rslot: full, would skip the walk: npc Jane Doe, RsfWalk -> BedDoubleModern (2 parts)"
+          ]
+        }
+      }
+    },
+    {
+      "id": "force-rslotnear",
+      "note": "[est 8 min] rslotnear-force on Baseline-BP-Spring: A bed's preferred side is the one nearest by air (GetPartClosestToHit without a click): from behind a wall the Sim walks round the bed to the far side. Arms NPC off/on, household hh off/on. Pass: off result line (would), hh-on result line (fixed >= 2), no errors.",
+      "asi": "tested",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "rslotnear-force"
+      },
+      "timeoutMin": 20,
+      "logRequire": {
+        "^ts3fixes: rslotnear result \\(switch off\\): would \\d+=[1-9]": 1,
+        "^ts3fixes: rslotnear result \\(switch on\\): .*fixed \\d+=([2-9]|\\d\\d+), errors \\d+=0\\b.*; hh on": 1,
+        "^ts3fixes: rslotnear force \\(switch on\\): household, hh on, .*verdict: FIXED": 1
+      },
+      "logForbid": {
+        "^ts3fixes: rslotnear result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: rslotnear result \\(switch off\\): would \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: rslotnear result (switch off): would 6582=1, fixed 6581=0, errors 6610=0; hh off"
+          ],
+          "noMatch": [
+            "ts3fixes: rslotnear result (switch off): would 6582=0, fixed 6581=0, errors 6610=0; hh off",
+            "rslotnear result (switch off): would 6582=1"
+          ]
+        },
+        "^ts3fixes: rslotnear result \\(switch on\\): .*fixed \\d+=([2-9]|\\d\\d+), errors \\d+=0\\b.*; hh on": {
+          "match": [
+            "ts3fixes: rslotnear result (switch on): would 6582=1, fixed 6581=2, errors 6610=0, exempt 6584=1; hh on"
+          ],
+          "noMatch": [
+            "ts3fixes: rslotnear result (switch on): would 6582=1, fixed 6581=1, errors 6610=0; hh on",
+            "ts3fixes: rslotnear result (switch on): would 6582=1, fixed 6581=2, errors 6610=0; hh off"
+          ]
+        },
+        "^ts3fixes: rslotnear force \\(switch on\\): household, hh on, .*verdict: FIXED": {
+          "match": [
+            "ts3fixes: rslotnear force (switch on): household, hh on, Jane Doe (household) -> BedDoubleModern (2 parts), by-air side 0 preferred, side reached first by walk 1: result True, walked to side 1, counters would +0 fixed +1 cases +1 exempt +0 errors +0; verdict: FIXED"
+          ],
+          "noMatch": [
+            "ts3fixes: rslotnear force (switch on): household, hh off, Jane Doe (household) -> BedDoubleModern (2 parts), by-air side 0 preferred, side reached first by walk 1: result True, walked to side 0, counters would +0 fixed +0 cases +1 exempt +1 errors +0; verdict: BROKEN"
+          ]
+        },
+        "^ts3fixes: rslotnear result .*errors \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: rslotnear result (switch on): would 6582=1, fixed 6581=2, errors 6610=3; hh on"
+          ],
+          "noMatch": [
+            "ts3fixes: rslotnear result (switch on): would 6582=1, fixed 6581=2, errors 6610=0; hh on"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x",
+            "SKIP uaf check: x"
+          ]
+        }
+      }
+    }
+  ]
+}
