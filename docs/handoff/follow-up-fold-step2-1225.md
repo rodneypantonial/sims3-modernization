@@ -382,3 +382,22 @@ Green: travelhold, waitinglocals, recskipensure, savebarrier, saveguard, saveaud
 No game run, rebuild or repin. selftest-all and gate-check not run.
 Part B not started (context cap): every row marked open in step 22 is still open, including the farview answer for proven-fixes, and
 selftest-all --self-check has not been rerun.
+
+## Step 24 (2026-12-25): part B started, stopped at the context cap (local, not pushed)
+Done, committed: interaction-sweep-report --self-check green. It was stale data (merge appended 13 rows after the sweep-* block).
+In the same commit: dead regexCases removed (recloud-scripttask-sv, clouded-retry-refs-sv, recloud-boats-auto: no step uses them)
+and `switches: ["lostsimkeep"]` on lostsim-nonative-bp / lostsim-nolist-bp. fix-repro-check / fixes-require NOT rerun since.
+
+Left, causes found:
+- fix-repro-check: add cloudedleftovers, cloudedrecloudnpccancel, recreatelostsim to `names` in PatchHandlers.cs:153 (code gap;
+  needs an agent rebuild). Rerun after: each may then need a repro (no exemption).
+- proven-fixes (stale data): farview farscene farwalk farviewcars farscenelease farscenegroup farsceneact farscenepacks
+  farsceneyard farschoolbus are default ON by 10aa36bc4f ("Rodney 12-24: all clouding and far-Sim switches are ON for the
+  preview", Instantiator.cs ~1209-1223). Remove them from the excluded block of tools/harness/sets/proven-fixes.txt
+  (~lines 390-403; their comment lines too). recreatelostsim (ours, default off, never run): add to that excluded block.
+- realism (stale data): docs/data/gameplay-preconditions.csv lacks rows sim_census (ContentHandlers.cs:41) and recskip_gate
+  (RecSkipGateHandlers.cs:22). Columns: command,handler,states,player_action,realism,preconditions,source,gate.
+- swap-stack-audit: RsGateHooks swaps (CloudedRecSkipPlayer.cs) not in the table: `--recompute`, then review each (docs/242).
+  Not looked at.
+- selftest-all --self-check: not rerun.
+Scratch: build/s24.
