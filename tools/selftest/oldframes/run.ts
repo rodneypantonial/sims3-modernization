@@ -38,6 +38,8 @@ function selfCheck(): void {
   assert.equal(one(a, twin, { ...twin, id: 'C::H', name: 'H' }).dropped.length, 1, 'two twins: the frame drops');
   assert.equal(one({ ...a, sleep: 'no' }, { ...a, locals: 'x' }).fail.length, 0, 'never on a saved stack');
   assert.equal(one(a, { ...a, id: 'C::F_v036', name: 'F_v036' }).same, 1, 'the kept release body');
+  const lam = (n: string) => m('C+D', n, 'this () void', 'int');
+  assert.equal(one(lam('<F>b__1'), lam('<F_v036>b__2')).same, 1, 'a lambda of the kept release body');
   for (const k of ['locals', 'stack', 'callees'] as const) assert.equal(one(a, { ...a, [k]: 'zz' }).fail.length, 1, `changed ${k}`);
   assert.equal(one(a, { ...a, locals: 'int' }).fail[0].diff, 'locals [int,bool]>[int]');
   const line = `LsfGhostHook.GhostHook@v0.3.6\t${rows[0].diff}\twhy`;

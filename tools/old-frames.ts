@@ -43,7 +43,7 @@ function delta(a: string, b: string): string {
 }
 
 // mutant: ["never-sleeping frames compared", "if (b.sleep === 'no') continue;", ""]
-// mutant: ["kept release body not recognised", ".replace(/_v\\d+$/, '')", ""]
+// mutant: ["kept release body not recognised", ".replace(/_v\\d+(?=>|$)/, '')", ""]
 // mutant: ["changed locals pass", "if (h.locals !== b.locals)", "if (false)"]
 // mutant: ["changed stack passes", "if (h.stack !== b.stack)", "if (false)"]
 // mutant: ["changed callees pass", "if (h.callees !== b.callees)", "if (false)"]
@@ -55,7 +55,7 @@ export function compareFrames(base: M[], head: M[]): Frames {
     if (!h) { out.dropped.push(b); continue; }
     const why: string[] = [];
     // a released body kept as <Method>_v<release> in the same class is where the frame is meant to go
-    const plain = (n: string) => n.replace(/_v\d+$/, '').replace(/b__[0-9a-f]+$/, 'b__');  // a lambda's number moves with unrelated code
+    const plain = (n: string) => n.replace(/_v\d+(?=>|$)/, '').replace(/b__[0-9a-f]+$/, 'b__');  // a lambda's number moves with unrelated code
     const meant = h.type === b.type && h.sig === b.sig && plain(h.name) === plain(b.name);
     if (!meant) why.push(`resumes in another method, ${h.id}`);
     if (h.locals !== b.locals) why.push(`locals [${b.locals}] -> [${h.locals}]`);
