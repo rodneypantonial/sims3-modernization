@@ -584,3 +584,21 @@ DsResumeTick, DsPetTick; single root CbTask::Simulate, allow lines not written);
   sections above does not match this count.
 - PASS: hookbodies, savestacka, savestackb, householdexempt. `waitinglocals` still FAIL.
 - Next: judge the 52 (save-path group separately), then remove the stale allow lines.
+
+### Save rule correction and parallel read-only trace of the save group (2026-12-25)
+
+- Correction: `ScriptObjectGroup.PreSave` is not the only writer of saved stacks. The native per-lot-object walk also calls
+  `SaveObjectStack` (docs/handoff save-stack-g5-1220.md:11, not re-read natively), and Sims are saved that way, since Sim does
+  not implement `ISaveScriptObjectStack` (Sim.cs:85, verified). A stack rooted in any Sim or lot object may be saved.
+  "Not ISaveScriptObjectStack" is no reason for an allow line; "every caller roots in a plain task (CbTask etc.)" still is.
+  The 9 lines of a1c7d812e0 root in CbTask, so they stand.
+- `SetupStage::Cleanup` safe: it transitions only in Build/Buy/Blueprint (ShowStage.cs:513), and PromptedSave never saves there
+  (InWorldState.cs:736); that it runs on the Sim's stack is [inferred].
+- `Startup` roots safe: `StateMachine::Simulate` is a plain ITask; the SetState step to Startup is [inferred].
+- HomeHook safe: only starts ThHomeTask. `_v034`/`_v035` comments: precaution, no path found.
+- ThWait can be saved asleep: BoardHook > ThWaitTry > ThWait > Sleep (that the caller is a Sim rests on our comment,
+  CloudedTravelHold.cs:295). The frame should save, since `outer` is null and `Resume` holds one int [inferred]. Hardening for
+  a later agent: move the inline branch into a helper, then hookbodies.
+- ThAttempt inline "cannot sleep" stays [inferred]: with YieldingDisabled it still reaches native SleepImpl (Simulator.cs:292,454).
+- Not checked: `Passport::Notify` (Passport.cs:378, native callback that saves without a yield check, stack undetermined); UI
+  roots VerifyHost, PuckCommon.cs:452,465, OptionsModel.cs:566; CASLogic > ReturnFromCAS; callers of FinalBoardingCall and EditWorld.
