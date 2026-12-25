@@ -432,3 +432,13 @@ Audit: parser handles `Assembly.GetType("X")` targets (fixture added); `TARGET_V
 (static/instance, args, return compared with EA's declarations: all match; refusal values are EA failure values). Gate and `--self-check` PASS.
 Not checked: saved `RsGateId` helper frames (closures) on a task whose stack IS saved (move-in, `Lot.Bulldoze`, resort callers);
 whether EA's own bodies yield; whether each persisted caller remaps after a load (helper frames are not on `sSmHelpers`).
+
+## Step 27 (2026-12-25): the six open checks and selftest-all --self-check green (local, not pushed)
+- proven-fixes: the excluded block means "default off, not in the set". The ten far-Sim view/scene/walk/school bus switches
+  are default ON (10aa36bc4f), so they left the block; NOT added to the set, NOT proven (never run in game).
+  recreatelostsim (default off, never run) added to the block.
+- selftest-all --self-check: lostsim, nativegate, petstock, recskipensure run.ts compile with csc and were not in
+  LOCAL_ONLY (the runner requires it; only `--ci` skips them). Added; all four pass.
+- PASS: interaction-sweep-report, fix-repro-check, fixes-require, realism, swap-stack-audit, proven-fixes, self-check.
+- Still to do: merge bugfix/travelhold-minors-1225, then rebuild the ts3agent package (PatchHandlers.cs names) and repin
+  queues that use it. Not run: incremental selftest-all, --full, gate-check, game.
