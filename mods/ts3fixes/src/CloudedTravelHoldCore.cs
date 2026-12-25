@@ -12,11 +12,11 @@ namespace Ts3Fixes
 {
     // docs/handoff/travel-save-hold-1213.md: how long a trip or town move is held for lots that are still out. No time limit: the number
     // of missing lots can only fall a finite number of times, and kDryTries attempts in a row without a fall end the hold.
-    public sealed class CloudedTravelHoldCore
+    public struct CloudedTravelHoldCore   // a struct: the holding frame can be saved asleep
     {
         public const int kDryTries = 3, kGo = 0, kAgain = 1, kStuck = 2, kHomeRounds = 3;
         public const int kNextRoundMs = 60000, kNoHouseholdMs = 600000;
-        int mBest = int.MaxValue, mDry;
+        int mBest, mDry; bool mAny;
 
         // after a stuck hold of the trip home: false = given up until the next request. The last round may load a lot beside what stands on it.
         public static bool HomeAgain(int round) { return round < kHomeRounds; }
@@ -28,7 +28,7 @@ namespace Ts3Fixes
         public int Step(bool ok, int left)
         {
             if (ok) return kGo;
-            if (left >= 0 && left < mBest) { mBest = left; mDry = 0; return kAgain; }
+            if (left >= 0 && (!mAny || left < mBest)) { mAny = true; mBest = left; mDry = 0; return kAgain; }
             return ++mDry >= kDryTries ? kStuck : kAgain;
         }
     }

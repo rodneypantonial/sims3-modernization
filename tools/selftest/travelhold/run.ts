@@ -30,7 +30,7 @@ const shape: [string, boolean][] = [
   ['a refused town move save stops the move', /run\.MoveBegin\(Simulator\.CurrentTask\.Value\);/.test(sb) && /if \(move\) run\.MoveCancel = r != 0;/.test(sb) && /if \(move && !ThTry\(kind\) && !gone\)/.test(sb) && /SaveRun\.MoveTake\(Simulator\.CurrentTask\.Value\)/.test(rd('CloudedTravelHold.cs'))],
   ['only the dry write counts as a good attempt, a throw as one without progress', /delegate \{ return kThDry; \}, out carried\) == kThDry; \}[^\n]*\n\s*catch \(Exception x\) \{ ThLog\([^\n]*return false; \}/.test(th)],
   ['a hold that throws is stuck', (th.match(/catch \(Exception x\) \{ ThLog\("STUCK "[^\n]*return false; \}/g) ?? []).length === 2 && /sThOk = ThTry\("travel"\);/.test(th)],
-  ['a caller that cannot wait gets one attempt', /try \{ ok = SgTripOk\(\) && !SbBusy\(\) && ThAttempt\(\); \}\s*finally \{ SaveRun\.Cur = outer; \}[^]{0,120}return ok;/.test(th)],
+  ['a caller that cannot wait gets one attempt', /using \(SaveRun\.Hold\(\)\)\s*\{[^{}]*ok = SgTripOk\(\) && !SbBusy\(\) && ThAttempt\(\);\s*\}[^]{0,120}return ok;/.test(th)],
   ['a refused trip home can be asked for again', /static void ThHomeOff\(\) \{ TravelUtil\.PlayerMadeTravelRequest = false; \}/.test(th) && /finally \{ if \(!go\) ThHomeOff\(\); \}/.test(th)],
   ['the player is told when it waits and when it is given up', /if \(round == 1 \|\| wait < 0\) ThNotice\(\);/.test(th)],
   ['a throw never lets the trip home go with a lot out', /catch \(Exception x\) \{ ThHomeOff\(\); ThLog\("STUCK travel home threw "[^\n]*return; \}[^\n]*\n\s*HomeOrig\(\);/.test(th)],

@@ -101,11 +101,9 @@ namespace Ts3Fixes
             CloudedTravelHoldCore core = new CloudedTravelHoldCore();
             int first = ThLeft();
             ThLog("hold " + why + " left=" + first);
-            SaveRun outer = SaveRun.Cur;
-            SaveRun.Cur = outer.ForHold();
-            sSgSave = ++SaveRun.Saves;
-            try
+            using (SaveRun.Hold())
             {
+            sSgSave = ++SaveRun.Saves;
             do
             {
                 while (SbBusy()) using (SaveRun.Yield()) Simulator.Sleep(0);   // another save; SaveGate frees a dead one after 60 s
@@ -117,7 +115,6 @@ namespace Ts3Fixes
                 ThLog(why + " try=" + n + " ok=" + (ok ? 1 : 0) + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - t0));
             } while (step == CloudedTravelHoldCore.kAgain);
             }
-            finally { SaveRun.Cur = outer; }
             ThLog((step == CloudedTravelHoldCore.kGo ? "go " : "STUCK ") + why + " tries=" + n + " ms=" + unchecked(System.Environment.TickCount - t0));
             if (step != CloudedTravelHoldCore.kGo) { BuUnmark(); ThLotNotice(); }   // no urn goes; names the lots, the next try goes (Rodney 2026-12-24)
             return step == CloudedTravelHoldCore.kGo;
@@ -142,21 +139,24 @@ namespace Ts3Fixes
             finally { sThBusy = false; }
         }
 
+        // No frames to wait in: one attempt now, as a save outside a task. Apart from ThWait, whose frame can be saved asleep.
+        static bool ThOnce(string why)
+        {
+            bool ok;
+            using (SaveRun.Hold())
+            {
+                sSgSave = ++SaveRun.Saves;
+                ok = SgTripOk() && !SbBusy() && ThAttempt();
+            }
+            ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
+            return ok;
+        }
+
         // The hold runs in a task of its own: a reset Sim must not end it half way. The Sim waits in frames, the game runs on.
         static bool ThWait(string why, int fare)   // fare = this trip's own number, 0 = none
         {
             if (!ThWork()) return true;
-            if (!Simulator.CheckYieldingContext(false))
-            {   // no frames to wait in: one attempt now, as a save outside a task
-                SaveRun outer = SaveRun.Cur;
-                SaveRun.Cur = outer.ForHold();
-                sSgSave = ++SaveRun.Saves;
-                bool ok;
-                try { ok = SgTripOk() && !SbBusy() && ThAttempt(); }
-                finally { SaveRun.Cur = outer; }
-                ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
-                return ok;
-            }
+            if (!Simulator.CheckYieldingContext(false)) return ThOnce(why);
             if (!sThBusy || Simulator.GetTask(sThTask) == null)
             {
                 sThBusy = true; sThOk = false;

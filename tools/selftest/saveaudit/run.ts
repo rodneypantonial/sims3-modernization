@@ -746,7 +746,7 @@ static class T {
   ['watch-unpaid', 'ThPay(Home, Fare.Watch());', 'Fare.Watch();'], ['unknown-fare-paid', 'if (!sThFares.ContainsKey(No)) return;', ''], ['dead-sim-cost', ' || s.HasBeenDestroyed', ''], ['van-free', 'if (van != null) return van.TravelCost;', '']] as [string, string, string][]).map(([n, a, b]) => [n, swap(tf, a, b)] as [string, string]));
 
 // ---- travel flag: another trip's finally clears EA's PlayerMadeTravelRequest while ours still waits ----
-const tg = tf + '\n' + ['static bool ThWait(string why, int fare)', 'static bool ThWaitTry(string why, int fare)', 'static void ThBeat(int no)'].map((x) => method(thc, x)).join('\n');
+const tg = tf + '\n' + ['static bool ThWait(string why, int fare)', 'static bool ThOnce(string why)', 'static bool ThWaitTry(string why, int fare)', 'static void ThBeat(int no)'].map((x) => method(thc, x)).join('\n');
 behaviour('travel-flag', (body) => `using System;
 using System.Collections.Generic;
 namespace Sims3.Gameplay { public class OneShotFunctionTask { public Action A; public OneShotFunctionTask(Action a) { A = a; } } }
@@ -754,7 +754,7 @@ enum WorldName { A }
 struct ObjectGuid { public int N; }
 static class TravelUtil { public static bool PlayerMadeTravelRequest; public class SitInCarToTriggerTravel { public int TravelCost; } public class SitInMovingVanToTriggerTravelToUniversity { public int TravelCost; } }
 static class GameStates { public static bool IsWorldShuttingDown, IsGameShuttingDown; }
-class SaveRun { public static SaveRun Cur = new SaveRun(); public static int Saves; public SaveRun ForHold() { return this; } public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); } }
+class SaveRun { public static SaveRun Cur = new SaveRun(); public static int Saves; public SaveRun ForHold() { return this; } public static Resume Hold() { return new Resume(); } public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); } }
 class Sim { public bool HasBeenDestroyed; public object CurrentInteraction; }
 class Household { public int Funds; public void ModifyFamilyFunds(int n) { Funds += n; } }
 static class Simulator { public static List<Action> Added = new List<Action>(); public static Action OnSleep; public static void Sleep(uint t) { OnSleep(); } public static bool CheckYieldingContext(bool b) { return true; }

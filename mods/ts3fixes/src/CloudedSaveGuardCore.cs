@@ -69,6 +69,8 @@ namespace Ts3Fixes
         public static Resume Yield() { Resume y; y.Slot = ++sPark; sParked[y.Slot] = Cur; return y; }
         // a travel hold judges the same file as whoever started it, and nothing else of it
         public SaveRun ForHold() { SaveRun r = new SaveRun(); r.sCnName = sCnName; r.sSgName = sSgName; r.TargetGone = TargetGone; return r; }
+        // the hold run as current until disposed; the caller keeps a number only
+        public static Resume Hold() { Resume y = Yield(); Cur = Cur.ForHold(); return y; }
 
         public string sCnName;
         public bool sCnCopy;
