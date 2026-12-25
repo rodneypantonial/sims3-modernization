@@ -95,3 +95,12 @@ Left (coordinator, 2026-12-25: test code must leave the release package; nothing
   1. Steam queue `v037-alarm-cancel-steam-1225` (none exists): same jobs as EA, "edition": "steam", steam167 pins of v037alarm-1225 (native as `v037-steam-smoke-1224` / savematrix do) and agent `v037ageup2-1226-steam167`; dry run, report missing Steam files.
   2. `v037-savematrix-1225.json` and `townmatch-1223.json` jobs lack pinReason while `v037alarm2-1225` (test code in ts3fixes) is newer in lineage release-v037: add pinReason; check `repin.ts` superseded() / pin tools do not offer alarm2 (use the existing way to mark not-for-release, do not delete rows); run the pin audit read-only on the four v0.3.7 queues.
   3. docs/51 §880 update; selftests reprostep, repro-loop, ageupabort, `queue-wiring-selftest --self-check`.
+
+## 5th session (2026-12-26)
+
+- `aging_alarm` counts callback-less timers (`nullcb=`); unreadable only when the owner is this Sim, its aging state, none, or a Sim with no description.
+- Test agent `v037ageup3-1226`: steam167 `bd4f52ffd98269547fe77a592bd445c47b9674188bc02819b9cef8dc196f6d9d`, ea169 `501791ffb33b28d7eed16448d10d5a268edb92521c57034393c01b1349fb83fb`.
+- Steam queue `v037-alarm-cancel-steam-1225` (11 jobs, not run). Dry run on the EA laptop misses only `ts3native.asi`/`.ini.v037-1226-steam167`.
+- `v037alarm2-1225` moved to lineage `testcode-v037alarm2` (not for release). pinReason added to savematrix and townmatch jobs.
+- Pin audit (`test-audit.ts --at write`): 28 `superseded` rows, all in 14 `force-*`/`repro-regrolenull` queues pinning `v037-1226-steam167` without pinReason. Not changed.
+- Checks: EA dry runs `v037-alarm-cancel-ea-1225`, `v037-ea-1224` exit 0; selftests reprostep, repro-loop, ageupabort, queue-wiring exit 0. No gate, no selftest-all, no game run.
