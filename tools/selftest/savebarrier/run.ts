@@ -90,7 +90,9 @@ const waits = saveText.split('\n').filter(l => /Simulator\.Sleep\(|MessageDialog
 shape.push(['every wait of a save file is in SaveRun.Yield()', waits.length > 0 && waits.every(l => l.includes('using (SaveRun.Yield())'))]);
 // sThOut/Back/Fare/Why: the one hold's state, like sThLast and sThOk. Not SaveRun: the trip's hook sets them and the hold reads them in
 // another task, where SaveRun.Cur can be another save's: a lost sThOut would skip the parked-urn check.
-const PROCESS_WIDE = 'sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbDead sSbWrote sSgOff sSgFailIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThFare sThWhy sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
+// sThNow: HomeHook sets it before it reads it, nothing yields in between, ThReset clears it. sThFareNo: only counts up, never reset,
+// so a sleeping or loaded Sim frame's number never meets a later trip's fare.
+const PROCESS_WIDE = 'sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbDead sSbWrote sSgOff sSgFailIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThFare sThWhy sThNow sThFareNo sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
 const statics = [...(saveText + '\n' + rd('LostSim.cs')).matchAll(/^\s*(?:(?:internal|public|private) )?static (?!readonly|const)[^=(\n{]*?\bs(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z][^(\n{]*;/gm)]
   .flatMap(m => [...m[0].replace(/=[^,;]*/g, '').matchAll(/\b(s(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z]\w*)\s*[,;]/g)].map(x => x[1]));
 const fresh = statics.filter(n => !PROCESS_WIDE.includes(n));
@@ -141,7 +143,7 @@ const over: [string, string, string, string][] = [
   ['the move answer is read twice', 'core', 'sMoves.Remove(task); ', ''],
   ['TargetGone is one static for all saves', 'core', 'public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }', 'public static bool TargetGone;'],
   ['MoveCancels is one static for all saves', 'core', 'public static bool MoveCancels { get { return SaveRun.Cur.MoveCancels; } set { SaveRun.Cur.MoveCancels = value; } }', 'public static bool MoveCancels;'],
-  ['a yield hands nothing back', 'core', 'public void Dispose() { Cur = Run; }', 'public void Dispose() { }'],
+  ['a yield hands nothing back', 'core', 'sParked.Remove(Slot); Cur = r;', 'sParked.Remove(Slot);'],
   ['a save makes no SaveRun of its own', 'sb', 'SaveRun.Cur = new SaveRun();', ''],
   ['a finished save drops the others\' carry marks', 'sb', 'if (!SaveGate.Shared()) CarryReset();', 'CarryReset();'],
   ['a save beside another carries', 'acc', ' && !SaveGate.Shared()', ''],

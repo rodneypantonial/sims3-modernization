@@ -61,8 +61,12 @@ namespace Ts3Fixes
     {
         public static SaveRun Cur = new SaveRun();
         public static int Saves;   // saves and holds numbered so far
-        public struct Resume : IDisposable { public SaveRun Run; public void Dispose() { Cur = Run; } }
-        public static Resume Yield() { Resume r; r.Run = Cur; return r; }
+        // The frame that yields may be a Sim's and get saved: it keeps a number, never the run (waitinglocals). Not found (a loaded
+        // save) = nothing to hand back.
+        static readonly Dictionary<int, SaveRun> sParked = new Dictionary<int, SaveRun>();
+        static int sPark = System.Environment.TickCount;
+        public struct Resume : IDisposable { public int Slot; public void Dispose() { SaveRun r; if (sParked.TryGetValue(Slot, out r)) { sParked.Remove(Slot); Cur = r; } } }
+        public static Resume Yield() { Resume y; y.Slot = ++sPark; sParked[y.Slot] = Cur; return y; }
         // a travel hold judges the same file as whoever started it, and nothing else of it
         public SaveRun ForHold() { SaveRun r = new SaveRun(); r.sCnName = sCnName; r.sSgName = sSgName; r.TargetGone = TargetGone; return r; }
 
@@ -107,7 +111,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, SaveRun> sMoves = new Dictionary<ulong, SaveRun>();
         public void MoveBegin(ulong task) { MoveCancel = true; sMoves[task] = this; }
         public static bool MoveTake(ulong task) { SaveRun r; if (!sMoves.TryGetValue(task, out r)) return false; sMoves.Remove(task); return r.MoveCancel; }
-        public static void MoveReset() { sMoves.Clear(); }
+        public static void MoveReset() { sMoves.Clear(); sParked.Clear(); }   // world quit: a frame torn down without Dispose leaves nothing
     }
 
     // Pure rules, no game types. A line is RecloudCore.CensusLine: "ID16:class".

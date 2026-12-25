@@ -326,3 +326,14 @@ Left:
    sThFare in its comment). Adding them to PROCESS_WIDE is a list entry with that reason; needs the orchestrator's ok, not done.
 4. Run the other checks that read the four touched sources, then commit code and tests together.
 build/fix-wl.ts (scratch, gitignored) may be left. No processes running.
+
+## Step 21 (2026-12-25): hook-frame fix finished and committed (local, not pushed)
+Green: waitinglocals, travelhold, recskipensure, savebarrier, saveaudit, saveguard, savekept, cslreader. No game run, no rebuild/repin.
+- saveaudit takes ~80 s: over selftest-all's 60 s default, needs a TIMEOUT_S entry in tools/selftest-all.ts (not added).
+- sThNow, sThFareNo are in savebarrier PROCESS_WIDE (reason there). SaveRun.MoveReset now also clears sParked.
+- Travel flag: car/van holds rest on TravelUtil.PlayerMadeTravelRequest only; which interactions clear it mid-hold was not traced.
+
+Step 19 still open: cloudedretryrefs (IsThrowKey, sSgAskThrew missing), bornensure (2 wiring lines), sibhits (DsActive), farview,
+playpick, interaction-sweep-report (repros.json order), fix-repro-check + fixes-require (regexCases, names list, lostsimkeep repro),
+proven-fixes (farview*), selftest-all --self-check (cloudedleftovers not in LOCAL_ONLY), cloudedcarry, cloudedcensus, desimrefs,
+namedwarphold, deadrefs, realism, swap-stack-audit.

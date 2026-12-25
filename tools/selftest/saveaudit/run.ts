@@ -479,7 +479,7 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
 
 // ---- the outbound boarding check: a lost urn cancels with one notice of ours, a healthy one goes, no parked urn = no hold ----
 const th = fix('CloudedTravelHold.cs');
-const board = [method(th, 'static bool ThWork()'), method(th, 'static void ThNotice()'), method(th, 'public static bool BoardHook(')].join('\n');
+const board = [method(th, 'static bool ThWork()'), method(th, 'static void ThNotice()'), method(th, 'public static bool BoardHook('), method(th, 'static int ThFareStart('), method(th, 'static void ThFareEnd(')].join('\n');
 behaviour('th-board', (body) => `using System; using System.Collections.Generic;
 class Household {} class Sim {} enum WorldName { A } class Out { public int Count; }
 static class Simulator { public static bool CheckYieldingContext(bool b) { return false; } public static void AddObject(object o) {} }
@@ -492,6 +492,7 @@ static class T {
   static bool sThOut, urnBad; static string sThWhy; static Out none = new Out(); static Out SgOut() { return none; } static int SgOutCount() { return SgOut().Count; }
   static List<ulong> sSgNoScript = new List<ulong>(), sSgShort = new List<ulong>(), sCbChecks = new List<ulong>(), sSpiLoading = new List<ulong>(); static object sFpoIt, sRcSlice; static int sSpiFlight;
   static Dictionary<ulong, int> sBuParked = new Dictionary<ulong, int>();
+  static Dictionary<int, CloudedTravelFare> sThFares = new Dictionary<int, CloudedTravelFare>(); static int sThFareNo;
   static CloudedTravelFare sThFare; static int ThCost(List<Sim> s) { return 0; } static void ThPay(Household h, int a) {}
   static int ours, holds, ea; static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
   static int unmarks; static bool eaNo; static void BuUnmark() { unmarks++; }
@@ -660,7 +661,7 @@ ${body.split('//SPLIT')[1]} }
   class Sim { public VisaManager VisaManager = new VisaManager(); }
   class Household { public static Household ActiveHousehold; public List<Sim> AllActors = new List<Sim>(); }
   static class Simulator { public static object Task; public static int Added; public static object GetTask(ObjectGuid g) { return Task; } public static ObjectGuid AddObject(object o) { Added++; Task = o; return new ObjectGuid(); } }
-  static List<ThDay> sThDays = new List<ThDay>(), sThHeld = new List<ThDay>(); static ObjectGuid sThHome; static bool sThOut, on = true, work, boom; static int orig, off;
+  static List<ThDay> sThDays = new List<ThDay>(), sThHeld = new List<ThDay>(); static List<ThDay> sThNow; static ObjectGuid sThHome; static bool sThOut, on = true, work, boom; static int orig, off;
   static bool ThOn() { return on; } static bool ThWork() { if (boom) throw new Exception(); return work; } static void ThHomeTask() {} static void ThHomeOff() { off++; } static void ThLog(string s) {} static void HomeOrig() { orig++; }
   static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
 ${body.split('//SPLIT')[0]}
@@ -678,13 +679,13 @@ ${body.split('//SPLIT')[0]}
     v.N = 0; boom = true; v.UpdateDaysSpentInWorld(WorldName.France, 5); HomeHook(); if (off != 1 || orig != 1 || v.N != 5) return 7;
     on = false; boom = false; v.N = 0; v.UpdateDaysSpentInWorld(WorldName.France, 5); HomeHook(); return v.N == 5 && orig == 2 && sThDays.Count == 0 ? 0 : 8;
   }
-}`, vd + '//SPLIT' + vh, ([['not-taken-off', 'ThDaysApply(now, -1);', ';'], ['not-given-back', 'ThDaysApply(days, 1);', ';'], ['own-call-counted', 'sThDays.Clear();   // our own call', ';   // our own call'],
-  ['not-held', 'sThHeld = days;\n', ';\n'], ['lost-on-throw', 'if (days != null) try', 'if (days == null) try'], ['newest-ignored', 'else if (days.Count > 0) sThHeld = days;', ''], ['other-world', '(world == WorldName.China ||', '(world == WorldName.A || world == WorldName.China ||'],
+}`, vd + '//SPLIT' + vh, ([['not-taken-off', 'ThDaysApply(now, -1);', ';'], ['not-given-back', 'ThDaysApply(sThNow, 1);', ';'], ['own-call-counted', 'sThDays.Clear();   // our own call', ';   // our own call'],
+  ['not-held', 'sThHeld = sThNow;\n', ';\n'], ['lost-on-throw', 'if (sThNow != null) try', 'if (sThNow == null) try'], ['newest-ignored', 'else if (sThNow.Count > 0) sThHeld = sThNow;', ''], ['other-world', '(world == WorldName.China ||', '(world == WorldName.A || world == WorldName.China ||'],
   ['all-actors-off', 'if (d.Visa == s.VisaManager) now.Add(d);', 'now.Add(d);']] as [string, string, string][]).map(([n, a, b]) => [n, swap(vd + '//SPLIT' + vh, a, b)] as [string, string]));
 
 // ---- travel fare: EA takes it before the boarding check; a Sim reset while it waits in our hold never gets the refund ----
 const tfare = method(fix('CloudedTravelHoldCore.cs'), 'public sealed class CloudedTravelFare');
-const tf = tfare + '\n' + ['static int ThCost(List<Sim> sims)', 'static void ThPay(Household h, int amount)', 'sealed class ThWatch', 'public static bool BoardHook('].map((x) => method(thc, x)).join('\n').replace('public static bool BoardHook', 'static bool BoardHook');
+const tf = tfare + '\n' + ['static int ThCost(List<Sim> sims)', 'static void ThPay(Household h, int amount)', 'sealed class ThWatch', 'static int ThFareStart(', 'static void ThFareEnd(', 'public static bool BoardHook('].map((x) => method(thc, x)).join('\n').replace('public static bool BoardHook', 'static bool BoardHook');
 behaviour('travel-fare', (body) => `using System;
 using System.Collections.Generic;
 namespace Sims3.Gameplay { public class OneShotFunctionTask { public Action A; public OneShotFunctionTask(Action a) { A = a; } } }
@@ -696,6 +697,7 @@ class Sim { public bool HasBeenDestroyed; public object CurrentInteraction; }
 class Household { public int Funds; public void ModifyFamilyFunds(int n) { Funds += n; } }
 static class Simulator { public static Action Task; public static Action OnSleep; public static void Sleep(uint t) { OnSleep(); } public static bool CheckYieldingContext(bool b) { return true; } public static void AddObject(Sims3.Gameplay.OneShotFunctionTask t) { Task = t.A; } }
 static class T {
+  static Dictionary<int, CloudedTravelFare> sThFares = new Dictionary<int, CloudedTravelFare>(); static int sThFareNo;
   static CloudedTravelFare sThFare; static bool sThOut, work = true, held, boards, boom; static string sThWhy; static Action wait; static int mid;
   static bool ThOn() { return true; } static bool ThWork() { return work; } static bool ThWaitTry(string s) { wait(); return held; }
   static bool BoardOrig(Household h, List<Sim> s, WorldName w, bool m) { if (boom) throw new Exception(); return boards; }
@@ -735,8 +737,8 @@ static class T {
   }
 }`, tf, ([['no-refund-when-gone', 'mBack = true;\n            return mCost;\n        }\n\n        // the boarding', 'mBack = true;\n            return 0;\n        }\n\n        // the boarding'],
   ['beat-ignored', 'mSeen = mBeat; mIdle = 0; return 0;', 'mSeen = mBeat;'], ['not-taken-again', 'if (returned) return mBack ? -mCost : 0;', 'if (returned) return 0;'],
-  ['double-refund', 'if (mBack) return 0;\n', '\n'], ['throw-kept', 'returned = true;\n', '\n'], ['returned-early', 'int cost = 0;\n', 'int cost = 0; returned = true;\n'],
-  ['no-watcher', 'Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(w.Run));', ''], ['no-end', 'ThPay(household, fare.End(returned)); ', ''],
+  ['double-refund', 'if (mBack) return 0;\n', '\n'], ['throw-kept', 'returned = true;\n', '\n'], ['returned-early', 'int cost = 0, fare = 0;\n', 'int cost = 0, fare = 0; returned = true;\n'],
+  ['no-watcher', 'Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(w.Run));', ''], ['no-end', 'ThPay(household, fare.End(returned));', ''],
   ['watch-unpaid', 'ThPay(Home, Fare.Watch());', 'Fare.Watch();'], ['dead-sim-cost', ' || s.HasBeenDestroyed', ''], ['van-free', 'if (van != null) return van.TravelCost;', '']] as [string, string, string][]).map(([n, a, b]) => [n, swap(tf, a, b)] as [string, string]));
 
 process.exit(failures() === 0 ? 0 : 1);

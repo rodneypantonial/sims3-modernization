@@ -53,6 +53,7 @@ namespace Ts3Fixes
         static CloudedTravelFare sThFare;   // the running outbound trip's cost
         sealed class ThDay { public VisaManager Visa; public WorldName World; public int Days; }
         static List<ThDay> sThDays = new List<ThDay>(), sThHeld = new List<ThDay>();   // counted by EA just now; held back for the trip home
+        static List<ThDay> sThNow;   // taken off by the running HomeHook; a field, not its local: its frame may be saved
         static string sThWhy;   // the player's text when our own check refused the hold
         static ObjectGuid sThTask = ObjectGuid.InvalidObjectGuid, sThHome = ObjectGuid.InvalidObjectGuid;
 
@@ -71,7 +72,7 @@ namespace Ts3Fixes
         }
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
-        static void ThReset() { sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThWhy = null; sThFare = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static void ThReset() { sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThWhy = null; sThFare = null; sThFares.Clear(); sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
 
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
@@ -284,6 +285,27 @@ namespace Ts3Fixes
             }
         }
 
+        // BoardHook's frame is a Sim's and sleeps: it keeps a number, the fare and its watcher stay here
+        static readonly Dictionary<int, CloudedTravelFare> sThFares = new Dictionary<int, CloudedTravelFare>();
+        static int sThFareNo = System.Environment.TickCount;
+
+        static int ThFareStart(Household household, int cost)
+        {
+            ThWatch w = new ThWatch(); w.Home = household; w.Fare = sThFare = new CloudedTravelFare(cost);
+            sThFares[++sThFareNo] = w.Fare;
+            Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(w.Run));
+            return sThFareNo;
+        }
+
+        static void ThFareEnd(int no, Household household, bool returned)
+        {
+            CloudedTravelFare fare;
+            if (!sThFares.TryGetValue(no, out fare)) return;
+            sThFares.Remove(no);
+            ThPay(household, fare.End(returned));
+            if (sThFare == fare) sThFare = null;
+        }
+
         // EA's callers set this before they ask and only EA's trip home clears it: left on, every new request is greyed out and every save is refused
         static void ThHomeOff() { TravelUtil.PlayerMadeTravelRequest = false; }
 
@@ -321,16 +343,15 @@ namespace Ts3Fixes
             {
                 if (move || !ThOn()) return BoardOrig(household, sims, world, move);   // the town move was saved and judged before
                 bool held, go = false, returned = false;
-                int cost = 0;
-                CloudedTravelFare fare = null;
+                int cost = 0, fare = 0;
+                bool paid = false;
                 bool was = sThOut;   // a second board that cannot wait must not clear the sleeping hold's flag
                 sThOut = true; sThWhy = null;
                 try
                 {
                     if (ThWork() && Simulator.CheckYieldingContext(false) && (cost = ThCost(sims)) > 0)
                     {
-                        ThWatch w = new ThWatch(); w.Home = household; w.Fare = fare = sThFare = new CloudedTravelFare(cost);
-                        Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(w.Run));
+                        fare = ThFareStart(household, cost); paid = true;
                     }
                     try { held = ThWaitTry("travel"); } finally { if (!was) sThOut = false; }
                     if (!held)
@@ -354,7 +375,7 @@ namespace Ts3Fixes
                 {
                     if (!was) sThOut = false;
                     if (!go) BuUnmark();   // the trip is cancelled: no urn goes
-                    if (fare != null) { ThPay(household, fare.End(returned)); if (sThFare == fare) sThFare = null; }
+                    if (paid) ThFareEnd(fare, household, returned);
                 }
             }
 
@@ -410,10 +431,10 @@ namespace Ts3Fixes
             public static void HomeHook()
             {
                 if (!ThOn()) { sThDays.Clear(); HomeOrig(); return; }
-                List<ThDay> days = null;
+                sThNow = null;
                 try
                 {
-                    days = ThDaysTake();
+                    sThNow = ThDaysTake();
                     bool work, was = sThOut;   // asked again while a hold sleeps: that hold keeps checking its urns
                     sThOut = true;
                     try { work = ThWork(); } finally { sThOut = was; }
@@ -421,15 +442,15 @@ namespace Ts3Fixes
                     {
                         if (Simulator.GetTask(sThHome) == null)
                         {
-                            sThHeld = days;
+                            sThHeld = sThNow;
                             sThHome = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThHomeTask));   // own task, as EA's social worker trip end does
                         }
-                        else if (days.Count > 0) sThHeld = days;   // already on the way: the newest request's days count
+                        else if (sThNow.Count > 0) sThHeld = sThNow;   // already on the way: the newest request's days count
                         return;
                     }
-                    ThDaysApply(days, 1);
+                    ThDaysApply(sThNow, 1);
                 }
-                catch (Exception x) { ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message); if (days != null) try { ThDaysApply(days, 1); } catch (Exception y) { ThLog("visa days not given back " + y.GetType().Name); } return; }   // unknown = a lot may be out
+                catch (Exception x) { ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message); if (sThNow != null) try { ThDaysApply(sThNow, 1); } catch (Exception y) { ThLog("visa days not given back " + y.GetType().Name); } return; }   // unknown = a lot may be out
                 HomeOrig();
             }
             public static void HomeOrig() { }   // GameStates.ReturnFromVacationWorld

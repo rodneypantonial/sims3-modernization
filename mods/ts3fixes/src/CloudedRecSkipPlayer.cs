@@ -306,12 +306,12 @@ namespace Ts3Fixes
                 try
                 {
                     // complete and joined right after the gate: EA converts, then buys, and the purchase gate must not refuse between
-                    foreach (ulong lot in all) if (!unloaded.Contains(lot) && RsOutOf(lot) == 0) { RecSkipEnsureCore.Pass(lot, sCbEpoch); passed.Add(lot); }
+                    for (int i = 0; i < all.Count; i++) if (!unloaded.Contains(all[i]) && RsOutOf(all[i]) == 0) { RecSkipEnsureCore.Pass(all[i], sCbEpoch); passed.Add(all[i]); }   // no enumerator: the frame may be saved
                     ResortOwnerOrig(sim);
                 }
                 finally
                 {
-                    foreach (ulong lot in passed) RecSkipEnsureCore.Unpass(lot);
+                    for (int i = 0; i < passed.Count; i++) RecSkipEnsureCore.Unpass(passed[i]);
                     RecSkipEnsureCore.Unblock(unloaded);
                     // EA marks the free offer as made before it buys: give it back when that lot could not have been bought
                     if (!prompted && sRsFreeRefused) RsFreePrompted().SetValue(rem, false);
