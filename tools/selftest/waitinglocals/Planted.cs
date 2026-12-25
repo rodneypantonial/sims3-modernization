@@ -30,6 +30,20 @@ namespace Ts3Fixes
         public static int NotAHook() { OwnC c = new OwnC(); return c.X; }
         public static int SecondClosure(int k) { Func<int> f = () => k; return f(); }  // two closure classes: BadClosure stays refused
     }
+    // Allow-line ids with compiler numbers: LamOne has one lambda (a line matches it whatever the numbers), LamTwo two methods and
+    // TwoTypes two closure types behind one normalized name (ambiguous).
+    public static class PlantedLambdas
+    {
+        public static Func<int> LamOne(OwnC c) { return () => Planted.GameOrig() + c.X; }
+        public static Func<int> LamTwo(OwnC c, bool b) { if (b) return () => Planted.GameOrig() + c.X; return () => Planted.GameOrig() - c.X; }
+        public static int TwoTypes(OwnC c)
+        {
+            int r = 0;
+            { OwnC x = c; Func<int> f = () => x.X; r += f(); }
+            { OwnC y = c; Func<int> g = () => y.X; r += g(); }
+            return r + Planted.GameOrig();
+        }
+    }
     // A lone closure class in its declaring type: passes with plain fields, fails with a field of ours.
     public static class PlantedOneClosure { public static int Ok(int k) { Func<int> f = () => k + 1; int r = Planted.GameOrig(); return r + f(); } }
     public static class PlantedOneBadClosure { public static int Bad(OwnC c) { Func<int> f = () => c.X; int r = Planted.GameOrig(); return r + f(); } }

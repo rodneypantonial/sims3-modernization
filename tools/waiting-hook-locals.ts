@@ -256,17 +256,29 @@ export function parseAllow(txt: string): { allow: { id: string; type: string; re
 }
 /** The compiler numbers closure classes per module (<>c__DisplayClass395), so the number moves whenever other code changes: match closures by outer class + method, not by number. */
 export const stableType = (t: string) => t.replace(/<>c__DisplayClass[0-9a-f]+(_\d+)?/g, '<>c__DisplayClass*');
+/** A method id also carries the lambda's own number (>b__5ab), which shifts with it. */
+const stableId = (id: string) => stableType(id).replace(/>b__[0-9a-f]+(_\d+)?/g, '>b__*');
 export type Result = { checked: Method[]; violations: string[]; allowed: string[]; known: string[]; bad: Set<string> };
 /** Discovery + type rule + allow list. A violation is a finding no allow line covers; an allow line that matches nothing is one too. */
 export function check(a: Asm, allowTxt: string, baseline?: Set<string>): Result {
   const { allow, errors } = parseAllow(allowTxt); const violations = [...errors], allowed: string[] = [], known: string[] = [], bad = new Set<string>();
   const set = discoverSet(a); const sset = new Set(set); const used = new Set<number>();
-  for (const m of set) for (const f of inspect(a, m, sset)) {
-    const k = allow.findIndex((x) => m.id.startsWith(x.id) && stableType(x.type) === stableType(f.type));
+  const found = set.map((m) => ({ m, fs: inspect(a, m, sset) }));
+  const covers = (x: (typeof allow)[number], id: string) => stableId(id).startsWith(stableId(x.id));
+  // A line that names compiler-numbered things must still mean one method and one type, else it allows nothing.
+  const ambiguous = new Set<number>();
+  allow.forEach((x, k) => {
+    if (!/<>c__DisplayClass|>b__/.test(x.id + x.type)) return;
+    const ids = set.filter((m) => covers(x, m.id)).map((m) => m.id);
+    const types = new Set(found.filter((e) => covers(x, e.m.id)).flatMap((e) => e.fs.map((f) => f.type).filter((t) => stableType(t) === stableType(x.type))));
+    if (ids.length > 1 || types.size > 1) { ambiguous.add(k); violations.push(`allow ${x.id} ${x.type}: ambiguous, matches ${ids.length} method(s) and ${types.size} type(s): ${[...ids, ...types].join(', ')}`); }
+  });
+  for (const { m, fs } of found) for (const f of fs) {
+    const k = allow.findIndex((x, i) => !ambiguous.has(i) && covers(x, m.id) && stableType(x.type) === stableType(f.type));
     const line = `${m.id}: ${f.kind} ${f.type} (${f.why})`;
     if (k >= 0) { used.add(k); allowed.push(line); } else { bad.add(m.id); if (baseline?.has(m.id)) known.push(line); else violations.push(line); }
   }
-  allow.forEach((x, k) => { if (!used.has(k)) violations.push(`allow ${x.id} ${x.type}: matches nothing (stale, remove it)`); });
+  allow.forEach((x, k) => { if (!used.has(k) && !ambiguous.has(k)) violations.push(`allow ${x.id} ${x.type}: matches nothing (stale, remove it)`); });
   return { checked: set, violations, allowed, known, bad };
 }
 

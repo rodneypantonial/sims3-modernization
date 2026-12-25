@@ -57,6 +57,23 @@ if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches no
   if (stableType('A+<>c__DisplayClass12_3') !== stableType('A+<>c__DisplayClass7') || stableType('A+<>c__DisplayClass3eb') !== stableType('A+<>c__DisplayClass3c0')) fail('stableType');
 }
 
+// The same for the method id of a lambda (class and lambda number); one normalized id for two methods or two types fails.
+{
+  const p = ' # fixture: proof that this frame is never saved asleep';
+  const of = (n: string) => r.violations.filter((v) => v.includes('<' + n + '>b__') && v.includes(': this '));
+  const shift = (s: string) => s.replace(/DisplayClass[0-9a-f]+(_\d+)?/g, 'DisplayClass9999').replace(/>b__[0-9a-f]+(_\d+)?/g, '>b__9998');
+  const line = (v: string) => { const m = /^(\S+?)\(\S*: this (\S+) \(/.exec(v)!; return 'allow ' + shift(m[1]) + ' ' + shift(m[2]) + p; };
+  if (of('LamOne').length !== 1 || of('LamTwo').length !== 2) fail('planted lambdas not found: ' + r.violations.join('\n'));
+  const one = check(pa, line(of('LamOne')[0]));
+  if (one.violations.some((v) => v.includes('LamOne'))) fail('a shifted lambda id must still match its allow line:\n' + one.violations.join('\n'));
+  const two = check(pa, line(of('LamTwo')[0])).violations;
+  if (!two.some((v) => /LamTwo.*ambiguous, matches 2 method/.test(v))) fail('an id matching two lambdas must fail as ambiguous:\n' + two.join('\n'));
+  if (two.filter((v) => v.includes('<LamTwo>b__') && v.includes(': this ')).length !== 2) fail('an ambiguous line must allow nothing');
+  const tt = check(pa, 'allow Ts3Fixes.PlantedLambdas::TwoTypes( Ts3Fixes.PlantedLambdas+<>c__DisplayClass1' + p).violations;
+  if (!tt.some((v) => /TwoTypes.*ambiguous, matches 1 method\(s\) and 2 type/.test(v))) fail('a type matching two closure classes must fail as ambiguous:\n' + tt.join('\n'));
+  if (!check(pa, shift('allow Ts3Fixes.PlantedLambdas+<>c__DisplayClass1::<Gone>b__2 Ts3Fixes.OwnC') + p).violations.some((v) => /matches nothing/.test(v))) fail('a stale numbered line must still be reported');
+}
+
 // Sleep triage (tools/waiting-hook-sleep.ts) on a synthetic callgraph: direct sleep, sleep through an override, no sleep, unresolved call.
 {
   const K = ['call', 'cv', 'virt', 'iface', 'ifaceN', 'newobj', 'dlg', 'dinv', 'cons'];
