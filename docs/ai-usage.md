@@ -2968,3 +2968,6 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-25 | 02:40 | 5h -, 7d 13% | G | simnotex-on-world | |
 | 2026-12-25 | 02:53 | 5h -, 7d 13% | G | simnotex-off-crash | |
 | 2026-12-25 | 02:53 | 5h -, 7d 13% | G | simnotex-on-world | |
+| 2026-12-25 | 11:10 | 5h -, 7d 26% | G | v037-smoke-bp-steam | |
+| 2026-12-25 | 11:18 | 5h -, 7d 26% | G | v037-smoke-ip-steam | |
+| 2026-12-25 | 11:26 | 5h -, 7d 27% | G | v037-smoke-sv-steam | |
