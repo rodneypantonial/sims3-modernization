@@ -1,8 +1,8 @@
 {
-  "note": "v0.3.7 Steam smoke of the PLAIN release package (2026-12-25): the same 3 worlds, steps and read-backs as v037-steam-smoke-1224.json, but with ts3fixes.package.v037-1225-steam167 (sha256 d9c88a30, the file both editions ship) in place of the -on smoke build. The three new switches that ship off and are on only in the -on build (kHouseboatNoDest #1069, kOverwatchIgnoreSpawnProbes #1156, kGhosthomeback #1886) must read back off (logForbid): 290 new switches on.",
+  "note": "v0.3.7 Steam smoke of the PLAIN release package (2026-12-25): the same 3 worlds, steps and read-backs as v037-steam-smoke-1224.json, but with ts3fixes.package.v037-1226-steam167 (sha256 9f55462e, the file both editions ship) in place of the -on smoke build. The three new switches that ship off and are on only in the -on build (kHouseboatNoDest #1069, kOverwatchIgnoreSpawnProbes #1156, kGhosthomeback #1886) must read back off (logForbid): 290 new switches on.",
   "independentJobs": true,
   "gateBranch": "merge/v037-final-1224",
-  "agentPackage": "game-copy/ts3agent.package.v037-1225-steam167",
+  "agentPackage": "game-copy/ts3agent.package.v037-1226-steam167",
   "edition": "steam",
   "rewind": "off",
   "regexCases": {
@@ -3105,10 +3105,10 @@
     {
       "id": "v037-plain-smoke-bp-steam",
       "note": "[est 12 min] [natural play, no cheats] Bridgeport: load Baseline-BP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and the new v0.3.7 switches that ship on in the settings-on line; every new switch that ships off (kHouseboatNoDest, kOverwatchIgnoreSpawnProbes, kGhosthomeback, kAgingScan, kFamAppreciate, kOrphanroommate, the test aid kGhostSpawnCapTest) stays off.",
-      "asi": "game-copy/ts3native.asi.v037-1225-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037-1225-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167",
-      "pinReason": "v0.3.7 release package (dev merge/v037-final-1224): set v037-1225-steam167, plain ts3fixes package as published for both editions, no build-fixes.ts --on switches",
+      "asi": "game-copy/ts3native.asi.v037-1226-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1226-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
+      "pinReason": "v0.3.7 release package (dev merge/v037-final-1224): set v037-1226-steam167, plain ts3fixes package as published for both editions, no build-fixes.ts --on switches",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -3435,10 +3435,10 @@
     {
       "id": "v037-plain-fireblastbake-steam",
       "note": "[est 8 min] plain package: both CastSpell.Cleanup hooks installed, then fireblastbake off (BROKEN, would 52046) and on (FIXED, fixed 52047) through the game's hooked CastFireBlast preparation.",
-      "asi": "game-copy/ts3native.asi.v037-1225-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037-1225-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167",
-      "pinReason": "v0.3.7 release package (dev merge/v037-final-1224): set v037-1225-steam167, plain ts3fixes package as published for both editions, no build-fixes.ts --on switches",
+      "asi": "game-copy/ts3native.asi.v037-1226-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1226-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
+      "pinReason": "v0.3.7 release package (dev merge/v037-final-1224): set v037-1226-steam167, plain ts3fixes package as published for both editions, no build-fixes.ts --on switches",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "noiseCheck": false,
@@ -3464,10 +3464,10 @@
     {
       "id": "v037-plain-smoke-ip-steam",
       "note": "[est 12 min] [natural play, no cheats] Isla Paradiso: load Baseline-IP-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and the new v0.3.7 switches that ship on in the settings-on line; every new switch that ships off (kHouseboatNoDest, kOverwatchIgnoreSpawnProbes, kGhosthomeback, kAgingScan, kFamAppreciate, kOrphanroommate, the test aid kGhostSpawnCapTest) stays off.",
-      "asi": "game-copy/ts3native.asi.v037-1225-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037-1225-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167",
-      "pinReason": "v0.3.7 release package (dev merge/v037-final-1224): set v037-1225-steam167, plain ts3fixes package as published for both editions, no build-fixes.ts --on switches",
+      "asi": "game-copy/ts3native.asi.v037-1226-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1226-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
+      "pinReason": "v0.3.7 release package (dev merge/v037-final-1224): set v037-1226-steam167, plain ts3fixes package as published for both editions, no build-fixes.ts --on switches",
       "releaseDefaults": true,
       "save": "Baseline-IP-Spring",
       "gameArgs": [
@@ -3794,10 +3794,10 @@
     {
       "id": "v037-plain-smoke-sv-steam",
       "note": "[est 12 min] [natural play, no cheats] Sunset Valley: load Baseline-SV-Spring, hooks and shipped switches read back, 2 min fast play, save, load again, read back again, 1 min fast play, moodlet grid read. Pass: every repro step, 0 script errors, 0 FAIL lines, the savefail detector line, savefail_ours 0, and the new v0.3.7 switches that ship on in the settings-on line; every new switch that ships off (kHouseboatNoDest, kOverwatchIgnoreSpawnProbes, kGhosthomeback, kAgingScan, kFamAppreciate, kOrphanroommate, the test aid kGhostSpawnCapTest) stays off.",
-      "asi": "game-copy/ts3native.asi.v037-1225-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037-1225-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-steam167",
-      "pinReason": "v0.3.7 release package (dev merge/v037-final-1224): set v037-1225-steam167, plain ts3fixes package as published for both editions, no build-fixes.ts --on switches",
+      "asi": "game-copy/ts3native.asi.v037-1226-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037-1226-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
+      "pinReason": "v0.3.7 release package (dev merge/v037-final-1224): set v037-1226-steam167, plain ts3fixes package as published for both editions, no build-fixes.ts --on switches",
       "releaseDefaults": true,
       "save": "Baseline-SV-Spring",
       "gameArgs": [
