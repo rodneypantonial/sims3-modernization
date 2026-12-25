@@ -3,7 +3,7 @@
   "stopQueueOnFail": false,
   "independentJobs": true,
   "gateBranch": "merge/v037-final-1224",
-  "agentPackage": "game-copy/ts3agent.package.v037-1226-steam167",
+  "agentPackage": "game-copy/ts3agent.package.v037alarm2-1225-steam167",
   "edition": "steam",
   "rewind": "off",
   "jobs": [
@@ -12,7 +12,7 @@
       "note": "[est 12 min] Full save matrix in release mode on Baseline-BP-Spring. Pass: every case passes, 0 crashes, no new script error, version and settings read back.",
       "asi": "game-copy/ts3native.asi.v037-1226-steam167",
       "iniBase": "game-copy/ts3native.ini.v037-1226-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037alarm2-1225-steam167",
       "releaseDefaults": true,
       "agentArm": "sim_gone_load",
       "gameArgs": [
@@ -125,7 +125,7 @@
       "note": "[est 12 min] Full save matrix in release mode on Baseline-SV-Spring. Pass: every case passes, 0 crashes, no new script error, version and settings read back.",
       "asi": "game-copy/ts3native.asi.v037-1226-steam167",
       "iniBase": "game-copy/ts3native.ini.v037-1226-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037alarm2-1225-steam167",
       "releaseDefaults": true,
       "agentArm": "sim_gone_load",
       "gameArgs": [
@@ -238,7 +238,7 @@
       "note": "[est 12 min] Full save matrix in release mode on Baseline-IP-Spring. Pass: every case passes, 0 crashes, no new script error, version and settings read back.",
       "asi": "game-copy/ts3native.asi.v037-1226-steam167",
       "iniBase": "game-copy/ts3native.ini.v037-1226-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037alarm2-1225-steam167",
       "releaseDefaults": true,
       "agentArm": "sim_gone_load",
       "gameArgs": [

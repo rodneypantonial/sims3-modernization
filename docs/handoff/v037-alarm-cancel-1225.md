@@ -42,3 +42,9 @@ Branch `bugfix/v037-alarm-cancel-1225` from 979e535137. Port of 70e1a21ae, 91016
 - Left: the blocker; step 5 repin `v037-savematrix-1225`, `townmatch-1223`, smoke jobs of `v037-ea-1224`
   (`node tools/harness/repin.ts v037alarm2-1225-steam167 --queues <q>`; check no running chain first); step 6
   docs/51 entry on the re-arm inference, PLAN/docs/512 rows.
+
+## Third session (2026-12-25)
+
+- Done: `until.progress` port (commit 7e97fabb2), EA queue dry run exit 0; repins of `v037-ea-1224` (exit 0), `v037-savematrix-1225`, `townmatch-1223` (exit 2 before and after: Steam v037-1226 asi/ini absent in game-copy, rewind-spike.exe not built); docs/51 §880, PLAN, docs/512 rows.
+- Refs check `ForceWitchWandsHandlers.cs:151`: file identical at 6fbfa17e17 (test agent only, not shipped fixes). The line reads the `Singleton` field of `JellyBeanBush.EatJellyBeanAutonomously`; edition not determined.
+- Open: save-after-cancel alarm read (needs a mods/ change, ledger §880); independent review from 6fbfa17e17.

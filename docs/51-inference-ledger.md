@@ -8470,3 +8470,10 @@ Read in the decompiled ScriptCore `PersistedClass.Init`, `PersistedClassDB.GetPe
 | Id | Doc | Claim | Evidence | Test | Pass | Fail | Status |
 |---|---|---|---|---|---|---|---|
 | I-874-1 | 890 §7 | EA's watch thread is Steam's at -0x50 (`0x4DADF0`, sites `0x4DAE81` / `0x4DAEB6` / `0x4DAED2`), same frame, object offsets and registers | dumpbin of both: 335 instructions each, 17 differ only in external addresses; checked blocks unique | EA start | OK line at `0x004DAEB6` and a first-batch line | SKIP line or an AV in the thread | verified in code; in-game run open |
+
+## 880. Leftover aging alarm cancel: the re-arm (2026-12-25, docs/512 §6; not run in game)
+
+| Id | Doc | Claim | Evidence | Test | Pass | Fail | Status |
+|---|---|---|---|---|---|---|---|
+| I-880-1 | 512 §6 | After the cancel, the next daily pass arms the next stage's alarm once the Sim is old enough and aging is on, also after save and reload, so no birthday is lost | Verified statically (1.67, 1.69): only `AgingManager.DayPassedCallback` arms the aging alarms. Inferred: that it happens in play | `ageup-abort-reload` second birthdays | second stage reached | no age-up | OPEN, not run |
+| I-880-2 | 512 §6 | A save made after the cancel does not bring the cancelled alarm back | Inferred: a removed alarm is not persisted | read the alarm after save and reload | no alarm armed | alarm armed | OPEN, no check exists |
