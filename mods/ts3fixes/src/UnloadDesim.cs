@@ -709,12 +709,24 @@ namespace Ts3Fixes
                 return InstOrig(lot, outfitKey);
             }
             public Sim InstOrig(Lot lot, ResourceKey outfitKey) { return null; } // receives SimDescription.Instantiate(Lot,ResourceKey)
+            // Released v0.3.5 / v0.3.6 InstHook body: a saved frame is matched by checksum (docs/1021); do not edit.
+            public Sim InstHook_v035(Lot lot, ResourceKey outfitKey)
+            {
+                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                return InstOrig(lot, outfitKey);
+            }
             public Sim OffHook(Lot lot, ResourceKey outfitKey)
             {
                 try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate offscreen", ((SimDescription)(object)this).FullName); } catch (Exception x) { ShortcutLog("clouded: pre-instantiate page-in threw " + x.GetType().Name); }
                 return OffOrig(lot, outfitKey);
             }
             public Sim OffOrig(Lot lot, ResourceKey outfitKey) { return null; } // receives SimDescription.InstantiateOffScreen(Lot,ResourceKey)
+            // Released v0.3.5 / v0.3.6 OffHook body: a saved frame is matched by checksum (docs/1021); do not edit.
+            public Sim OffHook_v035(Lot lot, ResourceKey outfitKey)
+            {
+                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate offscreen", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                return OffOrig(lot, outfitKey);
+            }
             // D4: a Sim placed by position on a lot that is out (EA SendSimHome puts it at lotHome.EntryPoint()) pages the lot in
             // first; after EA's body the resident gets its stashed inventory back (UdRestore)
             public Sim PosHook(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate)
