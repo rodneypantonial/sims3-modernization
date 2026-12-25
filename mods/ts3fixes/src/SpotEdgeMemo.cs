@@ -199,8 +199,142 @@ namespace Ts3Fixes
             return (sSpotCut.Count > 0 && sSpotCut.ContainsKey(task)) || (sSpotDeferred.Count > 0 && sSpotDeferred.ContainsKey(task));
         }
 
+        // The memo helpers below never sleep. SemRoutable holds no SemLot or SemEntry: they are not persistable, and a save
+        // while its plan or EA's call waits would fail on them (docs/1016). After such a wait the entry is looked up again;
+        // one that is gone (table cleared, world load) is not learned.
+        static SemEntry SemPeek(Lot lot, VerdictKey key)
+        {
+            SemLot m;
+            SemEntry e = null;
+            if (sSemLots.TryGetValue(lot.LotId, out m)) m.Edge.TryGetValue(key, out e);
+            return e;
+        }
+        static SemEntry SemAt(Lot lot, VerdictKey key)
+        {
+            SemLot m;
+            if (!sSemLots.TryGetValue(lot.LotId, out m)) return null;
+            SemEntry e;
+            if (!m.Edge.TryGetValue(key, out e)) { e = new SemEntry(); m.Edge[key] = e; }
+            return e;
+        }
+        // The learned goals to try, null = none yet
+        static int[] SemLearned(Lot lot, VerdictKey key)
+        {
+            SemLotOf(lot);
+            SemEntry e = SemPeek(lot, key);
+            return e != null && e.Mask != 0 ? SemOrder(e.Mask, e.Cost) : null;
+        }
+        // Records a single-goal try; returns the entry's full-call ms (0 = entry gone)
+        static int SemTried(Lot lot, VerdictKey key, int goal, int ms)
+        {
+            SemEntry e = SemPeek(lot, key);
+            if (e == null) return 0;
+            e.Cost[goal] = SemEwma(e.Cost[goal], ms);
+            return e.FullMs;
+        }
+        static int SemSeed(Lot lot, Vector3[] centers)
+        {
+            SemLot m = SemLotOf(lot);
+            if (m.Seed == -2) m.Seed = SemSeedOf(lot, centers);
+            return m.SeedFails < kSemMaxSeedFails ? m.Seed : -1;
+        }
+        static void SemSeedHit(Lot lot, VerdictKey key, int seed, int ms)
+        {
+            SemEntry e = SemAt(lot, key);
+            if (e == null) return;
+            e.Cost[seed] = SemEwma(e.Cost[seed], ms);
+            e.Mask = SemAdd(e.Mask, seed, e.Cost);
+        }
+        static void SemSeedFail(Lot lot)
+        {
+            SemLot m;
+            if (sSemLots.TryGetValue(lot.LotId, out m)) m.SeedFails++;
+        }
+        static void SemFull(Lot lot, VerdictKey key, int idx, int ms, int[] c)
+        {
+            SemEntry e = SemAt(lot, key);
+            if (e == null) return;
+            if ((e.Mask & (1 << idx)) == 0) c[3810]++;
+            int before = e.Mask;
+            e.Mask = SemAdd(e.Mask, idx, e.Cost);
+            for (int i = 0; i < 8; i++) if ((before & ~e.Mask & (1 << i)) != 0) e.Cost[i] = -1f;  // evicted: forget its cost
+            e.FullMs = ms;
+        }
+
         // RoutableCacheHook's EA call: the memo route first when on
         static bool SemRoutable(RoutableCacheHook h, Lot lot, Vector3 pos)
+        {
+            Sim sim = (Sim)(object)h;
+            Vector3[] centers;
+            float radius;
+            if (sSemBypass || !ShortcutOn("spotedgememo") || !SemEligible(sim, lot, pos, out centers, out radius)) return h.RoutableOrig(lot, pos);
+            RouteProfile p = ProfileOf(sim);
+            if (!p.Ok) return h.RoutableOrig(lot, pos);
+            int[] c = PatchCounters();
+            VerdictKey key = KeyOf(p, Vector3.Zero);
+            key.Cell = 0;
+            int[] order = SemLearned(lot, key);
+            ulong task = Simulator.CurrentTask.Value;
+            if (order != null)
+            {
+                // each learned goal alone, cheapest first, at most 2 tries; any success = true (exact), then EA's full call
+                int spent = 0;
+                for (int k = 0; k < order.Length; k++)
+                {
+                    int g = order[k], t0 = System.Environment.TickCount;
+                    bool ok = SemPlan(sim, centers, radius, 1 << g, pos).mType == RoutePlanResultType.Succeeded;
+                    int ms = unchecked(System.Environment.TickCount - t0);
+                    spent += ms;
+                    int fullMs = SemTried(lot, key, g, ms);  // a failed try floods: its cost rises, so it is tried later
+                    if (ok)
+                    {
+                        c[3806]++;
+                        if (k == 0) c[3814]++;
+                        if (fullMs > spent) c[3809] += fullMs - spent;
+                        return true;
+                    }
+                    // spotcut / spotbusydefer: this check answers no verdict (SpotVerdict null), so no further plan
+                    if (SemNoVerdict(task)) return false;
+                }
+                c[3808]++;
+            }
+            else
+            {
+                c[3807]++;
+                // seed (no memo for this profile yet): one goal, the street-side edge midpoint; success = true, as a memo hit
+                int seed = SemSeed(lot, centers);
+                if (seed >= 0)
+                {
+                    int t0 = System.Environment.TickCount;
+                    if (SemPlan(sim, centers, radius, 1 << seed, pos).mType == RoutePlanResultType.Succeeded)
+                    {
+                        c[3812]++;
+                        SemSeedHit(lot, key, seed, unchecked(System.Environment.TickCount - t0));
+                        return true;
+                    }
+                    c[3813]++;
+                    SemSeedFail(lot);
+                    if (SemNoVerdict(task)) return false;
+                }
+            }
+            bool full;
+            int t1 = System.Environment.TickCount;
+            RoutePlanResult r;
+            if (sSemCap.Count >= 64) sSemCap.Clear();
+            sSemCap[task] = default(RoutePlanResult);
+            try { full = h.RoutableOrig(lot, pos); }
+            finally { if (!sSemCap.TryGetValue(task, out r)) r = default(RoutePlanResult); sSemCap.Remove(task); }
+            if (full && r.mType == RoutePlanResultType.Succeeded)
+            {
+                int idx = SemMatch(centers, radius, r.mDestination);
+                if (idx >= 0) SemFull(lot, key, idx, unchecked(System.Environment.TickCount - t1), c);
+            }
+            return full;
+        }
+
+        // SemRoutable as released in v0.3.6, kept unused: a Sim saved asleep in it (early returns, no memo object in the frame
+        // yet) lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen.
+        static bool SemRoutable_v036(RoutableCacheHook h, Lot lot, Vector3 pos)
         {
             Sim sim = (Sim)(object)h;
             Vector3[] centers;
