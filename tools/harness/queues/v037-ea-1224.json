@@ -973,7 +973,7 @@
       ],
       "noMatch": [
         "ts3fixes: settings on: kAaa, kFireBlastBakeX, kZzz",
-        "ts3fixes: settings off: kAaa, kFireBlastBake, kZzz"
+        "ts3fixes: settings on: kAaa, kZzz"
       ]
     },
     "^FAIL\\b": {
@@ -1040,16 +1040,6 @@
         "ts3native 0.36.373-v037 2026-12-24 12:00:00",
         "ts3native 0.36.372-v036rc4 2026-12-19 12:00:00",
         "ts3native 0.36.373-v037rc1 2026-12-24 12:00:00"
-      ]
-    },
-    "CastSpell[.]Cleanup: ok": {
-      "match": [
-        "ts3fixes: CastSpell.Cleanup: ok",
-        "CastSpell.Cleanup: ok"
-      ],
-      "noMatch": [
-        "ts3fixes: CastSpell.Cleanup: already compiled",
-        "ts3fixes: CastSpell.Run: ok"
       ]
     },
     ": already compiled": {
@@ -3114,6 +3104,35 @@
       "noMatch": [
         "SKIP dir watch guard: watch thread 0x004DAE00 differs at 0x004DAF06 / 0x00000000 / 0x00000000 (another build or mod), nothing written"
       ]
+    },
+    "^ts3fixes: fireblastbake result \\(switch off\\): would \\d+=[1-9]": {
+      "match": [
+        "ts3fixes: fireblastbake result (switch off): would 52046=1, fixed 52047=0, errors 52048=0"
+      ],
+      "noMatch": [
+        "ts3fixes: fireblastbake result (switch off): would 52046=0, fixed 52047=0, errors 52048=0",
+        "ts3fixes: fireblastbake result (switch on): would 52046=1, fixed 52047=1, errors 52048=0",
+        "fireblastbake result (switch off): would 52046=1, fixed 52047=0, errors 52048=0"
+      ]
+    },
+    "^ts3fixes: fireblastbake result \\(switch on\\): .*fixed \\d+=[1-9]": {
+      "match": [
+        "ts3fixes: fireblastbake result (switch on): would 52046=1, fixed 52047=1, errors 52048=0"
+      ],
+      "noMatch": [
+        "ts3fixes: fireblastbake result (switch on): would 52046=1, fixed 52047=0, errors 52048=0",
+        "ts3fixes: fireblastbake result (switch off): would 52046=1, fixed 52047=0, errors 52048=0",
+        "fireblastbake result (switch on): would 52046=1, fixed 52047=1, errors 52048=0"
+      ]
+    },
+    "^ts3fixes: fireblastbake result .*errors \\d+=[1-9]": {
+      "match": [
+        "ts3fixes: fireblastbake result (switch on): would 52046=1, fixed 52047=1, errors 52048=2"
+      ],
+      "noMatch": [
+        "ts3fixes: fireblastbake result (switch on): would 52046=1, fixed 52047=1, errors 52048=0",
+        "ts3fixes: fireblastbake result (switch off): would 52046=1, fixed 52047=0, errors 52048=0"
+      ]
     }
   },
   "jobs": [
@@ -3418,7 +3437,6 @@
         "^ts3fixes: settings on: (.*, )?kRevivedMemories(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kMarrySurname(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kPurgeUrnHome(, |$)": 1,
-        "CastSpell[.]Cleanup: ok": 2,
         "^ts3fixes: settings on: (.*, )?kStartDup(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kActiveActorNull(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kHeirFamilyInv(, |$)": 1,
@@ -3447,6 +3465,35 @@
         "^ts3fixes: settings on: .*kHouseboatNoDest(, |$)": 0,
         "^ts3fixes: settings on: .*kOverwatchIgnoreSpawnProbes(, |$)": 0,
         "^ts3fixes: settings on: .*kGhosthomeback(, |$)": 0
+      }
+    },
+    {
+      "id": "v037-fireblastbake-ea",
+      "note": "[est 8 min] plain package: both CastSpell.Cleanup hooks installed, then fireblastbake off (BROKEN, would 52046) and on (FIXED, fixed 52047) through the game's hooked CastFireBlast preparation.",
+      "asi": "game-copy/ts3native.asi.v037-1225-ea169",
+      "iniBase": "game-copy/ts3native.ini.v037-1225-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.v037-1225-ea169",
+      "pinReason": "v0.3.7 final EA run: set v037-1225-ea169 (docs/data/builds.json). Version read-back updated by hand (repin skips jobs with pinReason).",
+      "releaseDefaults": true,
+      "save": "Baseline-BP-Spring",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "run": {
+        "repro": "fireblastbake-force"
+      },
+      "timeoutMin": 18,
+      "logRequire": {
+        "^ts3native 0[.]36[.]374-v037 ": 1,
+        "^ts3fixes: settings on: (.*, )?kFireBlastBake(, |$)": 1,
+        "^ts3fixes: fireblastbake result \\(switch off\\): would \\d+=[1-9]": 1,
+        "^ts3fixes: fireblastbake result \\(switch on\\): .*fixed \\d+=[1-9]": 1
+      },
+      "logForbid": {
+        "^ts3fixes: fireblastbake result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
       }
     },
     {
