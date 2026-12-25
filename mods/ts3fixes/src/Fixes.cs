@@ -5189,9 +5189,11 @@ namespace Ts3Fixes
         // exact route profile (RouteProfile, read back from a route built the same way), never by IsHuman alone. Kept for
         // one sim-day, and dropped when the lot's household changes (a move-in or move-out refurnishes it), the lot moved
         // (a houseboat at another dock) or the clock went back (another save or world was loaded).
+        static int sSpotSerial;
         class SpotVerdicts
         {
             public long Created;
+            public int Serial;  // tells a replaced record apart, also one replaced in the same sim tick
             public ulong Household;
             public Sims3.SimIFace.Vector3 LotPos;
             public bool NoSpotSet;                       // safespotnospot: a fresh FindGoodLocation from NoSpotNear found nothing at NoSpotAt
@@ -5221,6 +5223,7 @@ namespace Ts3Fixes
             {
                 v = new SpotVerdicts();
                 v.Created = now;
+                v.Serial = ++sSpotSerial;
                 v.Household = hh;
                 v.LotPos = lot.Position;
                 sSpotVerdicts[lot.LotId] = v;

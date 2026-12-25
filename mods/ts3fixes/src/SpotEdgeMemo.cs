@@ -41,9 +41,10 @@ namespace Ts3Fixes
         }
         // Per-lot hints, kept across sim-days (a stale goal costs one extra plan, never a wrong answer): dropped on world load or
         // quit, lot added or removed, the clock going back (another save), or when the lot moved or its corners changed (replaced).
-        sealed class SemLot { public Vector3 LotPos, Corner0, Corner2; public int Seed = -2, SeedFails; public readonly Dictionary<VerdictKey, SemEntry> Edge = new Dictionary<VerdictKey, SemEntry>(new VerdictKeyComparer()); }
+        sealed class SemLot { public Vector3 LotPos, Corner0, Corner2; public int Serial, Seed = -2, SeedFails; public readonly Dictionary<VerdictKey, SemEntry> Edge = new Dictionary<VerdictKey, SemEntry>(new VerdictKeyComparer()); }
         static readonly Dictionary<ulong, SemLot> sSemLots = new Dictionary<ulong, SemLot>();
         const int kSemMaxLots = 512, kSemMaxSeedFails = 2;
+        static int sSemSerial;
         static long sSemTick = -1;
         static void SemForget(object sender, EventArgs e) { sSemLots.Clear(); }
         static void SemHookWorld()
@@ -65,6 +66,7 @@ namespace Ts3Fixes
             if (sSemLots.Count >= kSemMaxLots) sSemLots.Clear();
             m = new SemLot();
             m.LotPos = lot.Position; m.Corner0 = c0; m.Corner2 = c2;
+            m.Serial = ++sSemSerial;
             sSemLots[lot.LotId] = m;
             return m;
         }
@@ -199,9 +201,9 @@ namespace Ts3Fixes
             return (sSpotCut.Count > 0 && sSpotCut.ContainsKey(task)) || (sSpotDeferred.Count > 0 && sSpotDeferred.ContainsKey(task));
         }
 
-        // The memo helpers below never sleep. SemRoutable holds no SemLot or SemEntry: they are not persistable, and a save
-        // while its plan or EA's call waits would fail on them (docs/1016). After such a wait the entry is looked up again;
-        // one that is gone (table cleared, world load) is not learned.
+        // The memo helpers below never sleep. SemRoutable holds no SemLot, SemEntry or struct of ours: a save while its plan or
+        // EA's call waits could fail on them (docs/1016). After such a wait the entry is looked up again; one that is gone or
+        // belongs to a replaced lot memo (serial differs) is not learned.
         static SemEntry SemPeek(Lot lot, VerdictKey key)
         {
             SemLot m;
@@ -209,25 +211,25 @@ namespace Ts3Fixes
             if (sSemLots.TryGetValue(lot.LotId, out m)) m.Edge.TryGetValue(key, out e);
             return e;
         }
-        static SemEntry SemAt(Lot lot, VerdictKey key)
+        static SemEntry SemAt(Lot lot, VerdictKey key, int serial)
         {
             SemLot m;
-            if (!sSemLots.TryGetValue(lot.LotId, out m)) return null;
+            if (!sSemLots.TryGetValue(lot.LotId, out m) || m.Serial != serial) return null;
             SemEntry e;
             if (!m.Edge.TryGetValue(key, out e)) { e = new SemEntry(); m.Edge[key] = e; }
             return e;
         }
         // The learned goals to try, null = none yet
-        static int[] SemLearned(Lot lot, VerdictKey key)
+        static int[] SemLearned(Lot lot, VerdictKey key, out int serial)
         {
-            SemLotOf(lot);
+            serial = SemLotOf(lot).Serial;
             SemEntry e = SemPeek(lot, key);
             return e != null && e.Mask != 0 ? SemOrder(e.Mask, e.Cost) : null;
         }
         // Records a single-goal try; returns the entry's full-call ms (0 = entry gone)
-        static int SemTried(Lot lot, VerdictKey key, int goal, int ms)
+        static int SemTried(Lot lot, VerdictKey key, int serial, int goal, int ms)
         {
-            SemEntry e = SemPeek(lot, key);
+            SemEntry e = SemAt(lot, key, serial);
             if (e == null) return 0;
             e.Cost[goal] = SemEwma(e.Cost[goal], ms);
             return e.FullMs;
@@ -238,21 +240,21 @@ namespace Ts3Fixes
             if (m.Seed == -2) m.Seed = SemSeedOf(lot, centers);
             return m.SeedFails < kSemMaxSeedFails ? m.Seed : -1;
         }
-        static void SemSeedHit(Lot lot, VerdictKey key, int seed, int ms)
+        static void SemSeedHit(Lot lot, VerdictKey key, int serial, int seed, int ms)
         {
-            SemEntry e = SemAt(lot, key);
+            SemEntry e = SemAt(lot, key, serial);
             if (e == null) return;
             e.Cost[seed] = SemEwma(e.Cost[seed], ms);
             e.Mask = SemAdd(e.Mask, seed, e.Cost);
         }
-        static void SemSeedFail(Lot lot)
+        static void SemSeedFail(Lot lot, int serial)
         {
             SemLot m;
-            if (sSemLots.TryGetValue(lot.LotId, out m)) m.SeedFails++;
+            if (sSemLots.TryGetValue(lot.LotId, out m) && m.Serial == serial) m.SeedFails++;
         }
-        static void SemFull(Lot lot, VerdictKey key, int idx, int ms, int[] c)
+        static void SemFull(Lot lot, VerdictKey key, int serial, int idx, int ms, int[] c)
         {
-            SemEntry e = SemAt(lot, key);
+            SemEntry e = SemAt(lot, key, serial);
             if (e == null) return;
             if ((e.Mask & (1 << idx)) == 0) c[3810]++;
             int before = e.Mask;
@@ -268,12 +270,11 @@ namespace Ts3Fixes
             Vector3[] centers;
             float radius;
             if (sSemBypass || !ShortcutOn("spotedgememo") || !SemEligible(sim, lot, pos, out centers, out radius)) return h.RoutableOrig(lot, pos);
-            RouteProfile p = ProfileOf(sim);
-            if (!p.Ok) return h.RoutableOrig(lot, pos);
+            long cell, opts, opts2; uint flags;  // the key as numbers; its cell is 0 (per lot, not per spot)
+            if (!KeyParts(sim, Vector3.Zero, out cell, out opts, out opts2, out flags)) return h.RoutableOrig(lot, pos);
             int[] c = PatchCounters();
-            VerdictKey key = KeyOf(p, Vector3.Zero);
-            key.Cell = 0;
-            int[] order = SemLearned(lot, key);
+            int serial;
+            int[] order = SemLearned(lot, KeyFrom(0, opts, opts2, flags), out serial);
             ulong task = Simulator.CurrentTask.Value;
             if (order != null)
             {
@@ -285,7 +286,7 @@ namespace Ts3Fixes
                     bool ok = SemPlan(sim, centers, radius, 1 << g, pos).mType == RoutePlanResultType.Succeeded;
                     int ms = unchecked(System.Environment.TickCount - t0);
                     spent += ms;
-                    int fullMs = SemTried(lot, key, g, ms);  // a failed try floods: its cost rises, so it is tried later
+                    int fullMs = SemTried(lot, KeyFrom(0, opts, opts2, flags), serial, g, ms);  // a failed try floods: its cost rises, so it is tried later
                     if (ok)
                     {
                         c[3806]++;
@@ -309,11 +310,11 @@ namespace Ts3Fixes
                     if (SemPlan(sim, centers, radius, 1 << seed, pos).mType == RoutePlanResultType.Succeeded)
                     {
                         c[3812]++;
-                        SemSeedHit(lot, key, seed, unchecked(System.Environment.TickCount - t0));
+                        SemSeedHit(lot, KeyFrom(0, opts, opts2, flags), serial, seed, unchecked(System.Environment.TickCount - t0));
                         return true;
                     }
                     c[3813]++;
-                    SemSeedFail(lot);
+                    SemSeedFail(lot, serial);
                     if (SemNoVerdict(task)) return false;
                 }
             }
@@ -327,7 +328,7 @@ namespace Ts3Fixes
             if (full && r.mType == RoutePlanResultType.Succeeded)
             {
                 int idx = SemMatch(centers, radius, r.mDestination);
-                if (idx >= 0) SemFull(lot, key, idx, unchecked(System.Environment.TickCount - t1), c);
+                if (idx >= 0) SemFull(lot, KeyFrom(0, opts, opts2, flags), serial, idx, unchecked(System.Environment.TickCount - t1), c);
             }
             return full;
         }
