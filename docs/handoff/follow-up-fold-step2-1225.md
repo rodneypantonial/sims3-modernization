@@ -714,3 +714,27 @@ Built ts3fixes (not registered); oldframes, hookbodies, savestacka, savestackb P
 - TripStage.cs: the released `StageNear(..., StageLeadIn)` body is back (v0.3.5 = v0.3.6 text). Released rabbit-hole and lot trips passed a null delegate and sleep in StageHold, so that frame is saveable. A non-null delegate's saveability is unproven. Only `GoHomeHook.Stage_v035` calls it in the source. As released, it has no clouded teleport gate (`TgRefuse`): a resumed frame places the Sim without it (StageFind picks street points, inferred never on a clouded lot). waitinglocals reports no StageNear finding (not checked whether it discovers the method).
 - waiting-hooks.txt: `x2` for SwePortalHook::StartHook_v035. Both closure classes belong to that method only. Released builds also had two closure classes in SwePortalHook, so (inferred, docs/51 I-873-4) the game could not write them into a save.
 - RunSliced, RunUnits, OwInventoryPass: no _v035 copies needed; drop from open items. Reported by a static agent from the IL of NRaasOverwatch.dll, not verified here: RestartAlarm hands OnTimer to NRaas Common/AlarmTask, whose OnTimer only calls FunctionTask.Perform, so TimerHook starts on a fresh FunctionTask (not ISaveScriptObjectStack, stack never saved); chain, spread and LotCleanupTask run in LoopTask : Task, also unsaved; Overwatch.OnTimer holds the only PerformAlarm call; OverwatchSpread.cs and OverwatchSpreadCore.cs are identical in v0.3.5 and v0.3.6. Not checked: other Overwatch builds, third-party mods calling OnTimer from a saved task.
+
+## Step: save-path waitinglocals group traced, no allow line yet (2026-12-25), stopped at the context cap
+
+No code or allow-list change. waitinglocals still 39. Scratch `build/wl/callers.ts <dll>` prints the reverse call graph of the group.
+
+Rule that decides it [verified, decompiled]: `ScriptCore/LoadSaveManager.cs:416-421` `SaveObjectStack` returns -1 without a proxy;
+`OneShotFunctionTask : Task` and `UI/OneShotFunctionWithParams : OneShotFunctionTask` are plain tasks (only `OneShotFunction` is
+`ISaveScriptObjectStack`). So if every task that reaches a frame is plain, no save writes it, and overlapping saves do not matter.
+
+Task roots of all six (IL call graph, delegates included):
+- `SaveGameHook` <- `OptionsModel.SaveGameSynchronous`: async `SaveGameTask` on OneShotFunctionWithParams (plain); synchronous
+  callers LiveModeState.cs:210 (`Startup`) / :229, Passport.cs:378 (`Notify`) / :935, PassportModel.cs:313 (`AcceptHostSimYesNoPopup`)
+  / :293, PuckCommon.cs:452, 465.
+- `SaveTravelHook` <- GameStates.SwitchWorlds / EditOtherTownSwitchWorlds, all `new OneShotFunctionTask` (:1309, :1363, :1483).
+- `ThTask`, `ThHomeTask` (hold, SbRunOnce): delegates of ThWait / HomeHook; `ThHomeHold` <- ThHomeTask.
+- `CbTask : Task` (CloudedBorn.cs:2922) -> UdTick -> DsPetTick -> DsRepair.
+
+Open before allow lines:
+1. Host task of the direct synchronous callers (:210 Startup, Notify, AcceptHostSimYesNoPopup, PuckCommon): UI, native or game
+   state callbacks, plain by docs leg 3 [inferred], not proven. A mod calling `SaveGame(true)` from a Sim interaction is not excluded.
+2. Check `new OneShotFunctionTask(ThHomeTask)` / `(ThTask)` at the AddObject sites (grep found CloudedTravelHold.cs:469 `sThHome = Simulator...`, not read).
+3. Then add one allow line per finding (RcSaveWait, SbRunOnce + lambda, DsBeforeSave, DsShortSave, DsShortRepair + lambda, DsRepair).
+   `%TEMP%/waitinglocals-triage-1224.md` leg 3 judged the save path SAFE on the same rule.
+Frames live across EA's write (SbRunOnce, SbRun lambda) are on the saving task itself, covered by the same rule, not by sleep order.
