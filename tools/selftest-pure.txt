@@ -39,6 +39,7 @@ tools/harness/inroom-report.ts
 tools/harness/known-causes.ts
 tools/harness/known-script-errors.ts
 tools/harness/layout-map.ts
+tools/harness/listed-dialogs.ts
 tools/harness/live-reads2-report.ts
 tools/harness/lot-use-report.ts
 tools/harness/mint-pairs.ts
