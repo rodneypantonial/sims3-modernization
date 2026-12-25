@@ -885,3 +885,26 @@ holds it is not checked). Applies to every released caller of `BeforeEnter` (Pos
 - ErrorTrapSpread CheckHook_v035: old wording was wrong (a v0.3.5 save can hold the frame: only closure class then). Harmless, reads nothing after EtSleep.
 - Still unproven: PenPick, PenSocial (need the compiler class count of their types and the delegate load path), and the `_v035` lines listed under "Left as they were".
 - No defect found, no line removed. waitinglocals: 1 red (UfHold, expected). selftest-all not run.
+
+## Step (2026-12-26): old-save restarts approved, allow lines NOT added yet (stopped at the context cap)
+
+Decisions (Rodney 2026-12-26): the interrupted script may restart once after loading for the 44 v0.3.6 rows, and also for
+v0.3.6 NameHook, AddrHook, GhostHook, GrowHook and v0.3.5 second UfHold body, InstHook, OffHook. One exception rule: if the
+source shows a restart would lose saved data or harm a household or selected Sim, do not allow that one; list it.
+
+Checked on 99701b2c45:
+- `hookbodies --base=v0.3.6`: 48 red rows = the "DROP-accepted (44)" list above + MtShellHooks.NameHook, MtShellHooks.AddrHook,
+  LsfGhostHook.GhostHook, WildflowerTaskHook.GrowHook. Count matches.
+- `waitinglocals`: 1 red, `UfHold(.., UfGhostLine)`. **Not the old-save question; do not allow.** It is the new build's 4-arg helper
+  (UnseenFallback.cs:1085), called only by the kept UfPre_v035, UfArrive_v035, UfGhostCut_v035. When one of those resumes and holds
+  a ghost line, this new frame keeps an own-class value while asleep, which the save writer refuses [inferred, read in source].
+- v0.3.5 InstHook / OffHook pass hookbodies as "kept" (checksum mismatch shows only in ssremap), so their allow lines are record only.
+
+Next:
+1. Harm review of the 48 + 3 released bodies (`git show v0.3.6:mods/ts3fixes/src/...`). Look first at CbLotHook.MoveIn/MoveOutHook,
+   RhHh* (career, grade, opportunity state), QwAddHook, DrPlDestroyHook, LeaveJobDisposeHook, DoorGenHouseholdHook, BDvHook.
+   scratch build/bodies.cjs (extractor) hung and wrote nothing; do not reuse.
+2. Add one line per passing body to tools/selftest/hookbodies/allow.txt, `Class.Method@v0.3.6  restart once accepted, Rodney 2026-12-26`
+   (`@v0.3.5` for UdDescHook.InstHook, OffHook, RouteBackoffHook.UfHold); rerun hookbodies (both bases), waitinglocals.
+3. Queue pins not started: save-audit-1222 (marked EA, pins Steam), rc1219d2-fpidle-rerun1-1220 and recloud-cancel-npc-1224 (no
+   edition). bf3b58a30d was the wrong edition change, 5929c72b4 is right.
