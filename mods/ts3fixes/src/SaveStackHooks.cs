@@ -219,6 +219,8 @@ namespace Ts3Fixes
 
             public void Log()
             {
+                try { int w = SpotWaiting(); if (w > 0) DiagLine("savefail-wait: spot tasks=" + w); }
+                catch (Exception) { }
                 try { DiagLine("savefail: savefail_ours " + Ours + " savefail_game " + Game + " savefail_unknown " + Unk + " (session: ours " + sSfOursAll + " game " + sSfGameAll + " unknown " + sSfUnkAll + ")"); }
                 catch (Exception) { }  // the save itself is done
             }

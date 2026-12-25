@@ -2695,6 +2695,7 @@ namespace Ts3Fixes
         {
             switch (name)
             {
+                case "spotwaithold": return false;  // test only (RouteBackoff.cs ReadyOwnBusy, docs/1016)
                 case "savestackmap": return false;  // SaveStackHooks.cs (docs/1016 §9): off until its game tests have passed
                 case "traitweights": return Instantiator.kTraitWeights;  // EA bug fix, off (TraitWeights.cs, docs/2092)
                 case "gohome": return Instantiator.kGoHomeShortcut;
@@ -5290,6 +5291,8 @@ namespace Ts3Fixes
         struct SpotCtx { public string Who; public bool AsyncOk; }
         static readonly Dictionary<ulong, SpotCtx> sSpotCtx = new Dictionary<ulong, SpotCtx>();  // by script task: SafeSpot's caller
         static readonly Dictionary<ulong, int> sSpotAsyncTasks = new Dictionary<ulong, int>();  // tasks whose check may go async -> jobs started
+        // savefail-wait (log only): script tasks inside an async spot check whose job started, i.e. a Sim in the plan wait
+        static int SpotWaiting() { int n = 0; foreach (int starts in sSpotAsyncTasks.Values) if (starts > 0) n++; return n; }
         static string SpotWhoHere()
         {
             SpotCtx sc;

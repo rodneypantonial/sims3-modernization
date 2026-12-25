@@ -84,6 +84,7 @@ namespace Ts3Fixes
         static void SnLost(bool load, string why, string name) { }
         static readonly List<string> sFail = new List<string>();  // the savefail detector's lines, kept apart from the map's
         static void DiagLine(string s) { if (sLogThrows) throw new InvalidOperationException("log"); if (s.StartsWith("savefail:")) sFail.Add(s); else sLog.Add(s); }
+        static int SpotWaiting() { return 0; }
         static void SaveStackDump(ulong id, ref TaskContext c) { sDumps++; }
         // SaveStackDump.cs SmWho: task id -> "name/scope"; not listed = no Sim found
         static readonly Dictionary<ulong, string> sWho = new Dictionary<ulong, string>();
