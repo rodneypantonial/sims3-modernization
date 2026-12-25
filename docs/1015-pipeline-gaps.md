@@ -313,42 +313,48 @@ Measured (probe, 63 TIMING checks, before = 43 docs-only / 41 code-only): docs-o
 
 ## 13. `reserve fixes --at` scan (2026-12-26, branch `bugfix/registry-reserve-scan-1226`, harness tooling only, no game run)
 
-The scan reads each git blob once (all branch and remote tips, worktree HEADs) plus each worktree's changed source files.
-Review found ways it could call a taken slot free; fixed: uncommitted rename / delete, `assume-unchanged` and
-`skip-worktree` edits, unchecked `--own-branch` (must be the current branch), unresolvable commits and broken refs, git
-status read warnings, prunable worktrees (folder present: fail; folder gone: named, passed over). Self-check covers each.
+Rule: a slot is free only if no registry row, reservation or ts3fixes source names it, in any local or remote branch tip,
+worktree HEAD, stash, index or changed worktree file, and no variable index can reach it. [verified: self-check]
+
+- Rows and reservations come from `docs/registry.md` and `docs/data/registry-reservations.json` of all those places.
+  A file absent from a commit is no error; one that cannot be read or parsed stops the reserve. [verified: self-check]
+- Every integer literal and constant value in the source refuses its slot, also when the parser cannot tie it to the
+  counter array. False refusals (a time in ms, say) are accepted; `check` does not report such numbers. [verified: self-check]
+- `--own-branch <b>` must be the current branch. A remote copy is skipped only when it is an ancestor of the branch; after
+  a rebase the old remote copy refuses the slots until it is pushed. [verified: self-check]
+- Unresolvable commits, broken refs, git read warnings and a prunable worktree with its folder present stop the reserve.
 
 ### Pre-mortem (§13)
-- Fixed: slot constants were merged by name across files (first definition wins), so a used slot could look free (19
+- [verified: self-check] Fixed: slot constants were merged by name across files (first definition wins), so a used slot could look free (19
   such names on 2026-12-26). Now the file's own definition wins; a name defined only in other files with different
   values counts every value. Two self-check cases fail on the old resolver. DRY scan of 9766-9783 after the fix
   (`--own-branch bugfix/cancelfirst-port-1226`, 523 worktrees, 58 s): no source holds a slot; the only holder is that
   branch's own reservation `fixes-9766`.
-- Fixed by a second review: `Class.kX`, `c[kX + variable]`, `k[..]` reads and ternary offsets were not seen;
+- [verified: self-check] Fixed by a second review: `Class.kX`, `c[kX + variable]`, `k[..]` reads and ternary offsets were not seen;
   fix rows with `and` or comma lists were skipped by `--at` and `check`; `--at` with no value allocated a normal block.
   An index with a variable part counts its constant base as used, and `--at` refuses from that base up to the next
   registered block. Every index of the counter array that is not fully constant is printed as a warning with file:line.
 - A one-line helper `void F(int i) { c[kX + i]++; }` has its calls resolved. Dry scan after these fixes: 9256, 9257,
   9260, 9265, 9292, 9293, 9298, 915, 919 and 925 are used; no source holds or reaches 9766-9783; 534 distinct
   warnings over all branches; 180 s (58 s before: each source tree is now evaluated more fully).
-- Open: the scan matches text; it is not a C# compiler. A slot can still look free when:
-  - the index has no constant part (`c[i]`, `c[slot + bit]`, `c[F(x)]`, a local or `static readonly` variable): warned,
-    never refused;
-  - a variable index reaches past the next registered block, or below its base (`kX - i`);
-  - the counter array is passed on under a name other than `c`, `k` or one set from `PatchCounters()`, or a helper
-    other than `Count(..)` takes the slot (the helper's own `c[i]` is warned);
-  - the constant is an enum value, is computed with `*`, `<<` or a cast, or comes from another assembly;
-  - an unqualified constant is inherited from another class in a file that also defines the name.
-- Fixed: plain `reserve fixes` (no `--at`) ignored `and` / comma rows and the variable-index reach. It now runs the
+- Open: the scan matches text; it is not a C# compiler. A slot can still look free when [inferred from the code]:
+  - it is only the result of arithmetic the parser cannot follow (`*`, `<<`, a cast, `kX - i`, a helper with more than
+    one line) and no literal or constant has its value; an index with no constant part is warned, never refused;
+  - a variable index reaches past the next registered block that is not its own;
+  - it is named only outside `mods/ts3fixes/src/*.cs`, or only in a tag, an unreferenced commit or an unfetched remote.
+- Open: `reserve native|ledger|doc` still read only this worktree and the main checkout. [verified in code]
+- [verified: self-check] Fixed: plain `reserve fixes` (no `--at`) ignored `and` / comma rows and the variable-index reach. It now runs the
   same scan and the same check as `--at`: it starts above the highest registered or used slot of the pool and skips
   every block that is taken or in reach. It therefore costs one scan (about 180 s).
 - Reach rule for `c[kX + variable]`: from `kX` up to the next registered block (row or reservation) that starts above
   it; with none above, to the end of the block holding `kX`; with neither, 100 slots from `kX` (`OPEN_REACH`), printed
   as a warning. Before this, the last case refused everything above `kX`. An index that runs past 100 slots there is
   not seen.
-  Dry scan of 20-slot blocks from 9784 (2026-12-26, 528 worktrees, 159 s): starts 9784-9889 and 9958-9979 refused (real
-  reservations, rows, source slots, bounded reach of 9775, 9842, 9884); no base needed the 100-slot rule. Plain
-  `reserve fixes` would give 9980 (highest used in source: 9979); 9890-9957 stays free for `--at`.
+- Dry scan [verified, 2026-12-26: 4006 commits, 530 worktrees, 222 s with a second scan running]: 9754-9760,
+  9763-9765, 9865-9866, 9890-9976 and 9980-9997 (117 slots an earlier version gave out) are all refused. Free from
+  9200 up: 9244-9245, 9457, 9464-9519, 9748-9749, 9812, 9814-9829, 9998-9999; free in 6000-6999: 6393-6399, 6401-6419.
+- Plain `reserve fixes` starts above the highest taken slot (9997), so it gives 9998 for one slot and says "blocks are
+  full" for 5 or 20. Larger blocks need `--at` in a gap above, or a new maintainer block.
 - A broken ref, or one prunable worktree whose folder still exists, stops every `reserve fixes` until repaired.
 - A worktree whose folder is gone loses its uncommitted slots; its HEAD and branch tip still count.
 - A locked worktree with its folder gone still stops the scan.
@@ -356,4 +362,4 @@ status read warnings, prunable worktrees (folder present: fail; folder gone: nam
 ### Static review (§13)
 - `reserve fixes` and `check --worktrees` use the scan; `reserve native|ledger|doc`, `release` and `list` do not.
 - Every new failure path throws before the registry lock, so nothing is half-reserved.
-- Extra cost: one `git ls-files -v` per worktree; 523 worktrees scanned in 42 s.
+- Cost of the per-worktree step: one `git ls-files -v` per worktree; 523 worktrees scanned in 42 s.
