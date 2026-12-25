@@ -92,29 +92,35 @@ export async function answerListed(io: { ag: (c: string, a?: object) => Promise<
 }
 // null = in the new game in live mode, else what did not happen.
 export async function newGame(file: string, io: { ag: (c: string, a?: object) => Promise<any>; sleep: (ms: number) => Promise<unknown>; now: () => number; log: (m: string) => void }): Promise<string | null> {
-  let bad = '', menu = false;
+  let bad = '', menu = false, silent = ''; // silent: the newest reply was missing or slow
+  const ag = async (c: string, a?: object) => {
+    const t0 = io.now(), r = await io.ag(c, a), s = Math.round((io.now() - t0) / 1000);
+    silent = r?.ok === false ? `no answer from ${c}: ${r.error}` : s >= 10 ? `late answer: ${c} took ${s} s` : '';
+    return r;
+  };
+  const fail = (what: string) => bad || (silent ? `${what} (${silent})` : what);
   const answer = async () => {
-    const r = await answerListed(io);
+    const r = await answerListed({ ag, log: io.log });
     bad = r.bad;
     if (r.clicked === NEW_GAME_DIALOGS[0]) menu = true;
   };
   const until = async (what: string, maxS: number, probe: () => Promise<boolean>) => {
     for (const t0 = io.now(); io.now() - t0 < maxS * 1000; await io.sleep(5000)) {
-      await io.ag('dialog_expect', { seconds: 900 }); // no accept: the in-game autopilot leaves every dialog to this loop
+      await ag('dialog_expect', { seconds: 900 }); // no accept: the in-game autopilot leaves every dialog to this loop
       await answer();
       if (bad) return false;
       if (await probe()) { io.log(`new-game: ${what}`); return true; }
     }
     return false;
   };
-  const picker = async (...keys: string[]) => { const r = (await io.ag('picker_state')).result; return keys.every(k => r?.[k] === true); };
-  await io.ag('autopilot', { dialogs: false }); // the in-game autopilot clicks unknown dialogs: off for the whole job
-  if (!await until('menu', 330, async () => menu)) return bad || 'no main menu';
-  await io.ag('load_world', { file, state: 'PlayFlow' }); // the answer can be lost to the load: the picker state decides
-  if (!await until('family picker', 600, () => picker('controller', 'model_ready'))) return bad || `no family picker for ${file}`;
-  await io.ag('picker_play');
-  if (!await until('live', 300, () => picker('live', 'target_active'))) return bad || 'picker_play did not reach live mode';
-  await io.ag('dialog_expect', { seconds: 0 });
+  const picker = async (...keys: string[]) => { const r = (await ag('picker_state')).result; return keys.every(k => r?.[k] === true); };
+  await ag('autopilot', { dialogs: false }); // the in-game autopilot clicks unknown dialogs: off for the whole job
+  if (!await until('menu', 330, async () => menu)) return fail('no main menu');
+  await ag('load_world', { file, state: 'PlayFlow' }); // the answer can be lost to the load: the picker state decides
+  if (!await until('family picker', 600, () => picker('controller', 'model_ready'))) return fail(`no family picker for ${file}`);
+  await ag('picker_play');
+  if (!await until('live', 300, () => picker('live', 'target_active'))) return fail('picker_play did not reach live mode');
+  await ag('dialog_expect', { seconds: 0 });
   return null;
 }
 
@@ -475,7 +481,12 @@ if (values['self-check']) {
     const yes = await game('Check Out Your Smart Phone!');
     assert.equal(yes.e, null);
     assert.deepEqual(yes.clicks, ['Mod Scripts Found', 'Check Out Your Smart Phone!'], 'a listed dialog is clicked once');
-    assert.deepEqual((await game('Loading...', [])).clicks, ['Mod Scripts Found'], 'no buttons: nothing to click');
+    const loading = await game('Loading...', []);
+    assert.equal(loading.e, null, 'no buttons: not an unknown dialog');
+    assert.deepEqual(loading.clicks, ['Mod Scripts Found'], 'no buttons: nothing to click');
+    const stuck = async (ms: number, reply: object) => { let t = 0; return newGame('X.world', { now: () => t, sleep: async d => { t += d; }, log: () => {}, ag: async c => { if (c === 'pending_dialogs') t += ms; return c === 'pending_dialogs' ? reply : { result: {} }; } }); };
+    assert.equal(await stuck(0, { ok: false, error: 'timeout' }), 'no main menu (no answer from pending_dialogs: timeout)');
+    assert.equal(await stuck(400_000, { ok: true, result: { open: false } }), 'no main menu (late answer: pending_dialogs took 400 s)');
     let t = 0; const seen: string[] = [];
     assert.match((await newGame('X.world', { now: () => t, sleep: async ms => { t += ms; }, log: () => {}, ag: async c => { seen.push(c); return { result: { open: true, dialog: { text: ['Delete save?'], buttons: ['Yes'] } } }; } }))!, /^unknown dialog "Delete save\?"/, 'at the menu too');
     assert.ok(!seen.includes('auto_dialog') && !seen.includes('load_world'), 'unknown menu dialog: no click, no load');
