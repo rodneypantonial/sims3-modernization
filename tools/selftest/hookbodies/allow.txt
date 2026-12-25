@@ -213,3 +213,8 @@ RhHhCarMenuHook.AddHook#locals@v0.3.5  see RhHhCarMenuHook.AddHook
 HbwHook.WaitHook  frame may be in an older save, dropped once on the first load, left by Rodney 2026-12-24. its v0.3.5 kept body is removed: it had the checksum of v0.3.5 CrSwe0.StartHook (other locals), so that frame resumed in it; a Sim asleep in either restarts once on load [verified: IL compare; game load not run]
 HbwHook.WaitHook#locals  see HbwHook.WaitHook: the old frame is dropped, nothing resumes in the new body
 BfxSingedHook.AddHook  frame may be in an older save, dropped once on the first load, left by Rodney 2026-12-24. docs/handoff/hookframes-review-1224.md: opcodes changed on purpose, a v0.3.6 LsfGhostHook.GhostHook frame had the old checksum; a Sim asleep in it restarts once on load
+# v0.3.5 -> follow-up fold (2026-12-25): compositionnull hooks, never asleep, so never in a save
+B12CnHook.SingHook  closure removed (waitinglocals); cannot sleep [verified, IL call graph 2026-12-25, build/s23 scratch]: own callees ShortcutOn/CnSeen/CnRead/CnAfter/CnDrop/PatchCounters and theirs reach only BCL calls and Route.GetOption2; EA ImportCompositions calls IPropertyStreamReader.ReadString (one implementer, PropertyStreamReader: SeekToEntry, ReadArray, BinaryReader reads), GetComposition and List.Add; none reaches a yield marker or delegate invoke (BCL virtuals on the stream not expanded [inferred]). No frame of the released body is ever saved, so no landing place is needed
+B12CnHook.BandHook  as B12CnHook.SingHook (BandSkill.ImportCompositions / BandSkill.GetComposition)
+B12CnHook.SingHook#locals  as B12CnHook.SingHook: never asleep, so its locals are never saved
+B12CnHook.BandHook#locals  as B12CnHook.SingHook
