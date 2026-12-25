@@ -48,8 +48,8 @@ const shape: [string, boolean][] = [
     && t4.includes('if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;')],
   ['return: homes kept loaded counts homes, not calls', dr.includes('if (who != null && !sKoKept.ContainsKey(lot.LotId)) { sKoKept[lot.LotId] = true; DrAdd(kDrKept); }') && dr.includes('sDrDue.Clear(); sKoKept.Clear();')],
   // docs/handoff/far-gap-fix-1213.md
-  ['G2: the save asks SaveScope, in the rule, the fade loop and the drain', ds.includes('static bool DsScope(SimDescription d) { return UD.SaveScope(Household.ActiveHousehold == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }')
-    && ds.includes('bool player = DsScope(d);') && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;')
+  ['G2: the save asks SaveScope, in the rule, the fade loop and the drain', ds.includes('static bool DsScope(SimDescription d) { return UD.SaveScope(DsActive() == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }')
+    && ds.includes('static Household DsActive() { return Household.ActiveHousehold ?? sDsDeselected; }') && ds.includes('bool player = DsScope(d);') && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;')
     && ds.includes('Exists(r => DsDoomed(r.D))')],
   ['far takes are drained before the save makes Sims', ds.includes('|| new List<SimDescription>(sFt4Desc.Values).Exists(DsDoomed)); k++)')],
   ['travel shows hidden scene Sims before the flush', rdn(join(SRC, 'FarSimLive.cs'), 'utf8').includes('try { ScnTravelShow(); }') && rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').includes('if (travel || sSgMove) try { ScnTravelShow(); }')],
@@ -164,7 +164,7 @@ const shape: [string, boolean][] = [
     && ds.includes('if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;') && ds.includes('if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));') && ds.includes('foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc)   // far records')],
   // docs/handoff/clouding-fold-1221.md leg 19, A1 + S2
   ['save refuses: a lost household member, a throw of that pass and every NPC left over reach the names the refusal reads',
-    /hhLost = DsHouseholdSave\(true, ref names\); \}[^\n]*\n\s*catch \(Exception x\) \{ names = "\?";/.test(ds) && ds.includes('foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);') && ds.includes('return names.Length == 0 ? null : names;')],
+    /hhLost = DsHouseholdSave\(true, ref names\); \}[^\n]*\n\s*catch \(Exception x\) \{ if \(DsCheckThrew\("switched-to save pass", x, true\)\) \{ names = "\?"; hhThrew = true; \} \}/.test(ds) && ds.includes('foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);') && ds.includes('return names.Length == 0 ? null : names;')],
   ['save refuses: unreadable, or a fade we could not end, is unsure and not household scope', ds.includes('if (!player && DsFades(d)) return UD.kRsUnsure;') && ds.includes('catch (Exception) { return UD.kRsUnsure; }') && !ds.includes('return UD.kRsScope;')],
   ['switch: a far take waits for the disposal of its Sim', ft.includes('if (!alive && t.S != null && t.D != null && t.D.CreatedSim == t.S) continue;') && ft.indexOf('t.D.CreatedSim == t.S) continue;') < ft.indexOf('int r = UD.PendStep(now - t.T0, alive);')],
   ['switch gate unloaddesim + cloudedborn', /ShortcutOn\("unloaddesim"\) && ShortcutOn\("cloudedborn"\)/.test(ud)],
