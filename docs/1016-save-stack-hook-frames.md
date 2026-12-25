@@ -681,3 +681,10 @@ The detector now writes a second line per task of ours: `savefail-detail: task=<
 - Static review (diff from d55edaf54): detector code runs in try blocks and only reads; `savefail-wait` is in its own try; the hold changes no save call. A failing `DiagLine` of the detail line counts that task twice (ours and unknown).
 - Pre-mortem: no unseen NPC does a spot check near a save (job A gets no result); the hold ends at the poll cap before the save; `ReadyOwnBusy` is not reached with `jobyieldready` or `readyowndone` off; the longer wait changes what the Sim does next (test saves only).
 - Queue `tools/harness/queues/safespot-savefail-1226-ea.json`: `ssf-hold` (switch on) and `ssf-default` (release defaults, `sim_gone_load`).
+
+## SemRoutable and RoutableCheck: memo objects out of the waiting frame (2026-12-26, cause inferred until a run proves it)
+
+- `SemRoutable` held `SemLot` and `SemEntry`, its caller `RoutableCheck` held `SpotVerdicts`, across calls that can sleep [source; `waitinglocals` flags all three]. That this is the SafeSpot save failure is [inferred]: no run named the refused value, and `RoutableCheck`'s value only exists with `routablecache` on.
+- Now both hold ids, structs and flags only; non-sleeping helpers look the entry up again after the call. An entry or record gone during the wait is not learned or cached.
+- Kept bodies `SemRoutable_v036` and `RoutableCheck_v036`: a v0.3.6 save can hold these frames from the paths that sleep before the object is assigned (spotedgememo off, ineligible spot, no route profile; routablecache off). A frame with the object set fails the save, so no save holds one [inferred from the type rule, docs/51 section 873].
+- Not run: no game run, no old-save load, SsRemap checksum match not checked against built release DLLs (`ssremap --dll --old`).
