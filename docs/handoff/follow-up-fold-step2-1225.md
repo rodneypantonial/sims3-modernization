@@ -706,3 +706,11 @@ Remaining by cause:
 - Save path group (28): RcSaveWait, SbRunOnce + lambda, DsBeforeSave, DsShortSave, DsShortRepair + lambda, DsRepair.
 - Frozen-only callers, signature fixed by released bodies (9): BuApproach, SjcBegin, LfsWait, UfHold, PenWait, CpRhIn, OjsRhWaitLoop, ReachAssist.TryResolve.
 - `Gate` overloads that frozen bodies land in (2): EtSleep, WaitWhileFrozen.
+
+## Step 14 (2026-12-25): oldframes naming, StageNear restore, x2 allow line
+
+Built ts3fixes (not registered); oldframes, hookbodies, savestacka, savestackb PASS; waitinglocals FAIL with 41 - 2 = 39 findings. No selftest-all, gate, game run or push.
+- old-frames.ts `plain()` also strips `_v<digits>` before `>`. Same type and signature are still required; locals, stack and callees are still compared.
+- TripStage.cs: the released `StageNear(..., StageLeadIn)` body is back (v0.3.5 = v0.3.6 text). Released rabbit-hole and lot trips passed a null delegate and sleep in StageHold, so that frame is saveable. A non-null delegate's saveability is unproven. Only `GoHomeHook.Stage_v035` calls it in the source. As released, it has no clouded teleport gate (`TgRefuse`): a resumed frame places the Sim without it (StageFind picks street points, inferred never on a clouded lot). waitinglocals reports no StageNear finding (not checked whether it discovers the method).
+- waiting-hooks.txt: `x2` for SwePortalHook::StartHook_v035. Both closure classes belong to that method only. Released builds also had two closure classes in SwePortalHook, so (inferred, docs/51 I-873-4) the game could not write them into a save.
+- RunSliced, RunUnits, OwInventoryPass: no _v035 copies needed; drop from open items. Reported by a static agent from the IL of NRaasOverwatch.dll, not verified here: RestartAlarm hands OnTimer to NRaas Common/AlarmTask, whose OnTimer only calls FunctionTask.Perform, so TimerHook starts on a fresh FunctionTask (not ISaveScriptObjectStack, stack never saved); chain, spread and LotCleanupTask run in LoopTask : Task, also unsaved; Overwatch.OnTimer holds the only PerformAlarm call; OverwatchSpread.cs and OverwatchSpreadCore.cs are identical in v0.3.5 and v0.3.6. Not checked: other Overwatch builds, third-party mods calling OnTimer from a saved task.
