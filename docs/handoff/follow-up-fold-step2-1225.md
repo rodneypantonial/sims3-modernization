@@ -952,3 +952,12 @@ Covers UfHold_v035 / UfPre_v035 / UfArrive_v035 (f47e44bfd6); closes "Pending wi
 - Rows to mirror in `docs/data/builds.json`: 4 `followfold1224b` + 4 `-ea169` (lineages followfold, followfold-ea169; EA ts3fixes / ts3agent are the Steam bytes). Register followfold lineage with `--no-repin`.
 
 Next: 1) `node tools/setup/build-fixes.ts` (`TS3_REF_DIR=<main>/game-copy/assemblies`), agent build, register `followfold1226` + `-ea169`, and `-ea169-arrive` with kCloudedRecordSkip off (see the `--on`/`--name` variant path near build-fixes.ts:1900); 2) repin rc1219d2-fpidle-rerun1-1220, recloud-cancel-npc-1224 (Steam) and save-audit-1222 (`repin.ts <set>-ea169 --queues save-audit-1222 --include-pinned` with the arrive variant), dry runs exit 0; 3) hookbodies (v0.3.5, v0.3.6), oldframes, savebarrier, waitinglocals, ssremap v035/v036; 4) ts3-rule-reviewer since the last review PASS; 5) selftest-trace --stale, selftest-all --full, mutants, gate-check (another agent's gate-check for bugfix/yumi-vanish-log-1226 and its chain come first); 6) PASS: ff push to dev/master, local master untouched.
+
+## Step (2026-12-26): followfold1226 built, registered, queues repinned
+- Built at 836952e0c2: ts3fixes (`--tag followfold1226`, sha 951a561efc17), arrive variant kCloudedRecordSkip off (ed5410cee5c7), ts3agent (11b8fb2b7043). asi / ini = followfold1224b bytes per edition (only `monothread-test.h` changed), so the version read-back stays `0.36.376-followfold1224b`.
+- Registered `followfold1226`, `followfold1226-ea169`, `ts3fixes.package.followfold1226-ea169-arrive` (lineages followfold, followfold-ea169); `builds.ts check` OK for all 9.
+- Repinned: fpidle-rerun1-1220 and cancel-npc-1224 to followfold1226, save-audit-1222 to followfold1226-ea169 (arrive fixes). `queue.ts --dry-run` exit 0 for all three (cancel-npc: 1 WARN, require regex not checkable). `repin.ts --queues` takes one glob, not a comma list.
+- Against the new dll: hookbodies v0.3.5 / v0.3.6, oldframes, savebarrier, waitinglocals, ssremap v035 (70 kept, 2 accepted restarts) / v036 (19 kept) PASS. No new refused row.
+- Not run: selftest-all, mutants, gate, game chain, push. No runs left alive.
+
+Next: ts3-rule-reviewer since the last review PASS; selftest-trace --stale; selftest-all --full; mutants; gate-check (after other agents' gate and chain); PASS: ff push to dev/master, local master untouched.
