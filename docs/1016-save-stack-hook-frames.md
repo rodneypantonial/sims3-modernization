@@ -666,3 +666,9 @@ Queue `srm3-fixarm-1220`: a smoke job, then `srm3-sf-fix-steam`, 30 saves with t
 | rc4b plus this fix | not run |
 
 Close to 3 of 30: the fix removes our part of the fault. Close to 18 of 30: the cause is elsewhere, start with the `BuRouteHook` rule frames. In between: part of it is fixed; name the hooks on the remaining failed tasks before deciding. With 30 saves a difference of a few saves is chance. Fewer than 30 saves scanned, or a failed smoke job, is no result. Steam only: the EA set is built, without a queue.
+
+## SafeSpot save failure (2026-12-26): cause open, detail logging added
+
+One NPC, 4 saves in one run (EA 1.69, branch `bugfix/far-rebuild-visible-1225`): `savefail_ours 1`, `why=method`, task asleep under `Fixes::SafeSpotLoop` with 11 more frames not logged [measured]. `why=method` only says the first hook frame is ours; it is not the reason. The reason (the writer's message) and the inner frames were not logged. The sleep is probably the `spotasync` plan wait (`ufplan: kind 2 126187 ms ... src spot:visit`) [inferred].
+
+The detector now writes a second line per task of ours: `savefail-detail: task=<id> msg=<writer's message> vals= <frame>.<slot>:<type> ... inner= <frame>:<method> ...`. Frame 0 is the outermost; slot is `this0`, `s<k>` (eval stack) or `f<k>` (field). `msg` and the type at the failing frame name the value to remove from the waiting frame.

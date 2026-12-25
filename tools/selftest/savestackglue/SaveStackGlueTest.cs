@@ -379,6 +379,7 @@ namespace Ts3Fixes
             Ok(sFail[0].Contains("task=1 ") && sFail[0].Contains("ours=no why=none") && sFail[0].Contains("frames=Sim::Loop>"), "game task: " + sFail[0]);
             Ok(sFail[1].Contains("ours=yes why=method") && sFail[1].Contains("BuRouteHook::Orig"), "hook frame: " + sFail[1]);
             Ok(sFail[2].Contains("ours=yes why=field"), "value of ours: " + sFail[2]);
+            Ok(sLog.Exists(delegate(string x) { return x.StartsWith("savefail-detail: task=3 msg=") && x.Contains(".f") && x.Contains(":Mine"); }), "detail line names the value of ours: " + string.Join(" | ", sLog.ToArray()));
             Ok(sFail[3].Contains("ours=no"), "game values: " + sFail[3]);
             Ok(sCol.Listeners == 0 && Clean(), "listener or state left behind");
             // the handler cannot read the task, or its log throws: the save is complete and the task counts as the game's
