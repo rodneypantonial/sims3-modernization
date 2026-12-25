@@ -773,3 +773,21 @@ Possible next step: every "yes" above has a witness ending `Sim::get_FullName > 
 CauseEffectService::CreateTimeTravelerSim > Simulator::Sleep` (BuBegin, WhsBegin, OjsRhBegin, LfsFailed; `--no-dlg` not tried). That is probably the
 call graph over-approximating (inferred). Reading that chain in EA's code could close `BuApproach`, `CpRhIn`, `OjsRhWaitLoop` and `LfsWait`; each caller's
 other calls then need the same look. The delegate four need a runtime or decompiled check of delegate persistence with an own-class target.
+
+
+## Step: six allow lines (2026-12-25), stopped at the context cap
+
+- waitinglocals: 8 -> 2 findings (`LfsWait`, `UfHold`), 0 stale. Allow lines for PenWait, EtSleep(Gate), WaitWhileFrozen(int,Gate),
+  BuApproach, CpRhIn, OjsRhWaitLoop (docs/51 section 878, and I-873-1 of the docs/1016 table: the id is used twice, also by the docs/1056 row; not renumbered).
+- Still inferred: the refusal chain was not re-traced to the frame writer (rests on ledger I-873-1); IL equality of the Gate bodies was
+  judged from source, not by IL hash; docs/51 I-878-1, I-878-2 not run in game.
+- Source pass later (mods/ not touched): the SpreadGate.cs comment "reached only through EtSleep(Gate)" is wrong
+  (released lambdas and static callers reach `WaitWhileFrozen(int,Gate)` too).
+- `UfHold` stays red: a v0.3.5 stack there is dropped, not misread (825-byte and 10-byte released bodies missing); `UfPre`, `UfArrive`,
+  `UfGhostCut` changed since v0.3.6 without `_v036` copies, so v0.3.6 stacks sleeping there are dropped. Fix with the hookbodies pass
+  (as reported by the main agent; not re-verified here).
+- NOT done (next): (a) `buildGraph` edge cut: drop only edges to `LocalizeString(string,object[])` from `SimDescriptionCore::get_FirstName`,
+  `get_LastName`, `SimDescription::GetLocalizedFullName` (proof and working version: build/wl-fullname/sleep2.ts, one line), plus a test
+  that fails if those bodies pass non-strings; rerun users (managed-callgraph.ts, old-frames*.ts, waiting-hook-callees/locals.ts).
+  (b) `LfsWait`: read mCallbackId0/1 above Sim.cs:9718 and BunkBedContainer.cs:643-663 (can a ladder/stair id match, can the callbacks sleep);
+  allow line only if proven. (c) rerun oldframes and hookbodies vs v0.3.5 (not run this step; no tool or mods code changed).

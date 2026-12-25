@@ -10722,3 +10722,10 @@ Read in the decompiled ScriptCore `PersistedClass.Init`, `PersistedClassDB.GetPe
 | I-LR-4 | handoff lostsim-recreate-facts-1222 e | a second SetupForInstantiatedSim on a robot does not double hidden traits and skill | AddHiddenElement not read | read AddHiddenElement | guarded | doubles | open |
 | I-LR-5 | handoff lostsim-recreate-facts-1222 e | Dispose runs at most once on a body whose OnCreation threw when we dispose it ourselves | engine behaviour not readable in script code | selftest plus live arm | one Dispose seen | two Disposes | open |
 | I-LR-6 | handoff lostsim-recreate-facts-1222 f | a job can be remade at a read career and level | path not read | selftest, live arm 2, read DoTransferOfOccupation | same career and level after | no such path | open |
+
+## 878. waitinglocals: released Gate and PenWait frames (2026-12-25; static only, no game run)
+
+| id | source | claim | basis | test | confirms | refutes | status |
+|---|---|---|---|---|---|---|---|
+| I-878-1 | SpreadGate.cs, ErrorTrapSpread.cs | A resumed released `EtSleep(Gate)` / `WaitWhileFrozen(int,Gate)` frame fits the current body; its Gate is a restored static method, else the stack is dropped | source lines equal in v0.3.5 / v0.3.6 / head; `DelegateFormatter.Precreate` returns null for a null target; `SnReread` rebinds static methods (swapdelegates) | save in the ErrorTrap alarm task, then load | task resumes or restarts | a wrong or null Gate is called | inferred (read in code, not run) |
+| I-878-2 | PenWait.cs `Hook_v035` | No released `PenWait` frame resumes: its closure lambda is saved as `<Hook>` (released) or `<Hook_v035>`, which matches 0 or 2-4 methods, so `ReadTask` drops the stack | `PersistWriter` cuts the name; `PersistReader` takes a `<` name only on a single prefix match; counted 4/2/2/2 `<Hook_v035>` and 0 `<Hook>` per closure class in the head DLL (build/wl-close/pen.ts); `SaveNames.Resolve` has no compiler-named target | load a save with a Sim asleep in a v0.3.5 playpen pick-up | interaction restarts | the frame resumes | inferred (read and counted, not run) |
