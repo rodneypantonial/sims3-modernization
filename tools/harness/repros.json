@@ -329672,6 +329672,50 @@
   },
   {
     "id": "ageup-alarm-save",
+    "regexCases": {
+      "^false$": {
+        "match": [
+          "false"
+        ],
+        "noMatch": [
+          "true"
+        ]
+      },
+      "^(?!.*unreadable)": {
+        "match": [
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=valid left=12.50h alarms=1 oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ],
+        "noMatch": [
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=invalid alarms=unreadable(x) oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ]
+      },
+      "\"state\":\"handle=valid left=[0-9.]+h alarms=1 ": {
+        "match": [
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=valid left=12.50h alarms=1 oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ],
+        "noMatch": [
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=invalid alarms=0 oldEnough=False managers=3 scanned=120 nullcb=0\"",
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=valid left=12.50h alarms=2 oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ]
+      },
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "\"age\":\"\\w+\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)": {
+        "match": [
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=invalid alarms=0 oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ],
+        "noMatch": [
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=valid left=12.50h alarms=1 oldEnough=False managers=3 scanned=120 nullcb=0\"",
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=invalid alarms=unreadable(x) oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ]
+      }
+    },
     "bug": "docs/512 §6: after a deferred age-up done at instantiation the aging alarm stays armed and ages the Sim again; a new Elder dies",
     "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) cancels the alarm, counters 9875 cancelled / 9876 failed",
     "save": "Baseline-BP",
@@ -329712,6 +329756,7 @@
       },
       {
         "cmd": "aging_alarm",
+        "max": 400,
         "args": {
           "due": "young nofix"
         },
@@ -329721,6 +329766,7 @@
       },
       {
         "cmd": "aging_alarm",
+        "max": 400,
         "args": {
           "due": "young nofix"
         },
@@ -329823,6 +329869,7 @@
       },
       {
         "cmd": "aging_alarm",
+        "max": 400,
         "args": {
           "due": "young fix"
         },
@@ -329836,6 +329883,7 @@
       },
       {
         "cmd": "aging_alarm",
+        "max": 400,
         "args": {
           "due": "adult fix"
         },
@@ -329870,6 +329918,71 @@
   },
   {
     "id": "ageup-alarm-reload",
+    "regexCases": {
+      "^true$": {
+        "match": [
+          "true"
+        ],
+        "noMatch": [
+          "false"
+        ]
+      },
+      "^(?!.*unreadable)": {
+        "match": [
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=valid left=12.50h alarms=1 oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ],
+        "noMatch": [
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=invalid alarms=unreadable(x) oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ]
+      },
+      "\"state\":\"handle=valid left=[0-9.]+h alarms=1 ": {
+        "match": [
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=valid left=12.50h alarms=1 oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ],
+        "noMatch": [
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=invalid alarms=0 oldEnough=False managers=3 scanned=120 nullcb=0\"",
+          "\"id\":\"1\",\"age\":\"Adult\",\"state\":\"handle=valid left=12.50h alarms=2 oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ]
+      },
+      "\"age\":\"{{youngAge}}\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)": {
+        "match": [
+          "\"id\":\"1\",\"age\":\"{{youngAge}}\",\"state\":\"handle=invalid alarms=0 oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ],
+        "noMatch": [
+          "\"id\":\"1\",\"age\":\"{{youngAge}}\",\"state\":\"handle=valid left=12.50h alarms=1 oldEnough=False managers=3 scanned=120 nullcb=0\"",
+          "\"id\":\"1\",\"age\":\"{{youngAge}}\",\"state\":\"handle=invalid alarms=unreadable(x) oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ]
+      },
+      "\"age\":\"{{adultAge}}\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)": {
+        "match": [
+          "\"id\":\"1\",\"age\":\"{{adultAge}}\",\"state\":\"handle=invalid alarms=0 oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ],
+        "noMatch": [
+          "\"id\":\"1\",\"age\":\"{{adultAge}}\",\"state\":\"handle=valid left=12.50h alarms=1 oldEnough=False managers=3 scanned=120 nullcb=0\"",
+          "\"id\":\"1\",\"age\":\"{{adultAge}}\",\"state\":\"handle=invalid alarms=unreadable(x) oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ]
+      },
+      "\"age\":\"{{youngAge}}\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)oldEnough=False ": {
+        "match": [
+          "\"id\":\"1\",\"age\":\"{{youngAge}}\",\"state\":\"handle=invalid alarms=0 oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ],
+        "noMatch": [
+          "\"id\":\"1\",\"age\":\"{{youngAge}}\",\"state\":\"handle=valid left=12.50h alarms=1 oldEnough=False managers=3 scanned=120 nullcb=0\"",
+          "\"id\":\"1\",\"age\":\"{{youngAge}}\",\"state\":\"handle=invalid alarms=unreadable(x) oldEnough=False managers=3 scanned=120 nullcb=0\"",
+          "\"id\":\"1\",\"age\":\"{{youngAge}}\",\"state\":\"handle=invalid alarms=0 oldEnough=True managers=3 scanned=120 nullcb=0\""
+        ]
+      },
+      "\"age\":\"{{adultAge}}\",\"state\":\"handle=invalid alarms=0 (?!.*unreadable)oldEnough=False ": {
+        "match": [
+          "\"id\":\"1\",\"age\":\"{{adultAge}}\",\"state\":\"handle=invalid alarms=0 oldEnough=False managers=3 scanned=120 nullcb=0\""
+        ],
+        "noMatch": [
+          "\"id\":\"1\",\"age\":\"{{adultAge}}\",\"state\":\"handle=valid left=12.50h alarms=1 oldEnough=False managers=3 scanned=120 nullcb=0\"",
+          "\"id\":\"1\",\"age\":\"{{adultAge}}\",\"state\":\"handle=invalid alarms=unreadable(x) oldEnough=False managers=3 scanned=120 nullcb=0\"",
+          "\"id\":\"1\",\"age\":\"{{adultAge}}\",\"state\":\"handle=invalid alarms=0 oldEnough=True managers=3 scanned=120 nullcb=0\""
+        ]
+      }
+    },
     "bug": "docs/512 §6: after a deferred age-up done at instantiation the aging alarm stays armed and ages the Sim again; a new Elder dies",
     "fix": "ts3fixes AgeUpAbort.cs: ageupabort (default on) cancels the alarm, counters 9875 cancelled / 9876 failed",
     "save": "AgeUpAlarm-BP-v037",
@@ -329906,6 +330019,7 @@
       },
       {
         "cmd": "aging_alarm",
+        "max": 400,
         "args": {
           "id": "{{ctlId}}"
         },
@@ -329915,6 +330029,7 @@
       },
       {
         "cmd": "aging_alarm",
+        "max": 400,
         "args": {
           "id": "{{ctlId}}"
         },
@@ -329925,6 +330040,7 @@
       },
       {
         "cmd": "aging_alarm",
+        "max": 400,
         "args": {
           "id": "{{youngId}}"
         },
@@ -329934,6 +330050,7 @@
       },
       {
         "cmd": "aging_alarm",
+        "max": 400,
         "args": {
           "id": "{{adultId}}"
         },
@@ -329977,6 +330094,7 @@
       },
       {
         "cmd": "aging_alarm",
+        "max": 400,
         "args": {
           "id": "{{youngId}}"
         },
@@ -329986,6 +330104,7 @@
       },
       {
         "cmd": "aging_alarm",
+        "max": 400,
         "args": {
           "id": "{{adultId}}"
         },
