@@ -10398,3 +10398,7 @@ Cause (oldsave-reload-035): ErrorTrap's `CheckRecovery` saw an NPC between the s
 Pre-mortem: a truly lost NPC stays refused (no: asking never extends the deadline, and a Sim desim-return gives up on is dropped); NRaas asks only once per load [docs/184] or nightly [docs/370], so a refused Sim is owned by desim-return, then by the next save or load; desim-return or the stub off gives the old answer.
 
 Static review: ts3-rule-reviewer PASS on 2b5a720ac4, no blockers. Not checked: the refused branch in game, no forced repro of the gap.
+
+## 244. Decision: a trip without a safety copy (2026-12-25, Rodney)
+
+A trip without a safety copy goes on with a warning and no repair. The code and its full section are on `bugfix/save-trip-hold-1222` (its §241, "Trip save and parked urns"), not merged yet; on that merge renumber it (§241 is taken here) and fold this note into it.

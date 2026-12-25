@@ -37,3 +37,20 @@ repros.json: keyed-json driver refuses the file's format, so merge by id keeping
    trip goes on with a warning and no repair: add to docs/370 s241, refuse-once on failed lot repair, all clouding ON).
 2. After the v0.3.7 gate frees the machine: build ts3fixes, ts3agent, native; selftests (savebarrier, saveguard, saveaudit,
    travelhold, clearnpc, unloaddesim, householdexempt, recskipensure, far*, hookbodies, cloudinggates); then full + gate.
+
+## Step 3 (2026-12-25, later): stopped at the context cap
+
+Done, static checks only (nothing compiled or run):
+- LostSim.cs: fixed. `sLsRefused`, `sLsWarn`, `sLsGo`, `sLsFault` are in `SaveRun`; "told once" is a shared `bool[]`. The savebarrier selftest's plain-static scan now covers LostSim.cs. `sLsNames`, `sLsWarned`, `sLsTravel`, `sLsMoving`, `sLsEpoch`, `sLsTest` are per load and stay static.
+- Merged: 8041bcfa23, 879e513e7c, 8d3e82d19d (homes stay default ON; switch-off pre-check is the boats form), 7ba427339a.
+- docs/370 §244: the trip-without-copy decision.
+- Duet's six = `dev/duet/farsim-live-{act-packs,lease-group,schoolbus,view-scene,walk-cars,yard}` (docs/handoff/clouding-fold-1221.md). All six are ancestors of HEAD: already in.
+- ClImpKick: no branch, commit message or PLAN/handoff text on local or dev refs matches. Ask the main session what it is.
+
+Not merged (none contained; unmerged commits by `git cherry`, then files `git merge-tree` conflicts on, counted against ddc5f40886):
+- 9e80545571 scripttask (18): CloudedRecloud.cs, CloudedSaveAll.cs, RecloudCore.cs, two selftests, repros, docs, registry. Tip has a WIP commit (1fb3a080bb): check it.
+- aecfb30c1b urn (40): CloudedBornUrn.cs, CloudedSaveGuard.cs, CloudedTravelHold.cs, native clouded-carry.inl / clouded.cpp / ts3native.cpp, 5 selftests. Keep: broken NPC urns destroyed, household urn kept, trip goes on.
+- 8e804cb512 petregex (60): CloudedSaveBarrier.cs, DesimSave.cs, FarTake.cs, Fixes.cs, Instantiator.cs, build-fixes.ts, 4 selftests.
+- c2485662a age-up (62): 13 sources (DesimSave, DirectSave, FarSim*, Fixes, Instantiator, LifeStageFix*, ...), repro.ts, repro-loop.ts, selftest-all.ts.
+
+Merge helper used: union for .md/.jsonl, repros.json three-way by id with `JSONDecoder.raw_decode` (rows can be one line).
