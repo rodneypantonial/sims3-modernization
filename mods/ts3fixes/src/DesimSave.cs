@@ -592,7 +592,7 @@ namespace Ts3Fixes
                 try { if (!e.Key.HasBeenDestroyed && e.Value.Owner == null) e.Key.ClaimOwnership(d.CreatedSim, e.Value); }   // not one given away since
                 catch (Exception x) { ShortcutLog("desimsave: short bed back threw " + x.GetType().Name + " sim=" + DsName(d)); }
         }
-        static int sDsShortNamed { get { return SaveRun.Cur.sDsShortNamed; } set { SaveRun.Cur.sDsShortNamed = value; } }
+        static List<ulong> sDsShortRefused { get { return SaveRun.Cur.sDsShortRefused; } }
         // ForceSelectActor(null) makes ActiveHousehold null. The household it was stays the answer (DsActive) until someone of it is
         // selected again; sDsReselect = the Sim that was selected. Both outlive a failed rebuild in a one-Sim household
         static Household sDsDeselected;
@@ -636,7 +636,7 @@ namespace Ts3Fixes
         static void DsShortSave(ref string names)
         {
             sDsShortBusy = false;
-            sDsShortNamed = 0;
+            sDsShortRefused.Clear();
             sDsShortLeft = "";
             foreach (KeyValuePair<SimDescription, Sim> e in new List<KeyValuePair<SimDescription, Sim>>(sDsShort))
             {
@@ -658,10 +658,10 @@ namespace Ts3Fixes
                     if (r == ClearNpcCore.kShBusy) sDsShortBusy = true;
                     ShortcutLog("desimsave: short body stays refused sim=" + DsName(d) + " why=" + r);
                     DsAddName(ref names, d);
-                    sDsShortNamed++;
+                    sDsShortRefused.Add(d.SimDescriptionId);
                     sCnNamed++;   // RepairText's "only": every name counted
                 }
-                catch (Exception x) { names = "?"; sDsShortNamed += 1; ShortcutLog("desimsave: incomplete body check threw " + x.GetType().Name); }
+                catch (Exception x) { names = "?"; sDsShortRefused.Add(e.Key.SimDescriptionId); ShortcutLog("desimsave: incomplete body check threw " + x.GetType().Name); }
             }
         }
         static bool DsShortLeft(SimDescription d) { return DsShortGone(d) || sFt4Desc.ContainsKey(d.SimDescriptionId); }
@@ -1172,10 +1172,12 @@ namespace Ts3Fixes
             {
                 List<ulong> lost = new List<ulong>(n.Lost);
                 foreach (ulong id in hhLost) if (!lost.Contains(id)) lost.Add(id);
+                // a short body still refused is a failed repair too: refused once behind a copy, then written (else refused for ever)
+                foreach (ulong id in sDsShortRefused) if (!lost.Contains(id)) lost.Add(id);
                 sCn.Keep(lost);
                 if (!hhThrew && sCn.Broken == null && lost.Count > 0 && (sCn.AllCovered(lost) || CnSureNow()))
                 {
-                    if (sDsShortNamed == 0 && sCn.AllWarned(lost)) { sCnGo = true; sCnCopy = false; sCnLostNow = lost; }
+                    if (sCn.AllWarned(lost)) { sCnGo = true; sCnCopy = false; sCnLostNow = lost; }
                     else if (sHhbGame) { sCnWarn = lost; sCnCopy = true; }
                 }
             }
@@ -1210,10 +1212,10 @@ namespace Ts3Fixes
             }
             if (listRisk != null) { sCnGo = false; sCnWarn = null; if (names.Length == 0) names = listRisk; }
             if (sLsWarn != null) sCnCopy = false;   // no native: the copy path would refuse without ever counting as told
-            if (sLsGo && !hhThrew && sDsShortNamed == 0) { names = ""; sCnCopy = sCnGo = false; sCnWarn = null; }   // warned before: written
+            if (sLsGo && !hhThrew && sDsShortRefused.Count == 0) { names = ""; sCnCopy = sCnGo = false; sCnWarn = null; }   // warned before: written
             // Rodney 2026-12-22: an unreadable NPC never blocks saves. Clearing it needs the native's safety copy, so without it the save is written.
             // With the ASI absent this cannot fire: the played store is never ready, so LsHousehold is true for every Sim
-            if (listRisk == null && sDsShortNamed == 0 && LostSimCore.NpcGoesOn(sLsTest == 2 || !CbLive(), canRefuse, hh || hhThrew, n.Lost, delegate (ulong id) { return LsHousehold(id, desc[id]); }))
+            if (listRisk == null && sDsShortRefused.Count == 0 && LostSimCore.NpcGoesOn(sLsTest == 2 || !CbLive(), canRefuse, hh || hhThrew, n.Lost, delegate (ulong id) { return LsHousehold(id, desc[id]); }))
             {
                 names = ""; sCnCopy = sCnGo = false; sCnWarn = null;
                 LsLog("clearnpc: no native, cannot clear, saved with NPCs without a body n=" + n.Lost.Count);
@@ -1251,7 +1253,7 @@ namespace Ts3Fixes
             if (sLsRefused != null) return sLsWarn != null ? LostSimCore.WarnText(sLsRefused) : LostSimCore.RefuseText(sLsRefused);
             if (sCn.Broken != null) return ClearNpcCore.BrokenText();
             if (sCnWarn != null || sCnGo) return ClearNpcCore.OnceText(names, sCnAsk, sCn.HasCopy, CnFileThere());
-            if (sRpWait.Count == 0 && sDsShortNamed > 0) return sDsShortBusy ? ClearNpcCore.BusyText(names, CnFileThere()) : ClearNpcCore.ShortText(names, sDsShortLeft, CnFileThere());
+            if (sRpWait.Count == 0 && sDsShortRefused.Count > 0) return sDsShortBusy ? ClearNpcCore.BusyText(names, CnFileThere()) : ClearNpcCore.ShortText(names, sDsShortLeft, CnFileThere());
             // before the household text: a member with no home counts as lost there
             if (sRpWait.Count > 0) return ClearNpcCore.RepairText(sRpNames, sCnAsk && sCn.HasCopy, sRpWait.Count == sCnNamed, CnFileThere());
             if (sHhbNames.Length > 0) return sCnAsk ? UD.HbAskText(sHhbNames, sCn.HasCopy) : UD.HbRefuseText(sHhbNames, CnFileThere());
