@@ -131,6 +131,171 @@ namespace Ts3Fixes
         // mutant: ["start wait: never", "!started && nowUs - pushUs >= kStartWaitUs", "false"]
         public static bool NeverStarted(bool started, long pushUs, long nowUs) { return !started && nowUs - pushUs >= kStartWaitUs; }
 
+        // ---- emptying our bus. EA's exit first; after kGetOutTries passes that left somebody aboard, place() takes each one off; a
+        // place that fails leaves that rider aboard (the bus is kept) and the passes go on every kSlowUs. getOut and place never
+        // throw (the game side catches). True = nobody is left aboard.
+        public const int kGetOutTries = 5;
+        public const long kQuickUs = 1000000, kSlowUs = 30000000;
+        public static bool EmptyPass<T>(IList<T> riders, System.Predicate<T> aboard, System.Action<T> getOut, System.Predicate<T> place, ref int fails)
+        {
+            bool left = false;
+            // mutant: ["empty: nobody is let out", "if (aboard(s)) getOut(s);", ""]
+            // mutant: ["empty: a rider that stayed is not seen", "if (aboard(s)) left = true;", ""]
+            foreach (T s in riders) { if (aboard(s)) getOut(s); if (aboard(s)) left = true; }
+            if (!left) return true;
+            if (fails < kGetOutTries) fails++;
+            // mutant: ["empty: placed on the first failure", "if (fails < kGetOutTries) return false;", ""]
+            if (fails < kGetOutTries) return false;
+            left = false;
+            // mutant: ["empty: a failed place still empties", "if (aboard(s) && !place(s)) left = true;", "if (aboard(s)) place(s);"]
+            foreach (T s in riders) if (aboard(s) && !place(s)) left = true;   // one that fails does not stop the others
+            return !left;
+        }
+
+        // A kept bus is asked again: once a second while EA's exit is tried, then slowly. A clock that went back asks now.
+        // mutant: ["retry: never slows", "fails < kGetOutTries ? kQuickUs : kSlowUs", "kQuickUs"]
+        public static bool RetryDue(int fails, long lastUs, long nowUs)
+        {
+            return nowUs < lastUs || nowUs - lastUs >= (fails < kGetOutTries ? kQuickUs : kSlowUs);
+        }
+
+        // ---- one rider and the bus it sits in; the game side (FarSchoolBus.cs) and the selftest fakes implement it.
+        public interface IRider
+        {
+            bool CarGone { get; }          // the bus object is destroyed
+            bool InCar { get; }            // the Sim's parent or posture container is the bus, also a destroyed one
+            bool Listed { get; }           // on the bus's driver seat or passenger list
+            bool PooledDriver { get; }     // the driver, from EA's pool: EA's exit would destroy it, it goes with the car
+            int OtherPassengers { get; }
+            bool DriverStays { get; }      // the bus has a driver that is not this Sim and not from EA's pool
+            void GetOut();                 // EA's exit
+            bool Spot(int at);             // finds and holds a spot: kAtBus, kAtSchool, kAtHome routable; kAtAny anywhere in the world
+            void ResetQueue(); void Detach(); void ReleaseRef(); void Move(); void Stand();
+            void Placed(int at);
+            void NoSpot();
+        }
+        public const int kAtBus = 0, kAtSchool = 1, kAtHome = 2, kAtAny = 3, kAtLast = kAtAny;
+        // mutant: ["place: no last resort", "kAtLast = kAtAny", "kAtLast = kAtHome"]
+
+        // our own driver goes with the car; a foreign or household-scope one is let out like a rider
+        // mutant: ["rider: a household driver goes with the car", "!ourDriver || playerSim", "!ourDriver"]
+        public static bool DriverIsRider(bool ourDriver, bool playerSim) { return !ourDriver || playerSim; }
+
+        // Aboard comes from the Sim itself, also after the bus is gone: EA's Car.GetOut takes a Sim off the list even when it
+        // did not get it out, and a bus emptied that way destroys itself.
+        // mutant: ["aboard: the list is not asked", "r.InCar || (!r.CarGone && r.Listed)", "r.InCar"]
+        // mutant: ["aboard: a gone bus counts as empty", "r.InCar || (!r.CarGone && r.Listed)", "!r.CarGone && (r.InCar || r.Listed)"]
+        public static bool Aboard(IRider r) { return r.InCar || (!r.CarGone && r.Listed); }
+
+        // EA's exit only while the bus outlives it: with no other passenger and no driver staying, EA would release the bus with
+        // this Sim possibly still in it, so the Sim is placed by hand instead.
+        // mutant: ["let out: a pool driver", "if (r.PooledDriver) return;", ""]
+        // mutant: ["let out: the last rider by EA's exit", "r.OtherPassengers == 0 && !r.DriverStays", "false"]
+        // mutant: ["let out: a driver that stays is ignored", " && !r.DriverStays", ""]
+        public static void LetOut(IRider r)
+        {
+            if (r.PooledDriver) return;
+            if (r.CarGone || (r.OtherPassengers == 0 && !r.DriverStays)) Place(r);
+            else r.GetOut();
+        }
+
+        // Off the bus by hand. The spot is found first: none = nothing of the Sim is touched. The posture goes last, so a step
+        // that throws leaves the Sim counted as aboard. True = off the bus.
+        // mutant: ["place: spot check inverted", "while (at <= kAtLast && !r.Spot(at)) at++;", "while (at <= kAtLast && r.Spot(at)) at++;"]
+        // mutant: ["place: posture set before the move", "r.Move(); r.Stand();", "r.Stand(); r.Move();"]
+        // mutant: ["place: seat reference kept", "if (!r.CarGone) r.ReleaseRef();", ""]
+        // mutant: ["place: a gone bus as a spot", "int at = r.CarGone ? kAtSchool : kAtBus;", "int at = kAtBus;"]
+        // mutant: ["place: final check always passes", "if (Aboard(r)) return false;", ""]
+        public static bool Place(IRider r)
+        {
+            int at = r.CarGone ? kAtSchool : kAtBus;
+            while (at <= kAtLast && !r.Spot(at)) at++;
+            if (at > kAtLast) { r.NoSpot(); return false; }
+            r.ResetQueue();
+            r.Detach();
+            if (!r.CarGone) r.ReleaseRef();
+            r.Move(); r.Stand();
+            if (Aboard(r)) return false;
+            r.Placed(at);
+            return true;
+        }
+
+        // ---- a bus kept at a save has no record after the load. No ride owns a school bus that the carpool manager did not make,
+        // that is not the live bus and still has a rider, with no driver or with a pool driver beside a household rider (how a
+        // held bus is saved). EA only destroys out-of-world cars on load.
+        // mutant: ["adopt: a carpool manager bus", "!managers && ", ""]
+        // mutant: ["adopt: the live bus", "!live && ", ""]
+        // mutant: ["adopt: a foreign driver", "(noDriver || (pooledDriver && held))", "true"]
+        // mutant: ["adopt: a held bus with its driver is lost", "(pooledDriver && held)", "false"]
+        // mutant: ["adopt: a pool driver with nobody of the household", "pooledDriver && held", "pooledDriver"]
+        // mutant: ["adopt: an empty bus", "riders > 0", "true"]
+        public static bool Orphan(bool schoolBus, bool managers, bool live, bool noDriver, bool pooledDriver, bool held, int riders)
+        {
+            return schoolBus && !managers && !live && (noDriver || (pooledDriver && held)) && riders > 0;
+        }
+
+        // A household Sim aboard holds the bus: nothing of it is emptied or destroyed. Unknown scope is not household here.
+        // mutant: ["held: nobody holds the bus", "if (household(s) && aboard(s)) return true;", ""]
+        // mutant: ["held: an unknown or NPC Sim holds it", "household(s) && aboard(s)", "aboard(s)"]
+        // mutant: ["held: a Sim that left holds it", "household(s) && aboard(s)", "household(s)"]
+        public static bool Held<T>(IList<T> riders, System.Predicate<T> aboard, System.Predicate<T> household)
+        {
+            foreach (T s in riders) if (household(s) && aboard(s)) return true;
+            return false;
+        }
+
+        // ---- what a held bus does (Rodney 2026-12-24, option B): the pool driver stays aboard, the ride goes on after a save or
+        // load (HResume), and once it has ended the household Sim gets off by EA's exit (HExit). The exit only with the driver
+        // aboard: without one EA destroys the bus as its list empties, also when the Sim did not get out, so it stays parked (HStay).
+        public const int HDrive = 0, HResume = 1, HExit = 2, HStay = 3;
+        public delegate void Act();
+        // mutant: ["held step: EA's exit with no driver", "if (!driverAboard) return HStay;", ""]
+        // mutant: ["held step: the ride does not go on", "if (resume) return HResume;", ""]
+        // mutant: ["held step: off while driving", "return ended ? HExit : HDrive;", "return HExit;"]
+        public static int HeldStep(bool driverAboard, bool resume, bool ended)
+        {
+            if (!driverAboard) return HStay;
+            if (resume) return HResume;
+            return ended ? HExit : HDrive;
+        }
+
+        // Wall time of one beat that no wait or ceiling counts: all of it while the game is held, else what is over a beat.
+        // mutant: ["beat: paused time counts", "held ? gapUs :", "held ? 0 :"]
+        public static long NotCounted(long gapUs, bool held) { if (gapUs <= 0) return 0; return held ? gapUs : gapUs > 2 * kQuickUs ? gapUs - 2 * kQuickUs : 0; }
+
+        // A household Sim still aboard at the try'th pass: EA's exit first; EA's reset of the Sim after kGetOutTries, or at once when
+        // the bus is gone; after kTellTries the player is told.
+        public const int kTellTries = 8;
+        // mutant: ["strand: never reset", "return carGone || tries >= kGetOutTries;", "return false;"]
+        // mutant: ["strand: a gone bus waits", "carGone || ", ""]
+        public static bool ResetDue(bool carGone, int tries) { return carGone || tries >= kGetOutTries; }
+        // mutant: ["strand: the player is never told", "tries >= kTellTries", "false"]
+        public static bool TellDue(int tries) { return tries >= kTellTries; }
+
+        // EA's exit for every household rider. EA takes a Sim off the list even when it did not get it out, and then queues the
+        // bus's release on the driver: while one is still aboard, keepBus() takes that release back. exit and keepBus never throw.
+        // True = no household Sim is left aboard.
+        // mutant: ["exit: nobody is let out", "if (household(s) && aboard(s)) exit(s);", ""]
+        // mutant: ["exit: an NPC is let out as household", "if (household(s) && aboard(s)) exit(s);", "if (aboard(s)) exit(s);"]
+        // mutant: ["exit: a failed exit still releases the bus", "keepBus();", ""]
+        public static bool ExitHeld<T>(IList<T> riders, System.Predicate<T> aboard, System.Predicate<T> household, System.Action<T> exit, Act keepBus)
+        {
+            foreach (T s in riders) if (household(s) && aboard(s)) exit(s);
+            if (!Held(riders, aboard, household)) return true;
+            keepBus();
+            return false;
+        }
+
+        // A record of which nothing is in the loaded world is an old world's: forgotten, nothing of it touched.
+        // mutant: ["old world: a stale record is kept", "if (carHere || driverHere) return false;", "return false;"]
+        // mutant: ["old world: a rider of this world is forgotten", "if (here(s)) return false;", ""]
+        public static bool OldWorld<T>(bool carHere, bool driverHere, IList<T> riders, System.Predicate<T> here)
+        {
+            if (carHere || driverHere) return false;
+            foreach (T s in riders) if (here(s)) return false;
+            return true;
+        }
+
         // ---- per-window and per-half-day state
         long mWinKey = long.MinValue, mHalfKey = long.MinValue, mLastTryUs = -1;
         int mRuns;

@@ -101,6 +101,7 @@ namespace Ts3Fixes
         {
             World.OnWorldLoadFinishedEventHandler += delegate
             {
+                try { FsbWorldLoaded(); } catch (Exception) { PatchCounters()[kFsErrors]++; }  // a held bus is finished with every switch off too
                 // RX-5: the world seed's inputs, taken at every load (also with farsim off), so a later "start" seeds the same
                 FsSeedLoad();
                 try { FscAtLoad(); if (FsOn()) { FsStart(); FsvLoad(); } } catch (Exception) { PatchCounters()[kFsErrors]++; }  // FS-12 farsimloadbatch (FarSimVisit.cs)
