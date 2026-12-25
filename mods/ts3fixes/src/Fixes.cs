@@ -741,7 +741,6 @@ namespace Ts3Fixes
             ApplyBoxStallWait();       // docs/987 §5 (BoxStallWait.cs): boxstallwait / boxstallwaithh, off; swaps BoxStall+PutHorseIn.Run / +LetHorseOut.Run only when the package has one True
             ApplyNpcPop();        // NpcPop.cs (docs/997): sendhomenull, npcpopcensus (doorbumpdedup lives in the DoorGen hooks); here, not in Apply: its install reads the package tuning
             ApplyStairNear();          // docs/876 (StairNear.cs): stairadj / stairobjpass / stairreset off, hh variants imported off (act only with the base switch); swaps PortalComponent.IsFullyBlocked (stairreset rides StairDup82's OnPortalStart hook, stairadj RouteBackoff's plan hooks)
-            ApplySib1205();       // docs/982 (Sib1205.cs): portalbeamgone (swaps AncientPortal.CatchABeam.Cleanup), waterjumpgone (WaterJump.Drink / MountedDrink.Cleanup), watchfirefail (FireSource.WatchFire.Run), household gate sibstalehh, all off by default
             ApplyVhomeFadeWalk();      // docs/783 (VhomeFadeWalk.cs): vhomefadewalk, off by default; swaps RoutingComponent.RouteToLot, ShellWithDoor.RouteInsideShell and GameObject.FadeOut(bool, bool) only when on at load
             ApplyServiceFadeWalk();    // docs/783 §3 (VhomeFadeWalk.cs): servicefadewalk, off by default; swaps ServiceSituation.CleanUp (over serviceshowalarm's swap) only when on at load
             // Last, so its hooks are the outermost of every stacked swap: a hook patched later that answers without calling its
@@ -751,6 +750,8 @@ namespace Ts3Fixes
             ApplySib3Fix1205();   // docs/926 (Sib3Fix1205.cs): gypsyfishpick (swaps GypsyCaravan.GetRandomItem(Sim)), relicregalarm (RelicStoreRegister.Dispose), crowdendalarm (CrowdMonster.ProcessEvent), bowlcosmicalarm (BowlingLane.StopTimers), all off by default
             ApplyAlarmSib1205();  // docs/907 (AlarmSib1205.cs): alarmteardown2 (swaps InteractionInstance.Cleanup, Sprinkler.PlayWithSprinkler.Cleanup), household gate alarmteardown2hh, disposebase3 (PinballMachine / PinballMachineDecades / BBallArcade.Dispose), beehivealarm (BeekeepingBox.ProduceHoney), all off by default
             ApplyMoveApplyGuard();  // docs/2022 (MoveApplyGuard.cs): moveapplyguard (swaps GameplayMovingModel.Apply), OFF in v0.3.6
+            ApplyFvStandPick(); ApplyMissingKeyRemove(); ApplyEmptyListGuard(); ApplyEmptyPickEnd();  // docs/929: fvstandpick, missingkeyremove, emptylistguard, emptypickend / emptypickendhh (leads of docs/926 and docs/957)
+            ApplySib1205();       // docs/982 (Sib1205.cs): portalbeamgone (swaps AncientPortal.CatchABeam.Cleanup), waterjumpgone (WaterJump.Drink / MountedDrink.Cleanup), watchfirefail (FireSource.WatchFire.Run), household gate sibstalehh, all off by default
             ApplyActDelay();      // ActDelay.cs (docs/684): actdelay probe, pass-through (off)
             ApplySimbotWater();   // docs/2025 (SimbotWater.cs): forcedtraitroom, simbotwatergate, hydrophobicwaterplay, mermaidhydrophobic (+ hh)
             try { Alloc87Sync(); } catch (Exception) { }  // docs/625: before any save loads, when the tuning turns them on
@@ -2052,6 +2053,7 @@ namespace Ts3Fixes
         // [8612-8618] posturecastguard (PostureCastGuard.cs, docs/719): eat / newspaper / brain power / hot tub seat change refused / hot tub fun exit by EA's base / exempt / errors; 8619 wedding guests not seated at WatchAndReactFromSeat.Run (watched standing).
         // [8200-8204] basementgreet(hh) (BasementSweep.cs, docs/748; 8205-8209 spare): basement visitors greeted (on) / would (off) /
         //   swimmers left to EA / errors / household Sims greeted (of 8200).
+        // [7600-7602] fvstandpick, [7605-7609] missingkeyremove, [7612-7618] emptylistguard, [7620-7630] emptypickend (docs/929). 7603-7604, 7610-7611, 7619, 7631-7659 spare (post/leadfix-1205).
         const int kCounterSlots = 9552;  // 9549-9551 stairwaitendhh (StairDup82.cs, fixes-9549); 9286-9289 buffgridreuse (BuffGridReuse.cs); 9283-9285 buffgridtick (BuffGridTick.cs, contributor block 9200-9999); 9520-9529 bunkmakebed (BunkMakeBed.cs, docs/723, 2026-12-11; 9528-9529 spare); 8500-8509, 8710-8719 vhomefadewalk / servicefadewalk (#1026); 8130-8135 imageshaasync (#1006); covers the maintainer block 6000-6999 (docs/registry.md, 2026-12-05) and 8110-8116 frontdoornull (#1005), was 5320; 5740-5743 balloondepth (BalloonDepth.cs, #897); 5400-5405 owidlehome (OwIdleHome.cs, #860); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
         // [8500-8509] vhomefadewalk (VhomeFadeWalk.cs, docs/783; slots given 2026-12-09, branch post/npcspawnprobe-1209): walked off (on) / would (off) /
         //   unseen, EA's fade / no road spot or walk failed / errors / vhomenodest plans / lines / probe lines naming the placed NPC / resident spot outcome lines / spare.
@@ -2750,6 +2752,11 @@ namespace Ts3Fixes
                 case "minirelset": return Instantiator.kMiniRelSet;  // on (AlgoSweep665.cs, docs/665 §3.1), exact speedup
                 case "randposbasement": return Instantiator.kRandPosBasement;  // ON in the v0.3.4 RC BasementSweep.cs (docs/728): Lot.GetRandomPosition's default floor list also holds the lot's basement levels (EA's 0..4 skips them)
                 case "sprinklersnowshelter": return Instantiator.kSprinklerSnowShelter;  // BasementSweep.cs (docs/728): the auto-water alarm runs a sheltered (greenhouse, basement, indoor) sprinkler under snow too, off
+                case "fvstandpick": return Instantiator.kFvStandPick;  // FvStandPick.cs (docs/929): NPC buys at a fruit-and-vegetable stand can pick its first item (EA: index 0 never bought)
+                case "missingkeyremove": return Instantiator.kMissingKeyRemove;  // MissingKeyRemove.cs (docs/929): relationship pair / daycare child / service assignment removal with the entry already gone ends in EA's end state, no KeyNotFoundException
+                case "emptylistguard": return Instantiator.kEmptyListGuard;  // EmptyListGuard.cs (docs/929): shoo with nobody, bowling turn on an emptied lane, telescope chances under 100, professor / grouping list nulled
+                case "emptypickend": return Instantiator.kEmptyPickEnd;  // EmptyPickEnd.cs (docs/929): eight empty random picks with no null test end cleanly (NPCs)
+                case "emptypickendhh": return Instantiator.kEmptyPickEndHh;  // household gate of emptypickend
                 case "nearestlotlazy": return Instantiator.kNearestLotLazy;  // NearestLot.cs (docs/677): GetNearestLot tests the nearest lots first, on
                 case "stucktaskflag": return Instantiator.kStuckTaskFlag;  // docs/662 §2: the stuck check's flag per task (FewerPlans.cs), on
                 case "watchdogbusydefer": return Instantiator.kWatchdogBusyDefer;  // docs/662 §3: a refused A1 watchdog START answers no verdict now (StutterSweep.cs), off
