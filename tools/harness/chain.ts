@@ -48,6 +48,12 @@ export function cutoffArg(rest: string[]): { cutoff?: string; error?: string } {
   const v = rest.splice(i, 2)[1];
   return !/^\d\d:\d\d$/.test(v ?? '') ? { error: '--cutoff needs HH:MM' } : { cutoff: v };
 }
+// test-audit.ts exits 0 (clean) or 2 (V line, usage); null (timeout, signal, spawn error) and a crash (1) mean unaudited: refuse
+// mutant: ["unaudited chain armed", "status === 0 ? ''", "status !== 2 ? ''"]
+export function auditRefusal(status: number | null): string {
+  return status === 0 ? '' : status === 2 ? 'test-audit V line(s) above (fix them, or a queue-level "auditWaive": { "<rule>": "<reason>" }; a chain line: "chain:<rule>")'
+    : `test-audit did not finish (exit ${status}), the chain is not audited`;
+}
 // the queue as test-audit.ts takes it: absolute path plus the spec's --only / --from and its worktree, so jobs the chain leaves out never block it
 // mutant: ["audit sees every job", "f.length ? `?${f.join('&')}` : ''", "''"]
 export function auditSpec(q: { cwd: string; queue: string; flags?: string[] }, root = ROOT): string {
@@ -301,6 +307,7 @@ if (cmd === '--self-test') {
   assert.equal(auditSpec({ cwd: '/r', queue: 'q.json', flags: ['--only', 'a,b', '--no-smoke', '--from', 'a'] }, '/r'), `${resolve('/r', 'q.json')}?--only=a,b&--from=a`);
   assert.equal(auditSpec({ cwd: '/r', queue: 'q.json' }, '/r'), resolve('/r', 'q.json'));
   assert.equal(auditSpec({ cwd: '/w', queue: 'q.json' }, '/r'), `${resolve('/w', 'q.json')}?--repo=${resolve('/w')}`, 'a lane queue names its worktree');
+  assert.equal(auditRefusal(0), ''); for (const s of [2, 1, null]) assert.ok(auditRefusal(s), `exit ${s} refuses to arm`);
   { const r = ['x', '--cutoff', '07:45', 'q.json']; assert.deepEqual(cutoffArg(r), { cutoff: '07:45' }); assert.deepEqual(r, ['x', 'q.json'], 'pair removed');
     assert.ok(cutoffArg(['x', '--cutoff', '7:45']).error, 'HH:MM only'); assert.ok(cutoffArg(['x', '--cutoff']).error, 'value missing'); assert.deepEqual(cutoffArg(['x']), {}); }
   console.log('chain self-test ok');
@@ -326,7 +333,7 @@ if (cmd === '--self-test') {
   if (!noPreflight) for (const q of queues) { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); if (failed(rows)) { console.error(`refusing to arm ${name}: preflight FAIL in ${q.queue}`); for (const l of preflightReport(rows)) console.error(`  ${l}`); process.exit(2); } }
   // test-audit.ts at arm time (docs/1011 §3.2, chain-start rules over all queues in order): a V line refuses to arm; no flag skips it
   const au = spawnSync(process.execPath, [join(HERE, 'test-audit.ts'), '--at', 'start', '--repo', ROOT, ...(cutoff ? ['--cutoff', cutoff] : []), ...queues.map(auditSpec)], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
-  if (au.status === 2) { console.error(`refusing to arm ${name}: test-audit V line(s) above (fix them, or a queue-level "auditWaive": { "<rule>": "<reason>" }; a chain line: "chain:<rule>")`); process.exit(2); }
+  if (auditRefusal(au.status)) { console.error(`refusing to arm ${name}: ${auditRefusal(au.status)}`); process.exit(2); }
   mkdirSync(QUEUE_DIR, { recursive: true });
   { const l = reapLine(); if (l) console.log(l); }
   writeState(p.state, { name, pid: 0, stopOnFail, ...(after.length ? { after } : {}), started: stamp(), queues });

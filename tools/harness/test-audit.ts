@@ -71,18 +71,13 @@ export const exitOf = (fs: Finding[], m: Moment) => fs.some(f => f.kind === 'vio
 export async function run(ctx: AuditCtx, ps?: Plugin[]): Promise<Finding[]> {
   ps ??= await plugins();
   if (ctx.moment === 'gate') ps = ps.filter(p => (p.rules ?? []).some(r => r.moments.includes('gate'))); // gate-check.ts calls --at gate (docs/1014 #5)
-  // a chain queue of another worktree (queue.repo) is judged against that tree: every plugin sees all queues (chain-level rules) once per
-  // tree, and a queue keeps only its own tree's findings; chain-level findings come from ctx.repo
-  const queues = ctx.queues.map(q => ({ ...q, repo: resolve(q.repo ?? ctx.repo) })), main = resolve(ctx.repo);
-  const repos = [...new Set([main, ...queues.map(q => q.repo)])];
-  const mine = (f: Finding, repo: string) => { const of = queues.filter(q => q.name === f.queue); return of.length ? of.some(q => q.repo === repo) : repo === main; };
-  if (!ctx.started) { const { started } = await import('./repin.ts'), roots = [...new Set(repos.flatMap(runRoots))]; ctx = { ...ctx, started: (n: string) => !!started(n, roots) }; }
+  if (!ctx.started) { const { started } = await import('./repin.ts'), roots = runRoots(ctx.repo); ctx = { ...ctx, started: (n: string) => !!started(n, roots) }; }
   const out: Finding[] = [];
   for (const p of ps) {
-    try { for (const repo of repos) out.push(...p.audit({ ...ctx, repo, queues }).filter(f => mine(f, repo))); }
+    try { out.push(...p.audit(ctx)); }
     catch (e) { out.push({ rule: 'plugin', kind: 'proposal', queue: p.file, msg: `audit module failed, its rules did not run: ${String(e).slice(0, 200)}` }); }
   }
-  const rel = (m: string) => repos.reduce((s, r) => s.split(r + (r.includes('\\') ? '\\' : '/')).join(''), m); // repo-relative paths in commands
+  const rel = (m: string) => m.split(ctx.repo + (ctx.repo.includes('\\') ? '\\' : '/')).join(''); // repo-relative paths in commands
   return out.filter(f => !waived(f, ctx.queues, ps)).map(f => ({ ...f, msg: rel(f.msg) }));
 }
 

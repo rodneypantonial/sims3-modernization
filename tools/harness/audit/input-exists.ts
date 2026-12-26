@@ -4,6 +4,7 @@
 // earlier job of the chain writes counts as there. baselineGone(): the Baseline-* list that cleanup.ts gate checks.
 //   node tools/harness/audit/input-exists.ts --self-check
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +17,7 @@ import type { AuditCtx, AuditQueue, Finding } from './types.ts';
 // mutant: ["earlier writer ignored", "|| wrote.some(w => w(save))", ""]
 // mutant: ["repro save not read", "?? R.get(j.run?.repro)?.save", ""]
 // mutant: ["queue worktree repros ignored", "R = reprosOf(q)", "R = repros"]
+// mutant: ["broken lane repros silent", "out.push(finding('input-exists', 'violation', q.name, own, { now }))", "void own"]
 // mutant: ["menu looked up", "s === undefined || /^menu$|\\.world$/i.test(s)", "s === undefined"]
 // mutant: ["vanished baseline not reported", "known.filter(n => !now.includes(n))", "[]"]
 // mutant: ["vanished baseline forgotten", "[...new Set([...known, ...now])]", "now"]
@@ -32,10 +34,12 @@ const writes = (j: any, repros: Repros) => {
   const text = JSON.stringify([j.run, reproIds(j).flatMap(id => repros.get(id)?.steps ?? []).filter(s => s?.cmd === 'save_game')]), age = j.run?.age ? String(j.run.age.save ?? j.id) : undefined;
   return (save: string) => text.includes(bare(save)) || (!!age && save.startsWith(age));
 };
-export function check(queues: AuditQueue[], repros: Repros, has: (save: string) => boolean, now: Date, reprosOf: (q: AuditQueue) => Repros = () => repros): Finding[] {
+export function check(queues: AuditQueue[], repros: Repros, has: (save: string) => boolean, now: Date, reprosOf: (q: AuditQueue) => Repros | string = () => repros): Finding[] {
   const out: Finding[] = [], wrote: ((s: string) => boolean)[] = [];
   for (const q of queues) {
-    const miss = new Map<string, string[]>(), R = reprosOf(q); // the queue's own worktree
+    const miss = new Map<string, string[]>(), own = reprosOf(q); // the queue's own worktree; a string: why its repros.json cannot be read
+    if (typeof own === 'string') out.push(finding('input-exists', 'violation', q.name, own, { now }));
+    const R: Repros = typeof own === 'string' ? new Map() : own;
     for (const j of (Array.isArray(q.json) ? q.json : q.json?.jobs ?? []) as any[]) {
       if (q.skip?.includes(j.id)) continue;
       const s: string | undefined = j.save ?? R.get(j.run?.repro)?.save, save = s ?? '';
@@ -47,12 +51,18 @@ export function check(queues: AuditQueue[], repros: Repros, has: (save: string) 
   }
   return out;
 }
+// only repros.json is read from a lane worktree (--repo= in the spec): builds.json and the ledger stay ctx.repo's for every rule
+export function laneRepros(repo: string): Repros | string {
+  const f = join(repo, 'tools', 'harness', 'repros.json');
+  try { return new Map((JSON.parse(readFileSync(f, 'utf8')) as any[]).map(r => [r.id, r])); }
+  catch (e) { return `cannot read ${f}, saves of this queue are not checked: ${String(e).slice(0, 120)}`; }
+}
 export function audit(ctx: AuditCtx): Finding[] {
   if (ctx.moment !== 'write' && ctx.moment !== 'start') return [];
   const dirs = saveDirs().filter(d => existsSync(d));
   if (!dirs.length) return []; // no game saves on this machine (CI)
   const env = envFor(ctx);
-  return check(ctx.queues, env.repros, s => dirs.some(d => existsSync(join(d, `${bare(s)}.sims3`))), env.now, q => envFor({ ...ctx, repo: q.repo ?? ctx.repo }).repros);
+  return check(ctx.queues, env.repros, s => dirs.some(d => existsSync(join(d, `${bare(s)}.sims3`))), env.now, q => q.repo ? laneRepros(q.repo) : env.repros);
 }
 
 // every Baseline-* save ever seen on this machine, kept in `file`; returns the ones that are gone (and adds the new ones)
@@ -94,12 +104,23 @@ if (process.argv.includes('--self-check') && /input-exists\.ts$/.test(process.ar
     for (const moment of ['write', 'start'] as const) assert.deepEqual(audit({ moment, repo: d, base: 'master', queues: [Q([gone, { id: 'bp', save: 'Baseline-BP', run: {} }])] }).map(x => /of job\(s\) (.*?) is in/.exec(x.msg)?.[1]), ['rv'], `audit() at ${moment} looks in the save folders`);
     assert.equal(audit({ moment: 'gate', repo: d, base: 'master', queues: [Q([gone])] }).length, 0, 'write and start only');
     // a chain queue of a lane worktree: its save_game repro is only in that tree's repros.json
-    const lane = join(d, 'lane'), qf = join(lane, 'lq.json'), { queueOf, run } = await import('../test-audit.ts');
-    mkdirSync(join(lane, 'docs', 'data'), { recursive: true }); mkdirSync(join(lane, 'tools', 'harness'), { recursive: true });
-    writeFileSync(join(lane, 'docs', 'data', 'builds.json'), '{}'); writeFileSync(join(lane, 'tools', 'harness', 'repros.json'), JSON.stringify([...R.values()]));
-    writeFileSync(qf, JSON.stringify({ jobs: [{ id: 'mk1', save: 'menu', run: { repro: 'mk' } }, { id: 'l', save: 'Made', run: {} }, gone] }));
-    const got = await run({ moment: 'start', repo: d, base: 'master', queues: [queueOf(`${qf}?--repo=${lane}`)] }, [{ file: 'input-exists.ts', audit, rules }]);
-    assert.deepEqual(got.map(x => /^save (\S+) of/.exec(x.msg)?.[1]), ['Gone'], 'lane repros count, a really missing save is still refused');
+    const lane = join(d, 'lane'), bad = join(d, 'bad'), { queueOf } = await import('../test-audit.ts');
+    for (const t of [lane, bad]) mkdirSync(join(t, 'tools', 'harness'), { recursive: true });
+    writeFileSync(join(lane, 'tools', 'harness', 'repros.json'), JSON.stringify([...R.values()])); writeFileSync(join(bad, 'tools', 'harness', 'repros.json'), '<<<<<<< conflict');
+    const laneQ = (name: string, tree: string, jobs: any[]) => { writeFileSync(join(d, `${name}.json`), JSON.stringify({ jobs })); return queueOf(`${join(d, `${name}.json`)}?--repo=${tree}`); };
+    const made2 = [{ id: 'mk1', save: 'menu', run: { repro: 'mk' } }, { id: 'l', save: 'Made', run: {} }, gone];
+    const got = (...queues: AuditQueue[]) => audit({ moment: 'start', repo: d, base: 'master', queues }).map(x => `${x.queue} ${/^save (\S+) of/.exec(x.msg)?.[1] ?? x.msg.split(' ').slice(0, 2).join(' ')}`);
+    assert.deepEqual(got(laneQ('lq', lane, made2)), ['lq Gone'], 'lane repros count, a really missing save is still refused');
+    for (const t of [bad, join(d, 'nope')]) assert.deepEqual(got(laneQ('bq', t, [{ id: 'bp', save: 'Baseline-BP', run: {} }]), laneQ('lq', lane, made2)), ['bq cannot read', 'lq Gone'], 'an unreadable lane repros.json refuses its queue only');
+    // builds.json and the ledger are never the lane's: a fix row only on main still flags a lane queue
+    const m = join(d, 'main'), { run } = await import('../test-audit.ts'), pins = await import('./pins.ts');
+    for (const t of [m, lane]) mkdirSync(join(t, 'docs', 'data'), { recursive: true });
+    const g = (...a: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'core.hooksPath=none', '-c', 'commit.gpgsign=false', ...a], { cwd: m, encoding: 'utf8', windowsHide: true }).trim();
+    g('init', '-q'); g('commit', '-q', '--allow-empty', '-m', 'build'); const built = g('rev-parse', 'HEAD'); g('commit', '-q', '--allow-empty', '-m', 'fix'); const fix = g('rev-parse', 'HEAD');
+    for (const t of [m, lane]) writeFileSync(join(t, 'docs', 'data', 'builds.json'), JSON.stringify({ builds: [{ name: 'ts3fixes.package.s1', commit: built }] }));
+    writeFileSync(join(m, 'docs', 'data', 'fix-ledger.jsonl'), JSON.stringify({ at: '2026-12-01T00:00:00', branch: 'b', commit: fix, kind: 'fix', scope: 'all' }) + '\n');
+    const pinned = await run({ moment: 'start', repo: m, base: 'HEAD', queues: [laneQ('pq', lane, [{ id: 'a', fixesPackage: 'game-copy/ts3fixes.package.s1' }])] }, [{ file: 'pins.ts', audit: pins.audit, rules: pins.rules }]);
+    assert.ok(pinned.some(x => x.rule === 'fix-missing' && x.queue === 'pq'), 'a fix row only on main flags a lane queue');
     delete process.env.TS3_AUDIT_SAVES;
   } finally { rmSync(d, { recursive: true, force: true }); }
   console.log('input-exists self-check ok');
