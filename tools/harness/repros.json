@@ -423113,6 +423113,8 @@
         "cmd": "buy_object",
         "args": {
           "type": "BirdCage",
+          "name": "bird",
+          "max_tries": 20000,
           "free": true,
           "must_place": true,
           "near": "lot:7787005354166349920"
