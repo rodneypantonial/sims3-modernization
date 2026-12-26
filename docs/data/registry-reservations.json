@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12406",
+      "kind": "doc",
+      "from": 12406,
+      "to": 12406,
+      "by": "fix/knownplaces1225",
+      "what": "knownhomes, newneighbours, regularplace, friendsthere, favfoodpick",
+      "at": "2026-12-25T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119741",
+      "kind": "fixes",
+      "from": 119741,
+      "to": 119780,
+      "by": "fix/knownplaces1225",
+      "what": "KnownPlaces.cs: knownhomes 119741-119745, newneighbours 119746-119748, regularplace 119749-119751, friendsthere 119752-119754, favfoodpick 119755-119757, 119758-119759 shared, the rest spare",
+      "at": "2026-12-25T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
