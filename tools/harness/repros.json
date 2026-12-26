@@ -330011,6 +330011,118 @@
     "cleanup": []
   },
   {
+    "id": "horsejumpcb-forced",
+    "bug": "HorseJump+RunJumpingCourse.Cleanup calls GetObject<HorseJump>(g).RemoveFromJumpCourse for every course jump with no null test before it removes its PostPlanDelegate from the static Route.PostPlanCallback; a course jump deleted during the run makes Cleanup throw, the callback stays for the session and base.Cleanup never runs (docs/2089)",
+    "fix": "ts3fixes HorseJumpCb.cs: horsejumpcb, docs/2089",
+    "save": "menu, new game in Appaloosa Plains (Pets EP5: community lots with horse jump courses; the queue's loadWorld)",
+    "note": "Case trace (ilspycmd Sims3GameplayObjects HorseJump): RunJumpingCourse.Run puts its PostPlanDelegate on the static Route.PostPlanCallback and holds mActiveRoute; Cleanup first calls GetObject<HorseJump>(g).RemoveFromJumpCourse for every guid in HorseJumps, then takes the callback off, then base.Cleanup. The command builds that state on an instance that never runs (no queue, no ride: InteractionQueue.InsertInteraction refused the pushed run): EA's Singleton.CreateInstance, mActiveRoute = a fresh unplanned route, EA's own PersistPostLoad adds the callback, one guid that belongs to no object stands for the deleted jump. Then Cleanup is called and everything read in the same command. base.Cleanup on a run that never started only does null-tested work (read in InteractionInstance.Cleanup; MountedInteraction has no override). Off: the null reference, callback left 1, 9998 +1. On: 9996 and 9997 +1, none left. Control: the same without a missing guid must be clean in both arms. The left callback is taken off, no jump or Sim is changed. Not yet run in game.",
+    "expect": "OFF: verdict BROKEN (Cleanup throws, the callback stays); ON: verdict FIXED; horsejumpcb_errors 0. Built from code, not yet run in game.",
+    "fixesRequire": "horsejumpcb_would>=1,horsejumpcb_missing_jumps>=1,horsejumpcb_errors<1",
+    "regexCases": {
+      "\"horsejumpcb\":false": {
+        "match": [
+          "{\"applied\":\"x\",\"horsejumpcb\":false,\"horsejumpcb_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"x\",\"horsejumpcb\":true,\"horsejumpcb_errors\":0}"
+        ]
+      },
+      "\"horsejumpcb\":true": {
+        "match": [
+          "{\"applied\":\"x\",\"horsejumpcb\":true,\"horsejumpcb_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"x\",\"horsejumpcb\":false,\"horsejumpcb_errors\":0}"
+        ]
+      },
+      "\"horsejumpcb_errors\":0[,}]": {
+        "match": [
+          "{\"horsejumpcb_missing_jumps\":1,\"horsejumpcb_errors\":0,\"x\":1}",
+          "{\"horsejumpcb_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"horsejumpcb_missing_jumps\":1,\"horsejumpcb_errors\":3}",
+          "{\"horsejumpcb_errors\":10}"
+        ]
+      },
+      "horsejumpcb force \\(switch off\\)[^\"]*verdict: BROKEN": {
+        "match": [
+          "{\"line\":\"horsejumpcb force (switch off): EA's course Cleanup with one jump gone, on a horse: threw NullReferenceException, callbacks left 1; control without a missing jump: no exception, callbacks left 0; would 1, callbacks removed 0, jumps dropped 0, errors 0; verdict: BROKEN\"}"
+        ],
+        "noMatch": [
+          "{\"line\":\"horsejumpcb force (switch on): EA's course Cleanup with one jump gone, on a horse: no exception, callbacks left 0; control without a missing jump: no exception, callbacks left 0; would 0, callbacks removed 1, jumps dropped 1, errors 0; verdict: FIXED\"}",
+          "{\"line\":\"horsejumpcb force (switch off): EA's course Cleanup with one jump gone, on a horse: no exception, callbacks left 0; control without a missing jump: no exception, callbacks left 0; would 0, callbacks removed 0, jumps dropped 0, errors 0; verdict: NOBUG\"}"
+        ]
+      },
+      "horsejumpcb force \\(switch on\\)[^\"]*verdict: FIXED": {
+        "match": [
+          "{\"line\":\"horsejumpcb force (switch on): EA's course Cleanup with one jump gone, on a horse: no exception, callbacks left 0; control without a missing jump: no exception, callbacks left 0; would 0, callbacks removed 1, jumps dropped 1, errors 0; verdict: FIXED\"}"
+        ],
+        "noMatch": [
+          "{\"line\":\"horsejumpcb force (switch off): EA's course Cleanup with one jump gone, on a horse: threw NullReferenceException, callbacks left 1; control without a missing jump: no exception, callbacks left 0; would 1, callbacks removed 0, jumps dropped 0, errors 0; verdict: BROKEN\"}",
+          "{\"line\":\"horsejumpcb force (switch on): EA's course Cleanup with one jump gone, on a horse: no exception, callbacks left 0; control without a missing jump: no exception, callbacks left 0; would 0, callbacks removed 0, jumps dropped 0, errors 0; verdict: NOBUG\"}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "horsejumpcb": false
+        },
+        "note": "OFF arm: switch read-back",
+        "mustMatch": "\"horsejumpcb\":false",
+        "waitS": 1,
+        "max": 600
+      },
+      {
+        "cmd": "repro_horsejumpcb",
+        "args": {},
+        "note": "OFF arm: EA's Cleanup of a course run with one jump gone throws and leaves its route callback",
+        "mustMatch": "horsejumpcb force \\(switch off\\)[^\"]*verdict: BROKEN",
+        "waitS": 1,
+        "max": 600
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "horsejumpcb": true
+        },
+        "note": "ON arm: switch read-back",
+        "mustMatch": "\"horsejumpcb\":true",
+        "waitS": 1,
+        "max": 600
+      },
+      {
+        "cmd": "repro_horsejumpcb",
+        "args": {},
+        "note": "ON arm: the same state, Cleanup ends normally and the callback is off",
+        "mustMatch": "horsejumpcb force \\(switch on\\)[^\"]*verdict: FIXED",
+        "waitS": 1,
+        "max": 600
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "ON: errors 0",
+        "mustMatch": "\"horsejumpcb_errors\":0[,}]",
+        "waitS": 1,
+        "max": 600
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "horsejumpcb": true
+        },
+        "note": "back to the branch defaults (Instantiator.cs)",
+        "waitS": 1,
+        "max": 300
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
