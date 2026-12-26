@@ -197,6 +197,8 @@ namespace Ts3Agent
             RegisterForceBonfireSmall(); // ForceBonfireSmallHandlers.cs, docs/12377
             RegisterForceFamilyKeep(); // ForceFamilyKeepHandlers.cs, docs/12379
             RegisterForceTownMatch(); // ForceTownMatchHandlers.cs, repros townmatch-force, townjobs-force (docs/12385)
+            RegisterForceStoreCallToMeal(); // ForceStoreCallToMealHandlers.cs, repro storecalltomeal-force (docs/2112)
+            RegisterForceStoreFoodShout(); // ForceStoreFoodShoutHandlers.cs, repro storefoodshout-force (docs/2112)
         }
 
         static object Ping(Args a)
