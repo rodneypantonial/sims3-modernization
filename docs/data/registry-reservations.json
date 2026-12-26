@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2913",
+      "kind": "doc",
+      "from": 2913,
+      "to": 2913,
+      "by": "wishtrait-1222",
+      "what": "randomtraitflag / traitlookupfast: random trait rolls honour CanBeLearnedRandomly; DoTraitsConflict without clones",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-traitlogic"
+    },
+    {
+      "id": "fixes-30700",
+      "kind": "fixes",
+      "from": 30700,
+      "to": 30709,
+      "by": "wishtrait-1222",
+      "what": "randomtraitflag / traitlookupfast (fix/traitlogic, docs/2913): 30700-30702 refused / would / errors, 30703-30707 fast / shadow / mismatch / errors / would, 30708-30709 spare; written by hand (contributor range 30400-30799 of the 12-22 wishes/traits wave)",
+      "at": "2026-12-22T09:00:05.000Z",
+      "worktree": "/home/<user>/dev/s3m-traitlogic"
     }
   ]
 }
