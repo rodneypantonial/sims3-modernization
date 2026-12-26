@@ -270684,7 +270684,7 @@
     "fix": "ts3fixes CancelKeepSeat.cs / CancelKeepSeatCore.cs: cancelkeepseat (NPCs) / cancelkeepseathh (household, selected) default off, in the InteractionQueue.AddNext swap (installed at every load): the push is dropped only in the case shown",
     "save": "Baseline-BP-Spring",
     "note": "Case trace (decompiled InteractionQueue.ProcessOneInteraction): when a posture transition of the head ends with ExitReason.CancelExternal, EA takes mActor.Posture.GetStandingTransition(), sets it Hidden and AddNext's it (head locked, not yet running, no transition running), whatever is queued behind; there is no other branch that keeps the Sim seated. The force step seats the Sim with EA's Sit on a fresh dining chair (plain SittingPosture), then makes exactly that call: head fields set as EA has them in that branch, CancelExternal added, EA's own hidden Stand pushed through the hooked InteractionQueue.AddNext, fields and exit reason restored right after. Nothing is queued behind (the empty-queue case). Arms: NPC off (Stand queued, would), NPC on (dropped), household with cancelkeepseathh off (queued, would), household with it on (dropped). Built 2026-12-21 from code, not yet run in game.",
-    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. cancelkeepseat_would >= 2 (NPC off + household with cancelkeepseathh off), cancelkeepseat_fixed >= 2 (NPC + household)",
+    "expect": "NPC with cancelkeepseat off: BROKEN, with it on: FIXED. Household Sim with only cancelkeepseat on: BROKEN (control), with cancelkeepseathh on too: FIXED. errors 0. cancelkeepseat_would and cancelkeepseat_fixed each 2 or more",
     "switches": [
       "cancelkeepseat",
       "cancelkeepseathh"
