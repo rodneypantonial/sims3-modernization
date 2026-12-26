@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-3807",
+      "kind": "doc",
+      "from": 3807,
+      "to": 3807,
+      "by": "household-1222",
+      "what": "hhpetmsg: moving check shows the plain too-many-pets text",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-36470",
+      "kind": "fixes",
+      "from": 36470,
+      "to": 36479,
+      "by": "household-1222",
+      "what": "hhpetmsg 36470 would (pregnancy text for a plain pet overflow, switch off), 36471 fixed, 36472 errors; 36473-36479 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
