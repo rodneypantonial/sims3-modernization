@@ -32,6 +32,7 @@ namespace Ts3Fixes
                 case "aptpossess": return EpLive(typeof(AppHook), 1, "sAppList", sAppList, null, "sAppRange", sAppRange, typeof(float), "sAppRange", sAppRange, "static");
                 case "artsellnoartist": return EpLive(typeof(ArtSellHook), 1);
                 case "artsoldnull": return EpLive(typeof(AsnHook), 0);
+                case "asktoturnself": return EpLive(typeof(AtsHook), 0);
                 case "asyncreplan": return EpLive(typeof(RouteBackoffHook), 4);
                 case "asyncreplanforeign": return EpLive(typeof(RouteBackoffHook), 4);
                 case "asyncroute": return EpLive(typeof(RouteBackoffHook), 4);
@@ -522,6 +523,7 @@ namespace Ts3Fixes
                 case "hsgradkeep": return EpJoin(EpLive(typeof(HsGradKeepHook), 0), EpLive(typeof(UniGradKeepHook), 0));
                 case "hudselectkeep": return EpLive(typeof(HskHook), 0);
                 case "hudunsub": return EpLive(typeof(HudUnsubHook), 0);
+                case "huntvalidprey": return EpLive(typeof(HvpHook), 0);
                 case "hydrophobicpetpuddle": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrsConfHook), 1), EpLive(typeof(TrsGiftHook), 2, "sTrsTmDesc", sTrsTmDesc, null)), EpLive(typeof(TrsJogHook), 2)), EpLive(typeof(TrsPuddleHook), 2)), EpLive(typeof(TrsScopeHook), 3)), EpLive(typeof(TrsSwimHook), 1)), EpLive(typeof(TrsWeightsHook), 1));
                 case "hydrophobicpetpuddlehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrsConfHook), 1), EpLive(typeof(TrsGiftHook), 2, "sTrsTmDesc", sTrsTmDesc, null)), EpLive(typeof(TrsJogHook), 2)), EpLive(typeof(TrsPuddleHook), 2)), EpLive(typeof(TrsScopeHook), 3)), EpLive(typeof(TrsSwimHook), 1)), EpLive(typeof(TrsWeightsHook), 1));
                 case "hydrophobicroll": return EpLive(typeof(HrqValidHook), 1);
@@ -740,6 +742,7 @@ namespace Ts3Fixes
                 case "nullservice": return EpLive(typeof(NullServiceHook), 2);
                 case "nullsituation": return EpLive(typeof(B13NsHook), 2);
                 case "observatorymsg": return EpLive(typeof(ObsHook), 1);
+                case "occultltwkeep": return EpLive(typeof(OlkHook), 0);
                 case "occultmotivelock": return EpJoin(EpJoin(EpJoin(EpLive(typeof(OmlCarHook), 1), EpLive(typeof(OmlFeastHook), 1)), EpLive(typeof(OmlServeHook), 1)), EpLive(typeof(OmlThawHook), 1));
                 case "occultpopdenom": return EpLive(typeof(SpnOccHook), 6);
                 case "oldsibhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BDb2BowlHook), 1), EpLive(typeof(BDb2FvRegisterHook), 1)), EpLive(typeof(BDb2PedestalHook), 1)), EpLive(typeof(BDb2RepellentHook), 1)), EpLive(typeof(OsGrabCleanupHook), 0)), EpLive(typeof(OsGrabRunHook), 0)), EpLive(typeof(OsSnoopCleanupHook), 0)), EpLive(typeof(OsSnoopRunHook), 0, "sOsSnoopStyle", sOsSnoopStyle, null, "sOsSnoopStyle", sOsSnoopStyle, "static"));
