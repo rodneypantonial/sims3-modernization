@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12263",
+      "kind": "doc",
+      "from": 12263,
+      "to": 12263,
+      "by": "hottubsplash-build-1223",
+      "what": "splashreact, splashreactauto, tubteenlot, tubaskfull",
+      "at": "2026-12-23T10:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-115538",
+      "kind": "fixes",
+      "from": 115538,
+      "to": 115552,
+      "by": "hottubsplash-build-1223",
+      "what": "splashreact 115538-115540, splashreactauto 115541-115543, tubteenlot 115544-115546, tubaskfull 115547-115549, the rest spare",
+      "at": "2026-12-23T10:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

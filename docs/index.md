@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12263-hot-tub-splash.md` (2026-12-23, decompiled, built, NOT RUN): the others in the hot tub react to a splash, skinny dippers leave for a teen, no invitation into a full tub: `splashreact` (115538-115540, ON), `splashreactauto` (115541-115543, OFF), `tubteenlot` (115544-115546, ON, not tested in game), `tubaskfull` (115547-115549, ON). Repros `<switch>-force`, queues `force-<switch>-1223`.

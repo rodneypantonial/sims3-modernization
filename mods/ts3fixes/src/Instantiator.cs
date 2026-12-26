@@ -11,6 +11,10 @@ namespace Ts3Fixes
     {
         [Tunable] public static bool kBabymachineleft = true;  // ON by default (EA bug fix); babymachineleft (docs/12285): a partner who no longer takes part in the baby machine is not taken home
         [Tunable] public static bool kMealguestleft = true;  // ON by default (EA bug fix); mealguestleft (docs/12285): a guest whose order at the restaurant has ended is not fed from afar
+        [Tunable] public static bool kSplashreact = true;  // ON by default (EA bug fix); splashreact (docs/12263): the others in the hot tub react to a splash the player ordered
+        [Tunable] public static bool kSplashreactauto = false;  // OFF by default (changes liking without an order); splashreactauto (docs/12263): the same for a splash a Sim does on his own
+        [Tunable] public static bool kTubteenlot = true;  // on by default (the user's decision, 2026-12-23; not tested in game); tubteenlot (docs/12263): skinny dippers in a hot tub leave when a teen comes to the lot, as in the pool
+        [Tunable] public static bool kTubaskfull = true;  // ON by default (EA bug fix); tubaskfull (docs/12263): Ask to Join is greyed out while every seat of the hot tub is taken
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
         [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
