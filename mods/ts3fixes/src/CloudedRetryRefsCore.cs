@@ -77,3 +77,10 @@ namespace Ts3Fixes
         }
     }
 }
+// mutant: ["offset left in place","offsets[i >> 8][i & 255] = -1;",""]
+// mutant: ["task states kept","if (!keep(o)) { k.Tasks = true; continue; }","if (!keep(o)) k.Tasks = true;"]
+// mutant: ["no count / length check","if (count != k.Count || bytes != k.Bytes)","if (false)"]
+// mutant: ["no bound check","if (!ReferenceEquals(proxy(o), was))","if (false)"]
+// mutant: ["no destroyed check","if (was != null && destroyed(o))","if (false)"]
+// mutant: ["lost table accepted","if (k.Lost)","if (false)"]
+// mutant: ["post-loaded twice","foreach (int i in seeded.Keys) tables[i >> 8][i & 255] = null;",""]

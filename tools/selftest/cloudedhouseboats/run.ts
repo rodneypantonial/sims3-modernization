@@ -1,6 +1,6 @@
 // Offline self-check of clouded lever 2 (port + houseboat units, mods/ts3fixes/src/CloudedHouseboatsCore.cs, docs/370 §44).
 // Windows (.NET Framework csc).
-//   node tools/selftest/cloudedhouseboats/run.ts
+//   node tools/selftest/cloudedhouseboats/run.ts [--quick]   (--quick: the core test only, the run-mutants check)
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -12,6 +12,7 @@ const test = join(import.meta.dirname, 'CloudedHouseboatsTest.cs'), coreFile = j
 const exe = join(out, 'cloudedhouseboats-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`, test, coreFile], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });
+if (process.argv.includes('--quick')) process.exit(0);
 
 // glue shape (game DLLs not loadable here): the switch gate, the household-first candidate call, whole-unit marking, the unit
 // page-in from CbPageIn, the split check from CbStep, and the pin skip only while the mark's unit set is filled
@@ -226,7 +227,7 @@ export function instrument(src: string): { code: string; n: number } {
   return { code: out, n };
 }
 {
-  const cov = instrument(core);
+  const cov = instrument(core.replace(/^\/\/ mutant:.*$/gm, '')); // marker lines hold `if (` text
   const probe = `static class CovProbe { public static bool[] T = new bool[${cov.n}], F = new bool[${cov.n}];
     static CovProbe() { System.AppDomain.CurrentDomain.ProcessExit += delegate { var b = new System.Text.StringBuilder("COV");
       for (int i = 0; i < T.Length; i++) b.Append(" " + i + (T[i] ? "t" : "") + (F[i] ? "f" : "")); System.Console.WriteLine(b.ToString()); }; }
