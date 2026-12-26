@@ -107,6 +107,16 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kOppGhostTarget = true;  // ON by default (EA bug fix); oppghosttarget (docs/7402): an opportunity about a playable ghost is no longer thrown away at once
+        [Tunable] public static bool kGhostPlayableAway = true;  // ON by default (EA bug fix); ghostplayableaway (docs/7402): a playable ghost at boarding school, on a trip or while a world loads is still a playable ghost
+        [Tunable] public static bool kGhostAnniversary = true;  // ON by default (EA bug fix); ghostanniversary (docs/7402): a married couple with a playable ghost has its wedding anniversary
+        [Tunable] public static bool kGhostLookAts = true;  // ON by default (EA bug fix); ghostlookats (docs/7402): playable ghosts look around, and others wave at them
+        [Tunable] public static bool kGhostInvest = true;  // ON by default (EA bug fix); ghostinvest (docs/7402): a playable ghost can invest in and buy out a business
+        [Tunable] public static bool kGhostRomance = true;  // ON by default (EA bug fix); ghostromance (docs/7402): playable ghosts as prom dates, admirers, love letter friends and WooHoo partners in two more spots
+        [Tunable] public static bool kGhostPlayDate = true;  // ON by default (EA bug fix); ghostplaydate (docs/7402): ghost children, and children of a ghost parent, get play dates
+        [Tunable] public static bool kGhostNpcParty = true;  // ON by default (EA bug fix); ghostnpcparty (docs/7402): ghost townies host and attend NPC parties
+        [Tunable] public static bool kGhostWork = true;  // ON by default (EA bug fix); ghostwork (docs/7402): a ghost stays the partner of a police officer, and a ghost magician gets lost boxes back
+        [Tunable] public static bool kGhostUrnKeep = true;  // ON by default (EA bug fix); ghosturnkeep (docs/7402): the urn of a playable ghost is not lost when it does not fit or cannot be put down
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

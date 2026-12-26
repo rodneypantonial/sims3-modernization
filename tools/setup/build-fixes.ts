@@ -131,6 +131,16 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kOppGhostTarget value="True" />
+    <kGhostPlayableAway value="True" />
+    <kGhostAnniversary value="True" />
+    <kGhostLookAts value="True" />
+    <kGhostInvest value="True" />
+    <kGhostRomance value="True" />
+    <kGhostPlayDate value="True" />
+    <kGhostNpcParty value="True" />
+    <kGhostWork value="True" />
+    <kGhostUrnKeep value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
