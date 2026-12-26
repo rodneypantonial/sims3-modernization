@@ -1087,6 +1087,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kOuterwearRestore value="True" />
     <kHoverTrainTest value="True" />
     <kNewCarTest value="True" />
+    <kSandboxTns value="False" />
     <kSpoonSlaveChecks value="True" />
     <kPetWakeBed value="True" />
     <kSlaveWakeReason value="True" />
