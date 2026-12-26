@@ -157,7 +157,9 @@ export function srcSlots(texts: string[]): Set<number> {
   return out;
 }
 const csFiles = (root: string): string[] => { const d = join(root, 'mods', 'ts3fixes', 'src'); return existsSync(d) ? readdirSync(d).filter(f => f.endsWith('.cs')).map(f => join(d, f)) : []; };
-const srcOf = (roots: string[]) => srcSlots(roots.flatMap(csFiles).map(f => readFileSync(f, 'utf8')));
+// One checkout at a time: all sources of hundreds of worktrees held at once run out of memory, and merged k-constants would
+// take the first tree's value and miss a branch's own slots.
+const srcOf = (roots: string[]) => new Set(roots.flatMap(r => [...srcSlots(csFiles(r).map(f => readFileSync(f, 'utf8')))]));
 const inRuns = (rs: number[][], n: number) => rs.some(([a, b]) => n >= a && n <= b);
 const runsText = (ns: number[]) => { const s = [...ns].sort((a, b) => a - b), o: string[] = []; for (let i = 0; i < s.length;) { let j = i; while (s[j + 1] === s[j] + 1) j++; o.push(j > i ? `${s[i]}-${s[j]}` : `${s[i]}`); i = j + 1; } return o.join(', '); };
 // Problems: slots used in source but in no doc row and no reservation; doc rows or reservations that overlap each other.
@@ -251,6 +253,13 @@ function reserve(args: string[], c: boolean) {
   const { wt, main } = roots(args);
   const docs = [...new Set([join(wt, 'docs', 'registry.md'), join(main, 'docs', 'registry.md')])].filter(existsSync);
   if (!docs.length) throw new Error('docs/registry.md not found');
+  // The --at source scan reads every worktree (40 s at 370 of them), so it runs before the lock: waiters give up after 20 s.
+  let atUsed = new Set<number>();
+  if (opt(args, '--at') != null) {
+    const roots3 = [wt, main];
+    try { for (const m of execFileSync('git', ['-C', main, 'worktree', 'list', '--porcelain'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).matchAll(/^worktree (.+)$/gm)) roots3.push(m[1]); } catch { /* no git */ }
+    atUsed = srcOf([...new Set(roots3.map(r => resolve(r)))].filter(existsSync));
+  }
   return withLock(join(main, 'docs', 'registry.md.lock'), () => {
     const res = loadRes(main);
     const u = docs.map(d => scanDoc(readFileSync(d, 'utf8')));
@@ -262,12 +271,10 @@ function reserve(args: string[], c: boolean) {
       // any slot is reserved, in a docs/registry.md row, or used by ts3fixes source in any worktree of this checkout.
       const from = Number(atText);
       if (kind !== 'fixes' || !(Number.isInteger(from) && from >= 0)) throw new Error('--at <from>: reserve fixes only, a slot number');
-      const roots3 = [wt, main];
-      try { for (const m of execFileSync('git', ['-C', main, 'worktree', 'list', '--porcelain'], { encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).matchAll(/^worktree (.+)$/gm)) roots3.push(m[1]); } catch { /* no git */ }
       const hit = (a: number, b: number) => a <= from + n - 1 && from <= b;
       const busy: string[] = res.filter(x => x.kind === 'fixes' && hit(x.from, x.to)).map(x => `${x.id} (${x.by})`);
       for (const d of docs) { const L = readFileSync(d, 'utf8').split(/\r?\n/), [s, e] = section(L, FIX_HEAD); for (let i = s; s >= 0 && i < e; i++) { const r2 = fixRow(L[i]); if (r2 && hit(r2[0], r2[1])) busy.push(`registry.md row ${r2[0]}-${r2[1]}`); } }
-      for (const n2 of srcOf([...new Set(roots3)].filter(existsSync))) if (hit(n2, n2)) busy.push(`slot ${n2} in source`);
+      for (const n2 of atUsed) if (hit(n2, n2)) busy.push(`slot ${n2} in source`);
       // mutant: ["taken block handed out", "if (busy.length) throw", "if (false) throw"]
       if (busy.length) throw new Error(`--at ${from}: ${from}-${from + n - 1} is taken: ${[...new Set(busy)].join(', ')}`);
       fixesMax = from - 1;
@@ -449,6 +456,9 @@ async function selfCheck() {
     ok(checkSlots(readFileSync(join(t1, 'docs', 'registry.md'), 'utf8'), [], new Set([1981, 1982, 1990])).some(p => p.includes('1981-1982, 1990')), 'check: slots used in source but unreserved are reported');
     ok(checkSlots('', [R('a', 5, 9, 'x'), R('b', 9, 12, 'y')], new Set()).some(p => p.includes('overlap')), 'check: overlapping reservations are reported');
     rmSync(t1, { recursive: true, force: true });
+    const o1 = mk('const int kX = 10;\nc[kX]++;', [], []), o2 = mk('const int kX = 20;\nc[kX]++;', [], []);
+    ok([...srcOf([o1, o2])].sort((x, y) => x - y).join() === '10,20', 'srcOf: each checkout resolves its own constants (never one merged read of every worktree)');
+    for (const o of [o1, o2]) rmSync(o, { recursive: true, force: true });
     // bug 2: release removed another owner's doc row that merely names the same id (MenuMaven.cs row naming `fixes-2000`)
     const t2 = mk('', ['| 2000-2001 | `MenuMaven.cs` (`fixes-2000`, contributor range 2000-2199), `menumaven` | built |', '| 2000-2005 | reserved (a, `fixes-2000`) | mine |'], [R('fixes-2000', 2000, 2005, 'a')]);
     const bad = await runIn(t2, ['release', 'fixes-2000', '--by', 'someone-else']);
