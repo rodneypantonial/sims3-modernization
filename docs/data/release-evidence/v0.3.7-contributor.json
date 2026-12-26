@@ -67,12 +67,12 @@
    "kPaparazziCooldown",
    "kReachCache"
   ],
-  "status": "unclear",
-  "result": "the PR text has no result line naming this switch",
+  "status": "decision-step",
+  "result": "forced off/on repro PASS in game (path not stated as helper or hook: treated as forced probe, not natural play)",
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1051",
-  "quote": "These are bug fixes inside switches that already ship (v0.3.4). No new switch and no new hook. objfailmemo and paparazzicooldown are on by default in v0.3.4; reachcache is off by default and gets the same fix as a siblin",
-  "notes": "Contributor's own build; commit not stated per result, so build unknown."
+  "quote": "Off arm: refuse 6 (would), acted 0. On arm: acted 6, verified right 12, WRONG 0. Errors: 0.",
+  "notes": "Contributor's own build; commit not stated per result, so build unknown. Sunset Valley. The code was changed by us after this run (c4d62f8e86); the shipped form had no game test."
  },
  {
   "pr": 1069,
@@ -573,12 +573,12 @@
    "kInUseSweep",
    "kInUseSweepHousehold"
   ],
-  "status": "none",
-  "result": "the PR says not run or not proven; no test recorded",
+  "status": "n/a-result",
+  "result": "in-game runs of an older form: Icopolis 53.6 min PASS, 9 stale holds released; later runs in two worlds without errors, nothing freed; effect on hitches not proven",
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1255",
-  "quote": "",
-  "notes": "Contributor's own build; commit not stated per result, so build unknown."
+  "quote": "After: 3,372 holds checked and 9 released in 47 min, so the fix still releases stale holds.",
+  "notes": "Contributor's own build; commit not stated per result, so build unknown. The code was changed by us after these runs (seat and bed holds are left to the game, e8482b5c78); the shipped form had no game test."
  },
  {
   "pr": 1259,
@@ -1319,12 +1319,12 @@
    "kTombFogSkip",
    "kScubaLotSkip"
   ],
-  "status": "unclear",
-  "result": "the PR text has no result line naming this switch",
+  "status": "decision-step",
+  "result": "forced off/on repro PASS in game (path not stated as helper or hook: treated as forced probe, not natural play)",
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1458",
-  "quote": "- **`tombfogskip`:** the four statics return false at once.",
-  "notes": "Contributor's own build; commit not stated per result, so build unknown."
+  "quote": "worldgate result (switches on, on): tomb skipped 75160, scuba skipped 16446, tomb errors 0, scuba errors 0, wcf errors 0",
+  "notes": "Contributor's own build; commit not stated per result, so build unknown. Sunset Valley, both switches. An earlier Bridgeport run did not reach the case."
  },
  {
   "pr": 1460,
@@ -2284,12 +2284,12 @@
    "kResurrectEvent",
    "kGhostSpawnCapTest"
   ],
-  "status": "unclear",
-  "result": "the PR text has no result line naming this switch",
+  "status": "decision-step",
+  "result": "forced off/on repro PASS in game (path not stated as helper or hook: treated as forced probe, not natural play)",
   "build": null,
   "sourceUrl": "https://github.com/rodneypantonial/sims3-modernization/pull/1630",
-  "quote": "| `ghostspawnresurrect` | ON | Inside those 3 callers (tracked per script task), EA's ghost count reads one below EA's cap. EA's value isn't changed. If the spawn still fails, each caller ends through EA's own failure pa",
-  "notes": "Contributor's own build; commit not stated per result, so build unknown."
+  "quote": "ON: spawned=true ghost=false, AgeUp guarded, event held; fixed 48420/48424/48427 up; errors 0.",
+  "notes": "Contributor's own build; commit not stated per result, so build unknown. Bridgeport. Three earlier runs stopped on harness problems. kGhostSpawnCapTest is a test aid and ships off."
  },
  {
   "pr": 1635,
