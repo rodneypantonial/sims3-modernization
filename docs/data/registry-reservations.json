@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-11303",
+      "kind": "doc",
+      "from": 11303,
+      "to": 11303,
+      "by": "unread-build-1222",
+      "what": "cribstorytest, ghoststorylights, bagowner, seesawcallover",
+      "at": "2026-12-22T22:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-100050",
+      "kind": "fixes",
+      "from": 100050,
+      "to": 100069,
+      "by": "unread-build-1222",
+      "what": "cribstorytest 100050-100052, ghoststorylights 100053-100055, bagowner 100056-100058, seesawcallover 100059-100061, the rest spare",
+      "at": "2026-12-22T22:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
