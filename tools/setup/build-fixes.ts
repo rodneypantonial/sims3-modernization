@@ -1969,6 +1969,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
     <kGroupieClear value="True" />
+    <kSecondHomeClean value="True" />
+    <kSecondHomeCurfew value="True" />
+    <kSecondHomePizza value="True" />
+    <kSecondHomePets value="True" />
+    <kSecondHomeButler value="True" />
   </Current_Tuning>
 </base>
 `;

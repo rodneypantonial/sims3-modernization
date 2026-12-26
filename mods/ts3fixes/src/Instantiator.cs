@@ -1989,6 +1989,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kSecondHomeClean = true;  // ON by default; secondhomeclean (docs/12372): Sims tidy up by themselves in their own second home, as at home
+        [Tunable] public static bool kSecondHomeCurfew = true;  // ON by default; secondhomecurfew (docs/12372): a teen in the family's own second home is not out after curfew
+        [Tunable] public static bool kSecondHomePizza = true;  // ON by default; secondhomepizza (docs/12372): somebody of the family opens to the pizza delivery in an owned second home
+        [Tunable] public static bool kSecondHomePets = true;  // ON by default; secondhomepets (docs/12372): pet bowls and box stalls are looked after by free will in an owned second home, the trough only when it is low
+        [Tunable] public static bool kSecondHomeButler = true;  // ON by default; secondhomebutler (docs/12372): no butler can be hired for an owned second home, where he would neither cook nor be paid
 
         public const string Version = "0.1.1";
 
