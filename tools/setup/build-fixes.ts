@@ -131,6 +131,17 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kToadBackfire value="True" />
+    <kFreezeZombieSocial value="True" />
+    <kConvertFishKeep value="True" />
+    <kRestoreLot value="True" />
+    <kMotiveCharmOccult value="True" />
+    <kSunlightMagic value="True" />
+    <kUnbreakableSpell value="True" />
+    <kPlagueGoHomeHh value="True" />
+    <kAppleQualityStep value="True" />
+    <kTrashPileLeak value="True" />
+    <kHauntRepick value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

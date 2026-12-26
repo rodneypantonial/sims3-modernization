@@ -107,6 +107,17 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kToadBackfire = true;  // ON by default (EA bug fix); toadbackfire (docs/6300): Toadify's critical failure turns the witch herself into a toad (EA's own backfire, refused because every witch is an occult Sim)
+        [Tunable] public static bool kFreezeZombieSocial = true;  // ON by default (EA bug fix); freezezombiesocial (docs/6300): a zombie frozen by Ice Blast can be talked to again after the cure (the freeze gives back its own socials block)
+        [Tunable] public static bool kConvertFishKeep = true;  // ON by default (EA bug fix); convertfishkeep (docs/6300): Convert puts a fish back into the inventory when its bowl could not be put down
+        [Tunable] public static bool kRestoreLot = true;  // ON by default (EA bug fix); restorelot (docs/6300): Restoration Ritual works on the lot that was clicked, also when the click is next to its edge
+        [Tunable] public static bool kMotiveCharmOccult = true;  // ON by default (EA bug fix); motivecharmoccult (docs/6300): motive charms and curses work on mermaids, aliens and teen vampires, and a thirst curse stops at the level of a hunger curse
+        [Tunable] public static bool kSunlightMagic = true;  // ON by default (EA bug fix); sunlightmagic (docs/6300): Sunlight Charm no longer drains a witch's magic (MagicFatigue is better when lower)
+        [Tunable] public static bool kUnbreakableSpell = true;  // ON by default (EA intent); unbreakablespell (docs/6300): a spell backfire (Restoration, Upgrade) leaves objects with the Unbreakable upgrade alone
+        [Tunable] public static bool kPlagueGoHomeHh = true;  // ON by default (EA bug fix); plaguegohomehh (docs/6300): a Sim with the Pestilence Plague no longer sends the player's own Sims home
+        [Tunable] public static bool kAppleQualityStep = true;  // ON by default (EA bug fix); applequality (docs/6300): a conjured apple has the quality EA's table says (it was one step worse)
+        [Tunable] public static bool kTrashPileLeak = true;  // ON by default (EA bug fix); trashpileleak (docs/6300): Restoration's backfire destroys a trash pile it finds no place for and goes on with the next one
+        [Tunable] public static bool kHauntRepick = true;  // ON by default (EA bug fix); hauntrepick (docs/6300): the Haunting Curse picks another grave when its ghost was brought back or its grave is gone
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
