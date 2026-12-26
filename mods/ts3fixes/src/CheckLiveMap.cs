@@ -49,6 +49,9 @@ namespace Ts3Fixes
                 case "autonomyfailcooldownhh": return EpLive(typeof(AutonomyFailCooldownHook), 1);
                 case "autonomyfailcooldownimm": return EpLive(typeof(AutonomyFailCooldownHook), 1);
                 case "autonomyinuseblock": return EpLive(typeof(AibHook), 1, "sAibHeadActive", sAibHeadActive, typeof(bool));
+                case "autopilothome": return EpJoin(EpLive(typeof(HbpButtonHook), 0), EpLive(typeof(HbpStopHook), 0, "sHbpRoutes", sHbpRoutes, null));
+                case "autopilotport": return EpJoin(EpLive(typeof(HbpHelmHook), 0), EpLive(typeof(HbpStopHook), 0, "sHbpRoutes", sHbpRoutes, null));
+                case "autopilotreach": return EpLive(typeof(HbpReachHook), 0);
                 case "autoskilldesire": return EpLive(typeof(AsdHook), 1);
                 case "autqueuehh": return EpLive(typeof(AqMgrHook), 0);
                 case "autroommemo": return EpJoin(EpLive(typeof(ArmLotCacheHook), 0), EpLive(typeof(ArmPairHook), 0));
@@ -482,6 +485,7 @@ namespace Ts3Fixes
                 case "haswandfast": return EpLive(typeof(HwfHook), 0);
                 case "hauntedbothsides": return EpLive(typeof(LtuHook), 0);
                 case "hauntedumbrella": return EpLive(typeof(HauntedUmbrellaHook), 0, "sHuFlag", sHuFlag, typeof(bool));
+                case "hbleavenotice": return EpLive(typeof(HbpStatusHook), 0);
                 case "heartbrokenbcast": return EpLive(typeof(HbBcastHook), 1);
                 case "heartbrokentravel": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RxDanceHook), 1), EpLive(typeof(RxFireHook), 1)), EpLive(typeof(RxHbTravelHook), 1)), EpLive(typeof(RxInterviewHook), 1)), EpLive(typeof(RxMournHook), 0)), EpLive(typeof(RxShyHook), 0, "sRxShyCount", sRxShyCount, null, "sRxShyCount", sRxShyCount, "static")), EpLive(typeof(RxVampHook), 2));
                 case "heartbrokentravelhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RxDanceHook), 1), EpLive(typeof(RxFireHook), 1)), EpLive(typeof(RxHbTravelHook), 1)), EpLive(typeof(RxInterviewHook), 1)), EpLive(typeof(RxMournHook), 0)), EpLive(typeof(RxShyHook), 0, "sRxShyCount", sRxShyCount, null, "sRxShyCount", sRxShyCount, "static")), EpLive(typeof(RxVampHook), 2));
