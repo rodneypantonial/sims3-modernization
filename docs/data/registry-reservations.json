@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-7702",
+      "kind": "doc",
+      "from": 7702,
+      "to": 7702,
+      "by": "ln1-build-1222",
+      "what": "elevatorslots, elevatordelete, floornumbers, butlerkeep, highrisemail",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-66060",
+      "kind": "fixes",
+      "from": 66060,
+      "to": 66099,
+      "by": "wa2-build-1222",
+      "what": "elevatorslots 66060-66062, elevatordelete 66063-66065, floornumbers 66066-66068, butlerkeep 66069-66071, highrisemail 66072-66074, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
