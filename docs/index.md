@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12401-others-order.md` (2026-12-22, decompiled, built, NOT RUN): orders that break off what another Sim is doing: `telescopequeued` (111010-111012, ON), `photoboothstay` (111013-111015, ON), `dominoqueued` (111016-111018, ON), `portaluselist` (111019-111021, ON), `pethouseline` (111022-111024, ON), `queuedwork` (111025-111027, ON). Repros `<switch>-force`, queues `force-<switch>-1222`.

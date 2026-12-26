@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kTelescopequeued value="True" />
+    <kPhotoboothstay value="True" />
+    <kDominoqueued value="True" />
+    <kPortaluselist value="True" />
+    <kPethouseline value="True" />
+    <kQueuedwork value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

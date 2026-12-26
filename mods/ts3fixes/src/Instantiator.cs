@@ -107,6 +107,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kTelescopequeued = true;  // ON by default (EA bug fix); telescopequeued (docs/12401): somebody else's cancelled order no longer stops the search or the star gazing of the Sim at the telescope
+        [Tunable] public static bool kPhotoboothstay = true;  // ON by default (EA bug fix); photoboothstay (docs/12401): a cancelled WooHoo order no longer sends the Sims in the photo booth away
+        [Tunable] public static bool kDominoqueued = true;  // ON by default (EA bug fix); dominoqueued (docs/12401): the order of a Sim who is not in the domino game no longer ends the game
+        [Tunable] public static bool kPortaluselist = true;  // ON by default (EA bug fix); portaluselist (docs/12401): a traveller takes only himself off the use list of the portal he arrives at
+        [Tunable] public static bool kPethouseline = true;  // ON by default (EA bug fix); pethouseline (docs/12401): pet WooHoo takes only its own two pets out of the line at the pet house
+        [Tunable] public static bool kQueuedwork = true;  // ON by default (EA bug fix); queuedwork (docs/12401): the same rule for the bowling lane upgrade, putting out a fire pit and the miner
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
