@@ -18,7 +18,7 @@ Collected 2026-12-26: `v0.3.7-ours.json` (4 Steam queues, `evidence.ts --collect
 
 - Steam: plain smoke 5 of 5 PASS, alarm smoke PASS, aborted age-up PASS, Isla Paradiso repeat PASS with `savefail_unknown` 0.
 - EA (reported by our second PC): smoke FAIL only on the food-serving known issue; alarm smoke PASS; aborted age-up PASS twice without the profiler; Fire Blast and shower plan PASS.
-- Age-up save, reload and savematrix tests: not completed, because of faults in the tests. Saving after the fix ran passed once on EA and is untested on Steam (the test agent refused the save because a Repoman was in the household). FAIL, HOLLOW and VOID rows in the ours file are these jobs.
+- Age-up save, reload and savematrix tests: not completed: some tests had faults, and in others our own test tool refused to save because a Repoman was in the household. Saving after the fix ran passed once on EA and is untested on Steam. FAIL, HOLLOW and VOID rows in the ours file are these jobs.
 - Double age-up: found by reading the code (Steam scripts and EA 1.69), not seen in game; the leftover alarm case is not proven in game. Safe from the code; at worst an age-up comes about a day late (inferred).
 
 Before these corrections, `--check` with an empty ours file: 291 new fixes (267 decision-step, 24 none), 85 older (2 decision-step, 83 none), 36 unattributed hunks in 16 files.
