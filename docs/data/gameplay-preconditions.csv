@@ -586,3 +586,8 @@ townmatch_force,ForceTownMatchHandlers,Live,"none (forced repro): draws the seco
 townjobs_force,ForceTownMatchHandlers,Live,"none (forced repro): GetJob.ChooseRandomCareer called 200 times per person; no job is assigned",stress,,handler,live
 containergiveback_force,ForceContainerGiveBackHandlers,Live,"none: creates a catalogue treasure chest owned by the home lot (kept out of the world), stores two toy boats in it and destroys it with the buy-mode flag set for that one call, as a Buy mode delete does; undo removes the toys (test set-up, docs/2185)",cheat,"an active household with a home lot; World Adventures (TreasureChest)",handler,live
 aging_alarm,AgingAlarmHandlers,Live,"none (read: one Sim's aging alarm; docs/512 §6)",harness,,handler,none
+packchestshare_force,ForceMoveChestHandlers,Live,"none (forced repro, test set-up): a chest, a gem and a book on an empty lot and their packed copies; undo destroys them",stress,,handler,live
+mergecoins_force,ForceMoveChestHandlers,Live,"none (forced repro, test set-up): a made family that is merged into a household in town; undo removes it and sets the coins and marks back",stress,,handler,live
+starmapkeep_force,ForceMoveChestHandlers,Live,"none (forced repro, test set-up): made Sims in made households; undo removes them",stress,,handler,live
+breedkeep_force,ForceMoveChestHandlers,Live,"none (forced repro, test set-up): two sets of pet data made for the test",stress,,handler,live
+movechest_save,ForceMoveChestHandlers,Live,"none (forced repro, test set-up): a chest on an empty lot and its packed copy in the family inventory; they stay there",stress,,handler,live

@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12366",
+      "kind": "doc",
+      "from": 12366,
+      "to": 12366,
+      "by": "movechest1223",
+      "what": "packchestshare, mergecoins, starmapkeep, breedkeep",
+      "at": "2026-12-23T20:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-118501",
+      "kind": "fixes",
+      "from": 118501,
+      "to": 118530,
+      "by": "movechest1223",
+      "what": "packchestshare 118501-118503, mergecoins 118504-118506, starmapkeep 118507-118509, breedkeep 118510-118512, the rest spare",
+      "at": "2026-12-23T20:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

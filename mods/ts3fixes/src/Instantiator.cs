@@ -1989,6 +1989,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kPackChestShare = true;  // ON by default; packchestshare (docs/12366): a thing that moved along in a packed chest is no longer on the list of the old chest, which destroys what it lists
+        [Tunable] public static bool kMergeCoins = true;  // ON by default; mergecoins (docs/12366): ancient coins and the marks of a household that is wholly merged go to the household that takes the Sims
+        [Tunable] public static bool kStarMapKeep = true;  // ON by default; starmapkeep (docs/12366): the reward Map to the Stars works after a move to a new town, from the library, on a trip and after a merge
+        [Tunable] public static bool kBreedKeep = true;  // ON by default; breedkeep (docs/12366): a bred pet keeps the name of its breed in a new town and in the library
 
         public const string Version = "0.1.1";
 

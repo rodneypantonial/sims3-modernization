@@ -114,6 +114,7 @@ namespace Ts3Fixes
                 case "boxstallwait": return EpJoin(EpLive(typeof(BswLetHook), 0), EpLive(typeof(BswPutHook), 0));
                 case "boxstallwaithh": return EpJoin(EpLive(typeof(BswLetHook), 0), EpLive(typeof(BswPutHook), 0));
                 case "brainfreezechance": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(OccBiteHook), 2), EpLive(typeof(OccCureHook), 1)), EpLive(typeof(OccFreezeHook), 1)), EpLive(typeof(OccGoHomeHook), 1)), EpLive(typeof(OccMermaidHook), 0, "sOccMermAlarm", sOccMermAlarm, null)), EpLive(typeof(OccWolfFxHook), 1)), EpLive(typeof(OccWolfRevertHook), 1)), EpLive(typeof(OccZombieHook), 2));
+                case "breedkeep": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(MchHouseHook), 3), EpLive(typeof(MchLoadHook), 1)), EpLive(typeof(MchPackHook), 1)), EpLive(typeof(MchPetHook), 0)), EpLive(typeof(MchTownHook), 1));
                 case "bribeguard": return EpLive(typeof(BrHook), 1, "sBrDict", sBrDict, null);
                 case "bridgeguard": return EpJoin(EpJoin(EpLive(typeof(BridgeGuardHook), 1, "sBgSim", sBgSim, null), EpLive(typeof(BridgeGuardStanceHook), 1)), EpLive(typeof(LoopIdleHook), 0));
                 case "broompickusable": return EpLive(typeof(BpuHook), 0);
@@ -773,6 +774,7 @@ namespace Ts3Fixes
                 case "overtimetone": return EpLive(typeof(OtHook), 1);
                 case "overwatchresetgone": return EpLive(typeof(OverwatchResetGoneHook), 1);
                 case "owresettime": return EpJoin(EpLive(typeof(HcInstHook), 0), EpLive(typeof(HcTailHook), 0));
+                case "packchestshare": return EpJoin(EpJoin(EpJoin(EpLive(typeof(MchHouseHook), 3), EpLive(typeof(MchLoadHook), 1)), EpLive(typeof(MchPackHook), 1)), EpLive(typeof(MchTownHook), 1));
                 case "panicdrowntimer": return EpLive(typeof(PdtHook), 1);
                 case "paparazzicooldown": return EpLive(typeof(PpcHook), 2);
                 case "paparazziradius": return EpLive(typeof(PrHook), 1, "sPrJig", sPrJig, null);
