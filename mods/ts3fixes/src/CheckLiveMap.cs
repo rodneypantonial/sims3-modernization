@@ -165,6 +165,7 @@ namespace Ts3Fixes
                 case "carpoolschoolskip": return EpLive(typeof(BCsHook), 1, "sCsData", sCsData, null);
                 case "carryboostexit": return EpJoin(EpLive(typeof(CbChildExitHook), 0), EpLive(typeof(CbPetExitHook), 0));
                 case "carryboostonce": return EpLive(typeof(CbOnceHook), 0);
+                case "carryseat": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DskPostureHook), 0), EpLive(typeof(DskScoreHook), 1)), EpLive(typeof(DskTasteHook), 1)), EpLive(typeof(DskTvRunHook), 0, "sDskTvFar", sDskTvFar, typeof(float), "sDskTvFar", sDskTvFar, "static")), EpLive(typeof(DskWatchHook), 0));
                 case "casdefaultskin": return EpLive(typeof(CasSkinHook), 1);
                 case "casfiltergrid": return EpLive(typeof(CesHook), 0, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sCfgSingleton", sCfgSingleton, null, "sCfgSingleton", sCfgSingleton, "static");
                 case "casgrid": return EpJoin(EpLive(typeof(CasHairHook), 1), EpLive(typeof(CasMakeupHook), 1, "sMakeupVisible", sMakeupVisible, 1));
@@ -296,6 +297,7 @@ namespace Ts3Fixes
                 case "dreamcleanup": return EpLive(typeof(DcHook), 1, "sDcRemoval", sDcRemoval, null);
                 case "dreamrootorphan": return EpLive(typeof(WlNode), 0, "sWlListener", sWlListener, null);
                 case "drillgnome": return EpLive(typeof(HreGnomeHook), 0, "sHreGnomes", sHreGnomes, null, "sHreGnomes", sHreGnomes, "static");
+                case "drinksit": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DskPostureHook), 0), EpLive(typeof(DskScoreHook), 1)), EpLive(typeof(DskTasteHook), 1)), EpLive(typeof(DskTvRunHook), 0, "sDskTvFar", sDskTvFar, typeof(float), "sDskTvFar", sDskTvFar, "static")), EpLive(typeof(DskWatchHook), 0));
                 case "drivertaskasync": return EpLive(typeof(RouteBackoffHook), 4);
                 case "dueltopic": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkSkillHook), 0));
                 case "dyingtripend": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrvCarHook), 2), EpLive(typeof(TrvCountHook), 2)), EpLive(typeof(TrvDayHook), 1)), EpLive(typeof(TrvDeedsHook), 1)), EpLive(typeof(TrvMergeHook), 1)), EpLive(typeof(TrvPortalHook), 1)), EpLive(typeof(TrvVanHook), 2));
@@ -1198,6 +1200,7 @@ namespace Ts3Fixes
                 case "tvdisclisten": return EpLive(typeof(ShTvHook), 0, "sShTvL", sShTvL, null);
                 case "tvdisclistener": return EpJoin(EpLive(typeof(BTdHook), 1, "sTdListener", sTdListener, null), EpLive(typeof(ShTvHook), 0, "sShTvL", sShTvL, null));
                 case "tvdisclistenhh": return EpLive(typeof(ShTvHook), 0, "sShTvL", sShTvL, null);
+                case "tvsip": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DskGlassHook), 0), EpLive(typeof(DskPostureHook), 0)), EpLive(typeof(DskScoreHook), 1)), EpLive(typeof(DskTasteHook), 1)), EpLive(typeof(DskTvRunHook), 0, "sDskTvFar", sDskTvFar, typeof(float), "sDskTvFar", sDskTvFar, "static")), EpLive(typeof(DskWatchHook), 0));
                 case "tvsyncalarm": return EpJoin(EpLive(typeof(BTsMsHook), 1), EpLive(typeof(BTsTvHook), 1));
                 case "tvwatchskill": return EpLive(typeof(BTwHook), 2, "sTwList", sTwList, null);
                 case "twinbellyshape": return EpLive(typeof(BPgSetHook), 1);

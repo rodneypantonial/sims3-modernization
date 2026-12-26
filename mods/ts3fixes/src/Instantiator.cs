@@ -107,6 +107,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kCarryseat = true;  // ON by default (restores EA's intent; the values come from the game's tuning); carryseat (docs/10300): a Sim with a glass in the hand who starts to watch TV takes a free seat with a view, as with empty hands
+        [Tunable] public static bool kDrinksit = true;  // ON by default (EA's own rows for a juice); drinksit (docs/10300): after the first taste of a drink taken standing up a Sim sits down with it when a seat is near
+        [Tunable] public static bool kTvsip = true;  // ON by default (as EA does it for other watchers); tvsip (docs/10300): a Sim who watches TV with a glass drinks while watching, in his seat, and goes on watching
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
