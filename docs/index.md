@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4810-rh-job-next.md` (2026-12-22, decompiled, built, NOT RUN): `rhjobnext` (ON, 42500-42509): Occupation.InitializeBaseJobCreationSpec's RabbitHole / RabbitHoleLot branches broke out of the shuffled loop when the household already had a job at the first valid rabbit hole (no job although others were valid); the fix passes over worked rabbit holes, chained in combojob's ComboJobHook (no second hook).
