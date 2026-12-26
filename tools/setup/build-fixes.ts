@@ -1969,6 +1969,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
     <kGroupieClear value="True" />
+    <kNectarRackSale value="True" />
+    <kAltarElixir value="True" />
+    <kGolfMood value="False" />
+    <kArtValue value="True" />
+    <kHarvestBest value="True" />
   </Current_Tuning>
 </base>
 `;

@@ -1989,6 +1989,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kNectarRackSale = true;  // ON by default; nectarracksale (docs/12333): the bottles in a nectar rack go to the family inventory before the rack is set for sale or tasting
+        [Tunable] public static bool kAltarElixir = true;  // ON by default; altarelixir (docs/12333): the Sleeping Elixir counts in the altar bed, with EA's own factor
+        [Tunable] public static bool kGolfMood = false;  // OFF by default; golfmood (docs/12333): the mood moves a golf shot step by step between the two values of EA's table
+        [Tunable] public static bool kArtValue = true;  // ON by default; artvalue (docs/12333): bought art worth 1000 or more changes its value by EA's step for high value
+        [Tunable] public static bool kHarvestBest = true;  // ON by default; harvestbest (docs/12333): "Best Quality Grown" in the collection keeps the best quality, not the last one
 
         public const string Version = "0.1.1";
 
