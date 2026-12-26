@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12228-click-costs.md` (2026-12-23, decompiled, built, NOT RUN): orders that fail beside a good station, and boxes with nothing to decide: `nearstation` (114400-114402, ON), `phonerefusenote` (114403-114405, ON), `freegamenote` (114406-114408, ON), `swipetell` (114409-114411, ON). Repros `<switch>-force`, queues `force-<switch>-1222`.
