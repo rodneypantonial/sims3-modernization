@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12415",
+      "kind": "doc",
+      "from": 12415,
+      "to": 12415,
+      "by": "streettalk1225",
+      "what": "streettalk, talkjoin: friends talk on the street and join a talk",
+      "at": "2026-12-25T20:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-120011",
+      "kind": "fixes",
+      "from": 120011,
+      "to": 120030,
+      "by": "streettalk1225",
+      "what": "StreetTalk.cs, docs/12415; written by hand",
+      "at": "2026-12-25T20:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
