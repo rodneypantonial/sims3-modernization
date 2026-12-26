@@ -107,6 +107,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kLasttip = true;  // ON by default (EA bug fix); lasttip (docs/8204): a watcher who has decided to tip does it when the performance ends
+        [Tunable] public static bool kHarpcolorkeep = true;  // ON by default (EA bug fix); harpcolorkeep (docs/8204): the laser harp keeps the colours its owner picked
+        [Tunable] public static bool kJamstereofree = true;  // ON by default (EA bug fix); jamstereofree (docs/8204): community stereos play again when the player who silenced them was reset
+        [Tunable] public static bool kViolinsoundstop = true;  // ON by default (EA bug fix); violinsoundstop (docs/8204): the Store violin falls silent when its player is cut off
+        [Tunable] public static bool kReadsleepgain = true;  // ON by default (EA bug fix); readsleepgain (docs/8204): a child stops learning when the reading at the bed is cut off
+        [Tunable] public static bool kSheetrelearn = true;  // ON by default (EA bug fix); sheetrelearn (docs/8204): a song whose lesson was cut off at the very end can be learned from its sheet
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

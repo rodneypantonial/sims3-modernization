@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kLasttip value="True" />
+    <kHarpcolorkeep value="True" />
+    <kJamstereofree value="True" />
+    <kViolinsoundstop value="True" />
+    <kReadsleepgain value="True" />
+    <kSheetrelearn value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
