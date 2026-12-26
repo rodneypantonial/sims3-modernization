@@ -1989,6 +1989,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kClimbSkill = true;  // ON by default; climbskill (docs/12329): the Store climbing wall pays a climb by EA's own table for climbing where that gives more
+        [Tunable] public static bool kCheatFriends = true;  // ON by default; cheatfriends (docs/12329): the mailbox cheat "Make Friends For Me" also takes acquaintances when there are not enough strangers
+        [Tunable] public static bool kCheatHappyBot = true;  // ON by default; cheathappybot (docs/12329): the mailbox cheat "Make Happy" also fills a Plumbot's battery and maintenance
+        [Tunable] public static bool kExactPrice2 = true;  // ON by default; exactprice2 (docs/12329): an online gift that costs exactly the family's money can be chosen
+        [Tunable] public static bool kPicnicTable = true;  // ON by default; picnictable (docs/12329): a picnic at a picnic table gives the "Had a Picnic" memory, as on the blanket
 
         public const string Version = "0.1.1";
 
