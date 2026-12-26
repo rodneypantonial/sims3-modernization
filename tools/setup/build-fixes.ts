@@ -1969,6 +1969,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
     <kGroupieClear value="True" />
+    <kSleepFlagReset value="True" />
+    <kMassageTowel value="True" />
+    <kStylist7 value="True" />
   </Current_Tuning>
 </base>
 `;

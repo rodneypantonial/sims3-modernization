@@ -1638,6 +1638,7 @@ ts3fixes `DiagSend(op, lo)` (`UserDiag.cs`): `Route.GetOption2` with optHi = `0x
 | 48 | `FglInBound.cs` / `fglprof.cpp` | fglinbound (docs/682 §9): lo 1 = this thread's next FindGoodLocation search is `FindGoodLocationNearby`'s indoors stage with `IsInside` as its check (`[FglInside]` may answer facing tests on tiles without a room), lo 0 = over; answers 1 when `[FglInside]` is installed |
 | 50 | `TuneIsolate.cs` / `ilpatch.cpp` | (op 49 on the tuneiso1 branch build; moved to 50 on merge m1124 since CP-2 LotHub holds 49) [IlPatch] ilp_tuneisolate (docs/339): 1 = armed (Enabled=1, switch on, detour in); ts3fixes then late-inits ts3agent when EA's tuning loop never reached it |
 | 49 | `LotHub.cs` / `lotstream.cpp` | CP-2 lot hook (docs/321 §9): hi&0xFF 0 pop the next lot event (1 = popped; the first pop arms the native queue), 1 bit (hi>>8) of its lot id low dword, 2 it is a remove, 3 it is the overflow event, 4 CP-1 hub installed |
+| 117471-117500 | `SmallFinds4.cs` `sleepflagreset` `massagetowel` `stylist7` (docs/12336, block `fixes-117471`, `kCounterSlots` 117501; branch `fix/smallfinds4-1223`) | would / fixed / errors: sleepflagreset 117471-117473, massagetowel 117474-117476, stylist7 117477-117479, the rest spare |
 | **38-39, 42-47, 51-60, 64+** | next free | add a row with the `case` (38-39 and 42-47 are in use on contributor branches not yet in this repo) |
 
 ## ts3native `ts3native_readydrain` export (`ReadyDrainCounters` in `native/ts3native/ts3native.cpp`)
