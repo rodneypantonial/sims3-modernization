@@ -82,6 +82,7 @@ namespace Ts3Fixes
                 case "birdtvnull": return EpLive(typeof(BirdHook), 0);
                 case "birthdayagerecord": return EpLive(typeof(BapAgeHook), 1);
                 case "birthdayagers": return EpJoin(EpLive(typeof(BirthdayAgeHook), 0), EpLive(typeof(BirthdayCleanHook), 0, "sBaListeners", sBaListeners, null));
+                case "birthleftfollower": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BrtAteHook), 0), EpLive(typeof(BrtDoneHook), 0)), EpLive(typeof(BrtHourHook), 0)), EpLive(typeof(BrtPetHourHook), 0)), EpLive(typeof(BrtStartHook), 0));
                 case "birthroute": return EpJoin(EpLive(typeof(BrHospitalHook), 0), EpLive(typeof(BrPregnancyHook), 0));
                 case "blanktns": return EpLive(typeof(BtnHook), 1, "sBtnFormat", sBtnFormat, null);
                 case "blogorphan": return EpLive(typeof(WlNode), 0, "sWlListener", sWlListener, null);
@@ -852,6 +853,7 @@ namespace Ts3Fixes
                 case "prankamused": return EpLive(typeof(MduBedHook), 0);
                 case "prankditchempty": return EpLive(typeof(BPdHook), 1, "sPdDoor", sPdDoor, null);
                 case "preferredservice": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BoatParkGoneHook), 1), EpLive(typeof(BookHandPutDownHook), 1)), EpLive(typeof(BookHandQueueHook), 1, "sBhActor", sBhActor, null)), EpLive(typeof(BribeHook), 1, "sBribeTable", sBribeTable, null)), EpLive(typeof(CarryHook), 1)), EpLive(typeof(ConvTurnHook), 1)), EpLive(typeof(FireworksFizzleHook), 0)), EpLive(typeof(GraduationAttendHook), 1)), EpLive(typeof(GraduationCityHallHook), 1)), EpLive(typeof(OutfitClearHook), 2)), EpLive(typeof(PreferredServiceHook), 1, "sPrefNpc", sPrefNpc, null)), EpLive(typeof(ThrowHook), 3)), EpLive(typeof(TopicHook), 4));
+                case "pregdadback": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BrtAteHook), 0), EpLive(typeof(BrtDoneHook), 0)), EpLive(typeof(BrtHourHook), 0)), EpLive(typeof(BrtPetHourHook), 0)), EpLive(typeof(BrtStartHook), 0));
                 case "pregleaverefill": return EpLive(typeof(PlrHook), 2);
                 case "pregmoodunsub": return EpLive(typeof(PmuHook), 1, "sPmuMom", sPmuMom, null);
                 case "pregreveal": return EpLive(typeof(PrevHook), 2);
@@ -1174,6 +1176,7 @@ namespace Ts3Fixes
                 case "traitweights": return EpLive(typeof(TwHook), 2);
                 case "transformbakeonce": return EpLive(typeof(TboSimHook), 0);
                 case "traplaughlot": return EpLive(typeof(TllHook), 0);
+                case "trasheatcancel": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BrtAteHook), 0), EpLive(typeof(BrtDoneHook), 0)), EpLive(typeof(BrtHourHook), 0)), EpLive(typeof(BrtPetHourHook), 0)), EpLive(typeof(BrtStartHook), 0));
                 case "trashoutsidefallback": return EpJoin(EpLive(typeof(TofPutHook), 1), EpLive(typeof(TofTestHook), 1));
                 case "trashpileimport": return EpLive(typeof(BTpHook), 1, "sTpAlarm", sTpAlarm, null, "sTpBroad", sTpBroad, null);
                 case "travelbuffsideeffects": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
