@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-10202",
+      "kind": "doc",
+      "from": 10202,
+      "to": 10202,
+      "by": "socialcb-build-1222",
+      "what": "romanceingroup, burglarfreecop, divorcewitness, askbreakupabroad, dramaticpartner, almamaternone",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-89060",
+      "kind": "fixes",
+      "from": 89060,
+      "to": 89089,
+      "by": "socialcb-build-1222",
+      "what": "romanceingroup 89060-89062, burglarfreecop 89063-89065, divorcewitness 89066-89068, askbreakupabroad 89069-89071, dramaticpartner 89072-89074, almamaternone 89075-89077, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/10202-social-ties.md` (2026-12-22, decompiled, built, NOT RUN): socials that mix up the Sims they are about, all ON: `romanceingroup` (89060-89062), `burglarfreecop` (89063-89065), `divorcewitness` (89066-89068), `askbreakupabroad` (89069-89071), `dramaticpartner` (89072-89074), `almamaternone` (89075-89077). Repros `<switch>-force`, queues `force-<switch>-1222`.
