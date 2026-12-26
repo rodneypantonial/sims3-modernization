@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12193",
+      "kind": "doc",
+      "from": 12193,
+      "to": 12193,
+      "by": "empty-house-1223",
+      "what": "stayoveralone, mailwaitletter",
+      "at": "2026-12-23T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-113130",
+      "kind": "fixes",
+      "from": 113130,
+      "to": 113149,
+      "by": "empty-house-1223",
+      "what": "stayoveralone 113130-113132, mailwaitletter 113133-113135, the rest spare",
+      "at": "2026-12-23T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
