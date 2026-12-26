@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12286-rummage-again.md` (2026-12-23, decompiled, built, NOT RUN): rummaging, homework help and instruments: `recyclerummagereset` (116193-116195, ON), `futurerummagecancel` (116196-116198, off), `homeworkhelp` (116199-116201, ON), `playlistkeep` (116202-116204, ON), `nanitejarleak` (116205-116207, ON). `homeworkhelp` is a second part of the switch in docs/565. Repros `<name>-force`, queues `force-<name>-1223`.

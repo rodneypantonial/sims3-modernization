@@ -11,6 +11,10 @@ namespace Ts3Fixes
     {
         [Tunable] public static bool kBabymachineleft = true;  // ON by default (EA bug fix); babymachineleft (docs/12285): a partner who no longer takes part in the baby machine is not taken home
         [Tunable] public static bool kMealguestleft = true;  // ON by default (EA bug fix); mealguestleft (docs/12285): a guest whose order at the restaurant has ended is not fed from afar
+        [Tunable] public static bool kRecyclerummagereset = true;  // ON by default (EA bug fix); recyclerummagereset (docs/12286): an outdoor recycling bin can be rummaged again the next day, as the trash can
+        [Tunable] public static bool kFuturerummagecancel = false;  // off by default (EA's junk pile does the same, so what EA wanted is open); futurerummagecancel (docs/12286): a rummage in a future trash pile that is broken off finds nothing
+        [Tunable] public static bool kPlaylistkeep = true;  // ON by default (EA bug fix); playlistkeep (docs/12286): a failed walk to an instrument takes only this Sim off its list of users
+        [Tunable] public static bool kNanitejarleak = true;  // ON by default (EA bug fix); nanitejarleak (docs/12286): the emptied nanite terrarium is destroyed after use
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
         [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
