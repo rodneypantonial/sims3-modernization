@@ -932,6 +932,8 @@ namespace Ts3Fixes
             ApplyPregReveal();  // PregReveal.cs (docs/5003): pregreveal, ON; swaps Pregnancy.HourlyCallback and ShowPregnancy.Definition.Test only when on at load
             ApplyTreehouseTrait();  // TreehouseTrait.cs (docs/5004): treehousetrait, ON; swaps Treehouse.TryForBaby.OnWooHooFinished only when on at load
             ApplyGroupieClear();  // GroupieClear.cs (docs/5006): groupieclear, ON; swaps GroupingSituation.OnParticipantRemoved only when on at load
+            ApplyConsignReturn();   // docs/2099 (ConsignReturn.cs): consignreturnhh, off by default; swaps the four consignment OnPreReturnHome handlers only when on at load
+            ApplyEarlyConsign();   // docs/12308 (EarlyConsign.cs): earlyconsign; guards the trip-home event, the four register hooks above call EcnBefore
             try { Alloc87Sync(); } catch (Exception) { }  // docs/625: before any save loads, when the tuning turns them on
         }
 
@@ -3097,6 +3099,9 @@ namespace Ts3Fixes
                 case "birdtvnull": return Instantiator.kBirdTvNull;
                 case "gohomewalk": return Instantiator.kGoHomeWalk;
                 case "gohomespot2": return Instantiator.kGoHomeSpot2;
+                case "consignreturnhh": return Instantiator.kConsignReturnHh;  // EA bug fix, household-visible, off (ConsignReturn.cs, docs/2099)
+                case "earlyrelic": return Instantiator.kEarlyRelic;  // on (EarlyConsign.cs, docs/12308)
+                case "earlyconsign": return Instantiator.kEarlyConsign;  // crash guard, on (EarlyConsign.cs, docs/12308)
                 case "photoboothfunds": return Instantiator.kPhotoBoothFunds;
                 case "shelllighting": return Instantiator.kShellLighting;
                 case "bonfirespice": return Instantiator.kBonfireSpice;
@@ -5851,6 +5856,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives

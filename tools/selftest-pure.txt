@@ -656,6 +656,7 @@ tools/selftest/spellchance/run.ts PURE
 tools/selftest/nullsimguard/run.ts PURE
 tools/selftest/discskillthrow/run.ts PURE
 tools/selftest/firewalkskill/run.ts PURE
+tools/selftest/consignreturn/run.ts PURE
 # R7 build-laptop CI tools (redemptor/ci-build-1216, docs/1022): the trap is the proof; self-check paths use injected clocks and fakes.
 tools/usage-meter.ts TIMING
 tools/gen-retired-modules.ts PURE
