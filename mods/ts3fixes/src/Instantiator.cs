@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kEarlybuffkeep = true;  // ON by default (EA bug fix); earlybuffkeep (docs/10702): a Sim sent home early keeps the moodlets that travel (the Mummy's Curse, a vampire bite, mourning, a broken heart ...), with the time that was left
+        [Tunable] public static bool kDropoutclean = true;  // ON by default (EA bug fix); dropoutclean (docs/10702): a student who leaves university early keeps the promised wishes and does not stay on the lot unseen
+        [Tunable] public static bool kEarlyonlyhome = true;  // ON by default (EA bug fix); earlyonlyhome (docs/10702): if only Sims who left early come home from a trip, they are placed at home and the family's needs are set
+        [Tunable] public static bool kTripclockstamp = true;  // ON by default (EA bug fix, small effect); tripclockstamp (docs/10702): dates cross from one world's clock to the other: how long a couple is together, the last flirt, the photo of the day, the neglected doll
+        [Tunable] public static bool kEarlycutoff = true;  // ON by default (EA bug fix); earlycutoff (docs/10702): a Sim whose way home is cut off before it left the family stays in the world and in the family
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
