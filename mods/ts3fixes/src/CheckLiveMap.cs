@@ -193,6 +193,8 @@ namespace Ts3Fixes
                 case "ceventstale": return EpJoin(EpLive(typeof(CesRunHook), 1), EpLive(typeof(CesSureHook), 1));
                 case "chasevoxname": return EpLive(typeof(CvnHook), 2);
                 case "chessdefeated": return EpLive(typeof(B12CdHook), 1, "sCdRank", sCdRank, typeof(int), "sCdBest", sCdBest, typeof(int), "sCdWho", sCdWho, null, "sCdBest", sCdBest, null);
+                case "chestmapfrag": return EpJoin(EpJoin(EpJoin(EpLive(typeof(IslBuyHook), 0, "sIslOwner", sIslOwner, null), EpLive(typeof(IslFragHook), 0)), EpLive(typeof(IslTreasureHook), 0)), EpLive(typeof(IslWishHook), 0));
+                case "chestrefill": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(IslBuyHook), 0, "sIslOwner", sIslOwner, null), EpLive(typeof(IslChestHook), 0)), EpLive(typeof(IslFragHook), 0)), EpLive(typeof(IslTreasureHook), 0)), EpLive(typeof(IslWishHook), 0));
                 case "chestuselist": return EpLive(typeof(ChestUseListHook), 0);
                 case "childleavestalk": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmLeaveHook), 0)), EpLive(typeof(TkmPlayHook), 0));
                 case "cleandefer": return EpLive(typeof(CdHook), 1);
@@ -553,6 +555,8 @@ namespace Ts3Fixes
                 case "invcache": return EpLive(typeof(PortalInvCacheHook), 0, "sInvField", sInvField, null);
                 case "invitecallreply": return EpLive(typeof(InviteReplyHook), 0, "sPiAccepted", sPiAccepted, typeof(bool), "sPiCaller", sPiCaller, null);
                 case "invnotyet": return EpLive(typeof(InvNotYetHook), 1);
+                case "islandfogfade": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(IslBuyHook), 0, "sIslOwner", sIslOwner, null), EpLive(typeof(IslFogHook), 0, "sIslType", sIslType, null)), EpLive(typeof(IslFragHook), 0)), EpLive(typeof(IslTreasureHook), 0)), EpLive(typeof(IslWishHook), 0));
+                case "islandresortevent": return EpJoin(EpJoin(EpJoin(EpLive(typeof(IslBuyHook), 0, "sIslOwner", sIslOwner, null), EpLive(typeof(IslFragHook), 0)), EpLive(typeof(IslTreasureHook), 0)), EpLive(typeof(IslWishHook), 0));
                 case "jazzparam": return EpLive(typeof(JazzParamHook), 1);
                 case "jazzparamremap": return EpLive(typeof(JprHook), 1);
                 case "jetpackflyingbuff": return EpLive(typeof(JetpackBuffHook), 1);
