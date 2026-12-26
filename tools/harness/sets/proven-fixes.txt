@@ -10,6 +10,7 @@
 # oppphotocount, oppstaylateagain, oppdoubleall, oppcheapest (docs/12297), built 2026-12-23: default ON, so not listed.
 
 # +1 2026-12-09: reachmemofirehh, s2606 reachmemo-fire 3 off/on cycles, medians EA plan calls 80 -> 17, planner ms 5,971 -> 1,487, every reachable fire put out, 0 errors (docs/721 §4).
+# murphyhalffree, gradguestgone, gradsoundonce, harpcolouralarm, selfregcancel (docs/12287), built 2026-12-23: default ON, so not listed.
 reachmemofirehh
 
 # foreigndead (docs/3602), built 2026-12-22: default ON (EA bug fix / improvement), so not listed.
@@ -669,3 +670,5 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# docs/12287, not proven in game yet; EA warns the player before the roommates go
+#   movekeeproommates

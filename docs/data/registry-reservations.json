@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12287",
+      "kind": "doc",
+      "from": 12287,
+      "to": 12287,
+      "by": "gradbeds-build-1223",
+      "what": "murphyhalffree, gradguestgone, gradsoundonce, movekeeproommates, harpcolouralarm, selfregcancel",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-116223",
+      "kind": "fixes",
+      "from": 116223,
+      "to": 116252,
+      "by": "gradbeds-build-1223",
+      "what": "murphyhalffree 116223-116225, gradguestgone 116226-116228, gradsoundonce 116229-116231, movekeeproommates 116232-116234, harpcolouralarm 116235-116237, selfregcancel 116238-116240, the rest spare",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
