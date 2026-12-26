@@ -270722,8 +270722,30 @@
           "op": "setup",
           "who": "npc"
         },
-        "waitS": 15,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "cancelkeepseat_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "cancelkeepseat_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "cancelkeepseat_force",
@@ -270783,8 +270805,30 @@
           "op": "setup",
           "who": "npc"
         },
-        "waitS": 15,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "cancelkeepseat_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "cancelkeepseat_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "cancelkeepseat_force",
@@ -270837,8 +270881,30 @@
           "op": "setup",
           "who": "hh"
         },
-        "waitS": 15,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "cancelkeepseat_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "cancelkeepseat_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "cancelkeepseat_force",
@@ -270898,8 +270964,30 @@
           "op": "setup",
           "who": "hh"
         },
-        "waitS": 15,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "cancelkeepseat_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "cancelkeepseat_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "cancelkeepseat_force",
@@ -271108,8 +271196,30 @@
           "op": "setup",
           "who": "npc"
         },
-        "waitS": 15,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "standdedupe_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "standdedupe_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "standdedupe_force",
@@ -271169,8 +271279,30 @@
           "op": "setup",
           "who": "npc"
         },
-        "waitS": 15,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "standdedupe_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "standdedupe_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "standdedupe_force",
@@ -271223,8 +271355,30 @@
           "op": "setup",
           "who": "hh"
         },
-        "waitS": 15,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "standdedupe_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "standdedupe_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "standdedupe_force",
@@ -271284,8 +271438,30 @@
           "op": "setup",
           "who": "hh"
         },
-        "waitS": 15,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "standdedupe_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "standdedupe_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "standdedupe_force",
@@ -271494,8 +271670,30 @@
           "op": "setup",
           "who": "npc"
         },
-        "waitS": 20,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "rockkeep_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "rockkeep_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "rockkeep_force",
@@ -271555,8 +271753,30 @@
           "op": "setup",
           "who": "npc"
         },
-        "waitS": 20,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "rockkeep_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "rockkeep_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "rockkeep_force",
@@ -271609,8 +271829,30 @@
           "op": "setup",
           "who": "hh"
         },
-        "waitS": 20,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "rockkeep_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "rockkeep_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "rockkeep_force",
@@ -271670,8 +271912,30 @@
           "op": "setup",
           "who": "hh"
         },
-        "waitS": 20,
-        "note": "fresh seat 2 m in front of the Sim, EA push to sit; wait for the route and the sit"
+        "waitS": 1,
+        "note": "new seat and a free adult Sim in one room of the active home, EA push to sit (SeatSetup.cs)"
+      },
+      {
+        "cmd": "rockkeep_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "rockkeep_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "rockkeep_force",

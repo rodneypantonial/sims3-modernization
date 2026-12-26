@@ -5,29 +5,27 @@ using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.ActorSystems;
-using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.InteractionsShared;
 using Sims3.Gameplay.Objects.Seating;
 using Sims3.SimIFace;
-using Sims3.SimIFace.BuildBuy;
 
 namespace Ts3Agent
 {
     // Forced repros of ts3fixes cancelkeepseat / standdedupe / rockkeep and their hh variants (CancelKeepSeat.cs, docs/991
     // §3, §5, §6; repros cancelkeepseat-force, standdedupe-force, rockkeep-force). Test set-up only.
-    // <sw>_force {op: "setup", who: "npc"|"hh"}: picks an idle teen-or-older human Sim (npc: another household, not
-    //   selectable; hh: the active household), places a free seat 2 m in front of it (a dining chair; a rocking chair for
-    //   rockkeep), pushes EA's Sit (Rock for rockkeep) on it and snapshots the counters.
-    // {op: "trigger"}: needs the Sim settled on that seat (else McpException: the set-up failed), then runs the push of EA's
+    // <sw>_force {op: "setup", who: "npc"|"hh"}: SeatSetup.cs: a free adult Sim (npc: another household; hh: the active one) and a new
+    //   seat (a dining chair; a rocking chair for rockkeep) in one room of the active home, EA's Sit (Rock for rockkeep).
+    // {op: "ready"}: poll: {ready, line}, failed once the set-up task has given up.
+    // {op: "trigger"}: snapshots the counters; needs the Sim settled on that seat (else McpException: the set-up failed), then runs the push of EA's
     //   own caller, with EA's own GetStandingTransition, through InteractionQueue.AddNext (the hooked method):
     //   cancelkeepseat: InteractionQueue.ProcessOneInteraction's CancelExternal branch (head locked and not running, the Sim
     //     has CancelExternal, the hidden Stand pushed, nothing queued behind); fields restored right after the call.
     //   standdedupe: TV.WatchTV's horror-channel loop for a Sim with two matching traits (the Stand pushed twice).
     //   rockkeep: the tail of RockingChair.Rock.Run with a second Rock queued next (the get-up pushed at High priority).
     // {op: "read"}: "line" = "<sw> force (switch off|on): hh on|off, <facts>, counters ...; verdict: BROKEN|FIXED|NOBUG"
-    //   + counter deltas since setup. {op: "clean"}: cancels the Sim's queue, resets it if still seated, removes free seats.
+    //   + counter deltas since trigger. {op: "clean"}: cancels the Sim's queue, resets it if still seated, removes free seats, autonomy back on.
     public static partial class Handlers
     {
         static void RegisterForcePosture()
@@ -51,32 +49,6 @@ namespace Ts3Agent
             return new int[] { 6733, 6732, 6731 };
         }
 
-        static bool FpIdle(Sim x)
-        {
-            return x != null && !x.HasBeenDestroyed && x.InWorld && x.SimDescription != null && x.SimDescription.IsHuman
-                && x.SimDescription.TeenOrAbove && x.Household != null && x.Posture == x.Standing && x.Parent == null
-                && x.InteractionQueue != null && x.InteractionQueue.TransitionInteraction == null;
-        }
-
-        static GameObject FpMakeSeat(bool rocking, Vector3 pos, Vector3 fwd)
-        {
-            string key = rocking ? "rocking" : "chairdining";
-            foreach (BuildBuyProduct p in Catalog())
-            {
-                string n = (p.ObjectInstanceName ?? "").ToLowerInvariant();
-                if (n.IndexOf(key) < 0) continue;
-                GameObject go = null;
-                try { go = GlobalFunctions.CreateObjectOutOfWorld(p.ProductResourceKey) as GameObject; } catch (Exception) { }
-                if (go == null) continue;
-                if (rocking ? !(go is RockingChair) : !(go is ChairDining)) { go.Destroy(); continue; }
-                go.SetPosition(pos);
-                go.SetForward(fwd);
-                go.AddToWorld();
-                return go;
-            }
-            throw new McpException("posture force setup: no " + (rocking ? "RockingChair (Generations content missing?)" : "ChairDining") + " in the catalog");
-        }
-
         static object ForcePosture(Args a, string sw)
         {
             RequireLive();
@@ -88,29 +60,18 @@ namespace Ts3Agent
             if (op == "setup")
             {
                 bool hh = a.Str("who", "npc") == "hh";
-                Sim pick = null;
-                foreach (Sim x in new List<Sim>(LotManager.Actors))
-                {
-                    if (!FpIdle(x)) continue;
-                    bool inHh = x.Household == Household.ActiveHousehold;
-                    if (hh ? inHh : BoatGoneNpc(x)) { pick = x; break; }
-                }
-                if (pick == null) throw new McpException(sw + "_force setup: no idle teen+ human " + (hh ? "household" : "NPC") + " Sim in the world");
-                pick.InteractionQueue.CancelAllInteractions();
-                Vector3 fwd = pick.ForwardVector;
-                Vector3 pos = pick.Position + fwd * 2f;
-                pos.y = World.GetTerrainHeight(pos.x, pos.z);
-                GameObject seat = FpMakeSeat(rk, pos, fwd * -1f);
+                Sim pick = SeatPick(hh);
+                if (pick == null) throw new McpException(sw + "_force setup: no free adult " + (hh ? "household" : "NPC") + " Sim in the world");
+                GameObject seat = rk ? SeatMake("rocking", delegate(GameObject g) { return g is RockingChair; }) : SeatMake("chairdining", delegate(GameObject g) { return g is ChairDining; });
                 sFpSeats.Add(seat);
-                InteractionDefinition def = rk ? RockingChair.Rock.Singleton : Sit.Singleton;
-                InteractionInstance sit = def.CreateInstance(seat, pick, new InteractionPriority(InteractionPriorityLevel.High), false, true);
-                if (sit == null || !pick.InteractionQueue.Add(sit)) throw new McpException(sw + "_force setup: EA refused the " + (rk ? "Rock" : "Sit") + " push on the new seat");
+                SeatStart(pick, seat, rk ? RockingChair.Rock.Singleton : Sit.Singleton, InteractionPriorityLevel.High);
                 sFpSim = pick; sFpSeat = seat; sFpCase = sw; sFpWho = hh ? "household" : "npc";
-                sFpC0 = (int[])c.Clone();
+                sFpC0 = null;
                 sFpFacts = ""; sFpVerdict = "";
                 r["sim"] = pick.FullName; r["who"] = sFpWho; r["seat"] = seat.GetType().Name;
                 return r;
             }
+            if (op == "ready") return SeatReady(sw + "_force");
             if (op == "trigger")
             {
                 Sim s = sFpSim;
@@ -120,11 +81,12 @@ namespace Ts3Agent
                 Posture p = s.Posture;
                 string pn = p != null ? p.GetType().Name : "none";
                 if (s.HasBeenDestroyed || seat.HasBeenDestroyed || p == null || p.Container != seat || q.TransitionInteraction != null)
-                    throw new McpException(sw + "_force trigger: " + s.FullName + " did not settle on the seat (posture " + pn + ", transition " + (q.TransitionInteraction != null) + "): set-up failed");
+                    throw new McpException(sw + "_force trigger: " + s.FullName + " is not settled on the seat: set-up failed: " + SeatLine());
+                sFpC0 = (int[])c.Clone();
                 string who = s.FullName + " (" + sFpWho + ")";
                 if (sw == "cancelkeepseat")
                 {
-                    if (p.GetType() != typeof(SittingPosture) || s.Parent == null) throw new McpException("cancelkeepseat_force trigger: posture " + pn + ", not a plain SittingPosture on the seat");
+                    if (p.GetType() != typeof(SittingPosture)) throw new McpException("cancelkeepseat_force trigger: posture " + pn + ", not a plain SittingPosture on the seat: " + SeatLine());
                     const BindingFlags inst = BindingFlags.Instance | BindingFlags.NonPublic;
                     FieldInfo fl = typeof(InteractionQueue).GetField("mIsHeadInteractionLocked", inst), fa = typeof(InteractionQueue).GetField("mIsHeadInteractionActive", inst);
                     if (fl == null || fa == null) throw new McpException("cancelkeepseat_force trigger: InteractionQueue head fields not found");
@@ -145,12 +107,12 @@ namespace Ts3Agent
                         if (!had) s.RemoveExitReason(ExitReason.CancelExternal);
                     }
                     bool queued = FpHas(q, st);
-                    sFpFacts = who + " seated on " + seat.GetType().Name + ", cancel-branch Stand with nothing queued behind: " + (queued ? "Stand queued (stands up)" : "Stand dropped (stays seated)");
+                    sFpFacts = who + " seated on " + seat.GetType().Name + " (in its use list " + seat.IsActorUsingMe(s) + ", parent " + (s.Parent != null ? s.Parent.GetType().Name : "none") + "), cancel-branch Stand with nothing queued behind: " + (queued ? "Stand queued (stands up)" : "Stand dropped (stays seated)");
                     sFpVerdict = queued ? "BROKEN" : "FIXED";
                 }
                 else if (sw == "standdedupe")
                 {
-                    if (!(p is SittingPosture)) throw new McpException("standdedupe_force trigger: posture " + pn + ", not sitting");
+                    if (!(p is SittingPosture)) throw new McpException("standdedupe_force trigger: posture " + pn + ", not sitting: " + SeatLine());
                     InteractionInstance s1 = p.GetStandingTransition(), s2 = p.GetStandingTransition();
                     if (s1 == null || s2 == null) throw new McpException("standdedupe_force trigger: EA gave no standing transition");
                     q.AddNext(s1);
@@ -162,7 +124,7 @@ namespace Ts3Agent
                 else
                 {
                     InteractionInstance head = q.GetHeadInteraction();
-                    if (!(p is RockingChair.RockingPosture) || !(head is RockingChair.Rock)) throw new McpException("rockkeep_force trigger: posture " + pn + ", head " + (head != null ? head.GetType().Name : "none") + ": not rocking");
+                    if (!(p is RockingChair.RockingPosture) || !(head is RockingChair.Rock)) throw new McpException("rockkeep_force trigger: posture " + pn + ", head " + (head != null ? head.GetType().Name : "none") + ": not rocking: " + SeatLine());
                     InteractionInstance again = RockingChair.Rock.Singleton.CreateInstance(seat, s, new InteractionPriority(InteractionPriorityLevel.High), false, true);
                     if (again == null || !q.Add(again)) throw new McpException("rockkeep_force trigger: EA refused the second Rock");
                     InteractionInstance st = p.GetStandingTransition();
@@ -179,6 +141,7 @@ namespace Ts3Agent
             if (op == "clean")
             {
                 List<object> done = new List<object>();
+                SeatRelease();
                 Sim s = sFpSim;
                 if (s != null && !s.HasBeenDestroyed)
                 {
