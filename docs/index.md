@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12232-event-rest.md` (2026-12-23, decompiled, built, NOT RUN): prom dates, kissing booth, bachelor party and celebrity invitation: `promdateage` (114650-114652, ON), `boothflirty` (114653-114655, ON), `bachelorleft` (114656-114658, ON), `bachelorretry` (114659-114661, ON), `celebinvitelost` (114662-114664, ON). Repros `<switch>-force`, queues `force-<switch>-1223`.
