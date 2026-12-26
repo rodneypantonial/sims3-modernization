@@ -1341,6 +1341,7 @@ namespace Ts3Fixes
                 case "wishtreeguard": return EpLive(typeof(WtgHook), 1);
                 case "wishupdatelost": return EpLive(typeof(W86MgrHook), 3);
                 case "woohoopartnernext": return EpLive(typeof(TwhAddHook), 0);
+                case "woohoopost": return EpJoin(EpJoin(EpLive(typeof(WpCaveHook), 0, "sWpMaster", sWpMaster, typeof(bool)), EpLive(typeof(WpRouteHook), 0)), EpLive(typeof(WpTrainHook), 0));
                 case "woohootywait": return EpLive(typeof(WooHootyWaitHook), 0);
                 case "wornjokes": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmPlayHook), 0)), EpLive(typeof(TkmScoreHook), 0, "sTkmSim", sTkmSim, null));
                 case "wwagonexit": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SwBurAlarmHook), 0), EpLive(typeof(SwBurPetHook), 1)), EpLive(typeof(SwCopKegHook), 0)), EpLive(typeof(SwCopTeenHook), 0)), EpLive(typeof(SwTtLeaveHook), 0)), EpLive(typeof(SwWwHook), 0));
