@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2623-herd-lead-gender.md` (2026-12-21, decompiled, built, NOT RUN): `herdleadgender` (ON, 13830-13832): `WildHorsePool.GetLeadHorse` tests the current pick's gender instead of the candidate's (a colt or stallion first in the list leads for good while `WildHorseCreator` keeps spawning adult mares), and a pool id with no description throws or leaves a stale lead that freezes the herd; the lead is picked as the oldest female (else oldest horse), stale ids skipped
