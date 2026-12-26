@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/7002-mermaid-alarms.md` (2026-12-22, decompiled, built, NOT RUN): mermaid timers and the NPC mermaid household, all ON: `mermaidrefill` (59040-59042, the Mermaid household keeps its mermaids and its refill counts mermaids; works with `mermaidtimer`, docs/2036), `mermaidteenalarm` (59043-59045, one Diving Deficiency alarm after a toddler or teen birthday), `mermaidreact` (59046-59048, Sims react to the scales of a mermaid who came back). Repros `<switch>-force`, queues `force-<switch>-1222`.
