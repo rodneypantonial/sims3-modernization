@@ -36,3 +36,22 @@ Gate log of 21a48e0c61: `probe-out/gate-1226.log`. No full selftest, gate or mut
   and the sweep verdicts; invent no dates.
 - Mutant run plan (32 files, 651 mutants): records reuse via `tools/harness/mutation-store.ts` (accepted only while inputs hash and
   mutantCount match; `dev/records/mutation` has no merge base, it is a store branch). Not analysed.
+
+## Second agent, 12-26 (stopped at the context cap; no run alive)
+
+- Mutant lines done (commit "Mutant lines for the houseboats..."): houseboats 53/53, leftovers 36/36, retry refs 7/7 killed, records
+  written under probe-out/mutation (blobs fc8153aab2, dd681b7e25, c0574b64c1).
+- `pet-recreate-rerun7-1224`: still owed, not superseded. Never run; the 1224a fix (8e804cb512, tip of `bugfix/lostsim-petregex-1223`)
+  is an ancestor of HEAD, so repin it to the fold set with the six queues (`repin.ts <set> --queues ...`) and drop "NOT ARMED" from its note.
+- Household warnings (22 sites, tools/hh-lint.ts): no code change. CloudedRecloudTrigger.cs:756-766 only counts a snapshot; CloudedRecSkip.cs:253
+  keeps a lot with a household Sim out of the record skip (save data path); the Far* sites are far-Sim faked or teleport paths. Read from the
+  flagged lines and docs/1024 section heads, not a full per-row proof. No `hh-allow` added (would void those files' mutation records).
+- `side` rows: nothing to restore. 635b684907 kept the third fold's newer rule on purpose (its commit body; counters 9581/9582 are in the
+  registry). clearnpc, saveaudit, unloaddesim, saveguard run.ts: all rc=0, 0 FAIL at this head. selftest-inputs.json is generated traces.
+- Lenovo queues: not changed by this fold (no diff against master); they pin packages that exist only on that machine. Nothing to do here.
+- PLAN.md past-due rows: NOT edited. Seen: `offload-cloudwarm-sweep-1213` is in queues/archive/ with no results file in docs/data/results;
+  monojit.cpp:3519 reads `[MonoJit] CloudWarm` default 0; CloudedCatchUp.cs:192 still exempts every lot when no household is active. So the
+  three 12-14/12-15 rows stay open. Shipped ini values of Offload/CloudWarm and the 12-22 rows are unchecked.
+- NOT done: rewind-smoke self-check of 47c9e470f9 (`node tools/harness/rewind-smoke.ts --self-check`, exit code without a pipe, 261 checks
+  expected, else revert); build set `*.follow-up-fold-1224`, register `--lineage followfold`, repin six queues plus rerun7, dry-run those;
+  the mutant run plan.
