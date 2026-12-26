@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/9502-parties.md` (2026-12-22, decompiled, built, NOT RUN): parties and the prom, all ON: `npcpartycrash` (82060-82062), `partynexthost` (82063-82065), `socialiteinvite` (82066-82068), `invitelate` (82069-82071), `poolpartylate` (82072-82074), `partyleavecancel` (82075-82077), `feastcancel` (82078-82080), `slumbervisitnull` (82081-82083), `giftpilenodoor` (82084-82086), `promdatenull` (82087-82089). Repros `<switch>-force` (not `promdatenull`), queues `force-<switch>-1222`.
