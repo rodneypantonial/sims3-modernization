@@ -1969,6 +1969,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
     <kGroupieClear value="True" />
+    <kLoungenapsleep value="True" />
+    <kRocknapdone value="False" />
   </Current_Tuning>
 </base>
 `;
