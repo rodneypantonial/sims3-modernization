@@ -270737,27 +270737,13 @@
     "id": "seateatstand-force",
     "bug": "docs/2077: raw food eaten from the inventory on a sofa or living chair plays EA's dining-chair eat (GetEatIngredientSMC knows dining chair, stool and standing only) and the Sim slides back into the sofa pose",
     "fix": "ts3fixes SeatEatStand.cs: seateatstand (kSeatEatStand, default ON) takes EA's own non-inventory branch on such a seat: standing posture precondition, the eat pushed again as a continuation",
-    "save": "Baseline-BP-Spring (the active lot needs a sofa or living chair)",
-    "note": "Case trace: InteractionInstance.RunInteractionWithoutCleanup calls RunFromInventory when the target is in the actor's inventory, so Eat.RunInternal(true) runs; with the Sim sitting it skips the stand-up branch (that one is only for !bFromInventory), returns early only for a full right hand, then PickUpIngredientFromInventory builds GetEatIngredientSMC, whose diningChair parameter is true for every seat that is not a stool: the sofa plays the dining eat. No other fallback. The force seats the active Sim with EA Sit on a sofa / living chair of its lot, checks SitStyle.Living, adds one EA Ingredient (Apple) to its inventory and queues EA Eat on it player-directed; a fresh fruit per arm. Off: would 9901 up (EA's seated eat); on: fixed 9900 up (stood first). Built 2026-12-21 from code, not yet run in game.",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: InteractionInstance.RunInteractionWithoutCleanup calls RunFromInventory when the target is in the actor's inventory, so Eat.RunInternal(true) runs; with the Sim sitting it skips the stand-up branch (that one is only for !bFromInventory), returns early only for a full right hand, then PickUpIngredientFromInventory builds GetEatIngredientSMC, whose diningChair parameter is true for every seat that is not a stool: the sofa plays the dining eat. No other fallback. The force seats a free household Sim with EA Sit on a new living chair in a room of the home, checks SitStyle.Living, adds one EA Ingredient (Apple) to its inventory and queues EA Eat on it player-directed; a fresh fruit per arm. Off: would 9901 up (EA's seated eat); on: fixed 9900 up (stood first). Built 2026-12-21 from code, not yet run in game.",
     "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 9901 up; on fixed 9900 up; errors 9902 = 0.",
     "switches": [
       "seateatstand"
     ],
     "steps": [
-      {
-        "cmd": "setup_sims",
-        "args": {
-          "sims": [
-            "active"
-          ],
-          "x": 0,
-          "z": 0,
-          "teleport": false
-        },
-        "setup": true,
-        "waitS": 5,
-        "note": "the active Sim: autonomy off, motives up, empty hands"
-      },
       {
         "cmd": "patches",
         "args": {
@@ -270772,9 +270758,31 @@
         "args": {
           "op": "setup"
         },
-        "note": "off arm: the active Sim gets EA Sit (player-directed) on the nearest sofa or living chair of its lot",
+        "note": "off arm: a free household Sim gets EA Sit (player-directed) on a new living chair in a room of the home (SeatSetup.cs)",
         "mustMatch": "\"seat\":",
-        "waitS": 25
+        "waitS": 1
+      },
+      {
+        "cmd": "seateatstand_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "seateatstand_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "seateatstand_force",
@@ -270806,6 +270814,22 @@
         "note": "off arm counters (also written to ts3native.log)"
       },
       {
+        "cmd": "seateatstand_force",
+        "args": {
+          "op": "clean"
+        },
+        "waitS": 5,
+        "note": "a Sim still on the chair is reset first"
+      },
+      {
+        "cmd": "seateatstand_force",
+        "args": {
+          "op": "clean"
+        },
+        "waitS": 1,
+        "note": "chair away"
+      },
+      {
         "cmd": "patches",
         "args": {
           "seateatstand": true
@@ -270819,9 +270843,31 @@
         "args": {
           "op": "setup"
         },
-        "note": "on arm: the active Sim gets EA Sit (player-directed) on the nearest sofa or living chair of its lot",
+        "note": "on arm: a free household Sim gets EA Sit (player-directed) on a new living chair in a room of the home (SeatSetup.cs)",
         "mustMatch": "\"seat\":",
-        "waitS": 25
+        "waitS": 1
+      },
+      {
+        "cmd": "seateatstand_force",
+        "args": {
+          "op": "ready"
+        },
+        "until": {
+          "cmd": "seateatstand_force",
+          "args": {
+            "op": "ready"
+          },
+          "all": [
+            {
+              "path": "ready",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180,
+          "failOn": "failed"
+        },
+        "note": "wait until the Sim sits on the new seat; fails with the Sim's full state when the set-up gave up"
       },
       {
         "cmd": "seateatstand_force",
@@ -270853,6 +270899,22 @@
         "note": "on arm counters (also written to ts3native.log)"
       },
       {
+        "cmd": "seateatstand_force",
+        "args": {
+          "op": "clean"
+        },
+        "waitS": 5,
+        "note": "a Sim still on the chair is reset first"
+      },
+      {
+        "cmd": "seateatstand_force",
+        "args": {
+          "op": "clean"
+        },
+        "waitS": 1,
+        "note": "chair away"
+      },
+      {
         "cmd": "patches",
         "args": {
           "seateatstand": true
@@ -270869,15 +270931,22 @@
         },
         "waitS": 1,
         "note": "switch back to the default (on)"
+      },
+      {
+        "cmd": "seateatstand_force",
+        "args": {
+          "op": "clean"
+        },
+        "optional": true
       }
     ],
     "regexCases": {
       "\"seat\":": {
         "match": [
-          "{\"sim\":\"Ann Lee\",\"seat\":\"SofaModern\",\"sit_queued\":true}"
+          "{\"sim\":\"Ann Lee\",\"seat\":\"ChairLiving\"}"
         ],
         "noMatch": [
-          "seateatstand_force: no sofa or living chair on Ann Lee's lot"
+          "seateatstand_force: no free adult Sim in the active household"
         ]
       },
       "\"eat_queued\":true": {
