@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4811-reno-listen-end.md` (2026-12-22, decompiled, built, NOT RUN): `renolistenend` (ON, 42510-42519): InteriorDesigner.Renovation's client listeners (death, move, age-up) were removed only in Cleanup, not on completion, so a later client event ran a second ShutDown whose Occupation.RemoveJob(job.Lot) dropped a newer live job at the same lot; the listeners now go after EA's OnCompletion.
