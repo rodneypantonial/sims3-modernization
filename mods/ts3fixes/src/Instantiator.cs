@@ -107,6 +107,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kOwnbedside = true;  // ON by default (better logic; EA saves who owns which side); ownbedside (docs/9901): in a double bed a Sim lies on his own side, not on the one he happens to stand next to
+        [Tunable] public static bool kOtherownerbed = true;  // ON by default (EA bug fix); otherownerbed (docs/9901): the free half of somebody else's bed is rated as somebody else's bed
+        [Tunable] public static bool kBorrowbed = true;  // ON by default (better logic; EA tuned a value for this case); borrowbed (docs/9901): a Tired or Exhausted Sim without a usable bed may take an empty one of his own family
+        [Tunable] public static bool kLastnightbed = true;  // ON by default (better logic); lastnightbed (docs/9901): a Sim without a bed of his own goes back to the one he slept in last night
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
