@@ -3,15 +3,19 @@ using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.PetSystems;
+using Sims3.SimIFace;
+using Sims3.SimIFace.CAS;
 
 namespace Ts3Agent
 {
-    // herdleadgender_force (docs/2623 forced repro): {op: "setup"|"trigger"|"read"}.
+    // herdleadgender_force (docs/2623 forced repro): {op: "setup"|"trigger"|"read"|"undo"}.
     //   setup: a test-only WildHorsePool (EA's constructor; not registered with PetPoolManager, no alarm) whose ids are
-    //          [a male pet, a female pet] from PetHousehold (horses first), mLeadHorseId 0.
+    //          [a male horse, a female horse] of PetHousehold, mLeadHorseId 0; a missing one is made
+    //          there without a body (TestPets.cs).
     //   trigger: EA's GetLeadHorse on it.
     //   read: the lead's gender; BROKEN = the male (EA keeps a male first pick), FIXED = the female with the switch on;
     //         counter deltas since setup.
+    //   undo: the made horses gone.
     public static partial class Handlers
     {
         static void RegisterForceHerdLeadGender() { Dispatcher.Register("herdleadgender_force", ForceHerdLeadGender); }
@@ -21,22 +25,23 @@ namespace Ts3Agent
         static SimDescription sFhlLead;
         static bool sFhlTriggered;
 
+        // Household.SimDescriptions holds the humans only: the animals are in PetSimDescriptions
         static SimDescription FhlPick(bool female)
         {
-            SimDescription other = null;
-            foreach (SimDescription sd in Household.PetHousehold.SimDescriptions)
-            {
-                if (sd == null || sd.IsFemale != female) continue;
-                if (sd.IsHorse) return sd;
-                if (other == null) other = sd;
-            }
-            return other;
+            foreach (SimDescription sd in Household.PetHousehold.PetSimDescriptions)
+                if (sd != null && sd.IsHorse && !sd.ChildOrBelow && sd.IsFemale == female) return sd;
+            return TestPetGrown(CASAgeGenderFlags.Horse, female ? CASAgeGenderFlags.Female : CASAgeGenderFlags.Male, new List<Household>(new Household[] { Household.PetHousehold }), null);
         }
 
         static object ForceHerdLeadGender(Args a)
         {
             RequireLive();
             string op = a.Str("op", "read");
+            if (op == "undo")
+            {
+                sFhlPool = null; sFhlC0 = null; sFhlLead = null; sFhlTriggered = false;
+                return "test pets removed " + TestPetsUndo();
+            }
             bool? on = ModOn("herdleadgender");
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
             if (c == null || c.Length <= 14470) throw new McpException("ts3fixes counters missing or too short (need slot 14470)");
@@ -45,9 +50,8 @@ namespace Ts3Agent
             BindingFlags inst = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
             if (op == "setup")
             {
-                if (Household.PetHousehold == null) throw new McpException("no PetHousehold");
+                if (Household.PetHousehold == null) throw new McpException("no PetHousehold (Pets installed: " + GameUtils.IsInstalled(ProductVersion.EP5) + ")");
                 SimDescription m = FhlPick(false), f = FhlPick(true);
-                if (m == null || f == null) throw new McpException("PetHousehold needs a male and a female pet (male " + (m != null) + ", female " + (f != null) + ")");
                 FieldInfo fIds = typeof(PetPool).GetField("mSimDescriptionIds", inst), fLead = typeof(WildHorsePool).GetField("mLeadHorseId", inst);
                 if (fIds == null || fLead == null) throw new McpException("PetPool.mSimDescriptionIds / WildHorsePool.mLeadHorseId not found");
                 sFhlPool = new WildHorsePool();
