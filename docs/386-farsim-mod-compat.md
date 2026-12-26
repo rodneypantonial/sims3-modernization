@@ -459,3 +459,10 @@ Pre-mortem:
    `by=NRaasOverwatch has-sim=1` forbid cannot catch either case; the claim check and `npc_ledger check` catch a lost body.
 3. ErrorTrap has the same destroy-on-false path at instantiation: not observed, stays refused.
 4. The job never reaches the recover window (Overwatch absent from the run's Mods): FAIL on the required line, not a pass.
+
+## 14. recloud_free retry after a guard cancel (2026-12-27, test helper only, NOT run in game)
+
+`tools/harness/recloud-free.ts` of this lineage took the first `REFUSED frozen lot cancelled (guard-E<n>)` as final, so one EA write during the freeze made the job HOLLOW (seen on the festival run, docs/405). Ported from 58b395c14 and 90107837a: at most 3 asks, also for `(first-npc-move-in-lot)`; a `(household)` cancel is never asked again. No product code, no build, same pins. Queue `far-recover-body-rerun1-1227-ea`.
+
+Pre-mortem: all 3 asks cancel and the job stays hollow (then find the writer). A retry hides a lot that EA writes on every attempt: each cancel is printed as `recloud_free transient`, count them in the job log.
+Static review: only the recloud_free step loop changes; accept patterns, household refusal and logForbid are unchanged (docs/1024).
