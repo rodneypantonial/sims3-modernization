@@ -325,7 +325,8 @@ const MUTS: [string, string, string, string][] = [
 ];
 let killed = 0;
 MUTS.forEach(([f, name, a, b], i) => {
-  const s = rd(f);
+  // a "// mutant:" line repeats real code (records.ts); it is neither an anchor nor a mutation target
+  const s = rd(f).replace(/^[ \t]*\/\/ mutant:.*$/gm, '');
   if (s.split(a).length !== 2) { fail(`mutation anchor not unique / missing: ${name}`); return; }
   if (run('m' + i, [f, s.replace(a, b)])) fail(`mutation survived: ${name}`); else killed++;
 });
