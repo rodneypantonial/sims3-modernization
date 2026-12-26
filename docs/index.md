@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4803-coworker-fill.md` (2026-12-22, decompiled, built, NOT RUN): `coworkerfill` (ON, 42430-42439): Occupation.ChooseCoworkerFromSet and PrivateEye.AddNCoworkersToLocation removed a candidate only when ShouldConsiderAsCoworker accepted it, so a set of rejected candidates (partnered officers from Career.AddCoworker's other-locations stage) spun forever on the main thread; every drawn candidate now leaves the list, and the list is built once.
