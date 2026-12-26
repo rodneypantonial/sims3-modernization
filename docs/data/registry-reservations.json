@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-4601",
+      "kind": "doc",
+      "from": 4601,
+      "to": 4601,
+      "by": "roomhiders-1222",
+      "what": "tombfogcache: fog household list, forbidden-portal cache, adjacent-room skip",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-41220",
+      "kind": "fixes",
+      "from": 41220,
+      "to": 41249,
+      "by": "roomhiders-1222",
+      "what": "tombfogcache (TombFogCache.cs, docs/4601): 41220-41222 tombfogactor fixed/would/errors, 41223-41225 tombfogalloc served/would/errors, 41226-41228 autcachehh served/would/errors, 41229 kept-list rebuilds, 41230-41234 tombportalcache hits/would/rebuilds/portals added/errors, 41235-41237 tombadjskip skipped/would/errors, 41238 stamp bumps, 41239-41249 spare",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4601-tomb-fog-cache.md` (2026-12-22, decompiled, built, NOT RUN): `tombfogactor` (ON, bug: the cached fog test read the selected Sim's stale autonomy cache), `tombfogalloc` / `autcachehh` (ON, kept household id list instead of a new one per call / per autonomy pass), `tombportalcache` (ON, AddForbiddenPortalsToRouteForLot per-lot list), `tombadjskip` (ON, no adjacent-door scan when nothing is fogged); counters 41220-41249; repro tombfogcache-force, queue force-tombfogcache-1222.
