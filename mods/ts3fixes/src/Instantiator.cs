@@ -1989,6 +1989,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kMuralMove = true;  // ON by default; muralmove (docs/12359): a mural keeps its picture, stage and masterpiece mark when it is moved or stored
+        [Tunable] public static bool kCertificateKeep = true;  // ON by default; certificatekeep (docs/12359): a skill certificate keeps its skill, owner and date when it is moved or stored
+        [Tunable] public static bool kBeeBoxMove = true;  // ON by default; beeboxmove (docs/12359): a beekeeping box keeps its honey and the state of the bees when it is moved or stored
 
         public const string Version = "0.1.1";
 
