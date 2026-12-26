@@ -775,6 +775,7 @@ namespace Ts3Fixes
             ApplyFrontDoorNull();      // docs/698 (FrontDoorNull.cs): frontdoornull / frontdoornullhh, off by default (counts either way); swaps Lot.GetFrontDoor
             ApplyCasPropagate();       // docs/658 §6.1-6.2 (CasPropagate.cs), off by default
             ApplyOutfitIdxSync();      // docs/2110 (OutfitIdxSync.cs): outfitidxsync / outfitidxsynchh, off by default; swaps HudModel.NotifySimChanged only when one of them is on at load
+            ApplyBuffAnimStale();      // docs/2113 (BuffAnimStale.cs): buffanimstale / buffanimstalehh, off by default; swaps Buff.PlayBuffApplicationAnimation.Run only when one of them is on at load
             ApplyCasDefaultSkin();     // docs/658 §6.3 (CasDefaultSkin.cs), off by default (logs the pick)
             ApplyCasOccultLog();       // docs/658 §6.4 (CasOccultLog.cs), off by default
             ApplyCasTintReset();       // docs/658 §6.6 (CasTintReset.cs), off by default, unconfirmed
@@ -2528,6 +2529,9 @@ namespace Ts3Fixes
         // [10200-10204] outfitidxsync / outfitidxsynchh (OutfitIdxSync.cs, docs/2110; 10200-10249 reserved by hand 2026-12-19): post-CAS
         // outfit info re-read changed it (NPC / household) / household left to EA / re-read unchanged / errors.
         // [16116] outfitidxsync / outfitidxsynchh (OutfitIdxSync.cs): would-fix (off): Sim left with an outfit index at or past its category count that the switches would re-read (repro-1221)
+        // [10250-10253] buffanimstale / buffanimstalehh (BuffAnimStale.cs, docs/2113; 10250-10299 reserved by hand 2026-12-19): a queued
+        // buff application animation's callbacks dropped because the buff was removed first (NPC / household) / household left to EA / errors.
+        // [16120] buffanimstale / buffanimstalehh (BuffAnimStale.cs): would-fix (off): queued SoCold / Haunted / TooSpicy animation whose buff is gone, callbacks left to EA (repro-1221)
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
@@ -3390,6 +3394,8 @@ namespace Ts3Fixes
                 case "svcadultpet": return Instantiator.kSvcAdultPet;  // SvcAdultPet.cs (docs/2139): the police officer and the firefighter no longer pick a grown pet as the household adult to talk to or scold, ON (restores EA intent)
                 case "frontdoornull": return Instantiator.kFrontDoorNull;  // ON in the v0.3.4 RC (FrontDoorNull.cs, docs/698)
                 case "frontdoornullhh": return Instantiator.kFrontDoorNullHh;  // off (FrontDoorNull.cs, docs/698)
+                case "buffanimstale": return Instantiator.kBuffAnimStale;  // off (BuffAnimStale.cs, docs/2113)
+                case "buffanimstalehh": return Instantiator.kBuffAnimStaleHousehold;  // off (BuffAnimStale.cs, docs/2113)
                 case "venueintensity": return Instantiator.kVenueIntensity;  // ON (VenueIntensity.cs, docs/661 §3.2)
                 case "outfitidxsync": return Instantiator.kOutfitIdxSync;  // off (OutfitIdxSync.cs, docs/2110)
                 case "outfitidxsynchh": return Instantiator.kOutfitIdxSyncHousehold;  // off (OutfitIdxSync.cs, docs/2110)
@@ -5851,6 +5857,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives

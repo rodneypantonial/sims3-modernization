@@ -17513,6 +17513,42 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2113",
+      "kind": "doc",
+      "from": 2113,
+      "to": 2113,
+      "by": "weather-1219",
+      "what": "weather-1219 bug hunt doc, assigned by brief, reserved by hand",
+      "at": "2026-12-19T06:00:00.000Z"
+    },
+    {
+      "id": "doc-2114",
+      "kind": "doc",
+      "from": 2114,
+      "to": 2114,
+      "by": "weather-1219",
+      "what": "weather-1219 bug hunt doc, assigned by brief, reserved by hand",
+      "at": "2026-12-19T06:00:00.000Z"
+    },
+    {
+      "id": "doc-2115",
+      "kind": "doc",
+      "from": 2115,
+      "to": 2115,
+      "by": "weather-1219",
+      "what": "weather-1219 bug hunt doc, assigned by brief, reserved by hand",
+      "at": "2026-12-19T06:00:00.000Z"
+    },
+    {
+      "id": "fixes-10250",
+      "kind": "fixes",
+      "from": 10250,
+      "to": 10299,
+      "by": "weather-1219",
+      "what": "weather-1219 counter block (10250-10253 buffanimstale), assigned by brief, reserved by hand",
+      "at": "2026-12-19T06:00:00.000Z"
     }
   ]
 }

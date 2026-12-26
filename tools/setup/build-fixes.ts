@@ -1795,6 +1795,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFrontDoorNullHh value="False" />
     <kOutfitIdxSync value="True" />
     <kOutfitIdxSyncHousehold value="True" />
+    <kBuffAnimStale value="True" />
+    <kBuffAnimStaleHousehold value="True" />
     <kCasPropagateOutfits value="True" />
     <kCasPropagateExtra value="True" />
     <kCasDefaultSkin value="True" />

@@ -122,6 +122,8 @@ namespace Ts3Fixes
                 case "bsrefund": return EpLive(typeof(BoardingRefundHook), 2);
                 case "bubblebarstop": return EpLive(typeof(BbsHook), 0, "sBbsStop", sBbsStop, 0);
                 case "bubblepipeguard": return EpLive(typeof(BbHook), 0);
+                case "buffanimstale": return EpLive(typeof(BasHook), 0);
+                case "buffanimstalehh": return EpLive(typeof(BasHook), 0);
                 case "buffbufcheck": return EpLive(typeof(MotivesUpdateHook), 1, "sMbMotives", sMbMotives, null);
                 case "buffgrid": return EpLive(typeof(BuffGridHook), 0);
                 case "buffgridreuse": return EpLive(typeof(BuffGridHook), 0);
