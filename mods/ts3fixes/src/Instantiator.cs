@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kAdmirertext = true;  // ON by default (EA bug fix); admirertext (docs/12275): a secret admirer's text shows EA's secret admirer picture and does not name the sender
+        [Tunable] public static bool kWoohootysent = true;  // ON by default (EA bug fix); woohootysent (docs/12275): a WooHooty text counts as a sent text
+        [Tunable] public static bool kWoohootyout = true;  // ON by default (EA bug fix); woohootyout (docs/12275): the guest of a WooHooty text arrives while the texter is out: his orders stay
+        [Tunable] public static bool kDrawerfootprint = true;  // ON by default (EA bug fix); drawerfootprint (docs/12275): the footprint of an open drawer goes off when the order ends without closing it
+        [Tunable] public static bool kHopscotchfootprint = true;  // ON by default (EA bug fix); hopscotchfootprint (docs/12275): the footprint of a hopscotch court goes off when a turn ends before the jump
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
