@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12160",
+      "kind": "doc",
+      "from": 12160,
+      "to": 12160,
+      "by": "mail-school-build-1222",
+      "what": "sprayerfast, muralmaster, freerangewait, homingrarest",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-109900",
+      "kind": "fixes",
+      "from": 109900,
+      "to": 109959,
+      "by": "mail-school-build-1222",
+      "what": "sprayerfast 109900-109902, muralmaster 109903-109905, freerangewait 109906-109908, homingrarest 109909-109911, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
