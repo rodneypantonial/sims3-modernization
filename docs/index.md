@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12247-moodlets3.md` (2026-12-23, decompiled, built, NOT RUN): mosquito bites, kelp and the Pestilence Plague: `mosquitocount` (115110-115112, ON), `kelpplague` (115113-115115, ON), `plaguehoneychili` (115116-115118, ON), `plagueonecure` (115119-115121, off). Repros `<switch>-force`, queues `force-<switch>-1223`.

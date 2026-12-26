@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12247",
+      "kind": "doc",
+      "from": 12247,
+      "to": 12247,
+      "by": "moodlets3-build-1223",
+      "what": "mosquitocount, kelpplague, plaguehoneychili, plagueonecure",
+      "at": "2026-12-23T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-115110",
+      "kind": "fixes",
+      "from": 115110,
+      "to": 115139,
+      "by": "moodlets3-build-1223",
+      "what": "mosquitocount 115110-115112, kelpplague 115113-115115, plaguehoneychili 115116-115118, plagueonecure 115119-115121, the rest spare",
+      "at": "2026-12-23T09:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
