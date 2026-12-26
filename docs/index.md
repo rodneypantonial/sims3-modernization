@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12283-small-leads.md` (2026-12-23, decompiled, built, NOT RUN): four small bugs: a bath for a pet away from home, a yes that counted as a no, a leftover coupon, lasers left on: `petbathaway` (116123-116125, ON), `npcmoveinbusy` (116126-116128, ON), `couponorphan` (116129-116131, ON), `harplasers` (116132-116134, ON). Repros `<switch>-force`, queues `force-<switch>-1223`.

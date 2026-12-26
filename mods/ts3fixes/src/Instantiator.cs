@@ -11,6 +11,10 @@ namespace Ts3Fixes
     {
         [Tunable] public static bool kBabymachineleft = true;  // ON by default (EA bug fix); babymachineleft (docs/12285): a partner who no longer takes part in the baby machine is not taken home
         [Tunable] public static bool kMealguestleft = true;  // ON by default (EA bug fix); mealguestleft (docs/12285): a guest whose order at the restaurant has ended is not fed from afar
+        [Tunable] public static bool kPetbathaway = true;  // ON by default (EA bug fix); petbathaway (docs/12283): Bathe on a pet asks for a tub where the pet is
+        [Tunable] public static bool kNpcmoveinbusy = true;  // ON by default (EA bug fix); npcmoveinbusy (docs/12283): a yes to an NPC who asks to move in is not booked as a no while another move runs
+        [Tunable] public static bool kCouponorphan = true;  // ON by default (EA bug fix); couponorphan (docs/12283): the coupon of a clipping that did not start is deleted
+        [Tunable] public static bool kHarplasers = true;  // ON by default (EA bug fix); harplasers (docs/12283): the lasers of the laser harp go off after a serenade that did not come about
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
         [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
