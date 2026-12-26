@@ -404,6 +404,7 @@ namespace Ts3Fixes
                 case "foodtruckbusy": return EpJoin(EpLive(typeof(TrkMoveHook), 0), EpLive(typeof(TrkPlateHook), 0, "sTrkPlate", sTrkPlate, null));
                 case "foodtruckdrive": return EpJoin(EpJoin(EpLive(typeof(TrkMoveHook), 0), EpLive(typeof(TrkPlateHook), 0, "sTrkPlate", sTrkPlate, null)), EpLive(typeof(TrkRouteHook), 0));
                 case "foodtruckplate": return EpJoin(EpLive(typeof(TrkMoveHook), 0), EpLive(typeof(TrkPlateHook), 0, "sTrkPlate", sTrkPlate, null));
+                case "foosballteams": return EpLive(typeof(FbtHook), 1, "sFbtA", sFbtA, null, "sFbtB", sFbtB, null);
                 case "forcedtraitroom": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtrBotHook), 1), EpLive(typeof(FtrCursedHook), 1)), EpLive(typeof(FtrDeathHook), 1)), EpLive(typeof(FtrGhostHook), 1)), EpLive(typeof(FtrMaidHook), 0, "sFtrMaidRude", sFtrMaidRude, typeof(bool))), EpLive(typeof(FtrTrashHook), 1)), EpLive(typeof(FtrUnicornHook), 1)), EpLive(typeof(XwgPoolHook), 0));
                 case "forcedtraitroomhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtrBotHook), 1), EpLive(typeof(FtrCursedHook), 1)), EpLive(typeof(FtrDeathHook), 1)), EpLive(typeof(FtrGhostHook), 1)), EpLive(typeof(FtrMaidHook), 0, "sFtrMaidRude", sFtrMaidRude, typeof(bool))), EpLive(typeof(FtrTrashHook), 1)), EpLive(typeof(FtrUnicornHook), 1)), EpLive(typeof(XwgPoolHook), 0));
                 case "forecastjump": return EpLive(typeof(FjHook), 1, "sFjFuture", sFjFuture, null);

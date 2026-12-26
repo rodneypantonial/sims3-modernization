@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/6501-foosball-teams.md` (2026-12-22, decompiled, built, NOT RUN): `foosballteams` (54020-54022, ON): foosball's fairy bonus works for both teams, and The Hustler compares hustlers with hustlers instead of with team B's skill level, which took back nearly every point team A scored. Repro `foosballteams-force`, queue `force-foosballteams-1222`.
