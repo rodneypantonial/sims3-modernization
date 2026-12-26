@@ -1,6 +1,6 @@
 {
  "note": "Count only (RecordSkip player path): records and serialized record bytes skipped. New game 1 (first visit) writes the list, new game 2 skips. No save. Needs builds ts3native.asi / ts3fixes.package .recskip-player-1224. Read \"pick-written rows= bytes=\" and \"recskip: player skipped= ... bytes=\". Not armed.",
- "agentPackage": "game-copy/ts3agent.package.second-fold-1223-steam167",
+ "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "gateBranch": "feature/recskip-player-path-1224",
  "edition": "steam",
  "rewind": "off",
@@ -108,10 +108,9 @@
   {
    "id": "recskip-count-1224",
    "note": "count records and bytes skipped",
-   "asi": "game-copy/ts3native.asi.recskip-player-1224",
-   "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.recskip-player-1224",
-   "pinReason": "recskip-player-1224 lane build",
+   "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -142,6 +141,5 @@
     "[/]Users[/][^<]": 0
    }
   }
- ],
- "repin": false
+ ]
 }

@@ -3,7 +3,7 @@
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
   "gateBranch": "bugfix/save-trip-hold-1222",
-  "edition": "ea",
+  "edition": "steam",
   "rewind": "off",
   "regexCases": {
     "^ts3native 0\\.36\\.376-followfold1224b ": {

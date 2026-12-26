@@ -41,9 +41,9 @@
         "cloudedborn: status left 0"
       ]
     },
-    "^ts3native 0\\.36\\.373-cfold1221 ": {
+    "^ts3native 0\\.36\\.376-followfold1224b ": {
       "match": [
-        "ts3native 0.36.373-cfold1221 2026-12-18 21:20:00"
+        "ts3native 0.36.376-followfold1224b 2026-12-18 21:20:00"
       ],
       "noMatch": [
         "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
@@ -70,10 +70,9 @@
     {
       "id": "pet-recreate-dog-on",
       "note": "[est 10 to 15 min] repro pet-recreate-dog-on",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.lostsim-recreate-1222d",
-      "pinReason": "fixes.lostsim-recreate-1222d has the pet rebuild; asi and ini: a registered set, the managed fix does not depend on them",
+      "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
+      "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224-ea169-arrive",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV-Spring",
@@ -89,7 +88,7 @@
       "timeoutMin": 40,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1
+        "^ts3native 0\\.36\\.376-followfold1224b ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -101,10 +100,9 @@
     {
       "id": "pet-recreate-dog-off",
       "note": "[est 10 to 15 min] repro pet-recreate-dog-off",
-      "asi": "game-copy/ts3native.asi.cfold1221b-steam167",
-      "iniBase": "game-copy/ts3native.ini.cfold1221b-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.lostsim-recreate-1222d",
-      "pinReason": "fixes.lostsim-recreate-1222d has the pet rebuild; asi and ini: a registered set, the managed fix does not depend on them",
+      "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
+      "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224-ea169-arrive",
       "releaseDefaults": true,
       "noiseCheck": false,
       "save": "Baseline-SV-Spring",
@@ -120,7 +118,7 @@
       "timeoutMin": 40,
       "scriptErrorsMax": 0,
       "logRequire": {
-        "^ts3native 0\\.36\\.373-cfold1221 ": 1
+        "^ts3native 0\\.36\\.376-followfold1224b ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,

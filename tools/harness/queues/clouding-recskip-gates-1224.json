@@ -1,6 +1,6 @@
 {
  "note": "RecordSkip player-path gates live: join, lot-less build, build, buy, pair, venue, bulldoze, move-in (agent op recskip_gate). New game 1 writes the list, new game 2 skips, no save. Needs fixes .recskip-gates4-1224 or newer. HOLLOW if nothing was skipped or a gate did not fire.",
- "agentPackage": "game-copy/ts3agent.package.recskip-gates-1224",
+ "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "gateBranch": "feature/recskip-player-path-1224",
  "edition": "steam",
  "rewind": "off",
@@ -123,9 +123,9 @@
     "clouded: recskip pagein lot=0x1 io 0"
    ]
   },
-  "0\\.36\\.\\d+-recskip": {
+  "0\\.36\\.376-followfold1224b": {
    "match": [
-    "ts3native 0.36.376-recskipreport1224"
+    "ts3native 0.36.376-followfold1224b"
    ],
    "noMatch": [
     "ts3native 0.36.376-thirdfold1223"
@@ -204,10 +204,9 @@
   {
    "id": "recskip-gates-1224",
    "note": "all player-path gates a test can drive",
-   "asi": "game-copy/ts3native.asi.recskip-gates3-1224",
-   "iniBase": "game-copy/ts3native.ini.second-fold-1223-steam167",
-   "fixesPackage": "game-copy/ts3fixes.package.recskip-gates4-1224",
-   "pinReason": "recskip-gates-1224 lane build",
+   "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
@@ -239,9 +238,8 @@
     "clouded: recskip world .* index rows [1-9][0-9]* pick [1-9]": 1,
     "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": 1,
     "recskip: gates reported=1": 1,
-    "0\\.36\\.\\d+-recskip": 1
+    "0\\.36\\.376-followfold1224b": 1
    }
   }
- ],
- "repin": false
+ ]
 }
