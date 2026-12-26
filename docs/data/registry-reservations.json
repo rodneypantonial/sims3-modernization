@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-7303",
+      "kind": "doc",
+      "from": 7303,
+      "to": 7303,
+      "by": "alienif-build-1222",
+      "what": "imfrmissedage, imfrorphan, imfrrareplants, imfrwarproom",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-62060",
+      "kind": "fixes",
+      "from": 62060,
+      "to": 62079,
+      "by": "alienif-build-1222",
+      "what": "imfrmissedage 62060-62062, imfrorphan 62063-62065, imfrrareplants 62066-62068, imfrwarproom 62069-62071, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

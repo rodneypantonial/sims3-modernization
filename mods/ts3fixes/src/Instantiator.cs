@@ -107,6 +107,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kImfrMissedAge = true;  // ON by default (EA bug fix); imfrmissedage (docs/7303): a doll comes alive also when its toddler grew up while another household was played
+        [Tunable] public static bool kImfrOrphan = false;  // off by default (deletes saved Sims); imfrorphan (docs/7303): an imaginary friend whose doll has no owner any more does not stay in the save
+        [Tunable] public static bool kImfrRarePlants = true;  // ON by default (EA bug fix); imfrrareplants (docs/7303): an imaginary friend does not eat life fruit, death flowers or flame fruit by himself unless he starves
+        [Tunable] public static bool kImfrWarpRoom = true;  // ON by default (EA bug fix); imfrwarproom (docs/7303): the doll stays at night when its owner is on another lot
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
