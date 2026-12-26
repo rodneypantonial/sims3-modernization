@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kLabcoatkeep = true;  // ON by default (EA bug fix); labcoatkeep (docs/12280): the lab coat one use added leaves the career outfits after that use
+        [Tunable] public static bool kStarlist = true;  // ON by default (EA bug fix); starlist (docs/12280): stars named before a load are still known, those of another save are not
+        [Tunable] public static bool kGhostlook = true;  // ON by default (EA bug fix); ghostlook (docs/12280): a ghost in the telescope gets a reaction from every Sim
+        [Tunable] public static bool kPotionagain = true;  // ON by default (EA bug fix); potionagain (docs/12280): Continue for a potion that is finished already is dropped
+        [Tunable] public static bool kYardhost = true;  // ON by default (EA bug fix); yardhost (docs/12280): a guest talks only to a host outside who can let him in
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
