@@ -793,6 +793,7 @@ namespace Ts3Fixes
                 case "performernoshowhh": return EpLive(typeof(Pns16Hook), 0, "sPnsCharged", sPnsCharged, typeof(bool), "sPnsCharged", sPnsCharged, null);
                 case "permamemo": return EpJoin(EpLive(typeof(BuffParseHook), 0), EpLive(typeof(PermaMemoHook), 0));
                 case "permazombiemoon": return EpLive(typeof(PermaZombieHook), 1);
+                case "petadoptcaller": return EpJoin(EpJoin(EpLive(typeof(RmpBedHook), 0, "sRmpAlarm", sRmpAlarm, null), EpLive(typeof(RmpDoorHook), 0, "sRmpCaller", sRmpCaller, null)), EpLive(typeof(RmpTrailerHook), 0));
                 case "petaginground": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "petagingroundhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "petarrivepoint": return EpLive(typeof(PetArriveHook), 1);
@@ -946,6 +947,7 @@ namespace Ts3Fixes
                 case "rolenullpurge": return EpLive(typeof(RoleNullPurgeHook), 1);
                 case "roleunprotect": return EpLive(typeof(B12RuHook), 1, "sRuSim", sRuSim, null, "sRuFlag", sRuFlag, typeof(bool), "sRuFlag", sRuFlag, null);
                 case "romancecooldown": return EpLive(typeof(B12RcHook), 1, "sRcStc", sRcStc, null, "sRcStc", sRcStc, "static");
+                case "roommatemarkgone": return EpJoin(EpJoin(EpLive(typeof(RmpBedHook), 0, "sRmpAlarm", sRmpAlarm, null), EpLive(typeof(RmpMarkHook), 0)), EpLive(typeof(RmpTrailerHook), 0));
                 case "roundupgone": return EpLive(typeof(B13RuHook), 1);
                 case "roundupreturn": return EpLive(typeof(B13RuHook), 1);
                 case "routableasync": return EpLive(typeof(RouteBackoffHook), 4);
@@ -1341,6 +1343,7 @@ namespace Ts3Fixes
                 case "wishtreeguard": return EpLive(typeof(WtgHook), 1);
                 case "wishupdatelost": return EpLive(typeof(W86MgrHook), 3);
                 case "woohoopartnernext": return EpLive(typeof(TwhAddHook), 0);
+                case "woohooresetend": return EpJoin(EpLive(typeof(RmpBedHook), 0, "sRmpAlarm", sRmpAlarm, null), EpLive(typeof(RmpTrailerHook), 0));
                 case "woohootywait": return EpLive(typeof(WooHootyWaitHook), 0);
                 case "wornjokes": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmPlayHook), 0)), EpLive(typeof(TkmScoreHook), 0, "sTkmSim", sTkmSim, null));
                 case "wwagonexit": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SwBurAlarmHook), 0), EpLive(typeof(SwBurPetHook), 1)), EpLive(typeof(SwCopKegHook), 0)), EpLive(typeof(SwCopTeenHook), 0)), EpLive(typeof(SwTtLeaveHook), 0)), EpLive(typeof(SwWwHook), 0));

@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12288-roommates-and-pets.md` (2026-12-23, decompiled, built, NOT RUN): three small bugs: an adopted pet goes to the Sim who ordered it, a roommate mark that stays for ever, passers-by who react to an empty tent or trailer: `petadoptcaller` (116253-116255, ON), `roommatemarkgone` (116256-116258, ON), `woohooresetend` (116259-116261, ON). Repros `<switch>-force`, `roommatemark-save`, queues `force-<switch>-1223`, `roommatemark-save-1223`.
