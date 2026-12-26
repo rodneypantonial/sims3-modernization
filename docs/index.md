@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12278-reports-playpen.md` (2026-12-23, decompiled, built, NOT RUN): computer reports, overclocking and the store playpen, all ON: `overclockcancel` (115973-115975), `reportonce` (115976-115978), `reportcount` (115979-115981), `talkcastghost` (115982-115984), `penplayown` (115985-115987), `laptopmouse` (115988-115990). Repros `<switch>-force`, queues `force-<switch>-1223`, save test `reportsplaypen-save-1223`.
