@@ -55,3 +55,14 @@ Gate log of 21a48e0c61: `probe-out/gate-1226.log`. No full selftest, gate or mut
 - NOT done: rewind-smoke self-check of 47c9e470f9 (`node tools/harness/rewind-smoke.ts --self-check`, exit code without a pipe, 261 checks
   expected, else revert); build set `*.follow-up-fold-1224`, register `--lineage followfold`, repin six queues plus rerun7, dry-run those;
   the mutant run plan.
+
+## Third agent, 12-26 (no run alive)
+
+- Item 6: rewind-smoke self-check with 47c9e470f9 exited 1 (toy selftest, case files: `FAIL gone != nullptr`). Reverted; then exit 0,
+  261 checks. One run each, so the known flake is not ruled out as the cause.
+- Built at 55455d714c: ts3fixes (`--tag follow-up-fold-1224`, sha ee38f611876c) and ts3agent (11b8fb2b7043); asi / ini are the followfold1226
+  bytes (native changed only in `monothread-test.h` since 2954cffc34), version read-back stays `0.36.376-followfold1224b`.
+  Registered `follow-up-fold-1224`, `-ea169`, `ts3fixes.package.follow-up-fold-1224-ea169-arrive`; `builds.ts check` OK for all 9.
+- Auto repin moved 19 queues; `pet-recreate-rerun7-1224` repinned with `--include-pinned` (never run, job owed). The six `V superseded`
+  queues and rerun7 dry-run exit 0, with `P pending-ledger` warnings (feature/farsim-life-1222, bugfix/chain-audit-lane-builds-1221).
+- Not run since: full selftest, gate-check, mutant batch, game.

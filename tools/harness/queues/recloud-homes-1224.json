@@ -5,7 +5,7 @@
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
  "stopQueueOnFail": false,
- "agentPackage": "game-copy/ts3agent.package.followfold1224b",
+ "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "regexCases": {
   "^ts3native 0[.]36[.]376-followfold1224b ": {
    "match": [
@@ -112,9 +112,9 @@
   {
    "id": "sv-rcauto-homes-1224",
    "note": "CORRECTNESS (~30 min, not measured): occupied home of Jamie Jolina goes out and comes back (release defaults); Sims and objects counted before, after and after save+reload; no home paged out = HOLLOW.",
-   "asi": "game-copy/ts3native.asi.followfold1224b",
-   "iniBase": "game-copy/ts3native.ini.followfold1224b",
-   "fixesPackage": "game-copy/ts3fixes.package.followfold1224b",
+   "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -158,9 +158,9 @@
   {
    "id": "sv-rcauto-homesave-1224",
    "note": "CORRECTNESS (~30 min, not measured): the home of Jamie Jolina and the suburban park are out at a save; after reload no object lost and no Sim gone; no home paged out = HOLLOW.",
-   "asi": "game-copy/ts3native.asi.followfold1224b",
-   "iniBase": "game-copy/ts3native.ini.followfold1224b",
-   "fixesPackage": "game-copy/ts3fixes.package.followfold1224b",
+   "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,

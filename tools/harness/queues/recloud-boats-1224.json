@@ -2,7 +2,7 @@
   "note": "recloud-boats-1224 (branch feature/recloud-boats-1224): houseboat + dock page out, save, reload, page in (the save pages the unit in). Same classes, count and pose (recloud status), 10 moored hulls throughout, HOLLOW when no boat went out. Longest hitch: read the largest \"hitch:\" line (HitchAttr) and the ms= of the \"recloud\" lines in the job log. Harness ops only: the in-play trigger is not exercised. NOT RUN, not armed. Correctness only. Third job recloud-boats-auto: default ini, in-play trigger.",
   "gateBranch": "feature/recloud-boats-1224",
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.followfold1224b",
+  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
   "regexCases": {
     "^ts3fixes: recloud unit out unit=[0-9]+ houseboat=0x[0-9A-F]{16} port=0x[0-9A-F]{16} household=npc$": {"match":["ts3fixes: recloud unit out unit=3 houseboat=0x0908001F397A8970 port=0x0908001F397A8A10 household=npc"],"noMatch":["ts3fixes: recloud unit out unit=3 houseboat=0x0908001F397A8970 port=0x0908001F397A8A10 household=none","ts3fixes: recloud unit refused port lot=0x0908001F397A8A10: household sails"]},
     "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {

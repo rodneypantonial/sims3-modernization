@@ -1,6 +1,6 @@
 {
  "note": "NOT RUN. Correctness queue of bugfix/save-pagein-first-1224. Town move and the options-menu second save have no live step.",
- "agentPackage": "game-copy/ts3agent.package.followfold1224b",
+ "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "gateBranch": "bugfix/save-pagein-first-1224",
  "edition": "steam",
  "rewind": "off",
@@ -66,9 +66,9 @@
   {
    "id": "saverefused",
    "note": "[est 20 min] repro clouded-save-refused-sv: forced page-in failure refuses after the 30 s ceiling, old file byte-equal, next save holds the lot",
-   "asi": "game-copy/ts3native.asi.followfold1224b",
-   "iniBase": "game-copy/ts3native.ini.followfold1224b",
-   "fixesPackage": "game-copy/ts3fixes.package.followfold1224b",
+   "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
+   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
+   "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
