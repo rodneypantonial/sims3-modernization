@@ -17513,6 +17513,46 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-10300",
+      "kind": "doc",
+      "from": 10300,
+      "to": 10300,
+      "by": "drinkseats-build-1222",
+      "what": "carryseat, drinksit, tvsip",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-90000",
+      "kind": "fixes",
+      "from": 90000,
+      "to": 90019,
+      "by": "drinkseats-build-1222",
+      "what": "carryseat 90000-90002, drinksit 90003-90005, tvsip 90006-90008, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-10301",
+      "kind": "doc",
+      "from": 10301,
+      "to": 10301,
+      "by": "drinkseats-build-1222",
+      "what": "glassrows",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-90020",
+      "kind": "fixes",
+      "from": 90020,
+      "to": 90029,
+      "by": "drinkseats-build-1222",
+      "what": "glassrows 90020-90022, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

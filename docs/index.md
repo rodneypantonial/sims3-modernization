@@ -903,3 +903,5 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/10300-drinks-and-seats.md` (2026-12-22, decompiled, built; `drinksit` and `tvsip` proven in game): drinking and seats: `carryseat` (90000-90002), `drinksit` (90003-90005), `tvsip` (90006-90008); all ON. Repros `<switch>-force`, `drinkgroup-force`, queues `force-<name>-1222`.
+- `docs/10301-drinks-and-seats-2.md` (2026-12-22, decompiled, built, NOT RUN): `glassrows` (90020-90022, ON): glasses of the Into the Future bar and the keg get EA's posture rows; `tvsip` also at the Store's movie screen; who keeps the bar stool; which orders hide a better seat behind a "holding something" row (`tools/static/posture-rows.py`). Repros `glassrows-force`, `drinkstools-force`.
