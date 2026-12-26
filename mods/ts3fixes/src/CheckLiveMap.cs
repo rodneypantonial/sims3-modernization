@@ -494,6 +494,7 @@ namespace Ts3Fixes
                 case "hhsearchprobe": return EpJoin(EpLive(typeof(AutPushHook), 0), EpLive(typeof(AutQueueHook), 0));
                 case "hiddenroomambience": return EpLive(typeof(HraHook), 2);
                 case "hiddenroomspawn": return EpJoin(EpJoin(EpLive(typeof(HrCornersHook), 1), EpLive(typeof(HrCreateHook), 1)), EpLive(typeof(HrResetHook), 1));
+                case "hiddenswitchcount": return EpJoin(EpLive(typeof(WtpStartHook), 0), EpLive(typeof(WtpSwitchHook), 0, "sWtpPresses", sWtpPresses, null));
                 case "holidaylights": return EpLive(typeof(BHlHook), 1, "sHlAlarm", sHlAlarm, null, "sHlAlarm", sHlAlarm, "static", "sHlWith", sHlWith, null, "sHlWith", sHlWith, "static", "sHlLots", sHlLots, null, "sHlLots", sHlLots, "static", "sHlPulse", sHlPulse, typeof(int), "sHlPulse", sHlPulse, "static", "sHlPulse", sHlPulse, null);
                 case "homecountmemo": return EpLive(typeof(HcmHook), 1);
                 case "homeworkcopyold": return EpLive(typeof(BHcHook), 1, "sHcMine", sHcMine, null, "sHwCopy", sHwCopy, typeof(float), "sHwCopy", sHwCopy, "static", "sHwCopyOld", sHwCopyOld, typeof(float), "sHwCopyOld", sHwCopyOld, "static");
@@ -999,6 +1000,7 @@ namespace Ts3Fixes
                 case "sharelanes": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 1));
                 case "sharelaneshh": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 1));
                 case "shellbottle": return EpLive(typeof(ShbHook), 1);
+                case "shelldoorsting": return EpJoin(EpLive(typeof(WtpOpenHook), 0, "sWtpOpened", sWtpOpened, null), EpLive(typeof(WtpStartHook), 0));
                 case "shelldoorsummon": return EpLive(typeof(BSdHook), 1);
                 case "shelllighting": return EpLive(typeof(ShHook), 0);
                 case "shoodef": return EpLive(typeof(B12SdHook), 1);
@@ -1112,6 +1114,7 @@ namespace Ts3Fixes
                 case "starlightreset": return EpJoin(EpLive(typeof(BSlHook), 1), EpLive(typeof(BSlUseHook), 1));
                 case "startdup": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SdChocoHook), 0), EpLive(typeof(SdFireHook), 0)), EpLive(typeof(SdFridgeHook), 0)), EpLive(typeof(SdPlaypenHook), 0)), EpLive(typeof(SdPoolHook), 0)), EpLive(typeof(SdSolarHook), 0)), EpLive(typeof(SdStadiumHook), 0));
                 case "stations": return EpLive(typeof(StationsHook), 1);
+                case "statuehoveronce": return EpJoin(EpLive(typeof(WtpHoverHook), 0, "sWtpPush", sWtpPush, typeof(bool)), EpLive(typeof(WtpStartHook), 0));
                 case "statueline": return EpLive(typeof(SlHook), 0);
                 case "stcdecayoffender": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
                 case "stcdecayoffenderhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
@@ -1135,6 +1138,7 @@ namespace Ts3Fixes
                 case "swapdelegates": return EpJoin(EpLive(typeof(SnManyHook), 2), EpLive(typeof(SnOneHook), 2));
                 case "swapinvokediag": return EpLive(typeof(SidHook), 1);
                 case "swiperestore": return EpLive(typeof(SwrRunHook), 1, "sSwrObj", sSwrObj, null, "sSwrFinal", sSwrFinal, null, "sSwrParent", sSwrParent, null, "sSwrSlot", sSwrSlot, null);
+                case "switchresetnear": return EpJoin(EpLive(typeof(WtpResetHook), 0, "sWtpPresses", sWtpPresses, null), EpLive(typeof(WtpStartHook), 0));
                 case "synctime": return EpLive(typeof(SfHook), 1);
                 case "tagjigleak": return EpJoin(EpLive(typeof(TjlHook), 0), EpLive(typeof(TusRunHook), 0, "sTutorFirst", sTutorFirst, null));
                 case "tagunseen": return EpLive(typeof(TagLoopHook), 2);
@@ -1157,6 +1161,7 @@ namespace Ts3Fixes
                 case "tipsnpcend": return EpLive(typeof(TneLoopHook), 1);
                 case "tombfogskip": return EpLive(typeof(WgHook), 0);
                 case "tooltipthrottle": return EpLive(typeof(TooltipThrottleHook), 0);
+                case "torchedshared": return EpJoin(EpLive(typeof(WtpStartHook), 0), EpLive(typeof(WtpTorchHook), 0, "sWtpSinged", sWtpSinged, typeof(bool), "sWtpSinged", sWtpSinged, null));
                 case "toweloutdoors": return EpLive(typeof(ToHook), 1);
                 case "trainboost": return EpLive(typeof(TbHook), 1, "sTbShape", sTbShape, typeof(float), "sTbSkillMult", sTbSkillMult, typeof(float), "sTbSkillMult", sTbSkillMult, "static", "sTbShapeMult", sTbShapeMult, typeof(float), "sTbShapeMult", sTbShapeMult, "static");
                 case "trainsimgone": return EpLive(typeof(BTgHook), 1);
@@ -1174,6 +1179,7 @@ namespace Ts3Fixes
                 case "traitweights": return EpLive(typeof(TwHook), 2);
                 case "transformbakeonce": return EpLive(typeof(TboSimHook), 0);
                 case "traplaughlot": return EpLive(typeof(TllHook), 0);
+                case "traploadkeep": return EpJoin(EpLive(typeof(WtpLoadHook), 0, "sWtpState", sWtpState, null), EpLive(typeof(WtpStartHook), 0));
                 case "trashoutsidefallback": return EpJoin(EpLive(typeof(TofPutHook), 1), EpLive(typeof(TofTestHook), 1));
                 case "trashpileimport": return EpLive(typeof(BTpHook), 1, "sTpAlarm", sTpAlarm, null, "sTpBroad", sTpBroad, null);
                 case "travelbuffsideeffects": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
