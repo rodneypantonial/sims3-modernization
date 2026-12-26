@@ -131,6 +131,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kSteadygigowner value="True" />
+    <kSteadygigvenue value="True" />
+    <kSteadygigday value="True" />
+    <kSteadygigskip value="True" />
+    <kSteadygigtime value="True" />
+    <kGigoldalarm value="True" />
+    <kStagelayoutown value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
