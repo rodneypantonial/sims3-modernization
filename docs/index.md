@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/6804-tree-of-prosperity.md` (2026-12-22, decompiled, built, NOT RUN): the Store's Tree of Prosperity, both ON: `treeaoeleave` (57080-57082, Sims who left no longer get its motive from anywhere in town), `treeaoerate` (57083-57085, the tree gives EA's tuned amount per hour, about a fifth of today's). Repros `<switch>-force`, queues `force-<switch>-1222`.
