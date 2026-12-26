@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12355",
+      "kind": "doc",
+      "from": 12355,
+      "to": 12355,
+      "by": "leftbehind1223",
+      "what": "duelcar, boatfishcount, daycarechildreset, singagramleft",
+      "at": "2026-12-23T21:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-118141",
+      "kind": "fixes",
+      "from": 118141,
+      "to": 118170,
+      "by": "leftbehind1223",
+      "what": "duelcar 118141-118143, boatfishcount 118144-118147, daycarechildreset 118148-118150, singagramleft 118151-118155, the rest spare",
+      "at": "2026-12-23T21:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

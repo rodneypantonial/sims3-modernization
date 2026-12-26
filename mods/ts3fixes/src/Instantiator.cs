@@ -1990,6 +1990,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
 
+        [Tunable] public static bool kDuelCar = true;  // ON by default; duelcar (docs/12355): the rival's car goes after a phone challenge to a performance duel
+        [Tunable] public static bool kBoatFishCount = true;  // ON by default; boatfishcount (docs/12355): a boat counts down only an angler it counted up, so it waits for whoever fishes
+        [Tunable] public static bool kDaycareChildReset = true;  // ON by default; daycarechildreset (docs/12355): a school child reset on the way to or from the daycare is sent on again
+        [Tunable] public static bool kSingAGramLeft = true;  // ON by default; singagramleft (docs/12355): a singer ordered by phone is removed after the job, one hidden Sim less per order
+
         public const string Version = "0.1.1";
 
         // True once the tuning loader has written the fields (every ts3fixes tuning sets kInstantiator True). The static
