@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12219-trait-promises.md` (2026-12-23, decompiled, built, NOT RUN): effects that a trait's own text promises and no code gives: `avantgardevalue` (114100-114102, ON), `sailorboatfish` (114103-114105, OFF), `equestriantrain` (114106-114108, ON), `supernaturalfanalchemy` (114109-114111, OFF). Repros `<switch>-force`, queues `force-<switch>-1222`.

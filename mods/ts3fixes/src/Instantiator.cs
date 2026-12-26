@@ -107,6 +107,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kAvantgardevalue = true;  // ON by default (the effect is promised by the game's own text, number EA's); avantgardevalue (docs/12219): paintings, sculptures and street art of an Avant Garde Sim bring 15% more
+        [Tunable] public static bool kSailorboatfish = false;  // off by default; sailorboatfish (docs/12219): a Sailor who fishes from a boat waits less for a fish
+        [Tunable] public static bool kEquestriantrain = true;  // ON by default (the effect is promised by the game's own text, number carried over by us from EA's Riding skill bonus of the same trait); equestriantrain (docs/12219): a horse learns racing and jumping faster with an Equestrian in the saddle
+        [Tunable] public static bool kSupernaturalfanalchemy = false;  // off by default; supernaturalfanalchemy (docs/12219): a Supernatural Fan learns Alchemy 10% faster (our number)
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
