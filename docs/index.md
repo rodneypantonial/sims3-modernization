@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/3805-household-service-alarms-active.md` (2026-12-22, decompiled, built, NOT RUN): `hhalarmactive` (ON, 36450-36453): Household.TriggerRepoman / TriggerSocialWorkerForChildAbuse re-check EA's arming test (active household, home lot) when the alarm fires: no repo man for a household that is no longer played, no exception after a move-out

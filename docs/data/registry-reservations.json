@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-3805",
+      "kind": "doc",
+      "from": 3805,
+      "to": 3805,
+      "by": "household-1222",
+      "what": "hhalarmactive: repo man and social worker alarms re-check the active household",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-36450",
+      "kind": "fixes",
+      "from": 36450,
+      "to": 36459,
+      "by": "household-1222",
+      "what": "hhalarmactive 36450 would (a service alarm fired for a household no longer active or without a home, switch off), 36451 repo man not sent, 36452 errors, 36453 social worker check skipped; 36454-36459 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
