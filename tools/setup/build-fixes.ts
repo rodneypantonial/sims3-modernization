@@ -131,6 +131,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kResortcloseowner value="True" />
+    <kResortreopen value="True" />
+    <kResortvaluefresh value="True" />
+    <kResortextendprice value="True" />
+    <kResortnocapacity value="True" />
+    <kResortbuffetserved value="True" />
+    <kTowerpetals value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
