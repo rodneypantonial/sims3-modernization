@@ -36,7 +36,7 @@ namespace Ts3Agent
         static string sPlffState, sPlffError, sPlffWhat;
         static bool sPlffDone, sPlffBug, sPlffGood;
         static int sPlffWould, sPlffFixed;
-        static int[] sPlffBase;
+        static int[] sPetLifeFlBase;
         static readonly List<PlffBack> sPlffBack = new List<PlffBack>();  // what undo has to take back, the newest first
 
         // The bird under test, the notices that show it and the large-bird events about it.
@@ -82,7 +82,7 @@ namespace Ts3Agent
                 catch (Exception e) { sAsyncLog.Add("bird eaten undo: " + e.Message); }
             sPlffBack.Clear();
             sPlffNotes.Clear();
-            sPlffRun = null; sPlffState = "not started"; sPlffError = null; sPlffWhat = null; sPlffBase = null; sPlffPet = null;
+            sPlffRun = null; sPlffState = "not started"; sPlffError = null; sPlffWhat = null; sPetLifeFlBase = null; sPlffPet = null;
             sPlffDone = sPlffBug = sPlffGood = false; sPlffWould = sPlffFixed = sPlffEvents = 0;
             return n;
         }
@@ -91,8 +91,8 @@ namespace Ts3Agent
         {
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
             if (c == null || c.Length <= kPlffSlot + 2) throw new McpException("ts3fixes counters missing or too short (ts3fixes not loaded, or an older package)");
-            if (sPlffBase == null) sPlffBase = (int[])c.Clone();
-            return c[kPlffSlot + which] - sPlffBase[kPlffSlot + which];
+            if (sPetLifeFlBase == null) sPetLifeFlBase = (int[])c.Clone();
+            return c[kPlffSlot + which] - sPetLifeFlBase[kPlffSlot + which];
         }
 
         static void PlffControl(string name, bool ok)
