@@ -330011,6 +330011,113 @@
     "cleanup": []
   },
   {
+    "id": "ifcleanstress-forced",
+    "bug": "OccultImaginaryFriend+ImaginaryFriendCleanHouse re-queues itself after each successful clean push and never calls its own ExitDueToStress (dead code): the cleaning chain runs on through hunger, fun and social distress (docs/2265)",
+    "fix": "ts3fixes IfCleanStress.cs: ifcleanstress (default on, EA intent; swapped only when on at load), docs/2265",
+    "save": "Baseline-BP (any lot; Generations installed for the ImaginaryFriendCleanHouse tuning; adult selected Sim)",
+    "note": "Case trace (ilspycmd Sims3GameplaySystems OccultImaginaryFriend+ImaginaryFriendCleanHouse): Definition.Test is always true and Run does not read the occult; after a successful push Run adds Singleton.CreateInstance(Actor, Actor, priority, false, cancellableByPlayer: true), the chained link. The step queues exactly that link on the selected Sim after set_motive puts Hunger (and Fun) at -100, below Motives.kStressExit*, so StressExitCheck is true. The hook (prefix of Run, swapped because the release default is on) sees chained = CancellableByPlayer: switch off at run time, tradeoff StressExit && StressExitCheck counts [12481] ifcleanstress_would_stop_off and EA's Run goes on; on calls EA's ExitDueToStress, which adds ExitReason.MoodFailure and returns true: [12480] ifcleanstress_stopped, Run returns false. Assumes the interaction tuning's tradeoff has StressExit set (as NeatTraitCleanHouse's); if not, both arms count 0 and the mustMatch FAILs (not a false pass). SIMULATED: the handler runs the case itself and prints one line per arm; regexCases trace: off 'verdict: BROKEN' matches only the off line, on 'verdict: FIXED' only the on line. Built from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
+    "switches": [
+      "ifcleanstress"
+    ],
+    "fixesRequire": "ifcleanstress_would_stop_off>=1,ifcleanstress_stopped>=1,ifcleanstress_errors<1",
+    "regexCases": {
+      "\"ifcleanstress\":false": {
+        "match": [
+          "{\"applied\":\"x\",\"ifcleanstress\":false,\"ifcleanstress_stopped\":0,\"ifcleanstress_would_stop_off\":0,\"ifcleanstress_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"x\",\"ifcleanstress\":true,\"ifcleanstress_stopped\":0,\"ifcleanstress_would_stop_off\":0,\"ifcleanstress_errors\":0}"
+        ]
+      },
+      "\"ifcleanstress\":true": {
+        "match": [
+          "{\"applied\":\"x\",\"ifcleanstress\":true,\"ifcleanstress_stopped\":0,\"ifcleanstress_would_stop_off\":0,\"ifcleanstress_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"x\",\"ifcleanstress\":false,\"ifcleanstress_stopped\":0,\"ifcleanstress_would_stop_off\":0,\"ifcleanstress_errors\":0}"
+        ]
+      },
+      "\"ifcleanstress_errors\":0[,}]": {
+        "match": [
+          "{\"applied\":\"x\",\"ifcleanstress\":true,\"ifcleanstress_stopped\":1,\"ifcleanstress_would_stop_off\":1,\"ifcleanstress_errors\":0}",
+          "{\"ifcleanstress_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"x\",\"ifcleanstress\":true,\"ifcleanstress_stopped\":1,\"ifcleanstress_would_stop_off\":1,\"ifcleanstress_errors\":3}",
+          "{\"applied\":\"x\",\"ifcleanstress\":true,\"ifcleanstress_stopped\":1,\"ifcleanstress_would_stop_off\":1,\"ifcleanstress_errors\":10}"
+        ]
+      },
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\":\"ifcleanstress force (switch off): x; verdict: BROKEN\"}"
+        ],
+        "noMatch": [
+          "{\"line\":\"ifcleanstress force (switch on): x; verdict: BROKEN\"}",
+          "{\"line\":\"ifcleanstress force (switch off): x; verdict: FIXED\"}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\":\"ifcleanstress force (switch on): x; verdict: FIXED\"}"
+        ],
+        "noMatch": [
+          "{\"line\":\"ifcleanstress force (switch off): x; verdict: FIXED\"}",
+          "{\"line\":\"ifcleanstress force (switch on): x; verdict: NOBUG\"}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ifcleanstress": false
+        },
+        "mustMatch": "\"ifcleanstress\":false",
+        "waitS": 1,
+        "note": "OFF arm: switch read-back"
+      },
+      {
+        "cmd": "repro_ifcleanstress",
+        "args": {},
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "waitS": 6,
+        "note": "OFF: forced case, verdict line must say BROKEN"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "ifcleanstress": true
+        },
+        "mustMatch": "\"ifcleanstress\":true",
+        "waitS": 1,
+        "note": "ON arm: switch read-back"
+      },
+      {
+        "cmd": "repro_ifcleanstress",
+        "args": {},
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "waitS": 6,
+        "note": "ON: forced case, verdict line must say FIXED"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "mustMatch": "\"ifcleanstress_errors\":0[,}]",
+        "note": "ON: no errors"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "ifcleanstress": true
+        },
+        "note": "switch back to the default (on)"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

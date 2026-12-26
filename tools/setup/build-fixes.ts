@@ -1504,6 +1504,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDaycareLateAlarm value="True" />
     <kBoatSameNull value="True" />
     <kDaycareSitNull value="True" />
+    <kIfCleanStress value="True" />
     <kBoxOfMysteryWooHoo value="True" />
     <kBodySculptorWeight value="True" />
     <kNectarConsignValue value="True" />

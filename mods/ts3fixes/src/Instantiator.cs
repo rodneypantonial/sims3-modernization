@@ -1864,6 +1864,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kDaycareLateAlarm = true;    // daycarelatealarm (docs/587 EP3 §8.10): a late-parent daycare alarm for a child who already left is skipped instead of throwing
         [Tunable] public static bool kBoatSameNull = true;    // ON (EA intent, 2026-12-21): boatsamenull (docs/2235): Boat.AreSimsUsingTheSameBoat runs EA's body without the null entries (GoHereWithSituation.ReserveFollowers after CleanUp nulled Owner)
         [Tunable] public static bool kDaycareSitNull = true;    // ON (EA intent, 2026-12-21): daycaresitnull (docs/2235): DaycareSituation.GetDaycareSituationForSim answers null for a Sim whose Autonomy is gone
+        [Tunable] public static bool kIfCleanStress = true;    // ON (EA intent, 2026-12-21): ifcleanstress (docs/2265): a chained OccultImaginaryFriend+ImaginaryFriendCleanHouse run calls EA's never-called ExitDueToStress first, as NeatTraitCleanHouse does
         [Tunable] public static bool kBoxOfMysteryWooHoo = true;    // boxofmysterywoohoo (docs/587 EP3 §8.11): Try for Baby in the Box of Mystery rolls pregnancy only after a woohoo that happened
         [Tunable] public static bool kBodySculptorWeight = true;    // bodysculptorweight (docs/587 EP3 §8.12): the body sculptor no longer mirrors thin weights (Thin makes thin Sims thinner)
         [Tunable] public static bool kNectarConsignValue = true;    // nectarconsignvalue (docs/587 EP3 §8.13): consignment-shop nectar bottles roll their value over the tuned range, not its minimum
