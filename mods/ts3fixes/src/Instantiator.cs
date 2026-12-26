@@ -107,6 +107,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kHuntedsource = true;  // ON by default (EA bug fix); huntedsource (docs/12210): the "Hunted" moodlet goes when the last vampire is gone, also in saves that have it for good
+        [Tunable] public static bool kGemcutempty = true;  // ON by default (EA bug fix); gemcutempty (docs/12210): an uncut gem stays uncut after a trip or from the library
+        [Tunable] public static bool kConsoleonline = true;  // ON by default (EA bug fix); consoleonline (docs/12210): "Play online" on the console plays online
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
