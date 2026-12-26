@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/8604-stage-state.md` (2026-12-22, decompiled, built, NOT RUN): show stages between and after shows, all ON: `stageabort` (73120-73122), `djshowmusic` (73123-73125), `stagelightrandom` (73126-73128), `stagelayoutedit` (73129-73131), `stageindoorroute` (73132-73134), `stagepropsback` (73135-73137), `houselights` (73138-73140). Repros `<switch>-force`, queues `force-<switch>-1222`.

@@ -131,6 +131,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kStageabort value="True" />
+    <kDjshowmusic value="True" />
+    <kStagelightrandom value="True" />
+    <kStagelayoutedit value="True" />
+    <kStageindoorroute value="True" />
+    <kStagepropsback value="True" />
+    <kHouselights value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
