@@ -438,6 +438,25 @@ namespace Ts3Fixes
         public const int kFxOwned = 0, kFxOrphanDrop = 1, kFxOwnerOffLot = 2;
         // the object pins of a re-cloud refusal (one source: RcObjectsRefusal and the catch-up pick, 1209f hollow sv-clouded-alarmcarry)
         public static string PinReason(bool rabbitHole, bool urnstone, bool idsOn) { return rabbitHole ? "pinned: rabbit hole" : urnstone && !idsOn ? "pinned: urnstone" : null; }
+        // The lot save ends the script task of every Threaded object it writes, so a page-out that fails after it leaves the lot
+        // loaded without them: refuse before the save. Not a "(retry)" reason. A probe that throws refuses (unknown scope).
+        // `inside` (null = none): what an object holds, inventory items and slot children; walked to any depth, each id once.
+        public static string TaskRefusal(IEnumerable<ulong> ids, Converter<ulong, bool> threaded, Converter<ulong, IEnumerable<ulong>> inside)
+        {
+            List<ulong> all = new List<ulong>(ids);
+            Dictionary<ulong, bool> seen = new Dictionary<ulong, bool>();
+            for (int i = 0; i < all.Count; i++)
+            {
+                ulong id = all[i];
+                if (seen.ContainsKey(id)) continue;
+                seen[id] = true;
+                try { if (threaded(id)) return "object " + id.ToString("X16") + " (id " + id + ") runs a script task the save would end"; }
+                catch (Exception x) { return "object " + id.ToString("X16") + " script task probe threw " + x.GetType().Name + " (unknown scope)"; }
+                try { if (inside != null) all.AddRange(inside(id)); }
+                catch (Exception x) { return "object " + id.ToString("X16") + " contents walk threw " + x.GetType().Name + " (unknown scope)"; }
+            }
+            return null;
+        }
         public static int FxFate(bool ownerValid, bool ownerOnLot) { return !ownerValid ? kFxOrphanDrop : ownerOnLot ? kFxOwned : kFxOwnerOffLot; }
 
         // docs/370 §217.7: a native-only effect slotted to a parent at the page-out (Egypt tomb doors, effect D1E6729E) can come back
@@ -940,6 +959,40 @@ namespace Ts3Fixes
         // far-claims-tied-1221 (Rodney 2026-12-21): a non-household Sim whose running situation names a route to the lot has the route cancelled
         // and the lot is clouded; household, selected and unknown-scope Sims (household = true) keep the refusal and retry.
         public static bool RouteCancelsKeeper(bool household, bool on) { return on && !household; }
+
+        // cloudedrecloudnpccancel (docs/handoff/recloud-cancel-npc-1224.md): who the trigger may send EA's cancel to. null = may.
+        // tieHeld = pregnant, or a guest / party / phone tie to the household (romance alone is not acting with it).
+        public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool tieHeld, bool withHousehold, bool protectedAct, bool otherSituation)
+        {
+            if (unknownOrPlayer) return "household or unknown scope";
+            if (seen) return "seen";
+            if (roleOrService) return "service or role Sim";
+            if (tieHeld) return "pregnant or household guest / phone tie";
+            if (withHousehold) return "acting with a household Sim";
+            if (protectedAct) return "protected action";
+            return otherSituation ? "situation" : null;
+        }
+        // interaction type names that are never cancelled (births, deaths, weddings, parties, jobs): by substring, so wide on purpose
+        static readonly string[] kNpcProtected = { "Death", "Die", "Kill", "Grim", "Reap", "Birth", "Labor", "Baby", "Marry", "Wedding", "Propos",
+            "Funeral", "Mourn", "Party", "Arrest", "Fire", "Extinguish", "Burgl", "Repair", "Repo", "Deliver", "Clean", "Work", "Job", "Perform",
+            "School", "Child", "Toddler", "AgeUp", "Adopt" };
+        public static bool NpcProtectedAct(string typeName, bool ea)
+        {
+            if (typeName == null || !ea) return true;   // a mod's interaction: what it does is unknown
+            foreach (string k in kNpcProtected) if (typeName.IndexOf(k, StringComparison.Ordinal) >= 0) return true;
+            return false;
+        }
+        // the only running situations whose NPC may be cancelled; every other one (parties, weddings, services, roles, mods) holds the lot
+        public static bool NpcSituationOk(string name, bool ea) { return ea && (name == "VisitSituation" || name == "GoHereWithSituation"); }
+        public const int kNcSend = 0, kNcWait = 1, kNcTimedOut = 2;
+        public const long kNcCeilingUs = 10000000L;
+        public static int NpcCancelStep(bool sent, long sinceUs)
+        {
+            if (!sent || !CancelKept(sinceUs)) return kNcSend;
+            return sinceUs < kNcCeilingUs ? kNcWait : kNcTimedOut;
+        }
+        public const int kNcRoute = 0, kNcUse = 1, kNcTied = 2, kNcSituation = 3;
+        public static int NpcCancelReason(bool tied, bool situation, string hold) { return tied ? kNcTied : situation ? kNcSituation : hold == null || hold == "route" ? kNcRoute : kNcUse; }
         // cloudedrecloudroutewait: a sliced op whose routing NPCs were just cancelled waits for them inside the try, not through a retry
         // that walks everything again. left = cancelled Sims still in the way; past the ceiling the retry (fresh walk, then the fade) decides.
         // Ported from the gap2-faraway15 lane (92afa61b6, 55529d7dd): cancel-first rerun4, 7 + 2 lot-limit queued-take-out lines after

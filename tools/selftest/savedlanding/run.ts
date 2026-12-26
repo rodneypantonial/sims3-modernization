@@ -18,7 +18,7 @@ import { s3saImages } from '../../extract-assemblies.ts';
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 // the checksum v0.3.4 wrote for VnInst + RunInteractionWithoutCleanup (read from the built package, printed by --print)
 export const LANDING_SUM = 0xb74c8414;
-// hooks every build up to v0.3.4 had in, now only with kCloudedVenues: class, hook method, the game's class and method
+// hooks every build up to v0.3.4 had in, now only with kCloudedVenues (VnSim: always, ApplyArrivalGuard): class, hook method, the game's class and method
 const OLD_HOOKS = [
   ['VnQueue', 'InsertHook', 'InteractionQueue', 'InsertInteraction'], ['VnService', 'CreateHook', 'Service', 'CreateSituation'],
   ['VnServiceSit', 'RouteHook', 'ServiceSituation', 'DoRouteToLot'], ['VnSim', 'SetLotHook', 'Sim', 'InternalOnSetLotCurrent'],
@@ -85,13 +85,14 @@ export function check(s: Src): string[] {
   if (gate.split(GATE).length !== 2 || fb < 0 || !gate.slice(fb, fbEnd).includes(GATE)) bad.push('the fallback run gate VnRunGate must go in once, only with kCloudedVenueRunGate on');
   if (!/^VnRunGate\.RunHook,InteractionInstance,RunInteractionWithoutCleanup,CloudedVenueGate\.cs,RunOrig,yes,/m.test(s.audit)) bad.push('VnRunGate.RunHook: swap-stack-audit.csv must list it as yielding, with its stub RunOrig');
   if (!/GetMethod\("RunInteractionWithoutCleanup", Type\.EmptyTypes\);\s*if \(ran != null\) sStubs\.Add\(ran\);/.test(code)) bad.push('the old stub frame has no landing place: sStubs needs RunInteractionWithoutCleanup');
-  const always = code.slice(code.indexOf('static void ApplyCloudedVenues('), code.indexOf('static void VnOldFrame(')), on = code.slice(code.indexOf('static void ApplyVnInst('), code.indexOf('public class VnRun'));
+  const always = code.slice(code.indexOf('static void ApplyCloudedVenues('), code.indexOf('static void VnOldFrame(')), on = code.slice(code.indexOf('static void ApplyArrivalGuard('), code.indexOf('public class VnRun'));
   if (/\bPatch\(/.test(always)) bad.push('ApplyCloudedVenues must not install a hook: it runs with the switch off too');
   for (const [c, h, t, m] of OLD_HOOKS) {
     if (!on.includes(`Patch(typeof(${t}), "${m}", `) || !on.includes(`typeof(${c}), "${h}", "${h.replace('Hook', 'Orig')}")`)) bad.push(`${c}: not installed with the switch on`);
     if (!always.includes(`VnOldFrame(typeof(${t}), "${m}");`)) bad.push(`${c}: the game's frame below an old hook frame has no landing place`);
   }
   if (!/foreach \(MethodInfo m in owner\.GetMethods\(kSsAll\)\) if \(m\.Name == method\) \{ sStubs\.Add\(m\);/.test(code)) bad.push('VnOldFrame must put the game method in sStubs');
+  if (!/static void ApplyArrivalGuard\(\)\s*\{\s*if \(!Instantiator\.kCloudedVenues && !ShortcutOn\("cloudedrecloudhomes"\)\) return;\s*sCaGuardOk = Patch\(/.test(code) || !/^\s*ApplyArrivalGuard\(\);/m.test(s.fixes)) bad.push('the arrival guard VnSim must go in with venues or NPC homes');
   const tuned = s.fixes.slice(s.fixes.indexOf('internal static void ApplyTuned('), s.fixes.indexOf('static void TunedLog('));
   if (!/^\s*ApplyVnInst\(\);/m.test(tuned) || s.fixes.split(/^\s*ApplyVnInst\(\);/m).length !== 2) bad.push('ApplyVnInst must run once, in ApplyTuned (Apply cannot read the package tuning)');
   const part = (a: string, b: string) => code.slice(code.indexOf(a), code.indexOf(b));
@@ -148,6 +149,8 @@ const mut: [string, keyof Src, string, string][] = [
   ['gate on the method that leaves a conversation', 'gate', '"RunInteractionWithoutCleanup", Type.EmptyTypes, typeof(VnRunGate)', '"StartInteraction", Type.EmptyTypes, typeof(VnRunGate)'],
   ['fallback installs the old class', 'gate', 'typeof(VnRunGate)', 'typeof(VnInst)'],
   ['yielding gate listed as safe', 'audit', 'CloudedVenueGate.cs,RunOrig,yes,InteractionInstance::RunInteractionWithoutCleanup', 'CloudedVenueGate.cs,RunOrig,no,InteractionInstance::RunInteractionWithoutCleanup'],
+  ['arrival guard behind the venue switch', 'venues', 'sCaGuardOk = Patch(', 'if (Instantiator.kCloudedVenues) sCaGuardOk = Patch('],
+  ['arrival guard never installed', 'fixes', '            ApplyArrivalGuard();', '            //'],
   ['never installed', 'fixes', '            ApplyVnInst();', '            //'],
   ['installed before the tuning', 'fixes', '            ApplyCloudedVenues();', '            ApplyVnInst();\n            ApplyCloudedVenues();'],
 ];
@@ -167,7 +170,7 @@ for (const f of dlls) {
   assert.deepEqual(b.dup(LANDING_SUM).length, 1, `${f}: checksum shared by ${b.dup(LANDING_SUM).join(', ')}`);
   // switch off = not installed: ApplyVnInst names the hook classes (R12: ApplyVenueGateTuned only the fallback VnRunGate), it starts with
   // the switch test, and the package has it off
-  assert.deepEqual(b.hookUsers.sort(), [...['VnImmediate', 'VnRun', ...OLD_HOOKS.map(([c]) => c)].map((c) => `ApplyVnInst ${c}`), 'ApplyVenueGateTuned VnRunGate'].sort(), `${f}: who installs the venue hooks`);
+  assert.deepEqual(b.hookUsers.sort(), [...['VnImmediate', 'VnRun', ...OLD_HOOKS.map(([c]) => c)].map((c) => `${c === 'VnSim' ? 'ApplyArrivalGuard' : 'ApplyVnInst'} ${c}`), 'ApplyVenueGateTuned VnRunGate'].sort(), `${f}: who installs the venue hooks`);
   assert.deepEqual(b.apply, ['7e kCloudedVenues', '2d', '2a'], `${f}: ApplyVnInst must return first when the switch is off`);
   if (b.tuning !== undefined || !/\.dll$/i.test(f)) assert.equal(b.tuning, 'False', `${f}: kCloudedVenues in the package tuning`);
   // a frame of the old hook holds the class, the game's method name (the swap gave the hook the target's header) and the checksum

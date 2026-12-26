@@ -61,6 +61,10 @@ export function scan(file: string, text: string): string[] {
     const meth = enclosingMethod(code, m.index);
     if (!meth) { bad.push(`${file}:${line}: CloudedNative.${m[1]} outside a method`); continue; }
     if (meth.name === ALLOW) continue;
+    // the released v0.3.6 body, kept so saved frames resume (docs/1021); changing it to CloudedIc refuses them. Safe: the raw calls
+    // are the ones v0.3.6 ran; clouding live registers the icalls at the first lot load (ClThunk), off registers stubs at
+    // CbWorldLoaded's CbLive (clouded-stubs.inl), both before a saved frame resumes [inferred order]. v0.3.6 had no stubs.
+    if (file === 'CloudedWorldTypes.cs' && meth.name === 'PassHook_v036') continue;
     if (meth.type !== WRAP) bad.push(`${file}:${line}: CloudedNative.${m[1]} in ${meth.name}(): call CloudedIc.${m[1]} (guarded) instead`);
     else if (!GUARD.test(code.slice(meth.open, m.index))) bad.push(`${file}:${line}: CloudedIc.${meth.name}() calls CloudedNative.${m[1]} without CbLive() before it`);
   }
@@ -82,7 +86,7 @@ export function stubCheck(stubs: string, cs: string): string[] {
   for (const m of cs.matchAll(/public static (\w+) (\w+)\([^)]*\)\s*\{([^\n]*)\}/g)) {
     if (!rows.has(m[2])) continue;
     const body = m[3], want = rows.get(m[2])!;
-    const f = m[1] === 'void' ? '0' : (/:\s*([~\-\w]+)\s*;\s*$/.exec(body.trim()) ?? [])[1];
+    const f = m[1] === 'void' ? '0' : (/^if \(!Fixes\.CbLive\(\)\) return ([~\-\w]+);/.exec(body.trim()) ?? /:\s*([~\-\w]+)\s*;(?:\s*\}\s*finally\s*\{[^{}]*\})?\s*$/.exec(body.trim()) ?? [])[1];
     if (f === undefined || !(f in FALLBACK)) bad.push(`CloudedIc.${m[2]}: fallback not read (${body.trim().slice(0, 60)})`);
     else if (FALLBACK[f] !== want) bad.push(`CloudedIc.${m[2]} falls back to ${f}, its native stub returns ${want}`);
   }

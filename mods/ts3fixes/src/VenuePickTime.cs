@@ -98,9 +98,8 @@ namespace Ts3Fixes
         // before FindOrig: true = a pick is open (timed); the yield of venuepickfast runs here
         static bool VpFindBefore()
         {
-            VpPick p = sVpPicks.Count == 0 ? null : VpOpen();
-            if (p == null) return false;
-            if (ShortcutOn("venuepickfast")) VpYield(p);
+            if (sVpPicks.Count == 0 || VpOpen() == null) return false;  // no VpPick local: VpYield sleeps under this frame
+            if (ShortcutOn("venuepickfast")) VpYield();
             return true;
         }
 
@@ -169,15 +168,31 @@ namespace Ts3Fixes
 
         // venuepickfast: one tick before a motive search, only in the Sim's own task where a Sleep is safe (MayYield,
         // RouteBackoff.cs); a reset during the Sleep ends the task as it would at EA's own Sleep
-        static void VpYield(VpPick p)
+        // for the kept FindHook_v035 only (its IL must stay as released); a saved frame of that body never reaches this call (p was null)
+        static void VpYield(VpPick p) { VpYield(); }
+
+        // No VpPick across the sleep (a class of ours in the frame fails the save): the pick is looked up again after it.
+        static void VpYield()
         {
-            bool own = false;
-            try { own = p.Sim != null && p.Task == p.Sim.ObjectId && MayYield(); }
-            catch (Exception) { PatchCounters()[1359]++; }
-            if (!own) { PatchCounters()[1358]++; return; }
-            PatchCounters()[1357]++;
+            if (!VpYieldOwn()) return;
             uint t = SrcNowUs();
             Simulator.Sleep(0);
+            VpYieldDone(t);
+        }
+
+        static bool VpYieldOwn()
+        {
+            bool own = false;
+            try { VpPick p = VpOpen(); own = p != null && p.Sim != null && p.Task == p.Sim.ObjectId && MayYield(); }
+            catch (Exception) { PatchCounters()[1359]++; }
+            PatchCounters()[own ? 1357 : 1358]++;
+            return own;
+        }
+
+        static void VpYieldDone(uint t)
+        {
+            VpPick p = VpOpen();
+            if (p == null) return;  // gone over the wait: nothing left to time
             p.T0 = unchecked(p.T0 + (SrcNowUs() - t));  // venuepicktime: "start to last search" leaves out the ticks spent away
             p.LastEnd = SrcNowUs();
         }

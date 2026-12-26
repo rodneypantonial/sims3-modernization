@@ -71,7 +71,9 @@ namespace Ts3Fixes
             bool alive = w.G != null && !w.G.HasBeenDestroyed;
             double waited = (CbNowUs() - w.T0) / 1000000.0;
             if (w.Faded) return !alive || waited > 2 * kCiGhostCeilingS;   // EA's fade alarm destroys it one sim-minute later
-            bool player = alive && UdPlayer(w.G);
+            // no save hook: refused like a household Sim, the ghost stays (UnloadDesim.cs UdNoReturn)
+            // mutant: ["an urn ghost goes without the save hook", "(!sCbSaveHooked || UdPlayer(w.G))", "UdPlayer(w.G)"]
+            bool player = alive && (!sCbSaveHooked || UdPlayer(w.G));
             bool onScreen = !alive || player || UcOnScreen(w.G);
             // desimsitkeep (K2): a running situation names the ghost: refused like a household Sim, the lot stays. Asked only on
             // the frame the ghost would go (cand-review-1213 F-B: every frame was a field walk of up to 64 situations)

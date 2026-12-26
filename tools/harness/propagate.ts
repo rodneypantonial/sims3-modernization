@@ -9,7 +9,7 @@
 //   node tools/harness/propagate.ts status        line x fix table: merged / pending / conflict / blocked / - (out of scope)
 //   node tools/harness/propagate.ts unblock <line> <commit>
 //   node tools/harness/propagate.ts --self-test
-// Base: a row's `base` (add: merge-base with master, or --base) = where the fix was cut. A line that contains it gets a merge; any other line
+// Base: a row's `base` (add: fixStart, or --base; refused when it cannot tell) = where the fix was cut. A line that contains it gets a merge; any other line
 // gets only base..commit cherry-picked (-x), so a fix cut from master never drags master into a lane. A conflict aborts only that fix; fixes merged
 // before it are still built, repinned and committed. A queue whose jobs all carry a pinReason is repinned by text (repin.ts skips it).
 // Scope: a fix applies to a line when scope is "all" or a token is part of the queue name or the worktree's branch.
@@ -27,7 +27,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { QUEUE_DIR, readOwners } from './hold.ts';
 import { readUsageFile, usageCap } from '../usage-latest.ts';
 import { makeSig, type FailSig } from './skip-fixed.ts';
-import { dryRunWhy, launchFlags } from './repin.ts';
+import { dryRunWhy, launchFlags, setOf } from './repin.ts';
 import { asiVersion, loadDb, packageTuning, saveDb, sha256, tuningMap, tuningXmlOf, type Build } from '../builds.ts';
 import { cleanGitEnv } from '../git-env.ts';
 
@@ -147,6 +147,26 @@ export function fixBase(fix: Fix, cwd: string): string | undefined {
   for (const m of ['master', 'main']) { const r = tryGit(cwd, 'merge-base', fix.commit, m); if (r.ok && r.out) return r.out === fix.commit ? undefined : r.out; }
   return undefined;
 }
+// add: where the fix really starts. merge-base with master alone drags a stacked lane's parent files into the fix (false SKIPPED-FIXED).
+// Nearest of: the branch's creation point (reflog), merge-base with master (rebased lane), an earlier row of the same branch.
+// A reflog that shows the branch moved after creation (reset, rebase, fast-forward), or created from its own remote branch, is refused.
+export function fixStart(cwd: string, branch: string, commit: string, rows: Fix[]): string {
+  const no = (why: string): never => { throw new Error(`cannot tell where the fix on ${branch} starts: ${why}; pass --base <commit before the fix's first own commit>`); };
+  const before = (x: string, y: string) => tryGit(cwd, 'merge-base', '--is-ancestor', x, y).ok;
+  const log = tryGit(cwd, 'reflog', 'show', '--format=%H %gs', `refs/heads/${branch}`), lines = log.ok ? log.out.split('\n') : [], [, born, from] = lines.at(-1)?.match(/^(\w+) branch: Created from (.*)$/) ?? [];
+  if (!born) no('no reflog entry for the creation of a local branch of that name');
+  if (from!.replace(/^refs\/remotes\//, '').replace(/^[^/]+\//, '') === branch) no(`it was created from ${from}, so the fix may start before that`);
+  const moved = lines.map(l => l.slice(l.indexOf(' ') + 1)).find(s => !s.startsWith('commit') && /^(reset:|rebase\b|pull\b.* \(finish\): |branch: Reset to )|: fast-forward$/i.test(s));
+  if (moved) no(`the branch moved after its creation (${moved})`);
+  if (born === commit || !before(born!, commit)) no(`it was created at ${short(born!)}, which is not an earlier commit of ${short(commit)}`);
+  let base = born!;
+  const m = ['master', 'main'].map(x => tryGit(cwd, 'merge-base', commit, x)).find(r => r.ok && r.out)?.out;
+  for (const c of [m, ...rows.filter(f => !f.dead && f.branch === branch && isSha(f.commit)).map(f => f.commit)])
+    if (c && c !== commit && before(c, commit) && before(base, c)) base = git(cwd, 'rev-parse', c);
+  const merges = tryGit(cwd, 'rev-list', '--merges', `${base}..${commit}`);
+  if (!merges.ok || merges.out) no(`merge commit(s) after ${short(base)} bring in other work`);
+  return base;
+}
 // 'merge' | 'pick' + the commits still to apply (oldest first; already-applied patches are filtered by patch-id)
 export function planFix(cwd: string, fix: Fix): { mode: 'merge' } | { mode: 'pick'; commits: string[] } {
   const base = fixBase(fix, cwd);
@@ -208,6 +228,30 @@ export const versionSlug = (name: string, n: number) => { const s = `${name}p${n
 // the asi row of a set: lane agents register it as ts3native.asi.<set> or, in some lines' builds.json, as native.<set> / asi.<set>
 export const findAsiRow = (db: Build[], set: string) => db.find(b => b.kind === 'asi' && [`ts3native.asi.${set}`, `native.${set}`, `asi.${set}`].includes(b.name));
 
+// lineage of a rebuilt component = that of the row it replaces; a replaced row without one: the nearest row of the same kind and edition on the
+// first-parent history of its commit (a merged-in master never counts as nearer). Not found or two answers = throw: a guessed lineage makes
+// rule 7 (audit/pins.ts) call other queues superseded. builds.ts lineageFor is no source here: it goes by set name, not by component.
+// mutant: ["ancestor of the other edition taken", " && ea(b) === isEa", ""]
+const PIN_KIND = { asi: 'asi', iniBase: 'ini', fixesPackage: 'ts3fixes', agentPackage: 'ts3agent' } as const;
+type LBuild = Build & { lineage?: string; commit?: string };
+export function replacedLineage(db: LBuild[], key: keyof typeof PIN_KIND, pins: Record<string, string[]>, history: (commit: string) => string[]): string {
+  const kind = PIN_KIND[key], ea = (b: { name: string; lineage?: string }) => /-ea(169)?\b/.test(`${b.name} ${b.lineage ?? ''}`);
+  const rowOf = (pin: string, k: string) => { const name = basename(pin), set = setOf(name); return k === 'asi' && set ? findAsiRow(db, set) as LBuild | undefined : db.find(b => b.kind === k && (b.name === name || b.name === set)); };
+  // a -p<n> name does not say its edition, the other pins of the queue do
+  const isEa = Object.entries(PIN_KIND).some(([p, k]) => (pins[p] ?? []).some(v => ea({ name: v }) || ea(rowOf(v, k) ?? { name: '' })));
+  const found = (pins[key] ?? []).flatMap(pin => {
+    const old = rowOf(pin, kind);
+    if (old?.lineage) return [old.lineage];
+    const line = old?.commit ? history(old.commit) : [];
+    const near = db.filter(b => b.kind === kind && b.lineage && b.commit && ea(b) === isEa).map(b => ({ lin: b.lineage!, at: line.findIndex(c => c.startsWith(b.commit!)) })).filter(x => x.at >= 0);
+    const at = Math.min(...near.map(x => x.at)), lins = near.filter(x => x.at === at).map(x => x.lin);
+    return lins.length ? lins : [''];
+  });
+  const lins = [...new Set(found)];
+  if (lins.length !== 1 || !lins[0]) throw new Error(`no lineage for the new ${kind} row (${(pins[key] ?? []).map(p => basename(p)).join(', ') || 'no pin'}: ${lins.filter(Boolean).join(' or ') || 'none on the replaced row or an ancestor'}): builds.ts register <replaced set> --lineage <l> --no-repin, then run again`);
+  return lins[0];
+}
+
 // build what the merges touched into set <line>-p<n>, register it in the worktree's builds.json; throws on any failure
 function buildSet(l: Line, needs: Needs, pins: Record<string, string[]>, log: (m: string) => void): { set: string; built: string[] } | undefined {
   if (!needs.native && !needs.ini && !needs.fixes && !needs.agent) return undefined;
@@ -217,6 +261,9 @@ function buildSet(l: Line, needs: Needs, pins: Record<string, string[]>, log: (m
   if (!existsSync(join(gc, 'assemblies')) && (needs.fixes || needs.agent) || !existsSync(gc)) throw new Error(`game-copy not reachable in ${l.cwd} after queue.ts heal`);
   let n = 1; while (db.some(b => b.name.endsWith(`.${l.name}-p${n}`)) || ['ts3native.asi', 'ts3fixes.package'].some(k => existsSync(join(gc, `${k}.${l.name}-p${n}`)))) n++;
   const set = `${l.name}-p${n}`, out = join(l.cwd, 'build', 'propagate', set), commit = git(l.cwd, 'rev-parse', '--short=9', 'HEAD'), created = stamp();
+  const lin = (k: keyof typeof PIN_KIND) => ({ lineage: replacedLineage(db, k, pins, c => { const r = tryGit(l.cwd, 'rev-list', '--first-parent', c); return r.ok ? r.out.split('\n') : []; }) });
+  // before any build: a missing lineage costs no build and leaves no file
+  const lins = { asi: lin('asi'), ini: needs.ini ? lin('iniBase') : {}, fixes: needs.fixes ? lin('fixesPackage') : {}, agent: needs.agent ? lin('agentPackage') : {} };
   mkdirSync(out, { recursive: true });
   const one = (k: string) => { const v = pins[k] ?? []; if (v.length !== 1) throw new Error(`${k}: ${v.length} different pins in the queue (${v.join(', ')}): repin by hand`); return v[0]; };
   const run = (what: string, cmd: string, args: string[], min = 20) => { const r = spawnSync(cmd, args, { cwd: l.cwd, encoding: 'utf8', windowsHide: true, timeout: min * 60000, env: { ...process.env, TS3_BUILD_DIR: out }, maxBuffer: 64 << 20 });
@@ -230,16 +277,16 @@ function buildSet(l: Line, needs: Needs, pins: Record<string, string[]>, log: (m
     const buf = readFileSync(join(out, 'ts3native.asi'));
     if (asiVersion(buf) !== ver) throw new Error(`built asi reads version ${asiVersion(buf)}, expected ${ver}`);
     copyFileSync(join(out, 'ts3native.asi'), join(gc, `ts3native.asi.${set}`));
-    db.push({ name: `ts3native.asi.${set}`, kind: 'asi', sha256: sha256(buf), version: ver, commit, created, note: `propagate.ts: ${l.name} at ${commit}` }); built.push(`asi ${ver}`);
+    db.push({ name: `ts3native.asi.${set}`, kind: 'asi', sha256: sha256(buf), version: ver, commit, created, note: `propagate.ts: ${l.name} at ${commit}`, ...lins.asi }); built.push(`asi ${ver}`);
   } else { // a set needs its asi entry (repin.ts): the current one under the new name
     const old = basename(one('asi')).replace(/^ts3native\.asi\./, ''), e = findAsiRow(db, old);
     if (!e || !existsSync(join(gc, `ts3native.asi.${old}`))) throw new Error(`asi ${old}: not in builds.json or not in game-copy`);
     copyFileSync(join(gc, `ts3native.asi.${old}`), join(gc, `ts3native.asi.${set}`));
-    db.push({ ...e, name: `ts3native.asi.${set}`, created, note: `propagate.ts: same file as ts3native.asi.${old} (native unchanged)` } as Build);
+    db.push({ ...e, name: `ts3native.asi.${set}`, created, note: `propagate.ts: same file as ts3native.asi.${old} (native unchanged)`, ...lins.asi } as Build);
   }
   if (needs.ini) {
     const f = join(l.cwd, 'native', 'ts3native', 'ts3native.ini'); copyFileSync(f, join(gc, `ts3native.ini.${set}`));
-    db.push({ name: `ts3native.ini.${set}`, kind: 'ini', sha256: sha256(readFileSync(f)), created, note: `propagate.ts: ${l.name} at ${commit}` }); built.push('ini');
+    db.push({ name: `ts3native.ini.${set}`, kind: 'ini', sha256: sha256(readFileSync(f)), created, note: `propagate.ts: ${l.name} at ${commit}`, ...lins.ini }); built.push('ini');
   }
   if (needs.fixes) { // the old package's tunings are carried over as --on k=value where the new defaults differ
     const old = packageTuning(readFileSync(join(gc, basename(one('fixesPackage'))))).tuning, defs = tuningMap(tuningXmlOf(readFileSync(join(l.cwd, 'tools', 'setup', 'build-fixes.ts'), 'utf8')));
@@ -252,12 +299,12 @@ function buildSet(l: Line, needs: Needs, pins: Record<string, string[]>, log: (m
     const buf = readFileSync(join(out, pkg)), t = packageTuning(buf), diff = Object.keys(old).filter(k => k in t.tuning && t.tuning[k] !== old[k]);
     if (diff.length) throw new Error(`ts3fixes tuning not carried over: ${diff.join(', ')}`);
     copyFileSync(join(out, pkg), join(gc, `ts3fixes.package.${set}`));
-    db.push({ name: `ts3fixes.package.${set}`, kind: 'ts3fixes', sha256: sha256(buf), tuningDigest: t.digest, commit, created, note: `propagate.ts: ${l.name} at ${commit}${on.length ? ` --on ${on.join(',')}` : ''}`, tuning: t.tuning }); built.push(`ts3fixes${on.length ? ` (+${on.length} tunings kept)` : ''}`);
+    db.push({ name: `ts3fixes.package.${set}`, kind: 'ts3fixes', sha256: sha256(buf), tuningDigest: t.digest, commit, created, note: `propagate.ts: ${l.name} at ${commit}${on.length ? ` --on ${on.join(',')}` : ''}`, tuning: t.tuning, ...lins.fixes }); built.push(`ts3fixes${on.length ? ` (+${on.length} tunings kept)` : ''}`);
   }
   if (needs.agent) {
     run('build-agent.ts', process.execPath, ['tools/harness/build-agent.ts']);
     const f = join(out, 'ts3agent.package'); copyFileSync(f, join(gc, `ts3agent.package.${set}`));
-    db.push({ name: `ts3agent.package.${set}`, kind: 'ts3agent', sha256: sha256(readFileSync(f)), commit, created, note: `propagate.ts: ${l.name} at ${commit}` }); built.push('ts3agent');
+    db.push({ name: `ts3agent.package.${set}`, kind: 'ts3agent', sha256: sha256(readFileSync(f)), commit, created, note: `propagate.ts: ${l.name} at ${commit}`, ...lins.agent }); built.push('ts3agent');
   }
   saveDb(db, dbPath);
   return { set, built };
@@ -296,6 +343,13 @@ const OWN_EDITS = (l: Line) => ['native/ts3native/ts3native.cpp', 'docs/data/bui
 // one line: merges, then build + repin + commit + push; never leaves a merge open or pins to a half-built set
 export function propagateLine(l: Line, fixes: Fix[], st: LineState, o: Opts): string {
   const branch = tryGit(l.cwd, 'rev-parse', '--abbrev-ref', 'HEAD').out;
+  // a gated queue starts only on the set its gate stamp covers (gate-stamp.ts): merging or rebuilding here would get it refused, so nothing is touched.
+  // The words must not match chain.ts STALE_PROP / verdict.ts STALE_RE, so no branch names, only ids.
+  const q = JSON.parse(readFileSync(join(l.cwd, l.queue), 'utf8'));
+  if (typeof q.gateBranch === 'string' && !(typeof q.gateWaived === 'string' && q.gateWaived.trim())) {
+    const left = fixes.filter(f => inScope(f, l, branch) && isSha(f.commit) && !applied(l.cwd, f)).map(f => short(f.commit));
+    return `${l.name}: gated queue, left as is; ${left.length ? `fixes not taken: ${left.join(', ')}` : 'no fix to take'}`;
+  }
   if (merging(l.cwd)) return `${l.name}: skip: a merge is already in progress in ${l.cwd}`;
   let dirty = git(l.cwd, 'status', '--porcelain', '--untracked-files=no').split('\n').filter(Boolean).map(s => s.slice(3));
   if (st.building && dirty.length && dirty.every(f => OWN_EDITS(l).includes(f))) { git(l.cwd, 'checkout', '--', ...dirty); dirty = []; o.log(`${l.name}: restored edits of an interrupted build`); }
@@ -372,12 +426,13 @@ const arg = (a: string[], k: string) => { const i = a.indexOf(k); return i >= 0 
 function main(argv: string[]) {
   const [cmd, ...a] = argv;
   if (cmd === 'add') {
+    const repo = process.env.PROPAGATE_REPO ?? MAIN_ROOT; // PROPAGATE_REPO: self-test repo
     const branch = a[0], kind = arg(a, '--kind'), scope = arg(a, '--scope');
     if (!branch || branch.startsWith('--') || !['game', 'harness', 'setup'].includes(kind ?? '') || !scope) { console.error('usage: propagate.ts add <branch> --kind game|harness|setup --scope <all|token[,token]> [--commit <c>] [--base <c>] [--note <text>]'); process.exit(2); }
     const want = arg(a, '--commit') ?? branch, se = scopeError(scope);
     if (/^pending$/i.test(want)) { console.error('add: "pending" is refused; the row takes the real commit (default: the branch tip)'); process.exit(2); }
     if (se) { console.error(`add: ${se}`); process.exit(2); }
-    const commit = git(MAIN_ROOT, 'rev-parse', '--verify', `${want}^{commit}`);
+    const commit = git(repo, 'rev-parse', '--verify', `${want}^{commit}`);
     let sig: FailSig | undefined; const q = arg(a, '--queue'), jb = arg(a, '--job'), fl = arg(a, '--fail');
     if (q || jb || fl) { if (!q || !jb || !fl) { console.error('--queue, --job and --fail go together'); process.exit(2); }
       try { sig = makeSig(resolve(q), jb, fl, a.includes('--any-world')); } catch (e) { console.error(`--fail: ${(e as Error).message}`); process.exit(2); } }
@@ -385,8 +440,10 @@ function main(argv: string[]) {
     if (old) { if (sig && !(old.fixed ?? []).some(s => JSON.stringify(s) === JSON.stringify(sig))) { old.fixed = [...(old.fixed ?? []), sig];
         writeFileSync(LEDGER, readLedger().map(f => JSON.stringify(f.commit === commit ? old : f)).join('\n') + '\n'); console.log(`fix-ledger: ${short(commit)} signature added (${sig.job} ${sig.world})`); return; }
       console.log(`already in the ledger: ${short(commit)}`); return; }
-    const base = arg(a, '--base') ? git(MAIN_ROOT, 'rev-parse', '--verify', `${arg(a, '--base')}^{commit}`) : fixBase({ commit } as Fix, MAIN_ROOT);
-    const row: Fix = { at: stamp(), branch, commit, kind: kind as Fix['kind'], scope, ...(base ? { base } : {}), ...(arg(a, '--note') ? { note: arg(a, '--note') } : {}), ...(sig ? { fixed: [sig] } : {}) };
+    let base: string;
+    try { base = arg(a, '--base') ? git(repo, 'rev-parse', '--verify', `${arg(a, '--base')}^{commit}`) : fixStart(repo, branch, commit, readLedger()); }
+    catch (e) { console.error(`add: ${(e as Error).message}`); process.exit(2); }
+    const row: Fix = { at: stamp(), branch, commit, kind: kind as Fix['kind'], scope, base, ...(arg(a, '--note') ? { note: arg(a, '--note') } : {}), ...(sig ? { fixed: [sig] } : {}) };
     appendFileSync(LEDGER, JSON.stringify(row) + '\n'); console.log(`fix-ledger: ${branch} ${short(commit)} ${kind} scope ${scope}${sig ? ` fixed ${sig.job} ${sig.world}` : ''}`);
     if (kind === 'harness') console.log('note: a chain that runs from the main checkout gets this harness fix only through a merge to master (propagate.ts never touches the main checkout)');
     return;
@@ -446,6 +503,17 @@ function selfTest() {
   for (const [scope, want] of [['all', false], ['v035', false], ['release', false], ['all,release/v035', true]] as const) assert.equal(inScope({ scope } as Fix, { name: 'release-verify-v035' }, 'release/v035'), want, `release line, scope ${scope}`);
   { const row = (name: string, kind = 'asi') => ({ name, kind, sha256: '0', created: 'x' }) as unknown as Build, d = [row('ts3native.ini.s', 'ini'), row('native.s'), row('ts3native.asi.t')];
     assert.equal(findAsiRow(d, 's')?.name, 'native.s', 'short-named asi row found'); assert.equal(findAsiRow(d, 't')?.name, 'ts3native.asi.t'); assert.equal(findAsiRow(d, 'u'), undefined); }
+  { // lineage per component of a -p<n> set
+    const row = (name: string, kind: string, lineage?: string, commit?: string) => ({ name, kind, sha256: '0', created: 'x', lineage, commit }) as unknown as LBuild, P = 'game-copy/ts3fixes.package.', asi = ['game-copy/ts3native.asi.n-ea169'];
+    const d = [row('ts3native.asi.n-ea169', 'asi', 'integration-ea', 'c1'), row('ts3fixes.package.has-ea169', 'ts3fixes', 'lane-ea169', 'c3'), row('ts3fixes.package.steam', 'ts3fixes', 'lane', 'c4'), row('ts3agent.package.a-ea169', 'ts3agent', 'agent-ea169', 'c4'),
+      row('ts3fixes.package.far-ea169', 'ts3fixes', 'old-ea169', 'c1'), row('bare-ea169', 'ts3fixes', undefined, 'c5'), row('ts3fixes.package.line-p1', 'ts3fixes', undefined, 'c5'), row('ts3fixes.package.orphan-ea169', 'ts3fixes', undefined, 'zz')];
+    const lin = (set: string) => replacedLineage(d, 'fixesPackage', { asi, fixesPackage: [P + set] }, c => c === 'c5' ? ['c5', 'c4', 'c3', 'c2', 'c1'] : []);
+    assert.equal(lin('has-ea169'), 'lane-ea169', 'the replaced row, not the native row of the set');
+    assert.equal(replacedLineage(d, 'asi', { asi, fixesPackage: [P + 'has-ea169'] }, () => []), 'integration-ea', 'native keeps its own');
+    assert.equal(lin('bare-ea169'), 'lane-ea169', 'nearest ancestor of the same kind and edition; short row name found');
+    assert.equal(lin('line-p1'), 'lane-ea169', 'edition of a -p<n> row read from the native pin');
+    assert.throws(() => lin('orphan-ea169'), /no lineage for the new ts3fixes row \(ts3fixes\.package\.orphan-ea169/); assert.throws(() => lin('unregistered-ea169'), /no lineage/);
+    d.push(row('ts3fixes.package.tie-ea169', 'ts3fixes', 'other-ea169', 'c3')); assert.throws(() => lin('bare-ea169'), /lane-ea169 or other-ea169/, 'a tie is no answer'); }
   assert.equal(versionSlug('clouded-integ-1205b', 2), 'cloudedinteg1205bp2'); assert.equal(versionSlug('1205-x', 1), 'p1205xp1');
   assert.match(`ts3native 0.36.311-${versionSlug('clouded-integ-1205b', 2)} %04d`, /ts3native (\d+\.\d+\.\d+[a-z]?(?:-[a-z][a-z0-9]*)?) %04d/, 'slug passes builds.ts asiVersion');
   const pins = queuePins(JSON.stringify({ agentPackage: 'game-copy/ts3agent.package.a', jobs: [{ asi: 'game-copy/ts3native.asi.s', fixesPackage: 'game-copy/ts3fixes.package.f' }, { asi: 'game-copy/ts3native.asi.old', pinReason: 'baseline' }] }));
@@ -525,6 +593,33 @@ function selfTest() {
     assert.ok(existsSync(join(wt, 'f7.txt')) && !existsSync(join(wt, 'm.txt')) && !isAncestor(wt, M), 'only the fix commits, not master');
     assert.match(g(wt, 'log', '-1', '--format=%B', '--', 'f7.txt'), /cherry picked from commit/);
     assert.match(propagateLine(l, [f7], st, o), /up to date/, 'applied by patch: not picked twice');
+    // stacked lanes: the fix starts where its branch was cut from the parent lane, not at master
+    g(repo, 'branch', 'parent', 'HEAD'); g(repo, 'checkout', '-q', 'parent'); w(repo, 'parent.txt', 'p\n'); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', 'parent lane');
+    g(repo, 'checkout', '-qb', 'child'); w(repo, 'child.txt', 'c\n'); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', 'child fix');
+    const child = g(repo, 'rev-parse', 'HEAD'), start = fixStart(repo, 'child', child, []);
+    assert.equal(g(repo, 'diff', '--name-only', `${start}..${child}`), 'child.txt', 'only its own files');
+    w(repo, 'child2.txt', 'd\n'); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', 'second fix');
+    assert.equal(fixStart(repo, 'child', g(repo, 'rev-parse', 'HEAD'), [{ branch: 'child', commit: child } as Fix]), child, 'a later fix starts after the earlier row');
+    g(repo, 'branch', 'late', 'HEAD');
+    assert.throws(() => fixStart(repo, 'late', g(repo, 'rev-parse', 'late'), []), /pass --base/, 'branch made on the finished fix: refuse');
+    assert.throws(() => fixStart(repo, 'dev/gone', child, []), /pass --base/, 'no local branch: refuse');
+    // CLI add without --base: the row gets fixStart's base (not the merge-base with master); a refusal writes nothing
+    { const led = join(d, 'ledger-add.jsonl'); writeFileSync(led, '');
+      const add = (b: string) => spawnSync(process.execPath, [import.meta.filename, 'add', b, '--kind', 'harness', '--scope', 'all'], { encoding: 'utf8', windowsHide: true, env: { ...process.env, PROPAGATE_LEDGER: led, PROPAGATE_REPO: repo } });
+      let c = add('child'); assert.equal(c.status, 0, c.stderr); assert.equal(JSON.parse(readFileSync(led, 'utf8').trim()).base, g(repo, 'rev-parse', 'parent'), 'row.base = creation point');
+      writeFileSync(led, ''); c = add('late'); assert.equal(c.status, 2); assert.match(c.stderr, /pass --base/); assert.equal(readFileSync(led, 'utf8'), '', 'refused add writes nothing'); }
+    // the creation point is not where the fix starts: refused
+    { const step = (f: string) => { w(repo, f, f); g(repo, 'add', '-A'); g(repo, 'commit', '-qm', f); return g(repo, 'rev-parse', 'HEAD'); };
+      const refused = (b: string, why: string) => assert.throws(() => fixStart(repo, b, g(repo, 'rev-parse', b), []), /pass --base/, why);
+      g(repo, 'checkout', '-q', 'parent'); g(repo, 'checkout', '-qb', 'seed'); step('pushed1.txt'); g(repo, 'update-ref', 'refs/remotes/dev/pushed', 'HEAD');
+      g(repo, 'checkout', '-qb', 'pushed', 'dev/pushed'); step('pushed2.txt'); refused('pushed', 'checked out from its own remote branch');
+      for (const b of ['reset', 'rebased', 'ffed', 'pulled']) g(repo, 'branch', b, 'parent');
+      g(repo, 'checkout', '-q', 'parent'); step('parent2.txt');
+      g(repo, 'checkout', '-q', 'reset'); g(repo, 'reset', '-q', '--hard', 'parent'); step('r.txt'); refused('reset', 'reset onto the moved parent');
+      g(repo, 'checkout', '-q', 'rebased'); step('b.txt'); g(repo, 'rebase', '-q', 'parent'); refused('rebased', 'rebased onto the moved parent');
+      g(repo, 'checkout', '-q', 'ffed'); g(repo, 'merge', '-q', '--ff-only', 'parent'); step('m.txt'); refused('ffed', 'fast-forward merge of the parent');
+      g(repo, 'checkout', '-q', 'pulled'); step('u.txt'); g(repo, 'pull', '-q', '--rebase', '.', 'parent'); refused('pulled', 'pull --rebase onto the moved parent'); }
+    g(repo, 'checkout', '-q', 'master');
     // a line that has the base gets a real merge
     const f7b = { ...f7, commit: f7.commit, base: g(wt, 'rev-parse', 'HEAD~0') }; assert.deepEqual(planFix(wt, f7b), { mode: 'merge' });
     // partial progress: clean fix, then a cherry-pick conflict: the clean one is still built, repinned, committed; the conflict is only aborted
@@ -546,13 +641,23 @@ function selfTest() {
       let c = cli('add', 'master', '--kind', 'harness', '--scope', 'all', '--commit', 'pending'); assert.equal(c.status, 2); assert.match(c.stderr, /"pending" is refused/);
       c = cli('add', 'master', '--kind', 'harness', '--scope', 'tools and hooks only'); assert.equal(c.status, 2); assert.match(c.stderr, /tokens must be/);
       assert.equal(readFileSync(led, 'utf8'), '', 'refused adds write nothing');
-      c = cli('add', 'master', '--kind', 'harness', '--scope', 'all; tools only'); assert.equal(c.status, 0, c.stderr); assert.match(c.stdout, /main checkout gets this harness fix only through a merge/);
+      c = cli('add', 'master', '--kind', 'harness', '--scope', 'all; tools only', '--base', 'master~1'); assert.equal(c.status, 0, c.stderr); assert.match(c.stdout, /main checkout gets this harness fix only through a merge/);
       assert.ok(isSha(JSON.parse(readFileSync(led, 'utf8').trim()).commit), 'row carries a real sha');
       writeFileSync(led, JSON.stringify({ at: '2026-12-01T00:00:00', branch: 'master', commit: 'pending', kind: 'harness', scope: 'all' }) + '\n' + JSON.stringify({ at: 'x', branch: 'bugfix/no-such-branch-zz', commit: 'pending', kind: 'harness', scope: 'all' }) + '\n');
       c = cli('fix-pending', '--dry-run'); assert.match(c.stdout, /1 row\(s\) resolved \(dry run\); unresolved \(branch gone\): bugfix\/no-such-branch-zz/, c.stdout + c.stderr); assert.match(readFileSync(led, 'utf8'), /"pending"/, 'dry run writes nothing');
       c = cli('fix-pending'); const rows = readFileSync(led, 'utf8').trim().split('\n').map(x => JSON.parse(x)); assert.ok(isSha(rows[0].commit) && rows[1].commit === 'pending', c.stdout + c.stderr); }
     // dirty worktree is left alone
     w(wt, 'other.txt', 'dirty\n'); assert.match(propagateLine(l, [f1], st, o), /skip: uncommitted/); g(wt, 'checkout', '--', 'other.txt');
+    // gated queue: nothing merged, built or repinned, one line names it and the fixes; a waived gate propagates as before
+    { const f11 = fix('f11', { 'native/ts3native/d.cpp': 'int d;\n' }), n = builds.length;
+      const gate = (extra: object) => { w(wt, 'q/line.json', JSON.stringify({ ...JSON.parse(readFileSync(join(wt, 'q/line.json'), 'utf8')), ...extra })); g(wt, 'commit', '-qam', 'gate'); };
+      gate({ gateBranch: 'bugfix/missing-conflict-1208' }); // words of STALE_PROP / STALE_RE in the branch name must not reach the line
+      const at = g(wt, 'rev-parse', 'HEAD'), pin = readFileSync(join(wt, 'q/line.json'), 'utf8'), rows = readFileSync(join(wt, 'docs/data/builds.json'), 'utf8'), lg2 = st.lastGood;
+      r = propagateLine(l, [f1, f11], st, o); assert.equal(r, `line: gated queue, left as is; fixes not taken: ${short(f11.commit)}`); assert.doesNotMatch(r, /BLOCKED|WARNING|conflict|missing/);
+      assert.equal(g(wt, 'rev-parse', 'HEAD'), at); assert.equal(readFileSync(join(wt, 'q/line.json'), 'utf8'), pin); assert.equal(readFileSync(join(wt, 'docs/data/builds.json'), 'utf8'), rows);
+      assert.ok(builds.length === n && st.lastGood === lg2 && g(wt, 'status', '--porcelain', '--untracked-files=no') === '');
+      gate({ gateWaived: 'test-only change' });
+      r = propagateLine(l, [f11], st, o); assert.match(r, /merged \w{9}; set line-p\d+ \(asi\)/, r); assert.ok(existsSync(join(wt, 'native/ts3native/d.cpp'))); }
     // lines: waiting queues of live chains only; a worktree with a running queue and the main checkout are skipped
     const qd = join(d, 'queue'); mkdirSync(qd);
     const ch = (n: string, pid: number, qs: [string, string][], extra = {}) => writeFileSync(join(qd, `chain-${n}.json`), JSON.stringify({ name: n, pid, queues: qs.map(([cwd, s]) => ({ spec: `${cwd}:q/${n}.json`, cwd, queue: `q/${n}-${s}.json`, status: s })), ...extra }));

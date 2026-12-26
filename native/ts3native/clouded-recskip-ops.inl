@@ -39,6 +39,15 @@ static void RkLoadIndex(const wchar_t* world) {
     FindClose(h);
     g_rkGen++;
 }
+static void RkExeStamp(ClU64* size, ClU64* time) {
+    wchar_t exe[MAX_PATH];
+    if (!GetModuleFileNameW(NULL, exe, MAX_PATH) || !ClStat(exe, size, time)) *size = *time = 0;
+}
+// crash marker: there while a player list may have records out; found at a load = the last run did not end cleanly
+static bool RkBusyPath(const wchar_t* world, wchar_t* out) {
+    wchar_t f[MAX_PATH];
+    return RkPath(world, L"pick", 0, f) && _snwprintf_s(out, MAX_PATH, _TRUNCATE, L"%s.busy", f) > 0;
+}
 static void RkLoadPick(const wchar_t* world) {
     wchar_t f[MAX_PATH];
     DWORD n = 0;
@@ -46,7 +55,20 @@ static void RkLoadPick(const wchar_t* world) {
     g_rkClosed = false;
     g_rkPickN = p ? RkParsePick((const char*)p, n, g_rkSize, g_rkTime, g_rkPick, RK_PICK, &g_rkClosed) : 0;
     if (g_rkPickN < 0) g_rkPickN = 0;
-    if (g_rkPickN && !g_rkClosed) Log("clouded: recskip pick-unclosed rows=%d (the list does not say it is closed under parent / child: nothing is skipped)", g_rkPickN), g_rkPickN = 0;
+    if (g_rkPickN && !g_rkClosed) Log("clouded: recskip pick-unclosed rows=%d (not closed under parent / child, or written by an older ts3fixes / ts3native: erased, nothing is skipped)", g_rkPickN), g_rkPickN = 0, DeleteFileW(f);
+    g_rkPlayer = false;
+    ClU64 es = 0, et = 0;
+    RkExeStamp(&es, &et);
+    const int pl = RkPlayerList((const char*)p, n, es, et, CL_IC_VERSION, g_rkPickN, g_rkGates);
+    if (pl < 0 && g_rkPickN) Log("clouded: recskip player-list-rejected rows=%d gates=%lx (other game or mod build, incomplete, or the gates are not in this session)", g_rkPickN, g_rkGates), g_rkPickN = 0;
+    if (pl == 1) g_rkPlayer = true;
+    wchar_t busy[MAX_PATH];
+    if (g_rkPlayer && g_rkPickN && RkBusyPath(world, busy)) {
+        if (GetFileAttributesW(busy) != INVALID_FILE_ATTRIBUTES) {
+            DeleteFileW(f), DeleteFileW(busy), g_rkPickN = 0;
+            Log("clouded: recskip player-list-dropped (the last run with it did not end cleanly)");
+        } else if (!g_rkSize || !ClWriteAll(busy, "1", 1, true)) g_rkPickN = 0;
+    }
     g_rkCensusN = 0;
     for (size_t i = 0; p && i < n && g_rkCensusN < 64;) {  // "c <lot> <count> <xor32>" rows (harness census)
         ClU64 lot = 0;
@@ -60,6 +82,7 @@ static void RkLoadPick(const wchar_t* world) {
     const int d = p ? RkParseTagged((const char*)p, n, g_rkSize, g_rkTime, 'd', g_rkDead, RK_DEAD, NULL) : -1;
     if (d >= 0) g_rkDeadN = d, g_rkDeadOk = true;
     free(p);
+    if (g_rkPlayer && !g_rkDeadOk) g_rkPickN = 0;  // the save check could not judge: skip nothing
 }
 // a world-file world load of a plain lot: the lot id (rows are taken / records skipped during its layer load), else 0
 static ClU64 RkWorldLot(DWORD lot) {
@@ -116,12 +139,16 @@ static void RkOpen() {
         const DWORD n = b ? RkFormatIndex(b, cap, g_rkSize, g_rkTime, g_rkRow, g_rkRowN) : 0;
         const bool ok = n && RkPath(g_rkFor, L"index", RkIndexHash(g_rkRow, g_rkRowN), f) && ClWriteAll(f, b, n);
         free(b);
-        if (ok) g_rkMeasure = false;
+        if (ok) g_rkMeasure = false, g_rkMeasuredNow = true;
         Log("clouded: recskip index-%s rows=%d %S", ok ? "written" : "fail", g_rkRowN, ok ? ClRel(f) : L"");
     }
-    Log("clouded: recskip open rows=%d measured=%ld skipped=%ld outstanding=%d mismatch=%ld layer-ms=%ld", g_rkRowN, (long)g_rkMeasured, (long)g_rkSkipped, g_rkOutN, (long)g_rkMismatch, ms);
+    Log("clouded: recskip open rows=%d measured=%ld skipped=%ld outstanding=%d mismatch=%ld layer-ms=%ld skipped-bytes=%ld", g_rkRowN, (long)g_rkMeasured, (long)g_rkSkipped, g_rkOutN, (long)g_rkMismatch, ms, (long)g_rkSkippedBytes);
 }
-static void RkQuit() { g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkSaveLotN = 0, g_rkChecked = false, g_rkFor[0] = 0, g_rkOutN = 0, g_rkPickN = 0, g_rkCensusN = 0, g_rkRowN = 0, g_rkGen++, ClPairFree(g_rkIx); }
+static void RkQuit() {
+    wchar_t busy[MAX_PATH];
+    if (g_rkPlayer && !g_rkPageFail && g_rkFor[0] && RkBusyPath(g_rkFor, busy)) DeleteFileW(busy);
+    g_rkPlayer = g_rkMeasuredNow = g_rkPageFail = false, g_rkSkipLotN = 0;
+    g_rkRecLotN = 0, g_rkDeadN = 0, g_rkDeadOk = false, g_rkSaveLotN = 0, g_rkChecked = false, g_rkUnsafe = false, g_rkAsked = false, g_rkFor[0] = 0, g_rkOutN = 0, g_rkPickN = 0, g_rkCensusN = 0, g_rkRowN = 0, g_rkGen++, ClPairFree(g_rkIx); }
 
 // rec2 1220: the page-in mark recskip may take. ~0 = busy; 0 = free; else the lot of a sliced page-in a native flush finished:
 // its load is over, g_clReq only waits for its managed Done (ClDoneImpl), so the mark is borrowed and given back
@@ -189,7 +216,7 @@ static bool RkLiveNow(ClU64 lot, ClU64 obj) { (void)lot; return RkLive(((DWORD(_
 // reconcile every lot of the pick that is not yet, then judge every reconciled lot after the page-in. Returns the short lots (g_rkShortLot).
 static int RkSaveCheckAll(RkLiveFn live) {
     g_rkShortN = g_rkSaveLotN = 0;
-    for (int i = 0; i < g_rkPickN; i++) {
+    for (int i = 0; !g_rkPlayer && i < g_rkPickN; i++) {
         const int rc = RkReconcileLot(g_rkPick[i].lot, live);
         if (rc == -2) { Log("clouded: recskip: save-unchecked lot=0x%016I64X (no vanilla-dead list for this world file: reconcile and the check cannot judge)", g_rkPick[i].lot); break; }
     }
@@ -230,21 +257,28 @@ static void RkPageAllOut() {
         g_rkSaving = false;
     }
 }
+static void RkReconcileList() {
+    for (int i = 0; g_rkPlayer && i < g_rkSkipLotN; i++) RkReconcileLot(g_rkSkipLot[i], RkLiveNow);
+    for (int i = 0; !g_rkPlayer && i < g_rkPickN; i++) RkReconcileLot(g_rkPick[i].lot, RkLiveNow);
+}
 // managed barrier (before CslSaveRefuse): reconcile, page in, judge; the short lots go to the save guard (returns their count)
 static int RkSaveCheckImpl() {
     g_rkChecked = false;  // still set when the last save was refused after its check
     if (!g_rkOn || !g_rkFor[0]) return -1;
-    for (int i = 0; i < g_rkPickN; i++) RkReconcileLot(g_rkPick[i].lot, RkLiveNow);
+    RkReconcileList();
     RkPageAllOut();
     g_rkChecked = true;
     return RkSaveCheckAll(RkLiveNow);
 }
 static void RkSavePre() {
-    if (!g_rkOn || (!g_rkOutN && !g_rkRecLotN && !g_rkPickN)) return;
+    g_rkUnsafe = false;
+    if (!g_rkOn || (!g_rkOutN && !g_rkRecLotN && !g_rkPickN)) { g_rkAsked = false; return; }
     if (!g_rkChecked) {
-        for (int i = 0; i < g_rkPickN; i++) RkReconcileLot(g_rkPick[i].lot, RkLiveNow);
+        g_rkUnsafe = true;  // stays set if the page-in or the check faults
+        RkReconcileList();
         RkPageAllOut();
-        RkSaveCheckAll(RkLiveNow);
+        g_rkUnsafe = RkSaveCheckAll(RkLiveNow) > 0 || g_rkOutN > 0;
+        if (!g_rkUnsafe) g_rkAsked = false;
     }
     g_rkChecked = false;
 }
@@ -260,24 +294,95 @@ static void RkSavePost() {
     g_rkSaveLotN = 0;
 }
 
+// one lot per call (ts3fixes RsTick, live and unpaused only): the lot asked for if it has records out, else the next one
+static int RkDrainImpl(ClU64 want) {
+    if (!g_rkPlayer) return 0;
+    RkReconcileList();  // first call: before play can remove anything (removed later = not resurrected)
+    if (g_rkOutN && !g_rkPageFail) {
+        ClU64 lot = g_rkOut[0].lot;
+        for (int i = 0; i < g_rkOutN; i++)
+            if (g_rkOut[i].lot == want) lot = want;
+        const int left = g_rkOutN, rc = RkPageInImpl(lot, NULL, 0);
+        if (rc == -6) return g_rkOutN;  // busy: next tick
+        if (rc < 0 || g_rkOutN == left) {
+            g_rkPageFail = true;  // the save check pages in again and reports the lot short
+            Log("clouded: recskip player-pagein-fail lot=0x%016I64X rc=%d left=%d", lot, rc, g_rkOutN);
+        }
+    }
+    wchar_t busy[MAX_PATH];
+    if (!g_rkOutN && !g_rkPageFail && g_rkFor[0] && RkBusyPath(g_rkFor, busy)) DeleteFileW(busy);
+    return g_rkOutN;
+}
+static int RkDrainGuarded(ClU64 want) { CL_GUARDED(RkDrainImpl(want)) }
+static int RkOutOf(ClU64 lot) {  // records not live now of one lot, 0 = every lot
+    int k = 0;
+    for (int i = 0; i < g_rkOutN; i++) k += !lot || g_rkOut[i].lot == lot;
+    return k;
+}
+// before a player change (buy, build, bulldoze): page the lot (0 = every lot) in; records still out, -6 busy, < 0 failed
+static int RkEnsureImpl(ClU64 want) {
+    RkReconcileList();  // before play can remove anything
+    for (int guard = 0; guard < RK_PICK; guard++) {
+        ClU64 lot = 0;
+        for (int i = 0; i < g_rkOutN && !lot; i++)
+            if (!want || g_rkOut[i].lot == want) lot = g_rkOut[i].lot;
+        if (!lot) break;
+        const int left = g_rkOutN, rc = RkPageInImpl(lot, NULL, 0);
+        if (rc < 0) return rc;
+        if (g_rkOutN == left) return -20;
+    }
+    return RkOutOf(want);
+}
+static int RkEnsureGuarded(ClU64 want) { CL_GUARDED(RkEnsureImpl(want)) }
+// SaveInfoHook, for a save no managed check saw: 0 write as it is, 1 full copy first if one can be made, then write. Never refused: a town
+// move looks like a normal save here, EA ignores its refusal and goes on to the new town without the save.
+// shortcut: every such save makes another copy while records stay out; only a missing or faulting managed check gets here
+static int RkSaveBackstop(bool travel) {
+    const bool unsafe = g_rkUnsafe;
+    g_rkUnsafe = false;
+    if (!unsafe) return 0;
+    if (travel && !g_swKeepName[0]) {  // no managed code named the save: the folder of the loaded world file, if that is a save
+        wchar_t up[MAX_PATH];
+        WCpy(up, g_rkFor);
+        CutLast(up);
+        const wchar_t* n = wcsrchr(up, L'\\');
+        if (n && EndsWithI(n, L".sims3")) WCpy(g_swKeepName, n + 1);
+    }
+    Log("clouded: recskip: records missing (%d still out, %d short lots): %s save is written with a warning, after a full copy if one can be made", g_rkOutN, g_rkShortN, travel ? "travel" : "this");
+    return 1;
+}
 static int RkSaveCheckGuarded() { CL_GUARDED(RkSaveCheckImpl()) }
 static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
     const ClU64 lot = RkU(lLo, lHi), obj = RkU(a, b);
     if (!g_rkOn) return -1;
     switch (op) {
-    case 0: g_rkPickN = 0, g_rkCensusN = 0, g_rkClosed = false; return 0;
+    case 0: g_rkPickN = 0, g_rkCensusN = 0, g_rkClosed = false, g_rkPlayer = false; return 0;
     case 1: return g_rkPickN < RK_PICK && lot && obj ? (g_rkPick[g_rkPickN].lot = lot, g_rkPick[g_rkPickN++].obj = obj, 1) : 0;
     case 2: {
         wchar_t f[MAX_PATH];
         static char buf[RK_PICK * 40 + 64 * 48 + 64];
         int o = sprintf_s(buf, sizeof buf, "# %I64x %I64x\n", g_rkSize, g_rkTime);
-        if (g_rkClosed) o += sprintf_s(buf + o, sizeof buf - o, "k 1\n");
+        if (g_rkClosed) o += sprintf_s(buf + o, sizeof buf - o, "k 2\n");
         for (int i = 0; i < g_rkPickN; i++) o += sprintf_s(buf + o, sizeof buf - o, "s %016I64x %016I64x\n", g_rkPick[i].lot, g_rkPick[i].obj);
         for (int i = 0; i < g_rkCensusN; i++) o += sprintf_s(buf + o, sizeof buf - o, "c %016I64x %lx %lx\n", g_rkCensus[i].lot, g_rkCensus[i].count, g_rkCensus[i].xor32);
-        const bool ok = g_rkFor[0] && RkPath(g_rkFor, L"pick", 0, f) && ClWriteAll(f, buf, (DWORD)o);
-        Log("clouded: recskip pick-%s rows=%d lots=%d", ok ? "written" : "fail", g_rkPickN, g_rkCensusN);
+        if (g_rkPlayer) {
+            ClU64 es = 0, et = 0;
+            RkExeStamp(&es, &et);
+            o += sprintf_s(buf + o, sizeof buf - o, "p %I64x %I64x %d %d %lx\ne %d\n", es, et, CL_IC_VERSION, RK_VERSION, g_rkGates, g_rkPickN);
+        }
+        const bool ok = g_rkSize && g_rkFor[0] && RkPath(g_rkFor, L"pick", 0, f) && ClWriteAll(f, buf, (DWORD)o, true);
+        const unsigned long bytes = RkKeyBytes(g_rkPick, g_rkPickN);  // what a later new game would skip, counted before anything is skipped
+        Log("clouded: recskip pick-%s rows=%d lots=%d bytes=%lu", ok ? "written" : "fail", g_rkPickN, g_rkCensusN, bytes);
         return ok ? g_rkPickN : -2;
     }
+    case 15:  // player writer: only after a measuring load with nothing skipped; then 1 per record and 2, as the harness pick
+        if (!g_rkMeasuredNow || !g_rkSize || RkIcPick(8, 0, 0, 0, 0) < 0 || RkIcPick(9, 0, 0, 0, 0) < 0) return -1;
+        g_rkMeasuredNow = false;
+        g_rkPickN = 0, g_rkCensusN = 0, g_rkClosed = true, g_rkPlayer = true;
+        return 0;
+    case 16: return RkDrainGuarded(lot);
+    case 17: return RkEnsureGuarded(lot);
+    case 18: return RkOutOf(lot);
     case 3: return RkFind(lot, obj) ? 1 : 0;
     case 8: return RkDeadScan(RkLiveNow);  // vanilla (measuring) load only: rows not live now are dead in a vanilla load
     case 9: {  // write the vanilla-dead list of this world file
@@ -291,7 +396,7 @@ static int __cdecl RkIcPick(int op, DWORD lLo, DWORD lHi, DWORD a, DWORD b) {
         return ok ? g_rkDeadN : -2;
     }
     case 10: return RkReconcileLot(lot, RkLiveNow);  // once per lot, at the first settled point after a skip load
-    case 11: return g_rkClosed = true, 1;  // the picker declares its list closed under parent / child
+    case 11: return g_rkClosed = a >= 20, 1;  // the picker declares its list closed under parent / child; a = its IC version, an older one passes 0
     case 12: return RkSaveCheckGuarded();  // before the write: reconcile, page in, judge; the short lots are 13 / 14; -99 = a fault, nothing judged
     case 13: return a < (DWORD)g_rkShortN ? (int)(DWORD)g_rkShortLot[a] : 0;
     case 14: return a < (DWORD)g_rkShortN ? (int)(DWORD)(g_rkShortLot[a] >> 32) : 0;
@@ -317,8 +422,8 @@ static int __cdecl RkIcOut(DWORD lLo, DWORD lHi, DWORD oLo, DWORD oHi) {
     CL_GUARDED(RkPageOutImpl(RkU(lLo, lHi), &obj, 1))
 }
 static int __cdecl RkIcStat(int what) {
-    const LONG v[] = {g_rkRowN, g_rkSkipped, g_rkOutN, g_rkPagedIn, g_rkSeeked, g_rkOn ? 1 : 0, g_rkRefused, g_rkMismatch, g_rkOrphans, g_rkSaveShort};
-    return what >= 0 && what < 10 ? (int)v[what] : -1;
+    const LONG v[] = {g_rkRowN, g_rkSkipped, g_rkOutN, g_rkPagedIn, g_rkSeeked, g_rkOn ? 1 : 0, g_rkRefused, g_rkMismatch, g_rkOrphans, g_rkSaveShort, g_rkSkippedBytes};
+    return what >= 0 && what < 11 ? (int)v[what] : -1;
 }
 // ts3native_clouded (Abi 1, appended): Atlas / any caller, sim thread only
 static int __cdecl RkExportPageIn(DWORD lo, DWORD hi, const ClU64* ids, int n) { CL_GUARDED(RkPageInImpl(RkU(lo, hi), ids, n)) }

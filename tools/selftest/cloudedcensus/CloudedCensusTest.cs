@@ -150,7 +150,7 @@ static class CloudedCensusTest
         Check(CloudedCore.WbdLateKill(false, false, true) && !CloudedCore.WbdLateKill(false, false, false), "origin unknown: the strict surplus rule (§93)");
         Check(CloudedCore.ForeignOwnedOut(true, true, false), "NPC-owned object parked on the lot: foreign, out of the count (kept in the world)");
         Check(!CloudedCore.ForeignOwnedOut(true, true, true), "household-owned (or unknown active household outside Play Flow) foreign object: counted (strict)");
-        // docs/2016: (ownerKnown, onOwnerLot, ownerHasHousehold, activeKnown, ownerActive, ownerIsHome, ownerBought)
+        // docs/2016, cloudedleftovers off: (ownerKnown, onOwnerLot, ownerHasHousehold, activeKnown, ownerActive, ownerIsHome, ownerBought)
         Check(CloudedCore.OwnedHold(true, false, true, true, true, true, false), "owned hold: the household's guitar on a park stays");
         Check(!CloudedCore.OwnedHold(true, false, true, true, false, true, false), "owned hold: another family's object may go");
         Check(CloudedCore.OwnedHold(true, false, true, false, false, true, false), "owned hold: active household unknown, any household's object stays");

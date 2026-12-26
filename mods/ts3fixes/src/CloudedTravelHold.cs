@@ -1,10 +1,10 @@
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedTravelHold.cs --check "node tools/selftest/travelhold/run.ts"
 // mutant: ["the switch is not read", "sThIn && Instantiator.kCloudedTravelHold", "sThIn"]
-// mutant: ["a trip leaves with a lot out", "if (!ThWaitTry(\"travel\")) return false;", "ThWaitTry(\"travel\");"]
+// mutant: ["a trip leaves with a lot out", "if (!held)", "if (false)"]
 // mutant: ["a refusal for another reason counts as ok", "== kThDry;", "!= 11;"]
 // mutant: ["a throwing attempt ends the hold", "ThLog(\"attempt threw \" + x.GetType().Name + \": \" + x.Message); return false;", "throw;"]
 // mutant: ["a hold that threw lets the trip go", "return false; }   // the trip stays", "return true; }"]
-// mutant: ["a caller that cannot wait goes unheld", "bool ok = !SbBusy() && ThAttempt();", "bool ok = true;"]
+// mutant: ["a caller that cannot wait goes unheld", "ok = SgTripOk() && !SbBusy() && ThAttempt();", "ok = true;"]
 // mutant: ["a throw lets the trip home go", "ThLog(\"STUCK travel home threw \"", "HomeOrig(); ThLog(\"STUCK travel home threw \""]
 // mutant: ["edit town leaves with a lot out", "{ ThEditStays(); return; }", "{ ThEditStays(); }"]
 // mutant: ["edit town stays without its exit button", "m.Invoke(puck, new object[] { false });", ""]
@@ -21,7 +21,7 @@
 // mutant: ["the flag stays after a refused trip home", "finally { if (!go) ThHomeOff(); }", "finally { }"]
 // mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
 // mutant: ["giving up is silent", "round == 1 || wait < 0", "round == 1"]
-// mutant: ["a lot without scripts does not hold the trip", "SgOut().Count > 0 || sSgNoScript.Count > 0 || ", "SgOut().Count > 0 || "]
+// mutant: ["a lot without scripts does not hold the trip", "SgOutCount() != 0 || sSgNoScript.Count > 0 || ", "SgOutCount() != 0 || "]
 // mutant: ["a lot without scripts is not counted as left", " + sSgNoScript.Count + ", " + "]
 // mutant: ["a trip refused by EA is silent", "\"refused \" + BoardRefusal(sims, world)", "\"refused\""]
 // mutant: ["a throw in the boarding check is swallowed", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); throw; }", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); }"]
@@ -43,12 +43,17 @@ namespace Ts3Fixes
     // - trip out (vacation, university, future): TravelUtil.FinalBoardingCall; a stuck lot = false = EA's own cancel (message, refund)
     // - town move: its save becomes refusable (SbRun), MovingWorldUtil.TriggerTravelToOtherWorld then cancels the move
     // - trip home: GameStates.ReturnFromVacationWorld, before EA changes anything; a stuck lot = the household stays, a notice, two more
-    //   rounds a minute apart (a death or the end of a term asks only once), then nothing until the next request
+    //   rounds a minute apart (a death or the end of a term asks only once), then nothing until the next request. EA's callers count the
+    //   visa days before they ask: taken off again until the trip goes. Parked urns are checked too, the last round gives way
     // - edit another town and back: GameStates.EditWorld, before its state is set; a stuck lot = Edit Town stays open
     public static partial class Fixes
     {
         const uint kThDry = 0xFFFFFFFE;   // the dry run's result: not 0, so nothing is committed
-        static bool sThIn, sThBusy, sThOk, sThMoveCancel;
+        static bool sThIn, sThBusy, sThOk, sThOut, sThBack;   // sThOut: the running hold checks the parked urns; sThBack: for the trip home
+        sealed class ThDay { public VisaManager Visa; public WorldName World; public int Days; }
+        static List<ThDay> sThDays = new List<ThDay>(), sThHeld = new List<ThDay>();   // counted by EA just now; held back for the trip home
+        static List<ThDay> sThNow;   // taken off by the running HomeHook; a field, not its local: its frame may be saved
+        static string sThWhy;   // the player's text when our own check refused the hold
         static ObjectGuid sThTask = ObjectGuid.InvalidObjectGuid, sThHome = ObjectGuid.InvalidObjectGuid;
 
         static bool ThOn() { return sThIn && Instantiator.kCloudedTravelHold && !sSgOff && CbLive(); }
@@ -59,18 +64,19 @@ namespace Ts3Fixes
             ok = ok && Patch(typeof(TravelUtil), "FinalBoardingCall", new Type[] { typeof(Household), typeof(List<Sim>), typeof(WorldName), typeof(bool) }, typeof(ThHooks), "BoardHook", "BoardOrig");
             ok = ok && Patch(typeof(MovingWorldUtil), "TriggerTravelToOtherWorld", new Type[] { typeof(Sim), typeof(IMovingWorldsModel), typeof(bool) }, typeof(ThHooks), "MoveHook", "MoveOrig");
             ok = ok && Patch(typeof(GameStates), "ReturnFromVacationWorld", Type.EmptyTypes, typeof(ThHooks), "HomeHook", "HomeOrig");
+            ok = ok && Patch(typeof(VisaManager), "UpdateDaysSpentInWorld", new Type[] { typeof(WorldName), typeof(int) }, typeof(ThVisaHook), "DaysHook", "DaysOrig");
             ok = ok && Patch(typeof(GameStates), "EditWorld", new Type[] { typeof(WorldName), typeof(bool) }, typeof(ThHooks), "EditHook", "EditOrig");
             sThIn = ok;   // all or nothing: a hook without the others passes through
             ThLog(ok ? "hooks in" : "SKIP, a hook did not go in: travel saves keep the 30 s retry");
         }
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
-        static void ThReset() { sThBusy = sThOk = sThMoveCancel = sThLast = false; sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static void ThReset() { sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThWhy = null; sThFares.Clear(); sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
 
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
         {
-            return SgOut().Count > 0 || sSgNoScript.Count > 0 || sSgShort.Count > 0 || sCbChecks.Count > 0 || sFpoIt != null || sRcSlice != null || sSpiFlight != 0 || sSpiLoading.Count > 0;
+            return SgOutCount() != 0 || sSgNoScript.Count > 0 || sSgShort.Count > 0 || sCbChecks.Count > 0 || sFpoIt != null || sRcSlice != null || sSpiFlight != 0 || sSpiLoading.Count > 0 || sThOut && sBuParked.Count > 0;
         }
 
         static int ThLeft() { try { return SgOut().Count + sSgNoScript.Count + sSgShort.Count; } catch (Exception) { return -1; } }
@@ -79,6 +85,7 @@ namespace Ts3Fixes
         static bool ThAttempt()
         {
             int token = SaveGate.Enter(System.Environment.TickCount), carried;
+            sThWhy = null;
             sCarryRedo = true;   // nothing carried, and the whole hold is one save for "asked before"
             try { return SbRunOnce(false, CloudedSaveGuardCore.kHold, delegate { return kThDry; }, out carried) == kThDry; }   // any other result: the write was not reached
             catch (Exception x) { ThLog("attempt threw " + x.GetType().Name + ": " + x.Message); return false; }   // a try without progress
@@ -89,23 +96,34 @@ namespace Ts3Fixes
         static bool ThHold(string why)
         {
             if (!ThOn() || !ThWork()) { ThLog("hold " + why + " not needed any more (on=" + (ThOn() ? 1 : 0) + ")"); return true; }   // rc1219: a silent pass hid the trips that never left
+            if (!SgTripOk()) return false;
             int t0 = System.Environment.TickCount, n = 0, step;
             CloudedTravelHoldCore core = new CloudedTravelHoldCore();
             int first = ThLeft();
             ThLog("hold " + why + " left=" + first);
-            sSgSave++;
+            using (SaveRun.Hold())
+            {
+            sSgSave = ++SaveRun.Saves;
             do
             {
-                while (SbBusy()) Simulator.Sleep(0);   // another save; SaveGate frees a dead one after 60 s
-                if (n > 0) { long w0 = CbNowUs(); while (CbNowUs() - w0 < 1000000) Simulator.Sleep(0); }   // a short lot's attempt is instant
+                while (SbBusy()) using (SaveRun.Yield()) Simulator.Sleep(0);   // another save; SaveGate frees a dead one after 60 s
+                if (n > 0) { long w0 = CbNowUs(); while (CbNowUs() - w0 < 1000000) using (SaveRun.Yield()) Simulator.Sleep(0); }   // a short lot's attempt is instant
                 bool ok = ThAttempt();
                 n++;
                 int left = ThLeft();
                 step = core.Step(ok, left);
                 ThLog(why + " try=" + n + " ok=" + (ok ? 1 : 0) + " left=" + left + " ms=" + unchecked(System.Environment.TickCount - t0));
             } while (step == CloudedTravelHoldCore.kAgain);
+            }
             ThLog((step == CloudedTravelHoldCore.kGo ? "go " : "STUCK ") + why + " tries=" + n + " ms=" + unchecked(System.Environment.TickCount - t0));
+            if (step != CloudedTravelHoldCore.kGo) { BuUnmark(); ThLotNotice(); }   // no urn goes; names the lots, the next try goes (Rodney 2026-12-24)
             return step == CloudedTravelHoldCore.kGo;
+        }
+
+        static void ThLotNotice()
+        {
+            try { List<ulong> ids = SgOut(); if (ids.Count > 0) SgNotice(CloudedSaveGuardCore.MoveNotice(SgLotNames(ids))); }
+            catch (Exception x) { ThLog("notice threw " + x.GetType().Name); }
         }
 
         // a hold that throws is stuck
@@ -121,17 +139,24 @@ namespace Ts3Fixes
             finally { sThBusy = false; }
         }
 
+        // No frames to wait in: one attempt now, as a save outside a task. Apart from ThWait, whose frame can be saved asleep.
+        static bool ThOnce(string why)
+        {
+            bool ok;
+            using (SaveRun.Hold())
+            {
+                sSgSave = ++SaveRun.Saves;
+                ok = SgTripOk() && !SbBusy() && ThAttempt();
+            }
+            ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
+            return ok;
+        }
+
         // The hold runs in a task of its own: a reset Sim must not end it half way. The Sim waits in frames, the game runs on.
-        static bool ThWait(string why)
+        static bool ThWait(string why, int fare)   // fare = this trip's own number, 0 = none
         {
             if (!ThWork()) return true;
-            if (!Simulator.CheckYieldingContext(false))
-            {   // no frames to wait in: one attempt now, as a save outside a task
-                sSgSave++;
-                bool ok = !SbBusy() && ThAttempt();
-                ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
-                return ok;
-            }
+            if (!Simulator.CheckYieldingContext(false)) return ThOnce(why);
             if (!sThBusy || Simulator.GetTask(sThTask) == null)
             {
                 sThBusy = true; sThOk = false;
@@ -139,14 +164,20 @@ namespace Ts3Fixes
             }
             // GetTask, not GetProxy: our plain task has no proxy, GetProxy was always null, the wait ended at once and every held trip
             // was cancelled silently (rc1219). ThTask's finally ends sThBusy; a task gone without a result is logged below.
-            while (sThBusy && Simulator.GetTask(sThTask) != null) Simulator.Sleep(0);
+            while (sThBusy && Simulator.GetTask(sThTask) != null)
+            {
+                ThBeat(fare);   // by number: no object of ours in the sleeping frame
+                // another trip's finally clears EA's flag mid-hold, a save then doubles the refund: EA's finally still clears it after us
+                if (why == "travel" && !GameStates.IsWorldShuttingDown && !GameStates.IsGameShuttingDown) TravelUtil.PlayerMadeTravelRequest = true;
+                using (SaveRun.Yield()) Simulator.Sleep(0);
+            }
             if (sThBusy) { sThBusy = false; ThLog("STUCK " + why + ": the hold task ended without a result"); }
             return sThOk;   // a hold that died counts as stuck: cancelled, nothing written
         }
 
-        static bool ThWaitTry(string why)
+        static bool ThWaitTry(string why, int fare)
         {
-            try { return ThWait(why); }
+            try { return ThWait(why, fare); }
             catch (Exception x) { ThLog("STUCK " + why + " threw " + x.GetType().Name + ": " + x.Message); return false; }
         }
 
@@ -157,7 +188,8 @@ namespace Ts3Fixes
             {
                 bool ok;
                 sThLast = !CloudedTravelHoldCore.HomeAgain(round);
-                try { ok = ThTry("travel home"); } finally { sThLast = false; }
+                sThOut = sThBack = true;
+                try { ok = ThTry("travel home"); } finally { sThLast = sThOut = sThBack = false; }
                 if (GameStates.IsGameShuttingDown) return false;
                 if (ok) return true;
                 if (!SbBusy()) SaveThaw();   // the town plays on (audit F4: not out of another save)
@@ -167,7 +199,7 @@ namespace Ts3Fixes
                 if (round == CloudedTravelHoldCore.kHomeRounds) ThLog("travel home: no household left, tried again every 10 minutes");
                 for (int t = System.Environment.TickCount; unchecked(System.Environment.TickCount - t) < wait; )
                 {
-                    Simulator.Sleep(0);
+                    using (SaveRun.Yield()) Simulator.Sleep(0);
                     if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return false;
                     if (wait == CloudedTravelHoldCore.kNoHouseholdMs && Household.ActiveHousehold != null) { ThLog("travel home: a household is active again, it can ask"); return false; }
                 }
@@ -182,15 +214,124 @@ namespace Ts3Fixes
             if (!go) return;
             SaveFreeze("travel home");
             bool ok = false;
+            ThDaysApply(sThHeld, 1);
             try { ThHooks.HomeOrig(); ok = true; }
-            finally { if (!ok) { ThHomeOff(); if (!SbBusy()) SaveThaw(); } }   // audit F3: a trip that threw leaves no freeze and no request
+            finally { if (!ok) { ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); } }   // audit F3: a trip that threw leaves no freeze and no request
+        }
+
+        static void ThDaysApply(List<ThDay> days, int sign)
+        {
+            foreach (ThDay d in days) d.Visa.UpdateDaysSpentInWorld(d.World, sign * d.Days);
+            sThDays.Clear();   // our own call is not EA counting
+        }
+
+        // what EA just counted for the household, taken off again. A Sim that left early is not in it any more: its days stay
+        static List<ThDay> ThDaysTake()
+        {
+            List<ThDay> now = new List<ThDay>();
+            Household h = Household.ActiveHousehold;
+            if (h != null && sThDays.Count > 0)
+                foreach (Sim s in h.AllActors)
+                    foreach (ThDay d in sThDays)
+                        if (d.Visa == s.VisaManager) now.Add(d);
+            ThDaysApply(now, -1);
+            if (now.Count > 0) { PatchCounters()[9691]++; ThLog("visa days held back entries=" + now.Count + " first=" + now[0].Days); }
+            return now;
+        }
+
+        public class ThVisaHook
+        {
+            public void DaysHook(WorldName world, int days)
+            {
+                DaysOrig(world, days);
+                if (days > 0 && ThOn() && (world == WorldName.China || world == WorldName.Egypt || world == WorldName.France))
+                {
+                    ThDay d = new ThDay(); d.Visa = (VisaManager)(object)this; d.World = world; d.Days = days;
+                    sThDays.Add(d);
+                }
+            }
+            public void DaysOrig(WorldName world, int days) { }   // VisaManager.UpdateDaysSpentInWorld
+        }
+
+        // what EA took for this trip; 0 = a free one (the time portal)
+        static int ThCost(List<Sim> sims)
+        {
+            if (sims != null)
+                foreach (Sim s in sims)
+                {
+                    if (s == null || s.HasBeenDestroyed) continue;
+                    TravelUtil.SitInCarToTriggerTravel car = s.CurrentInteraction as TravelUtil.SitInCarToTriggerTravel;
+                    if (car != null) return car.TravelCost;
+                    TravelUtil.SitInMovingVanToTriggerTravelToUniversity van = s.CurrentInteraction as TravelUtil.SitInMovingVanToTriggerTravelToUniversity;
+                    if (van != null) return van.TravelCost;
+                }
+            return 0;
+        }
+
+        static void ThPay(Household h, int amount)
+        {
+            if (amount == 0 || h == null) return;
+            h.ModifyFamilyFunds(amount);
+            if (amount > 0) PatchCounters()[9693]++;
+            ThLog("travel cost " + (amount > 0 ? "refunded " : "taken again ") + amount);
+        }
+
+        // a task of its own: it goes on when the waiting Sim's does not
+        sealed class ThWatch
+        {
+            public Household Home; public CloudedTravelFare Fare; public int No;
+            public void Run()
+            {
+                while (!Fare.Over && !GameStates.IsWorldShuttingDown && !GameStates.IsGameShuttingDown)
+                {
+                    using (SaveRun.Yield()) Simulator.Sleep(0);
+                    if (!sThFares.ContainsKey(No)) return;   // ended, or a frame from a loaded save: that load's refund is EA's
+                    ThPay(Home, Fare.Watch());
+                    if (Fare.Gone) ThFlagDrop();   // the waiter is gone, EA's finally may not have run
+                }
+            }
+        }
+
+        // BoardHook's frame is a Sim's and sleeps: it keeps a number, the fare and its watcher stay here
+        static readonly Dictionary<int, CloudedTravelFare> sThFares = new Dictionary<int, CloudedTravelFare>();
+        static int sThFareNo = System.Environment.TickCount;
+
+        static int ThFareStart(Household household, int cost)
+        {
+            ThWatch w = new ThWatch(); w.Home = household; w.Fare = new CloudedTravelFare(cost);
+            sThFares[w.No = ++sThFareNo] = w.Fare;
+            Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(w.Run));
+            return sThFareNo;
+        }
+
+        static void ThBeat(int no)
+        {
+            CloudedTravelFare fare;
+            if (sThFares.TryGetValue(no, out fare)) fare.Beat();
+        }
+
+        static void ThFareEnd(int no, Household household, bool returned)
+        {
+            CloudedTravelFare fare;
+            if (!sThFares.TryGetValue(no, out fare)) return;
+            sThFares.Remove(no);
+            ThPay(household, fare.End(returned));
         }
 
         // EA's callers set this before they ask and only EA's trip home clears it: left on, every new request is greyed out and every save is refused
         static void ThHomeOff() { TravelUtil.PlayerMadeTravelRequest = false; }
 
-        static void ThNotice()   // EA's own "the trip is off" text, a closed world has no Sim to ask
+        // a trip that is off or whose Sim is gone: the last one out clears the flag, never under another held trip or the trip home.
+        // A request that has not reached its boarding check is not seen; EA greys a new one out while the flag is set.
+        static void ThFlagDrop()
         {
+            foreach (CloudedTravelFare f in sThFares.Values) if (!f.Over) return;
+            if (Simulator.GetTask(sThHome) == null) TravelUtil.PlayerMadeTravelRequest = false;
+        }
+
+        static void ThNotice()   // our reason when we have one, else EA's own "the trip is off" text; a closed world has no Sim to ask
+        {
+            if (sThWhy != null) { SgNotice(sThWhy); sThWhy = null; return; }
             try { StyledNotification.Show(new StyledNotification.Format(Sims3.Gameplay.Utilities.Localization.LocalizeString("Gameplay/Visa/TravelUtil:ForceMoveCancel"), StyledNotification.NotificationStyle.kSystemMessage)); }
             catch (Exception x) { ThLog("notice threw " + x.GetType().Name); }
         }
@@ -221,15 +362,44 @@ namespace Ts3Fixes
             public static bool BoardHook(Household household, List<Sim> sims, WorldName world, bool move)
             {
                 if (move || !ThOn()) return BoardOrig(household, sims, world, move);   // the town move was saved and judged before
-                if (!ThWaitTry("travel")) { ThLog("board refused by the hold " + BoardState(household, sims)); return false; }
-                SaveFreeze("travel");   // no lot leaves again before the travel save
-                ThLog("board after hold " + BoardState(household, sims));   // rc1219: the trips that never left (docs/handoff/rc1219-travel-saves.md)
-                bool go = false;
-                try { go = BoardOrig(household, sims, world, move); }
-                catch (Exception x) { ThLog("board threw " + x.GetType().Name + ": " + x.Message); throw; }
-                finally { if (!go && !SbBusy()) SaveThaw(); }
-                ThLog("board " + (go ? "ok" : "refused " + BoardRefusal(sims, world)) + " " + BoardState(household, sims));
-                return go;
+                bool held, go = false, returned = false;
+                int fare = 0;
+                bool asked = TravelUtil.PlayerMadeTravelRequest;
+                bool paid = false;
+                bool was = sThOut;   // a second board that cannot wait must not clear the sleeping hold's flag
+                sThOut = true; sThWhy = null;
+                try
+                {
+                    if (ThWork() && Simulator.CheckYieldingContext(false))
+                    {   // a free trip too: the watcher also clears the flag behind a waiter that is gone
+                        fare = ThFareStart(household, ThCost(sims)); paid = true;
+                    }
+                    try { held = ThWaitTry("travel", fare); } finally { if (!was) sThOut = false; }
+                    if (!held)
+                    {
+                        ThLog("board refused by the hold " + BoardState(household, sims));
+                        if (sThWhy != null) { PatchCounters()[9688]++; ThNotice(); }   // else EA's caller says it
+                    }
+                    else
+                    {
+                        SaveFreeze("travel");   // no lot leaves again before the travel save
+                        ThLog("board after hold " + BoardState(household, sims));   // rc1219: the trips that never left (docs/handoff/rc1219-travel-saves.md)
+                        try { go = BoardOrig(household, sims, world, move); }
+                        catch (Exception x) { ThLog("board threw " + x.GetType().Name + ": " + x.Message); throw; }
+                        finally { if (!go && !SbBusy()) SaveThaw(); }
+                        ThLog("board " + (go ? "ok" : "refused " + BoardRefusal(sims, world)) + " " + BoardState(household, sims));
+                    }
+                    returned = true;
+                    return go;
+                }
+                finally
+                {
+                    if (!was) sThOut = false;
+                    if (!go) BuUnmark();   // the trip is cancelled: no urn goes
+                    if (paid) ThFareEnd(fare, household, returned);
+                    // never asked: our hold set it. A held trip that is off drops it too, `asked` may be another waiter's set
+                    if (!asked || paid && !go) ThFlagDrop();
+                }
             }
 
             // per traveller: Sim gone, Household is the travelling one, CreatedSim is this Sim, the interaction now running; logging only
@@ -273,8 +443,7 @@ namespace Ts3Fixes
 
             public static void MoveHook(Sim sim, IMovingWorldsModel info, bool saved)
             {
-                bool cancel = sThMoveCancel;
-                sThMoveCancel = false;
+                bool cancel = SaveRun.MoveTake(Simulator.CurrentTask.Value);
                 if (!cancel || saved) { MoveOrig(sim, info, saved); return; }
                 GameStates.WorldMoveRequested = false;
                 ThLog("town move cancelled, its save was refused: EA keeps the old file");
@@ -284,17 +453,27 @@ namespace Ts3Fixes
 
             public static void HomeHook()
             {
-                if (!ThOn()) { HomeOrig(); return; }
+                if (!ThOn()) { sThDays.Clear(); HomeOrig(); return; }
+                sThNow = null;
                 try
                 {
-                    if (ThWork())
+                    sThNow = ThDaysTake();
+                    bool work, was = sThOut;   // asked again while a hold sleeps: that hold keeps checking its urns
+                    sThOut = true;
+                    try { work = ThWork(); } finally { sThOut = was; }
+                    if (work)
                     {
-                        if (Simulator.GetTask(sThHome) == null)   // else already on the way
+                        if (Simulator.GetTask(sThHome) == null)
+                        {
+                            sThHeld = sThNow;
                             sThHome = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThHomeTask));   // own task, as EA's social worker trip end does
+                        }
+                        else if (sThNow.Count > 0) sThHeld = sThNow;   // already on the way: the newest request's days count
                         return;
                     }
+                    ThDaysApply(sThNow, 1);
                 }
-                catch (Exception x) { ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message); return; }   // unknown = a lot may be out
+                catch (Exception x) { ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message); if (sThNow != null) try { ThDaysApply(sThNow, 1); } catch (Exception y) { ThLog("visa days not given back " + y.GetType().Name); } return; }   // unknown = a lot may be out
                 HomeOrig();
             }
             public static void HomeOrig() { }   // GameStates.ReturnFromVacationWorld
@@ -304,7 +483,7 @@ namespace Ts3Fixes
                 bool froze = ThOn();
                 if (froze)
                 {
-                    if (!ThWaitTry("edit other town")) { ThEditStays(); return; }
+                    if (!ThWaitTry("edit other town", 0)) { ThEditStays(); return; }
                     SaveFreeze("edit other town");
                 }
                 bool ok = false;

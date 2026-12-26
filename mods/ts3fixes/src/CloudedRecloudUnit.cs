@@ -26,7 +26,8 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kRcUnitOuts = 6000, kRcUnitRefused = 6001, kRcUnitRebinds = 6002;
-        static bool RcUnitsOn() { return RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats; }   // docs/370 §172: units only with houseboat clouding on
+        // ScOn: without save-complete a save keeps the unit out, and the hull re-parent / re-pair notes below are memory only (lost at reload)
+        static bool RcUnitsOn() { return RecloudOn() && ShortcutOn("cloudedrecloudunits") && Instantiator.kCloudedHouseboats && ScOn(); }   // docs/370 §172: units only with houseboat clouding on
 
         // the unit op in flight: these two lots pass RcUnitRefusal (the houseboat lot also the houseboat rule)
         static ulong sRcUnitHb, sRcUnitPort;
@@ -125,7 +126,7 @@ namespace Ts3Fixes
         static string RcUnitRun(string op)
         {
             int[] c = PatchCounters();
-            if (!RcUnitsOn()) return "recloud: REFUSED switch cloudedrecloudunits off";
+            if (!RcUnitsOn()) return "recloud: REFUSED switch cloudedrecloudunits off (or houseboats / save-complete off)";
             string why;
             Lot dock = RcUnitPick(op, out why);
             Gangway g = null; Houseboat hull = null; Lot hb = null;
@@ -133,6 +134,8 @@ namespace Ts3Fixes
             if (why == null && hb == null) why = "hull has no houseboat lot";
             if (why != null)
             {
+                RcUnitHalfBack(sRcUnitHalf, 0, "unit gate");   // a retry whose boat or household changed while it waited
+                sRcUnitHalf = 0;
                 c[kRcUnitRefused]++;
                 string rl = "recloud unit refused port lot=0x" + (dock == null ? 0 : dock.LotId).ToString("X16") + ": " + why;
                 DiagLine(rl);
@@ -142,9 +145,10 @@ namespace Ts3Fixes
             bool hbOut = RcIsOut(hbId);
             int unit = hbOut ? HbUnitBorn(hbId) : RcUnitFree();
             if (unit == 0) { c[kRcUnitRefused]++; DiagLine("recloud unit refused port lot=0x" + portId.ToString("X16") + ": unit numbers full"); return "recloud: unit refused: unit numbers full"; }
-            sRcUnitHb = hbId; sRcUnitPort = portId;
+            sRcUnitHb = hbId; sRcUnitPort = portId; sRcUnitHalf = 0;
             bool sail = HsLiveOn() && hb.Household != null && RcHullLotId(hull) == hbId;
             ObjectGuid gId = g.ObjectId, hId = hull.ObjectId;
+            bool whole = false;   // both lots out and marked as one unit: the finally leaves them out
             try
             {
                 if (!hbOut)
@@ -171,19 +175,22 @@ namespace Ts3Fixes
                 if (!RcIsOut(portId))
                 {
                     bool retry = b.Contains(" in flight");   // desim or route cancel (§11.9): the answers RcStep retries
-                    if (!CloudedHouseboatsCore.UnitUndo(retry, CbNowUs() - sRcNpcT0)) return b;   // retried; the houseboat lot waits out
+                    if (CloudedHouseboatsCore.UnitKeepsHalf(retry, RtOurs(portId), CbNowUs() - sRcNpcT0)) { sRcUnitHalf = hbId; return b; }   // retried; the houseboat lot waits out
                     CbPageIn(hbId, "unit port refused");
                     c[kRcUnitRefused]++;
                     string ul = "recloud unit refused port lot=0x" + portId.ToString("X16") + " (houseboat lot=0x" + hbId.ToString("X16") + " paged back in): " + b;
                     DiagLine(ul);
-                    return "recloud: " + ul;
+                    return CloudedHouseboatsCore.UndoneAnswer("recloud: " + ul);
                 }
                 if (CloudedIc.PagedExt(Lo(portId), Hi(portId), CloudedHouseboatsCore.UnitBits(unit)) <= 0)
                 {
                     sRcDamaged = true;   // the hull is gone and the rows cannot say they are one unit: unknown state
+                    CbPageIn(portId, "unit ext failed");   // hull first, then its houseboat lot
+                    CbPageIn(hbId, "unit ext failed");
                     DiagLine("recloud unit FAIL port lot=0x" + portId.ToString("X16") + ": PagedExt refused");
                     return "recloud: FAIL unit ext port lot";
                 }
+                whole = true;
                 c[kRcUnitOuts]++;
                 sRcHullPort[hId.Value] = portId;   // docs/370 §206: EA's Gangway.Dispose cleared a live hull's port; RcHullRebind re-pairs it
                 string line = "recloud unit out unit=" + unit + " houseboat=0x" + hbId.ToString("X16") + " port=0x" + portId.ToString("X16")
@@ -192,7 +199,21 @@ namespace Ts3Fixes
                 if (sail) HsH0Check();
                 return "recloud: " + line;
             }
-            finally { if (!RcIsOut(portId)) sHsKeepPort.Remove(portId); sRcUnitHb = sRcUnitPort = 0; sHbObj.Remove(gId); sHbObj.Remove(hId); }
+            finally
+            {
+                try { if (!whole && sRcUnitHalf != hbId) RcUnitHalfBack(hbId, portId, "unit half"); }   // also a throw between or after the two page-outs
+                finally { if (!RcIsOut(portId)) sHsKeepPort.Remove(portId); sRcUnitHb = sRcUnitPort = 0; sHbObj.Remove(gId); sHbObj.Remove(hId); }
+            }
+        }
+
+        static ulong sRcUnitHalf;   // houseboat lot left out for a retry of its port lot
+
+        // whatever of an unfinished unit is out pages back in, port (hull) first. portId 0 = a held retry: its port lot is in
+        static void RcUnitHalfBack(ulong hbId, ulong portId, string why)
+        {
+            if (hbId == 0) return;
+            if (portId != 0 && RcIsOut(portId)) CbPageIn(portId, why);
+            if (RcIsOut(hbId)) CbPageIn(hbId, why);
         }
 
         // RcOut, after OutWrite and before the destroys of a port lot: a hull's Dispose must not delete its (re-clouded) houseboat lot
@@ -266,6 +287,6 @@ namespace Ts3Fixes
             }
         }
 
-        static void RcUnitWorldQuit() { HlReset(); sHsKeepPort.Clear(); sRcHbUnparented.Clear(); sRcHullPort.Clear(); sRcUnitHb = sRcUnitPort = 0; }
+        static void RcUnitWorldQuit() { HlReset(); sHsKeepPort.Clear(); sRcHbUnparented.Clear(); sRcHullPort.Clear(); sRcUnitHb = sRcUnitPort = sRcUnitHalf = 0; }
     }
 }

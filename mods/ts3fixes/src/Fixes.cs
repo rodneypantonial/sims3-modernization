@@ -736,6 +736,7 @@ namespace Ts3Fixes
             ApplyReachMemo();          // docs/721 (ReachMemo.cs): reachmemofire / reachmemofirehh, off by default; installed only when one is on at load; swaps Fire.PlanRouteToExtinguish after reachuse
             ApplyWindowReachMemo();    // docs/714 (WindowReachMemo.cs): windowreachmemo / windowreachmemohh, off by default; installed only when one is on at load; swaps Windows.PlanRouteToExtinguish, Windows.TestCanBeSetOnFire
             ApplyInvBuffSweep();       // docs/793 (InvBuffSweep.cs): inventorybuffsweep / inventorybuffsweephh, off by default; no swap, its sweep alarm starts at world load only when inventorybuffsweep is on at load
+            ApplyArrivalGuard();       // CloudedVenues.cs: Sim.InternalOnSetLotCurrent with venues or NPC homes (arrival guard of every clouded lot)
             ApplyVnInst();             // docs/1016 (CloudedVenues.cs): venue page-in at interaction start, swaps PushRunningInteraction and get_StandardEntryCalled only with kCloudedVenues on
             ApplyVenueGateTuned();     // R12 (CloudedVenueGate.cs): with kCloudedVenues, the test-stage refusal on InteractionQueue.RunTest; with kCloudedVenueRunGate (off) the fallback VnRunGate instead
             ApplyModGuard();  // docs/402 G1 (ModGuard.cs): placement / slot / inventory hooks, patched only with kCloudedModGuardG1 (tuned)
@@ -2593,27 +2594,41 @@ namespace Ts3Fixes
                 case "cloudedsaveloadnpc": return Instantiator.kCloudedSaveLoadNpc;  // CloudedSaveLoad.cs + UnloadDesim.cs: NPC homes deferred on save load (docs/370 §10.2, docs/410 S6)
                 case "unloaddesimfarsave": return Instantiator.kUnloadDesimFarSave;  // FarSimT4.cs Ft4Flush: save / travel flush keeps clouding far takes held (docs/410 S2)
                 case "hhbodiless": return Instantiator.kHouseholdBodyRepair;  // DesimSave.cs HhbSave: repair or reset a household Sim left without a body before a save
+                case "lostsimkeep": return Instantiator.kLostSimKeep;  // LostSim.cs: rebuild noted bodiless Sims on load
                 case "repairlostsim": return Instantiator.kRepairLostSim;  // DesimSave.cs DsRepair: repair a Sim the save cannot rebuild
+                case "recreatelostsim": return Instantiator.kRecreateLostSim;  // DesimSave.cs DsRecreate
                 case "clearnpc": return Instantiator.kClearLostNpc;  // ClearNpc.cs: an NPC that stays unreadable is cleared from the save
                 case "directsimitems": return Instantiator.kDirectSimItems;  // DirectSave.cs (docs/1004 §8)
                 case "directsimsave": return Instantiator.kDirectSimSave;  // DirectSave.cs (docs/1004)
                 case "farrhl1": return Instantiator.kFarRhL1;  // FarCareerL1.cs: far-rh L1 completion (docs/406 §9.6), default ON (clouding fold)
                 case "farcareer": return Instantiator.kFarCareer;  // FarCareer.cs: far-Sim career step (docs/406 §8.8), ON with the clouding fold, inert without farsimt4
                 case "cloudedcreatedetect": return Instantiator.kCloudedCreateDetect;  // CloudedCreate.cs: root creation detector for clouded lots (docs/370 §49), off
+                case "cloudedleftovers": return Instantiator.kCloudedLeftovers;  // CloudedLeftovers.cs (docs/2016 part 3, Rodney 2026-12-24)
                 case "cloudedownedhold": return Instantiator.kCloudedOwnedHold;  // CloudedOwnedHold.cs (docs/2016): household-owned objects keep their lot in
                 case "cloudedborn": return Instantiator.kCloudedBorn;  // CloudedBorn.cs: born-paged mark and fill (docs/370 P2)
                 case "cloudedcatchup": return Instantiator.kCloudedCatchUp;  // CloudedCatchUp.cs: page-in catch-up of per-object sim time (docs/370 sec. 54)
                 case "cloudedrecloudauto": return Instantiator.kCloudedRecloudAuto;  // docs/416 in-play trigger
                 case "cloudedrecloudhomes": return Instantiator.kCloudedRecloudHomes;  // docs/416 sec. 6: the trigger may take NPC homes too
                 case "cloudedrecloudroutecross": return Instantiator.kCloudedRecloudRouteCross;  // docs/416 sec. 8
+                case "cloudedrecloudnpccancel": return Instantiator.kCloudedRecloudNpcCancel;
                 case "cloudedrecloud": return Instantiator.kCloudedRecloud;  // CloudedRecloud.cs: re-cloud on demand (docs/370 21), harness ops only in RC1
                 case "cloudedtokenprune": return Instantiator.kCloudedTokenPrune;  // TokenPrune.cs: epoch prune of dead re-cloud tokens, seen-set prune, world-quit clears (docs/370 §242)
                 case "cloudedrecloudunits": return Instantiator.kCloudedRecloudUnits;  // CloudedRecloudUnit.cs: houseboat unit re-cloud (docs/370 §78.2), harness ops recloud-unit*  // CloudedRecloud.cs: re-cloud on demand (docs/370 21), harness ops only in RC1
                 case "cloudedcarrysave": return Instantiator.kCloudedCarrySave;  // CloudedCarry.cs: save-load deferred lots carried into a game save unpaged (docs/1001)
                 case "cloudedsaveload": return Instantiator.kCloudedSaveLoad;  // CloudedSaveLoad.cs: save loads defer listed community lots and bind them at page-in (docs/370 10.1)
+                case "farscene": return Instantiator.kFarScene;  // FarScene.cs: scene proof of concept (F2 of the far-Sim liveness design), needs farview
+                case "farsceneact": return Instantiator.kFarSceneAct;  // FarSceneAct.cs: activity table (F7 of the far-Sim liveness design), needs farscene
+                case "farscenegroup": return Instantiator.kFarSceneGroup;  // FarGroup.cs: groups and all ages (F5), needs farscene
+                case "farscenelease": return Instantiator.kFarSceneLease;  // FarLease.cs: return to far when the camera leaves (F4)
+                case "farscenepacks": return Instantiator.kFarScenePacks;  // FarSceneAct.cs: pack rows of the activity table (F8), needs farsceneact
+                case "farsceneyard": return Instantiator.kFarSceneYard;  // FarSceneYard.cs: home-lot scenes (F12 of the far-Sim liveness design), needs farscene
+                case "farview": return Instantiator.kFarView;  // FarView.cs: view tracker (F1 of the far-Sim liveness design), reads only
                 case "farsimfloor": return Instantiator.kFarSimFloor;  // Liveness.cs: live-NPC floor near the viewers (docs/1002 G1)
                 case "farsimvisitt4": return Instantiator.kFarSimVisitT4;  // Liveness.cs: T4 visits to the household (docs/1002 G2)
                 case "fartakete": return Instantiator.kFarTakeTeenElder;  // FarTakeAge.cs: far-take also takes teen and elder NPCs (docs/1056)
+                case "farwalk": return Instantiator.kFarWalk;  // FarWalk.cs: far Sims walk across a close settled view (F3, docs/handoff/farsim-liveness-design-1218.md)
+                case "farviewcars": return Instantiator.kFarViewCars;  // FarWalk.cs: cars on the viewed road, frame only (F6)
+                case "farschoolbus": return Instantiator.kFarSchoolBus;  // FarSchoolBus.cs: ambient school bus across a settled road view (F9 option A), nothing saved
                 case "farsimaway": return Instantiator.kFarSimAway;  // Liveness.cs: G1-G3 also take residents of a home that stays out (return-table F2, docs/handoff/far-liveness-f2-1213.md)
                 case "npcpartyhost": return Instantiator.kNpcPartyHostWake;  // Liveness.cs: far NPC party host woken at home (docs/1002 G3)
                 case "clubkeep": return Instantiator.kClubKeep;  // Liveness.cs: Social Clubs ids stay T3 at most (docs/1002 G5)
@@ -4259,6 +4274,14 @@ namespace Ts3Fixes
             {
                 if (!ShortcutOn("stagedarrival")) return;
                 Sims3.Gameplay.Actors.Sim a = Actor;
+                StageNear(a, Target.EntryPoint(), Target, kStageGoHome, UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")), true);
+            }
+
+            // frozen released v0.3.5 body, same text (hookbodies keeps a body by text); live code never calls it
+            void Stage_v035()
+            {
+                if (!ShortcutOn("stagedarrival")) return;
+                Sims3.Gameplay.Actors.Sim a = Actor;
                 StageNear(a, Target.EntryPoint(), Target, kStageGoHome, UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")), delegate
                 {
                     Sims3.Gameplay.Situations.VisitSituation.OnSimLeavingLot(a);
@@ -5118,6 +5141,7 @@ namespace Ts3Fixes
             List<object> log = RecentLog();
             if (log.Count >= 40) log.RemoveAt(0);
             log.Add(line);
+            if (sDsTrace) DiagLine(line);
         }
 
         // Every Sim a shortcut moved this session (name -> last move and where it was placed), so a stuck Sim found
@@ -5161,7 +5185,7 @@ namespace Ts3Fixes
                     if (lot != null && !lot.IsWorldLot && a.LotCurrent != lot && (a.Position - door).Length() > kShortcutMinDistance && doorSeen)
                     {
                         // stagedarrival: only the door is in view
-                        if (ShortcutOn("stagedarrival")) StageNear(a, door, lot, kStageRabbit, UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")), null);
+                        if (ShortcutOn("stagedarrival")) StageNear(a, door, lot, kStageRabbit, UfPreCore.TripMode(false, false, ShortcutOn("unseenfbtriphold")), false);
                     }
                     else if (lot != null && !lot.IsWorldLot && a.LotCurrent != lot && (a.Position - door).Length() > kShortcutMinDistance)
                     {
@@ -5201,7 +5225,7 @@ namespace Ts3Fixes
             if (!TownieUnseen(sim, null) || (sim.Position - lot.Position).Length() <= kShortcutMinDistance) return false;
             // stagedarrival: only the destination is in view: walk on from the nearest unseen street point (true = staged, so the
             // visit hooks preset no followers, as for a shortcut)
-            if (!FarFromViewers(lot.Position)) return ShortcutOn("stagedarrival") && StageNear(sim, lot.EntryPoint(), lot, kStageLot, mode, null);
+            if (!FarFromViewers(lot.Position)) return ShortcutOn("stagedarrival") && StageNear(sim, lot.EntryPoint(), lot, kStageLot, mode, false);
             Sims3.SimIFace.Vector3 pos, fwd;
             if (!SafeSpot(sim, lot, lot.EntryPoint(), out pos, out fwd, name, true)) { c[idx + 2]++; return false; }
             // spotcheck (default ON): the gate judged the lot's position; the spot itself must be out of view too

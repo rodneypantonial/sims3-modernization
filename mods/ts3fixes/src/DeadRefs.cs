@@ -330,7 +330,7 @@ namespace Ts3Fixes
         // still ends it. -1 = unsafe (stop), 0 = act now, 1 = acted after waiting. [1727] frames waited.
         static int DrWaitWhileFrozen(int[] c)
         {
-            return WaitWhileFrozen(1727, delegate { return DeadRefUnsafe(false) != null; });
+            return WaitWhileFrozen(1727, kWfDeadRef);
         }
 
         // Starts the spread pass (the hourly alarm, or the agent). False when one is running or the state is unsafe.

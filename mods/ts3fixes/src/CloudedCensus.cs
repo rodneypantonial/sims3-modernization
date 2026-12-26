@@ -195,7 +195,9 @@ namespace Ts3Fixes
         static int CldB(bool b) { return b ? CloudedCore.kYes : CloudedCore.kNo; }
 
         // lots a Sim refers to: home, current or queued target; known=false when a walk threw
-        static Dictionary<ulong, bool> CldSimRefs(Sim[] sims, out bool known)
+        static Dictionary<ulong, bool> CldSimRefs(Sim[] sims, out bool known) { return CldSimRefs(sims, out known, null); }
+        // noQueue: Sims whose queued targets are left out (their home still counts)
+        static Dictionary<ulong, bool> CldSimRefs(Sim[] sims, out bool known, List<Sim> noQueue)
         {
             Dictionary<ulong, bool> refs = new Dictionary<ulong, bool>();
             known = true;
@@ -204,7 +206,7 @@ namespace Ts3Fixes
                 try
                 {
                     if (s.LotHome != null) refs[s.LotHome.LotId] = true;
-                    if (s.InteractionQueue != null)
+                    if (s.InteractionQueue != null && (noQueue == null || !noQueue.Contains(s)))
                         foreach (InteractionInstance ii in s.InteractionQueue.InteractionList)
                         {
                             GameObject t = ii == null ? null : ii.Target as GameObject;

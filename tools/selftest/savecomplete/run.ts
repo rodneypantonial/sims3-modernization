@@ -46,13 +46,24 @@ const shape: [string, boolean][] = [
 const csl = readFileSync(join(SRC, 'CloudedSaveLoad.cs'), 'utf8');
 function stageOrder(b: string, c: string): [string, boolean][] {
   return [
-    ['barrier: page-ins and flush in the settle pass, snapshot after the settle, EA write last', /CslPageInDeferred\([^;]*\);[^]{0,200}ScPageInAll\(paged\);[^]{0,160}CbSaveFlush\(travel, sSbPassN == 1\);/.test(b) && /delegate \{ (?:DsWatchTick\(false\); )?ms = [^]{0,200}SbSnapshot\(travel, kind, paged\);[^]{0,300}delegate \{ return DvRecheck\([^?;]*\) \? write\(\) :/.test(b)],
+    ['barrier: page-ins and flush in the settle pass, snapshot after the settle, EA write last', /CslPageInDeferred\([^;]*\);[^]{0,200}ScPageInAll\(paged\);[^]{0,160}CbSaveFlush\(travel, sSbPassN == 1\);/.test(b) && /delegate\s*\{\s*DsWatchTick\(false\); ms = [^]{0,300}SbSnapshot\(travel, kind, paged\);[^]{0,300}delegate\s*\{[^}]{0,200}if \(!DvRecheck\([^;]*\)\) return [^;]*kOtherError;[^}]{0,400}return write\(\);/.test(b)],
     ['snapshot stages after the settle, before the write', /SbSnapshot\(bool travel, string kind, List<ulong> paged\)[^]{0,700}CslStageStep\(kind\);/.test(b)],
     ['page-in-deferred step pages in only (no staging)', /static int CslPageInDeferred\(string why\)\s*\{(?:(?!CslStage\(\))[^])*?\n        \}/.test(c)],
     ['stage step gated on cloudedsaveload + cloudedborn', /static void CslStageStep\(string why\)\s*\{\s*try \{ if \(CslNative\(\) && ShortcutOn\("cloudedsaveload"\) && ShortcutOn\("cloudedborn"\)\) CslStage\(\); \}/.test(c)],
   ];
 }
 shape.push(...stageOrder(sb, csl));
+// docs/1056 H1: the sliced re-cloud after a save
+shape.push(
+  ['slice switch default on', /\[Tunable\] public static bool kCloudedSliceSaveComplete = true;/.test(inst) && bf.includes('<kCloudedSliceSaveComplete value="True" />')],
+  ['only the running save-complete lot slices', /static bool ScSlices\(ulong id\) \{ return Instantiator\.kCloudedSliceSaveComplete && id != 0 && id == sScRunning; \}/.test(sa)],
+  ['second save carries the queue, switch on only', /List<ulong> next = keep \? SaveAllCore\.Carry\(sScQueue, done\) : done;/.test(sa)],
+  ['step cost around RcStep, both arms', /long sc0 = ScCostT0\(\);[^\n]*\n\s+RcStep\(\);[^\n]*\n[^\n]*ScCost\(sc0\);/.test(born) && !/ScCostT0\(\) \{[^\n]*kCloudedSliceSaveComplete/.test(sa)],
+  ['step cost reset per save, logged', /sc\[kScStepMax\] = sc\[kScStepTotal\] = sc\[kScSteps\] = sc\[kScWalkRetry\] = 0;/.test(sa) && (sa.match(/ScCostLine\(\)/g) || []).length === 3],
+  ['walk retry is counted', /sScTries\[id\] = tries \+ 1; PatchCounters\(\)\[kScWalkRetry\]\+\+; sScFirst\.Remove\(id\);/.test(sa)],
+  ['lots= recounted when a second save carries lots', /if \(!ScOn\(\) \|\| \(sScLots == 0 && !carry\)\) return;/.test(sa) && /if \(carry\) sScLots = SaveAllCore\.BatchLots\(next, sScRunning != 0\);/.test(sa)],
+  ['pause time off the freeze cap, switch on only', /sFpoIt != null && Instantiator\.kCloudedSliceSaveComplete\) sFpoUs = RecloudCore\.UnheldT0\(sFpoUs,/.test(readFileSync(join(SRC, 'CloudedRecloud.cs'), 'utf8'))],
+);
 // docs/1001 + docs/1005 §1: a lot carry-save took for this save is not paged in by save-complete; every other out lot is. A carried
 // lot that pages in anyway loses its mark and logs the line the carry queues forbid; native writes such a lot live.
 const carryInl = readFileSync(join(ROOT, 'native', 'ts3native', 'clouded-carry.inl'), 'utf8');
@@ -78,7 +89,7 @@ for (const [name, ma, mb, mn] of skipMutants) {
 }
 console.log(`savecomplete carry-skip mutations killed ${skipMutants.length}/${skipMutants.length}`);
 const orderMutants: [string, (b: string) => string, (c: string) => string][] = [
-  ['snapshot (staging) moved before the settle: SbSnapshot call dropped from the snapshot step', b => b.replace(' SbSnapshot(travel, kind, paged); net0', ' net0'), c => c],
+  ['snapshot (staging) moved before the settle: SbSnapshot call dropped from the snapshot step', b => b.replace('if (!over) SbSnapshot(travel, kind, paged);', ''), c => c],
   ['staging dropped from the snapshot', b => b.replace('CslStageStep(kind);   //', '//'), c => c],
   ['staging back in the page-in-deferred step', b => b, c => c.replace(/(static int CslPageInDeferred\(string why\)\s*\{)/, '$1 CslStage();')],
 ];
@@ -100,6 +111,15 @@ const mutants: [string, string, string][] = [
   ['no retry', 'return 2;', 'return 1;'],
   ['null answer counted as done', 'if (answer == null) return 1;', 'if (answer == null) return 0;'],
   ['log key renamed', '" recloud-ms="', '" recloudms="'],
+  ['walk retries forever', 'triesUsed < kWalkRetries ? 2 : 1', '2'],
+  ['stale walk not retried', 'a.Contains("walk stale") || ', ''],
+  ['timed-out walk not retried', 'a.Contains("cancelled (frozen-timeout)") || ', ''],
+  ['save cancel not retried', ' || a.Contains("cancelled (save)")', ''],
+  ['retry reason past 60 s not counted', ' || (a != null && a.Contains("(retry)") && nowUs - firstUs >= kRetryUs)', ''],
+  ['every retry reason counted', ' && nowUs - firstUs >= kRetryUs)', ')'],
+  ['running lot not in lots=', '(running ? 1 : 0)', '0'],
+  ['second save drops the queue', 'new List<ulong>(queued)', 'new List<ulong>()'],
+  ['second save doubles lots', 'if (!q.Contains(id)) q.Add(id);', 'q.Add(id);'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {

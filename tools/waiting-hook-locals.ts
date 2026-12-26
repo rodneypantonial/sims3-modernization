@@ -6,6 +6,7 @@
 // one of those (transitively), because their frames sit below it on the same stack.
 // Usage: node tools/waiting-hook-locals.ts <Ts3Fixes.dll> [--allow <waiting-hooks.txt>] [--discover]
 //   allow lines: allow <method id prefix> <type> # one-line proof that this method cannot be saved asleep with such a value (reason required)
+//   `<type> x2`: one line for that many closure classes of ONE method; any other number of classes FAILs
 //   --discover: print every checked method with its findings
 //   node tools/waiting-hook-locals.ts --self-check
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -23,6 +24,16 @@ const OURS_RE = /Ts3Fixes\.[^<>,\[\]\s&*]+/g;
  * Without an assembly every type of ours counts as bad. Returns the reason or ''.
  */
 export function badType(t: string, a?: Asm, seen = new Set<string>()): string {
+  // A struct List/Dictionary enumerator is saved as a struct: only its type arguments decide (docs/handoff/sleepers-triage-1225.md).
+  const em = /^System\.Collections\.Generic\.(?:List`1|Dictionary`2)\+Enumerator<(.*)>$/.exec(t);
+  if (em) return badType(em[1], a, seen);
+  // A closure class passes when its declaring type has exactly one (same doc, SAVE RULES) and every field passes.
+  const cl = /^(.*\+)<>c__DisplayClass[0-9a-f_]+$/.exec(t);
+  if (cl && a) {
+    const td = a.types.find((x) => x.full === t);
+    const n = a.types.filter((x) => x.full.startsWith(cl[1] + '<') && !x.full.slice(cl[1].length).includes('+')).length;  // PersistedClass.Init counts every nested class named "<...", iterators too
+    if (td && n === 1 && td.fields.every((f) => f.flags & 0x10 || !badType(fieldTokTypeOf(a, f), a, seen))) return '';
+  }
   if (/<>c__DisplayClass|<>c__Iterator|CS\$<>8__locals|<>c\b|<[A-Za-z0-9_]+>d__\d+/.test(t)) return 'closure';
   if (DELEGATE_RE.test(t)) return 'delegate';
   if (/Enumerator/.test(t)) return 'enumerator';
@@ -89,7 +100,35 @@ export function discoverSet(a: Asm): Method[] {
     grew = false;
     for (const [m, s] of callees) if (!set.has(m) && !isOrigName(m.name) && [...s].some((c) => set.has(c))) { set.add(m); grew = true; }
   }
+  for (const m of sleepHelpers(a, set)) set.add(m);
   return [...set];
+}
+const isSleep = (t: string) => /Simulator::Sleep\(/.test(t);
+/** Helpers that sleep on behalf of a hook (docs/1016 19.2): called (directly, on the same stack) from the set and reaching
+ *  Simulator::Sleep. A delegate body counts only where its creator also calls one of our methods that runs delegates: a delegate
+ *  handed to a new task sleeps on that task's stack, not on the hook's. Limit: a game method that sleeps inside is not seen here. */
+export function sleepHelpers(a: Asm, set: Set<Method>): Method[] {
+  const calls = new Map<Method, Method[]>(), ftns = new Map<Method, Method[]>(); const sleeps = new Set<Method>(), runners = new Set<Method>();
+  for (const m of a.methods) {
+    const d = body(a, m); if (!d || isOrigName(m.name)) continue; const c: Method[] = [], f: Method[] = [];
+    for (const x of decodeAll(d.b, d.start, d.len).ins) {
+      const ftn = x.op === 0xfe06 || x.op === 0xfe07;
+      if (!isCallOp(x.op) && !ftn) continue;
+      const t = tokenText(a, x.tok);
+      if (isSleep(t)) sleeps.add(m);
+      if (/(Fn|Func|Action|Predicate|Delegate|Handler)(`\d+)?(<.*>)?::Invoke\(/.test(t)) runners.add(m);
+      if (x.tok >>> 24 === 0x06) (ftn ? f : c).push(a.methods[(x.tok & 0xffffff) - 1]);
+    }
+    calls.set(m, c); ftns.set(m, f);
+  }
+  const inline = (m: Method): Method[] => [...(calls.get(m) ?? []), ...((calls.get(m) ?? []).some((c) => runners.has(c)) ? ftns.get(m) ?? [] : [])];
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const m of calls.keys()) if (!sleeps.has(m) && inline(m).some((c) => sleeps.has(c))) { sleeps.add(m); grew = true; }
+  }
+  const reached = new Set<Method>(set); const q = [...set];
+  while (q.length) for (const c of inline(q.pop()!)) if (!reached.has(c)) { reached.add(c); q.push(c); }
+  return [...reached].filter((m) => sleeps.has(m) && !set.has(m));
 }
 
 // ---- evaluation stack simulation ------------------------------------------------------------
@@ -187,14 +226,14 @@ export function inspect(a: Asm, m: Method, set: Set<Method>): Finding[] {
   for (const t of new Set(methodLocals(m))) { const w = badType(t, a); if (w) f.push({ kind: 'local', type: t, why: w }); }
   for (const t of new Set(m.params ? splitParams(m.params) : [])) { const w = badType(t, a); if (w) f.push({ kind: 'arg', type: t, why: w }); }
   if (!(m.flags & 0x10) && !(m.type.flags & 0x20)) {
-    const w = badType(m.type.full, a); if (w === 'own class') f.push({ kind: 'this', type: m.type.full, why: w });
+    const w = badType(m.type.full, a); if (w === 'own class' || w === 'closure') f.push({ kind: 'this', type: m.type.full, why: w });
   }
   const seen = new Set<string>();
   for (const s of callSites(a, m)) {
     const callee = s.calleeName;
     const toOrig = isOrigName(callee);
     const toSet = [...set].some((c) => c.id === s.callee || s.callee.startsWith(c.id));
-    if (!toOrig && !toSet) continue;
+    if (!toOrig && !toSet && !isSleep(s.callee)) continue;
     // an Orig call carries its arguments into the game frame too; a call to a set member only leaves the values below its arguments live
     const live = toOrig ? s.stack : s.stack.slice(0, Math.max(0, s.stack.length - s.consumed));
     for (const t of live) {
@@ -204,31 +243,43 @@ export function inspect(a: Asm, m: Method, set: Set<Method>): Finding[] {
   return f;
 }
 
-export function parseAllow(txt: string): { allow: { id: string; type: string; reason: string }[]; errors: string[] } {
-  const allow: { id: string; type: string; reason: string }[] = [], errors: string[] = [];
+export function parseAllow(txt: string): { allow: { id: string; type: string; reason: string; n?: number }[]; errors: string[] } {
+  const allow: { id: string; type: string; reason: string; n?: number }[] = [], errors: string[] = [];
   for (const raw of txt.split(/\r?\n/)) {
     const hash = raw.indexOf('#'); const l = (hash < 0 ? raw : raw.slice(0, hash)).trim(); if (!l) continue;
     const reason = hash < 0 ? '' : raw.slice(hash + 1).trim();
-    const m = /^allow\s+(\S+)\s+(\S+)$/.exec(l);
+    const m = /^allow\s+(\S+)\s+(\S+)(?:\s+x([1-9]\d*))?$/.exec(l);
     if (!m) { errors.push(`bad line (only "allow <method prefix> <type> # proof" lines; the hand list of hooks is gone, hooks are discovered): ${raw.trim()}`); continue; }
     if (reason.length < 12) errors.push(`allow ${m[1]} ${m[2]}: a one-line proof is required after #`);
-    allow.push({ id: m[1], type: m[2], reason });
+    allow.push({ id: m[1], type: m[2], reason, n: m[3] ? Number(m[3]) : undefined });
   }
   return { allow, errors };
 }
 /** The compiler numbers closure classes per module (<>c__DisplayClass395), so the number moves whenever other code changes: match closures by outer class + method, not by number. */
 export const stableType = (t: string) => t.replace(/<>c__DisplayClass[0-9a-f]+(_\d+)?/g, '<>c__DisplayClass*');
+/** A method id also carries the lambda's own number (>b__5ab), which shifts with it. */
+const stableId = (id: string) => stableType(id).replace(/>b__[0-9a-f]+(_\d+)?/g, '>b__*');
 export type Result = { checked: Method[]; violations: string[]; allowed: string[]; known: string[]; bad: Set<string> };
 /** Discovery + type rule + allow list. A violation is a finding no allow line covers; an allow line that matches nothing is one too. */
 export function check(a: Asm, allowTxt: string, baseline?: Set<string>): Result {
   const { allow, errors } = parseAllow(allowTxt); const violations = [...errors], allowed: string[] = [], known: string[] = [], bad = new Set<string>();
   const set = discoverSet(a); const sset = new Set(set); const used = new Set<number>();
-  for (const m of set) for (const f of inspect(a, m, sset)) {
-    const k = allow.findIndex((x) => m.id.startsWith(x.id) && stableType(x.type) === stableType(f.type));
+  const found = set.map((m) => ({ m, fs: inspect(a, m, sset) }));
+  const covers = (x: (typeof allow)[number], id: string) => stableId(id).startsWith(stableId(x.id));
+  // A line that names compiler-numbered things must still mean one method and one type, else it allows nothing.
+  const ambiguous = new Set<number>();
+  allow.forEach((x, k) => {
+    if (x.n === undefined && !/<>c__DisplayClass|>b__/.test(x.id + x.type)) return;
+    const ids = set.filter((m) => covers(x, m.id)).map((m) => m.id);
+    const types = new Set(found.filter((e) => covers(x, e.m.id)).flatMap((e) => e.fs.map((f) => f.type).filter((t) => stableType(t) === stableType(x.type))));
+    if (x.n === undefined ? ids.length > 1 || types.size > 1 : ids.length !== 1 || types.size !== x.n) { ambiguous.add(k); violations.push(`allow ${x.id} ${x.type}${x.n ? ' x' + x.n : ''}: ambiguous, matches ${ids.length} method(s) and ${types.size} type(s): ${[...ids, ...types].join(', ')}`); }
+  });
+  for (const { m, fs } of found) for (const f of fs) {
+    const k = allow.findIndex((x, i) => !ambiguous.has(i) && covers(x, m.id) && stableType(x.type) === stableType(f.type));
     const line = `${m.id}: ${f.kind} ${f.type} (${f.why})`;
     if (k >= 0) { used.add(k); allowed.push(line); } else { bad.add(m.id); if (baseline?.has(m.id)) known.push(line); else violations.push(line); }
   }
-  allow.forEach((x, k) => { if (!used.has(k)) violations.push(`allow ${x.id} ${x.type}: matches nothing (stale, remove it)`); });
+  allow.forEach((x, k) => { if (!used.has(k) && !ambiguous.has(k)) violations.push(`allow ${x.id} ${x.type}: matches nothing (stale, remove it)`); });
   return { checked: set, violations, allowed, known, bad };
 }
 

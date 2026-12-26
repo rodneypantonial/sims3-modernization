@@ -22,6 +22,7 @@ On 2026-12-05 a whole chain failed again on bugs that were already fixed: its la
    - a queue whose worktree has a running queue,
    - a queue in the main checkout (propagate those by hand),
    - a worktree with a merge in progress or uncommitted tracked changes.
+   - (not skipped, but left as is) a queue with `gateBranch` and no `gateWaived`: it starts only on the gated set (gate-stamp.ts), so worktree, builds.json and pin stay; one line logs the fix ids not taken (2026-12-24, `cancel-first-ab-rerun8-1224` was refused after a repin). To get the fix in, gate the branch that has it.
 2. **Merges:** for each in-scope fix that is not yet an ancestor (`git merge-base --is-ancestor`), the tool runs `git merge --no-edit` with a gitmoji message. The message ends with `Assisted with AI` (no tool trailers).
 3. **Known conflicts:** first `tools/agent-merge.cjs` (counters, registry, docs/51, PLAN rows, the tuning XML). Then:
    - `docs/data/builds.json`: union of the entries by name,
@@ -85,7 +86,7 @@ Before each waiting queue, after the run lock is taken (so no game runs during t
 
 - **Two pins of one kind:** a queue whose live jobs pin two different asi or ts3fixes builds is not rebuilt. The result says to repin by hand.
 - **Unknown pin names:** the builds.json entries are written by propagate.ts with repin.ts names (`ts3native.asi.<set>`, `ts3fixes.package.<set>`, ...). Pins with other names are not read.
-- **Base drag (fixed 2026-12-05):** a ledger row carries `base` (merge-base with master, or `add --base`). A line that contains it gets a merge; any other line gets only `base..commit` cherry-picked with `-x` (patch-id filtered, so a fix is never picked twice). A conflict on a pick follows the same ticket and agent path and rolls back only that fix.
+- **Base drag (fixed 2026-12-05):** a ledger row carries `base` (`add`: `fixStart`, the nearest of the branch creation point in the reflog, merge-base with master and an earlier row of the same branch; refused with "pass --base" when it cannot tell, e.g. no creation entry, or merge commits in the range; before 12-24 it was merge-base with master, which gave a stacked lane its parent's files; or `add --base`). A line that contains it gets a merge; any other line gets only `base..commit` cherry-picked with `-x` (patch-id filtered, so a fix is never picked twice). A conflict on a pick follows the same ticket and agent path and rolls back only that fix. `add` refuses (nothing written, pass `--base`) when the reflog shows the branch created from its own remote branch, or reset, rebased or fast-forwarded after creation.
 - **Partial progress (fixed 2026-12-05):** a conflict aborts only its own fix; fixes merged before it are still built, repinned and committed. A queue whose jobs all carry a `pinReason` (a consolidated line) used to look pin-less, so nothing rebuilt: its pins now count and repin swaps them by text, because repin.ts skips such queues.
 
 ## Skip fixed failures (2026-12-08, `tools/harness/skip-fixed.ts`)
@@ -93,6 +94,7 @@ Before each waiting queue, after the run lock is taken (so no game runs during t
 Problem: a running chain keeps the build it started with. After a triage fix lands, later jobs of the same chain hit the known failure again (clouded-1207r1f: `bp-clouded-proxy` failed at the careers step, then `bp-clouded-rhhh` failed at the same step and spent 31.6 min on it). propagate runs only at queue start, so the check runs per job inside queue.ts.
 
 - **Record:** a ledger row may carry `fixed: FailSig[]`, `FailSig = { job, world, cmd?, args?, mustMatch?, logRe? }` (`world` `*` with `--any-world`). Triage writes it with `propagate.ts add <branch> --kind .. --scope .. --queue <queue.json> --job <id> --fail "<FAIL text>" [--any-world]`. The FAIL text is parsed (`repro step <cmd> answer does not match /<re>/: `, else `events not fired: log /<re>/ N lines (want`); step args and world come from the job's repro in the queue's own checkout (world = the first `load_world` step's `args.file`). On a commit already in the ledger the signature is added to its row.
+- **`harness` rows (12-23):** only the fix commit itself counts (`commit^..commit`), not the row's `base`. On an unmerged line the base is merge-base with master, so every pinned build "lacked" a repro fix and its own rerun was skipped (route-dest-multileg-1223-rerun1, 3 jobs). A `game` row can still hit this: give `propagate.ts add --base <commit before the fix>`.
 - **Gate:** queue.ts calls `skipFixedGate` before each job (try/catch: an error means the job runs). Only ledger rows with `fixed` count, so it is opt-in per record. `TS3_SKIP_FIXED=0` turns it off.
   - **skip:** a hard step with the same cmd, mustMatch and args (or a `logRequire` key equal to `logRe`) in the same world (or `*`) AND the fix is provably not in the job's build. Verdict `N/A: SKIPPED-FIXED <branch> <commit>: ...`, the job goes to the deferred list, the queue continues. Only inside a live chain (`liveChainOf`: a live `chain-*.json` whose `run` queue is this file); outside one it only logs "would skip".
   - **known:** a `soft` or `optional` step matches: the job runs, `row.knownFixed` is set and logged.
@@ -111,3 +113,23 @@ Problem: a running chain keeps the build it started with. After a triage fix lan
 - Hole 5 (main checkout) stays a known limit; `propagate.ts add` says so for a harness fix.
 - Also: F10 `verdict.ts` makes a killed or cancelled PASS row VOID; H1 a job with `"crashFix": true` shows "n of 2 clean runs" until two PASS rows share one asi sha (same results file only); D8 bare `track.ts stop` is refused (`stop --all` or `chain.ts stop <name>`).
 Pre-mortem: the stop hook asks once per stop (no loop); attention entries open for every non-zero queue end, ack by a clean verdict; hook edits to `.claude/settings.json` can conflict with L1/L2 (add-only lines).
+
+## Gate review 2026-12-25 (branch `bugfix/propagate-base-1224`, harness only, NOT gated)
+Scope: four fixes in `tools/harness/propagate.ts` and `skip-fixed.ts` (8e04a2f12, 9c37af5d1, c650b6981, 4bcac87ce with 098a6c1e1). No Sim, save, native or package code, so no builds.json row and no gameplay precondition.
+
+Pre-mortem (how this can still go wrong):
+- **Base too wide, `pull --rebase` [verified in the self-test repo]:** first missed, because git writes `pull --rebase <remote> <branch> (finish): ...`, which matched none of `reset:`, `rebase`, `branch: Reset to` and `: fast-forward`. Fixed in 00a5246e3: `fixStart` refuses a `pull ... (finish): ` entry and the self-test has the case.
+- **Base too narrow [inferred]:** a branch created after the first commits of the fix gets a base that leaves those commits out. Only a branch created exactly on the finished commit, or from its own remote branch, is refused. Rows 252 and 258 show the related cost: unmerged lane code below the proposed base (docs/handoff/fix-ledger-wide-base-1224.md).
+- **More refusals than before [by design]:** the reflog is local, so a branch from another machine, an expired reflog or a merge commit in the range makes `add` exit 2 and write nothing. An agent that ignores the exit code leaves its fix without a row. The message names `--base`.
+- **Harness fix in several commits [inferred]:** `skip-fixed.ts` now checks only `commit^..commit` for a `harness` row. A build line that has the last commit but not an earlier one counts as fixed, so the job runs and can fail again. It costs a run, it does not hide one.
+- **Gated queue runs with a known bug [by design]:** it keeps its pins and does not take the fix. Only one log line says so. To get the fix in, gate the branch that has it.
+- **Lineage refusal stops a rebuild [by design]:** no lineage, or two different nearest ones, throws before any build; the queue then needs `builds.ts register ... --lineage`.
+
+Static review (own read of the diff 6a1fc4f3b..925108b50; not a ts3-rule-reviewer stamp):
+- `add`: `fixStart` runs before the ledger append, and its throw goes to exit 2. The self-test runs the CLI on a stacked branch (base = creation point) and on a refused one (ledger file unchanged). An explicit `--base` skips `fixStart`.
+- `fixStart`: self-test cases for a second fix on one branch, a branch made on the finished fix, no local branch, own remote branch, reset, rebase and fast-forward. `pull --rebase` has a case since 00a5246e3; none for a merge commit in the range.
+- Gated queue: the return comes before any merge, build or repin. The self-test compares HEAD, queue text, builds.json, build count and `lastGood`, and shows that `gateWaived` still propagates.
+- Lineage: worked out for all needed components before the first build. Self-test: own row, nearest ancestor of the same kind and edition, `-p<n>` names, no lineage, a tie. `buildSet` itself is replaced by a stub there, so the four `db.push` calls are read, not run.
+- `skip-fixed.ts`: the changed base applies to `harness` rows only; `game` rows keep theirs. Self-test: unmerged line gives "yes", a worktree without the fix gives "no".
+
+Gate input: base 604428be5 (gate stamp of `bugfix/route-dest-multileg-1223`, 2026-12-22T18:49Z; nearest stamped ancestor). Ledger rows carry the scope `propagate-base-1224` so that a merge does not roll them out; widening it to `all` is a separate decision.

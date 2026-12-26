@@ -565,7 +565,7 @@ namespace Ts3Fixes
                 if (CloudedRhHouseholdCore.MissedStart(hh, mine, inTime, true, c.ShouldBeAtWork(), missed)) { missed = true; HwMiss(c is School ? "school" : "work", s.SimDescription, "start"); }
                 if (s.HasExitReason(ExitReason.Canceled) || s.HasExitReason(ExitReason.CanceledByScript)) return false;
                 if (CbNowUs() - t0 > kRhCeilingUs) { ShortcutLog("cloudedborn: rhhh wait ceiling sim=" + s.FullName); if (hh && !missed) HwMiss(c is School ? "school" : "work", s.SimDescription, "ceiling"); return false; }
-                Simulator.Sleep(1);
+                using (SaveRun.Yield()) Simulator.Sleep(1);
             }
             if (c.CareerLoc == null) { ShortcutLog("cloudedborn: rhhh wait unbound sim=" + s.FullName); return false; }   // EA's fixup dropped it
             return true;

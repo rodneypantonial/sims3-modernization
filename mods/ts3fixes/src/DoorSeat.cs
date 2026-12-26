@@ -261,6 +261,11 @@ namespace Ts3Fixes
                 Simulator.Sleep(10);
                 if (sim.HasBeenDestroyed || sim.HasExitReason()) return false;
             }
+            return SrGraceEnd(sim, r, kt);
+        }
+        // never sleeps: the BuCase stays off SrGrace's saveable frame
+        static bool SrGraceEnd(Sim sim, Route r, long kt)
+        {
             BuCase k = SaveHold.Get<BuCase>(kt);  // null after a load: the game's failed plan stays
             if (k == null) return false;
             RoutePlanResult pr = r.Plan();

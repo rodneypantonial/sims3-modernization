@@ -177,10 +177,12 @@ static class HhTest
         Eq(false, CloudedCore.SecondFeedDue(true, true, false, false, true, false), "second feed: household unknown (counts as household)");
         Eq(false, CloudedCore.SecondFeedDue(true, true, false, true, false, false), "second feed: not live");
         Eq(false, CloudedCore.SecondFeedDue(true, true, false, true, true, true), "second feed: a save runs");
-        Eq(true, CloudedCore.RecloudSlicedWalk(true, false, true), "recloud walk: the second-pass feed op slices its walk (rerun7 lot-limit)");
-        Eq(true, CloudedCore.RecloudSlicedWalk(true, true, false), "recloud walk: the in-play trigger op slices its walk");
-        Eq(false, CloudedCore.RecloudSlicedWalk(false, true, true), "recloud walk: a one-call op walks in one call");
-        Eq(false, CloudedCore.RecloudSlicedWalk(true, false, false), "recloud walk: a repro harness op keeps its own walk");
+        Eq(true, CloudedCore.RecloudSlicedWalk(true, false, true, false), "recloud walk: the second-pass feed op slices its walk (rerun7 lot-limit)");
+        Eq(true, CloudedCore.RecloudSlicedWalk(true, true, false, false), "recloud walk: the in-play trigger op slices its walk");
+        Eq(false, CloudedCore.RecloudSlicedWalk(false, true, true, false), "recloud walk: a one-call op walks in one call");
+        Eq(false, CloudedCore.RecloudSlicedWalk(true, false, false, false), "recloud walk: a repro harness op keeps its own walk");
+        Eq(true, CloudedCore.RecloudSlicedWalk(true, false, false, true), "recloud walk: the save-complete op slices its walk (docs/1056 H1)");
+        Eq(false, CloudedCore.RecloudSlicedWalk(false, false, false, true), "recloud walk: a one-call save-complete op walks in one call");
 
         Console.WriteLine(sFail == 0 ? "householdexempt ok" : "householdexempt FAILED " + sFail);
         // ---- docs/370 §216 homes at load (CloudedHomesCore, kCloudedHomesAtLoad) ----
@@ -230,39 +232,19 @@ static class HhTest
         }
         // ---- docs/2016 census (CloudedOwnedHoldCheck "census"): the reason a household thing holds its lot, a case per reason ----
         {
-            Eq(CloudedCore.kOwnNoOwner, CloudedCore.OwnedReason(false, false, false, true, false, false, false), "own reason: no owner lot = unknown = household: no owner");
-            Eq(CloudedCore.kOwnHouseholdOwner, CloudedCore.OwnedReason(true, false, true, true, true, true, false), "own reason: the active household's guitar on a park: household owner");
-            Eq(CloudedCore.kOwnHouseholdOwner, CloudedCore.OwnedReason(true, false, true, false, false, true, false), "own reason: active household unknown, any household's thing: household owner");
-            Eq(CloudedCore.kOwnEmptyOrBought, CloudedCore.OwnedReason(true, false, false, true, false, true, false), "own reason: owner home empty (moved out): empty or bought home");
-            Eq(CloudedCore.kOwnEmptyOrBought, CloudedCore.OwnedReason(true, false, false, true, false, false, true), "own reason: owner lot bought by the household: empty or bought home");
-            Eq(CloudedCore.kOwnNone, CloudedCore.OwnedReason(true, false, true, true, false, true, false), "own reason: another family's thing does not hold");
-            Eq(CloudedCore.kOwnNone, CloudedCore.OwnedReason(true, false, false, true, false, false, false), "own reason: a community lot's own thing elsewhere does not hold");
-            Eq(CloudedCore.kOwnNone, CloudedCore.OwnedReason(true, true, true, false, false, true, true), "own reason: a thing on its own owner lot does not hold");
-            Eq(CloudedCore.kOwnUnknownOrigin, CloudedCore.OwnLotReason(true), "own reason: on its owner lot, unknown origin holds: unknown origin");
-            Eq(CloudedCore.kOwnNone, CloudedCore.OwnLotReason(false), "own reason: on its owner lot, known origin does not hold");
             Eq(false, CloudedCore.OhStale(3, 3, 0xA, 0xA), "owner answers: same record, same household: kept");
             Eq(true, CloudedCore.OhStale(3, 3, 0xA, 0xB), "owner answers: switched from household A to B: asked again");
             Eq(true, CloudedCore.OhStale(3, 4, 0xA, 0xA), "owner answers: record changed: asked again");
-            // no relaxing: a reason exactly when OwnedHold holds, for every input
-            int differ = 0;
-            for (int m = 0; m < 128; m++)
-            {
-                bool[] b = new bool[7];
-                for (int k = 0; k < 7; k++) b[k] = (m & (1 << k)) != 0;
-                bool hold = CloudedCore.OwnedHold(b[0], b[1], b[2], b[3], b[4], b[5], b[6]);
-                if (hold != (CloudedCore.OwnedReason(b[0], b[1], b[2], b[3], b[4], b[5], b[6]) != CloudedCore.kOwnNone)) differ++;
-            }
-            Eq(0, differ, "own reason: held exactly when OwnedHold holds (128 inputs)");
             // each reason its own name; none is 0 (the census counts by index)
-            string[] names = { "none", "grave", "recorded", "unknown-origin", "no-owner", "household-owner", "empty-or-bought-home" };
-            Eq(names.Length, CloudedCore.kOwnReasons, "own reason: seven names");
+            string[] names = { "none", "grave", "recorded", "household-owner" };
+            Eq(names.Length, CloudedCore.kOwnReasons, "own reason: four names");
             Eq(0, CloudedCore.kOwnNone, "own reason: none is 0");
-            int[] codes = { CloudedCore.kOwnNone, CloudedCore.kOwnGrave, CloudedCore.kOwnRecorded, CloudedCore.kOwnUnknownOrigin, CloudedCore.kOwnNoOwner, CloudedCore.kOwnHouseholdOwner, CloudedCore.kOwnEmptyOrBought };
+            int[] codes = { CloudedCore.kOwnNone, CloudedCore.kOwnGrave, CloudedCore.kOwnRecorded, CloudedCore.kOwnHouseholdOwner };
             for (int i = 0; i < codes.Length; i++) { Eq(i, codes[i], "own reason: code " + names[i]); Eq(names[i], CloudedCore.OwnReasonName(codes[i]), "own reason: name of " + names[i]); }
             // the census lines: one each, per reason, no object ids
-            List<string> cl = CloudedCore.OwnCensusLines("SunsetValley", 40, 24, 10, 12, 9, 18, new int[] { 0, 1, 2, 3, 4, 5, 6 });
+            List<string> cl = CloudedCore.OwnCensusLines("SunsetValley", 40, 24, 10, 12, 9, 18, new int[] { 0, 1, 2, 3 });
             string[] want = { "lots=40", "community lots=24", "lots out=10", "lots held=12 community=9", "lots whole=18", "reason grave lots=1", "reason recorded lots=2",
-                "reason unknown-origin lots=3", "reason no-owner lots=4", "reason household-owner lots=5", "reason empty-or-bought-home lots=6" };
+                "reason household-owner lots=3" };
             Eq(want.Length, cl.Count, "census: one line each");
             for (int i = 0; i < want.Length && i < cl.Count; i++) Eq("ownedhold census world=SunsetValley " + want[i], cl[i], "census: line " + i);
             Eq("ownedhold census world=X reason grave lots=0", CloudedCore.OwnCensusLines("X", 0, 0, 0, 0, 0, 0, null)[5], "census: no counts read as 0");

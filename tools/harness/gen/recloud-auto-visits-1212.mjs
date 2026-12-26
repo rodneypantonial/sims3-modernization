@@ -46,16 +46,42 @@ const visits = on => [...start, readBack('RtOn', on), readBack('RtHomesOn', fals
   go(null), cam(null), on ? comesBack : goesOut(BEACH, on, LEFT), mark('rcauto-home'),
   ...reload(on ? 'Rtvisits-on' : 'Rtvisits-ctl'), mark('rcauto-reload')];
 const JAMIE = 'Jamie Jolina', jAt = (name, hollow) => ({ cmd: 'sim_where', args: { sim: JAMIE }, all: [{ path: 'lot', equals: name }], everyS: 5, maxS: 420, hollow, progress: { cmd: 'sim_where', args: { sim: JAMIE }, path: 'x', maxS: 180 } });
-const homes = [...start, readBack('RtOn', true), readBack('RtHomesOn', true), { cmd: 'autonomy', args: { sim: JAMIE, enabled: false }, waitS: 1, note: 'the only resident (Sunset Valley.world script stream) goes only where she is sent' },
+// docs/416 sec. 6: Sim and object counts of the home before and after (test-only ops), and zero homes out = HOLLOW
+const HSTAT = 'home-outs=[1-9]', SNAP = '^recloud-auto: counts snap objects=[1-9][0-9]* sims=[1-9][0-9]* residents=[1-9]', SAME = '^recloud-auto: counts objects=[0-9]+/[0-9]+ classes=[a-z]+ lost=0 sims=[0-9]+/[0-9]+ gone=0 new=[0-9]+ moved=0$';
+const rt = op => call('CloudedBornCheck', [`recloud-auto:${op}`]);
+const same = note => ({ ...rt(`counts-diff:${JHOME.id}`), mustMatch: SAME, note: `no object lost, no Sim gone, residents in the same household and home: ${note}` });
+const out0 = goesOut(JHOME, true, LEFT), homeOut = { ...out0, until: { ...out0.until, hollow: 'no home was paged out: nothing tested' } };
+// the first wait is shared with the other two; its progress guard is added here only
+const startH = start.map(x => x.cmd === 'game_state' && x.until ? { ...x, until: { ...x.until, sameMaxS: 330 } } : x);
+const homes = [...startH, readBack('RtOn', true), readBack('RtHomesOn', true), { cmd: 'autonomy', args: { sim: JAMIE, enabled: false }, waitS: 1, note: 'the only resident (Sunset Valley.world script stream) goes only where she is sent' },
   go(JHOME), cam(JHOME), { ...inNow(JHOME, 'the household visits it'), waitS: 30 },
   { cmd: 'sim_visit_lot', args: { sim: JAMIE, lot: `lot:${LIB.id}`, autonomous: false }, mustMatch: '"queued":true', waitS: 5, until: jAt('Papyrus Memorial Library', 'the resident never left for the library'), note: 'the resident leaves for the library' },
-  go(null), cam(null), goesOut(JHOME, true, LEFT),
+  { ...rt(`counts-snap:${JHOME.id}`), mustMatch: SNAP, note: 'the home before it goes out' },
+  go(null), cam(null), homeOut,
+  { ...rt('status'), until: { ...rt('status'), all: [{ path: '', matches: HSTAT }], everyS: 5, maxS: 60, hollow: 'home-outs=0, no home was paged out' }, note: 'the trigger counts the home as paged out' },
   { cmd: 'sim_go_home', args: { sim: JAMIE }, waitS: 5, until: jAt('House Plan B - 2br, 1ba', 'the resident never came home'), note: 'the resident returns: the home pages in before she is on it' },
   { ...inNow(JHOME, 'the resident is back'), waitS: 60 },
   { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.RtHhOut', args: [] }, mustMatch: '^0$', note: 'no household lot is out' },
   { cmd: 'sim_where', args: { sim: JAMIE }, mustMatch: '"lot":"House Plan B - 2br, 1ba"', note: 'she stays at home one sim hour later' },
-  ...reload('Rtvisits-home')];
+  same('after she is back'), rt('sum'),
+  ...reload('Rtvisits-home'), same('after save and reload')];
+// save and reload while the home is still out (the resident is away): the save's own page-in brings it back, together with the park
+const homeSave = [...startH, readBack('RtOn', true), readBack('RtHomesOn', true), { cmd: 'autonomy', args: { sim: JAMIE, enabled: false }, waitS: 1, note: 'the only resident goes only where she is sent' },
+  go(PARK), cam(PARK), { ...inNow(PARK, 'the household visits it'), waitS: 30 },
+  go(JHOME), cam(JHOME), { ...inNow(JHOME, 'the household visits it'), waitS: 30 },
+  { cmd: 'sim_visit_lot', args: { sim: JAMIE, lot: `lot:${LIB.id}`, autonomous: false }, mustMatch: '"queued":true', waitS: 5, until: jAt('Papyrus Memorial Library', 'the resident never left for the library'), note: 'the resident leaves for the library' },
+  { ...rt(`counts-snap:${JHOME.id}`), mustMatch: SNAP, note: 'the home before it goes out' },
+  go(null), cam(null), homeOut, goesOut(PARK, true, 1),
+  { ...rt('status'), until: { ...rt('status'), all: [{ path: '', matches: HSTAT }], everyS: 5, maxS: 60, hollow: 'home-outs=0, no home was paged out' }, note: 'a home and the park are out at the save' },
+  { ...isOut(JHOME), mustMatch: '^true$', note: 'the home is still out directly before the save' },
+  ...reload('Rtvisits-homeout'),
+  { ...inNow(JHOME, 'the loaded save has the home'), waitS: 1 },
+  { cmd: 'reflect_call', args: { path: 'Ts3Fixes.Fixes.RtHhOut', args: [] }, mustMatch: '^0$', note: 'no household lot is out' },
+  same('after a save made with the home out, and reload')];
 const sc = { [STATUS0]: { match: ['recloud: status out 0 reload equal 2 differs 0 pending 0 damaged 0 pose equal 1 differs 0'], noMatch: ['recloud: status out 0 reload equal 1 differs 1 pending 0 damaged 0'] },
+  [HSTAT]: { match: ['recloud-auto: on=1 homes=1 home-outs=2 ins=0'], noMatch: ['recloud-auto: on=1 homes=1 home-outs=0 ins=0'] },
+  [SNAP]: { match: ['recloud-auto: counts snap objects=57 sims=260 residents=1'], noMatch: ['recloud-auto: REFUSED counts, lot not loaded 1', 'recloud-auto: counts snap objects=0 sims=260 residents=1', 'recloud-auto: counts snap objects=57 sims=260 residents=0'] },
+  [SAME]: { match: ['recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=0', 'recloud-auto: counts objects=58/57 classes=differ lost=0 sims=264/260 gone=0 new=4 moved=0'], noMatch: ['recloud-auto: counts objects=56/57 classes=differ lost=1 sims=260/260 gone=0 new=0 moved=0', 'recloud-auto: counts objects=57/57 classes=differ lost=10 sims=260/260 gone=0 new=0 moved=0', 'recloud-auto: counts objects=57/57 classes=same lost=0 sims=259/260 gone=1 new=0 moved=0', 'recloud-auto: counts objects=57/57 classes=same lost=0 sims=260/260 gone=0 new=0 moved=1'] },
   '^true$': { match: ['true'], noMatch: ['false'] }, '^false$': { match: ['false'], noMatch: ['true'] }, '^0$': { match: ['0'], noMatch: ['1', '-1', '10'] },
   '"queued":true': { match: ['{"queued":true,"lot":"x"}'], noMatch: ['{"queued":false,"test":"Def_TestFailed"}'] },
   '"lot":"House Plan B - 2br, 1ba"': { match: ['{"sim":"Jamie Jolina","lot":"House Plan B - 2br, 1ba"}'], noMatch: ['{"sim":"Jamie Jolina","lot":"Papyrus Memorial Library"}'] },
@@ -68,13 +94,17 @@ const R = (id, note, expect, steps) => ({ id, memory: true, save: 'menu', bug: '
 const repros = [
   R('recloud-auto-visits-sv', 'Sunset Valley, Alto: library, suburban park, beach (library and park go out), library again, home (beach goes out), save, reload. Nothing is asked from the trigger.', 'each visited lot loaded while visited and out after the household left; second library page-in census equal; recloud status differs 0 after the reload', visits(true)),
   R('recloud-auto-visits-sv-ctl', 'Control of recloud-auto-visits-sv with both trigger switches off: same trips and minimum waits.', 'the visited lots stay loaded, no trigger start', visits(false)),
-  R('recloud-auto-homes-sv', 'Occupied home 559 m from the Alto home: the household visits and leaves, the only resident is away, the home goes out, she returns and enters; save, reload.', 'home out with nobody there, loaded when the resident is back, recloud status differs 0', homes)];
-const ids = new Set(repros.map(r => r.id)), old = all.filter(e => ids.has(e.id)).length;
+  R('recloud-auto-homes-sv', 'Occupied home 559 m from the Alto home: the household visits and leaves, the only resident is away, the home goes out, she returns and enters; save, reload.', 'home out with nobody there, loaded when the resident is back, recloud status differs 0', homes),
+  R('recloud-auto-homesave-sv', 'As recloud-auto-homes-sv, but saved and reloaded while the home (and the suburban park) are out.', 'the save brings both lots back, no object of the home lost, no Sim gone, recloud status differs 0', homeSave)];
+const ids = new Set(repros.map(r => r.id)), old = all.filter(e => ids.has(e.id));
+const fmt = o => ',' + EOL + JSON.stringify(o, null, 2).split('\n').map(l => '  ' + l).join(EOL);
+const rest = old.reduce((t, e) => t.replace(fmt(e), () => ''), rpText);   // regenerate in place: the old entries go first
 if (SELF) { for (const r of repros) if (JSON.stringify(r) !== JSON.stringify(all.find(e => e.id === r.id))) throw new Error('repros.json differs from the generator: ' + r.id); }
-else if (old) throw new Error('repros exist already: restore repros.json first');
-const tail = rpText.indexOf(',' + EOL + '  {' + EOL + '    "id": "sweep-');  // the sweep-* block stays last (interaction-sweep-report.ts)
+else if (JSON.parse(rest).some(e => ids.has(e.id))) throw new Error('repros.json: an old entry is not in the generated layout');
+const tail = rest.indexOf(',' + EOL + '  {' + EOL + '    "id": "sweep-');  // the sweep-* block stays last (interaction-sweep-report.ts)
 if (tail < 0) throw new Error('repros.json: no sweep-* block');
-if (!SELF) writeFileSync(rpPath, rpText.slice(0, tail) + ',' + EOL + repros.map(o => JSON.stringify(o, null, 2).split('\n').map(l => '  ' + l).join(EOL)).join(',' + EOL) + rpText.slice(tail));
+const at = old.length ? rpText.indexOf(fmt(old[0])) : tail;   // where the old block stood
+if (!SELF) writeFileSync(rpPath, rest.slice(0, at) + repros.map(fmt).join('') + rest.slice(at));
 
 const S = k => `^ts3fixes: settings on: (.*, )?${k}(, |$)`, NAT = '^ts3native 0[.]36[.]354-int1212d ', A = '^ts3fixes: recloud-auto: ', L = '0x[0-9A-F]{16}';
 const START = `${A}start lot=${L} `, outOf = l => `${A}lot=${l ? hex(l) : L} out `, CENSUS = `^ts3fixes: recloud in lot=${L} census=differs`, EQ = l => `^ts3fixes: recloud in lot=${l ? hex(l) : L} census=equal `;

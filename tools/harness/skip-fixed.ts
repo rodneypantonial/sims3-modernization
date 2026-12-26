@@ -68,6 +68,8 @@ const PIN_OF: Record<string, string> = { native: 'asi', ini: 'iniBase', fixes: '
 // mutant: ["a part without the fix ignored", "parts.some(p => p.tri === 'no') ? 'no'", "false ? 'no'"]
 // mutant: ["pin without a commit trusted", "tri: b?.commit ? containsFix(cwd, b.commit, fix) : 'unknown'", "tri: b?.commit ? containsFix(cwd, b.commit, fix) : 'no'"]
 export function fixInJob(cwd: string, job: any, top: any, fix: Fix, db: Build[]): { tri: Tri; why: string } {
+  // 12-23 route-dest rerun1: a harness row's base is merge-base with master, on an unmerged line the whole line; every pinned build then "lacked" the fix
+  if (fix.kind === 'harness') fix = { ...fix, base: `${fix.commit}^` };
   const base = fixBase(fix, cwd); if (!base || !has(cwd, fix.commit)) return { tri: 'unknown', why: 'fix commit or base not in this repo' };
   const d = git(cwd, 'diff', '--name-only', base, fix.commit); if (d.status !== 0) return { tri: 'unknown', why: 'git diff failed' };
   const changed = d.stdout.split('\n').map(s => s.trim()).filter(Boolean), pins = queuePins(JSON.stringify({ ...(top?.agentPackage ? { agentPackage: top.agentPackage } : {}), jobs: [job] }));
@@ -221,6 +223,10 @@ function selfTest() {
     const jb = { id: 'j', fixesPackage: 'game-copy/ts3fixes.package.s' }, F = { ...fx, at: 'x', branch: 'fix', kind: 'game', scope: 'all' } as Fix;
     assert.equal(fixInJob(d, jb, {}, F, [row('ts3fixes.package.s', base)]).tri, 'no'); assert.equal(fixInJob(d, jb, {}, F, [row('ts3fixes.package.s', picked)]).tri, 'yes');
     assert.equal(fixInJob(d, jb, {}, F, [row('ts3fixes.package.s')]).tri, 'unknown'); assert.equal(fixInJob(d, jb, {}, F, []).tri, 'unknown');
+    g(d, 'checkout', '-q', 'fix'); w('tools/q.json', '{}\n'); g(d, 'add', '-A'); g(d, 'commit', '-qm', 'repro fix');
+    const H = { ...F, kind: 'harness', commit: g(d, 'rev-parse', 'HEAD') } as Fix;
+    assert.equal(fixInJob(d, jb, {}, H, [row('ts3fixes.package.s', base)]).tri, 'yes', 'harness fix on an unmerged line: pinned builds do not decide');
+    g(d, 'checkout', '-q', 'master'); assert.equal(fixInJob(d, jb, {}, H, []).tri, 'no', 'worktree without the harness fix');
     // deferred round trip + liveChainOf + gate
     const qd = join(d, 'qd'); mkdirSync(qd); const qf = join(d, 'tools', 'harness', 'queues', 'q.json'); w('tools/harness/queues/q.json', '{}');
     writeFileSync(join(qd, 'chain-c1.json'), JSON.stringify({ name: 'c1', pid: 4242, queues: [{ status: 'run', cwd: d, queue: 'tools/harness/queues/q.json' }, { status: 'wait', cwd: d, queue: 'other.json' }] }));

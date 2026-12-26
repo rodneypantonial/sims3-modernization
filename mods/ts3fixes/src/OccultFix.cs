@@ -49,6 +49,7 @@ namespace Ts3Fixes
         static Sim sOccCuring;  // the Sim whose bites CureTheSim's hook is removing, else null
         static Sim sOccReverting;  // the Sim in EA's transformation to human (it writes the saved pitch itself), else null
         static int sOccVamp, sOccCure, sOccGoHome, sOccFreeze, sOccMerm, sOccErrors;
+        static int sOccVoiceKept;  // written by the kept RevertHook_v036 only
         // zombieflagswap and werewolfvoice counters (PatchCounters), four each: would (EA's code ran) / fixed / fixed for a
         // household Sim / errors; kOccVoiceKept: EA pitch writes undone (part of werewolfvoice's fixed)
         const int kOccZombie = 9595, kOccVoice = 9599, kOccVoiceKept = 9603;
@@ -237,6 +238,28 @@ namespace Ts3Fixes
                         }
                     }
                     catch (Exception) { OccErr(kOccVoice); }
+                }
+            }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public void RevertHook_v036(StateMachineClient smc, IEvent evt)
+            {
+                Sim actor = null;
+                bool skip = false;
+                try { actor = ((OccultWerewolf.TransformationBase)(object)this).Actor; skip = OccWolfSkipEaPitch(actor); } catch (Exception) { sOccErrors++; skip = false; }
+                if (!skip) { RevertOrig(smc, evt); return; }
+                // EA's method runs; this wolf form never saved a pitch (Practice Fight's), so the pitch the Sim had before
+                // it is put back after EA's write
+                SimDescription d = actor.SimDescription;
+                float before = d.VoicePitchModifier;
+                try { RevertOrig(smc, evt); }
+                finally
+                {
+                    try
+                    {
+                        if (OccultFixCore.PutPitchBack(true, before, d.VoicePitchModifier)) { d.VoicePitchModifier = before; sOccVoiceKept++; }
+                    }
+                    catch (Exception) { sOccErrors++; }
                 }
             }
             public void RevertOrig(StateMachineClient smc, IEvent evt) { } // receives OccultWerewolf.TransformationBase.RemoveWerewolfFormEffects's original body

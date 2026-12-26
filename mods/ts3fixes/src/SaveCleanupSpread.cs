@@ -88,7 +88,7 @@ namespace Ts3Fixes
         // travel, invalid household member) = stop as before, counted refused.
         static int ScWaitWhileFrozen(int[] c)
         {
-            int w = WaitWhileFrozen(1733, delegate { return SpreadCleanupUnsafe() != null; });
+            int w = WaitWhileFrozen(1733, kWfSpreadCleanup);
             if (w < 0) { c[43]++; c[415]++; }
             return w;
         }

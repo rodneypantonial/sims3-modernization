@@ -80,7 +80,7 @@ namespace Ts3Fixes
                     TgLog("clouded-tpgate: ceiling sim=" + sim.FullName + " lot=" + TgHex(lot) + " state=" + TpGateCore.Name(st) + " ms=" + (int)waited + " what=" + what + " (EA route)");
                     return TpGateCore.kGiveUp;
                 }
-                Simulator.Sleep(0);
+                using (SaveRun.Yield()) Simulator.Sleep(0);
                 long now = CbNowUs();
                 if (Sims3.Gameplay.Gameflow.CurrentGameSpeed != Sims3.SimIFace.Gameflow.GameSpeed.Pause) waited += Math.Min(100.0, (now - last) / 1000.0);
                 last = now;
@@ -391,7 +391,7 @@ namespace Ts3Fixes
             if (arm == "loading")
             {
                 long t0 = CbNowUs();
-                while (TgState(lot) != TpGateCore.kLoading && CbNowUs() - t0 < 10000000) Simulator.Sleep(0);
+                while (TgState(lot) != TpGateCore.kLoading && CbNowUs() - t0 < 10000000) using (SaveRun.Yield()) Simulator.Sleep(0);
                 if (TgState(lot) != TpGateCore.kLoading) { sTgLast = "tpgate: loading never seen state=" + TpGateCore.Name(TgState(lot)); return; }
             }
             int before = TgState(lot);
@@ -409,7 +409,7 @@ namespace Ts3Fixes
         static void TgUnloadingTask()
         {
             long t0 = CbNowUs();
-            while (sRcSlice == null && sRcJob != null && CbNowUs() - t0 < 30000000) Simulator.Sleep(0);
+            while (sRcSlice == null && sRcJob != null && CbNowUs() - t0 < 30000000) using (SaveRun.Yield()) Simulator.Sleep(0);
             RcSlice sl = sRcSlice;
             if (sl == null) { sTgLast = "tpgate: unloading never seen (" + (sRcJobAnswer ?? "no answer") + ")"; TgLog(sTgLast); return; }
             sTgLot = sl.Lot ?? LotManager.GetLot(sl.Id);

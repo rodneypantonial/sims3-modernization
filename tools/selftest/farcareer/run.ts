@@ -45,9 +45,9 @@ const MUT: [string, string, string][] = [
   ['perf floor lost at level 1', 'else p = t.Min;', 'else { }'],
   // Seasons holiday (docs/409 rows 15 / 16)
   ['holiday still a shift', '                    s.Holidays++;\n', '                    s.Holidays++; s.Shifts++;\n'],
-  ['holiday unpaid', '                    s.Pay += (long)(j.Pay * j.Length);\n                    continue;', '                    continue;'],
-  ['holiday gives performance', '                    s.Pay += (long)(j.Pay * j.Length);\n                    continue;', '                    s.Pay += (long)(j.Pay * j.Length);\n                    r.Perf += 5f;\n                    continue;'],
-  ['holiday paid per hour only', '                    s.Pay += (long)(j.Pay * j.Length);\n                    continue;', '                    s.Pay += (long)j.Pay;\n                    continue;'],
+  ['holiday unpaid', 's.Pay += (long)(int)(j.PtoPay * j.Length);', ''],
+  ['holiday gives performance', 's.Pay += (long)(int)(j.PtoPay * j.Length);', 's.Pay += (long)(int)(j.PtoPay * j.Length); r.Perf += 5f;'],
+  ['holiday paid per hour only', 's.Pay += (long)(int)(j.PtoPay * j.Length);', 's.Pay += (long)(int)j.PtoPay;'],
   ['holiday probe ignored', 'if (t.Holiday != null && t.Holiday(d))', 'if (false)'],
   ['holiday probe wrong day', 'if (t.Holiday != null && t.Holiday(d))', 'if (t.Holiday != null && t.Holiday(d + 1))'],
   ['holiday waits for shift end', '                if (st >= toH) break;\n                if (t.Holiday', '                if (st >= toH) break;\n                if (en > toH && !close) { next = st; break; }\n                if (t.Holiday'],
@@ -124,7 +124,8 @@ function shape(fc = readFileSync(join(SRC, 'FarCareer.cs'), 'utf8')): [string, b
     ['tick: each id guarded in both loops', /FC\.Each\(new List<ulong>\(sFc\.Keys\), delegate\(ulong id\) \{ FcTickOne\(id, on, now\); \}, FcThrew\);/.test(fc)
       && /FC\.Each\(new List<ulong>\(far\.Keys\), delegate\(ulong id\)[^]{0,200}FcTryDetach\(id, d, now\);\s*\}, FcThrew\);/.test(fc)],
     ['reattach: guarded steps, the three tables dropped together after the settle', /FC\.Reattach\([^]*FcSettle\(id, d, c, now, true\);\s*\},\s*delegate \{ sFc\.Remove\(id\); sFcDesc\.Remove\(id\); sFcJob\.Remove\(id\); \},/.test(body(fc, 'static void FcReattach('))],
-    ['detach: record stored first, then the strip, a throw clears the rest and reattaches', /FC\.Detach\(\s*delegate\s*\{[^}]*sFc\[id\] = rec; sFcDesc\[id\] = d; sFcJob\[id\] = c;[^}]*\},\s*delegate\s*\{\s*sFcCleanM\.Invoke\(c, null\);[^]*FcL1Strip\(id, d, c\);[^\n]*\s*\},\s*delegate \{ FcClearRest\(c, err\); \},\s*delegate \{ FcReattach\(id, FC\.AReleased, now\); \}, err\);/.test(body(fc, 'static void FcTryDetach('))],
+    ['detach: record stored first, then the strip, a throw clears the rest and reattaches', /FC\.Detach\(\s*delegate\s*\{[^}]*sFc\[id\] = rec; sFcDesc\[id\] = d; sFcJob\[id\] = c;[^}]*\},\s*delegate \{ FcStrip\(id, d, c\); \},\s*delegate \{ FcClearRest\(c, err\); \},\s*delegate \{ FcReattach\(id, FC\.AReleased, now\); \}, err\);/.test(body(fc, 'static void FcTryDetach('))],
+    ['the strip: work-day alarms, then L1; a dropped strict body gets it again', /sFcCleanM\.Invoke\(c, null\);[^]*FcL1Strip\(id, d, c\);/.test(body(fc, 'static void FcStrip(')) && /try \{ FcStrip\(id, d, sFcJob\[id\]\); \}\s*catch [^\n]*FcClearRest\(sFcJob\[id\], err\);/.test(body(fc, 'static void FcBodyDropped('))],
     ['clear rest: the end handle too, each handle guarded and left invalid', /all\.Add\(sFcEndF\);[^]*FC\.Guard\("clear " \+ f\.Name, [^\n]*\n\s*f\.SetValue\(c, AlarmHandle\.kInvalidHandle\);/.test(body(fc, 'static void FcClearRest('))],
     ['settle: performance written even when the pay throws', /FcPayOut\(d, c, r\);\s*\}\s*finally \{ sFcPerfF\.SetValue\(c, r\.Perf\); \}/.test(body(fc, 'static FC.Settle FcSettleRun('))
       && /try \{ return FcSettleRun\(id, d, c, now, close\); \}/.test(body(fc, 'static FC.Settle FcSettle('))],

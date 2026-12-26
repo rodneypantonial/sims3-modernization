@@ -101,6 +101,7 @@ namespace Ts3Fixes
         {
             World.OnWorldLoadFinishedEventHandler += delegate
             {
+                try { FsbWorldLoaded(); } catch (Exception) { PatchCounters()[kFsErrors]++; }  // a held bus is finished with every switch off too
                 // RX-5: the world seed's inputs, taken at every load (also with farsim off), so a later "start" seeds the same
                 FsSeedLoad();
                 try { FscAtLoad(); if (FsOn()) { FsStart(); FsvLoad(); } } catch (Exception) { PatchCounters()[kFsErrors]++; }  // FS-12 farsimloadbatch (FarSimVisit.cs)
@@ -173,6 +174,12 @@ namespace Ts3Fixes
         {
             sFsGen++;
             sFsTaskUp = false;
+            // mutant: ["no scene flush at switch off", "try { ScnSaveFlush(); } catch (Exception) { }", ""]
+            // switch off with hidden scene Sims: they are flushed while sFs is still set (skipped on a quit, as Ft4Flush)
+            if (sFs != null && !GameStates.IsGameShuttingDown && !GameStates.IsWorldShuttingDown) try { ScnSaveFlush(); } catch (Exception) { }
+            // the bus and its pool driver too: FsbGuard no longer runs once sFs is null
+            // mutant: ["no bus flush at switch off", "try { FsbSaveFlush(); } catch (Exception) { }", ""]
+            if (sFs != null && !GameStates.IsGameShuttingDown && !GameStates.IsWorldShuttingDown) try { FsbSaveFlush(); } catch (Exception) { }
             if (sFs != null) { sFs.Reset(); FsCounters(); }
             sFs = null;
             FpUnparkAll(false);  // FS-7: every parked Sim unparked and woken first (FarSimPark.cs)
@@ -254,6 +261,7 @@ namespace Ts3Fixes
             FrFrame(now);                     // FS-11: viewers, near scan along the lead segments, budgets (FarSimRing.cs)
             FpFrame(now);                     // FS-7: restores of parked Sims (FarSimPark.cs)
             long fcb = FcbStart(); Ft4Frame(now); FcbFrame(fcb);   // docs/1041 farcost census timer (off: no clock read); FS-16: T4 placeholders, demote and rebuild (FarSimT4.cs)
+            VwFrame(now);                     // farview / farscene: view tracker and scenes (FarView.cs, FarScene.cs)
             FsvFrame(now);                    // FS-12: visits live, prebuild with the budget left, due visit pushes (FarSimVisit.cs)
             LgFrame(now);                     // docs/1002 G1/G2/G5: live-NPC floor, T4 visits, club ids (Liveness.cs)
             if (sFsPassAt < 0 && now >= sFsNextPass) FsPassBegin(now);

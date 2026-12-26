@@ -115,12 +115,12 @@ static int PlOwnOf(const char* txt, size_t len, u64* ids, int max, u64* nhd) {
 
 // The mark of the loaded save. Reading it uses up the noted path, and "ownsame" and "sealis" both need it, in either order: the first
 // one to ask keeps it for the other. Each gets it once per load, else 0.
-// mutant: ["the first question uses the mark up for the other", "g_plLoadMark[0] = g_plLoadMark[1] = m;", "g_plLoadMark[who] = m;"]
+// mutant: ["the first question uses the mark up for the other", "g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = m;", "g_plLoadMark[who] = m;"]
 // mutant: ["a question gets the mark twice", "g_plLoadMark[who] = 0;", ""]
-enum { kPlForOwn, kPlForSeal };
-static u64 g_plLoadMark[2];
+enum { kPlForOwn, kPlForSeal, kPlForLost };
+static u64 g_plLoadMark[3];
 static u64 PlLoadedMark(int who) {
-    if (const u64 m = ClLoadedMark()) g_plLoadMark[0] = g_plLoadMark[1] = m;
+    if (const u64 m = ClLoadedMark()) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = m;
     const u64 mark = g_plLoadMark[who];
     g_plLoadMark[who] = 0;
     return mark;
@@ -249,6 +249,35 @@ static bool PlKeyWorld(const char* arg) {
 // ts3fixes sends "unsaved_<world>" for a game that has no save yet: kept in memory only, written at the first save (saveas).
 static bool PlUnsaved(const char* key) { return !strncmp(key, "unsaved_", 8); }
 
+#include "lostsim.cpp"  // "played: lost..." lines: the lost-Sim list
+
+static bool g_plLostLine;  // the last line was a lost-list one: its answer needs no open played file
+
+static u8 PlLostLine(const char* s) {
+    u64 id;
+    wchar_t base[MAX_PATH];
+    UserSims3Dir(base);
+    if (!strncmp(s, "lostadd ", 8) && PlParseId(s + 8, s + strlen(s), &id)) return LsAdd(id);
+    if (!strncmp(s, "lostdel ", 8) && PlParseId(s + 8, s + strlen(s), &id)) { LsDel(id); return 1; }
+    if (!strncmp(s, "lostis ", 7) && PlParseId(s + 7, s + strlen(s), &id)) return PlHas(g_ls, g_lsN, id);
+    if (!strcmp(s, "lostany")) return g_lsN > 0;
+    if (!strncmp(s, "lostprobe ", 10) && PlKeyOk(s + 10)) return LsProbe(base, s + 10);
+    if (!strncmp(s, "lostload 1 ", 11)) return 1;  // travel or town move: the list in memory is the right one
+    if (!strncmp(s, "lostload 0 ", 11) && PlKeyOk(s + 11)) {
+        const bool ok = LsRead(base, s + 11, PlLoadedMark(kPlForLost));
+        Log("lost: %s: %d Sims on the list%s", s + 11, g_lsN, ok ? "" : ", FILE DAMAGED (kept on disk, nothing read)");
+        return ok;
+    }
+    if (!strncmp(s, "lostsave ", 9) && PlKeyOk(s + 9)) {
+        const u64 mark = ClSavedMarkPeek();  // the stamp lines of this save need the same mark
+        const bool ok = mark ? LsWrite(base, s + 9, mark) : g_lsN == 0;
+        if (g_lsN || !ok) Log("lost: %s: %d Sims, save mark %016llX, %s", s + 9, g_lsN, mark, ok ? "written" : "NOT written");
+        return ok;
+    }
+    Log("lost: unknown line '%s'", s);
+    return 0;
+}
+
 // One "played: ..." line (prefix already cut).
 // mutant: ["a rejected line keeps the last answer", "g_plAnswer = 0;  // unknown", "(void)0;"]
 // mutant: ["the stamp is the clock alone", "g_plSealNhd && PlLoadedMark(kPlForSeal) == g_plSealNhd", "true"]
@@ -256,11 +285,13 @@ static bool PlUnsaved(const char* key) { return !strncmp(key, "unsaved_", 8); }
 static void PlLine(const char* s) {
     u64 id;
     g_plAnswer = 0;  // unknown or rejected: never the answer to the line before
+    g_plLostLine = !strncmp(s, "lost", 4);
+    if (g_plLostLine) { g_plAnswer = PlLostLine(s); return; }
     if (!strncmp(s, "open ", 5)) {
         char old[104];
         SCpy(old, g_plKey);
         if (!PlKeyWorld(s + 5)) { g_plOpen = false; g_plAnswer = 0; Log("played: bad key in '%s'", s); return; }
-        if (PlUnsaved(g_plKey) || strcmp(old, g_plKey)) g_plLoadMark[0] = g_plLoadMark[1] = 0;  // left from another load
+        if (PlUnsaved(g_plKey) || strcmp(old, g_plKey)) g_plLoadMark[0] = g_plLoadMark[1] = g_plLoadMark[2] = 0;  // left from another load
         if (PlUnsaved(g_plKey)) { g_plN = 0; g_plStone = 0; g_plSeal = g_plSealNhd = 0; g_plOwnN = 0; g_plOwnNhd = 0; Log("played: %s: game not saved yet, set kept in memory until the first save", g_plKey); }
         else PlLoad(g_plKey);
         g_plOpen = true;
@@ -325,4 +356,4 @@ static void PlLine(const char* s) {
         Log("played: unknown line '%s'", s);
 }
 
-static u8 PlAnswer() { return g_plOpen ? g_plAnswer : 0; }
+static u8 PlAnswer() { return g_plOpen || g_plLostLine ? g_plAnswer : 0; }

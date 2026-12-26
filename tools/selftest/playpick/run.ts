@@ -24,7 +24,7 @@ if (!shell.includes('"play pick"') || !shell.includes('Ft4Wake(d, FarSimT4Core.K
 if (!shell.includes('UnloadDesimCore.Reinstate(d.CreatedSim != null, false, CbIndex(lot.LotId) >= 0')) fail('eligibility from the shared core');
 if (!shell.includes('CloudedPlayPickCore.WaitMore(HlBorn(lotId)') || !shell.includes('HlPage(lotId, "play pick wait")')) fail('deferred page-in wait loop');
 // the wait must yield to the game (CbPageIn defers clear only on ScriptTick / CbStep): a task with Simulator.Sleep(0), never a CbNowUs spin
-if (!shell.includes('Simulator.AddObject(new LoopTask(delegate { PpWaitThenPlay(') || !/while \([^)]*WaitMore[\s\S]{0,120}\{\s*Simulator\.Sleep\(0\);/.test(shell) || shell.includes('CbNowUs')) fail('wait must run in a yielding task');
+if (!shell.includes('Simulator.AddObject(new LoopTask(delegate { PpWaitThenPlay(') || !/while \([^)]*WaitMore[\s\S]{0,120}\{\s*(?:using \(SaveRun\.Yield\(\)\) )?Simulator\.Sleep\(0\);/.test(shell) || shell.includes('CbNowUs')) fail('wait must run in a yielding task');
 if (!shell.includes('finally { if (!queued) play(); }') || !shell.includes('if (gen == sPpGen && !GameStates.IsWorldShuttingDown) play();')) fail('play runs exactly once (inline or after the wait), not after a newer press');
 if (!shell.includes('CloudedPlayPickCore.Line(')) fail('queue line');
 const rx = /^cloudedborn: play pick lot=0x[0-9A-F]{16} born=[01] paged=[01] made=\d+ left=\d+$/;

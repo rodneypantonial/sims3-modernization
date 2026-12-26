@@ -398,6 +398,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDirectSimItems value="False" />
     <kClearLostNpc value="True" />
     <kRepairLostSim value="True" />
+    <kLostSimKeep value="True" />
+    <kRecreateLostSim value="False" />
     <kHouseholdBodyRepair value="True" />
     <kDirectSimSave value="False" />
     <kUnloadDesimFarSave value="True" />
@@ -417,6 +419,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedKeepRoleSets value="True" />
     <kCloudedKeepGangways value="True" />
     <kCloudedRecloudKeep value="True" />
+    <kCloudedRetryRefs value="True" />
     <kCloudedKeepWeatherStone value="True" />
     <kCloudedNamedWarpTargets value="True" />
     <kCloudedReslotFx value="True" />
@@ -425,7 +428,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedCreateDetect value="True" />
     <kFridgeSkip value="True" />
     <kFridgeSkipHh value="False" />
-    <kCloudedRecordSkip value="False" />
+    <kCloudedRecordSkip value="True" />
     <kCloudedStableIds value="True" />
     <kCloudedPinUnderRe value="False" />
     <kCloudedSecondMark value="True" />
@@ -434,6 +437,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedBornIdentity value="True" />
     <kCloudedPageInCost value="False" />
     <kCloudedSaveMergeMeasure value="False" />
+    <kCloudedLeftovers value="True" />
     <kCloudedOwnedHold value="True" />
     <kCloudedModPlaced value="True" />
     <kCloudedSlicedPageIn value="True" />
@@ -441,8 +445,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSliceBudgetMs value="0" />
     <kCloudedPreload value="True" />
     <kCloudedSaveComplete value="True" />
+    <kCloudedSliceSaveComplete value="True" />
     <kCloudedSaveRefuseShort value="False" />
     <kCloudedTravelHold value="True" />
+    <kCloudedSavePageInFirst value="True" />
     <kCloudedRabbitHoleLive value="True" />
     <kCloudedRabbitHoleDeferredQuery value="True" />
     <kCloudedRhAway value="True" />
@@ -471,8 +477,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudAuto value="True" />
     <kCloudedRecloudDistance value="370" />
     <kCloudedRecloudCamDistance value="390" />
-    <kCloudedRecloudHomes value="False" />
+    <kCloudedRecloudHomes value="True" />
     <kCloudedRecloudRouteCross value="True" />
+    <kCloudedRecloudNpcCancel value="True" />
     <kRecloudRefusalRelease value="True" />
     <kCloudedModGuardLog value="True" />
     <kCloudedTokenPrune value="False" />
@@ -627,6 +634,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPlayWaitGuardMinMs value="120000" />
     <kPlayWaitGuardStillMs value="60000" />
     <kPlayWaitTestStall value="False" />
+    <kCloudedUrnTripDestroy value="True" />
+    <kCloudedUrnTestOps value="False" />
     <kBoatGetOutDiag value="False" />
     <kBoatGetOutGuard value="False" />
     <kUnseenOutfitDefer value="True" />
@@ -1810,6 +1819,16 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kInUseSweepLog value="False" />
     <kResetCleanupLog value="False" />
     <kCompatOverwatchShim value="False" />
+    <kFarScene value="True" />
+    <kFarSceneAct value="True" />
+    <kFarSceneGroup value="True" />
+    <kFarSceneLease value="True" />
+    <kFarScenePacks value="True" />
+    <kFarSceneYard value="True" />
+    <kFarSchoolBus value="True" />
+    <kFarView value="True" />
+    <kFarViewCars value="True" />
+    <kFarWalk value="True" />
     <kFarSimFloor value="True" />
     <kFarSimVisitT4 value="True" />
     <kFarTakeTeenElder value="True" />

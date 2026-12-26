@@ -48,9 +48,12 @@ const shape: [string, boolean][] = [
     && t4.includes('if (k == T4.KNear && near && FrbWaits(d, at, Ft4OwnFirst(live, id, at))) continue;')],
   ['return: homes kept loaded counts homes, not calls', dr.includes('if (who != null && !sKoKept.ContainsKey(lot.LotId)) { sKoKept[lot.LotId] = true; DrAdd(kDrKept); }') && dr.includes('sDrDue.Clear(); sKoKept.Clear();')],
   // docs/handoff/far-gap-fix-1213.md
-  ['G2: the save asks SaveScope, in the rule, the fade loop and the drain', ds.includes('static bool DsScope(SimDescription d) { return UD.SaveScope(Household.ActiveHousehold == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }')
-    && ds.includes('bool player = DsScope(d);') && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;')
+  ['G2: the save asks SaveScope, in the rule, the fade loop and the drain', ds.includes('static bool DsScope(SimDescription d) { return UD.SaveScope(DsActive() == null, d == null, d != null && d.Household == null, PlayerDescRead(d)); }')
+    && ds.includes('static Household DsActive() { return Household.ActiveHousehold ?? sDsDeselected; }') && ds.includes('bool player = DsScope(d);') && ds.includes('return UD.SaveDecide(d == null || DsHasSim(d), player, home != null && UdAway(d, home)') && ds.includes('e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;')
     && ds.includes('Exists(r => DsDoomed(r.D))')],
+  ['far takes are drained before the save makes Sims', ds.includes('|| new List<SimDescription>(sFt4Desc.Values).Exists(DsDoomed)); k++)')],
+  ['travel shows hidden scene Sims before the flush', rdn(join(SRC, 'FarSimLive.cs'), 'utf8').includes('try { ScnTravelShow(); }') && rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').includes('if (travel || sSgMove) try { ScnTravelShow(); }')],
+  ['no scene cast while a save yields', rdn(join(SRC, 'FarScene.cs'), 'utf8').includes('if (sSaveBarrier || !sScn.MayCast(us, sScnL.Count) || !FlsRoom()) return;')],
   ['G2: unreadable scope stays household; IsPlayerDesc itself unchanged', /static bool DsPlayer\(SimDescription d\)\s*\{\s*try \{[^}]*\}\s*catch \(Exception\) \{ return true; \}/.test(ds)
     && rdn(join(SRC, 'PlayerScopeCore.cs'), 'utf8').includes('return descNull || householdNull || activeNull || sameHousehold || simSelectedOrSelectable;')],
   ['G2: detection: counter and log tail', ds.includes('if (noActive) { sDsNoActive += n.Made; PatchCounters()[kDsNoActive] = sDsNoActive; }') && ds.includes('(noActive ? " no-active-household=1" : "")')],
@@ -93,7 +96,16 @@ const shape: [string, boolean][] = [
   ['tied: keeps the lot, the walk, the route and the interaction', ud.includes('Contains(d.SimDescriptionId) || FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s);') && ud.includes('if (alive && !player && UdTied(w.S)) player = true;')
     && /if \(UdTied\(x\.S\)\) (\{ if \(x\.Reach\) )?return [\s\S]*?x\.S\.InteractionQueue\.CancelAllInteractions\(\)/.test(rcl) && /if \(UdTied\(u\)\) return [\s\S]*?u\.InteractionQueue\.CancelAllInteractions\(\)/.test(fpo)],
   // fold-fade-odd-1222: the route fade and the object-user fade never asked, so a genie or friend lost its body for good
-  ['no return: role Sims, genies and friends, unreadable too, keep the area', ud.includes('carriers.ContainsKey(s) || UdNoReturn(s)\n') && /static bool UdNoReturn\(Sim s\)\s*\{\s*try \{ SimDescription d = s\.SimDescription; return d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend; \}\s*catch \(Exception\) \{ return true; \}/.test(ud)],
+  ['no return: role Sims, genies and friends, unreadable too, keep the area', ud.includes('carriers.ContainsKey(s) || UdNoReturn(s)\n') && /static bool UdNoReturn\(Sim s\)\s*\{\s*(?:\/\/[^\n]*\n\s*)*if \(!sCbSaveHooked\) return true;\s*try \{ SimDescription d = s\.SimDescription; return d\.AssignedRole != null \|\| d\.IsGenie \|\| d\.IsImaginaryFriend; \}\s*catch \(Exception\) \{ return true; \}/.test(ud)],
+  // the save makes a removed Sim again only through its hook: with no hook the area keeps everyone (above), and no removal runs
+  ['save hook missing: stub start, fade, urn ghost and T4 demote refuse first', (() => {
+    const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8').replace(/\r\n/g, '\n');
+    const at = (s: string, head: string, guard: string, first: string) => { const b = s.slice(s.indexOf(head)); const g = b.indexOf(guard); return s.includes(head) && g > 0 && g < b.indexOf(first); };
+    return at(ud, 'static bool UdStart(Sim s, Lot lot)', '\n            if (!sCbSaveHooked) return false;\n', 'if (CiGhostTake(s))')
+      && at(ud, 'static void UdFade(Sim s)', '\n            if (!sCbSaveHooked) { UdLog(', 'DsNote(s);')
+      && src('CloudedIdentityUrn.cs').includes('\n            bool player = alive && (!sCbSaveHooked || UdPlayer(w.G));\n')
+      && src('FarSimT4.cs').includes('\n            f.On = Ft4On() && sCbSaveHooked;');
+  })()],
   // the refusal is asked again ("(retry)"), so the Sim's cancel must outlive the op: refused before any cancel, never cancelled per rerun
   ['no return: the route fade and the object-user fade refuse at the fade and keep the cancel',
     /\n\s*if \(st == RecloudCore\.kRtFade && UdNoReturn\(x\.S\)\) \{ RcKeepCancel\(x\.S, t\); return RcNoReturnRoute\(x\); \}[^\n]*\n\s*wait\+\+;[\s\S]*?UdFade\(x\.S\);/.test(rcl)
@@ -121,13 +133,15 @@ const shape: [string, boolean][] = [
   ['return: a directly saved NPC DvTick still holds is far-Sim\'s', /DrFar\(DsRec r\) \{ return sDvHold\.Contains\(r\.D\) \|\|/.test(dr)],
   ['return: every way we leave an NPC without a Sim is a claim', /DsClaim\(s\.SimDescription, s\);/.test(ds) && /if \(!sDs\.ContainsKey\(d\.SimDescriptionId\)\) DrNote\(d\);\s*sDs\[d\.SimDescriptionId\] = r;/.test(ds) && /public void Lost\(ulong id\)[^}]*DsClaim\(d, null\);[^}]*UdReinstateLater/.test(t4)],
   ['keep: far-held and away residents do not hold a home', /DrReturnable\(r\.D\) && !DrFar\(r\) && !UdAway\(r\.D, lot\)/.test(dr)],
-  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 7 && !ds.includes('return d.CreatedSim != null;')],
+  ['save: a destroyed Sim not yet disposed is no Sim (rule and both tries)', (ds.match(/DsHasSim\(d\)/g) ?? []).length === 15 && !ds.includes('return d.CreatedSim != null;')],
+  ['travel save: later build rounds after the make, never for a refusable game save', ds.includes('if (travel || sSgMove || kind == CloudedSaveGuardCore.kHold)\n') && ds.indexOf('UD.SaveRounds(') > ds.indexOf('UD.SaveMake(')],
+  ['barrier: parked Sims flushed before the desim make, also on the travel save', (b => b.indexOf('try { FpSaveFlush(); }') > b.indexOf('try { ScnTravelShow(); }') && b.indexOf('try { FpSaveFlush(); }') < b.indexOf('noSim = DsBeforeSave('))(rdn(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8'))],
   ['save: the disposal is waited for before the make', ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) < ds.indexOf('UD.SaveMake(') && ds.indexOf('Simulator.Sleep(0)', ds.indexOf('static string DsBeforeSave')) > 0],
   ['save: a fading Sim keeps its claim', ds.includes('d.CreatedSim == r.Old) return;')],
   // docs/handoff/far-household-1212.md F5
   ['car: off the Sim before the reset and fade of the stub, after the scope refusal', (() => { const b = ud.slice(ud.indexOf('static void UdFade(Sim s)'), ud.indexOf('static readonly Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle> sUdCar')); const p = b.indexOf('if (UdPlayer(s))'), c = b.indexOf('UdCarOff(s);'), f = b.indexOf('s.SetObjectToReset();'); return p > 0 && c > p && f > c; })()],
-  ['car: only when EA would park or sell it, reservation cleared', ud.includes('if (!UnloadDesimCore.CarOff(car != null, s.LotHome != null)) return;') && /sUdCar\[s\.SimDescription\.SimDescriptionId\] = car;\s*s\.SetReservedVehicle\(null\);/.test(ud)],
-  ['car: back on the next Sim of the description, never the one that fades', ud.includes('if (s != null && !had && sUdCar.Count > 0) UdCarBack((SimDescription)(object)this, s);') && ud.includes('if (!FarSimT4Core.CarBack(car != null, car != null && !car.HasBeenDestroyed, s.GetReservedVehicle() != null)) return;')],
+  ['car: only when EA would park or sell it, reservation cleared', ud.includes('if (!UnloadDesimCore.CarOff(car != null, homeless || s.LotHome != null)) return;') && /sUdCar\[s\.SimDescription\.SimDescriptionId\] = car;\s*s\.SetReservedVehicle\(null\);/.test(ud)],
+  ['car: back on the next Sim of the description, never the one that fades', ud.includes('if (s != null && !had && sUdCar.Count > 0 && !sDsStrict.Holds(this)) UdCarBack((SimDescription)(object)this, s);') && ud.includes('if (!FarSimT4Core.CarBack(car != null, car != null && !car.HasBeenDestroyed, s.GetReservedVehicle() != null)) return;')],
   ['car: reset per world', ud.includes('sUdCar.Clear(); sUdCarsOff = sUdCarsBack = 0;')],
   // docs/handoff/far-household-1212.md F9
   ['switch: polled each frame before the far takes, in every game state', /try \{ DsHouseholdTick\(\); \}[^\n]*\n\s*UhTick\(\);/.test(ud) && !ds.slice(ds.indexOf('static void DsHouseholdTick()'), ds.indexOf('Household act = Household.ActiveHousehold;')).includes('IsLiveState')],
@@ -146,11 +160,11 @@ const shape: [string, boolean][] = [
   ['hhbodiless: the copy flag and the skip are the tested rules, the tick keeps the switch-off one', /all\.Add\(o\);\s*if \(o == UD\.kHbFine\) continue;/.test(ds) && ds.includes('sHhbCopy = UD.HbCopy(all);') && ds.includes('bool skip = DsHhSkip(d, home, hb);') && ds.includes('DsHhSkip(d, home, false), held);')
     && ds.includes('return UD.HhSkip(hb, home == null, delegate { return !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost) || UdAway(d, home); });')],
   ['hhbodiless: no home means no reset, the reset waits for the copy of a game save, the trip warns, far records are asked too',
-    ds.includes('if (home != null) reset = delegate (ulong x)') && ds.includes('UD.SaveAsk copied = delegate { return sHhbGame && (sCn.CoveredStill(id, CloudedIc.Carry) || CnSureNow() && sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear); };') && ds.split('CnSureNow()').length === 6 && ds.includes('sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;')
+    ds.includes('if (home != null) reset = delegate (ulong x)') && ds.includes('UD.SaveAsk copied = delegate { return sHhbGame && (sCn.CoveredStill(id, CloudedIc.Carry) || CnSureNow() && sCn.CopyIs(sCnName) && sCn.Recheck(ClearNpcCore.kClear, CloudedIc.Carry) == ClearNpcCore.kClear); };') && ds.split('CnSureNow()').length === 9 && ds.includes('delegate { return sHhbGame && CnSureNow() && sCn.CopyThere(sCnName, CloudedIc.Carry); }, parts,') && ds.includes('sHhbGame = !travel && kind == CloudedSaveGuardCore.kGame && !sCarryRedo;')
     && ds.includes('if (sHhbCopy && sHhbGame && CnSureNow()) sCnCopy = true;') && ds.includes('if (sHhbNames.Length > 0) SgNotice(UD.HbWarnText(sHhbNames));') && ds.includes('foreach (KeyValuePair<ulong, SimDescription> e in sFt4Desc)   // far records')],
   // docs/handoff/clouding-fold-1221.md leg 19, A1 + S2
   ['save refuses: a lost household member, a throw of that pass and every NPC left over reach the names the refusal reads',
-    /hhLost = DsHouseholdSave\(true, ref names\); \}[^\n]*\n\s*catch \(Exception x\) \{ names = "\?";/.test(ds) && ds.includes('foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);') && ds.includes('return names.Length == 0 ? null : names;')],
+    /hhLost = DsHouseholdSave\(true, ref names\); \}[^\n]*\n\s*catch \(Exception x\) \{ if \(DsCheckThrew\("switched-to save pass", x, true\)\) \{ names = "\?"; hhThrew = true; \} \}/.test(ds) && ds.includes('foreach (ulong id in n.Lost) if (!hhLost.Contains(id)) DsAddName(ref names, desc[id]);') && ds.includes('return names.Length == 0 ? null : names;')],
   ['save refuses: unreadable, or a fade we could not end, is unsure and not household scope', ds.includes('if (!player && DsFades(d)) return UD.kRsUnsure;') && ds.includes('catch (Exception) { return UD.kRsUnsure; }') && !ds.includes('return UD.kRsScope;')],
   ['switch: a far take waits for the disposal of its Sim', ft.includes('if (!alive && t.S != null && t.D != null && t.D.CreatedSim == t.S) continue;') && ft.indexOf('t.D.CreatedSim == t.S) continue;') < ft.indexOf('int r = UD.PendStep(now - t.T0, alive);')],
   ['switch gate unloaddesim + cloudedborn', /ShortcutOn\("unloaddesim"\) && ShortcutOn\("cloudedborn"\)/.test(ud)],
@@ -173,7 +187,7 @@ const shape: [string, boolean][] = [
   // §42.1 gap closures (2026-12-05)
   ['D2/D13 EA reset before the fade (DaycareSituation pattern), state kept first', /int st = UdKeepState\(s\);[^]{0,500}?s\.SetObjectToReset\(\);[^\n]*\n\s*s\.FadeOut\(false, true\);/.test(ud)],
   ['D2 bed owner released (EA RelinquishOwnership)', /b\.RelinquishOwnership\(s, s\.Household\)/.test(ud)],
-  ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) \{ n\+\+; sUdStash\.Note\(/.test(ud) && /if \(s != null && !had && sUdStash\.Count > 0\) UdRestore\(s\);/.test(ud)],
+  ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) \{ n\+\+; sUdStash\.Note\(/.test(ud) && /if \(s != null && !had && sUdStash\.Count > 0 && !sDsStrict\.Holds\(this\)\) UdRestore\(s\);/.test(ud)],
   ['items: one in use is moved too, not lost with the Sim', /if \(!inv\.TryToRemove\(o\)\) \{ inv\.RemoveByForce\(o\); if \(inv\.Contains\(o\)\) continue; \}/.test(ud)],
   ['items: a failed move never ends in the NPC purge', /else inv\.TryToAddTemporary\(o\);/.test(ud)],
   ['area held until the touched Sims are gone (fade alarm)', /refs \+= "desim in flight " \+ held; return false;/.test(ud) && /if \(w\.Fade\) \{ if \(UnloadDesimCore\.FadeHolds\(alive, alive && sUdFading\.ContainsKey\(w\.S\), /.test(ud)],
@@ -193,7 +207,7 @@ const shape: [string, boolean][] = [
   ['gate: input order', (() => { const m = ft.match(/int g = ([^;]+);/); const g = m ? m[1] : '';
     const keys = ['"unloaddesimfar"', '"unloaddesim"', '"cloudedborn"', '"farsimt3"', '"farsimshadow"', '"farsimt4"', '"farhold"', '"farsimoneinst"', '"farsimnraas") || FsnSp() < 0', 'FxSurface(OnSimThread())', 'sFs == null', 'sFs.StoodDown'];
     let at = -1; return keys.every((k, i) => { const p = g.indexOf(k); const ok = p > at && g.includes('? ' + (i + 1)); at = p; return ok; }); })()],
-  ['gate: names line up with the indexes', /\{ "open", "unloaddesimfar", "unloaddesim", "cloudedborn", "farsimt3", "farsimshadow off",\s*"farsimt4", "farhold", "farsimoneinst", "farsimnraas", "\[Far\] Surface", "far driver", "stood down" \}/.test(ft)],
+  ['gate: names line up with the indexes', /\{ "open", "unloaddesimfar", "unloaddesim", "cloudedborn", "farsimt3", "farsimshadow off",\s*"farsimt4", "farhold", "farsimoneinst", "farsimnraas", "\[Far\] Surface", "far driver", "stood down", "save hook" \}/.test(ft)],
   ['gate: read-back on change, capped, reset per world', /if \(g != sUhGateLast\)/.test(ft) && /sUhGateLines\+\+ < 20/.test(ft) && /sUhGateLast = -1; sUhGateLines = 0;/.test(ft) && / CbLogBoth\("clouded-desim: far gate "/.test(ft)],   // ShortcutLog alone never reaches ts3native.log
   ['harness: trip picks a venue that is open now', /if \(l\.IsCommunityLot && VisitCommunityLot\.SharedVisitVenueTests\(sTgSim, l, ref why\)\) return l;/.test(readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'CloudedTeleportGate.cs'), 'utf8'))],
   ['farnpc: career holders first in all three picks, answers unchanged', (() => { const b = ft.match(/static string UhPlaceNpc\(\)\r?\n([\s\S]*?)\r?\n        \}\r?\n/)?.[1] ?? ''; return b.includes('for (int pass = 0; pass < UD.kPlacePasses; pass++)') && b.split('UhPlaceTakes(pass, ').length === 4 && b.indexOf('for (int pass') < b.indexOf('placed=on-lot') && ft.includes('static bool UhPlaceTakes(int pass, SimDescription d) { return UD.PlaceTakes(pass, d.Occupation is Sims3.Gameplay.Careers.Career); }') && ['placed=on-lot";', 'placed=instantiated";', 'placed=moved on " + (s.LotCurrent == lot);'].every(x => b.includes(x)); })()],

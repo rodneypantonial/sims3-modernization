@@ -46,7 +46,7 @@ const MUT: [string, number, string, string][] = [
   ['giver dropped', 0, 'if (!held && ownerGone', 'if (ownerGone'],
   ['no relink', 1, 'sHeldBack[d.SimDescriptionId] = d;', ''],
   ['no tick after the body', 3, 'if (s != null) HeldBackTick();', ''],
-  ['save scan gone', 1, 'HeldSaveScan();', ''],
+  ['save scan gone', 1, 'try { HeldSaveScan(); }', 'try { }'],
   ['a refused save cleans', 1, 'if (names.Length == 0 || travel || sCnGo) HeldSaveEnd();', 'HeldSaveEnd();'],
   ['direct save of a giver', 2, ' || sHeldNeeded.ContainsKey(id)', ''],
   ['old father stays', 4, 'sPregDad.SetValue(p, d.CreatedSim); else', '; else'],

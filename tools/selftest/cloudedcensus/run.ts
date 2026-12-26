@@ -190,7 +190,7 @@ const cl = day.slice(day.indexOf('static string CbCleanupReplay('), day.indexOf(
 const iUnk = cl.indexOf('if (active == null || Household.ActiveHousehold == null) return "unknown-scope'), iHh = cl.indexOf('lot.Household == Household.ActiveHousehold) return "household'), iLoop = cl.indexOf('foreach (GameObject item in lot.FindAllObjectsToClean())');
 if (iUnk < 0 || iHh < 0 || iLoop < 0 || iUnk > iLoop || iHh > iLoop) { console.log('FAIL CbCleanupReplay: unknown-scope / household exits before the object loop'); process.exit(1); }
 if (!cl.includes('if (runs <= 0) return "none";') || !cl.includes('CloudedCore.DailyRunsBetween(t0, SimClock.CurrentTicks, tph, 3.0)') || !cl.includes('if (item == null || item.InUse) continue;')) { console.log('FAIL CbCleanupReplay: only after a missed 3:00 run, in-use objects skipped'); process.exit(1); }
-if (!/sCbBornT0 = SimClock\.CurrentTicks;/.test(born) || !/sCbEpoch\+\+; sCbBornT0 = -1;/.test(born)) { console.log('FAIL born clock: set at the mark, reset at world load'); process.exit(1); }
+if (!/sCbBornT0 = SimClock\.CurrentTicks;/.test(born) || !/sCbEpoch\+\+; (RecSkipEnsureCore\.Clear\(\); )?sCbBornT0 = -1;/.test(born)) { console.log('FAIL born clock: set at the mark, reset at world load'); process.exit(1); }
 if (!day.includes('typeof(Bartending.BartendingVenueHelper).GetMethod("TurnOnAllLightsOnLot"') || !day.includes('SimClock.IsTimeBetweenTimes(data.HourOpen, data.HourClose)')) { console.log('FAIL CbBarReplay: EA open test and EA light switch'); process.exit(1); }
 console.log('day replay (cleanup, flags, bar) after the check, household / unknown skip ok');
 
@@ -777,7 +777,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
     if (!step.includes('CxPump();')) bad.push('CbStep: no pump');
     if (!fn(s.born, 'static void CbWorldQuit(').includes('CxJobsReset();')) bad.push('world quit: open runs not dropped');
     // docs/412 §3.2.2d: the barrier's settle pass drains the open runs (game and travel saves alike), and the settle runs before the write
-    const iD = s.sb.indexOf('CxDrainAll(travel ? "travel" : "save");'), iPs = s.sb.indexOf('return SbPass(travel, paged);'), iRun = s.sb.indexOf('SaveBarrierCore.Run(travel'), mW = iRun < 0 ? null : /write,|DvRecheck\([^?;]*\) \? write\(\)/.exec(s.sb.slice(iRun)), iW = mW ? iRun + mW.index : -1;   // direct-sim-save wraps the write in DvRecheck
+    const iD = s.sb.indexOf('CxDrainAll(travel ? "travel" : "save");'), iPs = s.sb.indexOf('return SbPass(travel, paged);'), iRun = s.sb.indexOf('SaveBarrierCore.Run(travel'), mW = iRun < 0 ? null : /write,|DvRecheck\([^?;]*\) \? write\(\)|if \(!DvRecheck\([\s\S]{0,500}?return write\(\);/.exec(s.sb.slice(iRun)), iW = mW ? iRun + mW.index : -1;   // direct-sim-save wraps the write in DvRecheck
     if (iD < 0 || iPs < 0 || iW < 0 || iPs > iW || iD < s.sb.indexOf('static bool SbPass(') || !/if \(sCxJobs\.Count > 0\) \{ work \+= sCxJobs\.Count; CxDrainAll\(/.test(s.sb)) bad.push('save / travel: open runs drained before the write');
     if (!fn(s.fpo, 'static string RcOut(ulong id, bool sliced)').includes('CxDrain(id, "recloud");')) bad.push('RcOut: open run drained before the page-out');
     if (!s.inst.includes('[Tunable] public static bool kCloudedCatchUpCost = true;') || !s.xml.includes('<kCloudedCatchUpCost value="True" />') || !s.inst.includes('[Tunable] public static int kCloudedCatchUpFrameUs = 2000;') || !s.xml.includes('<kCloudedCatchUpFrameUs value="2000" />')) bad.push('switch: kCloudedCatchUpCost ON, 2000 us a frame, in source and tuning XML');

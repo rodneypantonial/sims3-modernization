@@ -229,6 +229,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/stuttersweep/run.ts': CSC,
   'tools/selftest/farthestpick/run.ts': CSC,
   'tools/selftest/focusrules/run.ts': CSC,
+  'tools/selftest/petbreak/run.ts': CSC,
   'tools/selftest/simbotworld/run.ts': CSC,
   'tools/selftest/hotspots/run.ts': CSC,
   'tools/selftest/nostart/run.ts': CSC,
@@ -276,6 +277,12 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/belongings/run.ts': CSC,
   'tools/selftest/cloudedalarmcarry/run.ts': CSC,
   'tools/selftest/cloudedcarry/run.ts': CSC,
+  'tools/selftest/cloudedretryrefs/run.ts': CSC,
+  'tools/selftest/cloudedleftovers/run.ts': CSC,
+  'tools/selftest/lostsim/run.ts': CSC,
+  'tools/selftest/nativegate/run.ts': CSC,
+  'tools/selftest/petstock/run.ts': CSC,
+  'tools/selftest/recskipensure/run.ts': CSC,
   'tools/selftest/cloudeddeeds/run.ts': CSC,
   'tools/selftest/cloudedmasterpush/run.ts': CSC,
   'tools/selftest/cloudedsaveloadgroups/run.ts': CSC,
@@ -288,7 +295,11 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/farfire/run.ts': CSC,
   'tools/selftest/farholdsim/run.ts': CSC,
   'tools/selftest/farinst/run.ts': CSC,
+  'tools/selftest/farlease/run.ts': CSC,
   'tools/selftest/farrepro/run.ts': CSC,
+  'tools/selftest/farsceneact/run.ts': CSC,
+  'tools/selftest/farsceneyard/run.ts': CSC,
+  'tools/selftest/farschoolbus/run.ts': CSC,
   'tools/selftest/farsimlive/run.ts': CSC,
   'tools/selftest/farsimnraas/run.ts': CSC,
   'tools/selftest/farsimown/run.ts': CSC,
@@ -296,6 +307,8 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/farsimring/run.ts': CSC,
   'tools/selftest/farsimt4/run.ts': CSC,
   'tools/selftest/farsimvisit/run.ts': CSC,
+  'tools/selftest/farview/run.ts': CSC,
+  'tools/selftest/farwalk/run.ts': CSC,
   'tools/selftest/festivalcloud/run.ts': CSC,
   'tools/selftest/fo6oracle/run.ts': CSC,
   'tools/selftest/genericcatchup/run.ts': CSC,
@@ -600,6 +613,7 @@ const NO_SELF_CHECK: Record<string, string> = {
 };
 
 const TIMEOUT_S: Record<string, number> = {
+  'tools/selftest/saveaudit/run.ts': 240, // csc per case set: 80-100 s alone (2026-12-25)
   'tools/selftest/namedwarphold/run.ts': 300, // csc per mutant: 30 mutants (~1 min alone)
   'tools/selftest/cloudedcensusflags/run.ts': 420, // csc per core mutant: 117 mutants over 6 areas (~3-4 min alone, docs/393 gap 4)
   'tools/selftest/rhhousehold/run.ts': 240, // csc per mutant: rhgate 58 core + 81 game mutants (fold 1208z), 47 s alone, over 60 s beside other csc checks

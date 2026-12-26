@@ -352,7 +352,7 @@ namespace Ts3Fixes
                 PatchCounters()[kHsHhWait]++;
                 float t0 = SimClock.ElapsedTime(TimeUnit.Minutes);
                 while (sHsTrips.ContainsKey(id) && SimClock.ElapsedTime(TimeUnit.Minutes) - t0 < (float)HbSailCore.kSeenWaitCapMinutes)
-                    Simulator.Sleep(10);
+                    using (SaveRun.Yield()) Simulator.Sleep(10);
                 if (sHsTrips.ContainsKey(id) && HsSnapTrip(id)) PatchCounters()[kHsHhSnap]++;
             }
             ulong lot = hull.GetHouseboatLotId();

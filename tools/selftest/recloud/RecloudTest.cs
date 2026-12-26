@@ -328,6 +328,16 @@ static class RecloudTest
         Chk(RecloudCore.PinReason(true, false, true) == "pinned: rabbit hole", "pin: a rabbit hole always pins");
         Chk(RecloudCore.PinReason(false, true, false) == "pinned: urnstone" && RecloudCore.PinReason(false, true, true) == null, "pin: an urnstone pins only without stable ids");
         Chk(RecloudCore.PinReason(false, false, false) == null, "pin: an ordinary object does not pin");
+        // script-task objects: the save ends their task (docs/handoff/recloud-scripttask-refuse-1222.md); the contained one is id 2 after its container 1
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 7 }, o => o == 7, null) == "object 0000000000000007 (id 7) runs a script task the save would end", "task: a threaded object refuses, not a (retry)");
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => o == 2, null) == "object 0000000000000002 (id 2) runs a script task the save would end", "task: a contained threaded object refuses");
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 1, 2 }, o => false, null) == null, "task: none threaded passes");
+        string tw = RecloudCore.TaskRefusal(new ulong[] { 3 }, o => { throw new InvalidOperationException(); }, null);
+        Chk(tw == "object 0000000000000003 script task probe threw InvalidOperationException (unknown scope)", "task: a throwing probe refuses");
+        Converter<ulong, IEnumerable<ulong>> held = o => o == 1 ? new ulong[] { 2 } : o == 2 ? new ulong[] { 3, 1 } : new ulong[0];
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => o == 3, held) == "object 0000000000000003 (id 3) runs a script task the save would end", "task: an object held two levels down refuses");
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => false, held) == null, "task: a contents cycle ends");
+        Chk(RecloudCore.TaskRefusal(new ulong[] { 1 }, o => false, o => { throw new InvalidOperationException(); }) == "object 0000000000000001 contents walk threw InvalidOperationException (unknown scope)", "task: a throwing contents walk refuses");
         // §112 drop-born objects (12-07 SV Central Park festival: left=56 <no script>, ids newer than every vector object)
         // docs/370 §114 item 1: in-census diff rows in clouded-objdiff.ts ROW shape
         Chk(RecloudCore.DiffRow(0x7D6F001A00D62480UL, "missing", RecloudCore.EffectLine(0xF87500F611A1E000UL, 0x6fdb3ffeUL), "Stereo") == "cloudedborn: objdiff lot=0x7D6F001A00D62480 kind=missing class=<no_script> key=fx:6FDB3FFE id=- pos=- owner=F87500F611A1E000/Stereo", "diff row: effect by owner + instance");
@@ -597,6 +607,27 @@ static class RecloudTest
         Chk(RecloudCore.CancelKept(0) && RecloudCore.CancelKept(450000000L) && !RecloudCore.CancelKept(600000000L) && !RecloudCore.CancelKept(-1), "a kept cancel covers the 60 s queues and the 8 stone tries, ends at 10 minutes");
         Chk(RecloudCore.RouteCancelsKeeper(false, true) && !RecloudCore.RouteCancelsKeeper(true, true) && !RecloudCore.RouteCancelsKeeper(false, false),
             "situation-named route: non-household is cancelled, household / unknown scope keeps the refusal, switch off keeps the hold");
+        // cloudedrecloudnpccancel: who may get EA's cancel
+        Chk(RecloudCore.NpcCancelBlock(false, false, false, false, false, false, false) == null, "npc cancel: an unseen free NPC may be cancelled");
+        for (int i = 0; i < 7; i++)
+            Chk(RecloudCore.NpcCancelBlock(i == 0, i == 1, i == 2, i == 3, i == 4, i == 5, i == 6) != null, "npc cancel: each guard alone blocks " + i);
+        Chk(RecloudCore.NpcCancelBlock(true, true, true, true, true, true, true) == "household or unknown scope", "npc cancel: household is named first");
+        foreach (string t in new[] { "Die", "DeathReaction", "KillSim", "GrimReaper", "ReapSoul", "GiveBirth", "GoIntoLabor", "FeedBaby", "Marry", "WeddingToast", "ProposeSim",
+            "Funeral", "MournAtStone", "PartyToast", "ArrestSim", "PutOutFire", "ExtinguishSim", "Burglarize", "RepairSink", "RepoObject", "DeliverPizza", "CleanCounter", "WorkInRabbitHole", "JobTask", "PerformSong" })
+            Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.X+" + t, true), "npc cancel: protected action " + t);
+        Chk(!RecloudCore.NpcProtectedAct("Sims3.Gameplay.Objects.Seating.Chair+Sit", true) && RecloudCore.NpcProtectedAct(null, true)
+            && RecloudCore.NpcProtectedAct("Mod.Sit", false), "npc cancel: sitting is cancellable, an unnamed action is not");
+        foreach (string t in new string[] { "GoToSchoolInRabbitHole", "AgeUp", "PickUpChild", "PutDownChild", "PutChildInCrib", "FeedToddlerInHighChair", "Adopt" })
+            Chk(RecloudCore.NpcProtectedAct("Sims3.Gameplay.X+" + t, true), "npc cancel: protected child action " + t);
+        Chk(RecloudCore.NpcSituationOk("VisitSituation", true) && RecloudCore.NpcSituationOk("GoHereWithSituation", true), "npc cancel: visit and go-here-with are cancellable");
+        Chk(!RecloudCore.NpcSituationOk("VisitSituation", false) && !RecloudCore.NpcSituationOk("HouseParty", true) && !RecloudCore.NpcSituationOk("NpcParty", true), "npc cancel: parties and mod situations hold");
+        Chk(RecloudCore.NpcCancelStep(false, 0) == RecloudCore.kNcSend, "npc cancel: first ask sends");
+        Chk(RecloudCore.NpcCancelStep(true, 0) == RecloudCore.kNcWait && RecloudCore.NpcCancelStep(true, 9999999L) == RecloudCore.kNcWait, "npc cancel: waits under 10 s");
+        Chk(RecloudCore.NpcCancelStep(true, 10000000L) == RecloudCore.kNcTimedOut && RecloudCore.NpcCancelStep(true, 599999999L) == RecloudCore.kNcTimedOut, "npc cancel: timed out, no second cancel");
+        Chk(RecloudCore.NpcCancelStep(true, 600000000L) == RecloudCore.kNcSend, "npc cancel: a later try after 10 minutes cancels again");
+        Chk(RecloudCore.NpcCancelReason(true, true, "route") == RecloudCore.kNcTied && RecloudCore.NpcCancelReason(false, true, "route") == RecloudCore.kNcSituation
+            && RecloudCore.NpcCancelReason(false, false, "route") == RecloudCore.kNcRoute && RecloudCore.NpcCancelReason(false, false, null) == RecloudCore.kNcRoute
+            && RecloudCore.NpcCancelReason(false, false, "queued interaction") == RecloudCore.kNcUse, "npc cancel: counted by reason");
         // cloudedrecloudroutewait (docs/416 sec. 8c; ported for cancel-first rerun4's lot-limit queued-take-out lines)
         Chk(RecloudCore.RouteWaitStep(0, 0L) == RecloudCore.kRwGo && RecloudCore.RouteWaitStep(0, 1500000L) == RecloudCore.kRwGo && RecloudCore.RouteWaitStep(0, 2000000L) == RecloudCore.kRwGo, "route wait: no cancelled Sim left = go, at once, within 2 s or at 2 s");
         Chk(RecloudCore.RouteWaitStep(1, 0L) == RecloudCore.kRwWait && RecloudCore.RouteWaitStep(3, 1999999L) == RecloudCore.kRwWait, "route wait: one left below 2 s = wait");

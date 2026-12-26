@@ -80,6 +80,7 @@ typedef void* ClP;
 // 16 = LodDist (docs/1007, clouding under Apex lot streaming) + TakeRequest (docs/1008, clouded lot query export), merge 1212: both lanes added the icalls at 15
 // 17 = DeferRow what 4 (saved objects on the lot now, docs/370 sec. 233), bugfix/born-double-mailbox-1213; 18 is feature/dive-lots-cloud-1213
 // 19 = DeferRow what 5 (how many objects the save's list names for the lot), bugfix/born-gaps-1213
+// 20 = RecordSkip: a save with records missing gets a full copy from native too; pick list key "k 2" (Pick 11 takes the managed version)
 // docs/370 sec. 233 (tools/harness/gate-check.ts --run-mutants native/ts3native/clouded.cpp --check "node tools/selftest/bornensure/native-check.ts"):
 // mutant: ["a list of another save defers", "listMark != fileMark ?", "false ?"]
 // mutant: ["the mark is not asked", "const char* bad = g_clDefListN ? ClDeferMarkBad(mark, mark ? ClFileMark(src) : 0) : NULL", "const char* bad = NULL"]
@@ -127,7 +128,7 @@ typedef void* ClP;
 // mutant: ["the ext word of a row is not told", "if (what == 5) return k < 0", "if (what == 99) return k < 0"]
 // mutant: ["a failed save leaves its rows staged", "if (result) g_clStageN = -1;", ""]
 // mutant: ["a good save drops its rows", "if (result) g_clStageN = -1;", "g_clStageN = -1;"]
-static const int CL_VERSION = 1, CL_IC_VERSION = 19, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
+static const int CL_VERSION = 1, CL_IC_VERSION = 21, CL_MAX = 512, CL_KEEP = 5;  // docs/370 §53 S2: manifests are never pruned; CL_KEEP only sizes the page-prune scan
 // Skip-list row layout: ONE table, docs/370 §55 (managed twin: CloudedCore kFlag* / kExt*). Two 32-bit words per row.
 // flags: 0 FOREIGN, 1 VACANT, 2 REFILL, 3 WBDATA (native), 4 KEEPS, 5 PROXY, 6-22 reader-proxy record (§52, written by
 //        managed CloudedReaderProxyCore: kinds 6-8, window start 9-15, window end 16-22), 23 PAGED (re-cloud page row), 24-31 stored venue type (§60 B3)
@@ -1601,6 +1602,8 @@ static int ClBindRows(const ClRow* r, int n, bool stacksOn, const ClBindOps* o, 
     }
     return k;
 }
+// The active lot is the 64-bit lot id at WM+0x170/+0x174 (written by 0xC63040), not the object WM+0xB0 (world lot, 0xC88FD0).
+static bool ClIsActiveLot(DWORD wm, ClU64 id) { return (CL_RD(wm + 0x170) | (ClU64)CL_RD(wm + 0x174) << 32) == id; }
 #include "clouded-hbvis.inl"  // docs/394 §14 [Clouded] HouseboatVisual: docked clouded houseboat units show the boat (render-only)
 static void ClReadList(const wchar_t* world) {
     if (!_wcsicmp(world, g_clSkipFor)) return;
@@ -1719,7 +1722,7 @@ static DWORD __fastcall ClThunk(ClP lot, ClP, DWORD ctx, DWORD table, DWORD set,
     } __except (ClOurFault(GetExceptionInformation()) ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
         why = 9;
     }
-    if (!why && g_rkOn && RkPickedLot(id)) why = 12;  // §57: its records are skipped one by one, the lot loads
+    if (!why && g_rkOn && !g_rkPlayer && RkPickedLot(id)) why = 12;  // §57: its records are skipped one by one, the lot loads
     if (why) {
         g_clWhy[why]++;
         return RkEaLoad(lot, ctx, table, set, flag);  // §57: rows / record skips on a world-file load (EA as is when RecordSkip is off)
@@ -1939,6 +1942,7 @@ static DWORD g_clBound[8192];  // save indexes bound by the last deferred page-i
 static int g_clBoundN;
 static int g_clBoundB;  // bound by the last deferred page-in (its "bound N of M" line; set in ClLayerPost, sync or sliced)
 static int g_clBoundW;  // its M: rows that had to bind (ClBindRows *want); never the capped g_clBoundN
+static bool g_clBindRan;  // that bind pass ran (W = 0 is also what a pass left out gives)
 
 // objects already on a born lot that the page-in may load next to: none, or exactly the count ts3fixes announced for this lot
 // (Mark op 5: its terrain ponds, LotPond, which EA makes outside the object layer the skip leaves out; docs/370 §16)
@@ -2035,7 +2039,7 @@ static void ClLayerPost(ClLayerState& s, DWORD* defer) {
         const DWORD r0 = b1 + s.n0 * 16;
         // docs/418 §9.1: a row of an object that the remap gave a fresh id binds that id; -1 (a remap failed unrecorded): no bind
         if (n && !(CL_VT(ClHost(), 0x3C) && (CL_T0(CL_VT(ClHost(), 0x3C), ClHost()) & 0xFF)) && ClRemapBindRows((ClRow*)(uintptr_t)r0, n) >= 0)
-            g_clBoundB = ClBindRows((const ClRow*)(uintptr_t)r0, n, CL_RB(CL_STACK_ON) != 0, &kClBind, g_clBound, 8192, &g_clBoundN, &g_clBoundW);
+            g_clBoundB = ClBindRows((const ClRow*)(uintptr_t)r0, n, CL_RB(CL_STACK_ON) != 0, &kClBind, g_clBound, 8192, &g_clBoundN, &g_clBoundW), g_clBindRan = true;
         if (n1 > s.n0) CL_RD(s.script + 0x1C) = r0;  // rows consumed: the set dtor never sees them again
     }
     if (defer) *defer |= ClDeferLate(lot, *defer);  // §41.7: records adopt the layer copies by id (a failed load: fresh helpers, as vanilla)
@@ -2127,6 +2131,16 @@ struct ClPrep {
     DWORD lot, pkg, openUs;
     bool refill, paged, keeps, def;  // def: a save-load deferred row (docs/370 §10.1)
 };
+// The first of a lot's saved ids that still has a script handle and no object (destroyed, handle not yet drained); 0 = none.
+// Loaded now, bind would refuse it and the loader destroys the fresh object. A live object with the id never waits.
+static ClU64 ClHandleLeft(const ClU64* ids, int n, const ClBindOps* o) {
+    for (int i = 0; i < n; i++)
+        if (o->held((DWORD)ids[i], (DWORD)(ids[i] >> 32)) && !o->find((DWORD)ids[i], (DWORD)(ids[i] >> 32))) return ids[i];
+    return 0;
+}
+static const DWORD CL_HANDLE_WAIT_MS = 5000;  // then one ERROR line; the lot stays out until the handle goes
+static ClU64 g_clHandleLot;
+static DWORD g_clHandleT0;  // 0 = told
 // -8: the worker still holds the lot's file after a drain that timed out. Nothing is loaded, the row stays, ts3fixes asks again.
 static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const DWORD pre = g_clPreId == id ? g_clPreN : 0;  // one page-in only
@@ -2168,6 +2182,19 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
         }
         CloseHandle(fh);
     }
+    // g_clBesideOn: Steam only by default, EA 1.69 loads as before. Not in load-now: no script tick comes there
+    const int dk = def && g_clBesideOn && !g_clInLoad ? ClFind(g_clDefList, g_clDefListN, id) : -1;
+    if (dk >= 0 && g_clDefCnt[dk] > 0 && g_clDefIdV) {
+        if (const ClU64 held = ClHandleLeft(g_clDefIdV + g_clDefOff[dk], g_clDefCnt[dk], &kClBind)) {
+            if (g_clHandleLot != id) g_clHandleLot = id, g_clHandleT0 = GetTickCount() | 1;
+            else if (g_clHandleT0 && GetTickCount() - g_clHandleT0 >= CL_HANDLE_WAIT_MS) {
+                Log("clouded: ERROR saveload page-in lot=0x%016I64X waits: the script of destroyed object 0x%016I64X is still held after %lu ms", id, held, CL_HANDLE_WAIT_MS);
+                g_clHandleT0 = 0;
+            }
+            return -8;
+        }
+        if (g_clHandleLot == id) g_clHandleLot = 0;
+    }
     const DWORD lot = ClFindLot(id);
     if (!lot || !CL_RD(lot + 0x2D0)) return -5;
     const bool keeps = (g_clSet[k].flags & CL_KEEPS) != 0;
@@ -2187,7 +2214,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     ClQtBegin(id);
     g_clReq = id;
     g_clBsN = 0, g_clBsRow = def ? -4 : paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes; -4: save indexes, bound here
-    g_clBoundN = 0, g_clBoundB = 0, g_clBoundW = 0;
+    g_clBoundN = 0, g_clBoundB = 0, g_clBoundW = 0, g_clBindRan = false;
     return 0;
 }
 static DWORD* ClRowDefer(ClU64 id) {  // the row is found again at the end: a sliced page-in spans frames
@@ -3681,8 +3708,8 @@ static ClU64 g_clImpEx[CL_IMP_EX];
 static volatile LONG64 g_clImpPass;  // the lot whose page-in started: no longer vetoed
 static ClU64 g_clImpKicked;          // the lot ClImpPageIn re-activated (sim thread)
 // 0 = veto bit 1; else why it passes: 1 not a bit-1 raise or switch off, 2 no fresh live-mode push (unknown scope), 3 renderer
-// or lot unreadable (unknown scope), 4 edit mode WM+0x1B4, 5 not clouded, 6 paging in, 7 the household's lot WM+0xB0 or the
-// active lot WM+0x170, 8 a household Sim's destination
+// or lot unreadable (unknown scope), 4 edit mode WM+0x1B4, 5 not clouded, 6 paging in, 7 the active lot (id at WM+0x170),
+// 8 the household's home lot or a household Sim's destination (ts3fixes' push)
 static int ClImpWhy(DWORD wm, DWORD r, DWORD mask, DWORD on, DWORD now) {
     if (!g_clImpOn || !on || !(mask & 1)) return 1;
     const LONG seq = g_clImpSeq;
@@ -3695,7 +3722,7 @@ static int ClImpWhy(DWORD wm, DWORD r, DWORD mask, DWORD on, DWORD now) {
     const ClU64 id = CL_RD(lot + 0x48) | (ClU64)CL_RD(lot + 0x4C) << 32;
     if (ClFind(g_clSet, g_clSetN, id) < 0) return 5;
     if ((ClU64)InterlockedCompareExchange64(&g_clImpPass, 0, 0) == id || g_clReq == id) return 6;
-    if (CL_RD(wm + 0xB0) == lot || CL_RD(wm + 0x170) == lot) return 7;
+    if (ClIsActiveLot(wm, id)) return 7;
     const LONG n = g_clImpExN;
     for (LONG i = 0; i < n && i < CL_IMP_EX; i++)
         if (g_clImpEx[i] == id) return 8;
@@ -3903,6 +3930,8 @@ static int (*g_clLoadNowOne)(ClU64) = ClLoadNowOne;  // selftest: a fake
 // A lot that is in (0 / -21) but whose objects did not all get their saved script is not in: -24, its row stays and the save is refused.
 static int ClLoadNowRc(int rc, DWORD objects, int bound, int rows) {
     if (rc != 0 && rc != -21) return rc;
+    // a repair load skips what stands on the lot: if only objects without a saved script were missing, no row has to bind
+    if (!bound && !rows && g_clBindRan && g_clBesideN > 0) return rc;
     return !objects || !(rows <= 0 || bound != rows) ? rc : -24;
 }
 static int ClLoadNowImpl() {
@@ -4143,12 +4172,14 @@ extern "C" __declspec(dllexport) int __cdecl ts3native_lot_query_version() { ret
 extern "C" __declspec(dllexport) int __cdecl ts3native_lot_clouded(unsigned __int64) { return -1; }
 extern "C" __declspec(dllexport) int __cdecl ts3native_lot_pagein_request(unsigned __int64) { return -1; }
 static void ClSavePre() {}
+static int RkSaveBackstop(bool) { return 0; }
 static bool ClSaveInfo(const wchar_t*, bool) { return false; }
 static void ClSavePost(DWORD, const wchar_t*) {}
 static unsigned __int64 ClSavedMark() { return 0; }   // no mark: the household things list never counts as whole
 static unsigned __int64 ClSavedMarkPeek() { return 0; }
 static unsigned __int64 ClLoadedMark() { return 0; }
 static bool IcClLive() { return false; }
+static u8 RkGatesMsg(DWORD) { return 0; }  // no RecordSkip on retail
 static u8 ClReadyMsg() {  // docs/370 §113: CloudedNative never goes live here; stubs at the first ask
     ClRegisterStubs();
     return 0;

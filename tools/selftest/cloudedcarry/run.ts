@@ -120,7 +120,7 @@ for (const s of ['if (!CloudedCarryCore.Redo(travel, carried, r, broke)) return 
 const redoPins: [string, string][] = [
   ['if (CloudedCarryCore.RedoRefused(travel, carried, r, broke)) { CarryRedoRefuse(r, carried, broke); return r; }', 'a refused redo must be counted and logged, then return EA\'s result'],
   ['broke = carried > 0 ? CarryBroke() : -1;', 'the native answer must be read for a save that carried lots'],
-  ['broke = carried > 0 ? CarryBroke() : -1;\n                CarryReset();', 'the native answer must be read before CarryReset'],
+  ['broke = carried > 0 ? CarryBroke() : -1;\n                if (!SaveGate.Shared()) CarryReset();', 'the native answer must be read before CarryReset'],
 ];
 for (const [s, why] of redoPins) if (sb.split(s).length !== 2) fail('save barrier: ' + why);
 const redoIdx = sb.indexOf('static uint SbRunTwice('), refIdx = sb.indexOf('CloudedCarryCore.RedoRefused(', redoIdx), doIdx = sb.indexOf('CloudedCarryCore.Redo(travel', redoIdx);

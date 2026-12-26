@@ -335,8 +335,8 @@ reachmemofirehh
 #   directsimsave directsimitems
 # NRaas compat shims (docs/386 L2-L4), default off, no-op without the NRaas mod, not yet run in game:
 #   overwatchshim storyprogressionshim
-# set integration-1212d, default off, not yet proven in game: the stub return, homes kept and homes re-cloud (docs/416 §6, queues desim-return-1212 and integration-1212d-recloud-auto):
-#   clouddesimkeep cloudedrecloudhomes
+# set integration-1212d, default off, not yet proven in game: the stub return and homes kept (docs/416 §6, queues desim-return-1212 and integration-1212d-recloud-auto):
+#   clouddesimkeep
 # set integration-1212d, default off, not yet proven in game: far-Sim rebuild, search, buffs, occults, event crowds (queues far-smoke-1212, event-crowds-1212, liveness-visible-1212):
 #   farsimoccult
 # the household, selected-Sim and unknown-scope exemption of owresethidden (OverwatchNotice.cs, review 2026-12-03), off:
@@ -389,3 +389,7 @@ reachmemofirehh
 #   consignskillcurve consignskillcurvehh studybuffbonus studybuffbonushh geniusiqboost geniusiqboosthh basementgreethh
 # v0.3.6 final candidate, snap-out household twins cut OFF (STATUS 12-21 release rule, docs/1024): not proven for the household, back to default off
 #   blockedusehh reachusehh reachuse2hh
+# 2026-12-25, not proven: farview farscene farwalk farviewcars farscenelease farscenegroup farsceneact farscenepacks farsceneyard farschoolbus are default ON
+# by 10aa36bc4f (Rodney 12-24: all clouding and far-Sim switches are ON for the preview), so no longer listed; none has run in game, so none is in the set.
+# recreatelostsim (DesimSave.cs DsRecreate: a failed repair builds the Sim again), default off, NOT RUN in game:
+#   recreatelostsim

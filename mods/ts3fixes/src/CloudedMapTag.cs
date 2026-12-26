@@ -669,7 +669,14 @@ namespace Ts3Fixes
             public List<ObjectGuid> InsideOrig() { return null; }
         }
 
-        public class MtHooks
+        // static call forms for the kept _v036 bodies; on a base class so Patch (DeclaredOnly) still finds one stub per name
+        public class MtReleasedStubs
+        {
+            public static MapTag AddSupOrig(MapTagManager m, ISupportMapTags o) { return ((MtHooks)(object)m).AddSupOrig(o); }
+            public static bool AlwaysOrig(RabbitHoleMapTag t) { return ((MtHooks)(object)t).AlwaysOrig(); }
+        }
+
+        public class MtHooks : MtReleasedStubs
         {
             public void ResetHook()
             {
@@ -692,6 +699,15 @@ namespace Ts3Fixes
                 if (lot != null && sMtReset == m && sMtReplace != null && CloudedMapTagCore.SuppressLotTag(true, sMtAfterRh, true, sMtReplace.ContainsKey(lot.LotId))) return null;
                 if (lot != null && sMtReset == m && sMtShellLots != null && CloudedMapTagCore.SuppressLotTag(true, sMtAfterShell, true, sMtShellLots.ContainsKey(lot.LotId))) return null;   // sec. 62.7
                 return AddSupOrig(o);
+            }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public static MapTag AddSupHook_v036(MapTagManager m, ISupportMapTags o)
+            {
+                Lot lot = o as Lot;
+                if (lot != null && sMtReset == m && sMtReplace != null && CloudedMapTagCore.SuppressLotTag(true, sMtAfterRh, true, sMtReplace.ContainsKey(lot.LotId))) return null;
+                if (lot != null && sMtReset == m && sMtShellLots != null && CloudedMapTagCore.SuppressLotTag(true, sMtAfterShell, true, sMtShellLots.ContainsKey(lot.LotId))) return null;   // sec. 62.7
+                return AddSupOrig(m, o);
             }
             public MapTag AddSupOrig(ISupportMapTags o) { return null; }
 
@@ -736,6 +752,18 @@ namespace Ts3Fixes
                 Sim o = t.Owner;
                 if (o != null && MtIs(t, typeof(IHospital)) && o.BuffManager != null && o.BuffManager.HasElement(BuffNames.BabyIsComing)) return true;
                 if (o != null && MtIs(t, typeof(IScienceLab)) && o.Inventory != null && (o.Inventory.Find<IVoucherCloneMe>() != null || o.Inventory.Find<IPetVoucherCloneMe>() != null) && o.OccultManager != null && !o.OccultManager.HasAnyOccultType()) return true;
+                return t.AlwaysShowTime > 0f;   // MapTag.AlwaysShow
+            }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public static bool AlwaysHook_v036(RabbitHoleMapTag t)
+            {
+                MtRec r = MtOf(t);
+                if (r == null) return AlwaysOrig(t);
+                sMtServed++;
+                Sim o = t.Owner;
+                if (o != null && typeof(IHospital).IsAssignableFrom(r.Type) && o.BuffManager != null && o.BuffManager.HasElement(BuffNames.BabyIsComing)) return true;
+                if (o != null && typeof(IScienceLab).IsAssignableFrom(r.Type) && o.Inventory != null && (o.Inventory.Find<IVoucherCloneMe>() != null || o.Inventory.Find<IPetVoucherCloneMe>() != null) && o.OccultManager != null && !o.OccultManager.HasAnyOccultType()) return true;
                 return t.AlwaysShowTime > 0f;   // MapTag.AlwaysShow
             }
             public bool AlwaysOrig() { return false; }

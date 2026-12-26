@@ -471,6 +471,16 @@ namespace Ts3Fixes
                 try { CreOrig(); }
                 finally { uint us = unchecked(IpNow() - t0); e.OnCreUs = us == 0 ? 1u : us; CspPart(e, kCspExcl, false); }
             }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public void CreHook_v036()
+            {
+                IpEv e = sIpOpenN > 0 ? IpTop() : null;
+                if (e == null || e.Part != kIpPartCreate || e.OnCreUs != 0) { CreOrig(); return; }
+                uint t0 = IpNow();
+                try { CreOrig(); }
+                finally { uint us = unchecked(IpNow() - t0); e.OnCreUs = us == 0 ? 1u : us; }
+            }
             public void CreOrig() { } // receives Sim.OnCreation
 
             public void StartHook()
@@ -482,6 +492,36 @@ namespace Ts3Fixes
                     uint t0 = IpNow();
                     try { StartOrig(); }
                     finally { uint us = unchecked(IpNow() - t0); e.OnStartUs = us == 0 ? 1u : us; CspPart(e, kCspExcl, false); }
+                    return;
+                }
+                bool alone = false;
+                try { alone = e == null && ((object)this).GetType() == typeof(Sim) && IpOn(); } catch (Exception) { }  // not PieMenuSimHead / CAS preview Sims
+                if (!alone) { StartOrig(); return; }
+                uint s0 = IpNow();
+                try { StartOrig(); }
+                finally
+                {
+                    try
+                    {
+                        int us = (int)Math.Min(unchecked(IpNow() - s0), (uint)int.MaxValue);
+                        PatchCounters()[1532]++;
+                        Sim s = (Sim)(object)this;
+                        string ph = IpPhase();
+                        IpQueue(ph, "startuponly", us, "instprobe: startuponly " + ph + " " + IpHead(s.SimDescription, s) + " t " + System.Environment.TickCount + " ms " + InstProbeCore.Ms(us));
+                    }
+                    catch (Exception) { PatchCounters()[1534]++; }
+                }
+            }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public void StartHook_v036()
+            {
+                IpEv e = sIpOpenN > 0 ? IpTop() : null;
+                if (e != null && e.Part == kIpPartCreate && e.OnStartUs == 0)
+                {
+                    uint t0 = IpNow();
+                    try { StartOrig(); }
+                    finally { uint us = unchecked(IpNow() - t0); e.OnStartUs = us == 0 ? 1u : us; }
                     return;
                 }
                 bool alone = false;

@@ -5,6 +5,9 @@
 //   node tools/harness/live-tour.ts --self-check
 // An event place (festival, party) gives "event": true, "from" = its opening hour and "hours" instead of "to"; its samples start one hour before "from".
 // visit = the lot the selected Sim must stand on (a street spot: the lot beside it); at = camera target (default: that lot).
+// visit "pick:<words>" (PR #3 question 3, Rodney 2026-12-18: the tester picks the lot): chosen when the tour starts, the community lot
+// with the lowest id whose ts3agent list_lots line (name, address, "community:<venue type>") holds <words>, e.g. "pick:community:kpool"
+// for a public pool; none in the world = the place is left out with a "livetour: skip" line (the result counts the places it kept).
 // The selected Sim is put on that lot (place_sim, autonomy off) and put back when a job or errand takes him away: a walk took longer than the hours of a place
 // (2026-12-13, 6 hollow jobs, with and without our mod), and a visit to a festival is refused before it opens. Only the test's viewer; the counted Sims are not touched.
 import assert from 'node:assert/strict';
@@ -16,6 +19,23 @@ type Io = { sleep: (ms: number) => Promise<unknown>; now: () => number; out: (l:
 const SPEED = { normal: 'Normal', ultra: 'Triple' }, CAM_M = 30, ARRIVE_MAX_H = 2, STALL_S = 180, RESEND_S = 10;
 
 export const lotArg = (v: string) => v === 'home' ? 'home' : `lot:${BigInt(v)}`; // ts3agent FindLot reads decimal ids only
+export const PICK = 'pick:';
+
+// the "pick:" places resolved against the world's lots (list_lots rows {id, type}); places without a match are left out
+export async function pickPlaces(places: Place[], ag: Ag, out: (l: string) => void): Promise<Place[]> {
+  const kept: Place[] = [];
+  for (const p of places) {
+    if (!p.visit.startsWith(PICK)) { kept.push(p); continue; }
+    const words = p.visit.slice(PICK.length).toLowerCase(), res = await ag('list_lots', { query: words });
+    if (!res?.ok) throw new Error(`list_lots for ${p.name}: ${res?.error}`);
+    // mutant: ["a residential lot picked", "String(l.type).startsWith('community:')", "true"]
+    const ids = (Array.isArray(res.result) ? res.result as any[] : []).filter(l => String(l.type).startsWith('community:')).map(l => BigInt(l.id)).sort((a, b) => a < b ? -1 : a > b ? 1 : 0);
+    if (!ids.length) { out(`livetour: skip place=${p.name} pick=${words} why=no-lot`); continue; }
+    out(`livetour: pick place=${p.name} pick=${words} lot=0x${ids[0].toString(16).toUpperCase().padStart(16, '0')} of=${ids.length}`);
+    kept.push({ ...p, visit: `0x${ids[0].toString(16)}` });
+  }
+  return kept;
+}
 
 // why a sample does not count ('' = it counts): the household and the camera must be at the place
 export function sampleBad(p: Place, c: any, cam: { x: number; z: number }): string {
@@ -44,8 +64,10 @@ export function sampleLine(p: Place, c: any, bad: string, arrivals: number): str
 
 export async function liveTour(args: any, ag: Ag, io: Io): Promise<{ ok: boolean; result?: any; error?: string }> {
   try {
-    const places: Place[] = (args?.places ?? []).map((p: Place) => p.hours ? { ...p, to: Math.min(24, p.from + p.hours) } : p), everyS = args?.everyS ?? 20;
-    if (!places.length) throw new Error('live_tour needs places');
+    const asked: Place[] = (args?.places ?? []).map((p: Place) => p.hours ? { ...p, to: Math.min(24, p.from + p.hours) } : p), everyS = args?.everyS ?? 20;
+    if (!asked.length) throw new Error('live_tour needs places');
+    const places = await pickPlaces(asked, ag, io.out);
+    if (!places.length) throw new Error('live_tour: every place was a pick with no lot');
     for (const p of places) if (typeof p.from !== 'number') throw new Error(`live_tour: the hour of ${p.name} is not filled in (${p.from})`);
     const start = (p: Place) => p.from - (p.event ? EVENT_LEAD : 0);
     places.forEach((p, i) => { if (!(p.from < p.to && start(p) >= (places[i - 1]?.to ?? 0) && p.to <= 24)) throw new Error(`live_tour: hours of ${p.name} overlap or run past midnight`); });
@@ -166,6 +188,17 @@ export async function selfCheck(): Promise<void> {
   assert.ok(early.r.ok && early.of('livetour: send place=f').every(l => Number(/hour=(\d+)/.exec(l)![1]) >= 7), 'an event place is sent to when open, not at 4:19');
   assert.match((await run({ stay: true, places: [{ name: 'f', kind: 'venue', visit: '0x10', event: true, from: 11, hours: 6 }] })).r.error!, /did not arrive at f within 2 h/);
   assert.match((await ev(10)).r.error!, /hollow: the tour starts at hour 9/);
+  // "pick:" (PR #3 question 3): the community lot with the lowest id that matches, a residential match never, none = left out
+  const lots = [{ id: '0x30', type: 'community:kPool' }, { id: '0x20', type: 'community:kPool' }, { id: '0x10', type: 'residential' }];
+  const pickAg = (rows: any[]): Ag => async (cmd, x) => cmd === 'list_lots' ? { ok: true, result: rows.filter(l => `${l.name ?? ''} ${l.type}`.toLowerCase().includes(x.query)) } : { ok: true, result: {} };
+  const pl: Place[] = [{ name: 'pool', kind: 'venue', visit: 'pick:community:kpool', from: 15, to: 16 }, { name: 'v', kind: 'venue', visit: '0x10', from: 16, to: 17 }], po: string[] = [];
+  assert.deepEqual((await pickPlaces(pl, pickAg(lots), l => po.push(l))).map(p => p.visit), ['0x20', '0x10'], 'the lowest community id, other places as they are');
+  assert.match(po[0], /^livetour: pick place=pool pick=community:kpool lot=0x0000000000000020 of=2$/);
+  assert.deepEqual((await pickPlaces([{ ...pl[0], visit: 'pick:pool' }], pickAg([{ id: '5', name: 'Pool House', type: 'residential' }, ...lots]), l => po.push(l))).map(p => p.visit), ['0x20'], 'a home whose name holds the words is not picked');
+  assert.deepEqual((await pickPlaces(pl, pickAg([{ id: '0x10', type: 'residential' }]), l => po.push(l))).map(p => p.name), ['v'], 'no community match: left out');
+  assert.match(po.at(-1)!, /^livetour: skip place=pool pick=community:kpool why=no-lot$/);
+  { const x = await run({ places: [{ name: 'pool', kind: 'venue', visit: 'pick:community:kpool', from: 10, to: 11 }, places[1]] });
+    assert.ok(x.r.ok && /^live_tour: 1 of 1 places sampled/.test(x.r.result!) && x.of('livetour: skip place=pool').length === 1, 'the tour runs on without the place it could not pick'); }
   console.log('live-tour self-check ok');
 }
 

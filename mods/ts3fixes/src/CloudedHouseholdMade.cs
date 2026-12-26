@@ -23,18 +23,26 @@ namespace Ts3Fixes
     // the lot it belongs to, not made by a spawner and not a book in a bookshelf, holds its lot too.
     public static partial class Fixes
     {
-        static readonly Dictionary<ulong, bool> sHmMine = new Dictionary<ulong, bool>();    // object id: a household thing
+        static readonly Dictionary<ulong, ulong> sHmMine = new Dictionary<ulong, ulong>();   // object id: the household out of whose inventory it came, 0 = active household unknown then
+        static readonly Dictionary<ulong, bool> sHmMade = new Dictionary<ulong, bool>();    // object id: new on a lot a household Sim was on
         static readonly Dictionary<ulong, bool> sHmAsked = new Dictionary<ulong, bool>();   // object id: the sidecar's answer
         static readonly Dictionary<ulong, Dictionary<ulong, bool>> sHmBase = new Dictionary<ulong, Dictionary<ulong, bool>>();   // visited lot: the ids there when the first household Sim came
         static bool sHmLoaded, sHmLooked, sHmStored, sHmWhole;
         static long sHmGen;   // changes with every new household thing: an owner answer taken before it is asked again
 
-        static void HmRecord(ulong id) { if (id != 0 && !sHmMine.ContainsKey(id)) { sHmMine[id] = true; sHmGen++; } }
+        static void HmRecord(ulong id)
+        {
+            Household ah = Household.ActiveHousehold;
+            ulong was;
+            ulong by = ah == null ? 0 : ah.HouseholdId;
+            if (id == 0 || (sHmMine.TryGetValue(id, out was) && was == by)) return;
+            sHmMine[id] = by; sHmGen++;
+        }
 
         static void HmWorldQuit()
         {
             Sim.OnLotChangedEvent -= HmLotChanged;
-            sHmMine.Clear(); sHmAsked.Clear(); sHmBase.Clear(); sHmLoaded = sHmLooked = sHmStored = sHmWhole = false; sHmGen++;
+            sHmMine.Clear(); sHmMade.Clear(); sCoTold.Clear(); sHmAsked.Clear(); sHmBase.Clear(); sHmLoaded = sHmLooked = sHmStored = sHmWhole = false; sHmGen++;
         }
 
         // EA writes a static field into the save only when it carries PersistableStatic, and Sim keeps our handler in such a field. Marked, or
@@ -81,7 +89,9 @@ namespace Ts3Fixes
         static bool HmRecorded(ulong id)
         {
             HmLoad();
-            if (sHmMine.ContainsKey(id)) return true;
+            ulong by;
+            if (!CoOn() && sHmMade.ContainsKey(id)) return true;
+            if (sHmMine.TryGetValue(id, out by)) return !CoOn() || CloudedLeftoversCore.Ours(by, Household.ActiveHousehold == null ? 0 : Household.ActiveHousehold.HouseholdId);
             if (!sHmStored) return false;
             bool r;
             if (!sHmAsked.TryGetValue(id, out r)) sHmAsked[id] = r = DiagLine("played: ownhas " + id) && DiagSend(6, 0);
@@ -160,11 +170,11 @@ namespace Ts3Fixes
             foreach (GameObject g in HmThings(lot))
             {
                 ulong id = g.ObjectId.Value;
-                if (sHmMine.ContainsKey(id)) continue;
+                if (sHmMine.ContainsKey(id) || sHmMade.ContainsKey(id)) continue;
                 Lot o = g.GetOwnerLot();
                 if (o != null && o != lot) continue;   // EA names the owner: OwnedHold answers
                 if (spawned == null) spawned = HmSpawned(lot);
-                if (CloudedCore.MadeHere(seen, seen && was.ContainsKey(id), g.ItemComp != null, spawned.ContainsKey(id))) HmRecord(id);
+                if (CloudedCore.MadeHere(seen, seen && was.ContainsKey(id), g.ItemComp != null, spawned.ContainsKey(id))) { sHmMade[id] = true; sHmGen++; }
             }
         }
 
@@ -172,7 +182,21 @@ namespace Ts3Fixes
         static void HmTaken(IGameObject owner, IGameObject item)
         {
             Sim s = owner as Sim;
-            if (item != null && (s != null ? UdPlayer(s) : owner is IHouseholdInventory)) HmRecord(item.ObjectId.Value);
+            Household ah = Household.ActiveHousehold;
+            if (item == null) return;
+            if (!CoOn() || ah == null)   // any household's takes count; active unknown counts as ours
+            {
+                if (s != null ? UdPlayer(s) : owner is IHouseholdInventory) HmRecord(item.ObjectId.Value);
+                return;
+            }
+            if (s != null ? UdPlayer(s) && s.Household == ah : HmOurShared(ah, owner)) HmRecord(item.ObjectId.Value);
+        }
+
+        // the active household's own shared inventories: an NPC family's fridge is not ours
+        static bool HmOurShared(Household ah, IGameObject owner)
+        {
+            return (ah.SharedFamilyInventory != null && ah.SharedFamilyInventory.Inventory != null && ah.SharedFamilyInventory.Inventory.Owner == owner)
+                || (ah.SharedFridgeInventory != null && ah.SharedFridgeInventory.Inventory != null && ah.SharedFridgeInventory.Inventory.Owner == owner);
         }
 
         // no whole record: a thing of unknown origin. spawned is read at the first use and kept for the lot
@@ -195,10 +219,12 @@ namespace Ts3Fixes
             {
                 if (!HmForeign(lot) || HpClouded(lot.LotId)) continue;   // a lot that is out holds none
                 if (sHmBase.ContainsKey(lot.LotId) || HmPlayerOn(lot, null)) HmSettle(lot);   // also a visit without a first look
-                Dictionary<ulong, bool> spawned = null;
                 int was = n;
+                Dictionary<ulong, bool> spawned = null;
                 foreach (GameObject g in HmThings(lot))
-                    if (HmRecorded(g.ObjectId.Value) || ((g.GetOwnerLot() ?? lot) == lot && HmUnknown(g, lot, ref spawned))) { n++; DiagLine("played: ownput " + g.ObjectId.Value); }
+                    // every taken id, also another household's: the player may switch back
+                    if (sHmMine.ContainsKey(g.ObjectId.Value) || HmRecorded(g.ObjectId.Value)
+                        || (!CoOn() && (g.GetOwnerLot() ?? lot) == lot && HmUnknown(g, lot, ref spawned))) { n++; DiagLine("played: ownput " + g.ObjectId.Value); }
                 if (n > was) lots++;
             }
             DiagLine("played: ownend");

@@ -398,6 +398,7 @@ static DWORD __fastcall LoadCopyHook(void* lsm, void*, const wchar_t* name, int 
 // --- call-site hooks (sim thread) ---
 static void ClSavePost(DWORD result, const wchar_t* nhd);  // clouded.cpp: born manifest sidecar after a save that worked (result 0); nhd = the saved world file or NULL
 static bool ClSaveInfo(const wchar_t* nhd, bool travel);  // clouded.cpp: this save's born manifest, before the save writes; true = refuse the save
+static int RkSaveBackstop(bool travel);  // clouded-recskip-ops.inl
 static void ClSavePre();          // clouded.cpp: born lots hold their imposter-dirty byte for the save
 // The file whose mark the defer list gets (docs/370 sec. 233). A travel save only writes the working copy (docs/15 "Where a save goes",
 // step 7) and leaves the old save file: no mark, so its list never matches a load.
@@ -446,6 +447,8 @@ static void SwNoteNhd(const u8* info) {
 // mutant: ["a half copy stays", "if (!ok && dir) RemoveTree(part);", "if (false) RemoveTree(part);"]
 // mutant: ["a copy cut off by a crash has the final name", "if (!PathFmt(part, L\"%s.part\", dst)) return -1;", "WCpy(part, dst);"]
 // mutant: ["no old save counts as copied", "if (a == INVALID_FILE_ATTRIBUTES) return 2;", "if (a == INVALID_FILE_ATTRIBUTES) return 1;"]
+// mutant: ["armed with the info call taken over", "if (!SwInfoHookLive()) return 0;", ""]
+// mutant: ["armed with the info call gone", "p[0] == 0xE8 &&", ""]
 // mutant: ["armed without the save hooks", "if (!ts3native_counters.saveReady) return 0;", ""]
 // Strict (docs/370 sec. 57.10, docs/51): ts3fixes arms with strict = 1 for every save EA can refuse. A copy that FAILS (-1) then fails the info
 // step (SW_KEEP_REFUSED). EA's 0xAB10FF jumps to 0xAB1150 on any non-zero answer: both save infos are destroyed and the code is returned,
@@ -460,7 +463,9 @@ static void SwNoteNhd(const u8* info) {
 // that ran out would let the save be written.
 // mutant: ["a copy-only save is written", "if (r == 0 && g_swKeepStrict == 2) {", "if (false) {"]
 // mutant: ["copy only answers as the plain arm", "return strict == 2 ? 2 : 1;", "return 1;"]
-// mutant: ["an unused copy-only request stays", "if (g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;", ""]
+// mutant: ["an unused copy-only request stays", "if (strict == 1 || g_swKeepStrict == 2)", "if (strict == 1)"]
+// mutant: ["a disarm keeps the arm", "if (strict == 1 || g_swKeepStrict == 2)", "if (g_swKeepStrict == 2)"]
+// mutant: ["a disarm keeps the trip's name", "if (strict == 1) g_swKeepName[0] = 0;", ""]
 // mutant: ["an unreadable old save counts as none", "if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;", ""]
 static int g_swKeepArm, g_swKeepRes, g_swKeepStrict, g_swKeepRefused;
 static wchar_t g_swKeepDst[MAX_PATH], g_swKeepOnly[MAX_PATH];  // the last copy's path; the last copy-only one (ClIcCarry op 17)
@@ -517,13 +522,37 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
     return ok ? 1 : -1;
 }
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
+// Op 19: the full copy of Saves\<the name KeepFrom gave> at once, outside a save (root = our folder under the game's user folder).
+// 1 = copied, 2 = no such save, -1 = no name or the copy failed.
+// mutant: ["a copy now without a user folder counts", "if (!end) return -1;", "if (!end) return 1;"]
+static int SwKeepNow(const wchar_t* root) {
+    const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
+    wchar_t nhd[MAX_PATH];
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    if (!end) return -1;
+    const int r = PathFmt(nhd, L"%.*s\\now.nhd", (int)(end - root), root) ? SwKeepCopy(nhd, t, true) : -1;
+    g_swKeepName[0] = 0;
+    return r;
+}
 static int SwKeepThere() { return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2; }
-static int SwKeep(bool arm, int strict = 0) {  // ClIcCarry op 12 (arm the next save; id 1 = strict, 2 = copy only) / op 13 (its result; op 14 = refusals so far)
+// A copy is made only if the info call still goes to our hook: else the write would take no copy, so nothing is armed (strict 2 too: the
+// clear-NPC copy run would write). shortcut: a mod that chains over this call and still calls ours is refused too; none known does
+// (Apex, S3SS and S3PP sources do not patch 0xAB10F6); follow the chain if one appears.
+static DWORD (__fastcall SaveInfoHook)(void*, void*, u8*, int, int);  // parens: saveaudit finds the body by the plain spelling
+static DWORD g_swInfoSite = SAVE_INFO_SITE;  // selftest: a fake call
+static bool SwInfoHookLive() {
+    const u8* p = (const u8*)(uintptr_t)g_swInfoSite;
+    return Readable(p, 5) && p[0] == 0xE8 && g_swInfoSite + 5 + *(const DWORD*)(p + 1) == (DWORD)(uintptr_t)SaveInfoHook;
+}
+static int SwKeep(bool arm, int strict = 0) {  // ClIcCarry op 12 (arm the next save; id 1 = strict, 2 = copy only) / op 13 (its result; id 1 = disarm; op 14 = refusals so far)
     if (!arm) {
-        if (g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;
+        if (strict == 1) g_swKeepName[0] = 0;  // op 13 id 1: a save run begins, what an earlier one armed is stale
+        if (strict == 1 || g_swKeepStrict == 2) g_swKeepArm = g_swKeepStrict = 0;
         return g_swKeepRes;
     }
     if (!ts3native_counters.saveReady) return 0;  // the save hooks are not in: no info step sees the path
+    if (!SwInfoHookLive()) return 0;
     g_swKeepArm = 1, g_swKeepRes = 0;
     g_swKeepStrict = strict;
     return strict == 2 ? 2 : 1;
@@ -593,6 +622,8 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
     const DWORD r = g_saveInfoOrig(lsm, NULL, info, keepId, travelSave);
     g_st.infoEnd = UsSince(g_st.t0);
     if (r == 0) SwNoteNhd(info);
+    const int rk = r == 0 && g_swKeepStrict != 2 ? RkSaveBackstop((travelSave & 0xFF) != 0) : 0;  // copy only writes nothing anyway
+    if (rk && !g_swKeepArm) g_swKeepArm = 1, g_swKeepStrict = 0;  // an arm of ts3fixes stays as it is
     if (g_swKeepArm) {  // before the package write and before the game's own backup touches the old save
         g_swKeepArm = 0;
         UdPhase("keep (full copy of the old save)");
@@ -600,6 +631,7 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
         GetSystemTime(&t);
         g_swKeepRes = r == 0 ? SwKeepCopy(g_swNhd, t, (travelSave & 0xFF) != 0) : 0;
         if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);
+        if (rk && g_swKeepRes == -1) Log("save keep: WARNING, records are missing and no full copy could be made");
         if (g_swKeepStrict && g_swKeepRes == -1) {
             g_swKeepRefused++;
             Log("save keep: REFUSED, the full copy failed: nothing is written, the old save stays (refusal %d)", g_swKeepRefused);

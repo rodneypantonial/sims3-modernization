@@ -52,9 +52,12 @@ namespace Ts3Fixes
         }
 
         // role Sims, genies and imaginary friends: our return and the save never make their body again (UdRsDecide, DrReturnable, DsDecide),
-        // so nothing of ours fades one. Unreadable = keeps its body
+        // so nothing of ours fades one. Unreadable = keeps its body. No save hook (sCbSaveHooked, set in Fixes.Apply before any world): the
+        // save makes nobody again, so every Sim. Asked live each time, never remembered: a refusal is not for good
         static bool UdNoReturn(Sim s)
         {
+            // mutant: ["unload keeps nobody without the save hook", "if (!sCbSaveHooked) return true;", ""]
+            if (!sCbSaveHooked) return true;
             try { SimDescription d = s.SimDescription; return d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend; }
             catch (Exception) { return true; }
         }
@@ -167,6 +170,9 @@ namespace Ts3Fixes
         // cancel (EA's own CancelAllInteractions), then unseen: EA fade-and-destroy; seen: EA Go Here off the lot, polled by UdTick
         static bool UdStart(Sim s, Lot lot)
         {
+            // no save hook: no cancel and no walk-off either (the callers that did not ask UdNoReturn: the resume after a save, a far take past its window)
+            // mutant: ["the stub starts without the save hook", "if (!sCbSaveHooked) return false;", ""]
+            if (!sCbSaveHooked) return false;
             foreach (UdWalk x in sUdWalks) if (x.S == s) return true;   // already walking off (the scan repeats each second)
             if (CiGhostTake(s)) return true;   // docs/370 §65.11: an urn ghost waits until off screen, then EA cancel + fade (no walk-off)
             try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
@@ -192,6 +198,8 @@ namespace Ts3Fixes
         static void UdFade(Sim s)
         {
             if (UdPlayer(s)) { CbDiag("clouded-desim: household-touched sim=" + (s == null ? "?" : s.FullName) + " (refused)"); return; }   // never: queue logForbid
+            // mutant: ["the fade runs without the save hook", "if (!sCbSaveHooked) { UdLog(", "if (false) { UdLog("]
+            if (!sCbSaveHooked) { UdLog("clouded-desim: fade refused sim=" + s.FullName + " why=save hook"); return; }   // the callers refuse before this
             try
             {
                 if (s.HasBeenDestroyed) return;
@@ -269,12 +277,14 @@ namespace Ts3Fixes
         // Never a household, selected or unknown-scope Sim: UdFade refuses those before this.
         static readonly Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle> sUdCar = new Dictionary<ulong, Sims3.Gameplay.Objects.Vehicles.Vehicle>();
         static int sUdCarsOff, sUdCarsBack;
-        static void UdCarOff(Sim s)
+        static void UdCarOff(Sim s) { UdCarOff(s, false); }
+        // homeless: also off a Sim with no home lot (a short body about to be dropped: UdCarBack or the record gives it back)
+        static void UdCarOff(Sim s, bool homeless)
         {
             try
             {
                 Sims3.Gameplay.Objects.Vehicles.Vehicle car = s.GetReservedVehicle();
-                if (!UnloadDesimCore.CarOff(car != null, s.LotHome != null)) return;
+                if (!UnloadDesimCore.CarOff(car != null, homeless || s.LotHome != null)) return;
                 sUdCar[s.SimDescription.SimDescriptionId] = car;
                 s.SetReservedVehicle(null);
                 sUdCarsOff++;
@@ -337,7 +347,9 @@ namespace Ts3Fixes
             CbDiag(r);
             return r;
         }
-        static int UdKeepState(Sim s)
+        static int UdKeepState(Sim s) { return UdKeepState(s, true); }
+        // beds false: the caller releases them itself, once the body is certain to go (DsBedsOff)
+        static int UdKeepState(Sim s, bool beds)
         {
             int n = 0;
             // an urn ghost (docs/370 §65.11): EA's ReturnToGraveCleanup keeps no inventory for it either (vanilla return path)
@@ -358,7 +370,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception) { }
-            try { if (s.LotHome != null) foreach (Bed b in s.LotHome.GetObjects<Bed>()) { if (s.Bed == b) sUdBeds++; b.RelinquishOwnership(s, s.Household); } } catch (Exception) { }
+            try { if (beds && s.LotHome != null) foreach (Bed b in s.LotHome.GetObjects<Bed>()) { if (s.Bed == b) sUdBeds++; b.RelinquishOwnership(s, s.Household); } } catch (Exception) { }
             return n;
         }
 
@@ -689,11 +701,12 @@ namespace Ts3Fixes
             return true;
         }
 
+        static bool sUdInstOk;   // all three page-in hooks went in: without them a Sim can be made on an out home (RtHomesOn)
         static void ApplyUnloadDesim()
         {
-            Patch(typeof(SimDescription), "Instantiate", new Type[] { typeof(Lot), typeof(ResourceKey) }, typeof(UdDescHook), "InstHook", "InstOrig");
-            Patch(typeof(SimDescription), "InstantiateOffScreen", new Type[] { typeof(Lot), typeof(ResourceKey) }, typeof(UdDescHook), "OffHook", "OffOrig");
-            Patch(typeof(SimDescription), "Instantiate", new Type[] { typeof(Vector3), typeof(ResourceKey), typeof(bool), typeof(bool) }, typeof(UdDescHook), "PosHook", "PosOrig");   // D4: every overload ends here
+            sUdInstOk = Patch(typeof(SimDescription), "Instantiate", new Type[] { typeof(Lot), typeof(ResourceKey) }, typeof(UdDescHook), "InstHook", "InstOrig")
+                & Patch(typeof(SimDescription), "InstantiateOffScreen", new Type[] { typeof(Lot), typeof(ResourceKey) }, typeof(UdDescHook), "OffHook", "OffOrig")
+                & Patch(typeof(SimDescription), "Instantiate", new Type[] { typeof(Vector3), typeof(ResourceKey), typeof(bool), typeof(bool) }, typeof(UdDescHook), "PosHook", "PosOrig");   // D4: every overload ends here
             Patch(typeof(Sim), "MakeSimGoHome", new Type[] { typeof(Sim), typeof(bool), typeof(InteractionPriority), typeof(Sim.WalkStyle), typeof(Sims3.Gameplay.Autonomy.Callback), typeof(Sims3.Gameplay.Autonomy.Callback), typeof(Sims3.Gameplay.Autonomy.Callback) }, typeof(UdHooks), "GoHomeHook", "GoHomeOrig");   // the overload the shorter two call
         }
 
@@ -701,21 +714,33 @@ namespace Ts3Fixes
         {
             public Sim InstHook(Lot lot, ResourceKey outfitKey)
             {
-                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate", ((SimDescription)(object)this).FullName); } catch (Exception x) { ShortcutLog("clouded: pre-instantiate page-in threw " + x.GetType().Name); }
                 return InstOrig(lot, outfitKey);
             }
             public Sim InstOrig(Lot lot, ResourceKey outfitKey) { return null; } // receives SimDescription.Instantiate(Lot,ResourceKey)
+            // Released v0.3.5 / v0.3.6 InstHook body: a saved frame is matched by checksum (docs/1021); do not edit.
+            public Sim InstHook_v035(Lot lot, ResourceKey outfitKey)
+            {
+                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                return InstOrig(lot, outfitKey);
+            }
             public Sim OffHook(Lot lot, ResourceKey outfitKey)
+            {
+                try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate offscreen", ((SimDescription)(object)this).FullName); } catch (Exception x) { ShortcutLog("clouded: pre-instantiate page-in threw " + x.GetType().Name); }
+                return OffOrig(lot, outfitKey);
+            }
+            public Sim OffOrig(Lot lot, ResourceKey outfitKey) { return null; } // receives SimDescription.InstantiateOffScreen(Lot,ResourceKey)
+            // Released v0.3.5 / v0.3.6 OffHook body: a saved frame is matched by checksum (docs/1021); do not edit.
+            public Sim OffHook_v035(Lot lot, ResourceKey outfitKey)
             {
                 try { CbProxyHome((SimDescription)(object)this); BeforeEnter(lot, "instantiate offscreen", ((SimDescription)(object)this).FullName); } catch (Exception) { }
                 return OffOrig(lot, outfitKey);
             }
-            public Sim OffOrig(Lot lot, ResourceKey outfitKey) { return null; } // receives SimDescription.InstantiateOffScreen(Lot,ResourceKey)
             // D4: a Sim placed by position on a lot that is out (EA SendSimHome puts it at lotHome.EntryPoint()) pages the lot in
             // first; after EA's body the resident gets its stashed inventory back (UdRestore)
             public Sim PosHook(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate)
             {
-                try { CbProxyHome((SimDescription)(object)this); if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                try { CbProxyHome((SimDescription)(object)this); if (UdOn()) BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception x) { ShortcutLog("clouded: pre-instantiate page-in threw " + x.GetType().Name); }
                 bool had = ((SimDescription)(object)this).CreatedSim != null;
                 // every overload ends here, EA's callers too: a new Sim that EA destroys inside its own creation stays our claim
                 int claim = DsHold(((SimDescription)(object)this).SimDescriptionId);
@@ -727,24 +752,47 @@ namespace Ts3Fixes
                 if (s != null && !DsHasSim((SimDescription)(object)this)) had = true;
                 else if (s != null && !DsFades((SimDescription)(object)this)) sCn.Good(((SimDescription)(object)this).SimDescriptionId);
                 if (s != null && !had) DvGrant((SimDescription)(object)this, s);
-                if (s != null && !had && sUdStash.Count > 0) UdRestore(s);   // a Sim that was there may be fading: its copies are not fresh
-                if (s != null && !had && sUdCar.Count > 0) UdCarBack((SimDescription)(object)this, s);   // F5: never back to the Sim that fades
+                if (s != null && !had && sUdStash.Count > 0 && !sDsStrict.Holds(this)) UdRestore(s);   // a Sim that was there may be fading: its copies are not fresh
+                if (s != null && !had && sUdCar.Count > 0 && !sDsStrict.Holds(this)) UdCarBack((SimDescription)(object)this, s);   // F5: never back to the Sim that fades
                 if (s != null && sFc.Count > 0) FcGoLive((SimDescription)(object)this);   // docs/406 §8.8: far career reattach next frame
                 if (s != null) HeldBackTick();   // HeldRefs.cs: the new body takes over the references kept for it
+                return s;
+            }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public Sim PosHook_v036(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate)
+            {
+                try { CbProxyHome((SimDescription)(object)this); if (UdOn()) UdReleasedCalls.BeforeEnter(LotManager.GetLotAtPoint(position), "instantiate at", ((SimDescription)(object)this).FullName); } catch (Exception) { }
+                Sim s = PosOrig(position, outfitKey, addInitialObjects, forceAlwaysAnimate);
+                if (s != null && sUdStash.Count > 0) UdRestore(s);
                 return s;
             }
             public Sim PosOrig(Vector3 position, ResourceKey outfitKey, bool addInitialObjects, bool forceAlwaysAnimate) { return null; } // receives SimDescription.Instantiate(Vector3,ResourceKey,bool,bool)
         }
 
-        public class UdHooks
+        // the released bodies called a void BeforeEnter: the same name and return keep the _v036 copies' opcodes (no pop) and the
+        // callee oldframes reads. A base class, so only UdHooks binds to it unqualified (InstHook and its copies are unmoved).
+        public class UdReleasedCalls
+        {
+            public static void BeforeEnter(Lot lot, string why, string who) { Fixes.BeforeEnter(lot, why, who); }
+        }
+
+        public class UdHooks : UdReleasedCalls
         {
             public static bool GoHomeHook(Sim sim, bool driven, InteractionPriority pri, Sim.WalkStyle ws, Sims3.Gameplay.Autonomy.Callback a, Sims3.Gameplay.Autonomy.Callback b, Sims3.Gameplay.Autonomy.Callback c)
             {
                 bool was = false;
-                try { if (sim != null) was = BeforeEnter(sim.LotHome, "go home", sim.FullName); } catch (Exception) { }
+                try { if (sim != null) was = Fixes.BeforeEnter(sim.LotHome, "go home", sim.FullName); } catch (Exception) { }
                 bool sent = GoHomeOrig(sim, driven, pri, ws, a, b, c);
                 if (was) try { Lot h = sim.LotHome; sUdNatHome = "clouded-desim: gohome-check sim=" + sim.FullName + " lot=0x" + h.LotId.ToString("X16") + " paged=" + (CbIndex(h.LotId) < 0) + " instantiated=True gohome=" + sent + " via=natural"; } catch (Exception) { }
                 return sent;
+            }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public static bool GoHomeHook_v036(Sim sim, bool driven, InteractionPriority pri, Sim.WalkStyle ws, Sims3.Gameplay.Autonomy.Callback a, Sims3.Gameplay.Autonomy.Callback b, Sims3.Gameplay.Autonomy.Callback c)
+            {
+                try { if (sim != null) BeforeEnter(sim.LotHome, "go home", sim.FullName); } catch (Exception) { }
+                return GoHomeOrig(sim, driven, pri, ws, a, b, c);
             }
             public static bool GoHomeOrig(Sim sim, bool driven, InteractionPriority pri, Sim.WalkStyle ws, Sims3.Gameplay.Autonomy.Callback a, Sims3.Gameplay.Autonomy.Callback b, Sims3.Gameplay.Autonomy.Callback c) { return false; } // receives Sim.MakeSimGoHome (7 args)
         }

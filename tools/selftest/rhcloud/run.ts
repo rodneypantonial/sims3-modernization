@@ -67,7 +67,7 @@ function shape(): [string, boolean][] {
       && /g_clRhCloud = g_clKeepOn && GetPrivateProfileIntW\(L"Clouded", L"RabbitHoleCloud", 0, ini\) == 1;/.test(cl)],
     ['switch read-back in the native log line', /KeepObjects=%d RabbitHoleCloud=%d/.test(cl)],
     ['managed reads the switch through native op 15 (IC 14, merge 1212)', /RhCloudOn\(\) \{ return Fixes\.CbLive\(\) && CloudedNative\.Version\(\) >= 14 && CloudedNative\.Mark\(15,/.test(born)
-      && /CL_IC_VERSION = 1[4-9]/.test(cl)],
+      && /CL_IC_VERSION = (1[4-9]|2[0-9])/.test(cl)],
     ['keep set by type (rabbit hole + door jig), KeepPlan closure', /kind\[i\] = g is RabbitHole \|\| g is Sims3\.Gameplay\.Abstracts\.RabbitHoleDoorJig;/.test(rh) && /CloudedCore\.KeepPlan\(parent, kind, pins\)/.test(rh)],
     ['household / selected / unknown scope inside keeps the lot', /if \(UdPlayer\(s\) \|\| s == Sim\.ActiveActor\) player\+\+;/.test(rh)],
     ['RkBegin right after the first census, trims after every re-census', /List<string> before = RcCensus\(id, vector\);\s*string rkWhy = RkBegin\(lot, id, vector\);/.test(rc)
@@ -89,11 +89,11 @@ function shape(): [string, boolean][] {
       && /if \(RcWouldRefuse\(lots\[i\]\)\) continue;/.test(rc) && /if \(RcPickOk\(lot, out d, out obj\)\) return lot\.LotId;/.test(rc) && /return !RcPickOk\(lot, out d, out obj\);/.test(rc)],
     ['real re-cloud entries (after a save, second pass) name the lot and let RcOut decide', /RcHand\("recloud:0x" \+ next/.test(readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8'))   // AW33: the hand-off sets the begin state
       && /RcHarness\("recloud:0x" \+ id/.test(readFileSync(join(SRC, 'CloudedSecondMark.cs'), 'utf8'))],
-    ['the in-play trigger passes over hidden NPCs: ready rule, references (pre-check and sliced walk), facts, hold', /if \(RtOccupied\(lot\)\) v = RecloudTriggerCore\.kWait;/.test(rt)
+    ['the in-play trigger passes over hidden NPCs: ready rule, references (pre-check and sliced walk), facts, hold', /if \(RtOccupied\(lot\)\) \{ v = RecloudTriggerCore\.kWait; occupied = true; \}/.test(rt)
       && /RkScanBegin\(\);[^\n]*\n\s*try \{ p\.Refs = CldSimRefs\(p\.Sims, out p\.RefsKnown\); \} finally \{ sRkScan = null; \}/.test(rt)
       && /RkScanBegin\(\);[^\n]*\n\s*try \{ W\.Refs = CldSimRefs\(W\.Sims, out W\.RefsKnown\); \} finally \{ sRkScan = null; \}/.test(rc)
       && /RkScanBegin\(\);[^\n]*\n\s*try \{ CldFacts\(f, lot, [^\n]*\}\s*finally \{ sRkScan = null; \}/.test(rt)
-      && /RkScanBegin\(\);[^]{0,700}StaysInside\(RkHiddenOn\(s, lot\), RtOurs\(lot\.LotId\) && RkOn\(lot\.LotId\), RkStays\(lot\.LotId, s\)\)\) continue;[^]{0,450}RtCrosses\(x, m\.Box\)[^]{0,500}finally \{ sRkScan = null; \}/.test(rt)],
+      && /RkScanBegin\(\);[^]{0,900}StaysInside\(RkHiddenOn\(s, lot\), RtOurs\(lot\.LotId\) && RkOn\(lot\.LotId\), RkStays\(lot\.LotId, s\)\)\) continue;[^]{0,450}RtCrosses\(x, m\.Box\)[^]{0,900}finally \{ sRkScan = null; \}/.test(rt)],
     ['hidden NPCs leave only the scan and the re-cloud facts', /RkScanBegin\(\);[^]{0,120}try \{ CbScanBody\(\); \} finally \{ sRkScan = null; \}/.test(born) && /try \{ return RcFactsBody\(lot, ids, kept\); \} finally \{ sRkScan = null; \}/.test(rc)],
     ['hidden / walk-out: household, selected, unknown scope count', /Hidden\(CloudedIc\.RhCloudOn\(\), UdPlayer\(s\) \|\| s == Sim\.ActiveActor, listed/.test(rh) && /bool out1 = false, player = true, seen = true;/.test(rh)],
     ['native: each page-out starts the identity over, a full table refuses before the twin-all rule', /if \(g_clKeptFull\) return -2;\s*if \(g_clOutKeep != lot\) ClKeptForget\(lot\);/.test(cl)],

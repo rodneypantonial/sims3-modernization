@@ -20,10 +20,124 @@ static class ClearNpcTest
         c.Note(attempt, lost, w);
         if (sTell) c.Tell();
     }
+    // one household Sim kept incomplete: its items and car through the saves of ShortRepair, with the real StashBook and copy rules
+    sealed class Bags : Ts3Fixes.IStashOps
+    {
+        public readonly List<object> Fam = new List<object>(), Body = new List<object>(), NewBody = new List<object>();
+        public bool Gone(object o) { return false; }
+        public object Entry(object inv, object o) { return ((List<object>)inv).Contains(o) ? o : null; }
+        public bool Take(object inv, object o) { return ((List<object>)inv).Remove(o); }
+        public bool Put(object inv, object o) { ((List<object>)inv).Add(o); return true; }
+        public object Family(object who) { return Fam; }
+        public object Spare() { return null; }
+        public bool Valid(object who) { return true; }
+        public void Lost(object who, object o, string why) { Is("item lost: " + why, true, false); }
+    }
+    static void Stale()
+    {
+        Is("short: what stayed is named", C.ShortText("ann", "ann: book, their car", true).Contains("Could not be set aside first: ann: book, their car. "), true);
+        Is("short: nothing stayed, nothing said", C.ShortText("ann", "", true).Contains("set aside"), false);
+        Is("short: never-saved town writes", C.ShortWrites(true, false, () => false), true);
+        Is("short: old native writes", C.ShortWrites(true, true, () => true), true);
+        Is("short: copy still to come refuses", C.ShortWrites(true, true, () => false), false);
+        Is("short: travel save is not ours", C.ShortWrites(false, false, () => true), false);
+        Is("short: unreadable refuses", C.ShortWrites(true, true, () => { throw new NullReferenceException(); }), false);
+        Is("short: still there", C.ShortStale(() => false, false, () => true), false);
+        Is("short: Sim left", C.ShortStale(() => true, false, () => true), true);
+        Is("short: body gone or replaced", C.ShortStale(() => false, false, () => false), true);
+        Is("short: we dropped it", C.ShortStale(() => false, true, () => false), false);
+        Is("short: dropped, then Sim left", C.ShortStale(() => true, true, () => false), true);
+        Is("short: a throwing read of a broken body holds nothing", C.Holds(() => { throw new NullReferenceException(); }, "posture", (s, x) => { }), false);
+        int r = C.ShortRepair(() => false, () => true, () => true, () => false, () => { throw new NullReferenceException(); }, () => { }, () => true, (s, x) => { });
+        Is("short: a throwing undo stays inside", r, C.kShKept);
+        int keeps = 0;
+        r = C.ShortRepair(() => false, () => true, () => false, () => { keeps++; return true; }, () => { }, () => { }, () => true, (s, x) => { });
+        Is("short: a busy body is left alone", r == C.kShBusy && keeps == 0, true);
+        Is("short: unreadable stays", C.ShortStale(() => { throw new NullReferenceException(); }, false, () => true), false);
+    }
+    static void ShortBody()
+    {
+        foreach (string mode in new string[] { "good", "stash fails", "keep throws", "no copy", "busy", "rebuild fails", "new body short" })
+        {
+            Bags b = new Bags(); b.Body.Add("book"); b.Body.Add("fish");
+            Ts3Fixes.StashBook stash = new Ts3Fixes.StashBook();
+            C c = new C();
+            C.Carry carry = (op, lo, hi) => 1;
+            bool body = true, complete = false, bodyCar = true, recCar = false, newCar = false;
+            int refused = 0, saved = 0, dropped = 0;
+            for (int save = 0; save < 3; save++)
+            {
+                int r = C.ShortRepair(() => body && complete, () => c.CopyThere("A", carry), () => mode != "busy", () =>
+                    {
+                        foreach (object o in new List<object>(b.Body))
+                        {
+                            if (mode != "good" && mode != "rebuild fails" && mode != "new body short" && (string)o == "fish") { if (mode == "keep throws") throw new NullReferenceException(); continue; }
+                            b.Body.Remove(o); b.Fam.Add(o); stash.Note(7, "ann", b.Fam, o, b);
+                        }
+                        recCar |= bodyCar; bodyCar = false;
+                        return b.Body.Count == 0;
+                    },
+                    () => { stash.Back(7, b.Body, b, null); bodyCar |= recCar; recCar = false; },
+                    () => { dropped++; Is(mode + ": nothing on the dropped body", b.Body.Count == 0 && !bodyCar, true); body = false; },
+                    () =>
+                    {
+                        if (mode == "rebuild fails") return false;
+                        body = true; complete = mode != "new body short";
+                        if (complete) { stash.Back(7, b.NewBody, b, null); newCar = recCar; recCar = false; }   // DsAccept
+                        return true;
+                    }, (step, x) => { });
+                if (r == C.kShDone) saved++;
+                else
+                {
+                    refused++;
+                    if (r == C.kShWait && mode != "no copy") c.Copied("A", true, 1, 11);   // the refused save wrote the copy
+                }
+                if (saved > 0) break;
+            }
+            int items = b.Body.Count + b.NewBody.Count + b.Fam.Count, cars = (bodyCar ? 1 : 0) + (recCar ? 1 : 0) + (newCar ? 1 : 0);
+            Is(mode + ": items once", items, 2); Is(mode + ": car once", cars, 1);
+            Is(mode + ": saved", saved, mode == "good" ? 1 : 0); Is(mode + ": refused", refused, mode == "good" ? 1 : 3);
+            if (mode == "good") { Is("items on the new body", b.NewBody.Count, 2); Is("car on the new body", newCar, true); Is("dropped once", dropped, 1); }
+            if (mode == "stash fails" || mode == "keep throws") { Is(mode + ": body kept", body && dropped == 0, true); Is(mode + ": items back on it", b.Body.Count, 2); Is(mode + ": car back on it", bodyCar, true); }
+            if (mode == "no copy" || mode == "busy") Is(mode + ": body untouched", dropped == 0 && b.Body.Count == 2 && bodyCar, true);
+        }
+    }
+
     static bool sTell = true;   // false = the dialog of that save did not announce the clear
+
+    delegate bool Passes(string o, string j);
+    static void Recreate(string what, bool on, bool copy, string outfit, string job, Passes passes, string want)
+    {
+        var rec = new System.Collections.Generic.Dictionary<string, string> { { "outfit", outfit }, { "job", job } };
+        int builds = 0, undone = 0;
+        var parts = new System.Collections.Generic.List<C.RePart>();
+        foreach (string n in new string[] { "outfit", "job" })
+        {
+            string name = n, held = null;
+            parts.Add(new C.RePart
+            {
+                Name = name,
+                Read = delegate { if (rec[name] == "bad") throw new System.Exception(); return rec[name] != "nomatch"; },
+                Aside = delegate { if (rec[name] == "nomatch") return false; held = rec[name]; rec[name] = "default"; return true; },
+                Back = delegate { if (held != null) rec[name] = held; held = null; }
+            });
+        }
+        var lost = new System.Collections.Generic.List<string>();
+        int r = new C().Recreate(on, delegate { return copy; }, parts.ToArray(), delegate (C.RepairFn aside, C.RepairFn keep)
+        {
+            if (!aside()) { keep(); return false; }
+            builds++;
+            string nowOutfit = rec["outfit"], nowJob = rec["job"];
+            bool kept = keep();
+            return kept && passes(nowOutfit, nowJob);
+        }, delegate { undone++; }, delegate { }, lost);
+        Is(what, r + " outfit=" + rec["outfit"] + " job=" + rec["job"] + " lost=" + string.Join(",", lost.ToArray()) + " builds=" + builds + " undone=" + undone, want);
+    }
 
     static int Main()
     {
+        if (Ts3Fixes.ClearNpcCore.RecreatedText("A", false, false, false) != null || !Ts3Fixes.ClearNpcCore.RecreatedText("A", false, true, false).Contains("job was lost")
+            || !Ts3Fixes.ClearNpcCore.RecreatedText("A", true, false, false).Contains("clothes changed")) { Console.WriteLine("FAIL recreated text"); return 1; }
         // the cap: 3 lost NPCs may be cleared, 4 refuse the save and none is
         foreach (ulong[] ids in new[] { new ulong[] { 1, 2, 3 }, new ulong[] { 1, 2, 3, 4 } })
         {
@@ -232,6 +346,8 @@ static class ClearNpcTest
         c.Tell(); c.Reset(false); c.Copied("A", true, 1, 11); Save(c, 1, One); Save(c, 2, One); Is("another game: announced again", c.Plan(true, true, "A", ok), C.kCopy);
         sTell = true;
 
+        Stale(); ShortBody();
+
         // part C: who waits for a copy, and what counts as one
         Is("never played NPC: no copy", C.NeedsCopy(Npc, 7, () => null), false);
         Is("household: copy", C.NeedsCopy(Player, 7, () => null), true);
@@ -245,6 +361,8 @@ static class ClearNpcTest
         c = new C(); c.Copied("A", true, 1, 11);
         Is("copy there", c.CopyThere("A", copyOk), true); Is("copy of another save", c.CopyThere("B", copyOk), false); Is("no save name", c.CopyThere(null, copyOk), false);
         Is("copy gone", c.CopyThere("A", (op, lo, hi) => 2), false); Is("native cannot say", c.CopyThere("A", (op, lo, hi) => 0), false);
+        Is("cannot confirm", c.CannotConfirm("A", (op, lo, hi) => 0), true); Is("copy there, confirmable", c.CannotConfirm("A", copyOk), false);
+        Is("copy gone, confirmable", c.CannotConfirm("A", (op, lo, hi) => 2), false); Is("no copy to confirm", c.CannotConfirm("B", (op, lo, hi) => 0), false);
         Is("carry throws", c.CopyThere("A", (op, lo, hi) => { throw new NullReferenceException(); }), false);
         c.Written(); Is("written since", c.CopyThere("A", copyOk), false);
         c = new C(); c.Copied("A", true, 2, 11); Is("no old save", c.CopyThere("A", copyOk), false);
@@ -308,6 +426,48 @@ static class ClearNpcTest
         Is("failed copy, intact", fail.Contains("is intact"), true); Is("failed copy, not known intact", C.OnceText("Ann", false, false, false).Contains("is intact"), false);
         Is("unreadable name", C.OnceText("?", true, true, true).StartsWith("A neighborhood Sim"), true);
         Is("written notice", C.GoText("Ann", true).Contains("safety copy"), true); Is("written, no copy claimed", C.GoText("Ann", false).Contains("safety copy"), false);
+
+        string[] pn = { "a", "b" }; C.PartFn yes = delegate { return true; }, no = delegate { return false; }, boomPart = delegate { throw new System.Exception(); };
+        Is("complete body", C.Missing(pn, new C.PartFn[] { yes, yes }), null);
+        Is("missing part", C.Missing(pn, new C.PartFn[] { yes, no }), "b");
+        Is("part that throws", C.Missing(pn, new C.PartFn[] { boomPart, yes }), "a");
+        const string err = "Missing object resource instance Game Sim";
+        Is("our FailureObject", C.OurFailure(false, 0.5f, err), true);
+        Is("an older one", C.OurFailure(true, 0.5f, err), false);
+        Is("a far one", C.OurFailure(false, 1.5f, err), false);
+        Is("another error", C.OurFailure(false, 0f, "x"), false); Is("no error text", C.OurFailure(false, 0f, null), false);
+
+        // a strict drop: save 1 refused, save 2 still has the claim and refuses again; items and car survive the drop and a retry
+        C gate = new C(); object sim = new object(); bool claim = true; int stash = 3, onBody = 0; bool car = true;
+        C.UndoFn hooks = delegate { if (gate.Holds(sim)) return; claim = false; onBody += stash; stash = 0; car = false; };
+        C.UndoFn drop = delegate { onBody = 0; }, accept = delegate { hooks(); };
+        for (int save = 1; save <= 2; save++)
+        {
+            bool made = claim && gate.Strict(sim, true, delegate { hooks(); return false; }, drop, accept);
+            Is("save " + save + " refused, claim kept", "" + made + claim, "FalseTrue");
+            Is("save " + save + " items and car kept", "" + stash + car, "3True");
+        }
+        Is("retry passes", gate.Strict(sim, true, delegate { hooks(); return true; }, drop, accept), true);
+        Is("held work done once", "" + claim + stash + onBody + car + gate.Holds(sim), "False03FalseFalse");
+        claim = true;
+        Is("not strict keeps the body", gate.Strict(sim, false, delegate { hooks(); return false; }, delegate { throw new System.Exception(); }, accept), true);
+        Is("not strict: hooks act at once", claim, false);
+        try { gate.Strict(sim, true, delegate { throw new System.Exception(); }, drop, accept); } catch (System.Exception) { }
+        Is("a throw ends the hold", gate.Holds(sim), false);
+
+        // recreatelostsim: a record with an outfit and a job; passes = the body is complete with what is in the record at build time
+        Recreate("switch off changes nothing", false, true, "good", "job1", delegate (string wo, string wj) { return true; }, "0 outfit=good job=job1 lost= builds=0 undone=0");
+        Recreate("no copy changes nothing", true, false, "bad", "job1", delegate (string wo, string wj) { return true; }, "1 outfit=bad job=job1 lost= builds=0 undone=0");
+        Recreate("unreadable job = no job", true, true, "good", "bad", delegate (string wo, string wj) { return wj != "bad"; }, "3 outfit=good job=default lost=job builds=1 undone=0");
+        Recreate("readable part is put back", true, true, "good", "job1", delegate (string wo, string wj) { return wj == "default"; }, "3 outfit=good job=job1 lost= builds=2 undone=0");
+        Recreate("both unreadable", true, true, "bad", "bad", delegate (string wo, string wj) { return wo != "bad" && wj != "bad"; }, "3 outfit=default job=default lost=outfit,job builds=3 undone=0");
+        Recreate("never complete = refused", true, true, "bad", "bad", delegate (string wo, string wj) { return false; }, "2 outfit=bad job=bad lost= builds=3 undone=1");
+        Recreate("no outfit match = refused", true, true, "nomatch", "job1", delegate (string wo, string wj) { return wo != "nomatch"; }, "2 outfit=nomatch job=job1 lost= builds=1 undone=1");
+        {
+            C core = new C();
+            int r = core.Recreate(true, delegate { return true; }, new C.RePart[0], delegate { return true; }, delegate { throw new System.Exception(); }, delegate { }, new System.Collections.Generic.List<string>());
+            Is("no parts, no try, failed undo remembered", r + " " + core.Broken, "2 recreate undo threw Exception");
+        }
 
         Console.WriteLine(sBad == 0 ? "clearnpc ok" : "clearnpc: " + sBad + " failed");
         return sBad == 0 ? 0 : 1;

@@ -231,7 +231,7 @@ const PINS: [string, string, string][] = [
   ['venues: hhdest counted', 'CloudedVenues.cs', 'if (act == CloudedVenuesCore.kHhPageIn)'],
   ['venues: no lot / no born lot', 'CloudedVenues.cs', 'if (lot == null || CbCount() <= 0) return false;'],
   ['venues: route hook on born lots with the lever', 'CloudedVenues.cs', 'if (lot == null || !VnOn() || CbCount() <= 0 || CbIndex(lot.LotId) < 0) return;'],
-  ['venues: arrival backstop', 'CloudedVenues.cs', 'if (lot != null && VnOn() && CbCount() > 0 && CbIndex(lot.LotId) >= 0)'],
+  ['venues: arrival backstop', 'CloudedVenues.cs', 'if (lot != null && VnOn() && CbCount() > 0 && CbIndex(lot.LotId) >= 0)\r\n                    {\r\n                        // "-load"'],   // the released SetLotHook_v036 has the same condition
   ['venues: for-sale with the lever', 'CloudedVenues.cs', 'try { if (VnOn()) CbPageAll("venue for sale", false, null); } catch (Exception) { }'],
   ['venues: lever', 'CloudedVenues.cs', 'static bool VnOn() { return Instantiator.kCloudedVenues && ShortcutOn("cloudedborn"); }'],
   ['create: saw from the core, CbCount only past the bool', 'CloudedCreate.cs', 'int act = CloudedCreateCore.Saw(on, valid, on && valid ? CbCount() : 0, sCdOwn > 0, sCdPending.Count, kCdPendingMax);'],

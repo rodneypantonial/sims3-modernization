@@ -451,9 +451,11 @@ Lost body in the queue: `far repro check: WRONG` at the claim step (`has a Sim F
 `npc_ledger check` (nobody lost). The `farsimt4: lost id=` lines are on `far-rebuild-visible` / gone-log only, not this base.
 
 Pre-mortem:
-1. Overwatch's RecoverMissingSims alarm (not InstantationCheck) asks for a Sim that has a body: now allowed. It is meant for
-   missing Sims, so it should not rebuild one that has a body [inferred, not read].
-2. Overwatch renames its mod id or asks before `CreatedSim` is set: refused again, the body is destroyed. The queue forbids
-   `has-sim=1` refusals and the claim check fails.
+1. The allow keys on the mod id, so it also covers Overwatch's RecoverMissingSims alarm. Besides rebuilding residents with no
+   Sim, that alarm asks `Allowed` for an existing Sim with an invalid description or no household (`NRaasOverwatch/
+   OverwatchSpace/Alarms/RecoverMissingSims.cs:104-130`) [verified, source]; true there means fix up, teleport to a safe place
+   and reset. Now allowed in the window: stock NRaas behaviour, and player Sims are still never refused.
+2. Overwatch asks before `CreatedSim` is set, or renames its mod id: refused again, the body is destroyed. The queue's
+   `by=NRaasOverwatch has-sim=1` forbid cannot catch either case; the claim check and `npc_ledger check` catch a lost body.
 3. ErrorTrap has the same destroy-on-false path at instantiation: not observed, stays refused.
 4. The job never reaches the recover window (Overwatch absent from the run's Mods): FAIL on the required line, not a pass.

@@ -451,11 +451,11 @@ namespace Ts3Fixes
             return recloudOn && candidates && !jobBusy && householdKnown && live && !saving;
         }
 
-        // §187 feed / docs/416 §5: a stepped re-cloud op of the in-play trigger or of the second-pass feed reads its Sims, refs and
+        // §187 feed / docs/416 §5: a stepped re-cloud op of the in-play trigger or of the second-pass feed or of save-complete reads its Sims, refs and
         // household / route walks once, in slices, shared by the pre-decide and the facts (refusal rules unchanged; stale = refuse)
-        public static bool RecloudSlicedWalk(bool stepped, bool trigger, bool feed)
+        public static bool RecloudSlicedWalk(bool stepped, bool trigger, bool feed, bool saveComplete)
         {
-            return stepped && (trigger || feed);
+            return stepped && (trigger || feed || saveComplete);
         }
 
         // §187 read-back (queues read it)
@@ -2595,9 +2595,9 @@ namespace Ts3Fixes
         {
             return ownerKnown && ownerIsOtherLot && !ownerHouseholdExempt;
         }
-        // docs/2016: an object standing on a lot is a household thing. No owner lot: unknown, so household. Owned by the lot it stands on: no.
-        // Owner lot with a household: the active one, or any while the active one is unknown. Owner lot without one: an empty home (the
-        // household may have moved out of it) or a property the household bought; a community lot's own things are nobody's.
+        // docs/2016, the hold while cloudedleftovers is off: an object standing on a lot is a household thing. No owner lot: unknown, so
+        // household. Owned by the lot it stands on: no. Owner lot with a household: the active one, or any while the active one is unknown.
+        // Owner lot without one: an empty home (the household may have moved out of it) or a property the household bought.
         public static bool OwnedHold(bool ownerKnown, bool onOwnerLot, bool ownerHasHousehold, bool activeKnown, bool ownerActive, bool ownerIsHome, bool ownerBought)
         {
             if (!ownerKnown) return true;
@@ -2616,33 +2616,20 @@ namespace Ts3Fixes
         public static bool UnknownOrigin(bool recordWhole, bool carriable, bool onShelf, bool spawned) { return !recordWhole && carriable && !onShelf && !spawned; }
         // a grave of the household: a Sim who died on the lot leaves one whose owner lot is that lot (Urnstone.mOriginalHouseholdId, 0 = none)
         public static bool GraveHold(bool activeKnown, ulong original, ulong active) { return original != 0 && (!activeKnown || original == active); }
-        // docs/2016 census (CloudedOwnedHoldCheck "census"): why a thing holds its lot, the first reason in OhHousehold's order; kOwnNone =
-        // it does not. The reasons only name what holds: OwnedReason holds exactly when OwnedHold does.
-        public const int kOwnNone = 0, kOwnGrave = 1, kOwnRecorded = 2, kOwnUnknownOrigin = 3, kOwnNoOwner = 4, kOwnHouseholdOwner = 5, kOwnEmptyOrBought = 6, kOwnReasons = 7;
+        // docs/2016 census (CloudedOwnedHoldCheck "census"): why a household thing holds its lot; kOwnNone = it does not
+        public const int kOwnNone = 0, kOwnGrave = 1, kOwnRecorded = 2, kOwnHouseholdOwner = 3, kOwnReasons = 4;
         public static string OwnReasonName(int r)
         {
             switch (r)
             {
                 case kOwnGrave: return "grave";
                 case kOwnRecorded: return "recorded";
-                case kOwnUnknownOrigin: return "unknown-origin";
-                case kOwnNoOwner: return "no-owner";
                 case kOwnHouseholdOwner: return "household-owner";
-                case kOwnEmptyOrBought: return "empty-or-bought-home";
                 default: return "none";
             }
         }
-        // a thing on another lot than its owner lot: OwnedHold's answer, named
-        public static int OwnedReason(bool ownerKnown, bool onOwnerLot, bool ownerHasHousehold, bool activeKnown, bool ownerActive, bool ownerIsHome, bool ownerBought)
-        {
-            if (!OwnedHold(ownerKnown, onOwnerLot, ownerHasHousehold, activeKnown, ownerActive, ownerIsHome, ownerBought)) return kOwnNone;
-            if (!ownerKnown) return kOwnNoOwner;
-            return ownerHasHousehold ? kOwnHouseholdOwner : kOwnEmptyOrBought;
-        }
         // the take-out's cleared answers hold only for the record and the active household they were asked against (audit 1222 G2-5)
         public static bool OhStale(long seenGen, long gen, ulong seenHousehold, ulong household) { return seenGen != gen || seenHousehold != household; }
-        // a thing on its owner lot: only an unknown origin holds
-        public static int OwnLotReason(bool unknownOrigin) { return unknownOrigin ? kOwnUnknownOrigin : kOwnNone; }
         // the census of one world, one line each, no object ids. lots = the lots of other households and community lots; out = clouded;
         // held = in, with a thing of the household; whole = in, with none (it could go whole); perReason[r] = the held lots with a thing of
         // reason r (a lot counts once per reason it has, so the reason lines may sum to more than held)

@@ -28,7 +28,7 @@ const shape: [string, boolean][] = [
   ['step timed only while an op runs, ended on every path', rc.includes('if (op != null) RcStepBegin();') && rc.includes('{ RcSliceStep(); RcStepEnd(); return; }') && /finally \{ sRcOp = null; if \(sRcSlice == null && sFpoIt == null\) sRcJob = null; RcStepEnd\(\); \}/.test(rc)],
   ['sliced rcwalk-house holds the last slice', rc.includes('long all = SoFar();') && rc.includes('RcCost("rcwalk-house", 0, cur.Count, 0, all);') && !rc.includes('RcCost("rcwalk-house", 0, cur.Count, 0, Us);')],
   ['both walks counted', rc.includes('RcWalkNote(true, all - houseUs0);') && rc.includes('RcWalkNote(false, CbNowUs() - t0);')],
-  ['save-complete pass lines end with the walks', (sa.match(/sScRefused\) \+ ScWalkTail\(\)\);|0, 0\) \+ ScWalkTail\(\)\);/g) || []).length === 2 && sa.includes('sScWalkU0 = sRcWalksUnsliced;')],
+  ['save-complete pass lines end with the walks', (sa.match(/sScRefused\) \+ ScCostLine\(\) \+ ScWalkTail\(\)\);|0, 0\) \+ ScWalkTail\(\)\);/g) || []).length === 2 && sa.includes('sScWalkU0 = sRcWalksUnsliced;')],
   ['mark line ends with ms=', csl.includes('(far gate closed)" : "") + CostLinesCore.MsTail(CbNowUs() - stageT0);')],
   ['second-pass lines end with ms=', (sm.match(/\+ CostLinesCore\.MsTail\(CbNowUs\(\) - passT0\)\);/g) || []).length === 2],
   // Hook A can sleep on a saved lot-task stack (docs/51 I-627-5): its own body stays byte-identical

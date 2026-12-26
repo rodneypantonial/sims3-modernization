@@ -392,6 +392,17 @@ namespace Ts3Fixes
                 if (!undo) return;
                 try { PfLazyAfter((Skill)(object)this, share); } catch (ResetException) { throw; } catch (Exception) { PfCount(kPfLazyErr); }
             }
+
+            // Released v0.3.6 body, kept for saved frames (docs/1021). Do not change.
+            public void AddHook_v036(bool suppressTNS)
+            {
+                float share = 0f;
+                bool undo = false;
+                try { undo = PfLazyBefore((Skill)(object)this, out share); } catch (Exception) { sPfErrors++; undo = false; }
+                AddOrig(suppressTNS);
+                if (!undo) return;
+                try { PfLazyAfter((Skill)(object)this, share); } catch (Exception) { sPfErrors++; }
+            }
             public void AddOrig(bool suppressTNS) { } // receives Racing.OnSkillAddition's original header
         }
 

@@ -416,6 +416,12 @@ static int UdSavePeak(bool start);  // userdiag.cpp
 // mutant: ["op 18 never says our carry broke", "if (op == 18) return g_clCarryBroken ? 1 : 0;", "if (op == 18) return 0;"]
 static int ClCarryImpl(int op, ClU64 id) {
     if (op == 10) return UdSavePeak(!id);  // report only: the save-memory sampler, with CarrySave off too
+    // id 1 = drop an arm no save used (ts3fixes threw between arming and EA's write): a later trip or town move must not be refused for it.
+    // A copy-only request stays. An older native answers its last result and drops nothing.
+    if (op == 13 && id == 1) {
+        if (g_swKeepStrict != 2) g_swKeepArm = g_swKeepStrict = 0, g_swKeepName[0] = 0;
+        return 0;
+    }
     if (op == 12 || op == 13) return SwKeep(op == 12, id == 1 || id == 2 ? (int)id : 0);
     if (op == 14) return g_swKeepRefused;  // refused saves (copy failed)
     if (op == 15) return g_clPendRes = 0, g_clPendStrict = id == 1, 1;  // the next save: id 1 = refused when its born manifest cannot be written
@@ -425,6 +431,7 @@ static int ClCarryImpl(int op, ClU64 id) {
     // then, never on EA's own failure (its copy over the old save returns the same codes). Answered with CarrySave off too; a native
     // older than this op answers -1 (unknown op), which managed reads as "no redo".
     if (op == 18) return g_clCarryBroken ? 1 : 0;
+    if (op == 19) return SwKeepNow(ClRoot() ? g_clRoot : L"");  // the named save's full copy now, before a trip destroys an urn
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {
     case 0: return ClFind(g_clSet, g_clSetN, id) >= 0 ? ClCarryPrepare(id) : 0;

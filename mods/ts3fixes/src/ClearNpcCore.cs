@@ -108,6 +108,83 @@ namespace Ts3Fixes
             return ok;
         }
 
+        // recreatelostsim: a repair failed, so the Sim is built again with parts of its record set aside (docs/handoff/lostsim-recreate-1222.md 4).
+        // Same record, same ID. Read = the part is usable. Aside = put the default in (false = there is none). Back = the original again.
+        public sealed class RePart { public string Name; public PartFn Read; public RepairFn Aside; public UndoFn Back; }
+        public const int kReOff = 0, kReWait = 1, kReFail = 2, kReDone = 3;
+        // one build and its completeness test; calls aside before EA's build and keep after it. false from either = no body
+        public delegate bool AttemptFn(RepairFn aside, RepairFn keep);
+        // the player is told what a rebuild changed (Rodney 2026-12-22), pets too. null = nothing did
+        // mutant: ["a lost job is not told","if (job) l.Add(","if (false) l.Add("]
+        public static string RecreatedText(string name, bool outfit, bool job, bool school)
+        {
+            System.Collections.Generic.List<string> l = new System.Collections.Generic.List<string>();
+            if (outfit) l.Add("their clothes changed");
+            if (job) l.Add("their job was lost");
+            if (school) l.Add("their school changed");
+            return l.Count == 0 ? null : name + " was broken and has been rebuilt: " + string.Join(", ", l.ToArray()) + ". The safety copy of your save has the old state.";
+        }
+        // copy = the safety copy is confirmed; without it nothing is read or touched. lost = the parts whose default stays. A part that
+        // cannot be read keeps its default before the body is judged, so nothing can fail after a body passed
+        // mutant: ["the switch is ignored","if (!on) return kReOff;",""]
+        // mutant: ["no copy needed","if (!Holds(copy, \"copy\", threw)) return kReWait;",""]
+        // mutant: ["an unreadable part is kept","if (Holds(p.Read, \"keep \" + p.Name, threw)) continue;","continue;"]
+        // mutant: ["a part without a default passes","if (!p.Aside()) return false;","p.Aside();"]
+        // mutant: ["a failed recreate is not undone","if (!ok) try { undo(); }","if (ok) try { undo(); }"]
+        // mutant: ["a failed undo is not remembered","Broken = \"recreate undo threw \" + x.GetType().Name;",""]
+        // mutant: ["the suspects are never set aside together","if (suspects.Count > 1) tries.Add(suspects);",""]
+        // mutant: ["a part is not put back","for (int i = done.Count - 1; i >= 0; i--) done[i].Back();",""]
+        // mutant: ["a failed try keeps its defaults","foreach (RePart p in kept) p.Back();",""]
+        public int Recreate(bool on, PartFn copy, RePart[] parts, AttemptFn attempt, UndoFn undo, ThrewFn threw, List<string> lost)
+        {
+            if (!on) return kReOff;
+            if (!Holds(copy, "copy", threw)) return kReWait;
+            bool ok = false;
+            try
+            {
+                List<RePart> suspects = new List<RePart>(), others = new List<RePart>();
+                foreach (RePart p in parts) (Holds(p.Read, "read " + p.Name, threw) ? others : suspects).Add(p);
+                List<List<RePart>> tries = new List<List<RePart>>();
+                foreach (RePart p in suspects) tries.Add(new List<RePart> { p });
+                foreach (RePart p in others) tries.Add(new List<RePart> { p });
+                if (suspects.Count > 1) tries.Add(suspects);
+                foreach (List<RePart> set in tries)
+                {
+                    List<RePart> done = new List<RePart>(), kept = new List<RePart>();
+                    ok = attempt(delegate
+                    {
+                        foreach (RePart p in set)
+                        {
+                            done.Add(p);   // before Aside: one that stops halfway is put back too
+                            if (!p.Aside()) return false;
+                        }
+                        return true;
+                    }, delegate
+                    {
+                        for (int i = done.Count - 1; i >= 0; i--) done[i].Back();
+                        done.Clear();
+                        foreach (RePart p in parts)
+                        {
+                            if (Holds(p.Read, "keep " + p.Name, threw)) continue;
+                            if (!kept.Contains(p)) kept.Add(p);   // a build that is made again runs this again
+                            if (!p.Aside()) return false;
+                        }
+                        return true;
+                    });
+                    if (ok) { foreach (RePart p in kept) lost.Add(p.Name); break; }
+                    foreach (RePart p in kept) p.Back();
+                }
+            }
+            catch (Exception x) { ok = false; threw("recreate", x); }
+            if (!ok) try { undo(); } catch (Exception x) { Broken = "recreate undo threw " + x.GetType().Name; threw("recreate undo", x); }
+            return ok ? kReDone : kReFail;
+        }
+        public static bool Holds(PartFn part, string step, ThrewFn threw)
+        {
+            try { return part(); }
+            catch (Exception x) { threw(step, x); return false; }
+        }
+
         // part C: every Sim but a never-played NPC is repaired only once a copy of the old save exists. A throw = household
         // mutant: ["a household Sim needs no copy","scope(id) != kNpc || past() != null","past() != null"]
         // mutant: ["a played NPC needs no copy","scope(id) != kNpc || past() != null","scope(id) != kNpc"]
@@ -128,6 +205,15 @@ namespace Ts3Fixes
         // mutant: ["the copy of another save counts","return CopyIs(save) && HasCopy && Ask(","return HasCopy && Ask("]
         // mutant: ["a deleted copy counts","&& Ask(carry, kKeptOp, 0) == 1; }","; }"]
         public bool CopyThere(string save, Carry carry) { return CopyIs(save) && HasCopy && Ask(carry, kKeptOp, 0) == 1; }
+        // a copy was made, but this native cannot say whether it is still there (no op 17): no repair on it, and waiting does not help
+        // mutant: ["an older native waits for a copy","return r != 1 && r != 2;","return false;"]
+        // mutant: ["a deleted copy counts as unconfirmable","return r != 1 && r != 2;","return r != 1;"]
+        public bool CannotConfirm(string save, Carry carry)
+        {
+            if (!CopyIs(save) || !HasCopy) return false;
+            int r = Ask(carry, kKeptOp, 0);
+            return r != 1 && r != 2;
+        }
         // Sims whose repair waits for the copy. only = nobody else is lost at this save, so saving again may work
         // mutant: ["a promise although others are lost","head + (only ? ","head + (copied ? "]
         // mutant: ["a promise without a copy","if (!copied) return head","if (!copied && !only) return head"]
@@ -139,6 +225,115 @@ namespace Ts3Fixes
             if (!copied) return head + "They are repaired only after a safety copy of your previous save, and none could be made, so nothing was changed. " + back;
             head += "They may be Sims you have played, so nothing was changed yet: a safety copy of your previous save was made first. ";
             return head + (only ? "Save again: the game then tries to repair them." : "Other Sims cannot be put back either, so saving again may not work. " + back);
+        }
+
+        // a body kept incomplete for want of the copy, at a later save. Dropped only when free (nothing held, a selected Sim left)
+        // and keep has put items and car away; else undo, and the body stays
+        // mutant: ["a short body goes without a copy","if (!copy()) return kShWait;",""]
+        // mutant: ["a busy body is dropped","if (!free()) return kShBusy;",""]
+        // mutant: ["a body goes although items stayed on it","if (!kept)","if (false)"]
+        // mutant: ["a failed keep is not undone","try { undo(); } catch","try { } catch"]
+        // mutant: ["a failing undo escapes","try { undo(); } catch (Exception x) { threw(\"undo\", x); }","undo();"]
+        // mutant: ["a failed rebuild counts as saved","return rebuild() && complete() ? kShDone : kShFailed;","rebuild(); return kShDone;"]
+        public const int kShDone = 0, kShWait = 1, kShBusy = 2, kShKept = 3, kShFailed = 4;
+        public static int ShortRepair(BodyFn complete, BodyFn copy, BodyFn free, BodyFn keep, UndoFn undo, UndoFn drop, BodyFn rebuild, ThrewFn threw)
+        {
+            if (complete()) return kShDone;
+            if (!copy()) return kShWait;
+            if (!free()) return kShBusy;
+            bool kept = false;
+            try { kept = keep(); } catch (Exception x) { threw("keep", x); }
+            if (!kept)
+            {
+                try { undo(); } catch (Exception x) { threw("undo", x); }
+                return kShKept;
+            }
+            try
+            {
+                drop();
+                return rebuild() && complete() ? kShDone : kShFailed;
+            }
+            catch (Exception x) { threw("rebuild", x); return kShFailed; }
+        }
+
+        // a remembered short body that is no longer ours to rebuild: the Sim left (invalid, dead, homeless of household, away, far) or
+        // the body we saw is gone or another one (dropped = we took it ourselves). Unreadable keeps it
+        // mutant: ["a gone Sim is rebuilt","return left() || ","return "]
+        // mutant: ["a replaced body is rebuilt","!dropped && !sameBody()","false"]
+        public static bool ShortStale(BodyFn left, bool dropped, BodyFn sameBody)
+        {
+            try { return left() || !dropped && !sameBody(); }
+            catch (Exception) { return false; }
+        }
+
+        // a short body waits for a copy that cannot come (a town never saved, or a native that cannot confirm one): the save is written.
+        // Unreadable = refused, as before
+        // mutant: ["a travel save warns","return game && (","return ("]
+        // mutant: ["a possible copy is not waited for","(!oldFile || cannotConfirm())","true"]
+        public static bool ShortWrites(bool game, bool oldFile, BodyFn cannotConfirm)
+        {
+            try { return game && (!oldFile || cannotConfirm()); }
+            catch (Exception) { return false; }
+        }
+
+        public static string AsItIsText(string name)
+        {
+            return name + " is not complete and was saved as it is: there is no confirmed safety copy, so no repair was tried. Nothing was removed.";
+        }
+
+        public static string BusyText(string names, bool intact)
+        {
+            return names + " could not be repaired while carrying or riding, so the game was not saved. Nothing was removed. "
+                + "Let them finish and save again. " + (intact ? "Your previous save is intact." : "");
+        }
+
+        // left = belongings or a car that stayed on the body, "" = none
+        // mutant: ["what stayed is not named","(left.Length > 0 ? ","(false ? "]
+        public static string ShortText(string names, string left, bool intact)
+        {
+            return names + " could not be put back in the world complete, so the game was not saved. Nothing was removed. "
+                + (left.Length > 0 ? "Could not be set aside first: " + left + ". " : "")
+                + (intact ? "Your previous save is intact. Quit without saving and load it again." : "Quit without saving and load your last save again.");
+        }
+
+        // a body just built is good only if nothing is missing (docs/handoff/lostsim-recreate-facts-1222.md d). Returns the first miss,
+        // null = complete. A part that cannot be read is a miss
+        // mutant: ["a missing part passes","if (!parts[i]()) return names[i];","parts[i]();"]
+        // mutant: ["a part that throws passes","catch (Exception) { return names[i]; }","catch (Exception) { }"]
+        public delegate bool PartFn();
+        // a build whose body may be dropped. EA's build runs our hooks before the body is judged; while Held is d they must not end
+        // its claim or move stashed items or the car (a drop would lose both). accept = what the hooks skipped, run once the body passed.
+        // Not strict: the hooks act at once and nothing is dropped
+        public object Held;
+        public bool Holds(object d) { return d != null && Held == d; }
+        // mutant: ["the hooks act during a strict build","if (strict) Held = d;",""]
+        // mutant: ["still held after the build","finally { Held = null; }","finally { }"]
+        // mutant: ["an incomplete body is accepted","if (strict && !ok) { drop(); return false; }",""]
+        // mutant: ["a good body never gets what was held","if (strict) accept();",""]
+        public bool Strict(object d, bool strict, RepairFn complete, UndoFn drop, UndoFn accept)
+        {
+            bool ok;
+            if (strict) Held = d;
+            try { ok = complete(); }
+            finally { Held = null; }
+            if (strict && !ok) { drop(); return false; }
+            if (strict) accept();
+            return true;
+        }
+        public static string Missing(string[] names, PartFn[] parts)
+        {
+            for (int i = 0; i < parts.Length; i++)
+                try { if (!parts[i]()) return names[i]; }
+                catch (Exception) { return names[i]; }
+            return null;
+        }
+        // the FailureObject of our own failed build, all three: new since the build, at our spot, EA's engine create failure
+        // mutant: ["an older FailureObject is ours","return !wasThere && ","return "]
+        // mutant: ["a far FailureObject is ours","distance <= 1f && ","true && "]
+        // mutant: ["any error text is ours","&& text != null && text.StartsWith(","&& (text != null || true) || false && text.StartsWith("]
+        public static bool OurFailure(bool wasThere, float distance, string text)
+        {
+            return !wasThere && distance <= 1f && text != null && text.StartsWith("Missing object resource instance Game", StringComparison.Ordinal);
         }
 
         public static bool Npc(ScopeFn scope, ulong id) { try { return scope(id) == kNpc; } catch (Exception) { return false; } }
