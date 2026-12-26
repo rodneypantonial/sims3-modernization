@@ -343,6 +343,7 @@ namespace Ts3Fixes
                 case "fakemetaseen": return EpLive(typeof(FakeMetaFindHook), 1);
                 case "famappreciate": return EpLive(typeof(FapHook), 1);
                 case "famcursorleak": return EpLive(typeof(CplHook), 0, "sCplDashRemove", sCplDashRemove, 1, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sBilHandle", sBilHandle, "get", "sBilDeregister", sBilDeregister, 1);
+                case "famekeep": return EpJoin(EpJoin(EpJoin(EpLive(typeof(CmfBuyHook), 0), EpLive(typeof(CmfFameHook), 0, "sCmfSim", sCmfSim, typeof(ulong))), EpLive(typeof(CmfFoodHook), 0)), EpLive(typeof(CmfStompHook), 0));
                 case "familybath": return EpLive(typeof(FbHook), 1);
                 case "familybathhh": return EpLive(typeof(FbHook), 1);
                 case "familybathlog": return EpLive(typeof(FbHook), 1);
@@ -942,6 +943,7 @@ namespace Ts3Fixes
                 case "rhtrybaby": return EpLive(typeof(RtbHook), 1);
                 case "ridehomeveh": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CprHorseHook), 0), EpLive(typeof(CprSchoolHook), 0)), EpLive(typeof(CprSkipHook), 0)), EpLive(typeof(CprTeenHook), 0, "sCprPickUp", sCprPickUp, null)), EpLive(typeof(CprWorkHook), 0));
                 case "rinkexit": return EpLive(typeof(RinkExitHook), 2, "sRxQueue", sRxQueue, null);
+                case "roachunreachable": return EpJoin(EpJoin(EpJoin(EpLive(typeof(CmfBuyHook), 0), EpLive(typeof(CmfFameHook), 0, "sCmfSim", sCmfSim, typeof(ulong))), EpLive(typeof(CmfFoodHook), 0)), EpLive(typeof(CmfStompHook), 0));
                 case "rolenullguard": return EpJoin(EpJoin(EpJoin(EpLive(typeof(BRnDrinkHook), 1), EpLive(typeof(BRnSnackHook), 1)), EpLive(typeof(BRnSocialHook), 1)), EpLive(typeof(BRnWaiterHook), 2));
                 case "rolenullpurge": return EpLive(typeof(RoleNullPurgeHook), 1);
                 case "roleunprotect": return EpLive(typeof(B12RuHook), 1, "sRuSim", sRuSim, null, "sRuFlag", sRuFlag, typeof(bool), "sRuFlag", sRuFlag, null);
@@ -1043,6 +1045,7 @@ namespace Ts3Fixes
                 case "skivviestest": return EpLive(typeof(SkvHook), 0, "sSkvTrick", sSkvTrick, null);
                 case "slavewakereason": return EpLive(typeof(SbSyncHook), 1, "sSbMaster", sSbMaster, null);
                 case "snackbowlfunds": return EpLive(typeof(SbfHook), 1);
+                case "snackpaid": return EpJoin(EpJoin(EpJoin(EpLive(typeof(CmfBuyHook), 0), EpLive(typeof(CmfFameHook), 0, "sCmfSim", sCmfSim, typeof(ulong))), EpLive(typeof(CmfFoodHook), 0)), EpLive(typeof(CmfStompHook), 0));
                 case "sneakoutlistener": return EpLive(typeof(SneakOutHook), 0, "sSoOwner", sSoOwner, null, "sSoGoing", sSoGoing, 0, "sSoFrom", sSoFrom, null, "sSoOn", sSoOn, null);
                 case "snoopleak": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BDb2BowlHook), 1), EpLive(typeof(BDb2FvRegisterHook), 1)), EpLive(typeof(BDb2PedestalHook), 1)), EpLive(typeof(BDb2RepellentHook), 1)), EpLive(typeof(OsGrabCleanupHook), 0)), EpLive(typeof(OsGrabRunHook), 0)), EpLive(typeof(OsSnoopCleanupHook), 0)), EpLive(typeof(OsSnoopRunHook), 0, "sOsSnoopStyle", sOsSnoopStyle, null, "sOsSnoopStyle", sOsSnoopStyle, "static"));
                 case "snorkelshellcount": return EpLive(typeof(SscHook), 0);

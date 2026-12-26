@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12244-complaints4.md` (2026-12-23, decompiled, built, NOT RUN): a roach nobody can get to, a snack paid for and not received, fame lost while another family is played: `roachunreachable` (115020-115022, ON), `snackpaid` (115023-115025, ON), `famekeep` (115026-115028, off). Repros `<switch>-force`, queues `force-<switch>-1223`.
