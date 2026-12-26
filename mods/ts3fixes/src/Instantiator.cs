@@ -107,6 +107,16 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kErrandtowork = true;  // ON by default (improvement: EA's own step from the other errands); errandtowork (docs/9703): after handing in a job opportunity at another building the Sim goes back to work
+        [Tunable] public static bool kMeetingunlockall = true;  // ON by default (EA bug fix); meetingunlockall (docs/9703): every Business Sim at the top of the career can hold meetings in all buildings
+        [Tunable] public static bool kFakesickfired = true;  // ON by default (EA bug fix); fakesickfired (docs/9703): a Sim who is fired for a faked sick day counts as fired
+        [Tunable] public static bool kJobpayevent = true;  // ON by default (EA bug fix); jobpayevent (docs/9703): bonuses, game pay, meetings, lectures, concerts and drug trials count as earned money
+        [Tunable] public static bool kCasesolvedtext = true;  // ON by default (EA bug fix); casesolvedtext (docs/9703): a solved independent case no longer says it was lost
+        [Tunable] public static bool kInvestwhy = true;  // ON by default (improvement: a missing reason); investwhy (docs/9703): partnership and buyout are shown greyed out with the reason when money is short
+        [Tunable] public static bool kDoorlinecancel = true;  // ON by default (EA bug fix); doorlinecancel (docs/9703): a Sim whose order was cancelled leaves the line at the door
+        [Tunable] public static bool kDrugstextsim = true;  // ON by default (EA bug fix); drugstextsim (docs/9703): the text about the drug trial is on the Sim who passed out
+        [Tunable] public static bool kDonatetext = true;  // ON by default (EA bug fix); donatetext (docs/9703): the message about a donation uses the right grammar
+        [Tunable] public static bool kCareeruiskip = true;  // ON by default (exact skip); careeruiskip (docs/9703): job metrics are not worked out when no panel shows them
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
