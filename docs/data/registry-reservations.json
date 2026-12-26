@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-8303",
+      "kind": "doc",
+      "from": 8303,
+      "to": 8303,
+      "by": "island-build-1222",
+      "what": "cprqueued, competitionqueued, hottubqueued, turnqueued",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-70090",
+      "kind": "fixes",
+      "from": 70090,
+      "to": 70119,
+      "by": "island-build-1222",
+      "what": "cprqueued 70090-70092, competitionqueued 70093-70095, hottubqueued 70096-70098, turnqueued 70099-70101, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
