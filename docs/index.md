@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/11100-family-boats.md` (2026-12-22, decompiled, built, NOT RUN): a family and its boat, all ON: `gohomeboat` (98000-98002), `boathomereturn` (98003-98005), `boathomepark` (98006-98008), `boatreboard` (98009-98011), `diveboatwait` (98012-98014), `boatkidshome` (98015-98017), `shorehouseboat` (98018-98020), `npcboatowner` (98021-98023). Repros `<switch>-force`, queues `force-<switch>-1222` (none for `shorehouseboat`).

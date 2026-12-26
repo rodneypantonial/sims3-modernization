@@ -107,6 +107,14 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kGohomeboat = true;  // ON by default (EA bug fix); gohomeboat (docs/11100): "Go Home" after a boat trip takes the passengers along although a car stands at home
+        [Tunable] public static bool kBoathomereturn = true;  // ON by default (restores EA's rule for cars; a boat stays when another driver of the family is still there or somebody swims beside it); boathomereturn (docs/11100): the boat of a Sim who came home another way comes home too
+        [Tunable] public static bool kBoathomepark = true;  // ON by default (same rule as carhomepark; not for a boat he already carried when he left home); boathomepark (docs/11100): a boat in the pocket is moored at home when a post is free
+        [Tunable] public static bool kBoatreboard = true;  // ON by default (EA's own way back into the boat, used for every trip; the order itself stays); boatreboard (docs/11100): a driver who swims beside his occupied boat climbs back in before a trip by boat
+        [Tunable] public static bool kDiveboatwait = true;  // ON by default (EA's code is for a driver who leaves; a diver comes back); diveboatwait (docs/11100): the boat, its passengers and the claim wait while the driver dives or windsurfs
+        [Tunable] public static bool kBoatkidshome = true;  // ON by default (nobody is left at sea; EA's own Go Home, helm change and park); boatkidshome (docs/11100): who waits in a boat whose driver does not come back gets home
+        [Tunable] public static bool kShorehouseboat = true;  // ON by default (EA's own way from a boat onto a houseboat); shorehouseboat (docs/11100): "Return to Shore" goes to the houseboat the boat came from
+        [Tunable] public static bool kNpcboatowner = true;  // ON by default (EA bug fix); npcboatowner (docs/11100): the new boat of an NPC belongs to his home from the first trip on
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
