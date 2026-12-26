@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12236-own-released-faults.md` (2026-12-23, read in code, built, NOT RUN): three faults in our own released code: `fightstaycap` sent an NPC out of a new fight because of the time of an ended one, `alarmquitremove` missed seven alarm handles (`tools/selftest/alarmquit` now reads the source for them), `rhexitshare` kept clock times over the load of an earlier save. No new switch, no counter; repros `fightstaycap-force`, `alarmquit-force`, `rhexitstale-force`.
