@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12262",
+      "kind": "doc",
+      "from": 12262,
+      "to": 12262,
+      "by": "firepitfish-build-1223",
+      "what": "firepitfish, petbathhere",
+      "at": "2026-12-23T10:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-115523",
+      "kind": "fixes",
+      "from": 115523,
+      "to": 115537,
+      "by": "firepitfish-build-1223",
+      "what": "firepitfish 115523-115525, petbathhere 115526-115528, 115529 fish left alone, the rest spare",
+      "at": "2026-12-23T10:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
