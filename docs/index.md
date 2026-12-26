@@ -903,3 +903,5 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/10702-trip-home.md` (2026-12-22, decompiled, built, NOT RUN): leaving a trip early and coming home: `earlybuffkeep` (94060-94062, ON), `dropoutclean` (94063-94065, ON), `earlyonlyhome` (94066-94068, ON), `tripclockstamp` (94069-94071, ON), `earlycutoff` (94072-94074, ON). Repros `<switch>-force`, queues `force-<switch>-1222`.
+- `docs/10704-adventure-clicks.md` (2026-12-22, decompiled, built, NOT RUN): fewer clicks on an adventure: `boardnext` (94120-94122, ON), `treasuresweep` (94123-94125, ON). Repros `<switch>-force`, queues `force-<switch>-1222`.
