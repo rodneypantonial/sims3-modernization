@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kDescwealthkeep value="True" />
+    <kDescalmanacsafe value="True" />
+    <kDescoccultkeep value="True" />
+    <kDescemptyhome value="True" />
+    <kDescleaveoldhome value="True" />
+    <kDeschomebands value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

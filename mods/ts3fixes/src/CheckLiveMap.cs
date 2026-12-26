@@ -263,6 +263,12 @@ namespace Ts3Fixes
                 case "decaymemo": return EpJoin(EpLive(typeof(BuffAddHook), 0), EpLive(typeof(DecayMultHook), 0));
                 case "decaymemoverify": return EpJoin(EpLive(typeof(BuffAddHook), 0), EpLive(typeof(DecayMultHook), 0));
                 case "decorroomsize": return EpLive(typeof(DrsHook), 1);
+                case "descalmanacsafe": return EpJoin(EpJoin(EpLive(typeof(FdhAlmanacHook), 0, "sFdData", sFdData, null, "sFdData", sFdData, "static", "sFdInfos", sFdInfos, null), EpLive(typeof(FdhNewHook), 0)), EpLive(typeof(FdhOccultHook), 0));
+                case "descemptyhome": return EpJoin(EpJoin(EpLive(typeof(FdhHomeHook), 0), EpLive(typeof(FdhNewHook), 0)), EpLive(typeof(FdhOccultHook), 0));
+                case "deschomebands": return EpJoin(EpJoin(EpLive(typeof(FdhListHook), 0), EpLive(typeof(FdhNewHook), 0)), EpLive(typeof(FdhOccultHook), 0));
+                case "descleaveoldhome": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FdhHomeHook), 0), EpLive(typeof(FdhListHook), 0)), EpLive(typeof(FdhNewHook), 0)), EpLive(typeof(FdhOccultHook), 0));
+                case "descoccultkeep": return EpJoin(EpLive(typeof(FdhNewHook), 0), EpLive(typeof(FdhOccultHook), 0));
+                case "descwealthkeep": return EpJoin(EpJoin(EpLive(typeof(FdhAlmanacHook), 0, "sFdData", sFdData, null, "sFdData", sFdData, "static", "sFdInfos", sFdInfos, null), EpLive(typeof(FdhNewHook), 0)), EpLive(typeof(FdhOccultHook), 0));
                 case "designercookmetric": return EpLive(typeof(DcmHook), 1, "sDcmPrep", sDcmPrep, typeof(float), "sDcmPrep", sDcmPrep, "static", "sDcmCook", sDcmCook, typeof(float), "sDcmCook", sDcmCook, "static", "sDcmCalc", sDcmCalc, 2);
                 case "designerfunds": return EpLive(typeof(MnyRenoHook), 3, "sMnyOver", sMnyOver, typeof(bool), "sMnyOver", sMnyOver, "static", "sMnyBalance", sMnyBalance, typeof(int), "sMnyDebit", sMnyDebit, typeof(int));
                 case "desireslope": return EpLive(typeof(DsHook), 1);

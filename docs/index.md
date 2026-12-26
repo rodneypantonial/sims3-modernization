@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/8401-descendants.md` (2026-12-22, decompiled, built, NOT RUN): descendants in Oasis Landing, all ON: `descwealthkeep` (71030-71032), `descalmanacsafe` (71033-71035), `descoccultkeep` (71036-71038), `descemptyhome` (71039-71041), `descleaveoldhome` (71042-71044), `deschomebands` (71045-71047; the copy of the loop in `CloudedWorldTypes.cs` follows). Repros `<switch>-force`, queues `force-<switch>-1222`.
