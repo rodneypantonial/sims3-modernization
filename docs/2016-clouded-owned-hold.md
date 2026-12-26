@@ -94,3 +94,18 @@ save/reload is what the queue tests.
 
 Selftests: `cloudedleftovers` 42/0, mutants 36/0 [verified]. A take made while the active household is unknown is kept as household 0 = ours (memory only). Queue `tools/harness/queues/household-leftovers-1224.json` (repro
 `cloudedleftovers-sv`), not armed. Not covered in game: delete path, books, spoiled food.
+
+### Test hook: forcing a thing of unknown owner (2026-12-27, branch `bugfix/cloudedleftovers-unknown-1227`)
+
+`CloudedOwnedHoldCheck("unknown")` (`OhPickUnknown`, `CloudedOwnedHold.cs`) is a test-only op. rerun1 failed at step 22: on a
+freshly loaded world nothing qualified as unknown (the sidecar record is whole and ownerless things are skipped). The hook now marks
+one lot-owned thing as made, so it counts as unknown. It changes no hold, take-out or page-out rule.
+
+Steps 22-34 (the unknown-owner thing through take-out, page-in, save and reload) are **not yet proven in game**. Queue
+`tools/harness/queues/household-leftovers-rerun2-1227.json`.
+
+Static review: the mark is written only from this check op, which normal play does not call; it picks only a lot the re-cloud pick
+accepts and a thing owned by that lot.
+Pre-mortem: (1) the mark stays in memory for the rest of the session, so that thing counts as made after the test; (2) a marked
+thing is not the same as a naturally unknown one, so a pass shows how unknown things are handled, not how they arise; (3) no lot may
+offer such a thing, and the op then answers `ownedhold: none unknown`.
