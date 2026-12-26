@@ -2153,3 +2153,9 @@ TwmHook.KnownHook,StoryAction,SelectRandomSimDescriptionWithRelationship,TownMat
 TjbHook.ChooseHook,sTjbType,ChooseRandomCareer,TownMatch.cs,ChooseOrig,no,"hand: one EA draw, no call that yields",townjobs (docs/12385): marks the Sim while the job is drawn,keep
 TjbWeightHook.WeightHook,sTjbCand,get_Weight,TownMatch.cs,WeightOrig,no,"hand: skill, degree and trait lookups",townjobs (docs/12385): EA's weight times the fit of the career,keep
 CgbHook.DisposeHook,InventoryComponent,Dispose,ContainerGiveBack.cs,DisposeOrig,no,"hand: InventoryComponent.Dispose > Inventory.Dispose > DestroyItems, no yield; the hook adds Inventory.MoveObjectsTo (TryToAdd / Destroy), no yield","containergiveback (docs/2185): buy-mode sell of a treasure chest, nectar rack, insect cabinet or toy box gives the stored items back to the family inventory; swapped only when on at load",keep
+FskqImportHook.Hook,CookingProcess,ImportContent,FoodStore.cs,Orig,no,no path to a yield (read in code),FoodStore,keep
+FskqGrillUseHook.Hook,TeppanyakiGrill,get_InUse,FoodStore.cs,Orig,no,no path to a yield (read in code),FoodStore,keep
+FskqOvenUseHook.Hook,WoodFireOven,get_InUse,FoodStore.cs,Orig,no,no path to a yield (read in code),FoodStore,keep
+FskqGrillEndHook.Hook,sFskqGrillCook,Cleanup,FoodStore.cs,Orig,yes,TeppanyakiGrill+TGCook::Cleanup > TeppanyakiGrill::InteractionCleanup > ChangeSimToPreviousOutfit > SwitchOutfitHelper::Wait (read in code),FoodStore,"keep, stub remap (SavedStacks.cs)"
+FskqOvenEndHook.Hook,sFskqOvenCook,Cleanup,FoodStore.cs,Orig,no,no path to a yield (read in code),FoodStore,keep
+FskqDryerHook.Hook,Dryer,DryerFinishedCallback,FoodStore.cs,Orig,no,no path to a yield (read in code),FoodStore,keep

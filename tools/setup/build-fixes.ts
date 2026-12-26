@@ -1969,6 +1969,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
     <kGroupieClear value="True" />
+    <kPlasmaDishTrip value="True" />
+    <kStoreGrillInUse value="True" />
+    <kStorePlatterLeak value="True" />
+    <kDryerReset value="True" />
   </Current_Tuning>
 </base>
 `;

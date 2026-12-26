@@ -1989,6 +1989,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kPlasmaDishTrip = true;  // ON by default; plasmadishtrip (docs/12342): a plasma dish keeps its vampire mark over a trip or a move
+        [Tunable] public static bool kStoreGrillInUse = true;  // ON by default; storegrillinuse (docs/12342): the Store grill and wood fire oven count as in use while somebody cooks there
+        [Tunable] public static bool kStorePlatterLeak = true;  // ON by default; storeplatterleak (docs/12342): the unseen platter of every meal at the Store grill or wood fire oven is removed
+        [Tunable] public static bool kDryerReset = true;  // ON by default; dryerreset (docs/12342): a dryer whose end was lost to a reset is done after all, also in old saves
 
         public const string Version = "0.1.1";
 
