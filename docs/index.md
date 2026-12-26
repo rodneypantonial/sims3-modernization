@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/10501-buy-build-shop.md` (2026-12-22, decompiled, built, NOT RUN): buy and build mode and the sell window: `sellallkeep` (92030-92032, ON), `sellcountonce` (92033-92035, OFF), `sandjigfoot` (92036-92038, ON), `fundslistenonce` (92039-92041, ON), `shiftstack` (92042-92044, ON). Repros `<switch>-force` (`sellallkeep` with a real save and load), queues `force-<switch>-1222`.
