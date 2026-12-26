@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/8603-show-crowd.md` (2026-12-22, decompiled, built, NOT RUN): performers and their crowd, all ON: `crowdsong` (73090-73092), `crowdmime` (73093-73095), `levitatemeter` (73096-73098), `heckleonce` (73099-73101), `singerguitar` (73102-73104), `singagramkids` (73105-73107), `tipsjig` (73108-73110), `showidle` (73111-73113). Repros `<switch>-force`, queues `force-<switch>-1222`.
