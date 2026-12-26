@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kCoatinside = true;  // ON by default (EA bug fix); coatinside (docs/11200): a Sim who still wears his coat inside takes it off before his next walk through the house
+        [Tunable] public static bool kCoatback = true;  // ON by default (EA bug fix); coatback (docs/11200): a Sim who wore a special outfit under his coat gets that one back, not the first special outfit he ever had
+        [Tunable] public static bool kCostumecoat = true;  // ON by default (EA bug fix); costumecoat (docs/11200): a trick-or-treat costume also stays on when the Sim gets cold or steps onto a porch or terrace
+        [Tunable] public static bool kToddlercoat = true;  // ON by default (EA bug fix); toddlercoat (docs/11200): a toddler's snowsuit comes off inside when the Sim who carries him wears no coat, and when he crawls in by himself
+        [Tunable] public static bool kTouristcoat = true;  // ON by default (EA bug fix, rare); touristcoat (docs/11200): tourists on duty may put on a coat, as paparazzi may
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
