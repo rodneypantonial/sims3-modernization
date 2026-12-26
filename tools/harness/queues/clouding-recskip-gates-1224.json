@@ -1,7 +1,6 @@
 {
- "note": "RecordSkip player-path gates live: join, lot-less build, build, buy, pair, venue, bulldoze, move-in (agent op recskip_gate). New game 1 writes the list, new game 2 skips, no save. Needs fixes .recskip-gates4-1224 or newer. HOLLOW if nothing was skipped or a gate did not fire.",
+ "note": "RecordSkip player-path gates live: join, lot-less build, build, buy, pair, venue, bulldoze, move-in (agent op recskip_gate). New game 1 writes the list, new game 2 skips, no save. Needs fixes .recskip-gates4-1224 or newer. HOLLOW if nothing was skipped or a gate did not fire. gateBranch removed: pins the gated set follow-up-fold-1224 (gate PASS 955fc05bdd)",
  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
- "gateBranch": "feature/recskip-player-path-1224",
  "edition": "steam",
  "rewind": "off",
  "regexCases": {

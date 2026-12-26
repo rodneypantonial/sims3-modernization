@@ -1,6 +1,5 @@
 {
-  "note": "recloud-boats-1224 (branch feature/recloud-boats-1224): houseboat + dock page out, save, reload, page in (the save pages the unit in). Same classes, count and pose (recloud status), 10 moored hulls throughout, HOLLOW when no boat went out. Longest hitch: read the largest \"hitch:\" line (HitchAttr) and the ms= of the \"recloud\" lines in the job log. Harness ops only: the in-play trigger is not exercised. NOT RUN, not armed. Correctness only. Third job recloud-boats-auto: default ini, in-play trigger.",
-  "gateBranch": "feature/recloud-boats-1224",
+  "note": "recloud-boats-1224 (branch feature/recloud-boats-1224): houseboat + dock page out, save, reload, page in (the save pages the unit in). Same classes, count and pose (recloud status), 10 moored hulls throughout, HOLLOW when no boat went out. Longest hitch: read the largest \"hitch:\" line (HitchAttr) and the ms= of the \"recloud\" lines in the job log. Harness ops only: the in-play trigger is not exercised. NOT RUN, not armed. Correctness only. Third job recloud-boats-auto: default ini, in-play trigger. gateBranch removed: pins the gated set follow-up-fold-1224 (gate PASS 955fc05bdd)",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
   "regexCases": {

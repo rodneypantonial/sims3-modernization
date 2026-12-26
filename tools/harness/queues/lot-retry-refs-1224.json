@@ -1,5 +1,5 @@
 {
- "gateBranch": "bugfix/lot-retry-refs-1224", "note": "NOT ARMED. Correctness only. Forced short first load (recloud-race) then retry with kCloudedRetryRefs, save, reload. HOLLOW when no short load or no retry happened. Built as lot-retry-refs-1224b. Not covered: repair failing during a travel save (decided not to build it, selftest only), a live sibling staying bound (selftest only).",
+ "note": "NOT ARMED. Correctness only. Forced short first load (recloud-race) then retry with kCloudedRetryRefs, save, reload. HOLLOW when no short load or no retry happened. Built as lot-retry-refs-1224b. Not covered: repair failing during a travel save (decided not to build it, selftest only), a live sibling staying bound (selftest only). gateBranch removed: pins the gated set follow-up-fold-1224 (gate PASS 955fc05bdd)",
  "rewind": "off",
  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "regexCases": {
