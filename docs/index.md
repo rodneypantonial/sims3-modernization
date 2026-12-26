@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12130-role-sims-cut-plan.md` (2026-12-23, built, NOT RUN): `rolecutarrive`, `rolecutagain` (both ON, 109600-109612): v0.3.6's 150 ms cut of an unseen Sim's route plan kept bartenders and other Sims on duty from their workplace; they are now placed at the workplace lot's front door, entry or workplace room after the walk time, and when no such place is found, their next plan there gets the seen-NPC limit (2 s) once per 6 sim-hours
