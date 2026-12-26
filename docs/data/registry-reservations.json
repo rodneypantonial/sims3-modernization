@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12310",
+      "kind": "doc",
+      "from": 12310,
+      "to": 12310,
+      "by": "fix/outdoorwatch1225",
+      "what": "outdoorwatch",
+      "at": "2026-12-25T20:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119986",
+      "kind": "fixes",
+      "from": 119986,
+      "to": 119999,
+      "by": "fix/outdoorwatch1225",
+      "what": "outdoorwatch 119986-119988, the rest spare",
+      "at": "2026-12-25T20:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
