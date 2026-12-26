@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2326-walker-sprinkler-stale-flag.md` (2026-12-21, static, built, NOT RUN): `staleflagclear` / `staleflagclearhh` (ON, 12645-12650): the toddler walker's Take Out and the sprinkler's Upgrade / Tinker set a saved busy flag before the walk and clear it on every exit but a Sim reset or exception there; the walker or sprinkler is then refused (a queued toddler pick-up spins forever). Cleared when Run ends.

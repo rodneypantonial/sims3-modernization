@@ -330011,6 +330011,117 @@
     "cleanup": []
   },
   {
+    "id": "staleflagclear-forced",
+    "bug": "A Sim reset during the walk to a sprinkler (Upgrade / Tinker) or toddler walker (Take Out) leaves the saved busy flag set (IsBeingUpgraded / mToddlerBeingPickedUp): the object refuses Turn On, play, upgrades (walker: Take Out, Learn To Walk, drag) for good (docs/2326)",
+    "fix": "ts3fixes StaleFlagClear.cs: staleflagclear (+hh), docs/2326",
+    "save": "Baseline-BP (home lot with room for a sprinkler; Seasons installed for the sprinkler, the job FAILs at buy_object otherwise)",
+    "note": "Case trace (ilspycmd Sims3GameplayObjects Sprinkler): UpgradeMakeAutoWater.Run sets Target.IsBeingUpgraded = true, then Actor.RouteToObjectRadius(Target, 0.6); StandardEntry (use list) comes after the route; every later return clears the flag, there is no Cleanup. The step queues that Run for the selected Sim and resets the Sim on the first tick the flag is set and the Sim is not yet on the sprinkler's use list, so Run ends on the route with the flag set and the sprinkler is not reset (Sprinkler's reset is the only other clear). The hook saw the flag clear at Run start and set at Run end. Off (both switches): staleflagclear_would 16320 +1, EA's flag kept (status flag_now true). On: the selected Sim is a household Sim, staleflagclearhh releases it, staleflagclear_sprinklerhh 12648 +1. Each arm buys a fresh sprinkler and removes it at the status read. SIMULATED: the handler runs the case itself and prints one line per arm; regexCases trace: off 'verdict: BROKEN' matches only the off line, on 'verdict: FIXED' only the on line. Built from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'.",
+    "fixesRequire": "staleflagclear_would>=1,staleflagclear_sprinklerhh>=1,staleflagclear_errors<1",
+    "regexCases": {
+      "\"staleflagclear\":false": {
+        "match": [
+          "{\"applied\":\"x\",\"staleflagclear\":false,\"staleflagclear_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"x\",\"staleflagclear\":true,\"staleflagclear_errors\":0}"
+        ]
+      },
+      "\"staleflagclear\":true": {
+        "match": [
+          "{\"applied\":\"x\",\"staleflagclear\":true,\"staleflagclear_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"applied\":\"x\",\"staleflagclear\":false,\"staleflagclear_errors\":0}"
+        ]
+      },
+      "\"staleflagclear_errors\":0[,}]": {
+        "match": [
+          "{\"staleflagclear_sprinklerhh\":1,\"staleflagclear_errors\":0,\"x\":1}",
+          "{\"staleflagclear_errors\":0}"
+        ],
+        "noMatch": [
+          "{\"staleflagclear_sprinklerhh\":1,\"staleflagclear_errors\":3}",
+          "{\"staleflagclear_errors\":10}"
+        ]
+      },
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\":\"staleflagclear force (switch off): x; verdict: BROKEN\"}"
+        ],
+        "noMatch": [
+          "{\"line\":\"staleflagclear force (switch on): x; verdict: BROKEN\"}",
+          "{\"line\":\"staleflagclear force (switch off): x; verdict: FIXED\"}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\":\"staleflagclear force (switch on): x; verdict: FIXED\"}"
+        ],
+        "noMatch": [
+          "{\"line\":\"staleflagclear force (switch off): x; verdict: FIXED\"}",
+          "{\"line\":\"staleflagclear force (switch on): x; verdict: NOBUG\"}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "staleflagclear": false,
+          "staleflagclearhh": false
+        },
+        "mustMatch": "\"staleflagclear\":false",
+        "waitS": 1,
+        "note": "OFF arm: switch read-back"
+      },
+      {
+        "cmd": "repro_staleflag",
+        "args": {},
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "waitS": 6,
+        "note": "OFF: forced case, verdict line must say BROKEN"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "staleflagclear": true,
+          "staleflagclearhh": true
+        },
+        "mustMatch": "\"staleflagclear\":true",
+        "waitS": 1,
+        "note": "ON arm: switch read-back"
+      },
+      {
+        "cmd": "repro_staleflag",
+        "args": {},
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "waitS": 6,
+        "note": "ON: forced case, verdict line must say FIXED"
+      },
+      {
+        "cmd": "patches",
+        "args": {},
+        "note": "ON: errors 0",
+        "mustMatch": "\"staleflagclear_errors\":0[,}]",
+        "waitS": 1,
+        "max": 300
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "staleflagclear": true,
+          "staleflagclearhh": true
+        },
+        "note": "back to the branch defaults (Instantiator.cs)",
+        "waitS": 1,
+        "max": 300
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
