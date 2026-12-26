@@ -586,3 +586,6 @@ townmatch_force,ForceTownMatchHandlers,Live,"none (forced repro): draws the seco
 townjobs_force,ForceTownMatchHandlers,Live,"none (forced repro): GetJob.ChooseRandomCareer called 200 times per person; no job is assigned",stress,,handler,live
 containergiveback_force,ForceContainerGiveBackHandlers,Live,"none: creates a catalogue treasure chest owned by the home lot (kept out of the world), stores two toy boats in it and destroys it with the buy-mode flag set for that one call, as a Buy mode delete does; undo removes the toys (test set-up, docs/2185)",cheat,"an active household with a home lot; World Adventures (TreasureChest)",handler,live
 aging_alarm,AgingAlarmHandlers,Live,"none (read: one Sim's aging alarm; docs/512 §6)",harness,,handler,none
+plannerwatchjig_force,ForceHiddenHelpersHandlers,Live,"none (forced repro, docs/12343, test set-up): a new business planner is put into its presenting state, a resident watches it",stress,,handler,live
+wormholejig_force,ForceHiddenHelpersHandlers,Live,"none (forced repro, docs/12343, test set-up): a resident runs the Store wormhole order, the choice of the place is answered by the test",stress,,handler,live
+hiddenhelpers_saved,ForceHiddenHelpersHandlers,Live,"none (save test, docs/12343, test set-up): a leftover helper object and a watching resident before a save, counted after the load",stress,,handler,live
