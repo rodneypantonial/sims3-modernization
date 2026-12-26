@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2622-litter-alarm.md` (2026-12-21, decompiled + extracted tuning, built, NOT RUN): `litteralarm` (ON, 13820-13822): `PetAdoption.Startup` restarts the NeverPersisted neighbour-litter removal alarm at the full `kNeighborLitterRemoveDays` (3) on every load, so a litter outlives any session under 3 sim days; after Startup the alarm is set to the time left, from the litter's own creation stamp (`SimDescription.LastMakeoverReceivedUserDirected` = creation - 4 weeks)
