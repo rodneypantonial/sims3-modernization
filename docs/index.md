@@ -903,3 +903,5 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/5102-gift-reject-event.md` (2026-12-22, code, built, NOT RUN): `giftrejectevent` (ON, 44220-44223): `Sim.GiveGift.DoAcceptReject` reject (not spoiled) sends `SocialEvent` "Give Gift" with wasAccepted false instead of "PillowFight" (copy-paste slip); wish feedback for gifts now sees rejected gifts. Forced repro `giftrejectevent-force`, queue `force-giftrejectevent-1222.json`.
+- `docs/5102-gift-reject-event.md` sibling (2026-12-22, code, built, NOT RUN): `pillowrecipient` (ON, 44224-44226): `Sim.PillowFight.Run` sends the target's closing `SocialEvent` with wasRecipient true (EA false for both Sims). Forced repro `pillowrecipient-force`, queue `force-pillowrecipient-1222.json`.

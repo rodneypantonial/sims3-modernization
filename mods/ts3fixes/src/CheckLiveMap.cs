@@ -454,6 +454,7 @@ namespace Ts3Fixes
                 case "giftpileempty": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SfxBallHook), 1), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));
                 case "giftpileemptyhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SfxBallHook), 1), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));
                 case "giftreceiver": return EpLive(typeof(GrcHook), 0);
+                case "giftrejectevent": return EpLive(typeof(GreHook), 1);
                 case "giganorphan": return EpLive(typeof(Sw15TimeoutHook), 0);
                 case "giganorphanhh": return EpLive(typeof(Sw15TimeoutHook), 0);
                 case "gigmaster": return EpLive(typeof(B12GmHook), 1, "sGmNeed", sGmNeed, typeof(int), "sGmNeed", sGmNeed, "static");
@@ -827,6 +828,7 @@ namespace Ts3Fixes
                 case "picniccamera": return EpLive(typeof(PcHook), 1);
                 case "picnicexit": return EpLive(typeof(PicnicExitHook), 1);
                 case "piecachefacts": return EpLive(typeof(PcfCacheHook), 1);
+                case "pillowrecipient": return EpLive(typeof(PfrHook), 1, "sPfrStarted", sPfrStarted, typeof(bool), "sPfrJig", sPfrJig, 0, "sPfrStarted", sPfrStarted, null, "sPfrProp1", sPfrProp1, null, "sPfrProp2", sPfrProp2, null, "sPfrExitNeg", sPfrExitNeg, typeof(bool), "sPfrWallop", sPfrWallop, 0);
                 case "placeholderunseen": return EpLive(typeof(PhCheckHook), 1);
                 case "plantdormantflip": return EpLive(typeof(B13PfHook), 1, "sPfLeafless", sPfLeafless, 0, "sPfFrost", sPfFrost, typeof(float), "sPfFrost", sPfFrost, "static", "sPfLeaves", sPfLeaves, typeof(float), "sPfLeaves", sPfLeaves, "static", "sPfDormant", sPfDormant, typeof(bool), "sPfDormant", sPfDormant, null, "sPfFrosted", sPfFrosted, 0, "sPfDelete", sPfDelete, 0);
                 case "plantdormanttime": return EpLive(typeof(B13PtHook), 1, "sPfDormant", sPfDormant, typeof(bool), "sPtLast", sPtLast, null);
