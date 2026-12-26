@@ -17513,6 +17513,33 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-108000",
+      "kind": "fixes",
+      "from": 108000,
+      "to": 108003,
+      "by": "Dalexlol",
+      "what": "boatexitbusy (BoatExitBusy.cs), contributor range, reserved by hand: free in source and registry",
+      "at": "2026-12-03T14:58:45.000Z"
+    },
+    {
+      "id": "fixes-2756",
+      "kind": "fixes",
+      "from": 2756,
+      "to": 2757,
+      "by": "Dalexlol",
+      "what": "sitonsimseat (SitOnSimSeat.cs), contributor range, reserved by hand: free in source and registry",
+      "at": "2026-12-03T14:58:45.000Z"
+    },
+    {
+      "id": "fixes-2758",
+      "kind": "fixes",
+      "from": 2758,
+      "to": 2759,
+      "by": "Dalexlol",
+      "what": "snowcatchnosm (SnowCatchNoSm.cs), contributor range, reserved by hand: free in source and registry",
+      "at": "2026-12-03T14:58:45.000Z"
     }
   ]
 }

@@ -1111,6 +1111,9 @@ namespace Ts3Fixes
         // [850-853] unseenboatstart (docs/248 §10): Sims leaving a houseboat: candidates, shortcuts, no spot, left dirty (must stay 0). Subsets of [845], [839], [840].
         // [2033-2034] buffupdate (BuffUpdate.cs, issue #166 build 20, docs/510): out-of-sync exceptions from UpdateBuffs, caught.
         // [2020-2021] roundupgone (RoundUpGone.cs, #814 §1): prankster round-ups with a disposed requester sent away / seen with the switch off (EA throws).
+        // [108000-108003] boatexitbusy (BoatExitBusy.cs): boat exit requests RequestState is certain to throw on (Boat.GetOutOntoLand): skipped on a busy machine / on a disposed machine / seen with the switch off (EA throws) / guard errors.
+        // [2756-2757] sitonsimseat (SitOnSimSeat.cs): SitOnSim.Run ended as false on a seat posture with no Seat / seen with the switch off (EA throws).
+        // [2758-2759] snowcatchnosm (SnowCatchNoSm.cs): fight catchers with no state machine that quit without the two clips / seen with the switch off (EA throws).
         // [2039-2040] carnoroute (CarNoRoute.cs, issue #166 build 33, docs/513): car drives with no car routing component, returned false.
         // [2031-2032] convturn (ConvTurn.cs, issue #166 build 19, docs/509): stuck conversation turns seen by a scoring call, turns taken.
         // [2041-2042] npcdriverpool (NpcDriverPool.cs, issue #166 build 37, docs/514): bad pooled driver descriptions EA would hand out, dropped.
@@ -3910,6 +3913,9 @@ namespace Ts3Fixes
                 case "repoarrivesettlehh": return Instantiator.kRepoArriveSettleHh;  // the same for household and selected Sims, ON
                 case "carpoolreset": return Instantiator.kCarpoolReset;  // EA bug fix, OFF (no in-game run yet), service NPCs only (ServiceFix.cs, docs/2040)
                 case "maidbonehildaquit": return Instantiator.kMaidBonehildaQuit;  // EA bug fix, OFF (no in-game run yet), service NPCs only (ServiceFix.cs, docs/2040)
+                case "boatexitbusy": return Instantiator.kBoatExitBusy;
+                case "sitonsimseat": return Instantiator.kSitOnSimSeat;
+                case "snowcatchnosm": return Instantiator.kSnowCatchNoSm;
                 case "petharvestvfx": return Instantiator.kPetHarvestVfx;
                 case "displaycasereset": return Instantiator.kDisplayCaseReset;
                 case "suatgradebonus": return Instantiator.kSuatGradeBonus;
@@ -5851,6 +5857,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
