@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12213-reported3.md` (2026-12-22, decompiled, built, NOT RUN): three faults players have reported and one side find: `tubbrokenfx` (112603-112605, ON), `consignlistnull` (112606-112608, ON), `treeorphan` (112609-112611, ON), `oppskillmax` (112612-112614, ON). Repros `<switch>-force`, queues `force-<switch>-1222`.

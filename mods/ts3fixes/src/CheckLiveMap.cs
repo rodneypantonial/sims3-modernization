@@ -753,6 +753,7 @@ namespace Ts3Fixes
                 case "oppphotocount": return EpLive(typeof(OpiPhotoHook), 0, "sOpiChanged", sOpiChanged, null);
                 case "oppshareditems": return EpJoin(EpLive(typeof(Op15ManagerHook), 1), EpLive(typeof(Op15OppHook), 2));
                 case "oppshareditemshh": return EpJoin(EpLive(typeof(Op15ManagerHook), 1), EpLive(typeof(Op15OppHook), 2));
+                case "oppskillmax": return EpLive(typeof(Rp3StepHook), 0);
                 case "oppstaylateagain": return EpLive(typeof(OpiStayHook), 0);
                 case "oppsuppresscards": return EpLive(typeof(OscHook), 1);
                 case "opptrackerrelisten": return EpLive(typeof(BOtHook), 1);
@@ -1179,6 +1180,7 @@ namespace Ts3Fixes
                 case "travelbuffsideeffects": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
                 case "travelbuffsideeffectshh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
                 case "treehousetrait": return EpLive(typeof(TtHook), 1, "sTtLinked", sTtLinked, null, "sTtTraits", sTtTraits, "get");
+                case "treeorphan": return EpLive(typeof(Rp3TreeHook), 0);
                 case "trickortreatalarm": return EpLive(typeof(TrickOrTreatHook), 1);
                 case "tricksocials": return EpLive(typeof(B12MtHook), 1);
                 case "tripbillsmerge": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrvBillsHook), 1), EpLive(typeof(TrvCarHook), 2)), EpLive(typeof(TrvCountHook), 2)), EpLive(typeof(TrvDayHook), 1)), EpLive(typeof(TrvDeedsHook), 1)), EpLive(typeof(TrvMergeHook), 1)), EpLive(typeof(TrvPortalHook), 1)), EpLive(typeof(TrvVanHook), 2));
@@ -1191,6 +1193,7 @@ namespace Ts3Fixes
                 case "troughleak": return EpLive(typeof(HrpLeakHook), 0, "sHrpSource", sHrpSource, null);
                 case "tspawninvdup": return EpLive(typeof(TspHook), 1);
                 case "tubboombox": return EpJoin(EpLive(typeof(TwhAddHook), 0), EpLive(typeof(TwhOutHook), 0));
+                case "tubbrokenfx": return EpJoin(EpLive(typeof(Rp3GraniteHook), 0), EpLive(typeof(Rp3RimHook), 0));
                 case "turnjigskip": return EpLive(typeof(FpYieldHook), 3);
                 case "turnrealwalk": return EpLive(typeof(SfCuTurnReal), 1);
                 case "tutorjigleak": return EpJoin(EpLive(typeof(TulHook), 0), EpLive(typeof(TusRunHook), 0, "sTutorFirst", sTutorFirst, null));
