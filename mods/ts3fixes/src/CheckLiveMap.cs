@@ -518,6 +518,7 @@ namespace Ts3Fixes
                 case "houseboatgangwayrescue": return EpLive(typeof(RouteBackoffHook), 4);
                 case "houseboatlegmemo": return EpLive(typeof(RouteBackoffHook), 4);
                 case "hoveralarmonce": return EpLive(typeof(HaoHook), 0);
+                case "hoverboardlotmode": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FvhAfterHook), 0), EpLive(typeof(FvhDanceHook), 0)), EpLive(typeof(FvhFlyWithHook), 0)), EpLive(typeof(FvhKissHook), 0)), EpLive(typeof(FvhPrankHook), 0)), EpLive(typeof(FvhRideHook), 0, "sFvhAlways", sFvhAlways, typeof(bool))), EpLive(typeof(FvhSparHook), 0)), EpLive(typeof(FvhStairsHook), 0)), EpLive(typeof(FvhTakeHook), 0, "sFvhAlways", sFvhAlways, typeof(bool))), EpLive(typeof(FvhTrickHook), 0)), EpLive(typeof(FvhWoohooHook), 0));
                 case "hovertraintest": return EpJoin(EpJoin(EpLive(typeof(HtRunHook), 1), EpLive(typeof(HtStationHook), 0)), EpLive(typeof(HtTestHook), 1));
                 case "hsgradkeep": return EpJoin(EpLive(typeof(HsGradKeepHook), 0), EpLive(typeof(UniGradKeepHook), 0));
                 case "hudselectkeep": return EpLive(typeof(HskHook), 0);
@@ -556,6 +557,8 @@ namespace Ts3Fixes
                 case "jazzparam": return EpLive(typeof(JazzParamHook), 1);
                 case "jazzparamremap": return EpLive(typeof(JprHook), 1);
                 case "jetpackflyingbuff": return EpLive(typeof(JetpackBuffHook), 1);
+                case "jetpacksocialran": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FvhAfterHook), 0), EpLive(typeof(FvhDanceHook), 0)), EpLive(typeof(FvhFlyWithHook), 0)), EpLive(typeof(FvhKissHook), 0)), EpLive(typeof(FvhPrankHook), 0)), EpLive(typeof(FvhRideHook), 0, "sFvhAlways", sFvhAlways, typeof(bool))), EpLive(typeof(FvhSparHook), 0)), EpLive(typeof(FvhStairsHook), 0)), EpLive(typeof(FvhTakeHook), 0, "sFvhAlways", sFvhAlways, typeof(bool))), EpLive(typeof(FvhTrickHook), 0)), EpLive(typeof(FvhWoohooHook), 0));
+                case "jetpackspotmemo": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FvhAfterHook), 0), EpLive(typeof(FvhDanceHook), 0)), EpLive(typeof(FvhFlyWithHook), 0)), EpLive(typeof(FvhKissHook), 0)), EpLive(typeof(FvhPrankHook), 0)), EpLive(typeof(FvhRideHook), 0, "sFvhAlways", sFvhAlways, typeof(bool))), EpLive(typeof(FvhSparHook), 0)), EpLive(typeof(FvhSpotHook), 0)), EpLive(typeof(FvhStairsHook), 0)), EpLive(typeof(FvhTakeHook), 0, "sFvhAlways", sFvhAlways, typeof(bool))), EpLive(typeof(FvhTrickHook), 0)), EpLive(typeof(FvhWoohooHook), 0));
                 case "jiltbreakup": return EpLive(typeof(WcHook), 1, "sWcJilter", sWcJilter, null, "sWcAlarm", sWcAlarm, null, "sWcWait", sWcWait, typeof(float), "sWcWait", sWcWait, "static");
                 case "jiltbreakuphh": return EpLive(typeof(WcHook), 1, "sWcJilter", sWcJilter, null, "sWcAlarm", sWcAlarm, null, "sWcWait", sWcWait, typeof(float), "sWcWait", sWcWait, "static");
                 case "jobyield": return EpLive(typeof(RouteBackoffHook), 4);
@@ -1037,6 +1040,7 @@ namespace Ts3Fixes
                 case "skateloop": return EpLive(typeof(SkLoopHook), 1);
                 case "skateoccult": return EpLive(typeof(SkOccHook), 1, "sSoStarted", sSoStarted, null, "sSoLimit", sSoLimit, typeof(float));
                 case "skillgainmult": return EpLive(typeof(SgmHook), 1);
+                case "skillgainqueued": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FvhAfterHook), 0), EpLive(typeof(FvhDanceHook), 0)), EpLive(typeof(FvhFlyWithHook), 0)), EpLive(typeof(FvhKissHook), 0)), EpLive(typeof(FvhPrankHook), 0)), EpLive(typeof(FvhRideHook), 0, "sFvhAlways", sFvhAlways, typeof(bool))), EpLive(typeof(FvhSparHook), 0)), EpLive(typeof(FvhStairsHook), 0)), EpLive(typeof(FvhTakeHook), 0, "sFvhAlways", sFvhAlways, typeof(bool))), EpLive(typeof(FvhTrickHook), 0)), EpLive(typeof(FvhWoohooHook), 0));
                 case "skillstipendload": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CrxCloneHook), 2), EpLive(typeof(CrxEmbezzleHook), 0)), EpLive(typeof(CrxGoalHook), 1)), EpLive(typeof(CrxJnAlarmHook), 0)), EpLive(typeof(CrxLeAlarmHook), 0)), EpLive(typeof(CrxLeaveHook), 0)), EpLive(typeof(CrxLoadHook), 0)), EpLive(typeof(CrxSelectHook), 0)), EpLive(typeof(CrxXpHook), 0));
                 case "skillstipendloadhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CrxCloneHook), 2), EpLive(typeof(CrxEmbezzleHook), 0)), EpLive(typeof(CrxGoalHook), 1)), EpLive(typeof(CrxJnAlarmHook), 0)), EpLive(typeof(CrxLeAlarmHook), 0)), EpLive(typeof(CrxLeaveHook), 0)), EpLive(typeof(CrxLoadHook), 0)), EpLive(typeof(CrxSelectHook), 0)), EpLive(typeof(CrxXpHook), 0));
                 case "skipworkstale": return EpLive(typeof(SkwHook), 1);
