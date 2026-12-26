@@ -182,6 +182,7 @@ namespace Ts3Fixes
             ApplyMoveInPartner();    // docs/563 §3 (MoveInPartner.cs)
             ApplyReaperFlow();    // docs/563 §4 (ReaperFlow.cs)
             ApplyPetSaveChess();    // docs/2172 (PetSaveChess.cs): petsavechess, off by default
+            ApplyMournReact();    // docs/2173 (MournReact.cs): mournreact, off by default
             ApplyServiceLeave();    // docs/564 §1 (ServiceLeave.cs)
             ApplySimResetAlarms();  // docs/352, docs/357 (SimResetAlarms.cs)
             ApplyVisitGreetAlarm();    // docs/565 §1 (VisitGreetAlarm.cs)
@@ -1240,6 +1241,8 @@ namespace Ts3Fixes
         // [2510-2512] moveinpartner (MoveInPartner.cs, docs/563 §3): story move-ins swapped to the partner / skipped (no room either way) / errors; [2516] teen move skipped (docs/563 §5).
         // [11300-11301] petsavechess (PetSaveChess.cs, docs/2172): pet saves dropped after a chess match nulled the grave / errors. 11300-11349 reserved (fixes-11300).
         // [16230] petsavechess (PetSaveChess.cs): would-fix (off): PetSaveFromDeath.Init started with no grave (or no dead Sim in it), EA's Init runs (repro-1221 block 16000-16499).
+        // [11302-11303] mournreact (MournReact.cs, docs/2173): grave heartbroken reactions skipped for a mourning Sim / errors. 11300-11349 reserved (fixes-11300).
+        // [16240] mournreact (MournReact.cs): would-fix (off) grave reactions that would be skipped for a mourning Sim (repro-1221 block 16000-16499).
         // [2513-2515] reaperflow (ReaperFlow.cs, docs/563 §4): reaper soda pushes given a failure path / Challenge Death to Chess hidden with no grave / errors.
         // [1828-1833] simresetalarms / simresetalarmprobe (SimResetAlarms.cs, docs/352, docs/357): Sim resets that asked the global manager (world lot) / a lot's manager / timers kept (mode 1) / alarms removed by the drop list (mode 2) / serviceleave re-arms skipped for a live timer (under serviceleave) / errors.
         // [2517-2521] serviceleave (ServiceLeave.cs, docs/564 §1): service timeouts re-armed after a worker reset (wait/leave, work limit) / repo man left with no mailbox / no delay found / errors.
@@ -3125,6 +3128,7 @@ namespace Ts3Fixes
                 case "moveinpartner": return Instantiator.kMoveInPartner;
                 case "reaperflow": return Instantiator.kReaperFlow;
                 case "petsavechess": return Instantiator.kPetSaveChess;  // docs/2172 (PetSaveChess.cs), EA bug fix, ON (EA intent, 2026-12-21)
+                case "mournreact": return Instantiator.kMournReact;  // docs/2173 (MournReact.cs), EA bug fix, ON (EA intent, 2026-12-21)
                 case "serviceleave": return Instantiator.kServiceLeave;
                 case "simresetalarms": return Instantiator.kSimResetAlarms;  // EA bug fix, off (SimResetAlarms.cs, docs/357)
                 case "simresetalarmprobe": return Instantiator.kSimResetAlarmProbe;  // diagnostics only, off (SimResetAlarms.cs, docs/357)
@@ -5851,6 +5855,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
