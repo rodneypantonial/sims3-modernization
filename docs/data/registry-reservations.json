@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12317",
+      "kind": "doc",
+      "from": 12317,
+      "to": 12317,
+      "by": "venueorders-build-1223",
+      "what": "contestplaces, bakesalecancel, bakesalepoor",
+      "at": "2026-12-23T21:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-116813",
+      "kind": "fixes",
+      "from": 116813,
+      "to": 116842,
+      "by": "venueorders-build-1223",
+      "what": "contestplaces 116813-116815, bakesalecancel 116816-116818, bakesalepoor 116819-116821, the rest spare",
+      "at": "2026-12-23T21:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

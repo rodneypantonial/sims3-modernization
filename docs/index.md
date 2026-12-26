@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12317-venue-orders.md` (2026-12-23, built, NOT RUN): "Invite Others" at the eating contest and the apple bobbing tank offers more guests than there are places; a cancelled bake sale purchase still pays and gives the food; a buyer without enough money is still served: `contestplaces` (116813-116815, ON), `bakesalecancel` (116816-116818, ON), `bakesalepoor` (116819-116821, ON); 116813-116842 reserved. Repros `<switch>-force`, queue `force-venueorders-1223`.

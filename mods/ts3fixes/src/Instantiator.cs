@@ -107,6 +107,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kContestplaces = true;  // ON (EA bug fix); contestplaces (docs/12317): an invitation to the eating contest or the apple bobbing tank offers only as many guests as places are free
+        [Tunable] public static bool kBakesalecancel = true;  // ON (EA bug fix); bakesalecancel (docs/12317): a bake sale purchase that is cancelled before the money moves sells nothing
+        [Tunable] public static bool kBakesalepoor = true;  // ON (EA bug fix); bakesalepoor (docs/12317): a bake sale customer without enough money gets no goods, no "bought" notice and no meal
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
