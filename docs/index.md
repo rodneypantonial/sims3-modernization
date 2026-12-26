@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/3606-group-invite-dialog.md` (2026-12-22, decompiled, built, NOT RUN): `groupinvitedialog` (ON, 35260-35269): DetermineOutcomeForMultipleSims asks each invitee with showFailDialog true, so a group invite at 23:00 opens one modal 'too late' dialog per invitee; the first one stays, the rest are left out as in EA's own DetermineOutcomeForInviteOver (EA's summary lists the names)

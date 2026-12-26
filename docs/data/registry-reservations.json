@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-3606",
+      "kind": "doc",
+      "from": 3606,
+      "to": 3606,
+      "by": "phone-1222",
+      "what": "groupinvitedialog: a group invitation at a bad hour shows EA's availability dialog once, not once per invitee (EA's summary still lists who declined)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-35260",
+      "kind": "fixes",
+      "from": 35260,
+      "to": 35269,
+      "by": "phone-1222",
+      "what": "groupinvitedialog 35260-35269",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
