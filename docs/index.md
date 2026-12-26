@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12276-home-games.md` (2026-12-23, decompiled, built, NOT RUN): games for several players: nobody drops off the list, holds up the others or ends their game: `consoletogether` (115913-115915, ON), `dartsaccuse` (115916-115918, ON), `dartswalk` (115919-115921, ON), `dartstie` (115922-115924, ON), `horseshoewalk` (115925-115927, ON). Repros `<switch>-force`, queues `force-<switch>-1223`.

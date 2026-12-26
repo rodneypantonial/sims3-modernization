@@ -11,6 +11,11 @@ namespace Ts3Fixes
     {
         [Tunable] public static bool kBabymachineleft = true;  // ON by default (EA bug fix); babymachineleft (docs/12285): a partner who no longer takes part in the baby machine is not taken home
         [Tunable] public static bool kMealguestleft = true;  // ON by default (EA bug fix); mealguestleft (docs/12285): a guest whose order at the restaurant has ended is not fed from afar
+        [Tunable] public static bool kConsoletogether = true;  // ON by default (EA bug fix); consoletogether (docs/12276): two Sims who start the console almost together both stay on the list of players
+        [Tunable] public static bool kDartsaccuse = true;  // ON by default (EA bug fix); dartsaccuse (docs/12276): only a Sim who plays is accused over a rigged dartboard
+        [Tunable] public static bool kDartswalk = true;  // ON by default (EA bug fix); dartswalk (docs/12276): a thrower who is cancelled or blocked on his walk leaves alone, and at once when cancelled
+        [Tunable] public static bool kDartstie = true;  // ON by default (EA bug fix); dartstie (docs/12276): a tie at darts counts as a game for every player
+        [Tunable] public static bool kHorseshoewalk = true;  // ON by default (EA bug fix); horseshoewalk (docs/12276): a player who is cancelled on his walk to the horseshoe court leaves at once
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
         [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
