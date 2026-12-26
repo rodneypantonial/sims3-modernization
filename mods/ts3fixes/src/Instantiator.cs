@@ -107,6 +107,14 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kGradestuck = true;  // ON by default (EA bug fix; also repairs grades that are already stuck, only where the state is certain); gradestuck (docs/8500): a first term without credits no longer turns the grade of the major into F for good, and stuck grades in saves are repaired
+        [Tunable] public static bool kTechgown = true;  // ON by default (EA bug fix); techgown (docs/8500): Technology graduates wear their own gown
+        [Tunable] public static bool kLatestgown = true;  // ON by default (EA bug fix); latestgown (docs/8500): a second degree is celebrated in its own gown
+        [Tunable] public static bool kGradfinale = true;  // ON by default (EA bug fix); gradfinale (docs/8500): the finale firework of the graduation plays
+        [Tunable] public static bool kGradcleanup = true;  // ON by default (EA bug fix); gradcleanup (docs/8500): the ceremony sounds and search lights of the Annex end with the ceremony
+        [Tunable] public static bool kDegreeage = true;  // ON by default (EA bug fix); degreeage (docs/8500): only Sims from young adult up get degrees from story progression
+        [Tunable] public static bool kClasstoolate = true;  // ON by default (EA bug fix); classtoolate (docs/8500): a Sim still on the way when the class or exam ends turns back, and the class counts as missed
+        [Tunable] public static bool kExamskipped = true;  // ON by default (EA bug fix); examskipped (docs/8500): an exam a Sim sits does not count as a skipped class
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
