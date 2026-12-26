@@ -131,6 +131,17 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kCarryonfire value="True" />
+    <kCarryonghost value="True" />
+    <kCarryonpi value="True" />
+    <kCarrychild value="True" />
+    <kCarrygnome value="True" />
+    <kCarrybanish value="True" />
+    <kCarryspirit value="True" />
+    <kCarrysnoop value="True" />
+    <kCarrydust value="True" />
+    <kCarryreport value="True" />
+    <kCarryonlog value="False" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
