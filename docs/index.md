@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2816-work-push-retry.md` (2026-12-22, decompiled, built, NOT RUN): `workpushretry` (ON, EA-plausible quality of life, 30260-30269): EA's go-to-work push (Career.RegularWorkDayGoToWorkHandle) asked again every 15 sim-minutes until StartTime + kSimMinutesToConsiderSkippingWork when the Sim is not at work and has no work interaction (`Occupation.CreateGoToWorkHandle` swap, only when on at load); never over a player order or cancel; forced repro `workpushretry-force`, queue `force-workpushretry-1222`
