@@ -1989,6 +1989,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kNeverBreakKeep = true;  // ON by default; neverbreakkeep (docs/12362): a thing a master repairman made unbreakable stays so when it is moved or stored
+        [Tunable] public static bool kPhoneSkinKeep = true;  // ON by default; phoneskinkeep (docs/12362): a smart phone keeps its skins on a trip
+        [Tunable] public static bool kFortuneKeep = true;  // ON by default; fortunekeep (docs/12362): a fortune cookie maker keeps the fortunes the player wrote when it is moved or stored
+        [Tunable] public static bool kAnniversaryKeep = true;  // ON by default; anniversarykeep (docs/12362): anniversary sculptures and SimFest trophies keep names, years and dates when they are moved or stored
+        [Tunable] public static bool kRangeRecordKeep = true;  // ON by default; rangerecordkeep (docs/12362): driving ranges and archery ranges keep their records when they are moved or stored
 
         public const string Version = "0.1.1";
 
