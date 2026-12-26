@@ -148,6 +148,14 @@ namespace Ts3Fixes
         {
             public void BuDestHook(RouteDestination destination)
             {
+                try { BuNoteDest(Handle, destination); RcNoteDest(Handle, destination); if (sBssSites != 0) BssNoteDest(Handle, destination); }  // RcNoteDest: reachcache (ReachCache.cs); BssNoteDest: badspotstep (BadSpotStep.cs)
+                catch (Exception e) { BuError(3, e); }
+                BuDestOrig(destination);
+            }
+
+            // BuDestHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public void BuDestHook_v036(RouteDestination destination)
+            {
                 try { BuNoteDest(Handle, destination); RcNoteDest(Handle, destination); }  // RcNoteDest: reachcache (ReachCache.cs)
                 catch (Exception e) { BuError(3, e); }
                 BuDestOrig(destination);
@@ -156,6 +164,14 @@ namespace Ts3Fixes
             public void BuDestOrig(RouteDestination destination) { }  // receives AddDestination's original body
 
             public void BuClearHook()
+            {
+                try { BuNoteClear(Handle); RcNoteClear(Handle); if (sBssSites != 0) BssNoteClear(Handle); }
+                catch (Exception e) { BuError(3, e); }
+                BuClearOrig();
+            }
+
+            // BuClearHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public void BuClearHook_v036()
             {
                 try { BuNoteClear(Handle); RcNoteClear(Handle); }
                 catch (Exception e) { BuError(3, e); }
@@ -474,6 +490,31 @@ namespace Ts3Fixes
                     // alibiwalk (AlibiWalk.cs, docs/691): an unseen NPC's long walk cut to its tail first, off by default. Called
                     // here, not in a helper that runs the body: a helper frame under every walk hit the 63-frame interpreter
                     // limit (docs/130 §11, v0.3.3 gate 2026-12-03).
+                    if (sBssSites != 0) BssBeforeWalk(OwnerSim, r);  // badspotstep (BadSpotStep.cs, docs/2003): a ring walk's end off a door lane or stair end (before alibiwalk's cut)
+                    AlwBefore(OwnerSim, r);
+                    if (RouteOrig(r)) return true;
+                    s = RouteEnded(r);
+                }
+                if (s == kStOrig) return RouteOrig(r);
+                if (s != kStQuiet) return s == kStYes;
+                bool show = r.DoRouteFail;  // viewlenient: the game's answer for a failed plan, its balloon switched off
+                r.DoRouteFail = false;
+                try { return RouteOrig(r); }
+                finally { r.DoRouteFail = show; }
+            }
+
+            // RouteHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool RouteHook_v036(Route r)
+            {
+                if (r == null) return RouteOrig(r);
+                if (r.PlanResult.mType != RoutePlanResultType.Succeeded) PrxPlanFailed(OwnerSim, r);  // petrelax (PetRelax.cs) may plan again
+                int s;
+                if (r.PlanResult.mType != RoutePlanResultType.Succeeded) s = RouteBlocked(r, false);
+                else
+                {
+                    // alibiwalk (AlibiWalk.cs, docs/691): an unseen NPC's long walk cut to its tail first, off by default. Called
+                    // here, not in a helper that runs the body: a helper frame under every walk hit the 63-frame interpreter
+                    // limit (docs/130 §11, v0.3.3 gate 2026-12-03).
                     AlwBefore(OwnerSim, r);
                     if (RouteOrig(r)) return true;
                     s = RouteEnded(r);
@@ -491,6 +532,15 @@ namespace Ts3Fixes
             // The walk answered false. A plan that failed on the way (a replan) with no exit reason on the Sim gets the
             // rules of a failed first plan; a walk that was cancelled or interrupted keeps its answer.
             int RouteEnded(Route r)
+            {
+                Sim sim = OwnerSim;
+                if (sDssOn) DssWalkEnded(sim, r);  // doorstopstep (DoorStopStep.cs, docs/2009): a walk stopped in a door's portal marks its Sim
+                if (r.PlanResult.mType == RoutePlanResultType.Succeeded || sim == null || sim.HasBeenDestroyed || sim.HasExitReason()) return kStNo;
+                return RouteBlocked(r, true);
+            }
+
+            // RouteEnded as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            int RouteEnded_v036(Route r)
             {
                 Sim sim = OwnerSim;
                 if (r.PlanResult.mType == RoutePlanResultType.Succeeded || sim == null || sim.HasBeenDestroyed || sim.HasExitReason()) return kStNo;

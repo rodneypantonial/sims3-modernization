@@ -88,6 +88,16 @@ namespace Ts3Fixes
         {
             public bool SetupHook(Sim simA, Sim simB, SocialInteraction socialA)
             {
+                if (sBssSites != 0) BssSocialBefore(simB);  // badspotstep (BadSpotStep.cs, docs/2003): the partner on a bad spot steps off before the placement
+                if (SetupOrig(simA, simB, socialA)) return true;
+                try { return SrPlace((SocialInteraction)(object)this, simA, simB, socialA); }
+                catch (ResetException) { throw; }
+                catch (Exception e) { SrError(2, e); return false; }
+            }
+
+            // SetupHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool SetupHook_v036(Sim simA, Sim simB, SocialInteraction socialA)
+            {
                 if (SetupOrig(simA, simB, socialA)) return true;
                 try { return SrPlace((SocialInteraction)(object)this, simA, simB, socialA); }
                 catch (ResetException) { throw; }
