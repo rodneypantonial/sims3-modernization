@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/6902-sn-pairs.md` (2026-12-22, decompiled, built, NOT RUN): pair actions and conventions, all ON: `pairjigspot` (58060-58062, Golden Touch, Tutoring, trait chips, Give Simoleons and Scan test the place for both Sims), `bonechatend` (58063-58065, no chat without Bonehilda), `conventionflag` (58066-58068, a cut-off convention no longer excuses missed work). Repros `<switch>-force`, queues `force-<switch>-1222`.
