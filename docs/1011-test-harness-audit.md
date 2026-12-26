@@ -364,3 +364,21 @@ see the chain-start wiring refuse and pass on the real machine. Nothing else.
 - **Parallel game runs on one machine, or rewind snapshots kept on disk between game starts.** The first breaks timing and the
   chain lock; the second is not possible (a snapshot lives in the running process, `snapshot-worlds.ts` header).
 - **Natural-play world selection by hitch history (rule 42)** until natural A/Bs are run again.
+
+## Chain-start audit reads the queue's worktree (2026-12-26)
+
+Problem. `chain.ts start` audited every queue against the main checkout. A `save_game` repro that existed only in a
+lane's `repros.json` gave a false `V input-exists` and refused the chain.
+
+Change (verified in the diff). A queue from another worktree carries `--repo=` in its audit spec. Only `input-exists`
+uses it, and only for `tools/harness/repros.json`; an unreadable file is a violation for that queue. Other rules and the
+saves stay on main. A chain audit that ends with anything but exit 0 (timeout, crash, violation) refuses to arm, and so do
+two different queue files with the same name.
+
+Pre-mortem (inferred).
+- Another rule needs lane data and still reads main: a false violation or a missed one on a lane queue.
+- A lane's `repros.json` claims a `save_game` that never happens: the chain arms and that job fails at run time.
+- The audit takes longer than its 300 s limit: the chain is refused with "did not finish".
+
+Static review. Read: the diff of `input-exists.ts`, `types.ts` and `chain.ts` against bfdb19e1a. Self-test cases for
+these paths are in the diff. Not run for this note: any self-check or self-test, mutants, a chain, the game.
