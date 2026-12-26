@@ -50,15 +50,21 @@ namespace Ts3Agent
             {
                 DsnRemoveSit();
                 sDsnHh = null;
+                int homes = 0, daycares = 0, neglected = 0;
                 foreach (Household h in Household.sHouseholdList)
                 {
                     if (h == null || h == Household.ActiveHousehold || h.LotHome == null || h.IsServiceNpcHousehold) continue;
-                    if (DaycareWorkdaySituation.GetDaycareWorkdaySituationForLot(h.LotHome) != null) continue;
-                    if (new List<Sims3.Gameplay.Actors.Sim>(h.AllActors).Count > 0) continue; // no Sim of it in the world: EA's check finds no one below thresholds
+                    homes++;
+                    if (DaycareWorkdaySituation.GetDaycareWorkdaySituationForLot(h.LotHome) != null) { daycares++; continue; }
+                    // its Sims may be out in the world; none may be below EA's thresholds, or EA's check sends a real social worker
+                    bool below = false;
+                    foreach (Sims3.Gameplay.Actors.Sim s in h.AllActors)
+                        if (s != null && (s.IsPetBelowSocialWorkerThresholds() || s.IsChildBelowSocialWorkerThresholds())) { below = true; break; }
+                    if (below) { neglected++; continue; }
                     sDsnHh = h;
                     break;
                 }
-                if (sDsnHh == null) throw new McpException("daycaresocialnull_force setup: no NPC household with a home lot, no daycare and no Sim out in the world");
+                if (sDsnHh == null) throw new McpException("daycaresocialnull_force setup: no NPC household fits (with a home lot " + homes + ", of them with a daycare " + daycares + ", with a child or pet below EA's social worker thresholds " + neglected + ")");
                 ConstructorInfo ctor = typeof(DaycareWorkdaySituation).GetConstructor(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public, null, Type.EmptyTypes, null);
                 if (ctor == null) throw new McpException("daycaresocialnull_force setup: DaycareWorkdaySituation() not found");
                 sDsnSit = (DaycareWorkdaySituation)ctor.Invoke(null);
