@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-40620",
+      "kind": "fixes",
+      "from": 40620,
+      "to": 40629,
+      "by": "fix/dreammap",
+      "what": "dreammap: 40620 clone fixed, 40621 clone would, 40622 load own copy, 40623 load stale map reset, 40624 load would, 40625 travel map merged, 40626 errors; 40627-40629 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
