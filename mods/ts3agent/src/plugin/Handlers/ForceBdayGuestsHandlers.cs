@@ -4,6 +4,7 @@ using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.ActorSystems;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Situations;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
@@ -68,7 +69,7 @@ namespace Ts3Agent
                 {
                     SimDescription sd = s == null ? null : s.SimDescription;
                     if (sd == null || s.HasBeenDestroyed || !sd.IsHuman || (sd.Age & ages) == 0 || sd.IsPregnant || sd.IsVampire || sd.AgingState == null) continue;
-                    if (s.Household == act || sd.AssignedRole != null || s.GetSituationOfType<Party>() != null || sd.IsDueToAgeUp()) continue;
+                    if (s.Household == act || sd.AssignedRole != null || s.GetSituationOfType<Party>() != null || BgfUnavailable(s) != null || sd.IsDueToAgeUp()) continue;
                     if (pass == 0 && sBgfUsed.Contains(sd)) continue;
                     float old = sd.AgingYearsSinceLastAgeTransition;
                     sd.AgingYearsSinceLastAgeTransition = old + AgingManager.Singleton.SimDaysToAgingYears(AgingManager.NumDaysBeforeAging(sd) + 0.5f);
@@ -90,11 +91,29 @@ namespace Ts3Agent
             return r;
         }
 
+        // EA's HouseParty.Prepare.SimAvailableForParty (private), condition by condition; null = EA invites this Sim.
+        static string BgfUnavailable(Sim s)
+        {
+            SimDescription d = s.SimDescription;
+            if (d.DeathStyle != SimDescription.DeathType.None) return d.IsPlayableGhost ? null : "the guest is a ghost (" + d.DeathStyle + ")";
+            if (Sims3.Gameplay.ActiveCareer.ActiveCareers.DaycareSituation.GetDaycareSituationForSim(s) != null) return "the guest is in a daycare situation";
+            if (Sims3.Gameplay.Controllers.ResortManager.IsResortWorker(s) && s.GetSituationOfType<ServiceSituation>() != null) return "the guest is a resort worker on duty";
+            return null;
+        }
+
+        static string BgfRefusal(BirthdayParty p, DateAndTime start)
+        {
+            if (!sBgfHost.IsSelectable) return "the host " + sBgfHost.FullName + " is not selectable";
+            float ahead = SimClock.ElapsedTime(TimeUnit.Hours, SimClock.CurrentTime(), start), before = p.GetParams().HoursBeforePartyToInvite;
+            if (ahead > before) return "the party starts in " + ahead + " h, EA invites " + before + " h before";
+            return BgfUnavailable(sBgfGuest) ?? "none of EA's conditions refuses (state " + (p.Child == null ? "none" : p.Child.GetType().Name) + ", guests " + p.Guests.Count + ")";
+        }
+
         static object BgfTrigger()
         {
             if (sBgfHost == null || sBgfGuest == null || sBgfBase == null) throw new McpException("bdayguests_force: run op setup first");
             if (sBgfParty != null) throw new McpException("bdayguests_force: a party is already running (read or undo first)");
-            DateAndTime start = SimClock.CurrentTime() + new DateAndTime(0, DaysOfTheWeek.Sunday, 0, 30, 0);
+            DateAndTime start = SimClock.Add(SimClock.CurrentTime(), TimeUnit.Minutes, 30f);  // not + new DateAndTime(day, h, m, s): that carries SimClock.StartTicks, a start hours ahead
             List<SimDescription> guests = new List<SimDescription>();
             guests.Add(sBgfGuest.SimDescription);
             BirthdayParty p = new BirthdayParty(sBgfHost.LotHome, sBgfHost, guests, OutfitCategories.Everyday, start);
@@ -107,8 +126,9 @@ namespace Ts3Agent
             r["state"] = p.Child == null ? "none" : p.Child.GetType().Name;
             if (!p.Guests.Contains(sBgfGuest))
             {
+                string why = BgfRefusal(p, start);
                 BgfUndo();
-                throw new McpException("bdayguests_force: EA's TimeToInviteGuests did not invite the guest (SimAvailableForParty refused, or the host is not selectable)");
+                throw new McpException("bdayguests_force: EA's TimeToInviteGuests did not invite the guest: " + why);
             }
             return r;
         }
