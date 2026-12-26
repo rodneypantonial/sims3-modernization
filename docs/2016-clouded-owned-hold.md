@@ -101,11 +101,16 @@ Selftests: `cloudedleftovers` 42/0, mutants 36/0 [verified]. A take made while t
 freshly loaded world nothing qualified as unknown (the sidecar record is whole and ownerless things are skipped). The hook now marks
 one lot-owned thing as made, so it counts as unknown. It changes no hold, take-out or page-out rule.
 
-Steps 22-34 (the unknown-owner thing through take-out, page-in, save and reload) are **not yet proven in game**. Queue
-`tools/harness/queues/household-leftovers-rerun2-1227.json`.
+Game run 2026-12-26 (queue `household-leftovers-rerun2-1227`, job `sv-cloudedleftovers`, build 6282f2bc60, Sunset Valley):
+PASS [verified], [results](data/results/2026-12-26-queue-household-leftovers-rerun2-1227.md). The household guitar went to the
+family inventory and the park then paged out; the unknown-owner thing (the test hook's case) kept its id and owner after page-in
+and after save and reload; the guitar was still in the family inventory after the reload. Correctness only, timing invalid. Not run
+in game: the delete path (trash, spoiled food), books, and a thing that is unknown without the hook.
 
 Static review: the mark is written only from this check op, which normal play does not call; it picks only a lot the re-cloud pick
 accepts and a thing owned by that lot.
-Pre-mortem: (1) the mark stays in memory for the rest of the session, so that thing counts as made after the test; (2) a marked
+Pre-mortem: (1) the mark is kept in memory for the rest of the session, so that thing counts as made after the test; with
+`cloudedleftovers` off, `HmRecorded` also counts it, so `HmSave` (`CloudedHouseholdMade.cs`) writes it to the sidecar record, which
+outlives the session; that errs toward holding the lot and loses nothing; (2) a marked
 thing is not the same as a naturally unknown one, so a pass shows how unknown things are handled, not how they arise; (3) no lot may
 offer such a thing, and the op then answers `ownedhold: none unknown`.
