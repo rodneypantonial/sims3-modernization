@@ -271632,7 +271632,7 @@
     "fix": "ts3fixes CancelKeepSeat.cs / CancelKeepSeatCore.cs: rockkeep (NPCs) / rockkeephh (household, selected) default off, in the InteractionQueue.AddNext swap (installed at every load): the push is dropped only in the case shown",
     "save": "Baseline-BP-Spring",
     "note": "Case trace (decompiled RockingChair.Rock.Run): when the rock loop ends EA AddNext's Actor.Posture.GetStandingTransition() (RockingPosture: GetOutOfChair) at High priority unless Nap or ReadWhileRocking is queued; a queued Rock is not among the exceptions, so the Sim gets out and StartRocking puts it back. The force step pushes EA's Rock on a fresh rocking chair (Generations content), waits until Rock runs in RockingPosture, queues a second Rock, then makes Run's tail call: EA's own get-up at High priority through the hooked AddNext while the first Rock is the running head. Arms: NPC off (get-up queued, would), NPC on (dropped), household with rockkeephh off (queued, would), household with it on (dropped). Built 2026-12-21 from code, not yet run in game.",
-    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. rockkeep_would >= 2 (NPC off + household with rockkeephh off), rockkeep_fixed >= 2 (NPC + household)",
+    "expect": "NPC with rockkeep off: BROKEN, with it on: FIXED. Household Sim with only rockkeep on: BROKEN (control), with rockkeephh on too: FIXED. errors 0. rockkeep_would and rockkeep_fixed each 2 or more",
     "switches": [
       "rockkeep",
       "rockkeephh"
