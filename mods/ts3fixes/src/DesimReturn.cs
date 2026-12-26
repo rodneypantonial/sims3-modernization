@@ -37,7 +37,7 @@ namespace Ts3Fixes
         static string sDrLast;
         static int sDrLines;
         static readonly Dictionary<ulong, long> sDrRecover = new Dictionary<ulong, long>();   // NPC -> sim-tick deadline of the recovery refusal
-        static int sDrRecoverHits;
+        static int sDrRecoverHits, sDrRecoverBody;
         static void DrRecover(ulong id, int min) { sDrRecover[id] = SimClock.CurrentTicks + SimClock.ConvertToTicks(min, TimeUnit.Minutes); }
 
         static bool DrOn() { return ShortcutOn("clouddesimreturn") && UdOn(); }
@@ -48,7 +48,7 @@ namespace Ts3Fixes
 
         static void DrReset()
         {
-            sDrTries.Clear(); sDrDue.Clear(); sKoKept.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0; sDrRecover.Clear(); sDrRecoverHits = 0;
+            sDrTries.Clear(); sDrDue.Clear(); sKoKept.Clear(); sDrMaking = 0; sDrPageAt = 0; sDrLast = null; sDrLines = 0; sDrRecover.Clear(); sDrRecoverHits = sDrRecoverBody = 0;
             Array.Clear(sDrN, 0, sDrN.Length); PatchCounters()[kDr + kDrWaiting] = 0;
         }
 
