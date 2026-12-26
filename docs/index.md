@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12271-speakers.md` (2026-12-23, decompiled, built, NOT RUN): wall speakers and a kegger in town, all ON: `speakerghost` (115763-115765), `speakersparks` (115766-115768), `speakersilent` (115769-115771), `kegvenuehome` (115772-115774), `speakernostereo` (115775-115777). Repros `<switch>-force` and `speakerghost-save`, queues `force-<switch>-1223`, `speakerghost-save-1223`.

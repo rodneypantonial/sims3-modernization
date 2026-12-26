@@ -586,3 +586,8 @@ townmatch_force,ForceTownMatchHandlers,Live,"none (forced repro): draws the seco
 townjobs_force,ForceTownMatchHandlers,Live,"none (forced repro): GetJob.ChooseRandomCareer called 200 times per person; no job is assigned",stress,,handler,live
 containergiveback_force,ForceContainerGiveBackHandlers,Live,"none: creates a catalogue treasure chest owned by the home lot (kept out of the world), stores two toy boats in it and destroys it with the buy-mode flag set for that one call, as a Buy mode delete does; undo removes the toys (test set-up, docs/2185)",cheat,"an active household with a home lot; World Adventures (TreasureChest)",handler,live
 aging_alarm,AgingAlarmHandlers,Live,"none (read: one Sim's aging alarm; docs/512 §6)",harness,,handler,none
+speakerghost_force,ForceSpeakerHandlers,Live,none (test setup: turns a stereo and two wall speakers on and off and sends EA's room event),harness,,handler,none
+speakersparks_force,ForceSpeakerHandlers,Live,none (test setup: breaks and repairs a wall speaker),harness,,handler,none
+speakersilent_force,ForceSpeakerHandlers,Live,none (test setup: adds a wall speaker to a playing stereo and resets it),harness,,handler,none
+kegvenuehome_force,ForceSpeakerHandlers,Live,none (test setup: moves 3 Sims to a community lot and calls EA's no-keg reaction; undo puts them back),harness,,handler,none
+speakernostereo_force,ForceSpeakerHandlers,Live,none (test setup: destroys the stereos on the home lot),harness,,handler,none
