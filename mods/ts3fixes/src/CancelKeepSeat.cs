@@ -23,7 +23,7 @@ namespace Ts3Fixes
     // another one from the seat (angle change at a desk or table, seat change): the seat and its state machine are intact.
     //
     // Fix, in InteractionQueue.AddNext, only for that push (hidden, head locked and not running, no transition running,
-    // the Sim has CancelExternal, a plain sitting posture with a live seat and the Sim attached): when the action after
+    // the Sim has CancelExternal, a plain sitting posture on a live seat whose use list holds the Sim): when the action after
     // the cancelled head is none or is satisfied by the current posture (EA's own Posture.Satisfies with EA's required
     // check), the stand is not added and the Sim stays seated; EA then fails the head as before. Any other next action
     // keeps EA's stand. Nothing else in the queue changes, no order is redirected. NPCs with cancelkeepseat, household and
@@ -93,7 +93,9 @@ namespace Ts3Fixes
             if (sp == null) return false;  // EA only builds a Stand here from a sitting posture
             c[kCksSeen]++;
             GameObject seat = sp.Container as GameObject;
-            bool seated = sp.GetType() == typeof(SittingPosture) && seat != null && !seat.HasBeenDestroyed && sim.Parent != null
+            // EA's SittingHelpers.ReserveSittable puts a sitting Sim into the seat's use list and never parents it to an ordinary
+            // chair (an earlier sim.Parent check here refused every one).
+            bool seated = sp.GetType() == typeof(SittingPosture) && seat != null && !seat.HasBeenDestroyed && seat.IsActorUsingMe(sim)
                 && entry.Target == sp.Container;
             int next = CancelKeepSeatCore.kNextNone;
             InteractionInstance n = q.GetNextInteraction();

@@ -81,7 +81,11 @@ The fix runs in `InteractionQueue.AddNext`, only for that push. All of these mus
 - the entry is hidden and is a `Stand`;
 - the head is locked and not running, and no transition is running;
 - the Sim has CancelExternal;
-- the Sim is in a plain `SittingPosture` on a live seat, attached to it.
+- the Sim is in a plain `SittingPosture` on a live seat and in that seat's use list (EA's `SittingHelpers.ReserveSittable`
+  puts it there).
+
+Until 2026-12-26 the last condition asked for `Sim.Parent` instead. EA does not parent a Sim to an ordinary chair, so until
+now the fix never acted on ordinary chairs (test run r85: seen 10, not a settled seat 10).
 
 When the action after the cancelled head is none, or is satisfied by the current posture (EA's `Posture.Satisfies` with
 EA's required check), the stand is not added and the Sim stays seated. EA fails the head as before. Any other next action

@@ -14,7 +14,7 @@ namespace Ts3Fixes
 
         // window: the push is the hidden standing transition of InteractionQueue.ProcessOneInteraction's CancelExternal
         //         branch (head locked, not yet running, no transition running, the Sim has CancelExternal);
-        // seated: the Sim is in a plain sitting posture, attached, its seat not destroyed;
+        // seated: the Sim is in a plain sitting posture, in the use list of its seat, the seat not destroyed;
         // next:   the action after the cancelled head: none, satisfied by the current posture, or anything else;
         // player: household or selected Sim (cancelkeepseathh), else cancelkeepseat.
         public static int Decide(bool window, bool seated, int next, bool player, bool onNpc, bool onHh)
