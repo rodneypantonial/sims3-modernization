@@ -11,10 +11,11 @@ namespace Ts3Agent
     // Forced repro of ts3fixes sureshotkeep (repro sureshotkeep-force, docs/963): CareerEventManager.CancelAllActiveEvents (what
     // Sim.NullSelectableSimManagers runs when a Sim stops being selectable) on a career that has a sure-shot event. Test set-up only.
     // sureshotkeep_force {op: "setup"}: picks a household Sim whose career has a sure-shot event (Career.SureShotEvent, career
-    //   event rows with SureShotEvent=1); when none has one, a household adult without a job joins the first such career with a
-    //   workplace in this world (EA's AcquireOccupation, as the `career join` step). The manager's reference is put back with EA's
+    //   event rows with SureShotEvent=1); when none has one, a household adult without a job (or a test Sim, if all have
+    //   one) joins the first such career with a workplace in this world (JobSetup.cs). The manager's reference is put back with EA's
     //   own CareerEventManager.OnLoadFixup when an earlier arm lost it; counters snapshotted.
     // {op: "trigger"}: EA's CancelAllActiveEvents on that manager (the hooked method).
+    // {op: "undo"}: the job and the test Sim go away again.
     // {op: "read"}: "line" = "sureshotkeep force (switch off|on): <facts>; verdict: BROKEN|FIXED|NOBUG" + counter deltas.
     public static partial class Handlers
     {
@@ -45,10 +46,18 @@ namespace Ts3Agent
             return c != null && c.SureShotEvent != null && c.CareerEventManager != null ? c : null;
         }
 
+        static bool FssHasSureShot(Occupation o)
+        {
+            Career k = o as Career;
+            try { return k != null && k.SureShotEvent != null; }
+            catch (NullReferenceException) { return false; }  // a career without its data rows
+        }
+
         static object ForceSureShotKeep(Args a)
         {
             RequireLive();
             string op = a.Str("op", "read");
+            if (op == "undo") { sFssSim = null; return JobSetupUndo(); }
             int[] c = FssCounters();
             FieldInfo f = FssField();
             Dictionary<string, object> r = Util.Obj();
@@ -61,23 +70,10 @@ namespace Ts3Agent
                 foreach (Sim x in hh.AllActors) if (pick == null && FssCareer(x) != null) pick = x;
                 if (pick == null)
                 {
-                    foreach (Sim x in hh.AllActors)
-                    {
-                        if (pick != null) break;
-                        if (x == null || !x.InWorld || !x.SimDescription.IsHuman || !x.SimDescription.YoungAdultOrAdult || x.SimDescription.Occupation != null) continue;
-                        foreach (Occupation o in CareerManager.OccupationList)
-                        {
-                            Career k = o as Career;
-                            if (k == null || k.SureShotEvent == null) continue;
-                            CareerLocation loc = Career.FindClosestCareerLocation(x, k.Guid);
-                            if (loc == null) continue;
-                            AcquireOccupationParameters p = new AcquireOccupationParameters(loc, false, true);
-                            p.CharacterImportRequest = false;
-                            if (x.AcquireOccupation(p) && FssCareer(x) != null) { pick = x; how = "joined " + k.Guid; break; }
-                        }
-                    }
+                    Occupation job = JobSetupHire("sureshotkeep_force", true, FssHasSureShot, delegate (Occupation o) { return FssCareer(o.OwnerDescription.CreatedSim) != null; });
+                    pick = job.OwnerDescription.CreatedSim;
+                    how = "joined " + job.Guid;
                 }
-                if (pick == null) throw new McpException("sureshotkeep_force setup: no household Sim with a sure-shot career, and no jobless household adult could join one (no workplace in this world?)");
                 sFssSim = pick;
                 CareerEventManager m = FssCareer(pick).CareerEventManager;
                 if (f.GetValue(m) == null) m.OnLoadFixup();  // EA's own restore (what a load does), so each arm starts from the intact state
