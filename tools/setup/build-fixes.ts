@@ -1969,6 +1969,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
     <kGroupieClear value="True" />
+    <kSkillsport value="True" />
+    <kSkillcontest value="True" />
+    <kSkillcampus value="True" />
+    <kSkillfood value="True" />
+    <kSkillopen value="False" />
+    <kSkillrepair value="True" />
   </Current_Tuning>
 </base>
 `;

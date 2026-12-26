@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12328",
+      "kind": "doc",
+      "from": 12328,
+      "to": 12328,
+      "by": "skillstart-build-1223",
+      "what": "skillsport 117131-117133, skillcontest 117134-117136, skillcampus 117137-117139, skillfood 117140-117142, skillopen 117143-117145, skillrepair 117146-117148, the rest spare",
+      "at": "2026-12-23T22:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117131",
+      "kind": "fixes",
+      "from": 117131,
+      "to": 117180,
+      "by": "skillstart-build-1223",
+      "what": "skillsport 117131-117133, skillcontest 117134-117136, skillcampus 117137-117139, skillfood 117140-117142, skillopen 117143-117145, skillrepair 117146-117148, the rest spare",
+      "at": "2026-12-23T22:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
