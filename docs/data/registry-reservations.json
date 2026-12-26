@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-4404",
+      "kind": "doc",
+      "from": 4404,
+      "to": 4404,
+      "by": "interactions-1222",
+      "what": "socialtestmemo: each social tested twice per Sim click",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-40040",
+      "kind": "fixes",
+      "from": 40040,
+      "to": 40049,
+      "by": "interactions-1222",
+      "what": "socialtestmemo 40040-40043 (repeat Test answered from the memo (NPC actor) / the same, household or selected actor / errors (also memo mismatches in the probe) / would (switch off: a repeat Test of the same social pair in one build)), 40044-40049 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
