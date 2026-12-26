@@ -1990,6 +1990,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
 
+        [Tunable] public static bool kVenueRentPrice = true;  // ON by default; venuerentprice (docs/12332): the map for a party venue shows and checks the price that is taken when "exclusive" is still ticked
+        [Tunable] public static bool kRoundFunds = false;  // OFF by default; roundfunds (docs/12332): "Buy A Round" at a show venue needs the money for the Sims who can be served
+        [Tunable] public static bool kToyOvenFunds = true;  // ON by default; toyovenfunds (docs/12332): a plate from the toy oven needs the money its row shows
+        [Tunable] public static bool kBribeExact = true;  // ON by default; bribeexact (docs/12332): a private eye can bribe with exactly the money
+        [Tunable] public static bool kBoardingFunds = true;  // ON by default; boardingfunds (docs/12332): "Yes" to the boarding school's call for money without the money says so
+
         public const string Version = "0.1.1";
 
         // True once the tuning loader has written the fields (every ts3fixes tuning sets kInstantiator True). The static
