@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kWolfPackEnd value="True" />
+    <kTopDogLoser value="True" />
+    <kDyingBite value="True" />
+    <kHunterStormTest value="True" />
+    <kGathererHunt value="True" />
+    <kExWolfMotive value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
