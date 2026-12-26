@@ -118,6 +118,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/gotoworkstale/run.ts': CSC,
   'tools/selftest/cevent/run.ts': CSC,
   'tools/selftest/ghostlife/run.ts': CSC,
+  'tools/selftest/bindghost/run.ts': CSC,
   'tools/selftest/kitbench/run.ts': { why: 'Windows .NET Framework csc + Windows PowerShell (kit benchmark runner)' },
   'tools/selftest/boatroamcap/run.ts': CSC,
   'tools/selftest/doorshare/run.ts': CSC,

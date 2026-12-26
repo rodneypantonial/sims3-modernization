@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/5800-bind-ghost.md` (2026-12-22, decompiled, built, NOT RUN): Philosopher's Stone Bind Ghost, three switches ON (48400-48409): `bindghostalarm` (a bound ghost that was out keeps EA's Return To Grave alarm and is destroyed up to 5 h later; removed after GhostToPlayableGhost), `bindghostplayable` (picker honours EA's `Urnstone.CanBecomePlayable`), `bindghostcap` (EA's species cap instead of the human cap for pet urns); repro `bindghost-force`, queue `force-bindghost-1222`.
