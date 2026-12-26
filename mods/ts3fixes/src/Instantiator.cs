@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kLittermomkeep = true;  // ON by default (EA bug fix); littermomkeep (docs/11304): the mother of a neighbour's litter who has moved in with the player is not deleted
+        [Tunable] public static bool kScavengerkeep = true;  // ON by default (EA bug fix); scavengerkeep (docs/11304): gems and metals that were picked up during a scavenger hunt stay with the Sim
+        [Tunable] public static bool kHolidayselect = true;  // ON by default (EA bug fix); holidayselect (docs/11304): when the parents have left on holiday the game stays with the Sim being played
+        [Tunable] public static bool kStallionrefresh = true;  // ON by default (chosen by the user, EA's numbers); stallionrefresh (docs/11304): the studs at the equestrian centre change every night like the horses for sale
+        [Tunable] public static bool kMayordispose = true;  // ON by default (EA bug fix); mayordispose (docs/11304): the mayor made for one award ceremony does not stay in the save
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

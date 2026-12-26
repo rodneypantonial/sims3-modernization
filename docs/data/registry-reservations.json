@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-11304",
+      "kind": "doc",
+      "from": 11304,
+      "to": 11304,
+      "by": "unread-build-1222",
+      "what": "littermomkeep, scavengerkeep, holidayselect, stallionrefresh, mayordispose",
+      "at": "2026-12-22T22:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-100070",
+      "kind": "fixes",
+      "from": 100070,
+      "to": 100089,
+      "by": "unread-build-1222",
+      "what": "littermomkeep 100070-100072, scavengerkeep 100073-100075, holidayselect 100076-100078, stallionrefresh 100079-100081, mayordispose 100082-100084, the rest spare",
+      "at": "2026-12-22T22:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
