@@ -634,6 +634,9 @@ namespace Ts3Fixes
             ApplyCloudedRabbitHoleLive();   // docs/370 sec. 68 (CloudedRabbitHoleLive.cs): rabbit-hole query / job-list page-in, GetJob held-Sim guard (inert while no rabbit-hole row is out)
             ApplyUnloadDesim();    // docs/370 sec. 42 (UnloadDesim.cs): unloaddesim, off; pre-hooks SimDescription.Instantiate(Lot|Vector3)/InstantiateOffScreen(Lot), Sim.MakeSimGoHome (inert without born lots)
             ApplyCloudedCensus();  // docs/370 P1 (CloudedCensus.cs): cloudedcensus, off; measurement only, a world-load handler
+            ApplyLandMemo();      // docs/984 ง2 (LandMemo.cs): landmemo / landmemoverify, off; swaps World.ArePointsConnectedByLand
+            ApplyVehPick();       // docs/984 ง3 (VehPick.cs): vehpick / vehpickhh, off; swaps Sim.GetOwnedAndUsableVehicle(Lot, bool, bool, bool, bool)
+            ApplyRworldLeads();   // docs/984 ง6 (RworldLeads.cs): limoleak, mailroute(hh), lockvisit(hh), islandmemo(verify), off; swaps SimRoutingComponent.UpdateRoutingOptionsFromLeader, Sim.MakeSimGoHome(7), Lot.RouteToMailbox(8), UnchartedIslandMarker.DoesLotHaveUnchartedIslandMarker / OnStartup / Destroy
         }
 
         // issue #92 (docs/130 ยง11): each extra hook on one method is one more interpreter frame on every call through it.
@@ -2052,7 +2055,12 @@ namespace Ts3Fixes
         // [8612-8618] posturecastguard (PostureCastGuard.cs, docs/719): eat / newspaper / brain power / hot tub seat change refused / hot tub fun exit by EA's base / exempt / errors; 8619 wedding guests not seated at WatchAndReactFromSeat.Run (watched standing).
         // [8200-8204] basementgreet(hh) (BasementSweep.cs, docs/748; 8205-8209 spare): basement visitors greeted (on) / would (off) /
         //   swimmers left to EA / errors / household Sims greeted (of 8200).
-        const int kCounterSlots = 9552;  // 9549-9551 stairwaitendhh (StairDup82.cs, fixes-9549); 9286-9289 buffgridreuse (BuffGridReuse.cs); 9283-9285 buffgridtick (BuffGridTick.cs, contributor block 9200-9999); 9520-9529 bunkmakebed (BunkMakeBed.cs, docs/723, 2026-12-11; 9528-9529 spare); 8500-8509, 8710-8719 vhomefadewalk / servicefadewalk (#1026); 8130-8135 imageshaasync (#1006); covers the maintainer block 6000-6999 (docs/registry.md, 2026-12-05) and 8110-8116 frontdoornull (#1005), was 5320; 5740-5743 balloondepth (BalloonDepth.cs, #897); 5400-5405 owidlehome (OwIdleHome.cs, #860); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
+        // [6620-6629] landmemo (LandMemo.cs, docs/984 ง2): calls / EA calls / hits / EA us / largest EA us / EA calls >= 50 ms /
+        // verify mismatches / not memoable / clears / errors. [6630-6634] vehpick (VehPick.cs, docs/984 ง3): bike hidden / household
+        // left / would hide (off) / answer changed / errors. [6635-6659] RworldLeads.cs (docs/984 ง6): limoleak 6635-6638, mailroute
+        // 6640-6643, lockvisit 6645-6650, islandmemo 6652-6657.
+        // [13380-13381] vehpick learn-to-drive part (VehPick.cs, docs/984 sec. 3): household picks hidden / errors.
+        const int kCounterSlots = 26230;  // 9549-9551 stairwaitendhh (StairDup82.cs, fixes-9549); 9286-9289 buffgridreuse (BuffGridReuse.cs); 9283-9285 buffgridtick (BuffGridTick.cs, contributor block 9200-9999); 9520-9529 bunkmakebed (BunkMakeBed.cs, docs/723, 2026-12-11; 9528-9529 spare); 8500-8509, 8710-8719 vhomefadewalk / servicefadewalk (#1026); 8130-8135 imageshaasync (#1006); covers the maintainer block 6000-6999 (docs/registry.md, 2026-12-05) and 8110-8116 frontdoornull (#1005), was 5320; 5740-5743 balloondepth (BalloonDepth.cs, #897); 5400-5405 owidlehome (OwIdleHome.cs, #860); 5230-5235 cloudedrecloud (docs/370 21); 5220-5227 rhimportcache (#819, docs/692); 5310-5319 dnpsubjzero (#832, docs/695); 5124-5127, 5140-5141 owresethidden (#806, below 5260), 5128-5139 rhexitshare (#805); 5260: followveh 5250-5259 (post/followveh-1202); 4960 from #752 (nextplan 4940-4959); 5110: doorseat 4980-4999, sinkfree 5000-5019 and 5080-5089, seatclash 5020-5039, fridgeshare 5040-5059, mopclaim 5060-5079, familybath 5090-5099, cleandefer 5100-5109 (other branches)
         // [8500-8509] vhomefadewalk (VhomeFadeWalk.cs, docs/783; slots given 2026-12-09, branch post/npcspawnprobe-1209): walked off (on) / would (off) /
         //   unseen, EA's fade / no road spot or walk failed / errors / vhomenodest plans / lines / probe lines naming the placed NPC / resident spot outcome lines / spare.
         // [8710-8719] vhomefadewalk outer fade + servicefadewalk (VhomeFadeWalk.cs, docs/783 ยง3; slots picked 2026-12-09 above every origin post/* branch):
@@ -2492,6 +2500,17 @@ namespace Ts3Fixes
                 case "horsejumploop": return Instantiator.kHorseJumpLoop;  // ON in the v0.3.4 RC Stab1205.cs (docs/993): a cavaletti Jump that never ran is cleaned up without EA's next-jump continuation (unbounded Cleanup re-entry, StackOverflowException), NPC riders
                 case "horsejumploophh": return Instantiator.kHorseJumpLoopHh;  // the same for household and selected riders
                 case "errfirstlog": return Instantiator.kErrFirstLog;  // Stab1205.cs (docs/993): each script error's type and message noted before the handler runs, diagnostics only, off
+                case "landmemo": return Instantiator.kLandMemo;  // LandMemo.cs (docs/984 ง2)
+                case "landmemoverify": return Instantiator.kLandMemoVerify;
+                case "vehpick": return Instantiator.kVehPick;  // VehPick.cs (docs/984 ง3)
+                case "vehpickhh": return Instantiator.kVehPickHh;
+                case "limoleak": return Instantiator.kLimoLeak;  // RworldLeads.cs (docs/984 ง6)
+                case "mailroute": return Instantiator.kMailRoute;
+                case "mailroutehh": return Instantiator.kMailRouteHh;
+                case "lockvisit": return Instantiator.kLockVisit;
+                case "lockvisithh": return Instantiator.kLockVisitHh;
+                case "islandmemo": return Instantiator.kIslandMemo;
+                case "islandmemoverify": return Instantiator.kIslandMemoVerify;
                 case "cleandefer": return Instantiator.kCleanDefer;  // CleanDefer.cs (docs/686 ยง45): a Sim's own pick to clean a toilet waits while other Sims wait for that toilet, NPCs, ON (2026-11-28 import)
                 case "cleandeferhh": return Instantiator.kCleanDeferHh;  // CleanDefer.cs: the same for household and selected Sims (stands alone), ON (2026-11-28 import)
                 case "cleandeferlog": return Instantiator.kCleanDeferLog;  // CleanDefer.cs: one line per deferred, would-be, ordered or capped clean
@@ -5089,6 +5108,18 @@ namespace Ts3Fixes
         public class GoToLotHook : GoToLot
         {
             public bool RunHook()
+            {
+                Sims3.Gameplay.Actors.Sim sim = Actor as Sims3.Gameplay.Actors.Sim;
+                PlhBefore(sim, Target, Followers, "gotolot");  // docs/656 ยง8.2 petlonghome (PetLongHome.cs): pets only, off by default
+                if (sim != null && (Followers == null || Followers.Count == 0)) ShortcutToLot(sim, Target, "gotolot", 13);
+                if (LockVisitBefore(this)) return false;  // lockvisit (RworldLeads.cs, docs/984 ง6), off by default
+                bool ok = RunOrig();
+                LockVisitAfter(this, ok);
+                return ok;
+            }
+
+            // RunHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool RunHook_v036()
             {
                 Sims3.Gameplay.Actors.Sim sim = Actor as Sims3.Gameplay.Actors.Sim;
                 PlhBefore(sim, Target, Followers, "gotolot");  // docs/656 ยง8.2 petlonghome (PetLongHome.cs): pets only, off by default
