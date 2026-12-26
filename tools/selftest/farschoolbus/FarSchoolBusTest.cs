@@ -162,7 +162,7 @@ static class FarSchoolBusTest
         Eq("held: NPCs and unknown scope only", false, FarSchoolBusCore.Held(new[] { 1, 1 }, aboard, hh));
         Eq("held: household Sim already off", false, FarSchoolBusCore.Held(new[] { 2, 1 }, aboard, hh));
         F pool = new Bus().Board(new F { Pooled = true });
-        FarSchoolBusCore.LetOut(pool); Eq("let out: never a pool driver", 0, pool.GetOuts);
+        FarSchoolBusCore.LetOut(pool); Eq("let out: never a pool driver", 0, pool.GetOuts); Eq("let out: a pool driver is not placed by hand", "", pool.Did);
     }
 
     // the whole pass as the game side runs it, until the bus reports empty (kept = false)

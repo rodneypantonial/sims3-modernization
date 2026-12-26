@@ -50,6 +50,9 @@ static class ClearNpcTest
         Is("short: a throwing read of a broken body holds nothing", C.Holds(() => { throw new NullReferenceException(); }, "posture", (s, x) => { }), false);
         int r = C.ShortRepair(() => false, () => true, () => true, () => false, () => { throw new NullReferenceException(); }, () => { }, () => true, (s, x) => { });
         Is("short: a throwing undo stays inside", r, C.kShKept);
+        int keeps = 0;
+        r = C.ShortRepair(() => false, () => true, () => false, () => { keeps++; return true; }, () => { }, () => { }, () => true, (s, x) => { });
+        Is("short: a busy body is left alone", r == C.kShBusy && keeps == 0, true);
         Is("short: unreadable stays", C.ShortStale(() => { throw new NullReferenceException(); }, false, () => true), false);
     }
     static void ShortBody()

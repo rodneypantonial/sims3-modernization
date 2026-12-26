@@ -61,10 +61,14 @@ if (process.argv[2] === '--self-test') {
   try {
     const d = join(u, 'Saves', 'Repro-Lk.sims3');
     mkdirSync(d, { recursive: true });
+    for (const x of ['Saves/Baseline-X.sims3', 'Saves/Repro-Lk.sims3/sub']) { mkdirSync(join(u, x), { recursive: true }); writeFileSync(join(u, x, 'b.dat'), 'B'); }
     writeFileSync(join(d, 'a.nhd'), 'N'); writeFileSync(join(d, 'b.dat'), 'B'); writeFileSync(join(d, 'c.dat'), 'C');
     assert.equal(lockTarget(u, { name: 'Repro-Lk' }), join(d, 'b.dat'), 'default: first file that is not .nhd');
     assert.equal(lockTarget(u, { name: 'Repro-Lk', file: 'c.dat' }), join(d, 'c.dat'));
-    for (const bad of [{ name: 'Baseline-X' }, { name: 'ApexTest-Town' }, { name: 'Repro-Gone' }, { name: 'Repro-Lk', file: '..\\x' }, { name: 'Repro-Lk', file: 'sub/b.dat' }, { name: 'Repro-Lk', file: 'nope.dat' }, {}]) assert.throws(() => lockTarget(u, bad), /save_lock/, JSON.stringify(bad));
+    // these two exist on disk, so only the name rules refuse them
+    assert.throws(() => lockTarget(u, { name: 'Baseline-X' }), /no Repro-\* scratch save name/);
+    assert.throws(() => lockTarget(u, { name: 'Repro-Lk', file: 'sub/b.dat' }), /bad or missing file/);
+    for (const bad of [{ name: 'ApexTest-Town' }, { name: 'Repro-Gone' }, { name: 'Repro-Lk', file: '..\\x' }, { name: 'Repro-Lk', file: 'nope.dat' }, {}]) assert.throws(() => lockTarget(u, bad), /save_lock/, JSON.stringify(bad));
     assert.equal((await saveLockStep(u, 'save_unlock', { name: 'Repro-Lk' })).ok, false, 'unlock without lock');
     if (process.platform === 'win32') {
       const r = await saveLockStep(u, 'save_lock', { name: 'Repro-Lk', maxS: 60 });
