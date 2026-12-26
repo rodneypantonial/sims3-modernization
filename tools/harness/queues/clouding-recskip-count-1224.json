@@ -74,11 +74,12 @@
     "recskip: player list lots=0 records=0 written=0"
    ]
   },
-  "recskip: player skipped=\\d+ pagedin=\\d+ rejected=\\d+ left=\\d+ bytes=\\d+": {
+  "recskip: player skipped=[1-9]\\d* pagedin=\\d+ rejected=\\d+ left=\\d+ bytes=\\d+": {
    "match": [
-    "recskip: player skipped=0 pagedin=0 rejected=0 left=0 bytes=0"
+    "recskip: player skipped=12 pagedin=0 rejected=0 left=12 bytes=4096"
    ],
    "noMatch": [
+    "recskip: player skipped=0 pagedin=0 rejected=0 left=0 bytes=0",
     "recskip: player list lots=3 records=1 written=1"
    ]
   },
@@ -128,7 +129,7 @@
    "logRequire": {
     "clouded: recskip pick-written rows=[1-9][0-9]* lots=0 bytes=[1-9]": 1,
     "recskip: player list lots=[1-9][0-9]* records=[1-9][0-9]* written=[1-9]": 1,
-    "recskip: player skipped=\\d+ pagedin=\\d+ rejected=\\d+ left=\\d+ bytes=\\d+": 1,
+    "recskip: player skipped=[1-9]\\d* pagedin=\\d+ rejected=\\d+ left=\\d+ bytes=\\d+": 1,
     "clouded: recskip world .* index rows [1-9][0-9]* pick [1-9]": 1,
     "clouded: recskip open rows=[1-9][0-9]* .*skipped-bytes=\\d+": 2
    },

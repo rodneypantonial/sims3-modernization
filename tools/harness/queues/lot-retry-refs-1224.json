@@ -114,7 +114,7 @@
    "note": "[est 10 min] correctness",
    "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
    "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
-   "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224-ea169-arrive",
+   "fixesPackage": "game-copy/ts3fixes.package.follow-up-fold-1224",
    "releaseDefaults": true,
    "noiseCheck": false,
    "save": "menu",
