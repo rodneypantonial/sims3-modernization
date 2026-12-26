@@ -12,6 +12,7 @@ namespace Ts3Fixes
 {
     public static partial class Fixes
     {
+
         static void ApplyRouteBackoff()
         {
             // ScriptCore.Route.Plan is the one funnel for every PlanTo* helper (Sims3.SimIFace.Route) and is not overloaded
@@ -89,6 +90,15 @@ namespace Ts3Fixes
             // marked: this plan carries unseenfbplan's cut mark (an argument, not a static: UfPre's holds sleep before they plan)
             RoutePlanResult PlanBackoff(bool marked = false)
             {
+                Sims3.Gameplay.Actors.Sim sim;
+                RoutePlanResult r;
+                if (PlanBackoffPre(marked, out sim, out r)) return r;
+                return sim != null && ShortcutOn("failrepeat") ? PlanFailRepeat(sim) : PlanBackoffBody(sim);
+            }
+
+            // PlanBackoff as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            RoutePlanResult PlanBackoff_v036(bool marked = false)
+            {
                 int[] c = PatchCounters();
                 c[24]++;
                 IScriptProxy proxy = Follower;
@@ -98,6 +108,18 @@ namespace Ts3Fixes
                 if (sim != null && ShortcutOn("unseenboatland") && UblLand(sim, out ubl)) return ubl;  // docs/687: land first when no boat trip is much shorter
                 if (ShortcutOn("failrepeat") && sim != null) return PlanFailRepeat(sim);
                 return PlanBackoffBody(sim);
+            }
+
+            // PlanBackoff's prelude, returns before the plan runs (UfPlan inlines PlanBackoff with it: one interpreter frame less
+            // above the original Plan, issue #92). true = r answers the plan.
+            bool PlanBackoffPre(bool marked, out Sims3.Gameplay.Actors.Sim sim, out RoutePlanResult r)
+            {
+                r = default(RoutePlanResult);
+                PatchCounters()[24]++;
+                IScriptProxy proxy = Follower;
+                sim = proxy != null ? proxy.Target as Sims3.Gameplay.Actors.Sim : null;
+                if (sim != null && ShortcutOn("unseenboat")) UbTrip(sim, marked);  // docs/248: the plan below runs from where it leaves the Sim
+                return sim != null && ShortcutOn("unseenboatland") && UblLand(sim, out r);  // docs/687: land first when no boat trip is much shorter
             }
 
             // docs/163 §4: the same Sim asking the same failing plan again right after the last one returned (the shape of the
@@ -497,6 +519,7 @@ namespace Ts3Fixes
                 r = SnrAfterPlan(this, 1, r);  // stairadj (StairNear.cs, docs/876), off by default
                 return BuAfterPlan(this, 1, r);  // blockeduse's way out (BlockedUse.cs, docs/686 §10), off by default
             }
+            // kept as in v0.3.6 for a Sim saved asleep in it and for the kept bodies that call it; the live plan is UfPlan's case 1 (issue #92)
             RoutePlanResult ReplanAsync()
             {
                 DoorMirror.SyncRoute(this, Vector3.Invalid);
@@ -543,9 +566,42 @@ namespace Ts3Fixes
                 // t_fbCapUs = ufUs whatever its tag); a cut check answers no verdict (SpotVerdict null, not cached)
                 bool spotMark = SpotCutMark() && UfSend(1);
                 if (spotMark) PatchCounters()[3803]++;
+                try  // the former PlanFromPointAsyncBody, inlined: one interpreter frame less above the original (issue #92)
+                {
+                    if (!AsyncKindStart(2, startPosition, ref pre))
+                    {
+                        // docs/635 spotbusydefer: a spotasync check whose tagged START was refused (the worker holds the routing lock
+                        // for another job) answers "no verdict now" instead of a sync plan that waits on that lock on the sim thread
+                        if (SpotBusyDeferNow() || WdBusyDeferNow()) return FailFast(RoutePlanResultType.FailedBecauseNoPathToDestination);
+                        RoutePlanResult d; int ts = UfSyncStart(); if (!GvuDefer(2, out d)) d = PlanFromPointOrig(startPosition); UfSyncEnd(ts); return d;
+                    }
+                    try
+                    {
+                        AsyncWait();
+                        List<Door> doors = pre ? PrePlanCbCore.Snapshot(LockedDoors()) : null;
+                        RoutePlanResult r = PlanFromPointOrig(startPosition);
+                        RestoreDoors(doors);
+                        return r;
+                    }
+                    finally { GetOption2(kAsyncCancel); }
+                }
+                finally { if (spotMark && UfSend(2)) SpotCutNote(); }
+            }
+
+            // PlanFromPointAsync as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            RoutePlanResult PlanFromPointAsync_v036(Vector3 startPosition)
+            {
+                DoorMirror.SyncRoute(this, startPosition);
+                bool pre = false;
+                // docs/635 spotcut: a spotasync check's job carries the unseen-fallback MARK, so ts3native gives it the
+                // [UnseenFallback] job deadline instead of the watchdog tag's uncut KdUncutCeilMs (ts3native.cpp: a marked job's
+                // t_fbCapUs = ufUs whatever its tag); a cut check answers no verdict (SpotVerdict null, not cached)
+                bool spotMark = SpotCutMark() && UfSend(1);
+                if (spotMark) PatchCounters()[3803]++;
                 try { return PlanFromPointAsyncBody(startPosition, ref pre); }
                 finally { if (spotMark && UfSend(2)) SpotCutNote(); }
             }
+            // kept as in v0.3.6 for a Sim saved asleep in it and for the kept bodies that call it; the live plan is PlanFromPointAsync (issue #92)
             RoutePlanResult PlanFromPointAsyncBody(Vector3 startPosition, ref bool pre)
             {
                 if (!AsyncKindStart(2, startPosition, ref pre))

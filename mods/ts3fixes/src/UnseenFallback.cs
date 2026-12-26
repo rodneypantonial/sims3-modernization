@@ -32,6 +32,7 @@ namespace Ts3Fixes
     //                    starters, no household or seen Sim, proven-different colours. Counters [641-646].
     public static partial class Fixes
     {
+
         static readonly UfLimiter sUf = new UfLimiter();
         // inside Sim.IsPointInLotSafelyRoutable (RoutableCacheHook): never marked. Per task (docs/584 §3): with routableasync the
         // check's plan sleeps on its job, and another task's plan must not read this task's flag.
@@ -53,6 +54,9 @@ namespace Ts3Fixes
         // per plan, not static (PR #306, Dalexlol): async plans of two Sims overlap (each task sleeps on its route job), and shared fields printed one
         // plan's time with another plan's verdict and Sim (e.g. "why 3 cut" on a household Sim: a cut needs a mark, a mark why 0)
         struct UfLast { public int Why; public bool Marked, Cut, ViewerOnly; public Sim Sim; public string Src; }
+        // a marked plan's state from UfPlanAsk to UfMarkedEnd / UfMarkedPost (2026-12-05: UfPlan runs the plan itself, not inside UfPlanBody);
+        // not in UfLast: the kept UfPlan_v036 has one in its saved locals
+        struct UfMark { public ulong Id, Task; public int X, Y, Z, T0; public Vector3 Dest; public bool CutAsk; }
         // Src (why -1 plans only, for the ufplan / ufplansplit lines): which unscoped plan it was, docs/584 §3. "routable" =
         // EA's Sim.IsPointInLotSafelyRoutable (a PlanFromPoint from the spot to the lot's 8 edge points: AttemptToFindSafeLocation,
         // FindRoutablePointInsideNearFrontDoor, CreateTeleportInstanceToPosition), "spot" = ours through SpotVerdict, "watchdog" =
@@ -940,7 +944,7 @@ namespace Ts3Fixes
         // the tier of a Sim whose scope rule said unseen (callers ask only after why 0). Household, selected and any failure = seen (kSeen:
         // nothing acts, the game's own behaviour). Off = far (today's behaviour).
         static int sUfTierLogged;
-        // unseenfbnosync: the route whose marked kind-0 plan is running now (set by UfPlanBody around UfInner, read by
+        // unseenfbnosync: the route whose marked kind-0 plan is running now (set by UfPlanAsk before the marked plan, cleared by UfMarkedEnd, read by
         // PlanBackoffBody's sync branch; compared by reference, so another task's plan meanwhile never matches)
         static object sUfMarked;
         static int UfTierOf(Sim sim, Vector3 goal, string site)
@@ -1133,22 +1137,106 @@ namespace Ts3Fixes
                 return true;
             }
 
-            RoutePlanResult UfInner(int kind, Vector3 p)
-            {
-                switch (kind)
-                {
-                    case 0: return PlanBackoff(true);  // only UfPlanBody's marked plan comes here
-                    case 1: return ReplanAsync();
-                    case 2: return PlanFromPointAsync(p);
-                    default: return ReplanFromPointAsync(p);
-                }
-            }
-
             // kind 0 Plan, 1 Replan, 2 PlanFromPoint, 3 ReplanFromPoint (the A10 kinds)
             // Issue #92 (docs/51 §386): every frame above the original plan counts against Mono's 63-frame limit for whatever the
             // plan calls back into (AboutToPlan / PostPlan callbacks, door asks, mod handlers). UfPlanBody only decides and returns
             // false when the plan is not ours, so the common plan runs from here: UfPlanBody and UfInner are off the stack then.
+            // 2026-12-05 (ScriptError 13-18-47 IP, StackOverflow at 64 frames: VisitCommunityLot -> DoRoute -> obstacle Replan ->
+            // houseboat PostPlan -> GetInBoat Plan -> stations PostPlan -> simler90 vehicle pick -> UI): a MARKED plan still ran
+            // inside UfPlanBody -> UfInner (and PlanBackoff -> PlanBackoffBody for kind 0), 4-5 of our frames per plan level, and the
+            // nested plan doubled them. UfPlanAsk (then UfPlanBody) returns 2 = run it marked: the plan runs here for every verdict, the mark's
+            // end and cut recovery run after it (UfMarkedEnd / UfMarkedPost), and PlanBackoff's prelude is inlined. Same calls in
+            // the same order; 3 frames fewer for a marked Plan or Replan, 1 for any other Plan or Replan (ReplanAsync inlined too).
             RoutePlanResult UfPlan(int kind, Vector3 p)
+            {
+                int t0 = System.Environment.TickCount;
+                UfLast last = new UfLast();
+                last.Why = -1;
+                UfMark mark = new UfMark();
+                ulong task = Simulator.CurrentTask.Value;
+                UfSplit outerSplit;
+                bool hadOuter = sUfSplits.TryGetValue(task, out outerSplit);  // a plan inside another plan's callback: restored below
+                bool split = ShortcutOn("ufplansplit");
+                bool attr = kind == 2 && (sInRoutableCheck || sInWdCheck) && ShortcutOn("spotwaitattr");  // docs/641
+                if (split || attr) sUfSplits[task] = new UfSplit { On = true, SyncMs = -1 };
+                else if (hadOuter) sUfSplits.Remove(task);
+                RoutePlanResult r;
+                sUfPlanDepth.Enter(task);  // §3.9.6: > 1 in this task = a plan inside another plan's callback (PostPlan / AboutToPlan)
+                bool btm = ShortcutOn("boattaximemo"), btmAnswered = false;  // docs/851 (BoatTaxiMemo.cs)
+                ulong hlmLeg = 0;  // houseboatlegmemo (HouseboatLegMemo.cs): a houseboat boat leg to record after its plan
+                bool hlm = kind == 2 && ShortcutOn("houseboatlegmemo"), hgr = kind == 2 && ShortcutOn("houseboatgangwayrescue");  // HouseboatGangwayRescue.cs
+                try
+                {
+                    if (btm && BtmPre(out r, out btmAnswered)) { }  // a stranded NPC boat's proven no-path plan, answered
+                    else if ((hlm || hgr) && HlmPre(p, out r, out hlmLeg, hlm, hgr)) { }  // a stranded NPC's proven no-path houseboat leg, answered
+                    else
+                    {
+                        int verdict = UfPlanAsk(kind, p, ref last, ref mark, out r);  // 0 not ours, 1 answered (r), 2 run it marked
+                        if (verdict != 1)
+                        {
+                            try
+                            {
+                                switch (kind)  // UfInner and PlanBackoff, inlined (issue #92)
+                                {
+                                    case 0:
+                                        Sim pbSim;
+                                        if (!PlanBackoffPre(verdict == 2, out pbSim, out r))
+                                            r = pbSim != null && ShortcutOn("failrepeat") ? PlanFailRepeat(pbSim) : PlanBackoffBody(pbSim);
+                                        break;
+                                    case 1:  // ReplanAsync, inlined (issue #92)
+                                        DoorMirror.SyncRoute(this, Vector3.Invalid);
+                                        bool rpPre = false;
+                                        if (!AsyncKindStart(1, Vector3.Origin, ref rpPre)) { int ts = UfSyncStart(); if (!GvuDefer(1, out r)) r = ReplanOrig(); UfSyncEnd(ts); break; }
+                                        try
+                                        {
+                                            AsyncWait();
+                                            var doors = rpPre ? PrePlanCbCore.Snapshot(LockedDoors()) : null;
+                                            r = ReplanOrig();
+                                            RestoreDoors(doors);
+                                        }
+                                        finally { GetOption2(kAsyncCancel); }
+                                        break;
+                                    case 2: r = PlanFromPointAsync(p); break;
+                                    default: r = ReplanFromPointAsync(p); break;
+                                }
+                            }
+                            finally { if (verdict == 2) UfMarkedEnd(ref mark); }
+                            if (verdict == 2) r = UfMarkedPost(kind, ref last, ref mark, r);
+                        }
+                    }
+                    if (btm && !btmAnswered) BtmPost(r, unchecked(System.Environment.TickCount - t0));
+                    if (hlmLeg != 0) HlmPost(hlmLeg, p, r, unchecked(System.Environment.TickCount - t0), last.Cut, hlm, hgr);
+                    else if (hlm && !btmAnswered) HlmMiss(r, unchecked(System.Environment.TickCount - t0));
+                    FrbPost(r, unchecked(System.Environment.TickCount - t0));  // docs/851 §8 failreplanboat (FailReplanBoat.cs): every failed plan, answered ones too; counts with the switch off
+                }
+                finally { sUfPlanDepth.Exit(task); DiagSend(12, Handle); }  // docs/197 §7: this plan's scope ends here
+                UrLearn ln;
+                if (sUrLearn.Count > 0 && sUrLearn.TryGetValue(this, out ln))  // §3.9.7 (C): this plan's result is the lesson
+                {
+                    sUrLearn.Remove(this);
+                    if (r.mType == RoutePlanResultType.Succeeded) sUrC.Set(ln.G, ln.S, true);
+                    else if (r.mType == RoutePlanResultType.FailedBecauseNoPathToDestination && !last.Cut) sUrC.Set(ln.G, ln.S, false);
+                }
+                int ufMs = unchecked(System.Environment.TickCount - t0);
+                if (DpOn()) DpPlanNote(Follower, ufMs);  // dormantprobe (DormantProbe.cs, docs/630)
+                UfSlowPlanLog(kind, ufMs, last);
+                UfSplit mine;
+                if (!sUfSplits.TryGetValue(task, out mine)) mine = default(UfSplit);
+                if (split) PlanWaitNote(ufMs, last.Why, mine);
+                if (split && ufMs >= kUfSlowPlanMs) UfSplitLog(this, kind, ufMs, t0, last, r, mine, p);
+                if (attr) SpotWaitNote(ufMs, mine, last.Src);
+                if (hadOuter) sUfSplits[task] = outerSplit; else sUfSplits.Remove(task);
+                UfLoopNote(Follower, r);  // docs/202 §5.7 E (unseenfbloopdet)
+                if (sUfFill.Route != null && ReferenceEquals(sUfFill.Route, this))
+                {
+                    if (r.mType == RoutePlanResultType.Succeeded) UfFillNote();
+                    sUfFill = default(UfFill);
+                }
+                return r;
+            }
+
+            // UfPlan as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            RoutePlanResult UfPlan_v036(int kind, Vector3 p)
             {
                 int t0 = System.Environment.TickCount;
                 UfLast last = new UfLast();
@@ -1208,7 +1296,142 @@ namespace Ts3Fixes
                 return r;
             }
 
-            // false = not ours: the caller (UfPlan) runs the plan; true = r is the plan's result
+            // 0 = not ours: the caller (UfPlan) runs the plan; 1 = r is the plan's result; 2 = the caller runs it marked, then
+            // UfMarkedEnd and UfMarkedPost (state in m)
+            int UfPlanAsk(int kind, Vector3 p, ref UfLast last, ref UfMark m, out RoutePlanResult r)
+            {
+                r = default(RoutePlanResult);
+                bool pre = kind == 0 && (ShortcutOn("unseenfbpre") || ShortcutOn("unseenfbarrive") || ShortcutOn("unseenroute"));
+                bool leave = kind == 0 && ShortcutOn("unseenfbleave");
+                IScriptProxy proxy = Follower;
+                Sim sim = proxy != null ? proxy.Target as Sim : null;
+                bool ownCheck = sStuckIn || sInOwnCheck || sInRoutableCheck || sUfInLeg;
+                if (StuckLeakHere()) PatchCounters()[1946]++;  // docs/662 §2 stucktaskflag: another task's plan inside a stuck check's window
+                Sim who = sim;  // docs/249: a vehicle by its driver, no driver = unseen (traffic, NPC boats); a pet or a stuck check by its Sim
+                if (who == null) { Vehicle v = proxy != null ? proxy.Target as Vehicle : null; who = v != null ? v.Driver : null; }
+                int driverlessWhy = 0;
+                if (who == null && !ownCheck) { UfDriverless(proxy); driverlessWhy = UfDriverlessWhy(proxy); }  // scope-gap counters; the household rule for a route without a driver
+                int why = who != null ? SafeUfWhy(who) : driverlessWhy;
+                // docs/1024 §1: the scope for deadlines, cuts and no-retry (household Sims and household vehicles too); why keeps the
+                // household for the teleports (pre, leave, UrRepair, UfCutRecover)
+                int cutWhy = who != null ? SafeUfWhyCut(who) : 0;
+                if ((why == 0 || cutWhy == 0) && who != null && !ownCheck)
+                {
+                    int g = BirthRouteKept(who) ? UnseenFallbackCore.kBirth  // docs/558 birthroute: never cut a birth route
+                        : ShortcutOn("goalhhexempt") ? UfGoalWhy(who, kind) : 0;  // docs/197 §7
+                    if (why == 0) why = g;
+                    // docs/1024 §4: goalhhexempt keeps only the teleports; a cut route home stays a cut (birth stays exempt)
+                    if (cutWhy == 0 && g == UnseenFallbackCore.kBirth) cutWhy = g;
+                }
+                if (sim != null && !ownCheck && sim.SimDescription != null && !sim.SimDescription.IsPet) last.ViewerOnly = sUfWhyViewerOnly;  // scope-gap counters: viewer-only 80 m
+                int kdWhy = cutWhy;  // native's scope only: why itself stays kHeld, so no unseen feature moves or fakes a rider
+                if (cutWhy == UnseenFallbackCore.kHeld && who != null && !ownCheck && UfVehicleNpcOnly(who))
+                    kdWhy = 0;  // docs/1024 §4: no goalhhexempt on deadlines
+                sKdLastOp = UnseenFallbackCore.KdScopeOp(kdWhy); sKdLastIa = ownCheck ? (ushort)0 : RflIaId(who); sKdLastH = Handle;  // retryscope (RetryScope.cs)
+                DiagSend(sKdLastOp, Handle, sKdLastIa);  // docs/197 §7 [RouteAsync] KdExemptSeen: this route's scope for its START or sync plan (13 = seen NPC, KdSeenNpcCeilMs); first thing in every plan, these switches or not; docs/226: with the Sim's interaction id for ts3native's routefail job lines
+                PfRouteMark(who, Handle, ownCheck);  // docs/631 playerfirst: a player-ordered route's job runs first ([RouteAsync] PlayerFirst)
+                DshRouteSend(proxy, sim, who, Handle, ownCheck);  // docs/674 doorshare: the follower's class for ts3native DoorShare (op 40; nothing when off)
+                GvaSend(sim, cutWhy, ownCheck);  // docs/250 §7.0 ts3native gvattr: this plan's source class and scope (one ask a tick when off)
+                if (!pre && !leave && !ShortcutOn("unseenfbplan")) return 0;
+                // never: stuck-check probes (phase B), our own route checks, IsPointInLotSafelyRoutable, non-Sims, pets, D-leave's own leg
+                if (sim == null || ownCheck || sim.SimDescription == null || sim.SimDescription.IsPet)
+                {
+                    last.Src = UfSrc(proxy, sim, who);
+                    return 0;
+                }
+                int[] c = PatchCounters();
+                last.Why = why; last.Sim = sim;
+                if (why != 0 && why != UnseenFallbackCore.kGoalHousehold && why != UnseenFallbackCore.kBirth && sUrPlaced.Count > 0 && sUrPlaced.ContainsKey(sim.ObjectId.Value) && UrRepairSim(sim)) sUrPlaced.Remove(sim.ObjectId.Value);  // §3.9.7 (D)
+                if (why != 0)
+                {
+                    if (leave && UnseenFallbackCore.SeenButMovable(why) && UfLeave(sim, GetApproximateOriginalDestination(), out r)) return 1;
+                    if (cutWhy != 0) { c[310]++; return 0; }
+                }
+                if (!(pre && why == 0) && !ShortcutOn("unseenfbplan")) return 0;
+                ulong id = sim.ObjectId.Value;
+                Vector3 dest = GetApproximateOriginalDestination();
+                int x = UnseenFallbackCore.Cell(dest.x), y = UnseenFallbackCore.Cell(dest.y), z = UnseenFallbackCore.Cell(dest.z);
+                int t0 = System.Environment.TickCount;
+                object prev;
+                if (sUf.NoRetry(id, x, y, z, t0, out prev)) { c[309]++; sUfNotFail = kind == 0; r = FailFast((RoutePlanResult)prev); return 1; }
+                if (!sUf.MayMark(id, t0)) return 0;
+                if (pre && why == 0)  // teleport: household kept
+                {
+                    int v = UfPre(sim, dest, out r);
+                    if (v == 2) { sUf.Cut(id, x, y, z, System.Environment.TickCount, r); return 1; }  // proven unreachable: no-retry window
+                    if (v == 1) return 1;
+                }
+                if (!ShortcutOn("unseenfbplan")) return 0;
+                if (!UfSend(1)) { c[311]++; return 0; }
+                c[305]++;
+                last.Marked = true;
+                // docs/202 §3.7: Overwatch's Stuck Check V2 (OnPostPlan, inside the original plan) must not count a cut plan as the
+                // Sim's route failure: the same (Sim, task) hide owprobeplans uses for EA's stuck-check probes (OverwatchProbe.cs)
+                ulong task = Simulator.CurrentTask.Value;
+                m.Id = id; m.Task = task; m.X = x; m.Y = y; m.Z = z; m.T0 = t0; m.Dest = dest;
+                sOwProbe.Enter(id, task);
+                sGvuRoute = this;  // docs/250 §7.3 B2: this marked plan's sync branch may ask DEFER? (GvuDefer)
+                if (kind == 0) sUfMarked = this;
+                return 2;  // UfPlan runs the plan now (one frame above the original, issue #92), then UfMarkedEnd and UfMarkedPost
+            }
+
+            // the mark's end, in UfPlan's finally right after the marked plan (was UfPlanBody's finally)
+            void UfMarkedEnd(ref UfMark m)
+            {
+                sGvuRoute = null;
+                if (ReferenceEquals(sUfMarked, this)) sUfMarked = null;
+                m.CutAsk = UfSend(2);
+                sOwProbe.Exit(m.Id, m.Task);
+            }
+
+            // a marked plan's result: kept, or the cut's recovery (was the rest of UfPlanBody after the plan)
+            RoutePlanResult UfMarkedPost(int kind, ref UfLast last, ref UfMark m, RoutePlanResult r)
+            {
+                int[] c = PatchCounters();
+                Sim sim = last.Sim;
+                ulong id = m.Id;
+                int x = m.X, y = m.Y, z = m.Z;
+                bool cut = m.CutAsk;
+                Vector3 dest = m.Dest;
+                int ms = unchecked(System.Environment.TickCount - m.T0);
+                if (ms > c[312]) c[312] = ms;
+                if (!cut || r.mType == RoutePlanResultType.Succeeded) return r;
+                c[306]++;
+                // ts3native KdCutCamRecheck=2 (plandeadline.cpp): the Sim was in view (or no fresh camera / no points) at the first cut,
+                // the plan ran on like a seen NPC's and only its NPC ceiling cut it: no unseen-only recovery (teleport, no-retry window,
+                // not-a-failure), as for a seen NPC. Older ts3native and modes 0/1 answer false.
+                if (UfSend(4)) { UfGuardNote(id, "cut in view (kind " + kind + "), no unseen recovery"); return r; }
+                last.Cut = true;
+                UfGuardNote(id, "cut (kind " + kind + ")");
+                UfNotAFailure(id, dest);
+                if (kind != 0) sUfNotFail = false;  // only Route.Plan (PlanHook) reads it
+                RoutePlanResult tr;
+                if (last.Why == 0 && kind == 0 && (ShortcutOn("unseenfbteleport") || ShortcutOn("unseenfbghost")) && Simulator.CurrentTask == sim.ObjectId)
+                {
+                    // the teleport's plan sleeps this task on its route job: a set flag would go to the first other Sim's PlanHook
+                    // that returns meanwhile (household too), whose result the watchdog then never sees, and this cut would count
+                    sUfNotFail = false;
+                    bool placed = UfCutRecover(sim, dest, out tr);
+                    sUfNotFail = true;
+                    if (placed) return tr;
+                }
+                sUf.Cut(id, x, y, z, System.Environment.TickCount, r);
+                return r;
+            }
+
+            // kept as in v0.3.6 for a Sim saved asleep in it and for the kept bodies that call it; the live plan is UfPlan (issue #92)
+            RoutePlanResult UfInner(int kind, Vector3 p)
+            {
+                switch (kind)
+                {
+                    case 0: return PlanBackoff(true);  // only UfPlanBody's marked plan comes here
+                    case 1: return ReplanAsync();
+                    case 2: return PlanFromPointAsync(p);
+                    default: return ReplanFromPointAsync(p);
+                }
+            }
+
+            // kept as in v0.3.6 for a Sim saved asleep in it and for the kept bodies that call it; the live plan is UfPlan with UfPlanAsk, UfMarkedEnd and UfMarkedPost (issue #92)
             bool UfPlanBody(int kind, Vector3 p, ref UfLast last, out RoutePlanResult r)
             {
                 r = default(RoutePlanResult);
