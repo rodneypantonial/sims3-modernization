@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-11501",
+      "kind": "doc",
+      "from": 11501,
+      "to": 11501,
+      "by": "deeptown-build-1222",
+      "what": "npcgrouphome, nightlifestay",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-102010",
+      "kind": "fixes",
+      "from": 102010,
+      "to": 102029,
+      "by": "deeptown-build-1222",
+      "what": "npcgrouphome 102010-102012, nightlifestay 102013-102015, which part acted 102016-102026, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
