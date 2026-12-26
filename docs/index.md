@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/6703-moon-pets.md` (2026-12-22, decompiled, built, NOT RUN): "Skittish about Full Moon" for cats and dogs, both ON: `skittishdoganim` (56060-56062, puppies and grown dogs no longer play each other's clip, little dogs use their own), `skittishmoononly` (56063-56065, only on a full-moon night). Repros `<switch>-force`, queues `force-<switch>-1222`.
