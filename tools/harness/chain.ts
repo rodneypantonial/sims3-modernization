@@ -48,10 +48,11 @@ export function cutoffArg(rest: string[]): { cutoff?: string; error?: string } {
   const v = rest.splice(i, 2)[1];
   return !/^\d\d:\d\d$/.test(v ?? '') ? { error: '--cutoff needs HH:MM' } : { cutoff: v };
 }
-// the queue as test-audit.ts takes it: absolute path plus the spec's --only / --from, so jobs the chain leaves out never block it
+// the queue as test-audit.ts takes it: absolute path plus the spec's --only / --from and its worktree, so jobs the chain leaves out never block it
 // mutant: ["audit sees every job", "f.length ? `?${f.join('&')}` : ''", "''"]
-export function auditSpec(q: { cwd: string; queue: string; flags?: string[] }): string {
+export function auditSpec(q: { cwd: string; queue: string; flags?: string[] }, root = ROOT): string {
   const f = (q.flags ?? []).flatMap((k, i, a) => k === '--only' || k === '--from' ? [`${k}=${a[i + 1]}`] : []);
+  if (resolve(q.cwd) !== resolve(root)) f.push(`--repo=${resolve(q.cwd)}`); // test-audit reads that worktree's repros.json, not main's
   return resolve(q.cwd, q.queue) + (f.length ? `?${f.join('&')}` : '');
 }
 export function splitFlags(spec: string): { base: string; flags: string[] } {
@@ -297,8 +298,9 @@ if (cmd === '--self-test') {
     const d = join(QUEUE_DIR, '..', `chain-selftest-${process.pid}`); mkdirSync(d, { recursive: true });
     try { const p = paths('t', d); writeState(p.state, mkS(false)); assert.equal(readState(p.state)!.queues.length, 3); assert.equal(readState(join(d, 'none.json')), null);
       mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(process.pid)); assert.ok(existsSync(p.lock)); } finally { rmSync(d, { recursive: true, force: true }); } }
-  assert.equal(auditSpec({ cwd: '/r', queue: 'q.json', flags: ['--only', 'a,b', '--no-smoke', '--from', 'a'] }), `${resolve('/r', 'q.json')}?--only=a,b&--from=a`);
-  assert.equal(auditSpec({ cwd: '/r', queue: 'q.json' }), resolve('/r', 'q.json'));
+  assert.equal(auditSpec({ cwd: '/r', queue: 'q.json', flags: ['--only', 'a,b', '--no-smoke', '--from', 'a'] }, '/r'), `${resolve('/r', 'q.json')}?--only=a,b&--from=a`);
+  assert.equal(auditSpec({ cwd: '/r', queue: 'q.json' }, '/r'), resolve('/r', 'q.json'));
+  assert.equal(auditSpec({ cwd: '/w', queue: 'q.json' }, '/r'), `${resolve('/w', 'q.json')}?--repo=${resolve('/w')}`, 'a lane queue names its worktree');
   { const r = ['x', '--cutoff', '07:45', 'q.json']; assert.deepEqual(cutoffArg(r), { cutoff: '07:45' }); assert.deepEqual(r, ['x', 'q.json'], 'pair removed');
     assert.ok(cutoffArg(['x', '--cutoff', '7:45']).error, 'HH:MM only'); assert.ok(cutoffArg(['x', '--cutoff']).error, 'value missing'); assert.deepEqual(cutoffArg(['x']), {}); }
   console.log('chain self-test ok');

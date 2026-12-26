@@ -53,7 +53,7 @@ export function skipped(flags: string, ids: string[]): string[] {
 }
 export const queueOf = (p: string): AuditQueue => {
   const at = p.indexOf('?--');
-  if (at >= 0) { const q = queueOf(p.slice(0, at)); return { ...q, skip: skipped(p.slice(at + 1), (Array.isArray(q.json) ? q.json : q.json?.jobs ?? []).map((j: any) => j.id)) }; }
+  if (at >= 0) { const q = queueOf(p.slice(0, at)), repo = /[?&]--repo=([^&]+)/.exec(p.slice(at))?.[1]; return { ...q, ...(repo ? { repo } : {}), skip: skipped(p.slice(at + 1), (Array.isArray(q.json) ? q.json : q.json?.jobs ?? []).map((j: any) => j.id)) }; }
   const path = resolve(p), name = basename(path).replace(/\.(json|sh|ps1|cmd)$/i, '');
   if (!/\.json$/i.test(path)) return { name, path, json: null };
   return { name, path, json: JSON.parse(readFileSync(path, 'utf8')) };
@@ -71,13 +71,18 @@ export const exitOf = (fs: Finding[], m: Moment) => fs.some(f => f.kind === 'vio
 export async function run(ctx: AuditCtx, ps?: Plugin[]): Promise<Finding[]> {
   ps ??= await plugins();
   if (ctx.moment === 'gate') ps = ps.filter(p => (p.rules ?? []).some(r => r.moments.includes('gate'))); // gate-check.ts calls --at gate (docs/1014 #5)
-  if (!ctx.started) { const { started } = await import('./repin.ts'), roots = runRoots(ctx.repo); ctx = { ...ctx, started: (n: string) => !!started(n, roots) }; }
+  // a chain queue of another worktree (queue.repo) is judged against that tree: every plugin sees all queues (chain-level rules) once per
+  // tree, and a queue keeps only its own tree's findings; chain-level findings come from ctx.repo
+  const queues = ctx.queues.map(q => ({ ...q, repo: resolve(q.repo ?? ctx.repo) })), main = resolve(ctx.repo);
+  const repos = [...new Set([main, ...queues.map(q => q.repo)])];
+  const mine = (f: Finding, repo: string) => { const of = queues.filter(q => q.name === f.queue); return of.length ? of.some(q => q.repo === repo) : repo === main; };
+  if (!ctx.started) { const { started } = await import('./repin.ts'), roots = [...new Set(repos.flatMap(runRoots))]; ctx = { ...ctx, started: (n: string) => !!started(n, roots) }; }
   const out: Finding[] = [];
   for (const p of ps) {
-    try { out.push(...p.audit(ctx)); }
+    try { for (const repo of repos) out.push(...p.audit({ ...ctx, repo, queues }).filter(f => mine(f, repo))); }
     catch (e) { out.push({ rule: 'plugin', kind: 'proposal', queue: p.file, msg: `audit module failed, its rules did not run: ${String(e).slice(0, 200)}` }); }
   }
-  const rel = (m: string) => m.split(ctx.repo + (ctx.repo.includes('\\') ? '\\' : '/')).join(''); // repo-relative paths in commands
+  const rel = (m: string) => repos.reduce((s, r) => s.split(r + (r.includes('\\') ? '\\' : '/')).join(''), m); // repo-relative paths in commands
   return out.filter(f => !waived(f, ctx.queues, ps)).map(f => ({ ...f, msg: rel(f.msg) }));
 }
 

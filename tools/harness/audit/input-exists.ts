@@ -14,7 +14,8 @@ import type { AuditCtx, AuditQueue, Finding } from './types.ts';
 // mutant: ["missing save not reported", "if (has(save)", "if (true || has(save)"]
 // mutant: ["--only ignored", "if (q.skip?.includes(j.id)) continue;", ""]
 // mutant: ["earlier writer ignored", "|| wrote.some(w => w(save))", ""]
-// mutant: ["repro save not read", "?? repros.get(j.run?.repro)?.save", ""]
+// mutant: ["repro save not read", "?? R.get(j.run?.repro)?.save", ""]
+// mutant: ["queue worktree repros ignored", "R = reprosOf(q)", "R = repros"]
 // mutant: ["menu looked up", "s === undefined || /^menu$|\\.world$/i.test(s)", "s === undefined"]
 // mutant: ["vanished baseline not reported", "known.filter(n => !now.includes(n))", "[]"]
 // mutant: ["vanished baseline forgotten", "[...new Set([...known, ...now])]", "now"]
@@ -31,16 +32,16 @@ const writes = (j: any, repros: Repros) => {
   const text = JSON.stringify([j.run, reproIds(j).flatMap(id => repros.get(id)?.steps ?? []).filter(s => s?.cmd === 'save_game')]), age = j.run?.age ? String(j.run.age.save ?? j.id) : undefined;
   return (save: string) => text.includes(bare(save)) || (!!age && save.startsWith(age));
 };
-export function check(queues: AuditQueue[], repros: Repros, has: (save: string) => boolean, now: Date): Finding[] {
+export function check(queues: AuditQueue[], repros: Repros, has: (save: string) => boolean, now: Date, reprosOf: (q: AuditQueue) => Repros = () => repros): Finding[] {
   const out: Finding[] = [], wrote: ((s: string) => boolean)[] = [];
   for (const q of queues) {
-    const miss = new Map<string, string[]>();
+    const miss = new Map<string, string[]>(), R = reprosOf(q); // the queue's own worktree
     for (const j of (Array.isArray(q.json) ? q.json : q.json?.jobs ?? []) as any[]) {
       if (q.skip?.includes(j.id)) continue;
-      const s: string | undefined = j.save ?? repros.get(j.run?.repro)?.save, save = s ?? '';
+      const s: string | undefined = j.save ?? R.get(j.run?.repro)?.save, save = s ?? '';
       if (!(s === undefined || /^menu$|\.world$/i.test(s)))
         if (has(save) || wrote.some(w => w(save))) { /* there, or written before this job runs */ } else miss.set(bare(save), [...(miss.get(bare(save)) ?? []), j.id]);
-      wrote.push(writes(j, repros));
+      wrote.push(writes(j, R));
     }
     for (const [save, ids] of miss) out.push(finding('input-exists', 'violation', q.name, `save ${save} of job(s) ${ids.join(', ')} is in neither Saves nor game-copy/harness-saves | do: copy ${save}.sims3 into game-copy/harness-saves, or leave the job(s) out: ${q.name}.json?--only=<the other ids>`, { now }));
   }
@@ -51,7 +52,7 @@ export function audit(ctx: AuditCtx): Finding[] {
   const dirs = saveDirs().filter(d => existsSync(d));
   if (!dirs.length) return []; // no game saves on this machine (CI)
   const env = envFor(ctx);
-  return check(ctx.queues, env.repros, s => dirs.some(d => existsSync(join(d, `${bare(s)}.sims3`))), env.now);
+  return check(ctx.queues, env.repros, s => dirs.some(d => existsSync(join(d, `${bare(s)}.sims3`))), env.now, q => envFor({ ...ctx, repo: q.repo ?? ctx.repo }).repros);
 }
 
 // every Baseline-* save ever seen on this machine, kept in `file`; returns the ones that are gone (and adds the new ones)
@@ -92,6 +93,13 @@ if (process.argv.includes('--self-check') && /input-exists\.ts$/.test(process.ar
     mkdirSync(join(d, 'docs', 'data'), { recursive: true }); writeFileSync(join(d, 'docs', 'data', 'builds.json'), '{}');
     for (const moment of ['write', 'start'] as const) assert.deepEqual(audit({ moment, repo: d, base: 'master', queues: [Q([gone, { id: 'bp', save: 'Baseline-BP', run: {} }])] }).map(x => /of job\(s\) (.*?) is in/.exec(x.msg)?.[1]), ['rv'], `audit() at ${moment} looks in the save folders`);
     assert.equal(audit({ moment: 'gate', repo: d, base: 'master', queues: [Q([gone])] }).length, 0, 'write and start only');
+    // a chain queue of a lane worktree: its save_game repro is only in that tree's repros.json
+    const lane = join(d, 'lane'), qf = join(lane, 'lq.json'), { queueOf, run } = await import('../test-audit.ts');
+    mkdirSync(join(lane, 'docs', 'data'), { recursive: true }); mkdirSync(join(lane, 'tools', 'harness'), { recursive: true });
+    writeFileSync(join(lane, 'docs', 'data', 'builds.json'), '{}'); writeFileSync(join(lane, 'tools', 'harness', 'repros.json'), JSON.stringify([...R.values()]));
+    writeFileSync(qf, JSON.stringify({ jobs: [{ id: 'mk1', save: 'menu', run: { repro: 'mk' } }, { id: 'l', save: 'Made', run: {} }, gone] }));
+    const got = await run({ moment: 'start', repo: d, base: 'master', queues: [queueOf(`${qf}?--repo=${lane}`)] }, [{ file: 'input-exists.ts', audit, rules }]);
+    assert.deepEqual(got.map(x => /^save (\S+) of/.exec(x.msg)?.[1]), ['Gone'], 'lane repros count, a really missing save is still refused');
     delete process.env.TS3_AUDIT_SAVES;
   } finally { rmSync(d, { recursive: true, force: true }); }
   console.log('input-exists self-check ok');

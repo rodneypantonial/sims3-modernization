@@ -211,11 +211,13 @@ export function loadHistory(repo: string): HRow[] {
       rows.push(...read(join(d, n), t => ({ rows: t.split('\n').filter(l => l.includes('"end"')).flatMap(l => { try { const r = rowOf(JSON.parse(l)); return r ? [r] : []; } catch { return []; } }) })).rows);
     }
   }
-  const md = join(repo, 'docs', 'data', 'results');
-  if (existsSync(md)) for (const n of readdirSync(md).filter(x => /-queue-.*\.md$/.test(x))) {
-    const e = read(join(md, n), t => mdRows(t, n));
-    if (!e.jsonl || !seen.has(e.jsonl)) rows.push(...e.rows);
-  }
+  const names = new Set<string>(); // main's unpushed results count for a lane worktree's audit too
+  for (const md of [...new Set([repo, mainRoot(repo)])].map(r => join(r, 'docs', 'data', 'results')))
+    if (existsSync(md)) for (const n of readdirSync(md).filter(x => /-queue-.*\.md$/.test(x) && !names.has(x))) {
+      names.add(n);
+      const e = read(join(md, n), t => mdRows(t, n));
+      if (!e.jsonl || !seen.has(e.jsonl)) rows.push(...e.rows);
+    }
   try { mkdirSync(dirname(cacheF), { recursive: true }); writeFileSync(cacheF, JSON.stringify(next)); } catch { /* a read-only checkout still audits */ }
   loaded.set(repo, rows.sort((a, b) => a.end.localeCompare(b.end)));
   return rows;
