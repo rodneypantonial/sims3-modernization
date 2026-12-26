@@ -1549,6 +1549,7 @@ function SelfTest {
     Check ($r.Count -eq 1 -and $r[0].path -eq $main.path) 'user folder: Options.ini decides between game-named folders'
     $asi = Join-Path $fx 'v.asi'; [System.IO.File]::WriteAllBytes($asi, [System.Text.Encoding]::ASCII.GetBytes("x0.36.2`0ts3native 0.36.276-abdiag2`0release: 0.36.276-abdiag2`0"))
     Check ((AsiVersion $asi) -eq '0.36.276-abdiag2' -and (AsiVersion (Join-Path $fx 'none.asi')) -eq '?') 'asi version read-back'
+    Check ((Sha $asi).Length -eq 64) 'file hash readable'
   } finally { if (Test-Path -LiteralPath $fx) { Remove-Item -LiteralPath $fx -Recurse -Force } }
   if ($script:stFail) { Write-Host "SelfTest: $($script:stFail) FAIL" -ForegroundColor Red; exit 1 } else { Write-Host 'SelfTest: 0 FAIL' }
 }

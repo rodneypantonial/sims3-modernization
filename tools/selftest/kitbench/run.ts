@@ -38,4 +38,4 @@ if (hosts.includes('pwsh')) {
   ps('powershell', ps1, ['-SelfCheck'], env);
   ps('powershell', join(kit, 'ts3-kit', 'tools', 'TS3Kit.ps1'), ['-Mode', 'SelfTest'], env);
   ps('powershell', join(kit, 'ts3fixes-doctor.ps1'), ['-SelfTest'], env);
-}
+} else console.log('SKIP PowerShell 7 PSModulePath case: pwsh 7 not installed');
