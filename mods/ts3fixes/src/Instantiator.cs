@@ -107,6 +107,16 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kFirstclassnotice = true;  // ON by default (EA bug fix); firstclassnotice (docs/10601): "your first course starts soon" comes before the first course of today
+        [Tunable] public static bool kGroupstudyseats = true;  // ON by default (EA bug fix); groupstudyseats (docs/10601): a study group takes the nearest tables, and whoever finds no chair studies too
+        [Tunable] public static bool kStudytonekeep = true;  // ON by default (less clicking); studytonekeep (docs/10601): studying begins with the tone the player chose last
+        [Tunable] public static bool kWorkouttonekeep = true;  // ON by default (less clicking); workouttonekeep (docs/10601): workouts and race training begin with the tone the player chose last
+        [Tunable] public static bool kReportcardonce = true;  // ON by default (EA bug fix); reportcardonce (docs/10601): the report card is shown once per term, whoever is selected
+        [Tunable] public static bool kTraitkeepneeds = true;  // ON by default (EA bug fix); traitkeepneeds (docs/10601): a change of traits leaves needs and term grade as they are
+        [Tunable] public static bool kGradefreezekeep = true;  // ON by default (EA bug fix); gradefreezekeep (docs/10601): a birthday after the last exam does not start the fall of the grade again
+        [Tunable] public static bool kBookgnome = true;  // ON by default (EA bug fix); bookgnome (docs/10601): the graduation gnome helps with a textbook, too
+        [Tunable] public static bool kGradestudy = true;  // ON by default (better free will); gradestudy (docs/10601): a student with a D or F studies on his own once a day
+        [Tunable] public static bool kPregclasskeep = true;  // ON by default (EA bug fix); pregclasskeep (docs/10601): a class of today is not dropped when the pregnancy shows
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

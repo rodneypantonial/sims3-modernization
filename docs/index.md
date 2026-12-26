@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/10601-university-week.md` (2026-12-22, decompiled, built, NOT RUN): the week of a student, all ON: `firstclassnotice` (93030-93032), `groupstudyseats` (93033-93035), `studytonekeep` (93036-93038), `workouttonekeep` (93039-93041), `reportcardonce` (93042-93044), `traitkeepneeds` (93045-93047), `gradefreezekeep` (93048-93050), `bookgnome` (93051-93053), `gradestudy` (93054-93056), `pregclasskeep` (93057-93059). Repros `<switch>-force`, queues `force-<switch>-1222`.
