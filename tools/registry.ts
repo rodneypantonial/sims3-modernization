@@ -805,6 +805,9 @@ async function selfCheck() {
       ok(await go(p) === 0 && await go(q) === 0 && loadRes(p)[0]?.from === 31 && loadRes(q)[0]?.from === 6100, 'plain reserve: skips an "and" row and the reach of a variable index');
       const o = mkR('| 0-1 | a | b |', 'const int kQ = 9400;\nvoid F(int i) { c[kQ + i]++; }');
       ok(await go(o, '--at', '9499') !== 0 && await go(o, '--at', '9500') === 0, '--at: a variable base with no block above or around it reaches 100 slots, not everything');
+      const ob = mkR('| 9400-9409 | a | b |', 'const int kQ = 9400;\nvoid F(int i) { c[kQ + i]++; }');
+      ok(await go(ob, '--at', '9409') !== 0 && await go(ob, '--at', '9410') === 0, '--at: a variable base inside its own block with none above reaches that block\'s end');
+      ok(await go(ob, '--at', 'x') !== 0 && await go(ob, '--at', '-1') !== 0 && await go(ob, '--at', '9411.5') !== 0 && loadRes(ob).length === 1, '--at: a value that is not a slot number is refused, nothing reserved');
       for (const r of [p, q, o]) rmSync(r, { recursive: true, force: true });
     }
     const sl = (...f: string[]) => [...srcSlots(f)].sort((a, b) => a - b).join();
@@ -901,6 +904,35 @@ async function selfCheck() {
       ok(await at(90060) !== 0 && !loadRes(g).some(r => r.id === 'fixes-90060'), '--at: a prunable worktree with its folder present fails, nothing reserved');
       wg(g, 'worktree', 'prune'); writeFileSync(join(g, '.git', 'refs', 'heads', 'broken'), `${'1'.repeat(40)}\n`);
       ok(await at(90060) !== 0, '--at: a ref whose commit is missing fails');
+    }
+    // what the 12-26 mutation run of the scan left alive (PR #3 8088862692): each case alone, in a fresh repo
+    {
+      const h = mkdtempSync(join(tmpdir(), 'registry-scan-')), hs = join(h, SRC);
+      const hg = (...a: string[]) => execFileSync('git', ['-C', h, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { windowsHide: true, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      mkdirSync(hs, { recursive: true }); mkdirSync(join(h, 'docs')); writeFileSync(join(h, REG), [FIX_HEAD, '', '| Slots | Owner | Meaning |', '|---|---|---|', '| 0-1 | a | b |', ''].join('\n'));
+      writeFileSync(join(hs, 'A.cs'), 'c[95000]++;\n'); hg('init', '-q', '-b', 'main'); hg('add', '-A'); hg('commit', '-qm', 'a');
+      const hat = (from: number, ...x: string[]) => runIn(h, ['reserve', 'fixes', '1', '--at', String(from), '--by', 'h', '--what', 'h', ...x]);
+      const none = () => loadRes(h).length === 0;
+      writeFileSync(join(h, '.git', 'refs', 'heads', 'junk'), 'not a sha\n');
+      ok(await hat(95100) !== 0 && none(), '--at: a ref git only warns about (and leaves out) fails');
+      rmSync(join(h, '.git', 'refs', 'heads', 'junk'));
+      hg('update-ref', 'refs/remotes/dev/blob', hg('hash-object', '-w', REG));
+      ok(await hat(95101) !== 0 && none(), '--at: a ref whose object is no commit fails');
+      hg('update-ref', '-d', 'refs/remotes/dev/blob'); hg('update-ref', 'refs/remotes/dev/main', hg('rev-parse', 'HEAD^{tree}'));
+      ok(await hat(95102, '--own-branch', 'main') !== 0 && none(), '--at --own-branch: a remote copy git cannot compare fails');
+      hg('update-ref', '-d', 'refs/remotes/dev/main');
+      writeFileSync(join(hs, 'B.cs'), 'c[95200]++;\n'); hg('add', '-A'); writeFileSync(join(hs, 'B.cs'), 'c[95201]++;\n'); hg('stash', '-q');
+      writeFileSync(join(hs, 'U.cs'), 'c[95210]++;\n'); hg('stash', '-q', '-u');
+      ok(await hat(95200) !== 0 && await hat(95210) !== 0 && none(), '--at: a stash\'s staged and its untracked files refuse their slots');
+      hg('stash', 'clear'); hg('checkout', '-q', '--detach');
+      writeFileSync(join(hs, 'Hd.cs'), 'c[95300]++;\n'); hg('add', '-A'); hg('commit', '-qm', 'hd'); hg('rm', '-q', `${SRC}/Hd.cs`);
+      ok(await hat(95300) !== 0 && none(), '--at: a detached HEAD commit refuses its slots after its file is removed from the index');
+      hg('reset', '-q', '--hard'); hg('checkout', '-q', 'main');
+      hg('worktree', 'add', '-q', '--detach', join(h, 'inner')); rmSync(join(h, 'inner', '.git'));
+      ok(await hat(95400) !== 0 && none(), '--at: a prunable worktree inside the repo fails, though git status runs there');
+      rmSync(join(h, 'inner'), { recursive: true, force: true }); hg('worktree', 'prune');
+      ok(await hat(95500) === 0 && loadRes(h).some(r => r.id === 'fixes-95500'), '--at: the repo back in order, a free slot is reserved');
+      rmSync(h, { recursive: true, force: true });
     }
     // bug 2: release removed another owner's doc row that merely names the same id (MenuMaven.cs row naming `fixes-2000`)
     const t2 = mk('', ['| 2000-2001 | `MenuMaven.cs` (`fixes-2000`, contributor range 2000-2199), `menumaven` | built |', '| 2000-2005 | reserved (a, `fixes-2000`) | mine |'], [R('fixes-2000', 2000, 2005, 'a')]);
