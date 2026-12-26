@@ -869,6 +869,7 @@ namespace Ts3Fixes
                 case "professorterm": return EpLive(typeof(ProfessorTermHook), 1);
                 case "promcarpool": return EpLive(typeof(PromCarpoolHook), 0, "sPcCarpool", sPcCarpool, null);
                 case "promoteshift": return EpLive(typeof(PromoteShiftHook), 2);
+                case "promsteal": return EpLive(typeof(PsHook), 1, "sPsGetDate", sPsGetDate, 1);
                 case "protestexit": return EpLive(typeof(B12PeHook), 1);
                 case "ptopayevent": return EpLive(typeof(PpeHook), 3);
                 case "puddlereach": return EpLive(typeof(PrTestHook), 1);
