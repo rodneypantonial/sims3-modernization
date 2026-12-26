@@ -366,6 +366,7 @@ reachmemofirehh
 #   fridgelinefill
 #   woohoosnaplog pairsnaplog
 #   crowdporthh crowdportlog
+#   putdowncancel putdowncancelhh putdowncancellog
 # contributor PR #805: rhexitshare (NPC) moved to default ON at the 2026-12-03 import; rhexitsharehh (household and selected Sims) stays off like rhsharehh
 #   awardkeep boatgetoutguard bsrefund convturn eanullguards indoorcap
 #   ageupdupinst boatroutenull motivesnohousehold overwatchresetgone stagedarrival

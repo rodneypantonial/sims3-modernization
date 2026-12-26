@@ -3792,3 +3792,236 @@ shipped tuning in `tools/setup/build-fixes.ts` for the twins of this doc's famil
 `kSimPassHousehold`, `kAngleEntryHousehold`, `kClipWaitHousehold`, `kPoolShareHousehold` and `kPrivacyShooHousehold` (§51, new repro
 `privacyshoo-household-force`) wait for a household run; `kCrowdPortHousehold`, `kElevSkipHousehold`, `kStairResetHh` keep the exemption
 (teleport / reset). New twin `stairwaitendhh` (`kStairWaitEndHh`, off). Full table: `docs/handoff/household-on-1215.md`.
+
+## 52b. A cancelled put-down tries every surface of the lot, then drops the object on the floor (`putdowncancel`, `putdowncancelhh`, `putdowncancellog`)
+
+Branch `post/putdowncancel-1212`, ts3fixes `PutDownCancel.cs`, all three switches **off** by default. Counters 9430-9437.
+
+**What the player saw** [measured, a player's ts3native.log of 2026-12-12, routefaillog's `gohere` lines]. At a birthday, eight
+Sims of one household took a serving from one cake at about the same time and walked to the same one or two spots next
+to it. Two of them, holding plates, then planned 25 and 26 put-down routes in a row: each ended `route false exit
+HigherPriorityNext` within 0.1 s of its plan, at surfaces 0.5, 2.5, 2.4, 3.9, 5.8, 7.2 m away and on up to 12 m, then the same
+list again. Of the log's 51 failed routes, 47 ended `HigherPriorityNext`.
+
+**EA's put-down** [verified, decompiled `CarrySystem`, Steam 1.67; simler90's core has the same IL]. `CarrySystem.PutDown(Sim,
+SurfaceType, bool)` runs `PutDownOnNearestSurface` on the surfaces of the Sim's room, then on every valid surface of the lot,
+then `PutDownOnFloor`. `PutDownOnNearestSurface` takes the nearest surface, calls `PutDownOnSurface` (find an empty slot,
+walk to it, place) and, when that returns false, removes the surface from its list and takes the next one. It never reads
+the Sim's exit reasons. Once the Sim has a cancel reason, every walk stops as soon as it is planned, so the loop plans one
+walk per surface of the room and of the lot. `PutDownOnFloor` then walks to a free spot nearby; when that walk fails too,
+it sets the object at the Sim's feet. The cancel reason itself is EA's: `InteractionQueue.CancelNthInteraction` adds it to
+the actor while a posture transition runs (`mCurrentTransitionInteraction`), and `RemoveLowerPriorityInteractions` cancels
+with `HigherPriorityNext` when a more urgent interaction is queued.
+
+**Which put-down it is** [verified, decompiled `InteractionQueue.ProcessOneInteraction` and
+`SimCarryingObjectPosture.GetStandingTransition`]. A Sim holding a plate that is given an action needing free hands first
+runs the carry posture's put-down (`CarrySystem.PutDownHeldObject`) as the posture transition of that action. When the
+transition ends with a `CancelExternal` reason, the queue adds the posture's standing transition (a new
+`PutDownHeldObject`, hidden) next; that one starts with the exit reasons cleared, so the object is still put down properly
+afterwards. `SimCarryingObjectPosture` does not opt out of this (`IDoNotGoToStandingOnTransitionFailed`). The queue's own
+put-down at the end of an interaction (`PutDownCarriedObjects`) is `MustRun` and has a failure callback that throws when
+the object is still in the hand; it keeps EA's floor drop.
+
+[measured, run `pdc-1212a`, the repro below with the first build, which changed only the transition] Every looping put-down
+was the second kind: the hidden `PutDownHeldObject` the queue adds after a cancelled transition, running as the queue's
+head (UserDirected, not `MustRun`) and itself cancelled (`UserCanceled`) by the next cancel. Each tried 18 surfaces with
+the cancel reason (none placed the plate), then dropped the plate on the floor:
+
+| arm | surface tries with a cancel reason | floor drops after a cancel | plates on the floor |
+|---|---|---|---|
+| EA, 2 cycles | 2 (both still placed) | 0 | 0 |
+| first build on, 2 cycles | 38 (2 placed) | 2 | 2 |
+
+The arms differ by chance, not by the switch: the first build changed nothing for the head kind. When such a head
+put-down fails with the object in the hand, `PutDownCarriedObjects` queues nothing, because it returns at once while the
+posture is the carry posture [verified, decompiled]. The Sim keeps carrying, and the next action puts the object down
+first, as its posture transition.
+
+**The fix.** Only for a `PutDownHeldObject` that runs as a posture transition, or as the queue's head without `MustRun`,
+while the Sim has a cancel reason (`ExitReason.CancelExternal`):
+- each further surface is refused at once (no walk is planned);
+- the floor drop at the end is skipped: the object stays in the hand, in the carry posture, and the next action puts it
+  down first.
+
+Other put-downs with a cancel reason (the queue's `MustRun` one, or one inside another interaction) are counted, not
+changed.
+`putdowncancel` covers Sims the player does not control; `putdowncancelhh` adds household and selected Sims.
+
+**Hooks.** `PutDownOnSurface` and `PutDown(Sim, SurfaceType, bool)` were swapped before by `putdownplaced` (docs/592 §44) and
+`bookhand` (docs/251). Their hooks now call this check; the only new swap is `CarrySystem.PutDownOnFloor(Sim)`, with a stub
+(docs/242).
+
+**Counters.**
+- [9430] surfaces tried with a cancel reason inside `CarrySystem.PutDown`;
+- [9431] of them refused (on);
+- [9432] of the tries left to EA, how many still placed the object;
+- [9433] floor drops after a cancel;
+- [9434] of those, how many kept the object in the hand (on);
+- [9435] tries in a put-down the fix leaves alone (`MustRun`, or inside another interaction);
+- [9436] errors;
+- [9437] log lines.
+
+**Logging.** `putdowncancellog` writes one line per cancelled put-down that reached the floor drop: the Sim, the held
+object, the exit reason, the number of surfaces tried, and the queue with each entry's priority, `MustRun` and cancel state.
+`Ts3Fixes.Fixes.PutDownCancelCheck` returns the counters and where the plates are (in a hand, on a surface, on the floor).
+
+**Repro.** `putdowncancel-force` (Baseline-SV-Spring, the Bunch house) runs two arms on one load: EA first, then the fix on.
+Each arm runs two cycles:
+1. Three hungry Sims take plates from a platter on the kitchen floor.
+2. On the way to a seat, each is told to use a toilet, so a put-down must come first.
+3. The orders are cancelled while that put-down walks. Steps 2 and 3 run twice per cycle.
+
+**Run `pdc-1212b`** [measured, the build with the head kind; one load, EA's arm then the fix's, 2 cycles each]:
+
+| arm | surface tries with a cancel reason | refused | floor drops after a cancel | kept in hand | plates on the floor | errors |
+|---|---|---|---|---|---|---|
+| EA | 1 (a `MustRun` / in-interaction put-down, left alone) | 0 | 0 | 0 | 0 | 0 |
+| `putdowncancel` + `putdowncancelhh` | 55 | 54 | 3 | 3 | 0 | 0 |
+
+Each looping put-down was the head kind: 18 surfaces, all refused, then `floor: kept in hand`. Without the fix
+(`pdc-1212a`), the same loop planned 18 walks and then dropped the plate on the floor. The EA arm met the loop less often
+in this run; it depends on when the cancel lands. At the end two Sims still carried a plate: autonomy was off and no
+next action came.
+
+Later runs of the same repro [measured]: `pdc-1212f` (same build): EA arm 40 surface tries with a cancel reason,
+2 plates on the floor; the fix's arm met no cancelled put-down. `pdc-1212k` (final package): EA arm met no loop; the
+fix's arm 59 surface tries, 58 refused (1 a `MustRun` put-down, left alone), 3 floor drops kept in hand, 0 plates on
+the floor, errors 0.
+
+**Rewind A/B** (`pdc-1213f`, final package; every arm from one snapshot after the load, single-arm repros
+`putdowncancel-force-off` / `-on`; off, on, on, off, off, on, on, off) [measured]:
+
+| arm | surface tries with a cancel reason | refused | floor drops after a cancel | kept in hand | plates on the floor | errors |
+|---|---|---|---|---|---|---|
+| EA (4 arms) | 41, 42, 40, 43 | 0 | 2, 2, 2, 2 | 0 | 2, 2, 2, 2 | 0 |
+| `putdowncancel` + `putdowncancelhh` (4 arms) | 20, 1, 40, 21 | 20, 0, 40, 20 | 1, 0, 2, 1 | 1, 0, 2, 1 | 0, 0, 0, 0 | 0 |
+
+The one fix arm with a single try met no loop (that try was a `MustRun` put-down, left alone).
+
+Status: built; in the rewind A/B every EA arm dropped 2 plates on the floor after 40-43 surface tries, every fix arm
+none; default off.
+
+## 53. A household at one cake: the Sims at the back of the line give up (`servingsharehhwait`, not kept)
+
+Local branch `exp/servingsharehhwait-1213` (taken out of `post/putdowncancel-1212`), ts3fixes `ObjShare.cs`, switch **off** by default, with `servingshare` (on in release)
+and without `servingsharehh`. Tunable `kServingShareHhWaitMin` = 3 sim-min. Counters 9438-9441.
+
+**The problem** [measured + verified]. `ServingContainerGroup.RunBodyForGrabAServing` walks the Sim near the platter, then
+waits in the platter's line (`SimQueue.WaitForTurn`, `kTimeToWaitInLine`). In the line, each Sim waits for every Sim
+ahead to walk to the platter and take; the game's loop reads the Sim's place once per sim-minute. At a time-out,
+`WaitForTurn` removes the Sim, adds `ObjectInUse` and `TimedOut` and plays the route fail; the run ends without a plate
+[verified, decompiled]. With eight household Sims ordered at once, the game's arm of every run below fed all eight, but
+the Sims at the back waited 8-11 sim-min, standing still [measured]. `servingshare` skips the line only for Sims the player
+does not control; `servingsharehh` lifts it for the household at once. A player asked for a middle way on 2026-12-12:
+household Sims share when their turn takes too long.
+
+**The fix** (`ObjShare.cs`).
+- A household or selected Sim's serving run is armed like servingshare's. It still waits in the game's line, which spaces
+  the Sims out behind each other.
+- `kServingShareHhWaitMin` after a Sim joined a line with somebody in it, an alarm looks at the line's head. The head may
+  be a serving run of ours whose `WaitForTurn` has returned (it walks to the platter or takes). Then the alarm takes the
+  head's record out of the line, and the next Sim has its turn at the game's next check.
+- That Sim takes beside the head, with servingshare's guards: it leaves the use list at its take, and the last serving is
+  never taken twice.
+- One release per Sim that waited that long, in the line's own order. The game's cleanup later finds no record to remove.
+- A head outside these runs, or the platter in use by another Sim: the alarm tries again a sim-minute later.
+
+**Counters.**
+- [9438] line waits with somebody ahead;
+- [9439] heads released;
+- [9440] alarms that found the head or a user outside these runs (counted once per Sim);
+- [9441] turns that came before the alarm.
+
+With `linewaitlog`, one line is written per release.
+
+**Repro.** `servingsharehhwait-force` (Baseline-BP-Spring, an empty lot) makes a household of eight young adults. It runs
+two arms on one load. In each arm, a finished group meal of 8 servings is placed 2.5 m from the eight at the mailbox,
+and all eight are ordered Grab a Serving at once. EA's arm runs first, then `servingsharehhwait` on.
+
+**Runs** [measured; waits are linewaitlog's, which writes waits of 0.5 sim-min or more]. Four builds:
+
+| run | build | EA arm | `servingsharehhwait` arm |
+|---|---|---|---|
+| `pdc-1212b` | a wait loop of ours where the walk near the platter left the Sim | 7 waits, 52.0 sim-min in all; 8 fed | 7 waits, 1 cut; 7 fed: the waiting Sims stood in a clump at the platter, and Cy's walk to it failed (`FailedBecauseNoPathToDestination`, blocker a waiting Sim) |
+| `pdc-1212c` | the Sim itself moved to the line's head | 7 waits, 55.6 sim-min; 8 fed | 7 waits, 64.9 sim-min, longest 20.9: Sims moved in the same minute pushed each other back; 8 fed |
+| `pdc-1212d` | the head released, any head at place 0 | 7 waits, 40.3 sim-min; 8 fed | 2 Sims cancelled: a head at place 0 was still in the game's loop, and its record taken away ended its wait as a time-out; 4 servings left |
+| `pdc-1212e` | the head released only after its `WaitForTurn` returned (this branch) | 7 waits: 2.2, 4.0, 5.1, 5.3, 8.1, 10.2, 10.8 (45.7 sim-min); 8 fed | 5 waits: 1.7, 2.2, 3.0, 3.3, 4.1 (14.3 sim-min); 3 heads released; errors 0; 7 fed |
+| `pdc-1212f` | the same package, a second A/B | 7 waits: 1.3, 5.2, 6.9, 7.8, 8.5, 9.2, 11.1 (50.0 sim-min); 8 fed | 7 waits: 1.3, 2.5, 3.4, 3.7, 4.0, 5.3, 6.2 (26.4 sim-min); 4 heads released; errors 0; 8 fed |
+
+In `pdc-1212e`, Bea's first walk near the platter failed at the start (`Plan async FailedBecauseNoPathToDestination`,
+blocker a Sim), before any release. Her run then ended without a plate. This is the crowd at the platter, not the wait
+[inferred: it came before the first alarm]. The same failure appeared in `pdc-1212b`-`d` while Sims crowded near the
+platter. The crowd is the next problem: Sims ordered from one side plan to the same nearest point of the ring around
+the target (`PlanToPointRadialRange` with `PreferNearestToRouteOrigin`).
+
+**A platter on a counter** (repro `servingsharehhwait-counter`, the platter put on a bought counter, as a birthday cake
+stands) [measured]. The platter's surface slot has one take spot (`SurfaceSlot.RouteToSurfaceSlot`):
+
+| run | EA arm | `servingsharehhwait` arm |
+|---|---|---|
+| `pdc-1212g` | waits 3.1-19.1 sim-min, one time-out at 20.7; 5 fed; 5 route fails (`NoPathToDestination`, blocker a Sim) | waits 2.2-8.4; 5 heads released; 6 fed; 7 route fails (6 `NoDestinationSpecified`) |
+| `pdc-1212h` | waits 1.0 (cancelled)-14.1; 6 fed; 0 route fails | waits 3.1-18.4; 5 fed; 2 route fails (`NoDestinationSpecified`) |
+| `pdc-1212i` (with `servingwaitring`, §54, in both arms) | 7 fed; 0 route fails | waits 2.1-6.3; 4 heads released; 7 fed; 5 route fails (3 `NoDestinationSpecified`, 2 `NoPathToDestination`) |
+| `pdc-1212j` (the third build: a surface platter keeps the line; `servingwaitring` in both arms) | waits 3.1-14.2; 7 fed; 2 route fails | 7 lines kept (platter on a surface), 0 released; waits 4.2-16.3; 8 fed; 1 route fail |
+
+At one take spot a released head still stands on the spot while the next Sim walks there, so that walk fails. Since
+the third build, `servingsharehhwait` keeps the game's line for a platter on a surface (`Target.Parent` set; counter
+9446). It acts on a platter on the ground, where the take spots are a ring.
+
+**Rewind A/B** (`pdc-1213c`, every arm from one snapshot after the load; the ground platter; off, on, on, off, off, on,
+on, off) [measured]:
+
+| arm | longest wait (sim-min) | sum of waits | plates taken at 60 s |
+|---|---|---|---|
+| EA (4 arms) | 13.9, 12.4, 10.7, 12.1 | 56.4, 60.5, 44.4, 58.0 | 8, 8, 8, 8 |
+| `servingsharehhwait` (4 arms) | 5.1, 4.1, 6.1, 4.1 | 24.1, 21.4, 26.0, 18.6 | 7, 7, 6, 7 |
+
+The waits are shorter, but fewer Sims get a plate. In every on-arm the Sim without a plate had its turn, was released
+as the line's head, walked to the platter while the Sim behind it was taking, and its run ended there with no route
+fail logged [inferred: EA's `Target.InUse` check after the walk, `ExitReason.ObjectInUse`]. The player's order is lost.
+
+Status: not ready; taken out of PR #1081. The code and its repros are on the local branch `exp/servingsharehhwait-1213`.
+A fix has to let a released head take while another Sim is taking, or not release it.
+
+## 54. Sims waiting their turn at a platter stand near its take spot (`servingwaitring`, tried and dropped)
+
+Seen in the counter runs of §53: Sims waiting for a platter on a counter stood near the one spot that the Sim whose
+turn came had to reach.
+
+**EA code** [verified, decompiled; simler90's UPDATE242 core has the same IL].
+- `Cake.CelebrateBirthday.ServeCake` sets `mbServeOthersInRoom`. `Cake.GrabServingOnExit` then calls `ServeCakeSlice`,
+  which queues Grab a Serving (UserDirected) for every child-or-older Sim in the cake's room at once. This is the
+  birthday rush.
+- `ServingContainerGroup.RunBodyForGrabAServing` first walks the Sim to
+  `PlanToPointRadialRange(Target.Position, CarryRouteToObjectRadius, 2 m, full circle, PreferNearestToRouteOrigin)`.
+  The walk's result is not read. Then the Sim waits in the platter's `SimLine`
+  (`WaitForTurn(CutAheadOfLowerPrioritySims, kTimeToWaitInLine)`).
+- With its turn, the Sim walks to the take spot: the routing spot of the platter's surface slot
+  (`SurfaceSlot.RouteToSurfaceSlot`), or `RouteToObjectRadius(CarryRouteToObjectRadius)` for a platter on the ground.
+  A failed walk ends the run without a plate.
+- The waiting ring starts at the take radius (`BowlLarge` 1 m), so waiting Sims may stand next to the take spot.
+
+**Tried**: `servingwaitring` / `servingwaitringhh`. When a Grab a Serving was about to wait, a Sim closer than the radius
++ 0.7 m first walked to a ring 0.7-2.2 m beyond the take radius (the hook: `ShareLanes.cs`'s `SimQueue.WaitForTurn`
+swap). A second build spread the goals over six 60-degree cones and skipped points within 0.8 m of another Sim of the
+line. In `pdc-1212k`, the first build had sent two Sims from one side to one ring point: one walk failed with the
+other Sim standing on the goal.
+
+**Measured** [measured]:
+- In-load arms (EA first, then the fix; `pdc-1212i`, `-j`, `-1213a`, counter): Sims fed in the arm 2 / 2 / 6 with EA,
+  7 / 7 / 2 with the fix. On the ground (`pdc-1212j`, `-k`, `-1213a`): 8 / 8 / 8 with EA, 8 / 6 / 7 with the fix.
+- Rewind A/B (`pdc-1213b`, local queue; every arm from one snapshot after the load; off, on, on, off, off, on; the second
+  build):
+
+| platter | EA: fed / failed grab walks / sum of waits (sim-min) | `servingwaitring`: fed / failed grab walks / sum of waits |
+|---|---|---|
+| counter | 8, 8, 7 / 0, 0, 0 / 71.7, 57.1, 84.8 (one time-out) | 8, 7, 8 / 1, 0, 0 / 89.4, 48.5, 74.6 |
+| ground | 8, 8, 7 / 0, 0, 5 / 55.6, 51.6, 82.0 | 8, 8, 6 / 0, 0, 4 / 64.8, 64.3, 31.5 |
+
+The fix walked 1-3 Sims back per arm; the rest stood clear already. From one snapshot, EA's line fed 7-8 of 8 Sims in
+every arm. The in-load EA arms that fed 2 were not reproduced, so the in-load differences came from the arm order or
+the state an arm leaves behind, not from the switch [inferred]. Failed walks at the platter in the bad arms came with
+`BePushed` chains (Sims pushing each other off the spot) and Sims that started on top of each other.
+
+Status: dropped; no measured effect in the rewind A/B. The code is not in the branch. Counters 9442-9445 and 9447 are
+free again.

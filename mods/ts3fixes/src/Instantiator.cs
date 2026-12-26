@@ -1363,6 +1363,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kPoolShare = false;  // poolshare (docs/686 §35): a pool ladder lane held from the other end is given to the swimmer too (sharelanes' search); the two climb at once
         [Tunable] public static bool kPoolShareHousehold = false;  // poolsharehh: poolshare for household and selected Sims too
         [Tunable] public static bool kCrowdPortHousehold = false;  // crowdporthh: crowdport for household and selected Sims too
+        [Tunable] public static bool kPutDownCancel = false;  // putdowncancel (docs/686 §52): an NPC's put-down that runs as a posture transition and was cancelled (CancelExternal) tries no more surfaces and keeps the object in the hand for the game's next put-down instead of dropping it on the floor; off
+        [Tunable] public static bool kPutDownCancelHousehold = false;  // putdowncancelhh: putdowncancel for household and selected Sims too, off
+        [Tunable] public static bool kPutDownCancelLog = false;  // putdowncancellog: one ts3native.log line per cancelled put-down that reached the floor drop, off
         [Tunable] public static bool kCrowdPortLog = false;  // crowdportlog: one ts3native.log line per act
         [Tunable] public static int kCrowdPortMin = 3;  // crowdport: Sims waiting for or using the portal, this one included, that make a crowd (2 at least)
         [Tunable] public static float kCrowdPortWait = 1f;  // crowdport: sim-minutes a Sim waits behind another Sim before it skips without a crowd (0-15)
