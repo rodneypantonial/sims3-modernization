@@ -107,6 +107,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kShockwaveLot = true;  // ON by default (EA bug fix); shockwavelot (docs/7301): an alien's Mental Meltdown breaks things and fries Sims on the alien's own lot only
+        [Tunable] public static bool kMeltdownRearm = true;  // ON by default (EA bug fix); meltdownrearm (docs/7301): the meltdown timer is set again when the queue refused or lost the blast
+        [Tunable] public static bool kRockCreditActive = true;  // ON by default (EA bug fix); rockcreditactive (docs/7301): only space rocks found by the player household raise its abduction chance
+        [Tunable] public static bool kAlienVisitHour = true;  // ON by default (improvement); alienvisithour (docs/7301): the hour of the nightly alien visit is drawn again after each night
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

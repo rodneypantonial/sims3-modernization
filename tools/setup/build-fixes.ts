@@ -131,6 +131,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kShockwaveLot value="True" />
+    <kMeltdownRearm value="True" />
+    <kRockCreditActive value="True" />
+    <kAlienVisitHour value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
