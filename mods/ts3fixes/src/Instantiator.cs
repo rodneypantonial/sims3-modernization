@@ -107,6 +107,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kLaundryleave = true;  // ON by default (EA bug fix); laundryleave (docs/11503): a townie at the laundromat whose washer or dryer is done takes his clothes and may leave when nobody watches him
+        [Tunable] public static bool kVenuelastplace = true;  // ON by default (better logic with EA's own share); venuelastplace (docs/11503): the last free place of a venue pulls by EA's share like every other, not as hard as an empty venue
+        [Tunable] public static bool kNightday = true;  // ON by default (better logic, no number of our own); nightday (docs/11503): after midnight a bar or club has the pull of the day it opened on
+        [Tunable] public static bool kVenuenowant = true;  // ON by default (same answer, less work); venuenowant (docs/11503): a lot that wants nobody now is not tested and scored for every Sim that looks for a place; the answer is 0 for all of them
+        [Tunable] public static bool kFamilyfits = false;  // off by default; familyfits (docs/11503): a townie takes only as many of the family along as the place still wants, by EA's rule for buildings
+        [Tunable] public static bool kStaffguests = true;  // ON by default (fuller venues); staffguests (docs/11503): bartenders, bouncers and other staff do not take the places of the guests in EA's count of a lot
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
