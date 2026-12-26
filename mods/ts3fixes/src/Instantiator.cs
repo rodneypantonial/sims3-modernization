@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kTripgravehome = true;  // ON by default (EA bug fix); tripgravehome (docs/12222): a Sim who died on a trip has a grave at home even if nobody pocketed the urn
+        [Tunable] public static bool kTripwidow = true;  // ON by default (EA bug fix); tripwidow (docs/12222): the spouse at home becomes a widow or widower
+        [Tunable] public static bool kTripdeadjob = true;  // ON by default (EA bug fix); tripdeadjob (docs/12222): he leaves his job, school and band at home
+        [Tunable] public static bool kPeturnplace = true;  // ON by default (EA bug fix); peturnplace (docs/12222): a pet's urn without room by the mailbox at trip start goes to the family inventory
+        [Tunable] public static bool kPeturnhome = true;  // ON by default (better choice); peturnhome (docs/12222): pets' urns go back into the pocket or family inventory they came from after a trip
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

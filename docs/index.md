@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12222-trip-death.md` (2026-12-23, decompiled, built, NOT RUN): death on a trip and the pets' urns at its start and end: `tripgravehome` (113000-113002, ON), `tripwidow` (113003-113005, ON), `tripdeadjob` (113006-113008, ON), `peturnplace` (113009-113011, ON), `peturnhome` (113012-113014, ON). Repros `<switch>-force`, queues `force-<switch>-1222`.
