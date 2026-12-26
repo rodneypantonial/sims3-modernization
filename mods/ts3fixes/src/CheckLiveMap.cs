@@ -634,6 +634,7 @@ namespace Ts3Fixes
                 case "maidactiveonly": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SvfBurglarHook), 0), EpLive(typeof(SvfCleanHook), 0)), EpLive(typeof(SvfLectureHook), 1)), EpLive(typeof(SvfMaidHook), 1)), EpLive(typeof(SvfQuitHook), 1)), EpLive(typeof(SvfRepoHook), 0));
                 case "maidbonehildaquit": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SvfBurglarHook), 0), EpLive(typeof(SvfCleanHook), 0)), EpLive(typeof(SvfLectureHook), 1)), EpLive(typeof(SvfMaidHook), 1)), EpLive(typeof(SvfQuitHook), 1)), EpLive(typeof(SvfRepoHook), 0));
                 case "maildogchaser": return EpLive(typeof(BMdHook), 1, "sMdDog", sMdDog, null);
+                case "malepregsafe": return EpJoin(EpLive(typeof(HemAgeHook), 0, "sHemAged", sHemAged, null), EpLive(typeof(HemKillHook), 0));
                 case "maptagtaskalive": return EpJoin(EpLive(typeof(MtkCtlHook), 1), EpLive(typeof(MtkVisHook), 0));
                 case "mapviewkeep": return EpLive(typeof(MapViewKeepHook), 0);
                 case "marrymovefunds": return EpJoin(EpJoin(EpLive(typeof(FfmBirthHook), 1), EpLive(typeof(FfmFundsHook), 0)), EpLive(typeof(FfmGenealogyHook), 2));
@@ -872,6 +873,7 @@ namespace Ts3Fixes
                 case "protestexit": return EpLive(typeof(B12PeHook), 1);
                 case "ptopayevent": return EpLive(typeof(PpeHook), 3);
                 case "puddlereach": return EpLive(typeof(PrTestHook), 1);
+                case "puddlestep": return EpJoin(EpJoin(EpLive(typeof(HemAgeHook), 0, "sHemAged", sHemAged, null), EpLive(typeof(HemKillHook), 0)), EpLive(typeof(HemPuddleHook), 0, "sHemDirs", sHemDirs, null, "sHemDirs", sHemDirs, "static"));
                 case "punisherbot": return EpLive(typeof(PnbHook), 1, "sPnbOwner", sPnbOwner, null);
                 case "purgeurnhome": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtkDeathHook), 0), EpLive(typeof(FtkExpandHook), 0)), EpLive(typeof(FtkMarryHook), 0)), EpLive(typeof(FtkPurgeHook), 0)), EpLive(typeof(FtkSpouseHook), 0)), EpLive(typeof(FtkTreeHook), 0));
                 case "pushwaitskip": return EpLive(typeof(PwHook), 1);
@@ -1120,6 +1122,7 @@ namespace Ts3Fixes
                 case "steadygigmiss": return EpLive(typeof(SteadyGigHook), 1, "sFtcSpec", sFtcSpec, null);
                 case "steadygignull": return EpLive(typeof(SgnHook), 1, "sSgnGigs", sSgnGigs, null);
                 case "stereoupgrade": return EpJoin(EpJoin(EpLive(typeof(BSuDanceHook), 1), EpLive(typeof(BSuSpeakerHook), 1)), EpLive(typeof(BSuUpHook), 1));
+                case "stolenputback": return EpJoin(EpJoin(EpLive(typeof(HemAgeHook), 0, "sHemAged", sHemAged, null), EpLive(typeof(HemGoodsHook), 0)), EpLive(typeof(HemKillHook), 0));
                 case "straycap": return EpLive(typeof(ScGateHook), 4);
                 case "strayleave": return EpLive(typeof(StrayLeaveHook), 1);
                 case "streetparkinglisten": return EpLive(typeof(SplDelHook), 1);
@@ -1127,6 +1130,7 @@ namespace Ts3Fixes
                 case "stuckcheckbusy": return EpLive(typeof(StuckCheckBusyHook), 1);
                 case "stuckcheckown": return EpLive(typeof(RouteBackoffHook), 4);
                 case "stuckhbskip": return EpLive(typeof(StuckCheckBusyHook), 1);
+                case "stuffback": return EpJoin(EpJoin(EpLive(typeof(HemAgeHook), 0, "sHemAged", sHemAged, null), EpLive(typeof(HemGoodsHook), 0)), EpLive(typeof(HemKillHook), 0));
                 case "subroutefail": return EpJoin(EpLive(typeof(SrfPlayHook), 1), EpLive(typeof(SrfTryHook), 1));
                 case "supervampelder": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "supervampelderhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
