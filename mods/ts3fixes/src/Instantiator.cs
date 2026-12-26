@@ -107,6 +107,15 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kWhackReset = true;  // ON by default (EA bug fix); whackreset (docs/6901): a reset stops the machine's song, watchers and flashing score
+        [Tunable] public static bool kLoopSoundReset = true;  // ON by default (EA bug fix); loopsoundreset (docs/6901): a reset stops the loop sound of the bull, the sculpting saw and the Store slot machine
+        [Tunable] public static bool kPottyGainStop = true;  // ON by default (EA bug fix); pottygainstop (docs/6901): potty training that is cut off stops the toddler's skill gain
+        [Tunable] public static bool kMirrorMakeover = true;  // ON by default (EA bug fix); mirrormakeover (docs/6901): a Magic Mirror makeover pays its gains for every Sim it dressed
+        [Tunable] public static bool kMirrorGossip = true;  // ON by default (EA bug fix); mirrorgossip (docs/6901): mirror gossip only for the player's Sims, and never about nobody
+        [Tunable] public static bool kFortuneAdded = true;  // ON by default (EA bug fix); fortuneadded (docs/6901): the notice for a written fortune is shown
+        [Tunable] public static bool kFortuneExport = true;  // ON by default (EA bug fix); fortuneexport (docs/6901): written fortunes are exported with the machine
+        [Tunable] public static bool kMoodLampOwnerless = true;  // ON by default (EA bug fix); moodlampownerless (docs/6901): a mood lamp whose owner is away goes out in time
+        [Tunable] public static bool kCaravanGift = true;  // ON by default (EA bug fix); caravangift (docs/6901): caravan gifts are all announced and the insect roll gives an insect
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

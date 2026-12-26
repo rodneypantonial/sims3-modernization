@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-6901",
+      "kind": "doc",
+      "from": 6901,
+      "to": 6901,
+      "by": "snrest-build-1222",
+      "what": "whackreset, loopsoundreset, pottygainstop, mirrormakeover, mirrorgossip, fortuneadded, fortuneexport, moodlampownerless, caravangift",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-58030",
+      "kind": "fixes",
+      "from": 58030,
+      "to": 58059,
+      "by": "snrest-build-1222",
+      "what": "whackreset 58030-58032, loopsoundreset 58033-58035, pottygainstop 58036-58038, mirrormakeover 58039-58041, mirrorgossip 58042-58044, fortuneadded 58045-58047, fortuneexport 58048-58050, moodlampownerless 58051-58053, caravangift 58054-58056, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
