@@ -107,6 +107,16 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kClinicclosing = true;  // ON by default (EA bug fix); clinicclosing (docs/9201): patients still waiting when a clinic closes do not count against the doctor
+        [Tunable] public static bool kClinicagain = true;  // ON by default (EA bug fix); clinicagain (docs/9201): a clinic whose trip was cancelled can be held after all
+        [Tunable] public static bool kClinicend = true;  // ON by default (EA bug fix); clinicend (docs/9201): a clinic ends on time, also when the doctor was reset
+        [Tunable] public static bool kClinicquit = true;  // ON by default (crash guard); clinicquit (docs/9201): quitting, being fired or retiring during a clinic or an emergency ends it cleanly
+        [Tunable] public static bool kHousecallstale = true;  // ON by default (EA bug fix); housecallstale (docs/9201): a house call does not go to a patient who died, moved or belongs to another call
+        [Tunable] public static bool kHousecallpatient = true;  // ON by default (EA bug fix); housecallpatient (docs/9201): a house call picks a patient who is at home and awake
+        [Tunable] public static bool kHousecallhold = true;  // ON by default (improvement: EA's own wait, repeated); housecallhold (docs/9201): the patient waits again after a break while the doctor is on the way or there
+        [Tunable] public static bool kLecturecount = true;  // ON by default (EA bug fix); lecturecount (docs/9201): a lecture that runs over the end of the day counts once
+        [Tunable] public static bool kLecturehour = true;  // ON by default (EA bug fix); lecturehour (docs/9201): the lectures of the day are counted at the end of the shift the teacher has now
+        [Tunable] public static bool kAutographclosing = true;  // ON by default (EA bug fix); autographclosing (docs/9201): fans still waiting when an autograph session closes are not turned down
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

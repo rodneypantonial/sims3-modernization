@@ -131,6 +131,16 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kClinicclosing value="True" />
+    <kClinicagain value="True" />
+    <kClinicend value="True" />
+    <kClinicquit value="True" />
+    <kHousecallstale value="True" />
+    <kHousecallpatient value="True" />
+    <kHousecallhold value="True" />
+    <kLecturecount value="True" />
+    <kLecturehour value="True" />
+    <kAutographclosing value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

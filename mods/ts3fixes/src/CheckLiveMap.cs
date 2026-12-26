@@ -38,6 +38,7 @@ namespace Ts3Fixes
                 case "attractionalarm": return EpLive(typeof(RagHook), 0, "sRagParent", sRagParent, null);
                 case "attractioncallgate": return EpLive(typeof(DfCallHook), 1, "sDfCallChance", sDfCallChance, typeof(float), "sDfCallChance", sDfCallChance, "static", "sDfCallChance", sDfCallChance, null);
                 case "autlastsearch": return EpLive(typeof(AutPushHook), 0);
+                case "autographclosing": return EpJoin(EpLive(typeof(ClnFanHook), 0), EpLive(typeof(ClnQuitHook), 0, "sClnMarks", sClnMarks, "get"));
                 case "autographfan": return EpJoin(EpLive(typeof(CfAskLoopHook), 1), EpLive(typeof(CfAskTestHook), 1));
                 case "autographfanhh": return EpJoin(EpLive(typeof(CfAskLoopHook), 1), EpLive(typeof(CfAskTestHook), 1));
                 case "automoveinventory": return EpJoin(EpJoin(EpLive(typeof(MvfModelHook), 0), EpLive(typeof(MvfObjHook), 3)), EpLive(typeof(MvfStaticHook), 2));
@@ -201,6 +202,10 @@ namespace Ts3Fixes
                 case "cleanflag": return EpJoin(EpLive(typeof(CfBasketHook), 0), EpLive(typeof(CfPitHook), 0));
                 case "cleanupvfx": return EpLive(typeof(B12CvHook), 1, "sCvList", sCvList, null);
                 case "cleanupwasher": return EpLive(typeof(CuwHook), 0);
+                case "clinicagain": return EpJoin(EpLive(typeof(ClnQuitHook), 0, "sClnMarks", sClnMarks, "get"), EpLive(typeof(ClnTripHook), 0));
+                case "clinicclosing": return EpJoin(EpLive(typeof(ClnFailHook), 0), EpLive(typeof(ClnQuitHook), 0, "sClnMarks", sClnMarks, "get"));
+                case "clinicend": return EpJoin(EpLive(typeof(ClnEndHook), 0), EpLive(typeof(ClnQuitHook), 0, "sClnMarks", sClnMarks, "get"));
+                case "clinicquit": return EpLive(typeof(ClnQuitHook), 0, "sClnMarks", sClnMarks, "get");
                 case "cloudedborn": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CbAptHooks), 1), EpLive(typeof(CbChestHooks), 1)), EpLive(typeof(CbEpVenueHook), 1)), EpLive(typeof(CbHooks), 4)), EpLive(typeof(CbLotHook), 2)), EpLive(typeof(CbSaveHook), 2)), EpLive(typeof(CbTruckHook), 2));
                 case "combojob": return EpJoin(EpJoin(EpJoin(EpLive(typeof(ComboJobHook), 1), EpLive(typeof(ComboJobMapTagHook), 1)), EpLive(typeof(ComboOppHook), 2)), EpLive(typeof(ComboOppTestHook), 4));
                 case "comboopp": return EpJoin(EpJoin(EpLive(typeof(ComboOppHook), 2), EpLive(typeof(ComboOppListenerHook), 1, "sRhListenerTargets", sRhListenerTargets, null, "sRhEventTarget", sRhEventTarget, null)), EpLive(typeof(ComboOppTestHook), 4));
@@ -517,6 +522,9 @@ namespace Ts3Fixes
                 case "hoursmemoverify": return EpLive(typeof(HoursMemoHook), 0);
                 case "houseboatgangwayrescue": return EpLive(typeof(RouteBackoffHook), 4);
                 case "houseboatlegmemo": return EpLive(typeof(RouteBackoffHook), 4);
+                case "housecallhold": return EpJoin(EpLive(typeof(ClnQuitHook), 0, "sClnMarks", sClnMarks, "get"), EpLive(typeof(ClnTaskHook), 0));
+                case "housecallpatient": return EpJoin(EpLive(typeof(ClnCallHook), 0), EpLive(typeof(ClnQuitHook), 0, "sClnMarks", sClnMarks, "get"));
+                case "housecallstale": return EpJoin(EpJoin(EpLive(typeof(ClnCallHook), 0), EpLive(typeof(ClnQuitHook), 0, "sClnMarks", sClnMarks, "get")), EpLive(typeof(ClnTaskHook), 0));
                 case "hoveralarmonce": return EpLive(typeof(HaoHook), 0);
                 case "hovertraintest": return EpJoin(EpJoin(EpLive(typeof(HtRunHook), 1), EpLive(typeof(HtStationHook), 0)), EpLive(typeof(HtTestHook), 1));
                 case "hsgradkeep": return EpJoin(EpLive(typeof(HsGradKeepHook), 0), EpLive(typeof(UniGradKeepHook), 0));
@@ -585,6 +593,8 @@ namespace Ts3Fixes
                 case "leaveconvnull": return EpLive(typeof(B12LvHook), 1);
                 case "leavejobdispose": return EpLive(typeof(LeaveJobDisposeHook), 1, "sLeaveOnExit", sLeaveOnExit, null);
                 case "lecturebroadcaster": return EpLive(typeof(BLbHook), 1, "sLbParams", sLbParams, null, "sLbParams", sLbParams, "static");
+                case "lecturecount": return EpJoin(EpLive(typeof(ClnLectureHook), 0), EpLive(typeof(ClnQuitHook), 0, "sClnMarks", sClnMarks, "get"));
+                case "lecturehour": return EpJoin(EpLive(typeof(ClnHourHook), 0), EpLive(typeof(ClnQuitHook), 0, "sClnMarks", sClnMarks, "get"));
                 case "leftoversoonest": return EpLive(typeof(LsHook), 1, "sLsChosen", sLsChosen, null);
                 case "legreplanskip": return EpJoin(EpLive(typeof(BoatLegHook), 1), EpLive(typeof(VehicleLegHook), 1));
                 case "lettermailnull": return EpLive(typeof(LmnHook), 0);
