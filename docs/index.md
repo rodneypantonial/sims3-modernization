@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12273-bills-mail-newspaper.md` (2026-12-23, decompiled, built, NOT RUN): `billgone` (115823-115825, ON), `billputaway` (115826-115828, ON), `paperback` (115829-115831, ON), `mailempty` (115832-115834, ON): a bill that is gone is not charged, a bill does not stay in the hand, the newspaper is not lost, no parcel out of an empty mailbox. Repros `<switch>-force`, queues `force-<switch>-1223` for the first three; `mailempty` is read in EA's code, not forced.
