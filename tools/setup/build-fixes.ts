@@ -1969,6 +1969,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
     <kGroupieClear value="True" />
+    <kWellFishing value="True" />
+    <kClimbFitnessNut value="True" />
+    <kHagglerPedestal value="True" />
+    <kLaptopWhiz value="True" />
+    <kLaptopWebState value="True" />
   </Current_Tuning>
 </base>
 `;

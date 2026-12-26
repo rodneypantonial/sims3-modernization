@@ -1989,6 +1989,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kWellFishing = true;  // ON by default; wellfishing (docs/12353): a Commercial Fisherman waits less for a fish at the Store wishing well, as at a pond
+        [Tunable] public static bool kClimbFitnessNut = true;  // ON by default; climbfitnessnut (docs/12353): a Fitness Nut is not fatigued by the Store climbing wall, as after other cardio
+        [Tunable] public static bool kHagglerPedestal = true;  // ON by default; hagglerpedestal (docs/12353): the trait Haggler lowers prices at shopping pedestals as at registers
+        [Tunable] public static bool kLaptopWhiz = true;  // ON by default; laptopwhiz (docs/12353): a Computer Whiz and a Night Owl have more fun playing on Use laptop here, as on a desk computer
+        [Tunable] public static bool kLaptopWebState = true;  // ON by default; laptopwebstate (docs/12353): going back to the web on Use laptop here starts the web once and leaves games open
 
         public const string Version = "0.1.1";
 
