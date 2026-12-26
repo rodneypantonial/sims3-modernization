@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-6101",
+      "kind": "doc",
+      "from": 6101,
+      "to": 6101,
+      "by": "werewolf-build-1222",
+      "what": "feralcancel, transformlateswap, moodlampwait",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-50220",
+      "kind": "fixes",
+      "from": 50220,
+      "to": 50239,
+      "by": "werewolf-build-1222",
+      "what": "feralcancel 50220-50222, transformlateswap 50223-50225, moodlampwait 50226-50228, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
