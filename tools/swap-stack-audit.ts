@@ -36,6 +36,7 @@ const TARGET_VARS: Record<string, string> = {
   'BeeAttackStale.cs:feed': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+Feed+Definition', 'BeeAttackStale.cs:clean': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+Clean+Definition', 'BeeAttackStale.cs:harvest': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+Harvest+Definition', 'BeeAttackStale.cs:smoke': 'Sims3.Gameplay.Objects.Insect.BeekeepingBox+SmokeOut+Definition',
   'PregReveal.cs:def': 'Sims3.Gameplay.ActorSystems.Pregnancy+ShowPregnancy+Definition',
   'TreehouseTrait.cs:tfb': 'Sims3.Gameplay.Objects.Environment.Treehouse+TryForBaby',
+  'HeldFlags.cs:sHflPlayDef': 'Sims3.Store.Objects.SlotMachine+PlaySlots+Definition', 'HeldFlags.cs:sHflHackDef': 'Sims3.Store.Objects.SlotMachine+HackMachine+Definition', 'HeldFlags.cs:sHflSabotageDef': 'Sims3.Store.Objects.SlotMachine+SabotageMachine+Definition',
   'PenWait.cs:wkDef': 'Sims3.Store.Objects.WalkerClassic+TakeOut+Definition',
   'TowelOutdoors.cs:sToDef': 'Sims3.Gameplay.Objects.Island.BeachTowelPosture+AutonomousEnterBeachTowel+Definition',
   'SeasonsWeather596.cs:sOwIntoDef': 'Sims3.Gameplay.Actors.Sim+ChangeIntoOuterwear+Definition', 'SeasonsWeather596.cs:sOwOutDef': 'Sims3.Gameplay.Actors.Sim+ChangeOutOfOuterwear+Definition', 'SeasonsWeather596.cs:sOwTodDef': 'Sims3.Gameplay.ActorSystems.Children.ChangeToddlerClothes+ChangeToddlerClothesDefinition', 'SeasonsWeather596.cs:sOwIntoRun': 'Sims3.Gameplay.Actors.Sim+ChangeIntoOuterwear', 'SeasonsHunt594b.cs:sRfRain': 'Sims3.Gameplay.Seasons.SeasonsManager+WeatherManager+RainEvent',
