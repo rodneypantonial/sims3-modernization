@@ -1189,6 +1189,7 @@ namespace Ts3Fixes
                 case "tripregnancymerge": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "tripregnancymergehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "troughleak": return EpLive(typeof(HrpLeakHook), 0, "sHrpSource", sHrpSource, null);
+                case "trueformbind": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TfbAttachHook), 0, "sTfbFx", sTfbFx, null, "sTfbSim", sTfbSim, null), EpLive(typeof(TfbGetInHook), 0)), EpLive(typeof(TfbRepairHook), 0)), EpLive(typeof(TfbTagHook), 0)), EpLive(typeof(TfbTrainHook), 0)), EpLive(typeof(UnhDresserHook), 0)), EpLive(typeof(UnhHouseHook), 0));
                 case "tspawninvdup": return EpLive(typeof(TspHook), 1);
                 case "tubboombox": return EpJoin(EpLive(typeof(TwhAddHook), 0), EpLive(typeof(TwhOutHook), 0));
                 case "turnjigskip": return EpLive(typeof(FpYieldHook), 3);
@@ -1212,6 +1213,7 @@ namespace Ts3Fixes
                 case "unicornalarm": return EpLive(typeof(UaHook), 2);
                 case "unicornspawnfail": return EpLive(typeof(UsfRunHook), 1);
                 case "uniformbackup": return EpLive(typeof(UniformBackupHook), 1);
+                case "uniformhelper": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TfbGetInHook), 0), EpLive(typeof(TfbTagHook), 0)), EpLive(typeof(TfbTrainHook), 0)), EpLive(typeof(UnhDresserHook), 0)), EpLive(typeof(UnhHouseHook), 0));
                 case "unigradkeep": return EpJoin(EpLive(typeof(HsGradKeepHook), 0), EpLive(typeof(UniGradKeepHook), 0));
                 case "unitravelflag": return EpLive(typeof(UniTravelFlagHook), 0);
                 case "unseenboat": return EpLive(typeof(RouteBackoffHook), 4);

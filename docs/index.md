@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/6502-fairy-forms.md` (2026-12-22, decompiled, built, NOT RUN): leftovers of interrupted interactions, both ON: `trueformbind` (54030-54032, a fairy's true form left by a reset action no longer stays behind or makes her invisible in the next one), `uniformhelper` (54033-54035, Put On Uniform that never reached the dresser no longer keeps the uniform as the Sim's pending outfit). Repros `<switch>-force`, queues `force-<switch>-1222`.
