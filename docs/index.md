@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12326-paid-for-nothing.md` (2026-12-23, built, NOT RUN): a guest of a food synthesizer's waiter takes an old plate for his meal and pays for one put elsewhere; 'Get Tattoo from...' runs without the money: `synthwaiter` (117056-117062, 117068-117069, ON), `tattoofunds` (117063-117067, ON); 117056-117085 reserved. Repros `synthwaiter-force`, `tattoofunds-force`, queues `force-<switch>-1223`.
