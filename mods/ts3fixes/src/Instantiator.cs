@@ -107,6 +107,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kNovelkeepcurrent = true;  // ON by default (EA bug fix); novelkeepcurrent (docs/10101): an order to start a book, comic or screenplay goes on with the unfinished one instead of throwing it away
+        [Tunable] public static bool kScreenplaynojob = true;  // ON by default (EA bug fix); screenplaynojob (docs/10101): an order to write a screenplay ends cleanly when the Sim has left the film career
+        [Tunable] public static bool kGenrecount = true;  // ON by default (EA bug fix); genrecount (docs/10101): the first book of a genre is judged as the first one
+        [Tunable] public static bool kNovelgoeson = true;  // ON by default (better logic); novelgoeson (docs/10101): a writer who practises on their own goes on with the open novel
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
