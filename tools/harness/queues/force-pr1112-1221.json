@@ -1,0 +1,333 @@
+{
+  "note": "Forced repros for PR 1112 (2026-12-21): careerclonefresh, reportsalarmkeep, skillstipendload, xplossbuffs, overmaxgoal, each off then on (xplossbuffs: three arms on a household Sim; the game's simler90 core skips NPC career xp) (runtime switches; only careerclonefresh is on by default since v0.3.6); embezzleclamp exempt (modal dialog, household Sim only). Built from code, not yet run in game.",
+  "stopQueueOnFail": false,
+  "rewind": "auto",
+  "jobs": [
+    {
+      "id": "force-careerclonefresh",
+      "note": "[est 6 min] careerclonefresh off then on (runtime switch, default on): both hired into Business with EA's AcquireOccupation (static career Clone)",
+      "asi": "tested",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "careerclonefresh-force"
+      },
+      "timeoutMin": 16,
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kCareerCloneFresh(, |$)": 1,
+        "^ts3fixes: careerclonefresh result \\(switch off\\): would \\d+=[1-9]": 1,
+        "^ts3fixes: careerclonefresh result \\(switch on\\): .*fixed \\d+=[1-9]": 1
+      },
+      "logForbid": {
+        "^ts3fixes: careerclonefresh result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: settings on: (.*, )?kCareerCloneFresh(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kAaa, kCareerCloneFresh, kZzz",
+            "ts3fixes: settings on: kCareerCloneFresh"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kAaa, kCareerCloneFreshX, kZzz",
+            "ts3fixes: settings on: kAaa, kZzz"
+          ]
+        },
+        "^ts3fixes: careerclonefresh result \\(switch off\\): would \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: careerclonefresh result (switch off): would 22881=1, fixed 22882=0, fixed hh 22883=0, errors 22900=0"
+          ],
+          "noMatch": [
+            "ts3fixes: careerclonefresh result (switch off): would 22881=0, fixed 22882=0, fixed hh 22883=0, errors 22900=0",
+            "ts3fixes: careerclonefresh result (switch on): would 22881=1, fixed 22882=1, fixed hh 22883=0, errors 22900=0",
+            "careerclonefresh result (switch off): would 22881=1, fixed 22882=0, fixed hh 22883=0, errors 22900=0"
+          ]
+        },
+        "^ts3fixes: careerclonefresh result \\(switch on\\): .*fixed \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: careerclonefresh result (switch on): would 22881=1, fixed 22882=1, fixed hh 22883=0, errors 22900=0"
+          ],
+          "noMatch": [
+            "ts3fixes: careerclonefresh result (switch on): would 22881=1, fixed 22882=0, fixed hh 22883=0, errors 22900=0",
+            "ts3fixes: careerclonefresh result (switch off): would 22881=1, fixed 22882=0, fixed hh 22883=0, errors 22900=0",
+            "careerclonefresh result (switch on): would 22881=1, fixed 22882=1, fixed hh 22883=0, errors 22900=0"
+          ]
+        },
+        "^ts3fixes: careerclonefresh result .*errors \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: careerclonefresh result (switch on): would 22881=1, fixed 22882=1, fixed hh 22883=0, errors 22900=2"
+          ],
+          "noMatch": [
+            "ts3fixes: careerclonefresh result (switch on): would 22881=1, fixed 22882=1, fixed hh 22883=0, errors 22900=0",
+            "ts3fixes: careerclonefresh result (switch off): would 22881=1, fixed 22882=0, fixed hh 22883=0, errors 22900=0"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x",
+            "SKIP uaf check: x"
+          ]
+        }
+      }
+    },
+    {
+      "id": "force-reportsalarmkeep",
+      "note": "[est 6 min] reportsalarmkeep off then on (runtime switch, default off since v0.3.6): EA's SetLevel to the next such level (UpdateReportsAndReviewsAlarm)",
+      "asi": "tested",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "reportsalarmkeep-force"
+      },
+      "timeoutMin": 16,
+      "logRequire": {
+        "^ts3fixes: reportsalarmkeep result \\(switch off\\): would \\d+=[1-9]": 1,
+        "^ts3fixes: reportsalarmkeep result \\(switch on\\): .*fixed \\d+=[1-9]": 1
+      },
+      "logForbid": {
+        "^ts3fixes: reportsalarmkeep result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: reportsalarmkeep result \\(switch off\\): would \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: reportsalarmkeep result (switch off): would 22884=1, fixed 22885=0, fixed hh 22886=0, errors 22901=0"
+          ],
+          "noMatch": [
+            "ts3fixes: reportsalarmkeep result (switch off): would 22884=0, fixed 22885=0, fixed hh 22886=0, errors 22901=0",
+            "ts3fixes: reportsalarmkeep result (switch on): would 22884=1, fixed 22885=1, fixed hh 22886=0, errors 22901=0",
+            "reportsalarmkeep result (switch off): would 22884=1, fixed 22885=0, fixed hh 22886=0, errors 22901=0"
+          ]
+        },
+        "^ts3fixes: reportsalarmkeep result \\(switch on\\): .*fixed \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: reportsalarmkeep result (switch on): would 22884=1, fixed 22885=1, fixed hh 22886=0, errors 22901=0"
+          ],
+          "noMatch": [
+            "ts3fixes: reportsalarmkeep result (switch on): would 22884=1, fixed 22885=0, fixed hh 22886=0, errors 22901=0",
+            "ts3fixes: reportsalarmkeep result (switch off): would 22884=1, fixed 22885=0, fixed hh 22886=0, errors 22901=0",
+            "reportsalarmkeep result (switch on): would 22884=1, fixed 22885=1, fixed hh 22886=0, errors 22901=0"
+          ]
+        },
+        "^ts3fixes: reportsalarmkeep result .*errors \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: reportsalarmkeep result (switch on): would 22884=1, fixed 22885=1, fixed hh 22886=0, errors 22901=2"
+          ],
+          "noMatch": [
+            "ts3fixes: reportsalarmkeep result (switch on): would 22884=1, fixed 22885=1, fixed hh 22886=0, errors 22901=0",
+            "ts3fixes: reportsalarmkeep result (switch off): would 22884=1, fixed 22885=0, fixed hh 22886=0, errors 22901=0"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x",
+            "SKIP uaf check: x"
+          ]
+        }
+      }
+    },
+    {
+      "id": "force-skillstipendload",
+      "note": "[est 6 min] skillstipendload off then on (runtime switch, default off since v0.3.6): EA's LeaveJob(kQuit)",
+      "asi": "tested",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "skillstipendload-force"
+      },
+      "timeoutMin": 16,
+      "logRequire": {
+        "^ts3fixes: skillstipendload result \\(switch off\\): would \\d+=[1-9]": 1,
+        "^ts3fixes: skillstipendload result \\(switch on\\): .*fixed \\d+=[1-9]": 1
+      },
+      "logForbid": {
+        "^ts3fixes: skillstipendload result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: skillstipendload result \\(switch off\\): would \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: skillstipendload result (switch off): would 22887=1, fixed 22888=0, fixed hh 22889=0, errors 22902=0, dropped 22899=0"
+          ],
+          "noMatch": [
+            "ts3fixes: skillstipendload result (switch off): would 22887=0, fixed 22888=0, fixed hh 22889=0, errors 22902=0, dropped 22899=0",
+            "ts3fixes: skillstipendload result (switch on): would 22887=1, fixed 22888=1, fixed hh 22889=0, errors 22902=0, dropped 22899=0",
+            "skillstipendload result (switch off): would 22887=1, fixed 22888=0, fixed hh 22889=0, errors 22902=0, dropped 22899=0"
+          ]
+        },
+        "^ts3fixes: skillstipendload result \\(switch on\\): .*fixed \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: skillstipendload result (switch on): would 22887=1, fixed 22888=1, fixed hh 22889=0, errors 22902=0, dropped 22899=0"
+          ],
+          "noMatch": [
+            "ts3fixes: skillstipendload result (switch on): would 22887=1, fixed 22888=0, fixed hh 22889=0, errors 22902=0, dropped 22899=0",
+            "ts3fixes: skillstipendload result (switch off): would 22887=1, fixed 22888=0, fixed hh 22889=0, errors 22902=0, dropped 22899=0",
+            "skillstipendload result (switch on): would 22887=1, fixed 22888=1, fixed hh 22889=0, errors 22902=0, dropped 22899=0"
+          ]
+        },
+        "^ts3fixes: skillstipendload result .*errors \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: skillstipendload result (switch on): would 22887=1, fixed 22888=1, fixed hh 22889=0, errors 22902=2, dropped 22899=0"
+          ],
+          "noMatch": [
+            "ts3fixes: skillstipendload result (switch on): would 22887=1, fixed 22888=1, fixed hh 22889=0, errors 22902=0, dropped 22899=0",
+            "ts3fixes: skillstipendload result (switch off): would 22887=1, fixed 22888=0, fixed hh 22889=0, errors 22902=0, dropped 22899=0"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x",
+            "SKIP uaf check: x"
+          ]
+        }
+      }
+    },
+    {
+      "id": "force-xplossbuffs",
+      "note": "[est 8 min] xplossbuffs three arms on a household Sim (runtime switches, default off since v0.3.6): both off, base switch alone (left as EA has it), both on; EA's UpdateXp with a loss of a tenth of the level goal plus a no-buff control, xp put back. NPC arms dropped: simler90's core UpdateXp returns for NPCs.",
+      "asi": "tested",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "xplossbuffs-force"
+      },
+      "timeoutMin": 16,
+      "logRequire": {
+        "^ts3fixes: xplossbuffs result \\(switch off\\): would \\d+=[1-9]": 1,
+        "^ts3fixes: xplossbuffs result \\(switch on\\): .*fixed hh \\d+=[1-9]": 1
+      },
+      "logForbid": {
+        "^ts3fixes: xplossbuffs result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: xplossbuffs result \\(switch off\\): would \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: xplossbuffs result (switch off): would 22890=1, fixed 22891=0, fixed hh 22892=0, errors 22903=0"
+          ],
+          "noMatch": [
+            "ts3fixes: xplossbuffs result (switch off): would 22890=0, fixed 22891=0, fixed hh 22892=0, errors 22903=0",
+            "ts3fixes: xplossbuffs result (switch on): would 22890=1, fixed 22891=0, fixed hh 22892=1, errors 22903=0",
+            "xplossbuffs result (switch off): would 22890=1, fixed 22891=0, fixed hh 22892=0, errors 22903=0"
+          ]
+        },
+        "^ts3fixes: xplossbuffs result \\(switch on\\): .*fixed hh \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: xplossbuffs result (switch on): would 22890=1, fixed 22891=0, fixed hh 22892=1, errors 22903=0"
+          ],
+          "noMatch": [
+            "ts3fixes: xplossbuffs result (switch on): would 22890=1, fixed 22891=0, fixed hh 22892=0, errors 22903=0",
+            "ts3fixes: xplossbuffs result (switch off): would 22890=1, fixed 22891=0, fixed hh 22892=0, errors 22903=0",
+            "xplossbuffs result (switch on): would 22890=1, fixed 22891=0, fixed hh 22892=1, errors 22903=0"
+          ]
+        },
+        "^ts3fixes: xplossbuffs result .*errors \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: xplossbuffs result (switch on): would 22890=1, fixed 22891=0, fixed hh 22892=1, errors 22903=2"
+          ],
+          "noMatch": [
+            "ts3fixes: xplossbuffs result (switch on): would 22890=1, fixed 22891=0, fixed hh 22892=1, errors 22903=0",
+            "ts3fixes: xplossbuffs result (switch off): would 22890=1, fixed 22891=0, fixed hh 22892=0, errors 22903=0"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x",
+            "SKIP uaf check: x"
+          ]
+        }
+      }
+    },
+    {
+      "id": "force-overmaxgoal",
+      "note": "[est 6 min] overmaxgoal off then on (runtime switch, default off since v0.3.6): mOvermaxLevel 0 for one EA GetCurrentLevelGoalXp, put back",
+      "asi": "tested",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "overmaxgoal-force"
+      },
+      "timeoutMin": 16,
+      "logRequire": {
+        "^ts3fixes: overmaxgoal result \\(switch off\\): would \\d+=[1-9]": 1,
+        "^ts3fixes: overmaxgoal result \\(switch on\\): .*fixed \\d+=[1-9]": 1
+      },
+      "logForbid": {
+        "^ts3fixes: overmaxgoal result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: overmaxgoal result \\(switch off\\): would \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: overmaxgoal result (switch off): would 22893=1, fixed 22894=0, fixed hh 22895=0, errors 22904=0"
+          ],
+          "noMatch": [
+            "ts3fixes: overmaxgoal result (switch off): would 22893=0, fixed 22894=0, fixed hh 22895=0, errors 22904=0",
+            "ts3fixes: overmaxgoal result (switch on): would 22893=1, fixed 22894=1, fixed hh 22895=0, errors 22904=0",
+            "overmaxgoal result (switch off): would 22893=1, fixed 22894=0, fixed hh 22895=0, errors 22904=0"
+          ]
+        },
+        "^ts3fixes: overmaxgoal result \\(switch on\\): .*fixed \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: overmaxgoal result (switch on): would 22893=1, fixed 22894=1, fixed hh 22895=0, errors 22904=0"
+          ],
+          "noMatch": [
+            "ts3fixes: overmaxgoal result (switch on): would 22893=1, fixed 22894=0, fixed hh 22895=0, errors 22904=0",
+            "ts3fixes: overmaxgoal result (switch off): would 22893=1, fixed 22894=0, fixed hh 22895=0, errors 22904=0",
+            "overmaxgoal result (switch on): would 22893=1, fixed 22894=1, fixed hh 22895=0, errors 22904=0"
+          ]
+        },
+        "^ts3fixes: overmaxgoal result .*errors \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: overmaxgoal result (switch on): would 22893=1, fixed 22894=1, fixed hh 22895=0, errors 22904=2"
+          ],
+          "noMatch": [
+            "ts3fixes: overmaxgoal result (switch on): would 22893=1, fixed 22894=1, fixed hh 22895=0, errors 22904=0",
+            "ts3fixes: overmaxgoal result (switch off): would 22893=1, fixed 22894=0, fixed hh 22895=0, errors 22904=0"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x",
+            "SKIP uaf check: x"
+          ]
+        }
+      }
+    }
+  ]
+}
