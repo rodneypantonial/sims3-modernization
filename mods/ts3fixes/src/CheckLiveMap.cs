@@ -1279,6 +1279,7 @@ namespace Ts3Fixes
                 case "vibrateamused": return EpLive(typeof(MduBedHook), 0);
                 case "viewerridehooks": return EpJoin(EpLive(typeof(RideRunHook), 0), EpLive(typeof(RideStartHook), 0));
                 case "viewerridehookshadow": return EpJoin(EpLive(typeof(RideRunHook), 0), EpLive(typeof(RideStartHook), 0));
+                case "villaboat": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SnhBoatHook), 0), EpLive(typeof(SnhCarHook), 0)), EpLive(typeof(SnhGateHook), 0)), EpLive(typeof(SnhMicrowaveHook), 0)), EpLive(typeof(SnhOwnerHook), 0)), EpLive(typeof(SnhPitHook), 0)), EpLive(typeof(SnhPocketHook), 0)), EpLive(typeof(SnhProcessorHook), 0)), EpLive(typeof(SnhRideHook), 0)), EpLive(typeof(SnhScandalHook), 0)), EpLive(typeof(SnhStereoHook), 0));
                 case "viproomrefresh": return EpLive(typeof(VipRefreshHook), 1);
                 case "virtualhome": return EpLive(typeof(VirtualHomeHook), 1);
                 case "virtualhomeshare": return EpLive(typeof(BVhHook), 1, "sVhShare", sVhShare, typeof(float), "sVhShare", sVhShare, "static");

@@ -1989,6 +1989,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kBaseCampPrivate = true;  // ON by default; basecampprivate (docs/12370): WooHoo in the own bed at the base camp or in a rented resort room is no public scandal
+        [Tunable] public static bool kSecondKitchen = true;  // ON by default; secondkitchen (docs/12370): microwave and food processor offer cooking in an owned second home, as the stove does
+        [Tunable] public static bool kVillaBoat = true;  // ON by default; villaboat (docs/12370): a boat sailed to the own second home goes to its mooring post, and cars and boats bought there can be used
+        [Tunable] public static bool kSecondHomeOwner = true;  // ON by default; secondhomeowner (docs/12370): four orders (put in inventory, pick up stereo, put away fire pit, switch gate) take things bought for the second home as the family's
 
         public const string Version = "0.1.1";
 
