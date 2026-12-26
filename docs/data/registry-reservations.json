@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12302",
+      "kind": "doc",
+      "from": 12302,
+      "to": 12302,
+      "by": "longsaves1223",
+      "what": "teddylimit, unicornfoalkeep, elderoffworld, elderservice, nomausoleumdead, minisimhome",
+      "at": "2026-12-23T01:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-110060",
+      "kind": "fixes",
+      "from": 110060,
+      "to": 110089,
+      "by": "longsaves1223",
+      "what": "teddylimit 110060-110062, unicornfoalkeep 110063-110065, elderoffworld 110066-110068, elderservice 110069-110071, nomausoleumdead 110072-110074, minisimhome 110075-110077, the rest spare",
+      "at": "2026-12-23T01:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12302-long-saves.md` (2026-12-22, decompiled, built, NOT RUN): what wears out in a save of many generations: `teddylimit` (110060-110062, ON), `unicornfoalkeep` (110063-110065, ON), `elderoffworld` (110066-110068, OFF), `elderservice` (110069-110071, OFF), `nomausoleumdead` (110072-110074, OFF), `minisimhome` (110075-110077, OFF). Repros `<switch>-force`, queues `force-<switch>-1222`. Through a save and a load: `save-longsaves`.

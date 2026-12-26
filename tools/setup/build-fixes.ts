@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kTeddylimit value="True" />
+    <kUnicornfoalkeep value="True" />
+    <kElderoffworld value="False" />
+    <kElderservice value="False" />
+    <kNomausoleumdead value="False" />
+    <kMinisimhome value="False" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
