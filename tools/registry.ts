@@ -913,11 +913,16 @@ async function selfCheck() {
       writeFileSync(join(hs, 'A.cs'), 'c[95000]++;\n'); hg('init', '-q', '-b', 'main'); hg('add', '-A'); hg('commit', '-qm', 'a');
       const hat = (from: number, ...x: string[]) => runIn(h, ['reserve', 'fixes', '1', '--at', String(from), '--by', 'h', '--what', 'h', ...x]);
       const none = () => loadRes(h).length === 0;
+      const hwhy = (from: number) => new Promise<string>(res => { // exit code and stderr: the refusal must name what it could not read
+        const p = spawn(process.execPath, [self, 'reserve', 'fixes', '1', '--at', String(from), '--by', 'h', '--what', 'h', '--root', h], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
+        let e = ''; p.stderr!.on('data', d => e += d); p.on('exit', c => res(`${c ?? 1} ${e}`));
+      });
       writeFileSync(join(h, '.git', 'refs', 'heads', 'junk'), 'not a sha\n');
       ok(await hat(95100) !== 0 && none(), '--at: a ref git only warns about (and leaves out) fails');
       rmSync(join(h, '.git', 'refs', 'heads', 'junk'));
       hg('update-ref', 'refs/remotes/dev/blob', hg('hash-object', '-w', REG));
-      ok(await hat(95101) !== 0 && none(), '--at: a ref whose object is no commit fails');
+      const why = await hwhy(95101);
+      ok(!why.startsWith('0 ') && /\(dev\/blob\) cannot be resolved/.test(why) && none(), `--at: a ref whose object is no commit fails and names that ref (${why.slice(0, 120).trim()})`);
       hg('update-ref', '-d', 'refs/remotes/dev/blob'); hg('update-ref', 'refs/remotes/dev/main', hg('rev-parse', 'HEAD^{tree}'));
       ok(await hat(95102, '--own-branch', 'main') !== 0 && none(), '--at --own-branch: a remote copy git cannot compare fails');
       hg('update-ref', '-d', 'refs/remotes/dev/main');
