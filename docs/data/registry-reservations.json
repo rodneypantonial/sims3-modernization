@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12368",
+      "kind": "doc",
+      "from": 12368,
+      "to": 12368,
+      "by": "degreejobs1223",
+      "what": "rehireround, jobpickerlevel, suateducation, whiztech, roommateparent",
+      "at": "2026-12-23T19:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-118551",
+      "kind": "fixes",
+      "from": 118551,
+      "to": 118580,
+      "by": "degreejobs1223",
+      "what": "rehireround 118551-118553, jobpickerlevel 118554-118556, suateducation 118557-118559, whiztech 118560-118562, roommateparent 118563-118565, the rest spare",
+      "at": "2026-12-23T19:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
