@@ -1,6 +1,5 @@
 using System;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
@@ -33,6 +32,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static readonly PaparazziCooldownCore sPpc = new PaparazziCooldownCore();
+        static readonly IdentitySerialCore sPpcInst = new IdentitySerialCore();  // the follow token: a serial per instance, not its hash code
         static FieldInfo sPpcLoopTime;
         static int sPpcMinute = -1, sPpcLogged;
 
@@ -64,6 +64,9 @@ namespace Ts3Fixes
             float h = Instantiator.kPaparazziCooldownHours;
             return h > 0f ? SimClock.ConvertToTicks(h, TimeUnit.Hours) : 0;
         }
+
+        // world load (Instantiator): follows and cooldowns of the old world
+        public static void PaparazziCooldownWorldLoad() { sPpc.Clear(); }
 
         // true = refuse this follow
         static bool PpcBeforeRun(RolePaparazzi.FollowCelebrity fc)
@@ -97,11 +100,11 @@ namespace Ts3Fixes
             float stretch = Instantiator.kPaparazziCooldownCheckMinutes;
             if (stretch <= 0f) return false;
             bool exitDue = ld.mLifeTime > (float)sPpcLoopTime.GetValue(fc) || pap.LotCurrent != celeb.LotCurrent;
-            // exempt Sims are never eligible: IsPlayerSim inside TownieUnseen for the paparazzo, explicitly for the celebrity
+            // exempt Sims are never eligible: IsPlayerSim inside TownieUnseen for the paparazzo, PpcExempt for the celebrity
             bool eligible = !exitDue && !PpcExempt(pap, celeb) && TownieUnseen(pap, null)
                 && !UcOnScreen(celeb) && FarFromViewers(celeb.Position);
             bool first;
-            int v = sPpc.Callback(pap.ObjectId.Value, RuntimeHelpers.GetHashCode(fc), ld.mLifeTime, eligible, exitDue, stretch, out first);
+            int v = sPpc.Callback(pap.ObjectId.Value, sPpcInst.Of(fc), ld.mLifeTime, eligible, exitDue, stretch, out first);
             if (v != PaparazziCooldownCore.kSkip) return false;
             PatchCounters()[4094]++;
             if (first) PpcLog(pap.FullName + " following " + celeb.FullName + ": both unseen, route checks every " + stretch + " sim-min");

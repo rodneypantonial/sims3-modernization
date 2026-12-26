@@ -39,6 +39,8 @@ Decompiled and built, NOT RUN in game. No new switch, no new counter, no tuning 
 - `backoff`, `poolfailmemo` and `objfailmemo` ran out by time only. Repair (`RouteMemoForget.cs`): entering build/buy or leaving the
   world clears all of them; the pool and object memories also compare the version of the target's lot, and `backoff` has the
   version of the destination's lot in its key. A locked door on the lot where the Sim starts is not seen by any of the three.
+- v0.3.7 already clears the paparazzi and object memories at a world load, and an object answer after a route to it worked. Both stay;
+  what this page adds is build/buy, doors, and the world quit for the other memories.
 - **How often this forgets:** the version of a lot also goes up when a Sim asks for privacy in a room and when he is done
   (`PrivacySituation`), and when a venue opens or closes. On a lived-in lot that is several times a day, so an answer there
   often ends before its half hour or hour. The dish, window and fire memories have lived with that since their release, and it is
