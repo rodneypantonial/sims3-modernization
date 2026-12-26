@@ -107,6 +107,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kBonehildaStayIn = true;  // ON by default (EA bug fix); bonehildastayin (docs/6801): a Bonehilda who is dismissed while she rests stays in her coffin (her look-for-work alarm ends, and an inactive coffin sends nobody out)
+        [Tunable] public static bool kBonehildaDismiss = true;  // ON by default (EA bug fix); bonehildadismiss (docs/6801): Dismiss sends Bonehilda back whenever she is out, also when the coffin is already inactive (her walk back was lost)
+        [Tunable] public static bool kBonehildaOrphan = true;  // ON by default (EA bug fix); bonehildaorphan (docs/6801): a Bonehilda whose coffin was sold, packed or left behind walks to it wherever it is, or leaves when there is none; a leftover one in a save is removed; a reset no longer ends her check for work
+        [Tunable] public static bool kBonehildaSituationEnd = true;  // ON by default (EA bug fix); bonehildasituation (docs/6801): each outing's BonehildaSituation ends when she is back in the coffin (EA keeps a dead one per outing in the save); dead ones in a save are ended at load
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

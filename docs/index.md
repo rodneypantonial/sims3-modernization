@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/6801-bonehilda.md` (2026-12-22, decompiled, built, NOT RUN): four Bonehilda fixes, all ON: `bonehildastayin` (57020-57022, a dismissed Bonehilda stays in her coffin), `bonehildadismiss` (57023-57025, Dismiss works whenever she is out), `bonehildaorphan` (57026-57028, she leaves when her coffin is gone; leftovers in saves are removed), `bonehildasituation` (57029-57031, no dead situation per outing; those in saves are ended). Repros `<switch>-force`, queues `force-<switch>-1222`.
