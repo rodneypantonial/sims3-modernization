@@ -1990,6 +1990,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
 
+        [Tunable] public static bool kChatMoodStay = true;  // ON by default; chatmoodstay (docs/12347): the moodlets of a chat (Upset, Bored, Creeped Out, Hilarious Conversation) run off when the Sim had left the chat before they were given, also old ones after a load
+        [Tunable] public static bool kHoverBedReset = true;  // ON by default; hoverbedreset (docs/12347): a Sim reset while asleep on the hover bed loses Gently Floating, as one lying awake does
+
         public const string Version = "0.1.1";
 
         // True once the tuning loader has written the fields (every ts3fixes tuning sets kInstantiator True). The static
