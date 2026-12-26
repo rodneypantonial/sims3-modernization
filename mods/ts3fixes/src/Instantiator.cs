@@ -1989,6 +1989,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kSuaveSellerShops = true;  // ON by default; suavesellershops (docs/12351): Suave Seller also counts when selling books, comics, relics, gems and nectar to their merchants
+        [Tunable] public static bool kBotSellerTraits = true;  // ON by default; botsellertraits (docs/12351): Suave Seller and Born Salesman count for a Plumbot sold on the pedestal, as at the bot shop register
+        [Tunable] public static bool kStoreOvenTraits = true;  // ON by default; storeoventraits (docs/12351): a Natural Cook burns nothing in the Store wood fire oven or on the teppanyaki grill
+        [Tunable] public static bool kStoreOvenQuality = true;  // ON by default; storeovenquality (docs/12351): Natural Cook, Born To Cook and Perfectionist make better food in the Store oven and on the grill
 
         public const string Version = "0.1.1";
 

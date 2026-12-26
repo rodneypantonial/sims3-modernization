@@ -2153,3 +2153,12 @@ TwmHook.KnownHook,StoryAction,SelectRandomSimDescriptionWithRelationship,TownMat
 TjbHook.ChooseHook,sTjbType,ChooseRandomCareer,TownMatch.cs,ChooseOrig,no,"hand: one EA draw, no call that yields",townjobs (docs/12385): marks the Sim while the job is drawn,keep
 TjbWeightHook.WeightHook,sTjbCand,get_Weight,TownMatch.cs,WeightOrig,no,"hand: skill, degree and trait lookups",townjobs (docs/12385): EA's weight times the fit of the career,keep
 CgbHook.DisposeHook,InventoryComponent,Dispose,ContainerGiveBack.cs,DisposeOrig,no,"hand: InventoryComponent.Dispose > Inventory.Dispose > DestroyItems, no yield; the hook adds Inventory.MoveObjectsTo (TryToAdd / Destroy), no yield","containergiveback (docs/2185): buy-mode sell of a treasure chest, nectar rack, insect cabinet or toy box gives the stored items back to the family inventory; swapped only when on at load",keep
+TplqBookHook.Hook,Bookstore,CreateSellableUIItemList,TraitPlaces.cs,Orig,no,no path to a yield (read in code),TraitPlaces,keep
+TplqComicHook.Hook,HobbyShopRegister,CreateSellableObjectsList,TraitPlaces.cs,Orig,no,no path to a yield (read in code),TraitPlaces,keep
+TplqRelicHook.Hook,RelicStoreRegister,CreateSellableObjectsList,TraitPlaces.cs,Orig,no,no path to a yield (read in code),TraitPlaces,keep
+TplqNectarHook.Hook,NectarRegister,CreateSellableObjectsList,TraitPlaces.cs,Orig,no,no path to a yield (read in code),TraitPlaces,keep
+TplqBotHook.Hook,ServoBotPedestal,GetServoBotValue,TraitPlaces.cs,Orig,no,no path to a yield (read in code),TraitPlaces,keep
+TplqOvenBurnHook.Hook,WoodFireOven,CheckBurn,TraitPlaces.cs,Orig,no,no path to a yield (read in code),TraitPlaces,keep
+TplqGrillBurnHook.Hook,TeppanyakiGrill,CheckBurn,TraitPlaces.cs,Orig,no,no path to a yield (read in code),TraitPlaces,keep
+TplqOvenMealHook.Hook,WoodFireOven,GetRecipeFood,TraitPlaces.cs,Orig,yes,WoodFireOven::GetRecipeFood > CarrySystem::EnterWhileHolding (read in code),TraitPlaces,"keep, stub remap (SavedStacks.cs)"
+TplqGrillMealHook.Hook,TeppanyakiGrill,GetRecipeFood,TraitPlaces.cs,Orig,yes,TeppanyakiGrill::GetRecipeFood > CarrySystem::EnterWhileHolding (read in code),TraitPlaces,"keep, stub remap (SavedStacks.cs)"
