@@ -159,6 +159,7 @@ namespace Ts3Agent
             RegisterBoatRoamRepro(); // BoatRoamReproHandlers.cs, docs/853 §4
             RegisterDishCensus(); // DishCensusHandlers.cs, docs/652
             RegisterPetRepro(); // PetReproHandlers.cs, docs/656 §6
+            RegisterForceTownStory(); // ForceTownStoryHandlers.cs, repros townstory-* (docs/12455)
             RegisterTriggerBattery(); // TriggerBatteryHandlers.cs, docs/653
             RegisterForceBroomPickUsable(); // ForceBroomPickUsableHandlers.cs, repro broompickusable-force (docs/2526)
             RegisterForceForeignDead(); // ForceForeignDeadHandlers.cs, repro foreigndead-force (docs/3602)
