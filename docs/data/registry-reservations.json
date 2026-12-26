@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-6500",
+      "kind": "doc",
+      "from": 6500,
+      "to": 6500,
+      "by": "fairy-build-1222",
+      "what": "fairydustdestroy, fairydustcheck, useditemleak",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-54000",
+      "kind": "fixes",
+      "from": 54000,
+      "to": 54019,
+      "by": "fairy-build-1222",
+      "what": "fairydustdestroy 54000-54002, fairydustcheck 54003-54005, useditemleak 54006-54008, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
