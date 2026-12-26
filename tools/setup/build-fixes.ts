@@ -131,6 +131,16 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kPitoolsback value="True" />
+    <kPistationpay value="True" />
+    <kSpiritrelease value="True" />
+    <kSpiritinside value="True" />
+    <kGhostretry value="True" />
+    <kGhostdrive value="True" />
+    <kSpiritstay value="True" />
+    <kInvestigatebar value="True" />
+    <kPifamily value="True" />
+    <kTonepartners value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
