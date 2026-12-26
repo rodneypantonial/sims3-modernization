@@ -82,6 +82,12 @@ const ROOT = resolve(import.meta.dirname, '..');
 // mutant: ["release job: missing job accepted","if (at === -1) throw","if (at === -2) throw"]
 // mutant: ["release job: empty job accepted","if (!out.length) throw","if (false) throw"]
 // mutant: ["release job: no TAG","TAG: tag, GH_TOKEN","GH_TOKEN"]
+// mutant: ["rcBase: plain -vNNN kept", "(v\\d+(rc\\d[0-9a-z]*)?|", "(v\\d+rc\\d[0-9a-z]*|"]
+// mutant: ["rcBase: -vNNN takes a letter", "(v\\d+(rc\\d[0-9a-z]*)?|", "(v\\d+[a-z]?(rc\\d[0-9a-z]*)?|"]
+// mutant: ["rcBase: bare -v stripped", "(v\\d+(rc\\d[0-9a-z]*)?|", "(v\\d*(rc\\d[0-9a-z]*)?|"]
+// mutant: ["rcBase: bare -rc stripped", "|(rc|m)\\d[0-9a-z]*)$/", "|(rc|m)\\d*[0-9a-z]*)$/"]
+// mutant: ["rcBase: not anchored at the end", "[0-9a-z]*)$/, '')", "[0-9a-z]*)/, '')"]
+// mutant: ["verifyZip: base of the tag not accepted", "new Set([nativeVersion, rcBase(nativeVersion)])", "new Set([nativeVersion])"]
 // mutant: ["release job: without -e","'--norc', '-e', '-c'","'--norc', '-c'"]
 // mutant: ["release job: ini not in the artifact place","copyFileSync(join(clone, 'native/ts3native/ts3native.ini'), join(clone, 'ts3native/ts3native.ini'));",""]
 // mutant: ["release job: red step passes","throw new Error(`public CI release job fails","if (0) throw new Error(`public CI release job fails"]
@@ -334,9 +340,10 @@ export function enabledSections(ini: string): string[] {
   return on;
 }
 
-// 0.36.295-rc1119b -> 0.36.295, 0.36.350-v035rc1 -> 0.36.350; other versions unchanged
-// RC builds carry -rc<date>, the release RC -v<NNN>rc<N> (0.36.350-v035rc1) or the master build tag -m<date> (0.36.305-m1124d); CI builds the tag as the base version
-export const rcBase = (v: string) => v.replace(/-(v\d+rc|rc|m)\d[0-9a-z]*$/, '');
+// 0.36.295-rc1119b -> 0.36.295, 0.36.350-v035rc1 -> 0.36.350, 0.36.374-v037 -> 0.36.374; other versions unchanged
+// RC builds carry -rc<date>, the release RC -v<NNN>rc<N> (0.36.350-v035rc1), the release build -v<NNN> (0.36.374-v037) or the master
+// build tag -m<date> (0.36.305-m1124d); CI builds the tag as the base version
+export const rcBase = (v: string) => v.replace(/-(v\d+(rc\d[0-9a-z]*)?|(rc|m)\d[0-9a-z]*)$/, '');
 
 // the draft's ts3native-<tag>.zip: asi version, ini = tested ini; returns the enabled sections
 export function verifyZip(z: Buffer, nativeVersion: string, testedIni: Buffer): string[] {
@@ -823,7 +830,7 @@ function selfCheck(): void {
   assert.equal(rcBase('0.36.305-m1124d'), '0.36.305', 'master build tag stripped');
   assert.equal(rcBase('0.36.305-m'), '0.36.305-m', 'bare -m kept');
   // regexCases rcBase -vNNNrcN (docs/data/builds.json 0.36.350-v035rc1): match '0.36.350-v035rc1', '0.36.350-v035rc12', 'v0.3.5-v035rc1', 'v0.3.5-rc2', 'v0.2.13-rc1';
-  // non-match 'v0.3.5', '0.36.350-v035rc', '0.36.350-v035', 'v0.2.13-exp.20261118'
+  // non-match 'v0.3.5', '0.36.350-v035rc', '0.36.350-v', '0.36.350-v035b', 'v0.2.13-exp.20261118'
   assert.equal(rcBase('0.36.350-v035rc1'), '0.36.350', 'release RC suffix stripped (real builds.json version)');
   assert.equal(rcBase('0.36.350-v035rc12'), '0.36.350', 'two-digit release RC stripped');
   assert.equal(rcBase('v0.3.5'), 'v0.3.5', 'release tag kept');
@@ -831,7 +838,13 @@ function selfCheck(): void {
   assert.equal(rcBase('v0.3.5-rc2'), 'v0.3.5', 'plain rc stripped from a tag');
   assert.equal(rcBase('v0.2.13-rc1'), 'v0.2.13', 'real RC tag stripped');
   assert.equal(rcBase('0.36.350-v035rc'), '0.36.350-v035rc', 'bare -vNNNrc kept');
-  assert.equal(rcBase('0.36.350-v035'), '0.36.350-v035', '-vNNN without rc kept');
+  // regexCases rcBase -vNNN (release build, PR #3 8087976295): match '0.36.374-v037', 'v0.3.8-v038'; non-match '0.36.374-v', '0.36.374-v037b'
+  assert.equal(rcBase('0.36.374-v037'), '0.36.374', 'plain release suffix stripped');
+  assert.equal(rcBase('0.36.350-v035'), '0.36.350', 'another plain release suffix stripped');
+  assert.equal(rcBase('v0.3.8-v038'), 'v0.3.8', 'plain release suffix stripped from a tag');
+  assert.equal(rcBase('0.36.374-v'), '0.36.374-v', 'bare -v kept');
+  assert.equal(rcBase('0.36.374-v037b'), '0.36.374-v037b', '-vNNN with a letter kept');
+  assert.equal(rcBase('0.36.37a-v037'), '0.36.37a', 'hotfix letter stays in the base');
   assert.equal(rcBase('v0.2.13-exp.20261118'), 'v0.2.13-exp.20261118', 'experimental tag kept');
   // real asi line 'ts3native 0.36.350-v035rc1 2026-12-12 13:21:55': the asi regex reads 0.36.350, so only the stripped base matches it
   assert.deepEqual(verifyZip(z('0.36.350-v035rc1'), '0.36.350-v035rc1', ini), ['[GC]', '[RouteAsync]'], 'tested release RC asi ok');
@@ -839,6 +852,10 @@ function selfCheck(): void {
   assert.deepEqual(verifyZip(z('0.36.295'), '0.36.295-rc1119b', ini), ['[GC]', '[RouteAsync]'], 'CI base build of an RC tag ok');
   assert.deepEqual(verifyZip(z('0.36.295-rc1119b'), '0.36.295-rc1119b', ini), ['[GC]', '[RouteAsync]'], 'tested RC asi ok');
   assert.throws(() => verifyZip(z('0.36.294'), '0.36.295-rc1119b', ini), /asi version 0.36.294/, 'other base refused for an RC');
+  assert.deepEqual(verifyZip(z('0.36.374-v037'), '0.36.374-v037', ini), ['[GC]', '[RouteAsync]'], 'tested release build asi ok');
+  assert.deepEqual(verifyZip(z('0.36.374'), '0.36.374-v037', ini), ['[GC]', '[RouteAsync]'], 'CI base build of a release tag ok');
+  assert.throws(() => verifyZip(z('0.36.373-v037'), '0.36.374-v037', ini), /asi version 0.36.373/, 'other number with -v037 refused');
+  assert.throws(() => verifyZip(z('0.36.37a'), '0.36.37-v037', ini), /asi version 0.36.37a/, 'hotfix asi is not the base of a release build');
   assert.deepEqual(verifyZip(z('0.36.40', Buffer.from(ini.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1')), '0.36.40', ini), ['[GC]', '[RouteAsync]'], 'CRLF ini accepted');
 
   const tunables = Object.values(FEATURES).flatMap(f => f.tuning ?? []);
