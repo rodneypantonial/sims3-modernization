@@ -1,5 +1,10 @@
-# far-recover-body-1226 (WIP, local only, not pushed)
+# far-recover-body-1226 (local only, not pushed, not run in game)
 
-Far Sim lost its body: desim-return's recover window refused NRaas Overwatch InstantationCheck, which destroys on false.
-Done: rule + log line `recover-allowed-return`, cases and source pins (`node tools/selftest/unloaddesim/run.ts`: pass, 155 shape checks; mutants not completed).
-Left: EA 1.69 package, builds.json row, rerun queue (needs the logging commits 689f8ee82, 9c4cc87c4, 39b6ed79f and follow-ups from bugfix/far-claim-gone-log-1226 for the destroy stack), docs/pre-mortem, PLAN.md, fix-ledger row, dry-run, preflight, test-audit, game run.
+Far Sim lost its body: desim-return's recover window refused NRaas Overwatch InstantationCheck, which destroys on false. docs/386 §13.
+
+Done: rule + `recover-allowed-return`; queue `far-recover-body-1226-ea`; docs, PLAN.md, fix ledger; EA 1.69 package
+`ts3fixes.package.far-recover-body-1226-ea169` (59dbc9f2a4d2, source f275825e4b, lineage far-recover-body-1226), copied to the
+main checkout's game-copy; refs-resolve-check, dry-run, preflight (ok, 3 "not checkable" WARN), test-audit `--at write` pass.
+
+Left: game run of the queue, gate (selftest-all, mutants at fold), push, fold. No Steam 1.67 package.
+The worktree now has a `game-copy` junction (made by queue dry-run preflight): unlink before removing the worktree.
