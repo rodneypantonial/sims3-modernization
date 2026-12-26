@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12233-missing-dictionary-entries.md` (2026-12-23, decompiled + IL of the game's mscorlib, built, NOT RUN): seven places of ours that read a dictionary entry that may be missing (the game's Mono throws): repaired in `CloudedIdentityUrn.cs` (dead ghost alarm), `CasExitSweep.cs` (child window already gone) and the agent's leak census (disposed window as key); `CompositorLeak.cs`, `OccultFix.cs`, `SimResetAlarms.cs`, `WishContent.cs` cannot miss and stay. No switch, no counter; repro `urnhandle-force`.

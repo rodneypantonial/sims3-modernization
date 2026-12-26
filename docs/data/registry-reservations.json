@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12233",
+      "kind": "doc",
+      "from": 12233,
+      "to": 12233,
+      "by": "keynotfound-1223",
+      "what": "missing dictionary entries in our own code",
+      "at": "2026-12-23T03:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
