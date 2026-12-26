@@ -30,7 +30,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kFtkStock = 104000, kFtkDead = 104003, kFtkOnce = 104006, kFtkGo = 104009, kFtkBowl = 104012, kFtkWatch = 104015;
-        const BindingFlags kFtkAll = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        const BindingFlags kFishTankAll = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
 
         // For a change that can fail: counts only "would" (switch off). FtkDone counts fixed, or an error when the changed state
         // read back is not there.
@@ -50,11 +50,11 @@ namespace Ts3Fixes
             return false;
         }
 
-        static readonly Type sFtkItem = typeof(FishTank).GetNestedType("FishTankItem", kFtkAll), sFtkStock = typeof(FishTank).GetNestedType("Stock", kFtkAll), sFtkFeed = typeof(FishTank).GetNestedType("Feed", kFtkAll),
-            sFtkWatch = typeof(FishTank).GetNestedType("Watch", kFtkAll), sFtkFeedDef = sFtkFeed == null ? null : sFtkFeed.GetNestedType("DefinitionBase", kFtkAll);
-        static readonly FieldInfo sFtkItems = typeof(FishTank).GetField("mItems", kFtkAll), sFtkIsDead = sFtkItem == null ? null : sFtkItem.GetField("mIsDead", kFtkAll),
-            sFtkIsHungry = sFtkItem == null ? null : sFtkItem.GetField("mIsHungry", kFtkAll), sFtkBowlFed = typeof(FishBowlBase).GetField("mHasBeenFedToday", kFtkAll);
-        static readonly MethodInfo sFtkKill = sFtkItem == null ? null : sFtkItem.GetMethod("Kill", kFtkAll);
+        static readonly Type sFtkItem = typeof(FishTank).GetNestedType("FishTankItem", kFishTankAll), sFtkStock = typeof(FishTank).GetNestedType("Stock", kFishTankAll), sFtkFeed = typeof(FishTank).GetNestedType("Feed", kFishTankAll),
+            sFtkWatch = typeof(FishTank).GetNestedType("Watch", kFishTankAll), sFtkFeedDef = sFtkFeed == null ? null : sFtkFeed.GetNestedType("DefinitionBase", kFishTankAll);
+        static readonly FieldInfo sFtkItems = typeof(FishTank).GetField("mItems", kFishTankAll), sFtkIsDead = sFtkItem == null ? null : sFtkItem.GetField("mIsDead", kFishTankAll),
+            sFtkIsHungry = sFtkItem == null ? null : sFtkItem.GetField("mIsHungry", kFishTankAll), sFtkBowlFed = typeof(FishBowlBase).GetField("mHasBeenFedToday", kFishTankAll);
+        static readonly MethodInfo sFtkKill = sFtkItem == null ? null : sFtkItem.GetMethod("Kill", kFishTankAll);
 
         static void ApplyFishTankFixes()
         {
