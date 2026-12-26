@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Services;
@@ -11,10 +12,10 @@ namespace Ts3Agent
     // MoveHomeLot, StoryProgression moves and Household.MoveOut) leaves the maid's recurrent request on the emptied lot.
     // maidmoveoutreq_force {op: "setup"|"trigger"|"read"}:
     //   setup    picks the first residential lot of a known NPC household (not the active one, no virtual residents, no
-    //            maid request yet) and books the maid there with EA's Maid.MakeServiceRequest (recurrent, not immediate).
+    //            maid request and no maid assigned: EA's MakeServiceRequest books neither twice; not a lot of an earlier arm) and books the maid there with EA's Maid.MakeServiceRequest (recurrent, not immediate).
     //   trigger  EA's Lot.MoveOut(household) on that lot (the hooked method).
     //   read     "line" = "maidmoveoutreq force (switch off|on): ...; verdict: BROKEN|FIXED|NOBUG" + counter deltas, then
-    //            puts things back with EA's own methods: Maid.ClearServiceForLot and Lot.MoveIn(household).
+    //            puts things back with EA's own methods: Maid.ClearServiceForLot, Exit of a maid's situation there, Lot.MoveIn(household).
     // BROKEN: the maid request is still on the emptied lot; FIXED: it is gone.
     public static partial class Handlers
     {
@@ -27,6 +28,7 @@ namespace Ts3Agent
         static Lot sFmmoLot;
         static Household sFmmoHh;
         static bool sFmmoMovedOut;
+        static readonly List<ulong> sFmmoUsed = new List<ulong>();
         static int[] sFmmoBase;
 
         static int[] FmmoCounters() { return AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[]; }
@@ -40,18 +42,23 @@ namespace Ts3Agent
             if (op == "setup")
             {
                 Lot pick = null;
+                int assigned = 0;
+                for (int pass = 0; pass < 2 && pick == null; pass++)  // pass 0 skips the lots of earlier arms
                 foreach (Lot l in LotManager.AllLots)
                 {
                     if (l == null || l.IsWorldLot || l.LotType != LotType.Residential) continue;
                     Household h = l.Household;
                     if (h == null || h == Household.ActiveHousehold || h == Household.NpcHousehold || l.VirtualSlotsFilled != 0) continue;
                     if (maid.IsServiceRequested(l)) continue;
+                    if (maid.IsAnySimAssignedToLot(l)) { if (pass == 0) assigned++; continue; }
+                    if (pass == 0 && sFmmoUsed.Contains(l.LotId)) continue;
                     pick = l;
                     break;
                 }
-                if (pick == null) throw new McpException("maidmoveoutreq_force: no NPC household lot without a maid request");
+                if (pick == null) throw new McpException("maidmoveoutreq_force: no NPC household lot without a maid request (" + assigned + " more have a maid assigned)");
                 maid.MakeServiceRequest(pick, true, ObjectGuid.InvalidObjectGuid);
                 if (!maid.IsServiceRequested(pick)) throw new McpException("maidmoveoutreq_force: EA's MakeServiceRequest did not book the maid on " + pick.Name);
+                sFmmoUsed.Add(pick.LotId);
                 sFmmoLot = pick; sFmmoHh = pick.Household; sFmmoMovedOut = false;
                 int[] c = FmmoCounters();
                 sFmmoBase = new int[sFmmoSlots.Length];
@@ -86,6 +93,14 @@ namespace Ts3Agent
                 + ", lot empty " + empty + ", maid request " + (still ? "still there" : "gone") + "; " + deltas + "; verdict: " + verdict;
             // put things back (EA's own methods): the request off, the household home again
             if (still) maid.ClearServiceForLot(sFmmoLot);
+            // a maid EA already sent out for the request stays assigned to the lot, and EA books no other there meanwhile
+            int sentHome = 0;
+            foreach (Sim s in new List<Sim>(maid.GetSimsAssignedToLot(sFmmoLot)))
+            {
+                ServiceSituation sit = s == null || s.HasBeenDestroyed ? null : s.GetSituationOfType<ServiceSituation>();
+                if (sit != null && sit.Lot == sFmmoLot) { sit.Exit(); sentHome++; }
+            }
+            r["maids_sent_home"] = sentHome;
             if (sFmmoLot.Household == null) sFmmoLot.MoveIn(sFmmoHh);
             r["restored"] = sFmmoLot.Household == sFmmoHh;
             sFmmoMovedOut = false;
