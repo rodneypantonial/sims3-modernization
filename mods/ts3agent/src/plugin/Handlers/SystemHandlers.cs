@@ -13,6 +13,7 @@ namespace Ts3Agent
             RegisterForceAutoSkillDesire(); // ForceAutoSkillDesireHandlers.cs, repro autoskilldesire-force (docs/4503)
             RegisterReflect();
             RegisterForceCareerBack(); // ForceCareerBackHandlers.cs, repros raidback-force, newsstoryagent-force, newsstorykeep-force, careerback-saveload (docs/12330)
+            RegisterForceBonusPacks2(); // ForceBonusPacks2Handlers.cs, docs/12354
             RegisterSims();
             RegisterControl();
             RegisterBuild();
