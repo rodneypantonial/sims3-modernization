@@ -83,6 +83,7 @@ namespace Ts3Fixes
                 case "birthdayagerecord": return EpLive(typeof(BapAgeHook), 1);
                 case "birthdayagers": return EpJoin(EpLive(typeof(BirthdayAgeHook), 0), EpLive(typeof(BirthdayCleanHook), 0, "sBaListeners", sBaListeners, null));
                 case "birthroute": return EpJoin(EpLive(typeof(BrHospitalHook), 0), EpLive(typeof(BrPregnancyHook), 0));
+                case "biteatwork": return EpJoin(EpJoin(EpLive(typeof(OawBittenHook), 0), EpLive(typeof(OawNextHook), 0)), EpLive(typeof(OawWolfHook), 0));
                 case "blanktns": return EpLive(typeof(BtnHook), 1, "sBtnFormat", sBtnFormat, null);
                 case "blogorphan": return EpLive(typeof(WlNode), 0, "sWlListener", sWlListener, null);
                 case "boardingmovein": return EpJoin(EpJoin(EpLive(typeof(MvfModelHook), 0), EpLive(typeof(MvfObjHook), 3)), EpLive(typeof(MvfStaticHook), 2));
@@ -104,6 +105,7 @@ namespace Ts3Fixes
                 case "boobytrapsnitchhh": return EpLive(typeof(BoobyTrapSnitchHook), 1, "sBtsOwner", sBtsOwner, null, "sBtsCast", sBtsCast, null);
                 case "bookcarry": return EpLive(typeof(BookCarryHook), 1);
                 case "botcopyrules": return EpJoin(EpLive(typeof(BcrPickHook), 1), EpLive(typeof(BcrSaunaHook), 1));
+                case "botinitusatwork": return EpJoin(EpJoin(EpLive(typeof(OawBittenHook), 0), EpLive(typeof(OawNextHook), 0)), EpLive(typeof(OawWolfHook), 0));
                 case "botrepaironce": return EpLive(typeof(HrpBotHook), 0);
                 case "bouncermemo": return EpJoin(EpLive(typeof(BoatLegHook), 1), EpLive(typeof(VehicleLegHook), 1));
                 case "bouncerplace": return EpJoin(EpJoin(EpJoin(EpLive(typeof(BoatLegHook), 1), EpLive(typeof(BouncerHook), 1)), EpLive(typeof(BouncerRunHook), 1)), EpLive(typeof(VehicleLegHook), 1));
@@ -628,6 +630,7 @@ namespace Ts3Fixes
                 case "ltwrecurse": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LtwBsHook), 3), EpLive(typeof(LtwCashHook), 1)), EpLive(typeof(LtwCountHook), 2)), EpLive(typeof(LtwRecurseHook), 1)), EpLive(typeof(LtwRetestHook), 0, "sLtwRetestFlag", sLtwRetestFlag, typeof(bool)));
                 case "ltwretest": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LtwBsHook), 3), EpLive(typeof(LtwCashHook), 1)), EpLive(typeof(LtwCountHook), 2)), EpLive(typeof(LtwRecurseHook), 1)), EpLive(typeof(LtwRetestHook), 0, "sLtwRetestFlag", sLtwRetestFlag, typeof(bool)));
                 case "ltwretesthh": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LtwBsHook), 3), EpLive(typeof(LtwCashHook), 1)), EpLive(typeof(LtwCountHook), 2)), EpLive(typeof(LtwRecurseHook), 1)), EpLive(typeof(LtwRetestHook), 0, "sLtwRetestFlag", sLtwRetestFlag, typeof(bool)));
+                case "lunacyatwork": return EpJoin(EpJoin(EpLive(typeof(OawBittenHook), 0), EpLive(typeof(OawNextHook), 0)), EpLive(typeof(OawWolfHook), 0));
                 case "lunacysocials": return EpLive(typeof(LunacyHook), 0);
                 case "magicideal": return EpLive(typeof(MgiHook), 0);
                 case "magnetroof": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(M4dBoltHook), 0), EpLive(typeof(M4dFightHook), 0)), EpLive(typeof(M4dMirrorHook), 0)), EpLive(typeof(M4dRoutineHook), 0)), EpLive(typeof(M4dSonicHook), 0)), EpLive(typeof(M4dSwagHook), 0, "sM4dSwagSoh", sM4dSwagSoh, null)), EpLive(typeof(M4dWolfHook), 0));
@@ -671,6 +674,7 @@ namespace Ts3Fixes
                 case "moodlerpgate": return EpLive(typeof(MlqHook), 1, "sMlqTarget", sMlqTarget, null);
                 case "moodpending": return EpLive(typeof(MpHook), 1);
                 case "moodtankreset": return EpLive(typeof(BMtHook), 1, "sMtPrev", sMtPrev, null);
+                case "moonatwork": return EpJoin(EpLive(typeof(OawBittenHook), 0), EpLive(typeof(OawWolfHook), 0));
                 case "moonbuffsunrise": return EpJoin(EpLive(typeof(GrcHook), 0), EpLive(typeof(MbsHook), 0));
                 case "moondiallistener": return EpLive(typeof(BMdlHook), 1, "sMdlListener", sMdlListener, null);
                 case "moonendclean": return EpJoin(EpJoin(EpLive(typeof(FnBiteHook), 0), EpLive(typeof(FnEndHook), 0, "sFnAlarm", sFnAlarm, null, "sFnAlarm", sFnAlarm, "static", "sFnZombies", sFnZombies, null, "sFnZombies", sFnZombies, "static")), EpLive(typeof(FnStartHook), 0, "sFnAlarm", sFnAlarm, null, "sFnAlarm", sFnAlarm, "static", "sFnLightDelay", sFnLightDelay, typeof(float), "sFnLightDelay", sFnLightDelay, "static"));
@@ -1355,6 +1359,7 @@ namespace Ts3Fixes
                 case "zombieflagswap": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(OccBiteHook), 2), EpLive(typeof(OccCureHook), 1)), EpLive(typeof(OccGoHomeHook), 1)), EpLive(typeof(OccMermaidHook), 0, "sOccMermAlarm", sOccMermAlarm, null)), EpLive(typeof(OccWolfFxHook), 1)), EpLive(typeof(OccWolfRevertHook), 1)), EpLive(typeof(OccZombieHook), 2));
                 case "zombieflagswaphh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(OccBiteHook), 2), EpLive(typeof(OccCureHook), 1)), EpLive(typeof(OccGoHomeHook), 1)), EpLive(typeof(OccMermaidHook), 0, "sOccMermAlarm", sOccMermAlarm, null)), EpLive(typeof(OccWolfFxHook), 1)), EpLive(typeof(OccWolfRevertHook), 1)), EpLive(typeof(OccZombieHook), 2));
                 case "zombiegohomehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(OccBiteHook), 2), EpLive(typeof(OccCureHook), 1)), EpLive(typeof(OccGoHomeHook), 1)), EpLive(typeof(OccMermaidHook), 0, "sOccMermAlarm", sOccMermAlarm, null)), EpLive(typeof(OccWolfFxHook), 1)), EpLive(typeof(OccWolfRevertHook), 1)), EpLive(typeof(OccZombieHook), 2));
+                case "zombiepickbusy": return EpJoin(EpJoin(EpLive(typeof(OawBittenHook), 0), EpLive(typeof(OawPickHook), 0)), EpLive(typeof(OawWolfHook), 0));
                 case "zombiepickfit": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FnBiteHook), 0), EpLive(typeof(FnEndHook), 0, "sFnAlarm", sFnAlarm, null, "sFnAlarm", sFnAlarm, "static", "sFnZombies", sFnZombies, null, "sFnZombies", sFnZombies, "static")), EpLive(typeof(FnPickHook), 0)), EpLive(typeof(FnStartHook), 0, "sFnAlarm", sFnAlarm, null, "sFnAlarm", sFnAlarm, "static", "sFnLightDelay", sFnLightDelay, typeof(float), "sFnLightDelay", sFnLightDelay, "static"));
                 default: return "";
             }
