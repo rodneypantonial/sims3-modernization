@@ -173,9 +173,27 @@ namespace Ts3Fixes
         }
 
         // (b)
+        // A method of its own: a try inside the hook's catch would make its `throw;` raise ExecutionEngineException (docs/8100).
+        static bool PeGarbageDone(InteractionInstance ia)
+        {
+            try { return ia != null && PeGarbageSwallow(ShortcutOn("privateeyecase"), (bool)sPeGarbageOk.GetValue(ia), PeCase(ia.InstanceActor) == null); }
+            catch (Exception) { PatchCounters()[2503]++; return false; }
+        }
+
         public class PeGarbageHook
         {
             public bool RunHook()
+            {
+                try { return RunOrig(); }
+                catch (NullReferenceException)
+                {
+                    if (!PeGarbageDone((object)this as InteractionInstance)) throw;
+                    PatchCounters()[2500]++;
+                    return true;
+                }
+            }
+            // RunHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021). Frozen: its code stays as released.
+            public bool RunHook_v036()
             {
                 try { return RunOrig(); }
                 catch (NullReferenceException)

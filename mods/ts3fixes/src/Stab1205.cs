@@ -80,9 +80,32 @@ namespace Ts3Fixes
             return sd == null || sd.CreatedSim == null;
         }
 
+        // True = the owner is gone and the switch is on. A method of its own: a try inside the hook's catch would make its `throw;` raise ExecutionEngineException (docs/8100).
+        static bool WwSwallow(object watch)
+        {
+            try
+            {
+                if (!WwOwnerGone(watch)) return false;
+                bool act = Stab1205Core.WwAbsorb(ShortcutOn("whackwatchnull"), true, true);
+                PatchCounters()[act ? 7320 : 7321]++;
+                return act;
+            }
+            catch (Exception) { PatchCounters()[7322]++; return false; }
+        }
+
         public class WwWatchHook
         {
             public bool RunHook()
+            {
+                try { return RunOrig(); }
+                catch (NullReferenceException)
+                {
+                    if (!WwSwallow(this)) throw;
+                    return true;
+                }
+            }
+            // RunHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021). Frozen: its code stays as released.
+            public bool RunHook_v036()
             {
                 try { return RunOrig(); }
                 catch (NullReferenceException)
