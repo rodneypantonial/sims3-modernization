@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/11000-pet-week.md` (2026-12-22, decompiled, built, NOT RUN): a week with a dog, a cat and a horse, all ON: `petwayout` (97000-97002), `petpeeoutside` (97003-97005), `sniffclock` (97006-97008), `tricktraits` (97009-97011), `ledhorsestays` (97012-97014), `puppybowlsound` (97015-97017), `grazefull` (97018-97020), `dogfindpickup` (97021-97023), `feedpetaway` (97024-97026). Repros `<switch>-force`, queues `force-<switch>-1222`.

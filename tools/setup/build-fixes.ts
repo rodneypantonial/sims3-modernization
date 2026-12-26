@@ -131,6 +131,15 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kPetwayout value="True" />
+    <kPetpeeoutside value="True" />
+    <kSniffclock value="True" />
+    <kTricktraits value="True" />
+    <kLedhorsestays value="True" />
+    <kPuppybowlsound value="True" />
+    <kGrazefull value="True" />
+    <kDogfindpickup value="True" />
+    <kFeedpetaway value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
