@@ -107,6 +107,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kFinalsdaysunday = true;  // ON by default (EA bug fix); finalsdaysunday (docs/12192): the days until finals on the first Sunday of a two-week term are 5, not 12
+        [Tunable] public static bool kFieldtripempty = true;  // ON by default (EA bug fix); fieldtripempty (docs/12192): no field trip is started when no child of the household comes along
+        [Tunable] public static bool kPhonewitness = true;  // ON by default (EA bug fix); phonewitness (docs/12192): a call to a lover is overheard only by somebody awake, old enough and near, at home
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

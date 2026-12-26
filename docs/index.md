@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12192-small-school.md` (2026-12-22, decompiled, built, NOT RUN): wrong days until finals, an empty field trip, and phone calls overheard by Sims who cannot hear them: `finalsdaysunday` (112950-112952, ON), `fieldtripempty` (112953-112955, ON), `phonewitness` (112956-112958, ON). Repros `<switch>-force`, queues `force-<switch>-1222`.
