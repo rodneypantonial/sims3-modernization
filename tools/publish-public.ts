@@ -87,6 +87,9 @@ const ROOT = resolve(import.meta.dirname, '..');
 // mutant: ["rcBase: bare -v stripped", "(v\\d+(rc\\d[0-9a-z]*)?|", "(v\\d*(rc\\d[0-9a-z]*)?|"]
 // mutant: ["rcBase: bare -rc stripped", "|(rc|m)\\d[0-9a-z]*)$/", "|(rc|m)\\d*[0-9a-z]*)$/"]
 // mutant: ["rcBase: not anchored at the end", "[0-9a-z]*)$/, '')", "[0-9a-z]*)/, '')"]
+// mutant: ["asiVersions: cut at the -", "[a-z]?(?:-[0-9a-z]+)?)(?![0-9a-z.-])/g)", "[a-z]?)\\b/g)"]
+// mutant: ["asiVersions: suffix not bounded", "(?:-[0-9a-z]+)?)(?![0-9a-z.-])/g)", "(?:-[0-9a-z]+)?)/g)"]
+// mutant: ["asiVersions: suffix takes a dot", "(?:-[0-9a-z]+)?)(?![0-9a-z.-])/g)", "(?:-[0-9a-z.]+)?)(?![0-9a-z.-])/g)"]
 // mutant: ["verifyZip: base of the tag not accepted", "new Set([nativeVersion, rcBase(nativeVersion)])", "new Set([nativeVersion])"]
 // mutant: ["release job: without -e","'--norc', '-e', '-c'","'--norc', '-c'"]
 // mutant: ["release job: ini not in the artifact place","copyFileSync(join(clone, 'native/ts3native/ts3native.ini'), join(clone, 'ts3native/ts3native.ini'));",""]
@@ -345,13 +348,17 @@ export function enabledSections(ini: string): string[] {
 // build tag -m<date> (0.36.305-m1124d); CI builds the tag as the base version
 export const rcBase = (v: string) => v.replace(/-(v\d+(rc\d[0-9a-z]*)?|(rc|m)\d[0-9a-z]*)$/, '');
 
+// every 'ts3native <version>' in an asi, the whole version with its suffix ('ts3native 0.36.374-v037 2026-...'). It was cut at
+// the '-', so any other build of the same number passed verifyZip (0.36.374-rc1119b for 0.36.374-v037).
+export const asiVersions = (asi: string) => [...asi.matchAll(/ts3native (\d+\.\d+\.\d+[a-z]?(?:-[0-9a-z]+)?)(?![0-9a-z.-])/g)].map(m => m[1]);
+
 // the draft's ts3native-<tag>.zip: asi version, ini = tested ini; returns the enabled sections
 export function verifyZip(z: Buffer, nativeVersion: string, testedIni: Buffer): string[] {
   const files = unzip(z);
   const asi = files.get('ts3native.asi'), ini = files.get('ts3native.ini');
   if (!asi || !ini) throw new Error(`zip holds ${[...files.keys()].join(', ')}, want ts3native.asi + ts3native.ini`);
-  const versions = new Set([...asi.toString('latin1').matchAll(/ts3native (\d+\.\d+\.\d+[a-z]?)\b/g)].map(m => m[1]));
-  // an RC asi's version string ends at '-' for this regex, and CI builds the RC's tag as the base version: accept both
+  // the tested build itself, or the base version CI builds for the tag
+  const versions = new Set(asiVersions(asi.toString('latin1')));
   const want = new Set([nativeVersion, rcBase(nativeVersion)]);
   if (versions.size !== 1 || !want.has([...versions][0])) throw new Error(`asi version ${[...versions].join(', ') || 'none'}, want ts3native ${nativeVersion}`);
   // CI zips a CRLF ini, the tested one is LF; the game reads it via GetPrivateProfile, so compare without CRs
@@ -846,7 +853,14 @@ function selfCheck(): void {
   assert.equal(rcBase('0.36.374-v037b'), '0.36.374-v037b', '-vNNN with a letter kept');
   assert.equal(rcBase('0.36.37a-v037'), '0.36.37a', 'hotfix letter stays in the base');
   assert.equal(rcBase('v0.2.13-exp.20261118'), 'v0.2.13-exp.20261118', 'experimental tag kept');
-  // real asi line 'ts3native 0.36.350-v035rc1 2026-12-12 13:21:55': the asi regex reads 0.36.350, so only the stripped base matches it
+  // regexCases asi version: match 'ts3native 0.36.350-v035rc1 2026-12-12 13:21:55' (reads 0.36.350-v035rc1), 'ts3native 0.36.37a\r\n',
+  // 'ts3native 0.36.376-thirdfold1223t PC check'; non-match 'ts3native crash report 1', 'ts3native %s mod cost report', 'ts3native 0.36.1.2', 'ts3native 0.36.374-v037.1'
+  const read = asiVersions;
+  assert.deepEqual(read('ts3native 0.36.350-v035rc1 2026-12-12 13:21:55'), ['0.36.350-v035rc1'], 'asi version read with its suffix');
+  assert.deepEqual(read('ts3native 0.36.37a\r\n'), ['0.36.37a'], 'asi hotfix version read');
+  assert.deepEqual(read('ts3native 0.36.376-thirdfold1223t PC check'), ['0.36.376-thirdfold1223t'], 'asi lane version read');
+  assert.deepEqual(read('ts3native crash report 1\0ts3native %s mod cost report\0ts3native 0.36.1.2 '), [], 'no version in other lines');
+  assert.deepEqual(read('ts3native 0.36.374-v037.1 '), [], 'a version with more after its suffix is no version');
   assert.deepEqual(verifyZip(z('0.36.350-v035rc1'), '0.36.350-v035rc1', ini), ['[GC]', '[RouteAsync]'], 'tested release RC asi ok');
   assert.throws(() => verifyZip(z('0.36.338-rc1211b'), '0.36.350-v035rc1', ini), /asi version 0.36.338/, 'older RC asi refused for a release RC');
   assert.deepEqual(verifyZip(z('0.36.295'), '0.36.295-rc1119b', ini), ['[GC]', '[RouteAsync]'], 'CI base build of an RC tag ok');
@@ -856,6 +870,8 @@ function selfCheck(): void {
   assert.deepEqual(verifyZip(z('0.36.374'), '0.36.374-v037', ini), ['[GC]', '[RouteAsync]'], 'CI base build of a release tag ok');
   assert.throws(() => verifyZip(z('0.36.373-v037'), '0.36.374-v037', ini), /asi version 0.36.373/, 'other number with -v037 refused');
   assert.throws(() => verifyZip(z('0.36.37a'), '0.36.37-v037', ini), /asi version 0.36.37a/, 'hotfix asi is not the base of a release build');
+  assert.throws(() => verifyZip(z('0.36.374-rc1119b'), '0.36.374-v037', ini), /asi version 0.36.374-rc1119b/, 'another build of the same number refused');
+  assert.throws(() => verifyZip(z('0.36.374-v036'), '0.36.374-v037', ini), /asi version 0.36.374-v036/, 'other release suffix refused');
   assert.deepEqual(verifyZip(z('0.36.40', Buffer.from(ini.toString('latin1').replace(/\r?\n/g, '\r\n'), 'latin1')), '0.36.40', ini), ['[GC]', '[RouteAsync]'], 'CRLF ini accepted');
 
   const tunables = Object.values(FEATURES).flatMap(f => f.tuning ?? []);
