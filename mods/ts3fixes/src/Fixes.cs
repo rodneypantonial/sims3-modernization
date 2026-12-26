@@ -3302,6 +3302,7 @@ namespace Ts3Fixes
                 case "houseboatwaitlog": return Instantiator.kHouseboatWaitLog;  // HouseboatWait.cs (docs/711): log long houseboat waits, default off
                 case "houseboathelmend": return Instantiator.kHouseboatHelmEnd;  // HouseboatWait.cs (docs/711 �7): an unseen NPC's still Helm+ReturnToPort ends, the boat returns on EA's autopilot, default off
                 case "standwaitfixhh": return Instantiator.kStandWaitFixHousehold;  // StandWait.cs (docs/686): standwaitfix for household and selected Sims too, off
+                case "standwaitmutual": return Instantiator.kStandwaitmutual;  // StandWaitMutual.cs (docs/12239): two Sims who hold each other up while the plan succeeds: the waiting one walks on, ON
                 case "standwaitsocial": return Instantiator.kStandWaitSocial;  // StandWaitSocial.cs (docs/686 §30): a social half whose spot cannot be reached without people either ends its stand-and-wait after 2 failed passes, NPCs, ON (2026-11-29 decision)
                 case "standwaitsocialhh": return Instantiator.kStandWaitSocialHh;  // StandWaitSocial.cs (docs/686 §30): household and selected Sims too, off
                 case "standwaitnodest": return Instantiator.kStandWaitNoDest;  // ON in the v0.3.4 RC StandWaitNoDest.cs (docs/955 �2): a stand-and-wait whose people-free passes find no destination ends as the timeout ends it
@@ -5851,6 +5852,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
