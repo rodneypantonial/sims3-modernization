@@ -146,7 +146,9 @@ namespace Ts3Fixes
                     if (g == null || g is Sims3.Gameplay.Actors.Sim || g.Parent != null || g.LotCurrent != lot || g.GetOwnerLot() != lot) continue;
                     int who;
                     OhHousehold(g, lot, ah, ref spawned, out who);
-                    if (who != CloudedLeftoversCore.kWhoUnknown) continue;
+                    if (who == CloudedLeftoversCore.kWhoHousehold) continue;
+                    // a fresh load has no unknown thing on its own lot (the record is whole, ownerless ones are skipped above): mark one made
+                    if (who == CloudedLeftoversCore.kWhoOther) { sHmMade[g.ObjectId.Value] = true; sHmGen++; }
                     sOhLot = id; sOhObj = g.ObjectId.Value;
                     return OhState();
                 }
