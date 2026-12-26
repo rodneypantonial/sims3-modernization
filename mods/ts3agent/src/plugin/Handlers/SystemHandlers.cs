@@ -146,6 +146,7 @@ namespace Ts3Agent
             RegisterForceBarBrawlExit(); // ForceBarBrawlExitHandlers.cs, repro barbrawlexit-force (docs/2566)
             RegisterForceCelebGatePet(); // ForceCelebGatePetHandlers.cs, repro celebgatepet-force (docs/2562)
             RegisterForceFriendVisitDecline(); // ForceFriendVisitDeclineHandlers.cs, repro friendvisitdecline-force (docs/2620)
+            RegisterForceMedicalStuck(); // ForceMedicalStuckHandlers.cs, repro medicalstuck-force (docs/2564)
             RegisterRouteStorm(); // RouteStormHandlers.cs, docs/668
             RegisterWindowReach(); // WindowReachHandlers.cs, docs/714 §6
             RegisterSchoolCensus(); // SchoolCensusHandlers.cs, docs/574 §9
