@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4704-leaf-due-cache.md` (2026-12-22, code, built, NOT RUN): `leafduecache` (ON, 41840-41844): `SeasonsManager.TreeManager.DropLeaves` keeps the smallest next leaf time over all lots and the world and returns at once while nothing is due (exact: same lots, order and RandomUtil draws when it walks). Forced repro `leafduecache-force`, queue `force-leafduecache-1222.json`.
