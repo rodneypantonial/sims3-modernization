@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kTripquestlater = true;  // ON by default (EA bug fix); tripquestlater (docs/11401): the quests a trip to or from the future ends are cancelled when the trip takes place, for every traveller
+        [Tunable] public static bool kFuturehomefallback = true;  // ON by default (EA bug fix); futurehomefallback (docs/11401): the family comes home from the future also when no portal brings it
+        [Tunable] public static bool kRidemodecarry = true;  // ON by default (saves a click after every trip); ridemodecarry (docs/11401): a hoverboard or jetpack that is in use stays in use over a trip
+        [Tunable] public static bool kPortalcells = true;  // ON by default (saves clicks, no choice is lost); portalcells (docs/11401): a Sim told to collect a power cell goes on until the portal can be repaired
+        [Tunable] public static bool kPortalon = true;  // ON by default (saves a click, orders only); portalon (docs/11401): "Travel" and "Travel With" work on a portal that is switched off: the Sim switches it on first
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
