@@ -330011,6 +330011,629 @@
     "cleanup": []
   },
   {
+    "id": "campfridge-force",
+    "bug": "every night at 3:00 the game cleans the community lots and empties the fridge of whoever lives there. A travelling family lives at the base camp, so it is their own fridge (docs/10700)",
+    "fix": "ts3fixes CampTrip.cs: campfridge (default on, EA bug fix), docs/10700",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: A family is on a trip to France, Egypt, China or the future and puts leftovers or ingredients into the fridge of the base camp. In the morning everything is gone, with no message. Built 2026-12-22 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN' (would 94000 up). on: 'verdict: FIXED' (fixed 94001 up). errors 94002 = 0.",
+    "switches": [
+      "campfridge"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "campfridge": false
+        },
+        "mustMatch": "\"campfridge\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "campfridge_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: the home lot counts as a base camp, two ingredients in the fridge"
+      },
+      {
+        "cmd": "campfridge_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 30,
+        "note": "off arm: runs EA's 3:00 cleaning of all lots"
+      },
+      {
+        "cmd": "campfridge_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CampfridgeCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "campfridge_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "off arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "campfridge": true
+        },
+        "mustMatch": "\"campfridge\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "campfridge_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: the home lot counts as a base camp, two ingredients in the fridge"
+      },
+      {
+        "cmd": "campfridge_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 30,
+        "note": "on arm: runs EA's 3:00 cleaning of all lots"
+      },
+      {
+        "cmd": "campfridge_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CampfridgeCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "campfridge_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "on arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "campfridge": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "campfridge": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "campfridge_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"campfridge force (switch off): after the 3:00 cleaning 0 of 2 ingredients are in the fridge of the base camp; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"campfridge force (switch on): after the 3:00 cleaning 0 of 2 ingredients are in the fridge of the base camp; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}",
+          "{\"line\": \"campfridge force (switch off): after the 3:00 cleaning 0 of 2 ingredients are in the fridge of the base camp; would 1, fixed 0, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"campfridge force (switch on): after the 3:00 cleaning 0 of 2 ingredients are in the fridge of the base camp; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"campfridge force (switch off): after the 3:00 cleaning 0 of 2 ingredients are in the fridge of the base camp; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}",
+          "{\"line\": \"campfridge force (switch on): after the 3:00 cleaning 0 of 2 ingredients are in the fridge of the base camp; would 0, fixed 1, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\"campfridge\":false": {
+        "match": [
+          "{\"campfridge\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"campfridge\":true}"
+        ]
+      },
+      "\"campfridge\":true": {
+        "match": [
+          "{\"campfridge\":true}"
+        ],
+        "noMatch": [
+          "{\"campfridge\":false}"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "campfridge result (switch off): would 94000=1, fixed 94001=0, errors 94002=0"
+        ],
+        "noMatch": [
+          "campfridge result (switch on): would 94000=1, fixed 94001=1, errors 94002=0",
+          "campfridge result (switch off): would 94000=0, fixed 94001=0, errors 94002=0"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "campfridge result (switch on): would 94000=1, fixed 94001=1, errors 94002=0"
+        ],
+        "noMatch": [
+          "campfridge result (switch off): would 94000=1, fixed 94001=0, errors 94002=0",
+          "campfridge result (switch on): would 94000=1, fixed 94001=1, errors 94002=2",
+          "campfridge result (switch on): would 94000=1, fixed 94001=0, errors 94002=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "camprepair-force",
+    "bug": "the cleaning picks base camps on purpose, but the two methods behind it leave alone what counts as home, and the camp is the home of the family for the trip (docs/10700)",
+    "fix": "ts3fixes CampTrip.cs: camprepair (default on, EA bug fix), docs/10700",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: A shower breaks on the first day of the trip. It stays broken for the whole stay and is still broken on the next visit, and puddles and burnt floor stay too. Built 2026-12-22 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN' (would 94003 up). on: 'verdict: FIXED' (fixed 94004 up). errors 94005 = 0.",
+    "switches": [
+      "camprepair"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "camprepair": false
+        },
+        "mustMatch": "\"camprepair\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "camprepair_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: the home lot counts as a base camp, one thing is broken and lies in a puddle"
+      },
+      {
+        "cmd": "camprepair_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 3,
+        "note": "off arm: runs EA's cleaning with repairs on that lot"
+      },
+      {
+        "cmd": "camprepair_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CamprepairCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "camprepair_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "off arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "camprepair": true
+        },
+        "mustMatch": "\"camprepair\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "camprepair_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: the home lot counts as a base camp, one thing is broken and lies in a puddle"
+      },
+      {
+        "cmd": "camprepair_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 3,
+        "note": "on arm: runs EA's cleaning with repairs on that lot"
+      },
+      {
+        "cmd": "camprepair_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CamprepairCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "camprepair_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "on arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "camprepair": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "camprepair": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "camprepair_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"camprepair force (switch off): after the cleaning the ShowerCheap is still broken, the puddle is there; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"camprepair force (switch on): after the cleaning the ShowerCheap is still broken, the puddle is there; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}",
+          "{\"line\": \"camprepair force (switch off): after the cleaning the ShowerCheap is still broken, the puddle is there; would 1, fixed 0, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"camprepair force (switch on): after the cleaning the ShowerCheap is still broken, the puddle is there; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"camprepair force (switch off): after the cleaning the ShowerCheap is still broken, the puddle is there; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}",
+          "{\"line\": \"camprepair force (switch on): after the cleaning the ShowerCheap is still broken, the puddle is there; would 0, fixed 1, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\"camprepair\":false": {
+        "match": [
+          "{\"camprepair\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"camprepair\":true}"
+        ]
+      },
+      "\"camprepair\":true": {
+        "match": [
+          "{\"camprepair\":true}"
+        ],
+        "noMatch": [
+          "{\"camprepair\":false}"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "camprepair result (switch off): would 94003=1, fixed 94004=0, errors 94005=0"
+        ],
+        "noMatch": [
+          "camprepair result (switch on): would 94003=1, fixed 94004=1, errors 94005=0",
+          "camprepair result (switch off): would 94003=0, fixed 94004=0, errors 94005=0"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "camprepair result (switch on): would 94003=1, fixed 94004=1, errors 94005=0"
+        ],
+        "noMatch": [
+          "camprepair result (switch off): would 94003=1, fixed 94004=0, errors 94005=0",
+          "camprepair result (switch on): would 94003=1, fixed 94004=1, errors 94005=2",
+          "camprepair result (switch on): would 94003=1, fixed 94004=0, errors 94005=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "packcamp-force",
+    "bug": "when a trip ends the game packs only tents, and only after a World Adventures trip. It also moves the tents other travellers carry to the first Sim (docs/10700)",
+    "fix": "ts3fixes CampTrip.cs: packcamp (default on, EA bug fix), docs/10700",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: The player puts down a sleeping bag at the camp, or a tent in the future or at university, and the trip ends at midnight by itself. The thing stays behind. SIMULATED: no trip; at home EA's step right before the packing (SavePropertyNamesForTravel, our hook sits on it) is called twice with the state of a return from the future. This version has not run in game yet.",
+    "expect": "off: 'verdict: BROKEN' (would 94006 up). on: 'verdict: FIXED' (fixed 94007 up). errors 94008 = 0.",
+    "switches": [
+      "packcamp"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        },
+        "waitS": 2,
+        "setup": true,
+        "note": "messages are answered"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "packcamp": false
+        },
+        "mustMatch": "\"packcamp\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "packcamp_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: at home a sleeping bag and a tent of the family, a bag of the lot, and a bag in a Sim's inventory"
+      },
+      {
+        "cmd": "packcamp_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: SIMULATED return from the future, EA's step before the packing called twice; lists what the family holds before and after"
+      },
+      {
+        "cmd": "packcamp_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PackcampCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "packcamp_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "off arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "packcamp": true
+        },
+        "mustMatch": "\"packcamp\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "packcamp_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: at home a sleeping bag and a tent of the family, a bag of the lot, and a bag in a Sim's inventory"
+      },
+      {
+        "cmd": "packcamp_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: SIMULATED return from the future, EA's step before the packing called twice; lists what the family holds before and after"
+      },
+      {
+        "cmd": "packcamp_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.PackcampCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "packcamp_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "on arm: undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "packcamp": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "packcamp": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "packcamp_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"packcamp force (switch off): SIMULATED return from the future, two passes: the family's sleeping bag is left behind, its tent left behind, the lot's bag still there, the carried bag with its Sim; held things 9 before and 9 after, new 0, gone or moved 0, twice 0, bags and tents in the game 4 before and 4 after, right; would 4, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"packcamp force (switch on): SIMULATED return from the future, two passes: the family's sleeping bag is with the Sim that put it down, its tent with the family, the lot's bag still there, the carried bag with its Sim; held things 9 before and 11 after, new 2, gone or moved 0, twice 0, bags and tents in the game 4 before and 4 after, right; would 0, fixed 2, errors 0; verdict: FIXED\", \"x\": 1}",
+          "{\"line\": \"packcamp force (switch off): SIMULATED return from the future, two passes: the family's sleeping bag is left behind, its tent left behind, the lot's bag still there, the carried bag with its Sim; held things 9 before and 9 after, new 0, gone or moved 0, twice 0, bags and tents in the game 4 before and 4 after, right; would 2, fixed 0, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"packcamp force (switch on): SIMULATED return from the future, two passes: the family's sleeping bag is with the Sim that put it down, its tent with the family, the lot's bag still there, the carried bag with its Sim; held things 9 before and 11 after, new 2, gone or moved 0, twice 0, bags and tents in the game 4 before and 4 after, right; would 0, fixed 2, errors 0; verdict: FIXED\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"packcamp force (switch off): SIMULATED return from the future, two passes: the family's sleeping bag is left behind, its tent left behind, the lot's bag still there, the carried bag with its Sim; held things 9 before and 9 after, new 0, gone or moved 0, twice 0, bags and tents in the game 4 before and 4 after, right; would 4, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}",
+          "{\"line\": \"packcamp force (switch on): SIMULATED return from the future, two passes: the family's sleeping bag is with the Sim that put it down, its tent with the family, the lot's bag still there, the carried bag with its Sim; held things 9 before and 11 after, new 2, gone or moved 0, twice 0, bags and tents in the game 4 before and 4 after, right; would 0, fixed 3, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\"packcamp\":false": {
+        "match": [
+          "{\"packcamp\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"packcamp\":true}"
+        ]
+      },
+      "\"packcamp\":true": {
+        "match": [
+          "{\"packcamp\":true}"
+        ],
+        "noMatch": [
+          "{\"packcamp\":false}"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "packcamp result (switch off): would 94006=1, fixed 94007=0, errors 94008=0"
+        ],
+        "noMatch": [
+          "packcamp result (switch on): would 94006=1, fixed 94007=1, errors 94008=0",
+          "packcamp result (switch off): would 94006=0, fixed 94007=0, errors 94008=0"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "packcamp result (switch on): would 94006=1, fixed 94007=1, errors 94008=0"
+        ],
+        "noMatch": [
+          "packcamp result (switch off): would 94006=1, fixed 94007=0, errors 94008=0",
+          "packcamp result (switch on): would 94006=1, fixed 94007=1, errors 94008=2",
+          "packcamp result (switch on): would 94006=1, fixed 94007=0, errors 94008=0"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/10700-camp-trip.md` (2026-12-22, decompiled, built, NOT RUN): the family's things at a base camp: `campfridge` (94000-94002, ON), `camprepair` (94003-94005, ON), `packcamp` (94006-94008, ON). Repros `<switch>-force`, queues `force-<switch>-1222`.

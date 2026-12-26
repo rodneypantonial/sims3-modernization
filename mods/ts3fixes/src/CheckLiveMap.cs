@@ -151,6 +151,8 @@ namespace Ts3Fixes
                 case "cachedreflection": return EpJoin(EpJoin(EpLive(typeof(ClassDBHook), 0), EpLive(typeof(PersistedClassHook), 0)), EpLive(typeof(TypeCodeHook), 0));
                 case "callcensus": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CcActionData), 1), EpLive(typeof(CcAutonomy), 1)), EpLive(typeof(CcBar), 1)), EpLive(typeof(CcBuffs), 1)), EpLive(typeof(CcQueue), 1)), EpLive(typeof(CcSinging), 1)), EpLive(typeof(CcSocial), 2)), EpLive(typeof(CcStatic), 12)), EpLive(typeof(CcTraits), 1)), EpLive(typeof(CcTv), 1));
                 case "calljarsfree": return EpJoin(EpJoin(EpJoin(EpLive(typeof(BnfFireHook), 0), EpLive(typeof(BnfJarHook), 1)), EpLive(typeof(BnfPitHook), 0)), EpLive(typeof(BnfStoryHook), 0));
+                case "campfridge": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CtrCleanHook), 0), EpLive(typeof(CtrFridgeHook), 0)), EpLive(typeof(CtrPackHook), 0)), EpLive(typeof(CtrRepairHook), 0)), EpLive(typeof(CtrReturnHook), 0));
+                case "camprepair": return EpJoin(EpJoin(EpJoin(EpLive(typeof(CtrCleanHook), 0), EpLive(typeof(CtrPackHook), 0)), EpLive(typeof(CtrRepairHook), 0)), EpLive(typeof(CtrReturnHook), 0));
                 case "cancelposturedef": return EpLive(typeof(BCpHook), 1);
                 case "caneearly": return EpLive(typeof(CaneEarlyOutHook), 0);
                 case "canmakefacts": return EpLive(typeof(CmkHook), 1);
@@ -773,6 +775,7 @@ namespace Ts3Fixes
                 case "overtimetone": return EpLive(typeof(OtHook), 1);
                 case "overwatchresetgone": return EpLive(typeof(OverwatchResetGoneHook), 1);
                 case "owresettime": return EpJoin(EpLive(typeof(HcInstHook), 0), EpLive(typeof(HcTailHook), 0));
+                case "packcamp": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CtrCleanHook), 0), EpLive(typeof(CtrPackHook), 0)), EpLive(typeof(CtrRepairHook), 0)), EpLive(typeof(CtrReturnHook), 0)), EpLive(typeof(CtrTentHook), 0));
                 case "panicdrowntimer": return EpLive(typeof(PdtHook), 1);
                 case "paparazzicooldown": return EpLive(typeof(PpcHook), 2);
                 case "paparazziradius": return EpLive(typeof(PrHook), 1, "sPrJig", sPrJig, null);
