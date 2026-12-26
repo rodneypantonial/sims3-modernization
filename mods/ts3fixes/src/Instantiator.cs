@@ -107,6 +107,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kVampbedtime = true;  // ON by default (logic improvement); vampbedtime (docs/10801): a grown vampire of the town without fixed hours gets up at sunset, so he sleeps by day
+        [Tunable] public static bool kVampbedtimehh = true;  // ON by default (logic improvement); vampbedtimehh (docs/10801): a grown vampire of the household without fixed hours gets up at sunset, for what he does by free will
+        [Tunable] public static bool kVampgoinsidehh = true;  // ON by default (logic improvement); vampgoinsidehh (docs/10801): an idle vampire of the household who heats up in the sun goes inside, with free will on
+        [Tunable] public static bool kVampthirststop = true;  // ON by default (EA bug fix); vampthirststop (docs/10801): thirst ends what a vampire chose himself, at the limit EA has for hunger
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

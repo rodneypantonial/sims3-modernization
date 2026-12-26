@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/10801-vampire-day.md` (2026-12-22, decompiled, built, NOT RUN): vampires live at night, stay out of the sun and stop for thirst, all ON: `vampbedtime` (95030-95032), `vampbedtimehh` (95033-95035), `vampgoinsidehh` (95036-95038), `vampthirststop` (95039-95041). Repros `<switch>-force`, queues `force-<switch>-1222`.
