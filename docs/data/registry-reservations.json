@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12344",
+      "kind": "doc",
+      "from": 12344,
+      "to": 12344,
+      "by": "siblings-1223",
+      "what": "wallworkout, fertilizehelped, nightowlfun, cleanwish, sonicbathwish, piggyeats, nightowlcost",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117791",
+      "kind": "fixes",
+      "from": 117791,
+      "to": 117830,
+      "by": "siblings-1223",
+      "what": "wallworkout 117791-117793, fertilizehelped 117794-117796, nightowlfun 117797-117799, cleanwish 117800-117802, sonicbathwish 117803-117805, piggyeats 117806-117808, nightowlcost 117809-117811, the rest spare",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

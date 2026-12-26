@@ -1990,6 +1990,14 @@ namespace Ts3Fixes
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
 
+        [Tunable] public static bool kWallWorkout = true;  // ON by default; wallworkout (docs/12344): the Store climbing wall counts as a workout for wishes and opportunities, as the treadmill does
+        [Tunable] public static bool kFertilizeHelped = true;  // ON by default; fertilizehelped (docs/12344): who fertilises a plant by hand gets a share in it, as for watering and weeding
+        [Tunable] public static bool kNightOwlFun = true;  // ON by default; nightowlfun (docs/12344): Night Owls get EA's late fun bonus also at the console on the TV and on the Store tablet, whose comics give nerd influence
+        [Tunable] public static bool kCleanWish = true;  // ON by default; cleanwish (docs/12344): mucking out a horse stall and cleaning a bee box fulfil the wish to clean something
+        [Tunable] public static bool kSonicBathWish = true;  // ON by default; sonicbathwish (docs/12344): a whole sonic shower fulfils the wish to bathe
+        [Tunable] public static bool kPiggyEats = true;  // ON by default; piggyeats (docs/12344): food off the floor, out of the litter box and a treat fulfil the Piggy pet's wish to eat something
+        [Tunable] public static bool kNightOwlCost = true;  // ON by default; nightowlcost (docs/12344): EA's late fun bonus for Night Owls no longer makes them lose fun faster at the novel and the homework
+
         public const string Version = "0.1.1";
 
         // True once the tuning loader has written the fields (every ts3fixes tuning sets kInstantiator True). The static
