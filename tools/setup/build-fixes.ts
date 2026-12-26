@@ -1791,6 +1791,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCultureDraw value="True" />
     <kSprinklerBasement value="True" />
     <kVenueIntensity value="True" />
+    <kVenueDesireConst value="True" />
+    <kVenueDesireFn value="True" />
     <kFrontDoorNull value="True" />
     <kFrontDoorNullHh value="False" />
     <kOutfitIdxSync value="True" />
