@@ -109,22 +109,11 @@ export function serve(pid: number, flags: string[], exe = EXE) {
 
 /** The failed checks of a toy selftest with their case; they go into the error line, because selftest-all shows only the last 15 lines. */
 // mutant: ["failed toy check not named", "/^\\s+FAIL/.test(l)", "false"]
-const toyFails = (out: string) => {
-  let c = '', why = ''; const f: string[] = [];
-  for (const l of out.split(/\r?\n/)) {
-    if (l.startsWith('case ')) { c = l; why = ''; }
-    else if (/^\s+FAIL/.test(l)) { f.push(`${c}: ${l.trim()}${why && ` (last result: ${why})`}`); why = ''; }
-    else if (/^\s+ok\b/.test(l)) why = '';
-    else { const r = parseRow(l); if (r) why = `${r.op} code ${r.code} ${(r.why ?? []).join('; ').slice(0, 300)}`.trim(); }
-  }
-  return f.join(' | ') || `no FAIL line, ended in "${c}"`;
-};
+const toyFails = (out: string) => { let c = ''; const f: string[] = []; for (const l of out.split(/\r?\n/)) { if (l.startsWith('case ')) c = l; else if (/^\s+FAIL/.test(l)) f.push(`${c}: ${l.trim()}`); } return f.join(' | ') || `no FAIL line, ended in "${c}"`; };
 
 async function selfCheck() {
   assert.equal(toyFails('case basic\r\n  ok   a\r\ncase gui\r\n  FAIL ok(r) && t.audit()\r\nFAIL\r\n'), 'case gui: FAIL ok(r) && t.audit()');
   assert.equal(toyFails('case basic\n  ok   a\ncase files\n'), 'no FAIL line, ended in "case files"');
-  // the result printed before a FAIL line names the cause (12-26: it was cut off and a flake stayed unexplained)
-  assert.equal(toyFails('case refusals\nresult {"op":"rewind","code":2,"why":["thread 8 exited after the snapshot"]}\n  FAIL ok(r)\n'), 'case refusals: FAIL ok(r) (last result: rewind code 2 thread 8 exited after the snapshot)');
   assert.equal(parseRow('result {"op":"rewind","code":2,"why":["thread 9840 is in NtDelayExecution; at the snapshot it was running"],"ms":{"park":0.0},"stats":{"freezeAttempts":16}}')?.why.length, 1);
   assert.equal(parseRow('  ok   ok(r) && r.stat("viewsRemapped") == 2'), null);
   assert.equal(parseRow('case basic'), null);
