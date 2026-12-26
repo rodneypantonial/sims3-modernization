@@ -1021,6 +1021,7 @@ namespace Ts3Fixes
                 case "simdescindexverify": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SdiBinHook), 1), EpLive(typeof(SdiDescHook), 0)), EpLive(typeof(SdiFindHook), 0)), EpLive(typeof(SdiHouseHook), 1)), EpLive(typeof(SdiHouseStaticsHook), 8)), EpLive(typeof(SdiMembersHook), 2));
                 case "simdisposelink": return EpLive(typeof(SdlDisposeHook), 1);
                 case "simfestkeep": return EpLive(typeof(SimFestKeepHook), 1);
+                case "simfestwishtown": return EpLive(typeof(AtwFestHook), 0);
                 case "simpass": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 1));
                 case "simpasshh": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 1));
                 case "simresetalarmprobe": return EpLive(typeof(SraHook), 1, "sSraType", sSraType, "get", "sSraIndex", sSraIndex, null);
@@ -1333,6 +1334,7 @@ namespace Ts3Fixes
                 case "wishmealsubject": return EpLive(typeof(WcMealHook), 2);
                 case "wishpetgatehh": return EpLive(typeof(WcPetGateHook), 4);
                 case "wishphotosalehh": return EpLive(typeof(WcPhotoSaleHook), 1);
+                case "wishplaceexists": return EpLive(typeof(AtwCheckHook), 0);
                 case "wishpromisedecayhh": return EpLive(typeof(WcPromiseDecayHook), 1);
                 case "wishpromisedretest": return EpLive(typeof(WnlMgrHook), 0);
                 case "wishschoolgatehh": return EpLive(typeof(WcSchoolGateHook), 1);
