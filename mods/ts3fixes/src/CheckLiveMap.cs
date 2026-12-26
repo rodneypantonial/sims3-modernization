@@ -207,6 +207,7 @@ namespace Ts3Fixes
                 case "comboprotest": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CeremonySpotHook), 1), EpLive(typeof(ComboOppHook), 2)), EpLive(typeof(ComboOppTestHook), 4)), EpLive(typeof(ComboProtestHook), 1)), EpLive(typeof(EventCrowdRingHook), 1));
                 case "comboprotestlot": return EpJoin(EpJoin(EpLive(typeof(ComboOppHook), 2), EpLive(typeof(ComboOppTestHook), 4)), EpLive(typeof(ComboProtestLotHook), 2));
                 case "combosituation": return EpJoin(EpJoin(EpLive(typeof(ComboOppHook), 2), EpLive(typeof(ComboOppTestHook), 4)), EpLive(typeof(ComboSituationHook), 2));
+                case "combouselist": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RheArrestHook), 0), EpLive(typeof(RheCopHook), 0)), EpLive(typeof(RheDrinksHook), 0)), EpLive(typeof(RheInsectHook), 0)), EpLive(typeof(RheRaidHook), 0)), EpLive(typeof(RheRocksHook), 0)), EpLive(typeof(RheSampleHook), 0)), EpLive(typeof(RheScriptHook), 0)), EpLive(typeof(RheSpiritHook), 0)), EpLive(typeof(RheStadiumHook), 0)), EpLive(typeof(RheTheatreHook), 0)), EpLive(typeof(RheWinHook), 0));
                 case "combovenue": return EpJoin(EpJoin(EpLive(typeof(ComboOppHook), 2), EpLive(typeof(ComboOppTestHook), 4)), EpLive(typeof(ComboTheatreHook), 1));
                 case "compactionfail": return EpLive(typeof(CompactMenuHook), 0);
                 case "compositionnull": return EpLive(typeof(B12CnHook), 2);
@@ -282,6 +283,7 @@ namespace Ts3Fixes
                 case "disposespread": return EpJoin(EpJoin(EpJoin(EpLive(typeof(DestroyMyselfHook), 1), EpLive(typeof(DisposeSaveHook), 1)), EpLive(typeof(FadeDestroyHook), 1)), EpLive(typeof(TrafficReleaseHook), 1));
                 case "disposevirtualslot": return EpLive(typeof(BDvHook), 1);
                 case "distressgate": return EpLive(typeof(BDgHook), 1, "sDgSim", sDgSim, null);
+                case "divingworknone": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RheArrestHook), 0), EpLive(typeof(RheCopHook), 0)), EpLive(typeof(RheDiveHook), 0)), EpLive(typeof(RheDrinksHook), 0)), EpLive(typeof(RheInsectHook), 0)), EpLive(typeof(RheRaidHook), 0)), EpLive(typeof(RheRocksHook), 0)), EpLive(typeof(RheSampleHook), 0)), EpLive(typeof(RheScriptHook), 0)), EpLive(typeof(RheSpiritHook), 0)), EpLive(typeof(RheStadiumHook), 0)), EpLive(typeof(RheTheatreHook), 0)), EpLive(typeof(RheWinHook), 0));
                 case "djcleanup": return EpJoin(EpLive(typeof(DjPlayHook), 0), EpLive(typeof(DjRequestHook), 1));
                 case "dnpdisposelistener": return EpLive(typeof(LfDnp), 0);
                 case "dnpsubjzero": return EpLive(typeof(LwSubjectHook), 1, "sLwCache", sLwCache, null);
@@ -444,6 +446,7 @@ namespace Ts3Fixes
                 case "ghosthunterscan": return EpLive(typeof(Ghh15Hook), 0, "sGhhCount", sGhhCount, typeof(int), "sGhhCount", sGhhCount, "static", "sGhhCount", sGhhCount, null);
                 case "ghosthunterscanhh": return EpLive(typeof(Ghh15Hook), 0, "sGhhCount", sGhhCount, typeof(int), "sGhhCount", sGhhCount, "static", "sGhhCount", sGhhCount, null);
                 case "ghostjobload": return EpLive(typeof(GjlHook), 0);
+                case "ghostrestorepay": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RheArrestHook), 0), EpLive(typeof(RheCopHook), 0)), EpLive(typeof(RheDrinksHook), 0)), EpLive(typeof(RheInsectHook), 0)), EpLive(typeof(RheRaidHook), 0)), EpLive(typeof(RheRocksHook), 0)), EpLive(typeof(RheRoomHook), 0, "sRheUrn", sRheUrn, null)), EpLive(typeof(RheSampleHook), 0)), EpLive(typeof(RheScriptHook), 0)), EpLive(typeof(RheSpiritHook), 0)), EpLive(typeof(RheStadiumHook), 0)), EpLive(typeof(RheTheatreHook), 0)), EpLive(typeof(RheWinHook), 0));
                 case "ghostspawnargs": return EpLive(typeof(GsHook), 1);
                 case "ghostspawncaptest": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GlChessHook), 0), EpLive(typeof(GlCountHook), 0, "sGlCapField", sGlCapField, typeof(int), "sGlCapField", sGlCapField, "static")), EpLive(typeof(GlGenieHook), 0)), EpLive(typeof(GlReaperRunHook), 0)), EpLive(typeof(GlSpawnHook), 0));
                 case "ghostspawnresurrect": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GlChessHook), 0), EpLive(typeof(GlCountHook), 0, "sGlCapField", sGlCapField, typeof(int), "sGlCapField", sGlCapField, "static")), EpLive(typeof(GlGenieHook), 0)), EpLive(typeof(GlReaperRunHook), 0)), EpLive(typeof(GlSpawnHook), 0));
@@ -986,6 +989,7 @@ namespace Ts3Fixes
                 case "seatclashlog": return EpJoin(EpJoin(EpJoin(EpLive(typeof(ScChairHook), 2), EpLive(typeof(ScPickHook), 1)), EpLive(typeof(ScPushHook), 1)), EpLive(typeof(ScStoolHook), 1));
                 case "seedidrestack": return EpLive(typeof(SirHook), 1);
                 case "sellcursorleak": return EpLive(typeof(SclHook), 2, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sBilHandle", sBilHandle, "get");
+                case "sellscienceguard": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RheArrestHook), 0), EpLive(typeof(RheCopHook), 0)), EpLive(typeof(RheDrinksHook), 0)), EpLive(typeof(RheInsectHook), 0)), EpLive(typeof(RheRaidHook), 0)), EpLive(typeof(RheRocksHook), 0)), EpLive(typeof(RheSampleHook), 0)), EpLive(typeof(RheScriptHook), 0)), EpLive(typeof(RheSpiritHook), 0)), EpLive(typeof(RheStadiumHook), 0)), EpLive(typeof(RheTheatreHook), 0)), EpLive(typeof(RheWinHook), 0));
                 case "sendhomenull": return EpLive(typeof(NpcPopSendHook), 0);
                 case "sendhomenullhh": return EpLive(typeof(NpcPopSendHook), 0);
                 case "sentiencename": return EpLive(typeof(SentienceNameHook), 0, "sScName", sScName, null);
