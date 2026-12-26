@@ -422749,11 +422749,13 @@
           "recloud: idle"
         ]
       },
-      "^recloud: recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\))": {
+      "^recloud: (REFUSED frozen lot cancelled \\(guard-E[0-9]+\\)|recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\)))": {
         "match": [
+          "recloud: REFUSED frozen lot cancelled (guard-E2)",
           "recloud: recloud refused lot=0x6C11001CBF267060: page-in check in flight (retry)"
         ],
         "noMatch": [
+          "recloud: REFUSED frozen lot cancelled (household)",
           "recloud: recloud refused lot=0x6C11001CBF267060: object 00000000000012AB (id 4779) runs a script task the save would end"
         ]
       },
@@ -423059,8 +423061,10 @@
             }
           ],
           "retryOn": {
+            "cmd": "reflect_call",
+            "args": { "path": "Ts3Fixes.Fixes.CloudedBornCheck", "args": ["recloud:0x6C11001CBF267060"] },
             "path": "",
-            "matches": "^recloud: recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\))",
+            "matches": "^recloud: (REFUSED frozen lot cancelled \\(guard-E[0-9]+\\)|recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\)))",
             "maxS": 150
           },
           "everyS": 2,
@@ -423168,8 +423172,10 @@
             }
           ],
           "retryOn": {
+            "cmd": "reflect_call",
+            "args": { "path": "Ts3Fixes.Fixes.CloudedBornCheck", "args": ["recloud:0x6C11001CBF267060"] },
             "path": "",
-            "matches": "^recloud: recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\))",
+            "matches": "^recloud: (REFUSED frozen lot cancelled \\(guard-E[0-9]+\\)|recloud refused lot=0x6C11001CBF267060: (native begin -7 |route cancel in flight |.*\\(retry\\)))",
             "maxS": 150
           },
           "everyS": 2,
