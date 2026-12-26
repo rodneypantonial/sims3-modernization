@@ -131,6 +131,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kSocialwarnwho value="True" />
+    <kTeenschoolstarve value="True" />
+    <kSocialsecondlook value="False" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
