@@ -1195,6 +1195,7 @@ namespace Ts3Fixes
                 case "turnrealwalk": return EpLive(typeof(SfCuTurnReal), 1);
                 case "tutorjigleak": return EpJoin(EpLive(typeof(TulHook), 0), EpLive(typeof(TusRunHook), 0, "sTutorFirst", sTutorFirst, null));
                 case "tutorjigspot": return EpLive(typeof(TusRunHook), 0, "sTutorFirst", sTutorFirst, null);
+                case "tutorwait": return EpJoin(EpJoin(EpLive(typeof(TubrPupilEndHook), 0), EpLive(typeof(TubrTutorEndHook), 0)), EpLive(typeof(TubrWaitHook), 0));
                 case "tvdisclisten": return EpLive(typeof(ShTvHook), 0, "sShTvL", sShTvL, null);
                 case "tvdisclistener": return EpJoin(EpLive(typeof(BTdHook), 1, "sTdListener", sTdListener, null), EpLive(typeof(ShTvHook), 0, "sShTvL", sShTvL, null));
                 case "tvdisclistenhh": return EpLive(typeof(ShTvHook), 0, "sShTvL", sShTvL, null);
