@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12249",
+      "kind": "doc",
+      "from": 12249,
+      "to": 12249,
+      "by": "paparazzi1223",
+      "what": "repairs of our own released fixes: paparazzicooldown, route memories, servicefadewalk and the Reaper",
+      "at": "2026-12-23T16:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
