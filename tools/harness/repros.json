@@ -271158,7 +271158,7 @@
     "fix": "ts3fixes CancelKeepSeat.cs / CancelKeepSeatCore.cs: standdedupe (NPCs) / standdedupehh (household, selected) default off, in the InteractionQueue.AddNext swap (installed at every load): the push is dropped only in the case shown",
     "save": "Baseline-BP-Spring",
     "note": "Case trace (decompiled TV.WatchTV.ChannelSpecificGameplayEffectsAndAnimations): on the horror channel EA loops over the channel's prerequisite traits and, for every one the Sim has, AddNext's Actor.Posture.GetStandingTransition() with no break, so a Sim with two matching traits gets two Stands of the same seat; EA's queue does not dedupe AddNext (AddInteraction ForceNext inserts without DoesQueueContainDuplicateInteraction). The force step seats the Sim with EA's Sit on a fresh dining chair and pushes EA's own Stand twice through the hooked AddNext, as that loop does (the TV itself, the buff and the CanceledByScript exit are left out: they do not touch the push). Arms: NPC off (2 Stands, would), NPC on (1), household with standdedupehh off (2, would), household with it on (1). Built 2026-12-21 from code, not yet run in game.",
-    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. standdedupe_would >= 2 (NPC off + household with standdedupehh off), standdedupe_fixed >= 2 (NPC + household)",
+    "expect": "NPC with standdedupe off: BROKEN, with it on: FIXED. Household Sim with only standdedupe on: BROKEN (control), with standdedupehh on too: FIXED. errors 0. standdedupe_would and standdedupe_fixed each 2 or more",
     "switches": [
       "standdedupe",
       "standdedupehh"
