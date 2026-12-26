@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2804",
+      "kind": "doc",
+      "from": 2804,
+      "to": 2804,
+      "by": "resorts-work-1222",
+      "what": "resortmgrnull: null ResortManager guards on resort lots whose manager is not made yet",
+      "at": "2026-12-22T07:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-30140",
+      "kind": "fixes",
+      "from": 30140,
+      "to": 30149,
+      "by": "resorts-work-1222",
+      "what": "resortmgrnull 30140-30149 (would (EA throw, switch off) / fixed / errors / per site door, tests, vipmenu, kill / spare 30147-30149); part of the resorts-work-1222 block 30100-30399, written by hand (tool ranges full)",
+      "at": "2026-12-22T07:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
