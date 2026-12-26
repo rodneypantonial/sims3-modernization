@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/5900-sale-credit.md` (2026-12-22, decompiled, built, NOT RUN): `salecredit` (ON, 49000-49002): a sale is credited to the Sim that sold the item (consignment registers, sell dialogs, grocery sell all), not to the selected Sim; `relicsaleprice` (ON, 49003-49005): the relic journal's money earned adds the price that was paid, not the relic's value. Forced repro queue `force-salecredit-1222`.
