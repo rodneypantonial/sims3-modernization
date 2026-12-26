@@ -995,6 +995,7 @@ namespace Ts3Agent
             if (c.Length > 109808) { r["firebravepanic_would"] = c[109806]; r["firebravepanic_fixed"] = c[109807]; r["firebravepanic_errors"] = c[109808]; } // FamilyFire.cs
             if (c.Length > 109811) { r["firesafe_would"] = c[109809]; r["firesafe_fixed"] = c[109810]; r["firesafe_errors"] = c[109811]; } // FamilyFire.cs
             if (c.Length > 109814) { r["orphanroommate_would"] = c[109812]; r["orphanroommate_fixed"] = c[109813]; r["orphanroommate_errors"] = c[109814]; } // FamilyFire.cs
+            if (c.Length > 102002) { r["venueintensity_body_wrong"] = c[102000]; r["venueintensity_body_right"] = c[102001]; r["venueintensity_body_other"] = c[102002]; } // VenueIntensity.cs, docs/11500
             if (c.Length > 302) r["owstuck_max_select_us"] = c[302]; // overwatchstuckslice: longest stretch at the IsSelectable hook (OverwatchStuck.cs, docs/145 §12)
             if (c.Length > 14420) { r["barbrawlexit_would"] = c[14420]; r["barbrawlexit_fixed"] = c[13560]; r["barbrawlexit_fixed_cop"] = c[13561]; r["barbrawlexit_errors"] = c[13562]; } // BarBrawlExit.cs
             if (c.Length > 28618) { r["gossippets_would"] = c[28616]; r["gossippets_fixed"] = c[28617]; r["gossippets_errors"] = c[28618]; } // GossipPets.cs
