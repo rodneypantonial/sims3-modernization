@@ -220,6 +220,7 @@ namespace Ts3Fixes
                 case "contemplateroomhh": return EpLive(typeof(CtrHook), 1);
                 case "contextswitchfun": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
                 case "contextswitchfunhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
+                case "convertputback": return EpJoin(EpJoin(EpLive(typeof(RwdCastHook), 0), EpLive(typeof(RwdFameHook), 0)), EpLive(typeof(RwdTalkHook), 0, "sRwdBump", sRwdBump, typeof(float), "sRwdBump", sRwdBump, "static"));
                 case "convmerge": return EpLive(typeof(CmHook), 1);
                 case "cookclicklistener": return EpLive(typeof(CcHook), 2);
                 case "copbreakleave": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SwBurAlarmHook), 0), EpLive(typeof(SwBurPetHook), 1)), EpLive(typeof(SwCopKegHook), 0)), EpLive(typeof(SwCopTeenHook), 0)), EpLive(typeof(SwTtLeaveHook), 0)), EpLive(typeof(SwWwHook), 0));
@@ -837,6 +838,7 @@ namespace Ts3Fixes
                 case "policeprankhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SvfBurglarHook), 0), EpLive(typeof(SvfCleanHook), 0)), EpLive(typeof(SvfLectureHook), 1)), EpLive(typeof(SvfMaidHook), 1)), EpLive(typeof(SvfQuitHook), 1)), EpLive(typeof(SvfRepoHook), 0));
                 case "pollenpunch": return EpLive(typeof(PpnHook), 0, "sPpnSound", sPpnSound, null, "sPpnChance", sPpnChance, typeof(float), "sPpnChance", sPpnChance, "static");
                 case "pondclearscan": return EpLive(typeof(PcsHook), 1);
+                case "poolbarlight": return EpJoin(EpJoin(EpLive(typeof(RwdBarHook), 0), EpLive(typeof(RwdFameHook), 0)), EpLive(typeof(RwdTalkHook), 0, "sRwdBump", sRwdBump, typeof(float), "sRwdBump", sRwdBump, "static"));
                 case "poolfailmemo": return EpLive(typeof(PoolFailMemoHook), 1);
                 case "poolnolane": return EpLive(typeof(PoolNoLaneHook), 0);
                 case "portaladaptorleak": return EpLive(typeof(PortalAdaptorHook), 1);
@@ -882,6 +884,7 @@ namespace Ts3Fixes
                 case "putdownplaced": return EpJoin(EpLive(typeof(B12PpHook), 1), EpLive(typeof(B12PpTrigger), 1));
                 case "putdownsurfaceuse": return EpLive(typeof(PduSurfaceHook), 1);
                 case "queueproximity": return EpLive(typeof(SqPlaceHook), 1);
+                case "radiointerview": return EpJoin(EpLive(typeof(RwdFameHook), 0), EpLive(typeof(RwdTalkHook), 0, "sRwdBump", sRwdBump, typeof(float), "sRwdBump", sRwdBump, "static"));
                 case "raidback": return EpJoin(EpLive(typeof(CrbkLawHook), 3), EpLive(typeof(CrbkPressHook), 3));
                 case "rainsheltercheap": return EpLive(typeof(RfHook), 1, "sRfNextField", sRfNextField, null, "sRfSchedule", sRfSchedule, 1);
                 case "rakedeadpos": return EpLive(typeof(RdpHook), 1);
@@ -910,6 +913,7 @@ namespace Ts3Fixes
                 case "regrolenull": return EpLive(typeof(RegRoleNullHook), 0);
                 case "relremovesafe": return EpLive(typeof(RrsHook), 1);
                 case "reltablesapart": return EpLive(typeof(RelTablesApartHook), 1);
+                case "remoteviewvalid": return EpJoin(EpJoin(EpLive(typeof(RwdFameHook), 0), EpLive(typeof(RwdTalkHook), 0, "sRwdBump", sRwdBump, typeof(float), "sRwdBump", sRwdBump, "static")), EpLive(typeof(RwdViewHook), 0));
                 case "repairmanskill": return EpLive(typeof(B13RsHook), 1, "sRsMin", sRsMin, typeof(int), "sRsMin", sRsMin, "static", "sRsMax", sRsMax, typeof(int), "sRsMax", sRsMax, "static");
                 case "repairtimecache": return EpLive(typeof(RtcHook), 1, "sRtcTime", sRtcTime, typeof(float), "sRtcTime", sRtcTime, null);
                 case "replandefer": return EpJoin(EpLive(typeof(PortalReplanHook), 0), EpLive(typeof(ReplanSpreadHook), 1));
