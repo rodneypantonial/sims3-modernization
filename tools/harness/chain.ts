@@ -19,7 +19,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { reapLine } from './reap-watchers.ts';
 import { closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { basename, isAbsolute, join, resolve } from 'node:path';
 import { QUEUE_DIR } from './hold.ts';
 import { readDeferred } from './skip-fixed.ts';
 import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
@@ -60,6 +60,16 @@ export function auditSpec(q: { cwd: string; queue: string; flags?: string[] }, r
   const f = (q.flags ?? []).flatMap((k, i, a) => k === '--only' || k === '--from' ? [`${k}=${a[i + 1]}`] : []);
   if (resolve(q.cwd) !== resolve(root)) f.push(`--repo=${resolve(q.cwd)}`); // test-audit reads that worktree's repros.json, not main's
   return resolve(q.cwd, q.queue) + (f.length ? `?${f.join('&')}` : '');
+}
+// the whole arm-time audit of `start`, in one function so the self-test runs what start runs; '' = armable
+// mutant: ["map index passed as root", "queues.map(q => auditSpec(q))", "queues.map(auditSpec)"]
+// mutant: ["same name accepted", "if (twin) return", "if (false) return"]
+export function auditChain(queues: { cwd: string; queue: string; flags?: string[] }[], cutoff?: string, run: typeof spawnSync = spawnSync): string {
+  // test-audit.ts matches findings and auditWaive by queue name: two files of one name would share a waiver
+  const files = new Map<string, string>(), twin = queues.find(q => { const f = resolve(q.cwd, q.queue), n = basename(f, '.json'), had = files.get(n); files.set(n, f); return had !== undefined && had !== f; });
+  if (twin) return `two different queue files are named ${basename(twin.queue)}, rename one`;
+  const au = run(process.execPath, [join(HERE, 'test-audit.ts'), '--at', 'start', '--repo', ROOT, ...(cutoff ? ['--cutoff', cutoff] : []), ...queues.map(q => auditSpec(q))], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
+  return auditRefusal(au.status);
 }
 export function splitFlags(spec: string): { base: string; flags: string[] } {
   const i = spec.indexOf('?'); if (i < 0) return { base: spec, flags: [] };
@@ -307,6 +317,11 @@ if (cmd === '--self-test') {
   assert.equal(auditSpec({ cwd: '/r', queue: 'q.json', flags: ['--only', 'a,b', '--no-smoke', '--from', 'a'] }, '/r'), `${resolve('/r', 'q.json')}?--only=a,b&--from=a`);
   assert.equal(auditSpec({ cwd: '/r', queue: 'q.json' }, '/r'), resolve('/r', 'q.json'));
   assert.equal(auditSpec({ cwd: '/w', queue: 'q.json' }, '/r'), `${resolve('/w', 'q.json')}?--repo=${resolve('/w')}`, 'a lane queue names its worktree');
+  { let argv: string[] = []; const fake = ((_: string, a: string[]) => { argv = a; return { status: 0 }; }) as any;
+    assert.equal(auditChain([{ cwd: ROOT, queue: 'a.json' }, { cwd: '/w', queue: 'b.json' }], '07:00', fake), '');
+    assert.deepEqual(argv.slice(1), ['--at', 'start', '--repo', ROOT, '--cutoff', '07:00', resolve(ROOT, 'a.json'), `${resolve('/w', 'b.json')}?--repo=${resolve('/w')}`], 'the argv start runs');
+    assert.match(auditChain([{ cwd: ROOT, queue: 'a.json' }, { cwd: '/w', queue: 'a.json' }], undefined, fake), /named a\.json/);
+    assert.equal(auditChain([{ cwd: ROOT, queue: 'a.json' }, { cwd: ROOT, queue: 'a.json', flags: ['--only', 'x'] }], undefined, fake), '', 'one file twice is fine'); }
   assert.equal(auditRefusal(0), ''); for (const s of [2, 1, null]) assert.ok(auditRefusal(s), `exit ${s} refuses to arm`);
   { const r = ['x', '--cutoff', '07:45', 'q.json']; assert.deepEqual(cutoffArg(r), { cutoff: '07:45' }); assert.deepEqual(r, ['x', 'q.json'], 'pair removed');
     assert.ok(cutoffArg(['x', '--cutoff', '7:45']).error, 'HH:MM only'); assert.ok(cutoffArg(['x', '--cutoff']).error, 'value missing'); assert.deepEqual(cutoffArg(['x']), {}); }
@@ -332,8 +347,7 @@ if (cmd === '--self-test') {
   // preflight.ts at arm time: a FAIL refuses to arm the chain (--no-preflight skips; the run still checks each queue before it starts)
   if (!noPreflight) for (const q of queues) { const rows = preflight(resolve(q.cwd, q.queue), { cwd: q.cwd }); if (failed(rows)) { console.error(`refusing to arm ${name}: preflight FAIL in ${q.queue}`); for (const l of preflightReport(rows)) console.error(`  ${l}`); process.exit(2); } }
   // test-audit.ts at arm time (docs/1011 §3.2, chain-start rules over all queues in order): a V line refuses to arm; no flag skips it
-  const au = spawnSync(process.execPath, [join(HERE, 'test-audit.ts'), '--at', 'start', '--repo', ROOT, ...(cutoff ? ['--cutoff', cutoff] : []), ...queues.map(auditSpec)], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
-  if (auditRefusal(au.status)) { console.error(`refusing to arm ${name}: ${auditRefusal(au.status)}`); process.exit(2); }
+  { const why = auditChain(queues, cutoff); if (why) { console.error(`refusing to arm ${name}: ${why}`); process.exit(2); } }
   mkdirSync(QUEUE_DIR, { recursive: true });
   { const l = reapLine(); if (l) console.log(l); }
   writeState(p.state, { name, pid: 0, stopOnFail, ...(after.length ? { after } : {}), started: stamp(), queues });
