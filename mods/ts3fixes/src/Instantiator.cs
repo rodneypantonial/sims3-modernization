@@ -107,6 +107,15 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kFridgegrill = true;  // ON by default (EA bug fix); fridgegrill (docs/11703): a group meal from the fridge may choose the grill
+        [Tunable] public static bool kWatchskatersnull = true;  // ON by default (EA bug fix); watchskatersnull (docs/11703): watching a rink where nobody skates yet no longer ends in an error
+        [Tunable] public static bool kSkateexit = true;  // ON by default (EA bug fix); skateexit (docs/11703): a skater whose way round cannot be planned takes the nearest exit
+        [Tunable] public static bool kHologhost = true;  // ON by default (EA bug fix); hologhost (docs/11703): a hologram guest whose projection failed goes home instead of staying invisible
+        [Tunable] public static bool kBeeperagain = true;  // ON by default (EA bug fix); beeperagain (docs/11703): the pager of a doctor can go off a second time
+        [Tunable] public static bool kTowerslot = true;  // ON by default (EA bug fix); towerslot (docs/11703): a place on the look-out tower is free again after "Hang Out" was broken off
+        [Tunable] public static bool kLaptopback = true;  // ON by default (EA bug fix); laptopback (docs/11703): the laptop goes back to the Sim when using it was broken off
+        [Tunable] public static bool kVgnomegone = false;  // off by default; vgnomegone (docs/11703): a gnome that was taken apart is gone
+        [Tunable] public static bool kGnomescan = true;  // ON by default (performance, same result); gnomescan (docs/11703): a magic gnome looks once per move for the favourite things of the others
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

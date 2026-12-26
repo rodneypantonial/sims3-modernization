@@ -131,6 +131,15 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kFridgegrill value="True" />
+    <kWatchskatersnull value="True" />
+    <kSkateexit value="True" />
+    <kHologhost value="True" />
+    <kBeeperagain value="True" />
+    <kTowerslot value="True" />
+    <kLaptopback value="True" />
+    <kVgnomegone value="False" />
+    <kGnomescan value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
