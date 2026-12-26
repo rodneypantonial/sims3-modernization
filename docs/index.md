@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4802-reno-op-dialog.md` (2026-12-22, decompiled, built, NOT RUN): `renoopdialog` (ON, 42420-42429): ShowOpportunityDialog read its renovation from a field on the shared static Definition, so a queued Perform Job dialog showed whichever renovation wrote last, and the second renovation's push was dropped as a duplicate; the push now stores its renovation on the instance and dedupes per renovation. Sibling noted: MagicianCareer's PushedFromStageDefined static (Showtime owner).
