@@ -527,6 +527,7 @@ namespace Ts3Fixes
                 case "hydrophobicroll": return EpLive(typeof(HrqValidHook), 1);
                 case "hydrophobicwaterplay": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtrBotHook), 1), EpLive(typeof(FtrCursedHook), 1)), EpLive(typeof(FtrDeathHook), 1)), EpLive(typeof(FtrGhostHook), 1)), EpLive(typeof(FtrMaidHook), 0, "sFtrMaidRude", sFtrMaidRude, typeof(bool))), EpLive(typeof(FtrTrashHook), 1)), EpLive(typeof(FtrUnicornHook), 1)), EpLive(typeof(XwgPoolHook), 0));
                 case "hydrophobicwaterplayhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtrBotHook), 1), EpLive(typeof(FtrCursedHook), 1)), EpLive(typeof(FtrDeathHook), 1)), EpLive(typeof(FtrGhostHook), 1)), EpLive(typeof(FtrMaidHook), 0, "sFtrMaidRude", sFtrMaidRude, typeof(bool))), EpLive(typeof(FtrTrashHook), 1)), EpLive(typeof(FtrUnicornHook), 1)), EpLive(typeof(XwgPoolHook), 0));
+                case "hypnotizerrel": return EpLive(typeof(HrHook), 2);
                 case "iafailmemo": return EpLive(typeof(RouteBackoffHook), 4);
                 case "icecreamdirect": return EpLive(typeof(IceCreamHook), 1);
                 case "igloolookats": return EpLive(typeof(B12IlHook), 1, "sIlIgloo", sIlIgloo, null);

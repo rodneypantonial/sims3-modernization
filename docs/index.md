@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2603-hypnotizer-relationship.md` (2026-12-21, decompiled + extracted tuning, built, NOT RUN): `hypnotizerrel` (ON, 13730-13732): the store Hypnotizer's Perform Trick changes liking with the volunteer by EA's tuned but unread `kLTRIncreaseOnSuccess` / `kLTRDecreaseOnFail` (2 / 2), as its twin BoxOfMystery does
