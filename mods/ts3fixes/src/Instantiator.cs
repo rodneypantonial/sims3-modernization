@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kImfrRealWait = true;  // ON by default (EA bug fix); imfrrealwait (docs/7302): Turn Real cannot freeze owner and friend for good and block saving
+        [Tunable] public static bool kImfrDollKeep = true;  // ON by default (EA bug fix); imfrdollkeep (docs/7302): a living friend whose doll is gone gets a new one, and a doll without a place is posted, not destroyed
+        [Tunable] public static bool kImfrLiveFail = true;  // ON by default (EA bug fix); imfrlivefail (docs/7302): an imaginary friend who could not come alive leaves instead of standing there unseen
+        [Tunable] public static bool kImfrDollOut = true;  // ON by default (EA bug fix); imfrdollout (docs/7302): the doll of a living friend is put down again after a household switch or a move
+        [Tunable] public static bool kCleanupBase = true;  // ON by default (EA bug fix); cleanupbase (docs/7302): Turn Live, Accept Turn Real and mailing a gem to a friend run the game's own clean-up too
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
