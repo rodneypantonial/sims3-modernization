@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kCrystalcarry value="True" />
+    <kPlantcarry value="True" />
+    <kGardenskillcarry value="True" />
+    <kStoreovenpay value="True" />
+    <kDishlink value="True" />
+    <kSeedfootprint value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

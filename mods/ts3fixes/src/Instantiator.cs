@@ -107,6 +107,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kCrystalcarry = true;  // ON by default (EA bug fix); crystalcarry (docs/8002): crystal plants and charged crystal flowers keep their charge and colour on a move
+        [Tunable] public static bool kPlantcarry = true;  // ON by default (EA bug fix); plantcarry (docs/8002): a moved mushroom keeps its stage, and a plant its Master Planter and wilt marks
+        [Tunable] public static bool kGardenskillcarry = true;  // ON by default (EA bug fix); gardenskillcarry (docs/8002): a trip and a move keep the number of bloomed plants and the Master Planter message
+        [Tunable] public static bool kStoreovenpay = true;  // ON by default (EA bug fix); storeovenpay (docs/8002): the Teppanyaki Grill and the Wood Fire Oven take a dish whose missing part can be paid
+        [Tunable] public static bool kDishlink = true;  // ON by default (EA bug fix, small leak); dishlink (docs/8002): a dish lets go of the appliance when its state changes
+        [Tunable] public static bool kSeedfootprint = true;  // ON by default (EA bug fix); seedfootprint (docs/8002): looking at the menu of a seed on the ground leaves its footprint on
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
