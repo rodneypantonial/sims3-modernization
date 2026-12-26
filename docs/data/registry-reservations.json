@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12110",
+      "kind": "doc",
+      "from": 12110,
+      "to": 12110,
+      "by": "errors-1222",
+      "what": "unseenservice: unseen bar drinks",
+      "at": "2026-12-22T23:50:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
