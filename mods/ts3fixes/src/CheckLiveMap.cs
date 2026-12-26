@@ -1083,6 +1083,7 @@ namespace Ts3Fixes
                 case "spelltargetend": return EpLive(typeof(B12StHook), 1);
                 case "spelltips": return EpJoin(EpJoin(EpLive(typeof(WlgFireHook), 0, "sWlgGood", sWlgGood, typeof(bool), "sWlgEpic", sWlgEpic, typeof(bool)), EpLive(typeof(WlgJigHook), 0, "sWlgPreSync", sWlgPreSync, typeof(int), "sWlgPreSync", sWlgPreSync, "static")), EpLive(typeof(WlgTipsHook), 0));
                 case "spellwaitcap": return EpJoin(EpLive(typeof(WlgFireHook), 0, "sWlgGood", sWlgGood, typeof(bool), "sWlgEpic", sWlgEpic, typeof(bool)), EpLive(typeof(WlgJigHook), 0, "sWlgPreSync", sWlgPreSync, typeof(int), "sWlgPreSync", sWlgPreSync, "static"));
+                case "sperrorclone": return EpLive(typeof(EzHook), 1);
                 case "spiralshare": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 1));
                 case "spjobatwork": return EpLive(typeof(BSpAssignHook), 1);
                 case "spjobya": return EpJoin(EpLive(typeof(SjGetHook), 1), EpLive(typeof(SjLeaveHook), 1));
