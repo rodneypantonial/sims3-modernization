@@ -10805,3 +10805,6 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - [inferred] That wait costs a lot load up to about one main frame plus the job, because the main thread takes such jobs once per frame (docs/36). It is loading-screen time, not in-game stutter. Test: a timer around 0xACF862.
 - [verified, disassembly] The buildable shell refresh 0xACE220 is called only when lot `+0x2E8` is set (0xACF482 in `Lot_FinishLoad`, 0xACE7B5 in the import 0xACE4A0).
 - [verified, disassembly] 0xACD140 does more than fill the tile lists: it also sets the buildable shell object (`+0x2E8`), sends message 0xA80B189 for it, and sets the object at `+0x318` with the greenhouse object `+0x31C`.
+
+- [inferred] far-recover-body-1226 (docs/386 §13): the far Sim's loss was our `recover-refused-return` making NRaas Overwatch destroy its new body (log order refused then bodies 0). Test: queue `far-recover-body-1226-ea`.
+- [inferred] far-recover-body-1226: allowing Overwatch for a Sim that has a body cannot make its RecoverMissingSims rebuild it. Test: same queue (bodies 1).

@@ -430,3 +430,30 @@ Pending decision: **RX-9 sign-off** (docs/340 §6, §3 table: "signed off by Rod
 (L1, L2 objects, L2 Sims, L3) after RX-2..RX-6 and ST-6; it is a human decision, not a static check, and the far-first arm of the queue
 depends on it. Recommendation: allow the far arms for T3 (park) only, which the shims already cover; keep L2 Sims / lazy stages off
 until RX-9 itself is signed.
+
+## 13. far-recover-body-1226: Overwatch destroyed a far Sim's new body (our bug; built, NOT RUN)
+
+Branch `bugfix/far-recover-body-1226`. Queue `far-recover-body-1226-ea` (correctness, EA 1.69).
+
+Log of the rerun that lost Xander Clavell (`docs/handoff/frv-claims-tied-1226.md` on `bugfix/far-claim-gone-log-1226`):
+claim woken, `has a Sim True`, `recover-refused-return ... by=NRaasOverwatch has-sim=1`, then `has-sim False, bodies 0`.
+NRaas Overwatch's InstantationCheck asks `Allowed` for every newly built Sim and destroys the body on false; desim-return's
+refusal window (docs/370) answered false. That the refusal caused the loss is [inferred] until the rerun.
+
+Fix: `UnloadDesimCore.RecoverReturnRefused` lets the ask through only for `NRaasOverwatch` with `CreatedSim != null`,
+logged `recover-allowed-return` (first 32). Bodiless Sims and NRaas ErrorTrap stay refused (its queued task). Player Sims
+were already never refused. No new switch: it narrows the existing `overwatchshim` / desim-return gate. No save change.
+
+Static review (2026-12-26): one caller (`UdRecoverRefused`); the unreadable path still answers the mod's own way; the far
+gate (`RecoverRefused`, placeholder rows) is decided before and is unchanged. Selftest `unloaddesim`: pass, mutants not run.
+
+Lost body in the queue: `far repro check: WRONG` at the claim step (`has a Sim False, bodies 0`) and the final
+`npc_ledger check` (nobody lost). The `farsimt4: lost id=` lines are on `far-rebuild-visible` / gone-log only, not this base.
+
+Pre-mortem:
+1. Overwatch's RecoverMissingSims alarm (not InstantationCheck) asks for a Sim that has a body: now allowed. It is meant for
+   missing Sims, so it should not rebuild one that has a body [inferred, not read].
+2. Overwatch renames its mod id or asks before `CreatedSim` is set: refused again, the body is destroyed. The queue forbids
+   `has-sim=1` refusals and the claim check fails.
+3. ErrorTrap has the same destroy-on-false path at instantiation: not observed, stays refused.
+4. The job never reaches the recover window (Overwatch absent from the run's Mods): FAIL on the required line, not a pass.
