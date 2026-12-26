@@ -107,6 +107,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kGroupkidsalong = true;  // ON by default (EA test missing in other callers); groupkidsalong (docs/12172): after an outing with children or pets no group of the adults alone is made, so the next order can take all of them
+        [Tunable] public static bool kLonerfamily = true;  // ON by default (EA bug fix); lonerfamily (docs/12172): a Loner of the household stays with his own family in a group of five or more
+        [Tunable] public static bool kRockwithone = true;  // ON by default (EA bug fix); rockwithone (docs/12172): "Rock with..." on a rocking chair takes the one little one who is free
+        [Tunable] public static bool kHomeworkall = true;  // ON by default (unfinished EA feature); homeworkall (docs/12172): "Do Homework With..." lets you tick everybody in its list, and all of them come
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
