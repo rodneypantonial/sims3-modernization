@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4814-nectar-credit.md` (2026-12-22, decompiled, built, NOT RUN): `nectarcredit` (ON, 42540-42549): GameObject.NotifySellBase gave a nectar bottle's sale to every household Sim with the Nectar skill (UpdateXpForEarningMoney: skill-based career money and XP), a copy of the gardening branch; the bottle's Creator now gets it, as an invention's Inventor does.
