@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/11302-day-care-job.md` (2026-12-22, decompiled, built, NOT RUN): day care as a job: `daycaresitterreuse` (100020-100022, ON), `daycaresitterclean` (100023-100025, off until the save test has run), `daycareweekendnull` (100026-100028, ON), `daycarehugnull` (100029-100031, ON), `daycarehistory` (100032-100034, ON). Repros `<switch>-force` and `daycaresitterclean-save`.

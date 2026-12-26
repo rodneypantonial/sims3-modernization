@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-11302",
+      "kind": "doc",
+      "from": 11302,
+      "to": 11302,
+      "by": "unread-build-1222",
+      "what": "daycaresitterreuse, daycaresitterclean, daycareweekendnull, daycarehugnull, daycarehistory",
+      "at": "2026-12-22T22:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-100020",
+      "kind": "fixes",
+      "from": 100020,
+      "to": 100049,
+      "by": "unread-build-1222",
+      "what": "daycaresitterreuse 100020-100022, daycaresitterclean 100023-100025, daycareweekendnull 100026-100028, daycarehugnull 100029-100031, daycarehistory 100032-100034, the rest spare",
+      "at": "2026-12-22T22:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
