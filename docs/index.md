@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4202-simbuilder-dispose.md` (2026-12-22, decompiled, built, NOT RUN): `simbuilderdispose` (ON, 38830-38832): three EA methods (transform outfit bake, occult uniforms, service NPC uniforms) drop their local SimBuilder after CacheOutfit without Dispose, so the native builder waits for the GC finalizer; disposed on return, matched by instance-name prefix. Swaps `SimBuilder.CacheOutfit(string, ulong, bool)` and the three methods. Repro `simbuilderdispose-force`, queue `force-simbuilderdispose-1222`.

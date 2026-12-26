@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-4202",
+      "kind": "doc",
+      "from": 4202,
+      "to": 4202,
+      "by": "outfitsbuffs-1222",
+      "what": "simbuilderdispose: the SimBuilder that EA's GenerateTransformOutfit, OccultBaseClass.CreateUniform and Service.CreateSimDescriptionInternal drop after CacheOutfit is disposed on return instead of waiting for the finalizer",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-38830",
+      "kind": "fixes",
+      "from": 38830,
+      "to": 38832,
+      "by": "outfitsbuffs-1222",
+      "what": "simbuilderdispose 38830 builders disposed, 38831 errors, 38832 would (builder left to the finalizer, runtime switch off)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

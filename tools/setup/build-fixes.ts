@@ -354,6 +354,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSimbotWaterGate value="False" />
     <kSimbotWaterGateHh value="False" />
     <kTransformBakeOnce value="True" />
+    <kSimBuilderDispose value="True" />
     <kHydrophobicWaterPlay value="False" />
     <kHydrophobicWaterPlayHh value="False" />
     <kMermaidHydrophobic value="False" />
