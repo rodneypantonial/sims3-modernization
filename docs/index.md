@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12258-meals-left.md` (2026-12-23, decompiled, built, NOT RUN): meals that are left standing: `platecancelspoil` (115430-115432, ON), `putawaynohome` (115433-115435, ON), `stovepotclear` (115436-115438, OFF). Repros `<switch>-force` and `platecancelspoil-save`, queues of the same names with `-1223`.
