@@ -1779,6 +1779,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kGhostSpawnCapTest value="False" />
     <kGhostAgeUpGrave value="True" />
     <kResurrectEvent value="True" />
+    <kWatchjoin value="True" />
+    <kVenueorphan value="True" />
     <kBarCloseOrphan value="True" />
     <kSvcAdultPet value="True" />
     <kAntiTvOrder value="True" />
