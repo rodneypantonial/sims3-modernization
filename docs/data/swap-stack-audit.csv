@@ -325,7 +325,6 @@ CcStatic.Counter,Food,LotHasUsableCounter,CallCensus.cs,CounterOrig,no,no path t
 CcStatic.Stove,Food,LotHasUsableStove,CallCensus.cs,StoveOrig,no,no path to a yield in 1 overload(s),CallCensus,keep
 CcStatic.Microwave,Food,LotHasUsableMicrowave,CallCensus.cs,MicrowaveOrig,no,no path to a yield in 1 overload(s),CallCensus,keep
 CcStatic.Grill,Food,LotHasUsableGrill,CallCensus.cs,GrillOrig,no,no path to a yield in 1 overload(s),CallCensus,keep
-CcStatic.BrushTeeth,Sink,GetBrushTeethScore,CallCensus.cs,BrushTeethOrig,no,no path to a yield in 1 overload(s),CallCensus,keep
 CcBuffs.AnyHook,BuffManager,HasAnyElement,CallCensus.cs,AnyOrig,no,no path to a yield in 1 overload(s),CallCensus,keep
 CcTraits.AnyHook,TraitManager,HasAnyElement,CallCensus.cs,AnyOrig,no,no path to a yield in 1 overload(s),CallCensus,keep
 CcSocial.MultHook,SocialComponent,SocializeWithMultiplier,CallCensus.cs,MultOrig,no,no path to a yield in 1 overload(s),CallCensus,keep
@@ -343,6 +342,7 @@ CcStatic.Species,Terrain,ModifyRouteForSpecies,CallCensus.cs,SpeciesOrig,yes,Ter
 CcSinging.SongsHook,SingingInfo,get_AllKnownCompositions,CallCensus.cs,SongsOrig,no,no path to a yield in 1 overload(s),CallCensus,keep
 CcBar.BowlHook,BarAdvanced,get_CurrentSnackBowl,CallCensus.cs,BowlOrig,no,no path to a yield in 1 overload(s),CallCensus,keep
 CcStatic.Guarded,PetGuardSitutation.GuardObject,IsBeingGuarded,CallCensus.cs,GuardedOrig,no,no path to a yield in 1 overload(s),CallCensus,keep
+CcStatic.BrushTeethScored,Sink,GetBrushTeethScore,CallCensus.cs,BrushTeethOrig,no,no path to a yield in 1 overload(s),CallCensus,keep
 SafeSpotCapHook.FrontDoorHook,Sim,FindRoutablePointInsideNearFrontDoor,CandidateLoops.cs,FrontDoorOrig,yes,Sim::FindRoutablePointInsideNearFrontDoor > ScubaBuoy::AddToWorld > ScubaBuoy::StartUpStateMachine > StateMachineClient::RequestState,"#1, Sim reset -> safe spot. Sim.FindRoutablePointInsideNearFrontDoor (every reset or send-home that does not","keep, stub remap (SavedStacks.cs)"
 FarthestLotHook.FarthestHook,LotManager,GetFarthestLot,CandidateLoops.cs,FarthestOrig,yes,LotManager::GetFarthestLot > LotManager::GetFarthestLot > .. 9 .. > StateMachineClient::RequestState,"#3, LotManager.GetFarthestLot(lot, actor, true): only two callers route (AlienSituation.SendAlienHome,","keep, stub remap (SavedStacks.cs)"
 IndoorPositionsHook.IndoorHook,Lot,GetRoutableIndoorPositions,CandidateLoops.cs,IndoorOrig,yes,Lot::GetRoutableIndoorPositions > Lot::GetRoutableIndoorPositions > .. 3 .. > StateMachineClient::RequestState,"#5, Lot.GetRoutableIndoorPositions: callers are FireFightingJob.SetupTasks (large fires and earthquakes, in","keep, stub remap (SavedStacks.cs)"
