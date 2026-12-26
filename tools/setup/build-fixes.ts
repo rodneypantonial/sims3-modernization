@@ -1673,6 +1673,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAutographFanHousehold value="True" />
     <kCelebImpressHousehold value="True" />
     <kShoreMemo value="True" />
+    <kStaleFlagClear value="True" />
+    <kStaleFlagClearHousehold value="True" />
     <kInUseSweep value="True" />
     <kSitEatChair value="True" />
     <kBeeAttackStale value="True" />
@@ -1726,6 +1728,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDigSiteCleanup value="True" />
     <kJoinBoatLot value="True" />
     <kResVehDead value="True" />
+    <kPlaypenPickup value="True" />
+    <kPlaypenPickupHousehold value="True" />
     <kBunkMakeBed value="True" />
     <kLeftoverSoonest value="True" />
     <kHomeCountMemo value="True" />
