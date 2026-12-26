@@ -777,6 +777,7 @@ namespace Ts3Fixes
             ApplyOutfitIdxSync();      // docs/2110 (OutfitIdxSync.cs): outfitidxsync / outfitidxsynchh, off by default; swaps HudModel.NotifySimChanged only when one of them is on at load
             ApplyCasDefaultSkin();     // docs/658 §6.3 (CasDefaultSkin.cs), off by default (logs the pick)
             ApplyCasOccultLog();       // docs/658 §6.4 (CasOccultLog.cs), off by default
+            ApplySeatEatStand();       // docs/2077 (SeatEatStand.cs): seateatstand, off by default (counts either way); swaps the three raw-food eat bodies
             ApplyCasTintReset();       // docs/658 §6.6 (CasTintReset.cs), off by default, unconfirmed
             ApplyOptionsNoopApply();   // docs/658 §7.3 (OptionsNoopApply.cs), off by default (logs no-op sets)
             ApplyClipWait();           // docs/686 §9 (ClipWait.cs): clipwait / clipwaithh, off by default (counts either way); after ApplyStandWait and ApplyShareLanes
@@ -4277,6 +4278,7 @@ namespace Ts3Fixes
                 case "spellchancehh": return Instantiator.kSpellChanceHh;  // off (SpellChance.cs, docs/2229): the same for a caster of the active household
                 case "weddingstatecleanup": return Instantiator.kWeddingStateCleanup;  // WeddingStateCleanup.cs (docs/2544): EA bug fix, ON (restores EA intent)
                 case "takeariskguard": return Instantiator.kTakeARiskGuard;  // EA bug fix, off (TakeARiskGuard.cs, docs/529 §4)
+                case "seateatstand": return Instantiator.kSeatEatStand;  // EA bug fix, off (SeatEatStand.cs, docs/2077)
                 case "playpenflags": return Instantiator.kPlaypenFlags;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "cuddledollload": return Instantiator.kCuddleDollLoad;  // EA bug fix, ON (ImaginaryFriendFix1215.cs, docs/2057): the Cuddle Time with imaginary doll moodlet tooltip no longer throws after a load (doll name found again)
                 case "cuddledollloadhh": return Instantiator.kCuddleDollLoadHh;  // household Sims too, ON (ImaginaryFriendFix1215.cs, docs/2057)
@@ -5851,6 +5853,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
