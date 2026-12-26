@@ -868,6 +868,7 @@ namespace Ts3Fixes
                 case "problemchildclearhh": return EpLive(typeof(Dcr15CleanupHook), 0, "sDcrId", sDcrId, typeof(ulong), "sDcrId", sDcrId, "static", "sDcrId", sDcrId, null);
                 case "professorterm": return EpLive(typeof(ProfessorTermHook), 1);
                 case "promcarpool": return EpLive(typeof(PromCarpoolHook), 0, "sPcCarpool", sPcCarpool, null);
+                case "promlimoaddress": return EpLive(typeof(PsyLimoHook), 0, "sPsyStart", sPsyStart, null);
                 case "promoteshift": return EpLive(typeof(PromoteShiftHook), 2);
                 case "protestexit": return EpLive(typeof(B12PeHook), 1);
                 case "ptopayevent": return EpLive(typeof(PpeHook), 3);
@@ -905,6 +906,8 @@ namespace Ts3Fixes
                 case "reactiongrumpy": return EpLive(typeof(BRgHook), 1, "sRgType", sRgType, null);
                 case "readyowndone": return EpLive(typeof(RouteBackoffHook), 4);
                 case "reaperflow": return EpJoin(EpLive(typeof(RfChessHook), 0), EpLive(typeof(RfVendingHook), 0));
+                case "recitalalone": return EpLive(typeof(PsyRecitalHook), 0);
+                case "recitalfamily": return EpLive(typeof(PsyRecitalHook), 0);
                 case "registeradultonly": return EpJoin(EpJoin(EpLive(typeof(FddBuyHook), 1), EpLive(typeof(FddFridgeHook), 1)), EpLive(typeof(FddStoreHook), 1));
                 case "registeradultonlyhh": return EpJoin(EpJoin(EpLive(typeof(FddBuyHook), 1), EpLive(typeof(FddFridgeHook), 1)), EpLive(typeof(FddStoreHook), 1));
                 case "regrolenull": return EpLive(typeof(RegRoleNullHook), 0);
