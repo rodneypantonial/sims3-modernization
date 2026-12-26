@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-3802",
+      "kind": "doc",
+      "from": 3802,
+      "to": 3802,
+      "by": "household-1222",
+      "what": "hhcapadd: household cap tested in full on ghost, plant-baby, alien-birth and daycare add paths",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-36420",
+      "kind": "fixes",
+      "from": 36420,
+      "to": 36429,
+      "by": "household-1222",
+      "what": "hhcapadd 36420 would (EA's partial test disagrees with its full cap, switch off), 36421 refused over the cap, 36422 errors, 36423 allowed (alien birth that makes exactly 8 humans); 36424-36429 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

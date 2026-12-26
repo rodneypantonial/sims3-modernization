@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/3802-household-cap-add-paths.md` (2026-12-22, decompiled, built, NOT RUN): `hhcapadd` (ON, 36420-36423): Bind Ghost, plant-Sim baby, male alien birth and daycare adoption test EA's whole household cap (8 humans, 6 pets, 10 in all, CanAddSpeciesToHousehold) instead of the human count alone
