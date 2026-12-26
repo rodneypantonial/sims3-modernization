@@ -2461,6 +2461,7 @@ namespace Ts3Fixes
         // [28824-28827] containergiveback (ContainerGiveBack.cs, docs/2185; 28828-28829 spare): would (off) / containers given back / items arrived / errors.
         // [8500-8509] vhomefadewalk (VhomeFadeWalk.cs, docs/783; slots given 2026-12-09, branch post/npcspawnprobe-1209): walked off (on) / would (off) /
         //   unseen, EA's fade / no road spot or walk failed / errors / vhomenodest plans / lines / probe lines naming the placed NPC / resident spot outcome lines / spare.
+        // [9820-9823] servingshareretry (ObjShare.cs, docs/686 §56): shared runs tried again / a retry took a serving / would (off) / no plate after the retries.
         // [8710-8719] vhomefadewalk outer fade + servicefadewalk (VhomeFadeWalk.cs, docs/783 §3; slots picked 2026-12-09 above every origin post/* branch):
         //   outer GoToVirtualHome fade: walked off / would / unseen / no spot or walk failed; service CleanUp fade: walked off / would / unseen /
         //   no spot or Go Here not queued / deferred fades run; errors (both).
@@ -3344,6 +3345,7 @@ namespace Ts3Fixes
                 case "rhsharehh": return Instantiator.kRhShareHousehold;  // ObjShare.cs: the same for household and selected Sims, ON (off-screen grab exempt for them)
                 case "servingshare": return Instantiator.kServingShare;  // ObjShare.cs (docs/686 §14): NPCs grab servings from one platter at once, no line, last serving taken once, off
                 case "servingsharehh": return Instantiator.kServingShareHousehold;  // ObjShare.cs: the same for household and selected Sims, off
+                case "servingshareretry": return Instantiator.kServingShareRetry;  // ObjShare.cs (docs/686 §56): a plate-less shared run at a crowded platter tries the game's run again, off
                 case "showertogether": return Instantiator.kShowerTogether;  // ShowerShare.cs (docs/686 §15): an NPC joins its romantic partner (young adult or older) in a shower or all-in-one bathroom, no line, off
                 case "showertogetherhh": return Instantiator.kShowerTogetherHousehold;  // ShowerShare.cs: the same for household and selected Sims, off
                 case "showerpee": return Instantiator.kShowerPee;  // ShowerShare.cs (docs/686 §15): an NPC that has to pee with no usable toilet on the lot takes a shower that refills its bladder, off
@@ -5851,6 +5853,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
