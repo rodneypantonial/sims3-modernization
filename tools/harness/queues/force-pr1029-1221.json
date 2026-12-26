@@ -84,10 +84,10 @@
     {
       "id": "force-startdup",
       "note": "[est 5 min] startdup-force on Baseline-SV-Spring: off arm then on arm. Pass: the off result line with would > 0, the on result line with fixed > 0, errors 0.",
-      "asi": "game-copy/ts3native.asi.v037-1226-steam167",
+      "asi": "game-copy/ts3native.asi.v037rc3-1226-steam167",
       "iniBase": "game-copy/ts3native.ini.v037rc3-1226-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
-      "agentPackage": "game-copy/ts3agent.package.v037-1226-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037rc3-1226-steam167",
+      "agentPackage": "game-copy/ts3agent.package.v037rc3-1226-steam167",
       "noiseCheck": false,
       "gameArgs": [
         "-disablestoryprogression"
@@ -149,10 +149,10 @@
     {
       "id": "force-activeactornull",
       "note": "[est 5 min] activeactornull-force on Baseline-SV-Spring: off arm then on arm. Pass: the off result line with would > 0, the on result line with fixed > 0, errors 0.",
-      "asi": "game-copy/ts3native.asi.v037-1226-steam167",
+      "asi": "game-copy/ts3native.asi.v037rc3-1226-steam167",
       "iniBase": "game-copy/ts3native.ini.v037rc3-1226-steam167",
-      "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
-      "agentPackage": "game-copy/ts3agent.package.v037-1226-steam167",
+      "fixesPackage": "game-copy/ts3fixes.package.v037rc3-1226-steam167",
+      "agentPackage": "game-copy/ts3agent.package.v037rc3-1226-steam167",
       "noiseCheck": false,
       "gameArgs": [
         "-disablestoryprogression"
