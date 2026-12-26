@@ -103,6 +103,7 @@ namespace Ts3Fixes
                 case "boobytrapsnitch": return EpLive(typeof(BoobyTrapSnitchHook), 1, "sBtsOwner", sBtsOwner, null, "sBtsCast", sBtsCast, null);
                 case "boobytrapsnitchhh": return EpLive(typeof(BoobyTrapSnitchHook), 1, "sBtsOwner", sBtsOwner, null, "sBtsCast", sBtsCast, null);
                 case "bookcarry": return EpLive(typeof(BookCarryHook), 1);
+                case "bookidclash": return EpLive(typeof(HwrBookHook), 0);
                 case "botcopyrules": return EpJoin(EpLive(typeof(BcrPickHook), 1), EpLive(typeof(BcrSaunaHook), 1));
                 case "botrepaironce": return EpLive(typeof(HrpBotHook), 0);
                 case "bouncermemo": return EpJoin(EpLive(typeof(BoatLegHook), 1), EpLive(typeof(VehicleLegHook), 1));
@@ -726,6 +727,7 @@ namespace Ts3Fixes
                 case "newsstoryagent": return EpJoin(EpJoin(EpLive(typeof(CrbkLawHook), 3), EpLive(typeof(CrbkPressHook), 3)), EpLive(typeof(CrbkTopicHook), 1));
                 case "nocommercialcar": return EpLive(typeof(BNcHook), 1, "sNcCar", sNcCar, null);
                 case "notraittips": return EpLive(typeof(NttHook), 1);
+                case "novelpartpay": return EpJoin(EpLive(typeof(HwrBookHook), 0), EpLive(typeof(HwrPayHook), 0, "sHwrEvery", sHwrEvery, null, "sHwrEvery", sHwrEvery, "static"));
                 case "npcageoccult": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "npcageocculthh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "npcanimalbigpark": return EpLive(typeof(SpnParkHook), 1);
@@ -971,6 +973,7 @@ namespace Ts3Fixes
                 case "schoolbusskip": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CprHorseHook), 0), EpLive(typeof(CprSchoolHook), 0)), EpLive(typeof(CprSkipHook), 0)), EpLive(typeof(CprTeenHook), 0, "sCprPickUp", sCprPickUp, null)), EpLive(typeof(CprWorkHook), 0));
                 case "schooloppkeep": return EpLive(typeof(SokHook), 1);
                 case "sciencefxstop": return EpLive(typeof(B12SfHook), 1, "sSfSet", sSfSet, null, "sSfStop", sSfStop, 0);
+                case "screenplaytitle": return EpJoin(EpLive(typeof(HwrBookHook), 0), EpLive(typeof(HwrPlayHook), 0));
                 case "scubalotskip": return EpLive(typeof(WgHook), 0);
                 case "sculptpose": return EpLive(typeof(SpHook), 1, "sSpSculptee", sSpSculptee, null, "sSpSculptor", sSpSculptor, null);
                 case "seashellfade": return EpLive(typeof(SsfdHook), 0);

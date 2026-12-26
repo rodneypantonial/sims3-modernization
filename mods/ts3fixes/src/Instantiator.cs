@@ -107,6 +107,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kNovelpartpay = true;  // ON by default (EA bug fix); novelpartpay (docs/8203): a writer gets every part payment (20, 40, 60 and 80 percent of a novel)
+        [Tunable] public static bool kScreenplaytitle = true;  // ON by default (EA bug fix); screenplaytitle (docs/8203): a screenplay with a taken title can be finished; one that is stuck at 100 percent in a save too
+        [Tunable] public static bool kBookidclash = true;  // ON by default (EA bug fix); bookidclash (docs/8203): a novel or comic whose title and author exist already can be finished
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
