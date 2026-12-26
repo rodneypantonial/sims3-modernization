@@ -1709,6 +1709,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kForeignDead = true;  // ON by default; foreigndead (docs/3602): Phone.Call.CanCallForeignSim applies CanCallSim's own dead rule, so dead foreign Sims are no longer offered for chat or invited as visitors
         [Tunable] public static bool kWooHootyWait = true;     // woohootywait (docs/573 §4, ON 11-18: EA hang fix, the 400-poll cap is a long hard ceiling for every Sim, docs/289): the WooHooty-text invitee can wait forever for the texter
         [Tunable] public static bool kInviteCallReply = true;    // invitecallreply (docs/573 §5): declining a random invitation call plays the accept reply; a household-less caller throws
+        [Tunable] public static bool kInviteComeOver = true;    // ON by default (EA bug); invitecomeover (docs/12380): "I'll Come Over" on a friend's call sends the Sim who answered to him
+        [Tunable] public static bool kPartyAnimalGuest = true;    // ON by default (EA bug); partyanimalguest (docs/12380): a Party Animal accepts a party invitation unless he dislikes the family
         [Tunable] public static bool kGradVisitors = true;    // gradvisitors (docs/573 §6): the graduation visitor list offers dead Sims, toddlers and pets
         [Tunable] public static bool kResumeTns = true;    // resumetns (docs/573 §7): the upload-resume phone notice never shows for return-home graduates
         [Tunable] public static bool kUniTravelFlag = true;    // unitravelflag (docs/573 §8): an enrolment that queues no moving van leaves saving and travel blocked
