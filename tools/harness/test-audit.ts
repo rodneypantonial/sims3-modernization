@@ -8,11 +8,15 @@
 //   node tools/harness/test-audit.ts --at gate [--repo <worktree>] [<queue.json> ...]  gate-check.ts calls it: gate-moment rules only (25, 59)
 //   node tools/harness/test-audit.ts --list | --self-check [--mutants]
 //   a queue path may end in chain.ts flags (`<queue.json>?--only=a,b&--from=x`): jobs left out never count for rules 34 and 86
-//   common: [--json] [--budget-min N] [--cutoff HH:MM] [--base <ref, default master>] [--repo <dir, default this tree>]
+//   common: [--json] [--budget-min N] [--cutoff HH:MM] [--base <ref, default: baseOf below>] [--repo <dir, default this tree>]
 // Rules are plugins: every tools/harness/audit/*.ts module that exports audit(ctx: AuditCtx): Finding[] (audit/types.ts), loaded
 // in name order; optional `rules` export ({ id, n, moments, source }) feeds --list. Waivers are data: a queue key
 // "auditWaive": { "<rule id or number>": "<reason>" } drops that rule's findings for the queue ("chain:<rule>" for a chain-level
 // finding such as rule 34). No flag skips the audit. --cutoff HH:MM (or TS3_AUDIT_CUTOFF): a night chain, budget = minutes to the cutoff.
+// The base ref and its sha go to stderr, so stdout still holds findings only.
+// mutant: ["older local master kept", "const DEV_MASTER = 'refs/remotes/dev/master';", "const DEV_MASTER = 'refs/remotes/dev/none';"]
+// mutant: ["diverged dev/master taken", "'merge-base', '--is-ancestor', 'refs/heads/master', DEV_MASTER", "'rev-parse', '-q', '--verify', DEV_MASTER"]
+// mutant: ["explicit --base ignored", "values.base ?? baseOf(repo)", "baseOf(repo)"]
 // mutant: ["chain waiver ignored", "pre ? qs.some(q => has(q.json?.auditWaive))", "pre ? false"]
 // mutant: ["queue waiver waives the chain", "f.queue === 'chain' ? 'chain:' : ''", "''"]
 // mutant: ["--only not applied", "(!!only && !only.includes(id))", "false"]
@@ -58,6 +62,13 @@ export const queueOf = (p: string): AuditQueue => {
   if (!/\.json$/i.test(path)) return { name, path, json: null };
   return { name, path, json: JSON.parse(readFileSync(path, 'utf8')) };
 };
+// Base of the rules when --base is not given: the fetched dev/master when the local master is an ancestor of it (a laptop whose master
+// checkout stays old while chains wait), else the local master. Local refs only, no fetch, never another branch.
+const DEV_MASTER = 'refs/remotes/dev/master';
+export function baseOf(repo: string): string {
+  try { execFileSync('git', ['merge-base', '--is-ancestor', 'refs/heads/master', DEV_MASTER], { cwd: repo, windowsHide: true, timeout: 60000, stdio: 'ignore' }); return DEV_MASTER; }
+  catch { return 'master'; } // diverged, local commits not pushed, or no such ref
+}
 // waiver by rule id or by its number in docs/1011 §2
 // a chain-level finding (queue "chain") is waived by "auditWaive": { "chain:<rule id or number>": "<reason>" } in any queue of the chain
 export function waived(f: Finding, qs: AuditQueue[], ps: Plugin[]): boolean {
@@ -232,6 +243,7 @@ async function selfCheck(mutants: boolean) {
   ];
   for (const [n, f] of fixtures) { try { f(); } catch (e) { console.error(`FAIL ${n}: ${String(e).slice(0, 400)}`); process.exit(1); } }
   await wiring();
+  await baseCases();
   assert.equal(wired, 1, 'wiring() ran exactly once');
   const usage = (...a: string[]) => String(spawnSync(process.execPath, [import.meta.filename, ...a], { encoding: 'utf8', windowsHide: true, timeout: 120000 }).stderr).includes('usage:');
   assert.ok(usage('--at', 'write'), 'write without a queue is a usage error');
@@ -298,6 +310,37 @@ async function wiring() {
   } finally { delete process.env.TS3_AUDIT_PROCS; delete process.env.TS3_AUDIT_SAVES; rmSync(d, { recursive: true, force: true }); }
 }
 
+// the default base on a real temp repo, through the command line: which ref, and does lane-gate see the builds registered there
+async function baseCases() {
+  const { mkdtempSync, mkdirSync } = await import('node:fs'), { tmpdir } = await import('node:os');
+  const d = mkdtempSync(join(tmpdir(), 'ta-base-'));
+  const g = (...a: string[]) => execFileSync('git', a, { cwd: d, encoding: 'utf8', windowsHide: true, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  const commit = (...sets: string[]) => { writeFileSync(join(d, 'docs/data/builds.json'), JSON.stringify({ builds: sets.map(s => ({ name: `ts3native.asi.${s}`, version: `0.1-${s}`, created: '2026-12-01' })) })); g('add', '-A'); g('commit', '-qm', sets.join()); return g('rev-parse', 'HEAD'); };
+  const audit = (set: string, ...extra: string[]) => {
+    const q = join(d, `q-${set}.json`); writeFileSync(q, JSON.stringify({ rewind: 'off', jobs: [{ id: 'a', asi: `game-copy/ts3native.asi.${set}` }] }));
+    const r = spawnSync(process.execPath, [import.meta.filename, '--at', 'write', '--repo', d, ...extra, q], { encoding: 'utf8', windowsHide: true, timeout: 120000 });
+    return { base: /^test-audit base: (.*)$/m.exec(r.stderr)?.[1], refused: /^V lane-gate /m.test(r.stdout) && r.status === 2 };
+  };
+  try {
+    mkdirSync(join(d, 'docs/data'), { recursive: true });
+    g('init', '-q', '-b', 'master'); g('config', 'user.email', 'a@b.c'); g('config', 'user.name', 'a');
+    const old = commit('old'); g('checkout', '-qb', 'lane'); const landed = commit('old', 'landed'); commit('old', 'landed', 'lane');
+    const dev = `refs/remotes/dev/master ${landed.slice(0, 10)}`, local = `master ${old.slice(0, 10)}`;
+    assert.deepEqual(audit('landed'), { base: local, refused: true }, 'no dev remote: the local master');
+    g('update-ref', 'refs/remotes/dev/lane', 'lane'); assert.deepEqual(audit('lane'), { base: local, refused: true }, 'another dev branch is never the base');
+    g('update-ref', 'refs/remotes/dev/master', landed);
+    assert.deepEqual(audit('landed'), { base: dev, refused: false }, 'local master older than dev/master: builds landed there count');
+    assert.deepEqual(audit('lane'), { base: dev, refused: true }, 'a build registered only on the lane is still refused');
+    assert.deepEqual(audit('landed', '--base', 'master'), { base: local, refused: true }, 'an explicit --base wins');
+    g('update-ref', 'refs/heads/master', landed); assert.deepEqual(audit('landed'), { base: dev, refused: false }, 'equal: same commit, same result');
+    g('checkout', '-q', 'master'); const div = commit('old', 'div'); g('checkout', '-q', 'lane'); g('update-ref', 'refs/remotes/dev/master', 'lane~1');
+    assert.deepEqual(audit('landed'), { base: `master ${div.slice(0, 10)}`, refused: true }, 'local master with commits dev/master lacks: kept');
+    g('update-ref', 'refs/heads/master', old); g('checkout', '-q', '--detach', old); const other = commit('old', 'landed'); g('checkout', '-q', 'lane');
+    g('update-ref', 'refs/remotes/dev/master', other); g('update-ref', 'refs/heads/master', landed);
+    assert.deepEqual(audit('lane'), { base: `master ${landed.slice(0, 10)}`, refused: true }, 'diverged both ways: the local master');
+  } finally { rmSync(d, { recursive: true, force: true }); }
+}
+
 // real mutants: edit a copy of a rule module, rerun this self-check on it, the copy must fail (docs/1011 §3.1)
 export const MUTANTS: [string, string, string][] = [
   ['pins.ts', "if (!b) {", 'if (false) {'],
@@ -339,7 +382,7 @@ async function runMutants() {
 }
 
 if (import.meta.main) {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { at: { type: 'string' }, json: { type: 'boolean' }, 'budget-min': { type: 'string' }, cutoff: { type: 'string' }, base: { type: 'string', default: 'master' },
+  const { values, positionals } = parseArgs({ allowPositionals: true, options: { at: { type: 'string' }, json: { type: 'boolean' }, 'budget-min': { type: 'string' }, cutoff: { type: 'string' }, base: { type: 'string' },
     repo: { type: 'string' }, list: { type: 'boolean' }, 'self-check': { type: 'boolean' }, mutants: { type: 'boolean' } } });
   if (values['self-check']) await selfCheck(!!values.mutants);
   else if (values.list) { for (const p of await plugins()) for (const r of p.rules ?? []) console.log(`${String(r.n).padStart(3)} ${r.id.padEnd(18)} ${r.moments.padEnd(22)} ${p.file.padEnd(16)} ${r.source}`); }
@@ -351,7 +394,10 @@ if (import.meta.main) {
     let queues: AuditQueue[];
     try { queues = m === 'register' ? await registerQueues(repo, positionals[0]) : positionals.map(queueOf); }
     catch (e) { console.log(`V parse -: ${String(e).slice(0, 300)}`); process.exit(2); }
-    const fs = await run({ moment: m, queues, repo, base: values.base! });
+    const base = values.base ?? baseOf(repo);
+    let sha = 'not found'; try { sha = execFileSync('git', ['rev-parse', '--verify', '-q', `${base}^{commit}`], { cwd: repo, encoding: 'utf8', windowsHide: true, timeout: 60000, stdio: ['ignore', 'pipe', 'ignore'] }).slice(0, 10); } catch { /* no such ref */ }
+    console.error(`test-audit base: ${base} ${sha}`);
+    const fs = await run({ moment: m, queues, repo, base });
     if (values.json) console.log(JSON.stringify(fs, null, 1));
     else for (const f of fs) console.log(line(f));
     process.exit(exitOf(fs, m));
