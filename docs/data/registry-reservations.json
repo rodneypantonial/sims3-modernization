@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-5002",
+      "kind": "doc",
+      "from": 5002,
+      "to": 5002,
+      "by": "romancepreg-1222",
+      "what": "malebirthrepush: male alien pregnancy birth lost: re-push it",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-43620",
+      "kind": "fixes",
+      "from": 43620,
+      "to": 43629,
+      "by": "romancepreg-1222",
+      "what": "malebirthrepush 43620-43629 (43620 recovered / 43621 would / 43622 errors / 43623 from Cleanup / 43624 from the hourly pass / 43625 retry budget spent; 43626-43629 spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
