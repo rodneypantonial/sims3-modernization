@@ -131,6 +131,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kCampusgame value="True" />
+    <kCampussound value="True" />
+    <kConcertopen value="True" />
+    <kJuicepongwin value="True" />
+    <kArcadetabletime value="True" />
+    <kPoolblocked value="True" />
+    <kPoolrefused value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
