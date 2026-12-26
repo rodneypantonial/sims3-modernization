@@ -2,7 +2,6 @@
   "note": "Save audit fixes (bugfix/save-audit-fixes-1222): one correctness job, no timing. NOT ARMED. Covers the save barrier path only: no travel, no A3 throw.",
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224-ea169",
-  "gateBranch": "bugfix/save-audit-fixes-1222",
   "edition": "ea",
   "rewind": "off",
   "regexCases": {
