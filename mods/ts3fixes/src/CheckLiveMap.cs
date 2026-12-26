@@ -233,6 +233,7 @@ namespace Ts3Fixes
                 case "culinarydiscounthh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FodCookHook), 1), EpLive(typeof(FodEatHook), 2)), EpLive(typeof(FodFridgeHook), 1, "sFodFridgeField", sFodFridgeField, null)), EpLive(typeof(FodLearnHook), 0, "sFodLearnRate", sFodLearnRate, null)), EpLive(typeof(FodMealHook), 1)), EpLive(typeof(FodPrefHook), 1)), EpLive(typeof(FodQualityHook), 1)), EpLive(typeof(FodStandHook), 2)), EpLive(typeof(RhHhCostHook), 0));
                 case "curebite": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(OccBiteHook), 2), EpLive(typeof(OccCureHook), 1)), EpLive(typeof(OccGoHomeHook), 1)), EpLive(typeof(OccMermaidHook), 0, "sOccMermAlarm", sOccMermAlarm, null)), EpLive(typeof(OccWolfFxHook), 1)), EpLive(typeof(OccWolfRevertHook), 1)), EpLive(typeof(OccZombieHook), 2));
                 case "curebitehh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(OccBiteHook), 2), EpLive(typeof(OccCureHook), 1)), EpLive(typeof(OccGoHomeHook), 1)), EpLive(typeof(OccMermaidHook), 0, "sOccMermAlarm", sOccMermAlarm, null)), EpLive(typeof(OccWolfFxHook), 1)), EpLive(typeof(OccWolfRevertHook), 1)), EpLive(typeof(OccZombieHook), 2));
+                case "cureplant": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CupCureHook), 0), EpLive(typeof(CupListHook), 0)), EpLive(typeof(PcHairHook), 0)), EpLive(typeof(PcPayHook), 0, "sPcCost", sPcCost, typeof(int), "sPcCost", sPcCost, "static")), EpLive(typeof(PcRemHook), 0));
                 case "dancefloorlistdiag": return EpLive(typeof(DanceFloorDiagHook), 1);
                 case "dancefloorlistguard": return EpLive(typeof(DanceFloorDiagHook), 1);
                 case "dancegainstop": return EpLive(typeof(HreDanceHook), 0, "sHreRunning", sHreRunning, null);
@@ -585,6 +586,7 @@ namespace Ts3Fixes
                 case "leaveconvnull": return EpLive(typeof(B12LvHook), 1);
                 case "leavejobdispose": return EpLive(typeof(LeaveJobDisposeHook), 1, "sLeaveOnExit", sLeaveOnExit, null);
                 case "lecturebroadcaster": return EpLive(typeof(BLbHook), 1, "sLbParams", sLbParams, null, "sLbParams", sLbParams, "static");
+                case "lefthandkeep": return EpLive(typeof(LhkHook), 0);
                 case "leftoversoonest": return EpLive(typeof(LsHook), 1, "sLsChosen", sLsChosen, null);
                 case "legreplanskip": return EpJoin(EpLive(typeof(BoatLegHook), 1), EpLive(typeof(VehicleLegHook), 1));
                 case "lettermailnull": return EpLive(typeof(LmnHook), 0);
@@ -828,8 +830,12 @@ namespace Ts3Fixes
                 case "picnicexit": return EpLive(typeof(PicnicExitHook), 1);
                 case "piecachefacts": return EpLive(typeof(PcfCacheHook), 1);
                 case "placeholderunseen": return EpLive(typeof(PhCheckHook), 1);
+                case "plantcureborn": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CupCureHook), 0), EpLive(typeof(CupListHook), 0)), EpLive(typeof(PcAddHook), 0, "sPcHairColor", sPcHairColor, null, "sPcSkinKey", sPcSkinKey, null, "sPcSkinIndex", sPcSkinIndex, null)), EpLive(typeof(PcHairHook), 0)), EpLive(typeof(PcPayHook), 0, "sPcCost", sPcCost, typeof(int), "sPcCost", sPcCost, "static")), EpLive(typeof(PcRemHook), 0));
+                case "plantcurehair": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CupCureHook), 0), EpLive(typeof(CupListHook), 0)), EpLive(typeof(PcHairHook), 0)), EpLive(typeof(PcPayHook), 0, "sPcCost", sPcCost, typeof(int), "sPcCost", sPcCost, "static")), EpLive(typeof(PcRemHook), 0));
+                case "plantcurepays": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CupCureHook), 0), EpLive(typeof(CupListHook), 0)), EpLive(typeof(PcHairHook), 0)), EpLive(typeof(PcPayHook), 0, "sPcCost", sPcCost, typeof(int), "sPcCost", sPcCost, "static")), EpLive(typeof(PcRemHook), 0));
                 case "plantdormantflip": return EpLive(typeof(B13PfHook), 1, "sPfLeafless", sPfLeafless, 0, "sPfFrost", sPfFrost, typeof(float), "sPfFrost", sPfFrost, "static", "sPfLeaves", sPfLeaves, typeof(float), "sPfLeaves", sPfLeaves, "static", "sPfDormant", sPfDormant, typeof(bool), "sPfDormant", sPfDormant, null, "sPfFrosted", sPfFrosted, 0, "sPfDelete", sPfDelete, 0);
                 case "plantdormanttime": return EpLive(typeof(B13PtHook), 1, "sPfDormant", sPfDormant, typeof(bool), "sPtLast", sPtLast, null);
+                case "plantspecialoutfits": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CupCureHook), 0), EpLive(typeof(CupListHook), 0)), EpLive(typeof(PcHairHook), 0)), EpLive(typeof(PcPayHook), 0, "sPcCost", sPcCost, typeof(int), "sPcCost", sPcCost, "static")), EpLive(typeof(PcRemHook), 0));
                 case "playpenflags": return EpJoin(EpJoin(EpLive(typeof(E500OutsideHook), 0), EpLive(typeof(E500SocialHook), 0)), EpLive(typeof(E500TakeOutHook), 0, "sE5Pick1", sE5Pick1, typeof(ulong)));
                 case "plumbbobfade": return EpLive(typeof(MlqHook), 1, "sMlqTarget", sMlqTarget, null);
                 case "plumbotfacelistener": return EpLive(typeof(PlumbotFaceHook), 0, "sPfOwner", sPfOwner, null);
