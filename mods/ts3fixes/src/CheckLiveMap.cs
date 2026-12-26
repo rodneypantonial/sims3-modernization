@@ -1321,6 +1321,7 @@ namespace Ts3Fixes
                 case "wishcaninelittle": return EpLive(typeof(WcCanineHook), 1);
                 case "wishcompletefirst": return EpLive(typeof(WnlNodeHook), 0);
                 case "wishdateroothh": return EpLive(typeof(WcDateRootHook), 1);
+                case "wishdedupmeaning": return EpJoin(EpLive(typeof(WfMgrHook), 0, "sWfRetestFlag", sWfRetestFlag, typeof(bool), "sWfRetestFlag", sWfRetestFlag, null), EpLive(typeof(WfModelHook), 0));
                 case "wishfashionadvice": return EpLive(typeof(WcFashionHook), 1);
                 case "wishfeedbackkeep": return EpLive(typeof(W86FeedbackHook), 1);
                 case "wishfightwinner": return EpLive(typeof(WcFightHook), 2, "sWcOccultTarget", sWcOccultTarget, 2);
@@ -1330,11 +1331,16 @@ namespace Ts3Fixes
                 case "wishkillremove": return EpLive(typeof(WnlNodeHook), 0);
                 case "wishlifetimeload": return EpLive(typeof(WcLoadHook), 1);
                 case "wishlikingempty": return EpLive(typeof(WcLikingHook), 1);
+                case "wishltwpicker": return EpJoin(EpLive(typeof(WfMgrHook), 0, "sWfRetestFlag", sWfRetestFlag, typeof(bool), "sWfRetestFlag", sWfRetestFlag, null), EpLive(typeof(WfModelHook), 0));
                 case "wishmealsubject": return EpLive(typeof(WcMealHook), 2);
                 case "wishpetgatehh": return EpLive(typeof(WcPetGateHook), 4);
                 case "wishphotosalehh": return EpLive(typeof(WcPhotoSaleHook), 1);
+                case "wishpossiblenow": return EpJoin(EpLive(typeof(WfMgrHook), 0, "sWfRetestFlag", sWfRetestFlag, typeof(bool), "sWfRetestFlag", sWfRetestFlag, null), EpLive(typeof(WfModelHook), 0));
                 case "wishpromisedecayhh": return EpLive(typeof(WcPromiseDecayHook), 1);
                 case "wishpromisedretest": return EpLive(typeof(WnlMgrHook), 0);
+                case "wishrecentmemory": return EpJoin(EpLive(typeof(WfMgrHook), 0, "sWfRetestFlag", sWfRetestFlag, typeof(bool), "sWfRetestFlag", sWfRetestFlag, null), EpLive(typeof(WfModelHook), 0));
+                case "wishrelevance": return EpJoin(EpLive(typeof(WfMgrHook), 0, "sWfRetestFlag", sWfRetestFlag, typeof(bool), "sWfRetestFlag", sWfRetestFlag, null), EpLive(typeof(WfModelHook), 0));
+                case "wishretestaway": return EpJoin(EpLive(typeof(WfMgrHook), 0, "sWfRetestFlag", sWfRetestFlag, typeof(bool), "sWfRetestFlag", sWfRetestFlag, null), EpLive(typeof(WfModelHook), 0));
                 case "wishschoolgatehh": return EpLive(typeof(WcSchoolGateHook), 1);
                 case "wishsubjectgone": return EpLive(typeof(W86MgrHook), 3);
                 case "wishtravellist": return EpLive(typeof(WtlHook), 1);

@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2906-wish-formation.md` (2026-12-22, decompiled, built, NOT RUN): wish panel formation, 6 switches (30530-30609): `wishpossiblenow` (ON, EA's check before showing), `wishrecentmemory` (ON, shown/dismissed wishes weigh less for a sim-day, memory only), `wishdedupmeaning` (ON, equivalent waiting wish not shown), `wishretestaway` (ON, 2-hour retest in travel worlds), `wishrelevance` (ON, lifetime-wish-linked wishes weigh 1.5x), `wishltwpicker` (off, EA's lifetime wish picker on move-in); docs/924 M4
