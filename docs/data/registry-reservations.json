@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12267",
+      "kind": "doc",
+      "from": 12267,
+      "to": 12267,
+      "by": "coffeestand-1223",
+      "what": "standemptytype, baristacancel, coffeenorecipe",
+      "at": "2026-12-23T04:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-115643",
+      "kind": "fixes",
+      "from": 115643,
+      "to": 115672,
+      "by": "coffeestand-1223",
+      "what": "standemptytype 115646-115648, baristacancel 115649-115651, coffeenorecipe 115652-115654, the rest spare",
+      "at": "2026-12-23T04:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
