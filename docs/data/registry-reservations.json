@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-4600",
+      "kind": "doc",
+      "from": 4600,
+      "to": 4600,
+      "by": "roomhiders-1222",
+      "what": "tombroomstate: Adventuring buff origin, UnfogRoom guard, unfog by the active household only",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-41200",
+      "kind": "fixes",
+      "from": 41200,
+      "to": 41219,
+      "by": "roomhiders-1222",
+      "what": "tombroomstate (TombRoomState.cs, docs/4600): 41200-41202 tombadvbuff kept/would/errors, 41203-41205 tombunfogguard fixed/would/errors, 41206-41208 tombunfogactive fixed/would/errors, 41209-41219 spare",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
