@@ -17513,6 +17513,36 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2563",
+      "kind": "doc",
+      "from": 2563,
+      "to": 2563,
+      "by": "build-1221",
+      "what": "loyaldoghuman: Loyal dog fire rescue picks a pet",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13530",
+      "kind": "fixes",
+      "from": 13530,
+      "to": 13532,
+      "by": "build-1221",
+      "what": "loyaldoghuman 13530-13532",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14390",
+      "kind": "fixes",
+      "from": 14390,
+      "to": 14390,
+      "by": "svc-build-1221",
+      "what": "loyaldoghuman 14390",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
