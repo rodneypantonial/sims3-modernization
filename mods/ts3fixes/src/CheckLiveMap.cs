@@ -161,6 +161,8 @@ namespace Ts3Fixes
                 case "caregivermonitorlazy": return EpLive(typeof(CgmHook), 1);
                 case "carnoroute": return EpLive(typeof(CarNoRouteHook), 1);
                 case "carpetfailmemo": return EpLive(typeof(CfmHook), 1);
+                case "carpoolgoingwork": return EpLive(typeof(Cgw15Hook), 0, "sCgwJobLot", sCgwJobLot, null);
+                case "carpoolgoingworkhh": return EpLive(typeof(Cgw15Hook), 0, "sCgwJobLot", sCgwJobLot, null);
                 case "carpoolreset": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SvfBurglarHook), 0), EpLive(typeof(SvfCleanHook), 0)), EpLive(typeof(SvfLectureHook), 1)), EpLive(typeof(SvfMaidHook), 1)), EpLive(typeof(SvfQuitHook), 1)), EpLive(typeof(SvfRepoHook), 0));
                 case "carpoolschoolskip": return EpLive(typeof(BCsHook), 1, "sCsData", sCsData, null);
                 case "carryboostexit": return EpJoin(EpLive(typeof(CbChildExitHook), 0), EpLive(typeof(CbPetExitHook), 0));
