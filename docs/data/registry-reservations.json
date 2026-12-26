@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12397",
+      "kind": "doc",
+      "from": 12397,
+      "to": 12397,
+      "by": "emigrate1225",
+      "what": "emigratemarriage, emigratekin: households that leave town",
+      "at": "2026-12-25T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119511",
+      "kind": "fixes",
+      "from": 119511,
+      "to": 119530,
+      "by": "emigrate1225",
+      "what": "EmigrateTown.cs, docs/12397; written by hand",
+      "at": "2026-12-25T18:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
