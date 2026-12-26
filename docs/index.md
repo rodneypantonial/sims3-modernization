@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/3800-vehicle-player-flag.md` (2026-12-22, decompiled, built, NOT RUN): `vehplayerflag` (ON, 36400-36404): car and boat player-object route flag (native Steering byte +0x38) cleared when the last active rider leaves while no rider counts as active, and re-synced to EA's boarding rule after a household switch
