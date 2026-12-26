@@ -1969,6 +1969,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
     <kGroupieClear value="True" />
+    <kTagFriendsLeft value="True" />
+    <kDesignerFriends value="True" />
+    <kTagWaitAll value="True" />
+    <kFirePitExit value="True" />
+    <kFightLockLeft value="True" />
+    <kGigLeaderReset value="True" />
   </Current_Tuning>
 </base>
 `;
