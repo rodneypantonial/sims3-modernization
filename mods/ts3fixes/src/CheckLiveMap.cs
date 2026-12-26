@@ -151,6 +151,7 @@ namespace Ts3Fixes
                 case "cachedreflection": return EpJoin(EpJoin(EpLive(typeof(ClassDBHook), 0), EpLive(typeof(PersistedClassHook), 0)), EpLive(typeof(TypeCodeHook), 0));
                 case "callcensus": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CcActionData), 1), EpLive(typeof(CcAutonomy), 1)), EpLive(typeof(CcBar), 1)), EpLive(typeof(CcBuffs), 1)), EpLive(typeof(CcQueue), 1)), EpLive(typeof(CcSinging), 1)), EpLive(typeof(CcSocial), 2)), EpLive(typeof(CcStatic), 12)), EpLive(typeof(CcTraits), 1)), EpLive(typeof(CcTv), 1));
                 case "calljarsfree": return EpJoin(EpJoin(EpJoin(EpLive(typeof(BnfFireHook), 0), EpLive(typeof(BnfJarHook), 1)), EpLive(typeof(BnfPitHook), 0)), EpLive(typeof(BnfStoryHook), 0));
+                case "cancelnopay": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SlmBrawlHook), 0), EpLive(typeof(SlmDivaHook), 0)), EpLive(typeof(SlmFightHook), 0)), EpLive(typeof(SlmLoopHook), 0)), EpLive(typeof(SlmSlapHook), 0));
                 case "cancelposturedef": return EpLive(typeof(BCpHook), 1);
                 case "caneearly": return EpLive(typeof(CaneEarlyOutHook), 0);
                 case "canmakefacts": return EpLive(typeof(CmkHook), 1);
@@ -778,6 +779,7 @@ namespace Ts3Fixes
                 case "paparazziradius": return EpLive(typeof(PrHook), 1, "sPrJig", sPrJig, null);
                 case "paparazzizeroweight": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfmBirthHook), 1), EpLive(typeof(FfmFundsHook), 0)), EpLive(typeof(FfmGenealogyHook), 2)), EpLive(typeof(FfmPapHook), 2));
                 case "paparazzizeroweighthh": return EpJoin(EpJoin(EpLive(typeof(FfmBirthHook), 1), EpLive(typeof(FfmFundsHook), 0)), EpLive(typeof(FfmGenealogyHook), 2));
+                case "parentfight": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SlmBrawlHook), 0), EpLive(typeof(SlmDivaHook), 0)), EpLive(typeof(SlmFightHook), 0)), EpLive(typeof(SlmLoopHook), 0)), EpLive(typeof(SlmSlapHook), 0));
                 case "partybuffstay": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DatAskHook), 0), EpLive(typeof(DatBeginHook), 0)), EpLive(typeof(DatEndHook), 0)), EpLive(typeof(DatHomeHook), 0)), EpLive(typeof(DatLeaveHook), 0)), EpLive(typeof(DatNoticeHook), 0)), EpLive(typeof(DatOverHook), 0)), EpLive(typeof(DatReadyHook), 0));
                 case "partychairs": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SnwBallHook), 0), EpLive(typeof(SnwCleanHook), 0)), EpLive(typeof(SnwEventsHook), 0)), EpLive(typeof(SnwLoopHook), 0)), EpLive(typeof(SnwTailHook), 0)), EpLive(typeof(SnwVictoryHook), 0));
                 case "partycleanupnull": return EpLive(typeof(BPcHapHook), 1, "sPcMotives", sPcMotives, null);
