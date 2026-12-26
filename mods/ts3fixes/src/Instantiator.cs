@@ -107,6 +107,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kTankstockfish = true;  // ON by default (EA bug fix); tankstockfish (docs/11700): a fish of the player that no longer fits into the tank goes back to the Sim
+        [Tunable] public static bool kTankdeadhungry = true;  // ON by default (EA bug fix); tankdeadhungry (docs/11700): a dead fish in the tank is not hungry and does not die again in place of a living one
+        [Tunable] public static bool kTankfeedonce = true;  // ON by default (EA's own rule for bowls); tankfeedonce (docs/11700): nobody feeds a tank by his own choice that is fed already, is not his, or is being fed
+        [Tunable] public static bool kFeedallgoeson = true;  // ON by default (EA bug fix); feedallgoeson (docs/11700): "Feed All Fish" goes on after one container that cannot be reached
+        [Tunable] public static bool kBowldeadskip = true;  // ON by default (EA bug fix); bowldeadskip (docs/11700): feeding goes past a bowl with a dead fish, and an empty bowl calls nobody
+        [Tunable] public static bool kTankwatchend = true;  // ON by default (EA bug fix); tankwatchend (docs/11700): the end of watching a tank does EA's shared clean-up too
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

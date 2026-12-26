@@ -110,6 +110,7 @@ namespace Ts3Fixes
                 case "bouncerrole": return EpLive(typeof(B12BrHook), 3, "sBrDist", sBrDist, typeof(float), "sBrDist", sBrDist, "static");
                 case "bouncerskip": return EpJoin(EpJoin(EpLive(typeof(BoatLegHook), 1), EpLive(typeof(BouncerHook), 1)), EpLive(typeof(VehicleLegHook), 1));
                 case "bowlcosmicalarm": return EpJoin(EpJoin(EpLive(typeof(S3CrowdHook), 0), EpLive(typeof(S3LaneHook), 0)), EpLive(typeof(S3RelicHook), 0));
+                case "bowldeadskip": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtkCallHook), 0), EpLive(typeof(FtkFilthHook), 0)), EpLive(typeof(FtkHungryHook), 0)), EpLive(typeof(FtkNextHook), 0)), EpLive(typeof(FtkStarveHook), 0));
                 case "bowlinglane": return EpJoin(EpLive(typeof(BlBowlHook), 0), EpLive(typeof(BlLaneHook), 0));
                 case "boxstallwait": return EpJoin(EpLive(typeof(BswLetHook), 0), EpLive(typeof(BswPutHook), 0));
                 case "boxstallwaithh": return EpJoin(EpLive(typeof(BswLetHook), 0), EpLive(typeof(BswPutHook), 0));
@@ -358,6 +359,7 @@ namespace Ts3Fixes
                 case "favfoodrange": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FodCookHook), 1), EpLive(typeof(FodEatHook), 2)), EpLive(typeof(FodFridgeHook), 1, "sFodFridgeField", sFodFridgeField, null)), EpLive(typeof(FodLearnHook), 0, "sFodLearnRate", sFodLearnRate, null)), EpLive(typeof(FodMealHook), 1)), EpLive(typeof(FodPrefHook), 1)), EpLive(typeof(FodQualityHook), 1)), EpLive(typeof(FodStandHook), 2)), EpLive(typeof(RhHhCostHook), 0));
                 case "favwandkeep": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkHook), 0)), EpLive(typeof(FwkSkillHook), 0));
                 case "fearfaintundo": return EpLive(typeof(B12FfHook), 1, "sFfJig", sFfJig, null);
+                case "feedallgoeson": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtkAllHook), 0), EpLive(typeof(FtkCallHook), 0)), EpLive(typeof(FtkFilthHook), 0)), EpLive(typeof(FtkHungryHook), 0)), EpLive(typeof(FtkNextHook), 0)), EpLive(typeof(FtkStarveHook), 0));
                 case "feedtreatskittish": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "feedtreatskittishhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "felicityloadalarm": return EpLive(typeof(GrcHook), 0);
@@ -1141,6 +1143,10 @@ namespace Ts3Fixes
                 case "takeallrefused": return EpLive(typeof(TarHook), 1, "sTarSim", sTarSim, null);
                 case "takeariskguard": return EpLive(typeof(TakeARiskHook), 1);
                 case "talkoccupationchance": return EpLive(typeof(BTaoHook), 1);
+                case "tankdeadhungry": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtkCallHook), 0), EpLive(typeof(FtkFilthHook), 0)), EpLive(typeof(FtkHungryHook), 0)), EpLive(typeof(FtkNextHook), 0)), EpLive(typeof(FtkStarveHook), 0));
+                case "tankfeedonce": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtkCallHook), 0), EpLive(typeof(FtkFilthHook), 0)), EpLive(typeof(FtkHungryHook), 0)), EpLive(typeof(FtkNextHook), 0)), EpLive(typeof(FtkOnceHook), 0)), EpLive(typeof(FtkStarveHook), 0));
+                case "tankstockfish": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtkCallHook), 0), EpLive(typeof(FtkFilthHook), 0)), EpLive(typeof(FtkHungryHook), 0)), EpLive(typeof(FtkNextHook), 0)), EpLive(typeof(FtkStarveHook), 0)), EpLive(typeof(FtkStockHook), 0));
+                case "tankwatchend": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtkCallHook), 0), EpLive(typeof(FtkFilthHook), 0)), EpLive(typeof(FtkHungryHook), 0)), EpLive(typeof(FtkNextHook), 0)), EpLive(typeof(FtkStarveHook), 0)), EpLive(typeof(FtkWatchHook), 0));
                 case "technophobegame": return EpJoin(EpJoin(EpLive(typeof(TpgGamesHook), 1), EpLive(typeof(TpgPokerHook), 1)), EpLive(typeof(TpgTabletHook), 1));
                 case "teenjobcarpool": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CprHorseHook), 0), EpLive(typeof(CprSchoolHook), 0)), EpLive(typeof(CprSkipHook), 0)), EpLive(typeof(CprTeenHook), 0, "sCprPickUp", sCprPickUp, null)), EpLive(typeof(CprWorkHook), 0));
                 case "teleportcommunitylot": return EpLive(typeof(BTcHook), 1);
