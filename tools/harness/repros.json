@@ -330011,6 +330011,382 @@
     "cleanup": []
   },
   {
+    "id": "mealeighth-force",
+    "bug": "ServingContainerGroup makes its line one Sim shorter than its servings, and the Sim who takes his plate counts in it: the eighth Sim called to eight servings is refused at once (docs/12268)",
+    "fix": "ts3fixes MealLine.cs: mealeighth (default on, EA bug fix), docs/12268",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: eight Sims at home with servingshare switched off, Call to Meal for all; the last to arrive shakes his head and stays hungry. SIMULATED: in one command a finished meal of eight is made out of the world, six, then seven, then eight Sims are written into its line, and one NPC asks EA's SimQueue.WaitForTurn for a place each time (NeverWait, so nobody walks, waits or eats). servingshare (on by default) is off for that command, because it lets Sims past the line. The verdict is the eighth Sim's answer; the seventh and the ninth are controls. Built from code, not yet run in game in this form.",
+    "expect": "off: 'verdict: BROKEN' (would 115673 up). on: 'verdict: FIXED' (fixed 115674 up). errors 115675 = 0.",
+    "switches": [
+      "mealeighth"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "mealeighth": false
+        },
+        "mustMatch": "\"mealeighth\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "mealeighth_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: one NPC asks for a place behind six, seven and eight Sims; everything is taken back in the same command"
+      },
+      {
+        "cmd": "mealeighth_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MealeighthCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "mealeighth_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "off arm: forget the result"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "mealeighth": true
+        },
+        "mustMatch": "\"mealeighth\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "mealeighth_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: one NPC asks for a place behind six, seven and eight Sims; everything is taken back in the same command"
+      },
+      {
+        "cmd": "mealeighth_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MealeighthCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "mealeighth_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "on arm: forget the result"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "mealeighth": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "mealeighth": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "mealeighth_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "forget the result"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"mealeighth force (switch off): 8 servings: the seventh Sim gets into the line, the eighth is refused, the ninth is refused; would 2, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"mealeighth force (switch on): 8 servings: the seventh Sim gets into the line, the eighth gets in, the ninth is refused; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}",
+          "{\"line\": \"mealeighth force (switch off): 8 servings: the seventh Sim gets into the line, the eighth is refused, the ninth is refused; would 2, fixed 0, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"mealeighth force (switch on): 8 servings: the seventh Sim gets into the line, the eighth gets in, the ninth is refused; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"mealeighth force (switch off): 8 servings: the seventh Sim gets into the line, the eighth is refused, the ninth is refused; would 2, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}",
+          "{\"line\": \"mealeighth force (switch on): 8 servings: the seventh Sim gets into the line, the eighth gets in, the ninth is refused; would 0, fixed 1, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\"mealeighth\":false": {
+        "match": [
+          "{\"mealeighth\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"mealeighth\":true}"
+        ]
+      },
+      "\"mealeighth\":true": {
+        "match": [
+          "{\"mealeighth\":true}"
+        ],
+        "noMatch": [
+          "{\"mealeighth\":false}"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "mealeighth result (switch off): would 115673=1, fixed 115674=0, errors 115675=0"
+        ],
+        "noMatch": [
+          "mealeighth result (switch on): would 115673=1, fixed 115674=1, errors 115675=0",
+          "mealeighth result (switch off): would 115673=0, fixed 115674=0, errors 115675=0"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "mealeighth result (switch on): would 115673=1, fixed 115674=1, errors 115675=0"
+        ],
+        "noMatch": [
+          "mealeighth result (switch off): would 115673=1, fixed 115674=0, errors 115675=0",
+          "mealeighth result (switch on): would 115673=1, fixed 115674=1, errors 115675=2",
+          "mealeighth result (switch on): would 115673=1, fixed 115674=0, errors 115675=0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "buyorder-force",
+    "bug": "BuyWithRegister.Run puts each sale into the seller's queue with AddNext, in front of the sales that wait already: the customer who came last is served first (docs/12268)",
+    "fix": "ts3fixes MealLine.cs: buyorder (default on, EA bug fix), docs/12268",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: three customers at a consignment shop; the third is served before the second, who may give up after 30 sim-minutes. SIMULATED: in one command the sales of three NPCs are put into the queue of a fourth the way EA's BuyWithRegister.Run does it (InteractionQueue.AddNext, then RouteCustomerToRegister, where the fix sits); the four have empty queues of the test's own for that moment, nobody walks and nothing is sold. The verdict is the order of the waiting sales. Built from code, not yet run in game in this form.",
+    "expect": "off: 'verdict: BROKEN' (would 115676 up). on: 'verdict: FIXED' (fixed 115677 up). errors 115678 = 0.",
+    "switches": [
+      "buyorder"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buyorder": false
+        },
+        "mustMatch": "\"buyorder\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "buyorder_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: three sales go into the seller's queue, the first is being served; everything is taken back in the same command"
+      },
+      {
+        "cmd": "buyorder_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuyorderCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "buyorder_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "off arm: forget the result"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buyorder": true
+        },
+        "mustMatch": "\"buyorder\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "buyorder_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: three sales go into the seller's queue, the first is being served; everything is taken back in the same command"
+      },
+      {
+        "cmd": "buyorder_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.BuyorderCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "buyorder_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "on arm: forget the result"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "buyorder": true
+        },
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "buyorder": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "buyorder_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "forget the result"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"buyorder force (switch off): customer 1 is served, behind him wait 3,2; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"buyorder force (switch on): customer 1 is served, behind him wait 2,3; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}",
+          "{\"line\": \"buyorder force (switch off): customer 1 is served, behind him wait 3,2; would 1, fixed 0, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"buyorder force (switch on): customer 1 is served, behind him wait 2,3; would 0, fixed 1, errors 0; verdict: FIXED\", \"x\": 1}"
+        ],
+        "noMatch": [
+          "{\"line\": \"buyorder force (switch off): customer 1 is served, behind him wait 3,2; would 1, fixed 0, errors 0; verdict: BROKEN\", \"x\": 1}",
+          "{\"line\": \"buyorder force (switch on): customer 1 is served, behind him wait 2,3; would 0, fixed 1, errors 0; verdict: NOBUG\", \"x\": 1}"
+        ]
+      },
+      "\"buyorder\":false": {
+        "match": [
+          "{\"buyorder\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"buyorder\":true}"
+        ]
+      },
+      "\"buyorder\":true": {
+        "match": [
+          "{\"buyorder\":true}"
+        ],
+        "noMatch": [
+          "{\"buyorder\":false}"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "buyorder result (switch off): would 115676=1, fixed 115677=0, errors 115678=0"
+        ],
+        "noMatch": [
+          "buyorder result (switch on): would 115676=1, fixed 115677=1, errors 115678=0",
+          "buyorder result (switch off): would 115676=0, fixed 115677=0, errors 115678=0"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "buyorder result (switch on): would 115676=1, fixed 115677=1, errors 115678=0"
+        ],
+        "noMatch": [
+          "buyorder result (switch off): would 115676=1, fixed 115677=0, errors 115678=0",
+          "buyorder result (switch on): would 115676=1, fixed 115677=1, errors 115678=2",
+          "buyorder result (switch on): would 115676=1, fixed 115677=0, errors 115678=0"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
