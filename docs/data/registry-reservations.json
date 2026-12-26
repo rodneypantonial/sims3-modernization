@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12171",
+      "kind": "doc",
+      "from": 12171,
+      "to": 12171,
+      "by": "full-house-build-1222",
+      "what": "curfewwarnall, dogpaperreader, curfewmovebreak, petpotionowner, gardencredit, callpetshome",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-112050",
+      "kind": "fixes",
+      "from": 112050,
+      "to": 112079,
+      "by": "full-house-build-1222",
+      "what": "curfewwarnall 112050-112052, dogpaperreader 112053-112055, curfewmovebreak 112056-112058, petpotionowner 112059-112061, gardencredit 112062-112064, callpetshome 112065-112067, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

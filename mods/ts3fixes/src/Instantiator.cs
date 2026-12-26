@@ -107,6 +107,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kCurfewwarnall = true;  // ON by default (EA bug fix); curfewwarnall (docs/12171): the curfew warning names every child or teen who is out
+        [Tunable] public static bool kDogpaperreader = true;  // ON by default (EA bug fix); dogpaperreader (docs/12171): the dog brings the paper to somebody who is awake and can read it
+        [Tunable] public static bool kCurfewmovebreak = true;  // ON by default (EA bug fix); curfewmovebreak (docs/12171): a teen who is moving house no longer ends the curfew pass for the teens after him
+        [Tunable] public static bool kPetpotionowner = true;  // ON by default (EA bug fix); petpotionowner (docs/12171): the pet's Young Again potion never goes to a Sim the pet does not know
+        [Tunable] public static bool kGardencredit = true;  // ON by default (EA bug fix); gardencredit (docs/12171): a harvest sale counts for one self-employed gardener of the house, not for each
+        [Tunable] public static bool kCallpetshome = true;  // ON by default (EA bug fix); callpetshome (docs/12171): 'Call Everybody Home' also calls the family's pets
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
