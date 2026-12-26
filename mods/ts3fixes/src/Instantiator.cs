@@ -107,6 +107,15 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kMagichomework = true;  // ON by default (EA bug fix); magichomework (docs/10402): homework that a witch teen finishes by magic counts as finished
+        [Tunable] public static bool kMagichomeworkreset = true;  // ON by default (EA bug fix); magichomeworkreset (docs/10402): what a homework finished by magic leaves behind no longer finishes the next one at once
+        [Tunable] public static bool kSchoolmovekeep = true;  // ON by default (EA bug fix); schoolmovekeep (docs/9702): a new school building keeps the grades, the honour roll days and the after-school activities of its pupils
+        [Tunable] public static bool kHomeworkbed = true;  // ON by default (improvement: EA's own homework, once an evening, by free will only); homeworkbed (docs/9702): a child or teen who goes to bed by free will does the homework first
+        [Tunable] public static bool kHomeworkwithcount = true;  // ON by default (EA bug fix); homeworkwithcount (docs/9702): homework done with others or with help counts like homework done alone
+        [Tunable] public static bool kSchoolstaylate = true;  // ON by default (EA bug fix); schoolstaylate (docs/9702): townie pupils stay for the club only on days when a child of the household does
+        [Tunable] public static bool kSchoolclubdone = true;  // ON by default (EA bug fix); schoolclubdone (docs/9702): an after-school activity that ended with its recital is no longer called missing
+        [Tunable] public static bool kSchoolresetday = true;  // ON by default (EA bug fix); schoolresetday (docs/9702): a reset on the way to school does not count as a school day
+        [Tunable] public static bool kDetentionhome = true;  // ON by default (EA bug fix); detentionhome (docs/9702): a pupil goes home after detention
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
