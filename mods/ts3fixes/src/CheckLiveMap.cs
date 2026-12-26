@@ -30,6 +30,9 @@ namespace Ts3Fixes
                 case "antitvorder": return EpLive(typeof(AtvHook), 1);
                 case "aptleave": return EpJoin(EpLive(typeof(AlLeaveHook), 1), EpLive(typeof(AlRoomHook), 1));
                 case "aptpossess": return EpLive(typeof(AppHook), 1, "sAppList", sAppList, null, "sAppRange", sAppRange, typeof(float), "sAppRange", sAppRange, "static");
+                case "arenabroomowner": return EpJoin(EpJoin(EpJoin(EpLive(typeof(AboHook), 0, "sWbAskSim", sWbAskSim, null), EpLive(typeof(BslFindHook), 0)), EpLive(typeof(BslParkHook), 0)), EpLive(typeof(WccqHook), 0));
+                case "arenaswitchwatch": return EpJoin(EpJoin(EpJoin(EpLive(typeof(AswHook), 0, "sWbRideType", sWbRideType, null, "sWbRideTips", sWbRideTips, typeof(bool), "sWbPerformer", sWbPerformer, null, "sWbRider", sWbRider, null), EpLive(typeof(BslFindHook), 0)), EpLive(typeof(BslParkHook), 0)), EpLive(typeof(WccqHook), 0));
+                case "arenatipowner": return EpJoin(EpJoin(EpJoin(EpLive(typeof(AtoStopHook), 0, "sWbPerformer", sWbPerformer, null, "sWbRideCast", sWbRideCast, null), EpLive(typeof(BslFindHook), 0)), EpLive(typeof(BslParkHook), 0)), EpLive(typeof(WccqHook), 0));
                 case "artsellnoartist": return EpLive(typeof(ArtSellHook), 1);
                 case "artsoldnull": return EpLive(typeof(AsnHook), 0);
                 case "asyncreplan": return EpLive(typeof(RouteBackoffHook), 4);
@@ -116,7 +119,9 @@ namespace Ts3Fixes
                 case "brainfreezechance": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(OccBiteHook), 2), EpLive(typeof(OccCureHook), 1)), EpLive(typeof(OccFreezeHook), 1)), EpLive(typeof(OccGoHomeHook), 1)), EpLive(typeof(OccMermaidHook), 0, "sOccMermAlarm", sOccMermAlarm, null)), EpLive(typeof(OccWolfFxHook), 1)), EpLive(typeof(OccWolfRevertHook), 1)), EpLive(typeof(OccZombieHook), 2));
                 case "bribeguard": return EpLive(typeof(BrHook), 1, "sBrDict", sBrDict, null);
                 case "bridgeguard": return EpJoin(EpJoin(EpLive(typeof(BridgeGuardHook), 1, "sBgSim", sBgSim, null), EpLive(typeof(BridgeGuardStanceHook), 1)), EpLive(typeof(LoopIdleHook), 0));
+                case "broomlotcount": return EpJoin(EpJoin(EpJoin(EpLive(typeof(BlcSkillHook), 0), EpLive(typeof(BslFindHook), 0)), EpLive(typeof(BslParkHook), 0)), EpLive(typeof(WccqHook), 0));
                 case "broompickusable": return EpLive(typeof(BpuHook), 0);
+                case "broomstandlink": return EpJoin(EpJoin(EpLive(typeof(BslFindHook), 0), EpLive(typeof(BslParkHook), 0)), EpLive(typeof(WccqHook), 0));
                 case "bsltwguard": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LtwBsHook), 3), EpLive(typeof(LtwCashHook), 1)), EpLive(typeof(LtwCountHook), 2)), EpLive(typeof(LtwRecurseHook), 1)), EpLive(typeof(LtwRetestHook), 0, "sLtwRetestFlag", sLtwRetestFlag, typeof(bool)));
                 case "bsltwguardhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LtwBsHook), 3), EpLive(typeof(LtwCashHook), 1)), EpLive(typeof(LtwCountHook), 2)), EpLive(typeof(LtwRecurseHook), 1)), EpLive(typeof(LtwRetestHook), 0, "sLtwRetestFlag", sLtwRetestFlag, typeof(bool)));
                 case "bsrefund": return EpLive(typeof(BoardingRefundHook), 2);
@@ -1340,6 +1345,7 @@ namespace Ts3Fixes
                 case "wishtravellist": return EpLive(typeof(WtlHook), 1);
                 case "wishtreeguard": return EpLive(typeof(WtgHook), 1);
                 case "wishupdatelost": return EpLive(typeof(W86MgrHook), 3);
+                case "witchcureclean": return EpJoin(EpJoin(EpLive(typeof(BslFindHook), 0), EpLive(typeof(BslParkHook), 0)), EpLive(typeof(WccqHook), 0));
                 case "woohoopartnernext": return EpLive(typeof(TwhAddHook), 0);
                 case "woohootywait": return EpLive(typeof(WooHootyWaitHook), 0);
                 case "wornjokes": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmPlayHook), 0)), EpLive(typeof(TkmScoreHook), 0, "sTkmSim", sTkmSim, null));

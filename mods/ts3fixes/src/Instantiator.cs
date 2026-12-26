@@ -107,6 +107,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kBroomStandLink = true;  // ON by default (EA bug fix); broomstandlink (docs/6200): a broom stand takes its broom from its slot when its own link was lost (lot placed or moved, shipped world) or names a destroyed broom
+        [Tunable] public static bool kArenaBroomOwner = true;  // ON by default (EA bug fix); arenabroomowner (docs/6200): the broom arena does not hand out a broom on the lot that another Sim reserved, as EA already does for brooms in an inventory
+        [Tunable] public static bool kArenaTipOwner = true;  // ON by default (EA bug fix); arenatipowner (docs/6200): a broom arena ride that never started no longer ends another Sim's show for tips
+        [Tunable] public static bool kArenaSwitchWatch = true;  // ON by default (EA bug fix); arenaswitchwatch (docs/6200): a ride switched to Stunt Ride in flight names its performer, so Sims can watch it
+        [Tunable] public static bool kBroomLotCount = true;  // ON by default (EA bug fix); broomlotcount (docs/6200): a broom flight counts as a visited lot only when the broom arrived on a lot
+        [Tunable] public static bool kWitchCureClean = true;  // ON by default (EA bug fix); witchcureclean (docs/6200): a cured witch loses the Animal Familiar moodlet, and her hidden broom is destroyed instead of left over
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
