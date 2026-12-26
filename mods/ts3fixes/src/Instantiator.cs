@@ -1989,6 +1989,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kMovePension = true;  // ON by default; movepension (docs/12364): a job on the map keeps the earnings its pension is made of, every job the age at hire, after a move to another town or the library
+        [Tunable] public static bool kMoveHireDate = true;  // ON by default; movehiredate (docs/12364): hire dates and other dates are counted in the clock of the new town
+        [Tunable] public static bool kMoveSchool = true;  // ON by default; moveschool (docs/12364): the school grade and the after-school classes come along to another town
 
         public const string Version = "0.1.1";
 
