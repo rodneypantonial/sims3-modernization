@@ -1989,6 +1989,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kCatFishPresent = true;  // ON by default; catfishpresent (docs/12360): a cat sent to fish by a Sim brings the fish to him and learns with the Cat Person factor
+        [Tunable] public static bool kAlphaFish = true;  // ON by default; alphafish (docs/12360): the Alpha Pet reward counts when a cat fishes
+        [Tunable] public static bool kLoyalDog = true;  // ON by default; loyaldog (docs/12360): a Loyal pet becomes a best friend at the lower limit EA wrote for friendly or loyal pets
+        [Tunable] public static bool kCatFishMeal = true;  // ON by default; catfishmeal (docs/12360): a hungry cat that eats its catch at the water gets the moodlet for an eaten fish
+        [Tunable] public static bool kPetSingMore = true;  // ON by default; petsingmore (docs/12360): pets can sing along to the party music of a fairy house
 
         public const string Version = "0.1.1";
 
