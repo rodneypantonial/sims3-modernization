@@ -11,6 +11,9 @@ namespace Ts3Fixes
     {
         [Tunable] public static bool kBabymachineleft = true;  // ON by default (EA bug fix); babymachineleft (docs/12285): a partner who no longer takes part in the baby machine is not taken home
         [Tunable] public static bool kMealguestleft = true;  // ON by default (EA bug fix); mealguestleft (docs/12285): a guest whose order at the restaurant has ended is not fed from afar
+        [Tunable] public static bool kSerenadeinuse = true;  // ON by default (EA bug fix); serenadeinuse (docs/12281): a serenade that is cancelled or fails on the walk frees the instrument, also one stuck in a save
+        [Tunable] public static bool kSerenadeputback = true;  // ON by default (EA bug fix); serenadeputback (docs/12281): the instrument of a serenade goes back to its place, or into the pocket it came from
+        [Tunable] public static bool kTipjarqueued = true;  // ON by default (EA bug fix); tipjarqueued (docs/12281): cancelling a waiting order leaves the tip jar of the Sim who plays
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
         [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
