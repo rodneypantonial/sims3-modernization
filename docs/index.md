@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4813-pi-alarm-stale.md` (2026-12-22, decompiled, built, NOT RUN): `pialarmstale` (ON, 42530-42539): PrivateEye.OnStartup / OnSetupWorkDayAlarms re-armed the case-call alarm only when mOpportunitiesAlarmHandle == kInvalidHandle, but the alarm lives on the Sim object and dies with it (AlarmManager.OnDispose) while the persisted handle stays set; a handle with no alarm in AlarmManager.Global now counts as invalid.
