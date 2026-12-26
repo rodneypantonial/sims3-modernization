@@ -31,7 +31,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { constants, setPriority, tmpdir } from 'node:os';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { stripTypeScriptTypes } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -42,6 +42,7 @@ import { lintHousehold } from '../hh-lint.ts';
 import { fetchStore, inputsHash, publish, readStored, recordStale } from './mutation-store.ts';
 import { inflightDir, mutantGateRefusal, parseMutants, runMutantsCli, textHash } from './run-mutants.ts';
 import { cleanGitEnv } from '../git-env.ts';
+import { errorLine, redact } from './live-read.ts';
 
 type Status = 'PASS' | 'FAIL' | 'WARN' | 'WAIVED';
 type Row = { check: string; status: Status; detail: string[] };
@@ -58,6 +59,7 @@ export type Ctx = {
   buildsAdded: string[];
   dryRun: (queue: string) => { ok: boolean; out: string };
   queuesToRun?: () => string[];                            // scoped dry-run set (see selectQueues); default: the changed queues
+  saveLog?: (queue: string, out: string) => string;           // keeps a failed dry-run's whole output, returns where
   skipped?: () => { path: string; edition: string }[];     // selected queues of the other edition: listed as SKIP, never dry-run here
   prefetch?: (qs: string[]) => Promise<void>;              // runs the dry-runs in parallel into dryRun's cache
   selftestText: () => string;                              // all tools/selftest/** text, for "has a selftest touching it"
@@ -198,7 +200,7 @@ export function checkBuild(c: Ctx): Row {
   const nat = c.changes.some(x => live(x) && /^(native\/|mods\/)/.test(x.path) && !/\.md$/.test(x.path));
   if (nat && !c.buildsAdded.some(l => l.includes(c.slug))) miss.push(`native/mods changed but docs/data/builds.json gained no row naming "${c.slug}" (<kind>.<lane>-<mmdd>)`);
   const qs = (c.queuesToRun ? c.queuesToRun() : c.changes.filter(x => live(x) && /^tools\/harness\/queues\/[^/]+\.json$/.test(x.path)).map(x => x.path)).map(path => ({ path }));
-  for (const q of qs) { const r = c.dryRun(q.path); if (!r.ok) miss.push(`${q.path}: --dry-run failed: ${r.out.split('\n').filter(Boolean).slice(-2).join(' | ').slice(0, 220)}`); }
+  for (const q of qs) { const r = c.dryRun(q.path); if (!r.ok) miss.push(`${q.path}: --dry-run failed: ${errorLine(r.out)}${c.saveLog ? `; full output: ${c.saveLog(q.path, r.out)}` : ''}`); }
   const skip = (c.skipped?.() ?? []).map(s => `${s.path}: SKIP (other edition: ${s.edition})`);
   return { check: 'build+queues', status: miss.length ? 'FAIL' : 'PASS', detail: [...(miss.length ? miss : [`${nat ? 'builds.json row ok; ' : ''}${qs.length} queue(s) dry-run ok`]), ...skip] };
 }
@@ -382,6 +384,8 @@ function build(root: string, branch: string, base: string, allQueues = false, jo
       storeFetched ??= fetchStore(root);
       return storeFetched ? readStored(root, key) : undefined;
     },
+    // a log that cannot be written must not hide the FAIL it belongs to
+    saveLog: (q, out) => { const f = join(main, 'probe-out', 'gate', `${slugOf(branch)}.${basename(q, '.json')}.dryrun.log`); try { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, redact(out)); return f; } catch (e) { return `not saved (${(e as Error).message})`; } },
     buildsAdded: added('docs/data/builds.json').map(a => a.text),
     dryRun: q => dry.get(q) ?? { ok: false, out: `dry-run of ${q} not run (prefetch missing)` },
     queuesToRun: () => queues, skipped: () => skipped,

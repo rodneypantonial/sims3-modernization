@@ -447,6 +447,7 @@ tools/selftest/savehold/run.ts TIMING
 tools/selftest/savestacka/run.ts TIMING
 tools/harness/gate-check.ts TIMING
 tools/harness/idle-watchdog.ts TIMING
+tools/harness/live-read.ts SLOW
 tools/harness/machine-load.ts TIMING
 tools/harness/night-run.ts TIMING
 tools/harness/proven-fixes.ts TIMING
