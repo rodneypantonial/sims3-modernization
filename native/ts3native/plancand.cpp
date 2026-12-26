@@ -295,8 +295,11 @@ static bool PccPast(LONG* scope, LONGLONG* t0, bool* worker, LONGLONG* now) {
     }
     if (tid == g_pdWkTid && t_fbDeadline && (k.fbjdMode == 1 || t_scProbe || t_kdKind || t_ufJob)) {
         *now = PdNow();
+        // [RouteAsync] CutOnWait / CutOnWaitAgain: without this a running search (cell A* loop, the candidate helpers) did not see
+        // the sim's ask before the next search began: 15 ms in the middle, up to 339 ms, 670 ms a minute at ultra (Icopolis 1222v)
+        PdCowApply(&t_fbDeadline);
         if (*now < t_fbDeadline) return false;
-        *scope = t_hcScope, *t0 = t_jobT0, *worker = true;
+        *scope = t_cowMoved && t_cowAgain ? 2 : t_hcScope, *t0 = t_jobT0, *worker = true;  // CutOnWaitAgain: planned again, any scope
         return true;
     }
     return false;
@@ -343,7 +346,8 @@ static __declspec(thread) LONG t_pccCellTick;
 static bool g_pccCellLoop;
 // eax / ecx / edx and the flags are dead at all three targets (each writes them before a read), so the C call may clobber them
 static int __cdecl PccCellLoopCut(DWORD /*node*/) {  // the popped node (esi), pushed by the stub
-    if (++t_pccCellTick & 31) return 0;
+    // a pending ask is looked at every turn: one expansion is about 0.5 ms in a crowded room, 32 of them held the sim 15 to 20 ms
+    if ((++t_pccCellTick & 31) && !CowAsked()) return 0;
     if (ts3native_plancand.cutMode != 1) return 0;
     return PccCutNow(PCC_CELL, PCC_IN(0x0061E500, 0x26E)) ? 1 : 0;
 }
@@ -545,7 +549,7 @@ static void** WgcOwner() { return g_wgcOwn && g_wgcNext ? &g_wgcNext : NULL; }
 static void InstallPlanCand(const wchar_t* ini) {
     PlanCandCounters& c = ts3native_plancand;
     const bool split = GetPrivateProfileIntW(L"RouteJobPhases", L"CandidateSplit", 0, ini) != 0;
-    const int cut = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"CandidateCut", 0, ini), 0, 1);
+    const int cut = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"CandidateCut", 1, ini), 0, 1);
     const int wgc = Clamp(GetPrivateProfileIntW(L"RouteAsync", L"WaterGoalCheck", 0, ini), 0, 2);
     if (!split && !cut && !wgc) { Log("route candidate cut off (CandidateCut=0, WaterGoalCheck=0, [RouteJobPhases] CandidateSplit=0)"); return; }
 #ifdef TS3A_TABLE
@@ -569,6 +573,14 @@ static void InstallPlanCand(const wchar_t* ini) {
             if (i == PCC_CELL && g_pdOrig[0]) {  // the plan deadline stub owns the entry: we run after it (its skip exit first)
                 g_pccNext[i] = g_pdOrig[0];
                 InterlockedExchangePointer(&g_pdOrig[0], kPccHooks[i]);
+                hooked++;
+                continue;
+            }
+            // [RouteAsync] CutOnWait / ClosestWpsCut own the entry since 2026-11-13: we run after their stub. Refused here, the whole
+            // candidate cut and the cell A* loop's check stayed off, and a running search never saw a waiting sim's ask
+            if (i == PCC_CLOSEST && g_cowFindOrig) {
+                g_pccNext[i] = g_cowFindOrig;
+                InterlockedExchangePointer(&g_cowFindOrig, kPccHooks[i]);
                 hooked++;
                 continue;
             }
