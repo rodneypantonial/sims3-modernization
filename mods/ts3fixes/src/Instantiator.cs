@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kClubchoice = true;  // ON by default (logic, clubs get guests who can enter); clubchoice (docs/10902): a townie does not set out for a club whose ropes would turn him away
+        [Tunable] public static bool kStayout = true;  // ON by default (logic); stayout (docs/10902): a Sim of the player does not go home by himself out of a group, a talk, or with a drink in his hand
+        [Tunable] public static bool kBarline = true;  // ON by default (logic); barline (docs/10902): an order at the bar keeps its place in the line as long as the line moves
+        [Tunable] public static bool kGroupglasses = true;  // ON by default (EA bug fix); groupglasses (docs/10902): a drink for the group calls as many members as there are glasses
+        [Tunable] public static bool kJampicker = true;  // ON by default (fewer clicks); jampicker (docs/10902): "Invite to jam" takes several Sims at once
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

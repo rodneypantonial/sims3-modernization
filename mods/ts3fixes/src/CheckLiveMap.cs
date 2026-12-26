@@ -64,6 +64,7 @@ namespace Ts3Fixes
                 case "bandjam": return EpLive(typeof(BjHook), 1);
                 case "barbrawlexit": return EpLive(typeof(BbxHook), 1, "sBbxSit", sBbxSit, null, "sBbxMasterDef", sBbxMasterDef, null, "sBbxMasterDef", sBbxMasterDef, "static");
                 case "barcloseorphan": return EpLive(typeof(BarCloseOrphanHook), 1);
+                case "barline": return EpJoin(EpJoin(EpLive(typeof(ClbLineHook), 0, "sClbLine", sClbLine, null), EpLive(typeof(ClbPickHook), 0)), EpLive(typeof(ClbVisitHook), 0));
                 case "barorderlog": return EpLive(typeof(BarOrderLogHook), 1);
                 case "barputdownwait": return EpLive(typeof(BpwWaitHook), 1, "sBpwDone", sBpwDone, typeof(bool), "sBpwHandler", sBpwHandler, null);
                 case "bartendercount": return EpLive(typeof(BtcHook), 1);
@@ -202,6 +203,7 @@ namespace Ts3Fixes
                 case "cleanupvfx": return EpLive(typeof(B12CvHook), 1, "sCvList", sCvList, null);
                 case "cleanupwasher": return EpLive(typeof(CuwHook), 0);
                 case "cloudedborn": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CbAptHooks), 1), EpLive(typeof(CbChestHooks), 1)), EpLive(typeof(CbEpVenueHook), 1)), EpLive(typeof(CbHooks), 4)), EpLive(typeof(CbLotHook), 2)), EpLive(typeof(CbSaveHook), 2)), EpLive(typeof(CbTruckHook), 2));
+                case "clubchoice": return EpJoin(EpLive(typeof(ClbPickHook), 0), EpLive(typeof(ClbVisitHook), 0));
                 case "combojob": return EpJoin(EpJoin(EpJoin(EpLive(typeof(ComboJobHook), 1), EpLive(typeof(ComboJobMapTagHook), 1)), EpLive(typeof(ComboOppHook), 2)), EpLive(typeof(ComboOppTestHook), 4));
                 case "comboopp": return EpJoin(EpJoin(EpLive(typeof(ComboOppHook), 2), EpLive(typeof(ComboOppListenerHook), 1, "sRhListenerTargets", sRhListenerTargets, null, "sRhEventTarget", sRhEventTarget, null)), EpLive(typeof(ComboOppTestHook), 4));
                 case "comboprotest": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CeremonySpotHook), 1), EpLive(typeof(ComboOppHook), 2)), EpLive(typeof(ComboOppTestHook), 4)), EpLive(typeof(ComboProtestHook), 1)), EpLive(typeof(EventCrowdRingHook), 1));
@@ -469,6 +471,7 @@ namespace Ts3Fixes
                 case "graaiinssweep": return EpJoin(EpLive(typeof(ZgCleanHook), 0), EpLive(typeof(ZgSweepHook), 0));
                 case "gradvisitors": return EpLive(typeof(GradVisitorHook), 0);
                 case "groupchatpriority": return EpJoin(EpJoin(EpLive(typeof(GcpChatHook), 0), EpLive(typeof(GcpMountedHook), 0)), EpLive(typeof(GcpSeatedHook), 0));
+                case "groupglasses": return EpJoin(EpJoin(EpLive(typeof(ClbGlassHook), 0), EpLive(typeof(ClbPickHook), 0)), EpLive(typeof(ClbVisitHook), 0));
                 case "groupieclear": return EpLive(typeof(GcHook), 1, "sGcGroupie", sGcGroupie, typeof(ulong), "sGcGroupie", sGcGroupie, null);
                 case "groupmotiveraise": return EpLive(typeof(DfAddHook), 1);
                 case "groupmotiveraisehh": return EpLive(typeof(DfAddHook), 1);
@@ -553,6 +556,7 @@ namespace Ts3Fixes
                 case "invcache": return EpLive(typeof(PortalInvCacheHook), 0, "sInvField", sInvField, null);
                 case "invitecallreply": return EpLive(typeof(InviteReplyHook), 0, "sPiAccepted", sPiAccepted, typeof(bool), "sPiCaller", sPiCaller, null);
                 case "invnotyet": return EpLive(typeof(InvNotYetHook), 1);
+                case "jampicker": return EpJoin(EpJoin(EpLive(typeof(ClbInviteHook), 0), EpLive(typeof(ClbPickHook), 0)), EpLive(typeof(ClbVisitHook), 0));
                 case "jazzparam": return EpLive(typeof(JazzParamHook), 1);
                 case "jazzparamremap": return EpLive(typeof(JprHook), 1);
                 case "jetpackflyingbuff": return EpLive(typeof(JetpackBuffHook), 1);
@@ -1113,6 +1117,7 @@ namespace Ts3Fixes
                 case "startdup": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SdChocoHook), 0), EpLive(typeof(SdFireHook), 0)), EpLive(typeof(SdFridgeHook), 0)), EpLive(typeof(SdPlaypenHook), 0)), EpLive(typeof(SdPoolHook), 0)), EpLive(typeof(SdSolarHook), 0)), EpLive(typeof(SdStadiumHook), 0));
                 case "stations": return EpLive(typeof(StationsHook), 1);
                 case "statueline": return EpLive(typeof(SlHook), 0);
+                case "stayout": return EpJoin(EpJoin(EpLive(typeof(ClbPickHook), 0), EpLive(typeof(ClbStayHook), 0)), EpLive(typeof(ClbVisitHook), 0));
                 case "stcdecayoffender": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
                 case "stcdecayoffenderhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
                 case "stcsocials": return EpLive(typeof(SocialStcHook), 1);
