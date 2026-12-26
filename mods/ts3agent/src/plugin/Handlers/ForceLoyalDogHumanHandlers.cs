@@ -188,6 +188,24 @@ namespace Ts3Agent
             MethodInfo mi = typeof(FireSource.ReactToFire).GetMethod("TryLoyalDogSaving", BindingFlags.Instance | BindingFlags.NonPublic);
             if (mi == null) throw new McpException("FireSource.ReactToFire.TryLoyalDogSaving not found");
             bool on = ModOn("loyaldoghuman") == true;
+            // EA's bark is refused unless its target reacts to the fire at that moment (Sim.IsBarkable): the human and the cat count as doing so
+            // for the length of this call, their own queues come back untouched
+            FieldInfo listF = typeof(InteractionQueue).GetField("mInteractionList", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo headF = typeof(InteractionQueue).GetField("mIsHeadInteractionActive", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (listF == null || headF == null) throw new McpException("InteractionQueue.mInteractionList / mIsHeadInteractionActive not found");
+            Sim[] seen = new Sim[] { sLdfHuman, sLdfCat };
+            object[] lists = new object[2], heads = new object[2];
+            for (int k = 0; k < 2; k++) { lists[k] = listF.GetValue(seen[k].InteractionQueue); heads[k] = headF.GetValue(seen[k].InteractionQueue); }
+            try
+            {
+            for (int k = 0; k < 2; k++)
+            {
+                List<InteractionInstance> one = new List<InteractionInstance>();
+                one.Add(FireSource.ReactToFire.Singleton.CreateInstance(sLdfAnchor, seen[k], new InteractionPriority(InteractionPriorityLevel.High), true, false));
+                listF.SetValue(seen[k].InteractionQueue, one);
+                headF.SetValue(seen[k].InteractionQueue, true);
+                if (!seen[k].IsBarkable()) throw new McpException(seen[k].FullName + " does not count as reacting to the fire");
+            }
             for (int i = 0; i < 8; i++)
             {
                 FireSource.ReactToFire rtf = FireSource.ReactToFire.Singleton.CreateInstance(sLdfAnchor, sLdfDog, new InteractionPriority(InteractionPriorityLevel.High), true, false) as FireSource.ReactToFire;
@@ -203,6 +221,11 @@ namespace Ts3Agent
                 else if (t.IsHuman) sLdfHum++;
                 else sLdfPet++;
                 if (!on && sLdfPet > 0) break;
+            }
+            }
+            finally
+            {
+                for (int k = 0; k < 2; k++) { listF.SetValue(seen[k].InteractionQueue, lists[k]); headF.SetValue(seen[k].InteractionQueue, heads[k]); }
             }
             return sLdfTries + " tries: pet " + sLdfPet + ", human " + sLdfHum + ", none " + sLdfNone;
         }
