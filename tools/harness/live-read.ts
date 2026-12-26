@@ -39,6 +39,8 @@ async function selfCheck() {
     assert.match(said[0], /skipped save hash: ENOENT .*gone/);
     assert.throws(() => liveRead('save hash', false, gone), /ENOENT/, 'a real run never skips');
     assert.throws(() => liveRead('x', true, () => { throw new Error('bug'); }), /bug/, 'other errors are not swallowed');
+    for (const code of ['EBUSY', 'EPERM', 'EACCES']) assert.equal(liveRead('x', true, () => { throw Object.assign(new Error(code), { code }); }, () => {}), `not read (${code})`);
+    assert.throws(() => liveRead('x', true, () => { throw Object.assign(new Error('full'), { code: 'EMFILE' }); }), /full/, 'another code still throws');
     // a missing required package still fails
     writeFileSync(join(d, 'q.json'), JSON.stringify({ jobs: [{ id: 'j', asi: 'tested', extraAsi: { asi: 'b/atlas.asi' } }] }));
     assert.ok(failed(preflight(join(d, 'q.json'), { cwd: d, atlasRepo: d })), 'missing required package fails');

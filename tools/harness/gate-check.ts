@@ -200,9 +200,10 @@ export function checkBuild(c: Ctx): Row {
   const nat = c.changes.some(x => live(x) && /^(native\/|mods\/)/.test(x.path) && !/\.md$/.test(x.path));
   if (nat && !c.buildsAdded.some(l => l.includes(c.slug))) miss.push(`native/mods changed but docs/data/builds.json gained no row naming "${c.slug}" (<kind>.<lane>-<mmdd>)`);
   const qs = (c.queuesToRun ? c.queuesToRun() : c.changes.filter(x => live(x) && /^tools\/harness\/queues\/[^/]+\.json$/.test(x.path)).map(x => x.path)).map(path => ({ path }));
-  for (const q of qs) { const r = c.dryRun(q.path); if (!r.ok) miss.push(`${q.path}: --dry-run failed: ${errorLine(r.out)}${c.saveLog ? `; full output: ${c.saveLog(q.path, r.out)}` : ''}`); }
+  const unread: string[] = [];
+  for (const q of qs) { const r = c.dryRun(q.path); unread.push(...[...r.out.matchAll(/^dry-run: skipped (.+?): E[A-Z]+ /gm)].map(m => m[1])); if (!r.ok) miss.push(`${q.path}: --dry-run failed: ${errorLine(r.out)}${c.saveLog ? `; full output: ${c.saveLog(q.path, r.out)}` : ''}`); }
   const skip = (c.skipped?.() ?? []).map(s => `${s.path}: SKIP (other edition: ${s.edition})`);
-  return { check: 'build+queues', status: miss.length ? 'FAIL' : 'PASS', detail: [...(miss.length ? miss : [`${nat ? 'builds.json row ok; ' : ''}${qs.length} queue(s) dry-run ok`]), ...skip] };
+  return { check: 'build+queues', status: miss.length ? 'FAIL' : 'PASS', detail: [...(miss.length ? miss : [`${nat ? 'builds.json row ok; ' : ''}${qs.length} queue(s) dry-run ok`]), ...(unread.length ? [`${unread.length} read(s) skipped in dry-run: ${[...new Set(unread)].join(', ')}`] : []), ...skip] };
 }
 
 // mutant: ["household detail drops the first site", "detail: bad.length ? bad.slice(0, 12)", "detail: bad.length ? bad.slice(1, 12)"]
@@ -582,6 +583,8 @@ async function selfCheck() {
     ok(row.status === 'PASS' && row.detail.includes('q/st.json: SKIP (other edition: steam)') && row.detail[0].includes('1 queue(s) dry-run ok'), `skipped queue listed, own queue dry-run: ${row.detail}`);
     const bad = checkBuild(mk({ queuesToRun: () => ['q/ea.json'], skipped: () => [{ path: 'q/st.json', edition: 'steam' }], dryRun: () => ({ ok: false, out: 'x' }) }));
     ok(bad.status === 'FAIL' && bad.detail[0].startsWith('q/ea.json') && bad.detail.at(-1) === 'q/st.json: SKIP (other edition: steam)', 'own queue still fails, skip still listed'); }
+  { const r = checkBuild(mk({ queuesToRun: () => ['q/a.json'], dryRun: () => ({ ok: true, out: 'dry-run: skipped saves listing: EBUSY x (busy)\r\ndry-run: skipped hash of save A: EPERM y (busy)\r\n' }) }));
+    ok(r.status === 'PASS' && r.detail.includes('2 read(s) skipped in dry-run: saves listing, hash of save A'), `skipped reads shown: ${r.detail}`); }
   // 4d parallel run: every queue runs, at most 4 at once, and a failure keeps its own verdict
   const d = mkdtempSync(join(tmpdir(), 'gate-check-'));
   try {

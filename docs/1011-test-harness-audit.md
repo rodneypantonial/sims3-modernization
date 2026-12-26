@@ -364,3 +364,19 @@ see the chain-start wiring refuse and pass on the real machine. Nothing else.
 - **Parallel game runs on one machine, or rewind snapshots kept on disk between game starts.** The first breaks timing and the
   chain lock; the second is not possible (a snapshot lives in the running process, `snapshot-worlds.ts` header).
 - **Natural-play world selection by hitch history (rule 42)** until natural A/Bs are run again.
+
+## 5. Dry-run crash guards (2026-12-26)
+
+**Problem.** One gate dry run (v037final4) died once and its error text was lost. The cause is **not proven**; a read of a
+file that a running game queue was changing (Saves, game Bin) is one candidate.
+
+**Change.** A failed dry run keeps its whole output. Dry-run reads of live files (Bin package, save hashes, saves listing)
+skip on ENOENT, EBUSY, EPERM and EACCES with a printed line (`tools/harness/live-read.ts`). The build+queues gate row names
+the skipped reads and stays PASS. Real runs are unchanged and still throw.
+
+**Pre-mortem.** A dry run passes although a file is really missing: the gate row now shows the read, and a real run still
+fails. The crash had another cause: the saved output shows it next time. A new unguarded read can still crash a dry run.
+
+**Static review.** Checked: the guarded call sites in `queue.ts`, the error codes, the gate row text; self-checks of
+`live-read.ts`, `gate-check.ts` and `queue.ts`. Not run: selftest-all, a gate, mutants, the game. No reproduction of the
+v037final4 crash.
