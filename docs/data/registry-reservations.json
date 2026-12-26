@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12261",
+      "kind": "doc",
+      "from": 12261,
+      "to": 12261,
+      "by": "yardplay-build-1223",
+      "what": "catchguests, timeoutneeds, toyfootprint, bakesalereturn",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-115493",
+      "kind": "fixes",
+      "from": 115493,
+      "to": 115522,
+      "by": "yardplay-build-1223",
+      "what": "catchguests 115493-115495, timeoutneeds 115496-115498, toyfootprint 115502-115504, bakesalereturn 115505-115507, the rest (also 115499-115501) spare",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

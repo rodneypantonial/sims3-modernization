@@ -59,6 +59,7 @@ namespace Ts3Fixes
                 case "backoff": return EpLive(typeof(RouteBackoffHook), 4);
                 case "badsecretkey": return EpLive(typeof(BSxHook), 1);
                 case "badtalkreact": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmPlayHook), 0));
+                case "bakesalereturn": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(YrdArgueHook), 0), EpLive(typeof(YrdCatchHook), 0)), EpLive(typeof(YrdPegPlayHook), 0)), EpLive(typeof(YrdPegWithHook), 0)), EpLive(typeof(YrdTimeHook), 0)), EpLive(typeof(YrdXylPlayHook), 0)), EpLive(typeof(YrdXylWithHook), 0));
                 case "bakesaleseller": return EpLive(typeof(BakeSaleHook), 3, "sBstNpc", sBstNpc, null);
                 case "balloondepth": return EpLive(typeof(BdHook), 1);
                 case "bandjam": return EpLive(typeof(BjHook), 1);
@@ -177,6 +178,7 @@ namespace Ts3Fixes
                 case "castfill": return EpLive(typeof(CastFillHook), 1);
                 case "castintreset": return EpLive(typeof(CasTintHook), 2);
                 case "castquick": return EpLive(typeof(CastFillHook), 1);
+                case "catchguests": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(YrdArgueHook), 0), EpLive(typeof(YrdCatchHook), 0)), EpLive(typeof(YrdPegPlayHook), 0)), EpLive(typeof(YrdPegWithHook), 0)), EpLive(typeof(YrdTimeHook), 0)), EpLive(typeof(YrdXylPlayHook), 0)), EpLive(typeof(YrdXylWithHook), 0));
                 case "catchpreyodds": return EpLive(typeof(B12CpHook), 1, "sCpSkill", sCpSkill, null, "sCpAdjust", sCpAdjust, 2, "sCpChance", sCpChance, null, "sCpChance", sCpChance, "static");
                 case "catgymwatch": return EpLive(typeof(BCgHook), 1);
                 case "catnamecache": return EpJoin(EpLive(typeof(BuffParseHook), 0), EpLive(typeof(CatalogNameHook), 0));
@@ -1152,12 +1154,14 @@ namespace Ts3Fixes
                 case "termlenguard": return EpLive(typeof(TlCourseHook), 2);
                 case "tileguard": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TgCreateHook), 0), EpLive(typeof(TgMedHook), 0)), EpLive(typeof(TgNauseaHook), 0, "sTgNauseaJig", sTgNauseaJig, null)), EpLive(typeof(TgRainbowHook), 0)), EpLive(typeof(TgVisitHook), 0, "sTgGuest", sTgGuest, null));
                 case "tileguardhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TgCreateHook), 0), EpLive(typeof(TgMedHook), 0)), EpLive(typeof(TgNauseaHook), 0, "sTgNauseaJig", sTgNauseaJig, null)), EpLive(typeof(TgRainbowHook), 0)), EpLive(typeof(TgVisitHook), 0, "sTgGuest", sTgGuest, null));
+                case "timeoutneeds": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(YrdArgueHook), 0), EpLive(typeof(YrdCatchHook), 0)), EpLive(typeof(YrdPegPlayHook), 0)), EpLive(typeof(YrdPegWithHook), 0)), EpLive(typeof(YrdTimeHook), 0)), EpLive(typeof(YrdXylPlayHook), 0)), EpLive(typeof(YrdXylWithHook), 0));
                 case "timeralarmleak": return EpLive(typeof(W86TimerHook), 1);
                 case "timetravelleave": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SwBurAlarmHook), 0), EpLive(typeof(SwBurPetHook), 1)), EpLive(typeof(SwCopKegHook), 0)), EpLive(typeof(SwCopTeenHook), 0)), EpLive(typeof(SwTtLeaveHook), 0)), EpLive(typeof(SwWwHook), 0));
                 case "tipsnpcend": return EpLive(typeof(TneLoopHook), 1);
                 case "tombfogskip": return EpLive(typeof(WgHook), 0);
                 case "tooltipthrottle": return EpLive(typeof(TooltipThrottleHook), 0);
                 case "toweloutdoors": return EpLive(typeof(ToHook), 1);
+                case "toyfootprint": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(YrdArgueHook), 0), EpLive(typeof(YrdCatchHook), 0)), EpLive(typeof(YrdPegPlayHook), 0)), EpLive(typeof(YrdPegWithHook), 0)), EpLive(typeof(YrdTimeHook), 0)), EpLive(typeof(YrdXylPlayHook), 0)), EpLive(typeof(YrdXylWithHook), 0));
                 case "trainboost": return EpLive(typeof(TbHook), 1, "sTbShape", sTbShape, typeof(float), "sTbSkillMult", sTbSkillMult, typeof(float), "sTbSkillMult", sTbSkillMult, "static", "sTbShapeMult", sTbShapeMult, typeof(float), "sTbShapeMult", sTbShapeMult, "static");
                 case "trainsimgone": return EpLive(typeof(BTgHook), 1);
                 case "traitcancel": return EpLive(typeof(TrcEndHook), 0);
