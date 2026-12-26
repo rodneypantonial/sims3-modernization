@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kCasdeletefirst = true;  // casdeletefirst (docs/11800): the first of several outfits can be deleted at the dresser
+        [Tunable] public static bool kPedestaloutfits = true;  // pedestaloutfits (docs/11800): an outfit that a clothing pedestal goes on using is not released
+        [Tunable] public static bool kTimeoutfitcap = true;  // ON by default (EA bug fix); timeoutfitcap (docs/11800): a costume from the time machine goes to the wardrobe when all three places at the dresser are taken
+        [Tunable] public static bool kRandomundo = true;  // ON by default (EA bug fix); randomundo (docs/11800): undo of a random name or a random unicorn shows and restores what was there before
+        [Tunable] public static bool kBreedlistkeep = true;  // ON by default (EA bug fix); breedlistkeep (docs/11800): a random pet does not take a breed off the list
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
