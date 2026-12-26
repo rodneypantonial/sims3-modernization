@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12001",
+      "kind": "doc",
+      "from": 12001,
+      "to": 12001,
+      "by": "deeprel-build-1222",
+      "what": "betrayalsaved, betrayalover, betrayalclock, romancefirstnight, romancestarttrip, reputationtext, datinglist, gonepartner, gonepartnerload, admirerswitch, admirerreturn, teenbffpet, attractivemet",
+      "at": "2026-12-22T22:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-107030",
+      "kind": "fixes",
+      "from": 107030,
+      "to": 107079,
+      "by": "unread-build-1222",
+      "what": "betrayalsaved 107030-107032, betrayalover 107033-107035, betrayalclock 107036-107038, romancefirstnight 107039-107041, romancestarttrip 107042-107044, reputationtext 107045-107047, datinglist 107048-107050, gonepartner 107051-107053, gonepartnerload 107054-107056, admirerswitch 107057-107059, admirerreturn 107060-107062, teenbffpet 107063-107065, attractivemet 107066-107068, the rest spare",
+      "at": "2026-12-22T22:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
