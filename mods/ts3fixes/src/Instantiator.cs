@@ -107,6 +107,13 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kGigendclean = true;  // ON by default (EA bug fix); gigendclean (docs/10600): a gig whose show was cut off after its end time is closed, also one that is already in the save
+        [Tunable] public static bool kGiglatestart = true;  // ON by default (EA bug fix); giglatestart (docs/10600): a performer who comes late to the gig still starts the show
+        [Tunable] public static bool kSingagramdays = true;  // ON by default (EA bug fix); singagramdays (docs/10600): sing-a-grams stop only on the day of a gig, not for every gig in the schedule
+        [Tunable] public static bool kEngagingmeter = true;  // ON by default (EA bug fix); engagingmeter (docs/10600): the Engaging reward changes gains and losses of the crowd meter, not the whole meter
+        [Tunable] public static bool kCrowdwishown = true;  // ON by default (less clicking); crowdwishown (docs/10600): a performer of the household who acts on his own does what the crowd asks for
+        [Tunable] public static bool kSingercarryon = true;  // ON by default (less waiting); singercarryon (docs/10600): a singer who acts on his own sings on, as acrobats and magicians do
+        [Tunable] public static bool kSavedstagego = true;  // ON by default (less clicking); savedstagego (docs/10600): "use my saved stage" starts the show without a stop in Buy mode
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
