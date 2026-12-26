@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12194",
+      "kind": "doc",
+      "from": 12194,
+      "to": 12194,
+      "by": "cominghome-build-1223",
+      "what": "broadcastcatchup, sitterhalfhour, sitternochild, fridgekeepplayed",
+      "at": "2026-12-23T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-113700",
+      "kind": "fixes",
+      "from": 113700,
+      "to": 113719,
+      "by": "cominghome-build-1223",
+      "what": "broadcastcatchup 113700-113702, sitterhalfhour 113703-113705, sitternochild 113706-113708, fridgekeepplayed 113709-113711, the rest spare",
+      "at": "2026-12-23T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
