@@ -202,6 +202,7 @@ namespace Ts3Fixes
                 case "cleanupvfx": return EpLive(typeof(B12CvHook), 1, "sCvList", sCvList, null);
                 case "cleanupwasher": return EpLive(typeof(CuwHook), 0);
                 case "cloudedborn": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CbAptHooks), 1), EpLive(typeof(CbChestHooks), 1)), EpLive(typeof(CbEpVenueHook), 1)), EpLive(typeof(CbHooks), 4)), EpLive(typeof(CbLotHook), 2)), EpLive(typeof(CbSaveHook), 2)), EpLive(typeof(CbTruckHook), 2));
+                case "coinpilecredit": return EpJoin(EpJoin(EpJoin(EpLive(typeof(WtrCoinHook), 0, "sWtrCredited", sWtrCredited, typeof(int)), EpLive(typeof(WtrExtraHook), 0, "sWtrShown", sWtrShown, null)), EpLive(typeof(WtrFoodHook), 0)), EpLive(typeof(WtrHoardHook), 0));
                 case "combojob": return EpJoin(EpJoin(EpJoin(EpLive(typeof(ComboJobHook), 1), EpLive(typeof(ComboJobMapTagHook), 1)), EpLive(typeof(ComboOppHook), 2)), EpLive(typeof(ComboOppTestHook), 4));
                 case "comboopp": return EpJoin(EpJoin(EpLive(typeof(ComboOppHook), 2), EpLive(typeof(ComboOppListenerHook), 1, "sRhListenerTargets", sRhListenerTargets, null, "sRhEventTarget", sRhEventTarget, null)), EpLive(typeof(ComboOppTestHook), 4));
                 case "comboprotest": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CeremonySpotHook), 1), EpLive(typeof(ComboOppHook), 2)), EpLive(typeof(ComboOppTestHook), 4)), EpLive(typeof(ComboProtestHook), 1)), EpLive(typeof(EventCrowdRingHook), 1));
@@ -295,6 +296,7 @@ namespace Ts3Fixes
                 case "dragoncurserun": return EpLive(typeof(WsCurseHook), 1);
                 case "dreamcleanup": return EpLive(typeof(DcHook), 1, "sDcRemoval", sDcRemoval, null);
                 case "dreamrootorphan": return EpLive(typeof(WlNode), 0, "sWlListener", sWlListener, null);
+                case "driedfoodtrait": return EpJoin(EpJoin(EpJoin(EpLive(typeof(WtrCoinHook), 0, "sWtrCredited", sWtrCredited, typeof(int)), EpLive(typeof(WtrExtraHook), 0, "sWtrShown", sWtrShown, null)), EpLive(typeof(WtrFoodHook), 0)), EpLive(typeof(WtrHoardHook), 0));
                 case "drillgnome": return EpLive(typeof(HreGnomeHook), 0, "sHreGnomes", sHreGnomes, null, "sHreGnomes", sHreGnomes, "static");
                 case "drivertaskasync": return EpLive(typeof(RouteBackoffHook), 4);
                 case "dueltopic": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkSkillHook), 0));
@@ -494,6 +496,7 @@ namespace Ts3Fixes
                 case "hhsearchprobe": return EpJoin(EpLive(typeof(AutPushHook), 0), EpLive(typeof(AutQueueHook), 0));
                 case "hiddenroomambience": return EpLive(typeof(HraHook), 2);
                 case "hiddenroomspawn": return EpJoin(EpJoin(EpLive(typeof(HrCornersHook), 1), EpLive(typeof(HrCreateHook), 1)), EpLive(typeof(HrResetHook), 1));
+                case "hoardernorelic": return EpJoin(EpJoin(EpJoin(EpLive(typeof(WtrCoinHook), 0, "sWtrCredited", sWtrCredited, typeof(int)), EpLive(typeof(WtrExtraHook), 0, "sWtrShown", sWtrShown, null)), EpLive(typeof(WtrFoodHook), 0)), EpLive(typeof(WtrHoardHook), 0));
                 case "holidaylights": return EpLive(typeof(BHlHook), 1, "sHlAlarm", sHlAlarm, null, "sHlAlarm", sHlAlarm, "static", "sHlWith", sHlWith, null, "sHlWith", sHlWith, "static", "sHlLots", sHlLots, null, "sHlLots", sHlLots, "static", "sHlPulse", sHlPulse, typeof(int), "sHlPulse", sHlPulse, "static", "sHlPulse", sHlPulse, null);
                 case "homecountmemo": return EpLive(typeof(HcmHook), 1);
                 case "homeworkcopyold": return EpLive(typeof(BHcHook), 1, "sHcMine", sHcMine, null, "sHwCopy", sHwCopy, typeof(float), "sHwCopy", sHwCopy, "static", "sHwCopyOld", sHwCopyOld, typeof(float), "sHwCopyOld", sHwCopyOld, "static");
@@ -570,6 +573,7 @@ namespace Ts3Fixes
                 case "juicedromance": return EpJoin(EpLive(typeof(SavGetHook), 1), EpLive(typeof(SavJuicedHook), 2));
                 case "juicedromancehh": return EpJoin(EpLive(typeof(SavGetHook), 1), EpLive(typeof(SavJuicedHook), 2));
                 case "kegbreakage": return EpLive(typeof(B12KbHook), 1, "sKbChance", sKbChance, 0, "sKbDorm", sKbDorm, typeof(float), "sKbDorm", sKbDorm, "static");
+                case "keystonelock": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(WtrCoinHook), 0, "sWtrCredited", sWtrCredited, typeof(int)), EpLive(typeof(WtrExtraHook), 0, "sWtrShown", sWtrShown, null)), EpLive(typeof(WtrFoodHook), 0)), EpLive(typeof(WtrHoardHook), 0)), EpLive(typeof(WtrLockHook), 0, "sWtrFromKey", sWtrFromKey, typeof(bool)));
                 case "kickoutofflot": return EpJoin(EpJoin(EpLive(typeof(MvfModelHook), 0), EpLive(typeof(MvfObjHook), 3)), EpLive(typeof(MvfStaticHook), 2));
                 case "kickoutofflothh": return EpJoin(EpJoin(EpLive(typeof(MvfModelHook), 0), EpLive(typeof(MvfObjHook), 3)), EpLive(typeof(MvfStaticHook), 2));
                 case "kissboothpay": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BPhHook), 2), EpLive(typeof(SfxBallHook), 1)), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));
@@ -786,6 +790,7 @@ namespace Ts3Fixes
                 case "partymotive": return EpLive(typeof(PfRemoveHook), 1, "sPfMotives", sPfMotives, null);
                 case "partyoutcome": return EpLive(typeof(PfOutcomeHook), 2);
                 case "partyswitchlot": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DatAskHook), 0), EpLive(typeof(DatBeginHook), 0)), EpLive(typeof(DatEndHook), 0)), EpLive(typeof(DatHomeHook), 0)), EpLive(typeof(DatLeaveHook), 0)), EpLive(typeof(DatNoticeHook), 0)), EpLive(typeof(DatOverHook), 0)), EpLive(typeof(DatReadyHook), 0));
+                case "pedestalextras": return EpJoin(EpJoin(EpJoin(EpLive(typeof(WtrCoinHook), 0, "sWtrCredited", sWtrCredited, typeof(int)), EpLive(typeof(WtrExtraHook), 0, "sWtrShown", sWtrShown, null)), EpLive(typeof(WtrFoodHook), 0)), EpLive(typeof(WtrHoardHook), 0));
                 case "penwait": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PenPickHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenPick1", sPenPick1, null), EpLive(typeof(PenPlayingHook), 1, "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenSocialHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenWkPickHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTakeOutHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTestHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null));
                 case "penwaithh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PenPickHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenPick1", sPenPick1, null), EpLive(typeof(PenPlayingHook), 1, "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenSocialHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenWkPickHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTakeOutHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTestHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null));
                 case "perfjobmissedlistener": return EpLive(typeof(PjmHook), 1);

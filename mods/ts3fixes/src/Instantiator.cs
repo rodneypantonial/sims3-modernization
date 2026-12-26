@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kKeystoneLock = true;  // ON by default (EA bug fix); keystonelock (docs/7603): a failed or cancelled keystone insert leaves the treasure chest locked
+        [Tunable] public static bool kCoinPileCredit = true;  // ON by default (EA bug fix); coinpilecredit (docs/7603): ancient coins that are found together with another treasure reach the household
+        [Tunable] public static bool kPedestalExtras = true;  // ON by default (EA bug fix); pedestalextras (docs/7603): a treasure pedestal gives every object of its treasure, not only the first
+        [Tunable] public static bool kDriedFoodTrait = true;  // ON by default (EA bug fix); driedfoodtrait (docs/7603): high-grade dried food is more likely only for Learned Relic Hunters
+        [Tunable] public static bool kHoarderNoRelic = true;  // ON by default (EA bug fix); hoardernorelic (docs/7603): a Historical Hoarder no longer gets a script error when no relic fits the find
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
