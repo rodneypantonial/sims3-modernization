@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2560-shortout-alone.md` (2026-12-21, decompiled, built, NOT RUN): `shortoutalone` (ON, 13500-13502): BuffShortOut.OnAddition tests `Household.NumMembers == 1`, which counts pets, so a SimBot alone with a pet stays shorted out 240 min instead of EA's kTimeOutLengthIfAlone (60); the fix applies EA's value when the only non-pet member is the SimBot
