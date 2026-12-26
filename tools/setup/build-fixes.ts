@@ -131,6 +131,14 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kLinekeep value="True" />
+    <kSleepkeep value="True" />
+    <kWfhkeep value="True" />
+    <kRockmoodkeep value="True" />
+    <kSwingwatchkeep value="True" />
+    <kDollkeep value="True" />
+    <kFlirtykeep value="True" />
+    <kQueuekeep value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
