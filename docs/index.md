@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4204-buff-refresh-fold.md` (2026-12-22, decompiled, built, NOT RUN): `buffrefreshfold` (ON, 38840-38842): `Buff.OnReAddition` posted a 0 s global alarm per refresh; refreshes of one BuffManager in one sim tick now share one pending alarm. AddBuff clone left to the BuffManager allocation work. Repro `buffrefreshfold-force`, queue `force-buffrefreshfold-1222`.
