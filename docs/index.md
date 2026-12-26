@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2743-get-in-relax.md` (2026-12-22, code, built, NOT RUN): `getinrelax` / `getinrelaxhh` (ON, 29930-29938): `Vehicle.PrePutIn` gives one route to a 2-3.5 m ring around the car and fails for good when the ring is blocked; after that failure one more route goes to EA's own no-route boarding distance (`kPrePutInDistance`) and EA's fade boards the Sim outdoors. Forced repro `getinrelax-force`.
