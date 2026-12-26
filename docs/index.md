@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12399-kinfolk.md` (2026-12-25, decompiled, built, NOT RUN): `relrelatives`, `kinnews` (both ON, 119571-119590): the family button of the relationship panel lists relatives in other houses too; EA's calls about old age, death and a family that leaves town also for blood relatives who are only acquaintances; EA never sends its single-Sim "moved away" event; queue `kinfolk-1225`
