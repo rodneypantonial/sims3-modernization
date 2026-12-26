@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12352",
+      "kind": "doc",
+      "from": 12352,
+      "to": 12352,
+      "by": "tuneslips-1223",
+      "what": "five shipped tuning slips (fix/tuneslips1223)",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-118051",
+      "kind": "fixes",
+      "from": 118051,
+      "to": 118080,
+      "by": "tuneslips-1223",
+      "what": "TuneSlips.cs (fix/tuneslips1223); entered by hand, outside the contributor range",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
