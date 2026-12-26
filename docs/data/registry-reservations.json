@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12411",
+      "kind": "doc",
+      "from": 12411,
+      "to": 12411,
+      "by": "npclifecourse1225",
+      "what": "npcchildtrait, retiredstay: townspeople birthdays and retirement",
+      "at": "2026-12-25T22:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119891",
+      "kind": "fixes",
+      "from": 119891,
+      "to": 119920,
+      "by": "npclifecourse1225",
+      "what": "NpcLifeCourse.cs, docs/12411; written by hand",
+      "at": "2026-12-25T22:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
