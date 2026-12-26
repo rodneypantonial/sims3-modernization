@@ -151,6 +151,7 @@ namespace Ts3Agent
             RegisterSchoolCensus(); // SchoolCensusHandlers.cs, docs/574 §9
             RegisterSimHealth(); // SimHealthHandlers.cs: soak health census
             RegisterInteractionSweep(); // InteractionSweepHandlers.cs, docs/268
+            RegisterForceBlockedReplan(); // ForceBlockedReplanHandlers.cs, repro blockedreplan-force (docs/12401)
             RegisterFightOrphan(); // FightOrphanHandlers.cs, repro ip-fight-orphan
             RegisterForceWeddingStateCleanup(); // ForceWeddingStateCleanupHandlers.cs, docs/2544
             RegisterSimResetAlarms(); // SimResetAlarmsHandlers.cs, repro sim-reset-alarms (docs/357)
