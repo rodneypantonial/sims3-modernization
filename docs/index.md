@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12264-jukebox.md` (2026-12-23, decompiled, built, NOT RUN): jukebox, stereo and DJ booth, all ON: `jukestay` (115553-115555), `playlistcancel` (115556-115558), `playlistfirst` (115559-115561), `jukecouples` (115562-115564), `jukesilent` (115565-115567), `djsilent` (115568-115570). Repros `<switch>-force`, queues `force-<switch>-1223`.

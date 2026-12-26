@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kJukestay value="True" />
+    <kPlaylistcancel value="True" />
+    <kPlaylistfirst value="True" />
+    <kJukecouples value="True" />
+    <kJukesilent value="True" />
+    <kDjsilent value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
