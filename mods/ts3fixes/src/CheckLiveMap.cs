@@ -334,6 +334,7 @@ namespace Ts3Fixes
                 case "failrepeat": return EpLive(typeof(RouteBackoffHook), 4);
                 case "failreplan": return EpLive(typeof(RouteOptionsHook), 2);
                 case "failreplanboat": return EpLive(typeof(RouteBackoffHook), 4);
+                case "failwarnparent": return EpLive(typeof(SctWarnHook), 0);
                 case "fairyauraoverlap": return EpLive(typeof(FaoExitHook), 1, "sFaoBuff", sFaoBuff, "get");
                 case "fairyauratimer": return EpLive(typeof(FairyAuraHook), 1);
                 case "fairygiftweights": return EpJoin(EpLive(typeof(Fy15GiftHook), 2), EpLive(typeof(Fy15PartyHook), 1, "sFy15Mood", sFy15Mood, null));
