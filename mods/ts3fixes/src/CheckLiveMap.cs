@@ -19,9 +19,11 @@ namespace Ts3Fixes
                 case "ageupswap": return EpLive(typeof(AgeUpSwapHook), 1);
                 case "agingalarmcancel": return EpLive(typeof(BAcHook), 1, "sAcGrad", sAcGrad, null);
                 case "agingscan": return EpLive(typeof(AsHook), 0, "sAsLocks", sAsLocks, null);
+                case "agingsteps": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(AlsAbroadHook), 0), EpLive(typeof(AlsCloseHook), 0)), EpLive(typeof(AlsDayHook), 0)), EpLive(typeof(AlsGraduateHook), 0)), EpLive(typeof(AlsSimHook), 0));
                 case "akttfix": return EpJoin(EpLive(typeof(SavGetHook), 1), EpLive(typeof(SavJuicedHook), 2));
                 case "akttfixhh": return EpJoin(EpLive(typeof(SavGetHook), 1), EpLive(typeof(SavJuicedHook), 2));
                 case "alarmkilllog": return EpLive(typeof(AkHook), 1, "sAkCallBack", sAkCallBack, null);
+                case "alarmsurvive": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(AlsAbroadHook), 0), EpLive(typeof(AlsCloseHook), 0)), EpLive(typeof(AlsDayHook), 0)), EpLive(typeof(AlsGraduateHook), 0)), EpLive(typeof(AlsSimHook), 0));
                 case "alarmteardown2": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(AsGypsyCleanupHook), 0), EpLive(typeof(AsHoneyHook), 0)), EpLive(typeof(AsSprinklerCleanupHook), 0)), EpLive(typeof(BDb3ArcadeHook), 1)), EpLive(typeof(BDb3DecadesHook), 1)), EpLive(typeof(BDb3PinballHook), 1));
                 case "alarmtime": return EpJoin(EpJoin(EpLive(typeof(AzTimerHook), 1), EpLive(typeof(HcLotHook), 0)), EpLive(typeof(SpkPlaceHook), 2));
                 case "alarmzeroperiod": return EpLive(typeof(AzTimerHook), 1);
