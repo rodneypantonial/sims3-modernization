@@ -64,6 +64,7 @@ namespace Ts3Fixes
                 case "bandjam": return EpLive(typeof(BjHook), 1);
                 case "barbrawlexit": return EpLive(typeof(BbxHook), 1, "sBbxSit", sBbxSit, null, "sBbxMasterDef", sBbxMasterDef, null, "sBbxMasterDef", sBbxMasterDef, "static");
                 case "barcloseorphan": return EpLive(typeof(BarCloseOrphanHook), 1);
+                case "barndoorproxy": return EpLive(typeof(BymDoorHook), 3);
                 case "barorderlog": return EpLive(typeof(BarOrderLogHook), 1);
                 case "barputdownwait": return EpLive(typeof(BpwWaitHook), 1, "sBpwDone", sBpwDone, typeof(bool), "sBpwHandler", sBpwHandler, null);
                 case "bartendercount": return EpLive(typeof(BtcHook), 1);
@@ -818,6 +819,7 @@ namespace Ts3Fixes
                 case "phonefixup": return EpLive(typeof(PhoneFixUpHook), 1);
                 case "phonegive": return EpLive(typeof(PhoneGiveHook), 1);
                 case "phonelistfast": return EpLive(typeof(PhoneListFastHook), 0);
+                case "phoneslotreg": return EpLive(typeof(BymSlotHook), 1);
                 case "photoboothfunds": return EpLive(typeof(PbHook), 2);
                 case "photofunds": return EpLive(typeof(BPhHook), 2);
                 case "photosession": return EpLive(typeof(PhotoSessionHook), 2);
