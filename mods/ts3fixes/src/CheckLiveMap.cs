@@ -156,6 +156,8 @@ namespace Ts3Fixes
                 case "canmakefacts": return EpLive(typeof(CmkHook), 1);
                 case "careerclonefresh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CrxCloneHook), 2), EpLive(typeof(CrxEmbezzleHook), 0)), EpLive(typeof(CrxGoalHook), 1)), EpLive(typeof(CrxJnAlarmHook), 0)), EpLive(typeof(CrxLeAlarmHook), 0)), EpLive(typeof(CrxLeaveHook), 0)), EpLive(typeof(CrxLoadHook), 0)), EpLive(typeof(CrxSelectHook), 0)), EpLive(typeof(CrxXpHook), 0));
                 case "careerclonefreshhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CrxCloneHook), 2), EpLive(typeof(CrxEmbezzleHook), 0)), EpLive(typeof(CrxGoalHook), 1)), EpLive(typeof(CrxJnAlarmHook), 0)), EpLive(typeof(CrxLeAlarmHook), 0)), EpLive(typeof(CrxLeaveHook), 0)), EpLive(typeof(CrxLoadHook), 0)), EpLive(typeof(CrxSelectHook), 0)), EpLive(typeof(CrxXpHook), 0));
+                case "careerlimo": return EpJoin(EpLive(typeof(ClPerfCarHook), 1), EpLive(typeof(ClSimCarHook), 1));
+                case "careerlimosweep": return EpLive(typeof(ClPerfCarHook), 1);
                 case "careerskillnull": return EpLive(typeof(CareerSkillNullHook), 1);
                 case "careertransfergate": return EpLive(typeof(CtgHook), 10);
                 case "caregivermonitorlazy": return EpLive(typeof(CgmHook), 1);
