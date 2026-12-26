@@ -15,10 +15,10 @@ namespace Ts3Fixes
         public const int NotReady = -3;   // the world's record file is not open yet: temporary, like Busy
         public const long TimeoutMs = 5000;
         // check for the mutants: --check "node tools/selftest/recskipensure/run.ts"
-        // mutant: ["join wait ignores unjoined","w.Before = joined != null ? joined() : pagedIn();","int before = pagedIn();"]
-        // mutant: ["waiter before-state ignored","bool clean = joined == null || pagedIn() == joined();\n                int rc","bool clean = true;\n                int rc"]
-        // mutant: ["busy wait not rechecked","clean = joined == null || pagedIn() == joined();\n                    rc = step();","rc = step();"]
-        // mutant: ["waiter total not recorded","sWaitLot = lot; sWaitPaged = clean ? pagedIn() : -1;\n                yield();","sWaitLot = lot;\n                yield();"]
+        // mutant: ["join wait ignores unjoined","w.Before = joined != null ? joined() : pagedIn();","w.Before = pagedIn();"]
+        // mutant: ["waiter before-state ignored","w.Clean = joined == null || pagedIn() == joined();","w.Clean = true;"]
+        // mutant: ["busy wait not rechecked","w.Clean = w.Joined == null || w.PagedIn() == w.Joined();",""]
+        // mutant: ["waiter total not recorded","sWaitPaged = w.Clean ? w.PagedIn() : -1;",""]
         // mutant: ["second caller needs all joined"," || pagedIn() == sWaitPaged",""]
         // mutant: ["second caller ignores unjoined","(joined == null || pagedIn() == joined() || pagedIn() == sWaitPaged)","true"]
         // mutant: ["waiter lot not refreshed","|| outBefore > 0",""]

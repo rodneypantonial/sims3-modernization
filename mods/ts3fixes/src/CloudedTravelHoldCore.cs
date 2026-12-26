@@ -1,7 +1,7 @@
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedTravelHoldCore.cs --check "node tools/selftest/travelhold/run.ts"
-// mutant: ["progress does not reset the tries", "{ mBest = left; mDry = 0; return kAgain; }", "{ mBest = left; return ++mDry >= kDryTries ? kStuck : kAgain; }"]
+// mutant: ["progress does not reset the tries","{ mAny = true; mBest = left; mDry = 0; return kAgain; }","{ mAny = true; mBest = left; return ++mDry >= kDryTries ? kStuck : kAgain; }"]
 // mutant: ["a stuck lot is waited for without end", "return ++mDry >= kDryTries ? kStuck : kAgain;", "return kAgain;"]
-// mutant: ["an unknown count is progress", "left >= 0 && left < mBest", "left < mBest"]
+// mutant: ["an unknown count is progress","left >= 0 && (!mAny || left < mBest)","(!mAny || left < mBest)"]
 // mutant: ["a stuck trip home is tried for ever", "round < kHomeRounds", "true"]
 // mutant: ["a stuck trip home is given up at once", "round < kHomeRounds", "false"]
 // mutant: ["a trip home without a household is given up", "household ? -1 : kNoHouseholdMs", "-1"]
