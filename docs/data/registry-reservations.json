@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12381",
+      "kind": "doc",
+      "from": 12381,
+      "to": 12381,
+      "by": "towngossip1223",
+      "what": "town gossip",
+      "at": "2026-12-23T22:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-118951",
+      "kind": "fixes",
+      "from": 118951,
+      "to": 118990,
+      "by": "towngossip1223",
+      "what": "npcgossip 118951-118953 (118954 paused, 118955 no longer true), gossipwedding 118956-118958, gossipface 118959-118961, chatcallnews 118962-118964, gossipsaved 118965-118967 (118968 strangers taken off), the rest spare",
+      "at": "2026-12-23T22:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
