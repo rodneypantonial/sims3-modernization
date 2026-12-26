@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-10502",
+      "kind": "doc",
+      "from": 10502,
+      "to": 10502,
+      "by": "uicommon-build-1222",
+      "what": "relclearhidden, relfilterreset, relportraitcam, familytitleskip",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-92060",
+      "kind": "fixes",
+      "from": 92060,
+      "to": 92089,
+      "by": "uicommon-build-1222",
+      "what": "relclearhidden 92060-92062, relfilterreset 92063-92065, relportraitcam 92066-92068, familytitleskip 92069-92071, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
