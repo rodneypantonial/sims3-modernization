@@ -586,3 +586,7 @@ townmatch_force,ForceTownMatchHandlers,Live,"none (forced repro): draws the seco
 townjobs_force,ForceTownMatchHandlers,Live,"none (forced repro): GetJob.ChooseRandomCareer called 200 times per person; no job is assigned",stress,,handler,live
 containergiveback_force,ForceContainerGiveBackHandlers,Live,"none: creates a catalogue treasure chest owned by the home lot (kept out of the world), stores two toy boats in it and destroys it with the buy-mode flag set for that one call, as a Buy mode delete does; undo removes the toys (test set-up, docs/2185)",cheat,"an active household with a home lot; World Adventures (TreasureChest)",handler,live
 aging_alarm,AgingAlarmHandlers,Live,"none (read: one Sim's aging alarm; docs/512 §6)",harness,,handler,none
+bistrochefloop_force,ForceEatoutMealsHandlers,Live,none: an oven and a menu of EA's classes with another model are placed near an NPC (docs/12259 repro),stress,,handler,none
+eatoutsidenotable_force,ForceEatoutMealsHandlers,Live,none: EA's seating for an NPC with a plate at a bistro whose chairs count as taken; taken back in the same command (docs/12259 repro),stress,,handler,none
+reviewgroupmeal_force,ForceEatoutMealsHandlers,Live,none: EA's meal order is started for an NPC with company and cancelled (docs/12259 repro),stress,,handler,none
+dinerfreefunds_force,ForceEatoutMealsHandlers,Live,none: EA's restaurant test is called for an NPC without money (docs/12259 repro),stress,,handler,none

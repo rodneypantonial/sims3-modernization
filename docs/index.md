@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12259-restaurant-meals.md` (2026-12-23, decompiled, built, NOT RUN): meals in restaurants, at the bistro tables and at the store's industrial oven: `bistrochefloop` (115460-115462, ON), `eatoutsidenotable` (115463-115465, ON), `reviewgroupmeal` (115466-115468, ON), `dinerfreefunds` (115469-115471, ON), `bistrolastorder` (115472-115474, OFF). Repros `<switch>-force` and queues `force-<switch>-1223` for the four that are on.

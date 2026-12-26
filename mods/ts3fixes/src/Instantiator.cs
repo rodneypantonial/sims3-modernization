@@ -11,6 +11,11 @@ namespace Ts3Fixes
     {
         [Tunable] public static bool kBabymachineleft = true;  // ON by default (EA bug fix); babymachineleft (docs/12285): a partner who no longer takes part in the baby machine is not taken home
         [Tunable] public static bool kMealguestleft = true;  // ON by default (EA bug fix); mealguestleft (docs/12285): a guest whose order at the restaurant has ended is not fed from afar
+        [Tunable] public static bool kBistrochefloop = true;  // ON by default (EA bug fix); bistrochefloop (docs/12259): a guest who cancelled no longer keeps the chef of the industrial oven busy
+        [Tunable] public static bool kEatoutsidenotable = true;  // ON by default (EA bug fix); eatoutsidenotable (docs/12259): who finds no free table at the bistro eats standing and pays
+        [Tunable] public static bool kReviewgroupmeal = true;  // ON by default (EA bug fix); reviewgroupmeal (docs/12259): only an ordered review of a journalist counts as one
+        [Tunable] public static bool kDinerfreefunds = true;  // ON by default (EA bug fix); dinerfreefunds (docs/12259): the price really asked decides whether a Sim can afford a restaurant
+        [Tunable] public static bool kBistrolastorder = false;  // OFF by default (unclear whether EA wants it); bistrolastorder (docs/12259): the chef serves the orders he has taken before he goes home
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
         [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
