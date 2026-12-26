@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12309-departguard.md` (2026-12-23, decompiled, built, NOT RUN): `departguard` (ON, 116643-116652): one bad Sim in the loop that makes the travel records at a departure ends the loop and the family travels not at all; each Sim's step now runs under its own catch, a parent entry with no Sim is passed over, a pregnancy ends only when a newborn is really there. Forced repro `departguard-force` (queue `force-departguard-1223`), real trip `departguard-trip` (queue `trip-departguard-1223`, alone and last).

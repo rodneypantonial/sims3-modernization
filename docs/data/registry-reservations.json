@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12309",
+      "kind": "doc",
+      "from": 12309,
+      "to": 12309,
+      "by": "departguard-build-1223",
+      "what": "departguard",
+      "at": "2026-12-23T19:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-116643",
+      "kind": "fixes",
+      "from": 116643,
+      "to": 116652,
+      "by": "departguard-build-1223",
+      "what": "departguard 116643-116651 (would, fixed, errors, mini record, baby, mother without Sim, empty parent entries, export of the family, Sims seen), 116652 spare",
+      "at": "2026-12-23T19:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
