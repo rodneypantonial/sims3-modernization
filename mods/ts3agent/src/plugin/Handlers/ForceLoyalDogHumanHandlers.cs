@@ -8,18 +8,21 @@ using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Objects;
+using Sims3.Gameplay.Services;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
+using Sims3.SimIFace.CAS;
 
 namespace Ts3Agent
 {
-    // loyaldoghuman_force {op: setup|trigger|read} (repro loyaldoghuman-force, docs/2563). Test set-up only.
-    // setup: the active household's grown dog (Loyal trait given if missing), a grown cat of the household and the active
-    //   (human) Sim put together beside an indoor object of the home lot (the "fire" object: TryLoyalDogSaving reads only its
-    //   IsOutside, LotCurrent and RoomId). trigger: a ReactToFire made for the dog runs EA's TryLoyalDogSaving (hooked by
-    //   loyaldoghuman when on at load) up to 8 times; after each the dog's queued DogBark target is noted and the dog's
-    //   queue is cancelled, so nothing runs. read: "loyaldoghuman force (switch off|on): ...; verdict: BROKEN (a pet was
-    //   picked) | FIXED (the human every time)".
+    // loyaldoghuman_force {op: pets|setup|trigger|read|undo} (repro loyaldoghuman-force, docs/2563). Test set-up only.
+    // pets: picks the scene lot (the home lot, else another household's home lot, with an indoor ground-floor object that has
+    //   room around it), takes the active (human) Sim there and makes a grown dog and cat (TestPets.cs). setup: the dog
+    //   (Loyal), the cat and the human together beside that object (the "fire" object: TryLoyalDogSaving reads only its
+    //   IsOutside, LotCurrent and RoomId), autonomy off. trigger: a ReactToFire made for the dog runs EA's
+    //   TryLoyalDogSaving (hooked by loyaldoghuman when on at load) up to 8 times; after each the dog's queued DogBark
+    //   target is noted and the dog's queue is cancelled, so nothing runs. read: "loyaldoghuman force (switch off|on): ...;
+    //   verdict: BROKEN (a pet was picked) | FIXED (the human every time)". undo: the human back, the pets gone.
     public static partial class Handlers
     {
         delegate bool LdfSaveFn(GameObject nearestObjectOnFire);
@@ -28,6 +31,10 @@ namespace Ts3Agent
 
         static Sim sLdfDog, sLdfCat, sLdfHuman;
         static GameObject sLdfAnchor;
+        static Lot sLdfLot;
+        static Vector3 sLdfHumanFrom;
+        static bool sLdfTrait;
+        static readonly List<Sim> sLdfHeld = new List<Sim>();
         static int[] sLdfC0;
         static int sLdfTries, sLdfPet, sLdfHum, sLdfNone;
 
@@ -35,10 +42,12 @@ namespace Ts3Agent
         {
             RequireLive();
             string op = a.Str("op");
+            if (op == "pets") return LdfPets();
+            if (op == "undo") return LdfUndo();
             if (op == "setup") return LdfSetup();
             if (sLdfDog == null) throw new McpException("loyaldoghuman_force: run op setup first");
             if (op == "trigger") return LdfTrigger();
-            if (op != "read") throw new McpException("op: setup, trigger or read");
+            if (op != "read") throw new McpException("op: pets, setup, trigger, read or undo");
             if (sLdfTries == 0) throw new McpException("loyaldoghuman_force: run op trigger first");
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
             bool on = ModOn("loyaldoghuman") == true;
@@ -52,41 +61,130 @@ namespace Ts3Agent
 
         static int LdfDelta(int[] c, int i) { return c == null || sLdfC0 == null || c.Length <= i ? -1 : c[i] - sLdfC0[i]; }
 
-        static object LdfSetup()
+        static readonly Vector3[] kLdfSpots = { new Vector3(0.6f, 0f, 0f), new Vector3(0f, 0f, 0.6f), new Vector3(-0.6f, 0f, 0f) };  // human, dog, cat
+
+        // the home lot of the active household first, then every other household's
+        static List<Lot> LdfLots()
         {
-            sLdfDog = null; sLdfTries = sLdfPet = sLdfHum = sLdfNone = 0;
+            List<Lot> lots = new List<Lot>();
+            Household h = Household.ActiveHousehold;
+            if (h != null && h.LotHome != null) lots.Add(h.LotHome);
+            foreach (Household o in Household.sHouseholdList)
+                if (o != null && !o.IsSpecialHousehold && o.LotHome != null && !lots.Contains(o.LotHome)) lots.Add(o.LotHome);
+            return lots;
+        }
+
+        // an indoor ground-floor object whose three spots lie in its own room; indoor: how many such objects, spots or not
+        static GameObject LdfAnchor(Lot lot, ref int indoor)
+        {
+            foreach (GameObject o in new List<GameObject>(lot.GetObjects<GameObject>()))
+            {
+                if (o == null || o.HasBeenDestroyed || o is Sim || !o.InWorld || o.Parent != null || o.Level != 0 || o.RoomId <= 0 || o.IsOutside) continue;
+                indoor++;
+                bool room = true;
+                foreach (Vector3 d in kLdfSpots) if (World.GetRoomId(o.Position + d) != o.RoomId) room = false;
+                if (room) return o;
+            }
+            return null;
+        }
+
+        static object LdfPets()
+        {
+            LdfUndo();
             Household h = Household.ActiveHousehold;
             Sim human = Util.ActiveSim();
-            if (h == null || h.LotHome == null || human == null || !human.IsHuman) throw new McpException("needs an active human Sim with a home lot");
-            Sim dog = null, cat = null;
-            foreach (Sim m in h.AllActors)
-            {
-                if (m == null || m.SimDescription == null || m.SimDescription.ChildOrBelow) continue;
-                if (dog == null && m.SimDescription.IsADogSpecies) dog = m;
-                else if (cat == null && m.SimDescription.IsCat) cat = m;
-            }
-            if (dog == null || cat == null) throw new McpException("the active household needs a grown dog and a grown cat in the world (pet_adopt active first)");
+            if (h == null || human == null || !human.IsHuman || !human.InWorld || human.Parent != null)
+                throw new McpException("needs an active human Sim standing free in the world; active Sim " + (human == null ? "none" : human.FullName + ", human " + human.IsHuman
+                    + ", in world " + human.InWorld + ", parent " + (human.Parent == null ? "none" : human.Parent.GetType().Name)));
+            List<Lot> lots = LdfLots();
             GameObject anchor = null;
-            foreach (GameObject o in h.LotHome.GetObjects<GameObject>())
-                if (o != null && !(o is Sim) && o.RoomId > 0 && !o.IsOutside && o.Level == 0 && o.Parent == null) { anchor = o; break; }
-            if (anchor == null) throw new McpException("no indoor ground-floor object on " + h.LotHome.Name);
-            if (!dog.TraitManager.HasElement(TraitNames.LoyalPet)) dog.TraitManager.AddElement(TraitNames.LoyalPet);
-            foreach (Sim s in new Sim[] { human, dog, cat }) s.InteractionQueue.CancelAllInteractions();
-            Vector3 p = anchor.Position;
-            human.SetPosition(p + new Vector3(0.6f, 0f, 0f));
-            dog.SetPosition(p + new Vector3(0f, 0f, 0.6f));
-            cat.SetPosition(p + new Vector3(-0.6f, 0f, 0f));
-            sLdfDog = dog; sLdfCat = cat; sLdfHuman = human; sLdfAnchor = anchor;
+            Lot scene = null, most = null;
+            int indoor = 0, count = -1;
+            foreach (Lot lot in lots)
+            {
+                anchor = LdfAnchor(lot, ref indoor);
+                if (anchor != null) { scene = lot; break; }
+                int n = lot.GetObjects<GameObject>().Length;
+                if (lot != h.LotHome && n > count) { count = n; most = lot; }
+            }
+            if (scene == null) scene = most;  // its rooms may not be loaded yet: the Sim and the camera go there, setup looks again
+            if (scene == null) throw new McpException("no home lot to use: " + lots.Count + " home lots, " + indoor + " indoor objects, none with room around it");
+            sLdfHuman = human; sLdfHumanFrom = human.Position; sLdfLot = scene;
+            Vector3 at = anchor != null ? anchor.Position + kLdfSpots[0] : Service.GetPositionInRandomLot(scene);
+            human.InteractionQueue.CancelAllInteractions();
+            human.SetPosition(at);
+            try { Camera.FocusOnLot(scene.LotId, 0f); } catch (Exception) { }
+            List<Household> houses = new List<Household>();
+            houses.Add(h);
+            foreach (Lot lot in lots) if (lot.Household != null && !houses.Contains(lot.Household)) houses.Add(lot.Household);
+            sLdfDog = TestPetGrown(CASAgeGenderFlags.Dog, CASAgeGenderFlags.None, houses, at).CreatedSim;
+            sLdfCat = TestPetGrown(CASAgeGenderFlags.Cat, CASAgeGenderFlags.None, houses, at).CreatedSim;
+            return "scene lot " + scene.Name + " (home lot " + (scene == h.LotHome) + ", indoor object " + (anchor != null ? anchor.GetType().Name : "none seen yet") + "), dog " + sLdfDog.FullName
+                + " and cat " + sLdfCat.FullName + " of " + sLdfDog.Household.Name + " / " + sLdfCat.Household.Name;
+        }
+
+        static object LdfSetup()
+        {
+            sLdfTries = sLdfPet = sLdfHum = sLdfNone = 0;
+            if (sLdfLot == null || sLdfDog == null || sLdfCat == null) throw new McpException("loyaldoghuman_force: run op pets first");
+            foreach (Sim s in new Sim[] { sLdfHuman, sLdfDog, sLdfCat })
+                if (s.HasBeenDestroyed || !s.InWorld || s.Parent != null) throw new McpException(s.HasBeenDestroyed ? "a Sim of the scene is gone" : s.FullName + ": in world " + s.InWorld + ", parent " + (s.Parent == null ? "none" : s.Parent.GetType().Name));
+            int indoor = 0;
+            GameObject anchor = LdfAnchor(sLdfLot, ref indoor);
+            if (anchor == null) throw new McpException("no indoor ground-floor object with room around it on " + sLdfLot.Name + ": " + sLdfLot.GetObjects<GameObject>().Length + " objects, " + indoor + " indoor; the human is in room " + sLdfHuman.RoomId);
+            Sim dog = sLdfDog;
+            if (!dog.TraitManager.HasElement(TraitNames.LoyalPet))
+            {
+                Trait clash;
+                for (int i = 0; i < 5 && TestPetMade(dog.SimDescription) && dog.TraitManager.IsConflictingTrait(TraitNames.LoyalPet, out clash) && clash != null; i++) dog.TraitManager.RemoveElement(clash.Guid);
+                sLdfTrait = dog.TraitManager.AddElement(TraitNames.LoyalPet);
+                if (!dog.TraitManager.HasElement(TraitNames.LoyalPet)) throw new McpException(dog.FullName + " did not take the Loyal trait (conflict " + dog.TraitManager.IsConflictingTrait(TraitNames.LoyalPet, out clash) + ")");
+            }
+            sLdfAnchor = anchor;
+            foreach (Sim s in new Sim[] { sLdfHuman, dog, sLdfCat })
+            {
+                if (!sLdfHeld.Contains(s)) { s.Autonomy.IncrementAutonomyDisabled(); sLdfHeld.Add(s); }
+                s.InteractionQueue.CancelAllInteractions();
+            }
+            LdfPlace(false);
             int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
             sLdfC0 = c == null ? null : (int[])c.Clone();
-            return "dog " + dog.FullName + " (Loyal), cat " + cat.FullName + ", human " + human.FullName + " beside " + anchor.GetType().Name + " in room " + anchor.RoomId;
+            return "dog " + dog.FullName + " (Loyal), cat " + sLdfCat.FullName + ", human " + sLdfHuman.FullName + " beside " + anchor.GetType().Name + " in room " + anchor.RoomId + " on " + sLdfLot.Name;
+        }
+
+        // the three on their spots; strayed: only those who left the room
+        static void LdfPlace(bool strayed)
+        {
+            Sim[] all = { sLdfHuman, sLdfDog, sLdfCat };
+            for (int i = 0; i < 3; i++)
+                if (!strayed || all[i].RoomId != sLdfAnchor.RoomId || all[i].LotCurrent != sLdfAnchor.LotCurrent) all[i].SetPosition(sLdfAnchor.Position + kLdfSpots[i]);
+        }
+
+        static object LdfUndo()
+        {
+            foreach (Sim s in sLdfHeld) if (s != null && !s.HasBeenDestroyed && s.Autonomy != null) s.Autonomy.DecrementAutonomyDisabled();
+            sLdfHeld.Clear();
+            if (sLdfTrait && sLdfDog != null && !sLdfDog.HasBeenDestroyed && !TestPetMade(sLdfDog.SimDescription)) sLdfDog.TraitManager.RemoveElement(TraitNames.LoyalPet);
+            bool back = sLdfLot != null && sLdfHuman != null && !sLdfHuman.HasBeenDestroyed;
+            if (back)
+            {
+                sLdfHuman.InteractionQueue.CancelAllInteractions();
+                sLdfHuman.SetPosition(sLdfHumanFrom);
+                Lot home = sLdfHuman.LotHome;
+                if (home != null && home != sLdfLot) try { Camera.FocusOnLot(home.LotId, 0f); } catch (Exception) { }
+            }
+            sLdfTrait = false; sLdfLot = null; sLdfDog = sLdfCat = sLdfHuman = null; sLdfAnchor = null; sLdfTries = 0;
+            return "human back " + back + ", test pets removed " + TestPetsUndo();
         }
 
         static object LdfTrigger()
         {
+            if (sLdfAnchor == null) throw new McpException("loyaldoghuman_force: run op setup first");
             int room = sLdfAnchor.RoomId;
+            LdfPlace(true);
             foreach (Sim s in new Sim[] { sLdfHuman, sLdfDog, sLdfCat })
-                if (s.RoomId != room) throw new McpException(s.FullName + " is in room " + s.RoomId + ", not " + room + ": setup failed");
+                if (s.RoomId != room || s.LotCurrent != sLdfAnchor.LotCurrent)
+                    throw new McpException(s.FullName + " is in room " + s.RoomId + " of " + (s.LotCurrent == null ? "no lot" : s.LotCurrent.Name) + " (its position is in room " + World.GetRoomId(s.Position) + "), not in " + room + " of " + sLdfLot.Name + ": setup failed");
             MethodInfo mi = typeof(FireSource.ReactToFire).GetMethod("TryLoyalDogSaving", BindingFlags.Instance | BindingFlags.NonPublic);
             if (mi == null) throw new McpException("FireSource.ReactToFire.TryLoyalDogSaving not found");
             bool on = ModOn("loyaldoghuman") == true;

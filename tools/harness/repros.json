@@ -270682,31 +270682,21 @@
     "id": "loyaldoghuman-force",
     "bug": "FireSource.ReactToFire.TryLoyalDogSaving picks the Sim to save from lot.GetObjectsInRoom<Sim>(fire room) with only ChildOrAbove: a cat or another dog in the room passes, so the Loyal dog barks at and 'saves' the pet instead of alerting the human (docs/2563)",
     "fix": "ts3fixes LoyalDogHuman.cs: loyaldoghuman (ON by default) adds IsHuman to EA's room filter",
-    "save": "any world (Baseline-SV-Spring; the household adopts a dog and a cat)",
-    "note": "Case trace: DoDogReaction calls TryLoyalDogSaving first; it returns false without the LoyalPet trait, outdoors, off a lot, or with an empty room list, else picks a random room Sim (not the dog, ChildOrAbove) and pushes DogBark at it plus PetRunAwayFromFire with SimToBeSaved (90 %); only on false does the dog fall back to its plain bark/run-away. loyaldoghuman_force puts the Loyal dog, a grown cat and the human beside one indoor object (the fire object: EA reads only IsOutside, LotCurrent, RoomId), checks all three share its room, and runs EA's TryLoyalDogSaving up to 8 times, cancelling the dog's queue after each. Off: EA's 1-in-2 pick hits the cat within 8 tries (miss chance 1/256). On: the human every time. Built 2026-12-21 from code, not yet run in game.",
+    "save": "any world (Baseline-SV-Spring; the test makes a dog and a cat)",
+    "note": "Case trace: DoDogReaction calls TryLoyalDogSaving first; it returns false without the LoyalPet trait, outdoors, off a lot, or with an empty room list, else picks a random room Sim (not the dog, ChildOrAbove) and pushes DogBark at it plus PetRunAwayFromFire with SimToBeSaved (90 %); only on false does the dog fall back to its plain bark/run-away. loyaldoghuman_force puts the Loyal dog, a grown cat and the human beside one indoor object (the fire object: EA reads only IsOutside, LotCurrent, RoomId), checks all three share its room, and runs EA's TryLoyalDogSaving up to 8 times, cancelling the dog's queue after each. Off: EA's 1-in-2 pick hits the cat within 8 tries (miss chance 1/256). On: the human every time. The dog and the cat are made with EA's GeneticsPet.MakeRandomPet (no adoption pool) and removed by op undo; when the home lot has no indoor object with room around it, the scene is on another household's home lot. Built 2026-12-21 from code, set-up repaired 2026-12-26, not yet run in game with it.",
     "expect": "off: 'verdict: BROKEN' (bark at a pet), would 14390 >= 1. on: 'verdict: FIXED' (the human all 8 tries), fixed 13530 >= 1. errors 13532 = 0",
     "switches": [
       "loyaldoghuman"
     ],
     "steps": [
       {
-        "cmd": "pet_adopt",
+        "cmd": "loyaldoghuman_force",
+        "args": {
+          "op": "pets"
+        },
         "setup": true,
-        "args": {
-          "active": true,
-          "species": "dog"
-        },
-        "waitS": 4,
-        "note": "a grown dog joins the active household"
-      },
-      {
-        "cmd": "pet_adopt",
-        "args": {
-          "active": true,
-          "species": "cat"
-        },
-        "waitS": 4,
-        "note": "a grown cat joins too: the pet EA can pick"
+        "waitS": 6,
+        "note": "the scene lot (home, else another household's home) and a new grown dog and cat there"
       },
       {
         "cmd": "patches",
@@ -270801,9 +270791,23 @@
         },
         "waitS": 1,
         "note": "back to the default (on)"
+      },
+      {
+        "cmd": "loyaldoghuman_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "the human back, the made pets gone"
       }
     ],
     "cleanup": [
+      {
+        "cmd": "loyaldoghuman_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "the human back, the made pets gone"
+      },
       {
         "cmd": "patches",
         "args": {
