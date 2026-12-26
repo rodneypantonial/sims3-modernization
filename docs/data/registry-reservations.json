@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-4900",
+      "kind": "doc",
+      "from": 4900,
+      "to": 4900,
+      "by": "buildbuy-1222",
+      "what": "chocfountainslots: chocolate fountain slot reservations cleared by every placement; handler never removed",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-43000",
+      "kind": "fixes",
+      "from": 43000,
+      "to": 43009,
+      "by": "buildbuy-1222",
+      "what": "chocfountainslots 43000-43009 (43000 would, 43001 fixed, 43002 errors, 43003 handlers removed, 43004-43009 spare)",
+      "at": "2026-12-22T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

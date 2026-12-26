@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4900-choc-fountain-slots.md` (2026-12-22, decompiled, built, NOT RUN): `chocfountainslots` (ON, 43000-43009): EA's ChocolateFountain placed-in-lot handler cleared the fountain's table-slot reservations for every object placed anywhere and was never removed; now only its own or its table's placement re-reads the slots, and Dispose removes the handler. Repro chocfountainslots-force, queue force-chocfountainslots-1222.
