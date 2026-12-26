@@ -1097,7 +1097,6 @@ namespace Ts3Fixes
                 case "spoonreset": return EpLive(typeof(SrHook), 1, "sSrMasterI", sSrMasterI, null, "sSrSlaveI", sSrSlaveI, null, "sSrIsSlave", sSrIsSlave, typeof(bool), "sSrIsMaster", sSrIsMaster, typeof(bool), "sSrSpooning", sSrSpooning, typeof(bool), "sSrSmc", sSrSmc, null, "sSrClear", sSrClear, 0);
                 case "spoonslavechecks": return EpLive(typeof(SrHook), 1, "sSrMasterI", sSrMasterI, null, "sSrSlaveI", sSrSlaveI, null, "sSrIsSlave", sSrIsSlave, typeof(bool), "sSrIsMaster", sSrIsMaster, typeof(bool), "sSrSpooning", sSrSpooning, typeof(bool), "sSrSmc", sSrSmc, null, "sSrClear", sSrClear, 0);
                 case "spotwaitattr": return EpLive(typeof(RouteBackoffHook), 4);
-                case "spotwaithold": return EpLive(typeof(RouteBackoffHook), 4);
                 case "spouseunlink": return EpLive(typeof(GgHook), 4, "sGgAnc", sGgAnc, null);
                 case "sppensionprompt": return EpLive(typeof(BSpAcquireHook), 2);
                 case "spprotectflags": return EpLive(typeof(SpfHook), 1, "sSpfList", sSpfList, null);

@@ -744,8 +744,6 @@ namespace Ts3Fixes
             bool ReadyOwnBusy(int[] c)
             {
                 c[6036]++;
-                // test switch spotwaithold (OFF): an unseen NPC's spot check stays in this wait (up to the poll cap) so a save meets it
-                if (SpotAsyncHere() && ShortcutOn("spotwaithold")) return true;
                 bool busy = GetOption2(kJobBusy | (Sims3.SimIFace.Route.RouteOption2)kJobBusyReadyOwn);
                 c[busy ? 6038 : 6037]++;
                 return busy;

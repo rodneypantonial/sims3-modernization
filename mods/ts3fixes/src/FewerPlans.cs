@@ -21,36 +21,6 @@ namespace Ts3Fixes
             Patch(helper, "RunStuckCheck", typeof(StuckCheckBusyHook), "RunHook", "RunOrig");
         }
 
-        // ProfileOf + KeyOf as plain numbers, for frames that wait; false = profile not cacheable
-        static bool KeyParts(Sim sim, Vector3 pos, out long cell, out long opts, out long opts2, out uint flags)
-        {
-            RouteProfile p = ProfileOf(sim);
-            VerdictKey k = p.Ok ? KeyOf(p, pos) : new VerdictKey();
-            cell = k.Cell; opts = k.Opts; opts2 = k.Opts2; flags = k.Flags;
-            return p.Ok;
-        }
-        static VerdictKey KeyFrom(long cell, long opts, long opts2, uint flags)
-        {
-            VerdictKey k = new VerdictKey();
-            k.Cell = cell; k.Opts = opts; k.Opts2 = opts2; k.Flags = flags;
-            return k;
-        }
-
-        // RoutableCheck's cache: -1 = not cached. made = the record's Serial; VerdictWrite drops the answer if the record was
-        // replaced while the call slept.
-        static int VerdictRead(Lot lot, VerdictKey key, out int made)
-        {
-            SpotVerdicts v = Verdicts(lot);
-            made = v.Serial;
-            bool ok;
-            return v.Cells.TryGetValue(key, out ok) ? (ok ? 1 : 0) : -1;
-        }
-        static void VerdictWrite(Lot lot, VerdictKey key, bool ok, int made)
-        {
-            SpotVerdicts v;
-            if (sSpotVerdicts.TryGetValue(lot.LotId, out v) && v.Serial == made) v.Cells[key] = ok;
-        }
-
         // Sim.IsPointInLotSafelyRoutable is a full route plan (spot to the lot's 4 corners and 4 edge midpoints) that the
         // game asks in loops: FindRoutablePointInsideNearFrontDoor tests candidate points near the door one plan each (every
         // reset with send-home, NRaas Instantiation), AttemptToFindSafeLocation tries the current spot then two nearby ones,
@@ -97,23 +67,6 @@ namespace Ts3Fixes
                 finally { sInRoutableCheck = was; RfpLeave(rfpHad, rfpPrev); }
             }
             bool RoutableCheck(Lot lot, Vector3 pos)
-            {
-                Sim sim = (Sim)(object)this;
-                if (sInOwnCheck || lot == null || lot.IsWorldLot || !ShortcutOn("routablecache")) return SemRoutable(this, lot, pos);
-                // SemRoutable can sleep: no SpotVerdicts and no struct of ours in this frame, the key is held as its numbers (docs/1016)
-                long cell, opts, opts2; uint flags;
-                if (!KeyParts(sim, pos, out cell, out opts, out opts2, out flags)) return SemRoutable(this, lot, pos);
-                int[] c = PatchCounters();
-                int made;
-                int hit = VerdictRead(lot, KeyFrom(cell, opts, opts2, flags), out made);
-                if (hit >= 0) { c[65]++; return hit == 1; }
-                bool ok = SemRoutable(this, lot, pos);
-                VerdictWrite(lot, KeyFrom(cell, opts, opts2, flags), ok, made);
-                c[66]++;
-                return ok;
-            }
-            // RoutableCheck as released in v0.3.6, kept unused for old saves, as RoutableHook_v036 above. Frozen.
-            bool RoutableCheck_v036(Lot lot, Vector3 pos)
             {
                 Sim sim = (Sim)(object)this;
                 if (sInOwnCheck || lot == null || lot.IsWorldLot || !ShortcutOn("routablecache")) return SemRoutable(this, lot, pos);

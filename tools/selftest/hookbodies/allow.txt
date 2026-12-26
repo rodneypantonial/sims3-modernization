@@ -62,4 +62,3 @@ RouteBackoffHook.UfGhostCut  as UfPre
 RouteBackoffHook.UfPre#locals  as UfPre: the ghost-line local becomes a long token; a v0.3.5 frame (UfGhostLine local) is the fault being fixed and restarts once
 RouteBackoffHook.UfArrive#locals  as UfPre#locals
 RouteBackoffHook.UfGhostCut#locals  as UfPre#locals
-RouteBackoffHook.ReadyOwnBusy  # never sleeps, so no Sim is saved asleep in it (test hold switch spotwaithold, docs/1016)

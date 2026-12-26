@@ -187,7 +187,7 @@ namespace Ts3Fixes
         // savefail detector (docs/1041, no switch, read-only): the game raises SaveFailure per task its writer gave up on. Each one
         // is classed ours (a hook method or a value of this assembly is on its stack) or the game's own, and logged with its
         // frames. One line per save, also with 0 and 0, so a test can prove the detector ran. Counters: static, no registry slot.
-        const int kSfLines = 50, kSfFrames = 12, kSfName = 80, kSfScan = 64, kSfLine = 700, kSfDetail = 1800;  // task lines per session, frames / name / values scanned / line lengths
+        const int kSfLines = 50, kSfFrames = 12, kSfName = 80, kSfScan = 64, kSfLine = 700;  // task lines per session, frames / name / values scanned / line length
         static int sSfLines, sSfOursAll, sSfGameAll, sSfUnkAll;
 
         sealed class SfWatch
@@ -198,37 +198,24 @@ namespace Ts3Fixes
             {
                 try
                 {
-                    string line, detail;
+                    string line;
                     bool unk;
-                    bool ours = SfClassify(id, out line, out unk, out detail);
+                    bool ours = SfClassify(id, out line, out unk);
                     if (ours) { Ours++; sSfOursAll++; } else if (unk) { Unk++; sSfUnkAll++; } else { Game++; sSfGameAll++; }
-                    if (sSfLines < kSfLines)
-                    {
-                        sSfLines++;
-                        DiagLine(line);
-                        // the writer's own reason, every value of ours and the frames the first line cuts: which value fails a save
-                        if (ours)
-                        {
-                            detail = "savefail-detail: task=" + id.ToString("x") + " msg=" + message + detail;
-                            DiagLine(detail.Length > kSfDetail ? detail.Substring(0, kSfDetail) : detail);
-                        }
-                    }
+                    if (sSfLines < kSfLines) { sSfLines++; DiagLine(line); }
                 }
                 catch (Exception) { Unk++; sSfUnkAll++; }
             }
 
             public void Log()
             {
-                try { int w = SpotWaiting(); if (w > 0) DiagLine("savefail-wait: spot tasks=" + w); }
-                catch (Exception) { }
                 try { DiagLine("savefail: savefail_ours " + Ours + " savefail_game " + Game + " savefail_unknown " + Unk + " (session: ours " + sSfOursAll + " game " + sSfGameAll + " unknown " + sSfUnkAll + ")"); }
                 catch (Exception) { }  // the save itself is done
             }
         }
 
-        static bool SfClassify(ulong id, out string line, out bool unreadable, out string detail)
+        static bool SfClassify(ulong id, out string line, out bool unreadable)
         {
-            StringBuilder vals = new StringBuilder(), inner = new StringBuilder();
             string why = null, names = "?", scope = "unknown", sim = "?";
             TaskFrame[] fs = null;
             try
@@ -246,12 +233,12 @@ namespace Ts3Fixes
                 {
                     MethodBase m = null;
                     try { m = MethodBase.GetMethodFromHandle(fs[i].mMethodHandle); } catch (Exception) { }
-                    string n = m == null ? "?" : (m.DeclaringType == null ? "" : m.DeclaringType.Name + "::") + m.Name;
-                    if (n.Length > kSfName) n = n.Substring(0, kSfName);
-                    if (i < kSfFrames) b.Append(i == 0 ? "" : ">").Append(n);
-                    else inner.Append(' ').Append(i).Append(':').Append(n);
-                    string kind = SfFrameOurs(id, i, ref fs[i], m, vals);
-                    if (why == null) why = kind;
+                    if (i < kSfFrames)
+                    {
+                        string n = m == null ? "?" : (m.DeclaringType == null ? "" : m.DeclaringType.Name + "::") + m.Name;
+                        b.Append(i == 0 ? "" : ">").Append(n.Length > kSfName ? n.Substring(0, kSfName) : n);
+                    }
+                    if (why == null) why = SfFrameOurs(id, i, ref fs[i], m);
                 }
                 if (fs.Length > kSfFrames) b.Append(">+").Append(fs.Length - kSfFrames);
                 names = b.ToString();
@@ -259,35 +246,25 @@ namespace Ts3Fixes
             line = "savefail: task=" + id.ToString("x") + " scope=" + scope + " sim=" + sim + " ours=" + (why == null ? "no" : "yes") + " why=" + (why ?? (fs == null ? "unreadable" : "none")) + " frames=" + names;
             if (line.Length > kSfLine) line = line.Substring(0, kSfLine);
             unreadable = fs == null;
-            detail = " vals=" + vals + " inner=" + inner;
             return why != null;
         }
 
-        // the first kind found ("method", "this", "stack", "field"), null = none; vals gets every value of ours as frame.slot:Type
-        static string SfFrameOurs(ulong id, int i, ref TaskFrame f, MethodBase m, StringBuilder vals)
+        static string SfFrameOurs(ulong id, int i, ref TaskFrame f, MethodBase m)
         {
-            string kind = null;
-            try { if (m != null && SmOursMethod(m)) kind = "method"; } catch (Exception) { }
-            try { if (SfValue(f.mThisObj, i, "this", 0, vals) && kind == null) kind = "this"; } catch (Exception) { }
-            try { for (int k = 0; f.mEvalStack != null && k < f.mEvalStack.Length && k < kSfScan; k++) if (SfValue(f.mEvalStack[k], i, "s", k, vals) && kind == null) kind = "stack"; } catch (Exception) { }
+            try { if (m != null && SmOursMethod(m)) return "method"; } catch (Exception) { }
+            try { if (SmOurs(f.mThisObj)) return "this"; } catch (Exception) { }
+            try { for (int k = 0; f.mEvalStack != null && k < f.mEvalStack.Length && k < kSfScan; k++) if (SmOurs(f.mEvalStack[k])) return "stack"; } catch (Exception) { }
             for (int k = 0; f.mFields != null && k < f.mFields.Length && k < kSfScan; k++)
             {
                 try
                 {
                     TaskFieldReference r = new TaskFieldReference();
                     r.mFrameIndex = i; r.mFieldIndex = k;
-                    if (SfValue(SmReadHook.ValueOrig(id, r), i, "f", k, vals) && kind == null) kind = "field";
+                    if (SmOurs(SmReadHook.ValueOrig(id, r))) return "field";
                 }
                 catch (Exception) { }
             }
-            return kind;
-        }
-
-        static bool SfValue(object o, int i, string slot, int k, StringBuilder vals)
-        {
-            if (!SmOurs(o)) return false;
-            vals.Append(' ').Append(i).Append('.').Append(slot).Append(k).Append(':').Append(o.GetType().Name);
-            return true;
+            return null;
         }
 
         static SmSave SmBegin()
