@@ -433,6 +433,10 @@ namespace Ts3Fixes
             ApplyPetHarvestVfx();   // docs/593 H1 B13 §17
             ApplySuatGradeBonus();   // docs/587 EP1 §2 (was inside the line above's comment, never called; docs/604 §5)
             ApplyPushWaitSkip();   // docs/604 §2 (PushWait604.cs)
+            ApplyHhCreateCap();   // docs/958 §7 (HhCreateCap.cs)
+            ApplyCleanPetWait();   // docs/958 §7 (CleanPetWait.cs)
+            ApplyBabyWaitCap();   // docs/958 §7 (BabyWaitCap.cs)
+            ApplySiblingWaitCap();   // docs/958 §7.2 (SiblingWaits.cs)
             ApplyTreasureSpawnInvDup();   // docs/607 §2 (TreasureSpawn74.cs)
             ApplySarcMummyNpc();   // docs/607 §3 (TreasureSpawn74.cs)
             ApplySpeedSkipLevel();   // docs/609 §2-3 (GameSpeed78.cs): speedskiplevel, speedskipnoactor
@@ -1947,6 +1951,11 @@ namespace Ts3Fixes
         // [3554-3558] alarmcmpnobox (Alloc87Comparers.cs, docs/625 §3): installed / restored / mTimers swapped in place / errors / Check answer mismatches.
         // [3485-3489] spotasync (Fixes.cs SpotVerdict, docs/616): checks answered by a job (sync plans avoided) / their wall ms / eligible but planned sync / placements dropped after the wait / shadow mismatches.
         // [3391-3393] sarcmummynpc (TreasureSpawn74.cs, docs/607 §3): tomb mummy descriptions removed from NpcHousehold at sarcophagus cleanup / left with the switch off / errors.
+        // [5780-5784] hhcreatecap (HhCreateCap.cs, docs/958 §7): waits ended by the cap / creations that threw / waits ended by the creator / waits on EA's body (switch off) / errors
+        // [5785-5789] cleanpetwait (CleanPetWait.cs, docs/958 §7): pet waits run by the fix / waits ended by the cap / waits ended by a cancel / pet still on after jump-off / errors
+        // [5790-5794] babywaitcap (BabyWaitCap.cs, docs/958 §7): waits ended by the cap / by a cancel / by a missing partner / as in EA / errors
+        // [25960-25969] would (forced repros 2026-12-21): [25960] cleanpetwait, [25961] babywaitcap, [25962] siblingwaitcap waits that reached the cap with the switch off (EA waits on); 25963-25969 spare
+        // [5795-5799] siblingwaitcap (SiblingWaits.cs, docs/958 §7.2): ended by the cap / by a cancel / by a gone Sim / errors / by an own-task wait; [6300-6313] per site, rainbow moved, playpen yields, forced
         // [2790-2792] pushwaitskip (PushWait604.cs, docs/604 §2): done Sims EA's double-step wait pass would have skipped / waiting calls on EA's body (switch off) / errors.
         // [2793-2796] detailprioexact (DetailPrio603.cs, docs/605 §3): exact answers / EA's body (null list or description, error) / check mismatches / errors.
         // [2260-2268] dreamrootorphan / blogorphan / dnpupdateguard (WishListenerFixes.cs): root listeners left by a thrown-away test (also off) / removed / errors / blog one-off listeners left (also off) / removed / errors / Update exceptions seen / swallowed / errors.
@@ -3695,6 +3704,10 @@ namespace Ts3Fixes
                 case "dragoncurserun": return Instantiator.kDragonCurseRun;  // docs/608 §3 (WalkStyleLeak77.cs), EA bug fix, off
                 case "vhomewalk": return Instantiator.kVirtualHomeWalk;  // docs/608 §4 (WalkStyleLeak77.cs), EA bug fix, off
                 case "sarcmummynpc": return Instantiator.kSarcMummyNpc;  // docs/607 §3 (TreasureSpawn74.cs), EA bug fix, off
+                case "hhcreatecap": return Instantiator.kHhCreateCap;  // docs/958 §7 (HhCreateCap.cs), EA bug fix, ON (EA intent, 2026-12-21)
+                case "cleanpetwait": return Instantiator.kCleanPetWait;  // docs/958 §7 (CleanPetWait.cs), EA bug fix, off
+                case "babywaitcap": return Instantiator.kBabyWaitCap;  // docs/958 §7 (BabyWaitCap.cs), EA bug fix, off
+                case "siblingwaitcap": return Instantiator.kSiblingWaitCap;  // docs/958 §7.2 (SiblingWaits.cs), EA bug fix, off
                 case "pushwaitskip": return Instantiator.kPushWaitSkip;  // docs/604 §2 (PushWait604.cs), EA bug fix, off
                 case "newcartest": return Instantiator.kNewCarTest;
                 case "outerwearautoloop": return Instantiator.kOuterwearAutoLoop;
@@ -5851,6 +5864,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
