@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-23240",
+      "kind": "fixes",
+      "from": 23240,
+      "to": 23279,
+      "by": "svc-build-1221",
+      "what": "boardingtraitswap 23240-23243, forgivedecay 23244-23246, recitalreoffer 23247-23249, playdatepair 23250-23255, schoolwarnreset 23256-23259, dreammanagerfirst 23260-23262 (would / fixed / errors each, plus extras), 23263-23279 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
