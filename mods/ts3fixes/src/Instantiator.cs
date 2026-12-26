@@ -107,6 +107,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kVaultTriviaRank = true;  // ON by default (EA bug fix); vaulttriviarank (docs/6800): the highest score wins the Vault of Antiquity's trivia competition (EA sorts the scores lowest first and takes the position in the list as the place)
+        [Tunable] public static bool kRhCancelPay = true;  // ON by default (EA bug fix); rhcancelpay (docs/6800): a history lesson (Vault of Antiquity) or a Defense Grid action (Stellar Observatory) that was cancelled pays nothing (EA compares the exit reason with a mask of ten reasons, which never matches)
+        [Tunable] public static bool kCaravanTns = true;  // ON by default (EA bug fix); caravantns (docs/6800): the Gypsy Caravan's flavour lines come at EA's own interval (EA arms their alarm with the item event's time), and a donation prompt never runs out of topics
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

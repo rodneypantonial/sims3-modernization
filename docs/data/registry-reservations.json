@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-6800",
+      "kind": "doc",
+      "from": 6800,
+      "to": 6800,
+      "by": "snresta-build-1222",
+      "what": "vaulttriviarank, rhcancelpay, caravantns",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-57000",
+      "kind": "fixes",
+      "from": 57000,
+      "to": 57019,
+      "by": "snresta-build-1222",
+      "what": "vaulttriviarank 57000-57002, rhcancelpay 57003-57005, caravantns 57006-57008, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

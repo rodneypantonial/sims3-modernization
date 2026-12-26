@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/6800-supernatural-rabbit-holes.md` (2026-12-22, decompiled, built, NOT RUN): three fixes, all ON: `vaulttriviarank` (57000-57002, the best score wins the Vault's trivia competition, not the worst), `rhcancelpay` (57003-57005, a cancelled history lesson or Defense Grid action pays nothing), `caravantns` (57006-57008, the Gypsy Caravan's flavour lines keep EA's own timing). Repros `<switch>-force`, queues `force-<switch>-1222`.
