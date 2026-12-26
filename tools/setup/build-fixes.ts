@@ -1969,6 +1969,23 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
     <kGroupieClear value="True" />
+    <kLevelPin value="False" />
+    <kLevelPinHousehold value="False" />
+    <kPetStartleSkip value="False" />
+    <kPetArrivePoint value="False" />
+    <kStrayLeave value="False" />
+    <kLwishLog value="False" />
+    <kBalloonDepth value="False" />
+    <kCarTrip value="False" />
+    <kCarTripLog value="False" />
+    <kRhImportCacheVerify value="False" />
+    <kTaxiWarm value="False" />
+    <kShoreMemoVerify value="False" />
+    <kServiceWarm value="False" />
+    <kServiceChurnLog value="False" />
+    <kFireGreet value="False" />
+    <kInUseSweepLog value="False" />
+    <kResetCleanupLog value="False" />
   </Current_Tuning>
 </base>
 `;

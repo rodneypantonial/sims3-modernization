@@ -108,7 +108,7 @@ namespace Ts3Fixes
             ApplyPortalAdaptorLeak();
             ApplyCasGrid();
             ApplyCastFill();        // CastFill.cs, docs/875 (castfill: Create-a-Style pattern bin fill)
-            ApplySwapInvokeDiag();  // SwapInvokeDiag.cs, docs/312 (load-time tuning kSwapInvokeDiag)
+            ApplySwapInvokeDiag();  // SwapInvokeDiag.cs, docs/312 (the diag kit's request; the tuning kSwapInvokeDiag goes in from ApplyTuned)
             ApplyBlankTns();        // BlankTns.cs, docs/869 (blanktns: names the sender of a blank notice; counts only while off)
             ApplyNoTraitTips();     // NoTraitTips.cs, docs/2013 (notraittips: TraitTipsManager.ShowTraitTip returns at once while on)
             ApplySpatialCache();
@@ -675,6 +675,7 @@ namespace Ts3Fixes
             sTunedDone = true;
             AppliedLog().Add("tuned: tuning-gated patches at " + when + (Instantiator.TuningSet ? "" : " (tuning not set: kInstantiator False)"));
             ApplyWeddingStateCleanup();     // WeddingStateCleanup.cs (docs/2544): weddingstatecleanup, ON; swaps WeddingCeremony.RouteToWeddingArch/GatherRound.CleanUp only when on at load
+            ApplySwapInvokeDiagTuned();  // SwapInvokeDiag.cs, docs/12243: first, before a hook below can run a reflection call
             ApplyVenueScore();
             ApplySeashellFade();  // SeashellFade.cs (docs/2154): seashellfade, ON (EA intent); swaps Seashell.CollectSeaShellCommon only when on at load
             ApplySnorkelShellCount();  // SnorkelShellCount.cs (docs/2151): snorkelshellcount, ON (EA intent); swaps Snorkeling.GiveObject and MakeSeaShell only when on at load
@@ -5851,6 +5852,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
