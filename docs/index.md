@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12510-cas-in-play.md` (2026-12-25, decompiled, built, NOT RUN): two losses when a Sim or a pet is changed from play, 120391-120396, both ON: `casagekeep` (a stylist, a tattoo or plastic surgery leaves the birthday where it was); `petgearkeep` (a new collar or tack leaves a pet its training, trained traits and breed name).
