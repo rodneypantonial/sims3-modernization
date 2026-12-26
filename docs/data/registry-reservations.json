@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-40610",
+      "kind": "fixes",
+      "from": 40610,
+      "to": 40619,
+      "by": "fix/skillmeterleak",
+      "what": "skillmeterleak: 40610 old meter hidden, 40611 live meter kept (EA's null result), 40612 would (switch off: meter orphaned), 40613 errors; 40614-40619 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
