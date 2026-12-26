@@ -201,6 +201,7 @@ namespace Ts3Fixes
                 case "cleanflag": return EpJoin(EpLive(typeof(CfBasketHook), 0), EpLive(typeof(CfPitHook), 0));
                 case "cleanupvfx": return EpLive(typeof(B12CvHook), 1, "sCvList", sCvList, null);
                 case "cleanupwasher": return EpLive(typeof(CuwHook), 0);
+                case "cleanwishdone": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DnwArboretumHook), 1), EpLive(typeof(DnwArenaHook), 1)), EpLive(typeof(DnwCaravanHook), 1)), EpLive(typeof(DnwCityHallHook), 1)), EpLive(typeof(DnwEiffelHook), 1)), EpLive(typeof(DnwMausoleumHook), 1)), EpLive(typeof(DnwMilitaryHook), 1)), EpLive(typeof(DnwScienceHook), 1)), EpLive(typeof(DnwSinkHook), 0, "sDnwSinkUser", sDnwSinkUser, null)), EpLive(typeof(DnwStellarHook), 1)), EpLive(typeof(DnwTheatreHook), 1)), EpLive(typeof(DnwToiletHook), 0)), EpLive(typeof(DnwVaultHook), 1));
                 case "cloudedborn": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CbAptHooks), 1), EpLive(typeof(CbChestHooks), 1)), EpLive(typeof(CbEpVenueHook), 1)), EpLive(typeof(CbHooks), 4)), EpLive(typeof(CbLotHook), 2)), EpLive(typeof(CbSaveHook), 2)), EpLive(typeof(CbTruckHook), 2));
                 case "combojob": return EpJoin(EpJoin(EpJoin(EpLive(typeof(ComboJobHook), 1), EpLive(typeof(ComboJobMapTagHook), 1)), EpLive(typeof(ComboOppHook), 2)), EpLive(typeof(ComboOppTestHook), 4));
                 case "comboopp": return EpJoin(EpJoin(EpLive(typeof(ComboOppHook), 2), EpLive(typeof(ComboOppListenerHook), 1, "sRhListenerTargets", sRhListenerTargets, null, "sRhEventTarget", sRhEventTarget, null)), EpLive(typeof(ComboOppTestHook), 4));
@@ -882,6 +883,7 @@ namespace Ts3Fixes
                 case "putdownplaced": return EpJoin(EpLive(typeof(B12PpHook), 1), EpLive(typeof(B12PpTrigger), 1));
                 case "putdownsurfaceuse": return EpLive(typeof(PduSurfaceHook), 1);
                 case "queueproximity": return EpLive(typeof(SqPlaceHook), 1);
+                case "rabbitwoohoofx": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DnwArboretumHook), 1), EpLive(typeof(DnwArenaHook), 1)), EpLive(typeof(DnwCaravanHook), 1)), EpLive(typeof(DnwCityHallHook), 1)), EpLive(typeof(DnwEiffelHook), 1)), EpLive(typeof(DnwMausoleumHook), 1)), EpLive(typeof(DnwMilitaryHook), 1)), EpLive(typeof(DnwScienceHook), 1)), EpLive(typeof(DnwStellarHook), 1)), EpLive(typeof(DnwTheatreHook), 1)), EpLive(typeof(DnwVaultHook), 1));
                 case "raidback": return EpJoin(EpLive(typeof(CrbkLawHook), 3), EpLive(typeof(CrbkPressHook), 3));
                 case "rainsheltercheap": return EpLive(typeof(RfHook), 1, "sRfNextField", sRfNextField, null, "sRfSchedule", sRfSchedule, 1);
                 case "rakedeadpos": return EpLive(typeof(RdpHook), 1);
@@ -971,6 +973,7 @@ namespace Ts3Fixes
                 case "schoolbusskip": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CprHorseHook), 0), EpLive(typeof(CprSchoolHook), 0)), EpLive(typeof(CprSkipHook), 0)), EpLive(typeof(CprTeenHook), 0, "sCprPickUp", sCprPickUp, null)), EpLive(typeof(CprWorkHook), 0));
                 case "schooloppkeep": return EpLive(typeof(SokHook), 1);
                 case "sciencefxstop": return EpLive(typeof(B12SfHook), 1, "sSfSet", sSfSet, null, "sSfStop", sSfStop, 0);
+                case "scratchwear": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DnwArboretumHook), 1), EpLive(typeof(DnwArenaHook), 1)), EpLive(typeof(DnwCaravanHook), 1)), EpLive(typeof(DnwCityHallHook), 1)), EpLive(typeof(DnwEiffelHook), 1)), EpLive(typeof(DnwMausoleumHook), 1)), EpLive(typeof(DnwMilitaryHook), 1)), EpLive(typeof(DnwScienceHook), 1)), EpLive(typeof(DnwScratchHook), 0)), EpLive(typeof(DnwStellarHook), 1)), EpLive(typeof(DnwTheatreHook), 1)), EpLive(typeof(DnwVaultHook), 1)), EpLive(typeof(DnwWearHook), 0));
                 case "scubalotskip": return EpLive(typeof(WgHook), 0);
                 case "sculptpose": return EpLive(typeof(SpHook), 1, "sSpSculptee", sSpSculptee, null, "sSpSculptor", sSpSculptor, null);
                 case "seashellfade": return EpLive(typeof(SsfdHook), 0);
