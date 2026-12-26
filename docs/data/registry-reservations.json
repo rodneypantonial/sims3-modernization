@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12337",
+      "kind": "doc",
+      "from": 12337,
+      "to": 12337,
+      "by": "smallfinds5-1223",
+      "what": "robotclapend, devicedoorstep, sciencefairprize",
+      "at": "2026-12-23T13:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117501",
+      "kind": "fixes",
+      "from": 117501,
+      "to": 117540,
+      "by": "smallfinds5-1223",
+      "what": "robotclapend 117501-117503, devicedoorstep 117504-117506, sciencefairprize 117507-117509, the rest spare",
+      "at": "2026-12-23T13:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
