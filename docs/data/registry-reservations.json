@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12341",
+      "kind": "doc",
+      "from": 12341,
+      "to": 12341,
+      "by": "pairs1223",
+      "what": "candyrun, walkerwalk, stagedeathautonomy",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117671",
+      "kind": "fixes",
+      "from": 117671,
+      "to": 117710,
+      "by": "pairs1223",
+      "what": "candyrun 117671-117673, walkerwalk 117674-117676, stagedeathautonomy 117677-117679, the rest spare",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
