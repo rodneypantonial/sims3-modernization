@@ -1,5 +1,5 @@
 {
- "note": "rerun of frv-claims-tied (12-26) on the recover-body fix: the claim wake's new body must survive Overwatch's recover check. Lost body = \"far repro check: WRONG\" at the claim step (has a Sim False, bodies 0) or npc_ledger check \"nobody lost\". New game from the menu, no save file.",
+ "note": "rerun of frv-claims-tied (12-26) on the recover-body fix: the claim wake's new body must survive Overwatch's recover check. Lost body = \"far repro check: WRONG\" at the claim step (has a Sim False, bodies 0) or npc_ledger check \"nobody lost\". New game from the menu, no save file. kCloudedRecordSkip is on by default since 12-24 (1047b05f0): the older forbid line was carried from claims-tied queues written while it was off. Native [Clouded] RecordSkip=0 keeps it inert here.",
  "agentPackage": "game-copy/ts3agent.package.claims-tied-fix-1223b-ea169",
  "gateBranch": "bugfix/far-recover-body-1226",
  "edition": "ea",
@@ -1080,6 +1080,7 @@
    "noiseCheck": false,
    "ini": {
     "Clouded.Verbose": 0,
+    "Clouded.RecordSkip": 0,
     "UserDiag.LinesPerPrefix": 8000
    },
    "run": {
@@ -1116,7 +1117,6 @@
     "^ts3fixes: cloudedborn: kept-settle lot=0x[0-9A-F]{16} .* twins=[1-9]": 0,
     "^ts3fixes: cloudedborn: arch-twins lot=0x[0-9A-F]{16} .* busy=[1-9]": 0,
     "^ts3fixes: cloudedborn: household-born lot=0x": 0,
-    "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 0,
     "cloudedborn: roundtrip-diff lot=0x[0-9A-F]{16} objects [0-9]+/[0-9]+ native [0-9]+ sims [0-9]+ diff ": 0,
     "cloudedborn: holder [^ ]+ FAIL": 0,
     "cloudedborn: (weather stone|penthouse check) threw": 0,
