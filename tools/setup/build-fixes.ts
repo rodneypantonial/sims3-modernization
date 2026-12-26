@@ -659,6 +659,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kHourlySpread value="False" />
     <kPartnerPullIdle value="False" />
     <kDeadRefConvo value="True" />
+    <kPhotoPose value="False" />
     <kTakeARiskGuard value="True" />
     <kSpellChance value="True" />
     <kSpellChanceHh value="True" />
