@@ -1989,6 +1989,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kCallPetPass = true;  // ON by default; callpetpass (docs/12320): a pet called through a locked door keeps its pass when a second, waiting order is cancelled
+        [Tunable] public static bool kTipExact = true;  // ON by default; tipexact (docs/12320): a pool table or mural tip is paid with exactly enough money too
+        [Tunable] public static bool kMoundTrout = true;  // ON by default; moundtrout (docs/12320): the rainbow trout from the rainbow mound is celebrated like every other find
+        [Tunable] public static bool kMoundTwo = true;  // ON by default; moundtwo (docs/12320): a second Sim at a rainbow mound in use or dug out ends its order after the walk
+        [Tunable] public static bool kPedestalWalk = true;  // ON by default; pedestalwalk (docs/12320): PlumBot pedestal: in use is refused, and the buy order asks for room and money again after the walk
 
         public const string Version = "0.1.1";
 

@@ -151,6 +151,7 @@ namespace Ts3Fixes
                 case "cachedreflection": return EpJoin(EpJoin(EpLive(typeof(ClassDBHook), 0), EpLive(typeof(PersistedClassHook), 0)), EpLive(typeof(TypeCodeHook), 0));
                 case "callcensus": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CcActionData), 1), EpLive(typeof(CcAutonomy), 1)), EpLive(typeof(CcBar), 1)), EpLive(typeof(CcBuffs), 1)), EpLive(typeof(CcQueue), 1)), EpLive(typeof(CcSinging), 1)), EpLive(typeof(CcSocial), 2)), EpLive(typeof(CcStatic), 12)), EpLive(typeof(CcTraits), 1)), EpLive(typeof(CcTv), 1));
                 case "calljarsfree": return EpJoin(EpJoin(EpJoin(EpLive(typeof(BnfFireHook), 0), EpLive(typeof(BnfJarHook), 1)), EpLive(typeof(BnfPitHook), 0)), EpLive(typeof(BnfStoryHook), 0));
+                case "callpetpass": return EpJoin(EpJoin(EpJoin(EpLive(typeof(SmfDoorHook), 0), EpLive(typeof(SmfMuralTipHook), 0)), EpLive(typeof(SmfOutsideHook), 0)), EpLive(typeof(SmfPoolTipHook), 0));
                 case "cancelposturedef": return EpLive(typeof(BCpHook), 1);
                 case "caneearly": return EpLive(typeof(CaneEarlyOutHook), 0);
                 case "canmakefacts": return EpLive(typeof(CmkHook), 1);
@@ -691,6 +692,8 @@ namespace Ts3Fixes
                 case "motoresetstay": return EpJoin(EpJoin(EpLive(typeof(MpkFadeHook), 0, "sMpkReserved", sMpkReserved, null), EpLive(typeof(MpkLendHook), 0)), EpLive(typeof(MpkParkHook), 0));
                 case "motosnow": return EpJoin(EpJoin(EpLive(typeof(MpkFadeHook), 0, "sMpkReserved", sMpkReserved, null), EpLive(typeof(MpkLendHook), 0)), EpLive(typeof(MpkRideHook), 0));
                 case "motospacekeep": return EpJoin(EpLive(typeof(MpkFadeHook), 0, "sMpkReserved", sMpkReserved, null), EpLive(typeof(MpkLendHook), 0));
+                case "moundtrout": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SmfDoorHook), 0), EpLive(typeof(SmfFindHook), 1)), EpLive(typeof(SmfMuralTipHook), 0)), EpLive(typeof(SmfOutsideHook), 0)), EpLive(typeof(SmfPoolTipHook), 0));
+                case "moundtwo": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SmfDigHook), 0), EpLive(typeof(SmfDoorHook), 0)), EpLive(typeof(SmfMuralTipHook), 0)), EpLive(typeof(SmfOutsideHook), 0)), EpLive(typeof(SmfPoolTipHook), 0));
                 case "mountfishcost": return EpLive(typeof(B13MfHook), 1, "sMfCost", sMfCost, typeof(int), "sMfCost", sMfCost, null);
                 case "mournghosthome": return EpLive(typeof(MghMournHook), 0, "sMghHologram", sMghHologram, typeof(ulong));
                 case "mournguard": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(RxDanceHook), 1), EpLive(typeof(RxFireHook), 1)), EpLive(typeof(RxHbTravelHook), 1)), EpLive(typeof(RxInterviewHook), 1)), EpLive(typeof(RxMournHook), 0)), EpLive(typeof(RxShyHook), 0, "sRxShyCount", sRxShyCount, null, "sRxShyCount", sRxShyCount, "static")), EpLive(typeof(RxVampHook), 2));
@@ -786,6 +789,7 @@ namespace Ts3Fixes
                 case "partymotive": return EpLive(typeof(PfRemoveHook), 1, "sPfMotives", sPfMotives, null);
                 case "partyoutcome": return EpLive(typeof(PfOutcomeHook), 2);
                 case "partyswitchlot": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DatAskHook), 0), EpLive(typeof(DatBeginHook), 0)), EpLive(typeof(DatEndHook), 0)), EpLive(typeof(DatHomeHook), 0)), EpLive(typeof(DatLeaveHook), 0)), EpLive(typeof(DatNoticeHook), 0)), EpLive(typeof(DatOverHook), 0)), EpLive(typeof(DatReadyHook), 0));
+                case "pedestalwalk": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SmfDoorHook), 0), EpLive(typeof(SmfMuralTipHook), 0)), EpLive(typeof(SmfOutsideHook), 0)), EpLive(typeof(SmfPedestalHook), 1)), EpLive(typeof(SmfPoolTipHook), 0));
                 case "penwait": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PenPickHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenPick1", sPenPick1, null), EpLive(typeof(PenPlayingHook), 1, "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenSocialHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenWkPickHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTakeOutHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTestHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null));
                 case "penwaithh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PenPickHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenPick1", sPenPick1, null), EpLive(typeof(PenPlayingHook), 1, "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenSocialHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenWkPickHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTakeOutHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTestHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null));
                 case "perfjobmissedlistener": return EpLive(typeof(PjmHook), 1);
@@ -1154,6 +1158,7 @@ namespace Ts3Fixes
                 case "tileguardhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TgCreateHook), 0), EpLive(typeof(TgMedHook), 0)), EpLive(typeof(TgNauseaHook), 0, "sTgNauseaJig", sTgNauseaJig, null)), EpLive(typeof(TgRainbowHook), 0)), EpLive(typeof(TgVisitHook), 0, "sTgGuest", sTgGuest, null));
                 case "timeralarmleak": return EpLive(typeof(W86TimerHook), 1);
                 case "timetravelleave": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SwBurAlarmHook), 0), EpLive(typeof(SwBurPetHook), 1)), EpLive(typeof(SwCopKegHook), 0)), EpLive(typeof(SwCopTeenHook), 0)), EpLive(typeof(SwTtLeaveHook), 0)), EpLive(typeof(SwWwHook), 0));
+                case "tipexact": return EpJoin(EpJoin(EpJoin(EpLive(typeof(SmfDoorHook), 0), EpLive(typeof(SmfMuralTipHook), 0)), EpLive(typeof(SmfOutsideHook), 0)), EpLive(typeof(SmfPoolTipHook), 0));
                 case "tipsnpcend": return EpLive(typeof(TneLoopHook), 1);
                 case "tombfogskip": return EpLive(typeof(WgHook), 0);
                 case "tooltipthrottle": return EpLive(typeof(TooltipThrottleHook), 0);
