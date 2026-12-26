@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4701-rake-room.md` (2026-12-22, code, built, NOT RUN): `rakeroom` (ON, 41810-41814): `LeafPile.AutonomousRake.Run` takes a leaf tile that passes Test's own rule (routable; service Sims not on public-residential tiles) when EA's same-room closest tile is missing or fails it, so autonomy stops re-picking a rake that never starts. Forced repro `rakeroom-force`, queue `force-rakeroom-1222.json`.
