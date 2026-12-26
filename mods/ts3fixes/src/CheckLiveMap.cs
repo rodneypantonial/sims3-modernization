@@ -25,6 +25,7 @@ namespace Ts3Fixes
                 case "alarmteardown2": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(AsGypsyCleanupHook), 0), EpLive(typeof(AsHoneyHook), 0)), EpLive(typeof(AsSprinklerCleanupHook), 0)), EpLive(typeof(BDb3ArcadeHook), 1)), EpLive(typeof(BDb3DecadesHook), 1)), EpLive(typeof(BDb3PinballHook), 1));
                 case "alarmtime": return EpJoin(EpJoin(EpLive(typeof(AzTimerHook), 1), EpLive(typeof(HcLotHook), 0)), EpLive(typeof(SpkPlaceHook), 2));
                 case "alarmzeroperiod": return EpLive(typeof(AzTimerHook), 1);
+                case "ambrosiabowl": return EpJoin(EpLive(typeof(Rp2FoodHook), 0), EpLive(typeof(Rp2PoolHook), 0, "sRp2PoolId", sRp2PoolId, typeof(ulong), "sRp2PoolId", sRp2PoolId, "static", "sRp2PoolId", sRp2PoolId, null));
                 case "angleentry": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 1));
                 case "angleentryhh": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 1));
                 case "antitvorder": return EpLive(typeof(AtvHook), 1);
@@ -1158,6 +1159,7 @@ namespace Ts3Fixes
                 case "tombfogskip": return EpLive(typeof(WgHook), 0);
                 case "tooltipthrottle": return EpLive(typeof(TooltipThrottleHook), 0);
                 case "toweloutdoors": return EpLive(typeof(ToHook), 1);
+                case "towniepoolid": return EpLive(typeof(Rp2PoolHook), 0, "sRp2PoolId", sRp2PoolId, typeof(ulong), "sRp2PoolId", sRp2PoolId, "static", "sRp2PoolId", sRp2PoolId, null);
                 case "trainboost": return EpLive(typeof(TbHook), 1, "sTbShape", sTbShape, typeof(float), "sTbSkillMult", sTbSkillMult, typeof(float), "sTbSkillMult", sTbSkillMult, "static", "sTbShapeMult", sTbShapeMult, typeof(float), "sTbShapeMult", sTbShapeMult, "static");
                 case "trainsimgone": return EpLive(typeof(BTgHook), 1);
                 case "traitcancel": return EpLive(typeof(TrcEndHook), 0);
