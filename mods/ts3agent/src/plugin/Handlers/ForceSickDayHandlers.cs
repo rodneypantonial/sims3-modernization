@@ -14,12 +14,13 @@ namespace Ts3Agent
 {
     // Forced repro of ts3fixes sickdaynolochh (docs/968, repro sickdaynoloc-force): a household Sim in an active career (no
     // workplace rabbit hole, Occupation.CareerLoc null) finishes the phone's "Take a fake sick day" call. Test set-up only.
-    // sickdaynoloc_force {op: "setup"}: an adult household Sim (young adult / adult) in an active career; one without a job
-    //   joins the first active career EA accepts (AcquireOccupation by name, as the career step's join does). Snapshots counters.
+    // sickdaynoloc_force {op: "setup"}: an adult household Sim (young adult / adult) in an active career; if there is none, one
+    //   without a job (or a test Sim, if all have one) joins the first active career this world offers (JobSetup.cs). Snapshots counters.
     // {op: "trigger"}: Phone.CallToTakeUnpaidTimeOff with EA's own fake-sick-day definition (Definition(1, cooldown, false,
     //   true)) on a phone, and its OnCallFinished (the hooked method, what the call's Run ends with) called once. EA's body
     //   (switch off) throws at CareerLoc.Owner after setting IsFakeSickDay; the flag that would then break every rabbit-hole exit
     //   is cleared again right after the read, so the test leaves no stuck state.
+    // {op: "undo"}: the job and the test Sim go away again.
     // {op: "read"}: "line" = "sickdaynolochh force (switch off|on): <facts>; verdict: BROKEN|FIXED|NOBUG" + counter deltas.
     public static partial class Handlers
     {
@@ -48,33 +49,28 @@ namespace Ts3Agent
         {
             RequireLive();
             string op = a.Str("op", "read");
+            if (op == "undo") { sSdfSim = null; return JobSetupUndo(); }
             int[] c = SdfCounters();
             Dictionary<string, object> r = Util.Obj();
             if (op == "setup")
             {
                 Household h = Household.ActiveHousehold;
                 if (h == null) throw new McpException("sickdaynoloc_force setup: no active household");
-                Sim pick = null, jobless = null;
+                Sim pick = null;
                 foreach (Sim x in new List<Sim>(h.AllActors))
                 {
                     if (!SdfAdult(x)) continue;
                     if (SdfNoWorkplace(x)) { pick = x; break; }
-                    if (x.Occupation == null && jobless == null) jobless = x;
                 }
-                sSdfJoined = "";
-                if (pick == null && jobless != null)
+                if (pick == null || pick != sSdfSim) sSdfJoined = "";
+                if (pick == null)
                 {
-                    foreach (OccupationNames n in Enum.GetValues(typeof(OccupationNames)))
-                    {
-                        if (!(CareerManager.GetStaticOccupation(n) is Sims3.Gameplay.ActiveCareer.ActiveCareer)) continue;
-                        AcquireOccupationParameters p = new AcquireOccupationParameters(n, false, true);
-                        p.CharacterImportRequest = false;
-                        bool ok;
-                        try { ok = jobless.AcquireOccupation(p); } catch (Exception) { ok = false; }
-                        if (ok && SdfNoWorkplace(jobless)) { pick = jobless; sSdfJoined = n.ToString(); break; }
-                    }
+                    Occupation job = JobSetupHire("sickdaynoloc_force", true,
+                        delegate (Occupation o) { Sims3.Gameplay.ActiveCareer.ActiveCareer k = o as Sims3.Gameplay.ActiveCareer.ActiveCareer; return k != null && !(k is Sims3.Gameplay.ActiveCareer.ActiveCareers.Daycare) && k.IsActiveCareerAvailable(); },  // a daycare would change the home
+                        delegate (Occupation o) { return o.CareerLoc == null; });
+                    pick = job.OwnerDescription.CreatedSim;
+                    sSdfJoined = job.Guid.ToString();
                 }
-                if (pick == null) throw new McpException("sickdaynoloc_force setup: no young adult / adult household Sim in an active career, and none without a job that an active career accepts");
                 sSdfSim = pick; sSdfFacts = ""; sSdfC0 = (int[])c.Clone();
                 r["sim"] = pick.FullName; r["occupation"] = pick.Occupation.GetType().Name; r["joined"] = sSdfJoined;
                 return r;
