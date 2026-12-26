@@ -1209,6 +1209,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCompositionNull value="True" />
     <kPetDreamTimer value="True" />
     <kAwkwardScience value="True" />
+    <kFaithfulAwayTns value="True" />
+    <kRepSocialEff value="True" />
     <kChessDefeated value="True" />
     <kPrivacyOthers value="True" />
     <kGigMaster value="True" />

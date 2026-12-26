@@ -9,6 +9,7 @@ namespace Ts3Agent
         {
             Dispatcher.Register("ping", Ping);
             Dispatcher.Register("commands", ListCommands);
+            RegisterForceRepSocialEff(); // ForceRepSocialEffHandlers.cs, repro repsocialeff-force (docs/5300)
             Dispatcher.Register("notify", Notify); // kit benchmark start / end notice (docs/315)
             RegisterForceAutoSkillDesire(); // ForceAutoSkillDesireHandlers.cs, repro autoskilldesire-force (docs/4503)
             RegisterReflect();
