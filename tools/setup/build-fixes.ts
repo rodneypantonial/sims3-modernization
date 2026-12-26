@@ -131,6 +131,14 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kPotionReset value="True" />
+    <kElixirWhy value="True" />
+    <kSpikeCredit value="True" />
+    <kAlchShareXp value="True" />
+    <kCloneOpposite value="True" />
+    <kMasterAlchBook value="True" />
+    <kAlchSpawnerFail value="True" />
+    <kAlchCandleKeep value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

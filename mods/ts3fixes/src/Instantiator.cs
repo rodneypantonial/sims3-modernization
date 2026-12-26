@@ -107,6 +107,14 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kPotionReset = true;  // ON by default (EA bug fix); potionreset (docs/6900): a reset in the middle of drinking, throwing or mixing gives the elixir back
+        [Tunable] public static bool kElixirWhy = true;  // ON by default (EA bug fix); elixirwhy (docs/6900): a greyed-out elixir says why the Sim cannot use it
+        [Tunable] public static bool kSpikeCredit = true;  // ON by default (EA bug fix); spikecredit (docs/6900): who spiked a drink is credited for the cure or the change it causes
+        [Tunable] public static bool kAlchShareXp = true;  // ON by default (EA bug fix); alchsharexp (docs/6900): no second career XP for the maker of a consigned elixir
+        [Tunable] public static bool kCloneOpposite = true;  // ON by default (EA bug fix); cloneopposite (docs/6900): the opposite clone keeps a full set of traits
+        [Tunable] public static bool kMasterAlchBook = true;  // ON by default (EA bug fix); masteralchbook (docs/6900): the last recipe from a book announces Master Alchemist
+        [Tunable] public static bool kAlchSpawnerFail = true;  // ON by default (EA bug fix); alchspawnerfail (docs/6900): a station's spawner that finds no place is destroyed
+        [Tunable] public static bool kAlchCandleKeep = true;  // ON by default (EA bug fix); alchcandlekeep (docs/6900): a Sim that never got to the station leaves its candles and bubbles alone
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

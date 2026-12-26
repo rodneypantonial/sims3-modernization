@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-6900",
+      "kind": "doc",
+      "from": 6900,
+      "to": 6900,
+      "by": "snrest-build-1222",
+      "what": "potionreset, elixirwhy, spikecredit, alchsharexp, cloneopposite, masteralchbook, alchspawnerfail, alchcandlekeep",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-58000",
+      "kind": "fixes",
+      "from": 58000,
+      "to": 58029,
+      "by": "snrest-build-1222",
+      "what": "potionreset 58000-58002, elixirwhy 58003-58005, spikecredit 58006-58008, alchsharexp 58009-58011, cloneopposite 58012-58014, masteralchbook 58015-58017, alchspawnerfail 58018-58020, alchcandlekeep 58021-58023, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
