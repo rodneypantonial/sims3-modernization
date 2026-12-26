@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/5503-electronics-logic.md` (2026-12-22, decompiled, built, NOT RUN): three electronics logic fixes, all ON: `tvromancecry` (46640-46642, WatchTV crying reaction keyed on mLastPlayedChannel), `stereorankties` (46643-46645, Stereo.CompareQuality -1 both ways on a full tie), `cpuwizshockcount` (46649-46651, Computer Whiz repair counts a shock in the Handiness journal). Repros `<switch>-force`, queues `force-<switch>-1222`.
