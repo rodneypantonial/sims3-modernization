@@ -114,6 +114,7 @@ namespace Ts3Fixes
                 case "boxstallwait": return EpJoin(EpLive(typeof(BswLetHook), 0), EpLive(typeof(BswPutHook), 0));
                 case "boxstallwaithh": return EpJoin(EpLive(typeof(BswLetHook), 0), EpLive(typeof(BswPutHook), 0));
                 case "brainfreezechance": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(OccBiteHook), 2), EpLive(typeof(OccCureHook), 1)), EpLive(typeof(OccFreezeHook), 1)), EpLive(typeof(OccGoHomeHook), 1)), EpLive(typeof(OccMermaidHook), 0, "sOccMermAlarm", sOccMermAlarm, null)), EpLive(typeof(OccWolfFxHook), 1)), EpLive(typeof(OccWolfRevertHook), 1)), EpLive(typeof(OccZombieHook), 2));
+                case "brawlsoloreset": return EpJoin(EpJoin(EpLive(typeof(SlsBrawlHook), 0, "sSlsBrawlers", sSlsBrawlers, null), EpLive(typeof(SlsPromHook), 0)), EpLive(typeof(SlsWedHook), 0));
                 case "bribeguard": return EpLive(typeof(BrHook), 1, "sBrDict", sBrDict, null);
                 case "bridgeguard": return EpJoin(EpJoin(EpLive(typeof(BridgeGuardHook), 1, "sBgSim", sBgSim, null), EpLive(typeof(BridgeGuardStanceHook), 1)), EpLive(typeof(LoopIdleHook), 0));
                 case "broompickusable": return EpLive(typeof(BpuHook), 0);
@@ -193,6 +194,7 @@ namespace Ts3Fixes
                 case "ceventstale": return EpJoin(EpLive(typeof(CesRunHook), 1), EpLive(typeof(CesSureHook), 1));
                 case "chasevoxname": return EpLive(typeof(CvnHook), 2);
                 case "chessdefeated": return EpLive(typeof(B12CdHook), 1, "sCdRank", sCdRank, typeof(int), "sCdBest", sCdBest, typeof(int), "sCdWho", sCdWho, null, "sCdBest", sCdBest, null);
+                case "chessnoopp": return EpJoin(EpJoin(EpLive(typeof(SlsChessHook), 0), EpLive(typeof(SlsPromHook), 0)), EpLive(typeof(SlsWedHook), 0));
                 case "chestuselist": return EpLive(typeof(ChestUseListHook), 0);
                 case "childleavestalk": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmLeaveHook), 0)), EpLive(typeof(TkmPlayHook), 0));
                 case "cleandefer": return EpLive(typeof(CdHook), 1);
@@ -273,6 +275,7 @@ namespace Ts3Fixes
                 case "discouragetrait": return EpLive(typeof(DtsHook), 1);
                 case "discskillthrow": return EpLive(typeof(DstHook), 1);
                 case "dishbcastend": return EpLive(typeof(DbeHook), 1);
+                case "dishcharred": return EpJoin(EpJoin(EpLive(typeof(SlsDishHook), 0), EpLive(typeof(SlsPromHook), 0)), EpLive(typeof(SlsWedHook), 0));
                 case "dishnoiseactor": return EpLive(typeof(DnaHook), 1, "sDnaField", sDnaField, null);
                 case "dislikeschildrenvisit": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
                 case "dislikeschildrenvisithh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
@@ -743,6 +746,7 @@ namespace Ts3Fixes
                 case "occultmotivelock": return EpJoin(EpJoin(EpJoin(EpLive(typeof(OmlCarHook), 1), EpLive(typeof(OmlFeastHook), 1)), EpLive(typeof(OmlServeHook), 1)), EpLive(typeof(OmlThawHook), 1));
                 case "occultpopdenom": return EpLive(typeof(SpnOccHook), 6);
                 case "oldsibhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BDb2BowlHook), 1), EpLive(typeof(BDb2FvRegisterHook), 1)), EpLive(typeof(BDb2PedestalHook), 1)), EpLive(typeof(BDb2RepellentHook), 1)), EpLive(typeof(OsGrabCleanupHook), 0)), EpLive(typeof(OsGrabRunHook), 0)), EpLive(typeof(OsSnoopCleanupHook), 0)), EpLive(typeof(OsSnoopRunHook), 0, "sOsSnoopStyle", sOsSnoopStyle, null, "sOsSnoopStyle", sOsSnoopStyle, "static"));
+                case "oneshotcry": return EpJoin(EpJoin(EpLive(typeof(SlsCryHook), 0, "sSlsUpdSim", sSlsUpdSim, null), EpLive(typeof(SlsPromHook), 0)), EpLive(typeof(SlsWedHook), 0));
                 case "oppcalltime": return EpLive(typeof(OctHook), 1);
                 case "oppcategoryprotect": return EpLive(typeof(BOaHook), 1, "sOaShared", sOaShared, null, "sOaShared", sOaShared, "static", "sOaValues", sOaValues, null);
                 case "oppchainworld": return EpLive(typeof(BOcHook), 1, "sOcReqWorld", sOcReqWorld, 0);
@@ -868,6 +872,7 @@ namespace Ts3Fixes
                 case "problemchildclearhh": return EpLive(typeof(Dcr15CleanupHook), 0, "sDcrId", sDcrId, typeof(ulong), "sDcrId", sDcrId, "static", "sDcrId", sDcrId, null);
                 case "professorterm": return EpLive(typeof(ProfessorTermHook), 1);
                 case "promcarpool": return EpLive(typeof(PromCarpoolHook), 0, "sPcCarpool", sPcCarpool, null);
+                case "promfirstkissboth": return EpJoin(EpLive(typeof(SlsPromHook), 0), EpLive(typeof(SlsWedHook), 0));
                 case "promoteshift": return EpLive(typeof(PromoteShiftHook), 2);
                 case "protestexit": return EpLive(typeof(B12PeHook), 1);
                 case "ptopayevent": return EpLive(typeof(PpeHook), 3);
@@ -1303,6 +1308,7 @@ namespace Ts3Fixes
                 case "weddingarchkeep": return EpJoin(EpLive(typeof(WeddingArchKeepHook), 1), EpLive(typeof(WeddingArchRouteHook), 1));
                 case "weddingcancel": return EpLive(typeof(WcHook), 1, "sWcJilter", sWcJilter, null, "sWcAlarm", sWcAlarm, null, "sWcWait", sWcWait, typeof(float), "sWcWait", sWcWait, "static");
                 case "weddingcleanup": return EpLive(typeof(WeddingCleanupHook), 1, "sWcuGiver", sWcuGiver, null, "sWcuReceiver", sWcuReceiver, null);
+                case "weddingdaymood": return EpJoin(EpLive(typeof(SlsPromHook), 0), EpLive(typeof(SlsWedHook), 0));
                 case "weddinglistener": return EpLive(typeof(BWlHook), 1, "sWlList", sWlList, null);
                 case "weddingstatecleanup": return EpJoin(EpLive(typeof(WscGatherHook), 1), EpLive(typeof(WscRouteHook), 1));
                 case "wellstealcooldown": return EpLive(typeof(B13WsHook), 1, "sWsLast", sWsLast, null, "sWsCool", sWsCool, typeof(float), "sWsCool", sWsCool, "static");
