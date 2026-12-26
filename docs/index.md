@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12000-friends-over-months.md` (2026-12-22, decompiled, built, NOT RUN): friends over the months, all ON: `lostfriendreal` (107000-107002), `oldfriendbest` (107003-107005), `bestfriendwish` (107006-107008), `oldfriendtopic` (107009-107011), `coparentkeep` (107012-107014), `inlawkeep` (107015-107017), `oldflirtgone` (107018-107020), `genieloveend` (107021-107023). Repros `<switch>-force`, queues `force-<switch>-1222`.

@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12000",
+      "kind": "doc",
+      "from": 12000,
+      "to": 12000,
+      "by": "deeprel-build-1222",
+      "what": "lostfriendreal, oldfriendbest, bestfriendwish, oldfriendtopic, coparentkeep, inlawkeep, oldflirtgone, genieloveend",
+      "at": "2026-12-22T22:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-107000",
+      "kind": "fixes",
+      "from": 107000,
+      "to": 107029,
+      "by": "unread-build-1222",
+      "what": "lostfriendreal 107000-107002, oldfriendbest 107003-107005, bestfriendwish 107006-107008, oldfriendtopic 107009-107011, coparentkeep 107012-107014, inlawkeep 107015-107017, oldflirtgone 107018-107020, genieloveend 107021-107023, the rest spare",
+      "at": "2026-12-22T22:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

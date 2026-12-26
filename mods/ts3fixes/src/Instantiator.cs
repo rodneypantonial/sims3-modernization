@@ -107,6 +107,14 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kLostfriendreal = true;  // ON by default (EA bug fix); lostfriendreal (docs/12000): a neglected friend is mourned when the friendship is really over, not for no time at 40
+        [Tunable] public static bool kOldfriendbest = true;  // ON by default (EA bug fix); oldfriendbest (docs/12000): a friend of two weeks and more can still become a best friend
+        [Tunable] public static bool kBestfriendwish = true;  // ON by default (EA bug fix); bestfriendwish (docs/12000): wishes and challenges for a good or best friend also take the higher states
+        [Tunable] public static bool kOldfriendtopic = true;  // ON by default (better: EA's own 14 days, needed beside oldfriendbest); oldfriendtopic (docs/12000): "Reminisce about old friends" also knows best friends of two weeks and more
+        [Tunable] public static bool kCoparentkeep = true;  // ON by default (better: the entry stays, the liking fades as before); coparentkeep (docs/12000): mother and father of the same child do not forget each other
+        [Tunable] public static bool kInlawkeep = true;  // ON by default (the user decided; the entry stays, the liking fades as before); inlawkeep (docs/12000): in-laws and step-relatives stay in the panel
+        [Tunable] public static bool kOldflirtgone = true;  // ON by default (the user decided); oldflirtgone (docs/12000): a flirt that has faded to nothing is over, a joke years later is only a joke
+        [Tunable] public static bool kGenieloveend = true;  // ON by default (EA bug fix); genieloveend (docs/12000): the wish for love keeps a relationship from fading only while it is a romance
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
