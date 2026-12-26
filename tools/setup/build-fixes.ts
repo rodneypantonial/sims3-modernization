@@ -839,6 +839,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFairyGiftWeightsHh value="True" />
     <kFairyPartyMood value="True" />
     <kFairyPartyMoodHh value="True" />
+    <kBorrowHorse value="True" />
+    <kGuardAsleep value="True" />
+    <kGuardHouseRoute value="True" />
+    <kLureEmpty value="True" />
     <kSaunaWooHooPreg value="True" />
     <kTubBoomBox value="True" />
     <kWoohooPartnerNext value="True" />

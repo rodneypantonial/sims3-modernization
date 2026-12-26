@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12316-pet-orders.md` (2026-12-23, built, NOT RUN): "Ask Permission to Ride" offered on a pregnant horse and the swimmer asked, "Guard" lists sleeping pets, "Guard the House" ends at once after a failed walk, "Lure..." offered to a cat in its bag with nobody else to lure: `borrowhorse` (116783-116789, ON), `guardasleep` (116790-116792, ON), `guardhouseroute` (116795-116798, ON), `lureempty` (116800-116802, ON); 116783-116812 reserved. Repros `<switch>-force`, queue `force-petorders-1223`.
