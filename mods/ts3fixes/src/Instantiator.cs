@@ -107,6 +107,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kSiblingsafterparents = true;  // ON by default (EA bug fix); siblingsafterparents (docs/11603): brothers and sisters stay family when their parents are deleted from the town
+        [Tunable] public static bool kStepfamilyrules = true;  // ON by default (one family rule everywhere); stepfamilyrules (docs/11603): a step-parent may invite the child over and send it to bed or to its homework, and nobody runs down a step family as "your family"
+        [Tunable] public static bool kDipperlistnull = true;  // ON by default (EA bug fix); dipperlistnull (docs/11603): a skinny dipper who is gone leaves the pool's list, and a missing one stops nobody
+        [Tunable] public static bool kBreathown = true;  // ON by default (EA bug fix); breathown (docs/11603): in the breath contest each Sim's own state counts
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
