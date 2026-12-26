@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-32832",
+      "kind": "fixes",
+      "from": 32832,
+      "to": 32847,
+      "by": "aut-1222",
+      "what": "insanepick / insanelocallot / insanefallback (fix/insanerandom); registry.ts reserve refuses (contributor blocks full), entered by hand",
+      "at": "2026-12-22T10:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3203",
+      "kind": "doc",
+      "from": 3203,
+      "to": 3203,
+      "by": "aut-1222",
+      "what": "Insane random pass (fix/insanerandom)",
+      "at": "2026-12-22T10:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

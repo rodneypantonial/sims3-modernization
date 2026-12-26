@@ -542,6 +542,7 @@ namespace Ts3Fixes
                 case "innerbeautyonce": return EpLive(typeof(BIbHook), 1);
                 case "innerbeautyonceapply": return EpJoin(EpLive(typeof(GrcHook), 0), EpLive(typeof(IboHook), 0));
                 case "innerbeautyrepair": return EpLive(typeof(GrcHook), 0);
+                case "insanepick": return EpLive(typeof(InsHook), 1, "sInOverride", sInOverride, null);
                 case "inserttraitorder": return EpLive(typeof(ItoQueueHook), 1);
                 case "insideoutsidespam": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SfxBallHook), 1), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));
                 case "insideoutsidespamhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SfxBallHook), 1), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacRouteHook), 1));
