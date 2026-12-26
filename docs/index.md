@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/5901-role-lot-pick.md` (2026-12-22, decompiled, built, NOT RUN): `rolelotpick` (ON, 49010-49012): an explorer's / future hobo's / time traveler's passed landmark tomb, wasteland or recreation park roll picks one of those lots first, not one of every venue. Forced repro queue `force-rolelotpick-1222`.
