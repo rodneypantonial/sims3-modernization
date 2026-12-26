@@ -1773,6 +1773,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kWishPromisedRetest = true;  // ON by default (restores EA intent); wishpromisedretest (docs/2903): a promised wish is not dropped at the 2 h retest while its Sim subject is only not contactable (elevator, frozen, time machine)
         [Tunable] public static bool kWishKillRemove = true;  // ON by default (restores EA intent); wishkillremove (docs/2903): a killed, unpromised wish node with SatisfyTime 0 times out as KillNode intends
         [Tunable] public static bool kWishCompleteFirst = true;  // ON by default (restores EA intent); wishcompletefirst (docs/2903): a complete wish is not timed out in the same Update
+        [Tunable] public static bool kWishTargetAge = true; // ON by default (EA bug); wishtargetage (docs/12410): no wish about a Sim whose age makes it impossible (karaoke with a baby); shown ones go at EA's two-hour retest
         [Tunable] public static bool kWishSubjectGone = true; // wishsubjectgone (docs/623 §3): a gone subject's promised wish gets EA's failure notice and sting; wishes kept after a death stay filed under the subject
         [Tunable] public static bool kWishUpdateLost = true; // wishupdatelost (docs/623 §4): a SetToUpdate made while the wish drain runs that manager's Update is kept (EA's drain removed it)
         [Tunable] public static bool kSocialWorkerPromise = true; // socialworkerpromise (docs/623 §5): a promised wish about a child taken by the social worker is removed (EA killed it but its timeout skips promised wishes)

@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12410-wish-target-age.md` (2026-12-25, decompiled, built, NOT RUN): `wishtargetage` ON (119871-119875): no wish about a Sim whose age makes it impossible (karaoke with a baby, a date with a toddler); shown and promised ones go at EA's two-hour retest; queue `wishtargetage-1225`
