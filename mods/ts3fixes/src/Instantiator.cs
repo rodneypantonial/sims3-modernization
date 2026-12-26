@@ -1989,6 +1989,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kHungerStrikeLeft = true;  // ON by default; hungerstrikeleft (docs/12338): a Sim who leaves a hunger strike early loses its moodlet
+        [Tunable] public static bool kProtestFrozen = true;  // ON by default; protestfrozen (docs/12338): a townie who dropped out of a protest gets his needs back when it ends
+        [Tunable] public static bool kCleanSheetsStay = true;  // ON by default; cleansheetsstay (docs/12338): Clean Sheets ends with the sleep outside a normal bed too
+        [Tunable] public static bool kDoingMoodlets = true;  // ON by default; doingmoodlets (docs/12338): a reset ends the moodlets that only belong to doing the thing
+        [Tunable] public static bool kFireEngineWish = true;  // ON by default; fireenginewish (docs/12338): a finished fire engine improvement always counts for the wish
 
         public const string Version = "0.1.1";
 
