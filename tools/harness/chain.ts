@@ -84,6 +84,12 @@ const readState = (f: string): State | null => { try { return JSON.parse(readFil
 const writeState = (f: string, s: State) => { writeFileSync(f + '.tmp', JSON.stringify(s, null, 1)); renameSync(f + '.tmp', f); };
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e: any) { return e.code === 'EPERM'; } };
 
+// every release of chain-run.lock goes through here: only the holder's own pid removes it (a dead holder's lock is taken over in lock())
+export function releaseLock(lock: string, pid: number) {
+  let holder = 0; try { holder = Number(readFileSync(join(lock, 'pid'), 'utf8').trim()); } catch { return; }
+  if (pid && holder === pid) rmSync(lock, { recursive: true, force: true });
+}
+
 export type Deps = { afterBusy?: (names: string[]) => string; idle: () => string; runQueue: (q: Q, onPid: (pid: number) => void) => Promise<number>; sleep: (ms: number) => Promise<void>; log: (m: string) => void; save: (s: State) => void; lock: () => boolean; unlock: () => void; pollMs: number; preflight?: (q: Q) => string; propagate?: (q: Q) => string; triage?: (q: Q) => string; attend?: (chain: string, queue: string, kind: Att['kind'], why: string) => void; repinNext?: (q: Q) => Q | undefined };
 // a failed propagation = the queue runs on its old pin (STALE-PIN: verdict.ts labels its jobs, the attention file lists it)
 export const STALE_PROP = /BLOCKED|WARNING|conflict/;
@@ -155,8 +161,8 @@ function killPid(pid: number) { // by PID only, with its children
   try { return killTree(pid); } catch { return false; }
 }
 
-function realDeps(name: string): Deps {
-  const p = paths(name);
+function realDeps(name: string, dir?: string): Deps {
+  const p = paths(name, dir);
   return {
     afterBusy: names => names.filter(n => { const o = readState(paths(n).state); return o && !o.ended && !o.stopped && alive(o.pid); }).join(' '),
     pollMs: 30000, sleep, save: s => writeState(p.state, s), log: m => console.log(`${stamp()} chain ${name}: ${m}`),
@@ -170,7 +176,7 @@ function realDeps(name: string): Deps {
       }
       writeFileSync(join(p.lock, 'pid'), String(process.pid)); return true;
     },
-    unlock: () => rmSync(p.lock, { recursive: true, force: true }),
+    unlock: () => releaseLock(p.lock, process.pid),
     propagate: q => propagateHook(q),
     attend: (chain, queue, kind, why) => { try { addAttention(chain, queue, kind, why); } catch { /* attention is a hint, never stops a chain */ } },
     triage: q => triageHook(q),
@@ -296,7 +302,14 @@ if (cmd === '--self-test') {
   { // state file + lock round trip in a temp queue dir
     const d = join(QUEUE_DIR, '..', `chain-selftest-${process.pid}`); mkdirSync(d, { recursive: true });
     try { const p = paths('t', d); writeState(p.state, mkS(false)); assert.equal(readState(p.state)!.queues.length, 3); assert.equal(readState(join(d, 'none.json')), null);
-      mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(process.pid)); assert.ok(existsSync(p.lock)); } finally { rmSync(d, { recursive: true, force: true }); } }
+      mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(process.pid)); assert.ok(existsSync(p.lock));
+      releaseLock(p.lock, process.pid + 1); releaseLock(p.lock, 0); assert.ok(existsSync(p.lock), 'stop of a waiting chain keeps a foreign lock');
+      releaseLock(p.lock, process.pid); assert.ok(!existsSync(p.lock), 'the owner releases its lock');
+      const dead = spawnSync(process.execPath, ['-e', ''], { windowsHide: true }).pid!;
+      mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(dead));
+      assert.ok(realDeps('t', d).lock(), 'a dead holder is taken over'); assert.equal(readFileSync(join(p.lock, 'pid'), 'utf8'), String(process.pid));
+      releaseLock(p.lock, process.pid); mkdirSync(p.lock); writeFileSync(join(p.lock, 'pid'), String(dead));
+      releaseLock(p.lock, dead); assert.ok(!existsSync(p.lock), 'stop of a dead chain releases its own lock'); } finally { rmSync(d, { recursive: true, force: true }); } }
   assert.equal(auditSpec({ cwd: '/r', queue: 'q.json', flags: ['--only', 'a,b', '--no-smoke', '--from', 'a'] }), `${resolve('/r', 'q.json')}?--only=a,b&--from=a`);
   assert.equal(auditSpec({ cwd: '/r', queue: 'q.json' }), resolve('/r', 'q.json'));
   { const r = ['x', '--cutoff', '07:45', 'q.json']; assert.deepEqual(cutoffArg(r), { cutoff: '07:45' }); assert.deepEqual(r, ['x', 'q.json'], 'pair removed');
@@ -347,7 +360,7 @@ if (cmd === '--self-test') {
 } else if (cmd === 'stop') {
   const p = paths(rest[0] ?? ''), s = readState(p.state); if (!s) { console.error(`no chain "${rest[0]}"`); process.exit(2); }
   const did = [s.child ? `queue ${s.child}: ${killPid(s.child) ? 'killed' : 'not running'}` : '', s.pid ? `chain ${s.pid}: ${killPid(s.pid) ? 'killed' : 'not running'}` : ''].filter(Boolean);
-  markStopped(s, stamp()); writeState(p.state, s); rmSync(p.lock, { recursive: true, force: true });
+  markStopped(s, stamp()); writeState(p.state, s); releaseLock(p.lock, s.pid);
   { const l = reapLine(); if (l) did.push(l); }
   console.log(did.join('; ') || 'nothing running'); console.log('a running game is not closed here: node tools/harness/track.ts stop --after-job is the clean stop');
 } else { console.error('usage: node tools/harness/chain.ts start <name> [--stop-on-fail] [--after <chain>[,<chain>]] [--cutoff HH:MM] <queue-spec>[?--only=a,b]... | status <name> | stop <name> | resume <name> | --self-test'); process.exit(2); }
