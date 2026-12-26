@@ -491,6 +491,8 @@ namespace Ts3Fixes
                 case "hhbabymotive": return EpLive(typeof(HbmHook), 1);
                 case "hhbirthcap": return EpLive(typeof(HbcHook), 1);
                 case "hhcleanupdup": return EpLive(typeof(BHhCleanupHook), 1, "sHdNpc", sHdNpc, null, "sHdNpc", sHdNpc, "static", "sHdLotHome", sHdLotHome, null, "sHdTourist", sHdTourist, null, "sHdTourist", sHdTourist, "static");
+                case "hhmembercache": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(HmcAddHook), 1), EpLive(typeof(HmcChangedHook), 1)), EpLive(typeof(HmcClearHook), 1)), EpLive(typeof(HmcFixupHook), 1)), EpLive(typeof(HmcGetHook), 1)), EpLive(typeof(HmcRemoveAtHook), 1)), EpLive(typeof(HmcRemoveHook), 1)), EpLive(typeof(HmcUpdateHook), 1));
+                case "hhmembercacheverify": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(HmcAddHook), 1), EpLive(typeof(HmcChangedHook), 1)), EpLive(typeof(HmcClearHook), 1)), EpLive(typeof(HmcFixupHook), 1)), EpLive(typeof(HmcGetHook), 1)), EpLive(typeof(HmcRemoveAtHook), 1)), EpLive(typeof(HmcRemoveHook), 1)), EpLive(typeof(HmcUpdateHook), 1));
                 case "hhsearchprobe": return EpJoin(EpLive(typeof(AutPushHook), 0), EpLive(typeof(AutQueueHook), 0));
                 case "hiddenroomambience": return EpLive(typeof(HraHook), 2);
                 case "hiddenroomspawn": return EpJoin(EpJoin(EpLive(typeof(HrCornersHook), 1), EpLive(typeof(HrCreateHook), 1)), EpLive(typeof(HrResetHook), 1));
