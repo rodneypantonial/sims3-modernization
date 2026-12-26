@@ -15,11 +15,11 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const int kCplAge = 120391, kCplGear = 120394;
-        const BindingFlags kCplAll = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        const BindingFlags kCasPlayAll = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
-        static readonly FieldInfo sCplReal = typeof(CASLogic).GetField("mSimDescEditExisting", kCplAll);
-        static readonly FieldInfo sCplCopy = typeof(CASLogic).GetField("mCurrentSimData", kCplAll);
-        static readonly FieldInfo sCplTrained = typeof(TraitManager).GetField("mTrainedTraits", kCplAll);
+        static readonly FieldInfo sCplReal = typeof(CASLogic).GetField("mSimDescEditExisting", kCasPlayAll);
+        static readonly FieldInfo sCplCopy = typeof(CASLogic).GetField("mCurrentSimData", kCasPlayAll);
+        static readonly FieldInfo sCplTrained = typeof(TraitManager).GetField("mTrainedTraits", kCasPlayAll);
 
         static void ApplyCasPlay()
         {

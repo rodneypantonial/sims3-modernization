@@ -13,7 +13,7 @@ namespace Ts3Agent
     // on a Sim or pets made for the call. One command, they are gone again at its end. Create-a-Sim is not opened, no Sim is named.
     public static partial class Handlers
     {
-        const BindingFlags kCplAll = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+        const BindingFlags kCasPlayAll = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         const float kCplAt = 0.9f;  // our number: how far through the life stage the test Sim is; EA's random value ends at 40 %
         const float kCplPoints = 7f, kCplRecord = 55f;  // our numbers: taming points of the horse, praise record of the dog
 
@@ -45,7 +45,7 @@ namespace Ts3Agent
 
         static FieldInfo CplField(Type t, string name)
         {
-            FieldInfo f = t.GetField(name, kCplAll);
+            FieldInfo f = t.GetField(name, kCasPlayAll);
             if (f == null) throw new McpException("setup: no field " + t.Name + "." + name);
             return f;
         }
