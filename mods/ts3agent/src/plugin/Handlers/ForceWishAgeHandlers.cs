@@ -21,6 +21,7 @@ namespace Ts3Agent
         const uint kWtaKaraoke = 203586761, kWtaDate = 2247907216, kWtaSnuggle = 1050580314;
         static readonly List<SimDescription> sWtaSims = new List<SimDescription>();
         static string sWtaLine;
+        delegate void WtaRetest(ActiveDreamNode n, int i, List<ActiveNodeBase> dropped, List<ActiveNodeBase> done);
 
         static object ForceWishAge(Args a)
         {
@@ -104,7 +105,8 @@ namespace Ts3Agent
                 ActiveNodeBase.CheckResult r = n.Test();
                 n.mPromised = promised;
                 shown.Add(n);
-                typeof(DreamsAndPromisesManager).GetMethod("RetestNode", kWtaAny).Invoke(m, new object[] { n, promised ? 1 : -1, dropped, done });
+                // through a delegate: MethodInfo.Invoke throws TargetException on a body that ts3fixes swapped (WishNodeLife.cs hooks this one)
+                ((WtaRetest)Delegate.CreateDelegate(typeof(WtaRetest), m, typeof(DreamsAndPromisesManager).GetMethod("RetestNode", kWtaAny)))(n, promised ? 1 : -1, dropped, done);  // bind-ok: concrete method of a concrete class
                 // a promised wish leaves its slot only through the list of dropped ones
                 stays = !dropped.Contains(n) && (promised || shown.Contains(n));
                 return r;
