@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-37016",
+      "kind": "fixes",
+      "from": 37016,
+      "to": 37023,
+      "by": "perf-1222",
+      "what": "detailpushskip (fix/detailpushskip); contributor blocks full, entered by hand",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3902",
+      "kind": "doc",
+      "from": 3902,
+      "to": 3902,
+      "by": "perf-1222",
+      "what": "each lot's Simulate pass pushes its detail priority to the native world only when it changed (and every 64th pass), not on every pass (fix/detailpushskip)",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
