@@ -346,21 +346,26 @@ static const char* ClSwap(DWORD at, DWORD want, DWORD put) {
 
 // ---- files ----
 
+// The game's user folder: apex.cpp UserSims3Dir (Personal, else Common Documents, which Wine/Proton installs use; it logs which).
+// The old Personal-only lookup refused every lot there with no log line ("born lots -1").
 static bool ClRoot() {
     if (g_clRoot[0]) return true;
-    wchar_t doc[MAX_PATH] = L"";
-    DWORD cb = sizeof doc;
-    if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders", L"Personal",
-                     RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ, NULL, doc, &cb) != ERROR_SUCCESS || !doc[0])
-        if (!ExpandEnvironmentStringsW(L"%USERPROFILE%\\Documents", doc, MAX_PATH)) return false;
-    wchar_t p[MAX_PATH];
-    if (_snwprintf_s(p, MAX_PATH, _TRUNCATE, L"%s\\Electronic Arts\\The Sims 3", doc) < 0) return false;
-    if (GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) return false;  // never create the game's own folder
+    static LONG s_logged;
+    wchar_t p[MAX_PATH] = L"";
+    UserSims3Dir(p);
+    if (!p[0] || GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) {  // never create the game's own folder
+        if (!InterlockedExchange(&s_logged, 1)) Log("clouded: no user folder (see the 'user folder' line); clouding stays off");
+        return false;
+    }
     static const wchar_t* const kParts[] = {L"\\ts3native", L"\\lw", L"\\clouded"};
     for (const wchar_t* part : kParts) wcscat_s(p, part), CreateDirectoryW(p, NULL);
     wcscat_s(p, L"\\");
-    if (GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) return false;
+    if (GetFileAttributesW(p) == INVALID_FILE_ATTRIBUTES) {
+        if (!InterlockedExchange(&s_logged, 1)) Log("clouded: cannot create ts3native\\lw\\clouded in the user folder; clouding stays off");
+        return false;
+    }
     wcscpy_s(g_clRoot, p);
+    Log("clouded: folder ts3native\\lw\\clouded ready in the user folder");
     return true;
 }
 static u8* ClReadAll(const wchar_t* path, DWORD* len) {
