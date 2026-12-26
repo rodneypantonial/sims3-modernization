@@ -733,6 +733,7 @@ namespace Ts3Fixes
                 case "npcdriverpool": return EpLive(typeof(NpcDriverPoolHook), 1);
                 case "npcloopexit": return EpLive(typeof(NleLoopHook), 0);
                 case "npcpartystatic": return EpLive(typeof(NpsCleanHook), 1, "sNpsParty", sNpsParty, null, "sNpsParty", sNpsParty, "static", "sNpsPending", sNpsPending, null, "sNpsPending", sNpsPending, "static", "sNpsHighest", sNpsHighest, null, "sNpsHighest", sNpsHighest, "static");
+                case "npcpartytext": return EpLive(typeof(NpcPartyTextHook), 2, "sNptTns", sNptTns, null, "sNptAnim", sNptAnim, null);
                 case "npcpopcensus": return EpJoin(EpJoin(EpLive(typeof(NpcPopInstHook), 0), EpLive(typeof(NpcPopRoleHook), 0)), EpLive(typeof(NpcPopTaskHook), 0));
                 case "npcseasonalparty": return EpLive(typeof(SeasonalPartyHook), 1);
                 case "npcshowstuck": return EpLive(typeof(NpcShowHook), 1);
