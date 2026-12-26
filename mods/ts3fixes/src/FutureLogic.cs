@@ -67,6 +67,30 @@ namespace Ts3Fixes
             {
                 try
                 {
+                    // docs/990 5d: no Sim and the description disposed: the Plumbot is gone for good, drop its listener
+                    // (EA's handler would add an alarm on a null Sim)
+                    OccultRobot me = (OccultRobot)(object)this;
+                    Sim owner = sPfOwner == null ? null : sPfOwner.GetValue(me) as Sim;
+                    if (owner == null || owner.HasBeenDestroyed)
+                    {
+                        Sims3.Gameplay.CAS.SimDescription d = owner == null ? null : owner.SimDescription;
+                        if (ListenerOwnersCore.OwnerGoneForGood(d == null, d != null && d.IsValidDescription) && d != null) { PatchCounters()[5862]++; return ListenerAction.Remove; }
+                    }
+                    if (ShortcutOn("plumbotfacelistener") && e != null)
+                    {
+                        Sim bot = sPfOwner.GetValue((object)this) as Sim;
+                        if (bot != null && PfIgnore(true, e.Actor == bot, e.TargetObject == bot)) { PatchCounters()[2622]++; return ListenerAction.Keep; }
+                    }
+                }
+                catch (Exception) { PatchCounters()[2623]++; }
+                return LeftOrig(e);
+            }
+
+            // LeftHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public ListenerAction LeftHook_v036(Sims3.Gameplay.EventSystem.Event e)
+            {
+                try
+                {
                     if (ShortcutOn("plumbotfacelistener") && e != null)
                     {
                         Sim bot = sPfOwner.GetValue((object)this) as Sim;

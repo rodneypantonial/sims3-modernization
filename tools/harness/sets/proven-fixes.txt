@@ -250,6 +250,7 @@ reachmemofirehh
 
 # raidback, newsstoryagent, newsstorykeep (docs/12330), built 2026-12-23: default ON, so not listed.
 # 2026-12-21, moved to default ON as EA-intent gameplay fixes (EA's own path or outcome; user rule 2026-12-21; so no longer listed): activeactornull startdup.
+# 2026-12-21, moved to default ON as EA-intent gameplay fixes (EA's own path or outcome; user rule 2026-12-21; so no longer listed): medicallotlisten medicallotlistenhh occtasklistenhh occultlistendup occultlistenduphh placeleak scraptestnull trampolineleak.
 
 # ---- excluded (default off, not in the set), by reason
 # boatsamenull / daycaresitnull (docs/2235, EA null Sim script errors from the 12-19 long soak), built 2026-12-20, not yet run in game -- moved to default ON 2026-12-21 (EA intent), so no longer listed: boatsamenull daycaresitnull
@@ -669,3 +670,10 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# docs/990 placeleak (post/robust-1204), default off, proof pending (forced repro place-leak-fix off/on):
+# docs/990 trampolineleak (post/robust-1204), default off, built from code + static rule, not yet run in game (forced repro trampoline-leak-fix off/on):
+# docs/990 scraptestnull (post/robust-1204), default off, built from code, not yet run in game (exempt from forced repro, see fix-repro-check):
+# docs/990 traitlistenerdeadsim (post/robust-1204), default off, built from code + docs/918 invariants evidence, not yet run in game:
+#   traitlistenerdeadsim
+# docs/990 listener owners (post/robust-1204), default off, built from code + docs/918 invariants evidence, not yet run in game; rules offline in tools/selftest/listenerowners:
+#   deadlistenerowner traitlistenerreadd traitlistenerreaddhh

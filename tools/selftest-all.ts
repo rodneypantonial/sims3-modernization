@@ -291,6 +291,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/ageupswap/run.ts': CSC,
   'tools/selftest/bakesale/run.ts': CSC,
   'tools/selftest/bathtwin/run.ts': CSC,
+  'tools/selftest/listenerowners/run.ts': CSC,
   'tools/selftest/nullservice/run.ts': CSC,
   'tools/selftest/vacation/run.ts': CSC,
   'tools/selftest/socialworker/run.ts': CSC,
