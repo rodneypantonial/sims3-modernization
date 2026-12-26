@@ -35,6 +35,8 @@ param(
   [ValidateSet('', 'A', 'B')][string]$Arm = ''   # -Mode Play: this arm instead of the next one
 )
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 started from a PowerShell 7 window inherits PS7 module folders first and loses Get-FileHash etc: put its own modules first (this process only)
+if ($PSVersionTable.PSVersion.Major -le 5) { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
 $KitVersion = '1121.a1'  # a1: adaptive diag kit (docs/316): the diagnostic build installs payload\adaptdiag (known-issue library, expected install list, [AdaptDiag] merged into the diag ini), -Mode Report / option 6 (size first, masked zip with the adaptdiag files), benchmark flag in ts3native.adaptdiag-state.ini (docs/317); e7: ts3fixes with swapinvokediag (diag package on, docs/312) + PR #616, the install moves TS3 Turbo Engine (Turbo.asi + its config) into the backup; e6: exe section table, ts3native.launcher.log SKIP line when there is no ts3native.log; e5: EA 1.69 matched on the link timestamp (other image sizes), unknown builds install with a note; e4: payload\diag asi 0.36.247-elidiag4 (ModTime checked name reads, relaxed frame walk, docs/300 §8; e3 §7, e2 §6)
 # Kit target: the EA app 1.69 exe (Game\Bin\TS3.exe). Kit 1119.2 (retail) used 'retail 1.67' / TS3W.exe / ts3native-retail167.asi.
 $KitEdition = 'EA app 1.69'; $KitExe = 'TS3.exe'; $KitAsi = 'ts3native-ea169.asi'

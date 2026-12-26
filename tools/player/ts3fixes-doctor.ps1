@@ -10,6 +10,8 @@
 param([string]$GameDir = '', [string]$UserDir = '', [switch]$ReportOnly, [switch]$Yes, [switch]$IgnoreRunning, [switch]$SelfTest)
 
 $ErrorActionPreference = 'Continue'
+# Windows PowerShell 5.1 started from a PowerShell 7 window inherits PS7 module folders first and loses Get-FileHash etc: put its own modules first (this process only)
+if ($PSVersionTable.PSVersion.Major -le 5) { $env:PSModulePath = "$PSHOME\Modules;$env:PSModulePath" }
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $desktop = [Environment]::GetFolderPath('Desktop')
