@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-7001",
+      "kind": "doc",
+      "from": 7001,
+      "to": 7001,
+      "by": "mermaid-build-1222",
+      "what": "mermaidagedowntail, mermaidtailfresh, diveoutfitfresh, mermaidcolorcap",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-59020",
+      "kind": "fixes",
+      "from": 59020,
+      "to": 59039,
+      "by": "mermaid-build-1222",
+      "what": "mermaidagedowntail 59020-59022, mermaidtailfresh 59023-59025, diveoutfitfresh 59026-59028, mermaidcolorcap 59029-59031, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
