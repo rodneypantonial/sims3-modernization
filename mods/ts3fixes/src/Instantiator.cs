@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kResortweddingpair = true;  // ON by default (EA bug fix); resortweddingpair (docs/9800): the daily resort wedding is between two single townies or a townie couple; nobody loses a partner, no played Sim is pulled in
+        [Tunable] public static bool kResortcrewgaps = true;  // ON by default (EA bug fix); resortcrewgaps (docs/9800): the maintenance crew cleans and repairs everything it is called for: fish tanks, terrariums, holo computers, tattoo chairs, dessert machines, left books, snacks, papers
+        [Tunable] public static bool kResortcrewnotice = true;  // ON by default (a notice EA left out, at most one a day); resortcrewnotice (docs/9800): once a day the owner is told what the crew cannot do: trash without a trash can, and broken or dirty things that are no job of the crew
+        [Tunable] public static bool kResortratingview = true;  // ON by default (EA's own unused window); resortratingview (docs/9800): "Rating" in the resort management menu opens the window EA made for it: every object and rule with its points
+        [Tunable] public static bool kResortbubblefresh = true;  // ON by default (EA bug fix); resortbubblefresh (docs/9800): the clean or dirty bubble over a guest shows the resort as it is now
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/9800-resort-care.md` (2026-12-22, decompiled, built, NOT RUN): resort weddings, maintenance crew, rating window and guest bubbles, all ON: `resortweddingpair` (85000-85002), `resortcrewgaps` (85003-85005), `resortcrewnotice` (85006-85008), `resortratingview` (85009-85011), `resortbubblefresh` (85012-85014). Repros `<switch>-force`, queues `force-<switch>-1222` (none for `resortweddingpair`: read in the code only).
