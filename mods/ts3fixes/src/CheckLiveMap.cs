@@ -270,6 +270,7 @@ namespace Ts3Fixes
                 case "detailprioexact": return EpLive(typeof(DetailPriorityHook), 0);
                 case "digsitecleanup": return EpLive(typeof(DscHook), 0);
                 case "digsiteemptypick": return EpLive(typeof(BDsHook), 1, "sDsLeft", sDsLeft, null, "sDsLeft", sDsLeft, typeof(int));
+                case "dischold": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TplComputerHook), 0), EpLive(typeof(TplDiscHook), 0)), EpLive(typeof(TplMergeHook), 0, "sTplWomen", sTplWomen, typeof(int), "sTplMen", sTplMen, typeof(int), "sTplWomen", sTplWomen, null, "sTplMen", sTplMen, null)), EpLive(typeof(TplPaperHook), 0)), EpLive(typeof(TplPhoneHook), 0)), EpLive(typeof(TplSellHook), 0));
                 case "discouragetrait": return EpLive(typeof(DtsHook), 1);
                 case "discskillthrow": return EpLive(typeof(DstHook), 1);
                 case "dishbcastend": return EpLive(typeof(DbeHook), 1);
@@ -438,6 +439,7 @@ namespace Ts3Fixes
                 case "fundsnochange": return EpLive(typeof(FncHook), 1);
                 case "funexittest": return EpJoin(EpJoin(EpJoin(EpLive(typeof(AfxDecayHook), 3), EpLive(typeof(AfxDesireHook), 1)), EpLive(typeof(AfxFunHook), 3)), EpLive(typeof(AfxPickHook), 1));
                 case "funexittesthh": return EpJoin(EpJoin(EpLive(typeof(AfxDecayHook), 3), EpLive(typeof(AfxDesireHook), 1)), EpLive(typeof(AfxPickHook), 1));
+                case "genderprefkeep": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TplComputerHook), 0), EpLive(typeof(TplDiscHook), 0)), EpLive(typeof(TplExportHook), 0, "sTplWomen", sTplWomen, typeof(int), "sTplMen", sTplMen, typeof(int))), EpLive(typeof(TplImportHook), 0, "sTplWomen", sTplWomen, null, "sTplMen", sTplMen, null)), EpLive(typeof(TplMergeHook), 0, "sTplWomen", sTplWomen, typeof(int), "sTplMen", sTplMen, typeof(int), "sTplWomen", sTplWomen, null, "sTplMen", sTplMen, null)), EpLive(typeof(TplPaperHook), 0)), EpLive(typeof(TplPhoneHook), 0)), EpLive(typeof(TplSellHook), 0));
                 case "genealogycycle": return EpLive(typeof(GgHook), 4, "sGgAnc", sGgAnc, null);
                 case "geniebanish": return EpLive(typeof(GbHook), 0);
                 case "ghostageupgrave": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GlAgeUpHook), 0, "sGlStandardExit", sGlStandardExit, 2), EpLive(typeof(GlChessHook), 0)), EpLive(typeof(GlGenieHook), 0)), EpLive(typeof(GlReaperRunHook), 0)), EpLive(typeof(GlSpawnHook), 0));
@@ -985,6 +987,7 @@ namespace Ts3Fixes
                 case "seatclashhh": return EpJoin(EpJoin(EpJoin(EpLive(typeof(ScChairHook), 2), EpLive(typeof(ScPickHook), 1)), EpLive(typeof(ScPushHook), 1)), EpLive(typeof(ScStoolHook), 1));
                 case "seatclashlog": return EpJoin(EpJoin(EpJoin(EpLive(typeof(ScChairHook), 2), EpLive(typeof(ScPickHook), 1)), EpLive(typeof(ScPushHook), 1)), EpLive(typeof(ScStoolHook), 1));
                 case "seedidrestack": return EpLive(typeof(SirHook), 1);
+                case "selfregnohall": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TplComputerHook), 0), EpLive(typeof(TplDiscHook), 0)), EpLive(typeof(TplMergeHook), 0, "sTplWomen", sTplWomen, typeof(int), "sTplMen", sTplMen, typeof(int), "sTplWomen", sTplWomen, null, "sTplMen", sTplMen, null)), EpLive(typeof(TplPaperHook), 0)), EpLive(typeof(TplPhoneHook), 0)), EpLive(typeof(TplSellHook), 0));
                 case "sellcursorleak": return EpLive(typeof(SclHook), 2, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sBilHandle", sBilHandle, "get");
                 case "sendhomenull": return EpLive(typeof(NpcPopSendHook), 0);
                 case "sendhomenullhh": return EpLive(typeof(NpcPopSendHook), 0);

@@ -107,6 +107,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kGenderprefkeep = true;  // ON by default (EA bug fix); genderprefkeep (docs/12216): a trip or a move no longer wipes whom a Sim is attracted to, nor the marks adopted, born in game and trained
+        [Tunable] public static bool kSelfregnohall = true;  // ON by default (EA bug fix); selfregnohall (docs/12216): registering as self-employed by phone, computer or newspaper works in a town without a city hall
+        [Tunable] public static bool kDischold = true;  // ON by default (EA bug fix); dischold (docs/12216): the discs in a sold or deleted disc holder go to the family inventory
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
