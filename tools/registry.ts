@@ -28,6 +28,46 @@ export const shownPath = (p: string): string => /\\AppData\\Local\\Temp\\|^\/tmp
   p.replace(/^\/home\/[^/]+(?=\/|$)/, '/home/<user>').replace(/^([A-Za-z]:\\Users\\)[^\\]+/, '$1<user>');
 interface Res { id: string; kind: Kind; from: number; to: number; version?: number; by: string; what: string; at: string; worktree: string }
 interface Used { fixesMax: number; nativeVer: number; nativeEnd: number; cFixesMax: number; cNativeVer: number }
+// Mutants of the free-slot decision (busyCheck), the four places scanSlots reads (branch and remote tips, stashes, index,
+// worktrees) and the refusals (PR #3 8088862692); run: run-mutants.ts tools/registry.ts --check "node tools/registry.ts --self-check".
+// mutant: ["tips: branch refs not listed", "'refs/heads', 'refs/remotes', 'refs/stash'", "'refs/remotes', 'refs/stash'"]
+// mutant: ["tips: remote refs not listed", "'refs/heads', 'refs/remotes', 'refs/stash'", "'refs/heads', 'refs/stash'"]
+// mutant: ["stash: not listed", "'refs/heads', 'refs/remotes', 'refs/stash'", "'refs/heads', 'refs/remotes'"]
+// mutant: ["tips: a broken ref only warned about", "if (refs.status !== 0 || /^(warning|error|fatal):/m.test(refs.stderr)) throw", "if (refs.status !== 0) throw"]
+// mutant: ["own branch: its own tip counted", "if (ownBranch && ref === `refs/heads/${ownBranch}`) continue;", "if (false) continue;"]
+// mutant: ["own branch: its remote copy counted", "if (r.status === 0) continue;", "if (false) continue;"]
+// mutant: ["own branch: a diverged remote copy skipped", "if (r.status === 0) continue;", "continue;"]
+// mutant: ["own branch: merge-base error taken as diverged", "if (r.status !== 1) throw new Error(`git merge-base", "if (false) throw new Error(`git merge-base"]
+// mutant: ["stash: only the newest", "git('log', '-g', '--format=%H %P', 'refs/stash')", "git('log', '-1', '--format=%H %P', 'refs/stash')"]
+// mutant: ["stash: index and untracked parents left out", "for (const x of [c, ...ps]) hold(x, 'a stash')", "for (const x of [c]) hold(x, 'a stash')"]
+// mutant: ["worktree: HEAD commit not held", "hold(w.head, shownPath(w.dir));", "void 0;"]
+// mutant: ["worktree: own branch's worktree counted", ".filter(w => !(ownBranch && w.branch === ownBranch))", ".filter(w => true)"]
+// mutant: ["worktree: a gone folder fails", "if (w.prunable && !there) {", "if (false) {"]
+// mutant: ["worktree: prunable folder present passed over", "if (w.prunable || !there) throw", "if (false) throw"]
+// mutant: ["tips: an unresolvable commit passed over", "if (type !== 'tree') throw new Error(`commit", "if (false) throw new Error(`commit"]
+// mutant: ["tips: registry rows of other tips not read", "docOf = new Map([[REG, await find(REG)], [RES, await find(RES)]])", "docOf = new Map([[RES, await find(RES)], [REG, new Map<string, string>()]])"]
+// mutant: ["tips: reservations of other tips not read", "docOf = new Map([[REG, await find(REG)], [RES, await find(RES)]])", "docOf = new Map([[REG, await find(REG)], [RES, new Map<string, string>()]])"]
+// mutant: ["docs: an unreadable registry file passed", "} catch (e: any) { throw new Error(`${path} of ${who}: ${e.message}`); }", "} catch (e: any) { return []; }"]
+// mutant: ["index: a staged source version not read", "if (staged.length) take(", "if (false) take("]
+// mutant: ["index: a staged registry file not read", "...index.filter(e => isDoc(e.path) && docOf.get(e.path)!.get(w.head) !== e.sha)]", "]"]
+// mutant: ["index: assume-unchanged and skip-worktree not read", "for (const e of index) if (/[a-z]|S/.test(e.tag)) changed.set(e.path, e.tag);", ""]
+// mutant: ["worktree: ignored files not listed", "'-uall', '--ignored=matching', ", "'-uall', "]
+// mutant: ["worktree: untracked files not listed", "'-uall', '--ignored=matching', ", "'-uno', '--ignored=matching', "]
+// mutant: ["worktree: uncommitted registry files not read", "addBlocks(p, text, `${me} (uncommitted)`);", "void text;"]
+// mutant: ["worktree: dirty source not read", "if (disk.size) take(", "if (false) take("]
+// mutant: ["free: rows and reservations not checked", "const busy: string[] = named.filter(x => hit(x.from, x.to))", "const busy: string[] = named.filter(x => false)"]
+// mutant: ["free: numbers the parser cannot tie not checked", "for (const [n2, who] of scanned.named) if (hit(n2, n2) && !scanned.has(n2))", "for (const [n2, who] of scanned.named) if (false)"]
+// mutant: ["free: variable reach not checked", "for (const x of reach) if (hit(x.base, x.end))", "for (const x of reach) if (false)"]
+// mutant: ["free: source slots not checked", "for (const [n2, who] of scanned) if (hit(n2, n2))", "for (const [n2, who] of scanned) if (false)"]
+// mutant: ["free: the last slot of the block not checked", "const hit = (a: number, b: number) => a <= from + n - 1 && from <= b;", "const hit = (a: number, b: number) => a < from + n - 1 && from <= b;"]
+// mutant: ["free: the first slot of the block not checked", "const hit = (a: number, b: number) => a <= from + n - 1 && from <= b;", "const hit = (a: number, b: number) => a <= from + n - 1 && from < b;"]
+// mutant: ["reach: a base without a block reaches everything", "base + OPEN_REACH - 1", "base + 1e9"]
+// mutant: ["reach: a base in a block reaches 100 slots", "own.length ? Math.max(...own) :", "false ? Math.max(...own) :"]
+// mutant: ["refuse: --at with a bad number accepted", "if (!(Number.isInteger(from) && from >= 0)) throw", "if (false) throw"]
+// mutant: ["refuse: --at without a value accepted", "if (args.includes('--at') && !opt(args, '--at')) throw", "if (false) throw"]
+// mutant: ["refuse: --own-branch of another branch accepted", "if (!own || own !== cur) throw", "if (false) throw"]
+// mutant: ["plain reserve: a busy candidate handed out", "if (!busyAt(from).length) { fixesMax = from - 1; break; }", "{ fixesMax = from - 1; break; }"]
+// mutant: ["plain reserve: fills gaps below the highest source slot", "for (const n2 of scanned!.keys()) if (c ? isContribFix(n2) && n2 < 4200 : isMaintFix(n2)) fixesMax = Math.max(fixesMax, n2);", "void 0;"]
 
 // Contributor ranges (docs/registry.md "Contributor ranges"); maintainer numbers never enter them.
 // Each kind is a list of blocks, handed out in order. fixes: 2000-2199 (full since the PR #368 import, 2026-11-12), 2200-2799
