@@ -131,6 +131,7 @@ tools/selftest/ssnfix1215/run.ts
 tools/selftest/dcrfix1215/run.ts
 tools/selftest/ghhfix1215/run.ts
 tools/selftest/ssffix1216/run.ts
+tools/selftest/petfix1215/run.ts
 tools/selftest/envlistexact/run.ts
 tools/selftest/fryfix1215/run.ts
 tools/selftest/errortrapspread/run.ts

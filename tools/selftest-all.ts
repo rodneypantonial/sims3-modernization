@@ -312,6 +312,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/ghhfix1215/run.ts': CSC,
   'tools/selftest/pnsfix1216/run.ts': CSC,
   'tools/selftest/ssffix1216/run.ts': CSC,
+  'tools/selftest/petfix1215/run.ts': CSC,
   'tools/selftest/envlistexact/run.ts': CSC,
   'tools/selftest/fryfix1215/run.ts': CSC,
   'tools/selftest/epcareer/run.ts': CSC,
