@@ -879,7 +879,7 @@ holds it is not checked). Applies to every released caller of `BeforeEnter` (Pos
 ## Step: waitinglocals lines rechecked against the save writer (2026-12-25; static only)
 
 - The writer is read (docs/51 section 879): a non-null direct frame value of a class without a persistable base is refused. Verified, Steam 1.67.
-- All 21 lines citing I-873-1/-3 stand (classes checked at HEAD, v0.3.5, v0.3.6: no attribute, no base). Cited as I-879-1/-2; old rows keep their ids.
+- All 21 lines citing I-873-1/-3 stand (classes checked at HEAD, v0.3.5, v0.3.6: no attribute, no base). Cited as I-881-1/-2; old rows keep their ids.
 - Added the FixHook_v036 `RhHeld` line. Same behaviour as released v0.3.6.
 - SwePortal StartHook_v035: proof stands (two closure classes; allocation at entry inferred).
 - ErrorTrapSpread CheckHook_v035: old wording was wrong (a v0.3.5 save can hold the frame: only closure class then). Harmless, reads nothing after EtSleep.
@@ -971,3 +971,19 @@ Next: ts3-rule-reviewer since the last review PASS; selftest-trace --stale; self
   (3) Changing the body to CloudedIc changes its IL: the released frame would be refused (new old-save row, needs Rodney).
   Options: prove the save writer never stores the GameStates task stack; or call CbLive() unconditionally at hook install (safe call, exemption stays, asi-missing case same as released v0.3.6); or Rodney approves dropping/changing the body.
 - Then: ts3-rule-reviewer on c305435c55..HEAD, selftest-all --full, mutants (`gate-check.ts --run-mutants <file>` per changed core file), gate-check, ff push to dev/master; local master untouched.
+
+## Step (2026-12-26): PassHook_v036 settled, review PASS
+- Exemption is safe, no code change to ts3fixes (no rebuild, followfold1226 builds and pins still hold).
+  - Frame resumes: kept body = released v0.3.6 `PassHook` (hookbodies v0.3.6 PASS, ssremap v036 19 kept). Not refused, so it needs no accepted-restart entry (it is on no such list).
+  - Which saves: only one taken while `OnArrivalAtVacationWorld` sleeps inside this hook (travel arrival, loading screen up); not proven impossible. Asleep in `PassOrig`: after resume only `sCwtPass` and a log line, no native call. Asleep in `CbPageIn` (needed clouding live at save): the raw `Count/Id` loops run.
+  - Those calls: clouding live now = `ClRegisterIcs` at the first lot load (`ClThunk`), as in v0.3.6; off now = stubs at `CbWorldLoaded` > `CbLive` (Apply subscribes it unconditionally, Fixes.cs:629). v0.3.6 has no stubs (`git grep CL_STUB v0.3.6`: none), so never worse than the release. [inferred: world-load handler runs before saved tasks resume]
+  - Skipped clouded check: stubs answer Count 0, so no replay and no page-in of born lots; EA's `PassOrig` still runs. No Sim, action or save data lost. No household-specific path in the body. ts3native.asi absent: same as v0.3.6 (the asi-missing follow-up covers it).
+- Guard reason written at tools/selftest/cloudednativeguard/run.ts:65.
+- Rule review c305435c55..14b6c53f1a: PASS. The commit after it is comment, doc and row-id text only.
+- Our I-879-1..4 are now I-881-1..4 (## 881, reservation ledger-881; I-879 and I-880 are used on other branches). The reservation is in this worktree's registry-reservations.json.
+
+### Next: fresh ts3-merger, after v0.3.7's full selftest ends
+1. `node tools/selftest-trace.ts --stale` if asked, then `node tools/selftest-all.ts --full` (0 FAIL).
+2. Mutants: `node tools/harness/gate-check.ts --run-mutants <file>` per changed core file.
+3. `node tools/harness/gate-check.ts --branch merge/follow-up-fold-1224`.
+4. PASS: fast-forward push to dev/master with the token helper; local master untouched. Then `agent-merge.cjs finish` for merged branches.
