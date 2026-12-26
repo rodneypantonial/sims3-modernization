@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/6803-elixir-shop-and-rocks.md` (2026-12-22, decompiled, built, NOT RUN): `shopstockorphan` (57060-57062, ON, the elixir and bot shops' old stock no longer stays in the save after each load), `potionfeecut` (57063-57065, ON, the consignment money challenge cuts the elixir shop's fee), `gathererrocks` (57066-57068, ON, EA's Gatherer factor of 10 on a space rock's value and in the notice). Repros `<switch>-force`, queues `force-<switch>-1222`.

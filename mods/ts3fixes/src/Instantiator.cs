@@ -107,6 +107,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kShopStockOrphan = true;  // ON by default (EA bug fix); shopstockorphan (docs/6803): the elixir and bot shops' stock of earlier sessions is destroyed when the shop makes new stock (EA keeps the list in a static that is not saved, but the objects are)
+        [Tunable] public static bool kPotionFeeCut = true;  // ON by default (EA bug fix); potionfeecut (docs/6803): the consignment money challenge lowers the elixir shop's fee to 85%, as in the other shops (EA multiplies by a further 1.2 there, which makes the fee 2% higher)
+        [Tunable] public static bool kGathererRocks = true;  // on by default; gathererrocks (docs/6803): a Gatherer's analyzed space rock is worth EA's Gatherer factor more (EA uses the factor for the text of the notice only), and the notice names that value
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
