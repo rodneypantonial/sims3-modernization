@@ -370,7 +370,7 @@ reachmemofirehh
 #   awardkeep boatgetoutguard bsrefund convturn eanullguards indoorcap
 #   ageupdupinst boatroutenull motivesnohousehold overwatchresetgone stagedarrival
 #   overwatchspread overwatchstucknotice posturepopcycle simfestkeep socialworkeronlot splashroof unigradkeep
-#   vacexitreturn vacexport vacimportfix vaclistenernull vacreturnskip vacstoreguard vacteendelete
+#   vacexitreturn vacexport vaclistenernull vacreturnskip vacstoreguard vacteendelete
 # docs/948 sec 2 modsubclass: needs NRaas Woohooer or Shooless installed (their subclasses), not in any test set; offline self-check only:
 # modsubclass (#903) moved to default ON in the v0.3.4 RC (offline-proven; only skips more, no-op without a mod subclass), so no longer listed
 # docs/656 pets: petlonghome / petlongvisit ran in s134 / s136, no off/on verdict; the others never exercised:
@@ -669,3 +669,5 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# questchainkeep (docs/12395), built 2026-12-23: default ON, so not listed.
+# questsimspawn (docs/12395), built 2026-12-23: default ON, so not listed.

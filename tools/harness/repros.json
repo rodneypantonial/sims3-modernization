@@ -330011,6 +330011,1508 @@
     "cleanup": []
   },
   {
+    "id": "questchainkeep-force",
+    "bug": "A quest is lost without a word when a merchant that only a later step needs is not in the world yet (docs/12395)",
+    "fix": "ts3fixes QuestChainKeep.cs: questchainkeep (default on), docs/12395",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: no trip needed. A quest of the tables gets the line \"a nectar merchant is here\" on a later step, in a town that has none; EA's own chained add runs as after a finished step. Controls: the step's own merchant missing = refused, a new offer = refused, nothing missing = added, the lists are put back. The added step is cancelled at once. \"control failed\" ends the run; an error that begins with \"setup:\" says nothing about the fix. Built 2026-12-23 from code, not yet run in game. Never save afterwards.",
+    "expect": "off: 'verdict: BROKEN' (would 119451 up). on: 'verdict: FIXED' (119452 up).",
+    "switches": [
+      "questchainkeep"
+    ],
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": false
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "questsimspawn would hold or bring in the Sim this repro leaves out: off for the run"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 (the runner starts at x3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestChainKeepCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "mustMatch": "questchainkeep check: hooks 1 of 1; verdict: OK",
+        "note": "every hook is in"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "questchainkeep": false
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"questchainkeep\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "questchainkeep_force",
+        "args": {
+          "op": "run"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questchainkeep_force",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "off arm: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questchainkeep_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "questchainkeep force \\(switch off\\): .*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestChainKeepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "questchainkeep result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "questchainkeep_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "off arm: undo"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "questchainkeep": true
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"questchainkeep\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "questchainkeep_force",
+        "args": {
+          "op": "run"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questchainkeep_force",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "on arm: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questchainkeep_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "questchainkeep force \\(switch on\\): .*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestChainKeepCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "questchainkeep result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "questchainkeep_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "on arm: undo"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": true
+        },
+        "waitS": 1,
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "questchainkeep": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "questchainkeep_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      }
+    ],
+    "regexCases": {
+      "\"questchainkeep\":false": {
+        "match": [
+          "{\"questchainkeep\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"questchainkeep\":true}"
+        ]
+      },
+      "\"questchainkeep\":true": {
+        "match": [
+          "{\"questchainkeep\":true}"
+        ],
+        "noMatch": [
+          "{\"questchainkeep\":false}"
+        ]
+      },
+      "questchainkeep force \\(switch off\\): .*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"questchainkeep force (switch off): Aaa1 -> Aaa2, merchant missing for Aaa3: the next step is lost; own merchant missing refused, new offer refused, nothing missing added: control ok; would 1, fixed 0, errors 0; verdict: BROKEN\"}"
+        ],
+        "noMatch": [
+          "{\"line\": \"questchainkeep force (switch off): horse packed lost, trip lost; controls ok; would 0, fixed 0; verdict: NOBUG\"}",
+          "{\"line\": \"questchainkeep force (switch on): Aaa1 -> Aaa2, merchant missing for Aaa3: the next step is there; own merchant missing refused, new offer refused, nothing missing added: control ok; would 0, fixed 1, errors 0; verdict: FIXED\"}"
+        ]
+      },
+      "questchainkeep force \\(switch on\\): .*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"questchainkeep force (switch on): Aaa1 -> Aaa2, merchant missing for Aaa3: the next step is there; own merchant missing refused, new offer refused, nothing missing added: control ok; would 0, fixed 1, errors 0; verdict: FIXED\"}"
+        ],
+        "noMatch": [
+          "{\"line\": \"questchainkeep force (switch on): horse packed lost, trip lost; controls ok; would 0, fixed 0; verdict: NOBUG\"}",
+          "{\"line\": \"questchainkeep force (switch off): Aaa1 -> Aaa2, merchant missing for Aaa3: the next step is lost; own merchant missing refused, new offer refused, nothing missing added: control ok; would 1, fixed 0, errors 0; verdict: BROKEN\"}"
+        ]
+      },
+      "questchainkeep result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+": {
+        "match": [
+          "{\"result\": \"questchainkeep result (switch off): would 119451=1, fixed 119452=0, errors 119453=0\"}"
+        ],
+        "noMatch": [
+          "{\"result\": \"questchainkeep result (switch off): would 119451=0, fixed 119452=0, errors 119453=0\"}",
+          "{\"result\": \"questchainkeep result (switch on): would 119451=1, fixed 119452=0, errors 119453=0\"}"
+        ]
+      },
+      "questchainkeep result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*": {
+        "match": [
+          "{\"result\": \"questchainkeep result (switch on): would 119451=0, fixed 119452=1, errors 119453=0\"}"
+        ],
+        "noMatch": [
+          "{\"result\": \"questchainkeep result (switch on): would 119451=0, fixed 119452=0, errors 119453=0\"}",
+          "{\"result\": \"questchainkeep result (switch off): would 119451=0, fixed 119452=1, errors 119453=0\"}"
+        ]
+      },
+      "questchainkeep check: hooks 1 of 1; verdict: OK": {
+        "match": [
+          "{\"result\": \"questchainkeep check: hooks 1 of 1; verdict: OK\"}"
+        ],
+        "noMatch": [
+          "{\"result\": \"questchainkeep check: hooks 0 of 1; verdict: UNEXPECTED\"}"
+        ]
+      }
+    }
+  },
+  {
+    "id": "questsimspawn-force",
+    "bug": "A quest step is lost when the merchant it needs is not in the world, and an import is cancelled when a target asked for by role is gone (docs/12395)",
+    "fix": "ts3fixes QuestSimSpawn.cs: questsimspawn (default on), docs/12395",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: no trip. SIMULATED: a role Sim made here has no body, and the hours of his role type (one that nobody has in this town) are set around the time of the test, until the undo; a quest step asks for his role. before: outside his hours. shift: in his hours (EA's role start). The fix's turn is called directly after EA's call, up to 5 times, not by its timer. Whether the made Sim stands in the town is read one step later: the engine lists a new object only from the next tick on. gone: EA's import with a target who exists no more. Control dead: the quest asked for one dead Sim, EA cancels as before and nothing waits. Not shown: a real trip, a real shop, a local (VacationLocal). An error that begins with \"setup:\" says nothing about the fix. Built 2026-12-23 from code, not yet run in game. Never save afterwards.",
+    "expect": "cases before, shift and gone: BROKEN with the switch off, FIXED with it on. case dead (control, switch on): CONTROL OK. errors 0. Each step's mustMatch holds its verdict.",
+    "switches": [
+      "questsimspawn"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "the hour of the test"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 (the runner starts at x3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestSimSpawnCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "mustMatch": "questsimspawn check: hooks and role start there; verdict: OK",
+        "note": "the hooks are in"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": false
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"questsimspawn\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "run",
+          "case": "before"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "wait"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "before, off arm: EA's own call: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "questsimspawn force \\(switch off\\) before: .*verdict: BROKEN",
+        "note": "before, off arm verdict"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "before, off arm: undo"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "run",
+          "case": "shift"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "wait"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "shift, off arm: EA's own call: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "questsimspawn force \\(switch off\\) shift: .*verdict: BROKEN",
+        "note": "shift, off arm verdict"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "shift, off arm: undo"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "run",
+          "case": "gone"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "wait"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "gone, off arm: EA's own call: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "questsimspawn force \\(switch off\\) gone: .*verdict: BROKEN",
+        "note": "gone, off arm verdict"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "gone, off arm: undo"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestSimSpawnCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "questsimspawn result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": true
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"questsimspawn\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "run",
+          "case": "before"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "wait"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "before, on arm: EA's own call: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 90
+        },
+        "note": "before: until nothing waits any more"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "questsimspawn force \\(switch on\\) before: .*verdict: FIXED",
+        "note": "before, on arm verdict"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "before, on arm: undo"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "run",
+          "case": "shift"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "wait"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "shift, on arm: EA's own call: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 90
+        },
+        "note": "shift: until nothing waits any more"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "questsimspawn force \\(switch on\\) shift: .*verdict: FIXED",
+        "note": "shift, on arm verdict"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "shift, on arm: undo"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "run",
+          "case": "gone"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "wait"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "gone, on arm: EA's own call: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 90
+        },
+        "note": "gone: until nothing waits any more"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "questsimspawn force \\(switch on\\) gone: .*verdict: FIXED",
+        "note": "gone, on arm verdict"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "gone, on arm: undo"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "run",
+          "case": "dead"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "wait"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "dead, on arm: EA's own call: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "dead: until nothing waits any more"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "questsimspawn force \\(switch on\\) dead: .*verdict: CONTROL OK",
+        "note": "dead, on arm verdict"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "dead, on arm: undo"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestSimSpawnCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "questsimspawn result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": true
+        },
+        "note": "switch back to the default"
+      }
+    ]
+  },
+  {
+    "id": "questsimspawn-empty-force",
+    "bug": "A quest step is lost when the shop's role is empty at that moment (docs/12395)",
+    "fix": "ts3fixes QuestSimSpawn.cs: questsimspawn (default on), docs/12395",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: every Sim of one role type of the town (the type with the fewest, all at work) loses the job, a quest step asks for that role. On: EA's own role task is asked to run and hires, the step is added at the next try. The former Sims get their jobs back in the undo. Hour 20: the clubs are open. An error that begins with \"setup:\" says nothing about the fix. Built 2026-12-23 from code, not yet run in game. Never save afterwards.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED' (role task asked 1 or more).",
+    "switches": [
+      "questsimspawn"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 20
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "the hour of the test"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 (the runner starts at x3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestSimSpawnCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "mustMatch": "questsimspawn check: hooks and role start there; verdict: OK",
+        "note": "the hooks are in"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": false
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"questsimspawn\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "run",
+          "case": "empty"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "wait"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "empty, off arm: EA's own call: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "questsimspawn force \\(switch off\\) empty: .*verdict: BROKEN",
+        "note": "empty, off arm verdict"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "empty, off arm: undo"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestSimSpawnCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "questsimspawn result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": true
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"questsimspawn\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "run",
+          "case": "empty"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "wait"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "empty, on arm: EA's own call: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "read"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 240
+        },
+        "note": "empty: until nothing waits any more"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "questsimspawn force \\(switch on\\) empty: .*verdict: FIXED",
+        "note": "empty, on arm verdict"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "empty, on arm: undo"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestSimSpawnCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "questsimspawn result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": true
+        },
+        "note": "switch back to the default"
+      }
+    ]
+  },
+  {
+    "id": "questsimspawn-save",
+    "bug": "A quest step that waits for its Sim must survive a save, and a cancelled quest must not come back (docs/12395)",
+    "fix": "ts3fixes QuestSimSpawn.cs: questsimspawn (default on), docs/12395",
+    "save": "Baseline-BP-Spring",
+    "note": "Case trace: two quests of the active Sim. One step follows a finished one and waits for a role nobody has; the other's next step was given and cancelled by the player. Save As under a scratch name, load it, plant the two lines again (the quest tables are not in a save). The first must wait again by EA's saved data alone, the second must stay gone. Not shown: the steps that a save loses (24 of 113, see the doc). An error that begins with \"setup:\" says nothing about the fix. Built 2026-12-23 from code, not yet run in game.",
+    "expect": "'verdict: KEPT' before the save and after the load.",
+    "switches": [
+      "questsimspawn"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "the hour of the test"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1 (the runner starts at x3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestSimSpawnCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "mustMatch": "questsimspawn check: hooks and role start there; verdict: OK",
+        "note": "the hooks are in"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": true
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"questsimspawn\":true",
+        "waitS": 1,
+        "note": "the switch is on (default)"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "hold"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "wait"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "failed",
+          "everyS": 1,
+          "maxS": 45
+        },
+        "note": "one step waits, one next step was given and cancelled: started, then polled until its own task is done; a stop is a FAIL with the step"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "held"
+        },
+        "mustMatch": "questsimspawn save: .* waits; cancelled .* stays gone; errors 0; verdict: KEPT",
+        "note": "before the save"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "Repro-QuestWait-1223"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            },
+            {
+              "path": "modal",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 180
+        },
+        "note": "scratch name, never a Baseline save"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "Repro-QuestWait-1223.sims3",
+          "reload": true
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "load_file",
+              "equals": "Repro-QuestWait-1223.sims3"
+            },
+            {
+              "path": "sub_state",
+              "equals": "LiveModeState"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        },
+        "note": "load it back"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "replant"
+        },
+        "mustMatch": "replanted; .* last given KEPT; finished step recorded: yes",
+        "timeoutS": 60,
+        "note": "the test's lines again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestSimSpawnCheck",
+          "args": [
+            "look"
+          ]
+        },
+        "mustMatch": "questsimspawn look: the first one after the load ",
+        "note": "the look once more: the fix's own one, 15 sim-minutes after the load, may have run before the test's lines were back; the answer says what it saw"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 20,
+        "until": {
+          "cmd": "questsimspawn_force",
+          "args": {
+            "op": "held"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120
+        },
+        "note": "until the look has found the waiting step"
+      },
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "held"
+        },
+        "mustMatch": "questsimspawn save: .* (waits|is there); cancelled .* stays gone; errors 0; verdict: KEPT",
+        "note": "after the load"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.QuestSimSpawnCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "questsimspawn result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*, errors \\d+=0\\b.*, last given kept [1-9]",
+        "note": "on arm counters (also written to ts3native.log)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "questsimspawn_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "delete_scratch",
+        "args": {
+          "saves": [
+            "Repro-QuestWait-1223"
+          ]
+        },
+        "note": "the scratch save deleted"
+      }
+    ]
+  },
+  {
+    "id": "vacimportdefer-check",
+    "bug": "docs/2078: EA cancels a travel opportunity whose Sim target of the destination is not instantiated yet when TravelFixup runs",
+    "fix": "ts3fixes EaVacation.cs: vacimportfix (default on) defers that import until the Sim is instantiated or 30 sim-minutes, then imports it by description",
+    "save": "any world (arm and status check)",
+    "note": "Arms the switch and reads the hook, waiting imports and counters back. The live case needs a trip to a destination where an accepted opportunity's Sim target lives and is not loaded on arrival.",
+    "expect": "status lines: hooks=1/1 errors=0; switch=0 then switch=1. 0 script errors.",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vacimportfix": false
+        },
+        "note": "off first",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacImportDeferCheck",
+          "args": [
+            "off"
+          ]
+        },
+        "waitS": 1,
+        "note": "off: switch=0"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacimportfix": true
+        },
+        "note": "on",
+        "waitS": 1
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacImportDeferCheck",
+          "args": [
+            "on"
+          ]
+        },
+        "note": "on: hooks=1/1 switch=1"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "vacimportfix": true
+        },
+        "note": "switch back to the default"
+      }
+    ]
+  },
+  {
+    "id": "vacimportdefer-force",
+    "bug": "docs/2078: at travel, TravelFixup's AddOpportunityFromTravel drops an opportunity whose Sim target of this world is not instantiated yet (its exported object id finds nothing): mOppsRemovedDuringTravelBecauseOfNullSourceOrTarget, 'one of the targets is no longer available'",
+    "fix": "ts3fixes EaVacation.cs vacimportfix (kVacImportFix, default on): the import call is held until that Sim is instantiated (kSimInstantiated) or a final try after 30 sim-minutes imports it by description",
+    "save": "Baseline-BP-Spring (any world)",
+    "note": "Case trace: TravelFixup builds the target propagate info from MiniSimDescription.Find(TargetSimDescriptionId) and calls AddOpportunityFromTravel; with OriginalTarget.ObjectId valid and of this world EA takes ConvertGuidToObject (null for a Sim not instantiated), so it skips the propagate-info branch and SetupTargets (target is not null), and with TargetData set it adds the opportunity to mOppsRemovedDuringTravelBecauseOfNullSourceOrTarget and returns false; no later fallback. The force calls that EA method for the active Sim with the same export info (target id that finds nothing, target description alive with no Sim, source = the Sim's own id so SetupSource is not needed), on opportunities in categories the Sim does not hold (EA's same-category cancel never runs). Off: EA drops it (removed list +1, taken off again: no notice), would 25120 up. On: deferred (9905 up, one entry waiting), then the made Sim is placed: the held import runs and the active Sim must hold the opportunity (it is cancelled at once). The setup makes the Sim description itself (NPC household, no Sim) and undo removes it. Never save afterwards. Built 2026-12-21 from code, not yet run in game.",
+    "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 25120 up; on fixed 9905 up; errors 9909 = 0.",
+    "switches": [
+      "vacimportfix"
+    ],
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": false
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "questsimspawn would hold or bring in the Sim this repro leaves out: off for the run"
+      },
+      {
+        "cmd": "setup_sims",
+        "args": {
+          "sims": [
+            "active"
+          ],
+          "x": 0,
+          "z": 0,
+          "teleport": false
+        },
+        "setup": true,
+        "waitS": 3,
+        "note": "the active Sim (its opportunity manager imports)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacimportfix": false
+        },
+        "waitS": 1,
+        "note": "arm off",
+        "mustMatch": "\"vacimportfix\":false"
+      },
+      {
+        "cmd": "vacimportfix_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "off arm: the active Sim, a Sim description made here, with no Sim, opportunities in categories the Sim does not hold",
+        "mustMatch": "\"candidates\":[1-9]"
+      },
+      {
+        "cmd": "vacimportfix_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "off arm: EA AddOpportunityFromTravel with the export info TravelFixup would see (target id finds nothing, target description alive)",
+        "mustMatch": "\"tried\":[1-9]"
+      },
+      {
+        "cmd": "vacimportfix_force",
+        "args": {
+          "op": "read"
+        },
+        "waitS": 1,
+        "note": "off arm verdict",
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacImportDeferCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "vacimportfix_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "off arm: the made Sim removed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacimportfix": true
+        },
+        "waitS": 1,
+        "note": "arm on",
+        "mustMatch": "\"vacimportfix\":true"
+      },
+      {
+        "cmd": "vacimportfix_force",
+        "args": {
+          "op": "setup"
+        },
+        "waitS": 1,
+        "note": "on arm: the active Sim, a Sim description made here, with no Sim, opportunities in categories the Sim does not hold",
+        "mustMatch": "\"candidates\":[1-9]"
+      },
+      {
+        "cmd": "vacimportfix_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 1,
+        "note": "on arm: EA AddOpportunityFromTravel with the export info TravelFixup would see (target id finds nothing, target description alive)",
+        "mustMatch": "\"tried\":[1-9]"
+      },
+      {
+        "cmd": "vacimportfix_force",
+        "args": {
+          "op": "arrive"
+        },
+        "waitS": 1,
+        "timeoutS": 60,
+        "mustMatch": "\"held\":\\d",
+        "note": "on arm: the made Sim is placed, the held import runs"
+      },
+      {
+        "cmd": "vacimportfix_force",
+        "args": {
+          "op": "read"
+        },
+        "waitS": 1,
+        "note": "on arm verdict",
+        "mustMatch": "\\(switch on\\).*verdict: FIXED"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.VacImportDeferCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "vacimportfix_force",
+        "args": {
+          "op": "undo"
+        },
+        "waitS": 1,
+        "note": "the deferred test import off the wait list, its alarm removed (no import later)",
+        "mustMatch": "\"undone\":\\d+"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacimportfix": true
+        },
+        "waitS": 1,
+        "note": "switch back to the default"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "questsimspawn": true
+        },
+        "waitS": 1,
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "vacimportfix_force",
+        "args": {
+          "op": "undo"
+        },
+        "optional": true,
+        "note": "deferred test import removed if a step failed"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "vacimportfix": true
+        },
+        "waitS": 1,
+        "note": "switch back to the default"
+      }
+    ],
+    "regexCases": {
+      "\"candidates\":[1-9]": {
+        "match": [
+          "{\"sim\":\"Ann Lee\",\"target\":\"Bo Ray\",\"candidates\":25}"
+        ],
+        "noMatch": [
+          "{\"sim\":\"Ann Lee\",\"target\":\"Bo Ray\",\"candidates\":0}",
+          "vacimportfix_force: every living Sim description of this world has a Sim (none waits to be instantiated)"
+        ]
+      },
+      "\"tried\":[1-9]": {
+        "match": [
+          "{\"guid\":\"CareerOpp_A\",\"tried\":2,\"returned\":false,\"dropped\":1}"
+        ],
+        "noMatch": [
+          "{\"guid\":\"CareerOpp_A\",\"tried\":0,\"returned\":false,\"dropped\":0}",
+          "vacimportfix_force: run op setup first"
+        ]
+      },
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "vacimportfix force (switch off): Ann Lee imports CareerOpp_A with target Bo Ray (alive, not instantiated) after 2 tries; EA dropped as a missing target 1, would 2, deferred 0, waiting 0, errors 0; verdict: BROKEN"
+        ],
+        "noMatch": [
+          "vacimportfix force (switch on): Ann Lee imports CareerOpp_A with target Bo Ray (alive, not instantiated) after 1 tries; EA dropped as a missing target 0, would 0, deferred 1, waiting 1, errors 0; verdict: FIXED",
+          "vacimportfix force (switch off): Ann Lee imports CareerOpp_A with target Bo Ray (alive, not instantiated) after 2 tries; EA dropped as a missing target 1, would 2, deferred 0, waiting 0, errors 0; verdict: NOBUG"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "vacimportfix force (switch on): Ann Lee imports CareerOpp_A with target Bo Ray (alive, not instantiated) after 1 tries; EA dropped as a missing target 0, would 0, deferred 1, waiting 1, the Sim came: opportunity there, errors 0; verdict: FIXED"
+        ],
+        "noMatch": [
+          "vacimportfix force (switch off): Ann Lee imports CareerOpp_A with target Bo Ray (alive, not instantiated) after 2 tries; EA dropped as a missing target 1, would 2, deferred 0, waiting 0, errors 0; verdict: BROKEN",
+          "vacimportfix force (switch on): Ann Lee imports CareerOpp_A with target Bo Ray (alive, not instantiated) after 1 tries; EA dropped as a missing target 0, would 0, deferred 1, waiting 1, errors 0; verdict: NOBUG"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "vacimportfix result (switch off): would 25120=2, fixed 9905=0, errors 9909=0, retried 9906=0, final 9907=0, not here 9908=0, waiting 0"
+        ],
+        "noMatch": [
+          "vacimportfix result (switch on): would 25120=2, fixed 9905=1, errors 9909=0, retried 9906=0, final 9907=0, not here 9908=0, waiting 1",
+          "vacimportfix result (switch off): would 25120=0, fixed 9905=0, errors 9909=0, retried 9906=0, final 9907=0, not here 9908=0, waiting 0"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "vacimportfix result (switch on): would 25120=2, fixed 9905=1, errors 9909=0, retried 9906=0, final 9907=0, not here 9908=0, waiting 1"
+        ],
+        "noMatch": [
+          "vacimportfix result (switch off): would 25120=2, fixed 9905=0, errors 9909=0, retried 9906=0, final 9907=0, not here 9908=0, waiting 0",
+          "vacimportfix result (switch on): would 25120=2, fixed 9905=1, errors 9909=1, retried 9906=0, final 9907=0, not here 9908=0, waiting 1",
+          "vacimportfix result (switch on): would 25120=3, fixed 9905=0, errors 9909=0, retried 9906=0, final 9907=0, not here 9908=0, waiting 0"
+        ]
+      },
+      "\"vacimportfix\":false": {
+        "match": [
+          "{\"vacimportfix\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"vacimportfix\":true}"
+        ]
+      },
+      "\"vacimportfix\":true": {
+        "match": [
+          "{\"vacimportfix\":true}"
+        ],
+        "noMatch": [
+          "{\"vacimportfix\":false}"
+        ]
+      },
+      "\"undone\":\\d+": {
+        "match": [
+          "{\"undone\":0}"
+        ],
+        "noMatch": [
+          "{\"error\":\"no\"}"
+        ]
+      },
+      "\"held\":\\d": {
+        "match": [
+          "{\"held\":1}"
+        ],
+        "noMatch": [
+          "{\"error\":\"setup: the made Sim could not be placed\"}"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

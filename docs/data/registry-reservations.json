@@ -17513,6 +17513,36 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12395",
+      "kind": "doc",
+      "from": 12395,
+      "to": 12395,
+      "by": "questchain1223",
+      "what": "a quest lost for a later step",
+      "at": "2026-12-23T23:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119451",
+      "kind": "fixes",
+      "from": 119451,
+      "to": 119480,
+      "by": "questchain1223",
+      "what": "questchainkeep: would / fixed / errors / refused for another reason / still not added 119451-119455; questsimspawn 119456-119466; the rest spare",
+      "at": "2026-12-23T23:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-25120",
+      "kind": "fixes",
+      "from": 25120,
+      "to": 25159,
+      "by": "svc-build-1221",
+      "what": "vacimportfix 25120 defer would (a Sim target not instantiated yet, switch off; 25121-25159 spare)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
