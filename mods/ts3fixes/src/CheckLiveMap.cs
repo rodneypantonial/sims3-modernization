@@ -1112,6 +1112,7 @@ namespace Ts3Fixes
                 case "starlightreset": return EpJoin(EpLive(typeof(BSlHook), 1), EpLive(typeof(BSlUseHook), 1));
                 case "startdup": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SdChocoHook), 0), EpLive(typeof(SdFireHook), 0)), EpLive(typeof(SdFridgeHook), 0)), EpLive(typeof(SdPlaypenHook), 0)), EpLive(typeof(SdPoolHook), 0)), EpLive(typeof(SdSolarHook), 0)), EpLive(typeof(SdStadiumHook), 0));
                 case "stations": return EpLive(typeof(StationsHook), 1);
+                case "stationunsub": return EpJoin(EpJoin(EpLive(typeof(StnHoverEndHook), 0), EpLive(typeof(StnSubwayEndHook), 0)), EpLive(typeof(StnWaitHook), 0, "sStnLimit", sStnLimit, typeof(float), "sStnLimit", sStnLimit, "static"));
                 case "statueline": return EpLive(typeof(SlHook), 0);
                 case "stcdecayoffender": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
                 case "stcdecayoffenderhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SreAdjHook), 1), EpLive(typeof(SreBffHook), 1)), EpLive(typeof(SreDecayHook), 1)), EpLive(typeof(SreFunAfterHook), 1)), EpLive(typeof(SreFunBeforeHook), 1)), EpLive(typeof(SreKissHook), 2)), EpLive(typeof(SreLikingHook), 0)), EpLive(typeof(SreMultHook), 0));
@@ -1128,6 +1129,9 @@ namespace Ts3Fixes
                 case "stuckcheckown": return EpLive(typeof(RouteBackoffHook), 4);
                 case "stuckhbskip": return EpLive(typeof(StuckCheckBusyHook), 1);
                 case "subroutefail": return EpJoin(EpLive(typeof(SrfPlayHook), 1), EpLive(typeof(SrfTryHook), 1));
+                case "subwaycarry": return EpJoin(EpJoin(EpJoin(EpLive(typeof(StnCarHook), 0), EpLive(typeof(StnHoverEndHook), 0)), EpLive(typeof(StnSubwayEndHook), 0)), EpLive(typeof(StnWaitHook), 0, "sStnLimit", sStnLimit, typeof(float), "sStnLimit", sStnLimit, "static"));
+                case "subwaydestgone": return EpJoin(EpJoin(EpJoin(EpLive(typeof(StnGoneHook), 0), EpLive(typeof(StnHoverEndHook), 0)), EpLive(typeof(StnSubwayEndHook), 0)), EpLive(typeof(StnWaitHook), 0, "sStnLimit", sStnLimit, typeof(float), "sStnLimit", sStnLimit, "static"));
+                case "subwaywait": return EpJoin(EpJoin(EpLive(typeof(StnHoverEndHook), 0), EpLive(typeof(StnSubwayEndHook), 0)), EpLive(typeof(StnWaitHook), 0, "sStnLimit", sStnLimit, typeof(float), "sStnLimit", sStnLimit, "static"));
                 case "supervampelder": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "supervampelderhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
                 case "surfline": return EpLive(typeof(SurfLineHook), 1, "sSuQueue", sSuQueue, null);
