@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/9300-car-seats.md` (2026-12-22, decompiled, built, NOT RUN): seats for a group in one car, a second car or shared taxi for the rest, a car another member came in, all ON: `groupcarseats` (80000-80002), `groupcarsecond` (80003-80005), `vehrespecttrip` (80006-80008), `groupfollowback` (80009-80011). Repros `<switch>-force`, queues `force-<switch>-1222`.
