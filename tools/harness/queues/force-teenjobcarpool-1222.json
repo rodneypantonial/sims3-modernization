@@ -8,7 +8,7 @@
       "id": "force-teenjobcarpool",
       "note": "[est 8 min] teenjobcarpool off then on (runtime switch, default on): lets the teen get into the carpool to the job; off = BROKEN (would 80033), on = FIXED (fixed 80034).",
       "asi": "game-copy/ts3native.asi.v037-1226-steam167",
-      "iniBase": "game-copy/ts3native.ini.v037rc2-1226-steam167",
+      "iniBase": "game-copy/ts3native.ini.v037rc3-1226-steam167",
       "fixesPackage": "game-copy/ts3fixes.package.v037-1226-steam167",
       "agentPackage": "game-copy/ts3agent.package.v037-1226-steam167",
       "noiseCheck": false,
