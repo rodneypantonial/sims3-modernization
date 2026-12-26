@@ -144,6 +144,7 @@ namespace Ts3Fixes
             Patch(typeof(Household), "SetLot", new Type[] { typeof(Lot) }, typeof(MiniHomeLotHook), "SetLotHook", "SetLotOrig");  // MiniHomeLot.cs, docs/266
             ApplyVehicleLeaks();  // VehicleLeaks.cs, docs/544
             ApplyBoatLandStuck();  // BoatLandStuck.cs (default off)
+            ApplyChessStage();  // ChessStage.cs (default off)
         }
 
         // ---- ageupkeepoutfits (#100) ----
@@ -207,6 +208,7 @@ namespace Ts3Fixes
                 }
                 SwapOrig();
             }
+
             public void SwapOrig() { } // receives SimBuilderTask.FinishOutfitSwap's original header
         }
 

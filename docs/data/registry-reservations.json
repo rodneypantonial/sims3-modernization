@@ -17513,6 +17513,24 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-108004",
+      "kind": "fixes",
+      "from": 108004,
+      "to": 108005,
+      "by": "Dalexlol",
+      "what": "chessstage (ChessStage.cs), contributor range, reserved by hand: free in source, registry and open PRs",
+      "at": "2026-12-03T20:00:00.000Z"
+    },
+    {
+      "id": "fixes-108006",
+      "kind": "fixes",
+      "from": 108006,
+      "to": 108008,
+      "by": "Dalexlol",
+      "what": "chessstage stage end (ChessStage.cs), contributor range, reserved by hand: free in source, registry and open PRs",
+      "at": "2026-12-04T09:00:00.000Z"
     }
   ]
 }
