@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12398",
+      "kind": "doc",
+      "from": 12398,
+      "to": 12398,
+      "by": "townheart-build-1225",
+      "what": "loveletterbars, datecallvenue, weddinggiftdead",
+      "at": "2026-12-25T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119531",
+      "kind": "fixes",
+      "from": 119531,
+      "to": 119570,
+      "by": "townheart-build-1225",
+      "what": "loveletterbars 119531-119533, datecallvenue 119534-119536, weddinggiftdead 119537-119539, the rest spare",
+      "at": "2026-12-25T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
