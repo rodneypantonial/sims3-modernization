@@ -14,10 +14,13 @@ namespace Ts3Agent
     // carpoolgoingwork_force (repro carpoolgoingwork-force, docs/2072): Occupation.IsSimGoingToWork tests only the RUNNING interaction;
     // CarpoolManager.GetInCarpool (SetTakingSimToWork) walks to the car inside a nested GetInCarPassenger, so while walking the running
     // interaction is GetInCarPassenger and EA says "not going to work".
-    //   {op: "setup"}   picks an NPC (not selectable, not in the active household) with an occupation that has a job lot. Remembers the counters.
+    //   {op: "setup"}   picks an NPC (not selectable, not in the active household) with a rabbit-hole career, the jobs that have a
+    //                   carpool; if there is none a townsperson gets one (JobSetup.cs). No job lot is needed: EA compares it with the
+    //                   ride's target lot, which is never null. Remembers the counters.
     //   {op: "trigger"} for one synchronous call swaps the NPC's queue lists for the walk-to-carpool state: queue head = a GetInCarpool
     //                   instance with EA's SetTakingSimToWork, running stack top = a GetInCarPassenger instance (both made with EA's
     //                   CreateInstance, never started), calls EA's Occupation.IsSimGoingToWork, and puts the NPC's own lists back.
+    //   {op: "undo"}    the job and the test Sim go away again.
     //   {op: "read"}    line "carpoolgoingwork force (switch off|on): ...; verdict: BROKEN|FIXED|NOBUG" + the counter deltas.
     //                   BROKEN = EA said false (would counter up); FIXED = true from the head (fixed counter up).
     public static partial class Handlers
@@ -47,6 +50,7 @@ namespace Ts3Agent
         {
             RequireLive();
             string op = a.Str("op", "read");
+            if (op == "undo") { sCgfSim = null; return JobSetupUndo(); }
             FieldInfo jobLot = CgfField(typeof(Occupation), "mCurrentJobLocation");
             if (op == "setup")
             {
@@ -56,11 +60,12 @@ namespace Ts3Agent
                     if (s == null || s.HasBeenDestroyed || !s.InWorld || s.IsSelectable || s.InteractionQueue == null || s.SimDescription == null) continue;
                     if (s.Household != null && s.Household == Household.ActiveHousehold) continue;
                     Occupation o = s.Occupation;
-                    if (o == null || o.OwnerSim != s || jobLot.GetValue(o) == null) continue;
+                    if (!(o is Career) || o is School || o.OwnerSim != s || o.CareerLoc == null) continue;
                     sCgfSim = s;
                     break;
                 }
-                if (sCgfSim == null) throw new McpException("carpoolgoingwork_force: no NPC in the world with an occupation that has a job lot");
+                if (sCgfSim == null)
+                    sCgfSim = JobSetupHire("carpoolgoingwork_force", false, delegate (Occupation o) { return o is Career; }, delegate (Occupation o) { return o.CareerLoc != null && o.OwnerSim != null; }).OwnerDescription.CreatedSim;
                 sCgfDone = false;
                 sCgfBase = (int[])CgfCounters().Clone();
                 Dictionary<string, object> r = Util.Obj();
@@ -78,6 +83,7 @@ namespace Ts3Agent
                 InteractionInstance nested = GetInCarPassenger.Singleton.CreateInstance(null, sCgfSim, pri, false, true);
                 if (outer == null || nested == null) throw new McpException("carpoolgoingwork_force: EA's CreateInstance gave null for GetInCarpool / GetInCarPassenger");
                 outer.SetTakingSimToWork();
+                if (ReferenceEquals(nested.GetTargetLot(), jobLot.GetValue(occ))) throw new McpException("carpoolgoingwork_force: the ride's target lot is the NPC's job lot, EA's own test would pass");
                 FieldInfo listF = CgfField(typeof(InteractionQueue), "mInteractionList");
                 FieldInfo runF = CgfField(typeof(InteractionQueue), "mRunningInteractions");
                 object ownList = listF.GetValue(q), ownRun = runF.GetValue(q);

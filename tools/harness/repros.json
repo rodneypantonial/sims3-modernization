@@ -270682,7 +270682,7 @@
     "id": "carpoolgoingwork-force",
     "bug": "Occupation.IsSimGoingToWork tests only the running interaction: while CarpoolManager.GetInCarpool walks to the car inside a nested GetInCarPassenger the Sim counts as missing work (red Skipping School, performance loss) (docs/2072)",
     "fix": "ts3fixes CarpoolGoing1215.cs: carpoolgoingwork + carpoolgoingworkhh (default on, EA bug), docs/2072",
-    "save": "Baseline-BP-Spring (any NPC with a job that has a job lot)",
+    "save": "Baseline-BP-Spring (any NPC with a rabbit-hole career; a townsperson gets one if there is none)",
     "note": "Case trace: IsSimGoingToWork reads InteractionQueue.RunningInteraction (top of mRunningInteractions) and returns true only for ICountsAsWorking, a target lot equal to mCurrentJobLocation, or ITakeSimToWorkLocation.IsTakingSimToWork(); GetInCarPassenger is none of these (null target: GetLotAtPoint of the zero point, not the job lot) and EA tries nothing else, so it returns false. The force step swaps the NPC's queue lists for one synchronous call to the walk-to-carpool state (head GetInCarpool with SetTakingSimToWork, running GetInCarPassenger, both made with EA's CreateInstance and never started), calls EA's IsSimGoingToWork and puts the NPC's own lists back. Built 2026-12-21 from code, not yet run in game.",
     "expect": "off: 'verdict: BROKEN'. on: 'verdict: FIXED'. errors 0. Counters: off would 24360 up; on fixed 24361 (NPC) up; errors 24363 = 0.",
     "switches": [
@@ -270715,7 +270715,7 @@
           "op": "setup"
         },
         "waitS": 1,
-        "note": "off arm: an NPC with a job that has a job lot"
+        "note": "off arm: an NPC with a rabbit-hole career"
       },
       {
         "cmd": "carpoolgoingwork_force",
@@ -270760,7 +270760,7 @@
           "op": "setup"
         },
         "waitS": 1,
-        "note": "on arm: an NPC with a job that has a job lot"
+        "note": "on arm: an NPC with a rabbit-hole career"
       },
       {
         "cmd": "carpoolgoingwork_force",
@@ -270799,6 +270799,13 @@
       }
     ],
     "cleanup": [
+      {
+        "cmd": "carpoolgoingwork_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "a job or test Sim the set-up gave goes away again"
+      },
       {
         "cmd": "patches",
         "args": {
