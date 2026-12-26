@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-6601",
+      "kind": "doc",
+      "from": 6601,
+      "to": 6601,
+      "by": "vampire-build-1222",
+      "what": "vampthirstchecks, vampmotivefill, teenstarvedeath",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-55020",
+      "kind": "fixes",
+      "from": 55020,
+      "to": 55039,
+      "by": "vampire-build-1222",
+      "what": "vampthirstchecks 55020-55022, vampmotivefill 55023-55025, teenstarvedeath 55026-55028, the rest spare",
+      "at": "2026-12-22T11:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
