@@ -750,13 +750,16 @@ namespace Ts3Fixes
                 case "oppdeadlisteners": return EpLive(typeof(OdlHook), 1);
                 case "oppdoubleall": return EpLive(typeof(OpiRewardHook), 0);
                 case "oppfailcharge": return EpLive(typeof(B13OfHook), 1);
+                case "oppgiverback": return EpJoin(EpLive(typeof(OtxEndHook), 0), EpLive(typeof(OtxUpdateHook), 0));
                 case "oppphotocount": return EpLive(typeof(OpiPhotoHook), 0, "sOpiChanged", sOpiChanged, null);
                 case "oppshareditems": return EpJoin(EpLive(typeof(Op15ManagerHook), 1), EpLive(typeof(Op15OppHook), 2));
                 case "oppshareditemshh": return EpJoin(EpLive(typeof(Op15ManagerHook), 1), EpLive(typeof(Op15OppHook), 2));
                 case "oppstaylateagain": return EpLive(typeof(OpiStayHook), 0);
                 case "oppsuppresscards": return EpLive(typeof(OscHook), 1);
                 case "opptrackerrelisten": return EpLive(typeof(BOtHook), 1);
+                case "oppturninown": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(OtxBuildingHook), 0), EpLive(typeof(OtxComputerHook), 0)), EpLive(typeof(OtxEndHook), 0)), EpLive(typeof(OtxImportHook), 0)), EpLive(typeof(OtxUpdateHook), 0));
                 case "oppupdatefast": return EpLive(typeof(OufHook), 1, "sOufRemoved", sOufRemoved, null);
+                case "oppworkmoved": return EpJoin(EpJoin(EpLive(typeof(OtxEndHook), 0), EpLive(typeof(OtxUpdateHook), 0)), EpLive(typeof(OtxWorkHook), 0));
                 case "optionsnoopapply": return EpLive(typeof(OnaHook), 1);
                 case "optionsweatherkeep": return EpJoin(EpJoin(EpLive(typeof(MoApplyHook), 0, "sMoNew", sMoNew, null, "sMoOld", sMoOld, null, "sMoPhase", sMoPhase, typeof(int), "sMoFixed", sMoFixed, typeof(bool)), EpLive(typeof(MoTipHook), 0, "sMoLast", sMoLast, typeof(uint), "sMoIcon", sMoIcon, null)), EpLive(typeof(MoWeatherHook), 0));
                 case "orderedmoodends": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmPlayHook), 0));
