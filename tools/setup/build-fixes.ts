@@ -1372,6 +1372,15 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFlagWaitCapMinutes value="240" />
     <kFlagWaitToyOvenMinutes value="10" />
     <kFireNre value="True" />
+    <kFirePutOut value="True" />
+    <kFirePutOutHh value="True" />
+    <kFireFalseFail value="True" />
+    <kFireBrave value="True" />
+    <kFireBraveHh value="True" />
+    <kFireGoneTile value="True" />
+    <kFireGoneTileHh value="True" />
+    <kFireWatchList value="True" />
+    <kFireWatchListHh value="True" />
     <kFireCount value="True" />
     <kFireClip value="True" />
     <kFireClipHh value="False" />
