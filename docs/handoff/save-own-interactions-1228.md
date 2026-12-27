@@ -3,12 +3,13 @@
 Branch `bugfix/save-own-interactions-1228`, base 955fc05bdd. Stopped on context budget.
 
 ## Built
-`mods/ts3fixes/src/SaveOwn.cs` + `SaveOwnCore.cs`, called around `return write();` in `CloudedSaveBarrier.cs`.
+`mods/ts3fixes/src/SaveOwn.cs` + `SaveOwnCore.cs`, wrapped around EA's save write `raw` in `CloudedSaveBarrier.cs` (barrier writes, safety copy and redo go through it).
 For the write only, a queued `RhHhWaitWork` / `HsHelmHandOff` is swapped for the EA interaction it stands for (left out if
 none can be made); put back in a `finally`. No OnReset, other queued actions untouched. No switch (always on).
-Household and selected Sims keep their exact state: the file changes only by leaving our own objects out (code comment).
+Household and selected Sims are swapped too: the file holds EA's new instance or nothing in place of our object, so it is not
+their exact state (docs/1024 "Own interaction swap"; Rodney has NOT yet confirmed this case).
 It is at the write, not in `SbSnapshot`, because `DvRecheck` between the two may wait for frames.
-compile: ts3fixes 1.67 and EA 1.69 exit 0 (tools/setup/build-fixes.ts); no selftest run yet.
+compile: ts3fixes 1.67 and EA 1.69 exit 0 (tools/setup/build-fixes.ts); selftests: see below.
 
 ## Sweep
 | class | reachable from a save | handled |

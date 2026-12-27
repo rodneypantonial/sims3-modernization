@@ -20,6 +20,7 @@
 - A loaded stand-in never had `OnAddedToQueue`. [inferred] it runs anyway; only the destroyed-target notice is missing.
 
 ## Static review
-- [verified, code] household and selected Sims are swapped too: the file holds EA's instance or nothing in place of our object, not their exact state (docs/1024 "Own interaction swap", `hh-allow`). No teleport, no faked result.
+- Second code review of 779c11afe: PASS (static only, no game run).
+- [verified, code] household and selected Sims are swapped too: the file holds EA's instance or nothing in place of our object, not their exact state (docs/1024 "Own interaction swap", `hh-allow`); Rodney has NOT yet confirmed this household save-data case. No teleport, no faked result.
 - [verified, code] the helm stand-in comes from EA's definition directly: no helm interaction listing (and no Test) during a save.
 - [verified, run] `tools/selftest/saveown`, `directsave`, `savecomplete`, `savebarrier`, `saveguard`, `clearnpc`, `householdexempt` pass. SaveOwnCore mutants run at the fold.

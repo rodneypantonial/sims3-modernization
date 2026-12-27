@@ -385,7 +385,7 @@ The save writer in `CloudedSaveBarrier.cs` refuses (code 11) or writes the whole
 
 ## Own interaction swap
 
-`SaveOwn.cs` swaps our queued interactions for EA's (or leaves them out) around EA's save write, for every Sim, household and selected included, and puts them back. It changes what the file holds, so it is a save-changing path without an exemption: an exemption would write our class into the save, which fails to load as written without the mod. A waiting trip whose lot is still out is dropped from the file.
+`SaveOwn.cs` swaps our queued interactions for EA's (or leaves them out) around EA's save write, for every Sim, household and selected included, and puts them back. It changes what the file holds, so it is a save-changing path without an exemption: an exemption would write our class into the save, and without the mod the save still loads, our object reads as null and that Sim loses that trip and its queue ([verified, EA 1.69 IL] loader steps; [inferred, not run] outcome). Rodney has NOT yet confirmed this household save-data case. A waiting trip whose lot is still out is dropped from the file.
 
 ## v0.3.6 candidate gate notes (2026-12-21)
 

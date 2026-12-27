@@ -1105,3 +1105,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/fn-names-auto-1224.md` (2026-12-24, static only): automatic names for TS3W.exe 1.67 from allocation tags, vtables, tables and imports: `tools/ghidra/NameFacts.java`, `tools/ghidra/names/` (`harvest.ts`, `run.ts`, `coverage.ts`), `symbols/ts3w-1.67.auto-names.csv`; combined count over all name lists.
 - `docs/handoff/fn-names-lots-1224.md` (2026-12-24, static): naming lane E, lots / LOD / save 0xAAB320-0xB08938: `ts3w-1.67.lots.csv`, 110 names, working files and next batch.
 - `docs/1070-save-own-interactions.md` (2026-12-28): no queued RhHhWaitWork / HsHelmHandOff in a save (swap around the EA write, log `save-own:`), known limits, pre-mortem, static review.
+- `docs/handoff/save-own-interactions-1228.md` (2026-12-28): own interactions out of saves: sweep of other objects of ours, running-instance verdict, selftest, open items.
