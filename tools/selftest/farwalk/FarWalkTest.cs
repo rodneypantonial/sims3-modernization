@@ -168,22 +168,9 @@ static class FarWalkTest
         Eq("a fast taken spot resets", 0L, len);
         FarWalkCore.RoadHold(0, S1, ref len, 0);
         Eq("back to the first hold", FarWalkCore.kRoadHoldUs, len);
-        Eq("cursor goes on after a miss", 4, FarWalkCore.NextCursor(3, false, false));
-        Eq("cursor goes on after a slow find", 4, FarWalkCore.NextCursor(3, true, true));
-        Eq("cursor stays on a fast find", 3, FarWalkCore.NextCursor(3, true, false));
-        // point 0 always slow, point 1 good: point 0 is asked once while point 1 stays good
-        int cur = 0, asked0 = 0;
-        long until = 0, now = 0; len = 0;
-        for (int check = 0; check < 1000; check++, now += S)
-        {
-            if (FarWalkCore.RoadHeld(until, now)) continue;
-            int k = cur++, p = k % 2;
-            if (p == 0) asked0++;
-            until = FarWalkCore.RoadHold(now, now + (p == 0 ? 2 * S1 : 1), ref len, until);
-            if (p == 1) len = FarWalkCore.RoadTook(1, len);
-            cur = FarWalkCore.NextCursor(k, p == 1, FarWalkCore.RoadHeld(until, now + 1));
-        }
-        Eq("slow point 0 asked once", 1, asked0);
+        Eq("road point at the radius is kept", true, FarWalkCore.RoadKeep(130f, 0f, 100f, 0f, 30f));
+        Eq("road point past the radius is dropped", false, FarWalkCore.RoadKeep(100f, 30.5f, 100f, 0f, 30f));
+        Eq("an unfilled (0,0) slot is dropped", false, FarWalkCore.RoadKeep(0f, 0f, 500f, 500f, 200f));
 
         Console.WriteLine(sFail == 0 ? "farwalk: all checks passed" : "farwalk: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;

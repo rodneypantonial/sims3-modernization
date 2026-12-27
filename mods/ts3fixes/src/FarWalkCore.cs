@@ -149,12 +149,9 @@ namespace Ts3Fixes
         // mutant: ["road hold: a clock going back holds for ever", " && holdUntilUs - nowUs <= kRoadHoldMaxUs", ""]
         public static bool RoadHeld(long holdUntilUs, long nowUs) { return nowUs < holdUntilUs && holdUntilUs - nowUs <= kRoadHoldMaxUs; }
 
-        // Where the next road search starts. The caller advances before it asks (a throw or a slow point moves on); a fast ask that
-        // found a spot stays on that point, so a slow point ahead of it is not asked again.
-        // mutant: ["road cursor: stays on a slow or failed point", ": cursor + 1;", ": cursor;"]
-        // mutant: ["road cursor: a slow find stays", "found && !held ? cursor", "found ? cursor"]
-        // mutant: ["road cursor: reset after a find", "found && !held ? cursor", "found && !held ? 0"]
-        public static int NextCursor(int cursor, bool found, bool held) { return found && !held ? cursor : cursor + 1; }
+        // A road point is kept only within the asked radius of the asked point (FindPlacesOnRoad has no radius of its own).
+        // mutant: ["road point: radius ignored", "Dist(x, z, px, pz) <= m", "true"]
+        public static bool RoadKeep(float x, float z, float px, float pz, float m) { return Dist(x, z, px, pz) <= m; }
 
         // ---- F6 cars on the viewed road
         public const long kEmptyUs = 30000000, kRoadRecheckUs = 10000000;

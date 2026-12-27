@@ -10857,3 +10857,12 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - [inferred] The synchronous queued and owed saves run only inside our own LoopTasks, which may yield.
 - [inferred] A trip's save writes only the working copy, so writing the owed save in the destination world is what EA's own save there does.
 - [inferred] A write refused during `WorldChange` or outside a task is not reachable from EA code.
+
+## 883. EA road search stall and the terrain road view (2026-12-28, docs/handoff/fvcroad-stall-1228.md; not run in game)
+
+| Id | Doc | Claim | Basis | Settled by | Result |
+|---|---|---|---|---|---|
+| I-883-1 | fvcroad | Terrain `WorldRoad` probes (129 points, rings 8 m apart to 64 m) hit the roads in view, also on slopes and bridges | Inferred: terrain type read in code; never measured on a road, slope or bridge | queue `fvcroad-stall-1228`: the `farviewcars: road=1 hits=N/129` line on a viewed road, then a slope and a bridge | open |
+| I-883-2 | fvcroad | The other failed smoke jobs (v037into-steam-smoke-1227, rerun in this queue) stalled in the same caller, `FvcRoad` | Inferred: same symptom; the caller was not logged in each of those runs | the same jobs on the fixed build show no sync-plan burst and pass | open |
+| I-883-3 | fvcroad | `FindPlacesOnRoad` with 64 points at 4 m spacing is cheap (far under the 500 ms hold), returns points near the asked point out to 200 m, and unfilled slots are dropped by the radius test | Inferred: IC 0x78b4a0 direct calls never reach the planner; cost, count and spacing behaviour not read or measured | queue `fvcroad-stall-1228`: the `farroad: ask m=.. kept=.. us=..` lines | open |
+| I-883-4 | fvcroad | An unreachable road point (not route-checked any more) ends by itself: walker lease 3 min, event Sim 2 sim h, school bus 8 real min, walk-offs fall back to EA's fade; a far-search Sim made on such a footpath behaves as any NPC with a failed route | Inferred: timeouts read in code, no unreachable point seen in game; far-search has no own timeout | a Bridgeport run: walkers or buses standing still after a `farroad: ask` line | open |
