@@ -1409,7 +1409,7 @@ Switch `lostsimkeep` (ON): a Sim the save still has no body for is noted (sideca
 
 ## Lane clouded-home-movein-1227 (2026-12-27): refusal built, not run in a game
 
-A move onto a clouded lot that does not load is refused before EA changes anything. Status, other entry paths and what is left: `docs/handoff/clouded-home-movein-1227.md`.
+A move onto a clouded lot that does not load is refused before EA changes anything. Status, other entry paths and what is left: `docs/handoff/clouded-home-movein-1227.md`. EA 1.69 fix and control packages are registered; queue `clouded-movein-1227-ea169` (dry run green, not armed). Gap: Edit Town merge and split has no agent step.
 
 ## HANDOFF 2026-10-27 ~16:00 PHT: tonight's runs + where things stand (read first)
 
