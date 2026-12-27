@@ -44,7 +44,7 @@ namespace Ts3Fixes
         static readonly long[] sFwkArm = new long[FarWalkCore.kK];
         static object sFwkModel;
         static long sFwkCheckUs = -1, sFwkLastUs = -1;
-        static int sFwkLines, sFvcLines;
+        static int sFwkLines, sFvcLines, sFvcRoadLines, sFwkCursor;
         static bool sFvrSettled, sFvrClose;
         static Vector3 sFvrCentre;
 
@@ -53,7 +53,7 @@ namespace Ts3Fixes
         static bool FwkOn() { return ShortcutOn("farwalk") && sFs != null && FsoLive(); }
         static bool FvcOn() { return ShortcutOn("farviewcars") && sFs != null && FsoLive(); }
 
-        static void FwkReset() { sFwk.Clear(); sFvr.Reset(); sFwkLeases.Clear(); sFwkLastUs = -1; sFwkCheckUs = -1; sFvrSettled = false; }
+        static void FwkReset() { sFwk.Clear(); sFvr.Reset(); sFwkLeases.Clear(); sFwkLastUs = -1; sFwkCheckUs = -1; sFvrSettled = false; sFwkCursor = 0; sFsbCursor = 0; }
 
         // ---- view stand-in. SWAP FOR F1 (farview, other lane): this reads the camera the way the far ring does (FrFrame) and
         // keeps only "settled", "close" and the centre. One sample per check.
@@ -72,6 +72,7 @@ namespace Ts3Fixes
         {
             bool walk = FwkOn(), cars = FvcOn(), bus = FsbOn();   // bus: farschoolbus (FarSchoolBus.cs, F9) shares this view frame
             FsbGuard(bus);
+            if (sFwkModel != sFs) sRoadHoldUs = sRoadLenUs = sRoadWinUs = sRoadSpentUs = 0;   // a new world (also when only eventcrowd or vhome ask)
             if (sFwkModel != sFs || (!walk && !cars && !bus)) { if (sFwkCheckUs >= 0 || sFwkLeases.Count > 0) FwkReset(); sFwkModel = sFs; if (!walk && !cars && !bus) return; }
             long us = CbNowUs();
             if (sFwkCheckUs >= 0 && us - sFwkCheckUs < FarWalkCore.kCheckUs && us >= sFwkCheckUs) return;
@@ -133,6 +134,7 @@ namespace Ts3Fixes
             if (onScreen >= FarWalkCore.kWalkersEnough) { sFwk.K[FarWalkCore.Enough]++; return; }
             if (!FarWalkCore.WantWalker(true, true, onScreen, sFwkLeases.Count, us, sFwkLastUs)) { sFwk.K[FarWalkCore.Capped]++; return; }
             if (!sLg.BudgetOk(sLgFrame)) return;   // the floor's build budget (docs/325); asked again next second
+            if (FarRoadHeld()) return;
             Lot lot;
             Vector3 spot;
             if (!FwkWhere(out lot, out spot)) return;
@@ -155,23 +157,24 @@ namespace Ts3Fixes
             }
             if (lots.Count == 0) { sFwk.K[FarWalkCore.NoLot]++; return false; }
             lots.Sort(delegate(KeyValuePair<float, Lot> a, KeyValuePair<float, Lot> b) { return a.Key.CompareTo(b.Key); });
-            int asks = 0;
-            foreach (KeyValuePair<float, Lot> kv in lots)
+            // nearest lot first, kProbes points each; sFwkCursor walks all of them across checks and never stays on one (it may be unreachable)
+            for (int asks = 0; asks < FarWalkCore.kProbesPerCheck; asks++)
             {
-                Vector3 e = kv.Value.EntryPoint();
-                for (int i = 0; i < FarWalkCore.kProbes && asks < FarWalkCore.kProbesPerCheck; i++, asks++)
-                {
-                    float px, pz;
-                    FarWalkCore.Probe(i, c.x, c.z, e.x, e.z, out px, out pz);
-                    Vector3[] pos;
-                    Quaternion[] rot;
-                    if (!World.FindPlaceOnRoadOffScreen(null, new Vector3(px, c.y, pz), FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos, out rot) || pos == null) continue;
+                if (FarRoadHeld()) return false;   // no search now: not a missing spot
+                int k = sFwkCursor++;   // moved on before the ask: a throw does not leave it on this point
+                int n = k % (lots.Count * FarWalkCore.kProbes);
+                Lot lot = lots[n / FarWalkCore.kProbes].Value;
+                Vector3 e = lot.EntryPoint();
+                float px, pz;
+                FarWalkCore.Probe(n % FarWalkCore.kProbes, c.x, c.z, e.x, e.z, out px, out pz);
+                Vector3[] pos;
+                bool found = false;
+                if (FarRoadAsk(new Vector3(px, c.y, pz), FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos))
                     foreach (Vector3 x in pos)
-                        if (FarWalkCore.SpotOk(x.x, x.z, c.x, c.z, e.x, e.z) && UfPosUnseen(x, kUfSimRadiusM)) { best = kv.Value; spot = x; return true; }
-                }
-                if (asks >= FarWalkCore.kProbesPerCheck) break;
+                        if (FarWalkCore.SpotOk(x.x, x.z, c.x, c.z, e.x, e.z) && UfPosUnseen(x, kUfSimRadiusM)) { best = lot; spot = x; found = true; break; }
+                if (found) { FarRoadTook(); return true; }
             }
-            sFwk.K[FarWalkCore.NoSpot]++;
+            if (!FarRoadHeld()) sFwk.K[FarWalkCore.NoSpot]++;
             return false;
         }
 
@@ -255,15 +258,52 @@ namespace Ts3Fixes
             FvcLog("farviewcars: trigger world=" + (city ? "city" : "other") + " action=" + act + " at=" + (int)sFvrCentre.x + "," + (int)sFvrCentre.z);
         }
 
-        // The view holds a road: EA's road query finds a road point within kRoadM of the centre [guess: the query answers off-screen
-        // points only, so a road wholly on screen inside a wide view can be missed; F1's road points replace this at the merge].
+        // The view holds a road (FsbRoadInView: farview's probes, no road search).
         static bool FvcRoad(Vector3 c)
         {
-            Vector3[] pos;
-            Quaternion[] rot;
-            if (!World.FindPlaceOnRoadOffScreen(null, c, (FindPlaceOnRoadOption)0, FarWalkCore.kRoadM, out pos, out rot) || pos == null) return false;
-            foreach (Vector3 x in pos) if (FarWalkCore.Dist(x.x, x.z, c.x, c.z) <= FarWalkCore.kRoadM) { sFwk.K[FarWalkCore.CRoad]++; return true; }
-            return false;
+            long t = CbNowUs();
+            int hits = FsbRoadHits(c);
+            bool road = hits > 0;
+            if (sFvcRoadLines++ < kFwkLogCap) DiagLine("farviewcars: road=" + (road ? 1 : 0) + " hits=" + hits + "/" + FarViewCore.kRoadProbes + " us=" + (CbNowUs() - t));   // own cap: the trigger lines keep theirs
+            if (!road) return false;
+            sFwk.K[FarWalkCore.CRoad]++;
+            return true;
+        }
+
+        // Our own road asks. EA's FindPlaceOnRoadOffScreen plans a route per candidate on the sim thread without limit (12 s in one
+        // call), so this asks FindPlacesOnRoad (no planner) and keeps points within m of p that are unseen. They are NOT checked for a
+        // route. Its cost is unmeasured: every ask is timed, and after a slow one none is made for FarWalkCore.kRoadHoldUs, counted from
+        // the END of that call. Held, empty or nothing kept = "no spot" (the caller's existing fallback).
+        const uint kRoadPoints = 64; const float kRoadStepM = 4f;   // [inferred] spacing that spans the 200 m ask
+        static int sFarRoadLines;
+        static long sRoadHoldUs, sRoadLenUs, sRoadWinUs, sRoadSpentUs;   // spent: search time of the last second, so several under-slow asks hold too
+        static bool FarRoadHeld() { return FarWalkCore.RoadHeld(sRoadHoldUs, CbNowUs()); }
+        // the caller of the last FarRoadAsk took one of its spots
+        static void FarRoadTook() { sRoadLenUs = FarWalkCore.RoadTook(sRoadSpentUs, sRoadLenUs); }
+        static bool FarRoadAsk(Vector3 p, FindPlaceOnRoadOption option, float m, out Vector3[] pos)
+        {
+            pos = null;
+            long start = CbNowUs();
+            if (FarWalkCore.RoadHeld(sRoadHoldUs, start)) return false;
+            try
+            {
+                Vector3[] all; Quaternion[] rot;
+                if (!World.FindPlacesOnRoad(null, null, p, option, kRoadPoints, kRoadStepM, out all, out rot) || all == null) return false;
+                List<Vector3> keep = new List<Vector3>();
+                foreach (Vector3 x in all)
+                    if (FarWalkCore.RoadKeep(x.x, x.z, p.x, p.z, m) && UfPosUnseen(x, kUfSimRadiusM)) keep.Add(x);
+                pos = keep.ToArray();
+                return pos.Length > 0;
+            }
+            finally
+            {
+                long end = CbNowUs();
+                if (start - sRoadWinUs >= 1000000 || start < sRoadWinUs) { sRoadWinUs = start; sRoadSpentUs = 0; }
+                sRoadSpentUs += end - start;
+                sRoadHoldUs = FarWalkCore.RoadHold(end - sRoadSpentUs, end, ref sRoadLenUs, sRoadHoldUs);
+                if (sFarRoadLines++ < kFwkLogCap) DiagLine("farroad: ask m=" + (int)m + " kept=" + (pos == null ? 0 : pos.Length) + " us=" + (end - start));
+                if (sRoadSpentUs >= FarWalkCore.kRoadSlowUs) DiagLine("farroad: road searches took " + (sRoadSpentUs / 1000) + " ms, none for " + (sRoadLenUs / 1000000) + " s");
+            }
         }
 
         // City worlds (fact 3, PR #3 Reads 3 and 4): the design wants an unseen taxi's next destination chosen so its route crosses
