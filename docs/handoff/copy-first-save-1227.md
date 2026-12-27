@@ -295,3 +295,10 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
 - "Passport rename": not in this handoff and no rename target found, so nothing done. 7.1 only says "A rename after a
   save was owed (Save As, Passport): the entry keeps the name it was asked for" and "A Passport upload that deletes the
   old name: not checked."
+
+## FvcRoad stall fix brought in (2026-12-28)
+
+- Cherry-picked 108165433, 1d6aa5b11, 98769d19f, c3c9e7fc5, 105106c1e, 318fbff58, f29f7f5d0; only docs conflicts.
+  farview (after a stale save pin fix) and farwalk exit 0. No package build, gate-check or game run.
+- Open: selftest householdexempt exits 1, unlisted scope site in CloudedSaveBarrier.cs
+  (`tools/selftest/householdexempt/sites.json`). The gate's green selftest row needs it.
