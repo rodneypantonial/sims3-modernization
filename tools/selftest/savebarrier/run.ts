@@ -200,6 +200,7 @@ static class GameStates {
 }
 namespace Sims3 { namespace UI { namespace GameEntry { public class SaveGameMetadata { } } } }
 static class InWorldState { public enum SubState { LiveMode } public static void ExplorerExitToLauncher() { Fixes.QuitSaveHook.LauncherHook(); } }
+static class Instantiator { public static bool kCloudedSaveQueue = true; }
 static partial class Fixes {
   static bool SbBusy() { return true; }
   static List<string> said = new List<string>(); static string order = "";
@@ -218,10 +219,11 @@ static partial class Fixes {
       order = ""; quit(); ok &= order.Length == 1;                              // nothing queued: EA's at once
       order = ""; ok &= SbLater(s, false, false, false); quit(); quit();
       ok &= order == "";                                                        // held: the hook returns, neither saves nor quits
+      ok &= said.Count == 1 && said[0].Contains("still saving"); said.Clear();   // the held quit is told once
       Simulator.Run(); ok &= order == "s" + "LQNXR"[Array.IndexOf(quits, quit)] && said.Count == 0;   // written, then quit once
       order = ""; SbLater(s, false, false, false); sSbOwnLoad = true; quit(); sSbOwnLoad = false; ok &= order.Length == 1; Simulator.Run();   // compaction's own load is not held
     }
-    System.Action<int, bool> go = delegate(int fails, bool quit) { said.Clear(); order = ""; s.Fails = fails; s.SaveName = "old.sims3"; SbLater(s, false, false, false); if (quit) GameStates.TransitionToGameStateQuit(); Simulator.Run(); };
+    System.Action<int, bool> go = delegate(int fails, bool quit) { said.Clear(); order = ""; s.Fails = fails; s.SaveName = "old.sims3"; SbLater(s, false, false, false); if (quit) GameStates.TransitionToGameStateQuit(); ok &= said.Count == (quit ? 1 : 0); said.Clear(); Simulator.Run(); };
     go(1, false); ok &= order == "s" && said.Count == 1 && s.SaveName == "old.sims3";   // no quit held: told, no second try
     go(1, true); ok &= order == "ssQ" && said.Count == 1 && said[0].Contains("new") && s.SaveName == "new.sims3";   // second try under a new name, then the quit
     s.Throw = true; go(1, true); ok &= order == "ssQ";
@@ -232,6 +234,7 @@ static partial class Fixes {
     s.Cancel = true; go(0, true); ok &= order == "sQ" && said.Count == 0; s.Cancel = false;   // a cancelled name dialog is no failure
     go(9, true); ok &= order == "ss";   // and the cancel does not stick
     order = ""; SbLater(s, false, false, false); Simulator.Run(); ok &= order == "s";   // no quit left over
+    Instantiator.kCloudedSaveQueue = false; said.Clear(); order = ""; ok &= !SbLater(s, false, false, false); GameStates.TransitionToGameStateQuit(); ok &= order == "Q" && said.Count == 0;   // switch off: EA's
     return ok ? 0 : 1;
   }
 }`);
@@ -247,7 +250,8 @@ const laterMut: [string, string][] = [['(!SbHold(GameStates.TransitionToLeaveInW
   ['(!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) ', ''], ['(!SbHold(InWorldState.ExplorerExitToLauncher)) ', ''],
   ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['if (sSbThen != null && SbRetry(save)) continue;', ''], ['sSbThen = null;   // EA stays', ''],
   ['if (then != null) then();', ''], ['sSbLater = ObjectGuid.InvalidObjectGuid;', ''], ['SgNotice(kSbLaterLost);\n', '\n'],
-  ['saveAs) || sSbCancelled;', 'saveAs);'], ['sSbOwnLoad || ', ''], ['m.SaveName = old; return false;', 'return false;'], ['sSbCancelled = false;\n', '\n']];
+  ['saveAs) || sSbCancelled;', 'saveAs);'], ['sSbOwnLoad || ', ''], ['m.SaveName = old; return false;', 'return false;'], ['sSbCancelled = false;\n', '\n'],
+  ['!Instantiator.kCloudedSaveQueue || ', ''], ['if (sSbThen == null) SgNotice(kSbQuitHeld);', '']];
 for (const [from, to] of laterMut) {
   const at = from.startsWith('(!') ? 'if ' + from : from;
   if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);

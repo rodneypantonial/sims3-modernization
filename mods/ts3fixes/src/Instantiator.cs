@@ -1106,6 +1106,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedSavePageInFirst = true;
         // save guard (CloudedSeparateSave.cs, docs/1061): a save with a lot that cannot load is refused and names the lot. The separate save under a new name is not possible yet (SepFilled)
         [Tunable] public static bool kCloudedSeparateSave = true;
+        [Tunable] public static bool kCloudedSaveQueue = true;  // DisposeSpread.cs: a save asked over a running one is queued, and quits and loads wait for it
         [Tunable] public static bool kCloudedSaveComplete = true;  // cloudedborn: every out lot pages in before a save (mod-off safe save), re-clouds after (docs/370 §67, CloudedSaveAll.cs); re-cloud needs kCloudedRecloud
         [Tunable] public static bool kCloudedSliceSaveComplete = true;  // cloudedborn (CloudedSaveAll.cs, docs/1056 H1): the re-cloud after a save uses the sliced walk; a stale or timed-out walk is queued again (3 retries); a second save keeps the queued lots
         [Tunable] public static bool kCloudedTimeStatue = true;  // cloudedborn (docs/370 §72, CloudedTimeStatue.cs): a future-world lot pinned only by time statues is born with their types in its row; the arrival pass buffs the record holders from the row, page-in builds the statue with the pass's holder; needs kCloudedBorn + kCloudedWorldTypes

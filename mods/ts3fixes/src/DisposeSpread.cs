@@ -188,7 +188,7 @@ namespace Ts3Fixes
         static bool sSbLaterAgain, sSbLaterName, sSbLaterAs;   // one pending save, the newest request wins
         static bool SbLater(DisposeSaveHook save, bool synchronous, bool forceUseSaveName, bool forceSaveAs)
         {
-            if (synchronous || !SbBusy() || Simulator.CheckYieldingContext(false)) return false;
+            if (!Instantiator.kCloudedSaveQueue || synchronous || !SbBusy() || Simulator.CheckYieldingContext(false)) return false;
             sSbLaterName = forceUseSaveName; sSbLaterAs = forceSaveAs; sSbLaterAgain = true;
             if (Simulator.GetTask(sSbLater) == null)
             {
@@ -215,6 +215,7 @@ namespace Ts3Fixes
         }
 
         const string kSbLaterLost = "Your last save did not happen. Please save again.";
+        const string kSbQuitHeld = "Your game is still saving. It quits or loads as soon as the save is done.";
 
         static bool SbQueued(DisposeSaveHook save, bool useSaveName, bool saveAs)
         {
@@ -245,6 +246,7 @@ namespace Ts3Fixes
         static bool SbHold(Sims3.Gameplay.Function quit)
         {
             if (sSbOwnLoad || Simulator.GetTask(sSbLater) == null) return false;
+            if (sSbThen == null) SgNotice(kSbQuitHeld);
             sSbThen = quit;   // the newest wins
             return true;
         }
