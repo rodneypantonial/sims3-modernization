@@ -75,24 +75,6 @@ for (const [name, from, to] of mutants) {
   if (lived) fail('mutant survived: ' + name);
 }
 
-// lane F3 pure decision, with its hand mutants
-const npcRules = read('mods', 'ts3fixes', 'src', 'FarEventNpcRules.cs').replace(/^.*\/\/ mutant:.*$/gm, '');
-const runNpc = (rules: string, name: string, quiet: boolean) => {
-  const c = join(out, name + '-core.cs'), r = join(out, name + '.cs'), exe = join(out, name + '.exe');
-  writeFileSync(c, core, 'latin1');
-  writeFileSync(r, rules, 'latin1');
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:649', `/out:${exe}`, c, r, join(import.meta.dirname, 'NpcRulesTest.cs')], { stdio: 'inherit' });
-  execFileSync(exe, [], { stdio: quiet ? 'pipe' : 'inherit' });
-};
-runNpc(npcRules, 'farevents-npc', false);
-for (const [name, from, to] of [
-  ['resumed', 'phase != FevPhase.Held && phase != FevPhase.Staging', 'false'], ['household', 'if (hh || ', 'if ('], ['ceiling', '|| now >= ceiling', ''],
-  ['shown', '!shown || far', 'true'], ['after load', '|| far', ''], ['staging', 'phase == FevPhase.Staging || ', '']]) {
-  if (!npcRules.includes(from)) fail('npc mutant text gone: ' + name);
-  let lived = true;
-  try { runNpc(npcRules.replace(from, to), 'farevents-npc-mutant', true); } catch { lived = false; }
-  if (lived) fail('npc mutant survived: ' + name);
-}
 
 const src = (f: string) => read('mods', 'ts3fixes', 'src', f);
 const fx = src('Fixes.cs'), fe = src('FarEvent.cs').replace(/^.*\/\/ mutant:.*$/gm, ''), inst = src('Instantiator.cs');
@@ -121,8 +103,9 @@ for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister
   if (!fe.includes(a)) fail("lane wiring changed: " + a);
 // lane F3 source rules (game types: not run offline)
 const np = src('FarEventNpcParty.cs').replace(/^.*\/\/ mutant:.*$/gm, '');
-for (const a of ['if (IsPlayerDesc(d) && (d.CreatedSim == null || !d.CreatedSim.IsSelectable))', 'if (extra >= room)', '|| sFnParty.GetValue(null) != (object)p',
-  'sFnBring.Invoke(p, null);', 'if (d == null || IsPlayerDesc(d)) return false;', 'if (child == null || sFnPending.GetValue(p) != null) return false;',
-  'sFevNpcHeld = null;   // released', 'return true;   // put off', 'FevNpcRules.Stopped(r.Phase, FevHh(r), CbIndex(r.Lot) < 0, r.Far,', 'if (!FevNpcStopped(p) || (object)p.Child != child) return false;', 'if (FevNpcStopped((NpcParty)(object)this)) return;', '"PulseHook", "PulseOrig"', 'if (c != sFnDisplay.DeclaringType && c != sFnSoon.DeclaringType) return false;', 'public override void View(FevRec r) { FevNpcBring(r); }', 's.LotCurrent == lot || IsPlayerDesc(d)', 'if ((r.Flags & FevFlags.Viewed) == 0) return true;', 'if (p == null) return true;'])
+for (const a of ['if (IsPlayerDesc(d)) { PatchCounters', 'if (extra >= room)', '|| sFnParty.GetValue(null) != (object)p', 'sFnBring.Invoke(p, null);',
+  'public override bool Hold(FevRec r) { return false;', 'public override void View(FevRec r) { FevNpcBring(r); }', 'if (p == null) return true;'])
   if (!np.includes(a)) fail('npc party rule gone: ' + a);
+for (const a of ['DoDisplayInvitation', '"Pulse"', 'AlarmManager', '.Exit();\n                PatchCounters'])
+  if (np.includes(a)) fail('npc party writes EA state: ' + a);
 console.log(`farevents ok (${mutants.length} mutants killed, switches default off)`);
