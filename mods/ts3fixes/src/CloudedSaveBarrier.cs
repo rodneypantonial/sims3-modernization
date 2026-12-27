@@ -305,15 +305,17 @@ namespace Ts3Fixes
         // waits up to 30 s for the running save to end; throws when this save's task is destroyed
         // rule 12-27: a second save queues behind the running one, no ceiling but the gate's own staleness; never two writes, never a refusal
         // mutant: ["a queued save gives up after the travel ceiling", "SbWait(kind, System.Environment.TickCount, true, saveAs);", "SbWait(kind, System.Environment.TickCount, false, saveAs);"]
-        static void SbQueue(string kind) { SbQueueSave(kind, false); }
+        static void SbQueue(string kind, string asked) { SbWait(kind, System.Environment.TickCount, true, false, asked); }
         // a waiting Save As has no name yet: destroyed by a trip, it must not owe the current one
         // never a static: other waiters run while this one yields
         // mutant: ["a destroyed waiting Save As owes the current name", "SbWait(kind, System.Environment.TickCount, true, saveAs);", "SbWait(kind, System.Environment.TickCount, true, false);"]
         static void SbQueueSave(string kind, bool saveAs) { SbWait(kind, System.Environment.TickCount, true, saveAs); }
         static void SbWait(string kind, int t0) { SbWait(kind, t0, false, false); }
-        static void SbWait(string kind, int t0, bool queued, bool unnamed)
+        // mutant: ["a wait after a newer save owes its name", "string want = asked ?? SbAsked();", "string want = SbAsked();"]
+        // asked = the name at SbRun entry: a wait begun after a newer save ran would read that save's name
+        static void SbWait(string kind, int t0, bool queued, bool unnamed, string asked = null)
         {
-            string want = SbAsked();
+            string want = asked ?? SbAsked();
             while (queued ? SbBusy() : SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write
@@ -349,6 +351,7 @@ namespace Ts3Fixes
             bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
             string last = sCnName;
             SaveRun run = SaveRun.Cur = new SaveRun();   // this save's own, until it returns; a yield of any other hands it back
+            string asked = SbAsked();   // ours: no yield yet, a newer save renames it later
             run.SepJoin(Simulator.CurrentTask.Value);
             // mutant: ["a kept name is written over", "if (SepKept.Refuses(name, CnThere) || run.sSgKeepOld)", "if (run.sSgKeepOld)"]
             // mutant: ["a town move goes on after a kept name refused its save", "if (kind == CloudedSaveGuardCore.kMove) run.MoveBegin(Simulator.CurrentTask.Value);", ""]
@@ -366,7 +369,7 @@ namespace Ts3Fixes
             bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || gone;
             if (SbBusy())
             {
-                if (mustWrite) SbWait(kind, t0); else SbQueue(kind);
+                if (mustWrite) SbWait(kind, t0, false, false, asked); else SbQueue(kind, asked);
             }
             if (SbBusy() && !mustWrite)
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
@@ -393,14 +396,14 @@ namespace Ts3Fixes
             if (!mustWrite && !off0 && kind != CloudedSaveGuardCore.kMove)
             {
                 SaveBarrierCore.Write ea = write;
-                write = delegate { if (!SbSaveOff()) return ea(); SbOwe(kind); return 11; };
+                write = delegate { if (!SbSaveOff()) return ea(); SbOwe(kind); sSbOwedName = asked; return 11; };
             }
             bool done = false;
             try
             {
                 uint r = SbRunRedo(travel, kind, write, own); if (move) run.MoveCancel = r != 0;
                 done = true;
-                if (over && r == 11) r = SbOver(travel, kind, write, own, ref over, ref token, name ?? last);
+                if (over && r == 11) r = SbOver(travel, kind, write, own, ref over, ref token, name ?? last, asked);
                 if (r == 0 && !travel) SaveGate.Saved(token, name ?? last);
                 if (travel && sSaveBarrier) sSbTravel = true;   // a save under this one that failed meanwhile cleared it
                 return r;
@@ -418,7 +421,7 @@ namespace Ts3Fixes
         // rule 12-27: the newer save is done first. It wrote this file: this one is done too. Else this one is written, once more.
         // mutant: ["a covered save is written again", "if (SaveGate.Covered(token, name)) return 0;", ""]
         // mutant: ["a save gone over is given up", "over = false; SaveGate.Leave", "return 11; SaveGate.Leave"]
-        static uint SbOver(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own, ref bool over, ref int token, string name)
+        static uint SbOver(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own, ref bool over, ref int token, string name, string asked)
         {
             int t0 = System.Environment.TickCount;
             uint r = 11;
@@ -429,7 +432,7 @@ namespace Ts3Fixes
             do
             {
                 SaveGate.Leave(token);   // else the wait below is for ourselves
-                SbQueue(kind);
+                SbQueue(kind, asked);
                 if (SaveGate.Covered(token, name)) return 0;
                 if (SbBusy()) break;   // not in a task: the other save cannot go on
                 over = false; SaveGate.Leave(token);

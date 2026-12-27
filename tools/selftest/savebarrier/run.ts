@@ -76,7 +76,7 @@ const shape: [string, boolean][] = [
   ['freeze read: catch-up scheduling', /static bool CxSyncNow\(\) \{ return !sCbSaveHooked \|\| sSaveBarrier \|\|/.test(cx)],
   ['freeze read: far parking', /excl != FM\.XNone \|\| sSaveBarrier \|\| SaveInProgress\(\) \? kGf1 : 0;/.test(fp)],
   ['options prefix: freeze only, no clouding calls', ds.includes('SaveFreeze("options");') && !/RecloudSavePageIn|ScPageInAll|CbSaveFlush|CslPageInDeferred/.test(ds) && /finally \{ if \(!SbBusy\(\)\) SaveThaw\(\); \}/.test(ds)],
-  ['gate: inner normal save 11, inner travel waits, left in finally', /bool mustWrite = CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| gone;\s*if \(SbBusy\(\)\)\s*\{\s*if \(mustWrite\) SbWait\(kind, t0\); else SbQueue\(kind\);\s*\}\s*if \(SbBusy\(\) && !mustWrite\)[^]{0,600}return 11;[^]{0,1400}int token = SaveGate\.Enter\([^\n]*\n[^]{0,1200}?\n\s*bool done = false;\s*try\s*\{\s*uint r = SbRunRedo\(travel, kind, write, own\); if \(move\) run\.MoveCancel = r != 0;\s*done = true;[^}]*return r;\s*\}\s*finally\s*\{\s*SaveGate\.Leave\(token\);[^}]*if \(travel && !done\) \{ if \(!keepTravel\) sSbTravel = false; if \(!SbBusy\(\)\) SaveThaw\(\); \}\s*\}/.test(sb)],
+  ['gate: inner normal save 11, inner travel waits, left in finally', /bool mustWrite = CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| gone;\s*if \(SbBusy\(\)\)\s*\{\s*if \(mustWrite\) SbWait\(kind, t0, false, false, asked\); else SbQueue\(kind, asked\);\s*\}\s*if \(SbBusy\(\) && !mustWrite\)[^]{0,600}return 11;[^]{0,1400}int token = SaveGate\.Enter\([^\n]*\n[^]{0,1200}?\n\s*bool done = false;\s*try\s*\{\s*uint r = SbRunRedo\(travel, kind, write, own\); if \(move\) run\.MoveCancel = r != 0;\s*done = true;[^}]*return r;\s*\}\s*finally\s*\{\s*SaveGate\.Leave\(token\);[^}]*if \(travel && !done\) \{ if \(!keepTravel\) sSbTravel = false; if \(!SbBusy\(\)\) SaveThaw\(\); \}\s*\}/.test(sb)],
   ['options save: waits, then refused and told, before any pre-work', /static bool SbOptionsRefused\(bool forceSaveAs\)[^]{0,200}if \(!SbBusy\(\) \|\| CloudedSaveGuardCore\.Ignored\(false, kind\)\) return false;\s*SbQueueSave\(kind, forceSaveAs\);/.test(sb) && /if \(SbOptionsRefused\(forceSaveAs\)\) return false;\s*try \{ PatchCounters/.test(ds)],
   ['gate: refreshed by every pass and page-in, freed at world quit', /static bool SbPass\([^]{0,90}sSbPassN\+\+; SbAlive\(\);/.test(sb) && /static void SbPagedNote\([^\n]*\n\s*\{\s*SbAlive\(\);/.test(sb) && /static void SbReset\(\) \{[^\n]*SaveGate\.Reset\(\);/.test(sb)],
   // the save guard's refusals are cleared only in CbWorldQuit (load-now fills them before CbWorldLoaded; saveguard counts the calls)
@@ -182,7 +182,7 @@ const oweWrap = sbText.match(/write = delegate \{ if \(!SbSaveOff\(\)\)[^\n]*\};
 const owed = sbText.slice(sbText.indexOf('        const string kSbOwedNotice'), sbText.indexOf('        // audit F2:'))
   + sbText.match(/ {8}static void SbQueueSave\([^\n]*\n/)![0] + sbText.match(/ {8}static bool SbOptionsRefused\([^]*?\n {8}\}\n/)![0]
   + `static void SbWait(string kind, int t0, bool queued, bool unnamed) { if (during != null) { Action d = during; during = null; d(); } SbDestroyed(kind, "cur.sims3", unnamed); throw new ResetException(); } static Action during; static void SbQueue(string kind) { SbQueueSave(kind, false); } static string SgSaveKind() { return "save"; }
-  static W Wrap(W ea, string kind) { W write; ${oweWrap} return write; }`;
+  static W Wrap(W ea, string kind) { string asked = SbAsked(); W write; ${oweWrap} return write; }`;
 // the Save As wait before EA's delete: SaveName is still the current file there, so it owes no name
 if (!/SbWait\("save as", System\.Environment\.TickCount, false, true\);/.test(readFileSync(join(SRC, 'CloudedSeparateSave.cs'), 'utf8'))) { console.log('FAIL the Save As wait before the delete owes the current name'); process.exit(1); }
 function laterRun(code: string, tag: string, owe = owed): boolean {
@@ -337,7 +337,7 @@ const tripShape = (s: string) => s.includes('return TravelUtil.PlayerMadeTravelR
 const cpOk = tripShape(cpSrc) && !tripShape(cpSrc.replace('if (CpTripAsked()) throw', 'throw')) && cpShape(cpSrc) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) return "', 'return "')) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) throw', 'throw'));
 if (!cpOk) console.log('FAIL compaction: a queued save is not waited for');
 const sbSrc = readFileSync('mods/ts3fixes/src/CloudedSaveBarrier.cs', 'utf8');
-const oweShape = (s: string) => /!mustWrite && !off0 && kind != CloudedSaveGuardCore\.kMove[\s\S]{0,200}if \(!SbSaveOff\(\)\) return ea\(\); SbOwe\(kind\); return 11;/.test(s)
+const oweShape = (s: string) => /!mustWrite && !off0 && kind != CloudedSaveGuardCore\.kMove[\s\S]{0,200}if \(!SbSaveOff\(\)\) return ea\(\); SbOwe\(kind\); sSbOwedName = asked; return 11;/.test(s)
   && /if \(!sSbOwed \|\| SbBusy\(\) \|\| GameStates\.IsTravelling \|\| SbSaveOff\(\)\) return;/.test(s);
 const oweOk = oweShape(sbSrc) && !oweShape(sbSrc.replaceAll('if (!SbSaveOff()) return ea();', 'return ea();'));
 if (!oweOk) console.log('FAIL a trip during the wait: not written, owed, written later');
