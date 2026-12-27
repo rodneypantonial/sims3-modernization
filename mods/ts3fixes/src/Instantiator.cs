@@ -1865,6 +1865,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kBoatSameNull = true;    // ON (EA intent, 2026-12-21): boatsamenull (docs/2235): Boat.AreSimsUsingTheSameBoat runs EA's body without the null entries (GoHereWithSituation.ReserveFollowers after CleanUp nulled Owner)
         [Tunable] public static bool kDaycareSitNull = true;    // ON (EA intent, 2026-12-21): daycaresitnull (docs/2235): DaycareSituation.GetDaycareSituationForSim answers null for a Sim whose Autonomy is gone
         [Tunable] public static bool kBoxOfMysteryWooHoo = true;    // boxofmysterywoohoo (docs/587 EP3 §8.11): Try for Baby in the Box of Mystery rolls pregnancy only after a woohoo that happened
+        [Tunable] public static bool kHouseboatSailor = true;    // ON (EA intent, 2026-12-21); houseboatsailor (docs/2193): Pregnancy.ApplyInitialMutationFactors rolls the 0-1 houseboat Sailor chance on a 0-100 scale (0.3 % instead of 30 %)
+        [Tunable] public static bool kHouseboatSailorHh = true;    // ON (EA intent, 2026-12-21); houseboatsailorhh (docs/2193): the same for household mothers
         [Tunable] public static bool kBodySculptorWeight = true;    // bodysculptorweight (docs/587 EP3 §8.12): the body sculptor no longer mirrors thin weights (Thin makes thin Sims thinner)
         [Tunable] public static bool kNectarConsignValue = true;    // nectarconsignvalue (docs/587 EP3 §8.13): consignment-shop nectar bottles roll their value over the tuned range, not its minimum
         [Tunable] public static bool kStrayGnomeTns = true;    // straygnometns (docs/587 EP3 §8.14): the stray-wildlife gnome notice names the chosen animal, once

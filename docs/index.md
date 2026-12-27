@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2193-houseboat-sailor-chance.md` (2026-12-19, decompiled + ilspycmd, built, not run in game): `houseboatsailor` / `houseboatsailorhh` (default off): a baby conceived on a houseboat gets the Sailor trait at the tuned 0-1 chance (30 %); EA rolls it on a 0-100 scale (0.3 %). Also lists trait math leads not built.

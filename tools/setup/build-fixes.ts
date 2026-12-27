@@ -1505,6 +1505,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kBoatSameNull value="True" />
     <kDaycareSitNull value="True" />
     <kBoxOfMysteryWooHoo value="True" />
+    <kHouseboatSailor value="True" />
+    <kHouseboatSailorHh value="True" />
     <kBodySculptorWeight value="True" />
     <kNectarConsignValue value="True" />
     <kStrayGnomeTns value="True" />
