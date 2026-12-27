@@ -159,3 +159,8 @@ Lanes:
 Done: rule review PASS on a2cc911aea (6 minors fixed; the later edits are not reviewed), UdTied honours claims, `FevArriving`, `FevSeen` camera ring, farevents selftest ok (52 mutants), package compiled with TS3_REF_DIR = main checkout game-copy/assemblies and registered (ts3fixes.package.far-events-core-live-1227, sha256 6a9b9ff85a35...), check-docs-code and check-live-map ok.
 Next: selftest-all, gate-check --branch feature/far-events-core-live-1227, run-mutants on FarEvent.cs (never stop midway; new marker lines in the stage step), review of the post-a2cc911aea diff, report to Lenovo (docs/1064 "Camera").
 No background runs alive.
+
+## Review and gate pass (2026-12-27)
+Second rule review of a2cc911aea..3b236da5a8: FAIL (1 major, 2 minor), all three fixed in cd4de969a0 (an arriving guest now pages the parked lot in, `CbFirst`; test asserts it; `sFevLiveThrew` resets with the world). `StageLive` unchanged. Build ts3fixes.package.far-events-core-live-1227-b (713c4528d873).
+Game-side `// mutant:` markers on FarEvent.cs NOT run: the selftest scope guard allows mutant runs only to ts3-merger on a fold/merge/master/release branch. Left for the merger.
+Selftest-all and gate-check ran after this commit; results in the lane report.
