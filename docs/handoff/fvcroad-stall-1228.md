@@ -72,3 +72,15 @@ Review of 98769d19fd (FAIL): fixed in source, farwalk + farschoolbus selftests p
 5. PLAN.md, docs/index.md, fix ledger, docs/51 ([inferred]: GetTerrainType gives WorldRoad on every road point, also on
    slopes and bridges; 8 m rings hit a road).
 6. Fresh ts3-rule-reviewer on the new head (base aa14266d64, give it the findings above), then selftest-all last.
+
+## State 4 (2026-12-28, part 1 done)
+Review of c3c9e7fc5d fixed in 105106c1e5 (cursor kept on a fast find, advance before ask incl. EcSpot, held skips no point,
+hold 60/120/240/480 s, reset on fast find and new world; road line `farviewcars: road=<0|1> hits=<n>/129 us=<n>`).
+ts3fixes Steam compiles; farview, farwalk, eventcrowd, farschoolbus pass. Registered set fvcroad-stall-1228-steam167
+(asi, ini, ts3fixes, ts3agent) and ts3native.asi.fvcroad-stall-1228-ea169. Repro farviewcars-road-sv and queue
+fvcroad-stall-1228 (9 jobs) written; dry run exit 0, NOT started. EA ts3fixes/ts3agent: not built (Lenovo).
+Unverified: nothing run in game; road probes hitting roads; SV trigger needs 30 s with no EA car on screen.
+Part 2: mutants (FarWalkCore.cs: road hold no doubling / no ceiling / a fast find does not reset / any fast call resets;
+road cursor stays / a slow find stays / reset after a find; FarViewCore road probes; new-world reset and EcSpot order are
+pinned by source only), PLAN.md, docs/index.md, fix ledger, docs/51, fresh rule review (base aa14266d64), selftest-all.
+No runs of mine are alive.
