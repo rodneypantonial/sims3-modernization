@@ -36,10 +36,10 @@ namespace Ts3Fixes
         // EA's SaveFileNameExists: the listed names lose their extension, the asked name does not
         public static bool Exists(string n) { return Files.ContainsKey(n.ToLower()); }
         public static int Asked;
-        public static bool DeleteFails;
+        public static bool DeleteFails, No;   // No: at "replace?"
         public static bool Delete(string n) { return !DeleteFails && Files.Remove(Bare(n)); }
         // EA: exists, "replace?" (yes), DeleteSaveFile
-        static void Ask(bool there, string n) { if (there) { Asked++; Fixes.DeleteHook.Hook(n); } if (AfterAsk != null) AfterAsk(); }
+        static void Ask(bool there, string n) { if (there) { Asked++; if (!No) Fixes.DeleteHook.Hook(n); } if (AfterAsk != null) AfterAsk(); }
         static string Ext(string n) { return n.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? n : n + ".sims3"; }
         public static bool Sync(bool force, bool saveAs)
         {
@@ -153,6 +153,7 @@ namespace Ts3Fixes
             New(""); SepWorld.Upload = false; new PassportEndHook().EndHook(); Ok(sNotice != null && sNotice.Contains("keep-"), "passport replaced, no upload: told where the old save is");
             New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); SbSweep(0); SbSweep(120000); Ok(sNotice != null && sNotice.Contains("keep-"), "replaced and never written: the sweep tells");
             New(""); SgBeforeDelete("Old"); Simulator.CurrentTask.Value++; DeleteHook.Hook("Old"); Ok(!SepWorld.Files.ContainsKey("old.keep") && !SepWorld.Files.ContainsKey("old"), "the menu's delete stays a delete");
+            New(""); SepWorld.No = true; SepWorld.Save(true); SepWorld.No = false; DeleteHook.Hook("Old"); Ok(!SepWorld.Files.ContainsKey("old.keep") && !SepWorld.Files.ContainsKey("old"), "after No at replace?, a later delete stays a delete");
             New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Mine"); Ok(!SepWorld.Files.ContainsKey("mine.keep") && !SepWorld.Files.ContainsKey("mine"), "another name is deleted");
             New(""); t = Simulator.CurrentTask.Value; SaveRun.SepBegin(t); SgBeforeDelete("Old"); DeleteHook.Hook("Old");
             Ok(SgReplaced(11) == 11 && sNotice == null, "under SaveHook the inner result is not told"); SaveRun.SepTake(t); SgReplacedDone(true);

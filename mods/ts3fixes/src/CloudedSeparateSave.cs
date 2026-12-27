@@ -288,6 +288,9 @@ namespace Ts3Fixes
                 finally
                 {
                     run = SaveRun.SepTake(task);
+                    // EA's delete runs inside SaveOrig: a "No" at "replace?" must not leave the name for a later delete of this task
+                    // mutant: ["a refused replace turns a later delete into a rename", "if (sSgReplaceTask == task) sSgReplaceName = null;", ""]
+                    if (sSgReplaceTask == task) sSgReplaceName = null;
                     // final here, unless the retry below follows
                     if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SgReplacedDone(saved);
                     if (forceSaveAs) typed = m.SaveName;   // the name the player typed, before it is put back
