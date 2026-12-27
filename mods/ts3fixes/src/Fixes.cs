@@ -135,6 +135,7 @@ namespace Ts3Fixes
             ApplyFamilyInvGhost();
             ApplySellCursorLeak();
             ApplyRelAlarmGuard();
+            ApplyAffairAccuse();     // docs/2084 (AffairAccuse.cs): affairaccuse, off by default (counts either way); swaps RomanceVisibilityState.CheckIfCoupleNeedsToAccuseEachOther; not patched when simler90 Core is loaded
             ApplyMoodDrift();
             ApplyListenerFixes();
             ApplyEventCost();  // docs/545 §5 diagnostics, switch eventcost off
@@ -2240,6 +2241,8 @@ namespace Ts3Fixes
         //   probe / an NPC / a household Sim, would skip (off), answers remembered, errors, EA calls, EA ms.
         // [8600-8611] npcloopexit (NpcLoopExit.cs, docs/719): EA's 3 h exit let through / re-read still local / exempt / errors; npcstallend cut diagnostic: no tuning / priority above Autonomous / no FunExit or StressExit / under 3 h / on screen now / stale flag / flag off / errors.
         // [8612-8618] posturecastguard (PostureCastGuard.cs, docs/719): eat / newspaper / brain power / hot tub seat change refused / hot tub fun exit by EA's base / exempt / errors; 8619 wedding guests not seated at WatchAndReactFromSeat.Run (watched standing).
+        // [9950-9959] affairaccuse (AffairAccuse.cs, docs/2084): firings seen / parked (no affair) / stale marks hidden / auto flags cleared /
+        //   listener fields cleared after Remove / yielded to simler90 / errors / would (off) / 2 spare.
         // [8200-8204] basementgreet(hh) (BasementSweep.cs, docs/748; 8205-8209 spare): basement visitors greeted (on) / would (off) /
         //   swimmers left to EA / errors / household Sims greeted (of 8200).
         // [9654-9661] houseboatnodest (HouseboatNoDest.cs, docs/2006; reservation fixes-9654), logging only: no-destination plans looked at /
@@ -4276,6 +4279,7 @@ namespace Ts3Fixes
                 case "spellchance": return Instantiator.kSpellChance;  // off (SpellChance.cs, docs/2229): wand success chance takes the moon row in percent and Upgrade's own spell level, non-household casters
                 case "spellchancehh": return Instantiator.kSpellChanceHh;  // off (SpellChance.cs, docs/2229): the same for a caster of the active household
                 case "weddingstatecleanup": return Instantiator.kWeddingStateCleanup;  // WeddingStateCleanup.cs (docs/2544): EA bug fix, ON (restores EA intent)
+                case "affairaccuse": return Instantiator.kAffairAccuse;  // EA bug fix, off (AffairAccuse.cs, docs/2084)
                 case "takeariskguard": return Instantiator.kTakeARiskGuard;  // EA bug fix, off (TakeARiskGuard.cs, docs/529 §4)
                 case "playpenflags": return Instantiator.kPlaypenFlags;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "cuddledollload": return Instantiator.kCuddleDollLoad;  // EA bug fix, ON (ImaginaryFriendFix1215.cs, docs/2057): the Cuddle Time with imaginary doll moodlet tooltip no longer throws after a load (doll name found again)
@@ -5851,6 +5855,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
