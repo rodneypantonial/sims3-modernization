@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12314-chair-naps.md` (2026-12-23, built, NOT RUN): a Sim napping on a lounge chair or in a rocking chair counts as awake, unlike on the sofa; a broken-off rocking chair nap still gives its moodlet and wish: `loungenapsleep` (116733-116738, ON), `rocknapdone` (116739-116741, OFF: it takes a moodlet away). Repros `<switch>-force`, queues `force-<switch>-1223`, save test `loungenapsleep-load` (queue `loungenapsleep-load-1223`).
