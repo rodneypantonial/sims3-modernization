@@ -107,7 +107,9 @@ for (const a of ['if (FevHh(r) || (shown && !load)) { FevUnpark(a, r); return; }
   if (!fe.replace(/\r/g, '').includes(a)) fail('rule gone: ' + a);
 if (fe.split('.Table(r)').length !== 2) fail('Table() called outside FevTableOf');
 for (const [f, a] of [['CloudedSliced.cs', 'FevHolds(id) ? "far-event"'], ['CloudedSliced.cs', 'FevOnView(id);'], ['CloudedSliced.cs', 'FevReveal(id);'],
-  ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedSaveBarrier.cs', 'FevBeforeSave();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['CloudedBorn.cs', 'FevShownStep();'], ['DesimSave.cs', 'FevMoodBack(d);'], ['FarSimT4.cs', 'sFt4AsPlaced != id && FrbAt(d, p.Position,'], ['EventCrowd.cs', '|| FevHolds(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))']])
+  ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedSaveBarrier.cs', 'FevBeforeSave();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['CloudedBorn.cs', 'FevShownStep();'], ['DesimSave.cs', 'FevMoodBack(d);'], ['FarSimT4.cs', 'sFt4AsPlaced != id && FrbAt(d, p.Position,'], ['EventCrowd.cs', '|| FevHolds(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))'],
+  ['CloudedSliced.cs', 'if (n.Preload && FevPageHold(n.Id)) { sSpiQueue.RemoveAt(k); return false; }'],   // a held lot's queued preload or fill never starts, a must-load does
+  ['CloudedPreload.cs', '!SpiLoading(p.Id) && FevPageHold(p.Id)) { PsCancel(p.Id);']])   // and gives its ring cap slot back
   if (!src(f).includes(a)) fail('consumer gone in ' + f + ': ' + a);
 for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister(all);", "if (ShortcutOn(\"farevfuture\"))", "if (ShortcutOn(\"farevhold\"))"])
   if (!fe.includes(a)) fail("lane wiring changed: " + a);

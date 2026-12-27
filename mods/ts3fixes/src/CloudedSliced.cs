@@ -400,6 +400,8 @@ namespace Ts3Fixes
             int k = CloudedSlicedCore.Pick(pr, dl, ds);
             if (k < 0 || pr[k] == int.MaxValue) return false;
             SpiWant n = sSpiQueue[k];
+            // queued before a far event's page hold applied: dropped, the ring or fill asks again later (a must-load is no preload)
+            if (n.Preload && FevPageHold(n.Id)) { sSpiQueue.RemoveAt(k); return false; }
             long snow = CbNowUs();
             if (!paused && n.Preload && n.Floor == null && 33 - tickMs <= 0 && Instantiator.kCloudedSliceBudgetMs <= 0)   // preload only from a light tick's slack
             {

@@ -140,6 +140,8 @@ namespace Ts3Fixes
             {
                 Lot lot = LotManager.GetLot(p.Id);
                 if (lot == null) { drop.Add(p.Id); continue; }
+                // a far event's hold gives its cap slot back
+                if (p.State == PreloadCore.kRequested && !SpiLoading(p.Id) && FevPageHold(p.Id)) { PsCancel(p.Id); drop.Add(p.Id); continue; }
                 double dummy; string why; float dA = PlNearest(anchors, lot, out dummy, out why);
                 int v = PreloadCore.Verdict(p.State, dA, CldDist(cam, lot), kCldFarM, (now - p.LoadedAt) / 1e6, tight);
                 if (v == PreloadCore.kCancel) { PsCancel(p.Id); PatchCounters()[kPlCancel]++; drop.Add(p.Id); DiagLine("clouded-preload: cancel lot=0x" + p.Id.ToString("X16") + " why=turned-away"); }
