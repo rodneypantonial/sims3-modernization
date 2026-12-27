@@ -445,7 +445,7 @@ namespace Ts3Fixes
                         saved = SaveOrig(synchronous, forceUseSaveName, forceSaveAs);
                     }
                     finally { if (!SbBusy()) SaveThaw(); } // not for a save refused inside a running one; a save cancelled before EA's write (G3 gate) thaws too; a travel save stays frozen
-                    try { FarSaveDone(saved); } catch (Exception) { } // far sidecar block of this save (FarSidecar.cs)
+                    try { if (!SbLate()) FarSaveDone(saved); } catch (Exception) { } // far sidecar block of this save (FarSidecar.cs); late = a newer save owns the current key
                     try { BuSaveDetach(); } catch (Exception) { } // no-op while EA's save is still in progress (CbStep detaches later)
                     try { if (saved) StoneSidecarSave(); } catch (Exception) { } // docs/924 §4: the stone lot into the same per-save sidecar (CloudedWeatherStone.cs)
                 }

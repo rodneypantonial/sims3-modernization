@@ -454,11 +454,12 @@ static partial class Fixes {
     Clock = int.MaxValue - 100000; Simulator.OnSleep = nap; sy = false; u = false; back = SbLend(s, "asked.sims3", ref sy, ref u, out mine); Simulator.OnSleep = null; s.SaveHook(sy, u, false);
     need(naps == 600 && mine && s.Wrote == "mine.sims3", "hung owner: the move save goes on under the player's name, naps=" + naps);
     // the owner wakes: the save that went on keeps its claim and its name, then and after it gave back
-    s.SaveName = "newer.sims3"; Simulator.CurrentTask = other; bool syN = false, uN = false; bool mineN; string backN = SbLend(s, "nested.sims3", ref syN, ref uN, out mineN);
+    s.SaveName = "newer.sims3"; Simulator.CurrentTask = other; int turns = 0, broken = sSbBroken; nap = delegate { Clock += 1000; if (++turns > 700) throw new InvalidOperationException(); Simulator.OnSleep = nap; }; Simulator.OnSleep = nap; bool syN = false, uN = false; bool mineN; string backN = SbLend(s, "nested.sims3", ref syN, ref uN, out mineN); Simulator.OnSleep = null;
+    need(turns == 701 && sSbHeld && sSbBroken == broken, "a late task drops no newer claim, turns=" + turns);
     need(SbLate() && !mineN && backN == null && s.SaveName == "newer.sims3", "late nested owner claims and renames nothing"); SbGiveBack(s, backN, mineN); need(SbLate(), "a nested release keeps the late mark");
     SbBack(s, hung); need(s.SaveName == "newer.sims3", "late outer owner puts no name back");
     Simulator.CurrentTask = other; SbGiveBack(s, hung, mineB); need(sSbHeld && s.SaveName == "newer.sims3", "late owner under the save that went on");
-    Simulator.CurrentTask = me; SbGiveBack(s, back, mine); s.SaveName = "newer.sims3"; Simulator.CurrentTask = other; SbGiveBack(s, hung, mineB); need(s.SaveName == "newer.sims3", "late owner after it"); need(!SbLate(), "the outermost release ends the late mark");
+    Simulator.CurrentTask = me; SbGiveBack(s, back, mine); s.SaveName = "newer.sims3"; Simulator.CurrentTask = other; sSbGone.Add(other.Value); need(!SbClaim() && !sSbHeld, "a late owner claims no free name"); SbGiveBack(s, hung, mineB); need(s.SaveName == "newer.sims3", "late owner after it"); need(!SbLate(), "the outermost release ends the late mark");
     Simulator.CurrentTask = me; SbRestore(); sKind = "save"; busy = false; s.SaveName = "mine.sims3";
     // waited behind a Save As
     s.SaveName = "mine.sims3"; busy = true; s.All.Clear(); Simulator.OnSleep = delegate { s.SaveName = "new.sims3"; }; string askd = SbTarget(true); SbOptionsRefused(true, false); sy = false; u = false; back = SbLend(s, askd, ref sy, ref u, out mine); s.SaveHook(sy, u, false); SbGiveBack(s, back, mine);
@@ -471,7 +472,7 @@ static partial class Fixes {
     return ok ? 0 : 1;
   }
 }`);
-  try { execFileSync(CSC, ['/nologo', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' }); execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; }
+  try { execFileSync(CSC, ['/nologo', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' }); execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit', timeout: 20000 }); return true; }
   catch { return false; }
 }
 const stubs: [string, string][] = [['LeaveOrig', 'L'], ['QuitOrig', 'Q'], ['QuitNowOrig', 'N'], ['LauncherOrig', 'X'], ['ReloadOrig', 'R'], ['MovingOrig', 'M']];
@@ -490,7 +491,7 @@ if (!oweOk) console.log('FAIL a trip during the wait: not written, owed, written
 const laterOk = laterRun(counted, '');
 if (!laterOk) console.log('FAIL queued save: a throw is told, a quit waits for it');
 let laterKilled = 0;
-const laterMut: [string, string][] = [['SbSet(m, want);\n', '\n'], ['SbBack(m, back); SbRelease(mine);', 'SbRelease(mine);'], ['!SbLate()', 'true'], ['SbRelease(mine); }\n\n', '}\n\n'], ['mine = SbClaim();\n            if (!mine', 'mine = false;\n            if (!mine'], ['SbRestore(); return false;', 'return true;'], ['if (sSbReal == null) sSbReal = m.SaveName ?? ""; ', ''], ['m.SaveName = want ?? sSbReal ?? held;', ''], ['if (SbLent() || sSbHeld) return false;', 'if (false) return false;'], ['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
+const laterMut: [string, string][] = [['SbSet(m, want);\n', '\n'], ['SbBack(m, back); SbRelease(mine);', 'SbRelease(mine);'], ['!SbLate()', 'true'], ['SbRelease(mine); }\n\n', '}\n\n'], ['mine = SbClaim();\n            if (!mine', 'mine = false;\n            if (!mine'], ['SbRestore(); return false;', 'return true;'], ['if (sSbReal == null) sSbReal = m.SaveName ?? ""; ', ''], ['m.SaveName = want ?? sSbReal ?? held;', ''], ['if (SbLate() || SbLent() || sSbHeld) return false;', 'if (false) return false;'], ['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
   ['(!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) ', ''], ['(!SbHold(InWorldState.ExplorerExitToLauncher)) ', ''],
   ['(!SbHold(GameStates.TransitionToLoadMovingSave)) ', ''],
   ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['ok = SbRetry(r);', '{ }'], ['sSbThen = null;   // EA stays', ''],
@@ -504,13 +505,13 @@ for (const [from, to] of [['SbSet(m, name);', ''], ['m.SaveGame(true,', 'm.SaveG
   ['sSbList.Remove(r);\n', '\n'], ['&& !sSbOwnLoad && !SbPending())', '&& !sSbOwnLoad)'], ['SgNotice(kSbLaterLost); SbDropAll();', 'SgNotice(kSbLaterLost);']]) laterMut.push([from, to]);
 laterMut.push(['sSbTask = Simulator.AddObject', 'Simulator.AddObject']);
 laterMut.push(['Simulator.CurrentTask.Value == 0 && SbLent()', 'SbLent()'], ['|| sSbBlind ', '']);
-laterMut.push(['SbLate() || SbLent()', 'SbLent()'], ['sSbGone.Remove(Simulator.CurrentTask.Value); ', ''], ['sSbGone.Add(sSbBy.Value); ', '']);
+laterMut.push(['SbRestore(); sSbBroken++;', 'sSbBroken++;'], ['SbLate() || SbLent()', 'SbLent()'], ['sSbGone.Remove(Simulator.CurrentTask.Value); ', ''], ['sSbGone.Add(sSbBy.Value); ', '']);
 for (const [from, to] of laterMut) {
   const at = from.startsWith('(!') ? 'if ' + from : from;
   if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);
   else if (laterRun(counted.replace(at, to), '-mut')) console.log('FAIL mutant survived: ' + from); else laterKilled++;
 }
-const oweMut: [string, string][] = [['Math.Min(unchecked(now - last), 1000)', 'unchecked(now - last)'], ['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['if (name == null) { sSbLost = true; return; }', ''], ['SbRestore(); sSbBroken++;', 'sSbBroken++;'], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
+const oweMut: [string, string][] = [[' || SbLate()) return false;', ') return false;'], ['Math.Min(unchecked(now - last), 1000)', 'unchecked(now - last)'], ['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
   ['if (!SbSaveOff()) return ea(); SbOwe', 'return ea(); SbOwe'], ['|| SbSaveOff()) return;', ') return;'], ['foreach (SbReq r in sSbList) r.Owed = false;', ''], ['if (SbPending()) return;', ''], ['if (sSbList.RemoveAll(r => r.Name == null) > 0) SgNotice(kSbLaterLost);', ''], ['if (read.EndsWith("\\n"))', 'if (false)'],
   ['forceSaveAs ? null : SbTarget', 'SbTarget'],
   ['SbOwe(kind, want);', ''], ['|| SbLent())', '|| !SbBusy() && SbLent())'], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0);', ';'], ['if (SgNotice(kSbNoted', 'if (true | SgNotice(kSbNoted'],

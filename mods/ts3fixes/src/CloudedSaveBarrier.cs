@@ -321,7 +321,7 @@ namespace Ts3Fixes
         // an owner that hangs in EA's write would leave a move or travel on its loading screen for good
         static bool SbHung(string kind, int waited)
         {
-            if (!SbLent() || waited < kSbLentMs) return false;
+            if (!SbLent() || waited < kSbLentMs || SbLate()) return false;   // a late task drops nobody: it waits the newer save out
             SbDrop();
             string c = "save-barrier: the running save hung for 10 minutes, its name claim is dropped and this save goes on kind=" + kind;
             ShortcutLog(c); DiagLine(c); return true;
