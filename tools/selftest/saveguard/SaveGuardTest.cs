@@ -788,9 +788,10 @@ namespace Ts3Fixes
             SgBegin(); Ok(!SgChecked(kSgShortThrew, "short check", false, "save", delegate { return false; }) && !sSgNoScript.ContainsKey(kSgShortThrew) && SgChecked(kSgShortThrew, "short check", false, "save", bad), "throwing check: reset by a good one");
             // a trip while the out list throws: held once with a warning, then allowed; the save's own refusal is not used up
             Reset(); Notices.Clear(); CloudedIc.CountThrows = true;
-            Ok(SgOutCount() == -1 && !SgTripOk() && Notices.Count == 1 && Notices[0] == CloudedSaveGuardCore.kTripCheckThrew && SgTripOk() && Notices.Count == 1, "trip: held once, then goes");
+            bool counted = SgOutCount() == -1; SgTripCheck(); SgTripCheck();
+            Ok(counted && Notices.Count == 1 && Notices[0] == CloudedSaveGuardCore.kTripCheckThrew, "trip: warned once, not held");
             Ok(Write("save"), "trip: the save still has its own refusal");
-            CloudedIc.CountThrows = false; Ok(SgOutCount() == 0, "trip: good count"); CloudedIc.CountThrows = true; Ok(!SgTripOk(), "trip: a good check arms it again");
+            CloudedIc.CountThrows = false; SgTripCheck(); CloudedIc.CountThrows = true; SgTripCheck(); Ok(Notices.FindAll(x => x == CloudedSaveGuardCore.kTripCheckThrew).Count == 2, "trip: a good check arms it again");
             // a refusal found before the throw stays, also when the thrown key was asked before
             Reset(); SgCheckFn late = delegate { sSgRefused = true; throw new InvalidOperationException("late"); };
             SgChecked(kSgShortThrew, "short check", false, "save", delegate { throw new InvalidOperationException("x"); }); SgBegin();

@@ -293,7 +293,7 @@ namespace Ts3Fixes
         public static string SepDoneNotice(string name) { return "Saved as a separate save: \"" + name + "\". Lots that could not be loaded back are older copies in it, without their latest changes. Your earlier save was not changed. You are now playing the separate save."; }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
-        public static string MoveNotice(string lots) { return "The trip or move is held: these lots could not be loaded back: " + lots + ". A trip home tries again by itself; otherwise try again to go anyway. A safety copy of your save is made first where possible, and their content may be lost."; }
+        public static string MoveNotice(string lots) { return "These lots could not be loaded back: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost."; }
         public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4;   // what OutWritten says about the copy
         public static string OutWritten(string lots, int copy)
         {
@@ -366,7 +366,7 @@ namespace Ts3Fixes
         static string Lots(int n) { return n == 1 ? "1 lot" : n + " lots"; }
         const string kCheckUnknown = "One of the mod's save checks failed, so it is not known whether this town saves completely.";
         public const string kCheckThrewAgain = "One of the mod's save checks failed again: this save was not checked. Keep the earlier copy of your save if one was made (its name ends in .keep- and the time).";
-        public const string kTripCheckThrew = "The trip or move is held: one of the mod's save checks failed. A trip home goes on by itself; otherwise try again to go anyway. The save is copied first where possible, unless that was done before.";
+        public const string kTripCheckThrew = "One of the mod's save checks failed. The trip or move goes ahead; the save is copied first where possible, unless that was done before.";
         static string Damage(int shortLots, int noScriptLots, int urns, int checks)
         {
             string s = shortLots > 0 ? Lots(shortLots) + " in this town came back with objects missing or doubled." : "";

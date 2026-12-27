@@ -313,15 +313,15 @@ namespace Ts3Fixes
             catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception) { return -1; }
         }
-        static bool SgTripOk()
+        static void SgTripCheck()
         {
-            try { SgOut(); sSgTripTold = false; return true; }
+            try { SgOut(); sSgTripTold = false; }
             catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception x)
             {
                 SgThrew(0, "out list before a trip", x);
-                if (sSgTripTold) return true;
-                sSgTripTold = true; SgNotice(CloudedSaveGuardCore.kTripCheckThrew); return false;
+                if (sSgTripTold) return;
+                sSgTripTold = true; SgNotice(CloudedSaveGuardCore.kTripCheckThrew);
             }
         }
         static void SgCheckOk(ulong key) { sSgNoScript.Remove(key); sSgNoScriptAsked.Remove(key); sSgNoScriptKept.Remove(key); sSgKeepNoScript.Remove(key); }

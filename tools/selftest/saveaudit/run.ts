@@ -776,7 +776,7 @@ static class Simulator { public static List<Action> Added = new List<Action>(); 
 static class T {
   static Dictionary<int, CloudedTravelFare> sThFares = new Dictionary<int, CloudedTravelFare>(); static int sThFareNo, sSgSave;
   static bool sThOut, sThBusy, sThOk, boards, boom; static string sThWhy; static ObjectGuid sThTask, sThHome = new ObjectGuid { N = 1 };
-  static bool ThOn() { return true; } static bool ThWork() { return true; } static bool SgTripOk() { return true; } static bool ThAttempt() { return true; } static void ThTask() {}
+  static bool ThOn() { return true; } static bool ThWork() { return true; } static void SgTripCheck() {} static bool ThAttempt() { return true; } static void ThTask() {}
   static bool BoardOrig(Household h, List<Sim> s, WorldName w, bool m) { if (boom) throw new Exception(); return boards; }
   static string BoardState(Household h, List<Sim> s) { return ""; } static string BoardRefusal(List<Sim> s, WorldName w) { return ""; }
   static void BuUnmark() {} static void ThLog(string s) {} static void ThNotice() {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbBusy() { return false; }

@@ -29,15 +29,15 @@ const shape: [string, boolean][] = [
   ['the town move save is refusable only while the move hook is in', /bool move = kind == CloudedSaveGuardCore\.kMove && ThOn\(\);/.test(sb) && /CloudedSaveGuardCore\.MoveCancels = move;\n\s*if \(name != null\)[^\n]*\n\s*int token = SaveGate\.Enter/.test(sb) && /Ignored\(travel, kind\) && \(travel \|\| !MoveCancels\);/.test(core)],
   ['a refused town move save stops the move', /run\.MoveBegin\(Simulator\.CurrentTask\.Value\);/.test(sb) && /if \(move\) run\.MoveCancel = r != 0;/.test(sb) && /if \(move && !ThTry\(kind\) && !gone\)/.test(sb) && /SaveRun\.MoveTake\(Simulator\.CurrentTask\.Value\)/.test(rd('CloudedTravelHold.cs'))],
   ['only the dry write counts as a good attempt, a throw as one without progress', /delegate \{ return kThDry; \}, out carried\) == kThDry; \}[^\n]*\n\s*catch \(Exception x\) \{ ThLog\([^\n]*return false; \}/.test(th)],
-  ['a hold that throws is stuck', (th.match(/catch \(Exception x\) \{ ThLog\("STUCK "[^\n]*return false; \}/g) ?? []).length === 2 && /sThOk = ThTry\("travel"\);/.test(th)],
-  ['a caller that cannot wait gets one attempt', /using \(SaveRun\.Hold\(\)\)\s*\{[^{}]*ok = SgTripOk\(\) && !SbBusy\(\) && ThAttempt\(\);\s*\}[^]{0,120}return ok;/.test(th)],
+  ['a hold that throws never holds the trip', (th.match(/catch \(Exception x\) \{ ThLog\("STUCK "[^\n]*return true; \}/g) ?? []).length === 2 && /sThOk = ThTry\("travel"\);/.test(th)],
+  ['a caller that cannot wait gets one attempt', /using \(SaveRun\.Hold\(\)\)\s*\{[^{}]*SgTripCheck\(\);\s*ok = !SbBusy\(\) && ThAttempt\(\);\s*\}[^]{0,120}return ok \|\| sThWhy == null;/.test(th)],
   ['a refused trip home can be asked for again', /static void ThHomeOff\(\) \{ TravelUtil\.PlayerMadeTravelRequest = false; \}/.test(th) && /finally \{ if \(!go\) ThHomeOff\(\); \}/.test(th)],
   ['the player is told when it waits and when it is given up', /if \(round == 1 \|\| wait < 0\) ThNotice\(\);/.test(th)],
   ['a throw never lets the trip home go with a lot out', /catch \(Exception x\) \{ ThHomeOff\(\); ThLog\("STUCK travel home threw "[^\n]*return; \}[^\n]*\n\s*HomeOrig\(\);/.test(th)],
   ['reset at world quit', /static void SbReset\(\) \{[^\n]*ThReset\(\);/.test(sb)],
   ['a lot without its saved scripts runs the hold (SgOutRefuse never refuses the hold for it) and is counted as left', /static bool ThWork\(\)\s*\{\s*return SgOutCount\(\) != 0 \|\| sSgNoScript\.Count > 0 \|\|/.test(th) && /static int ThLeft\(\) \{ try \{ return [^\n]*\+ sSgNoScript\.Count \+/.test(th)],
   ['the trip logs its state after the hold and EA\'s answer, a throw is logged and rethrown', /ThLog\("board after hold " \+ BoardState\(household, sims\)\);[^]*?catch \(Exception x\) \{ ThLog\("board threw "[^\n]*throw; \}\n\s*finally \{ if \(!go && !SbBusy\(\)\) SaveThaw\(\); \}\n\s*ThLog\("board " \+ \(go \? "ok" : "refused " \+ BoardRefusal\(sims, world\)\)/.test(th)],
-  ['a throwing out list is asked about once per trip', /if \(!SgTripOk\(\)\) return false;/.test(th)],
+  ['a stuck lot warns and goes, only the urn check holds', /if \(sThWhy == null\) ThLotNotice\(\); \}[^\n]*\n\s*return step == CloudedTravelHoldCore\.kGo \|\| sThWhy == null;/.test(th) && /SgTripCheck\(\);/.test(th)],
   ['no wall clock limit in the hold', !/kSaveRetry|>= ?\d{4,}/.test(th)],
 ];
 const bad = shape.filter(s => !s[1]);
