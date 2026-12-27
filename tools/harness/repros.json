@@ -330011,6 +330011,729 @@
     "cleanup": []
   },
   {
+    "id": "wetpileowner-force",
+    "bug": "wet clothes a Sim drops at the laundromat can never be dried, not even by him (docs/12340)",
+    "fix": "ts3fixes CookLaundry.cs: wetpileowner (default on, EA bug fix), docs/12340",
+    "save": "Baseline-BP-Spring",
+    "note": "SIMULATED: nobody walks or carries. A public lot without a dryer gets a washer and a dryer. EA's order 'dry clothes' stands at the head of the Sim's queue with a new wet pile, and EA's line that empties the washer is called (WashingMachine.RemoveClothes); then EA's own test says who may dry the pile. First his own wash, then that of a relative when his family has one. Controls: his own pile is his and a stranger is refused; a pile with an owner keeps him; nobody at the washer counts nothing. The way to the dryer and the drop on the floor are left out. A control that goes wrong ends the run with an error; an error that begins with \"setup:\" says nothing about the fix. Direct calls since 2026-12-24, not yet run in game. Never save afterwards.",
+    "expect": "off: 'verdict: BROKEN' (would 117631 up). on: 'verdict: FIXED' (117632 up).",
+    "switches": [
+      "wetpileowner"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1: the steps look at walks that last a few seconds (the runner starts at x3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CookLaundryCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "mustMatch": "hooks missing: none; verdict: OK",
+        "note": "every hook is in"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "wetpileowner": false
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"wetpileowner\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "wetpileowner_force",
+        "args": {
+          "op": "start"
+        },
+        "timeoutS": 60,
+        "until": {
+          "cmd": "wetpileowner_force",
+          "args": {
+            "op": "step"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 900,
+          "failOn": "error"
+        },
+        "note": "off arm: SIMULATED: a Sim empties a public washer into a wet pile; EA's test says whether he may dry it"
+      },
+      {
+        "cmd": "wetpileowner_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "wetpileowner force \\(switch off\\): .*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CookLaundryCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "wetpileowner result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "wetpileowner_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "off arm: undo"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "wetpileowner": true
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"wetpileowner\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "wetpileowner_force",
+        "args": {
+          "op": "start"
+        },
+        "timeoutS": 60,
+        "until": {
+          "cmd": "wetpileowner_force",
+          "args": {
+            "op": "step"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 900,
+          "failOn": "error"
+        },
+        "note": "on arm: SIMULATED: a Sim empties a public washer into a wet pile; EA's test says whether he may dry it"
+      },
+      {
+        "cmd": "wetpileowner_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "wetpileowner force \\(switch on\\): .*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CookLaundryCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "wetpileowner result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "wetpileowner_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "on arm: undo"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "wetpileowner": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "wetpileowner_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      }
+    ],
+    "regexCases": {
+      "hooks missing: none; verdict: OK": {
+        "match": [
+          "cooklaundry check: hooks missing: none; verdict: OK"
+        ],
+        "noMatch": [
+          "cooklaundry check: hooks missing: CklqRemoveHook; verdict: UNEXPECTED"
+        ]
+      },
+      "\"wetpileowner\":false": {
+        "match": [
+          "{\"wetpileowner\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"wetpileowner\":true}"
+        ]
+      },
+      "\"wetpileowner\":true": {
+        "match": [
+          "{\"wetpileowner\":true}"
+        ],
+        "noMatch": [
+          "{\"wetpileowner\":false}"
+        ]
+      },
+      "wetpileowner force \\(switch off\\): .*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"wetpileowner force (switch off): SIMULATED: his own wash: the pile is nobody's, he can't dry it; controls ok; would 1, fixed 0; verdict: BROKEN\"}"
+        ],
+        "noMatch": [
+          "{\"line\": \"wetpileowner force (switch off): SIMULATED: his own wash: the pile is nobody's, he can't dry it; controls ok; would 0, fixed 0; verdict: NOBUG\"}",
+          "{\"line\": \"wetpileowner force (switch on): SIMULATED: his own wash: the pile is his, he may dry it; controls ok; would 0, fixed 1; verdict: FIXED\"}"
+        ]
+      },
+      "wetpileowner force \\(switch on\\): .*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"wetpileowner force (switch on): SIMULATED: his own wash: the pile is his, he may dry it; controls ok; would 0, fixed 1; verdict: FIXED\"}"
+        ],
+        "noMatch": [
+          "{\"line\": \"wetpileowner force (switch on): SIMULATED: his own wash: the pile is nobody's, he can't dry it; controls ok; would 0, fixed 0; verdict: NOBUG\"}",
+          "{\"line\": \"wetpileowner force (switch off): SIMULATED: his own wash: the pile is nobody's, he can't dry it; controls ok; would 1, fixed 0; verdict: BROKEN\"}"
+        ]
+      },
+      "wetpileowner result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+": {
+        "match": [
+          "{\"result\": \"wetpileowner result (switch off): would 117631=1, fixed 117632=0, errors 117633=0\"}"
+        ],
+        "noMatch": [
+          "{\"result\": \"wetpileowner result (switch off): would 117631=0, fixed 117632=0, errors 117633=0\"}",
+          "{\"result\": \"wetpileowner result (switch on): would 117631=1, fixed 117632=0, errors 117633=0\"}"
+        ]
+      },
+      "wetpileowner result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*": {
+        "match": [
+          "{\"result\": \"wetpileowner result (switch on): would 117631=0, fixed 117632=1, errors 117633=0\"}"
+        ],
+        "noMatch": [
+          "{\"result\": \"wetpileowner result (switch on): would 117631=0, fixed 117632=0, errors 117633=0\"}",
+          "{\"result\": \"wetpileowner result (switch off): would 117631=0, fixed 117632=1, errors 117633=0\"}"
+        ]
+      }
+    }
+  },
+  {
+    "id": "borntocookboard-force",
+    "bug": "the reward trait Born To Cook gives nothing for dishes finished on the cutting board (docs/12340)",
+    "fix": "ts3fixes CookLaundry.cs: borntocookboard (default on, EA bug fix), docs/12340",
+    "save": "Baseline-BP-Spring",
+    "note": "SIMULATED: nobody walks or cuts. A counter with a cutting board on which nothing is left to cut; EA's order is made and its last step called (CuttingBoard_Prepare.Process_Done), which makes the dish. Control: the same Sim without the trait, no mark. Case: with the trait, written into his trait list for this one call; the mark on the board's cooking process, which EA's dish copies, and the food points by EA's formula are read. A control that goes wrong ends the run with an error; an error that begins with \"setup:\" says nothing about the fix. Direct calls since 2026-12-24, not yet run in game. Never save afterwards.",
+    "expect": "off: 'verdict: BROKEN' (would 117634 up). on: 'verdict: FIXED' (117635 up).",
+    "switches": [
+      "borntocookboard"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1: the steps look at walks that last a few seconds (the runner starts at x3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CookLaundryCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "mustMatch": "hooks missing: none; verdict: OK",
+        "note": "every hook is in"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "borntocookboard": false
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"borntocookboard\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "borntocookboard_force",
+        "args": {
+          "op": "start"
+        },
+        "timeoutS": 60,
+        "until": {
+          "cmd": "borntocookboard_force",
+          "args": {
+            "op": "step"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 900,
+          "failOn": "error"
+        },
+        "note": "off arm: SIMULATED: EA's last step at the cutting board makes a cheese plate for a Sim with Born To Cook"
+      },
+      {
+        "cmd": "borntocookboard_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "borntocookboard force \\(switch off\\): .*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CookLaundryCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "borntocookboard result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "borntocookboard_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "off arm: undo"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "borntocookboard": true
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"borntocookboard\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "borntocookboard_force",
+        "args": {
+          "op": "start"
+        },
+        "timeoutS": 60,
+        "until": {
+          "cmd": "borntocookboard_force",
+          "args": {
+            "op": "step"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 900,
+          "failOn": "error"
+        },
+        "note": "on arm: SIMULATED: EA's last step at the cutting board makes a cheese plate for a Sim with Born To Cook"
+      },
+      {
+        "cmd": "borntocookboard_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "borntocookboard force \\(switch on\\): .*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CookLaundryCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "borntocookboard result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "borntocookboard_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "on arm: undo"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "borntocookboard": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "borntocookboard_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      }
+    ],
+    "regexCases": {
+      "hooks missing: none; verdict: OK": {
+        "match": [
+          "cooklaundry check: hooks missing: none; verdict: OK"
+        ],
+        "noMatch": [
+          "cooklaundry check: hooks missing: CklqRemoveHook; verdict: UNEXPECTED"
+        ]
+      },
+      "\"borntocookboard\":false": {
+        "match": [
+          "{\"borntocookboard\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"borntocookboard\":true}"
+        ]
+      },
+      "\"borntocookboard\":true": {
+        "match": [
+          "{\"borntocookboard\":true}"
+        ],
+        "noMatch": [
+          "{\"borntocookboard\":false}"
+        ]
+      },
+      "borntocookboard force \\(switch off\\): .*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"borntocookboard force (switch off): SIMULATED: cheese plate of a Sim with Born To Cook lacks the mark, food points 10, without the trait 10; controls ok; would 1, fixed 0; verdict: BROKEN\"}"
+        ],
+        "noMatch": [
+          "{\"line\": \"borntocookboard force (switch off): SIMULATED: cheese plate of a Sim with Born To Cook lacks the mark, food points 10, without the trait 10; controls ok; would 0, fixed 0; verdict: NOBUG\"}",
+          "{\"line\": \"borntocookboard force (switch on): SIMULATED: cheese plate of a Sim with Born To Cook has the mark, food points 25, without the trait 10; controls ok; would 0, fixed 1; verdict: FIXED\"}"
+        ]
+      },
+      "borntocookboard force \\(switch on\\): .*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"borntocookboard force (switch on): SIMULATED: cheese plate of a Sim with Born To Cook has the mark, food points 25, without the trait 10; controls ok; would 0, fixed 1; verdict: FIXED\"}"
+        ],
+        "noMatch": [
+          "{\"line\": \"borntocookboard force (switch on): SIMULATED: cheese plate of a Sim with Born To Cook lacks the mark, food points 10, without the trait 10; controls ok; would 0, fixed 0; verdict: NOBUG\"}",
+          "{\"line\": \"borntocookboard force (switch off): SIMULATED: cheese plate of a Sim with Born To Cook lacks the mark, food points 10, without the trait 10; controls ok; would 1, fixed 0; verdict: BROKEN\"}"
+        ]
+      },
+      "borntocookboard result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+": {
+        "match": [
+          "{\"result\": \"borntocookboard result (switch off): would 117634=1, fixed 117635=0, errors 117636=0\"}"
+        ],
+        "noMatch": [
+          "{\"result\": \"borntocookboard result (switch off): would 117634=0, fixed 117635=0, errors 117636=0\"}",
+          "{\"result\": \"borntocookboard result (switch on): would 117634=1, fixed 117635=0, errors 117636=0\"}"
+        ]
+      },
+      "borntocookboard result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*": {
+        "match": [
+          "{\"result\": \"borntocookboard result (switch on): would 117634=0, fixed 117635=1, errors 117636=0\"}"
+        ],
+        "noMatch": [
+          "{\"result\": \"borntocookboard result (switch on): would 117634=0, fixed 117635=0, errors 117636=0\"}",
+          "{\"result\": \"borntocookboard result (switch off): would 117634=0, fixed 117635=1, errors 117636=0\"}"
+        ]
+      }
+    }
+  },
+  {
+    "id": "stovetakeoff-force",
+    "bug": "food a better cook left done on the stove can't be taken off by the others and blocks the stove (docs/12340)",
+    "fix": "ts3fixes CookLaundry.cs: stovetakeoff (default on, EA bug fix), docs/12340",
+    "save": "Baseline-BP-Spring",
+    "note": "SIMULATED: nobody walks or cooks. A stove with a pot of done food whose recipe needs skill 3 or more; EA's own test of the order is asked. When it lets the Sim, EA's last two steps are called: the dish is made and the follow-up gives the credit. Controls: food still cooking, a Sim's own idea, his own dish, and (switch on) the cook has an order on the pot; all are refused and count nothing. Case: the pot of a known cook, then one of an unknown cook. The roll for burning is read in EA's code, not forced: it is random. Pan, baking dish, burnt food and an absent cook are not run. A control that goes wrong ends the run with an error; an error that begins with \"setup:\" says nothing about the fix. Direct calls since 2026-12-24, not yet run in game. Never save afterwards.",
+    "expect": "off: 'verdict: BROKEN' (would 117637 up). on: 'verdict: FIXED' (117638 up).",
+    "switches": [
+      "stovetakeoff"
+    ],
+    "steps": [
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "hour": 10
+        },
+        "setup": true,
+        "waitS": 1,
+        "note": "daytime, Sims instantiated"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "speed x1: the steps look at walks that last a few seconds (the runner starts at x3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CookLaundryCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "mustMatch": "hooks missing: none; verdict: OK",
+        "note": "every hook is in"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stovetakeoff": false
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"stovetakeoff\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "stovetakeoff_force",
+        "args": {
+          "op": "start"
+        },
+        "timeoutS": 60,
+        "until": {
+          "cmd": "stovetakeoff_force",
+          "args": {
+            "op": "step"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 900,
+          "failOn": "error"
+        },
+        "note": "off arm: SIMULATED: EA's test says whether a Sim without the skill may take a better cook's done food off the stove; if so, EA's last steps make the dish"
+      },
+      {
+        "cmd": "stovetakeoff_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "stovetakeoff force \\(switch off\\): .*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CookLaundryCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "stovetakeoff result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+",
+        "note": "off arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "stovetakeoff_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "off arm: undo"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "stovetakeoff": true
+        },
+        "timeoutS": 60,
+        "mustMatch": "\"stovetakeoff\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "stovetakeoff_force",
+        "args": {
+          "op": "start"
+        },
+        "timeoutS": 60,
+        "until": {
+          "cmd": "stovetakeoff_force",
+          "args": {
+            "op": "step"
+          },
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "everyS": 1,
+          "maxS": 900,
+          "failOn": "error"
+        },
+        "note": "on arm: SIMULATED: EA's test says whether a Sim without the skill may take a better cook's done food off the stove; if so, EA's last steps make the dish"
+      },
+      {
+        "cmd": "stovetakeoff_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "stovetakeoff force \\(switch on\\): .*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CookLaundryCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "stovetakeoff result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*",
+        "note": "on arm counters (also written to ts3native.log)"
+      },
+      {
+        "cmd": "stovetakeoff_force",
+        "args": {
+          "op": "undo"
+        },
+        "timeoutS": 60,
+        "waitS": 1,
+        "note": "on arm: undo"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "stovetakeoff": true
+        },
+        "note": "switch back to the default"
+      },
+      {
+        "cmd": "stovetakeoff_force",
+        "args": {
+          "op": "undo"
+        },
+        "note": "undo the setup"
+      }
+    ],
+    "regexCases": {
+      "hooks missing: none; verdict: OK": {
+        "match": [
+          "cooklaundry check: hooks missing: none; verdict: OK"
+        ],
+        "noMatch": [
+          "cooklaundry check: hooks missing: CklqRemoveHook; verdict: UNEXPECTED"
+        ]
+      },
+      "\"stovetakeoff\":false": {
+        "match": [
+          "{\"stovetakeoff\":false,\"x\":true}"
+        ],
+        "noMatch": [
+          "{\"stovetakeoff\":true}"
+        ]
+      },
+      "\"stovetakeoff\":true": {
+        "match": [
+          "{\"stovetakeoff\":true}"
+        ],
+        "noMatch": [
+          "{\"stovetakeoff\":false}"
+        ]
+      },
+      "stovetakeoff force \\(switch off\\): .*verdict: BROKEN": {
+        "match": [
+          "{\"line\": \"stovetakeoff force (switch off): SIMULATED: recipe for skill 3; food of a known cook: refused; food of an unknown cook: refused; controls ok; would 2, fixed 0; verdict: BROKEN\"}"
+        ],
+        "noMatch": [
+          "{\"line\": \"stovetakeoff force (switch off): SIMULATED: recipe for skill 3; food of a known cook: refused; food of an unknown cook: refused; controls ok; would 0, fixed 0; verdict: NOBUG\"}",
+          "{\"line\": \"stovetakeoff force (switch on): SIMULATED: recipe for skill 3; food of a known cook: may be taken off, dish of the cook, points 40, recipe count cook +1 taker +0; food of an unknown cook: may be taken off, dish of nobody, points 30, recipe count cook +0 taker +0; controls ok; would 0, fixed 2; verdict: FIXED\"}"
+        ]
+      },
+      "stovetakeoff force \\(switch on\\): .*verdict: FIXED": {
+        "match": [
+          "{\"line\": \"stovetakeoff force (switch on): SIMULATED: recipe for skill 3; food of a known cook: may be taken off, dish of the cook, points 40, recipe count cook +1 taker +0; food of an unknown cook: may be taken off, dish of nobody, points 30, recipe count cook +0 taker +0; controls ok; would 0, fixed 2; verdict: FIXED\"}"
+        ],
+        "noMatch": [
+          "{\"line\": \"stovetakeoff force (switch on): SIMULATED: recipe for skill 3; food of a known cook: refused; food of an unknown cook: refused; controls ok; would 0, fixed 0; verdict: NOBUG\"}",
+          "{\"line\": \"stovetakeoff force (switch off): SIMULATED: recipe for skill 3; food of a known cook: refused; food of an unknown cook: refused; controls ok; would 2, fixed 0; verdict: BROKEN\"}"
+        ]
+      },
+      "stovetakeoff result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+": {
+        "match": [
+          "{\"result\": \"stovetakeoff result (switch off): would 117637=1, fixed 117638=0, errors 117639=0\"}"
+        ],
+        "noMatch": [
+          "{\"result\": \"stovetakeoff result (switch off): would 117637=0, fixed 117638=0, errors 117639=0\"}",
+          "{\"result\": \"stovetakeoff result (switch on): would 117637=1, fixed 117638=0, errors 117639=0\"}"
+        ]
+      },
+      "stovetakeoff result \\(switch on\\): would \\d+=\\d+, fixed \\d+=[1-9]\\d*": {
+        "match": [
+          "{\"result\": \"stovetakeoff result (switch on): would 117637=0, fixed 117638=1, errors 117639=0\"}"
+        ],
+        "noMatch": [
+          "{\"result\": \"stovetakeoff result (switch on): would 117637=0, fixed 117638=0, errors 117639=0\"}",
+          "{\"result\": \"stovetakeoff result (switch off): would 117637=0, fixed 117638=1, errors 117639=0\"}"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

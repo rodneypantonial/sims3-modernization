@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12340",
+      "kind": "doc",
+      "from": 12340,
+      "to": 12340,
+      "by": "cooklaundry1223",
+      "what": "wetpileowner, borntocookboard, stovetakeoff",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117631",
+      "kind": "fixes",
+      "from": 117631,
+      "to": 117670,
+      "by": "cooklaundry1223",
+      "what": "wetpileowner 117631-117633, borntocookboard 117634-117636, stovetakeoff 117637-117639, the rest spare",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
