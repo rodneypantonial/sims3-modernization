@@ -97,6 +97,12 @@ static bool FlushPath(const wchar_t* path) {  // as the game's FUN_00AAF4B0 does
 
 static volatile LONG g_sjFiles, g_sjKb;  // the backup worker's copy so far (read by the [UserDiag] save watchdog)
 
+static bool SameSize(const wchar_t* a, const wchar_t* b) {
+    WIN32_FILE_ATTRIBUTE_DATA x, y;
+    return GetFileAttributesExW(a, GetFileExInfoStandard, &x) && GetFileAttributesExW(b, GetFileExInfoStandard, &y) &&
+           x.nFileSizeLow == y.nFileSizeLow && x.nFileSizeHigh == y.nFileSizeHigh;
+}
+
 // CopyFileW keeps the write time, so a good copy hashes like its source.
 static bool CopyTree(const wchar_t* src, const wchar_t* dst) {
     wchar_t pat[MAX_PATH], s[MAX_PATH], d[MAX_PATH];
@@ -110,7 +116,7 @@ static bool CopyTree(const wchar_t* src, const wchar_t* dst) {
         if (!Join(s, src, fd.cFileName) || !Join(d, dst, fd.cFileName)) { ok = false; break; }
         if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ok = CopyTree(s, d);
         else {
-            ok = CopyFileW(s, d, TRUE) && FlushPath(d);
+            ok = CopyFileW(s, d, TRUE) && FlushPath(d) && SameSize(s, d);
             InterlockedIncrement(&g_sjFiles);  // [UserDiag] watchdog progress
             InterlockedExchangeAdd(&g_sjKb, (LONG)((((u64)fd.nFileSizeHigh << 32) | fd.nFileSizeLow) >> 10));
         }
@@ -515,7 +521,7 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
     wchar_t part[MAX_PATH];
     if (!PathFmt(part, L"%s.part", dst)) return -1;
     if (dir) RemoveTree(part); else DeleteFileW(part);
-    const bool ok = (dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part)) && SwRename(part, dst);
+    const bool ok = (dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part) && SameSize(src, part)) && SwRename(part, dst);
     if (!ok && dir) RemoveTree(part);  // a half copy is no copy
     else if (!ok) DeleteFileW(part);
     Log("save keep: full copy of the old save %s %ls -> %ls (err %lu)", ok ? "made" : "FAILED", Tail(src), Tail(dst), ok ? 0 : GetLastError());
