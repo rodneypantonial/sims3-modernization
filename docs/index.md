@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/3703-inventory-find-by-reference.md` (2026-12-22, decompiled, built, forced repro built, NOT RUN): `invfindref` (ON, EA bug fix), 35824-35827: EA's `Inventory.FindItem(IGameObject)` / `FindItemStack` look only in stacks whose top stacks with the object, so an item left in a mixed stack (Identify Seeds, docs/2174) is not found by TryToRemove/SetInUse/GetStackNumber; a reference scan answers when EA's lookup misses. Complements `seedidrestack`. Queue `force-invfindref-1222`.

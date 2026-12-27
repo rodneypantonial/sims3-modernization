@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-3703",
+      "kind": "doc",
+      "from": 3703,
+      "to": 3703,
+      "by": "inv3-1222",
+      "what": "invfindref: Inventory.FindItem/FindItemStack reference-scan fallback (fix/invfindref)",
+      "at": "2026-12-22T07:59:50.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-35824",
+      "kind": "fixes",
+      "from": 35824,
+      "to": 35831,
+      "by": "inv3-1222",
+      "what": "invfindref (fix/invfindref, docs/3703): 8 slots; assigned block 35800+ checked free on every origin branch",
+      "at": "2026-12-22T07:59:50.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
