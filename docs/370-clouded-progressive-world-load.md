@@ -10495,6 +10495,12 @@ Game test still needed: new Sunset Valley game, `[Clouded] Born=1`, `kCloudedBor
 
 A mark is cleared only by a whole verdict (count and classes both equal) on a mark made in this world load, or on a lot loaded from its own page in this load. After save and reload the lot reads whole against the lossy save, so that is no proof. Cost of a mark that stays for good: that lot never clouds again and its pages are never pruned; logged once per load. Unreadable `bad.txt` or a failed mark write blocks every prune and re-cloud (logged once). No notice, no refusal. All of it sits under the `[Clouded]` master switch.
 
+Known limits (third review):
+
+- [verified in source] Marks are per game GUID (`<guid dir>\bad.txt`), not per save: every save of that game, an older one loaded later included, sees the mark. Cost: a lot that is whole in that save is not re-clouded and its pages stay. Not redesigned.
+- [verified in source] A whole load-now is not judged by count (merged trees read short and would refuse a save), so a mark made earlier in the same world load stays.
+- A page-in result of -1, -2, -3 or -8 comes before the source is read and marks nothing.
+
 ### Static review
 
 - Sites that set a mark: `ClDoneImpl` rc, `SgJudge`, `SgNoScript`. Sites that clear: `SgJudge` only, gated in `ClBadWrite`.

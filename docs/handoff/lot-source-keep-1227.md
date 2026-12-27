@@ -19,3 +19,10 @@ Tests (targeted only, no selftest-all): native `clouded: PASS`; the full native 
 Review fix pass (2026-12-27): review findings 1-5 fixed (a496af7c7, 413762d58). Carry op 22 added; CL_IC_VERSION not changed. limits54 was already in; 11 of 12 native selftest load commits picked, 16feda97c skipped (selftest.cpp conflict).
 Tests: saveguard 399/399, travelhold, cloudinggates, cloudedretryrefs, recloudtrigger, savebarrier (8/8 mutants), saveaudit ran clean; native `--clouded` PASS after the picks. Full native selftest NOT finished (stopped).
 Next: item 7 (repro queue, package builds, register, pin, dry run).
+
+## Third-review minor fixes (2026-12-27)
+Fixed a-f: -1/-3 page-in results mark nothing (a); early deferred copy of a file written without one warned as late (b, 618b8272b); whole load-now mark documented, not judged (c, 291ac5f89); no world folder to mark logged once (d); RcOut asks Carry op 22 (e, 953ee5bf9); per-GUID marks documented in docs/370 section 248 (f). Result -13 (drain gates not ready) still marks a lot; same "before the source is read" class, not in the review, decide at the next pass.
+
+Left: managed tests travelhold, householdexempt, cloudinggates, cloudedretryrefs, recloudtrigger, savebarrier, saveaudit after e/b (rerun if not listed PASS in the final report); one full native `selftest.exe` run; step 3 (EA 1.69 asi + package pair, register, repro queue, dry run, gameplay-preconditions row if a new agent command, fix ledger, PLAN.md).
+
+Repro lead: `tools/harness/repros.json` job `clouded-half-load-beside-sv` already makes a short page-in (`saveguard-half:<lot>`), saves to Repro-SaveLotRef/Repro-SaveLotTest after `delete_scratch`; copy it, add reload + prune + re-cloud (expect `marked: its older page is the last good copy` or the RcOut "is marked" refusal; older page file still in the guid dir; lot not clouded), and keep an undamaged lot that still clouds. HOLLOW when no `clouded: bad-lot mark` line.
