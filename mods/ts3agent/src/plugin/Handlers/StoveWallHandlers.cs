@@ -516,11 +516,10 @@ namespace Ts3Agent
         static object ClockHour(Args a)
         {
             RequireLive();
-            int want = (int)a.Long("hour", 12), step = (int)a.Long("step", 24), n = 0;
+            int want = (int)a.Long("hour", 12), step = (int)a.Long("step", 24);
             string day = a.Str("day", "");   // optional weekday name, e.g. "Monday": at most one week forward
-            bool kept = day.Length == 0 && !a.Bool("exact", false) && want >= 9 && want <= 12 && SimClock.Hours24 > want && SimClock.Hours24 <= 16;
-            while (!kept && (SimClock.Hours24 != want || (day.Length > 0 && SimClock.CurrentDayOfWeek.ToString() != day)) && n < (day.Length > 0 ? 168 : Math.Min(24, step))) { SimClock.AddOneHour(); n++; }
-            if (!kept && (day.Length > 0 || step >= 24) && (SimClock.Hours24 != want || (day.Length > 0 && SimClock.CurrentDayOfWeek.ToString() != day))) throw new Exception("clock_hour: " + day + " " + want + " not reached");
+            bool kept;
+            int n = ClockHourCore.Run(want, step, day, a.Bool("exact", false), delegate { return SimClock.Hours24; }, delegate { return SimClock.CurrentDayOfWeek.ToString(); }, SimClock.AddOneHour, out kept);
             Dictionary<string, object> r = Util.Obj();
             r["hour"] = SimClock.Hours24;
             r["day"] = SimClock.CurrentDayOfWeek.ToString();
