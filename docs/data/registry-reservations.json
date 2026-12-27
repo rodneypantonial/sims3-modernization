@@ -15565,16 +15565,6 @@
       "worktree": "/home/<user>/w10/L4"
     },
     {
-      "id": "fixes-6029",
-      "kind": "fixes",
-      "from": 6029,
-      "to": 6040,
-      "by": "clouded-l1-1207",
-      "what": "L1 lane: prosports readers(3) h3 route hook(2) lever3c statue(2) rhq class1(2) holders(3); docs/370 §130-§134 claimed by L1",
-      "at": "2026-12-07T06:45:53.380Z",
-      "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization\\.claude\\worktrees\\clouded-l1-1207"
-    },
-    {
       "id": "doc-12385",
       "kind": "doc",
       "from": 12385,
