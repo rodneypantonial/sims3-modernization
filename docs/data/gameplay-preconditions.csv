@@ -586,3 +586,9 @@ townmatch_force,ForceTownMatchHandlers,Live,"none (forced repro): draws the seco
 townjobs_force,ForceTownMatchHandlers,Live,"none (forced repro): GetJob.ChooseRandomCareer called 200 times per person; no job is assigned",stress,,handler,live
 containergiveback_force,ForceContainerGiveBackHandlers,Live,"none: creates a catalogue treasure chest owned by the home lot (kept out of the world), stores two toy boats in it and destroys it with the buy-mode flag set for that one call, as a Buy mode delete does; undo removes the toys (test set-up, docs/2185)",cheat,"an active household with a home lot; World Adventures (TreasureChest)",handler,live
 aging_alarm,AgingAlarmHandlers,Live,"none (read: one Sim's aging alarm; docs/512 §6)",harness,,handler,none
+surgeryexact_force,ForceMeteorZapHandlers,Live,"none: a test Sim in the played family has the cheap body surgery with the family's money at the price (docs/12322 repro)",stress,,handler,live
+zapself_force,ForceMoodletZapHandlers,Live,"none: a test Sim zaps herself with the Moodlet Manager (docs/12322 repro)",stress,,handler,live
+zapwalkfirst_force,ForceMoodletZapHandlers,Live,"none: a test Sim zaps another one far away with the Moodlet Manager (docs/12322 repro)",stress,,handler,live
+cloudraystay_force,ForceCloudRayHandlers,Live,"none: a test Sim shoots a cloud at another and is reset in the middle (docs/12322 repro)",stress,,handler,live
+meteorindoors_force,ForceMeteorHandlers,Live,"none: a meteor comes down at the door of an empty house, one test Sim indoors and one outside (docs/12322 repro)",stress,,handler,live
+meteorwalkaway_force,ForceMeteorHandlers,Live,"none: a meteor comes down beside a test Sim of the played family who has the player's order to walk (docs/12322 repro)",stress,,handler,live

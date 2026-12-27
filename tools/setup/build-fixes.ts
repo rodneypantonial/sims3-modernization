@@ -133,6 +133,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kOrphanroommate value="False" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
+    <kMeteorindoors value="True" />
+    <kMeteorwalkaway value="False" />
+    <kZapwalkfirst value="True" />
+    <kCloudraystay value="True" />
+    <kSurgeryexact value="True" />
+    <kZapself value="True" />
     <kGoHomeShortcut value="True" />
     <kRaidback value="True" />
     <kNewsstoryagent value="True" />

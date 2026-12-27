@@ -19,6 +19,7 @@ namespace Ts3Agent
             RegisterSaver();
             RegisterForceResortWorkerMotive();
             RegisterHarness();
+            RegisterForceMeteorZap(); // ForceMeteorZapHandlers.cs, repros surgeryexact-force, zapself-force, zapwalkfirst-force, cloudraystay-force, meteorindoors-force, meteorwalkaway-force (docs/12322)
             RegisterPets(); // PetHandlers.cs
             RegisterSocialRound(); // SocialRoundHandlers.cs
             RegisterForceGhostHunterScan(); // ForceGhostHunterScanHandlers.cs, repro ghosthunterscan-force (docs/2069)
