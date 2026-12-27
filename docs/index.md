@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2501-scenario-help-cap.md` (2026-12-21, decompiled, built, NOT RUN): `scenariohelpcap` (ON, 13190-13194): the Flooding and BurialGround move-in scenario workers get the "Max Time to Help" their siblings (Rodents, InsectSwarms, FireDamage) arm (Flooding: EA's `Repairman.MaxFixingTime`, BurialGround: `Rodents.kTimeToHelp`); a scenario `HangAroundBeforeLeaving` whose `RouteToSim` never ran gets EA's `AddRouteAwayAlarm`; a poll alarm armed at world load, so saves already stuck are covered
