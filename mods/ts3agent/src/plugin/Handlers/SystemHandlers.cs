@@ -27,6 +27,8 @@ namespace Ts3Agent
             RegisterForceSeashellFade(); // ForceSeashellFadeHandlers.cs, repro seashellfade-force (docs/2154)
             RegisterForceSnorkelShellCount(); // ForceSnorkelShellCountHandlers.cs, repro snorkelshellcount-force (docs/2151)
             RegisterAutCensus(); // AutCensusHandlers.cs, docs/546 row 2
+            RegisterForceQuestChain(); // ForceQuestChainHandlers.cs, docs/12395
+            RegisterForceQuestSimSpawn(); // ForceQuestSimSpawnHandlers.cs, docs/12395
             RegisterHitchWatch(); RegisterRoutine(); // HitchWatchHandlers.cs, docs/546 §6
             RegisterSaveCensus(); // SaveCensusHandlers.cs, docs/1016
             RegisterPreSaveDump(); // PreSaveDump.cs, srm3 save-fail series
@@ -197,6 +199,7 @@ namespace Ts3Agent
             RegisterForceBonfireSmall(); // ForceBonfireSmallHandlers.cs, docs/12377
             RegisterForceFamilyKeep(); // ForceFamilyKeepHandlers.cs, docs/12379
             RegisterForceTownMatch(); // ForceTownMatchHandlers.cs, repros townmatch-force, townjobs-force (docs/12385)
+            RegisterForceVacImportDefer(); // ForceVacImportDeferHandlers.cs, repro vacimportdefer-force (docs/2078)
         }
 
         static object Ping(Args a)
