@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2491-sitter-overnight-wrap.md` (2026-12-21, decompiled, built, NOT RUN): `sitterwrap` (off, 13130-13132): ParentsAreStillHome.Init's max(EndTime - Hours24, MinBabysittingTime) wraps after midnight (00:30 -> 23 h); before sunrise the timer is EA's minimum; serviceleave's re-arm uses the same rule (Fixes.SwLeaveHours)

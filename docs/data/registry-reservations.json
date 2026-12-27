@@ -17513,6 +17513,36 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2491",
+      "kind": "doc",
+      "from": 2491,
+      "to": 2491,
+      "what": "sitterwrap: sitter leave timer after midnight",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-13130",
+      "kind": "fixes",
+      "from": 13130,
+      "to": 13132,
+      "what": "sitterwrap 13130-13132",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-14060",
+      "kind": "fixes",
+      "from": 14060,
+      "to": 14069,
+      "by": "svc-build-1221",
+      "what": "sitterwrap would (runtime switch off: EA's 20-23 h alarm kept where the rule gives MinBabysittingTime); 14061-14069 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
