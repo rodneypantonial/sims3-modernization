@@ -26,3 +26,27 @@ All 58 conflicts resolved (no markers left). NOTHING is compiled or tested yet.
 5. Build asi, ts3fixes, ts3agent (Steam + EA); fast selftests of touched parts. No TIMING, gate or selftest-all while a
    chain runs. Deleted-on-master queues stay deleted (check `git diff --diff-filter=A 955fc05bdd -- tools/harness` for them).
 6. Commit, push to dev. Do not land, register, arm or sync public. Mutant need: open question to Rodney.
+
+## Phase 2 (2026-12-27), stopped at the context limit
+
+Done (commit e3950f2db8 onward):
+- Switch comparison, whole tree (`C:/ts3wt/tmp-v037m/sw.js <master> <release> <merged> <base>`, output `sw-final.txt`, run on
+  f0ff730176): no v0.3.7 switch is OFF in the merge, no master ON value lost. Only master-vs-merged differences:
+  `kCounterSlots` 10000 -> 119131 and the version string. Release-only values not in the merge: the burnt tile renewal
+  constants (restored since, different names). `SaveHold.kMax` and `ReserveIds` were removed by master before this merge.
+- Burnt tile: renewal (one failed try per lot and expiry instead of per tile) was not covered; ported into `BtMemo`
+  (kRenewed, counter 97945), offline selftest ok. `burnttilefloor-force` repro + `force-pr850-1221.json` removed.
+  `kCBtLists`/`kCBtEmpty` (1136/1137) have new meanings in design 3; check `PatchHandlers.cs` labels.
+- OPEN (Rodney): v0.3.7 (design 2) also hid unreachable burnt tiles from household Sims; design 3 (master, made before the
+  2026-12-17 exemption narrowing, not in docs/1024) does not. So household Sims lose that v0.3.7 fix on master.
+- repros.json is LF in git; write it LF.
+
+Partly done, harness files taken from master (`miss.js` in tmp-v037m lists release-added lines that the merge lacks):
+rewind tooling markers (reloadStepAfter, leavesWorld, rewindExe, applyWaiver, "not grouped") exist in master too. Still to read:
+preflight.ts (2 lines: rewindExe 'stale' wording), queue-wiring-selftest.ts (3), queue.ts (1 import), gate-check.ts (1),
+orchestrator-guard.ts (1 test line), swap-stack-audit.csv (3 rows MtfHook/MtfAddHook/MlqHook), verified-switches.json (3
+reasons, PR #1110/#1111/#1113), docs/270 (1), ts3addr-ea169.h (header count line), symbol CSVs (large diffs: release has
+rows master's lack?), selftest-inputs.json (retrace).
+
+Not started: moneyfix1214-check duplicate, version vs builds.json, step 3 checks (registry, raw-addr, deleted queues,
+reservations diff), CRLF check of the files f0ff730176 committed, step 4 builds and selftests. Then land.
