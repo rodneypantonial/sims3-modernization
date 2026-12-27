@@ -586,6 +586,15 @@ namespace Ts3Fixes
             public void BeginHook()
             {
                 BeginOrig();
+                PtlLearn(this);  // PetLife.cs (docs/12360)
+                if (FpIaKind(this) < 0) return;
+                try { FpBegin(this); }
+                catch (ResetException) { throw; }
+                catch (Exception e) { FpError(e); }
+            }
+            public void BeginHook_v036()  // released body, kept for saved stacks
+            {
+                BeginOrig();
                 if (FpIaKind(this) < 0) return;
                 try { FpBegin(this); }
                 catch (ResetException) { throw; }
