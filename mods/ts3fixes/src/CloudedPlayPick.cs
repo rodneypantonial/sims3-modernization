@@ -48,6 +48,7 @@ namespace Ts3Fixes
                     FsRestoreNav();
                 }
             }
+            catch (Sims3.SimIFace.ResetException) { queued = true; throw; }   // the reset is not a pick: no play
             catch (Exception x)
             {
                 DiagLine("cloudedborn: play pick threw " + x.GetType().Name + ": " + x.Message);
