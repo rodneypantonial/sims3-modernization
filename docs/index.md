@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12315-proclaim-lecture.md` (2026-12-23, built, NOT RUN): "Proclaim Love" taken as refused when the answer comes late, offered for Sims far away; a Sim who left a lecture or the training posts stays on the watcher list and is cancelled in his next order: `proclaimwait` (116756-116758, 116765, ON), `proclaimaway` (116759-116761, ON), `lecturelisten` (116762-116764, ON); 116753-116782 reserved. Repros `<switch>-force`, queues `force-<switch>-1223`.

@@ -2153,3 +2153,9 @@ TwmHook.KnownHook,StoryAction,SelectRandomSimDescriptionWithRelationship,TownMat
 TjbHook.ChooseHook,sTjbType,ChooseRandomCareer,TownMatch.cs,ChooseOrig,no,"hand: one EA draw, no call that yields",townjobs (docs/12385): marks the Sim while the job is drawn,keep
 TjbWeightHook.WeightHook,sTjbCand,get_Weight,TownMatch.cs,WeightOrig,no,"hand: skill, degree and trait lookups",townjobs (docs/12385): EA's weight times the fit of the career,keep
 CgbHook.DisposeHook,InventoryComponent,Dispose,ContainerGiveBack.cs,DisposeOrig,no,"hand: InventoryComponent.Dispose > Inventory.Dispose > DestroyItems, no yield; the hook adds Inventory.MoveObjectsTo (TryToAdd / Destroy), no yield","containergiveback (docs/2185): buy-mode sell of a treasure chest, nectar rack, insect cabinet or toy box gives the stored items back to the family inventory; swapped only when on at load",keep
+SpkgWaitHook.WaitHook,sSpkgProclaim,HandleJealousSimReactions,ProclaimFix.cs,WaitOrig,yes,not recomputed (no call graph here),proclaimwait: Proclaim Love waits for the answer before EA reads it (docs/12315),keep
+SpkgTestHook.TestHook,def,Test,ProclaimFix.cs,TestOrig,no,not recomputed (no call graph here),proclaimaway: no such order with nobody on the lot (docs/12315),keep
+SpkgMenuHook.MenuHook,def,PopulatePieMenuPicker,ProclaimFix.cs,MenuOrig,no,not recomputed (no call graph here),proclaimaway: remembers the megaphone while the list is made (docs/12315),keep
+SpkgListHook.ListHook,def,GetSims,ProclaimFix.cs,ListOrig,no,not recomputed (no call graph here),proclaimaway: only Sims on the lot are listed (docs/12315),keep
+SpkgLectureHook.LectureHook,sSpkgLecture,LectureLoop,ProclaimFix.cs,LectureOrig,yes,not recomputed (no call graph here),lecturelisten: drops watchers who left before the list is used (docs/12315),keep
+SpkgProdHook.ProdHook,TrainingPosts,ProdWatchers,ProclaimFix.cs,ProdOrig,no,not recomputed (no call graph here),lecturelisten: the same for training posts (docs/12315),keep
