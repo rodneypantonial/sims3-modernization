@@ -1990,6 +1990,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
 
+        [Tunable] public static bool kSpongeBathReset = true;  // ON by default; spongebathreset (docs/12349): a Sim reset at a sponge bath no longer leaves a sink that disgusts everybody for good
+        [Tunable] public static bool kGymAthletic = false;  // OFF by default (it takes a hidden bonus away); gymathletic (docs/12349): learning Athletic at the gym counts the gym moodlet's bonus once
+        [Tunable] public static bool kFireworksReset = true;  // ON by default; fireworksreset (docs/12349): a Sim reset on the way to "Launch several" gets the other fireworks back
+
         public const string Version = "0.1.1";
 
         // True once the tuning loader has written the fields (every ts3fixes tuning sets kInstantiator True). The static
