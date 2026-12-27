@@ -166,3 +166,8 @@ Replaces the "No Yes when nobody can get a body" rule and the second dialog abov
 - [verified, source] the pinned asi's commit 55455d714c has `ClIcCarry` op 19 (`clouded-carry.inl`).
 - To do before a queue run: register new asi, fixes and agent packages with their real commit and repin the queue (the
   `ts3agent.package.family-switch2-1227-ea169` row has no `commit` and cannot be edited).
+
+## Resumed run, end state
+- Native change committed (fd3916cca); native build and native selftest ok, rc=0, ts3native.asi sha256 3eff8cdfbd6cc1ac98191b7948e2dcb1830a5b44113f2916e76a4be6657e7ff0 (scratch-fs/native, not registered in builds.json).
+- Left: cherry-pick d42c81e40 (realism.ts --self-check case (b), No on "Switch anyway?" counts as staying in the picker). It conflicted in this handoff file only (realism.ts applied cleanly) and was aborted; self-check not rerun.
+- Left: selftest-all not run on this head; gate not run.
