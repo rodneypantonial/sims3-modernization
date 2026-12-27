@@ -333,6 +333,7 @@ namespace Ts3Fixes
             Lot lot = LotManager.GetLot(id);
             if (lot == null) return "lot gone";
             if (CbIndex(id) >= 0 || RcIsOut(id)) return "clouded already";
+            if (CloudedIc.Carry(22, Lo(id), Hi(id)) == 1) return "marked: its older page is the last good copy";   // before any de-sim or route cancel
             if (sCbChecks.Exists(ck => ck.Id == id)) return "page-in check in flight";
             if (CbEnsureHeld(id)) return "objects not started (ensure held)";   // docs/370 sec. 233: stays loaded
             string spi = SpiRecloudRefusal(id); if (spi != null) return spi;

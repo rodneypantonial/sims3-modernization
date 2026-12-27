@@ -294,6 +294,10 @@ namespace Ts3Fixes
             CloudedIc.CopyNow = 1; Ok(SgCopyDeferred(false) == 1 && SgCopyDeferred(false) == 0 && CloudedIc.Copies == 3, "deferred copy: one copy per save name");
             Def.Clear(); sSgOutKept.Clear(); Ok(SgCopyDeferred(false) == 0 && CloudedIc.Copies == 3, "deferred copy: no deferred lot, no copy"); CloudedIc.CopyNow = -1;
             CloudedIc.Marks.Clear(); SgMarkBad(10, true); SgMarkBad(10, false); Ok(string.Join(",", CloudedIc.Marks.ToArray()) == "+10,-10", "bad mark: ops 20 and 21");
+            // only count and classes both equal clear the mark: one extra is no refusal, but no proof either
+            Reset(); CbCheck m = K(10, 3); m.Defer = true; Count = 4; CloudedIc.Marks.Clear(); SgJudge(m, null, null, 0); Ok(sSgShort.Count == 0 && CloudedIc.Marks.Count == 0, "bad mark: not judged keeps it");
+            Count = 3; SgJudge(m, null, null, 0);
+            Ok(string.Join(",", CloudedIc.Marks.ToArray()) == "-10", "bad mark: a proven whole lot clears it"); 
             // SgRetry: both ways in, until the lot is in
             Reset(); Rows.Add(10); sRcLots[10] = new RcLot { Census = src }; PageInAfter = 2;
             List<ulong> paged = new List<ulong>();

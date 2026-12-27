@@ -231,7 +231,7 @@ namespace Ts3Fixes
         static int sSgT0 { get { return SaveRun.Cur.sSgT0; } set { SaveRun.Cur.sSgT0 = value; } }
         // Source = census lines of the page-in's source, null = only the object count N is known; Lost = what was lost at the first look
         // Beside = what stood on the lot before its page loaded beside it (a page-in of this save), BesideLost as Lost
-        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost, Beside, BesideLost; public string What, Kept; }   // Kept: "|name|" per save a full copy was made of before it was written as it is
+        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost, Beside, BesideLost; public string What, Kept; public bool Unproven; }   // Kept: "|name|" per save a full copy was made of before it was written as it is
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();   // stays over saves, until the lot is whole again or the world quits
         static Dictionary<ulong, List<string>> sSgSaved { get { return SaveRun.Cur.sSgSaved; } set { SaveRun.Cur.sSgSaved = value; } }   // sRcSaved as it was before this save
 
@@ -795,7 +795,7 @@ namespace Ts3Fixes
             {
                 e.Source = recloud ?? SgSource(k);
                 if (sSaveBarrier && sSgBeside.TryGetValue(k.Id, out e.Beside)) SgDoubled(e);
-                if (!SgIsShort(e, st, paired)) { if (!sSgNoScript.ContainsKey(k.Id)) SgMarkBad(k.Id, false); SgHealthy(k.Id); return; }
+                if (!SgIsShort(e, st, paired)) { if (!e.Unproven && !sSgNoScript.ContainsKey(k.Id)) SgMarkBad(k.Id, false); SgHealthy(k.Id); return; }
                 sSgShort.RemoveAll(o => o.Id == k.Id);   // the newest verdict; an unreadable lot is none, its entry comes beside the old one
             }
             catch (Exception x) { ShortcutLog("save-guard: judge lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
@@ -874,7 +874,8 @@ namespace Ts3Fixes
                 n += Math.Max(0, SgKeptPieces(e.Id) - paired);
                 e.What = "objects=" + n + " source=" + e.K.N;
                 if (CloudedSaveGuardCore.Lower(n, e.K.N)) return true;
-                if (n != e.K.N || st.Census != e.K.C) SgNotJudged(e.K, n, e.K.Defer ? "deferred" : "born");   // the same classes as often: nothing is lost
+                e.Unproven = n != e.K.N || st.Census != e.K.C;   // no save refusal, but no proof either: the bad-lot mark stays
+                if (e.Unproven) SgNotJudged(e.K, n, e.K.Defer ? "deferred" : "born");   // the same classes as often: nothing is lost
                 return false;
             }
             List<ulong> ids = new List<ulong>();

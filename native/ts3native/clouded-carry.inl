@@ -431,7 +431,10 @@ static int ClCarryImpl(int op, ClU64 id) {
     // then, never on EA's own failure (its copy over the old save returns the same codes). Answered with CarrySave off too; a native
     // older than this op answers -1 (unknown op), which managed reads as "no redo".
     if (op == 18) return g_clCarryBroken ? 1 : 0;
-    if (op == 20 || op == 21) return ClBadSet(id, op == 20), 1;  // lot-source-keep-1227: ts3fixes' short / no-scripts mark, cleared by a whole load
+    // lot-source-keep-1227: ts3fixes' short / no-scripts mark, cleared by a whole load. Mark, query and the earlier save's copy (op 19)
+    // answer under the [Clouded] master switch alone, whatever CarrySave says
+    if (op == 20 || op == 21) return ClBadSet(id, op == 20), 1;
+    if (op == 22) return ClBadAsk(id);
     if (op == 19) return SwKeepNow(ClRoot() ? g_clRoot : L"");  // the named save's full copy now, before a trip destroys an urn
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {

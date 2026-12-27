@@ -697,15 +697,34 @@ static size_t ClSeenLine(const char* in, char* out, size_t cap) {
 }
 
 // lot-source-keep-1227: <guid dir>\bad.txt, one lot id (16 hex) per line: its page-in failed, or it came in short or without scripts. Until a
-// whole load clears the line, no page of the lot is pruned and it is not re-clouded. Ours only, never in the save
+// whole load clears the line, no page of the lot is pruned and it is not re-clouded. Ours only, never in the save.
+// Only a mark this world load made, or of a lot it loaded from its page, is cleared: a lot saved with its loss reads whole against that save
+// after a reload. A mark kept like that may stay for good (the lot never clouds, its pages stay); said once per load
+static ClU64 g_clBadNew[CL_MAX], g_clBadSaid[CL_MAX];  // session only: clearable ids / kept ids already logged
+static int g_clBadNewN, g_clBadSaidN;
+static bool g_clBadSaidRead;  // "unreadable" logged this load
 static volatile bool g_clBadLost;  // a mark could not be written: nothing is pruned or re-clouded until the game quits
 // the marked ids; -1 = unreadable (the callers then treat every lot as marked)
+static int ClBadUnreadable() {
+    if (!g_clBadSaidRead) g_clBadSaidRead = true, Log("clouded: ERROR bad.txt unreadable: nothing is pruned or re-clouded");
+    return -1;
+}
+static void ClBadProve(ClU64 id) {  // this load may clear its mark
+    int i = 0;
+    while (i < g_clBadNewN && g_clBadNew[i] != id) i++;
+    if (i == g_clBadNewN && i < CL_MAX) g_clBadNew[g_clBadNewN++] = id;  // full: the mark stays
+}
+static bool ClBadProven(ClU64 id) {
+    for (int i = 0; i < g_clBadNewN; i++)
+        if (g_clBadNew[i] == id) return true;
+    return false;
+}
 static int ClBadRead(const wchar_t* dir, ClU64* out) {  // out[CL_MAX]
     wchar_t f[MAX_PATH];
     if (_snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\bad.txt", dir) < 0) return -1;
     DWORD len = 0, err = 0;
     u8* p = ClReadAll(f, &len, &err);
-    if (err) return -1;
+    if (err) return ClBadUnreadable();
     int n = 0;
     for (DWORD i = 0; i < len; i += 17) {
         char line[17] = {0};
@@ -716,7 +735,7 @@ static int ClBadRead(const wchar_t* dir, ClU64* out) {  // out[CL_MAX]
         out[n++] = id;
     }
     free(p);
-    return n;
+    return n < 0 ? ClBadUnreadable() : n;
 }
 static bool ClBad(const wchar_t* dir, ClU64 id) {
     ClU64 a[CL_MAX];
@@ -730,7 +749,8 @@ static void ClBadWrite(const wchar_t* dir, ClU64 id, bool bad) {
     int n = ClBadRead(dir, a), k = 0;
     if (n < 0) return;  // left as it is: it already blocks everything
     while (k < n && a[k] != id) k++;
-    if (bad == (k < n)) return;
+    if (bad == (k < n) || (!bad && !ClBadProven(id))) return;
+    if (bad) ClBadProve(id);
     bool ok = !bad || n < CL_MAX;
     if (ok) {
         if (bad) a[n++] = id;
@@ -740,6 +760,7 @@ static void ClBadWrite(const wchar_t* dir, ClU64 id, bool bad) {
         wchar_t f[MAX_PATH];
         ok = _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\bad.txt", dir) >= 0 && ClWriteAll(f, buf, (DWORD)n * 17, true);
     }
+    if (!ok && bad && g_clBadLost) return;  // a failed write is said once: it already blocks prune and re-cloud
     if (!ok && bad) g_clBadLost = true;
     Log("clouded: bad-lot %s lot=0x%016I64X%s", bad ? "mark" : "cleared", id, ok ? "" : " FAILED");
 }
@@ -801,6 +822,7 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         del++, *hash = CoNameHash(*hash, d.cFileName);
         if (!apply) continue;
         _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        if (ClBad(dir, id)) continue;  // on the worker: the mark may be newer than `bad`
         if (DeleteFileW(f)) Log("clouded: recloud page pruned %S", ClRel(f));
         wcscat_s(f, L".hdr"), DeleteFileW(f);
     } while (FindNextFileW(h, &d));
@@ -813,6 +835,16 @@ static void ClPrunePages(const wchar_t* dir) {
     if (!CoPrunePost(dir, g_clSet, g_clSetN)) ClPruneRun(dir, g_clSet, g_clSetN, true, &h);  // docs/395: on the worker with [Clouded] Offload
 }
 
+// re-cloud's question before it touches anything (Carry op 22)
+static int ClBadAsk(ClU64 id) {
+    wchar_t dir[MAX_PATH];
+    if (!ClDir(dir) || !ClBad(dir, id)) return 0;
+    int i = 0;
+    while (i < g_clBadSaidN && g_clBadSaid[i] != id) i++;
+    if (!ClBadProven(id) && i == g_clBadSaidN && i < CL_MAX)
+        g_clBadSaid[g_clBadSaidN++] = id, Log("clouded: bad-lot kept from an earlier load lot=0x%016I64X: not re-clouded, its pages stay", id);
+    return 1;
+}
 static void ClBadSet(ClU64 id, bool bad) {
     wchar_t dir[MAX_PATH];
     if (ClDir(dir)) ClBadWrite(dir, id, bad);
@@ -2375,6 +2407,8 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
     // lot-source-keep-1227: -2 / -8 = busy or not ready, asked again; -21 with objects is in (ts3fixes' short check decides)
     if (rc != 0 && rc != -2 && rc != -8 && !(rc == -21 && now > 0)) ClBadSet(id, true);
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
+    // in from its own page, not from a save's content: a whole verdict on this load is proof, so it may clear an earlier mark
+    if ((rc == 0 || (rc == -21 && now > 0)) && !(defer & CL_SLDEF) && !refill) ClBadProve(id);
     const bool ends = ClRowEnds(rc, now);
     if (ends && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--, ClDeferUnreserve(id);
     if (ends) g_clSet[k] = g_clSet[--g_clSetN], g_clGen++, ClRckClear(id);  // §217.6: the keep ids go with the row
@@ -3001,6 +3035,7 @@ static int ClQuitImpl() {
     ClDrQuit();
     if (g_clOut.pkg) ClOutAbortImpl();
     g_clRckN = 0, g_clRckKeptN = 0, g_clOmitN = 0;  // §217.6: session only
+    g_clBadNewN = g_clBadSaidN = 0, g_clBadSaidRead = false;
     const int n = g_clSetN;
     ClCostLog(true);  // docs/389 N1 R2: the session's last index / lot-object / memo summary
     g_clSetN = 0, g_clReq = 0, g_clSrc[0] = 0, g_clHeldN = 0, g_clSkipFor[0] = 0, g_clMemoLot = 0, g_clGen++;

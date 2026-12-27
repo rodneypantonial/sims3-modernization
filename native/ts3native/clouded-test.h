@@ -416,6 +416,10 @@ static void TestClPend() {
     ClBadSet(L1, false), assert(ClBad(dir, L1));  // unreadable: left as it is
     DeleteFileW(bad), ClBadSet(L1, true), ClBadSet(L2, true), ClBadSet(L1, false), assert(!ClBad(dir, L1) && ClBad(dir, L2));
     ClBadSet(L2, false), assert(!ClBad(dir, L2));
+    // save, reload: the lot reads whole against the lossy save, the mark and the older page stay
+    ClBadSet(L1, true), ClQuitImpl(), g_clLive = true, wcscpy_s(g_clSrc, L"C:\\none\\Pend Test.world");
+    ClBadSet(L1, false), lots(0), assert(ClBadAsk(L1) == 1 && ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p2));
+    ClBadProve(L1), ClBadSet(L1, false), assert(!ClBadAsk(L1));  // a load from the older page clears it
     lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && there(p1) && !there(p2));
     DeleteFileW(pend), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && !there(p1));
     // a page that equals the world file: the file says born from the start, the live row only after a good save
