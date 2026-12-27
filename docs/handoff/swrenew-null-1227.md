@@ -154,18 +154,28 @@ Register, queue + dry run, PLAN.md, fix-ledger, docs/index.md, pre-mortem, stati
 - Worktree: `game-copy` is now a junction to the main checkout's (old copies moved to `build/game-copy-own-1227`). Unlink
   before removing the worktree.
 
-### Static review (diff of 71dc330e9 against the cause; harness diff)
+### Static review (final code: 71dc330e9, d1f468010, 92e6c03ef, 93f99290a, GC mark picks; harness diff)
 - `NativeGateOff` no longer touches the applied list before it exists: notes wait in `sNgPending`; `Flush` creates the list when
   none is there. Early flush happens only when the mod is off, so `Apply` returning on an existing list skips nothing wanted.
-- The constructor body is in a try that logs; a failure no longer leaves a failed class init behind [covered by
-  `tools/selftest/nativegate/run.ts`, not by a game run].
-- No teleport, fake or save-changing path: no household exemption needed. No new switch.
-- `expectCrash` requires `crashHunt`, a logRequire proof line and no `expectFail`; killed, N/A, VOID and known-cause rows are untouched.
+- `sNgOff` is set right after the probe, before anything that can throw; the constructor returns on it, so a throwing flush
+  cannot fall through to `Fixes.Apply` with a mismatched asi.
+- Notice: `sNgTold` is set only after `StyledNotification.Show` returned; 3 tries in all, one per world load; then the line
+  `native gate: notice shown` in the applied list. Covered by `tools/selftest/nativegate/run.ts` (source shape), not by a run.
+- Shipped GC mark code: e3d81a302 and fa15b6f25 have the same `git patch-id --stable` as 6cc4d796b and f114b7b23 (44727dd501ce,
+  abbb87c6ace3), the copies reviewed as safe elsewhere. No differences.
+- The constructor body is in try blocks that log. No teleport, fake or save-changing path: no household exemption needed. No new
+  switch.
+- `expectCrash` requires `crashHunt`, a logRequire proof line and no `expectFail`, and matches the crash signature; a timeout is
+  not a reproduction; killed, N/A, VOID and known-cause rows are untouched.
 
-### Pre-mortem
+### Pre-mortem (final code)
+- The crash signature (AV reading 0 at 0x00E54525, module+0xA54525) is EA 1.69 only. The queue is `edition: ea`; on Steam 1.67
+  it would not match and snb-prefix would not read PASS.
 - snb-prefix stays up: the queue's `patches` call did not reach `ShortcutOn` at the main menu. Reads FAIL NOT REPRODUCED.
-- snb-prefix crashes for another reason: reads PASS. Read the crash triage in the row (expected: mono null ip in SwRenew).
-- snb-off/on: the menu does not construct Instantiator before `patches`: the mustMatch fails, not a false PASS.
+- snb-prefix crashes for another reason: the signature does not match. Reads FAIL, read the crash triage in the row.
+- snb-off fails on the notice line: `Show` threw on all tries, or the world-load handler did not run. Real fault, not a harness one.
+- snb-off voids or fails on a loaded-world self check the menu boot did not have (RouteAsync is off in that arm for this reason).
+- snb-off/on: Instantiator not constructed before `patches`: the mustMatch fails, not a false PASS.
 - PatchCounters answers zeros with the mod off: the step only proves the call no longer throws; `GoHome.Run: ok` proves the patches.
 - The old bug hides behind a different asi/package pair (any asi without viewer code 40): same branch, covered by snb-off.
 
@@ -202,3 +212,16 @@ Left:
 - Item 9: items 5/6 change the package. Rebuild (fifth pass commands), register, repin swrenew-boot-1227-ea.json so no
   pin of 1452f4fd128c remains, dry run. The registered build and queue still carry the OLD package.
 - Item 10: PLAN.md, fix-ledger, docs/index.md, pre-mortem line "crashes for another reason: reads PASS" (now FAIL).
+
+## Eighth pass (2026-12-27): notice, loaded-world arm, rebuild
+- Item 6: 93f99290a (notice) and the queue commit after it: snb-off loads `Baseline-IP` (writes no save) and requires
+  `native gate: notice shown`. The repro's main-menu dialog step is gone (the queue's load path handles it).
+- Item 8: patch-ids identical (static review above).
+- Item 9: `ts3fixes.package.swrenew-null2-1227-ea169` (15ce84520249), built with absolute `TS3_BUILD_DIR` (a relative one fails:
+  csc runs with cwd in the source folder). Native unchanged since 3612aeb47: asi kept. Queue repinned, pre-fix arm keeps
+  `far-recover-body-1226-ea169`; no pin of 1452f4fd128c remains. Dry run exit 0, NOT RUN. snb-off loads a world now, so about
+  8 min instead of 5 [estimate].
+- Item 10: done (PLAN.md, fix ledger, this file).
+
+Left before the gate: fresh agent runs `selftest-all.ts` (incremental) and `gate-check.ts --branch bugfix/swrenew-null-1227`
+(record mutation if it asks), pushes; then fold and run the queue. PLAN.md row stays "needs gate and fold".
