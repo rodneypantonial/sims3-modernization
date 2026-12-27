@@ -1,33 +1,38 @@
-# Far events F3 (NPC party) handoff 12-27 (5)
+# Far events F3 (NPC party) handoff 12-27 (6)
 
-Branch `feature/far-events-npcparty-1227`, core 1bd9e104d6 merged. Switches off. Nothing run in game. No background runs alive.
+Branch `feature/far-events-npcparty-1227`, core feb69f37e9 merged. Switches off. Nothing run in game. No background runs alive.
 
-## Done this round
-- Merge of core 1bd9e104d6 (clean). Compiles; farevents selftest ok; check-live-map ok.
-- `Hold` returns false in `WaitForSelectableGuestToArrive`: that stage has no alarm to put off, its listener advanced a held party.
-- Source rules (text rules, not behaviour tests) for the unkilled mutant lines in `tools/selftest/farevents/run.ts`. The mutant
-  runner was not run since (the selftest scope hook leaves mutants to the merger).
-- Package built, NOT registered: `build/ts3fixes-on-kFarEvents-kFarEvNpcParty.package`
-  sha256 d1c5d6bc38223c2ec424c7ec730305ff9cc368803ec2e38724fa6a2ae39eadd2
-  (`TS3_REF_DIR=<main>/game-copy/assemblies node tools/setup/build-fixes.ts --on kFarEvents,kFarEvNpcParty --tag farevents-npcparty`)
+Build: `ts3fixes.package.far-events-npcparty-1227-b` (sha256 8949753073ac..., staged in main `game-copy/`). The entry
+without `-b` is older.
 
-## Open, in order
-1. Hold gaps (EA code `game-copy/decompiled/Sims3GameplaySystems`):
-   - Pulse alarm (`NpcParty.Pulse`) still ends a held party at its end time. Read Pulse, hook it while held or agree with core.
-     After a load past the end with the party held, check the order against the core's End.
-   - `Exit()` paths that stay (EA cancels the event, core drops it on the next scan): host deleted or home lot changed
-     (`HostedSituation.OnParticipantRemoved`), `Party.CancelAllHouseParties` (Lot.cs:6103, PlumbBob.cs:392, RentScheduler.cs:54).
-   - No second party is made while `NpcParty.sNpcParty` is set.
-   - Save + load: the hold is runtime only, the save holds EA's own alarms. Order of hold vs EA's first tick unproven.
-   - No alarm is nulled or parked by the lane (each deferred alarm is re-armed), so nothing to clean with the switch off.
-2. Register the build (`tools/builds.ts`, kind `ts3fixes.far-events-npcparty-1227`, lineage `far-events-npcparty-1227`).
-3. Smoke queue (none written): repro = `far-eventcrowd-sv` steps 0-6 and 12-13, then `reflect_call Ts3Fixes.Fixes.FevNpcPartyTest`:
-   `start 3`, `away`, `state` (`phase=Held .*errors=0 .*held=[1-9]`); past start `look`, `state` (`brought=[1-9] .*onlot=[1-9]`);
-   save + load while held; past end `party=0 .*ended=[1-9]`; unseen arm vs `look` arm. Forbid `HOLD-FAILED` (but a party already
-   in the waiting stage now logs it by design). Missing party must FAIL (`mustMatch ^npcparty `). Log the `farevents: order` lines.
-   Then `queue.ts --dry-run`, read the text.
-4. Registry counters 9503-9510, docs/index.md line, PLAN.md, fix ledger.
+## Paths that end or advance a held party (EA code, `Sims3.Gameplay.Situations`)
+| Path | Now |
+|---|---|
+| Stage alarms (`DoDisplayInvitation`, `DoPartyStartingSoon`, `DoNpcInvitationPhoneCall`) | re-armed while `FevNpcRules.Stopped` |
+| Waiting stage (lot-change listener) | `Hold` returns false |
+| Pulse, end time with no guests (`NpcParty.cs:1749-1753`) | `PulseHook` skips while stopped; repeating alarm works again on release; core's End at `r.End` exits the party |
+| Host deleted / home lot changed (`HostedSituation.cs:119-134`) | EA `Exit` -> `CleanUp` sets `sNpcParty = null` (`NpcParty.cs:1061`): `EaObject` null, core sweep drops record and claims |
+| Cancel (`Party.cs:263-276`; `Lot.cs:6103`, `PlumbBob.cs:392`, `RentScheduler.cs:54`) | same |
 
-## Notes
-- After the Hold change a midway view depends on the party still being in DisplayInvitation / PartyStartingSoon when held.
-- Stray `C:/ts3wt/f3-build.log`, `f3-edit.py`, `f3-edit2.mjs`.
+`Stopped`: record Staging, or Held on a clouded or after-load kept (`Far`) lot; never household; ends 1 game hour after `r.End`.
+Proof: `NpcRulesTest.cs` (pure rule, 6 hand mutants) and source rules. Exit / drop paths are read in code only.
+Hold is runtime only: after a load it relies on the core's load scan running before EA's first tick (unproven).
+
+Core note (not changed): the sweep's `FevPark` has no alive check, so a Planned record of a gone party can log one
+`HOLD-FAILED` until the daily scan drops it.
+
+## Open
+1. Smoke queue, not written. Repro in `tools/harness/repros.json` (`far-events-npcparty`): steps 0-6 and 12-13 of
+   `far-eventcrowd-sv` with patches `farevents`, `farevnpcparty` on and `eventcrowd` off, then `reflect_call`
+   `Ts3Fixes.Fixes.FevNpcPartyTest`, all `mustMatch`:
+   - `start 6` -> `^npcparty start lot=0x`; `away` -> `^npcparty away`; `set_speed ultra`
+   - until `^npcparty state party=1 .*phase=Held shown=0 .*errors=0 .*deferred=[1-9]`
+   - `save_game {name: Repro-FevNpc}`, `load_save {file: Repro-FevNpc.sims3, reload: true}`, `autonomy` household off,
+     then the same state match (`party=1 .*phase=Held`)
+   - past start: `look` -> until `^npcparty state party=1 .*brought=[1-9]` with `onlot=[1-9]`, `shown=1`
+   - end arm (second job, never looked at): until `party=0 .*ended=[1-9]`
+   - order lines: `FevOrder` / `FevLog` go to `RecentLog` + `DiagLine`, not `ts3native.log` as far as checked (check
+     `DiagLine` before putting `farevents: order load-scan .*held=1` then `first-frame` in a `logRequire`).
+   Queue: bases as `follow-up-fold-1224` (asi, ini, agent), `fixesPackage` = the staged `-b` file,
+   `gateBranch` this branch, `scriptErrorsMax: 0`. Then `queue.ts --dry-run` and read the text.
+2. Registry counters 9503-9510, docs/index.md line, PLAN.md, fix ledger.
