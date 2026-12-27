@@ -320,7 +320,7 @@ import { BLOCKED as EXTRA_BLOCKED, extraAsiInstall, extraIni, extraLog, extraMar
 import { BIN, configBin, s3mmFiles, EA_LAUNCHER, EA_URI, GAME_EXE, gameRunning, isSteamGame, killLeftovers, LAUNCH, logUntrackedGame, MACHINE, machineTag, relaunched, seenPids } from './game-exe.ts';
 import { guardExit, killTree as treeKill, track } from '../proctree.ts';
 import { checkCfg as checkFailFast, describe as describeFailFast, routingGuard, type FailFast } from './routing-failfast.ts';
-import { checkRequire, flatDelta, parseRequire, startupDeltaLint, sumDeltas } from './fixes-require.ts';
+import { checkRequire, flatDelta, jobRegexKeys, parseRequire, startupDeltaLint, sumDeltas } from './fixes-require.ts';
 import { failed, preflight, PREFLIGHT_EXIT, report as preflightReport } from './preflight.ts';
 import { parseHitchTasks } from './hitch-tasks.ts';
 import { timingDeferredProblem, treeStamp } from '../selftest-lock.ts';
@@ -735,7 +735,7 @@ export function parseQueue(json: unknown): Job[] {
     if (j.probeTestSqueeze !== undefined && j.probeTestSqueeze !== true) throw new Error(`${at}: probeTestSqueeze must be true (or left out)`);
     if (j.agentPackage === undefined && !Array.isArray(json) && (json as any).agentPackage !== undefined) j.agentPackage = (json as any).agentPackage; // queue-level default
     if (j.agentPackage !== undefined && !(typeof j.agentPackage === 'string' && /ts3agent\.package/.test(j.agentPackage) && !j.agentPackage.includes('..'))) throw new Error(`${at}: agentPackage must be a ts3agent package path (e.g. game-copy/ts3agent.package.<tag>)`);
-    if (j.regexCases !== undefined) checkRegexCases(j.regexCases, [...Object.keys(j.logRequire ?? {}), ...Object.keys(j.logForbid ?? {}), ...Object.keys(j.apexLogRequire ?? {}), ...Object.keys(j.apexLogForbid ?? {}), ...Object.keys(j.extraAsi?.logRequire ?? {}), ...Object.keys(j.extraAsi?.logForbid ?? {}), ...(j.scriptErrorsReportBefore !== undefined ? j.scriptErrorsReport ?? [] : [])], at);
+    if (j.regexCases !== undefined) checkRegexCases(j.regexCases, jobRegexKeys(j), at);
     if (j.scriptErrorsReportBefore !== undefined && (typeof j.scriptErrorsReportBefore !== 'string' || !j.scriptErrorsReport?.length || !j.run.profile?.repro)) throw new Error(`${at}: scriptErrorsReportBefore needs a step note string, scriptErrorsReport and profile.repro`);
     if (j.routingFailFast !== undefined) {
       checkFailFast(j.routingFailFast, at);

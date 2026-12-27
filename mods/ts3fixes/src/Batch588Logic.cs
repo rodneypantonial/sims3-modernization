@@ -957,6 +957,25 @@ namespace Ts3Fixes
         {
             public bool AcquireHook(AcquireOccupationParameters occupationParameters)
             {
+                if (sPpSd != null) FsnTouch(sPpSd.GetValue(this) as SimDescription, FarSimNraasCore.KJoin);  // FS-14: a far Sim wakes first (FarSimNraas.cs)
+                string text = null;
+                if (sPpMissing.Length == 0)
+                {
+                    try { text = SpPensionText((CareerManager)(object)this, occupationParameters); }
+                    catch (Exception) { PatchCounters()[2964]++; text = null; }
+                }
+                if (text == null) return AcquireOrig(occupationParameters);
+                if (!ShortcutOn("sppensionprompt")) { PatchCounters()[2963]++; return AcquireOrig(occupationParameters); }
+                PatchCounters()[2962]++;
+                if (!Occupation.ShowYesNoCareerOptionDialog(text)) return false;  // nothing changed yet
+                sPpAuto = text;
+                try { return AcquireOrig(occupationParameters); }
+                finally { sPpAuto = null; }
+            }
+
+            // AcquireHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool AcquireHook_v036(AcquireOccupationParameters occupationParameters)
+            {
                 string text = null;
                 if (sPpMissing.Length == 0)
                 {

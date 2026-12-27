@@ -321,6 +321,16 @@ namespace Ts3Fixes
             public void UngreetOrig(Lot lot, ObjectGuid sim) { }
             public void AddHook(SimDescription d)
             {
+                FsnTouch(d, FarSimNraasCore.KAdd); // farsimnraas (FS-14)
+                bool was = false;
+                if (sDoorGenOn && sNpDedupWork) { try { was = d != null && ((Household)(object)this).Contains(d); } catch (Exception) { was = false; } }
+                AddOrig(d);
+                if (sDoorGenOn && (!sNpDedupWork || NpAddBump(was))) DoorGenBump(DoorShareCore.kSrcHousehold, 0);
+            }
+
+            // AddHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public void AddHook_v036(SimDescription d)
+            {
                 bool was = false;
                 if (sDoorGenOn && sNpDedupWork) { try { was = d != null && ((Household)(object)this).Contains(d); } catch (Exception) { was = false; } }
                 AddOrig(d);
