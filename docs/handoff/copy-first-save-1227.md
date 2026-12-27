@@ -76,3 +76,26 @@ Live tests. Exists: queue `ea-separate-save-1227` (repros `separate-save-armed-s
 4. `save-refused-ea-sv`: quit held, `IsSaveDisabled` on; same outcome as 3.
 5. `save-cancel-dialog-sv`: queued Save As, cancel; no failure notice, no retry.
 6. `disk-full-sv`: copy and write both fail; `kSepFailed`, old file byte-equal.
+
+## Code after review 2
+
+Head of code: 8640e065e. Fixed: cancel test on the name before the call (b59cb6cfe), `mUIDisableSave` counts as refused (06aae43a2), compaction waits for a running or queued save (22c8e0251), quit-hook log line (41e68fe4c), cancel mark per task (8640e065e).
+
+Name dialog truth table, EA `OptionsModel.SaveGameSynchronous`, IL of 1.67 and EA 1.69 identical [verified]:
+
+| SaveName | forceSaveAs | EA | not saved means |
+|---|---|---|---|
+| set | no | no dialog, `set_SaveName` with the same string | failure |
+| empty | any | dialog; cancelled leaves SaveName, accepted sets a new string | cancel only if cancelled |
+| set | yes | dialog, same | cancel only if cancelled |
+| any | any | refused at entry (IsSaveDisabled, modal window, screen grab, mUIDisableSave) | failure |
+
+A cancel of EA's clipboard or disaster question (before the name) reads as a failure.
+
+Open:
+- World transitions beyond the five hooked ones (Edit Town above all) are NOT analysed. EA 1.69 call counts in GameplaySystems IL only: TransitionToEditTown 3, PlayFlow 4, GameStateToInWorld 9, LoadMovingSave 1, StartupApp 1, QuitTask 1, ReturnState 3. Which of them destroy a queued save task is unknown; nothing new hooked.
+- `waitinglocals` (1.67) exit 1: `SeparateSaveHook::SaveHook` local `SaveRun`, and the `SbLater` closure's `this`. Both were in the code at 5f3cd8be5 [inferred: not rerun there]. Needs a fix or a proof in `waiting-hooks.txt`.
+- Full saveaudit not run (context limit).
+- Mutant lines added for findings 1 and 2 not run (saveguard mutants run at the fold). Finding 3 and 5a mutants run in savebarrier: killed.
+- Exit codes: compile 1.67 0, EA 1.69 0, savebarrier 0 (17/17 queued-save mutants), saveguard+sepsave 0, compaction 0.
+- Scratch files `.scratch_*` in the worktree root are untracked and left (delete was blocked by a hook).
