@@ -358,12 +358,17 @@ namespace Ts3Fixes
             BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !sSgSepAsk, "separate: first save refused");
             BeginTry(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && !sSgSepAsk && sSgSepRefused[10] == 1, "separate: a background save is refused and not counted");
             BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !sSgSepAsk, "separate: second save refused");
+            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !sSgSepAsk, "separate: third save stays refused while the lot would be empty");
+            Ok(SgKeepsOld(), "save as: a lot that made a save refuse keeps the old file"); SgTarget("b.sims3", false); sSgSepNow = true; Ok(SgOutRefuse(SgOut(), true, "save"), "separate: never written with an empty lot"); sSgSepNow = false; SgTarget("a.sims3", true);
+            SaveRun.SepBegin(7, true); Ok(SaveRun.SepKeepOld(7) && !SaveRun.SepKeepOld(8), "save as: only the save of this task is marked");
+            SaveRun j = new SaveRun(); j.SepJoin(8); Ok(!j.sSgSepNow && !j.sSgKeepOld, "separate: another task's save takes nothing"); j.SepJoin(7); Ok(j.sSgSepNow && j.sSgKeepOld && SaveRun.SepTake(7) == j && SaveRun.SepTake(7) == null, "separate: the save's own run is handed over once");
+            CloudedSaveGuardCore.SepFilled = true;
             BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && sSgSepAsk, "separate: third save refused under its name, separate save asked");
             sSgSepNow = true; BeginTry(); Ok(SgOutRefuse(SgOut(), true, "save") && sSgSepLots.Count == 0, "separate: a name that is there is never written");
             SgTarget("a - separate.sims3", false); BeginTry(); Ok(!SgOutRefuse(SgOut(), true, "save"), "separate: a new name is written"); sSgSepNow = false;
             SgTarget("a - separate.sims3", true); BeginTry(); Ok(!SgOutRefuse(SgOut(), false, "save"), "separate: the separate save can be saved again");
             SgTarget("a.sims3", true); BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save"), "separate: the first save stays refused");
-            CloudedSaveGuardCore.Separate = false; sSgSepAsk = false;
+            CloudedSaveGuardCore.Separate = CloudedSaveGuardCore.SepFilled = false; sSgSepAsk = false; Rows.Clear(); Ok(!SgKeepsOld(), "save as: no lot out, EA goes on");
             Ok(CloudedSaveGuardCore.SepName("Town.sims3", n => false) == "Town - separate", "separate: new name");
             Ok(CloudedSaveGuardCore.SepName("Town", n => n == "Town - separate") == "Town - separate 2", "separate: a name that exists is skipped");
             Ok(CloudedSaveGuardCore.SepName("Town", n => true) == null && CloudedSaveGuardCore.SepName("", n => false) == null, "separate: no free name, no save");

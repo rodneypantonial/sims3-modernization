@@ -220,6 +220,8 @@ namespace Ts3Fixes
             bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
             string last = sCnName;
             SaveRun run = SaveRun.Cur = new SaveRun();   // this save's own, until it returns; a yield of any other hands it back
+            run.SepJoin(Simulator.CurrentTask.Value);
+            if (run.sSgKeepOld) return 11;   // kPreSaveCallbackFailure: nothing written, the save of this name stays (docs/1061)
             CnApply(name ?? last, gone);   // the town move's dry run reads it
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
             if (move) run.MoveBegin(Simulator.CurrentTask.Value);   // stays refused when the save is refused or throws

@@ -447,6 +447,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSaveComplete value="True" />
     <kCloudedSliceSaveComplete value="True" />
     <kCloudedSaveRefuseShort value="False" />
+    <kCloudedSeparateSave value="True" />
     <kCloudedTravelHold value="True" />
     <kCloudedSavePageInFirst value="True" />
     <kCloudedRabbitHoleLive value="True" />

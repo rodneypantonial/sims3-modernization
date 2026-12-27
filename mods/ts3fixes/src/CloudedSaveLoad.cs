@@ -870,7 +870,7 @@ namespace Ts3Fixes
             ids = SgOutChecked(); left = ids.Count;   // a throw refuses once (CloudedSaveGuard.cs)
             bool ignored = CloudedSaveGuardCore.Written(travel, why);   // a refusal would lose everything since the last save, not one lot
             bool refuse = SgOutRefuse(ids, ignored, why);
-            if (CloudedSaveGuardCore.TargetGone && ignored && ids != null && ids.Exists(o => !sSgNoScript.ContainsKey(o))) SgNotice(CloudedSaveGuardCore.kGoneLots);
+            if (CloudedSaveGuardCore.TargetGone && !sSgSepNow && ignored && ids != null && ids.Exists(o => !sSgNoScript.ContainsKey(o))) SgNotice(CloudedSaveGuardCore.kGoneLots);
             if (ids != null) left = ids.Count;   // with the lots that are in without their scripts
             if (refuse && why == CloudedSaveGuardCore.kGame && ids != null)
             {   // lots that are out only: a lot without its scripts has its own question (SgAskTell)

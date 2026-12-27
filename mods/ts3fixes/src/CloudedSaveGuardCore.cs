@@ -113,7 +113,15 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, SaveRun> sMoves = new Dictionary<ulong, SaveRun>();
         public void MoveBegin(ulong task) { MoveCancel = true; sMoves[task] = this; }
         public static bool MoveTake(ulong task) { SaveRun r; if (!sMoves.TryGetValue(task, out r)) return false; sMoves.Remove(task); return r.MoveCancel; }
-        public static void MoveReset() { sMoves.Clear(); sParked.Clear(); }   // world quit: a frame torn down without Dispose leaves nothing
+        // The separate save (docs/1061), found by its task like a town move: sSgSepNow = this write is it, sSgSepAsk = refused, a separate save is due,
+        // sSgKeepOld = Save As over a save EA was kept from deleting (SaveExistsHook): this write is always refused
+        public bool sSgSepNow, sSgSepAsk, sSgKeepOld;
+        static readonly Dictionary<ulong, SaveRun> sSeps = new Dictionary<ulong, SaveRun>();
+        public static void SepBegin(ulong task, bool now) { SaveRun r = new SaveRun(); r.sSgSepNow = now; sSeps[task] = r; }
+        public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgSepNow = r.sSgSepNow; sSgKeepOld = r.sSgKeepOld; sSeps[task] = this; } }
+        public static bool SepKeepOld(ulong task) { SaveRun r; return sSeps.TryGetValue(task, out r) && (r.sSgKeepOld = true); }
+        public static SaveRun SepTake(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) sSeps.Remove(task); return r; }
+        public static void MoveReset() { sMoves.Clear(); sSeps.Clear(); sParked.Clear(); }   // world quit: a frame torn down without Dispose leaves nothing
     }
 
     // Pure rules, no game types. A line is RecloudCore.CensusLine: "ID16:class".
@@ -188,6 +196,9 @@ namespace Ts3Fixes
         public const string kBusyNotice = "Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment.";
         // docs/1061: set once the hook of the separate save is in (CloudedSeparateSave.cs)
         public static bool Separate;
+        // true once the separate save can hold a lot's older copy or the shipped lot (docs/1061 sec. 5). Nothing sets it yet: until
+        // then the third save is refused like the first two, never written with an empty lot
+        public static bool SepFilled;
         public const int kSepRefusals = 2;
         // the first free name; null = none, then nothing is written
         public static string SepName(string save, Predicate<string> exists)
@@ -204,10 +215,12 @@ namespace Ts3Fixes
             }
             return null;
         }
-        public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry. After two refused saves, the next one is written as a separate save and your own save is left alone."; }
-        public static string SepDoneNotice(string name) { return "Saved as a separate save: \"" + name + "\". Lots that could not be loaded back are EMPTY in it. Your earlier save was not changed and still has them. You are now playing the separate save."; }
+        public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
+        public const string kSepQuestion = "Some lots still cannot be loaded back. The game can be saved as a separate save under a new name. Those lots are then older copies in it: their latest changes are missing. Your own save is not changed. Save separately?";
+        public static string SepKeptNotice(string name) { return "Not saved: some lots could not be loaded back, so the existing save \"" + name + "\" was not deleted or replaced."; }
+        public static string SepDoneNotice(string name) { return "Saved as a separate save: \"" + name + "\". Lots that could not be loaded back are older copies in it, without their latest changes. Your earlier save was not changed. You are now playing the separate save."; }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
-        public const string kSepTrip = "Not saved: a separate save is not possible during a trip. Your earlier save was not changed.";
+        public const string kSepTrip = "Not saved: a separate save is not possible while the game changes worlds. Your earlier save was not changed.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
         public static string MoveNotice(string lots) { return "The trip or move is held: these lots could not be loaded back: " + lots + ". A trip home tries again by itself; otherwise try again to go anyway. A safety copy of your save is made first where possible, and their content may be lost."; }
         public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4;   // what OutWritten says about the copy

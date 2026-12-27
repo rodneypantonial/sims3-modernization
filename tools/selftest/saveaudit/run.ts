@@ -45,7 +45,7 @@ wiring('a3-drop', (s: string) => {
 // what SbRun names beside its own logic: a per-save object, the name guard and the gate's words
 const runStubs = (pageInFirst: boolean) => `delegate bool SbOwnFn();
 static class Instantiator { public static bool kCloudedSavePageInFirst = ${pageInFirst}; }
-class SaveRun { public static SaveRun Cur = new SaveRun(), Move; public bool MoveCancel;
+class SaveRun { public static SaveRun Cur = new SaveRun(), Move; public bool MoveCancel; public bool sSgKeepOld; public void SepJoin(ulong task) { }
   public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); }
   public void MoveBegin(ulong task) { MoveCancel = true; Move = this; } }`;
 const runMembers = `static string sCnAsked, sCnName; static int sCnAttempt;

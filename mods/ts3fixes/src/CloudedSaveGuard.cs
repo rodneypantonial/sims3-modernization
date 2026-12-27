@@ -393,21 +393,25 @@ namespace Ts3Fixes
         // the player started count; the one after kSepRefusals of them asks the hook for a separate save.
         static readonly Dictionary<ulong, int> sSgSepRefused = new Dictionary<ulong, int>();      // lot -> refused saves of the player
         static readonly Dictionary<ulong, string> sSgSepLots = new Dictionary<ulong, string>();   // lot -> the separate save that already lacks it
-        static bool sSgSepNow, sSgSepAsk;
+        static bool sSgSepNow { get { return SaveRun.Cur.sSgSepNow; } set { SaveRun.Cur.sSgSepNow = value; } }
+        static bool sSgSepAsk { get { return SaveRun.Cur.sSgSepAsk; } set { SaveRun.Cur.sSgSepAsk = value; } }
         static bool SgSepRule(List<ulong> outOnly, bool refused, string kind)
         {
             if (sSgSepNow)
             {
-                if (!CloudedSaveGuardCore.TargetGone) return true;
+                if (!CloudedSaveGuardCore.TargetGone || !CloudedSaveGuardCore.SepFilled) return true;
                 if (!refused) foreach (ulong id in outOnly) sSgSepLots[id] = sSgName;
                 return false;
             }
             if (!refused || kind != CloudedSaveGuardCore.kGame || outOnly.Count == 0) return false;
             int n;
-            sSgSepAsk = outOnly.TrueForAll(o => SgTried(o) && sSgSepRefused.TryGetValue(o, out n) && n >= CloudedSaveGuardCore.kSepRefusals);
+            sSgSepAsk = CloudedSaveGuardCore.SepFilled && outOnly.TrueForAll(o => SgTried(o) && sSgSepRefused.TryGetValue(o, out n) && n >= CloudedSaveGuardCore.kSepRefusals);
             foreach (ulong id in outOnly) if (SgTried(id)) { sSgSepRefused.TryGetValue(id, out n); sSgSepRefused[id] = n + 1; }
             return false;
         }
+        // Save As over a save that is there: EA deletes that file before our guard runs. A lot that is out and already made a save refuse
+        // is enough to keep it. shortcut: a lot that first fails in this very save is not known yet; needs a page-in before the delete
+        static bool SgKeepsOld() { return !sSgOff && SgOut().Exists(o => sSgOutAsked.ContainsKey(o)); }
         static void SgOutForget(ulong id) { sSgSepRefused.Remove(id); sSgSepLots.Remove(id); sSgOutAsked.Remove(id); sSgOutHeld.Remove(id); sSgOutKept.Remove(id); sSgWaited.Remove(id); }
         // a lot whose page-in only waited (flush settle, household not known) has not failed: it counts as tried after kShortLoads saves
         // of waiting, so it cannot refuse saves for ever either
@@ -437,7 +441,7 @@ namespace Ts3Fixes
             if (ids.Count == 0) return;
             string names = SgLotNames(ids), l = "save-guard: ERROR written with lots still out: " + names + (how == CloudedSaveGuardCore.kOutCopied ? " (full copy first)" : how == CloudedSaveGuardCore.kOutEarlier ? " (copied before an earlier save)" : how == CloudedSaveGuardCore.kOutNoOld ? " (no old file of this name)" : how == CloudedSaveGuardCore.kOutCopiedLate ? " (full copy first, of a file written without one)" : " (no copy)");
             ShortcutLog(l); DiagLine(l);
-            SgNotice(CloudedSaveGuardCore.OutWritten(names, how));
+            if (!sSgSepNow) SgNotice(CloudedSaveGuardCore.OutWritten(names, how));   // the separate save has its own message (SepDoneNotice)
         }
 
         // review F4: a lot without its saved scripts in this write. Refused = the player's save that meets it first (and a background save
