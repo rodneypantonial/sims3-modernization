@@ -319,6 +319,8 @@ namespace Ts3Fixes
                     }
                     return "FAIL npcparty: no party on a clouded lot in 20 tries";
                 }
+                // after a save + load the book holds a new record for the loaded party
+                if (p != null) foreach (FevRec r in sFevBook.All()) if (r.Ea == (object)p) sFevNpcTest = r;
                 if (sFevNpcTest == null) return "FAIL npcparty: not started";
                 if (a[0] == "look" || a[0] == "away")
                 {
