@@ -15378,7 +15378,7 @@
       "id": "fixes-9657",
       "kind": "fixes",
       "from": 9657,
-      "to": 9657,
+      "to": 9660,
       "by": "recloud-scripttask",
       "what": "re-cloud refused: lot holds a script-task object",
       "at": "2026-12-22T09:56:33.298Z",
@@ -15485,22 +15485,22 @@
       "worktree": "/home/<user>/w10/L1"
     },
     {
-      "id": "fixes-9838",
+      "id": "fixes-119131",
       "kind": "fixes",
-      "from": 9838,
-      "to": 9859,
+      "from": 119131,
+      "to": 119152,
       "by": "duet/farsim-live-view-scene",
-      "what": "farscene (FarScene.cs, F2 far-Sim liveness): FarSceneCore.K mirrored (21 + held), kScnSlots",
+      "what": "farscene (FarScene.cs, F2 far-Sim liveness): FarSceneCore.K mirrored (21 + held), kScnSlots (moved from 9838-9859, slot collision at the v0.3.7 merge)",
       "at": "2026-12-18T22:30:18.516Z",
       "worktree": "/home/<user>/w10/L1"
     },
     {
-      "id": "fixes-9860",
+      "id": "fixes-119153",
       "kind": "fixes",
-      "from": 9860,
-      "to": 9883,
+      "from": 119153,
+      "to": 119176,
       "by": "duet/farsim-live-walk-cars",
-      "what": "farwalk / farviewcars (FarWalk.cs, F3/F6 far-Sim liveness): FarWalkCore.K mirrored, kFwkSlots (was the provisional 9640-9663, which an open contributor branch uses)",
+      "what": "farwalk / farviewcars (FarWalk.cs, F3/F6 far-Sim liveness): FarWalkCore.K mirrored, kFwkSlots (was the provisional 9640-9663, which an open contributor branch uses) (moved from 9860-9883, slot collision at the v0.3.7 merge)",
       "at": "2026-12-18T22:31:06.721Z",
       "worktree": "/home/<user>/w10/L2"
     },
@@ -15545,12 +15545,12 @@
       "worktree": "/home/<user>/w10/L6"
     },
     {
-      "id": "fixes-9962",
+      "id": "fixes-119177",
       "kind": "fixes",
-      "from": 9962,
-      "to": 9988,
+      "from": 119177,
+      "to": 119203,
       "by": "duet/farsim-live-schoolbus",
-      "what": "farschoolbus (FarSchoolBus.cs, F9 far-Sim liveness): FarSchoolBusCore.K mirrored, kFsbSlots",
+      "what": "farschoolbus (FarSchoolBus.cs, F9 far-Sim liveness): FarSchoolBusCore.K mirrored, kFsbSlots (moved from 9962-9988, slot collision at the v0.3.7 merge)",
       "at": "2026-12-18T22:39:10.176Z",
       "worktree": "/home/<user>/w10/L5"
     },
@@ -18925,6 +18925,15 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-119204",
+      "kind": "fixes",
+      "from": 119204,
+      "to": 119211,
+      "by": "merge/v037-into-master-1227",
+      "what": "houseboatnodest (HouseboatNoDest.cs, docs/2006) (moved from 9654-9661, slot collision at the v0.3.7 merge)",
+      "at": "2026-12-27T03:37:23.929Z"
     }
   ]
 }

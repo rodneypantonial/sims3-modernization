@@ -24,7 +24,7 @@ namespace Ts3Fixes
         // give-ups held near a household Sim or a viewer (Hold, F4's hold)
         // The take's repair after a throw (Take, 2026-12-22): Sim kept and what the take had done given back, Sim gone and held
         // late, Sim gone and claimed for the save (no far record could be written), Sim gone with neither (must be 0). These four
-        // are in the line only: the reserved slots 9838-9859 hold the first kSlots counters.
+        // are in the line only: the reserved slots 119131-119152 hold the first kSlots counters.
         public const int Triggers = 0, Budget = 1, NoCand = 2, NoSpot = 3, Built = 4, Moved = 5, NoPlace = 6, Shown = 7,
             GaveUp = 8, Taken = 9, TakeNo = 10, ShownEarly = 11, Player = 12, SaveShown = 13, SaveTaken = 14, Lost = 15,
             Errors = 16, InViewHidden = 17, OutfitSet = 18, LowLod = 19, MapView = 20, Held = 21, kSlots = 22,

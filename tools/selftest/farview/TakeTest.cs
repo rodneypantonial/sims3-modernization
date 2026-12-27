@@ -143,7 +143,7 @@ static partial class FarViewTest
         r = c.Take(u.Give, u.Destroy, u.Hold, u.After, u.Gone, delegate { throw new InvalidOperationException("undo"); }, u.Claim, null);
         Eq("undo throws: undone", FarSceneCore.TkUndone, r);
 
-        // counters: the first 22 are mirrored to slots 9838-9859, the repair's four are in the line
+        // counters: the first 22 are mirrored to slots 119131-119152, the repair's four are in the line
         Eq("slots: 22", 22, FarSceneCore.kSlots);
         Eq("repair named", "takeLost", FarSceneCore.kName[FarSceneCore.TakeLost]);
         Eq("repair in the line", true, new FarSceneCore().Line("sum", 0).EndsWith(" takeUndone=0 takeHeldLate=0 takeClaimed=0 takeLost=0"));
