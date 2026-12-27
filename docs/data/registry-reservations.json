@@ -17513,6 +17513,24 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-10910",
+      "kind": "fixes",
+      "from": 10910,
+      "to": 10914,
+      "by": "fix/cavetentacle",
+      "what": "cavetentacle, docs/2153",
+      "at": "2026-12-19T12:00:00.000Z"
+    },
+    {
+      "id": "doc-2153",
+      "kind": "doc",
+      "from": 2153,
+      "to": 2153,
+      "by": "fix/cavetentacle",
+      "what": "underwater cave tentacle stops for good",
+      "at": "2026-12-19T12:00:00.000Z"
     }
   ]
 }
