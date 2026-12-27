@@ -29,7 +29,7 @@ const SHAPES: [string, string, string][] = [
   ['off: one test, nothing else', G, 'if (!ShortcutOn("cloudedvisitorcount")) return;'],
   ['switch default off', 'Instantiator.cs', 'kCloudedVisitorCensus = false;'],
   ['quiet while it runs', G, 'try { sRvQuiet = true; RvBody(t0); }'],
-  ['quiet ends with it', G, 'sRvQuiet = false;\n'],
+  ['quiet ends with it', G, 'finally\n            {\n                sRvQuiet = false;\n'],
   ['no link note', S, 'if (!sRvQuiet) sSpLinkSeen[lot.LotId] = own;'],
   ['no warp counter or log line', S, 'if (why == null || sRvQuiet) return why;'],
   ['no link re-read asked', S, 'if (r == CloudedCore.kUnknown && !sRvQuiet) sSpLinkAsked |= kind;'],
@@ -96,6 +96,10 @@ if (process.argv.includes('--mutate')) {
     if (missing({ ...real, [f]: real[f].split(t).join('') }).includes(name)) killed++;
     else { bad++; console.log('SURVIVED shape ' + name); }
   }
+  total++;   // moved, not removed: the reset still runs, but a throw skips it
+  const moved = real[G].replace('sRvQuiet = false;\n', '').replace('finally\n', () => 'sRvQuiet = false;\n            finally\n');
+  if (moved !== real[G] && missing({ ...real, [G]: moved }).includes('quiet ends with it')) killed++;
+  else { bad++; console.log('SURVIVED quiet reset moved out of finally'); }
   console.log(`visitorcount mutations: ${killed}/${total} killed`);
 }
 console.log(bad ? `visitorcount: ${bad} FAIL` : 'visitorcount ok');

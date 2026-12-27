@@ -18,10 +18,12 @@
   },
   "^ts3fixes: visitor-count: sample=[0-9]+ clouded=[1-9][0-9]* ": {
    "match": [
-    "ts3fixes: visitor-count: sample=1 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+    "ts3fixes: visitor-count: sample=1 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
+    "ts3fixes: visitor-count: sample=2 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900 dropped=1 deferred=12"
    ],
    "noMatch": [
-    "ts3fixes: visitor-count: sample=1 clouded=0 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+    "ts3fixes: visitor-count: sample=1 clouded=0 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
+    "ts3fixes: visitor-count: sample=2 clouded=0 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900 dropped=1 deferred=12"
    ]
   },
   "clouded: native fault": {
