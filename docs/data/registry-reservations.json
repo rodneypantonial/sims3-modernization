@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-8605",
+      "kind": "doc",
+      "from": 8605,
+      "to": 8605,
+      "by": "showtime-build-1222",
+      "what": "proprietorjuice, grouptickets, simfestcrowd, performerjobs",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-73150",
+      "kind": "fixes",
+      "from": 73150,
+      "to": 73179,
+      "by": "showtime-build-1222",
+      "what": "proprietorjuice 73150-73152, grouptickets 73153-73155, simfestcrowd 73156-73158, performerjobs 73159-73161, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

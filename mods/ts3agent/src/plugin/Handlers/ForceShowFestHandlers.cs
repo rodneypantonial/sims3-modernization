@@ -1,0 +1,224 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using Sims3.Gameplay;
+using Sims3.Gameplay.Abstracts;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.SimIFace;
+using Sims3.Gameplay.ActorSystems;
+using Sims3.Gameplay.Autonomy;
+using Sims3.Gameplay.Interactions;
+using Sims3.Gameplay.Utilities;
+using Sims3.Gameplay.Skills;
+using Sims3.Gameplay.Interfaces;
+using Sims3.Gameplay.ActiveCareer.ActiveCareers;
+using Sims3.Gameplay.Careers;
+using Sims3.Gameplay.Objects.PerformanceObjects;
+
+namespace Ts3Agent
+{
+    // Forced repros for docs/8605 (one agent step per switch; ops setup|trigger|read|undo; read prints
+    // "<switch> force (switch off|on): ...; verdict: BROKEN|FIXED|NOBUG" with the counter deltas since trigger).
+    // Test Sims are NPCs.
+    public static partial class Handlers
+    {
+        static void RegisterForceShowFest()
+        {
+            Dispatcher.Register("proprietorjuice_force", delegate (Args a) { return FsfwRun(a, 0); });
+            Dispatcher.Register("grouptickets_force", delegate (Args a) { return FsfwRun(a, 1); });
+            Dispatcher.Register("simfestcrowd_force", delegate (Args a) { return FsfwRun(a, 2); });
+        }
+
+        static readonly string[] kFsfwSwitch = { "proprietorjuice", "grouptickets", "simfestcrowd" };
+        static readonly int[] kFsfwWould = { 73150, 73153, 73156 };
+        const BindingFlags kFsfwAll = BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        static int[] sFsfwBase;
+        static bool sFsfwSet;
+        // An idle adult human NPC on a lot, not in the list; his actions are cancelled.
+        static Sim FsfwPick(params Sim[] not)
+        {
+            foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
+                if (s != null && Array.IndexOf(not, s) < 0 && !s.HasBeenDestroyed && s.InWorld && s.IsHuman && !s.IsSelectable && s.SimDescription.YoungAdultOrAbove && !s.SimDescription.Elder && !s.SimDescription.IsPregnant && !s.SimDescription.IsGhost
+                    && !s.SimDescription.IsRobot && !s.SimDescription.IsMummy && !s.SimDescription.IsImaginaryFriend && s.Service == null && s.SimDescription.AssignedRole == null && s.LotCurrent != null && !s.LotCurrent.IsWorldLot
+                    && !s.IsSleeping && s.Household != null && s.Parent == null)
+                {
+                    s.InteractionQueue.CancelAllInteractions();
+                    return s;
+                }
+            throw new McpException("no idle adult NPC on a lot");
+        }
+
+        // An object of this class: a new one out of the world, else one that is in town already.
+        static T FsfwObj<T>(params string[] names) where T : GameObject
+        {
+            foreach (string n in names)
+            {
+                GameObject g = GlobalFunctions.CreateObjectOutOfWorld(n) as GameObject;
+                T t = g as T;
+                if (t != null) { sFsfwMade.Add(t); return t; }
+                if (g != null) g.Destroy();
+            }
+            foreach (T t in Sims3.Gameplay.Queries.GetObjects<T>()) if (t != null && !t.HasBeenDestroyed && !t.InUse) return t;
+            throw new McpException("no object of class " + typeof(T).Name + " (put one on a lot, or the pack is not installed)");
+        }
+
+        static readonly List<GameObject> sFsfwMade = new List<GameObject>();
+        delegate void FsfwVoidFn();
+        static object FsfwGet(object o, Type t, string f) { return t.GetField(f, kFsfwAll).GetValue(o); }
+        static void FsfwSet(object o, Type t, string f, object v) { t.GetField(f, kFsfwAll).SetValue(o, v); }
+        static Delegate FsfwFn(Type d, object o, Type t, string m) { return Delegate.CreateDelegate(d, o, t.GetMethod(m, kFsfwAll)); }  // bind-ok: EA's concrete methods
+        static InteractionInstance FsfwMake(Type t, IGameObject target, Sim actor)
+        {
+            InteractionDefinition d = (InteractionDefinition)t.GetField("Singleton", kFsfwAll | BindingFlags.DeclaredOnly).GetValue(null);
+            return d.CreateInstance(target, actor, new InteractionPriority(InteractionPriorityLevel.UserDirected), false, true);
+        }
+        static readonly Sim[] sFsfwSims = new Sim[2];
+        static ShowVenue sFsfwVenue;
+        static ShowStage sFsfwStage;
+        static Sim sFsfwHost;
+        static bool sFsfwBug;
+        static string sFsfwWhat;
+        delegate string FsfwNameFn(Sim a, ShowVenue v, Sims3.Gameplay.Autonomy.InteractionObjectPair i);
+
+        static object FsfwRun(Args a, int part)
+        {
+            RequireLive();
+            string sw = kFsfwSwitch[part], op = a.Str("op", "read");
+            Dictionary<string, object> r = Util.Obj();
+            if (op == "setup") { FsfwUndo(); sFsfwSet = true; FsfwSetup(part, r); return r; }
+            if (op == "undo") { r["undone"] = sFsfwSet; FsfwUndo(); return r; }
+            if (!sFsfwSet) throw new McpException(sw + "_force: run op setup first");
+            int[] c = AppDomain.CurrentDomain.GetData("ts3fixes.counters") as int[];
+            if (c == null || c.Length <= 73158) throw new McpException("ts3fixes counters missing or too short (ts3fixes not loaded, or an older package)");
+            if (op == "trigger") { sFsfwBase = (int[])c.Clone(); FsfwTrigger(part, r); return r; }
+            if (op != "read") throw new McpException(sw + "_force: op setup|trigger|read|undo");
+            if (sFsfwBase == null) throw new McpException(sw + "_force: run op trigger before read");
+            int ws = kFsfwWould[part];
+            int would = c[ws] - sFsfwBase[ws], fixd = c[ws + 1] - sFsfwBase[ws + 1], err = c[ws + 2] - sFsfwBase[ws + 2];
+            bool bug;
+            string detail = FsfwRead(part, out bug);
+            bool? on = ModOn(sw);
+            string verdict = err > 0 ? "NOBUG" : would > 0 && fixd == 0 && bug ? "BROKEN" : fixd > 0 && would == 0 && !bug ? "FIXED" : "NOBUG";
+            r["line"] = sw + " force (switch " + (on == true ? "on" : "off") + "): " + detail + "; would " + would + ", fixed " + fixd + ", errors " + err + "; verdict: " + verdict;
+            r["would"] = would; r["fixed"] = fixd; r["errors"] = err;
+            return r;
+        }
+
+        static void FsfwSetup(int part, Dictionary<string, object> r)
+        {
+            string sw = kFsfwSwitch[part];
+            switch (sw)
+            {
+                case "grouptickets":
+                {
+                    foreach (ShowVenue v in Sims3.Gameplay.Queries.GetObjects<ShowVenue>()) if (FsfwShow(v) != null) { sFsfwVenue = v; break; }
+                    if (sFsfwVenue == null) throw new McpException("setup: no venue whose show can be set");
+                    foreach (Household h in Household.GetHouseholdsLivingInWorld())
+                    {
+                        if (h.IsActive) continue;
+                        int n = 0;
+                        foreach (Sim s in h.Sims) if (s.IsHuman && s.InWorld && s.SimDescription.YoungAdultOrAbove && !(s.Occupation is Journalism) && !s.HasTrait(TraitNames.ComplimentaryEntertainment) && sFsfwVenue.CalculateShowPrice(s) > 0 && s.GetSituationOfType<Sims3.Gameplay.Situations.GroupingSituation>() == null) { sFsfwSims[n++] = s; if (n == 2) break; }
+                        if (n == 2) break;
+                        sFsfwSims[0] = null;
+                    }
+                    if (sFsfwSims[1] == null) throw new McpException("grouptickets_force: no NPC household with two adults who pay");
+                    break;
+                }
+                case "simfestcrowd":
+                {
+                    foreach (ShowStage t in Sims3.Gameplay.Queries.GetObjects<ShowStage>()) if (t.InWorld && !t.InUse && !t.ShowInProgress && !t.InSimFest) { sFsfwStage = t; break; }
+                    if (sFsfwStage == null) sFsfwStage = ForceShowStageMake(sFsfwMade, false, r);
+                    foreach (Sim s in sFsfwStage.LotCurrent.GetSims()) { sFsfwSims[0] = s; break; }
+                    if (sFsfwSims[0] == null) throw new McpException("simfestcrowd_force: nobody is on the lot of the stage");
+                    sFsfwHost = sFsfwStage.OwnerProprietor;
+                    break;
+                }
+            }
+        }
+
+        // Where a venue keeps the show that is on: Theatre and StellarObservatory, Stadium and the others. Null: a venue without it.
+        static FieldInfo FsfwShow(ShowVenue v) { return v.GetType().GetField("mCurShowType", kFsfwAll) ?? v.GetType().GetField("mShowType", kFsfwAll); }
+
+        static void FsfwTrigger(int part, Dictionary<string, object> r)
+        {
+            string sw = kFsfwSwitch[part];
+            switch (sw)
+            {
+                case "proprietorjuice":
+                {
+                    throw new McpException("no forced repro: it needs a venue with a proprietor on duty who serves drinks");
+                    break;
+                }
+                case "grouptickets":
+                {
+                    Sim lead = sFsfwSims[0], other = sFsfwSims[1];
+                    if (!lead.TraitManager.AddElement(TraitNames.ComplimentaryEntertainment)) throw new McpException("setup: the reward was refused");  // the leader has free entry
+                    Type t = typeof(ShowVenue).GetNestedType("AttendShowWithGroup", kFsfwAll);
+                    Sims3.Gameplay.Situations.GroupingSituation g = new Sims3.Gameplay.Situations.GroupingSituation(lead, other, false);
+                    FsfwNameFn ask = (FsfwNameFn)Delegate.CreateDelegate(typeof(FsfwNameFn), t.GetMethod("GetInteractionNameShared", kFsfwAll));  // bind-ok: static
+                    string name, free, paid;
+                    FieldInfo show = FsfwShow(sFsfwVenue);
+                    object was = show.GetValue(sFsfwVenue);
+                    try
+                    {
+                        show.SetValue(sFsfwVenue, Enum.Parse(show.FieldType, "kMovie"));  // with no show on, the order's name says only when the next one is
+                        name = ask(lead, sFsfwVenue, null);
+                        // what EA calls the order when both are free, and when both pay (the fix has nothing to do in either)
+                        if (!other.TraitManager.AddElement(TraitNames.ComplimentaryEntertainment)) throw new McpException("setup: the reward was refused");
+                        free = ask(lead, sFsfwVenue, null);
+                        other.TraitManager.RemoveElement(TraitNames.ComplimentaryEntertainment);
+                        lead.TraitManager.RemoveElement(TraitNames.ComplimentaryEntertainment);
+                        paid = ask(lead, sFsfwVenue, null);
+                    }
+                    finally
+                    {
+                        show.SetValue(sFsfwVenue, was);
+                        other.TraitManager.RemoveElement(TraitNames.ComplimentaryEntertainment);
+                        lead.TraitManager.RemoveElement(TraitNames.ComplimentaryEntertainment);
+                        g.Exit();
+                    }
+                    if (free == paid) throw new McpException("setup: the order's name does not show whether it is free: " + free);
+                    sFsfwBug = name == free;
+                    sFsfwWhat = "a leader with free entry takes the other one in for nothing " + sFsfwBug + " (\"" + name + "\", both free \"" + free + "\", both pay \"" + paid + "\")";
+                    break;
+                }
+                case "simfestcrowd":
+                {
+                    Lot lot = sFsfwStage.LotCurrent;
+                    List<Sim> had = new List<Sim>();
+                    foreach (Sim s in LotManager.Actors) if (s.LotCurrent != lot && s.IsGreetedOnLot(lot)) had.Add(s);
+                    sFsfwStage.OwnerProprietor = sFsfwSims[0];  // the host stands on the lot
+                    sFsfwStage.InSimFest = true;
+                    object alarm = FsfwGet(sFsfwStage, typeof(ShowStage), "mSimFestStartAlarm");
+                    FsfwSet(sFsfwStage, typeof(ShowStage), "mSimFestStartAlarm", new AlarmHandle(1uL, 1u));  // the wait for performers has begun
+                    int came = 0;
+                    try
+                    {
+                        sFsfwStage.PullAudienceToLot(lot.GetSimsCount());  // one guest more than there are, not counting the host
+                        foreach (Sim s in LotManager.Actors) if (s.LotCurrent != lot && s.IsGreetedOnLot(lot) && !had.Contains(s)) { came++; s.RemoveSimGreetedOnLot(lot); s.InteractionQueue.CancelAllInteractions(); }
+                    }
+                    finally { sFsfwStage.InSimFest = false; sFsfwStage.OwnerProprietor = sFsfwHost; FsfwSet(sFsfwStage, typeof(ShowStage), "mSimFestStartAlarm", alarm); }
+                    sFsfwBug = came == 0;
+                    sFsfwWhat = "one more guest was wanted and nobody was called " + sFsfwBug;
+                    break;
+                }
+            }
+        }
+
+        static string FsfwRead(int part, out bool bug)
+        {
+            bug = sFsfwBug;
+            return sFsfwWhat;
+        }
+
+        static void FsfwUndo()
+        {
+            foreach (GameObject g in sFsfwMade) if (g != null && !g.HasBeenDestroyed) g.Destroy();
+            sFsfwMade.Clear();
+            sFsfwSims[0] = null; sFsfwSims[1] = null; sFsfwVenue = null; sFsfwStage = null; sFsfwHost = null; sFsfwWhat = null; sFsfwBug = false;
+            sFsfwSet = false; sFsfwBase = null;
+        }
+    }
+}
