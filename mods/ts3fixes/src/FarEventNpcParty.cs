@@ -162,6 +162,7 @@ namespace Ts3Fixes
                     if (!all.Contains(d)) added.Add(d);                  // a filler is invited, not a gatecrasher
                 }
                 r.Built += extra;
+                if (bring.Count == 0) return;    // an empty EA bring could still move the party on, without its guests
                 try
                 {
                     sFevNpcPlacing = true;
@@ -241,7 +242,7 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 string names = "added,brought,,refused,left,errors";
                 string s = "npcparty state party=" + (p != null && p.Child != null ? "1" : "0") + " child=" + (p == null || p.Child == null ? "none" : p.Child.GetType().Name)
-                    + " started=" + (SimClock.CurrentTicks >= sFevNpcTest.Start ? "1" : "0") + " phase=" + sFevNpcTest.Phase + " shown=" + (CbIndex(sFevNpcTest.Lot) < 0 ? "1" : "0") + " onlot=" + on + " guests=" + all + " dup=" + dup + " hhon=" + hhon + " first=" + sFevNpcFirst;
+                    + " started=" + (SimClock.CurrentTicks >= sFevNpcTest.Start ? "1" : "0") + " phase=" + sFevNpcTest.Phase + " shown=" + (CbIndex(sFevNpcTest.Lot) < 0 ? "1" : "0") + " onlot=" + on + " guests=" + all + " dup=" + dup + " hhon=" + hhon + " first=" + sFevNpcFirst + " over=" + (SimClock.CurrentTicks >= sFevNpcTest.End ? "1" : "0");
                 string[] n = names.Split(',');
                 for (int i = 0; i < n.Length; i++) if (n[i] != "") s += " " + n[i] + "=" + c[kFevNpcPartySlot + i];
                 return s + " | " + FevStatus();

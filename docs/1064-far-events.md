@@ -173,7 +173,7 @@ EA's result is always `kGoodParty` (`NpcParty.GetPartyOutcome`) V, and the likin
 - `kCloudedNpcParty` already pages the home in for bonfire and keg; it becomes "page in when viewed" for unseen parties. Food, fire
   and keg objects are created on `OnHappening`, so they appear with the view.
 
-Built (F3, `FarEventNpcParty.cs`, `farevnpcparty`, not run in game): `Hold` returns false, so "Exit EA's object" above is not done: EA runs and ends the party. The adapter only calls `BringNpcGuests` when a started party is viewed. Household, selected and unknown-scope guests are never in that call. Smoke: `tools/harness/queues/far-events-npcparty-smoke-1227.json`.
+Built (F3, `FarEventNpcParty.cs`, `farevnpcparty`, not run in game): `Hold` returns false, so "Exit EA's object" above is not done: EA runs and ends the party. The adapter only calls `BringNpcGuests` when a started party is viewed. Household, selected and unknown-scope guests are never in that call. Smoke: `tools/harness/queues/far-events-npcparty-smoke-1227.json`. All of this is read in code [verified]; game behaviour is not run [inferred].
 
 ### 3.4 SimFest and NPC show
 - Schedule: `SimFestManager` static and persisted V; `NPCShowManager` alarms are `NeverPersisted` and set again at startup V.

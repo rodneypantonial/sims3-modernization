@@ -660,6 +660,7 @@ tools/selftest/farchildbeeper/run.ts PURE
 tools/selftest/farfire/run.ts PURE
 tools/selftest/farholdsim/run.ts PURE
 tools/selftest/farinst/run.ts PURE
+tools/selftest/farevents/run.ts PURE
 tools/selftest/farlease/run.ts PURE
 tools/selftest/farreplay/run.ts PURE
 tools/selftest/farrhl1/run.ts PURE
