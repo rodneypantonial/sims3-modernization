@@ -1989,6 +1989,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kRehireRound = true;  // ON by default; rehireround (docs/12368): with University installed too, a Sim who takes an old job back gets half the old level rounded up
+        [Tunable] public static bool kJobPickerLevel = true;  // ON by default; jobpickerlevel (docs/12368): the job picker shows the level this Sim will be hired at
+        [Tunable] public static bool kSuatEducation = true;  // ON by default; suateducation (docs/12368): Education counts in the Business part of the aptitude test
+        [Tunable] public static bool kWhizTech = true;  // ON by default; whiztech (docs/12368): Computer Whiz helps in the Technology major
+        [Tunable] public static bool kRoommateParent = true;  // ON by default; roommateparent (docs/12368): a single parent whose children would be left without an adult is not taken as a roommate
 
         public const string Version = "0.1.1";
 
