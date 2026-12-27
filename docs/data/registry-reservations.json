@@ -17513,6 +17513,15 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-25960",
+      "kind": "fixes",
+      "from": 25960,
+      "to": 25969,
+      "by": "repro-1221",
+      "what": "would counters of cleanpetwait / babywaitcap / siblingwaitcap (forced repros, PR 896 post/loophunt-1204)",
+      "at": "2026-12-21T10:00:00.000Z"
     }
   ]
 }
