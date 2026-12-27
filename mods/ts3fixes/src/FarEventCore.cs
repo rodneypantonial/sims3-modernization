@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Ts3Fixes
 {
@@ -31,6 +32,73 @@ namespace Ts3Fixes
         public int[] Activity, Weight;
     }
 
+    // The records and the two kinds of hold. Pure: the game side passes the time and the world in.
+    class FevBook
+    {
+        readonly Dictionary<ulong, FevRec> mRecs = new Dictionary<ulong, FevRec>();
+        readonly Dictionary<ulong, long> mClaims = new Dictionary<ulong, long>(), mLots = new Dictionary<ulong, long>();
+
+        public int Count { get { return mRecs.Count; } }
+        public int Claims { get { return mClaims.Count; } }
+        public int LotHolds { get { return mLots.Count; } }
+        public List<FevRec> All() { return new List<FevRec>(mRecs.Values); }
+
+        // Idempotent on Key: a second scan must not reset a phase (an Ended record would get its outcome twice).
+        public bool Add(FevRec r, ulong world)
+        {
+            if (r == null) return false;
+            if (r.Seed == 0) r.Seed = FevCore.Seed(world, r.Kind, r.Lot, r.Host, r.Start);
+            if (r.Key == 0) r.Key = FevCore.Key(r);
+            if (mRecs.ContainsKey(r.Key)) return false;
+            mRecs[r.Key] = r;
+            return true;
+        }
+
+        public void Drop(ulong key) { mRecs.Remove(key); }
+
+        public void Claim(ulong sim, long until) { if (until > 0) mClaims[sim] = until; else mClaims.Remove(sim); }
+        public bool Claimed(ulong sim, long now) { return Live(mClaims, sim, now); }
+        public void HoldLot(ulong lot, long until) { if (until > 0) mLots[lot] = until; else mLots.Remove(lot); }
+
+        static bool Live(Dictionary<ulong, long> d, ulong id, long now)
+        {
+            long until;
+            if (!d.TryGetValue(id, out until)) return false;
+            if (now < until) return true;
+            d.Remove(id);
+            return false;
+        }
+
+        // Must the lot stay loaded? An explicit hold, a lot being built for a viewer, or a viewed event still running
+        // (it stays live to its end until lane F9).
+        public bool Holds(ulong lot, long now)
+        {
+            if (Live(mLots, lot, now)) return true;
+            foreach (FevRec r in mRecs.Values)
+                if (r.Lot == lot && (r.Phase == FevPhase.Staging
+                    || (r.Phase == FevPhase.Live && (r.Flags & FevFlags.Viewed) != 0 && now < r.End))) return true;
+            return false;
+        }
+
+        // Held events whose end has come. Only those: EA's own alarm ends every other one.
+        public List<FevRec> Due(long now)
+        {
+            List<FevRec> l = new List<FevRec>();
+            foreach (FevRec r in mRecs.Values) if (r.Phase == FevPhase.Held && now >= r.End) l.Add(r);
+            l.Sort(delegate(FevRec a, FevRec b) { return a.End != b.End ? a.End.CompareTo(b.End) : a.Key.CompareTo(b.Key); });
+            return l;
+        }
+
+        public long NextEnd()
+        {
+            long n = long.MaxValue;
+            foreach (FevRec r in mRecs.Values) if (r.Phase == FevPhase.Held && r.End < n) n = r.End;
+            return n;
+        }
+
+        public void Clear() { mRecs.Clear(); mClaims.Clear(); mLots.Clear(); }
+    }
+
     static class FevCore
     {
         // Rodney's decisions (docs/1064 §4, 2026-12-27). Every event: bodies only when viewed, built in slices, and the lot
@@ -58,6 +126,21 @@ namespace Ts3Fixes
         internal static ulong Seed(ulong world, FevKind k, ulong lot, ulong host, long start)
         {
             return Mix(Mix(Mix(Mix(Mix(0, world), (ulong)k), lot), host), unchecked((ulong)start));
+        }
+
+        // Record identity: the seed's parts plus Sub. Never 0 (0 = not set).
+        internal static ulong Key(FevRec r)
+        {
+            ulong k = Mix(r.Seed, unchecked((ulong)r.Sub));
+            return k == 0 ? 1 : k;
+        }
+
+        // The world's part of the seed (FNV-1a of its file name): the same after a load.
+        internal static ulong World(string name)
+        {
+            ulong h = 14695981039346656037UL;
+            unchecked { foreach (char c in name ?? "") h = (h ^ c) * 1099511628211UL; }
+            return h;
         }
 
         // [0, 1) from the seed, for outcomes: the same record and salt give the same number.

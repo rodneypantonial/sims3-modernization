@@ -38,6 +38,13 @@ const mutants: [string, string, string][] = [
   ['short activity list', 'Math.Min(t.Activity.Length, t.Weight.Length)', 't.Weight.Length'],
   ['lead edge', 'now < r.Start - leadTicks', 'now <= r.Start - leadTicks'],
   ['ended may be held', 'if (r.Phase == FevPhase.Ended) return false;', ''],
+  ['add overwrites', 'if (mRecs.ContainsKey(r.Key)) return false;', ''],
+  ['key ignores sub', 'Mix(r.Seed, unchecked((ulong)r.Sub))', 'Mix(r.Seed, 0)'],
+  ['unheld events are due', 'r.Phase == FevPhase.Held && now >= r.End', 'now >= r.End'],
+  ['due late', 'now >= r.End) l.Add(r);', 'now > r.End) l.Add(r);'],
+  ['unviewed holds', '(r.Flags & FevFlags.Viewed) != 0 && ', ''],
+  ['holds never expire', 'if (now < until) return true;', 'return true;'],
+  ['until 0 keeps the claim', 'mClaims[sim] = until; else mClaims.Remove(sim);', 'mClaims[sim] = until;'],
 ];
 for (const [name, from, to] of mutants) {
   if (!core.includes(from)) fail('mutant text gone: ' + name);
@@ -57,10 +64,10 @@ for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', '
   if (!ph.includes(`"${n}"`)) fail(n + ' missing in PatchHandlers names');
 }
 if (!/\n\s+ApplyFarEvents\(\);/.test(fx.slice(fx.indexOf('internal static void ApplyTuned(')))) fail('ApplyFarEvents is not called from ApplyTuned');
-// the stub answers that keep the game as it is (F0b replaces them, and this block, with real bodies)
-for (const a of ['FevHolds(ulong lot) { return false; }', 'FevOnView(ulong lot) { return false; }', 'FevHh(FevRec r) { return true; }', 'FevTaking(ulong simId) { return false; }'])
+// what is not built yet keeps EA's behaviour (no view staging, no taking: nothing may park EA's stage)
+for (const a of ['FevOnView(ulong lot) { return false; }', 'FevTaking(ulong simId) { return false; }', 'catch (Exception) { return true; }                  // unknown counts as household'])
   if (!fe.includes(a)) fail('stub changed: ' + a);
-// docs/1067 lanes: new kind, its switch, and the hook-only lanes gated by their own switch (mutant markers in FarEvent.cs)
-for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister(all);", "if (ShortcutOn(\"farevfuture\"))", "if (ShortcutOn(\"farevhold\"))", "static void FevClaim(ulong simId, long until) { }"])
+if (/\.(Hold|Resume)\(r\b/.test(fe)) fail('Hold / Resume called before the view path exists');
+for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister(all);", "if (ShortcutOn(\"farevfuture\"))", "if (ShortcutOn(\"farevhold\"))"])
   if (!fe.includes(a)) fail("lane wiring changed: " + a);
 console.log(`farevents ok (${mutants.length} mutants killed, switches default off)`);

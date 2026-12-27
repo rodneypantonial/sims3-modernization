@@ -6,6 +6,48 @@ static class FarEventCoreTest
     static int sFails;
     static void Is(bool ok, string what) { if (!ok) { sFails++; Console.WriteLine("FAIL " + what); } }
 
+    static FevRec Ev(ulong lot, long start, long end)
+    {
+        FevRec r = new FevRec();
+        r.Kind = FevKind.Wedding; r.Lot = lot; r.Host = 7; r.Start = start; r.End = end;
+        return r;
+    }
+
+    static void Book()
+    {
+        Is(FevCore.World("a") != FevCore.World("b") && FevCore.World(null) == FevCore.World(""), "world hash");
+        FevBook b = new FevBook();
+        FevRec r = Ev(5, 100, 200);
+        Is(b.Add(r, 1) && r.Seed == FevCore.Seed(1, r.Kind, 5, 7, 100) && r.Key != 0, "add sets seed and key");
+        r.Phase = FevPhase.Ended;
+        Is(!b.Add(Ev(5, 100, 200), 1) && b.Count == 1 && b.All()[0].Phase == FevPhase.Ended, "add is idempotent");
+        FevRec other = Ev(5, 100, 200); other.Sub = 1;
+        Is(b.Add(other, 1), "sub is part of the key");
+        b.Clear();
+        Is(!b.Add(null, 1) && b.Count == 0, "clear and null");
+
+        FevRec late = Ev(1, 0, 300), early = Ev(2, 0, 200), live = Ev(3, 0, 100);
+        late.Phase = early.Phase = FevPhase.Held; live.Phase = FevPhase.Live;
+        b.Add(late, 1); b.Add(early, 1); b.Add(live, 1);
+        Is(b.NextEnd() == 200, "next end is the earliest held");
+        Is(b.Due(199).Count == 0 && b.Due(200).Count == 1, "due at the end, held only");
+        Is(b.Due(300).Count == 2 && b.Due(300)[0] == early, "due in end order");
+        b.Drop(early.Key); b.Drop(late.Key);
+        Is(b.NextEnd() == long.MaxValue, "nothing held");
+
+        Is(!b.Holds(3, 50), "unviewed live event holds nothing");
+        live.Flags = FevFlags.Viewed;
+        Is(b.Holds(3, 50) && !b.Holds(3, 100) && !b.Holds(4, 50), "viewed live event holds its lot to the end");
+        live.Flags = FevFlags.None; live.Phase = FevPhase.Staging;
+        Is(b.Holds(3, 500), "staging holds");
+
+        b.HoldLot(9, 50); b.Claim(8, 50);
+        Is(b.Holds(9, 49) && b.Claimed(8, 49), "hold and claim");
+        Is(!b.Holds(9, 50) && !b.Claimed(8, 50) && b.LotHolds == 0 && b.Claims == 0, "expired entries are removed");
+        b.HoldLot(9, 50); b.Claim(8, 50); b.HoldLot(9, 0); b.Claim(8, 0);
+        Is(b.LotHolds == 0 && b.Claims == 0, "until 0 releases");
+    }
+
     static FevRec Rec(ulong seed)
     {
         ulong[] g = new ulong[20];
@@ -71,6 +113,7 @@ static class FarEventCoreTest
         bad.Weight = new int[] { 1, 1000 };
         foreach (FevGuest g in FevCore.StateAt(Rec(1), bad, mid).Guests) Is(g.Activity == 7, "short activity list");
 
+        Book();
         if (sFails == 0) Console.WriteLine("farevents core ok");
         return sFails == 0 ? 0 : 1;
     }
