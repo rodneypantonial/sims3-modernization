@@ -669,3 +669,5 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# docs/899 (2026-12-11, post/doorgenholdswap-1211), default off, run in game in the combo-1211 soaks (memo x hits 32,564 / 0 mismatches), not yet proven ON for a release: doorgen reads a lot's portal handlers by method identity, so portalask's swap of the Sim handler no longer holds every lot out of the door memo:
+#   doorgenholdswap
