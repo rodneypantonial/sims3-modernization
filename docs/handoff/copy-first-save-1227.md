@@ -79,3 +79,23 @@ Open:
 - Refusals left: CloudedSaveBarrier.cs ~222 (synchronous caller outside a task over a running save), ~256 (direct forwarder
   caller, not in a task), ~272 (another save went over this one while it waited), ~245 town move `ThTry` (step 5),
   `DsRefuse` x3, world-change writes (step 5).
+
+## Step 4 review pass (2026-12-27, supersedes the lines above where they differ)
+Done:
+- sepsave harness compiles; 378 pass, saveguard 429/429, source shape 38 (offline only).
+- Agreed replace is no longer redirected to the new name (`DeleteHook`).
+- Damaged-copy warning is its own notice kind (`sSgLateTold`).
+- Held runs are not strict in `SgKeepWrite`; fallback reuses `sSgOurs`. No test or mutant line for this yet
+  (wanted: held write, copy not armable, written; autosave after a new name keeps the same file).
+- Lot-source-keep 582a1bf82 picked (page-in -5 / -13 mark nothing). Its native `--clouded` run is not confirmed.
+  e0f8aec81 not picked. Selftests not rerun after the pick.
+
+Left:
+- Step 3: remove `sSgTold` and the `asked` argument of `UnarmedRefuses` (only `SgAskTell` sets it; touches SaveGuardTest,
+  saveaudit/run.ts stubs, mutant lines CloudedSaveGuard.cs 183-188).
+- Step 4: CloudedSaveBarrier.cs ~272 "another save went over this one while it waited": not looked at.
+- Step 5: saveaudit anchor; rerun saveaudit, savebarrier, householdexempt, clearnpc; update mutant lines.
+- Step 6: dead code (`SgAskTell`, `SgSepRule`, `sSgSepAsk`, refusal notices incl. whether `SepKeptNotice` should still
+  show before the new-name notice); `.keep` total size log.
+- Step 7: PLAN.md, docs/1061, fix ledger.
+- Seen: Save As over a file whose copy fails writes "<old name> - separate", not "<typed name> - separate".
