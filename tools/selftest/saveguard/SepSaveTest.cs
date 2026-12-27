@@ -70,6 +70,11 @@ namespace Ts3Fixes
         static void SbWait(string k, int t, bool q, string asked) { } static string SbTarget(bool useSaveName) { return null; } static string SbAsked() { return null; }
         static void SbQueue(string k, string asked) { sQueued++; if (sQueueEnds) sBusy = false; }
         static bool sQueueEnds;
+        // the claim itself is savebarrier's; here: every exit of the real hook gives it back
+        static int sOwned;
+        static string SbLend(OptionsModel m, string want, ref bool synchronous, ref bool useSaveName, out bool mine) { if (SbBusy() || SbLent()) SbQueue("save", want); mine = true; sOwned++; return null; }
+        static void SbGiveBack(OptionsModel m, string back, bool mine) { sOwned--; }
+        static void SbSet(OptionsModel m, string name) { m.SaveName = name; }
         sealed class SgEntry { public ulong Id; public string Kept; }
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();
         static readonly Dictionary<ulong, string> sSgOutKept = new Dictionary<ulong, string>(), sSgNoScript = new Dictionary<ulong, string>(), sSgNoScriptKept = new Dictionary<ulong, string>();
@@ -274,6 +279,7 @@ namespace Ts3Fixes
             sCbSaveHooked = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave(); Ok(!CloudedSaveGuardCore.Separate, "switch off, no save guard: not installed");
             sCbSaveHooked = true; Instantiator.kCloudedSeparateSave = true; CloudedSaveGuardCore.Separate = false;
             TenAutosaves();
+            Ok(sOwned == 0, "every exit of the separate save gives SaveName back");
             if (sFails == 0) Console.WriteLine("sepsave ok (" + sN + " checks)");
             return sFails;
         }

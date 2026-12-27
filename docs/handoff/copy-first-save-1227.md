@@ -266,3 +266,16 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
 - Closed, each with a savebarrier row and mutants: waiter destroyed with no trip is noted in `save-lost.txt` and shown (not written first: the held quit/load path holds only for the list worker, and holding for an in-task waiter would be a new wait); a save waits while another task has SaveName lent (`SbLent`); an in-task save keeps the name it was asked for (`SbLend` / `SbGiveBack` in `DisposeSaveHook`, forces synchronous when it lends).
 - Open: move and travel kinds (`CloudedSaveGuardCore.Ignored`) do not wait or lend. A direct `SaveGameSynchronous` call (not through `SaveGame`) waits but does not lend. Destroy order against `OnWorldQuit` not verified in game.
 - `waitinglocals`: stale allow line for the removed `SbLater` lambda deleted.
+
+## One SaveName owner (2026-12-28, seventh review)
+
+- Built: docs/1061 section 7.1 (invariant, claim sites, limits). Product f93e945e5, rows red first in 0aac25b3e.
+- After the last product edit, all exit 0: savebarrier (74/74 queued-save mutants, 8/8, 36/36), saveguard with sepsave
+  (404 checks), saveaudit, compaction, travelhold, cloudedcarry, waitinglocals. 1.67 and EA 1.69 compiled into a temp dir.
+- Behaviour changes: move and travel saves wait for the owner (ceiling as for a running save); a Save As owns `SaveName`
+  while its name dialog is open, so other saves wait behind it; a direct `SaveGameSynchronous` that waited writes the file
+  current when asked.
+- Not covered by a behaviour row: the real `SeparateSaveHook` under another owner (claim sites are text checks in
+  savebarrier; sepsave stubs `SbLend`/`SbGiveBack` and only counts that every exit releases).
+- Open: not run in game, including what `Simulator.GetTask` returns for a destroyed task whose `finally` has not run; the
+  two limits in 7.1; no push.
