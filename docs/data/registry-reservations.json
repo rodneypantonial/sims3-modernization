@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-8802",
+      "kind": "doc",
+      "from": 8802,
+      "to": 8802,
+      "by": "ambitions-build-1222",
+      "what": "junkempty, junkmessage, clotheshome, tattoopay, housecallload, consignlist, stylistweights",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-75060",
+      "kind": "fixes",
+      "from": 75060,
+      "to": 75089,
+      "by": "ambitions-build-1222",
+      "what": "junkempty 75060-75062, junkmessage 75063-75065, clotheshome 75066-75068, tattoopay 75069-75071, housecallload 75072-75074, consignlist 75075-75077, stylistweights 75078-75080, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

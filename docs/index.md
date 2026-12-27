@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/8802-ambitions-objects.md` (2026-12-22, decompiled, built, NOT RUN): junk piles, clothesline, tattoo payment, house calls, consignment lists, makeover odds, all ON: `junkempty` (75060-75062), `junkmessage` (75063-75065), `clotheshome` (75066-75068), `tattoopay` (75069-75071), `housecallload` (75072-75074), `consignlist` (75075-75077), `stylistweights` (75078-75080). Repros `<switch>-force`, queues `force-<switch>-1222`.
