@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12485-move-safe.md` (2026-12-25, decompiled, built, NOT RUN): `moveboardpockets`, `moveroommate`, `moveownedlot`, `evictbulldozecheck`, `cancelplacetype`, `canceldormmove`, `movegravewarn`, `movesavename` (all ON, 120231-120286, 120441-120443): moving and Edit Town without taking roommates along or losing a pupil's things, a business, a dying Sim or the type of a lot, and with a question before graves are left behind; queue `movesafe-1225`

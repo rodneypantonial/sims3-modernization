@@ -486,6 +486,8 @@ namespace Ts3Agent
         static readonly string[] kSafeWords = { "cancel", "not now", "later", "no", "decline", "close", "don't", "dont", "ignore", "reject", "refuse" };
         static readonly string[] kNames = { "Alex", "Sam", "Jamie", "Robin", "Casey", "Morgan", "Riley", "Quinn", "Avery", "Reese" };
         static int sNameIndex;
+        static readonly string[] kPartyRejects = { "Gameplay/Notifications/HouseholdMovedToHouse:PartyReject", "Gameplay/Notifications/NewBaby:PartyReject", "Gameplay/Notifications/Marriage:PartyReject",
+            "Gameplay/Notifications/Promotion:PartyReject", "Gameplay/Situations/HouseParty:InvitationReject" };
 
         static void FindTextEdits(WindowBase w, List<TextEdit> found, int depth)
         {
@@ -705,7 +707,10 @@ namespace Ts3Agent
                 foreach (TextEdit te in edits)
                 {
                     if (!string.IsNullOrEmpty(te.Caption)) continue;
-                    string name = kNames[sNameIndex++ % kNames.Length];
+                    string name;
+                    // the save after a move to another town: a scratch name, so that the run leaves no save it does not delete (repro movesafe-worldmove)
+                    if (sMsftSaveAs != null) name = sMsftSaveAs; // every name asked for after the arrival: no text match, it missed EA's dialog in game
+                    else name = kNames[sNameIndex++ % kNames.Length];
                     te.Caption = name;
                     filled.Add(name);
                 }
@@ -747,6 +752,13 @@ namespace Ts3Agent
                     foreach (KeyValuePair<WindowBase, object> kv in live) { int s = Score(Words(kv.Key)); if (s < low) { low = s; best = kv; } }
                     how = "speech answer";
                 }
+                // A townsperson's invitation to a party (move, baby, wedding, promotion: 2026-12-26, a save step stopped on it): both answers are free text.
+                if (best == null)
+                    foreach (string k in kPartyRejects)
+                    {
+                        string no = Sims3.Gameplay.Utilities.Localization.LocalizeString(k).Trim().ToLowerInvariant();
+                        foreach (KeyValuePair<WindowBase, object> kv in live) if (no.Length > 0 && Words(kv.Key).StartsWith(no)) { best = kv; how = "party declined"; }
+                    }
                 if (best == null) throw new McpException("no safe button, nothing clicked: '" + (r["title"] ?? "") + "' buttons: " + string.Join(", ", seen.ConvertAll(o => (string)o).ToArray()));
                 bestScore = 0;
             }

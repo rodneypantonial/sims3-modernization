@@ -586,3 +586,13 @@ townmatch_force,ForceTownMatchHandlers,Live,"none (forced repro): draws the seco
 townjobs_force,ForceTownMatchHandlers,Live,"none (forced repro): GetJob.ChooseRandomCareer called 200 times per person; no job is assigned",stress,,handler,live
 containergiveback_force,ForceContainerGiveBackHandlers,Live,"none: creates a catalogue treasure chest owned by the home lot (kept out of the world), stores two toy boats in it and destroys it with the buy-mode flag set for that one call, as a Buy mode delete does; undo removes the toys (test set-up, docs/2185)",cheat,"an active household with a home lot; World Adventures (TreasureChest)",handler,live
 aging_alarm,AgingAlarmHandlers,Live,"none (read: one Sim's aging alarm; docs/512 §6)",harness,,handler,none
+moveboardpockets_force,ForceMoveSafeHandlers,Live,"none (forced repro): makes a test family, sends its teen to boarding school and builds the stored household; undone in the same call",stress,,handler,live
+moveroommate_force,ForceMoveSafeHandlers,Live,"none (forced repro): makes a test family with a roommate and lets him go; undone in the same call",stress,,handler,live
+moveownedlot_force,ForceMoveSafeHandlers,Live,"none (forced repro): property entry of a test household on a real lot, sold or kept; undone in the same call",stress,,handler,live
+evictbulldozecheck_force,ForceMoveSafeHandlers,Live,"none (forced repro): marks a townie as dying and asks EA's check; undone in the same call",stress,,handler,live
+cancelplacetype_force,ForceMoveSafeHandlers,Live,"none (forced repro): changes the subtype of a community lot and puts it back",stress,,handler,live
+canceldormmove_force,ForceMoveSafeHandlers,Live,"none (forced repro): changes the subtype of a community lot and puts it back",stress,,handler,live
+movegravewarn_force,ForceMoveSafeHandlers,Live,"none (forced repro): a made grave with a test Sim stands beside the mailbox of an empty house for one command",stress,,handler,live
+movegravewarn_check,ForceMoveSafeHandlers,Live,"none (reads the catalogue flags of three made graves, then removes them)",harness,,handler,live
+movesafe_move,ForceMoveSafeHandlers,Live,"none (repro movesafe-worldmove): a pupil at boarding school and an NPC roommate join the played family of a scratch save, then EA's own move to another town without the taxi ride",stress,,handler,live
+movesafe_arrive,ForceMoveSafeHandlers,Any,"none (repro movesafe-worldmove): the family picker after a move to another town: buys the first free lot, as its Play arrow does",stress,,handler,none

@@ -17513,6 +17513,36 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12485",
+      "kind": "doc",
+      "from": 12485,
+      "to": 12485,
+      "by": "movesafe1225",
+      "what": "moving and Edit Town: moveboardpockets, moveroommate, moveownedlot, evictbulldozecheck, cancelplacetype, canceldormmove, movegravewarn",
+      "at": "2026-12-25T20:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-120231",
+      "kind": "fixes",
+      "from": 120231,
+      "to": 120290,
+      "by": "movesafe1225",
+      "what": "MoveSafe.cs, docs/12485; written by hand",
+      "at": "2026-12-25T20:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-120440",
+      "kind": "fixes",
+      "from": 120440,
+      "to": 120449,
+      "by": "movesafe1225",
+      "what": "MoveSafe.cs movesavename, docs/12485; written by hand",
+      "at": "2026-12-25T20:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
