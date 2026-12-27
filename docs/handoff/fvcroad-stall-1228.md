@@ -159,3 +159,14 @@ call, skip the plan and leave the route empty (check that 0xc7c6e8..0xc7c70b the
 spot"; no other plan is touched. Worst case about 300 ms + one plan (785 ms seen) = about 1.1 s. Costs: new asi, a flag set
 by native_set around our ask (else EA's own callers change too), EA 1.69 addresses needed (0 = off there).
 The older PlanDeadline exits are not usable as is: a plan with a null proxy has unknown scope and is not cut (29 over cap).
+
+## State 8 (2026-12-28, option A built)
+f29f7f5d00: `FarRoadAsk` asks `World.FindPlacesOnRoad` (64 points, 4 m [inferred]) and keeps points within `m` that
+`UfPosUnseen` calls unseen; nothing kept = "no spot". `NextCursor` removed: a road cursor never steps back to a point.
+Set `fvcroad-stall-1228b-steam167` (new ts3fixes; asi, ini, ts3agent = bytes of the -1228- set). farview, farwalk,
+eventcrowd, farschoolbus pass; new mutant line `road point: radius ignored` not run. No EA ts3fixes (Lenovo).
+Unreachable point: FwkBring lease 3 min; EventCrowd Sim 2 sim h; bus kHardUs 8 real min; VfwWalkHere plans first, then
+EA's fade; SfwWalkOff alarm then fade; FarSimSearch places the Sim there, no own timeout (I-883-4, open). The per-ask cost
+is `farroad: ask m=.. kept=.. us=..` (I-883-3). "kept=0" also means all points on screen.
+Left: review of the new head, selftest-all, then gate. Mutants at the fold.
+Queue repinned to -1228b- (auto-repin 1 OK), dry run exit 0, not started. No runs of this agent are alive.
