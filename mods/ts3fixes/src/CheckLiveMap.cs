@@ -778,6 +778,7 @@ namespace Ts3Fixes
                 case "paparazziradius": return EpLive(typeof(PrHook), 1, "sPrJig", sPrJig, null);
                 case "paparazzizeroweight": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfmBirthHook), 1), EpLive(typeof(FfmFundsHook), 0)), EpLive(typeof(FfmGenealogyHook), 2)), EpLive(typeof(FfmPapHook), 2));
                 case "paparazzizeroweighthh": return EpJoin(EpJoin(EpLive(typeof(FfmBirthHook), 1), EpLive(typeof(FfmFundsHook), 0)), EpLive(typeof(FfmGenealogyHook), 2));
+                case "parkshow": return EpJoin(EpLive(typeof(SvvDecideHook), 0), EpLive(typeof(SvvShowHook), 0, "sSvvSeen", sSvvSeen, null));
                 case "partybuffstay": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DatAskHook), 0), EpLive(typeof(DatBeginHook), 0)), EpLive(typeof(DatEndHook), 0)), EpLive(typeof(DatHomeHook), 0)), EpLive(typeof(DatLeaveHook), 0)), EpLive(typeof(DatNoticeHook), 0)), EpLive(typeof(DatOverHook), 0)), EpLive(typeof(DatReadyHook), 0));
                 case "partychairs": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SnwBallHook), 0), EpLive(typeof(SnwCleanHook), 0)), EpLive(typeof(SnwEventsHook), 0)), EpLive(typeof(SnwLoopHook), 0)), EpLive(typeof(SnwTailHook), 0)), EpLive(typeof(SnwVictoryHook), 0));
                 case "partycleanupnull": return EpLive(typeof(BPcHapHook), 1, "sPcMotives", sPcMotives, null);
