@@ -4214,11 +4214,11 @@ static void TestVerify() {
     static DWORD cache[0x30], anim[0x30], otherCache[4] = {0x12345678}, arr[6], mgr[0x30];
     *(LONG*)(dc + 0x238) = 2048;
     svc[0x139] = 1;
-    cache[0] = 0xFFDD94; cache[0x94 / 4] = 3 << 20; cache[0x98 / 4] = 1 << 20; cache[0x8C / 4] = 200 << 20;
-    anim[0] = 0xFFDD94; anim[0x94 / 4] = 7 << 20; anim[0x98 / 4] = 5 << 20; anim[0x8C / 4] = 15 << 20;
+    cache[0] = TS3A(0xFFDD94); cache[0x94 / 4] = 3 << 20; cache[0x98 / 4] = 1 << 20; cache[0x8C / 4] = 200 << 20;
+    anim[0] = TS3A(0xFFDD94); anim[0x94 / 4] = 7 << 20; anim[0x98 / 4] = 5 << 20; anim[0x8C / 4] = 15 << 20;
     // as in game: the AnimationCache (priority 1000) comes first, then another class, then the ResourceCache (priority 0)
     arr[0] = (DWORD)(uintptr_t)anim; arr[1] = 1000; arr[2] = (DWORD)(uintptr_t)otherCache; arr[4] = (DWORD)(uintptr_t)cache;
-    mgr[0] = 0xFFE250; mgr[0xA0 / 4] = (DWORD)(uintptr_t)arr; mgr[0xA4 / 4] = (DWORD)(uintptr_t)(arr + 6);
+    mgr[0] = TS3A(0xFFE250); mgr[0xA0 / 4] = (DWORD)(uintptr_t)arr; mgr[0xA4 / 4] = (DWORD)(uintptr_t)(arr + 6);
     static u8 *dcp = dc, *svcp = svc, *mgrp = (u8*)mgr, *nul = NULL, *bad = (u8*)(uintptr_t)16;
     g_vfDevCfgSlot = &dcp; g_vfSimSvcSlot = &svcp; g_vfResMgrSlot = &mgrp;
     static LONG nest = 3;
@@ -4526,7 +4526,7 @@ static void TestRouteSites() {
     // gate site 16 (index 15, IC_World_FindPlacesOnShoreline, crash K) counts in v108, not in the v25 arrays
     static_assert(offsetof(Ts3nCounters, rgUnlocked3) == 0x45C4 && offsetof(Ts3nCounters, rgJob3) == 0x45C8 &&
                   sizeof(Ts3nCounters) == 6981 * 4, "counters v108 layout after v107 (docs/registry.md)");
-    assert(kRgSites[15].addr == 0x0078C440 && kRgSites[15].len == 6);
+    assert(kRgSites[15].addr == TS3A(0x0078C440) && kRgSites[15].len == 6);
     k.rgUnlocked3 = k.rgJob3 = 0;
     RgEnter(15, &stack[20]);
     assert(k.rgUnlocked3 == 1 && k.rgJob3 == 0 && t_rg.n == 1 && k.rgUnlocked2[2] == 1);
@@ -4641,13 +4641,13 @@ static void TestRouteSites() {
     }
 
     // Verify counted inside the owner stub (docs/68 §6 rule 3): the owner table, then a timed thread probe through RtEnter
-    assert(!VfOwnerSlot(0x00939420) && !VfOwnerSlot(0x00628A90));
+    assert(!VfOwnerSlot(TS3A(0x00939420)) && !VfOwnerSlot(TS3A(0x00628A90)));
     g_rtTramp[7] = (void*)1;
     g_rgTramp[12] = (void*)1;
-    assert(VfOwnerSlot(0x00939420) == &g_rtVf[7] && VfOwnerSlot(0x00628A90) == &g_rgVf[12] && !VfOwnerSlot(0x00939421));
+    assert(VfOwnerSlot(TS3A(0x00939420)) == &g_rtVf[7] && VfOwnerSlot(TS3A(0x00628A90)) == &g_rgVf[12] && !VfOwnerSlot(TS3A(0x00939420) + 1));
     g_rtTramp[7] = g_rgTramp[12] = NULL;
     int probe = -1;
-    for (int i = 0; i < VF_N; i++) if (kVf[i].at == 0x00939420) probe = i;
+    for (int i = 0; i < VF_N; i++) if (kVf[i].at == TS3A(0x00939420)) probe = i;
     assert(probe >= 0 && kVf[probe].thr != VF_NONE);
     k.vfMode = 1;
     k.rtReady = 1;
@@ -4908,13 +4908,13 @@ static void TestSeedWaitKeys() {
     memset(k.blockKey, 0, sizeof(k.blockKey)), memset(k.blockN, 0, sizeof(k.blockN)), memset(k.blockUs, 0, sizeof(k.blockUs));
     SeedWaitKeys();
     for (int i = 16; i < 32; i++) WaitNote(0x00700000 + i, 1);  // 16 other keys fill the table
-    assert(k.blockKey[14] == 0x00755990 && k.blockKey[15] == 0x0075A64C);
-    WaitNote(0x00833593, 7);  // first hit after the table is full: still timed
-    assert(k.blockKey[3] == 0x00833593 && k.blockN[3] == 1 && k.blockUs[3] == 7 && k.blockOther == other);
-    ts3native_blockmax[3] = 0, WaitNote(0x00833593, 7), WaitNote(0x00833593, 3);  // per-key maximum: the longer wait stays
+    assert(k.blockKey[14] == TS3A(0x00755990) && k.blockKey[15] == TS3A(0x0075A64C));
+    WaitNote(TS3A(0x00833593), 7);  // first hit after the table is full: still timed
+    assert(k.blockKey[3] == TS3A(0x00833593) && k.blockN[3] == 1 && k.blockUs[3] == 7 && k.blockOther == other);
+    ts3native_blockmax[3] = 0, WaitNote(TS3A(0x00833593), 7), WaitNote(TS3A(0x00833593), 3);  // per-key maximum: the longer wait stays
     assert(ts3native_blockmax[3] == 7 && k.blockUs[3] == 17);
-    WaitNote(0x00846D21, 5);
-    assert(k.blockKey[5] == 0x00846D21 && k.blockUs[5] == 5);
+    WaitNote(TS3A(0x00846D21), 5);
+    assert(k.blockKey[5] == TS3A(0x00846D21) && k.blockUs[5] == 5);
     WaitNote(0x00999999, 5);  // an unseeded key: count only
     assert(k.blockOther == other + 1);
     memcpy(k.blockKey, key, sizeof(key)), memcpy(k.blockN, n, sizeof(n)), memcpy(k.blockUs, us, sizeof(us));
@@ -4953,26 +4953,26 @@ static void TestG11CloseBy() {
     G11PlanBegin();
     Sleep(1);
     G11PlanEnd(true);
-    stack[20] = 0x0085FE10;
+    stack[20] = TS3A(0x0085FE10);
     RtEnter(23, &stack[20]);
-    assert(t_steerRet == 0x0085FE10 && t_rg.n == 1);
+    assert(t_steerRet == TS3A(0x0085FE10) && t_rg.n == 1);
     RtEnter(24, &stack[16]);  // nested gather: keeps the outer caller
-    assert(t_steerRet == 0x0085FE10 && t_rg.n == 1);
+    assert(t_steerRet == TS3A(0x0085FE10) && t_rg.n == 1);
     assert(LockAcquireHook(g_rgLockObj, NULL, &inf) == 1);
-    assert(k.g11CloseKey[0] == 0x0085FE10 && k.g11CloseN[0] == 1 && k.g11CloseLostUs[0] >= 0);
+    assert(k.g11CloseKey[0] == TS3A(0x0085FE10) && k.g11CloseN[0] == 1 && k.g11CloseLostUs[0] >= 0);
     LockReleaseHook(g_rgLockObj, NULL);
-    assert(RgLeave() == 0x0085FE10 && t_steerRet == 0 && t_rg.n == 0);
+    assert(RgLeave() == TS3A(0x0085FE10) && t_steerRet == 0 && t_rg.n == 0);
     // AvSite (avoidro.cpp) runs the query for the retargeted call at 0x846D1C: keyed 0x846D21, not by AvSite's own return
     t_avSite = true;
     RtEnter(23, &stack[20]);
-    assert(t_steerRet == 0x00846D21 && t_rg.n == 1);
+    assert(t_steerRet == TS3A(0x00846D21) && t_rg.n == 1);
     RgLeave();
     assert(t_steerRet == 0 && t_rg.n == 0);
     t_avSite = false;
     {  // a call-site stub (IcStub, GvStub) calls the query for the game: keyed by its game site, then the stub's key goes
-        const StubKey sk(0x00755990);
+        const StubKey sk(TS3A(0x00755990));
         RtEnter(23, &stack[20]);
-        assert(t_steerRet == 0x00755990 && t_rg.n == 1);
+        assert(t_steerRet == TS3A(0x00755990) && t_rg.n == 1);
         RgLeave();
     }
     assert(t_stubKey == 0 && t_steerRet == 0 && t_rg.n == 0);
@@ -4981,7 +4981,7 @@ static void TestG11CloseBy() {
     G11PlanEnd(true);
     LockAcquireHook(g_rgLockObj, NULL, &inf);
     LockReleaseHook(g_rgLockObj, NULL);
-    assert(k.g11CloseKey[1] != 0 && k.g11CloseKey[1] != 0x0085FE10 && k.g11CloseN[1] == 1);
+    assert(k.g11CloseKey[1] != 0 && k.g11CloseKey[1] != TS3A(0x0085FE10) && k.g11CloseN[1] == 1);
     // a gate entry and a repeat of the first key
     G11PlanBegin();
     G11PlanEnd(true);
@@ -4991,7 +4991,7 @@ static void TestG11CloseBy() {
     assert(k.g11CloseKey[2] == 0x01000000 && k.g11CloseN[2] == 1);
     G11PlanBegin();
     G11PlanEnd(true);
-    G11Touch(G11_LOCK, 0x0085FE10);
+    G11Touch(G11_LOCK, TS3A(0x0085FE10));
     assert(k.g11CloseN[0] == 2 && k.g11CloseKey[3] == 0);
     // a full table: the 33rd key counts as other
     for (DWORD i = 0; i < 40; i++) {
@@ -6934,7 +6934,7 @@ static void TestDestroyPark() {
 static int g_srLocoCalls;
 static void __fastcall FkLoco(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; }
 // docs/250 §8: the game's call waits 7 ms for the job at the EditPath gather key
-static void __fastcall FkLocoWait(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; g_w918Us += 7000; g_w918Key = 0x0085F6CB; }
+static void __fastcall FkLocoWait(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; g_w918Us += 7000; g_w918Key = TS3A(0x0085F6CB); }
 static u8 __fastcall FkS60(const u8*, void*, DWORD) { return 1; }
 static u8 __fastcall FkSFalse(const u8*, void*) { return 0; }
 static u8 __fastcall FkSTrue(const u8*, void*) { return 1; }
@@ -7372,7 +7372,7 @@ static void TestSteerRO() {
         runs = 0, g_async.state = A_IDLE;  // the job ended: no rerun
         assert(SrRetry(SR_FB_TRY, [&]() { runs++; return SR_OK; }) == SR_FB_TRY && runs == 0);
         g_async.state = A_RUNNING;
-        assert(SrWaitSite(0x0085FE10) == 0 && SrWaitSite(0x0085F6CB) == 1 && SrWaitSite(0x0075A64C) == -1);
+        assert(SrWaitSite(TS3A(0x0085FE10)) == 0 && SrWaitSite(TS3A(0x0085F6CB)) == 1 && SrWaitSite(TS3A(0x0075A64C)) == -1);
         // the fallback's game call waited 7 ms at the gather key: booked on site 1
         const LocoFn savedLoco = g_locoOrig;
         g_locoOrig = FkLocoWait;
