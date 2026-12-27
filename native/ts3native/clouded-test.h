@@ -424,6 +424,9 @@ static void TestClPend() {
     for (int rc : {-1, -2, -3, -8}) lots(1), ClDoneImpl(L1, rc, 0), assert(!ClBad(dir, L1));
     lots(1), ClDoneImpl(L1, -4, 0), assert(ClBad(dir, L1));
     ClBadProve(L1), ClBadSet(L1, false), assert(!ClBad(dir, L1));
+    const ClU64 guid = g_clGuid;  // no folder to write the mark to: everything is kept until quit
+    g_clGuid = 0, ClBadSet(L1, true), g_clGuid = guid, assert(g_clBadLost && ClBad(dir, L2));
+    g_clBadLost = false;
     lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && there(p1) && !there(p2));
     DeleteFileW(pend), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && !there(p1));
     // a page that equals the world file: the file says born from the start, the live row only after a good save

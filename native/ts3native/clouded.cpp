@@ -848,7 +848,7 @@ static int ClBadAsk(ClU64 id) {
 static void ClBadSet(ClU64 id, bool bad) {
     wchar_t dir[MAX_PATH];
     if (ClDir(dir)) ClBadWrite(dir, id, bad);
-    else if (bad) g_clBadLost = true;
+    else if (bad && !g_clBadLost) g_clBadLost = true, Log("clouded: ERROR no world folder to mark lot=0x%016I64X: nothing is pruned or re-clouded until the game quits", id);
 }
 
 // ---- lots ----
