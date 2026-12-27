@@ -43,6 +43,7 @@ namespace Ts3Fixes
         {
             Household hh = Household.Find(household);
             Lot lot = hh == null ? null : hh.LotHome;
+            // only SwitchToClick reaches here with a household, and it runs in a OneShotFunctionTask: the yield check never fails for a player
             if (lot == null || !ShortcutOn("cloudedborn") || !HlBorn(lot.LotId) || !Simulator.CheckYieldingContext(false)) return true;
             // EA has hidden the panel and set IsSwitchingHouseholds: a throw must end as "did not leave"
             try

@@ -45,13 +45,11 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.Question("Home").EndsWith("Switch anyway?"), true, "question");
         Eq(CloudedPlayPickCore.Question("Home").Contains("copy"), false, "no copy promised: not sure on every path");
         Eq(CloudedPlayPickCore.SwitchLine(0xAB, true, CloudedPlayPickCore.kStay) == "cloudedborn: family switch lot=0x00000000000000AB picker=1 result=stay", true, "line");
-        Eq(CloudedPlayPickCore.MayPlay(true, CloudedPlayPickCore.kStay), false, "asked, No: no play even after a throw");
+        Eq(CloudedPlayPickCore.MayPlay(true, CloudedPlayPickCore.kStay), false, "asked, No: no play");
+        Eq(CloudedPlayPickCore.MayPlay(false, CloudedPlayPickCore.kStay), true, "nobody asked: play");
         Eq(CloudedPlayPickCore.MayPlay(true, CloudedPlayPickCore.kGo), true, "asked, Yes: play");
-        Eq(CloudedPlayPickCore.MayPlay(false, CloudedPlayPickCore.kStay), true, "throw before the question: play");
         Eq(CloudedPlayPickCore.HomeOut(true, true), false, "Yes: lot taken as in");
         Eq(CloudedPlayPickCore.HomeOut(true, false), true, "lot out otherwise");
-        Eq(CloudedPlayPickCore.AfterThrow(true, CloudedPlayPickCore.kGo) == CloudedPlayPickCore.kStay, true, "throw after Yes: stay");
-        Eq(CloudedPlayPickCore.AfterThrow(false, CloudedPlayPickCore.kGo) == CloudedPlayPickCore.kGo, true, "throw before the question: unchanged");
         Eq(CloudedPlayPickCore.Rank(false, true, true, false) == 0 && CloudedPlayPickCore.Rank(false, true, false, true) == 1, true, "teen+ before child");
         Eq(CloudedPlayPickCore.Rank(false, false, true, false) == 2 && CloudedPlayPickCore.Rank(false, true, false, false) == 2, true, "pet, toddler last");
         Eq(CloudedPlayPickCore.Rank(true, true, false, false) == -1, true, "baby never");

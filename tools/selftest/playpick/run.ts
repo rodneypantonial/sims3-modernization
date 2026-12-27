@@ -22,7 +22,7 @@ if (!(hook.indexOf('PlayPickPageIn(lotId, delegate') > 0 && hook.indexOf('PlayPi
 if (/PlayExistingOrig\(lotId\);[\s\S]*PlayExistingOrig\(lotId\);/.test(hook.slice(0, hook.lastIndexOf('public')))) fail('PlayExistingOrig called twice');
 if (!shell.includes('"play pick"') || !shell.includes('Ft4Wake(d, FarSimT4Core.KScope)') || !shell.includes('UdRsMake(d, lot, 1)')) fail('page-in and rebuild paths');
 if (!shell.includes('UnloadDesimCore.Reinstate(d.CreatedSim != null, false, CloudedPlayPickCore.HomeOut(CbIndex(lot.LotId) >= 0, asIfIn)')) fail('eligibility from the shared core');
-if (!shell.includes('CloudedPlayPickCore.WaitMore(HlBorn(lotId)') || !shell.includes('CmiPage(lotId, "play pick wait")') || !shell.includes('after = CloudedPlayPickCore.AfterThrow(asked, after)')) fail('deferred page-in wait loop');
+if (!shell.includes('CloudedPlayPickCore.WaitMore(HlBorn(lotId)') || !shell.includes('CmiPage(lotId, "play pick wait")')) fail('deferred page-in wait loop');
 // the wait must yield to the game (CbPageIn defers clear only on ScriptTick / CbStep): a task with Simulator.Sleep(0), never a CbNowUs spin
 if (!shell.includes('Simulator.AddObject(new LoopTask(delegate { PpWaitThenPlay(') || !/while \([^)]*WaitMore[\s\S]{0,120}\{\s*(?:using \(SaveRun\.Yield\(\)\) )?Simulator\.Sleep\(0\);/.test(shell) || shell.includes('CbNowUs')) fail('wait must run in a yielding task');
 if (!shell.includes('finally { if (!queued) play(); }') || !shell.includes('if (gen != sPpGen || GameStates.IsWorldShuttingDown) return;')) fail('play runs exactly once (inline or after the wait), not after a newer press');
@@ -36,7 +36,9 @@ if (!fsw.includes('Simulator.CheckYieldingContext(false)') || !fsw.includes('Cmi
 for (const [f, src] of [['picker', shell], ['edit town', fsw]]) if (!(src.indexOf('!FsBodyThere(lot)') > 0 && src.indexOf('!FsBodyThere(lot)') < src.indexOf('FsNote('))) fail(f + ': lot accepted before the body check');
 if (!shell.includes('if (born && !FsBodyThere(lot))') || !shell.includes('asked = true;   // from here')) fail('picker: inline path checks the body, no body never plays');
 if (!fsw.includes('FsRank(d) != rank || !PpEligible(d, lot, true)')) fail('placement order');
-if (!shell.includes('if (asked) FsNotice(CloudedPlayPickCore.Failed(') || !fsw.includes('FsNotice(CloudedPlayPickCore.Failed(') || !fsw.includes('while (!GameStates.IsLiveState') || fsw.split('StyledNotification.Show').length !== 2) fail('a throw is told, and every notice waits for live mode');
+// a throw on a clouded pick keeps the old family: inline (born) and in the wait task, with the notice
+if (!/born = true;[^\n]*\r?\n\s*born = HlBorn\(lotId\);/.test(shell) || !/if \(born\)\s*\{\s*queued = true;[^\n]*\s*FsRestoreNav\(\);\s*FsNotice\(CloudedPlayPickCore\.Failed\(/.test(shell) || !/asked = true;\s*after = CloudedPlayPickCore\.kStay;\s*DiagLine\([^\n]*\s*FsNotice\(CloudedPlayPickCore\.Failed\(/.test(shell)) fail('a throw on a clouded pick never plays');
+if (!fsw.includes('FsNotice(CloudedPlayPickCore.Failed(') || !fsw.includes('while (!GameStates.IsLiveState') || fsw.split('StyledNotification.Show').length !== 2) fail('a throw is told, and every notice waits for live mode');
 const srx = /^cloudedborn: family switch lot=0x[0-9A-F]{16} picker=[01] result=(switch|stay|drop)$/;
 if (!srx.test('cloudedborn: family switch lot=0x00000000000000AB picker=0 result=switch') || srx.test('cloudedborn: family switch lot=0x1 picker=0 result=switch')) fail('switch regex cases');
 
@@ -64,8 +66,6 @@ const mutants: [string, string, string][] = [
   ['yes ignored', '!stillOut || yes ?', '!stillOut ?'],
   ['quit switches', 'return quitting ? kDrop :', 'return false ? kDrop :'],
   ['arrows always', 'return picker && after == kStay;', 'return after == kStay;'],
-  ['throw after Yes plays', 'return asked ? kStay : after;', 'return after;'],
-  ['throw before the question stays', 'return asked ? kStay : after;', 'return kStay;'],
   ['loaded lot body checked', 'return hasSim;', 'return true;'],
   ['left dropped', '" left=" + left', '" left=0"'],
 ];

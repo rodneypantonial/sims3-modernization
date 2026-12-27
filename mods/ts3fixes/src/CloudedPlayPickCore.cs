@@ -50,12 +50,10 @@ namespace Ts3Fixes
             return "cloudedborn: family switch lot=0x" + lot.ToString("X16") + " picker=" + (picker ? 1 : 0) + " result=" + (after == kGo ? "switch" : after == kStay ? "stay" : "drop");
         }
 
-        // the question was put: only an answer of kGo plays. A throw before it keeps the old rule (Play is never lost)
+        // the question was put (or the wait threw): only kGo plays
         public static bool MayPlay(bool asked, int after) { return !asked || after == kGo; }
         // Yes with the lot still out: rebuild as if it were in
         public static bool HomeOut(bool inIndex, bool asIfIn) { return inIndex && !asIfIn; }
-        // a throw after the question was put never plays
-        public static int AfterThrow(bool asked, int after) { return asked ? kStay : after; }
         // EA needs one active Sim whether or not the lot is in: only a member who can be it counts
         public static bool BodyOk(bool hasSim) { return hasSim; }
         // who is put down first: teen or older human, child, then whatever else can be the active Sim; -1 (baby) never [inferred]
