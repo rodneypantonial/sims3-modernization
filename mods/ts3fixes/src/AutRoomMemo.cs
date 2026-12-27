@@ -107,6 +107,48 @@ namespace Ts3Fixes
                 if (RcRefusePair((Sims3.Gameplay.Autonomy.Autonomy)(object)this, iop)) return;  // reachcache (ReachCache.cs, docs/688): a pair whose route it refused, lot portals unchanged
                 if (OfmRefuse((Sims3.Gameplay.Autonomy.Autonomy)(object)this, iop)) return;  // objfailmemo (ObjFailMemo.cs, docs/650): blocked (NPC, object) pair
                 ArmSwitches();
+                // autpairguard (AutGuard.cs, docs/938): a pair that threw before returns at once; a throw is caught for Sims in
+                // scope (out of scope it goes on to EA's handling); autprof times every 4th pair of a manager search
+                Sims3.Gameplay.Autonomy.Autonomy aut = (Sims3.Gameplay.Autonomy.Autonomy)(object)this;
+                bool agSkip;
+                bool agGuard = AgPairEnter(aut, iop, out agSkip);
+                if (agSkip) return;
+                long apT = sAgProf ? ApPairStart() : -1;
+                try
+                {
+                    if (!sArmMemoOn && !sArmSliceOn) PairOrig(iop);
+                    else
+                    {
+                        int[] c = PatchCounters();
+                        c[1024]++;
+                        // a new segment starts at depth 0 (a pair whose task died inside a yield never ran its finally)
+                        if (sArmScope.Renew(this, Simulator.TicksElapsed(), Simulator.CurrentTask.Value)) { ArmOpen(c); sArmScope.Depth = 0; }
+                        int before = sArmScope.Depth;
+                        sArmScope.Depth = before + 1;
+                        try { PairOrig(iop); }
+                        finally
+                        {
+                            sArmScope.Depth = before;
+                            if (sArmTimed) sArmLastExitUs = sArmWatch.GetElapsedTime();
+                        }
+                    }
+                }
+                catch (ResetException) { throw; }
+                catch (Exception e)
+                {
+                    if (!agGuard) { AgPairWould(aut); throw; }  // EA: the local commodity loop drops the pair, any other caller ends the search (would)
+                    AgPairCaught(aut, iop, e);
+                }
+                finally { if (apT >= 0) ApPairEnd(iop, apT); }
+            }
+
+            // PairHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public void PairHook_v036(InteractionObjectPair iop)
+            {
+                if (!sArmPairReady || OnWorker()) { PairOrig(iop); return; }
+                if (RcRefusePair((Sims3.Gameplay.Autonomy.Autonomy)(object)this, iop)) return;  // reachcache (ReachCache.cs, docs/688): a pair whose route it refused, lot portals unchanged
+                if (OfmRefuse((Sims3.Gameplay.Autonomy.Autonomy)(object)this, iop)) return;  // objfailmemo (ObjFailMemo.cs, docs/650): blocked (NPC, object) pair
+                ArmSwitches();
                 if (!sArmMemoOn && !sArmSliceOn) { PairOrig(iop); return; }
                 int[] c = PatchCounters();
                 c[1024]++;

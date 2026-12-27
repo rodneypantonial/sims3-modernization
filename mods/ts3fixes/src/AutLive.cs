@@ -1251,6 +1251,26 @@ namespace Ts3Fixes
                 bool r = PushOrig(best);
                 if (hhProbe) HhSearchNote((AutonomyT)(object)this, best, r, hhBusy);
                 if (ShortcutOn("autlastsearch")) LastSearchNote(((AutonomyT)(object)this).Actor, best, r);
+                if (sAgProf) ApPick((AutonomyT)(object)this, best, r);  // autprof (AutGuard.cs, docs/938): pick histogram
+                // Mode 3 only: the hook is in every package since O6, and G8Note walks every Sim each sim-hour
+                try { if (sLiveMode) G8Note((AutonomyT)(object)this, best, r); } catch (Exception) { PatchCounters()[121]++; }
+                if (best != null && ReferenceEquals(best, sDirectInst))
+                {
+                    sDirectInst = null;
+                    try { if (r) DirectTag(best, ((AutonomyT)(object)this).Actor); } catch (Exception) { PatchCounters()[kCUnExc]++; }
+                }
+                return r;
+            }
+
+            // PushHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool PushHook_v036(InteractionInstance best)
+            {
+                // docs/276 §2.3 A household search-rate probe (HhSearchProbe.cs): queue head read before the push, note after
+                bool hhProbe = ShortcutOn("hhsearchprobe") && !OnWorker();
+                int hhBusy = hhProbe && best != null ? HhBusyKind((AutonomyT)(object)this) : HhSearchRec.kBusyNone;
+                bool r = PushOrig(best);
+                if (hhProbe) HhSearchNote((AutonomyT)(object)this, best, r, hhBusy);
+                if (ShortcutOn("autlastsearch")) LastSearchNote(((AutonomyT)(object)this).Actor, best, r);
                 // Mode 3 only: the hook is in every package since O6, and G8Note walks every Sim each sim-hour
                 try { if (sLiveMode) G8Note((AutonomyT)(object)this, best, r); } catch (Exception) { PatchCounters()[121]++; }
                 if (best != null && ReferenceEquals(best, sDirectInst))
