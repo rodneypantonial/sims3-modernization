@@ -1423,6 +1423,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDyingTripEnd value="False" />
     <kPortalBoarding value="False" />
     <kPhoneFixUp value="True" />
+    <kRelRelatives value="True" />
+    <kKinNews value="True" />
     <kPhoneGive value="True" />
     <kWildHerdMother value="True" />
     <kSplitPartner value="True" />
