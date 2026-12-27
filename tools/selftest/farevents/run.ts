@@ -92,6 +92,8 @@ for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', '
 }
 // both refusal sites of a parked lot let an arriving guest through
 if (!src('CloudedVenueGate.cs').includes('FevArriving(a, vl)') || !src('CloudedSliced.cs').includes('FevArriving(a, lot)')) fail('a parked lot refuses the event guests');
+// and the run stage pages the parked lot in for them (a hidden lot has no footprints)
+if (!src('CloudedVenueGate.cs').includes('CbFirst(vl, "fev guest")') || !src('CloudedSliced.cs').includes('CbFirst(lot, "fev guest")')) fail('the event guest does not page the lot in');
 // UdTied (re-cloud route fade, frozen page-out, walk-off end) keeps a claimed body; the claim is timed, so it leaves after the event
 if (!/bool UdTied\(Sim s\).*FevClaimed/.test(src('FarSimRebuild.cs'))) fail('UdTied does not honour the claim');
 if (!/\n\s+ApplyFarEvents\(\);/.test(fx.slice(fx.indexOf('internal static void ApplyTuned(')))) fail('ApplyFarEvents is not called from ApplyTuned');

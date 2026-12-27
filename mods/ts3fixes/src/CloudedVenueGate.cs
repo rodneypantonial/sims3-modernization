@@ -146,6 +146,7 @@ namespace Ts3Fixes
             if (FpoFrozen(vl.LotId)) PatchCounters()[kVgBase + kVgRunFrozen]++;
             FpoDirtyRun(vl, a);
             RcSliceFlushLot(vl, "run");   // ends a freeze (FpoFCancel) or a re-cloud slice of that lot: the vanilla path
+            if (FevArriving(a, vl)) CbFirst(vl, "fev guest");   // a parked lot has no footprints; VnDestOf skips a Loading lot
             VnDestOf(vl, "run ", ii, a);
         }
 

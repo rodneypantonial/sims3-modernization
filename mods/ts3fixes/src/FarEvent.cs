@@ -180,7 +180,7 @@ namespace Ts3Fixes
             sFevBook.Clear();
             sFevStages.Clear(); sFevShownLots.Clear(); sFevMood.Clear(); sFevBack.Clear(); sFevStuck.Clear(); sFevHideLogged = false;
             sFevNotHeld = sFevGivenBack = sFevKept = 0;
-            sFevLoadPending = sFevFrameLogged = false;
+            sFevLoadPending = sFevFrameLogged = sFevLiveThrew = false;
             sFevEnded = sFevLiveOnly = sFevHeld = sFevStaged = sFevAborted = sFevErrors = 0;
             sFevRetried = sFevFilled = sFevWithdrawn = sFevAway = sFevEndedMid = sFevOffLot = 0;
             sFevSweepUs = 0;
