@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2152-cave-surface-hidden-sim.md` (2026-12-19, static, built, NOT RUN): `cavesurfaceshow` / `cavesurfaceshowhh` (off, 10900-10903): UnderwaterCave+Explore hides the Sim's model on clip event 201 and only the Exit branch shows it again; a tunnel to a surface marker skips Exit, so the Sim surfaces invisible. After EA's Run the flags go back to Nothing when they are exactly EA's hide.
