@@ -42,3 +42,23 @@ trip: hence the swap. That EA's swapped-in interaction runs after load without i
 2. Source anchors in other selftests around `return write();` not checked.
 3. Papers: design doc number, PLAN.md row, fix ledger entry, live queue (household Sim with a queued wait at save, load with
    and without the mod).
+
+## Update 2026-12-28 (second pass, stopped on context budget)
+Step 1 done (54a8e33f6). From the EA 1.69 IL (`game-copy/il-ea169`, main checkout):
+- [verified] `InteractionDefinition`3.CreateInstance` is Activator + `InteractionInstance.Init`: own fields, plus the static `sNextId++`.
+  `Init` has no override in work, school or career classes. `Career.CreateWorkInteractionInstance` only reads getters.
+  The `WorkInRabbitHole` definition with a car only stores the car (`GoToSchoolInRabbitHole` / `PlayGame` car ctors not read). Our `Then` is always null at both callers.
+- [verified] `OnAddedToQueue` adds the Sim to the target's reference list and a debug stack trace (`WasInUse` when in use).
+- [inferred] A loaded stand-in runs without it; only the destroyed-target notice is missing for that one entry.
+- Change: the helm stand-in is now `d.Ea.CreateInstance(helm, ...)`; the listing ran every helm interaction's Test at the write.
+- ts3fixes built exit 0 with EA 1.69 and Steam 1.67 references.
+
+Step 2 (running instance): no verdict yet, no code change.
+- docs/318:17 [verified there]: without a mod EA's loader quietly drops moodlets, timers, object parts and situations of
+  missing types. Interactions and task locals are not in that list.
+- docs/1016:35: saves with our hook frames load without the mod (Sim reset once). Frames, not objects of our types.
+- Next: read `PersistReader` (ScriptCore) for how a missing class is read. No ScriptCore IL dump exists; the allowed `ildasm`
+  is under an older session scratchpad (`ildasm-h1`), or fetch it again from nuget.org. Dump into scratchpad only.
+
+Left: step 2 verdict; step 3 (alarm delegates, Task subclasses); step 4 (anchors on `return write();`, SaveOwnCore selftest
+and mutants, not written); step 5 (design doc, index, PLAN.md, fix ledger, builds.json, live queue, dry run).
