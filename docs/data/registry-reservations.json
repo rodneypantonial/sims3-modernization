@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-4407",
+      "kind": "doc",
+      "from": 4407,
+      "to": 4407,
+      "by": "interactions-1222",
+      "what": "lockeymemo: tuned interaction name key rebuilt on every name lookup",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-40070",
+      "kind": "fixes",
+      "from": 40070,
+      "to": 40079,
+      "by": "interactions-1222",
+      "what": "lockeymemo 40070-40073 (key from the memo / unused (the key is not per Sim) / errors (also probe mismatches) / would (switch off: a repeat of a key already worked out)), 40074-40079 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
