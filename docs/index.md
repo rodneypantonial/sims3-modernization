@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/10201-social-acts.md` (2026-12-22, decompiled, built, NOT RUN): what a social makes the Sims do next, all ON except `darerant`: `sketchbookback` (89030-89032), `fetchjigroom` (89033-89035), `botfavfood` (89036-89038), `practiceskill` (89039-89041), `daresims` (89042-89044), `inviteallguests` (89045-89047), `darerefuse` (89048-89050), `darerant` (89051-89053). Repros `<switch>-force`, queues `force-<switch>-1222`.
