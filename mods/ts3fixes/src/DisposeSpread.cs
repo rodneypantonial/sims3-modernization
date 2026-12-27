@@ -40,7 +40,9 @@ namespace Ts3Fixes
             Patch(typeof(CarNpcWithNoDriver), "DriveOffscreenAndRelease", Type.EmptyTypes, typeof(TrafficReleaseHook), "ReleaseHook", "ReleaseOrig");
             Patch(typeof(OptionsModel), "SaveGame", new Type[] { typeof(bool), typeof(bool), typeof(bool) }, typeof(DisposeSaveHook), "SaveHook", "SaveOrig");
             Patch(typeof(GameStates), "TransitionToLeaveInWorld", Type.EmptyTypes, typeof(QuitSaveHook), "LeaveHook", "LeaveOrig");
-            Patch(typeof(GameStates), "TransitionToGameStateQuitTask", Type.EmptyTypes, typeof(QuitSaveHook), "QuitHook", "QuitOrig");
+            Patch(typeof(GameStates), "TransitionToGameStateQuit", Type.EmptyTypes, typeof(QuitSaveHook), "QuitHook", "QuitOrig");
+            Patch(typeof(GameStates), "TransitionToGameStateQuitNoCheck", Type.EmptyTypes, typeof(QuitSaveHook), "QuitNowHook", "QuitNowOrig");
+            Patch(typeof(InWorldState), "ExplorerExitToLauncher", Type.EmptyTypes, typeof(QuitSaveHook), "LauncherHook", "LauncherOrig");
         }
 
         // 0 run, 1 destroy everything now (save, travel, build/buy or any other non-live state), 2 drop (world going away)
@@ -189,6 +191,7 @@ namespace Ts3Fixes
             sSbLaterName = forceUseSaveName; sSbLaterAs = forceSaveAs; sSbLaterAgain = true;
             if (Simulator.GetTask(sSbLater) == null)
             {
+                sSbThen = null;   // a destroyed task's held quit is not the next one's
                 // a request made while the queued one writes runs after it
                 sSbLater = Simulator.AddObject(new LoopTask(delegate
                 {
@@ -199,6 +202,9 @@ namespace Ts3Fixes
                         catch (ResetException) { throw; }
                         catch (Exception x) { ShortcutLog("save-barrier: queued save threw " + x.GetType().Name); SgNotice(kSbLaterLost); }
                     }
+                    Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
+                    sSbLater = ObjectGuid.InvalidObjectGuid;   // the quit's own hook must let it through
+                    if (then != null) then();
                 }));
                 ShortcutLog("save-barrier: queued behind the running save");
             }
@@ -207,25 +213,27 @@ namespace Ts3Fixes
 
         const string kSbLaterLost = "Your last save did not happen. Please save again.";
 
-        // EA's quits without saving do not wait, so the queued save would die with the world: theirs run once it is done.
-        // Both are task functions (ExitToMainMenu*, TransitionToGameStateQuitTask), so they may sleep; a caller that may not goes on at once.
-        static void SbLaterWait()
+        static Sims3.Gameplay.Function sSbThen;   // the quit held back until the queued save is written
+
+        // EA's quits without saving do not wait, so the queued save would die with the world. No hook here may sleep: a save writes task
+        // stacks, and a frame of ours must not be in it. So the request is held, and the queued save's task makes it again when it is done.
+        static bool SbHold(Sims3.Gameplay.Function quit)
         {
-            if (Simulator.GetTask(sSbLater) == null || !Simulator.CheckYieldingContext(false)) return;
-            int from = System.Environment.TickCount;
-            while (Simulator.GetTask(sSbLater) != null)
-            {
-                if (unchecked(System.Environment.TickCount - from) > SaveGate.kUploadMs) { SgNotice(kSbLaterLost); return; }
-                Simulator.Sleep(0);
-            }
+            if (Simulator.GetTask(sSbLater) == null) return false;
+            sSbThen = quit;   // the newest wins
+            return true;
         }
 
         public static class QuitSaveHook
         {
-            public static void LeaveHook() { SbLaterWait(); LeaveOrig(); }
+            public static void LeaveHook() { if (!SbHold(GameStates.TransitionToLeaveInWorld)) LeaveOrig(); }
             public static void LeaveOrig() { } // receives GameStates.TransitionToLeaveInWorld's original header
-            public static void QuitHook() { SbLaterWait(); QuitOrig(); }
-            public static void QuitOrig() { } // receives GameStates.TransitionToGameStateQuitTask's original header
+            public static void QuitHook() { if (!SbHold(GameStates.TransitionToGameStateQuit)) QuitOrig(); }
+            public static void QuitOrig() { } // receives GameStates.TransitionToGameStateQuit's original header
+            public static void QuitNowHook() { if (!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) QuitNowOrig(); }
+            public static void QuitNowOrig() { } // receives GameStates.TransitionToGameStateQuitNoCheck's original header
+            public static void LauncherHook() { if (!SbHold(InWorldState.ExplorerExitToLauncher)) LauncherOrig(); }
+            public static void LauncherOrig() { } // receives InWorldState.ExplorerExitToLauncher's original header
         }
 
         public class DisposeSaveHook

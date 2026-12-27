@@ -177,45 +177,58 @@ function laterRun(code: string, tag: string): boolean {
   const f = join(out, `sblater${tag}.cs`), exe = join(out, `sblater${tag}.exe`);
   writeFileSync(f, `using System; using System.Collections.Generic;
 class ResetException : Exception { }
-struct ObjectGuid { public int N; }
-delegate void Fn();
-class LoopTask { public Fn F; public LoopTask(Fn f) { F = f; } }
-static class SaveGate { public const int kUploadMs = 600000; }
+struct ObjectGuid { public int N; public static ObjectGuid InvalidObjectGuid; }
+namespace Sims3 { namespace Gameplay { public delegate void Function(); } }
+class LoopTask { public Sims3.Gameplay.Function F; public LoopTask(Sims3.Gameplay.Function f) { F = f; } }
 static class Simulator {
-  public static List<LoopTask> Q = new List<LoopTask>(); public static bool Yield; public static int Slept;
+  public static List<LoopTask> Q = new List<LoopTask>();
   public static ObjectGuid AddObject(LoopTask t) { Q.Add(t); ObjectGuid g; g.N = Q.Count; return g; }
   public static LoopTask GetTask(ObjectGuid g) { return g.N > 0 ? Q[g.N - 1] : null; }
-  public static bool CheckYieldingContext(bool b) { return Yield; }
+  public static bool CheckYieldingContext(bool b) { return false; }
   public static void Run() { for (int i = 0; i < Q.Count; i++) if (Q[i] != null) { Q[i].F(); Q[i] = null; } }
-  public static void Sleep(uint n) { Slept++; Run(); }
 }
+static class GameStates {
+  public static void TransitionToLeaveInWorld() { Fixes.QuitSaveHook.LeaveHook(); }
+  public static void TransitionToGameStateQuit() { Fixes.QuitSaveHook.QuitHook(); }
+  public static void TransitionToGameStateQuitNoCheck() { Fixes.QuitSaveHook.QuitNowHook(); }
+}
+static class InWorldState { public static void ExplorerExitToLauncher() { Fixes.QuitSaveHook.LauncherHook(); } }
 static partial class Fixes {
-  static bool busy; static List<string> said = new List<string>();
-  static bool SbBusy() { return busy; }
+  static bool SbBusy() { return true; }
+  static List<string> said = new List<string>(); static string order = "";
   static void ShortcutLog(string s) { }
   static void SgNotice(string s) { said.Add(s); }
-  public class DisposeSaveHook { public int Ran; public bool Throw; public bool SaveHook(bool a, bool b, bool c) { Ran++; if (Throw) throw new InvalidOperationException(); return true; } }
+  public class DisposeSaveHook { public bool Throw; public bool SaveHook(bool a, bool b, bool c) { order += "s"; if (Throw) throw new InvalidOperationException(); return true; } }
   ${code}
   static int Main() {
-    var s = new DisposeSaveHook(); busy = true;
-    bool ok = SbLater(s, false, false, false);
-    Simulator.Yield = true; QuitSaveHook.LeaveHook(); ok &= s.Ran == 1 && said.Count == 0;
-    s.Throw = true; Simulator.Yield = false; ok &= SbLater(s, false, false, false); Simulator.Yield = true; QuitSaveHook.QuitHook(); ok &= s.Ran == 2 && said.Count == 1;
-    s.Throw = false; Simulator.Yield = false; ok &= SbLater(s, false, false, false); int n = Simulator.Slept; QuitSaveHook.LeaveHook(); ok &= Simulator.Slept == n && s.Ran == 2;
+    var s = new DisposeSaveHook(); bool ok = true;
+    Sims3.Gameplay.Function[] quits = { GameStates.TransitionToLeaveInWorld, GameStates.TransitionToGameStateQuit, GameStates.TransitionToGameStateQuitNoCheck, InWorldState.ExplorerExitToLauncher };
+    foreach (var quit in quits) {
+      order = ""; quit(); ok &= order.Length == 1;                              // nothing queued: EA's at once
+      order = ""; ok &= SbLater(s, false, false, false); quit(); quit();
+      ok &= order == "";                                                        // held: the hook returns, neither saves nor quits
+      Simulator.Run(); ok &= order == "s" + "LQNX"[Array.IndexOf(quits, quit)] && said.Count == 0;   // written, then quit once
+    }
+    order = ""; s.Throw = true; SbLater(s, false, false, false); GameStates.TransitionToLeaveInWorld(); Simulator.Run(); ok &= order == "sL" && said.Count == 1;
+    order = ""; s.Throw = false; SbLater(s, false, false, false); Simulator.Run(); ok &= order == "s";   // no quit left over
     return ok ? 0 : 1;
   }
 }`);
   try { execFileSync(CSC, ['/nologo', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' }); execFileSync(exe, [], { stdio: 'ignore' }); return true; }
   catch { return false; }
 }
-const laterOk = laterRun(later, '');
+const stubs: [string, string][] = [['LeaveOrig', 'L'], ['QuitOrig', 'Q'], ['QuitNowOrig', 'N'], ['LauncherOrig', 'X']];
+const counted = stubs.reduce((c, [n, l]) => c.replace(`public static void ${n}() { }`, `public static void ${n}() { order += "${l}"; }`), later);
+const laterOk = laterRun(counted, '');
 if (!laterOk) console.log('FAIL queued save: a throw is told, a quit waits for it');
 let laterKilled = 0;
-const laterMut: [string, string][] = [['SbLaterWait(); LeaveOrig();', 'LeaveOrig();'], ['SbLaterWait(); QuitOrig();', 'QuitOrig();'],
-  ['SgNotice(kSbLaterLost); }\n                    }', '}\n                    }']];
+const laterMut: [string, string][] = [['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
+  ['(!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) ', ''], ['(!SbHold(InWorldState.ExplorerExitToLauncher)) ', ''],
+  ['if (then != null) then();', ''], ['sSbLater = ObjectGuid.InvalidObjectGuid;', ''], ['SgNotice(kSbLaterLost); }\n                    }', '}\n                    }']];
 for (const [from, to] of laterMut) {
-  if (!later.includes(from)) console.log('FAIL mutant anchor missing: ' + from);
-  else if (laterRun(later.replace(from, to), '-mut')) console.log('FAIL mutant survived: ' + from); else laterKilled++;
+  const at = from.startsWith('(!') ? 'if ' + from : from;
+  if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);
+  else if (laterRun(counted.replace(at, to), '-mut')) console.log('FAIL mutant survived: ' + from); else laterKilled++;
 }
 console.log(`queued save: ${laterOk ? 'ok' : 'FAIL'}, mutations killed ${laterKilled}/${laterMut.length}`);
 process.exit(killed === mutants.length && okOver === over.length && laterOk && laterKilled === laterMut.length ? 0 : 1);

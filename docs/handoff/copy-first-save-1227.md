@@ -228,3 +228,32 @@ The untracked `.scratch_edit*.py` files at the worktree root were there before t
   `CloudedSaveGuardCore.Separate` is false, offline test in saveguard/run.ts.
 - Not run after these fixes: saveaudit, sepsave, final 1.67 / 1.69 compile (finding 3 compiled only by the selftests).
 - Another agent is fixing gate FAILs of the base lane (last good lot source, 5e58dd389): not merged here.
+
+## Quit paths (2026-12-27, supersedes the lines above where they differ)
+Done (offline; savebarrier PASS, queued save mutations 7/7):
+- `QuitSaveHook` no longer sleeps. While a queued save is pending, the quit request is held (`SbHold`, DisposeSpread.cs) and
+  the queued save's task makes it again after writing. No frame of ours is on a sleeping EA task.
+- Hooked: `TransitionToLeaveInWorld`, `TransitionToGameStateQuit`, `TransitionToGameStateQuitNoCheck`,
+  `InWorldState.ExplorerExitToLauncher` (all start a state change or a task, none yields). `TransitionToGameStateQuitTask` is not hooked any more.
+EA IL, 1.69 (`game-copy/il-ea169`; 1.67 has the same callers):
+- [verified] `TransitionToLeaveInWorld` = `GotoState(5)` = `StateMachine.SetNextState` (asynchronous). Callers run as
+  `OneShotFunctionTask`s (`ExitToMainMenu*`), made with `Simulator.AddObject`; they may yield (dialogs, save).
+  `TransitionToGameStateQuitTask` is also such a task and shows dialogs.
+- [verified] `QuitToLauncher` -> `ExplorerExitToLauncher` -> task `ExitToLauncher` = `GameUtils.StartLauncher()` + pause. No save wait.
+- [verified] A save writes task stacks through `ScriptObjectGroup.PreSave` -> `SaveObjectStack` -> `TaskStateCollection.AddTaskState`
+  (also `TestTaskSave`). [inferred] Which of these global tasks a group holds is decided natively: not determined.
+- [inferred] A queued save is lost on the launcher path (native quits after `StartLauncher`).
+- Open: the waits inside a save (`SbWait` in `SaveHook`, the `sSbLater` LoopTask) do sleep with our frames while another
+  save writes. Same question as above; check `SaveStackMap` covers them.
+- Open: `TransitionToGameStateReloadWorld` (load another save without saving) is not held.
+In-game check that decides: `savestackdump` on, start two saves, then quit while the second is queued (menu, desktop, launcher).
+Pass: the second file is written, then the game leaves; no `savestackdump` line with `Ts3Fixes` methods on a `ExitToMainMenu`
+or quit task; `QuitSaveHook` in no line.
+
+Not done:
+- Finding 4 (`UnarmedRefuses`, CloudedSaveGuard.cs ~995): tried `Separate &&` in front of it (reverted). 7 saveguard checks
+  ("told:", "no copy, urn:") run with `Separate` false and expect the kept old file; they need `Separate = true`, plus one
+  check for `Separate` false (written and told). The branch above it (out/short, "refused, no full copy could be armed")
+  has the same hole without the SaveHook patch.
+- Cherry-pick d01677460, saveguard / saveaudit / sepsave rerun, 1.67 and 1.69 compile (the new hook code is NOT compiled by them yet).
+- Untracked `.scratch_edit*.py` still in the worktree root.
