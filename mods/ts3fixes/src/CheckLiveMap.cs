@@ -10,6 +10,7 @@ namespace Ts3Fixes
         {
             switch (sw)
             {
+                case "academiccoworkers": return EpJoin(EpJoin(EpLive(typeof(U15AidHook), 1, "sU15Prob", sU15Prob, typeof(bool), "sU15Aid", sU15Aid, null, "sU15Prob", sU15Prob, null), EpLive(typeof(U15ClassHook), 1)), EpLive(typeof(U15ToneHook), 3, "sU15Last", sU15Last, null));
                 case "aclothome": return EpLive(typeof(AlhHook), 0);
                 case "actdelay": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(AdFglHook), 1), EpLive(typeof(AdInstHook), 2)), EpLive(typeof(AdOutfitHook), 1)), EpLive(typeof(AdQueueHook), 2)), EpLive(typeof(AdRouteHook), 1)), EpLive(typeof(AdSmcHook), 1)), EpLive(typeof(AdStartSyncHook), 1));
                 case "activeactornull": return EpJoin(EpJoin(EpLive(typeof(AanFishHook), 0, "sAanFeed", sAanFeed, 1), EpLive(typeof(AanHook), 0)), EpLive(typeof(AanProHook), 0));
@@ -195,6 +196,7 @@ namespace Ts3Fixes
                 case "chessdefeated": return EpLive(typeof(B12CdHook), 1, "sCdRank", sCdRank, typeof(int), "sCdBest", sCdBest, typeof(int), "sCdWho", sCdWho, null, "sCdBest", sCdBest, null);
                 case "chestuselist": return EpLive(typeof(ChestUseListHook), 0);
                 case "childleavestalk": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmLeaveHook), 0)), EpLive(typeof(TkmPlayHook), 0));
+                case "classsocializetime": return EpJoin(EpJoin(EpLive(typeof(U15AidHook), 1, "sU15Prob", sU15Prob, typeof(bool), "sU15Aid", sU15Aid, null, "sU15Prob", sU15Prob, null), EpLive(typeof(U15ClassHook), 1)), EpLive(typeof(U15ToneHook), 3, "sU15Last", sU15Last, null));
                 case "cleandefer": return EpLive(typeof(CdHook), 1);
                 case "cleandeferhh": return EpLive(typeof(CdHook), 1);
                 case "cleandeferlog": return EpLive(typeof(CdHook), 1);
@@ -968,6 +970,7 @@ namespace Ts3Fixes
                 case "savestackmap": return EpLive(typeof(SmWriteHook), 1);
                 case "scarepriority": return EpJoin(EpJoin(EpLive(typeof(SpMegaHook), 0), EpLive(typeof(SpScareHook), 0)), EpLive(typeof(SpShockHook), 0));
                 case "scavengernolot": return EpLive(typeof(BScHook), 1);
+                case "scholarshipprobation": return EpJoin(EpJoin(EpLive(typeof(U15AidHook), 1, "sU15Prob", sU15Prob, typeof(bool), "sU15Aid", sU15Aid, null, "sU15Prob", sU15Prob, null), EpLive(typeof(U15ClassHook), 1)), EpLive(typeof(U15ToneHook), 3, "sU15Last", sU15Last, null));
                 case "schoolbusskip": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CprHorseHook), 0), EpLive(typeof(CprSchoolHook), 0)), EpLive(typeof(CprSkipHook), 0)), EpLive(typeof(CprTeenHook), 0, "sCprPickUp", sCprPickUp, null)), EpLive(typeof(CprWorkHook), 0));
                 case "schooloppkeep": return EpLive(typeof(SokHook), 1);
                 case "sciencefxstop": return EpLive(typeof(B12SfHook), 1, "sSfSet", sSfSet, null, "sSfStop", sSfStop, 0);
