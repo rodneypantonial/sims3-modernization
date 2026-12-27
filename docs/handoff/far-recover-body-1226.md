@@ -8,3 +8,8 @@ main checkout's game-copy; refs-resolve-check, dry-run, preflight (ok, 3 "not ch
 
 Left: game run of the queue, gate (selftest-all, mutants at fold), push, fold. No Steam 1.67 package.
 The worktree now has a `game-copy` junction (made by queue dry-run preflight): unlink before removing the worktree.
+
+## 2026-12-28 rerun2
+
+far-recover-body rerun2 (2026-12-28, `test/far-recover-body-retry-1227`, NOT RUN): frb-claims-tied was hollow (no teen or older on the farnpc lot 3 s after placing). Harness: `farnpc-teen` + `tied-npc` wait (3feb7d9cf); a placed Sim our code removes FAILs. Fix unchanged. EA package `ts3fixes.package.far-recover-body-1227-ea169`. Queue `far-recover-body-rerun2-1228-ea`.
+Cause of the loss between placing and tied-arm: not proven (walked off or our take; rerun2 tells which). Not run in game, no gate.
