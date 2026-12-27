@@ -441,6 +441,7 @@ namespace Ts3Fixes
                 case "genealogycycle": return EpLive(typeof(GgHook), 4, "sGgAnc", sGgAnc, null);
                 case "geniebanish": return EpLive(typeof(GbHook), 0);
                 case "ghostageupgrave": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GlAgeUpHook), 0, "sGlStandardExit", sGlStandardExit, 2), EpLive(typeof(GlChessHook), 0)), EpLive(typeof(GlGenieHook), 0)), EpLive(typeof(GlReaperRunHook), 0)), EpLive(typeof(GlSpawnHook), 0));
+                case "ghosthomeagain": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GntAngryHook), 0), EpLive(typeof(GntCallHook), 0)), EpLive(typeof(GntGhostHook), 0)), EpLive(typeof(GntGnomeLoadHook), 0)), EpLive(typeof(GntGnomeResetHook), 0)), EpLive(typeof(GntGnomeStartHook), 0, "sGntGnomeAlarm", sGntGnomeAlarm, null)), EpLive(typeof(GntMummyHook), 0));
                 case "ghosthunterscan": return EpLive(typeof(Ghh15Hook), 0, "sGhhCount", sGhhCount, typeof(int), "sGhhCount", sGhhCount, "static", "sGhhCount", sGhhCount, null);
                 case "ghosthunterscanhh": return EpLive(typeof(Ghh15Hook), 0, "sGhhCount", sGhhCount, typeof(int), "sGhhCount", sGhhCount, "static", "sGhhCount", sGhhCount, null);
                 case "ghostjobload": return EpLive(typeof(GjlHook), 0);
@@ -460,6 +461,7 @@ namespace Ts3Fixes
                 case "gigpullaudience": return EpLive(typeof(GigPullHook), 0);
                 case "gigwaitleave": return EpJoin(EpLive(typeof(GwSingerHook), 0), EpLive(typeof(GwStylistHook), 0));
                 case "gm6trace": return EpJoin(EpLive(typeof(AutB14Hook), 0), EpLive(typeof(AutChooseHook), 0));
+                case "gnomehauntload": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GntAngryHook), 0), EpLive(typeof(GntGhostHook), 0)), EpLive(typeof(GntGnomeLoadHook), 0)), EpLive(typeof(GntGnomeResetHook), 0)), EpLive(typeof(GntGnomeStartHook), 0, "sGntGnomeAlarm", sGntGnomeAlarm, null)), EpLive(typeof(GntMummyHook), 0)), EpLive(typeof(GntWaitHook), 0, "sGntGnomeAlarm", sGntGnomeAlarm, null));
                 case "goalhhexempt": return EpLive(typeof(RouteBackoffHook), 4);
                 case "gohereboatlist": return EpLive(typeof(B12GbHook), 2, "sGbBoat", sGbBoat, null, "sGbTrain", sGbTrain, null);
                 case "goodbyepure": return EpLive(typeof(BGbHook), 1);
@@ -869,6 +871,7 @@ namespace Ts3Fixes
                 case "professorterm": return EpLive(typeof(ProfessorTermHook), 1);
                 case "promcarpool": return EpLive(typeof(PromCarpoolHook), 0, "sPcCarpool", sPcCarpool, null);
                 case "promoteshift": return EpLive(typeof(PromoteShiftHook), 2);
+                case "protectedcoward": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GntAngryHook), 0), EpLive(typeof(GntGhostHook), 0)), EpLive(typeof(GntGnomeLoadHook), 0)), EpLive(typeof(GntGnomeResetHook), 0)), EpLive(typeof(GntGnomeStartHook), 0, "sGntGnomeAlarm", sGntGnomeAlarm, null)), EpLive(typeof(GntMummyHook), 0));
                 case "protestexit": return EpLive(typeof(B12PeHook), 1);
                 case "ptopayevent": return EpLive(typeof(PpeHook), 3);
                 case "puddlereach": return EpLive(typeof(PrTestHook), 1);
