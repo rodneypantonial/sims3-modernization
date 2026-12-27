@@ -225,3 +225,9 @@ Left:
 
 Left before the gate: fresh agent runs `selftest-all.ts` (incremental) and `gate-check.ts --branch bugfix/swrenew-null-1227`
 (record mutation if it asks), pushes; then fold and run the queue. PLAN.md row stays "needs gate and fold".
+
+## Boot queue, 2026-12-27 evening (NOT armed, regate needed)
+- The pre-fix arm moved to `tools/harness/queues/swrenew-boot-prefix-1227-ea.json` (gateWaived: its old package is never part of the gated sha).
+- Both queues now pin `ts3native.ini.rc1219b-fold-1218-ea169-eacrash` / `rc1219d-fold-1219-ea169-eacrash`: the old inis had all of [EaCrashFixes] at 0 (ea-ini bug, fixed by 7143569fa). Same ini source, 17 keys on, DeviceListLock=0.
+- Start gate refuses swrenew-boot-1227-ea until a new gate pass: the new ini bytes are not in builds.json at 087a67350.
+- Next: gate-check the branch at its new head (base 087a67350), then one chain with both queues, `--after v037into-ea-smoke-1227`, TS3_PROPAGATE=0, new chain name (swrenew-boot-1227-ea is used).
