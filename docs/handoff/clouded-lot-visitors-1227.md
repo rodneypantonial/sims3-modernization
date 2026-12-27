@@ -92,3 +92,7 @@ Left, in order: docs/12387 corrections (above; no slots, log lines only, quiet m
 selftest-all; ts3-rule-reviewer (CloudedRecloudTrigger.cs: switch off = unchanged, no path leaves sRvQuiet set); gate.
 Asi/ini/agent are the follow-up-fold-1224 set (patches passes the unlisted switch through, no agent build needed).
 Start: `cd C:/ts3wt/clouded-lot-visitors-1227 && TS3_PROPAGATE=0 node tools/harness/chain.ts start clv1227 C:/ts3wt/clouded-lot-visitors-1227/tools/harness/queues/clouded-lot-visitors-1227.json`
+
+## Agent 5 (2026-12-27): package, dry run, selftests, review
+Done: package `ts3fixes.package.clouded-lot-visitors-1227` (builds.json, kCloudedVisitorCensus OFF, built from 35c3e3fe12); queue dry run clean; selftest-all incremental 184 PASS 0 FAIL at the b638bfe8e2 tree; visitorcount mutants 33/33. Rule review PASS on 405179f4bb with 5 minors: task-walk counters, resort mark counters/log and max-us fixed; ownhas cache/log and slice bound documented (docs/12387).
+Left: ts3-rule-reviewer on the final head (the fixes are unreviewed), then gate (after the far-events core gate and the v0.3.7 gate).
