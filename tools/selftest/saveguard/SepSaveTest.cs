@@ -10,7 +10,7 @@ using Ts3Fixes;
 namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class Simulator { public static ObjectGuid CurrentTask; } }
 namespace Sims3.UI
 {
-    public static class TwoButtonDialog { public static bool Show(string a, string b, string c) { return false; } }
+    public static class TwoButtonDialog { public static bool Yes; public static bool Show(string a, string b, string c) { return Yes; } }
     public class Responder { public static Responder Instance = new Responder(); public OptionsModel OptionsModel = new OptionsModel(); }
 }
 namespace Sims3.Gameplay { public class LiveModeState { } public static class GameStates { public static bool IsTravelling; public static string MovingWorldName, LoadFileName; } }
@@ -27,7 +27,7 @@ namespace Ts3Fixes
     {
         public static Dictionary<string, string> Files = new Dictionary<string, string>();
         public static string Typed, Forced;
-        public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
+        public static bool AskSep, Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
         public static Action AfterAsk;
         static string Bare(string n) { n = n.ToLower(); return n.EndsWith(".sims3") ? n.Substring(0, n.Length - 6) : n; }
         public static bool There(string n) { return Files.ContainsKey(Bare(n)); }
@@ -43,6 +43,7 @@ namespace Ts3Fixes
             if (saveAs || m.SaveName == "") { string n = Typed; if (n.ToLower().EndsWith(".sims3")) n = n.Substring(0, n.Length - 6); Ask(Fixes.SaveExistsHook.ExistsHook(n), n); m.SaveName = n; }
             m.SaveName = Ext(m.SaveName);
             if (PreThrow) throw new InvalidOperationException();
+            if (AskSep) { AskSep = false; Fixes.SepAsk(m.SaveName); return false; }
             if (Fixes.Write(m.SaveName) != 0) return false;
             Files[Bare(m.SaveName)] = "new"; return true;
         }
@@ -80,6 +81,7 @@ namespace Ts3Fixes
             if (SepWorld.AnyWay) return 0;
             return sBusy || sOut.Count > 0 && CnThere(name) ? 11u : 0u;
         }
+        public static void SepAsk(string name) { SbHead(name); SaveRun.Cur.sSgSepAsk = true; }   // refused by SgSepRule, a separate save is due
         static void Ok(bool ok, string n) { sN++; if (!ok) { sFails++; Console.WriteLine("FAIL sepsave: " + n); } }
         static OptionsModel M { get { return Sims3.UI.Responder.Instance.OptionsModel; } }
         static void New(string why)
@@ -141,6 +143,10 @@ namespace Ts3Fixes
             New(""); SaveRun.SepBegin(Simulator.CurrentTask.Value, false); SaveRun.SepKeepOld(Simulator.CurrentTask.Value);
             Ok(SbHead("Old", CloudedSaveGuardCore.kMove) == 11 && SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move: a kept file stops the move");
             New("lot"); SepWorld.Live(); Ok(SbHead("Old") == 11 && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "a refused plain save leaves no move mark");
+            // a second separate save with the lot still out: the name of the first one is taken
+            New("lot"); SepWorld.Files["old - separate"] = "old"; M.SaveName = "Old.sims3"; SepWorld.AskSep = true; Sims3.UI.TwoButtonDialog.Yes = true;
+            Ok(SepWorld.Save(false) && Kept && SepWorld.Files["old - separate"] == "old" && M.SaveName == "Old - separate 2.sims3", "a second separate save takes the next free name");
+            Sims3.UI.TwoButtonDialog.Yes = false;
             foreach (string why in new string[] { "lot", "throw", "busy" }) { New(why); Ok(SgBeforeDelete("Old"), why + ": the file is kept"); sBusy = false; Ok(!sSaveBarrier, why + ": no freeze after a kept file"); }
             // SgBeforeDelete, all lots in: the freeze holds until the save, then the lots are clouded again
             New(""); Ok(!SgBeforeDelete("Old") && sSaveBarrier && sSgPrePaged.Count == 1 && sNotice == null, "all in: EA may delete, the freeze holds");

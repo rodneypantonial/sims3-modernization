@@ -21,6 +21,7 @@ namespace Ts3Fixes
     // mutant: ["a Passport upload that did not start leaves the freeze", "if (sSgUpload.GetValue(null) == null) SgPassportEnd();", ""]
     // mutant: ["a running Passport upload loses the freeze", "if (sSgUpload.GetValue(null) == null) SgPassportEnd();", "SgPassportEnd();"]
     // mutant: ["a failed Passport upload leaves the freeze", "finally { SgPassportEnd(); }", "finally { }"]
+    // mutant: ["a second separate save writes over the first", "SepName(from, CnThere);", "SepName(from, n => SaveExistsHook.ExistsHook(n));"]
     // mutant: ["Save As misses a typed extension", "bool there = ExistsOrig(CloudedSaveGuardCore.Bare(saveName));", "bool there = ExistsOrig(saveName);"]
     // mutant: ["the new-town save misses a typed extension", "if (!ExistsOrig(CloudedSaveGuardCore.Bare(fileName))) return false;", "if (!ExistsOrig(fileName)) return false;"]
     // mutant: ["the Passport save misses a typed extension", "return ExistsOrig(CloudedSaveGuardCore.Bare(fileName)) &&", "return ExistsOrig(fileName) &&"]
@@ -29,12 +30,11 @@ namespace Ts3Fixes
     // docs/1061: a save with a lot that cannot be loaded back is refused. After two refusals the player may save under a new name, but only once that save can hold the lot's older copy (SepFilled).
     public static partial class Fixes
     {
-        static MethodInfo sSgNameExists;   // OptionsModel.SaveFileNameExists(string): EA's own test before a Save As
         static void ApplySeparateSave()
         {
             if (!Instantiator.kCloudedSeparateSave) { ShortcutLog("separatesave: off (kCloudedSeparateSave)"); return; }
-            sSgNameExists = typeof(OptionsModel).GetMethod("SaveFileNameExists", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new Type[] { typeof(string) }, null);
-            CloudedSaveGuardCore.Separate = sSgNameExists != null
+            MethodInfo nameExists = typeof(OptionsModel).GetMethod("SaveFileNameExists", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new Type[] { typeof(string) }, null);
+            CloudedSaveGuardCore.Separate = nameExists != null
                 && Patch(typeof(OptionsModel), "SaveGameSynchronous", new Type[] { typeof(bool), typeof(bool) }, typeof(SeparateSaveHook), "SaveHook", "SaveOrig");
             if (CloudedSaveGuardCore.Separate && !Patch(typeof(OptionsModel), "SaveFileNameExists", new Type[] { typeof(string) }, typeof(SaveExistsHook), "ExistsHook", "ExistsOrig"))
                 ShortcutLog("separatesave: ERROR Save As over an existing save is not guarded");
@@ -117,7 +117,7 @@ namespace Ts3Fixes
                 using (SaveRun.Yield()) if (!TwoButtonDialog.Show(CloudedSaveGuardCore.kSepQuestion, "Save separately", "Cancel")) return false;
                 // EA writes the loaded save's name unless told to use SaveName
                 string from = forceUseSaveName || forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
-                try { name = CloudedSaveGuardCore.SepName(from, n => (bool)sSgNameExists.Invoke(null, new object[] { n })); }
+                try { name = CloudedSaveGuardCore.SepName(from, CnThere); }   // not EA's test: that one is hooked, a taken name looks free while a lot is out
                 catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
                 if (name == null) { SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 try
