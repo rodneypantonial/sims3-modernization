@@ -669,3 +669,6 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# docs/520 (2026-12-07, post/ourhitch-1207), default off, built from code, soak A/B s2520/s2521: a sync plan refused before its START steps aside from a running route job; household behind jobyieldgatehh:
+#   jobyieldgate
+#   jobyieldgatehh

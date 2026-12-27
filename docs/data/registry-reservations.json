@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-8190",
+      "kind": "fixes",
+      "from": 8190,
+      "to": 8199,
+      "by": "post/ourhitch-1207",
+      "what": "jobyieldgate / jobyieldgatehh (docs/520)",
+      "at": "2026-12-07T05:00:00.000Z",
+      "worktree": "s3m-ourhitch"
+    },
+    {
+      "id": "doc-520",
+      "kind": "doc",
+      "from": 520,
+      "to": 520,
+      "by": "post/ourhitch-1207",
+      "what": "our hitch callers ranked by ms (docs/520)",
+      "at": "2026-12-07T05:00:00.000Z",
+      "worktree": "s3m-ourhitch"
     }
   ]
 }
