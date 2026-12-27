@@ -141,6 +141,8 @@ namespace Ts3Agent
             RegisterForceLetterMailNull(); // ForceLetterMailNullHandlers.cs, repro lettermailnull-force (docs/2529)
             RegisterForceCEventStale(); // ForceCEventStaleHandlers.cs (repro ceventstale-force)
             RegisterForceSchoolOppKeep(); // ForceSchoolOppKeepHandlers.cs (repro schooloppkeep-force)
+            RegisterForceCarpoolMiss(); // ForceCarpoolMissHandlers.cs (repro carpoolmisshh-force)
+            RegisterForceSureShotKeep(); // ForceSureShotKeepHandlers.cs (repro sureshotkeep-force)
             RegisterBoatGetOutStress(); // BoatGetOutStressHandlers.cs
             RegisterBoatNoPathRepro(); // BoatNoPathReproHandlers.cs, docs/851
             RegisterForceBarBrawlExit(); // ForceBarBrawlExitHandlers.cs, repro barbrawlexit-force (docs/2566)
