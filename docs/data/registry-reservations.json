@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2390",
+      "kind": "doc",
+      "from": 2390,
+      "to": 2409,
+      "by": "anglesf-1221",
+      "what": "angles-F sweep 1221: docs 2390-2409 (2390 gumballstale)",
+      "at": "2026-12-21T20:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-12840",
+      "kind": "fixes",
+      "from": 12840,
+      "to": 12899,
+      "by": "anglesf-1221",
+      "what": "angles-F sweep 1221: 12840-12844 gumballstale / gumballstalehh, 12845-12899 spare",
+      "at": "2026-12-21T20:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2390-gumball-stale-user.md` (2026-12-21, static, built, NOT RUN): `gumballstale` / `gumballstalehh` (ON, 12840-12844): a gumball machine keeps an eater whose repeat alarm died with a Sim reset or disposal (EA releases only in that alarm): the reset Sim rolls sickness on every gumball for good, a gone Sim stops tracking for everyone. Released before EA's check.

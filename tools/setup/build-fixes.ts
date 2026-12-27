@@ -1617,6 +1617,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kHorseshoeActors value="False" />
     <kCarpetFailMemo value="False" />
     <kDesignerCookMetric value="True" />
+    <kGumballStale value="True" />
+    <kGumballStaleHousehold value="True" />
     <kPaparazziRadius value="False" />
     <kCarpetFailMemoHh value="False" />
     <kMusicBoxReset value="True" />
