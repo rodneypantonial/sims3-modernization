@@ -423,6 +423,9 @@ static partial class Fixes {
     // the owner is destroyed and its finally never runs
     Simulator.CurrentTask = me; SbSet(s, "fresh.sims3"); Simulator.CurrentTask = other; Simulator.Dead = me.Value;
     need(!SbLent() && s.SaveName == "mine.sims3", "dead owner"); Simulator.Dead = 0;
+    // GetTask null for the running task: liveness is unknown, so no owner is ever treated as dead
+    sSbProbed = false; Simulator.Dead = me.Value; Simulator.CurrentTask = me; mineA = SbClaim(); SbSet(s, "fresh.sims3"); Simulator.CurrentTask = other;
+    need(SbLent() && s.SaveName == "fresh.sims3", "blind GetTask: the owner is kept"); Simulator.Dead = 0; SbRestore(); sSbProbed = sSbBlind = false;
     // quit or load during a claim
     mineA = SbClaim(); SbSet(s, "fresh.sims3"); SbRestore(); need(s.SaveName == "mine.sims3" && !sSbHeld, "reset during a claim");
     // outside a task nothing can wait: the call gets its own name, the stopped owner gets its name back
@@ -433,8 +436,8 @@ static partial class Fixes {
     // a town move behind another owner, the gate busy past its ceiling: it waits for the owner and never touches its SaveName
     sKind = "move"; s.SaveName = "mine.sims3"; Simulator.CurrentTask = other; mineB = SbClaim(); SbSet(s, "temp.sims3"); Simulator.CurrentTask = me; busy = true; s.All.Clear();
     Simulator.OnSleep = delegate { busy = true; need(s.SaveName == "temp.sims3", "move: the owner's name is untouched while it waits"); Simulator.CurrentTask = other; s.SaveName = "mine.sims3"; SbRelease(mineB); Simulator.CurrentTask = me; };
-    sy = true; u = false; back = SbLend(s, "asked.sims3", ref sy, ref u, out mine); need(mine && s.SaveName == "asked.sims3", "move behind an owner: its own name"); s.SaveHook(sy, u, false); SbGiveBack(s, back, mine);
-    need(s.Wrote == "asked.sims3" && s.SaveName == "mine.sims3" && !sSbHeld, "move behind an owner: written and given back");
+    sy = true; u = false; back = SbLend(s, "mine.sims3", ref sy, ref u, out mine); need(mine && back == null && s.SaveName == "mine.sims3", "move behind an owner: its own name"); s.SaveHook(sy, u, false); SbGiveBack(s, back, mine);
+    need(s.Wrote == "mine.sims3" && s.SaveName == "mine.sims3" && !sSbHeld, "move behind an owner: written and given back");
     // the wait cannot go on inside a task: the claim fails and SaveName stays the owner's
     Simulator.CurrentTask = other; mineB = SbClaim(); SbSet(s, "temp.sims3"); Simulator.CurrentTask = me; busy = true;
     Simulator.OnSleep = delegate { busy = true; throw new InvalidOperationException(); };
@@ -483,7 +486,7 @@ for (const [from, to] of [['SbSet(m, name);', ''], ['m.SaveGame(true,', 'm.SaveG
   ['if (!sSbList.Remove(r) || ok) continue;', 'sSbList.Remove(r); if (ok) continue;'], ['bool mine = SbClaim();   // SbWork', 'bool mine = false;   // SbWork'], ['if (name != null) m.SaveName = now; SbRelease(mine);', 'if (name != null) m.SaveName = now;'], ['sSbNow ?? (', '(false ? null : '],
   ['sSbList.Remove(r);\n', '\n'], ['&& !sSbOwnLoad && !SbPending())', '&& !sSbOwnLoad)'], ['SgNotice(kSbLaterLost); SbDropAll();', 'SgNotice(kSbLaterLost);']]) laterMut.push([from, to]);
 laterMut.push(['sSbTask = Simulator.AddObject', 'Simulator.AddObject']);
-laterMut.push(['Simulator.CurrentTask.Value == 0 && SbLent()', 'SbLent()']);
+laterMut.push(['Simulator.CurrentTask.Value == 0 && SbLent()', 'SbLent()'], ['|| sSbBlind ', '']);
 for (const [from, to] of laterMut) {
   const at = from.startsWith('(!') ? 'if ' + from : from;
   if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);

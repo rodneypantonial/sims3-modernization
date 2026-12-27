@@ -32,7 +32,13 @@
     "fixes": "shipped"
    },
    "timeoutMin": 90,
-   "scriptErrorsMax": 0
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "save-barrier: GetTask\\(current\\) ok=1": 1
+   },
+   "logForbid": {
+    "save-barrier: GetTask\\(current\\) ok=0": 0
+   }
   },
   {
    "id": "sv-savematrix-sepsave-1227",
@@ -57,7 +63,13 @@
     "fixes": "shipped"
    },
    "timeoutMin": 90,
-   "scriptErrorsMax": 0
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "save-barrier: GetTask\\(current\\) ok=1": 1
+   },
+   "logForbid": {
+    "save-barrier: GetTask\\(current\\) ok=0": 0
+   }
   },
   {
    "id": "ip-savematrix-sepsave-1227",
@@ -82,7 +94,31 @@
     "fixes": "shipped"
    },
    "timeoutMin": 90,
-   "scriptErrorsMax": 0
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "save-barrier: GetTask\\(current\\) ok=1": 1
+   },
+   "logForbid": {
+    "save-barrier: GetTask\\(current\\) ok=0": 0
+   }
   }
- ]
+ ],
+ "regexCases": {
+  "save-barrier: GetTask\\(current\\) ok=1": {
+   "match": [
+    "ts3fixes: save-barrier: GetTask(current) ok=1"
+   ],
+   "noMatch": [
+    "ts3fixes: save-barrier: GetTask(current) ok=0"
+   ]
+  },
+  "save-barrier: GetTask\\(current\\) ok=0": {
+   "match": [
+    "ts3fixes: save-barrier: GetTask(current) ok=0"
+   ],
+   "noMatch": [
+    "ts3fixes: save-barrier: GetTask(current) ok=1"
+   ]
+  }
+ }
 }

@@ -201,19 +201,26 @@ namespace Ts3Fixes
         static bool sSbHeld;
         static ObjectGuid sSbBy;     // the owner (value 0 = a caller outside a task)
         static string sSbReal;       // the player's own SaveName while the owner has another in it, null = unchanged
+        static bool sSbProbed, sSbBlind;   // blind: GetTask is null even for the running task, so null proves no owner dead
         // another task owns SaveName: whoever reads or sets it waits
         // mutant: ["a destroyed owner holds SaveName for good", "SbRestore(); return false;", "return true;"]
         static bool SbLent()
         {
             if (!sSbHeld || sSbBy.Value == Simulator.CurrentTask.Value) return false;
-            if (sSbBy.Value == 0 || Simulator.GetTask(sSbBy) != null) return true;
+            if (sSbBy.Value == 0 || sSbBlind || Simulator.GetTask(sSbBy) != null) return true;
             SbRestore(); return false;   // destroyed, its finally never ran
         }
         // true = owned from here, give it to SbRelease. false = owned already: by this task (nested call), or by another
         static bool SbClaim()
         {
             if (SbLent() || sSbHeld) return false;
-            sSbHeld = true; sSbBy = Simulator.CurrentTask; sSbReal = null; return true;
+            sSbHeld = true; sSbBy = Simulator.CurrentTask; sSbReal = null;
+            if (!sSbProbed && sSbBy.Value != 0)
+            {   // once, at the first claim inside a task
+                sSbProbed = true; sSbBlind = Simulator.GetTask(sSbBy) == null;
+                ShortcutLog("save-barrier: GetTask(current) ok=" + (sSbBlind ? 0 : 1));
+            }
+            return true;
         }
         // mutant: ["a dead or reset owner leaves its temporary name", "if (sSbReal == null) sSbReal = m.SaveName ?? \"\"; ", ""]
         static void SbSet(Sims3.UI.IOptionsModel m, string name) { if (sSbReal == null) sSbReal = m.SaveName ?? ""; m.SaveName = name; }

@@ -160,7 +160,9 @@ kinds wait too, also in `SbOptionsRefused` and `SbRun`), `SbAsked`.
 
 - Destroyed owner: `Simulator.GetTask(owner)` is null, so `SbLent` puts the player's name back and frees it. It is
   never asked about the running task (that is tested first) or about a caller outside a task (value 0).
-  [inferred from the mod's other `GetTask` liveness tests; not checked in game]
+  [inferred from the mod's other `GetTask` liveness tests; not checked in game]. Self-check at the first claim in a task:
+  `save-barrier: GetTask(current) ok=0|1`; on 0 no owner is ever treated as dead (its name is then held until a world
+  quit, and waiting saves wait with it). The lane's save matrix queue requires `ok=1` and forbids `ok=0`.
 - World quit or load: `SbReset` calls `SbRestore` (name back, claim dropped).
 - Outside a task while another owns it (no wait possible; the owner is stopped): the call gets its own name in
   `SaveName`, and the owner's name is put back after it. Nothing refused.

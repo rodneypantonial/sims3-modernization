@@ -279,3 +279,13 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
   savebarrier; sepsave stubs `SbLend`/`SbGiveBack` and only counts that every exit releases).
 - Open: not run in game, including what `Simulator.GetTask` returns for a destroyed task whose `finally` has not run; the
   two limits in 7.1; no push.
+
+## Eighth review (2026-12-28)
+
+- Fixed, one commit each: `SbLend` never writes `SaveName` under a live owner from a task, and a move or travel save
+  waits while the owner lives (891af2f92); sepsave compiles the real claim region (c95ed6247); a kept name remembers
+  the player's `SaveName` (4b20e64f5); 7.1 known limits (39aea2a1b); `GetTask` self-check at the first claim in a task,
+  logged as `save-barrier: GetTask(current) ok=0|1` and required/forbidden in
+  `tools/harness/queues/save-matrix-separate-save-1227-ea.json`.
+- Not run in game. If `ok=0`, a destroyed owner holds `SaveName` until a world quit and waiting saves wait with it.
+- 1.67 and EA 1.69 compiled into a temp dir.
