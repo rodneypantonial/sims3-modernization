@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-3020",
+      "kind": "doc",
+      "from": 3020,
+      "to": 3020,
+      "by": "mam-1222",
+      "what": "divevenuegate: EA's dive-lot rule (no child; a selectable Sim needs the lot's scuba level) also holds for the preferred venues MetaAutonomyManager.Initialize adds",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-31760",
+      "kind": "fixes",
+      "from": 31760,
+      "to": 31763,
+      "by": "mam-1222",
+      "what": "divevenuegate 31760-31763 (would (dive lot EA's rule refuses left, runtime switch off) / fixed (removed) / errors / spare); part of the mam-1222 block 31760-31799, written by hand (contributor ranges full)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

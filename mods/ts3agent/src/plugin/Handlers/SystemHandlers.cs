@@ -137,6 +137,7 @@ namespace Ts3Agent
             RegisterForceOvertimeTone(); // ForceOvertimeToneHandlers.cs, repro overtimetone-force (docs/2814)
             RegisterForceLtrUpdates(); // ForceLtrUpdatesHandlers.cs, repros lostfriendorigin-force / hauntedbothsides-force (docs/3010)
             RegisterForceEaCaches(); // ForceEaCachesHandlers.cs, repros agingscan-force / startdup-force / activeactornull-force (docs/746)
+            RegisterForceDiveVenueGate(); // ForceDiveVenueGateHandlers.cs, repro divevenuegate-force (docs/3020)
             RegisterBoatGone(); // BoatGoneHandlers.cs
             RegisterForceLetterMailNull(); // ForceLetterMailNullHandlers.cs, repro lettermailnull-force (docs/2529)
             RegisterForceCEventStale(); // ForceCEventStaleHandlers.cs (repro ceventstale-force)
