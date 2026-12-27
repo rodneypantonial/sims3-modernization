@@ -122,3 +122,34 @@ Replaces the "Smallest fix" in Open (refuse on retry): that is not needed and co
   search budget). Two waits got `sameMaxS`.
 - Before a run: `ts3fixes.package.family-switch-1227-ea169` is older than this branch's ts3fixes source (the review fixes are
   not in it). Rebuild, register and repin it, or the yes-save job fails on the old refusal.
+
+## Edit Town cases and gate papers (2026-12-27, later; replaces "Not done: et_switch" and "Before a gate row")
+- Test-only: `et_switch {name}` (SwitchToClick by delegate), `lot_objects {tiles, near, above}`. Repros `family-switch-et-{no,yes}-sv`;
+  queue jobs `sv-famswitch-et-{no,yes}`; packages `*.family-switch2-1227-ea169`. Compiles for 1.67 and 1.69. Queue dry-run rc=0. Not run.
+- et-yes: Goth has Sims on the lot, one chair bought on the empty lot, save (full copy first, one warning), lift the keepout, house loads:
+  chair still there and more objects than before. Overlaps, floor tiles and wall edges are logged only.
+- Unknown until run: `picker_state` / `auto_dialog` answering EA's confirm dialogs in Edit Town; buy_object on the empty lot.
+
+### Is the accepted lot remembered after save and reload? No.
+`sFsAccepted` (CloudedFamilySwitch.cs) is an in-memory list, read by `CloudedSaveGuard.cs` [verified in source]. After a reload a lot
+still out is counted again, so the first normal save is refused once, naming the lot, then a later one is written after a full copy.
+So it is not a silent empty save [inferred: needs the clouded row to survive the reload; a lost skip-list sidecar was not checked].
+It does go against "warn, don't refuse". Smallest fix (not built): write accepted lot ids to a sidecar file beside the save (no mod data
+in saves), read it at load into `sFsAccepted`, drop an id when its lot loads. A missing or unreadable file keeps today's refusal.
+
+### Static review (diff against this doc)
+- Shipped behaviour unchanged by this step: only ts3agent, repros, queue, csv and builds.json changed.
+- `et_switch` sets the panel's `mInfo` without showing the panel; it refuses if the bin info does not name the household.
+- `lot_objects` without the new arguments answers as before.
+
+### Pre-mortem
+- The delegate call cannot sleep, so our dialog never shows: et-no fails waiting for it (not a fix fault).
+- The Edit Town panel is not up after entering: `et_switch` says so.
+- `near` misses the chair because it went to the inventory: `must_place` fails the buy instead.
+- The house does not load beside the chair: `above` or the RcIsOut wait fails; that is the finding the check is for.
+
+### Mutation record (other machine)
+- Mutant file: `mods/ts3fixes/src/CloudedPlayPickCore.cs` (mutants listed in `tools/selftest/playpick/run.ts`).
+- `node tools/selftest/playpick/run.ts`, then
+  `node tools/harness/gate-check.ts --record-mutation mods/ts3fixes/src/CloudedPlayPickCore.cs --killed N [--survived N --equivalent a,b]`.
+- Missing for a gate row: that record, selftest-all, push, a game run.
