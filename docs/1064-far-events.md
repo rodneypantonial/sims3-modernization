@@ -185,3 +185,125 @@ rules as for the player wedding. Funeral: `WhoDied` is read at creation V, so th
 `ScienceActivationGatheringSituation`, `UFOInvasionSituation`, `BarBrawlSituation`, `WelcomeWagonSituation`, `HoldAuditionSituation`,
 `BandInstrumentSituation`, `TournamentManagement` (martial arts, chess), store-world events. Until read they count as "live only":
 their lot is not clouded while they run, as today.
+
+## 4. Rules
+
+1. Household, selected and unknown-scope Sims are never teleported, faked or written by this feature (docs/1024). Test:
+   `IsPlayerDesc` / `HouseholdExempt`, an exception counts as household.
+2. An event is **live only** (`FevFlags.Hh`) as soon as such a Sim hosts it, is on its way, is there, performs or competes in it. The core
+   asks again at every phase change and before `End`. An invited Sim who does not go does not make it live; that Sim gets EA's
+   effect or none, never one of ours.
+3. A live-only event's lot may be clouded only before the lead window. It never ends clouded.
+4. No empty lot at a view (1.4 step 5). A refusal always falls back to "loaded, EA runs it".
+5. EA's outcome only: when EA has no outcome for an unseen event, we apply none.
+6. A Sim is at one place: the core claims host and guests in the far ownership table (docs/handoff/fs6-ownership-1204.md); a claimed
+   Sim cannot be drawn for a second event or by `eventcrowd`.
+7. Everything behind switches, default off until its repro passes.
+
+### Decisions for Rodney
+| # | Question | Recommended |
+|---|---|---|
+| D1 | EA shows no guests at an NPC party unless a household Sim comes. Show them for the camera too? | Yes, it is what "they show up" asks |
+| D2 | The household hosts a party at a venue and all its Sims leave. May the lot be clouded? | No, live to the end |
+| D3 | Two NPCs marry unseen and one is a relative of the household. Compute it? | Yes; the household relative gets a moodlet only if present |
+| D4 | SimFest without a household contestant: seeded winner instead of acts played out? | Yes |
+| D5 | Prom: NPC teens without a tie to the household are not built, only their result is stored? | Yes |
+| D6 | Most guests on view, all events together | 20, as `eventcrowd` has now |
+
+## 5. Build order: lanes for several agents
+
+Each lane fits one agent of about 100k tokens, has its own worktree and its own queue file. Build times: about 7 h of agent work in total,
+about 2.5 h elapsed with four agents; game runs about 5 h on one machine, one after another.
+
+### 5.1 F0, the core (alone, first)
+**F0a, 20-30 min: commit the interface.** Files `FarEventCore.cs` (no game types), `FarEvent.cs` (`Fixes` partial, prefix `Fev`), and one stub per
+event lane. **F0b, 60-80 min:** the bodies, selftest `tools/selftest/farevents`, status op, load scan.
+
+F0a adds all switches, registrations and stubs at once. So event lanes do not touch `Fixes.cs`, `Instantiator.cs`, `build-fixes.ts`,
+`PatchHandlers.cs` or `CheckLiveMap.cs` at all.
+
+```csharp
+// FarEventCore.cs
+enum FevKind  { Festival, NpcParty, PlayerParty, Wedding, NpcShow, SimFest, Dj, Gig, Prom, Graduation, Sports, Misc }
+enum FevPhase { Planned, Held, Staging, Live, Ended }
+[Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4 }
+struct FevGuest { public ulong Id; public bool Here; public int Activity; public int Spot; }
+struct FevState { public FevPhase Phase; public int Present; public FevGuest[] Guests; }
+class  FevRec   { public ulong Key, Lot, Host, Seed; public ulong[] Guests; public long Start, End; public FevKind Kind; public FevPhase Phase; public FevFlags Flags; }
+static class FevCore {
+    static ulong Seed(ulong world, FevKind k, ulong lot, ulong host, long start);
+    static FevState StateAt(FevRec r, FevTable t, long now);          // pure
+    static bool MayHold(FevRec r, long now, long leadTicks);          // rules 2 and 3
+}
+class FevTable { public int ArriveMin, LeaveMin; public int[] Activity, Weight; }   // one per kind
+
+// FarEvent.cs
+abstract class FevAdapter {
+    public abstract FevKind Kind { get; }
+    public abstract string Switch { get; }
+    public abstract void Hooks();                                     // Patch(...) calls, once
+    public abstract void Scan(List<FevRec> into);                     // after load and at the daily check
+    public abstract object EaObject(FevRec r);                        // null = EA has ended it
+    public abstract FevTable Table(FevRec r);
+    public abstract bool Hold(FevRec r);                              // park EA's stage; false = stay live
+    public abstract bool Resume(FevRec r, FevState s);                // host is built, EA continues
+    public abstract void Pose(FevRec r, Sim s, FevGuest g);           // push one interaction
+    public abstract bool End(FevRec r);                               // EA's outcome once; no yield
+}
+static bool   FevOn(FevKind k);
+static void   FevAdd(FevRec r);                                       // idempotent on Key
+static void   FevDrop(ulong key);
+static bool   FevHolds(ulong lot);                                    // asked by re-cloud and EcTick
+static bool   FevOnView(ulong lot);                                   // true = staging, delay the reveal
+static bool   FevHh(FevRec r);
+static bool   FevTaking(ulong simId);
+static bool   FevMoodlet(ulong simId, BuffNames b, Origin o, long at); // far record; false = Sim is live or household
+static string FevStatus();                                            // op farevents-status
+```
+
+Switches, all default off: `farevents` (master, `kFarEvents`), `farevwedding`, `farevfestival`, `farevnpcparty`, `farevplayerparty`, `farevshow`,
+`farevcrowd` (gig, SimFest audience, DJ, career sessions), `farevschool` (prom, graduation), `farevmisc`, `farevrecloud`.
+
+Slots: reserve one block of 100 with `node tools/registry.ts reserve fixes 100` in F0a and split it: F0 20, each other lane 10. Each lane
+builds under its branch name as version, with its own `builds.json` row; only the merger changes the master build set.
+
+### 5.2 Lanes
+
+| Lane | Event | Own file | Shared files, one entry each | Slots | Repro | Depends on | Build / game |
+|---|---|---|---|---|---|---|---|
+| F1 | Wedding test, then player and NPC wedding, bachelor | `FarEventWedding.cs` | `repros.json` | 10 | `farev-wedding-player`, `-npc-unseen`, `-npc-midway` | Test: nothing. Code: **F0a** | 85 min / 55 min |
+| F2 | Festival | `FarEventFestival.cs` | `repros.json`; `CloudedFestivalLots.cs` (`FlRefusal`), `EventCrowd.cs` (`EcTick`) | 10 | `farev-festival-midway`, `-close-unseen` | **F0a**; farparty and farroadpause merged | 45 / 40 |
+| F3 | NPC party | `FarEventNpcParty.cs` | `repros.json`; `CloudedSpawnerSweep.cs` (`SwPartyPage`) | 10 | `farev-npcparty-midway`, `-unseen` | **F0a** | 45 / 30 |
+| F4 | Player party, funeral | `FarEventPlayerParty.cs` | `repros.json` | 10 | `farev-party-hh`, `farev-funeral` | **F0a** | 30 / 25 |
+| F5 | NPC show, SimFest | `FarEventShow.cs` | `repros.json` | 10 | `farev-show-midway`, `farev-simfest-unseen` | **F0a**; docs/8605 branch merged | 85 / 55 |
+| F6 | Gig, DJ, career sessions | `FarEventCrowdJobs.cs` | `repros.json` | 10 | `farev-gig-audience`, `farev-dj` | **F0a**; F2 merged first (demand in `EventCrowd.cs`) | 45 / 40 |
+| F7 | Prom, graduation | `FarEventSchool.cs` | `repros.json` | 10 | `farev-prom`, `farev-graduation` | **F0a** | 80 / 55 |
+| F8 | Sports, protest, field trip, trick-or-treat, lecture, NPC birthday; read the unread classes | `FarEventMisc.cs` | `repros.json` | 10 | `farev-protest`, `farev-sports` | **F0a** | 75 / 55 |
+| F9 | Leave again and re-cloud (1.5) | `FarEventRecloud.cs` | `RecloudCore.cs` (`NpcSituationOk`), `repros.json` | in F0's | `farev-recloud-midway` | F0b, F1 and F3 passed | 60 / 30 |
+
+**Can start as soon as F0a is committed:** F1, F3, F4, F7, F8. F2 and F5 can too, once the named branch is merged. F6 waits for F2, F9 for
+F0b + F1 + F3. All live runs wait for F0b. With four agents: F0, then F1 + F2 + F3 + F4, then F5 + F6 + F7 + F8, then F9.
+
+`repros.json` is the only file every lane touches: append at the end, the merger resolves.
+
+### 5.3 First test: the wedding (F1, before any core code)
+Shows what breaks today, so F1 knows what to fix. Fixed save, fiance and at least 4 of 8 guests far or removed (else HOLLOW), venue clouded.
+1. Plan the wedding by phone, start in 6 sim hours, camera away. Arms: clouding and far off / on.
+2. At start + 1 h read: planned, lot loaded, arch present, guests there. Exchange the rings.
+3. Read at the end: both married, `MissedWedding` absent, liking changes, party outcome, no errors.
+
+Pass: same marriage and outcome as the off arm, guests >= 0.75 x off arm, no Sim built in view. Later repros use one shape: **midway** (tour the
+camera there halfway; first frame has host + 4), **unseen** (never look; compare the end state with EA's), **save** (save and load while held, outcome once).
+
+### 5.4 Overlap
+- `farroadpause` (docs/1063, branch `bugfix/farroad-bus-rerun1-1227`) changes the road-spot search that `EcSpot` and 1.4 step 4 use. Reuse, do not add a search.
+- `farparty-spot` (branch `bugfix/farparty-spot-repro-1227`) is a repro, no mod code: it is the crowd-in-view test F2 must keep green.
+- Lenovo's files: the list is not in this checkout's docs that I read. The coordinator checks F2 (`EventCrowd.cs`, `CloudedFestivalLots.cs`), F3
+  (`CloudedSpawnerSweep.cs`) and F9 (`RecloudCore.cs`) against it before those lanes start.
+- PRs #1706 and #1751 are named in the task; I found no description of them in the docs searched. #1706 appears only in a commit about
+  renamed celebrity checks (docs/9201), so F5 and F6 check both first.
+
+## 6. Open for F0
+- Far moodlet with a start time (1.6), and whether a `Held` `HouseParty` stage survives save and load with its alarm (1.7).
+- Reveal delay: whether the page-in path can hold a lot hidden for up to 3 s.
+- Whether `Situation` references to `Sim` can be replaced safely (1.5), F9 only.

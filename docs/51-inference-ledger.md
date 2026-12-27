@@ -10848,3 +10848,14 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - [inferred] That wait costs a lot load up to about one main frame plus the job, because the main thread takes such jobs once per frame (docs/36). It is loading-screen time, not in-game stutter. Test: a timer around 0xACF862.
 - [verified, disassembly] The buildable shell refresh 0xACE220 is called only when lot `+0x2E8` is set (0xACF482 in `Lot_FinishLoad`, 0xACE7B5 in the import 0xACE4A0).
 - [verified, disassembly] 0xACD140 does more than fill the tile lists: it also sets the buildable shell object (`+0x2E8`), sends message 0xA80B189 for it, and sets the object at `+0x318` with the greenhouse object `+0x31C`.
+
+## Far events (docs/1064, 2026-12-27, design only)
+
+| ID | Claim | Mark | Test |
+|---|---|---|---|
+| FEV-1 | An NPC party brings its NPC guests only after a selectable Sim enters the host's lot (`NpcParty.WaitForSelectableGuestToArrive`) | verified, decompiled | camera-only view of a running NPC party: guest count 0 without the mod |
+| FEV-2 | A deleted host body ends the party (`HostedSituation.OnParticipantDeleted`) | verified, decompiled | far-take the host of a running party, read `SituationExited` |
+| FEV-3 | A far record accepts a new moodlet with a start time | inferred | F0: add one, wake the Sim, read its remaining time |
+| FEV-4 | The relationship change to spouse gives the same result as the ring callback for two NPCs | inferred | F1: compare both paths field by field |
+| FEV-5 | A festival gives no NPC a lasting outcome | inferred | F2: compare NPC funds, moodlets and relationships before and after |
+| FEV-6 | A held party stage survives save and load with its alarm | inferred (the alarm type is `AlwaysPersisted`, verified) | F0 repro `save` |
