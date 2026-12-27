@@ -66,6 +66,7 @@ namespace Ts3Fixes
                 case "barcloseorphan": return EpLive(typeof(BarCloseOrphanHook), 1);
                 case "barorderlog": return EpLive(typeof(BarOrderLogHook), 1);
                 case "barputdownwait": return EpLive(typeof(BpwWaitHook), 1, "sBpwDone", sBpwDone, typeof(bool), "sBpwHandler", sBpwHandler, null);
+                case "barsvisited": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(StrSaidJobHook), 0), EpLive(typeof(StrSaidNameHook), 0)), EpLive(typeof(StrSaidSkillHook), 0)), EpLive(typeof(StrSaidWealthHook), 0)), EpLive(typeof(StrVisitHook), 0));
                 case "bartendercount": return EpLive(typeof(BtcHook), 1);
                 case "bathcleanup": return EpLive(typeof(BBcHook), 0, "sBcInBath", sBcInBath, null);
                 case "bathsituationfx": return EpLive(typeof(BBsfTubHook), 1, "sBsFx", sBsFx, null);
@@ -532,6 +533,8 @@ namespace Ts3Fixes
                 case "igloolookats": return EpLive(typeof(B12IlHook), 1, "sIlIgloo", sIlIgloo, null);
                 case "impressdecayonce": return EpLive(typeof(CfHooks), 1, "sCfSub", sCfSub, 1);
                 case "impressdecayoncehh": return EpLive(typeof(CfHooks), 1, "sCfSub", sCfSub, 1);
+                case "impressnew": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(StrPointsHook), 0), EpLive(typeof(StrSaidJobHook), 0)), EpLive(typeof(StrSaidNameHook), 0)), EpLive(typeof(StrSaidSkillHook), 0)), EpLive(typeof(StrSaidWealthHook), 0));
+                case "impresson": return EpJoin(EpJoin(EpJoin(EpLive(typeof(StrSaidJobHook), 0), EpLive(typeof(StrSaidNameHook), 0)), EpLive(typeof(StrSaidSkillHook), 0)), EpLive(typeof(StrSaidWealthHook), 0));
                 case "indoorcap": return EpLive(typeof(IndoorPositionsHook), 1);
                 case "ingrpickfirst": return EpJoin(EpJoin(EpLive(typeof(FddBuyHook), 1), EpLive(typeof(FddFridgeHook), 1)), EpLive(typeof(FddStoreHook), 1));
                 case "ingrpickfirsthh": return EpJoin(EpJoin(EpLive(typeof(FddBuyHook), 1), EpLive(typeof(FddFridgeHook), 1)), EpLive(typeof(FddStoreHook), 1));
