@@ -700,8 +700,8 @@ namespace Ts3Fixes
             // mutant: ["bus: destroyed with a rider aboard", "try { if (!FsbEmpty(r)) return false; }", "try { FsbEmpty(r); }"]
             try { if (!FsbEmpty(r)) return false; }
             catch (ResetException) { throw; }
-            // mutant: ["bus: unreadable counts as empty", "catch (Exception) { sFsb.K[SB.Errors]++; return false; }", "catch (Exception) { sFsb.K[SB.Errors]++; }"]
-            catch (Exception) { sFsb.K[SB.Errors]++; return false; }
+            // mutant: ["bus: unreadable counts as empty", "return false; }   // unreadable: not destroyed", "}"]
+            catch (Exception) { sFsb.K[SB.Errors]++; return false; }   // unreadable: not destroyed
             FsbDriverGone(drv);
             // mutant: ["bus: a household Sim boarded during the drop", "if (car != null && FsbHeld(r, car)) return false;", ""]
             if (car != null && FsbHeld(r, car)) return false;
