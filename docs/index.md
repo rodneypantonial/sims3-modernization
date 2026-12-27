@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4903-bb-exit-privacy.md` (2026-12-22, decompiled, built, NOT RUN): `bbexitprivacy` (ON, 43030-43039): EA's build/buy exit never requested a door privacy update, so doors added to or moved out of a room where a Sim holds privacy kept the wrong route cost; now EA's RequestPrivacyUpdate runs when a door is wrong. Repro bbexitprivacy-force, queue force-bbexitprivacy-1222.
