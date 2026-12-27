@@ -20,7 +20,7 @@ const rules = (core: string, tag: string): boolean => {
   writeFileSync(c, core);
   const stdio = tag ? 'ignore' : 'inherit';
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'VisitorTest.cs'), c], { stdio });
-  try { execFileSync(exe, [], { stdio, timeout: 60000 }); return true; } catch { return false; }
+  try { execFileSync(exe, [], { stdio, timeout: 60000 }); return true; } catch { return false; } // selftest-pure-ok: a hang limit only
 };
 
 const SHAPES: [string, string, string][] = [
