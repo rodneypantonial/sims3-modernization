@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-22440",
+      "kind": "fixes",
+      "from": 22440,
+      "to": 22479,
+      "by": "svc-build-1221",
+      "what": "socialrel (PR 1101): would / fixed / errors per fix 22440-22461 (ltrgainloss, kissmakeupliking, petbffactor, stcdecayoffender, contextswitchfun + 22455 snapshots, petbonushuman, dislikeschildrenvisit), 22462-22479 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
