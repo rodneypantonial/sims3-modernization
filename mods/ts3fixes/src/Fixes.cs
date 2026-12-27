@@ -220,6 +220,7 @@ namespace Ts3Fixes
             ApplyUniversityLogic();  // docs/572 §4-5 (UniversityLogic.cs)
             ApplyIslandParadiseLogic(); // docs/572 §6-7 (IslandParadiseLogic.cs)
             ApplyFutureLogic();      // docs/572 §9-12 (FutureLogic.cs)
+            ApplyPortalIntroRetry();  // docs/2141 (PortalIntroRetry.cs): portalintroretry + portalintroretryhh, off
             ApplyPetsLogic();        // docs/572 §13-15 (PetsLogic.cs)
             ApplyPhoneLogic();       // docs/573 §1-6 (PhoneLogic.cs)
             ApplyUniTravelLogic();   // docs/573 §7-9 (UniTravelLogic.cs)
@@ -1522,6 +1523,8 @@ namespace Ts3Fixes
         // [2624-2625] efficientchip (FutureLogic.cs, docs/572 §10): modifiers corrected / errors.
         // [2626-2627] sentiencename (FutureLogic.cs, docs/572 §11): names repaired / errors.
         // [2628-2629] jetpackflyingbuff (FutureLogic.cs, docs/572 §12): buffs unpaused / errors.
+        // [10710-10711] portalintroretry / portalintroretryhh (PortalIntroRetry.cs, docs/2141; 10712-10719 spare): intro retries armed / errors (EA ran).
+        // [16181] portalintroretry (PortalIntroRetry.cs): would-fix (off) intro retries that would be armed (repro-1221 block 16000-16499).
         // [2630-2631] horsetraitscore (PetsLogic.cs, docs/572 §13): scores computed on the horse / errors.
         // [2632-2633] wildhorsegender (PetsLogic.cs, docs/572 §14): genders swapped / errors.
         // [2634-2635] littercap (PetsLogic.cs, docs/572 §15): caps lowered / errors.
@@ -4541,6 +4544,8 @@ namespace Ts3Fixes
                 case "giganorphan": return Instantiator.kGigOrphan;  // EA bug fix, ON (ShowFix1215.cs, docs/2063): a gig dropped when its booking failed no longer sends a missed-job event at its end
                 case "giganorphanhh": return Instantiator.kGigOrphanHh;  // household performers too, ON (ShowFix1215.cs, docs/2063)
                 case "fakemetaseen": return Instantiator.kFakeMetaSeen;
+                case "portalintroretry": return Instantiator.kPortalIntroRetry;  // EA bug fix, off (PortalIntroRetry.cs, docs/2141): the time portal intro retries when there is no active home lot
+                case "portalintroretryhh": return Instantiator.kPortalIntroRetryHh;  // household gate (the portal goes to the active household), off (PortalIntroRetry.cs, docs/2141)
                 case "fakemetabackoff": return Instantiator.kFakeMetaBackoff;
                 case "placeholderunseen": return Instantiator.kPlaceholderUnseen;
                 case "pregmoodunsub": return Instantiator.kPregMoodUnsub;  // PregMoodUnsub.cs (docs/5007): a pregnancy cleared without a birth removes its MoodManager_MoodChanged handler from the mom (EA removes it only at the birth), ON (leak cleanup, no gameplay change)
@@ -5851,6 +5856,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
