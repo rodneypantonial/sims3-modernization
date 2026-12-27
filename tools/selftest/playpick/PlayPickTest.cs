@@ -48,6 +48,10 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.MayPlay(true, CloudedPlayPickCore.kStay), false, "asked, No: no play");
         Eq(CloudedPlayPickCore.MayPlay(false, CloudedPlayPickCore.kStay), true, "nobody asked: play");
         Eq(CloudedPlayPickCore.MayPlay(true, CloudedPlayPickCore.kGo), true, "asked, Yes: play");
+        Eq(CloudedPlayPickCore.NoticeWait(false, false, 0), true, "notice: not live, wait");
+        Eq(CloudedPlayPickCore.NoticeWait(true, false, 0), false, "notice: live, stop");
+        Eq(CloudedPlayPickCore.NoticeWait(false, true, 0), false, "notice: quitting, stop");
+        Eq(CloudedPlayPickCore.NoticeWait(false, false, CloudedPlayPickCore.kNoticeCeilingMs), false, "notice: ceiling");
         Eq(CloudedPlayPickCore.HomeOut(true, true), false, "Yes: lot taken as in");
         Eq(CloudedPlayPickCore.HomeOut(true, false), true, "lot out otherwise");
         Eq(CloudedPlayPickCore.Rank(false, true, true, false) == 0 && CloudedPlayPickCore.Rank(false, true, false, true) == 1, true, "teen+ before child");

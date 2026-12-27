@@ -30,6 +30,10 @@ namespace Ts3Fixes
         public const long kCeilingMs = 20000, kStepMs = 20;
         public static bool WaitMore(bool born, long elapsedMs) { return born && elapsedMs < kCeilingMs; }
 
+        // the held family-switch notice: live mode never coming back must not leave the task polling for ever
+        public const long kNoticeCeilingMs = 600000;
+        public static bool NoticeWait(bool live, bool quitting, long elapsedMs) { return !live && !quitting && elapsedMs < kNoticeCeilingMs; }
+
         // Family switch onto a home that did not load (docs/handoff/family-switch-1227.md): ask only when the lot is still out.
         // A quitting world gets no dialog and no switch.
         public const int kGo = 0, kStay = 1, kDrop = 2;

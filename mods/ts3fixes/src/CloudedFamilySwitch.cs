@@ -132,8 +132,11 @@ namespace Ts3Fixes
         {
             Simulator.AddObject(new LoopTask(delegate
             {
-                while (!GameStates.IsLiveState && !GameStates.IsWorldShuttingDown) using (SaveRun.Yield()) Simulator.Sleep(0);
+                int t0 = System.Environment.TickCount;
+                while (CloudedPlayPickCore.NoticeWait(GameStates.IsLiveState, GameStates.IsWorldShuttingDown, unchecked(System.Environment.TickCount - t0)))
+                    using (SaveRun.Yield()) Simulator.Sleep(0);
                 if (GameStates.IsWorldShuttingDown) return;
+                if (!GameStates.IsLiveState) { ShortcutLog("cloudedborn: family switch notice dropped, no live mode"); return; }
                 try { StyledNotification.Show(new StyledNotification.Format(text, StyledNotification.NotificationStyle.kSystemMessage)); }
                 catch (Sims3.SimIFace.ResetException) { throw; }
                 catch (Exception x) { ShortcutLog("cloudedborn: family switch notice threw " + x.GetType().Name); }
