@@ -16,6 +16,8 @@ const test = rd(join(import.meta.dirname, 'CloudedMoveInTest.cs'));
 
 const patch = born.indexOf('"Apply", Type.EmptyTypes, typeof(CmiModelHook), "ApplyHook", "CmiApplyOrig"');
 if (patch < 0) fail('GameplayMovingModel.Apply patch');
+if (!born.includes('"Apply", Type.EmptyTypes, typeof(CmiModelHook), "EditTownHook", "CmiEditTownOrig"')) fail('GameEntryMovingModel.Apply patch');
+const ET = 'public void CmiEditTownOrig() { }';
 const fixes = rd(join(SRC, 'Fixes.cs'));
 const mf = fixes.indexOf('ApplyMoveFix();'), cb = fixes.indexOf('ApplyCloudedBorn();');
 if (!(mf > 0 && cb > mf)) fail('the Apply patch must come after ApplyMoveFix, so a refused move skips its work too');
@@ -29,7 +31,8 @@ const APPLY = 'public void CmiApplyOrig() { }';
 const build = (src: string, show: string, name: string, stdio: 'inherit' | 'ignore') => {
   if (!src.includes(APPLY)) fail('CmiApplyOrig anchor');
   const s = join(out, name + '.cs'), t = join(out, name + '.test.cs'), exe = join(out, name + '.exe');
-  writeFileSync(s, src.replace(APPLY, 'public void CmiApplyOrig() { Fixes.FakeApply(this); }'));
+  if (!src.includes(ET)) fail('CmiEditTownOrig anchor');
+  writeFileSync(s, src.replace(APPLY, 'public void CmiApplyOrig() { Fixes.FakeApply(this); }').replace(ET, 'public void CmiEditTownOrig() { Fixes.FakeApply(this); }'));
   writeFileSync(t, test.replace('/*SHOWHOOK*/', () => show));
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, t, s], { stdio });
   return exe;
@@ -48,7 +51,15 @@ const mutate = (text: string, a: string, b: string, name: string) => text.includ
 const HOOK = 'if (mTargetLot != null && !CmiLotIn(mTargetLot))';
 if (!dies(mutate(shipped, HOOK, 'if (false)', 'control'), hook, 'cloudedmovein-control')) fail('control without the fix passed');
 
+const ETIF = 'public void EditTownHook()\n            {\n                if (mTargetLot != null && !CmiLotIn(mTargetLot))';
+if (!dies(mutate(shipped, ETIF, ETIF.replace('mTargetLot != null && !CmiLotIn(mTargetLot)', 'false'), 'et control'), hook, 'cloudedmovein-control')) fail('Edit Town control without the fix passed');
+const et = (a: string, b: string): [string, string] => { const from = shipped.slice(shipped.indexOf('public void EditTownHook()')); return [from, from.replace(a, b)]; };
+
 const mutants: [string, string, string][] = [
+  ['et lot check dropped', ...et('if (mTargetLot != null && ', 'if (')],
+  ['et temp household kept', ...et('OnCanceled();', '')],
+  ['et no notice', ...et('CmiRefuse(this, mTargetLot);', '')],
+  ['et Apply after refusal', ...et('return;', '')],
   ['no wait', 'while (!GameStates.IsWorldShuttingDown && HlBorn(id)', 'while (false && HlBorn(id)'],
   ['limit 2 s', 'kCmiCeilingMs = 20000', 'kCmiCeilingMs = 2000'],
   ['limit 25 s', 'kCmiCeilingMs = 20000', 'kCmiCeilingMs = 25000'],

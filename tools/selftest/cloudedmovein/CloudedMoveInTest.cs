@@ -118,6 +118,11 @@ namespace Ts3Fixes
             Check(StyledNotification.Shown.Count == 1 && StyledNotification.Shown[0].StartsWith("Goth Manor could not be loaded"), "notice names the lot, after the dialog");
             Check(log.Count == 1 && log[0] == "cloudedborn: move refused lot=0x00000000000000AB (still clouded, nothing moved)", "log line");
 
+            // Edit Town merge / split: same wait, same refusal, EA's Apply never runs
+            m = New("edit town, never in", true, 0); m.mTempHousehold = new object(); m.EditTownHook();
+            Check(packed == 0 && moved == 0 && m.mTempHousehold == null && StyledNotification.Shown.Count == 1 && !ProgressDialog.Open, "merge refused");
+            m = New("edit town, in after some tries", true, 3); m.EditTownHook(); Check(moved == 1 && StyledNotification.Shown.Count == 0, "merge runs");
+            m = New("edit town, no target lot", false, 0); m.mTargetLot = null; m.EditTownHook(); Check(moved == 1 && pages.Count == 0, "no lot, EA's Apply");
             // the lot lands from the deferred queue between two tries: seen on the next tick, not the next try
             m = New("in between tries", true, 0); Simulator.OnSleep = delegate { if (Simulator.Sleeps == 60) born = false; };
             Moved(MovingShowHook(m)); Check(Elapsed() == 300 && pages.Count == 2, "seen between tries, got " + Elapsed());

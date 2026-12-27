@@ -81,6 +81,20 @@ namespace Ts3Fixes
                 CmiApplyOrig();
             }
             public void CmiApplyOrig() { } // receives GameplayMovingModel.Apply (with MoveFix's hook around it)
+
+            // Edit Town merge and split (MergeSplitDialogBase, a OneShotFunctionTask, so the wait may sleep). EA's Apply never calls
+            // Lot.MoveIn, so nothing else pages a target lot here; refused before its first change.
+            public void EditTownHook()
+            {
+                if (mTargetLot != null && !CmiLotIn(mTargetLot))
+                {
+                    OnCanceled();
+                    CmiRefuse(this, mTargetLot);
+                    return;
+                }
+                CmiEditTownOrig();
+            }
+            public void CmiEditTownOrig() { } // receives GameEntryMovingModel.Apply
         }
     }
 }

@@ -77,3 +77,17 @@ or trash can, and overlap with things the family placed [inferred]. Removing the
 The `half` path is different: native skips objects that are already in, so it does not prove the whole-page case safe.
 
 Review of 8b228c53c (passed): findings applied (250 ms, early stop, notice text, virtual `OnCanceled`). Not changed: `PlayPickPageIn`'s wait retries every `kStepMs` and ignores backoff too.
+
+## Other ways into a clouded house (2026-12-27, static only; EA 1.69, method shapes matched in 1.67)
+| Path | Can the family end up on a lot that is out? | What is lost | Built |
+|---|---|---|---|
+| Edit Town merge and split | Yes, if page-in keeps failing. `CbStep` pages every lot in while in Edit Town, but skips backed-off ones [verified, our source]. `GameEntryMovingModel.Apply` calls neither `Lot.MoveIn` nor `MoveOut` itself [verified, 1.67 and 1.69], so no move-in hook sees it | Nothing is deleted by EA's Apply [inferred, callees not read]; the house stays empty while out | Yes: `EditTownHook`, same wait and refusal, before EA's first change. Apply runs in a `OneShotFunctionTask`, so it may sleep [verified] |
+| Bin.PlaceHousehold | Yes: onto a vacant lot, `Lot.MoveIn` goes through `MoveInHook`, which ignores the page-in result [verified] | Nothing: the placed household is not the active one, so a later page-in is not refused as household-born [inferred] | No |
+| Family switch | Yes, if the target's home was clouded and keeps failing (Edit Town pages all lots first) | Nothing deleted [inferred]. Risk: it becomes the active household, then a page-in with objects standing returns -7 for good (`CbClearEnsure`) [inferred] | No, proposal below |
+
+Family switch proposal (not built; a refusal could lock the player out of a family): wait up to 20 s as for a move, with the lot's backoff cleared;
+if it is still out, ask "Switch anyway? The house may stay empty until you reload" and switch only on yes. EA's live-switch method in 1.69 is not
+located yet (no `SelectActor` call for it in `EditTownModel`); the load-time picker is already covered by `PlayPickPageIn` (waits 60 s, plays anyway).
+
+Left: family switch (decision), the repro test switch (keep one named lot out outside a save), package, builds.json / registry / ledger rows,
+pre-mortem, gate, game run. Selftest: 27/27 mutants, both controls fail without their hook.
