@@ -179,3 +179,26 @@ transform returns. A second thread reading the flag at 0xE56370 in between jumps
   checked on 1.67 and 1.69 and a selftest. This is the one to build.
 - Not needed for the two hits (this fix removes their cause); build it only when a `no code (failed)` line shows up.
 
+
+## Seventh pass (2026-12-27): review fixes, stopped at the context cap
+Done:
+- Items 1-4 in one commit (d1f468010): miss matches `FAIL|HOLLOW: ... events not fired` / `log rules not checked`;
+  `expectCrash` is a regex on row.crash; timeout is not a reproduction; verdict.ts reads the arm as PASS, no switch
+  suggestion. snb-prefix wants `ACCESS_VIOLATION reading address 0x00000000 +at 0x00e54525 in \S+\+0xa54525\b`
+  [verified: chain-far-recover-body-1226-ea.log:101, chain-far-recover-recskip-1227-ea.log:94; row.crash is that triage
+  text]. `queue.ts --self-check` and `verdict.ts --self-test` PASS.
+- Item 5 (92e6c03ef): `Fixes.sNgOff` set right after the probe, the constructor returns on it.
+  `tools/selftest/nativegate/run.ts` PASS. Not built.
+- Item 7 [verified in code]: reflect_call returns `Describe(int[], 1)` = a list of ints, the harness matches
+  `JSON.stringify` of it (`[n,n,n,...]`), so the PatchCounters regex matches.
+
+Left:
+- Item 6: in `NativeGateNotice` set `sNgTold` only after `StyledNotification.Show`, cap tries (`sNgTries < 3`, retried
+  on the next world load), then `CctorNote("native gate: notice shown"); CctorNotesFlush();`. snb-off is main menu only
+  (save "menu"), so the notice never shows there: give it a test save (world load), then a `patches` step with
+  mustMatch `native gate: notice shown` (the line is in the applied list, not in ts3native.log). Check that queue.ts
+  accepts a loaded-save job with the mod off.
+- Item 8: patch-id of e3d81a302 vs 6cc4d796b and fa15b6f25 vs f114b7b23. Not run.
+- Item 9: items 5/6 change the package. Rebuild (fifth pass commands), register, repin swrenew-boot-1227-ea.json so no
+  pin of 1452f4fd128c remains, dry run. The registered build and queue still carry the OLD package.
+- Item 10: PLAN.md, fix-ledger, docs/index.md, pre-mortem line "crashes for another reason: reads PASS" (now FAIL).
