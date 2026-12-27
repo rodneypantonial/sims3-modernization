@@ -250,6 +250,7 @@ reachmemofirehh
 
 # raidback, newsstoryagent, newsstorykeep (docs/12330), built 2026-12-23: default ON, so not listed.
 # 2026-12-21, moved to default ON as EA-intent gameplay fixes (EA's own path or outcome; user rule 2026-12-21; so no longer listed): activeactornull startdup.
+# +1 2026-12-09: reachmemofirehh, s2606 reachmemo-fire 3 off/on cycles, medians EA plan calls 80 -> 17, planner ms 5,971 -> 1,487, every reachable fire put out, 0 errors (docs/721 §4).
 
 # ---- excluded (default off, not in the set), by reason
 # boatsamenull / daycaresitnull (docs/2235, EA null Sim script errors from the 12-19 long soak), built 2026-12-20, not yet run in game -- moved to default ON 2026-12-21 (EA intent), so no longer listed: boatsamenull daycaresitnull
@@ -669,3 +670,8 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# windowreachmemo (docs/714), built from code 2026-12-09, not yet run in game, default off until proven:
+# reachmemofire (docs/721), NPC gate of reachmemofirehh (same hook), not exercised by its repro yet:
+# reachmemodish (docs/721 §6), built from code 2026-12-09, not yet run in game, default off until proven (repro reachmemo-dish):
+# reachmemopuddle (docs/721 §7), built from code 2026-12-10, not yet run in game, default off until proven (repro reachmemo-puddle):
+#   reachmemopuddle reachmemopuddlehh
