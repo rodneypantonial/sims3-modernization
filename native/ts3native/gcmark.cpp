@@ -102,8 +102,8 @@ static DWORD WINAPI G5Thread(void* p) {
                 h->top = G5RunFn(h, &av);
                 if (av) {  // entries of this stack are lost: the coordinator writes state 5 (rescan) before the mark can end
                     h->top = h->base - 1;
+                    InterlockedIncrement(&k.g5HelperAv);  // before avPending: G5ApplyLk reads the count once it sees the flag
                     InterlockedExchange(&g_g5.avPending, 1);
-                    InterlockedIncrement(&k.g5HelperAv);
                 }
                 const LONG d2 = G5Depth(h->top, h->base);
                 if (d2 > 1 && (d2 > g_g5.privCap / 2 || g_g5.wantDonate)) {

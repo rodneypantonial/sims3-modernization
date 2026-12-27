@@ -14,14 +14,39 @@ static volatile LONG *g_tMark, *g_tScan;
 static volatile LONG g_tPush, g_tPop, g_tDrop, g_tPoison, g_tViol, g_tAvArm;
 static volatile LONG g_tState, g_tTooSmall;  // stand-ins for [0x11F3078] (1 = marking, 5 = rescan, 0 = done) / [0x11F307C]
 static DWORD g_tCoord;
+// The coordinator leaves pool entries to the helpers until one has started on some (1) or has overflowed its stack (2); under
+// CPU load it could mark everything alone. 60 s without that: it goes on, and the caller's assert fails.
+static volatile LONG g_tShare;
+static volatile LONG g_tAvCount;  // g5HelperAv at the moment a helper raised avPending
+static LONG CALLBACK TAvPendingSeen(EXCEPTION_POINTERS* e) {
+    if (e->ExceptionRecord->ExceptionCode != EXCEPTION_SINGLE_STEP || !(e->ContextRecord->Dr6 & 1)) return EXCEPTION_CONTINUE_SEARCH;
+    g_tAvCount = ts3native_counters.g5HelperAv;
+    e->ContextRecord->Dr6 = 0;
+    return EXCEPTION_CONTINUE_EXECUTION;
+}
+static void TWatchAvPending(bool on) {  // a hardware write breakpoint on avPending in every helper
+    for (LONG i = 0; i < g_g5.n; i++) {
+        CONTEXT c = {};
+        c.ContextFlags = CONTEXT_DEBUG_REGISTERS;
+        assert(SuspendThread(g_g5.h[i].th) != (DWORD)-1 && GetThreadContext(g_g5.h[i].th, &c));
+        c.Dr0 = on ? (DWORD)(uintptr_t)&g_g5.avPending : 0, c.Dr6 = 0, c.Dr7 = on ? 0xD0001 : 0;  // slot 0, write, 4 bytes
+        assert(SetThreadContext(g_g5.h[i].th, &c) && ResumeThread(g_g5.h[i].th) != (DWORD)-1);
+    }
+}
 
 static G5E* __cdecl TMarkFrom(G5E* top, G5E* base, G5E* limit) {
     const int helper = GetCurrentThreadId() != g_tCoord;
+    if (helper) InterlockedCompareExchange(&g_tShare, 0, 1);
+    else if (g_tShare)
+        for (const DWORD s = GetTickCount(); g_tShare && g_g5.active && g_g5.poolN && G5ModeOn();) {
+            if (GetTickCount() - s > 60000) g_tShare = 0;
+            Sleep(0);
+        }
     if (helper && g_tPoison) InterlockedIncrement(&g_tViol);  // started after G5WindowLeave
     LONG credit = g_tCredit, push = 0, pop = 0, drop = 0;
     auto put = [&](DWORD s, DWORD d) {
         if (top + 1 >= limit) {
-            if (G5HelperOverflow()) assert(helper);  // helper: flag only, never the state
+            if (G5HelperOverflow()) assert(helper), g_tShare = 0;  // helper: flag only, never the state
             else assert(!helper), InterlockedExchange(&g_tState, 5), InterlockedExchange(&g_tTooSmall, 1);
             const LONG n = G5Depth(top, base) < 512 ? G5Depth(top, base) : 512;
             top -= n, drop += n;
@@ -467,6 +492,7 @@ static void TestGcMarkHelpers() {
             LONG* ref = TSerial();
             const LONG w0 = k.g5Windows, d0 = k.g5Donated, t0n = k.g5Taken;
             const TOpt plain = {20, 0, 0};
+            g_tShare = 1;
             const int rescans = TDrive(plain, seed);
             TCheck(ref, rescans == 0, "plain");
             assert(k.g5Windows > w0 && k.g5Donated > d0 && k.g5Taken > t0n);  // helpers really shared the work
@@ -486,7 +512,7 @@ static void TestGcMarkHelpers() {
             if (seed == 2) {  // a helper faults: contained, counted, state 5 written by the coordinator, the rescan makes it exact
                 const LONG av0 = k.g5HelperAv, sa0 = k.g5StateApply;
                 k.g5HelperAv = 0;  // latch after 3 per session: tested below
-                g_tAvArm = 1;
+                g_tAvArm = g_tShare = 1;
                 const TOpt plainAv = {20, 0, 0};
                 assert(TDrive(plainAv, seed) > 0);
                 TCheck(ref, 0, "helper fault");
@@ -507,14 +533,22 @@ static void TestGcMarkHelpers() {
         TBuild(100000, 4242);
         LONG* ref = TSerial();
         const TOpt plain = {20, 0, 0};
+        g_tShare = 2;
         const int rescans = TDrive(plain, 9);
         TCheck(ref, 0, "tiny private stacks");
         assert(rescans > 0 && k.g5PrivOverflow > ov0 && k.g5StateApply > sa0);
         // three faults latch g5Mode 0; the marker stays exact
         k.g5HelperAv = 2;
-        g_tAvArm = 1;
+        g_tAvArm = g_tShare = 1;
+        g_tAvCount = -1;
+        void* const veh = AddVectoredExceptionHandler(1, TAvPendingSeen);
+        TWatchAvPending(true);
         TDrive(plain, 9);
+        TWatchAvPending(false);
+        RemoveVectoredExceptionHandler(veh);
         TCheck(ref, 0, "fault latch");
+        if (g_tAvCount != 3) printf("gc mark helpers: avPending raised with g5HelperAv %ld, want 3 (-1 = not seen)\n", g_tAvCount);
+        assert(g_tAvCount == 3);  // counted before it is raised, else the coordinator reads 2 and does not latch
         assert(k.g5HelperAv == 3 && k.g5Mode == 0);
         g_tAvArm = 0;
         TDrive(plain, 9);
