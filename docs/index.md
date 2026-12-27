@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2582-dj-boo-home.md` (2026-12-21, decompiled, built, NOT RUN): `djboohome` (ON, 13620-13622): DJTurntable.BooDJ's 'booing Sim leaves' pushes GoToLot(Actor.LotHome); for a Sim with no home lot it fails its Test (null target) so the Sim never leaves, and a player's Sim gets an uncancellable go-home; the fix uses EA's Sim.MakeSimGoHome for homeless NPCs and makes the player's go-home cancellable
