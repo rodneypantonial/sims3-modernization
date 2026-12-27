@@ -167,9 +167,15 @@ kinds wait too, also in `SbOptionsRefused` and `SbRun`), `SbAsked`.
 - Outside a task while another owns it (no wait possible; the owner is stopped): the call gets its own name in
   `SaveName`, and the owner's name is put back after it. Nothing refused.
 - Inside a task `SaveName` is never written under a live owner: the claim fails. A move or travel save therefore waits
-  for as long as the owner lives (no 30 s ceiling for the owner), so it is written under its own name.
+  for as long as the owner lives (no 30 s ceiling for the owner), so it is written under its own name, up to 10 minutes.
+- 10-minute ceiling (`SbHung`, real time): a move or travel save still waiting on a live owner puts the player's name back,
+  drops the claim, logs one line and goes on. The late owner then writes no `SaveName` and does no retry (`SbMine`).
 
 Limits:
+- An in-task caller that cannot yield fails the claim, but `SaveOrig` still runs while `SaveName` holds the owner's
+  temporary name [inferred; probably unreachable].
+- The 10-minute ceiling ends only the move or travel wait; queued saves keep waiting. An owner that wakes after it may
+  still have `SaveName` set by EA's own code inside `SaveOrig` (a Save As), which the mod cannot guard.
 - A save destroyed inside EA's own sleep gets no save-lost note (only the mod's waits note it): a note at the claim
   would double the one `SbWait` writes for a nested wait.
 - With `separatesave` not armed (no switch, no save guard) `SaveGameSynchronous` is not hooked, so EA's save task
