@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/9802-resort-opening.md` (2026-12-22, decompiled, built, NOT RUN): opening, closing and the money of a resort, all ON: `resortcloseowner` (85060-85062), `resortreopen` (85063-85065), `resortvaluefresh` (85066-85068), `resortextendprice` (85069-85071), `resortnocapacity` (85072-85074), `resortbuffetserved` (85075-85077), `towerpetals` (85078-85080). Repros `<switch>-force`, queues `force-<switch>-1222`.

@@ -107,6 +107,13 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kResortcloseowner = true;  // ON by default (the owner may use his closed resort, as EA wrote it elsewhere); resortcloseowner (docs/9802): closing the resort does not send the family that owns it home
+        [Tunable] public static bool kResortreopen = true;  // ON by default (EA bug fix); resortreopen (docs/9802): a resort that closed because its tower was gone opens again with a new tower, and the owner of a resort without a front desk is told
+        [Tunable] public static bool kResortvaluefresh = true;  // ON by default (EA bug fix); resortvaluefresh (docs/9802): a tower upgrade counts in the sale price
+        [Tunable] public static bool kResortextendprice = true;  // ON by default (EA bug fix); resortextendprice (docs/9802): "extend stay" shows and checks the price of everyone who checked in together
+        [Tunable] public static bool kResortnocapacity = true;  // ON by default (EA bug fix); resortnocapacity (docs/9802): no check-in at an open resort without a tower
+        [Tunable] public static bool kResortbuffetserved = true;  // ON by default (EA bug fix); resortbuffetserved (docs/9802): the meal call sends guests only to tables with a menu
+        [Tunable] public static bool kTowerpetals = true;  // ON by default (EA bug fix); towerpetals (docs/9802): the petals of WooHoo in the resort tower, and the broken board of the Store basketball hoop, stop when they are over
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
