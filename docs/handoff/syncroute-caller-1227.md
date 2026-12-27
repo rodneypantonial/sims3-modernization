@@ -1,7 +1,7 @@
 # Handoff: sync-plan burst caller diagnostic (2026-12-27)
 
 State: built, registered, queue dry-run green, selftest-all green (269 PASS, 0 FAIL, 80 TIMING deferred), pushed to dev.
-Gate NOT finished, chain NOT started.
+Gate NOT finished, chain NOT started. Newest state: last section.
 
 - Build `ts3native.asi.syncroute-1227-steam167` (sha256 d2f06d21b00a, commit bfd9e9c19f, `--no-repin`). `game-copy` junction made in the worktree.
 - Queue `tools/harness/queues/syncroute-caller-1227.json`: fireblastbake with default switches, then the same with `[Clouded] Born=0`
@@ -21,9 +21,11 @@ Next (from the worktree, no game running):
 ## First gate run failed, fixed in data (2026-12-28)
 
 - 21 queue dry-runs: the failure was `V superseded`, not the `P pending-ledger` lines the gate prints last (those are proposals, exit 0).
-  This build was registered with `lineage: v037into`, so it superseded the set those queues pin. Lineage removed from its row, like
-  the other v037into variants. The farsim-life-1222 ledger row stays as it is.
+  This build was registered with `lineage: v037into`, so it superseded the set those queues pin. Its lineage is now `syncroute` (a row
+  without any lineage fails the `tools/builds.ts` self-check). The farsim-life-1222 ledger row stays as it is.
 - Missing row for the lane: the build's note now names the branch. Hash, version, commit and pins unchanged.
 - Review: both jobs now require the `sim loop: sync burst diagnostic` startup line (hook not armed = FAIL, not "no bursts").
 - Known limits of this build (need a rebuild): `sync burst first:` is per frame, not at most one per 2 s, and shares 20 lines/min with
   `sync burst frame:`; the caller text is cut at 119 characters, so outer callers can be missing (use the `stall watch` stack then).
+- Left, in this order, on the head that holds this text: ts3-rule-reviewer PASS (51614e386f passed; only the lineage and this file changed
+  since), `node tools/selftest-all.ts` (268 PASS, 1 FAIL on 51614e386f: the lineage rule, fixed here), then the gate and the chain above.
