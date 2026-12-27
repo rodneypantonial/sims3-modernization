@@ -1,0 +1,142 @@
+// Stubs and cases for mods/ts3fixes/src/CloudedMoveIn.cs, compiled with the shipped file (run.ts). The clock is fake:
+// Ts3Fixes.System.Environment shadows System.Environment inside namespace Ts3Fixes, and Simulator.Sleep advances it.
+using System;
+using System.Collections.Generic;
+
+namespace Sims3.Gameplay.Core { public class Lot { public ulong LotId; public string Name, Address; } }
+namespace Sims3.Gameplay
+{
+    public static class GameStates { public static bool IsWorldShuttingDown; }
+    public interface IMovingModel { }
+    public class GameEntryMovingModel : IMovingModel
+    {
+        public Sims3.Gameplay.Core.Lot mTargetLot;
+        public object mTempHousehold = new object();
+        public void OnCanceled() { mTempHousehold = null; }
+    }
+}
+namespace Sims3.Gameplay.Utilities { public static class Localization { public static string LocalizeString(string k) { return k; } } }
+namespace Sims3.SimIFace
+{
+    public static class Simulator
+    {
+        public static int Now, Sleeps;
+        public static Action OnSleep;
+        public static void Sleep(uint t) { Sleeps++; unchecked { Now += 5; } if (OnSleep != null) OnSleep(); if (Sleeps > 100000) throw new Exception("runaway wait"); }
+    }
+}
+namespace Sims3.UI
+{
+    public static class ProgressDialog
+    {
+        public static bool Open; public static int Shows;
+        public static void Show(string s, bool b) { Open = true; Shows++; }
+        public static void Close() { Open = false; }
+    }
+    public class StyledNotification
+    {
+        public enum NotificationStyle { kSystemMessage }
+        public class Format { public string Text; public Format(string t, NotificationStyle s) { Text = t; } }
+        public static List<string> Shown = new List<string>();
+        public static void Show(Format f) { Shown.Add((ProgressDialog.Open ? "UNDER-DIALOG " : "") + f.Text); }
+    }
+}
+namespace Ts3Fixes.System
+{
+    public static class Environment { public static int TickCount { get { return global::Sims3.SimIFace.Simulator.Now; } } }
+}
+
+namespace Ts3Fixes
+{
+    using Sims3.Gameplay;
+    using Sims3.Gameplay.Core;
+    using Sims3.SimIFace;
+    using Sims3.UI;
+
+    static class SaveRun { sealed class N : global::System.IDisposable { public void Dispose() { } } public static global::System.IDisposable Yield() { return new N(); } }
+
+    public static partial class Fixes
+    {
+        static bool born, pageThrows; static int pageIn;   // the lot comes in on page call number pageIn (0 = never)
+        static readonly List<int> pages = new List<int>(); static readonly List<string> log = new List<string>();
+        static bool HlBorn(ulong id) { return born; }
+        static void HlPage(ulong id, string why) { pages.Add(Simulator.Now); if (pageThrows) throw new Exception("page"); if (pages.Count == pageIn) born = false; }
+        static void ShortcutLog(string s) { log.Add(s); }
+        static void DiagLine(string s) { }
+
+        // shipped MovingShowHook, spliced in from CloudedBorn.cs by run.ts
+        static void CbPageAll(string why, bool a, object b) { }
+        static bool MovingShowOrig(IMovingModel model) { var h = model as CmiModelHook; if (h != null) h.ApplyHook(); return true; }   // the dialog: Accept, Apply, result 1
+        /*SHOWHOOK*/
+
+        static int packed, paid, moved, fails; static string name;
+        public static void FakeApply(CmiModelHook m) { packed++; paid++; moved++; m.mTempHousehold = null; }   // GameplayMovingModel.Apply
+
+        static void Check(bool ok, string what) { if (!ok) { fails++; Console(name + ": " + what); } }
+        static void Console(string s) { global::System.Console.WriteLine("FAIL " + s); }
+
+        static CmiModelHook New(string n, bool clouded, int inOn)
+        {
+            name = n; born = clouded; pageIn = inOn; pageThrows = false; pages.Clear(); log.Clear(); StyledNotification.Shown.Clear();
+            packed = paid = moved = 0; ProgressDialog.Open = false; ProgressDialog.Shows = 0;
+            GameStates.IsWorldShuttingDown = false; Simulator.Sleeps = 0; Simulator.OnSleep = null;
+            Simulator.Now = int.MaxValue - 100;   // the tick count wraps during the wait
+            var m = new CmiModelHook(); m.mTargetLot = new Lot { LotId = 0xAB, Name = "Goth Manor", Address = "1 Road" };
+            return m;
+        }
+        static int Elapsed() { return unchecked(Simulator.Now - (int.MaxValue - 100)); }
+        static void Moved(bool shown) { Check(shown && packed == 1 && paid == 1 && moved == 1 && StyledNotification.Shown.Count == 0 && !ProgressDialog.Open, "move must go through"); }
+        static void Refused(bool shown)
+        {
+            Check(!shown, "Show must be false");
+            Check(packed == 0 && paid == 0 && moved == 0, "nothing packed, paid or moved");
+            Check(!ProgressDialog.Open, "progress dialog closed");
+        }
+
+        public static int Main()
+        {
+            try { Run(); }
+            catch (Exception x) { Console(name + " threw " + x.GetType().Name + " " + x.Message); fails++; }
+            global::System.Console.WriteLine(fails == 0 ? "cloudedmovein cases ok" : "cloudedmovein " + fails + " failed");
+            return fails == 0 ? 0 : 1;
+        }
+
+        static void Run()
+        {
+            var m = New("not clouded", false, 0); Moved(MovingShowHook(m)); Check(Simulator.Sleeps == 0 && ProgressDialog.Shows == 0, "no wait");
+            m = New("in at once", true, 1); Moved(MovingShowHook(m)); Check(Simulator.Sleeps == 0 && ProgressDialog.Shows == 0 && pages.Count == 1, "no wait");
+            m = New("in after some steps", true, 5); Moved(MovingShowHook(m));
+            Check(pages.Count == 5 && ProgressDialog.Shows == 1, "5 tries behind Processing");
+            for (int i = 2; i < pages.Count; i++) Check(unchecked(pages[i] - pages[i - 1]) == kCmiStepMs, "20 ms step");
+            m = New("in late", true, 900); Moved(MovingShowHook(m)); Check(Elapsed() > 17000, "still waiting near the limit");
+
+            m = New("never in", true, 0); Refused(MovingShowHook(m));
+            Check(m.mTempHousehold == null, "temp household dropped");
+            Check(Elapsed() >= 20000 && Elapsed() <= 20100, "gives up at 20 s, got " + Elapsed());
+            Check(pages.Count >= 990 && pages.Count <= 1010, "one try per step, got " + pages.Count);
+            Check(StyledNotification.Shown.Count == 1 && StyledNotification.Shown[0].StartsWith("Goth Manor could not be loaded"), "notice names the lot, after the dialog");
+            Check(log.Count == 1 && log[0] == "cloudedborn: move refused lot=0x00000000000000AB (still clouded, nothing moved)", "log line");
+
+            // next move after a refused one: another model, then the same model once the lot is in
+            born = false; var other = new CmiModelHook(); other.mTargetLot = m.mTargetLot; StyledNotification.Shown.Clear(); Moved(MovingShowHook(other));
+            packed = paid = moved = 0; Moved(MovingShowHook(m));
+
+            m = New("no lot name", true, 0); m.mTargetLot.Name = ""; Refused(MovingShowHook(m));
+            Check(StyledNotification.Shown.Count == 1 && StyledNotification.Shown[0].StartsWith("1 Road "), "address instead");
+
+            // Apply refused outside a Show (state left behind) must not fail another model's dialog
+            m = New("refused flag is per model", true, 0); m.ApplyHook(); born = false;
+            Check(CmiShown(true, new object()), "another model stays accepted"); Check(CmiShown(true, m), "flag cleared by the first Show");
+            Check(!CmiShown(false, new object()), "cancelled stays cancelled");
+
+            m = New("world shutting down", true, 0); Simulator.OnSleep = delegate { if (Simulator.Sleeps == 10) GameStates.IsWorldShuttingDown = true; };
+            Refused(MovingShowHook(m)); Check(Simulator.Sleeps == 10, "stops waiting"); Check(StyledNotification.Shown.Count == 0, "no notice");
+            m = New("shutting down as the lot comes in", true, 3); Simulator.OnSleep = delegate { if (pages.Count == 2) GameStates.IsWorldShuttingDown = true; };
+            born = true; Simulator.OnSleep = delegate { if (Simulator.Sleeps == 8) { born = false; GameStates.IsWorldShuttingDown = true; } };
+            Refused(MovingShowHook(m));
+
+            m = New("no target lot", true, 0); m.mTargetLot = null; Moved(MovingShowHook(m)); Check(pages.Count == 0 && Simulator.Sleeps == 0, "no page-in");
+            m = New("page-in throws", true, 0); pageThrows = true; Refused(MovingShowHook(m)); Check(StyledNotification.Shown.Count == 1, "notice");
+        }
+    }
+}
