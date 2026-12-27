@@ -873,6 +873,9 @@ namespace Ts3Agent
             if (modal != null)
                 throw new McpException("close the open dialog before saving: " + string.Join(" | ", ((List<string>)DescribeDialog(modal)["text"]).ToArray()));
             if (!om.CanSaveGame()) throw new McpException("the game cannot save right now");
+            // EA asks first while the clipboard of Edit Town holds something (it is not saved); with the autopilot off nobody answers (r22-rerun1s)
+            int clipboard = Bin.Singleton == null ? 0 : Bin.Singleton.Households.Count + Bin.Singleton.Lots.Count;
+            if (clipboard > 0) throw new McpException("save_game: the clipboard of Edit Town holds " + clipboard + " households or lots; EA asks before a save and does not save them");
             // EA asks first while the Grim Reaper, a move, a birth ... is under way; the autopilot answers Cancel, and nothing is written (r22-m9)
             string emergency = null;
             if (Sims3.Gameplay.UI.Responder.Instance.HudModel.CheckForEmergency(ref emergency)) throw new McpException("save_game: EA would ask before a save (" + emergency + " in the household), not safe yet");
