@@ -669,3 +669,5 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# docs/991 posture (2026-12-04): cancelled seated transitions keep the Sim seated when the next action needs the seat; default off, not yet run in game:
+#   cancelkeepseat cancelkeepseathh standdedupe standdedupehh rockkeep rockkeephh
