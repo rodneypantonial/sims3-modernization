@@ -143,19 +143,20 @@ namespace Ts3Fixes
             load(""); Sims3.Gameplay.GameStates.LoadFileName = null; M.SaveName = ""; SepWorld.Typed = "Brand";
             Ok(SepWorld.Save(false) && CloudedIc.Copies == 0 && Kept && SepWorld.Files.ContainsKey("brand"), "never saved: nothing to copy, EA's name dialog");
             // the name dialog cancelled is no failure; EA refusing before it opens is one
-            load(""); SepWorld.Typed = null; sSbCancelled = false;
-            Ok(!SepWorld.Save(true) && sSbCancelled, "cancelled name dialog: a cancel");
+            Simulator.CurrentTask.Value = 7;
+            load(""); SepWorld.Typed = null; sSbCancelledBy = 0;
+            Ok(!SepWorld.Save(true) && sSbCancelledBy == Simulator.CurrentTask.Value && sSbCancelledBy != 0, "cancelled name dialog: a cancel");
             // a town never saved has no loaded file but can have a name: no dialog, so a failed write is a failure
-            load(""); Sims3.Gameplay.GameStates.LoadFileName = null; SepWorld.WriteFails = true; sSbCancelled = false;
-            Ok(!SepWorld.Save(false) && !sSbCancelled, "no dialog, write fails, no loaded file: not a cancel");
-            load(""); SepWorld.Typed = "Old"; sSbCancelled = false;
-            Ok(!SepWorld.Save(true) && !sSbCancelled, "Save As under the same name, write fails: not a cancel");
+            load(""); Sims3.Gameplay.GameStates.LoadFileName = null; SepWorld.WriteFails = true; sSbCancelledBy = 0;
+            Ok(!SepWorld.Save(false) && sSbCancelledBy == 0, "no dialog, write fails, no loaded file: not a cancel");
+            load(""); SepWorld.Typed = "Old"; sSbCancelledBy = 0;
+            Ok(!SepWorld.Save(true) && sSbCancelledBy == 0, "Save As under the same name, write fails: not a cancel");
             SepWorld.WriteFails = false;
             for (int r = 0; r < 4; r++)
             {
-                load(""); SepWorld.Typed = "Brand"; sSbCancelled = false;
+                load(""); SepWorld.Typed = "Brand"; sSbCancelledBy = 0;
                 Sims3.Gameplay.Gameflow.Disabled = r == 0; Sims3.UI.UIManager.Modal = r == 1 ? new object() : null; Sims3.UI.ScreenGrabController.InProgress = r == 2; M.UiOff = r == 3;
-                Ok(!SepWorld.Save(true) && !sSbCancelled, "EA refuses before the dialog, not a cancel: " + r);
+                Ok(!SepWorld.Save(true) && sSbCancelledBy == 0, "EA refuses before the dialog, not a cancel: " + r);
                 Sims3.Gameplay.Gameflow.Disabled = false; Sims3.UI.UIManager.Modal = null; Sims3.UI.ScreenGrabController.InProgress = false; M.UiOff = false;
             }
             load(""); CloudedIc.Fail = true; Sims3.Gameplay.Gameflow.Disabled = true; sNotice = null;   // nothing written after a failed copy

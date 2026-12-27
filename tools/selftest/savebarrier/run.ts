@@ -179,12 +179,13 @@ function laterRun(code: string, tag: string): boolean {
   const f = join(out, `sblater${tag}.cs`), exe = join(out, `sblater${tag}.exe`);
   writeFileSync(f, `using System; using System.Collections.Generic;
 class ResetException : Exception { }
-struct ObjectGuid { public int N; public static ObjectGuid InvalidObjectGuid; }
+struct ObjectGuid { public int N; public ulong Value; public static ObjectGuid InvalidObjectGuid; }
 namespace Sims3 { namespace Gameplay { public delegate void Function(); } }
 class LoopTask { public Sims3.Gameplay.Function F; public LoopTask(Sims3.Gameplay.Function f) { F = f; } }
 static class Simulator {
+  public static ObjectGuid CurrentTask = new ObjectGuid { Value = 7 };
   public static List<LoopTask> Q = new List<LoopTask>();
-  public static ObjectGuid AddObject(LoopTask t) { Q.Add(t); ObjectGuid g; g.N = Q.Count; return g; }
+  public static ObjectGuid AddObject(LoopTask t) { Q.Add(t); ObjectGuid g = new ObjectGuid(); g.N = Q.Count; return g; }
   public static LoopTask GetTask(ObjectGuid g) { return g.N > 0 ? Q[g.N - 1] : null; }
   public static bool CheckYieldingContext(bool b) { return false; }
   public static void Run() { for (int i = 0; i < Q.Count; i++) if (Q[i] != null) { Q[i].F(); Q[i] = null; } }
@@ -207,9 +208,9 @@ static partial class Fixes {
   static void ShortcutLog(string s) { }
   static void SgNotice(string s) { said.Add(s); }
   static bool CnThere(string n) { return false; }
-  public class DisposeSaveHook : Sims3.Gameplay.UI.OptionsModel { public bool Throw, Cancel; public int Fails;
-    public bool SaveHook(bool a, bool b, bool c) { order += "s"; if (Cancel) { sSbCancelled = true; return false; } if (Fails == 0) return true; Fails--; if (Throw) throw new InvalidOperationException(); return false; } }
-  static bool sSbCancelled;
+  public class DisposeSaveHook : Sims3.Gameplay.UI.OptionsModel { public bool Throw, Cancel, Other; public int Fails;
+    public bool SaveHook(bool a, bool b, bool c) { order += "s"; if (Cancel) { sSbCancelledBy = Other ? 9UL : Simulator.CurrentTask.Value; return false; } if (Fails == 0) return true; Fails--; if (Throw) throw new InvalidOperationException(); return false; } }
+  static ulong sSbCancelledBy;
   ${code}
   static int Main() {
     var s = new DisposeSaveHook(); bool ok = true;
@@ -231,7 +232,8 @@ static partial class Fixes {
     s.Throw = false; go(9, true); ok &= order == "ss" && said.Count == 1;
     order = ""; GameStates.TransitionToGameStateQuit(); ok &= order == "Q";   // the next quit goes straight through
     CloudedSaveGuardCore.Full = true; go(1, true); ok &= order == "s" && said.Count == 1; CloudedSaveGuardCore.Full = false;
-    s.Cancel = true; go(0, true); ok &= order == "sQ" && said.Count == 0; s.Cancel = false;   // a cancelled name dialog is no failure
+    s.Cancel = s.Other = true; go(0, true); ok &= order == "ss" && said.Count == 1; s.Other = false;   // another task's cancel is not ours
+    go(0, true); ok &= order == "sQ" && said.Count == 0; s.Cancel = false;   // a cancelled name dialog is no failure
     go(9, true); ok &= order == "ss";   // and the cancel does not stick
     order = ""; SbLater(s, false, false, false); Simulator.Run(); ok &= order == "s";   // no quit left over
     Instantiator.kCloudedSaveQueue = false; said.Clear(); order = ""; ok &= !SbLater(s, false, false, false); GameStates.TransitionToGameStateQuit(); ok &= order == "Q" && said.Count == 0;   // switch off: EA's
@@ -255,7 +257,7 @@ const laterMut: [string, string][] = [['(!SbHold(GameStates.TransitionToLeaveInW
   ['(!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) ', ''], ['(!SbHold(InWorldState.ExplorerExitToLauncher)) ', ''],
   ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['if (sSbThen != null && SbRetry(save)) continue;', ''], ['sSbThen = null;   // EA stays', ''],
   ['if (then != null) then();', ''], ['sSbLater = ObjectGuid.InvalidObjectGuid;', ''], ['SgNotice(kSbLaterLost);\n', '\n'],
-  ['saveAs) || sSbCancelled;', 'saveAs);'], ['sSbOwnLoad || ', ''], ['m.SaveName = old; return false;', 'return false;'], ['sSbCancelled = false;\n', '\n'],
+  ['saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;', 'saveAs);'], ['== Simulator.CurrentTask.Value;', '!= 0;'], ['sSbOwnLoad || ', ''], ['m.SaveName = old; return false;', 'return false;'], ['sSbCancelledBy = 0;\n', '\n'],
   ['!Instantiator.kCloudedSaveQueue || ', ''], ['if (sSbThen == null) SgNotice(kSbQuitHeld);', '']];
 for (const [from, to] of laterMut) {
   const at = from.startsWith('(!') ? 'if ' + from : from;

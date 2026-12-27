@@ -220,8 +220,8 @@ namespace Ts3Fixes
 
         static bool SbQueued(DisposeSaveHook save, bool useSaveName, bool saveAs)
         {
-            sSbCancelled = false;
-            try { return save.SaveHook(false, useSaveName, saveAs) || sSbCancelled; }
+            sSbCancelledBy = 0;
+            try { return save.SaveHook(false, useSaveName, saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value; }
             catch (ResetException) { throw; }
             catch (Exception x) { ShortcutLog("save-barrier: queued save threw " + x.GetType().Name); return false; }
         }

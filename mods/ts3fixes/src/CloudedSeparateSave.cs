@@ -107,7 +107,7 @@ namespace Ts3Fixes
         // The copy fails: the old save is left alone and the game goes to a new name, which stays ours so each autosave reuses it.
         static string sSgOursFrom, sSgOurs;
         static List<ulong> sSgOursLots;   // the lots already missing in sSgOurs as this session last wrote it
-        static bool sSbCancelled;   // the queued save's name dialog was cancelled: nothing failed
+        static ulong sSbCancelledBy;   // the task whose name dialog was cancelled: nothing failed. Another save's cancel is not ours
         static List<ulong> SgMissing()
         {
             List<ulong> lots = new List<ulong>(SgOut());
@@ -216,8 +216,8 @@ namespace Ts3Fixes
                     //   refused at entry, no dialog       SaveName untouched                        failure
                     // A cancel of EA's clipboard or disaster question, before the name, reads as a failure: in doubt it is one
                     // mutant: ["a failed write with no loaded file reads as a cancel", "string.IsNullOrEmpty(before))", "string.IsNullOrEmpty(GameStates.LoadFileName))"]
-                    // mutant: ["a cancel is not seen", "object.ReferenceEquals(before, m.SaveName)) sSbCancelled", "false) sSbCancelled"]
-                    if (!saved && !refused && (forceSaveAs || string.IsNullOrEmpty(before)) && object.ReferenceEquals(before, m.SaveName)) sSbCancelled = true;
+                    // mutant: ["a cancel is not seen", "object.ReferenceEquals(before, m.SaveName)) sSbCancelledBy", "false) sSbCancelledBy"]
+                    if (!saved && !refused && (forceSaveAs || string.IsNullOrEmpty(before)) && object.ReferenceEquals(before, m.SaveName)) sSbCancelledBy = task;
                 }
                 finally
                 {
