@@ -131,6 +131,15 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kBotstationfirst value="True" />
+    <kBotchefwho value="True" />
+    <kBotstationcancel value="True" />
+    <kBotbuildon value="True" />
+    <kBotownchoice value="True" />
+    <kBotrepairnext value="True" />
+    <kBottuneupown value="True" />
+    <kScoutrobotform value="True" />
+    <kNanitemany value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
