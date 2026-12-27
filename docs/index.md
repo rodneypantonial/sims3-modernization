@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2542-host-left-score.md` (2026-12-21, decompiled, built, NOT RUN): `hostleftscore` (ON, restores EA intent, 13420-13422): when every host leaves a HouseParty or NpcParty, the guests still there go through EA's RemoveGuest (score, host liking, Legendary Host buff, party buff cleanup) instead of being sent home unscored; docs/554 C1
