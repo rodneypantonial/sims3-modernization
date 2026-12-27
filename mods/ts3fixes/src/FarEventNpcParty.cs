@@ -225,16 +225,21 @@ namespace Ts3Fixes
                     return "npcparty " + a[0];
                 }
                 if (p != sFevNpcTest.Ea) p = null;          // exited: EA keeps or nulls the static
-                int on = 0, all = 0;
+                int on = 0, all = 0, dup = 0, hhon = 0;
+                List<ulong> seen = new List<ulong>();
                 if (p != null) foreach (SimDescription d in FevNpcGuests(p))
                 {
                     all++;
+                    if (d != null && seen.Contains(d.SimDescriptionId)) dup++; else if (d != null) seen.Add(d.SimDescriptionId);
                     if (d != null && d.CreatedSim != null && d.CreatedSim.LotCurrent == p.Lot) on++;
                 }
+                // a household member on the party lot: the party is never theirs, so any is a teleport
+                Household home = Household.ActiveHousehold;
+                if (home != null) foreach (Sim m in home.Sims) if (m.LotCurrent != null && m.LotCurrent.LotId == sFevNpcTest.Lot) hhon++;
                 int[] c = PatchCounters();
                 string names = "added,brought,,refused,left,errors";
                 string s = "npcparty state party=" + (p != null && p.Child != null ? "1" : "0") + " child=" + (p == null || p.Child == null ? "none" : p.Child.GetType().Name)
-                    + " started=" + (SimClock.CurrentTicks >= sFevNpcTest.Start ? "1" : "0") + " phase=" + sFevNpcTest.Phase + " shown=" + (CbIndex(sFevNpcTest.Lot) < 0 ? "1" : "0") + " onlot=" + on + " guests=" + all;
+                    + " started=" + (SimClock.CurrentTicks >= sFevNpcTest.Start ? "1" : "0") + " phase=" + sFevNpcTest.Phase + " shown=" + (CbIndex(sFevNpcTest.Lot) < 0 ? "1" : "0") + " onlot=" + on + " guests=" + all + " dup=" + dup + " hhon=" + hhon;
                 string[] n = names.Split(',');
                 for (int i = 0; i < n.Length; i++) if (n[i] != "") s += " " + n[i] + "=" + c[kFevNpcPartySlot + i];
                 return s + " | " + FevStatus();
