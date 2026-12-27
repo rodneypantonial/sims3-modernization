@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-22800",
+      "kind": "fixes",
+      "from": 22800,
+      "to": 22839,
+      "by": "svc-build-1221",
+      "what": "occult fixes 22800-22828 (per fix would / fixed npc / fixed hh / errors; 22828 werewolfvoice EA writes skipped), 22829-22839 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
