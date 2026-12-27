@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12339",
+      "kind": "doc",
+      "from": 12339,
+      "to": 12339,
+      "by": "halfdone-1223",
+      "what": "karaokeupgrade, paintingstuck, botstationoff, routineupgrade",
+      "at": "2026-12-23T16:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117591",
+      "kind": "fixes",
+      "from": 117591,
+      "to": 117630,
+      "by": "halfdone-1223",
+      "what": "karaokeupgrade 117591-117593, paintingstuck 117594-117596, botstationoff 117597-117599, routineupgrade 117600-117602, the rest spare",
+      "at": "2026-12-23T16:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
