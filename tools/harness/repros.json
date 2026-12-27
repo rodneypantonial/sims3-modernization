@@ -428115,6 +428115,442 @@
     }
   },
   {
+    "id": "clouded-movein-refused-sv",
+    "bug": "a household moved onto a clouded lot that does not load arrived without its house (CbLotHook.MoveInHook ignores the page-in result, too late to refuse)",
+    "fix": "ts3fixes CloudedMoveIn.cs: GameplayMovingModel.Apply waits for the lot, then refuses before any change",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-27). Sunset Valley born game, vacant residential lot 0x6C11001AFEEEF710 (world file: no household points at it). Funds set to 500000 so EA allows the purchase. Lot re-clouded, then kept out (test switch): the move is refused, nothing changes. Then the switch off: the same move works. Nothing is saved. Edit Town merge/split has no agent step (gap).",
+    "expect": "refused leg: home_is_target false, home id and funds unchanged, lot still out; allowed leg: home_is_target true, lot in",
+    "regexCases": {
+      "\"home_is_target\":false": {
+        "match": [
+          "{\"home_is_target\":false,\"modal\":false}"
+        ],
+        "noMatch": [
+          "{\"home_is_target\":true}"
+        ]
+      },
+      "\"home_is_target\":true": {
+        "match": [
+          "{\"home_is_target\":true}"
+        ],
+        "noMatch": [
+          "{\"home_is_target\":false}"
+        ]
+      },
+      "\"home_id\":\"{{home}}\"": {
+        "match": [
+          "\"home_id\":\"{{home}}\""
+        ],
+        "noMatch": [
+          "\"home_id\":\"0x1\""
+        ]
+      },
+      "\"modal\":false": {
+        "match": [
+          "\"modal\":false"
+        ],
+        "noMatch": [
+          "\"modal\":true"
+        ]
+      },
+      "\"funds\":500000\\b": {
+        "match": [
+          "{\"before\":500000,\"funds\":500000}"
+        ],
+        "noMatch": [
+          "{\"before\":500000,\"funds\":5000001}",
+          "{\"funds\":412000}"
+        ]
+      },
+      "^recloud: begun recloud": {
+        "match": [
+          "recloud: begun recloud:0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud"
+        ]
+      },
+      "^save-guard: TEST MODE keepout armed lot=0x6C11001AFEEEF710$": {
+        "match": [
+          "save-guard: TEST MODE keepout armed lot=0x6C11001AFEEEF710"
+        ],
+        "noMatch": [
+          "save-guard: unknown op"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]",
+        "note": "born lots right after load (game 2 is a born game). left may already be 0: rc1i-rerun1 filled all lots before the check, the fill must finish anyway for the re-cloud baselines, so marks [1-9] proves the born game"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 10,
+        "note": "no hold: the fill pages every born lot in; each passed check records the re-cloud baseline (D3)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+        },
+        "note": "every born lot paged in (bare int answer: path \"\")",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornLeft"
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": 0
+            }
+          ],
+          "everyS": 20,
+          "maxS": 1200,
+          "sameMaxS": 660
+        }
+      },
+      {
+        "cmd": "household_funds",
+        "args": {
+          "set": 500000
+        },
+        "note": "throwaway new game; the first family must be able to buy the lot, or EA refuses before Apply"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud:0x6C11001AFEEEF710"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "recloud: recloud out lot=0x6C11001AFEEEF710 "
+            }
+          ],
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "the target lot is clouded again"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveguard-keepout:0x6C11001AFEEEF710"
+          ]
+        },
+        "mustMatch": "^save-guard: TEST MODE keepout armed lot=0x6C11001AFEEEF710$",
+        "note": "test switch: every page-in of this lot is refused"
+      },
+      {
+        "cmd": "move_active_household_status",
+        "keep": {
+          "home": "home_id"
+        },
+        "note": "home before the move"
+      },
+      {
+        "cmd": "move_active_household",
+        "args": {
+          "lot": "0x6C11001AFEEEF710"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "move_active_household_status",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "leg a: the lot cannot load, the move must be refused"
+      },
+      {
+        "cmd": "move_active_household_status",
+        "mustMatch": "\"home_is_target\":false",
+        "note": "leg a: the household did not move"
+      },
+      {
+        "cmd": "move_active_household_status",
+        "mustMatch": "\"home_id\":\"{{home}}\"",
+        "note": "leg a: same home"
+      },
+      {
+        "cmd": "move_active_household_status",
+        "mustMatch": "\"modal\":false",
+        "note": "leg a: the Processing dialog is closed"
+      },
+      {
+        "cmd": "household_funds",
+        "args": {},
+        "mustMatch": "\"funds\":500000\\b",
+        "note": "funds unchanged by the refused move"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005346646521616"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005346646521616"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": true
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "leg a: the lot is still out"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "saveguard-on"
+          ]
+        },
+        "note": "test switch off"
+      },
+      {
+        "cmd": "move_active_household",
+        "args": {
+          "lot": "0x6C11001AFEEEF710"
+        },
+        "waitS": 1,
+        "until": {
+          "cmd": "move_active_household_status",
+          "all": [
+            {
+              "path": "done",
+              "equals": true
+            }
+          ],
+          "failOn": "error",
+          "everyS": 2,
+          "maxS": 120
+        },
+        "note": "leg b: the same move with the lot allowed"
+      },
+      {
+        "cmd": "move_active_household_status",
+        "mustMatch": "\"home_is_target\":true",
+        "note": "leg b: the household moved"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.RcIsOut",
+          "args": [
+            "7787005346646521616"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.RcIsOut",
+            "args": [
+              "7787005346646521616"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "equals": false
+            }
+          ],
+          "everyS": 2,
+          "maxS": 30
+        },
+        "note": "leg b: the lot paged in"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

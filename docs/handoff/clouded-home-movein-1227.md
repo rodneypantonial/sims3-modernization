@@ -117,3 +117,28 @@ pre-mortem, gate, game run. Selftest: 27/27 mutants, both controls fail without 
    `follow-up-fold-1224-ea169`, commit 55455d714c, an ancestor of this head). The queue pins `game-copy/...`, which here is the
    junction to the main checkout: staging the file there writes into the main checkout, so it needs the main agent's OK.
 7. Dry run, test audit, ledger row, PLAN.md, pre-mortem, index line, gate, game run.
+
+## Repro written (2026-12-27, third session; stopped at the context limit)
+- Target lot 0x6C11001AFEEEF710 (decimal 7787005346646521616): Sunset Valley, residential, vacant in the EA 1.69 world file (no
+  Household record points at it) [verified, read of `Sunset Valley.world`]. Price not read: the repro sets the family funds to 500000
+  first, so EA's validity check cannot refuse before `Apply`.
+- Repro `clouded-movein-refused-sv` in `tools/harness/repros.json`, above `sweep-ep1`: legs (a) refused and (b) allowed, `{{home}}` kept
+  from the status before the move, `regexCases` inside. It saves nothing, so there is no save name. Parses; NOT dry run or linted.
+
+### Left
+1. Control package: head with `CmiModelHook.ApplyHook` passing straight to EA (temporary edit, not committed), built with
+   `TS3_BUILD_DIR=<wt>/build/ea169-control` and `--tag clouded-movein-control-1227-ea169`. An older package will not do: it has no
+   `saveguard-keepout`, so it would fail on the switch step instead of on leg (a).
+2. Stage into `game-copy/` (junction into the main checkout; only add new files): `ts3fixes.package.clouded-movein-1227-ea169`
+   (from `build/ea169/ts3fixes.package`, sha256 b92215210d7b...) and the control package.
+3. `builds.json` rows (`node tools/builds.ts`, lineage clouded-movein-ea169).
+4. Queue (EA edition): `ts3native.asi|ini.follow-up-fold-1224-ea169` and `ts3agent.package.follow-up-fold-1224-ea169` (present in
+   `game-copy/`; `native/` and `mods/ts3agent` unchanged between 55455d714c and this head [verified, git diff]). `gateBranch` this
+   branch, `rewind` off. Two jobs with `run.repro` `clouded-movein-refused-sv`, `save` menu, `releaseDefaults`, `gameArgs`
+   `-disablestoryprogression`, `scriptErrorsMax` 0, ini `Clouded.Born=1`, `Startup.DxDiagCache=1`, `Clouded.Verbose=0`.
+   Candidate: `logRequire` `move refused lot=0x6C11001AFEEEF710`, `page-in refused by keepout lot=0x6C11001AFEEEF710`,
+   `move notice shown`, `settings on: .*kCloudedRecloud`; `logForbid` `move notice threw`, `cloudedborn: .* threw`, `census=differs`.
+   Control: control package, `expectFail: true`, `expectFailSeen` on a `logRequire` of `page-in refused by keepout` (confirm the
+   control logs it: EA's move runs and `MoveInHook` calls the page-in).
+5. Dry run, `test-audit.ts`, ledger row, PLAN.md, pre-mortem, index line, gate, game run. Household-save-untouched check: confirm how
+   the queue gets it. Edit Town merge/split has no agent step (gap).
