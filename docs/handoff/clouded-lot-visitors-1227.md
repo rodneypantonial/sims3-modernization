@@ -124,3 +124,17 @@ with `node tools/setup/build-fixes.ts --tag clouded-lot-visitors-1227c`); builds
 fixesPackage (both jobs) at it; queue.ts --dry-run and read the text; mutants of other changed files; fresh
 ts3-rule-reviewer; selftest-all on the final head in the background (record: fail, timeout, unlisted, pureViolations 0).
 No run of mine is alive.
+
+## Agent 8 (2026-12-28): mechanical finish
+Product code (mods/ts3fixes/src) unchanged since cc649b8a2e. Test-only review minors done (5cc36d3158): the quiet reset shape
+is anchored on `finally` with a moved-reset mutant (visitorcount 50/50); queue regex cases cover the `dropped=` / `deferred=`
+tail. Build `ts3fixes.package.clouded-lot-visitors-1227c` (0742f756..., from 5cc36d3158, switch OFF), queue repinned, dry
+run exit 0 (preflight ok, reach 0 errors; pending-ledger lines are old rows of other branches). `--mutate`/`--mutants` of the
+20 suites that read changed files: all exit 0. The `.wip` package is from uncommitted source: never register it.
+selftest-all runs last on the head; its record is in probe-out/selftest (not copied here). Left: gate, then the chain run.
+
+Reading the `visitor-count:` line:
+- `deferred=` counts 5 s retry attempts since world load while the gate was shut, not lost samples.
+- The retry when `anchors == null` is counted nowhere.
+- With frequent re-cloud jobs a sample may never finish (every half-done round is dropped): check `dropped=` before reading a
+  missing or thin line as "no visitors".
