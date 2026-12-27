@@ -116,3 +116,11 @@ Still open, in order: kNoCopyNoSave (CloudedSaveGuard.cs, the two SgSay sites: o
 - OPEN 3: stale comments CloudedSeparateSave.cs:36, Instantiator.cs:1107, CloudedSaveGuard.cs:363 and the log text CloudedSaveLoad.cs ~887. Counter 9688 is now unused.
 - OPEN 4: no in-game repair of a left-out urn: the `.keep-` copy and the logged ids are what there is.
 - `CheckLiveMap.cs` is no longer modified (tracked tree clean at start of this run).
+
+## Seventh builder (2026-12-28, stopped at context limit)
+- OPEN 1 of the sixth builder does NOT hold [verified by reading]: the only write path runs `SgWriteJudge` (CloudedSaveBarrier.cs:497-501) with `sSgWrite` true, so SgRefuse / SgOutRefuse / BuSaveRefuse refuse nothing (CloudedSaveGuard.cs:377, 438, 913; CloudedBornUrn.cs:357), and their results are discarded. Only SaveGuardTest calls them outside a write. No code change. Do not widen `Written` (would flip `ownMove` and the copy-now path).
+- Fixed: 0b0d5a17d had dropped both `sThLast` assignments, so the last round of the trip home no longer loaded beside. travelhold exit 0.
+- Four stale comment/log texts done (d1e8f4df6). queue.ts:2409/2432 fixtures and the log at CloudedSaveGuard.cs ~919 still say "save refused" / "refused before".
+- saveguard exit 1: does not compile, SaveGuardTest.cs:938 uses the removed `kNoCopyNoSave` (also lines ~866-940 expect refusals: no copy means written and warned). Next: update, then sepsave, savebarrier, compaction, waitinglocals, saveaudit, new cases, mutants (b59cb6cfe, 06aae43a2, urn), 1.67 + EA 1.69 builds.
+- Urn answer [inferred from code, BuTripRefuse CloudedBornUrn.cs:376-398]: a parked urn that does not attach is not in the travel save; it is detached again (`BuSaveDetach`), and the trip goes. What holds it is the `.keep-` copy of the old save (`SgKeepWrite` Carry(12)) and the logged ids. Whether the parked record survives the trip or a reload was NOT checked: next agent must, before calling it safe.
+- Not checked: manifest arm is `strict = !Written` (CloudedSaveManifest.cs:34), so native can still fail a game save whose lot list cannot be written, also with no SaveHook.
