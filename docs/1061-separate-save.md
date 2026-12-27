@@ -74,6 +74,8 @@ Nothing of this branch has run in game: every claim above comes from code, IL re
 
 `ts3fixes.package.copy-first-save-1227` (Steam 1.67) and `-ea169` (refs `game-copy/assemblies-ea169`) from 90815ba2d; native `ts3native.asi.copyfirst1227[-ea169]` unchanged since 8a9b840d6. Queue `save-matrix-separate-save-1227-ea`: dry run green, not run; about 3 game jobs, up to 90 min each.
 
+Queue ini: `ts3native.ini.copyfirst1227-ea169-eacrash`, because `ini.copyfirst1227-ea169` has every `[EaCrashFixes]` value at 0; only those values differ (17, from `ini.follow-up-fold-1224-ea169-eacrash`).
+
 ## 4. Open
 
 - Not checked: whether EA's native save writes a temporary file first (a quit at the 600 s ceiling during a hung write); Save As postponed by a trip on vacation; the owed save in game.

@@ -10,7 +10,7 @@
   {
    "id": "bp-savematrix-sepsave-1227",
    "asi": "game-copy/ts3native.asi.copyfirst1227-ea169",
-   "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169",
+   "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227-ea169",
    "pinReason": "ts3fixes, asi and ini built on this branch (commits 90815ba2d and 8a9b840d6, native unchanged since); agent follow-up-fold-1224-ea169 (mods/ts3agent unchanged)",
    "releaseDefaults": true,
@@ -43,7 +43,7 @@
   {
    "id": "sv-savematrix-sepsave-1227",
    "asi": "game-copy/ts3native.asi.copyfirst1227-ea169",
-   "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169",
+   "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227-ea169",
    "pinReason": "ts3fixes, asi and ini built on this branch (commits 90815ba2d and 8a9b840d6, native unchanged since); agent follow-up-fold-1224-ea169 (mods/ts3agent unchanged)",
    "releaseDefaults": true,
@@ -74,7 +74,7 @@
   {
    "id": "ip-savematrix-sepsave-1227",
    "asi": "game-copy/ts3native.asi.copyfirst1227-ea169",
-   "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169",
+   "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169-eacrash",
    "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227-ea169",
    "pinReason": "ts3fixes, asi and ini built on this branch (commits 90815ba2d and 8a9b840d6, native unchanged since); agent follow-up-fold-1224-ea169 (mods/ts3agent unchanged)",
    "releaseDefaults": true,
