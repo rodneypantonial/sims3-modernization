@@ -1,8 +1,9 @@
 # 12387. Visitors on clouded lots: what happens today, and whether a far visit is needed
 
-2026-12-27, branch `docs/clouded-lot-visitors-1227`. Design only. Static: our code and the decompiled EA scripts were read.
-**No REA session was run** (context budget went to the code reading); part 2 rests on the existing ledger and on managed
-code, and section 6 lists what REA still has to confirm. Nothing built, nothing run in the game. Ledger: docs/51 §882.
+2026-12-27, branch `docs/clouded-lot-visitors-1227` (design), `feature/clouded-lot-visitors-1227` (counter). Static: our
+code and the decompiled EA scripts were read. **No REA session was run** (context budget went to the code reading); part 2
+rests on the existing ledger and on managed code, and section 6 lists what REA still has to confirm. Of the designs only
+the visitor counter (0.6) is written. **No game run yet.** Ledger: docs/51 §882.
 
 Markers: [verified] = line read by me; [agent] = line read by a read-only sub-agent in this session, not re-read by me;
 [inferred] = not read. File paths without a folder are in `mods/ts3fixes/src`; EA paths are in the local decompile of the
@@ -78,13 +79,32 @@ on it), not missing visits.
 | Far visitors appear one per second after a lot shows | every page-in of a visited lot | Section 4, design B (small) |
 | Children, occults | existing far-Sim lanes (docs/1041, `farsimoccult`) | Not here |
 
-### 0.6 Cheapest measurement that counts the remaining cases
+### 0.6 Cheapest measurement that counts the remaining cases: the visitor counter
 
-One report-only line per real minute, from the trigger scan that already walks every Sim (`RtNpcHold` movers list):
-loaded lots past the cloud distance that are held only by uncovered bodies, split by class (stray, horse, unicorn, deer,
-raccoon, service, role, child, other), plus counts of `clouded-arrive: far-declined ... action=pagein` by the same classes
-and of trigger cancels. Switch `kCloudedVisitorCensus` (default off), no behaviour change. 30 minutes of idle play in
-Appaloosa Plains (animals) and Bridgeport (roles, services). If under about 3 lots are held on average, stop here.
+Final design. Report only, no behaviour change. Switch `cloudedvisitorcount` / `kCloudedVisitorCensus`, default OFF.
+Code: `CloudedVisitorCount.cs`, `CloudedVisitorCountCore.cs`.
+
+- **Own read-only pass.** Not counted from `RtNpcHold`: it changes NPC-cancel state (`RtNcFree` marks a sent cancel timed
+  out, and it can collect cancels).
+- **All clouded lots.** The re-cloud trigger checks one lot per step and ends its round at the first ready lot, so its
+  round does not visit every lot. The counter's pass covers every lot itself, with a time bound per tick
+  (`RecloudTriggerCore.kSliceUs`), one sample per real minute.
+- **Script reason.** A script reason (Situation or service request) usually also keeps a service Sim's lot loaded. Those
+  lots are reported as `scripted=`, not in `held=`.
+- **No side effects.** Quiet mode `sRvQuiet` keeps the shared checks it reuses from writing the warp-link cache, counters
+  and logs.
+- **No counter slots** (the registry had no free block): log lines only.
+
+One line per sample, each column as now/average/peak (`sample`, `clouded`, `cand`, `unreadable`, `max-us` are single values):
+
+`visitor-count: sample=N clouded=C cand=K deer= raccoon= unicorn= horse= stray= role= service= held= onlot= passing= hh= tied= other= scripted= reason= unreadable=E max-us=U`
+
+**The answer is the average (the middle number) of `held=`.** Below about 3 lots we stop here. Above it, a later lane
+handles animals heading to an unseen clouded lot without a body; those with a household relationship keep theirs.
+
+Test: 2 jobs of 30 min from new games (repros `visitor-count-ap`, Appaloosa Plains, and `visitor-count-bp`, Bridgeport),
+queue `tools/harness/queues/clouded-lot-visitors-1227.json`. A job without samples or without clouded lots is HOLLOW.
+**No game run yet.**
 
 ## 1. Part 1: today, per class
 
@@ -177,11 +197,11 @@ over A is service and role Sims, for whom page-in is the correct answer.
 Run the census (0.6) first. If it shows held lots: build A, then B. Never C. Also change the trigger's NPC cancel to
 "take when eligible, cancel only when not" so no human visit is lost; that is a far-Sim lane change, not a new system.
 
-## 5. Build plan (Claude wall-clock; nothing started)
+## 5. Build plan (Claude wall-clock; only L0 started)
 
 | Lane | Work | Time | Game runs (separate) |
 |---|---|---|---|
-| L0 | `kCloudedVisitorCensus` report line + selftest | 40 min | 2 idle runs of 30 min (Appaloosa Plains, Bridgeport) |
+| L0 | `kCloudedVisitorCensus` report line + selftest (code written, not run in game) | 40 min | 2 idle runs of 30 min (Appaloosa Plains, Bridgeport) |
 | L1 | A pick-side veto and record, switch `kCloudedAnimalAway` (off), pure core + selftest with mutants | 2 h | smoke 10 min; AP 30 min with and without |
 | L2 | A step 2 (unseen animal on a wanted lot), `kCloudedAnimalAwayTake` (off), household-tie exemption test | 1.5 h | repro: stray befriended by the household must keep its body |
 | L3 | A step 3 / B staging at page-in, `kCloudedVisitorsStage` (off); waits for the far-events core to merge | 2 h | page-in repro: no body appears after the lot shows |
