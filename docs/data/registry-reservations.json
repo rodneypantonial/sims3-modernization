@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12500",
+      "kind": "doc",
+      "from": 12500,
+      "to": 12500,
+      "by": "aptmove1225",
+      "what": "moving into an apartment: aptpushedout, aptfamilywarn",
+      "at": "2026-12-25T22:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-120351",
+      "kind": "fixes",
+      "from": 120351,
+      "to": 120370,
+      "by": "aptmove1225",
+      "what": "AptMove.cs, docs/12500; written by hand",
+      "at": "2026-12-25T22:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
