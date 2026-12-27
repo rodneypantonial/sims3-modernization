@@ -512,7 +512,7 @@ type Job = { id: string; neverLogControl?: Record<string, string>; neverLogAllow
   save?: string; content?: string; ccSet?: string | string[]; ccLots?: string; clearUserDirs?: string[]; modSet?: string; run: { repro?: string; saveReload?: string[]; script?: string[]; matrix?: string[]; soak?: { minutes: number; speed?: string }; menuMemory?: { waitS?: number; draws?: number };
     profile?: { minutes: number; seed?: number; repro?: string; mainstack?: string; ab?: string; fixedwork?: number | boolean; abOnFirst?: boolean; slice?: number; taskstall?: number; routelockDiag?: boolean; inroom?: boolean; watchstalk?: boolean | 'worker'; livereads2?: boolean; f4b?: boolean; vres?: boolean; noEnv?: boolean; quitJobs?: boolean; envGuard?: boolean; travel?: string; loadWorld?: string }; routelock?: { minutes: number; speed?: string }; worldimage?: { captures: number; settleS?: number; gapS?: number; speed?: string }; age?: { days: number; checkpoint: number; keepAlive?: number | 'off'; save?: string }; rewindGames?: { n: number; profile: { minutes: number; seed?: number; fixesOn?: string; fixesOff?: string }; ab?: string } }; gameArgs?: string[]; launch?: 'direct' | 'menu'; defaultIni?: Record<string, string | number | boolean>; optionsIni?: Record<string, string | number | boolean>; s3ppIni?: Record<string, string | number | boolean>; s3ssToml?: Record<string, string | number | boolean>; apexProfiler?: boolean; apexToml?: Record<string, string | number | boolean>; dxvkConf?: Record<string, string | number | boolean>; d3d9Dll?: string; minCounters?: number; noiseCheck?: boolean; callSites?: boolean; releaseDefaults?: boolean; nativeRequire?: string; logRequire?: Record<string, number>; logForbid?: Record<string, number>; lotTypePair?: { eaMissing?: string[] }; apexLogRequire?: Record<string, number>; apexLogForbid?: Record<string, number>; routingFailFast?: FailFast; earlyGates?: EarlyGate[]; report?: string[]; stopQueueOnFail?: boolean; crashHunt?: boolean; scriptErrorsMax?: number; scriptErrorsAllow?: string[]; scriptErrorsReport?: string[]; scriptErrorsReportBefore?: string; timeoutMin?: number; pin?: false | PinOpts;
   needs?: string[]; recloudAuto?: true;
-  saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; memAtLoad?: boolean; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; foldGroup?: string; soloRepro?: string; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; expectFailSeen?: string; expectCrash?: boolean; agentPackage?: string; probeTestSqueeze?: true };
+  saveMatrix?: { fixes?: 'all' | 'shipped' }; regexCases?: Record<string, { match: string[]; noMatch: string[] }>; fixesBuild?: string; fixesPackage?: string; iniBase?: string; dogfood?: boolean; pinReason?: string; rerunOf?: string; retryOf?: string; sweepRewind?: boolean; sweepResumeOf?: string; kcOf?: string; expectHang?: string; shadowCheck?: boolean; quitsGame?: boolean; skipIfMissing?: boolean; ourMods?: false; recordGif?: RecordGif; memAtLoad?: boolean; rewind?: false; rewindRequire?: 'snapshot' | 'rewind'; rewindAt?: SnapName; foldGroup?: string; soloRepro?: string; checkAt?: 'end' | Record<string, 'end'>; expectFail?: boolean; expectFailSeen?: string; expectCrash?: string; agentPackage?: string; probeTestSqueeze?: true };
 
 function checkRegexCases(cases: Record<string, { match?: unknown; noMatch?: unknown }>, res: string[], at: string, requireAll = true) {
   if (requireAll) for (const re of res) if (!cases[re]) throw new Error(`${at}: regexCases has no case for /${re}/`);
@@ -829,7 +829,7 @@ export function parseQueue(json: unknown): Job[] {
     if (j.lotTypePair !== undefined) for (const i of j.lotTypePair.eaMissing ?? []) if (!/^0x[0-9A-F]+$/.test(i)) throw new Error(`${at}: lotTypePair.eaMissing "${i}" must be an 0x id (upper-case hex)`);
     checkCheckAt(j.checkAt, j.logRequire, at);
     if (j.expectFail !== undefined && typeof j.expectFail !== 'boolean') throw new Error(`${at}: expectFail must be true or false`);
-    if (j.expectCrash !== undefined && !(j.expectCrash === true && j.crashHunt === true && !j.expectFail && Object.keys(j.logRequire ?? {}).length)) throw new Error(`${at}: expectCrash needs true, crashHunt, a logRequire proof line and no expectFail`);
+    if (j.expectCrash !== undefined && !(typeof j.expectCrash === 'string' && j.expectCrash && new RegExp(j.expectCrash) && j.crashHunt === true && !j.expectFail && Object.keys(j.logRequire ?? {}).length)) throw new Error(`${at}: expectCrash needs a crash regex, crashHunt, a logRequire proof line and no expectFail`);
     if (j.expectFailSeen !== undefined && !(j.expectFail && (j.logRequire ?? {})[j.expectFailSeen] >= 1)) throw new Error(`${at}: expectFailSeen needs expectFail and the same key in logRequire`);
     if (j.probeTestSqueeze !== undefined && j.probeTestSqueeze !== true) throw new Error(`${at}: probeTestSqueeze must be true (or left out)`);
     if (j.recloudAuto !== undefined && j.recloudAuto !== true) throw new Error(`${at}: recloudAuto must be true (or left out)`);
@@ -1291,16 +1291,20 @@ export function checkCheckAt(c: unknown, req: Record<string, number> | undefined
 // expectFail: true (night run 11-24: the tuneisolate OFF arm FAILs by design and cost a whole-queue rerun): a FAIL row is a PASS as
 // expected (old FAIL lines kept as "(failed as expected) ..."); a PASS row is a FAIL (the repro does not separate the arms); a
 // crash, kill, N/A or VOID row stays what it is
-// expectCrash: true (with crashHunt and a logRequire proof line): the arm that must take the game down. A crash with its proof lines
-// is a PASS "REPRODUCED" (crashed cleared, so verdict.ts does not read a crash), no crash or a missing proof line a FAIL.
-// mutant: ["a quiet run passes", "if (!row.crashed || miss)", "if (miss)"]
-// mutant: ["a crash without proof passes", "if (!row.crashed || miss)", "if (!row.crashed)"]
-export function expectedCrash(row: { pass?: boolean; crashed?: boolean; crash?: unknown; crashExpected?: unknown; killed?: boolean; na?: boolean; knownCause?: string; verdict: string[]; error?: string | null; selfCheckFail?: string; exitCode?: number | null }) {
+// expectCrash: "<regex on row.crash>" (with crashHunt and a logRequire proof line): the arm that must take the game down. A crash with its proof lines
+// is a PASS "REPRODUCED" (crashed cleared, so verdict.ts does not read a crash); no crash, a timeout, another crash or a
+// missing proof line is a FAIL.
+// mutant: ["a quiet run passes", "|| !row.crashed ||", "||"]
+// mutant: ["a crash without proof passes", "const bad = row.timedOut || !row.crashed || miss ||", "const bad = row.timedOut || !row.crashed ||"]
+// mutant: ["any crash is the hunted one", "|| !new RegExp(sig).test(String(row.crash ?? ''))", ""]
+// mutant: ["a timeout reads reproduced", "const bad = row.timedOut ||", "const bad ="]
+export function expectedCrash(sig: string, row: { timedOut?: boolean; pass?: boolean; crashed?: boolean; crash?: unknown; crashExpected?: unknown; killed?: boolean; na?: boolean; knownCause?: string; verdict: string[]; error?: string | null; selfCheckFail?: string; exitCode?: number | null }) {
   if (row.killed || row.na || naRow(row) || row.knownCause) return;
-  const miss = row.verdict.some(v => isFail(v) && v.includes('log rules: '));
-  if (!row.crashed || miss) { row.verdict.push(row.crashed ? 'FAIL: HOLLOW crash: a proof line is missing, not the hunted crash' : 'FAIL: NOT REPRODUCED: the expectCrash job did not crash'); row.pass = false; return; }
+  const miss = row.verdict.some(v => /^(FAIL|HOLLOW): .*(events not fired|log rules not checked)/.test(v)); // eventsLine's forms, or no log copy
+  const bad = row.timedOut || !row.crashed || miss || !new RegExp(sig).test(String(row.crash ?? ''));
+  if (bad) { row.verdict.push(row.timedOut ? 'FAIL: NOT REPRODUCED: the expectCrash job timed out' : !row.crashed ? 'FAIL: NOT REPRODUCED: the expectCrash job did not crash' : miss ? 'FAIL: HOLLOW crash: a proof line is missing, not the hunted crash' : `FAIL: NOT REPRODUCED: another crash (want /${sig}/)`); row.pass = false; return; }
   const old = [...row.verdict.filter(isFail), ...(row.error ? [`error: ${row.error}`] : [])];
-  row.verdict = [`PASS: REPRODUCED: crashed as expected (expectCrash): ${String(row.crash ?? '').split('\n')[0].slice(0, 160)}`, ...row.verdict.filter(v => !isFail(v)), ...old.map(v => `(crashed as expected) ${v}`)];
+  row.verdict = [`PASS: REPRODUCED: crashed as expected (expectCrash): ${String(row.crash).split('\n').find(l => new RegExp(sig).test(l))?.trim().slice(0, 160)}`, ...row.verdict.filter(v => !isFail(v)), ...old.map(v => `(crashed as expected) ${v}`)];
   row.crashExpected = row.crash ?? true; delete row.crash; row.crashed = false; row.error = null; row.exitCode = 0; delete row.selfCheckFail; row.pass = true;
 }
 export function expectedFail(j: { expectFail?: boolean; expectFailSeen?: string }, row: { pass?: boolean; crashed?: boolean; killed?: boolean; na?: boolean; knownCause?: string; verdict: string[]; error?: string | null; selfCheckFail?: string; exitCode?: number | null }) {
@@ -3475,10 +3479,13 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     const r1 = f(); expectedFail({ expectFail: true }, r1); assert.ok(r1.pass && /^PASS: failed as expected/.test(r1.verdict[0]) && r1.verdict.includes('(failed as expected) FAIL: x'));
     const r2: any = { pass: true, verdict: ['PASS: y'] }; expectedFail({ expectFail: true }, r2); assert.ok(!r2.pass && r2.verdict.some(isFail), 'an expectFail PASS is a FAIL');
     const r3 = { ...f(), crashed: true }; expectedFail({ expectFail: true }, r3); assert.ok(!r3.pass, 'a crash stays a crash');
-    const c1: any = { pass: false, crashed: true, crash: 'x', verdict: ['FAIL: game died'], error: 'e' }; expectedCrash(c1); assert.ok(c1.pass && !c1.crashed && !c1.verdict.some(isFail) && /REPRODUCED/.test(c1.verdict[0]));
-    const c2: any = { pass: true, verdict: ['PASS: y'] }; expectedCrash(c2); assert.ok(!c2.pass && c2.verdict.some(v => /NOT REPRODUCED/.test(v)), 'no crash is a FAIL');
-    const c3: any = { pass: false, crashed: true, verdict: ['FAIL: log rules: log /v/ 0 lines (want >= 1)'] }; expectedCrash(c3); assert.ok(!c3.pass && c3.crashed, 'crash without proof stays a crash');
-    assert.throws(() => parseQueue([{ id: 's', asi: 'x', save: 'S', expectCrash: true, run: { soak: { minutes: 1 } } }]), /expectCrash needs/);
+    const sig = 'at 0x00e54525 ', ecHit = 'xcpt f.txt\n  ACCESS_VIOLATION reading address 0x00000000  at 0x00e54525 in Sims3Launcher.exe+0xa54525';
+    const c = (x: object): any => ({ pass: false, crashed: true, crash: ecHit, verdict: ['FAIL: game died'], error: 'e', ...x });
+    const c1 = c({}); expectedCrash(sig, c1); assert.ok(c1.pass && !c1.crashed && !c1.verdict.some(isFail) && /REPRODUCED.*e54525/.test(c1.verdict[0]));
+    for (const x of [{ crashed: false, crash: undefined }, { crash: ecHit.replaceAll('e54525', 'e544d5') }, { timedOut: true }, ...[eventsLine(['log /v/ 0 lines (want >= 1)'], ''), eventsLine(['x'], 'hollow repro: y'), 'FAIL: UNKNOWN: no ts3native.log copy, log rules not checked'].map(v => ({ verdict: [v] }))]) {
+      const r = c(x); expectedCrash(sig, r); assert.ok(!r.pass && r.verdict.some((v: string) => /NOT REPRODUCED|HOLLOW crash/.test(v)), JSON.stringify(x));
+    }
+    for (const bad of [true, '(']) assert.throws(() => parseQueue([{ id: 's', asi: 'x', save: 'S', crashHunt: true, logRequire: { a: 1 }, expectCrash: bad, run: { soak: { minutes: 1 } } }]));
     const rs = (v: string[]): any => ({ pass: false, verdict: v, error: 'e', exitCode: 1 }), seen = { expectFail: true, expectFailSeen: 'a b' };
     const h1 = rs(['FAIL: x', 'FAIL: log rules: log /a b/ 0 lines (want >= 1)']); expectedFail(seen, h1); assert.ok(!h1.pass && h1.verdict.some(v => /HOLLOW control/.test(v)), 'proof line unseen = HOLLOW, not expected-fail');
     const h2 = rs(['FAIL: x', 'FAIL: log rules: log /other/ 0 lines (want >= 1)']); expectedFail(seen, h2); assert.ok(h2.pass, 'another rule missing: still expected-fail');
@@ -5513,7 +5520,7 @@ for (const [n, j] of jobs.entries()) {
   if (row.retriedAs) neutralizeRetried(row, row.retriedAs); // checks above that ran on the hung game added their own FAIL lines
   if (row.knownCause) voidRow(row, row.knownCause, row.relaunchedAs);
   expectedFail(j, row);
-  if (j.expectCrash) expectedCrash(row);
+  if (j.expectCrash) expectedCrash(j.expectCrash, row);
   // noisy timing job: once more at the end of this run as <id>-rerun (both rows kept; the note says which counts)
   const again = noisyRerun(j, row, [...all, ...jobs].map(x => x.id));
   if (again) { jobs.push(again); row.rerun = again.id; log(`${j.id}: noisy machine: ${again.id} queued at the end of this run`); }
