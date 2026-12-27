@@ -98,3 +98,17 @@ methods against the merge, 363 v0.3.6 against dev/master) stay under Rodney's on
 The merge also had one real `oldframes` FAIL against v0.3.6: `ScGateHook.StrayHook` calls `SepPick` (strayemptypick, 77e71adf0) where
 v0.3.6 called `StrayOrig`. Own name and checksum win, so the frame goes on in the new body, not in the kept `StrayHook_v036`.
 `SepPick` wraps the same `StrayOrig` call and returns the same type; locals and stack are equal. Harmless, allowed with its own line.
+
+### 6.1 Static review (2026-12-28, of `git diff 197243240..80459ec61`)
+
+Checked by reading the diff and the sources at v0.3.7 and the branch head; no full `oldframes` run in this review.
+
+- No product code changes: `tools/selftest/oldframes`, saved hook names, docs, PLAN.md, fix ledger only.
+- `FtaNoChaperone` / `NoChaperone` and `FtaCarpool` / `Carpool`: bodies identical.
+- `AgeUpSwapCheck`, `LhEnsureTask`, `OutfitWaitCheck`: the changed `GetProxy` calls looked at are null tests only. `FarHubEnsure` not read
+  line by line; its allow line is the same reason as the existing `@v0.3.6` one.
+- `ScGateHook.StrayHook`: `SepPick` returns `StrayOrig`'s pick unchanged; it only adds a catch for one `ArgumentException`.
+- `unlisted`: only plain `vX.Y.Z` tags count, compared numerically; pre-release and rc tags are ignored. A new release tag FAILs
+  the selftest on every line until added to BASES (intended). It sees local tags only: an unfetched tag is not noticed.
+- `saved-hook-names.txt`: additions only, apart from the `# tags:` header line (read as a set, so its order does not matter).
+- `run.ts --self-check`: exit 0.
