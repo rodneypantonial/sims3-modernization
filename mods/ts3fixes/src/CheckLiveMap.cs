@@ -433,6 +433,7 @@ namespace Ts3Fixes
                 case "fryertargethh": return EpLive(typeof(ShFryerHook), 1);
                 case "fulfilledaxis": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
                 case "fulfilledaxishh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
+                case "fulfilledstack": return EpLive(typeof(FstHook), 1);
                 case "fullmoonresume": return EpJoin(EpJoin(EpLive(typeof(FnBiteHook), 0), EpLive(typeof(FnEndHook), 0, "sFnAlarm", sFnAlarm, null, "sFnAlarm", sFnAlarm, "static", "sFnZombies", sFnZombies, null, "sFnZombies", sFnZombies, "static")), EpLive(typeof(FnStartHook), 0, "sFnAlarm", sFnAlarm, null, "sFnAlarm", sFnAlarm, "static", "sFnLightDelay", sFnLightDelay, typeof(float), "sFnLightDelay", sFnLightDelay, "static"));
                 case "fundraiserhost": return EpLive(typeof(TrcGuestHook), 0);
                 case "fundsnochange": return EpLive(typeof(FncHook), 1);

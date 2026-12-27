@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2901",
+      "kind": "doc",
+      "from": 2901,
+      "to": 2901,
+      "by": "wishes-1222",
+      "what": "fulfilledstack: Fulfilled moodlet never stacks or refreshes after the lifetime wish",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-fulfilledstack"
+    },
+    {
+      "id": "fixes-30410",
+      "kind": "fixes",
+      "from": 30410,
+      "to": 30419,
+      "by": "wishes-1222",
+      "what": "fulfilledstack (fix/fulfilledstack, docs/2901): stacked / refreshed / would / errors, 30414-30419 spare; written by hand (wave range 30400-30799, reserve --contributor full)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-fulfilledstack"
     }
   ]
 }

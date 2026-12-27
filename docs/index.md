@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2901-fulfilled-stack.md` (2026-12-22, decompiled, built, NOT RUN): `fulfilledstack` (ON, 30410-30413): the Fulfilled moodlet never renews at its cap, and stops growing early for Over-Emotional Sims (EA compares the multiplied value with the unmultiplied cap); after EA's OnCompletion, when EA left it, it stacks in base units through EA's AddElement or its timer refreshes; Very Fulfilled untouched; forced repro `fulfilledstack-force`
