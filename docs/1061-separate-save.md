@@ -1,66 +1,59 @@
-# 1061. A lot that cannot load: saves are refused; the separate save is not written yet
+# 1061. A lot that cannot load: copy first, then save
 
-Branch `bugfix/clouding-separate-save-1227`, from dev/master 955fc05bd. NOT RUN in the game. docs/1060 is not on dev/master, so this is its own doc.
+Branches `bugfix/clouding-separate-save-1227` and `bugfix/copy-first-save-1227`, from dev/master 955fc05bd. NOT RUN in the game. docs/1060 is not on dev/master, so this is its own doc.
 
 ## 1. Design
 
-Decision (2026-12-26): refuse the save and name the lot. After two refused saves that the player started, the player may choose a separate save under a new name. It holds the lot's last older copy, else the lot as EA shipped it, never an empty lot, and the player is told first that the latest changes are missing.
+Rule (Rodney 2026-12-27): never stop the player. Warn, copy, repair after. This replaces the 2026-12-26 design ("refuse the save and name the lot"), whose text is in git history (955fc05bd..4670ab8ec) and in parts of section 4.
 
-**State: the separate save is not written.** Nothing can fill the lot yet (section 5), so `CloudedSaveGuardCore.SepFilled` stays false and the third save is refused like the first two, with the lot named.
+| Case | What happens at this head |
+|---|---|
+| Save with a lot out | every save retries the lot; at the write a full copy (`.keep-<time>`) is made first, then the save is written; notice names the lots [verified in code] |
+| No copy possible (not armed, or the copy failed) | the old file stays; the game is written under `<name> - separate` and the player is told [verified in code] |
+| Save As over a name, first save in a new town, Passport | lots are paged in first; one still out: EA's delete is skipped, the old file kept, the save goes to a new name [verified in code, EA sites verified in IL] |
+| Copy and new-name write both fail | notice "The separate save could not be written. Your earlier save was not changed." [verified in code] |
+| EA method of the separate save missing | the save is refused with a notice that says to use Save As (`kNoCopyNoSave`); the one refusal left, see section 4 [verified in code] |
+| Second save while one writes | queued, section 6 (`kCloudedSaveQueue`, default ON) |
+| Quit or load while a save is queued or running | held until it ends; one notice [verified in code] |
+| Queued save fails with a quit or load held | one more try under a new name, notice, then the quit goes. Both fail: notice, the held quit is dropped and the game stays open, as EA does after a failed save-and-quit (`SaveGame` false, no transition) [EA part verified in 1.67 and 1.69 IL] |
+| EA refuses before its name dialog (`IsSaveDisabled`, modal window, screen grab) | takes the failed-save path, not read as a cancel [verified in code and 1.69 IL] |
+| Player cancels the name dialog | no failure, no notice [verified in code] |
+| Compaction's own reload | not held by the quit/load hold [verified in code; see finding 3] |
 
-How a normal save gets its name (EA 1.69 IL, `OptionsModel::SaveGameSynchronous(bool forceUseSaveName, bool forceSaveAs)`, `il-ea169/Sims3GameplaySystems.il` from line 1114291; IL offsets below):
+How a normal save gets its name (EA 1.69 IL, `OptionsModel::SaveGameSynchronous(bool forceUseSaveName, bool forceSaveAs)`): name dialog only if `SaveName` is empty or `forceSaveAs`; Save As over an existing name asks and then calls `DeleteSaveFile`; success sets `GameStates.LoadFileName`. So setting `SaveName` and calling with `(true, false)` takes the same steps as EA's Save As without its dialog and delete [verified in IL]. The Steam 1.67 IL was not compared for this.
 
-| Step | IL | Meaning |
-|---|---|---|
-| Dialog | 0160-017f | name dialog only if `SaveName` is empty or `forceSaveAs` |
-| Save As | 028e-02b4 | an existing name asks the player, then `DeleteSaveFile` |
-| Save As | 02ca-02e8 | adds `.sims3`, then `set_SaveName` |
-| Name used | 0487-04a2 | `forceUseSaveName`: `mSaveName`; else the ID of the loaded save, or `mSaveName` when there is none |
-| Write | 04c0-04e7 | `CreateLoadSaveFileInfo(name)`, then `LoadSaveManager.SaveGame` |
-| Success | 04f2-0521 | `GameStates.LoadFileName` becomes the new name |
-
-So setting `SaveName` and calling with `(true, false)` takes the same steps as EA's Save As, without its dialog and without its delete [verified in IL]. The Steam 1.67 IL was not compared.
-
-| Route | Reaches the function | Result |
-|---|---|---|
-| Save, Save As, quit and save | yes (docs/353 section 1.3; the menu save through a queued task) | covered |
-| Autosave | yes, as a background save | refused, not counted, never makes the separate save |
-| Save during a trip | yes | refused with a message; no separate save, see section 4 |
-| Travel save | no (`SaveTravel`) | unchanged |
-
-Build (`mods/ts3fixes/src/CloudedSeparateSave.cs`):
-
-- `SeparateSaveHook` wraps the function. With `SepFilled`, the third save is tried under its own name, then the player is asked, then the first free name (`<name> - separate`, `2` to `99`; tested with `CnThere`, not with EA's hooked test) is written. `SgSepRule` refuses that write when the target is there or `SepFilled` is false.
-- `SaveExistsHook` wraps `SaveFileNameExists`, which EA calls at 028e, before the question and `DeleteSaveFile` (02b4) [verified in IL; its only caller]. If the name exists, `SgBeforeDelete` pages every lot in with the save's own settle pass (waits and retries up to 30 s) and asks the save guard. A lot still out, a throw or another save still running: the answer is "not there", so EA skips the delete, `SbRun` refuses this save and `SaveName` is put back. All lots in: page-outs stay frozen until the save returns, then those lots are clouded again.
-- Waiting is safe at that point: EA's own name dialog (025f) and question (02ab) yield in the same task just before and after it [verified in IL].
-- `LiveExistsHook` (first save in a new town, `LiveModeState` 03b0, delete at 03dc) and `PassportExistsHook` (`PassportWizardModel.SaveAndEnd` 0085 and 0334) do the same, but EA saves later in another task, and neither route has a refusal of its own after "not there" [verified in IL]. So `SepKept` remembers the name and the `SaveName` from before. The head of `SbRun` refuses every write to a kept name while its file exists, before the rules that write anyway (town move, target gone). Two checks free the name again: the player agreed to replace it (`DeleteHook` on `GameUtils.DeleteSaveFile`, which EA calls only after the yes, also when that delete leaves the file), or the file is gone. Asked but not agreed, the name stays kept. A town move refused here is marked first, so `MoveHook` stops the move. `SeparateSaveHook` puts the earlier `SaveName` back, also on a throw; a kept name is never put back, then EA asks for a name.
-- Passport: `PassportEndHook` (no upload started) and `PassportErrorHook` (`OnPassportErrorNotify`, every failed upload) end the freeze and cloud the lots again. An upload that never answers is ended by the sweep, which also clouds the lots again. A world quit clears the lots and the kept names.
-- Passport and first-town saves are `kForced`: the refusal names the lot, but it does not count as one of the two refusals. Its text does not say that the last save is unchanged, because EA may have deleted the replaced file already.
-- A save under a new name is refused like any other and names the lot; it is never written with the lot empty. `kGoneLots` now only shows for a write that goes ahead (old rule, town move) and no longer says that the game removed a file.
-- The marks are in `SaveRun`, found by the task of the save.
-- A real world change is `IsTravelling` or `MovingWorldName`. `HasTravelData` is only `sTravelData != null`, which `IsOnVacation` also needs, so it is true on a vacation world [verified in IL].
-
-Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not armed: the old rule (one refusal, full copy, same name). The log line `separatesave: on` reads it back.
+Build: `mods/ts3fixes/src/CloudedSeparateSave.cs`, `CloudedSaveGuard*.cs`, `CloudedSaveBarrier.cs`, `DisposeSpread.cs`. Switch `kCloudedSeparateSave` (default ON; off changes nothing while the save guard is armed, because a failed copy still needs a new name). Read-back line `separatesave: on`.
 
 ## 2. Pre-mortem
 
 | Failure | Effect | Guard |
 |---|---|---|
-| New name already exists | a save is lost | all three hooks and the head of `SbRun` above |
-| Separate save fails (disk full, name too long) | game points at a missing save | `SaveName` is put back, player told |
-| Player thinks the separate save is complete | old lot found later | the question before the write and the message after it |
-| Lot never counts as tried (unknown list) | refused at every save | as before; the earlier save stays whole |
-| Hook not armed after a game update | old rule | ERROR line in the log |
+| Save fails with a quit held | progress lost unwarned | one retry under a new name; both fail: the quit is dropped |
+| EA refuses the save, read as a cancel | quit goes, nothing saved | `SgSaveRefused` tests EA's own entry conditions |
+| Cancelled dialog read as a failure | a second dialog, quit dropped | `sSbCancelled`, only when EA left `SaveName` untouched |
+| Compaction reloads under a queued save | the queued save is lost | `sSbOwnLoad`; not enough, finding 3 |
+| Copy and write both fail (disk full) | player thinks it saved | notice; old file untouched |
+| New name already exists | a save is lost | first free name, tested with EA's unhooked test; own file reused only if nothing is lost by it |
+| Lot missing in the written save found later | old content gone | full copy before the write; `.keep` copies are never deleted |
+| `.keep` copies fill the disk | later saves fail | size logged once per session; no player notice yet (needs a native op) |
+| Hook not armed after a game update | refusal remains | ERROR line in the log |
 
 ## 3. Static review
 
-- Verified in code: no path writes a separate save while `SepFilled` is false; a marked Save As returns 11 before any write; another task's save takes no mark (selftest `saveguard`).
-- The false "old file was removed" and "saved with lots" messages are not shown for a separate write [verified in code, no selftest].
-- The new-name refusal, the "no old file" text and the world-change test are covered by selftest `saveguard`. `SgBeforeDelete`, the three routes and the kept names are covered by `SepSaveTest.cs` (run by selftest `saveguard`), with EA's own steps modelled from the IL.
-- Inferred: `SaveFileNameExists` is not inlined (119 bytes of IL with a loop); `SaveGame` runs in the task of `SaveGameSynchronous`.
-- Nothing is stored in the save. No Sim, lot or object is changed. The unreadable page file is not touched.
+Builder's review [verified in code unless marked]: a queued save's retry and both-fail paths are covered by selftest `savebarrier`; refusal and cancel split, copy-first and new-name paths by `saveguard` and `SepSaveTest.cs`, EA's steps modelled from the IL. [inferred] `SaveFileNameExists` is not inlined; `SaveGame` runs in the task of `SaveGameSynchronous`; the "Not saved: these lots could not be loaded back" notice of `CslSaveRefuse` is no longer reachable for a lot that is out, since it judges at the write. Nothing is stored in the save.
+
+Found by review of 5f3cd8be5, fix in the following commits:
+
+1. A real write failure reads as a cancelled dialog when `LoadFileName` is empty and `SaveName` is set (`CloudedSeparateSave.cs:204`).
+2. `OptionsModel.mUIDisableSave` is missing in `SgSaveRefused` (`CloudedSeparateSave.cs:166`).
+3. Compaction's own reload can destroy a queued save (`Compaction.cs:221-229`).
+4. No read-back log line for `kCloudedSaveQueue`.
 
 ## 4. Open
+
+- Left refusal: with the separate save's EA method missing a failed copy refuses the save. Travel and town-move saves are written after a copy where possible; `MoveNotice` still holds a trip or move once.
+- The repros `separate-save-armed-sv` / `-disarmed-sv` and queue `ea-separate-save-1227` still expect the 2026-12-26 refusals: rewrite before a run.
+- The bullets below date from the refusal design; where they say "refused", the table in section 1 applies.
 
 - Compiled against the EA 1.69 assemblies (`ts3fixes.package.separate-save-1227-ea169-r5`, sha256 `629dae4ddcb060f4`, from 4670ab8ec). Not run in the game. Test: arm `saveguard-fail`, save three times (all refused), then Save As over the old name: the file must be byte-identical.
 - Same test with the fault armed only before the first Save As over an old name: that first one must keep the file too. Then Save As to a new name: refused, no new file. Then disarm: Save As over the old name works and lots cloud again.
