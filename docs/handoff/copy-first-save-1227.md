@@ -132,3 +132,11 @@ Still open, in order: kNoCopyNoSave (CloudedSaveGuard.cs, the two SgSay sites: o
 - Open, point 3 (three new cases, saveguard fits: real SgKeepWrite): parked urn trip goes with copy and warning (sSgKeepUrn + KeepNotice; CloudedBornUrn.cs itself must not change); copy impossible, goes and warns; save with a lot out written with the copy.
 - Open, point 4: sepsave done with saveguard; savebarrier, compaction, waitinglocals, saveaudit not run; builds 1.67 and EA 1.69 not run.
 - Finding: none so far. No product code changed. No background runs alive.
+
+## Urn repair agent (2026-12-28, stopped at context cap)
+- Done: points 1-3 committed (link before field copy; no urn refusal, linked urn skipped, `sBuAsked` removed; lot in with urn not back is a short lot). Not compiled for 1.67 / EA 1.69.
+- saveaudit (WIP): bu-attach, bu-lasttry, th-board expectations updated; last run stops at `keep-travel`, mutant `failed-copy-silent` anchors the removed `kNoCopyNoSave` line: drop it and checks 8/9 (`Separate`, `said.Contains("N")`), and the `kNoCopyNoSave` stub (also in the `bu-copy` area). Sections before it were not re-run for FAIL lines after the last edit: read the whole log.
+- Not done: three new SaveGuardTest cases (parked urn trip: copy + warning; copy impossible: goes and warns; save with a lot out: written with copy); a case for point 3 plus `// mutant:` lines in CloudedSaveGuard.cs header for point 3 (none added). Points 1 and 2 have saveaudit mutants `link-after-copy`, `holds-warned` (both killed).
+- Not run: saveguard, travelhold, sepsave, savebarrier, compaction, waitinglocals, builds 1.67 and EA 1.69.
+- Finding 1: since the link now comes first, any loaded urn gets its Sim, so the destroy of broken NPC urns (Rodney 12-24) is practically unreachable (link is a plain assignment) [inferred]. saveaudit fakes a throwing link to keep covering it.
+- Finding 2: `BuTripRefuse` runs `BuLastTry` on every round of the trip home (the `sThLast` gate is gone), so 9694/9695 can count once per round [inferred].
