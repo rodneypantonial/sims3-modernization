@@ -17513,6 +17513,36 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2565",
+      "kind": "doc",
+      "from": 2565,
+      "to": 2565,
+      "by": "build-1221",
+      "what": "dancerleave: hired dancer never leaves after a stereo failure",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13550",
+      "kind": "fixes",
+      "from": 13550,
+      "to": 13552,
+      "by": "build-1221",
+      "what": "dancerleave 13550-13552",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14410",
+      "kind": "fixes",
+      "from": 14410,
+      "to": 14411,
+      "by": "svc-build-1221",
+      "what": "dancerleave 14410-14411",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
