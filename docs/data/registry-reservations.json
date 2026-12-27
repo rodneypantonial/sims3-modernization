@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-8801",
+      "kind": "doc",
+      "from": 8801,
+      "to": 8801,
+      "by": "ambitions-build-1222",
+      "what": "quaketimeout, firehandover, firejobstay, fireoffduty, firekeepalarm, quakebutton, firepromo, smashroute, quakesub",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-75030",
+      "kind": "fixes",
+      "from": 75030,
+      "to": 75059,
+      "by": "ambitions-build-1222",
+      "what": "quaketimeout 75030-75032, firehandover 75033-75035, firejobstay 75036-75038, fireoffduty 75039-75041, firekeepalarm 75042-75044, quakebutton 75045-75047, firepromo 75048-75050, smashroute 75051-75053, quakesub 75057-75059, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

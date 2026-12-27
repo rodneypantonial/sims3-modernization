@@ -131,6 +131,15 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kQuaketimeout value="True" />
+    <kFirehandover value="True" />
+    <kFirejobstay value="True" />
+    <kFireoffduty value="True" />
+    <kFirekeepalarm value="True" />
+    <kQuakebutton value="True" />
+    <kFirepromo value="True" />
+    <kSmashroute value="True" />
+    <kQuakesub value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
