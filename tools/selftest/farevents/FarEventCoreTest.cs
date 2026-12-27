@@ -60,6 +60,17 @@ static class FarEventCoreTest
         r.Flags = FevFlags.None; r.Phase = FevPhase.Ended;
         Is(!FevCore.MayHold(r, mid, 500), "ended holds nothing");
 
+        double roll = FevCore.Roll(r, 1);
+        Is(roll >= 0 && roll < 1 && roll == FevCore.Roll(Rec(r.Seed), 1), "roll: in range and repeatable");
+        Is(roll != FevCore.Roll(r, 2) && roll != FevCore.Roll(Rec(r.Seed + 1), 1), "roll: salt and seed count");
+        Is(FevCore.Clash(2, 2) && !FevCore.Clash(1, 2) && FevCore.Clash(-1, 2) && FevCore.Clash(2, -1), "adapter clash");
+
+        Is(FevCore.StateAt(Rec(1), null, mid).Present == 20, "null table");
+        FevTable bad = new FevTable { Minute = 100, ArriveMin = -1, LeaveMin = -1, Activity = new int[] { 7 }, Weight = new int[] { -5, 3 } };
+        Is(FevCore.StateAt(Rec(1), bad, mid).Present == 20, "negative windows");
+        bad.Weight = new int[] { 1, 1000 };
+        foreach (FevGuest g in FevCore.StateAt(Rec(1), bad, mid).Guests) Is(g.Activity == 7, "short activity list");
+
         if (sFails == 0) Console.WriteLine("farevents core ok");
         return sFails == 0 ? 0 : 1;
     }

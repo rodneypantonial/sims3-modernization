@@ -274,6 +274,11 @@ builds under its branch name as version, with its own `builds.json` row; only th
   when `farevents` and the lane switch are on at load; hooks must still ask `FevOn(kind)` at run time.
 - `FevTable.Minute` (ticks in one sim minute) is new; the adapter's `Table()` sets it.
 - `FevCore.Seed`, `StateAt` and `MayHold` are implemented (selftest `tools/selftest/farevents`); everything in `FarEvent.cs` is a stub until F0b.
+- Added after review, with docs/1067 F0c (the code in `FarEvent.cs` / `FarEventCore.cs` wins over the block above): `FevRec.Sub` and `Ea`; adapters are
+  matched by (Kind, `Sub`), `Sub` -1 = all, a duplicate is refused with a MISSING line; virtuals `Alive` (override when EA has no object), `HhInvolved`,
+  `Reset` (world quit), `Rebind`; `FevKind` + `Brawl, Invasion, Orientation, Science, Jam, Visit`; switches `farevtrouble`, `farevgather`, `farevguests`;
+  `FevCore.Roll`; a bad `FevTable` no longer throws. F10-F12 have no counter slots yet. Not added: docs/1067 F13 `Alien` kind, `farevnight`, `farevfuture`,
+  `farevhold`.
 - D1-D6 are the constants `kD1...` to `kD6...` in `FarEventCore.cs`, marked OPEN.
 
 ### 5.2 Lanes

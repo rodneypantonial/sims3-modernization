@@ -23,12 +23,19 @@ const mutants: [string, string, string][] = [
   ['seed ignores the world', 'Mix(0, world)', 'Mix(0, 0)'],
   ['seed ignores the start', 'unchecked((ulong)start)', '0'],
   ['state ignores the seed', 'Mix(r.Seed, ids[i])', 'Mix(0, ids[i])'],
-  ['no arrival window', '(t.ArriveMin * t.Minute + 1)', '1'],
-  ['no leaving window', '(t.LeaveMin * t.Minute + 1)', '1'],
+  ['no arrival window', 'Math.Max(0, t.ArriveMin * t.Minute) + 1', '1'],
+  ['no leaving window', 'Math.Max(0, t.LeaveMin * t.Minute) + 1', '1'],
   ['never ends', 'now >= r.End ?', 'now > r.End ?'],
   ['ignores slots', 'unchecked((ulong)slot) + 2', '2'],
-  ['draw ignores weights', 'x >= t.Weight[k]', 'x >= 99'],
+  ['draw ignores weights', 'x >= Math.Max(0, t.Weight[k])', 'x >= 99'],
   ['household may always be held', 'return now < r.Start - leadTicks;', 'return true;'],
+  ['roll ignores the seed', 'Mix(r.Seed, 0x526F6C6CUL)', 'Mix(0, 0x526F6C6CUL)'],
+  ['roll ignores the salt', 'unchecked((ulong)salt)', '0'],
+  ['every sub clashes', 'return a == b || a < 0 || b < 0;', 'return true;'],
+  ['wildcard never clashes', 'return a == b || a < 0 || b < 0;', 'return a == b;'],
+  ['null table throws', 'if (t == null) t = kNoTable;', ''],
+  ['negative window', 'Math.Max(0, t.ArriveMin * t.Minute)', 't.ArriveMin * t.Minute'],
+  ['short activity list', 'Math.Min(t.Activity.Length, t.Weight.Length)', 't.Weight.Length'],
   ['lead edge', 'now < r.Start - leadTicks', 'now <= r.Start - leadTicks'],
   ['ended may be held', 'if (r.Phase == FevPhase.Ended) return false;', ''],
 ];
@@ -42,7 +49,7 @@ for (const [name, from, to] of mutants) {
 const src = (f: string) => read('mods', 'ts3fixes', 'src', f);
 const fx = src('Fixes.cs'), fe = src('FarEvent.cs'), inst = src('Instantiator.cs');
 const bf = read('tools', 'setup', 'build-fixes.ts'), ph = read('mods', 'ts3agent', 'src', 'plugin', 'Handlers', 'PatchHandlers.cs');
-for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', 'Crowd', 'School', 'Misc', 'Recloud']) {
+for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', 'Crowd', 'School', 'Misc', 'Trouble', 'Gather', 'Guests', 'Recloud']) {
   const k = s ? 'kFarEv' + s : 'kFarEvents', n = s ? 'farev' + s.toLowerCase() : 'farevents';
   if (!inst.includes(`public static bool ${k} = false;`)) fail(k + ' default is not false in Instantiator.cs');
   if (!bf.includes(`<${k} value="False" />`)) fail(k + ' is not False in build-fixes.ts');

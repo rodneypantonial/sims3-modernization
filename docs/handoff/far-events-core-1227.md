@@ -1,20 +1,19 @@
 # Far events F0a handoff (2026-12-27)
 
-Branch `feature/far-events-core-1227` (dev remote), from `feature/far-events-design-1227` 56bcd0979a. Design: docs/1064 §5.
+Branch `feature/far-events-core-1227` (dev remote), stacked on `feature/far-events-design-1227` 56bcd0979a. Design: docs/1064 §5.1
+("F0a built" lists the interface changes), docs/1067 §3, §4.
 
 ## Done
-- Interface, switches (`farevents` + `farev*`, default off), one stub file per lane, selftest `tools/selftest/farevents`
-  (11 mutants, pass), README row. Compiles with `tools/setup/build-fixes.ts`; `check-live-map --check` clean.
+- Interface, switches (`farevents` + `farev*`, default off), one stub file per lane (F10-F12 included), review findings fixed.
+- Selftest `node tools/selftest/farevents/run.ts` passes. No selftest-all, gate or game run.
 
 ## Open
-1. Slots 9711-9810 are NOT reserved. Both refusals were very likely self-collisions: the tool counts the numbers and ranges
-   written in our own `FarEvent*.cs` stubs as "in source". Move `mods/ts3fixes/src/FarEvent*.cs` out of `src`, run
-   `node --max-old-space-size=12000 tools/registry.ts reserve fixes 100 --at 9711 --by feature/far-events-core-1227 --what
-   "far events (docs/1064)"`, move them back, commit the `docs/registry.md` row. About 10 min; Node's default heap is too
-   small. If 9711 is refused for another reason, change the `kFev*Slot` constants, the comments and docs/1064.
-2. Not done: selftest-all (game running), lane gate, `builds.json` row, PLAN.md.
+1. Check that the slot block 9711-9810 and doc 1064 are reserved (`docs/registry.md`, main `registry-reservations.json`). To reserve slots:
+   move `mods/ts3fixes/src/FarEvent*.cs` out of `src`, run `node --max-old-space-size=12000 tools/registry.ts reserve fixes 100 --at 9711
+   --by feature/far-events-core-1227 --what "far events (docs/1064)"`, move them back.
+2. Compile with `tools/setup/build-fixes.ts`, `builds.json` row, lane gate.
+3. F0b: the stub bodies in `FarEvent.cs` (`FevClear`, `FevAdd` sets Seed/Key; `FevHh` must also ask `HhInvolved`; drop by `Alive`).
 
 ## For lane agents
-docs/1064 §5.1 "F0a built". Edit only your `FarEvent<Lane>.cs` plus the shared entry in your §5.2 row. Build regenerates
-`CheckLiveMap.cs` when you add `Patch` calls; commit that. `FevAdd`, `FevHolds`, `FevOnView`, `FevMoodlet` etc. are stubs
-until F0b.
+Edit only your `FarEvent<Lane>.cs` plus the shared entry in your docs/1064 §5.2 row. Build regenerates `CheckLiveMap.cs` when you add
+`Patch` calls; commit that. F13 still needs `FevKind` `Alien` and switches `farevnight`, `farevfuture`, `farevhold` (docs/1067 §4.5).

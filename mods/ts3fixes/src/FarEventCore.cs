@@ -4,7 +4,8 @@ namespace Ts3Fixes
 {
     // Far events (docs/1064): the shared record and the pure state(t). No game types, so it is tested offline
     // (tools/selftest/farevents). IDs are ulong, times are sim ticks.
-    enum FevKind { Festival, NpcParty, PlayerParty, Wedding, NpcShow, SimFest, Dj, Gig, Prom, Graduation, Sports, Misc }
+    enum FevKind { Festival, NpcParty, PlayerParty, Wedding, NpcShow, SimFest, Dj, Gig, Prom, Graduation, Sports, Misc,
+                   Brawl, Invasion, Orientation, Science, Jam, Visit }   // append only: the number is part of the seed
     enum FevPhase { Planned, Held, Staging, Live, Ended }
     [Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4 }  // Hh = live only (a household, selected or unknown-scope Sim)
     struct FevGuest { public ulong Id; public bool Here; public int Activity; public int Spot; }  // Activity -1 = not here
@@ -18,6 +19,8 @@ namespace Ts3Fixes
         public FevKind Kind;
         public FevPhase Phase;
         public FevFlags Flags;
+        public int Sub;         // lane-owned variant within Kind (which EA class); picks the adapter
+        public object Ea;       // EA's object; null when EA has only tuning, or none yet. Never saved
     }
 
     // One per kind. ArriveMin / LeaveMin: sim-minute windows after Start / before End. Activity[i] drawn with Weight[i].
@@ -56,9 +59,21 @@ namespace Ts3Fixes
             return Mix(Mix(Mix(Mix(Mix(0, world), (ulong)k), lot), host), unchecked((ulong)start));
         }
 
+        // [0, 1) from the seed, for outcomes: the same record and salt give the same number.
+        internal static double Roll(FevRec r, int salt)
+        {
+            return (Mix(Mix(r.Seed, 0x526F6C6CUL), unchecked((ulong)salt)) >> 11) * (1.0 / 9007199254740992.0);
+        }
+
+        // Two adapters of one kind clash on the same Sub, or when either takes every Sub (-1).
+        internal static bool Clash(int a, int b) { return a == b || a < 0 || b < 0; }
+
+        static readonly FevTable kNoTable = new FevTable();
+
         // Pure: reads only the record, the table and now; nothing accumulates.
         internal static FevState StateAt(FevRec r, FevTable t, long now)
         {
+            if (t == null) t = kNoTable;   // a bad table never throws: guests stay the whole time, no activity
             FevState s = new FevState();
             s.Phase = now >= r.End ? FevPhase.Ended : r.Phase;
             ulong[] ids = r.Guests;
@@ -67,8 +82,8 @@ namespace Ts3Fixes
             for (int i = 0; i < s.Guests.Length; i++)
             {
                 ulong h = Mix(r.Seed, ids[i]);
-                long arrive = r.Start + (long)(h % (ulong)(t.ArriveMin * t.Minute + 1));
-                long leave = r.End - (long)(Mix(h, 1) % (ulong)(t.LeaveMin * t.Minute + 1));
+                long arrive = r.Start + (long)(h % (ulong)(Math.Max(0, t.ArriveMin * t.Minute) + 1));
+                long leave = r.End - (long)(Mix(h, 1) % (ulong)(Math.Max(0, t.LeaveMin * t.Minute) + 1));
                 FevGuest g = new FevGuest();
                 g.Id = ids[i];
                 g.Here = s.Phase != FevPhase.Ended && now >= arrive && now < leave;
@@ -83,12 +98,13 @@ namespace Ts3Fixes
 
         static int Draw(FevTable t, ulong d)
         {
-            int total = 0;
-            for (int i = 0; t.Weight != null && i < t.Weight.Length; i++) total += t.Weight[i];
+            int n = t.Activity == null || t.Weight == null ? 0 : Math.Min(t.Activity.Length, t.Weight.Length);
+            long total = 0;
+            for (int i = 0; i < n; i++) total += Math.Max(0, t.Weight[i]);
             if (total <= 0) return -1;
-            int x = (int)(d % (ulong)total);
+            long x = (long)(d % (ulong)total);
             int k = 0;
-            while (x >= t.Weight[k]) x -= t.Weight[k++];
+            while (x >= Math.Max(0, t.Weight[k])) x -= Math.Max(0, t.Weight[k++]);
             return t.Activity[k];
         }
 
