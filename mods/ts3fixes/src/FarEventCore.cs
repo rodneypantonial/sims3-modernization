@@ -8,7 +8,7 @@ namespace Ts3Fixes
     enum FevKind { Festival, NpcParty, PlayerParty, Wedding, NpcShow, SimFest, Dj, Gig, Prom, Graduation, Sports, Misc,
                    Brawl, Invasion, Orientation, Science, Jam, Visit, Alien }   // append only: the number is part of the seed
     enum FevPhase { Planned, Held, Staging, Live, Ended }
-    [Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4 }  // Hh = live only (a household, selected or unknown-scope Sim)
+    [Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4, NotHeld = 8, Withdrawn = 16 }  // Hh = live only (a household, selected or unknown-scope Sim)
     struct FevGuest { public ulong Id; public bool Here; public int Activity; public int Spot; }  // Activity -1 = not here
     struct FevState { public FevPhase Phase; public int Present; public FevGuest[] Guests; }      // Guests: one per FevRec.Guests, same order
 
@@ -22,7 +22,7 @@ namespace Ts3Fixes
         public FevFlags Flags;
         public int Sub;         // lane-owned variant within Kind (which EA class); picks the adapter
         public object Ea;       // EA's object; null when EA has only tuning, or none yet. Never saved
-        public int Built;       // bodies shown by our staging (D6 counts them)
+        public int Built;       // places our staging reserved (D6 counts them, built or not)
         public bool Far;        // withdrawn: not shown, never handed to EA live, ends far (a new view tries again). Never saved
     }
 
@@ -38,7 +38,9 @@ namespace Ts3Fixes
     class FevBook
     {
         readonly Dictionary<ulong, FevRec> mRecs = new Dictionary<ulong, FevRec>();
-        readonly Dictionary<ulong, long> mClaims = new Dictionary<ulong, long>(), mLots = new Dictionary<ulong, long>();
+        struct Till { public long Until, From; public ulong Ev; }  // Ev = key of the event that set it, 0 = none; From = when it starts, 0 = now
+        // one entry per event key, oldest first (who owns a Sim: ClaimedByOther)
+        readonly Dictionary<ulong, List<Till>> mClaims = new Dictionary<ulong, List<Till>>(), mLots = new Dictionary<ulong, List<Till>>();
 
         public int Count { get { return mRecs.Count; } }
         public int Claims { get { return mClaims.Count; } }
@@ -56,17 +58,60 @@ namespace Ts3Fixes
             return true;
         }
 
-        public void Drop(ulong key) { mRecs.Remove(key); }
-
-        public void Claim(ulong sim, long until) { if (until > 0) mClaims[sim] = until; else mClaims.Remove(sim); }
-        public bool Claimed(ulong sim, long now) { return Live(mClaims, sim, now); }
-        public void HoldLot(ulong lot, long until) { if (until > 0) mLots[lot] = until; else mLots.Remove(lot); }
-
-        static bool Live(Dictionary<ulong, long> d, ulong id, long now)
+        // A record that goes releases its own claims (dead, cancelled, refused): no Sim stays taken until its End.
+        // mutant: ["a dropped event keeps its claims", "Claim(r.Host, 0, key);", ";"]
+        public void Drop(ulong key)
         {
-            long until;
-            if (!d.TryGetValue(id, out until)) return false;
-            if (now < until) return true;
+            FevRec r;
+            if (!mRecs.TryGetValue(key, out r)) return;
+            if (r.Host != 0) Claim(r.Host, 0, key);
+            if (r.Guests != null) foreach (ulong id in r.Guests) Claim(id, 0, key);
+            mRecs.Remove(key);
+        }
+
+        public void Claim(ulong sim, long until, ulong ev = 0, long from = 0) { Set(mClaims, sim, until, ev, from); }
+        public bool Claimed(ulong sim, long now) { return Live(mClaims, sim, now); }
+        public void HoldLot(ulong lot, long until, ulong ev = 0) { Set(mLots, lot, until, ev, 0); }
+
+        // Each key has its own end, so the later end of any key wins. A renewal keeps the later end (key 0 overwrites
+        // its own). until 0 releases only that key's entry.
+        static void Set(Dictionary<ulong, List<Till>> d, ulong id, long until, ulong ev, long from)
+        {
+            List<Till> l;
+            if (!d.TryGetValue(id, out l)) l = new List<Till>();
+            int i = l.Count - 1;
+            while (i >= 0 && l[i].Ev != ev) i--;
+            Till t; t.Until = until; t.Ev = ev; t.From = from;
+            if (until <= 0) { if (i >= 0) l.RemoveAt(i); }
+            else if (i < 0) l.Add(t);
+            else { if (!(ev == 0 || until > l[i].Until)) t.Until = l[i].Until; l[i] = t; }
+            if (l.Count == 0) d.Remove(id); else d[id] = l;
+        }
+
+        // Does another event own the Sim? The first live claim of a started or staging event owns it, else the first live
+        // claim: a future event never blocks one that runs now, and gets the Sim back when that one releases.
+        // mutant: ["a future event blocks a running one", "t.From <= now", "true"]
+        public bool ClaimedByOther(ulong sim, long now, ulong ev)
+        {
+            if (!Live(mClaims, sim, now)) return false;
+            List<Till> l = mClaims[sim];
+            int i = l.FindIndex(delegate(Till t) { return t.From <= now; });
+            return l[Math.Max(0, i)].Ev != ev;
+        }
+
+        // Which event of a clouded lot takes its one stage on a view: the earliest held one that is not over.
+        public FevRec Stageable(ulong lot, long now, Predicate<FevRec> may)
+        {
+            foreach (FevRec r in At(lot)) if (r.Phase == FevPhase.Held && now < r.End && may(r)) return r;
+            return null;
+        }
+
+        static bool Live(Dictionary<ulong, List<Till>> d, ulong id, long now)
+        {
+            List<Till> l;
+            if (!d.TryGetValue(id, out l)) return false;
+            l.RemoveAll(delegate(Till t) { return now >= t.Until; });
+            if (l.Count != 0) return true;
             d.Remove(id);
             return false;
         }
@@ -101,10 +146,10 @@ namespace Ts3Fixes
             return false;
         }
 
-        // D6: bodies still free for a new view, over all events.
-        public int Room(long now)
+        // D6: bodies still free for a new view, over all events. waiting = hidden bodies not yet taken by far-Sim.
+        public int Room(long now, int waiting = 0)
         {
-            int n = FevCore.kD6MaxViewGuests;
+            int n = FevCore.kD6MaxViewGuests - waiting;
             foreach (FevRec r in mRecs.Values)
                 if (r.Phase == FevPhase.Staging || (r.Phase == FevPhase.Live && now < r.End)) n -= r.Built;
             return Math.Max(0, n);
@@ -196,6 +241,15 @@ namespace Ts3Fixes
             if (tries < kTries) return kRetry;
             return lead ? kWithdraw : kFill;
         }
+
+        internal const int kBackTries = 10, kBackDrop = 0, kBackWait = 1, kBackTake = 2;
+
+        // A hidden body of a build that was not shown. Not ours any more (gone, household, selected): unhidden and dropped.
+        // Wanted by a build still running: stays hidden until that build takes it over. Claimed by an event: dropped.
+        // Else taken, camera or not (nobody sees it).
+        // mutant: ["claimed body taken", "claimed ? kBackDrop : kBackTake", "kBackTake"]
+        // mutant: ["wanted body shown early", "wanted ? kBackWait : ", ""]
+        internal static int OnBack(bool mine, bool claimed, bool wanted = false) { return !mine ? kBackDrop : wanted ? kBackWait : claimed ? kBackDrop : kBackTake; }
 
         // May EA run a parked event on? A household event always; else only one not withdrawn and not over.
         // mutant: ["withdrawn event resumed", "!r.Far && now < r.End", "now < r.End"]

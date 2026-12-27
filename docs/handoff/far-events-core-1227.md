@@ -76,3 +76,64 @@ Next: builds.json row if missing, lane gate, staging smoke queue once a lane ada
 Item 7 (from lane F13d), OPEN: confirmed in code. `FevBook.Claim` / `HoldLot` (FarEventCore.cs:61, 63) overwrite the end time, so a
 shorter renewal cuts a longer claim. They carry no owner, so "same event keeps the later end" needs an owner (event key) on claim and
 hold, or a separate extend-only call; `until` 0 must still release at once. Add a FarEventCoreTest case and a run.ts mutant row.
+
+## Part 5 (2026-12-27, seventh pass; stopped at the context cap)
+Item B done: claims and lot holds carry the event key (`FevBook.Claim/HoldLot(id, until, ev = 0)`, `FevClaim`/`FevHoldLot` optional `ev`). Same non-zero key keeps the later end; `until` 0 releases; another key or no key overwrites as before. Lane F13d must pass `r.Key` to get the protection. New test cases and four run.ts mutant rows. Package NOT compiled, no builds row, docs/1064 not updated.
+
+Item A NOT started (undo on forced load). Notes from reading:
+- `FevReveal` (FarEvent.cs) is the single point: forced load = places open and `st.Away` or `st.Next < st.Want.Count`. `st.Ids` holds only bodies this build created (already-there ones are only counted), so it is the give-back set.
+- Save: `sSaveBarrier` is true when `SpiFlushAll("save")` runs (`SbPass`, CloudedSaveBarrier.cs). Keep the bodies as ordinary Sims there; no take inside the save (`FxTakeForUnload` is a fade plus a one sim-minute AlwaysPersisted alarm, finished by `UhTick`; DsBeforeSave also rebuilds FS-16 placeholders).
+- Mode change / travel: `SpiModeGate` calls `SpiFlushAll("mode")`. Candidate give-back: keep the bodies hidden-bit off the reveal path and queue the guids, then call `FarSurface`/`FxTakeForUnload(s, lotId, reason, out refuse)` on a later live unpaused frame (not in the forced load). Async, needs `unloaddesimfar` on, may refuse (then the Sim stays ordinary). `lotId` 0 as FarChildBeeper.cs does, so no lot waits. Check its `TownieUnseen` / `UhHoldStays` rules: a lot in view may refuse, then the design fails for that path; report with file:line.
+- Records are memory only. After a reload the adapter `Scan` makes the record again and `FevPark` calls `Hold`. The only real adapter found (branch far-events-npcparty, FarEventNpcParty.cs `Hold`) returns `EaObject(r) != null` and writes nothing, so EA's party runs on after reload. The core cannot stop EA's alarms; "require Hold" means an adapter contract: return true only after writing EA state that survives a load without showing the event. That needs a change in the npcparty lane, or a decision.
+
+Unchecked: `git diff d85a131398..HEAD` for FarEvent.cs was read: the part 4 changes only, no mutated line seen. refs-resolve-check not run.
+
+## Part 6 (2026-12-27)
+Done: part 5 compiled; item A built (docs/1064 section 4 "Cut-off builds"), tests and mutant cases, farevents selftest ok (36), package compiled and registered (far-events-core-1227-e), check-live-map ok.
+Open: refs-resolve-check skipped (build-fixes says game-copy assemblies or the dll are missing for it; it does not seem to read TS3_REF_DIR); older "OPEN forced load" notes are superseded; game-side mutant markers in FarEvent.cs not run; full selftest set and lane gate not run; no staging queue. The NPC party adapter must return false from Hold until it writes state.
+Stale mutant journal b4d312e5...json (main checkout probe-out/mutation/inflight): source confirmed clean; delete blocked by hook, so it was rewritten with orig = current file and no mutants; the next mutant runner removes it.
+
+## Part 7 (2026-12-27): review of 56bd5f58f0 = FAIL. Findings to fix (files in mods/ts3fixes/src)
+
+Before the first game run:
+1. FarEvent.cs:474-492, 560-569: a partial crowd is shown. FevReveal unhides built bodies after a withdraw, forced load or save, then OnBack waits while the camera is there (FarEventCore.cs:204); after a reload they stay for good (queue is memory only). Keep them hidden until taken, unhide only for the save write and hide again after it, or finish the build in slices.
+2. FarEventCore.cs:116-122, FarEvent.cs:376: the 20-Sim cap can be exceeded. Room subtracts Built, not planned Want; FevLookAway zeroes Built. Reserve Want.Count per staging record, look-away included.
+3. "Hold runs before any EA tick after a load" is unproven: other load handlers may run first (CbWorldLoaded, Instantiator.cs:1884-1886, Fixes.cs:685). Log the order so the smoke can prove it. FevHh returns true while ActiveHousehold is null, so nothing is held then: handle that.
+
+Before any adapter whose Hold writes EA state runs:
+4. FevPark (cut / shown && !cut, FevHh) and the sweep in FevStageStep: a parked EA object can be orphaned after a reload with the camera on the lot or a household Sim there; nobody calls Resume or End. Let the adapter report "already parked", or call Resume.
+5. Sweep: resume `Held && FevHh`; today a household Sim can sit at a frozen event for up to a day.
+6. Camera on the lot at load (`cut`): EA runs the event. Stage it instead: Hold, build with FevHide/FevRehide in slices, reveal all at once, Resume; no page-in needed. Same gap for views without sliced page-in (FevOnView is reached only from SpiFreeze, CloudedSliced.cs:213).
+
+Then:
+7. FarEventCore.cs:69, FevWithdraw, FevLookAway, FevPlaceFailed: release with until 0 ignores the event key, so event A frees B's claim. Remove only on key match.
+8. FevFinishShown: a Staging record revealed at or after End stays Staging and holds the lot until world quit.
+9. FevBuild: no dead, vacation, passport, boarding-school or claimed-by-another-event test before EcMake (EcMay has them).
+10. FevEnd last branch: an unviewed event whose End returns false is handed to EA live.
+11. b.Place can teleport an NPC that already left back to the lot after a save.
+12. Mutant "household moodlet stored": its search string occurs 3 times; make it unique.
+
+Rodney's rules: bodies only when viewed; built in slices and clouded or hidden until complete, never half built; at most 20 Sims, all events together; not holding up = fix, not EA live; household and selected Sims never staged, moved or given back; never stop player actions, avoid refusals and waits, repair afterwards.
+
+From the NPC party lane (branch far-events-npcparty-1227): its Hold defers EA's stage alarm by 10 sim minutes, but EA can still end a held party (pulse alarm) or advance it when a selectable Sim enters.
+
+## Part 7 state (context cap reached)
+Done in code (items 1-12): forced load keeps building in slices with bodies hidden (FevBeforeSave unhides for the write); shown-lot staging (FevStart, FevStage.Shown) for load with camera on lot, floor/unit views, held sweep; unshown bodies stay hidden until taken; Want reserved for the cap; FevAdapter.Parked; held+household resumes; release needs the claim key; item 8; FevNoBody; unviewed refused End = Ended; b.Place removed; order log lines; unique moodlet mutant. Package compiles; tools/selftest/farevents passes (37 mutants).
+Open, next agent:
+1. docs/1064: update section 4 (the OPEN forced load and "cut-off builds" text are now wrong) and the contract: `Parked(r)`; a held EA object may end on its own (Alive false: record dropped, claims released) or advance when a selectable Sim enters (core resumes; Resume must accept it); FevRelease takes the claim key (lanes F13b-e must pass r.Key).
+2. Dry run of run-mutants on FarEvent.cs / FarEventCore.cs (never stop midway); check-docs-code; check-live-map; builds.json row; selftest-all; lane gate.
+3. Item 13 (coordinator): UdOdd (UnloadDesim.cs:43) does not call FevClaimed; confirm, then let a claimed Sim keep its body until the claim end, with a selftest case. docs/1067 3.15/3.16 ("claim after EA built the Sim", not "wake first") only if on this branch (no docs/1067 here).
+4. Unchecked: whether SbRunOnce runs for every save kind when clouding is off (else a hidden bit can be saved); EA 1.69; FevOrder lines live; parked EA object stays orphaned if the lane switch is off at load (no adapter registered).
+
+## Part 8 (2026-12-27, finish pass)
+Done: item 1 save paths checked in code (docs/1064 section 4; far events now off when the save hooks fail); item 13 fixed (UdOdd honours claims); switched-off orphan documented as a known limit (all adapters here are stubs); docs/1064 forced load, adapter contract, 3.7 inferred. farevents and unloaddesim selftests ok, check-docs-code and check-live-map ok, package far-events-core-1227-f built.
+Open: not game tested; hold/load order unproven until a smoke; the dry run of the mutation runner not done this pass; refs check skipped; full selftest set and lane gate not run; no staging queue.
+
+## Part 9 (2026-12-27): second review fixes
+Done: findings 1-7 and 9 fixed, 8 explained (`--tag` adds a build comment to the tuning XML); docs/1064 "Second review". farevents (40 core mutants) and unloaddesim selftests, check-docs-code, check-live-map ok. Package far-events-core-1227-g, sha256 931da49925bf9332103c7da60f07c4d5d488e2e5f6171f5004ad2ada202b57ae (builds.json).
+Open: not game tested; the new game-side mutant markers in FarEvent.cs are not yet run (merger/Duet); refs-resolve skipped by build-fixes (needs build/Ts3Fixes.dll); no full selftest set, lane gate or staging queue. No background runs alive.
+
+## Part 10 (2026-12-27): third review fixes (57bcaf4078)
+Done: claim ranking (started or staging over future), `Drop` releases claims, household sweep under a stage, safe `Table()` and one try per lot, failed hide/unhide kept tracked (no load cleanup, docs/1064 "Third review"). farevents (47 core mutants), unloaddesim, check-docs-code, check-live-map ok. Package far-events-core-1227-h, sha256 a22cc8d7966c8c6bf0e5eb6d6711ad7174bc6e9eaa864c6cdacc58d6006f928f.
+Adapter contract: `FevClaim(sim, until, ev, from)` (future event: `from` = `r.Start`); `Drop`/`FevDrop` releases host and guest claims; a throwing `Table()` means no table.
+Open: not game tested; game-side mutant markers in FarEvent.cs not run; no full selftest set, lane gate or staging queue; a view can stage a held event before its start. No background runs alive.

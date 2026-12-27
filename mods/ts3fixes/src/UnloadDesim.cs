@@ -40,13 +40,14 @@ namespace Ts3Fixes
 
         // D7 (docs/370 §42.1): Sims the stub never touches and that keep the area loaded: carried or in a vehicle / on a horse
         // (Parent set), carrying or riding another Sim (carriers), role Sims, sculpture / statue Sims, genies, imaginary friends
+        // mutant: ["a claimed body is cleared", " || FevClaimed(d.SimDescriptionId)", ""]
         static bool UdOdd(Sim s, Dictionary<Sim, bool> carriers)
         {
             try
             {
                 SimDescription d = s.SimDescription;
                 return s.Parent != null || carriers.ContainsKey(s) || UdNoReturn(s)
-                    || Sim.SculptingTemporarySimDescriptionIDs.Contains(d.SimDescriptionId) || FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s);   // accepted opportunity, clouddesimtied, desimsitkeep
+                    || Sim.SculptingTemporarySimDescriptionIDs.Contains(d.SimDescriptionId) || FqOppTie(Household.ActiveHousehold, s) || UdTied(s) || DhKeeps(s) || FevClaimed(d.SimDescriptionId);   // accepted opportunity, clouddesimtied, desimsitkeep, far-event claim
             }
             catch (Exception) { return true; }
         }

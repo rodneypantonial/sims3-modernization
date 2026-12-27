@@ -206,7 +206,7 @@ EA's result is always `kGoodParty` (`NpcParty.GetPartyOutcome`) V, and the likin
 ### 3.7 Player party and funeral
 Household hosts, so nothing is faked. **Never clouded, also after the household's Sims have left (D2, "Keep it live").** `GetPartyOutcome` divides the summed guest mood by the number of guests and adds celebrity and bonus points V;
 a guest who fails to build would change the score, so the core never drops one: it retries, then hands it back to EA's loop. Lot
-rules as for the player wedding. Funeral: `WhoDied` is read at creation V, so the lot must be loaded when it is planned if it was the death lot.
+rules as for the player wedding. Funeral: `WhoDied` is read at creation V, so the lot must be loaded when it is planned if it was the death lot [inferred, not checked in code].
 
 ### 3.8 Sports and the rest
 - Sports: result is per player inside the career V; far career already owns NPC work. Only fans at the stadium entrance around 18:00 and 21:00.
@@ -250,19 +250,49 @@ their lot is not clouded while they run, as today.
 **Built in F0b (FarEvent.cs), Rodney 12-27: the lot stays clouded until the event is complete; an event that does not hold up is fixed, not kept live.**
 - A failed place is tried twice. A guest's place then goes to the next Sim of the eventcrowd picker (never household, selected, unknown or claimed; parked Sims are skipped).
 - Leads are the host and the host's partner when listed as a guest (a lane whose honoree is someone else makes it `Host`). A lead is never replaced.
-- Withdrawn (`farevents: WITHDRAWN lot= kind= why= sim=`): a lead that cannot be built (`lead-not-built`, `lead-elsewhere`, `lead-no-sim`, `lead-threw`), a guest with no filler (`no-filler-*`), no D6 room for a lead, the 30 s crash guard (`ceiling`), a forced load with places open (`forced-load`). The event is not shown and not resumed; the far record stays, a new view tries again, and it ends far at its end. A household Sim getting involved gives it to EA (rule 2).
+- Withdrawn (`farevents: WITHDRAWN lot= kind= why= sim=`): a lead that cannot be built (`lead-not-built`, `lead-elsewhere`, `lead-no-sim`, `lead-threw`), a guest with no filler (`no-filler-*`), no D6 room for a lead, the 30 s crash guard (`ceiling`). The event is not shown and not resumed; the far record stays, a new view tries again, and it ends far at its end. A household Sim getting involved gives it to EA (rule 2).
 - Look-away (camera not near the lot): claims released, build paused, lot stays clouded, bodies stay hidden. End during the build: `End` once, lot shows without the event.
 - `Hold` is retried for Planned records every 2 s of unpaused play (after load, after a view ends, after a household Sim leaves).
 - Part 4: the hidden bit is set again every frame while staging. Guests are built at the lot centre (no `FrbAt`) and placed with EA's safe spot at the reveal; one that ends off the lot goes back to the centre (`off-lot=`). Toddlers and babies are not staged away from home. Far moodlets land on every body path (`DsBuilt`, needs the unload de-sim hooks). `FevAdapter.View(r)` is called every 2 s while the camera is at a started event on a loaded lot (idempotent; loaded lots are not staged, the adapter decides how guests appear). `Viewed` is set only when the camera is near. `Resume` runs in the frame of the reveal. A build cannot page the lot in: the clouded row is gone before the freeze, so `BeforeEnter` returns early (read in code).
-- OPEN (needs redesign): forced load with places open (save, mode change) still shows the guests already built, as ordinary NPCs; adapters whose `Hold` writes nothing run on in EA, and after loading that save the partial crowd is on the lot with EA's stage around it. That breaks "never shown half built". Options: finish the build inside the forced load (Sim creation inside the save barrier), or give the built bodies back through a far take (needs far-Sim entry for a lot in view). Removing them with `Destroy` is not used: a resident could lose its de-sim claim or far record.
+- Forced load with places open (save, travel, edge wait, mode change): nothing waits. The build goes on in slices with our bodies hidden and they show together when complete; a shown lot is staged the same way (load with the camera on it, floor and unit views, held sweep). A save unhides our bodies before the write (`FevBeforeSave`, `CloudedSaveBarrier.cs` `SbRunOnce`); they are hidden again after it. EA save kinds pass `LoadSaveManager.SaveGame` or `SaveTravel`, both hooked in `ApplyCloudedBorn` whether clouding is on or off (`CloudedBorn.cs:412-413`, `Fixes.cs:629`); if either hook fails, far events stay off [read in our code; that no EA writer bypasses both is from docs/412, inferred here]. Bodies of a build that is not shown stay hidden until far-Sim takes them. Unproven until a smoke: the order of hold, load and EA's own stage at a world load (`farevents: order` lines).
 - Not built: leave again for running events (F9). Views without the sliced page-in still only `Resume`.
 
 Pre-mortem:
 - An NPC host often has a body elsewhere at view time: the event is withdrawn (`lead-elsewhere`). Watch `withdrawn=` in the smoke.
 - Far-Sim may never take a released, hidden body: it stays hidden until the lot shows, then is unhidden.
-- A save or travel during a build withdraws it for this session; after a load EA's parked stage runs on by itself (nothing of ours is saved).
+- A save or travel during a build does not withdraw it: the build goes on afterwards. Nothing of ours is saved, so after a load EA's parked stage runs on by itself unless it is parked again.
 - A withdrawn event whose `End` refuses is dropped as ended with a MISSING line; EA's parked object stays.
 - A filler has its own arrival time, so it may stand without a pose.
+
+### Cut-off builds, claims and the Hold contract (items A, B; 2026-12-27)
+
+- **Claims (B):** `FevClaim` / `FevHoldLot` take an optional event key (signatures unchanged). Each key keeps its own end per Sim and per lot: held while any key's end is ahead, so the later end wins. A renewal keeps the later end (key 0 overwrites only its own). `until` 0 releases only that key's entry; an unreleased one runs out by time. The first live claim of a started or staging event owns the Sim, else the first live claim: another event does not build it (`claimed`), a future event never blocks a running one, and ownership goes back when the running one releases. An adapter that claims for a future event passes `from` = `r.Start` to `FevClaim`.
+- **Forced load, mode change, save during a build (A):** nothing is withdrawn or unhidden for good; see part 4 above. **Withdraw or end during a build:** when the lot shows, bodies this build created stay hidden and are queued; in live, unpaused frames they are given back with `FxTakeForUnload`, one a frame, 5 s apart per Sim, camera or not. A body a running build wants waits, hidden, and is taken over. A claimed body is unhidden and dropped from the queue, as is one that is household or selected by then. After 10 refusals, or with far takes off (`unloaddesimfar`, [Far] Surface=1), it is unhidden and stays an ordinary Sim. Household, selected and Sims that were already there are never queued or taken. The queue is memory only: after a reload saved bodies stay ordinary Sims.
+- **After a load:** records are rebuilt in the world-load-finished handler and `Hold` is called there [inferred: no EA alarm ticks before that handler returns]. A started event on a loaded lot away from the camera is held too, never resumed live; its lot stays loaded, so it is built again only after a re-cloud and page-in, else it ends far. Not held: an event the camera is at during the load (EA runs it with whatever Sims the save has).
+- **Hold contract for adapters:** return true only when EA can no longer run the event by itself (no EA alarm, situation or party tick starts, advances or ends it), also in a save made now and loaded again, until `Resume` or `End`. Return false when EA was not stopped, and write nothing then. Idempotent: it is called again after every load. The core counts a false once per record (`not-held`, log `farevents: HOLD-FAILED`). The core cannot check a true: an adapter that writes nothing (NPC party today) must return false.
+- `Parked(r)`: true = EA saved our parked state for this event. When the core will not hold such a record (household involved, over, shown lot outside a load) it calls `Resume`.
+- A held EA object may end on its own (`Alive` false: record dropped, claims released) or advance when a selectable Sim enters; `Resume` must accept a stage EA already advanced.
+- `FevRelease(sim, key)` needs the key the claim was made with (`r.Key`). A claimed Sim also keeps its body through a lot unload (`UdOdd`) until the claim ends.
+- Known limit: a lane switched off before the load has no adapter registered, so an object its `Hold` parked stays parked. No adapter on this branch parks anything; the first one that does must add the switched-off cleanup (`Scan`, `Parked`, `Resume`).
+
+### Third review (part 10, 2026-12-27)
+
+- `FevBook.Drop` releases the record's host and guest claims (every drop site).
+- The held sweep runs the household check for a second event while the lot has a stage; that event is then resumed while the lot is still clouded for the first one (at most the 30 s build).
+- `Table()` goes through `FevTableOf` (a throw gives no table). `FevShownStep` tries one lot at a time; a record left Staging with no stage goes back to Held.
+- A failed unhide keeps the body in `sFevStuck` (`stuck=` in `farevents-status`), retried every frame and before a save. A failed hide keeps it owned by its stage.
+- No load-time cleanup for a body saved hidden (unhide still throwing at the save): on load nothing tells our hidden bit from EA's own, and we keep no sidecar. Whether the bit is saved at all is inferred.
+- Open: a view of a clouded lot can stage a held event before its start (`FevBook.Stageable` tests only the end; the earliest start wins).
+
+### Second review (part 9, 2026-12-27)
+
+- One stage a lot: a second event stays Held and is taken when the first stage ends (held sweep, or `FevFinishShown`).
+- `FevUnhide` never throws and runs before a body leaves our tracking (reveal, give-back, keep, error path, before save).
+- No `Hold` while ts3native is not live (`CbLive`); a parked EA object is resumed. Gated at park time, not at load: the native may register later than the hooks.
+- The 20 cap counts hidden bodies of other events still waiting for a take. A body a running build wants stays hidden and is taken over, not unhidden by its claim.
+- Look-away on a shown lot: a Sim that walked off is not pulled back at the reveal. Still so: hidden bodies act on autonomy meanwhile, a filler may take the place of one that left (one more visible than planned), far-Sim may take a released one.
+- Unit tests cover the book and `OnBack`; the game-side rules are source rules in `tools/selftest/farevents/run.ts` with `// mutant:` markers, not run in game.
+- Package variants -f and -g were built with `--tag`, which adds a `<!-- build <tag> -->` line to the tuning XML: their `tuningDigest` differs from -b to -e with no tunable change (all 1824 values equal between -e and -f).
 
 ## 5. Build order: lanes for several agents
 

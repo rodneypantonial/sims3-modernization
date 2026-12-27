@@ -10,7 +10,7 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'latin1');
 const fail = (m: string) => { console.error('FAIL ' + m); process.exit(1); };
-const core = read('mods', 'ts3fixes', 'src', 'FarEventCore.cs');
+const core = read('mods', 'ts3fixes', 'src', 'FarEventCore.cs').replace(/^.*\/\/ mutant:.*$/gm, '');
 const run = (cs: string, name: string, quiet: boolean) => {
   const src = join(out, name + '.cs'), exe = join(out, name + '.exe');
   writeFileSync(src, cs, 'latin1');
@@ -43,13 +43,30 @@ const mutants: [string, string, string][] = [
   ['unheld events are due', 'r.Phase == FevPhase.Held && now >= r.End', 'now >= r.End'],
   ['due late', 'now >= r.End) l.Add(r);', 'now > r.End) l.Add(r);'],
   ['unviewed holds', '(r.Flags & FevFlags.Viewed) != 0 && ', ''],
-  ['holds never expire', 'if (now < until) return true;', 'return true;'],
   ['list ignores room', 'l.RemoveRange(', 'l.GetRange('],
   ['list builds absent guests', 'g.Here && g.Id != r.Host', 'g.Id != r.Host'],
   ['room ignores built', 'n -= r.Built;', 'n -= 0;'],
   ['live-only never holds', '(r.Flags & FevFlags.Hh) != 0 && now >= r.Start - leadTicks', 'false'],
   ['participant ignores phase', '(r.Phase == FevPhase.Held || r.Phase == FevPhase.Staging)', 'true'],
-  ['until 0 keeps the claim', 'mClaims[sim] = until; else mClaims.Remove(sim);', 'mClaims[sim] = until;'],
+  ['until 0 keeps the claim', 'if (i >= 0) l.RemoveAt(i);', ';'],
+  ['another event releases the claim', 'if (i >= 0) l.RemoveAt(i);', 'l.Clear();'],
+  ['another event overwrites the claim', 'while (i >= 0 && l[i].Ev != ev) i--;', ';'],
+  ['own claim counts as another', 'l[Math.Max(0, i)].Ev != ev', 'true'],
+  ['the later claim owns the Sim', 'l[Math.Max(0, i)].Ev', 'l[l.Count - 1].Ev'],
+  ['a future event blocks a running one', 't.From <= now', 'true'],
+  ['start time forgotten', 't.From = from;', 't.From = 0;'],
+  ['a dropped event keeps the host', 'Claim(r.Host, 0, key);', ';'],
+  ['a dropped event keeps the guests', 'Claim(id, 0, key);', ';'],
+  ['an over event takes the stage', 'now < r.End && may(r)', 'may(r)'],
+  ['an unparked event takes the stage', 'r.Phase == FevPhase.Held && now < r.End && may', 'now < r.End && may'],
+  ['the stage ignores the game test', '&& may(r)) return r;', ') return r;'],
+  ['renewal cuts the claim', '!(ev == 0 || until > l[i].Until)', 'false'],
+  ['no event keeps the claim', 'ev == 0 || ', ''],
+  ['claim never runs out', 'return now >= t.Until;', 'return false;'],
+  ['waiting bodies not counted', 'kD6MaxViewGuests - waiting', 'kD6MaxViewGuests'],
+  ['claimed body taken', 'claimed ? kBackDrop : kBackTake', 'kBackTake'],
+  ['wanted body shown early', 'wanted ? kBackWait : ', ''],
+  ['foreign body given back', '!mine ? kBackDrop : ', ''],
 ];
 for (const [name, from, to] of mutants) {
   if (!core.includes(from)) fail('mutant text gone: ' + name);
@@ -70,15 +87,16 @@ for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', '
 }
 if (!/\n\s+ApplyFarEvents\(\);/.test(fx.slice(fx.indexOf('internal static void ApplyTuned(')))) fail('ApplyFarEvents is not called from ApplyTuned');
 // hand mutants of the staging list and the holds are in the list above; these are the game-side source rules
-for (const a of ['|| CbIndex(r.Lot) < 0 || FevHh(r)) return;', 'if (IsPlayerDesc(d)) { st.Next++; return; }', 'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;',
-  'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'was | (uint)HiddenFlags.Model', 'World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);', 'sFevOffLot++;', 'foreach (FevStage h in sFevStages.Values) FevRehide(h);', 'FevPlace(lotId, st.Ids[i]);', 'if (HlCamNear(LotManager.GetLot(lotId))) r.Flags |= FevFlags.Viewed;',
-  'if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, "forced-load", st.Want[st.Next]); }',
-  'else if (r.Far && !hh)',
-  'if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, "forced-load", st.Want[st.Next]); }',
-  'catch (Exception) { return true; }                  // unknown counts as household'])
-  if (!fe.includes(a)) fail('rule gone: ' + a);
+for (const a of ['if (FevHh(r) || (shown && !load)) { FevUnpark(a, r); return; }', 'r.Far = load && !near;', 'if (near) FevStart(r, true);', 'bool back = st.R.Far && !FevHh(st.R);', 'if (st.Next < st.Want.Count && !FevHh(st.R))', 'if (st.Done) { if (st.Shown) FevReveal(p.Key); continue; }', '&& !IsPlayerSim(s);', 'if (sFevStages.ContainsKey(r.Lot)) return;', 'sFevBook.Room(now, waiting)', 'if (!CbLive()) { FevUnpark(a, r); return; }', 'finally { FevUnhide(st.Ids[i], st.Flags[i]); }', 'FevUnhide(b.G, b.Flags); sFevBack.Remove(p.Key); FevFail', 'catch (Exception e) { sFevErrors++; if (!sFevStuck.ContainsKey(g)) FevFail("unhide", e); sFevStuck[g] = was; }', 'else if (r.Phase == FevPhase.Held) FevHeldSweep(r);', 'try { return a.Table(r); }', 'try { FevFinishShown(id); }', 'if (r.Phase == FevPhase.Staging && !sFevStages.ContainsKey(id))', 'long from = r.Phase == FevPhase.Staging ? 0 : r.Start;', 'sFevBook.Stageable(lot, now,', 'FevRetryUnhide();\n', 'if (stay && s.LotCurrent != lot) return;', 'try { FevPlace(lotId, st.Ids[i], st.Shown && st.Left); }', 'FevStart(r, true); continue; }', 'sFevAtLoad = true;', 'sFevNotHeld++;', 'if (IsPlayerDesc(d)) { st.Next++; return; }', 'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;',
+  'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'FevSetHidden(g);                                     // owned even if the write fails', 'World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);', 'sFevOffLot++;', 'foreach (FevStage h in sFevStages.Values) FevRehide(h);', 'FevBackStep();', 'if (HlCamNear(LotManager.GetLot(lotId))) r.Flags |= FevFlags.Viewed;',
+  'else if (!hh) { r.Phase = FevPhase.Ended;', 'if (FevHh(r)) { FevGo(r); return; }', 'foreach (FevBack b in sFevBack.Values) FevSetHidden(b.G);', 'r.Built = st.Want.Count;', '(why = FevNoBody(d, st.R)) == null',
+  'if (Household.ActiveHousehold == null) { sFevLoadPending |= sFevAtLoad; return; }',
+  'catch (Exception) { return true; }                  // unknown counts as household',
+  'if (!sCbSaveHooked) {'])
+  if (!fe.replace(/\r/g, '').includes(a)) fail('rule gone: ' + a);
+if (fe.split('.Table(r)').length !== 2) fail('Table() called outside FevTableOf');
 for (const [f, a] of [['CloudedSliced.cs', 'FevHolds(id) ? "far-event"'], ['CloudedSliced.cs', 'FevOnView(id);'], ['CloudedSliced.cs', 'FevReveal(id);'],
-  ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['CloudedBorn.cs', 'FevShownStep();'], ['DesimSave.cs', 'FevMoodBack(d);'], ['FarSimT4.cs', 'sFt4AsPlaced != id && FrbAt(d, p.Position,'], ['EventCrowd.cs', '|| FevHolds(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))']])
+  ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedSaveBarrier.cs', 'FevBeforeSave();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['CloudedBorn.cs', 'FevShownStep();'], ['DesimSave.cs', 'FevMoodBack(d);'], ['FarSimT4.cs', 'sFt4AsPlaced != id && FrbAt(d, p.Position,'], ['EventCrowd.cs', '|| FevHolds(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))']])
   if (!src(f).includes(a)) fail('consumer gone in ' + f + ': ' + a);
 for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister(all);", "if (ShortcutOn(\"farevfuture\"))", "if (ShortcutOn(\"farevhold\"))"])
   if (!fe.includes(a)) fail("lane wiring changed: " + a);

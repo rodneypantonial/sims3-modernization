@@ -487,6 +487,7 @@ namespace Ts3Fixes
             try { HmLoad(); } catch (Exception) { }   // docs/2016: household Sims' visits are followed from here on
             try { LsWorldLoaded(); } catch (Exception) { }   // LostSim.cs, clouding or not
             SpiReset();   // docs/384
+            FevOrder("cbworldloaded");
             if (!CbLive()) return;
             SgLoadLine();
             CslArm();   // docs/370 §10.1: native defers a save load only while armed
