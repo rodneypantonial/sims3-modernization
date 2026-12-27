@@ -47,3 +47,15 @@ Then compile 1.67 and EA 1.69, run savebarrier, saveguard, sepsave (in saveguard
 Untracked `.scratch_edit*.py` in the worktree root predate this run; a hook blocks deleting them. Scratch of this run: C:\ts3wt\scratch-cfs (mut.py runs one `// mutant:` line).
 
 - saveaudit full run at d7b462b74: no FAIL or survived line in C:\ts3wt\scratch-cfs\sa.log. Compile 1.67 / EA 1.69: still open.
+
+## Fourth builder (2026-12-28, stopped at context cap)
+- Done: 1.67 and EA 1.69 compile. They failed at c7073037c: `Gameflow` is ambiguous; `IsSaveDisabled` is on `Sims3.Gameplay.Gameflow`, the stubs had it on `SimIFace` (1c6042cad). saveguard + sepsave pass (400 checks).
+- Done: compaction after a trip home cuts the `:World` suffix (fb4e7df4f). Both versions compile after it. Not run in game.
+- Save As sleep: no code. `SaveGame(false)` runs SaveGameSynchronous in `OneShotFunctionWithParams`, which extends `OneShotFunctionTask`, not `OneShotFunction` [verified in 1.69 IL], so the frame is not on a saved stack (the thwait lane's SAVE ROOTS audit [its claim], allow line in 3f9ef24fb for `SeparateSaveHook::SaveHook`). `sThAsleep` would not help: the save we wait for is already running. At the merge, run waitinglocals for the `SbWait("save as")` path through `SaveExistsHook`/`SgBeforeDelete` (not run here).
+- `.keep` notice: NOT built. No managed file-size op exists, so it needs a native change: a new op returning `SwBytes(<save>.sims3.keep-*) >> 20` (savewrite.cpp:581) plus a count, then one managed notification per session past 2048 MB with count, size and folder. Never delete a copy.
+
+## Still open
+1. Stale texts: Instantiator.cs:1107 and CloudedSeparateSave.cs:36 comments (still say refused / not possible; `kCloudedSeparateSave` off changes nothing while the save guard is armed), PLAN.md separate-save row (~6066), docs/index.md 1061 line, unused `kKeepRefused` (CloudedSaveGuardCore.cs:402 and the stub in tools/selftest/saveaudit/run.ts:549). The stray section sign was not found.
+2. Papers: docs/1061 sections 1 to 5 still describe "refused"; rewrite for copy-first with pre-mortem and static review; fix-ledger rows for the quit/load hold, copy-now, Gameflow and compaction commits; queue notes; builds.json only if packages are pinned.
+3. saveaudit full run and fixes-require / check-docs-code at the final head (results of this run below).
+- Final head: 1.67 and EA 1.69 compile 0; savebarrier 0 (16/16 mutants), saveguard+sepsave 0, check-docs-code 0; tools/harness/fixes-require.ts: see report. saveaudit NOT rerun after 1c6042cad / fb4e7df4f.
