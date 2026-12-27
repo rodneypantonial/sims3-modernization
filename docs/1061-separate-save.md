@@ -142,14 +142,34 @@ without a trip (quit, load) = note in `save-lost.txt` (today it returns silently
 quit at its ceiling = EVERY list entry (and the running one) noted; an unnamed one is told as "a new game", also next
 to named ones.
 
-`SaveName` writes and reads:
-- Temporary writes (worker, its retry): the player's own name is kept in `sSbReal` meanwhile; every capture reads
-  `sSbReal ?? SaveName`. A waiter other than the worker also waits while `sSbReal` is set.
-- `CloudedSeparateSave` `SaveHook`/`SgKeepName`: writes of a new name stay (EA's own flow); its captures use the same
-  helper. It reads `SaveName` to pick a copy-first target BEFORE any yield after its wait: that is its capture.
-- `DisposeSpread` `SbRetry`: `old` comes from the record, not from `SaveName`.
-- `SbOwe`, `SbAsked`, `SbWait`'s `want`: replaced by the record. `SaveTravelHook` has no info: travel saves are
-  `Ignored`, never owed, name null.
+### 7.1 `SaveName` has one owner (built 2026-12-28, not run in game)
+
+At most one task owns `SaveName` (`sSbHeld`, `sSbBy`). Every save claims it after its waits and before EA's
+`SaveGameSynchronous`, also when the name does not change (EA sleeps at IL_035d before it reads the name at IL_0494),
+and releases it in `finally` after all that reads it. `sSbReal` is the player's name while the owner has a temporary one
+in `SaveName` (`SbSet`). A nested call by the owner passes.
+
+Claim sites:
+- `DisposeSaveHook.SaveHook` (options save): `SbLend` .. `SbGiveBack`, after the sidecar writes and `PlayedSyncKey`.
+- `SeparateSaveHook.SaveHook` (EA `SaveGameSynchronous`, direct or in EA's save task): `SbLend` .. `SbGiveBack`, around
+  the fresh-name write and the retry. It now writes the file current when asked, like the options save.
+- `SbWrite` (list worker, its retry): `SbClaim` .. `SbRelease`.
+
+Who tests the owner (`SbLent`): `SbLater`, the worker's loop, `SbQueue`/`SbWait` (in-task waiters; move and travel
+kinds wait too, also in `SbOptionsRefused` and `SbRun`), `SbAsked`.
+
+- Destroyed owner: `Simulator.GetTask(owner)` is null, so `SbLent` puts the player's name back and frees it. It is
+  never asked about the running task (that is tested first) or about a caller outside a task (value 0).
+  [inferred from the mod's other `GetTask` liveness tests; not checked in game]
+- World quit or load: `SbReset` calls `SbRestore` (name back, claim dropped).
+- Outside a task while another owns it (no wait possible; the owner is stopped): the call gets its own name in
+  `SaveName`, and the owner's name is put back after it. Nothing refused.
+
+Limits:
+- A save destroyed inside EA's own sleep gets no save-lost note (only the mod's waits note it): a note at the claim
+  would double the one `SbWait` writes for a nested wait.
+- With `separatesave` not armed (no switch, no save guard) `SaveGameSynchronous` is not hooked, so EA's save task
+  (`SaveGame(false)` that keeps its name) claims nothing.
 
 A rename after a save was owed (Save As, Passport): the entry keeps the name it was asked for. That is a file the player
 did ask for [inferred: it may be older than the game they now play under the new name; the write does not touch the new

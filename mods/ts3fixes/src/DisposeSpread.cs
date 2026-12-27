@@ -197,10 +197,32 @@ namespace Ts3Fixes
         static readonly List<SbReq> sSbList = new List<SbReq>();
         static ObjectGuid sSbTask;   // the one worker that writes the list
         static SbReq sSbNow;         // the worker's record; another one or null = the worker was given up
-        static string sSbReal;       // the player's own SaveName ("" = none) while the worker has another in it
-        static ulong sSbBy;          // the task that put it there
-        // SaveName is another task's for now: a save that reads it waits
-        static bool SbLent() { return sSbReal != null && sSbBy != Simulator.CurrentTask.Value; }
+        // docs/1061 section 7: SaveName has at most one owner task, from before EA's SaveGameSynchronous until all that reads it has run
+        static bool sSbHeld;
+        static ObjectGuid sSbBy;     // the owner (value 0 = a caller outside a task)
+        static string sSbReal;       // the player's own SaveName while the owner has another in it, null = unchanged
+        // another task owns SaveName: whoever reads or sets it waits
+        // mutant: ["a destroyed owner holds SaveName for good", "SbRestore(); return false;", "return true;"]
+        static bool SbLent()
+        {
+            if (!sSbHeld || sSbBy.Value == Simulator.CurrentTask.Value) return false;
+            if (sSbBy.Value == 0 || Simulator.GetTask(sSbBy) != null) return true;
+            SbRestore(); return false;   // destroyed, its finally never ran
+        }
+        // true = owned from here, give it to SbRelease. false = owned already: by this task (nested call), or by another
+        static bool SbClaim()
+        {
+            if (SbLent() || sSbHeld) return false;
+            sSbHeld = true; sSbBy = Simulator.CurrentTask; sSbReal = null; return true;
+        }
+        // mutant: ["a dead or reset owner leaves its temporary name", "if (sSbReal == null) sSbReal = m.SaveName ?? \"\"; ", ""]
+        static void SbSet(Sims3.UI.IOptionsModel m, string name) { if (sSbReal == null) sSbReal = m.SaveName ?? ""; m.SaveName = name; }
+        static void SbRelease(bool mine) { if (mine && sSbBy.Value == Simulator.CurrentTask.Value) { sSbHeld = false; sSbReal = null; } }
+        static void SbRestore()
+        {
+            if (sSbReal != null) try { Sims3.UI.Responder.Instance.OptionsModel.SaveName = sSbReal; } catch (Exception) { }
+            sSbHeld = false; sSbReal = null;
+        }
 
         // mutant: ["a file asked for twice is written twice", "sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));", ""]
         static void SbAdd(string name, bool saveAs, bool owed)
@@ -209,26 +231,40 @@ namespace Ts3Fixes
             sSbList.Add(new SbReq { Name = name, SaveAs = saveAs, Owed = owed });
         }
 
-        // a save asked inside a task is written under the name it was asked for, whatever SaveName became while it waited
-        // returns the name to put back, null = SaveName left alone
-        // mutant: ["a save behind a Save As is written to the new name", "m.SaveName = want;", ""]
-        static string SbLend(Sims3.UI.IOptionsModel m, string want, ref bool synchronous, ref bool useSaveName)
+        // waits for the running save and for the owner, then owns SaveName. A save asked inside a task is written under the name it was
+        // asked for, whatever SaveName became while it waited. Returns the name to put back, null = SaveName left alone
+        // mutant: ["a save behind a Save As is written to the new name", "SbSet(m, want);", ""]
+        // mutant: ["a save that keeps its name claims nothing", "mine = SbClaim();", "if (!string.Equals(want, m.SaveName)) mine = SbClaim();"]
+        // mutant: ["a call outside a task reads the owner's name", "m.SaveName = want ?? sSbReal ?? held;", ""]
+        static string SbLend(Sims3.UI.IOptionsModel m, string want, ref bool synchronous, ref bool useSaveName, out bool mine)
         {
+            mine = false;
             string kind = SgSaveKind();
-            if (want == null || CloudedSaveGuardCore.Ignored(false, kind)) return null;
-            if (SbBusy() || SbLent()) SbQueue(kind, want);   // the pre-work yields too
-            if (SbBusy() || SbLent() || string.Equals(want, SbTarget(useSaveName), StringComparison.OrdinalIgnoreCase)) return null;
+            bool ignored = CloudedSaveGuardCore.Ignored(false, kind);
+            if (SbBusy() || SbLent())   // the pre-work yields too
+            {
+                if (ignored) SbWait(kind, System.Environment.TickCount, false, want); else SbQueue(kind, want);
+            }
+            if (SbLent())
+            {   // still owned = outside a task: the owner is stopped, so this call gets its name and the owner's is put back after it
+                string held = m.SaveName ?? "";
+                m.SaveName = want ?? sSbReal ?? held;
+                synchronous = useSaveName = true;
+                return held;
+            }
+            mine = SbClaim();
+            if (!mine || SbBusy() || want == null || ignored || string.Equals(want, SbTarget(useSaveName), StringComparison.OrdinalIgnoreCase)) return null;
             string now = m.SaveName ?? "";
-            sSbReal = now; sSbBy = Simulator.CurrentTask.Value; m.SaveName = want;
+            SbSet(m, want);
             synchronous = useSaveName = true;   // EA's async form would read SaveName after it is put back
             return now;
         }
-        static void SbGiveBack(Sims3.UI.IOptionsModel m, string now) { if (now != null) { m.SaveName = now; sSbReal = null; } }
+        static void SbGiveBack(Sims3.UI.IOptionsModel m, string back, bool mine) { if (back != null) m.SaveName = back; SbRelease(mine); }
 
         static bool SbLater(DisposeSaveHook save, bool synchronous, bool forceUseSaveName, bool forceSaveAs)
         {
-            // sSbReal: the worker's save may not have reached the gate yet, and SaveName is not the player's
-            if (!Instantiator.kCloudedSaveQueue || synchronous || !SbBusy() && sSbReal == null || Simulator.CheckYieldingContext(false)) return false;
+            // SbLent: the owner may not have reached the gate yet, and SaveName is its business
+            if (!Instantiator.kCloudedSaveQueue || synchronous || !SbBusy() && !SbLent() || Simulator.CheckYieldingContext(false)) return false;
             SbAdd(forceSaveAs ? null : SbTarget(forceUseSaveName), forceSaveAs, false);
             if (!SbPending())
             {
@@ -253,7 +289,7 @@ namespace Ts3Fixes
             {
                 sSbNow = r;
                 // before SaveName changes: the running save and the other waiters still read it
-                while (SbBusy() || sSbReal != null) Simulator.Sleep(0);
+                while (SbBusy() || SbLent()) Simulator.Sleep(0);
                 if (sSbNow != r) return;
                 if (!sSbList.Contains(r)) continue;   // asked again meanwhile
                 bool ok = SbWrite(r.Name, r.SaveAs);
@@ -300,16 +336,17 @@ namespace Ts3Fixes
             Sims3.UI.IOptionsModel m = Sims3.UI.Responder.Instance.OptionsModel;
             string now = m.SaveName;
             sSbCancelledBy = 0;
+            bool mine = SbClaim();   // SbWork just waited, SbRetry follows with no yield
             try
             {
-                // mutant: ["a queued save lands under whatever name the running one left", "m.SaveName = name;", ""]
-                if (name != null) { sSbReal = now ?? ""; sSbBy = Simulator.CurrentTask.Value; m.SaveName = name; }
+                // mutant: ["a queued save lands under whatever name the running one left", "SbSet(m, name);", ""]
+                if (name != null) SbSet(m, name);
                 // synchronous: EA's async form only starts a task and says true, so the held quit would not wait and a failure is never seen
                 return m.SaveGame(true, name != null, saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;
             }
             catch (ResetException) { throw; }
             catch (Exception x) { ShortcutLog("save-barrier: queued save threw " + x.GetType().Name); return false; }
-            finally { if (name != null) { m.SaveName = now; sSbReal = null; } }
+            finally { if (name != null) m.SaveName = now; SbRelease(mine); }
         }
 
         static bool SbRetry(SbReq r)
@@ -383,16 +420,25 @@ namespace Ts3Fixes
                 try { BuSaveAttach(); } catch (Exception) { } // born cemeteries: parked urn logics ride in the write as vanilla's (CloudedBornUrn.cs)
                 bool saved;
                 string back = null;
+                bool mine = false;
                 try
                 {
-                    back = SbLend(Sims3.UI.Responder.Instance.OptionsModel, want, ref synchronous, ref forceUseSaveName);
-                    saved = SaveOrig(synchronous, forceUseSaveName, forceSaveAs);
+                    try
+                    {
+                        back = SbLend(Sims3.UI.Responder.Instance.OptionsModel, want, ref synchronous, ref forceUseSaveName, out mine);
+                        saved = SaveOrig(synchronous, forceUseSaveName, forceSaveAs);
+                    }
+                    finally { if (!SbBusy()) SaveThaw(); } // not for a save refused inside a running one; a save cancelled before EA's write (G3 gate) thaws too; a travel save stays frozen
+                    try { FarSaveDone(saved); } catch (Exception) { } // far sidecar block of this save (FarSidecar.cs)
+                    try { BuSaveDetach(); } catch (Exception) { } // no-op while EA's save is still in progress (CbStep detaches later)
+                    try { if (saved) StoneSidecarSave(); } catch (Exception) { } // docs/924 §4: the stone lot into the same per-save sidecar (CloudedWeatherStone.cs)
                 }
-                finally { SbGiveBack(Sims3.UI.Responder.Instance.OptionsModel, back); if (!SbBusy()) SaveThaw(); } // not for a save refused inside a running one; a save cancelled before EA's write (G3 gate) thaws too; a travel save stays frozen
-                try { FarSaveDone(saved); } catch (Exception) { } // far sidecar block of this save (FarSidecar.cs)
-                try { BuSaveDetach(); } catch (Exception) { } // no-op while EA's save is still in progress (CbStep detaches later)
-                try { PlayedSyncKey(); } catch (Exception) { } // Save As: the played-household sidecar follows the new name (PlayedHouseholds.cs)
-                try { if (saved) StoneSidecarSave(); } catch (Exception) { } // docs/924 §4: the stone lot into the same per-save sidecar (CloudedWeatherStone.cs)
+                finally
+                {
+                    if (back != null) Sims3.UI.Responder.Instance.OptionsModel.SaveName = back;
+                    try { PlayedSyncKey(); } catch (Exception) { } // Save As: the played-household sidecar follows the new name (PlayedHouseholds.cs)
+                    SbGiveBack(Sims3.UI.Responder.Instance.OptionsModel, back, mine);
+                }
                 return saved;
             }
             // v0.3.5 body of SaveHook, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)

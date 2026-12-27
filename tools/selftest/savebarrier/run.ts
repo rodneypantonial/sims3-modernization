@@ -75,9 +75,9 @@ const shape: [string, boolean][] = [
   ['freeze read: SpiStep', /if \(!SpiAny\(\) \|\| sSaveBarrier\) return false;/.test(spi)],
   ['freeze read: catch-up scheduling', /static bool CxSyncNow\(\) \{ return !sCbSaveHooked \|\| sSaveBarrier \|\|/.test(cx)],
   ['freeze read: far parking', /excl != FM\.XNone \|\| sSaveBarrier \|\| SaveInProgress\(\) \? kGf1 : 0;/.test(fp)],
-  ['options prefix: freeze only, no clouding calls', ds.includes('SaveFreeze("options");') && !/RecloudSavePageIn|ScPageInAll|CbSaveFlush|CslPageInDeferred/.test(ds) && /finally \{ SbGiveBack\([^;]*, back\); if \(!SbBusy\(\)\) SaveThaw\(\); \}/.test(ds)],
-  ['gate: inner normal save 11, inner travel waits, left in finally', /bool mustWrite = CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| gone;\s*if \(SbBusy\(\)\)\s*\{\s*if \(mustWrite\) SbWait\(kind, t0, false, asked\); else SbQueue\(kind, asked\);\s*\}\s*if \(SbBusy\(\) && !mustWrite\)[^]{0,600}return 11;[^]{0,1400}int token = SaveGate\.Enter\([^\n]*\n[^]{0,1200}?\n\s*bool done = false;\s*try\s*\{\s*uint r = SbRunRedo\(travel, kind, write, own\); if \(move\) run\.MoveCancel = r != 0;\s*done = true;[^}]*return r;\s*\}\s*finally\s*\{\s*SaveGate\.Leave\(token\);[^}]*if \(travel && !done\) \{ if \(!keepTravel\) sSbTravel = false; if \(!SbBusy\(\)\) SaveThaw\(\); \}\s*\}/.test(sb)],
-  ['options save: waits, then refused and told, before any pre-work', /static bool SbOptionsRefused\(bool useSaveName, bool forceSaveAs\)[^]{0,200}if \(!SbBusy\(\) && !SbLent\(\) \|\| CloudedSaveGuardCore\.Ignored\(false, kind\)\) return false;\s*SbQueue\(kind, forceSaveAs \? null : SbTarget\(useSaveName\)\);/.test(sb) && /if \(SbOptionsRefused\(forceUseSaveName, forceSaveAs\)\) return false;\s*try \{ PatchCounters/.test(ds)],
+  ['options prefix: freeze only, no clouding calls', ds.includes('SaveFreeze("options");') && !/RecloudSavePageIn|ScPageInAll|CbSaveFlush|CslPageInDeferred/.test(ds) && /finally \{ if \(!SbBusy\(\)\) SaveThaw\(\); \}/.test(ds)],
+  ['gate: inner normal save 11, inner travel waits, left in finally', /bool mustWrite = CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| gone;\s*if \(SbBusy\(\) \|\| SbLent\(\)\)\s*\{\s*if \(mustWrite\) SbWait\(kind, t0, false, asked\); else SbQueue\(kind, asked\);\s*\}\s*if \(SbBusy\(\) && !mustWrite\)[^]{0,600}return 11;[^]{0,1400}int token = SaveGate\.Enter\([^\n]*\n[^]{0,1200}?\n\s*bool done = false;\s*try\s*\{\s*uint r = SbRunRedo\(travel, kind, write, own\); if \(move\) run\.MoveCancel = r != 0;\s*done = true;[^}]*return r;\s*\}\s*finally\s*\{\s*SaveGate\.Leave\(token\);[^}]*if \(travel && !done\) \{ if \(!keepTravel\) sSbTravel = false; if \(!SbBusy\(\)\) SaveThaw\(\); \}\s*\}/.test(sb)],
+  ['options save: waits, then refused and told, before any pre-work', /static bool SbOptionsRefused\(bool useSaveName, bool forceSaveAs\)[^]{0,200}if \(!SbBusy\(\) && !SbLent\(\)\) return false;\s*string asked = forceSaveAs \? null : SbTarget\(useSaveName\);[^]{0,200}if \(CloudedSaveGuardCore\.Ignored\(false, kind\)\) \{ SbWait\(kind, System\.Environment\.TickCount, false, asked\); return false; \}\s*SbQueue\(kind, asked\);/.test(sb) && /if \(SbOptionsRefused\(forceUseSaveName, forceSaveAs\)\) return false;\s*try \{ PatchCounters/.test(ds)],
   ['gate: refreshed by every pass and page-in, freed at world quit', /static bool SbPass\([^]{0,90}sSbPassN\+\+; SbAlive\(\);/.test(sb) && /static void SbPagedNote\([^\n]*\n\s*\{\s*SbAlive\(\);/.test(sb) && /static void SbReset\(\) \{[^\n]*SaveGate\.Reset\(\);/.test(sb)],
   // the save guard's refusals are cleared only in CbWorldQuit (load-now fills them before CbWorldLoaded; saveguard counts the calls)
   ['gate reset keeps the save guard refusals', /static void SbReset\(\) \{[^\n]*\}/.test(sb) && !/static void SbReset\(\) \{[^\n]*SgShortReset\(/.test(sb)],
@@ -157,7 +157,7 @@ const over: [string, string, string, string][] = [
   ['nobody notices a save on top', 'sb', 'if (SaveGate.Last == token) return true;', 'return true;'],
   ['a gone-over save is written', 'sb', 'return mustWrite;\n', 'return true;\n'],
   ['rollback over the newer save', 'sb', 'if (sSbWrote != wrote) return;', ''],
-  ['the options save does not wait', 'sb', 'SbQueue(kind, forceSaveAs ? null : SbTarget(useSaveName));\n            if (!SbBusy()) return false;', 'if (!SbBusy()) return false;'],
+  ['the options save does not wait', 'sb', 'SbQueue(kind, asked);\n            if (!SbBusy()) return false;', 'if (!SbBusy()) return false;'],
   ['the options refusal is not told', 'sb', 'if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));\n            return true;', 'return true;'],
   ['a save on top clears the running save\'s alarms', 'sb', 'try { if (!SaveGate.Shared()) DvClear(); }', 'try { DvClear(); }'],
   ['a refused save on top clears the running save\'s alarms', 'sb', ' && !SaveGate.Shared()) DvClear(); SaveThaw();', ') DvClear(); SaveThaw();'],
@@ -185,7 +185,7 @@ const oweWrap = sbText.match(/write = delegate \{ if \(!SbSaveOff\(\)\)[^\n]*\};
 const waitCond = sbText.match(/while \(queued \? ([^:]*?) : SaveGate\.Wait/)![1];
 const owed = sbText.slice(sbText.indexOf('        const string kSbOwedNotice'), sbText.indexOf('        // audit F2:'))
   + sbText.match(/ {8}static void SbQueue\([^\n]*\n/)![0] + sbText.match(/ {8}static bool SbOptionsRefused\([^]*?\n {8}\}\n/)![0]
-  + `static bool live; static void SbWait(string kind, int t0, bool queued, string asked) { if (live) { while (${waitCond}) Simulator.Sleep(0); return; } if (during != null) { Action d = during; during = null; d(); } SbDestroyed(kind, asked); throw new ResetException(); } static Action during; static string SgSaveKind() { return "save"; }
+  + `static bool live; static void SbWait(string kind, int t0, bool queued, string asked) { if (live) { while (${waitCond}) { try { Simulator.Sleep(0); } catch (InvalidOperationException) { break; } } return; } if (during != null) { Action d = during; during = null; d(); } SbDestroyed(kind, asked); throw new ResetException(); } static Action during; static string SgSaveKind() { return "save"; }
   static W Wrap(W ea, string kind) { string asked = SbAsked(); W write; ${oweWrap} return write; }`;
 // the Save As wait before EA's delete: SaveName is still the current file there, so it owes no name
 if (!/SbWait\("save as", System\.Environment\.TickCount, false, null\);/.test(readFileSync(join(SRC, 'CloudedSeparateSave.cs'), 'utf8'))) { console.log('FAIL the Save As wait before the delete owes the current name'); process.exit(1); }
@@ -193,7 +193,7 @@ if (!/SbWait\("save as", System\.Environment\.TickCount, false, null\);/.test(re
 const strip = (n: string) => readFileSync(join(SRC, n), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/.*\n/gm, '');
 const dsAll = strip('DisposeSpread.cs'), sepAll = strip('CloudedSeparateSave.cs'), sbAll = strip('CloudedSaveBarrier.cs');
 const sites: [string, string, RegExp][] = [
-  ['options save claims before EA, sidecars before the name goes back', dsAll, /back = SbLend\([^\n]*out mine\);\s*saved = SaveOrig\([^]{0,200}SaveThaw\(\)[^]*?FarSaveDone\(saved\)[^]*?StoneSidecarSave\(\)[^]*?finally[^]{0,200}SbGiveBack\([^\n]*back, mine\)/],
+  ['options save claims before EA, sidecars before the name goes back', dsAll, /back = SbLend\([^\n]*out mine\);\s*saved = SaveOrig\([^]{0,200}SaveThaw\(\)[^]*?FarSaveDone\(saved\)[^]*?StoneSidecarSave\(\)[^]*?finally[^]{0,400}SbGiveBack\([^\n]*back, mine\)/],
   ['worker write claims', dsAll, /bool mine = SbClaim\(\);[^]{0,600}m\.SaveGame\(true,[^]{0,400}SbRelease\(mine\)/],
   ['separate save claims before EA and releases after the retry', sepAll, /back = SbLend\([^\n]*out mine\);[^]*?saved = SaveOrig\(forceUseSaveName, forceSaveAs\)[^]*?saved = SaveOrig\(true, false\)[^]*?finally \{ SbGiveBack\(/],
   ['separate save temporary names are recorded', sepAll, /SbSet\([^\n]*fresh \+ "\.sims3"\)[^]*?SbSet\([^\n]*name \+ "\.sims3"\)/],
@@ -280,10 +280,10 @@ static partial class Fixes {
     SbDestroyed("save", "a.sims3"); SbDestroyed("save", "b.sims3"); GameStates.IsTravelling = false;
     row("two owed saves", "a.sims3,b.sims3");
     GameStates.IsTravelling = true; SbDestroyed("save", "a.sims3"); GameStates.IsTravelling = false;
-    s.During = delegate { busy = true; SbLater(s, false, true, false); busy = false; };
+    s.During = delegate { ObjectGuid w = Simulator.CurrentTask; Simulator.CurrentTask = new ObjectGuid(); busy = true; SbLater(s, false, true, false); busy = false; Simulator.CurrentTask = w; };
     row("asked while a temporary name is in SaveName", "a.sims3,mine.sims3");
     Action<string> trip = delegate(string n) { GameStates.IsTravelling = true; SbDestroyed("save", n); GameStates.IsTravelling = false; };
-    trip("a.sims3"); s.During = delegate { SbLater(s, false, true, false); }; row("asked before the worker's save is at the gate", "a.sims3,mine.sims3");
+    trip("a.sims3"); s.During = delegate { ObjectGuid w = Simulator.CurrentTask; Simulator.CurrentTask = new ObjectGuid(); SbLater(s, false, true, false); Simulator.CurrentTask = w; }; row("asked before the worker's save is at the gate", "a.sims3,mine.sims3");
     trip("a.sims3"); trip("b.sims3"); trip("A.sims3"); row("one file owed twice", "b.sims3,A.sims3");
     trip("a.sims3"); s.Fails = 1; s.During = delegate { trip("a.sims3"); }; row("owed again while it is written", "a.sims3,a.sims3");
     foreach (string id in new string[] { "loaded", "loaded.sims3", "loaded.sims3:World" }) { LoadSaveManager.ID = id; busy = true; SbLater(s, false, false, false); busy = false; row("the loaded save, ID " + id, "loaded.sims3"); }
@@ -459,17 +459,17 @@ if (!oweOk) console.log('FAIL a trip during the wait: not written, owed, written
 const laterOk = laterRun(counted, '');
 if (!laterOk) console.log('FAIL queued save: a throw is told, a quit waits for it');
 let laterKilled = 0;
-const laterMut: [string, string][] = [['m.SaveName = want;', ''], ['{ m.SaveName = now; sSbReal = null; } }', '{ sSbReal = null; } }'], ['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
+const laterMut: [string, string][] = [['SbSet(m, want);\n', '\n'], ['if (back != null) m.SaveName = back; SbRelease(mine);', 'SbRelease(mine);'], ['SbRelease(mine); }\n\n', '}\n\n'], ['mine = SbClaim();\n            if (!mine', 'mine = false;\n            if (!mine'], ['SbRestore(); return false;', 'return true;'], ['if (sSbReal == null) sSbReal = m.SaveName ?? ""; ', ''], ['m.SaveName = want ?? sSbReal ?? held;', ''], ['if (SbLent() || sSbHeld) return false;', 'if (false) return false;'], ['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
   ['(!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) ', ''], ['(!SbHold(InWorldState.ExplorerExitToLauncher)) ', ''],
   ['(!SbHold(GameStates.TransitionToLoadMovingSave)) ', ''],
   ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['ok = SbRetry(r);', '{ }'], ['sSbThen = null;   // EA stays', ''],
   ['if (then != null) then();', ''], ['sSbTask = ObjectGuid.InvalidObjectGuid;   // the quit', '// the quit'], ['SgNotice(kSbLaterLost);\n', '\n'],
-  ['saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;', 'saveAs);'], ['== Simulator.CurrentTask.Value;', '!= 0;'], ['sSbOwnLoad || ', ''], ['m.SaveName = now; sSbReal = null;', 'sSbReal = null;'], ['sSbCancelledBy = 0;\n', '\n'],
+  ['saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;', 'saveAs);'], ['== Simulator.CurrentTask.Value;', '!= 0;'], ['sSbOwnLoad || ', ''], ['finally { if (name != null) m.SaveName = now; ', 'finally { '], ['sSbCancelledBy = 0;\n', '\n'],
   ['!Instantiator.kCloudedSaveQueue || ', ''], ['&& unchecked(now - sSbHeldAt) < kSbHeldMs', ''], ['SbPending() && ', ''], ['SgNotice(kSbQuitHeld); ', ''], ['SbNoteWrite(r.Name);', '']];
-for (const [from, to] of [['m.SaveName = name;', ''], ['m.SaveGame(true,', 'm.SaveGame(false,'], ['forceSaveAs ? null : ', ''], ['null, saveAs)', 'null, false)'], ['&& sSbReal == null ||', '||'],
+for (const [from, to] of [['SbSet(m, name);', ''], ['m.SaveGame(true,', 'm.SaveGame(false,'], ['forceSaveAs ? null : ', ''], ['null, saveAs)', 'null, false)'], ['&& !SbLent() ||', '||'],
   ['sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));', ''], ['StringComparison.OrdinalIgnoreCase', 'StringComparison.Ordinal'], ['!x.Owed || !SbSaveOff()', '!SbSaveOff()'], ['!x.Owed || !SbSaveOff() &&', '!x.Owed ||'],
-  ['while (SbBusy() || sSbReal != null) Simulator.Sleep(0);', ''], ['if (sSbNow != r) return;\n', '\n'], ['if (sSbNow != r) return;   //', '//'], ['if (!sSbList.Contains(r)) continue;', ''], ['&& sSbList.Contains(r)) ok', ') ok'],
-  ['if (!sSbList.Remove(r) || ok) continue;', 'sSbList.Remove(r); if (ok) continue;'], ['sSbReal = now ?? ""; ', ''], ['m.SaveName = now; sSbReal = null;', 'm.SaveName = now;'], ['sSbNow ?? (', '(false ? null : '],
+  ['while (SbBusy() || SbLent()) Simulator.Sleep(0);', ''], ['if (sSbNow != r) return;\n', '\n'], ['if (sSbNow != r) return;   //', '//'], ['if (!sSbList.Contains(r)) continue;', ''], ['&& sSbList.Contains(r)) ok', ') ok'],
+  ['if (!sSbList.Remove(r) || ok) continue;', 'sSbList.Remove(r); if (ok) continue;'], ['bool mine = SbClaim();   // SbWork', 'bool mine = false;   // SbWork'], ['if (name != null) m.SaveName = now; SbRelease(mine);', 'if (name != null) m.SaveName = now;'], ['sSbNow ?? (', '(false ? null : '],
   ['sSbList.Remove(r);\n', '\n'], ['&& !sSbOwnLoad && !SbPending())', '&& !sSbOwnLoad)'], ['SgNotice(kSbLaterLost); SbDropAll();', 'SgNotice(kSbLaterLost);']]) laterMut.push([from, to]);
 laterMut.push(['sSbTask = Simulator.AddObject', 'Simulator.AddObject']);
 for (const [from, to] of laterMut) {
@@ -477,7 +477,7 @@ for (const [from, to] of laterMut) {
   if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);
   else if (laterRun(counted.replace(at, to), '-mut')) console.log('FAIL mutant survived: ' + from); else laterKilled++;
 }
-const oweMut: [string, string][] = [['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['if (name == null) { sSbLost = true; return; }', ''], ['sSbReal ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
+const oweMut: [string, string][] = [['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
   ['if (!SbSaveOff()) return ea(); SbOwe', 'return ea(); SbOwe'], ['|| SbSaveOff()) return;', ') return;'], ['foreach (SbReq r in sSbList) r.Owed = false;', ''], ['if (SbPending()) return;', ''], ['if (sSbList.RemoveAll(r => r.Name == null) > 0) SgNotice(kSbLaterLost);', ''], ['if (read.EndsWith("\\n"))', 'if (false)'],
   ['forceSaveAs ? null : SbTarget', 'SbTarget'],
   ['SbOwe(kind, want);', ''], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0);', ';'], ['if (SgNotice(kSbNoted', 'if (true | SgNotice(kSbNoted'],

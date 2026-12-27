@@ -181,8 +181,12 @@ namespace Ts3Fixes
             {
                 ulong task = Simulator.CurrentTask.Value;
                 OptionsModel m = (OptionsModel)(object)this;
-                if (SbBusy() || SbLent()) SbQueue("save", forceSaveAs ? null : SbTarget(forceUseSaveName));
-                // after the wait: before it SaveName can be the worker's temporary name, and EA reads it now
+                string want = forceSaveAs ? null : SbTarget(forceUseSaveName);   // as asked, before any wait
+                bool mine, sync = true;
+                string back = SbLend(m, want, ref sync, ref forceUseSaveName, out mine);
+                try
+                {
+                // after the wait: before it SaveName can be the owner's temporary name, and EA reads it now
                 string old = m.SaveName, name = null;
                 SaveRun.SepBegin(task);
                 bool saved = false, pre = true, failed = false;
@@ -203,7 +207,7 @@ namespace Ts3Fixes
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
                         else if (copy < 0) fresh = CloudedSaveGuardCore.SepName(over, CnThere);
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
-                        if (fresh != null) { m.SaveName = fresh + ".sims3"; forceUseSaveName = true; }
+                        if (fresh != null) { SbSet(m, fresh + ".sims3"); forceUseSaveName = true; }
                     }
                     string before = m.SaveName;
                     // EA's own test at its entry, no yield in between: it refuses before the name dialog could open
@@ -252,7 +256,7 @@ namespace Ts3Fixes
                     SaveRun.SepBegin(task);
                     SaveRun.SepCopy(task, true, true);
                     SaveRun.SepSaid(task, run.sSgSaid);
-                    m.SaveName = name + ".sims3";   // as EA's own Save As sets it
+                    SbSet(m, name + ".sims3");   // as EA's own Save As sets it
                     saved = SaveOrig(true, false);
                 }
                 finally { SaveRun.SepTake(task); if (!saved) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
@@ -260,6 +264,8 @@ namespace Ts3Fixes
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
                 SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);
                 return saved;
+                }
+                finally { SbGiveBack(m, back, mine); }
             }
             public bool SaveOrig(bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGameSynchronous(bool, bool)
         }

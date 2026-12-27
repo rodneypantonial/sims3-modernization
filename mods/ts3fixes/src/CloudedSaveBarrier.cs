@@ -164,7 +164,7 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; sSbDead = false; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { SbOweDrop(); sSbReal = null; sSbNoteSeen = false; sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
+        static void SbReset() { SbRestore(); SbOweDrop(); sSbNoteSeen = false; sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
         static bool SbSaveOff() { try { string why; return Sims3.Gameplay.Gameflow.Singleton.IsSaveDisabled(out why); } catch (Exception) { return false; } }
@@ -182,8 +182,8 @@ namespace Ts3Fixes
         }
 
         // the player's own save name, also while the worker has a queued one in SaveName
-        // mutant: ["a request takes the worker's temporary name", "sSbReal ?? Sims3", "Sims3"]
-        static string SbAsked() { try { return CloudedSaveGuardCore.File(sSbReal ?? Sims3.UI.Responder.Instance.OptionsModel.SaveName); } catch (Exception) { return null; } }
+        // mutant: ["a request takes the worker's temporary name", "(SbLent() ? sSbReal : null) ?? Sims3", "Sims3"]
+        static string SbAsked() { try { return CloudedSaveGuardCore.File((SbLent() ? sSbReal : null) ?? Sims3.UI.Responder.Instance.OptionsModel.SaveName); } catch (Exception) { return null; } }
 
         // the file EA's SaveGameSynchronous would write now; asked once, before the request's first yield
         // mutant: ["a plain save goes to SaveName, not to the loaded save", "if (!useSaveName)", "if (false)"]
@@ -319,7 +319,7 @@ namespace Ts3Fixes
         static void SbQueue(string kind, string asked) { SbWait(kind, System.Environment.TickCount, true, asked); }
         static void SbWait(string kind, int t0, bool queued, string asked)
         {
-            while (queued ? SbBusy() || SbLent() : SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
+            while (queued ? SbBusy() || SbLent() : SaveGate.Wait(System.Environment.TickCount, t0) || !SbBusy() && SbLent()) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write
                     sSbDead = true;
@@ -338,8 +338,11 @@ namespace Ts3Fixes
         static bool SbOptionsRefused(bool useSaveName, bool forceSaveAs)
         {
             string kind = SgSaveKind();
-            if (!SbBusy() && !SbLent() || CloudedSaveGuardCore.Ignored(false, kind)) return false;
-            SbQueue(kind, forceSaveAs ? null : SbTarget(useSaveName));
+            if (!SbBusy() && !SbLent()) return false;
+            string asked = forceSaveAs ? null : SbTarget(useSaveName);
+            // never refused, but not into an owned SaveName either
+            if (CloudedSaveGuardCore.Ignored(false, kind)) { SbWait(kind, System.Environment.TickCount, false, asked); return false; }
+            SbQueue(kind, asked);
             if (!SbBusy()) return false;   // still busy = not in a task, the other save cannot go on from here
             ShortcutLog("save-barrier: refused before its pre-work, another save is still running");
             if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
@@ -370,7 +373,7 @@ namespace Ts3Fixes
             if (move && !ThTry(kind) && !gone) return 11;   // EA shows its save error, MoveHook stops the move
             // never refused: EA ignores the result (travel, town move), or the target file is gone and a refusal leaves none
             bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || gone;
-            if (SbBusy())
+            if (SbBusy() || SbLent())
             {
                 if (mustWrite) SbWait(kind, t0, false, asked); else SbQueue(kind, asked);
             }
