@@ -9,8 +9,8 @@ namespace Ts3Fixes
     // Far events (docs/1064): the game side of the shared core. F0a = interface and stubs; the bodies are F0b.
     // Every stub answers "nothing held, not staged, household": with any switch on the game behaves as before.
     // Lanes edit only their own FarEvent<Lane>.cs (and the shared entry their docs/1064 §5.2 row names).
-    // Slots: F0 9711-9730 (F9 included), F1-F8 ten each from 9731.
-    // F10 9389, F11 9399, F12 9409, F13b 9419, F13c 9429, F13d 9439 (ten each), F13e 9449-9453.
+    // Slots (ten each; F0 has 20, F9 included): F0 9463, F1 9483, F2 9493, F3 9503, F4 9766, F5 9776, F6 9786, F7 9796, F8 9420,
+    // F10 9430, F11 9440, F12 9450, F13b 6320, F13c 6330, F13d 6393, F13e 6403-6407.
     public static partial class Fixes
     {
         // One per FevKind, or per (FevKind, Sub) where one kind covers events with their own rules.
@@ -47,6 +47,8 @@ namespace Ts3Fixes
             return null;
         }
 
+        // mutant: ["alien switch", "case FevKind.Alien: return \"farevnight\";", ""]
+        // mutant: ["hold lanes ungated", "if (ShortcutOn(\"farevhold\"))", "if (true)"]
         static string FevSwitch(FevKind k)
         {
             switch (k)

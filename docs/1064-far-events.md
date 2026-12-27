@@ -105,7 +105,7 @@ Build and test times are wall-clock for one agent; "test" is game time for smoke
 | SimFest | `SimFestManager`, `Proprietor` | Daily schedule alarm / winner | Winner, trophy, money I | Proprietor and stage need bodies I | Seeded winner | 45 / 30 |
 | DJ | `DoDjSituation`, booth | Service or club / alarm | Tips, skill I | Audience thin EC | Dance crowd | 25 / 20 |
 | Gig | `Gig : Job` | Household career only / job timeout | XP, cash, missed-gig event | Audience only from live Sims (`Gig.cs:176`) V | Audience demand, page-in | 25 / 20 |
-| Prom | `PromSituation` | Weekly draw (:527) / own stages | Buffs, dates, King and Queen, romance | Builds every teen, may page in homes EC | Only visible or tied teens | 45 / 30 |
+| Prom | `PromSituation` | Weekly draw (:527) / own stages | Buffs, dates, King and Queen, romance | Builds every teen, may page in homes EC | Bodies only when viewed | 45 / 30 |
 | Graduation | `CollegeGraduation` | First graduate / own stages | `IGraduatedFromUniversity`, diploma | Acts on live Sims (:255) V | Procession on view | 35 / 25 |
 | Sports game | `ProSports` | 18:00 for 3 h / career | Win and loss record, performance, pay | None in the lot: it is inside the stadium V | Fans outside on view | 20 / 15 |
 | Autograph, vaccination, clinic, film promotion | own situations | Household career, max-duration alarm | Money, XP | Audience only from live Sims EC | Audience demand | with gig |
@@ -163,8 +163,8 @@ EA's result is always `kGoodParty` (`NpcParty.GetPartyOutcome`) V, and the likin
 - NPC DJ: the club's crowd is a venue target like a festival. Unseen end: nothing but the service exit I.
 
 ### 3.6 Prom and graduation
-- Prom: `PromSituation.sInstance`, persisted; most of it is inside a rabbit hole. EA builds every teen (:1032-1060) EC. New: build only teens who
-  are visible, dates or friends of a household teen, or household. Other teens get a seeded result on their descriptions. King and Queen
+- Prom: `PromSituation.sInstance`, persisted; most of it is inside a rabbit hole. EA builds every teen (:1032-1060) EC. New (Rodney 2026-12-27): no teen gets a body before the lot is viewed; on view the event is built in slices and
+  stays clouded until ready. Unviewed teens get a seeded result on their descriptions. King and Queen
   come from EA's weighted draw (:747, :896 [which draw is which: I]). With a household teen inside, EA's text events stay EA's.
 - Graduation: one `CollegeGraduation` at the graduation rabbit hole (:119, :129) V. A household graduate or invited relative = live. Unseen NPC
   graduates: moodlet into the far record, diploma I. View midway: gowns on, throw or celebrate outside.
@@ -201,13 +201,15 @@ their lot is not clouded while they run, as today.
 7. Everything behind switches, default off until its repro passes.
 
 ### Decisions for Rodney
+Answered 2026-12-27: D1 yes, D2 keep it live, D3 yes, D4 random seed, D5 bodies only when viewed, D6 at most 20. For every event the
+bodies are built only when viewed, in slices, and the lot stays clouded until the event is complete and ready to show.
 | # | Question | Recommended |
 |---|---|---|
 | D1 | EA shows no guests at an NPC party unless a household Sim comes. Show them for the camera too? | Yes, it is what "they show up" asks |
 | D2 | The household hosts a party at a venue and all its Sims leave. May the lot be clouded? | No, live to the end |
 | D3 | Two NPCs marry unseen and one is a relative of the household. Compute it? | Yes; the household relative gets a moodlet only if present |
 | D4 | SimFest without a household contestant: seeded winner instead of acts played out? | Yes |
-| D5 | Prom: NPC teens without a tie to the household are not built, only their result is stored? | Yes |
+| D5 | Prom: NPC teens without a tie to the household are not built, only their result is stored? | Bodies only when viewed, as every event |
 | D6 | Most guests on view, all events together | 20, as `eventcrowd` has now |
 
 ## 5. Build order: lanes for several agents
@@ -269,7 +271,8 @@ Slots: reserve one block of 100 with `node tools/registry.ts reserve fixes 100` 
 builds under its branch name as version, with its own `builds.json` row; only the merger changes the master build set.
 
 **F0a built (branch feature/far-events-core-1227).** Differences from the text above, for lane agents:
-- Slots: F0 9711-9730 (F9 included), then F1 9731, F2 9741, F3 9751, F4 9761, F5 9771, F6 9781, F7 9791, F8 9801, ten each.
+- Slots (reserved in five blocks, no free block of 100 or 65 was left): F0 9463-9482 (F9 included), F1 9483, F2 9493, F3 9503, F4 9766,
+  F5 9776, F6 9786, F7 9796, F8 9420, ten each.
 - Each stub holds `Fev<Lane>Register(List<FevAdapter>)`: add one `FevAdapter` subclass per `FevKind`. `ApplyFarEvents` calls `Hooks()` only
   when `farevents` and the lane switch are on at load; hooks must still ask `FevOn(kind)` at run time.
 - `FevTable.Minute` (ticks in one sim minute) is new; the adapter's `Table()` sets it.
@@ -281,9 +284,9 @@ builds under its branch name as version, with its own `builds.json` row; only th
 - Added for the docs/1067 lanes: `FevKind.Alien`; switches `farevnight`, `farevfuture`, `farevhold`; virtual `PagedIn`; stubs `FevClaim`,
   `FevRelease`, `FevHoldLot` (bodies F0b); stub files `FarEventNight/Future/Holds/Resort.cs`. F13c-F13e have no `FevKind`: their `ApplyFev*`
   runs when its switch is on. The unicorn is `Alien` with `Sub` 1.
-- Slots: F10 9389, F11 9399, F12 9409, F13b 9419, F13c 9429, F13d 9439 (ten each), F13e 9449-9453.
+- Slots: F10 9430, F11 9440, F12 9450, F13b 6320, F13c 6330, F13d 6393 (ten each), F13e 6403-6407.
 - `FevRebind` has no caller: lane F9 adds it in `FarEventRecloud.cs`, from the hook that sees a taken Sim's body again (§1.5).
-- D1-D6 are the constants `kD1...` to `kD6...` in `FarEventCore.cs`, marked OPEN.
+- D1-D6 are the constants `kD1...` to `kD6...` in `FarEventCore.cs`, set to Rodney's decisions (§4).
 
 ### 5.2 Lanes
 

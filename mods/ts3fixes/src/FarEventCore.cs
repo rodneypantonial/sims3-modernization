@@ -33,13 +33,14 @@ namespace Ts3Fixes
 
     static class FevCore
     {
-        // OPEN decisions for Rodney (docs/1064 §4): the doc's pick. His answer changes one line.
-        internal const bool kD1NpcPartyGuestsForCamera = true;    // OPEN D1: an NPC party viewed by the camera only shows guests
-        internal const bool kD2HhVenuePartyMayCloud = false;      // OPEN D2: household venue party, all household Sims left: stays live
-        internal const bool kD3NpcWeddingHhRelativeUnseen = true; // OPEN D3: compute an unseen NPC wedding with a household relative
-        internal const bool kD4SimFestSeededWinner = true;        // OPEN D4: SimFest without a household contestant: seeded winner
-        internal const bool kD5PromOnlyTiedTeens = true;          // OPEN D5: prom builds only teens visible or tied to the household
-        internal const int kD6MaxViewGuests = 20;                 // OPEN D6: most guests on view, all events together
+        // Rodney's decisions (docs/1064 §4, 2026-12-27). Every event: bodies only when viewed, built in slices, and the lot
+        // stays clouded until the event is complete and ready to show.
+        internal const bool kD1NpcPartyGuestsForCamera = true;    // D1 yes: an NPC party viewed by the camera only shows guests
+        internal const bool kD2HhVenuePartyMayCloud = false;      // D2 keep it live: household venue party, all household Sims left
+        internal const bool kD3NpcWeddingHhRelativeUnseen = true; // D3 yes: compute an unseen NPC wedding with a household relative
+        internal const bool kD4SimFestSeededWinner = true;        // D4 random seed: SimFest without a household contestant
+        internal const bool kD5BodiesOnlyWhenViewed = true;       // D5: no body before the view (prom ties build nobody early)
+        internal const int kD6MaxViewGuests = 20;                 // D6: at most this many guests on view, all events together
 
         const int kSlotMin = 30;  // activity changes every 30 sim minutes
 
