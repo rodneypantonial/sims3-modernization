@@ -72,3 +72,13 @@ docs/12387 (design corrections above) + docs/index.md; queue (2x30 min, recloudA
 read-back, dry-run, pick saves); builds.json row; ts3-rule-reviewer; gate.
 
 Only compile error left at 096d30c0d8: CloudedVisitorCount.cs(130) CS0103 "WildHorses" not found: add the using for its namespace (grep the local decompile for "class WildHorses"), then rebuild.
+
+## Agent 3 (2026-12-27): compiles, side effects closed, selftests
+Done: compile clean (`node tools/setup/build-fixes.ts --tag clv1227`). Switch off = unchanged trigger. The reused RtLotRefusal / RtCrosses had side effects
+(warp-link cache sSpLinkSeen / sSpLinkAsked, counter slots, one log line); guarded by `sRvQuiet`. Lot loop is `CloudedVisitorCountCore.Slice`.
+Selftests OK: visitorcount (33/33 mutants, new), recloudtrigger (230/230), namedwarphold (30/30), householdexempt (136/136, 4 sites listed),
+recloud, lineswitch, switchcache, check-docs-code. selftest-all not run.
+Log line: `visitor-count: sample=N clouded=C cand=K deer= raccoon= unicorn= horse= stray= role= service= held= onlot= passing= hh= tied= other= scripted= reason= (each now/avg/peak) unreadable=E max-us=U`.
+No sample = no line (HOLLOW: no line, or clouded=0). Other lines: `visitor-count: round threw <type>`, `visitor-count: a household walk hit its cap, no sample`.
+Left: docs/12387 design corrections (above); docs/index.md line; queue (2x30 min, recloudAuto, profile.fixesOn cloudedvisitorcount, read-back,
+dry-run, pick saves); build + builds.json row; selftest-all; ts3-rule-reviewer; gate; PLAN.md.

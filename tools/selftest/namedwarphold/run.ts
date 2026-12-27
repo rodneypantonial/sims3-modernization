@@ -43,7 +43,7 @@ const cases = (s: Src, tag: string): boolean | 'nocompile' => {
   const sp = s['CloudedSpecial.cs'];
   const fields = sp.split('\n').filter(l => /static readonly FieldInfo sSp(CaveLink|WellLink|WellName) /.test(l)).join('\n');
   const glue = cut(sp, '        // a possible named target: its own name is set', '        static bool CbWarpHolds(') + cut(sp, '        // ---- docs/370 §234', '        // mark: one keepkind line');
-  writeFileSync(p('glue.cs'), `using System; using System.Collections.Generic; using System.Reflection; using Ts3Fixes;\npublic static partial class Fixes {\n${fields}\n${glue}\n}\n`);
+  writeFileSync(p('glue.cs'), `using System; using System.Collections.Generic; using System.Reflection; using Ts3Fixes;\npublic static partial class Fixes {\nstatic bool sRvQuiet = false;\n${fields}\n${glue}\n}\n`);
   for (const f of ['CloudedSpecialCore.cs', 'CloudedCore.cs']) writeFileSync(p(f), s[f]);
   try {
     execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${p('test.exe')}`, join(import.meta.dirname, 'NamedWarpHoldTest.cs'), p('glue.cs'), p('CloudedSpecialCore.cs'), p('CloudedCore.cs'), join(SRC, 'UnloadDesimCore.cs')], { stdio: quiet ? 'ignore' : 'inherit' });
@@ -69,7 +69,7 @@ const MUTS: [string, string, string, string][] = [
   ['born / deferred lots forgotten', G, 'CbIndex(id) >= 0 || RcIsOut(id)', 'RcIsOut(id)'],
   ['re-clouded lots forgotten', G, 'CbIndex(id) >= 0 || RcIsOut(id)', 'CbIndex(id) >= 0'],
   ['lot still paging in counts as read', G, 'if (sCbChecks.Exists(ck => ck.Id == id)) outs.Add(-1);', 'if (false) outs.Add(-1);'],
-  ['links not noted when a lot leaves', G, 'sSpLinkSeen[lot.LotId] = own;', ''],
+  ['links not noted when a lot leaves', G, 'sSpLinkSeen[lot.LotId] = own;', ';'],
   ['noted without its links', G, 'sSpLinkSeen[lot.LotId] = own;', 'sSpLinkSeen[lot.LotId] = 0;'],
   ['cave and well links mixed up', G, 'g is DiveWell ? CloudedSpecialCore.kLinkWell : CloudedSpecialCore.kLinkCave', 'CloudedSpecialCore.kLinkCave'],
   ['destinations that are no cave missed', G, 'if (d is GameObject && !(d is UnderwaterCave)) objs.Add((GameObject)d);', 'if (d == null) objs.Add(null);'],
@@ -78,7 +78,7 @@ const MUTS: [string, string, string, string][] = [
   ['paths share one counter', G, 'n[save ? kCbWarp + 1 : kCbWarp]++;', 'n[kCbWarp]++;'],
   ['unknown not counted', G, 'if (why != "named warp") n[kCbWarp + 2]++;', ''],
   ['every refusal logged', G, 'sSpLinkLogged[ln] = true; ', ''],
-  ['ask never set', G, 'if (r == CloudedCore.kUnknown) sSpLinkAsked |= kind;', ''],
+  ['ask never set', G, 'if (r == CloudedCore.kUnknown && !sRvQuiet) sSpLinkAsked |= kind;', ''],
   ['read lots paged in', G, 'if (sSpLinkAsked == 0 || sSpLinkSeen.ContainsKey(id)) return false;', 'if (sSpLinkAsked == 0) return false;'],
   ['page-in not stopped by a found link', G, '(sSpLinkAsked & kind) != 0 && CbLinks(kind) == CloudedCore.kUnknown', '(sSpLinkAsked & kind) != 0'],
   ['household lot not exempt', G, ' || lot.Household == Household.ActiveHousehold;', ';'],

@@ -85,13 +85,12 @@ namespace Ts3Fixes
                 return;
             }
             if (p.Movers == null) { p.Movers = RtScan(p.Sims); return; }
-            while (p.Next < p.Lots.Count)
+            p.Next = CloudedVisitorCountCore.Slice(p.Next, p.Lots.Count, CbNowUs, until, i =>
             {
-                Lot lot = p.Lots[p.Next++];
-                try { RvLot(r, lot); }
+                try { RvLot(r, p.Lots[i]); }
                 catch (Exception) { r.Unreadable++; }
-                if (CbNowUs() >= until) return;
-            }
+            });
+            if (p.Next < p.Lots.Count) return;
             sRvRound = null;
             string cols = sRvSum.Take(r.S);
             DiagLine("visitor-count: sample=" + sRvSum.Samples + " clouded=" + r.Clouded + " cand=" + r.Cand + cols + " unreadable=" + r.Unreadable + " max-us=" + r.MaxUs);

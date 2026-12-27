@@ -1,4 +1,5 @@
 // docs/12387: pure rules of the visitor counter (CloudedVisitorCount.cs). Offline check: tools/selftest/visitorcount/run.ts
+using System;
 using System.Globalization;
 using System.Text;
 
@@ -43,6 +44,14 @@ namespace Ts3Fixes
                 else if (freeNoScript && (mask & (1 << kService)) != 0) s[kScripted]++;
                 else s[kReason]++;
             }
+        }
+
+        // lots from next until the deadline, at least one per step; returns where the next step starts
+        public delegate long Clock();   // the game build has no Func<T>
+        public static int Slice(int next, int count, Clock now, long until, Action<int> visit)
+        {
+            while (next < count) { visit(next++); if (now() >= until) break; }
+            return next;
         }
 
         public sealed class Sum
