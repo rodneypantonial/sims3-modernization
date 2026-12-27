@@ -384,8 +384,10 @@ namespace Ts3Fixes
                 case "firepitjoin": return EpJoin(EpJoin(EpLive(typeof(BnfFireHook), 0), EpLive(typeof(BnfPitHook), 0)), EpLive(typeof(BnfStoryHook), 0));
                 case "fireplaceherb": return EpLive(typeof(FphAddHook), 1);
                 case "fireplacewand": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkSkillHook), 0));
+                case "firereach": return EpLive(typeof(FreReachHook), 0);
                 case "firesafe": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0), EpLive(typeof(FfrFleeHook), 0)), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "firetrapcount": return EpJoin(EpLive(typeof(FtcJobHook), 1, "sFtcSpec", sFtcSpec, null, "sFtcPositions", sFtcPositions, null), EpLive(typeof(FtcSitHook), 2));
+                case "fireuniform": return EpLive(typeof(FreGearHook), 0);
                 case "firewalkskill": return EpLive(typeof(FwsHook), 1);
                 case "fireworkswatchlate": return EpLive(typeof(FireworksWatchLateHook), 0);
                 case "fishfeeder": return EpLive(typeof(FbfTestHook), 1);
@@ -460,6 +462,7 @@ namespace Ts3Fixes
                 case "gigpullaudience": return EpLive(typeof(GigPullHook), 0);
                 case "gigwaitleave": return EpJoin(EpLive(typeof(GwSingerHook), 0), EpLive(typeof(GwStylistHook), 0));
                 case "gm6trace": return EpJoin(EpLive(typeof(AutB14Hook), 0), EpLive(typeof(AutChooseHook), 0));
+                case "gnomeplace": return EpLive(typeof(FreGnomeHook), 0);
                 case "goalhhexempt": return EpLive(typeof(RouteBackoffHook), 4);
                 case "gohereboatlist": return EpLive(typeof(B12GbHook), 2, "sGbBoat", sGbBoat, null, "sGbTrain", sGbTrain, null);
                 case "goodbyepure": return EpLive(typeof(BGbHook), 1);
@@ -1316,6 +1319,7 @@ namespace Ts3Fixes
                 case "wildhorsegender": return EpLive(typeof(WildHorseGenderHook), 0);
                 case "wildlotskip": return EpJoin(EpLive(typeof(WlsAnimalHook), 2), EpLive(typeof(WlsHerdHook), 1));
                 case "windowreachmemo": return EpLive(typeof(WrmHook), 0);
+                case "windowtask": return EpLive(typeof(FreTaskHook), 0);
                 case "wingshapeinherit": return EpLive(typeof(WsiHook), 0, "sWsiMutate", sWsiMutate, typeof(float), "sWsiMutate", sWsiMutate, "static");
                 case "wingswhilehidden": return EpLive(typeof(WwhHook), 0);
                 case "wishcaninelittle": return EpLive(typeof(WcCanineHook), 1);
