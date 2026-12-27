@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/9204-career-corners.md` (2026-12-22, decompiled, built, NOT RUN): corners of the careers with jobs, all ON: `renocarowner` (79210-79212), `emergencyflag` (79213-79215), `selfmakeover` (79216-79218), `filmguests` (79219-79221), `jobfired` (79222-79224). Repros `<switch>-force`, queues `force-<switch>-1222`.
