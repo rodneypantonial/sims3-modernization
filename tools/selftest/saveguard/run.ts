@@ -25,7 +25,7 @@ sep = cut(sep, '{ return false; } // GameUtils.DeleteSaveFile', '{ return SepWor
 sep = cut(sep, '{ } // PassportWizardModel.SaveAndEnd', '{ SepWorld.Wizard(); } //');
 const copied = src('CloudedSaveGuard.cs').match(/^ *static readonly Dictionary<ulong, bool> sSgCopyTold[^]*?static void SgMarkCopied\([^]*?^ {8}\}$/m);
 if (!copied) throw new Error('SepSaveTest: SgMarkCopied not found');
-const say = src('CloudedSaveGuard.cs').match(/^ *static string sSgSaid[^]*?static void SgSay\([^]*?^ {8}\}$/m);
+const say = src('CloudedSaveGuard.cs').match(/^ *static void SgSay\([^]*?^ {8}\}$/m);
 if (!say) throw new Error('SepSaveTest: SgSay not found');
 sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n${say[0]}\n} }\n`;
 const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRun run = SaveRun\.Cur = new SaveRun\(\);[^]*?)CnApply\(name \?\? last, gone\);/);
@@ -66,7 +66,8 @@ const shape: [string, boolean][] = [
   ['a lot without its saved scripts is never listed as a deferred lot (a carried one is: its record is whole)', /if \(CarryStage\(lot\.LotId\)\) \{[^\n]*\n\s*if \(sSgNoScript\.ContainsKey\(lot\.LotId\)\) \{ noScript\+\+; continue; \}[^]*?CloudedIc\.DeferStage\(vac/.test(rd('CloudedSaveLoad.cs'))],
   ['load line at world load', /static void CbWorldLoaded\([^]{0,900}SgLoadLine\(\);/.test(born)],
   ['a save inside a running one is refused before its pre-work', /public bool SaveHook\([^)]*\)\s*\{\s*\/\/[^\n]*\n\s*if \(SbLater\(this, synchronous, forceUseSaveName, forceSaveAs\)\) return true;\s*if \(SbOptionsRefused\(\)\) return false;/.test(ds)],
-  ['a save queued outside a task is asked once, and never a synchronous one', /if \(synchronous \|\| !SbBusy\(\) \|\| Simulator\.CheckYieldingContext\(false\)\) return false;\s*if \(Simulator\.GetTask\(sSbLater\) == null\)/.test(ds)],
+  ['the save queued outside a task takes the newest request, also one made while it writes', /sSbLaterName = forceUseSaveName; sSbLaterAs = forceSaveAs; sSbLaterAgain = true;[^]*?while \(sSbLaterAgain\) \{ sSbLaterAgain = false; save\.SaveHook\(false, sSbLaterName, sSbLaterAs\); \}/],
+  ['a save queued outside a task is asked once, and never a synchronous one', /if \(synchronous \|\| !SbBusy\(\) \|\| Simulator\.CheckYieldingContext\(false\)\) return false;\s*sSbLaterName[^\n]*\n\s*if \(Simulator\.GetTask\(sSbLater\) == null\)/.test(ds)],
   ['the last try keeps placeholders in use and names the real count', /bool any = sSgLastTry == id;[^\n]*\n\s*if \(any\) e\.RemoveAll\(g => CbInUse\(g, anySim\)\);/.test(born) && /if \(stay != n - e\.Count && !any\) \{ lag/.test(born) && /Mark\(5, Lo\(id\), Hi\(id\), \(uint\)stay, /.test(born)],
   ['CbInUse: a Sim using it counts always, the queues of every Sim only without a household', /static bool CbInUse\(GameObject g, bool anySimIsPlayers\)\s*\{\s*if \(g\.ActorsUsingMe != null && g\.ActorsUsingMe\.Count > 0\) return true;\s*if \(!anySimIsPlayers\) return false;/.test(born)],
   ['a placeholder in use is never destroyed, without a household by any Sim', /foreach \(GameObject g in e\) if \(CbInUse\(g, anySim\)\) return -7;\n\s*foreach \(GameObject g in e\) if \(!g\.HasBeenDestroyed\)/.test(born) && /bool anySim = ah == null && !GameStates\.IsPlayFlowState;/.test(born) && /foreach \(Sim s in LotManager\.Actors\)\n[^\n]*InteractionQueue != null\)\n[^\n]*q\.Target == g\) return true;/.test(born)],

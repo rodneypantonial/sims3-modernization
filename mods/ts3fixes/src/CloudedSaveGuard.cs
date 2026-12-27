@@ -423,12 +423,11 @@ namespace Ts3Fixes
         }
 
         // one save, one notice of a kind: the write under a new name (sSgNewName) repeats nothing the refused write of this save said
-        static string sSgSaid = "";
-        // mutant: ["the retry shows the notice twice", "SaveRun.Cur.sSgNewName && sSgSaid.Contains(t)", "false"]
+        // mutant: ["the retry shows the notice twice", "SaveRun.Cur.sSgNewName && SaveRun.Cur.sSgSaid.Contains(t)", "false"]
         static void SgSay(string t)
         {
-            if (SaveRun.Cur.sSgNewName && sSgSaid.Contains(t)) return;
-            sSgSaid += t; SgNotice(t);
+            if (SaveRun.Cur.sSgNewName && SaveRun.Cur.sSgSaid.Contains(t)) return;
+            SaveRun.Cur.sSgSaid.Add(t); SgNotice(t);
         }
 
         // review F4: a lot without its saved scripts in this write. Refused = the player's save that meets it first (and a background save

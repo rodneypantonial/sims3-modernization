@@ -81,7 +81,7 @@ namespace Ts3Fixes
                     keep = copy < 0;
                     if (!keep && lots.Count > 0)
                     {
-                        SgCopyTell(lots, name, null, false);
+                        SgCopyTell(lots, name, null, false, null);
                         SaveRun.SepCopy(Simulator.CurrentTask.Value, true, false);
                     }
                 }
@@ -177,7 +177,6 @@ namespace Ts3Fixes
                 if (SbBusy()) SbQueue("save");
                 SaveRun.SepBegin(task);
                 bool saved = false, pre = true, failed = false;
-                sSgSaid = "";
                 SaveRun run = null;
                 List<ulong> lots = null;
                 string over = null, fresh = null, typed = null;
@@ -207,7 +206,7 @@ namespace Ts3Fixes
                     m.SaveName = SepKept.Restore(m.SaveName);   // the player never agreed to replace that file
                     if (pre || sSbWhy == "save as" || sSbWhy == "copy first" || sSgPrePaged.Count > 0) SgPreEnd(saved);
                 }
-                if (saved && lots != null) SgCopyTell(lots, over, fresh, failed);
+                if (saved && lots != null) SgCopyTell(lots, over, fresh, failed, run);
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "!run.sSgKeepOld", "true"]
                 if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
@@ -223,6 +222,7 @@ namespace Ts3Fixes
                 {
                     SaveRun.SepBegin(task);
                     SaveRun.SepCopy(task, true, true);
+                    SaveRun.SepSaid(task, run.sSgSaid);
                     m.SaveName = name + ".sims3";   // as EA's own Save As sets it
                     saved = SaveOrig(true, false);
                 }
@@ -235,7 +235,7 @@ namespace Ts3Fixes
             public bool SaveOrig(bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGameSynchronous(bool, bool)
         }
 
-        static void SgCopyTell(List<ulong> lots, string from, string fresh, bool failed)
+        static void SgCopyTell(List<ulong> lots, string from, string fresh, bool failed, SaveRun run)
         {
             bool renamed = fresh != null && !SgSameName(fresh, sSgOurs);
             List<ulong> news = lots.FindAll(o => !sSgCopyTold.ContainsKey(o));
@@ -247,7 +247,7 @@ namespace Ts3Fixes
             // mutant: ["a later save to the other name is silent", "other = fresh != null && !SgSameName(fresh, from)", "other = renamed"]
             // mutant: ["a failed copy of our own file is silent", "else if (failed &&", "else if (false &&"]
             if (other) SgNotice(CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(lots), fresh));
-            else if (failed && !sSgSaid.Contains(CloudedSaveGuardCore.kKeepFailed)) SgNotice(CloudedSaveGuardCore.kKeepFailed);
+            else if (failed && (run == null || !run.sSgSaid.Contains(CloudedSaveGuardCore.kKeepFailed))) SgNotice(CloudedSaveGuardCore.kKeepFailed);
             else if (!failed && news.Count > 0) SgNotice(CloudedSaveGuardCore.CopyNotice(SgLotNames(news)));
             foreach (ulong o in news) sSgCopyTold[o] = true;
         }

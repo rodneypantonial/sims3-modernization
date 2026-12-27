@@ -180,12 +180,15 @@ namespace Ts3Fixes
 
         // rule 12-27: a save asked outside a task (a menu click) over a running one is asked again from one task, which waits its turn
         static ObjectGuid sSbLater;
+        static bool sSbLaterAgain, sSbLaterName, sSbLaterAs;   // one pending save, the newest request wins
         static bool SbLater(DisposeSaveHook save, bool synchronous, bool forceUseSaveName, bool forceSaveAs)
         {
             if (synchronous || !SbBusy() || Simulator.CheckYieldingContext(false)) return false;
+            sSbLaterName = forceUseSaveName; sSbLaterAs = forceSaveAs; sSbLaterAgain = true;
             if (Simulator.GetTask(sSbLater) == null)
             {
-                sSbLater = Simulator.AddObject(new LoopTask(delegate { save.SaveHook(false, forceUseSaveName, forceSaveAs); }));
+                // a request made while the queued one writes runs after it
+                sSbLater = Simulator.AddObject(new LoopTask(delegate { while (sSbLaterAgain) { sSbLaterAgain = false; save.SaveHook(false, sSbLaterName, sSbLaterAs); } }));
                 ShortcutLog("save-barrier: queued behind the running save");
             }
             return true;

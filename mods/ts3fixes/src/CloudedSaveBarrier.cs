@@ -297,19 +297,25 @@ namespace Ts3Fixes
         // rule 12-27: the newer save is done first. It wrote this file: this one is done too. Else this one is written, once more.
         // mutant: ["a covered save is written again", "if (SaveGate.Covered(token, name)) return 0;", ""]
         // mutant: ["a save gone over is given up", "over = false; SaveGate.Leave", "return 11; SaveGate.Leave"]
+        const int kSbOverMs = 600000;
         static uint SbOver(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own, ref bool over, ref int token, string name)
         {
-            SaveGate.Leave(token);   // else the wait below is for ourselves
-            SbQueue(kind);
-            if (SaveGate.Covered(token, name)) return 0;
+            int t0 = System.Environment.TickCount;
             uint r = 11;
-            if (!SbBusy())
+            // gone over again while it waited: queued again, up to the wall clock ceiling
+            // mutant: ["gone over twice is given up", "while (over && r == 11 && unchecked", "while (false && unchecked"]
+            do
             {
+                SaveGate.Leave(token);   // else the wait below is for ourselves
+                SbQueue(kind);
+                if (SaveGate.Covered(token, name)) return 0;
+                if (SbBusy()) break;   // not in a task: the other save cannot go on
                 over = false; SaveGate.Leave(token);
                 token = SaveGate.Enter(System.Environment.TickCount, name, name != null && !CnThere(name)); CnApply(SaveGate.Name, SaveGate.Gone); sSbDead = false;
                 r = SbRunRedo(travel, kind, write, own);
-                if (r != 11 || !over) return r;
             }
+            while (over && r == 11 && unchecked(System.Environment.TickCount - t0) < kSbOverMs);
+            if (r != 11 || !over) return r;
             string l = "save-barrier: refused, another save went over this one kind=" + kind;
             ShortcutLog(l); DiagLine(l);
             if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));

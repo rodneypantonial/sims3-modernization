@@ -284,6 +284,10 @@ namespace Ts3Fixes
             Check("A not written over C, told", a.Result == 11 && !sWritten.Contains("A") && sNotices.Count > 0);
             Check("A keeps the keep data of B's good save", sRcSaved.ContainsKey(1) && sRcSaved[1][0] == "B");
             Resume(c2);
+            World("gone over twice"); sFiles.Remove("B"); sLotOut = true;
+            a = Start("A", false, g); b = Start("B", false, g); Resume(b); a.GoOn.Set(); a.Parked.WaitOne(10000);
+            sFiles.Remove("C"); c2 = Start("C", false, g); Resume(c2); a.GoOn.Set(); a.Parked.WaitOne(10000); Resume(a);
+            Check("A gone over twice: still written after C, no failure told", a.Result == 0 && sWritten.Contains("A") && !sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
             World("gone over by a save of the same file");
             a = Start("A", false, g); sFiles.Remove("A"); b = Start("A", false, g); Resume(b); Resume(a);   // B: target gone, so it goes over A
             Check("covered: done, written once, nothing told", a.Result == 0 && b.Result == 0 && sWritten.Count == 1 && sNotices.Count == 0);
