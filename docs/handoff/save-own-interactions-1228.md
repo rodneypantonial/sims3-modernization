@@ -69,3 +69,23 @@ Running or in-transition entry of our type stays in the save; `save-own: ... run
 dropped (Sim flagged for reset), and `OnLoadFixup` removes the null queue entries.
 [inferred, not run] The save loads; that Sim loses the running trip and the rest of its queue, and is not left stuck.
 Live queue must cover: running wait at the save, loaded without the mod; expect a successful load and a Sim not stuck.
+
+## Selftest (2026-12-28)
+`tools/selftest/saveown` passes; directsave and savecomplete anchors on `return write();` updated, both pass.
+Its mutants are NOT run: lanes may not (selftest-scope-guard); the merger runs them at the fold.
+
+## Sweep rest: nothing to fix
+| item | in a save | evidence |
+|---|---|---|
+| reHave (BirthRoute, CompatResolve) | alarm yes, EA method | [verified source] method group `HaveTheBaby`, the hook classes declare none; emitted IL not read |
+| EaSpread `change` | yes, EA method | [verified source] Bind(lot, Lot.ChangeSeason) |
+| EaSpreadNow `run` | no | [verified source] NeverPersisted |
+| ServiceLeave `cb` | yes, EA method | [verified source] Bind(state, method of EA's state type) |
+| EpBatch6 alarms | yes, EA methods | [verified source] b.DoGiggleFit, b.Faint |
+| our Task subclasses | no | [verified IL] ScriptObjectGroup.PreSave saves stacks only of group objects with ShouldSaveStack; our tasks are added globally. `Task` has no [Persistable], so the class itself is not excluded: [inferred] native saves no global task (its use of the SaveObjectStack handle not read) |
+
+Car constructors `GoToSchoolInRabbitHole.Definition` and `ProSports.PlayGame.Definition`: base ctor and store the car only
+[verified, EA 1.69 IL]. No state change when the stand-in is made.
+
+Left: design doc, index, PLAN.md, fix ledger, builds.json, live queue (incl. the step 2 case above), saveown mutants.
+No runs left alive.
