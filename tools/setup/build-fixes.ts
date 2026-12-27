@@ -1602,6 +1602,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStandWaitFixHousehold value="True" />
     <kStandWaitLog value="False" />
     <kReactOverlay value="True" />
+    <kStreakPets value="True" />
     <kReactOverlayHh value="False" />
     <kReactOverlayLog value="False" />
     <kPetIdleRearm value="True" />
