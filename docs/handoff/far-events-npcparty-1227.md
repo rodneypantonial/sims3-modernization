@@ -84,3 +84,15 @@ Open, in order:
 - Docs, registry rows, PLAN, ledger done. No background runs alive.
 - Open: ts3-rule-reviewer, `selftest-all`, `gate-check.ts --branch feature/far-events-npcparty-1227`.
 - Unproven: all game behaviour (EA finds an NPC host on a clouded lot; the record returns after a load; a look unclouds the lot and brings guests; EA ends within 900 s of ultra).
+
+## Part 10 (12-27): review fixes and gate. No background runs alive.
+- Head before this note: 64815b79d1 (pushed). Build `ts3fixes.package.far-events-npcparty-1227-e` (agent stays `-d`), queue repinned, dry-run ok.
+- Review of 333c3bf3c9 said FAIL. Fixed: end matches require `over=1` (was the vacuous `ended=0`), no empty guest bring, doc marks. The new head is not re-reviewed.
+  Open, core file, not edited: `FevFail` writes only to `AppliedLog`, so the queue's `logForbid "farevents: .* MISSING"` cannot see hook, scan or view throws (`errors=0` in the state matches covers the adapter's own catches).
+- Also fixed: farevents selftest classed PURE, two swap-stack rows, NPC party repros moved before the `sweep-*` block, `gateBranch` on the queue, core test fix 8b65e83460 cherry-picked.
+- Gate at 64815b79d1: selftest 152 PASS 0 FAIL (TIMING deferred), build+queues, household, docs, tip, pushed PASS. FAIL:
+  - test-audit save-matrix bundle-1105: `CloudedSaveBarrier.cs` / `DesimSave.cs` changes come from the core branch; only core builds are named. Needs a saveMatrix job (core lane or the fold).
+  - mutant-left: open mutant journal in the core-live worktree (`far-events-core-live-1227`, `FarEvent.cs`). Not this lane's; its next `--run-mutants` repairs it.
+- This note changes the tree: rerun `selftest-all.ts` before the next gate.
+- Smoke not started (gate not PASS). Start when no chain runs:
+  `node C:/ts3wt/far-events-npcparty-1227/tools/harness/queue.ts C:/ts3wt/far-events-npcparty-1227/tools/harness/queues/far-events-npcparty-smoke-1227.json`
