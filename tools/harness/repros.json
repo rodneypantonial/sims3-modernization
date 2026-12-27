@@ -428122,6 +428122,14 @@
     "note": "New Sunset Valley game, own save names only. Needs the second pass and kCloudedRecloud on. HOLLOW when no lot was clouded or the fault did not hit. NOT RUN (2026-12-27).",
     "expect": "seven refusals, each naming the lot; the old file byte-equal throughout; no new file; the game can still quit",
     "regexCases": {
+      "save-guard: notice: Not saved: these lots could not be loaded back: [^.]+": {
+        "match": [
+          "save-guard: notice: Not saved: these lots could not be loaded back: House Plan B. Your game and your last save are unchanged. Save again to retry."
+        ],
+        "noMatch": [
+          "save-guard: notice: Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment."
+        ]
+      },
       "\"moved\":[1-9]\\d*[,}]": {
         "match": [
           "{\"homes\":[{\"lot\":\"Garden Cottage - 2br, 1ba\",\"household\":\"Steel\",\"vacant\":true}],\"moved\":12}"
@@ -428165,14 +428173,6 @@
           "save-guard: off=0 fail=0"
         ]
       },
-      "^save-guard: off=0 fail=0$": {
-        "match": [
-          "save-guard: off=0 fail=0"
-        ],
-        "noMatch": [
-          "save-guard: off=0 fail=1"
-        ]
-      },
       "^deleted 0$": {
         "match": [
           "deleted 0"
@@ -428203,23 +428203,6 @@
         ],
         "noMatch": [
           "save-guard: notice: Not saved: these lots could not be loaded back: . Your game"
-        ]
-      },
-      "^save_lot lost=no (?!.*->0)": {
-        "match": [
-          "save_lot lost=no objects=8 of 8",
-          "save_lot lost=no objects=7 of 8 fewer 1: 0x02 3->2, total 8->7"
-        ],
-        "noMatch": [
-          "save_lot lost=no objects=5 of 8 fewer 1: 0x02 3->0, total 8->5"
-        ]
-      },
-      " queued=0 running=0 reclouded=[1-9][0-9]* ": {
-        "match": [
-          "clouded-savecomplete: status on=1 out=3 lots=3 queued=0 running=0 reclouded=3 x"
-        ],
-        "noMatch": [
-          "clouded-savecomplete: status on=1 out=0 lots=3 queued=3 running=0 reclouded=0 x"
         ]
       }
     },
@@ -428600,7 +428583,7 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "save-guard: notice: Not saved: these lots could not be loaded back: "
+          "match": "save-guard: notice: Not saved: these lots could not be loaded back: [^.]+"
         },
         "mustMatch": "Not saved: these lots could not be loaded back: [^.]+",
         "note": "the lot is named"
@@ -429089,6 +429072,14 @@
     "note": "New Sunset Valley game, own save names only. Needs the second pass and kCloudedRecloud on. HOLLOW when no lot was clouded or the fault did not hit. NOT RUN (2026-12-27).",
     "expect": "one refused save, then Save and Save As work, no lot empty, lots cloud again, the reload has the lot; save_watch gives the Save As time (recorded, not judged)",
     "regexCases": {
+      "save-guard: notice: Not saved: these lots could not be loaded back: [^.]+": {
+        "match": [
+          "save-guard: notice: Not saved: these lots could not be loaded back: House Plan B. Your game and your last save are unchanged. Save again to retry."
+        ],
+        "noMatch": [
+          "save-guard: notice: Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment."
+        ]
+      },
       "\"moved\":[1-9]\\d*[,}]": {
         "match": [
           "{\"homes\":[{\"lot\":\"Garden Cottage - 2br, 1ba\",\"household\":\"Steel\",\"vacant\":true}],\"moved\":12}"
@@ -429138,14 +429129,6 @@
         ],
         "noMatch": [
           "save-guard: off=0 fail=1"
-        ]
-      },
-      "^deleted 0$": {
-        "match": [
-          "deleted 0"
-        ],
-        "noMatch": [
-          "deleted 1: Saves/Repro-SepSaveNew.sims3"
         ]
       },
       "^true$": {
@@ -429499,7 +429482,7 @@
       {
         "cmd": "log_match",
         "args": {
-          "match": "save-guard: notice: Not saved: these lots could not be loaded back: "
+          "match": "save-guard: notice: Not saved: these lots could not be loaded back: [^.]+"
         },
         "mustMatch": "Not saved: these lots could not be loaded back: [^.]+",
         "note": "the lot is named"
