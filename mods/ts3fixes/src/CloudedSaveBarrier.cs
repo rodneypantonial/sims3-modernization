@@ -194,12 +194,18 @@ namespace Ts3Fixes
             return CloudedSaveGuardCore.File(id) ?? SbAsked();
         }
 
-        // a trip destroyed a save that was waiting its turn: the request is kept under the name it had when the wait began
+        // a save that was waiting its turn was destroyed. By a trip: the request is kept under the name it had when the wait began
         // mutant: ["a trip that destroys a waiting save loses it", "SbOwe(kind, want);", ""]
         static void SbDestroyed(string kind, string want)
         {
-            if (!(TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested || GameStates.IsTravelling) || CloudedSaveGuardCore.Ignored(false, kind)) return;
-            SbOwe(kind, want);
+            if (CloudedSaveGuardCore.Ignored(false, kind)) return;
+            if (TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested || GameStates.IsTravelling) { SbOwe(kind, want); return; }
+            // a quit or load: it cannot be written any more, so it is told, now and in the next world
+            bool seen = sSbNoteSeen;   // destroyed after the world quit's reset, the next world must still look
+            // mutant: ["a waiting save destroyed by a quit or load is silent", "if (!SbNoteWrite(want)) sSbLost = true;", ""]
+            if (!SbNoteWrite(want)) sSbLost = true;
+            sSbNoteSeen = seen;
+            SgNotice(kSbLaterLost);
         }
 
         // world quit and load: the open requests stay through a trip and our own reload, they never reach another town
