@@ -91,6 +91,7 @@ namespace Ts3Fixes
                     CaWait w = sCaWaits[i];
                 try
                 {
+                    // hh-allow: only an NPC takes the hidden walk-in; a household or selected Sim keeps the wait and its page-in retry (docs/1024)
                     if (w.S != null && !w.S.HasBeenDestroyed && w.S.LotCurrent == w.L && !IsPlayerSim(w.S) && FevWalkIn(w.S, w.L)) { sCaWaits.RemoveAt(i); continue; }
                     if (w.Far)
                     {
