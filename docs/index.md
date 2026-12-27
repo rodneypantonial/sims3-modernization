@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2510-maid-inappropriate-reg.md` (2026-12-21, decompiled, built, NOT RUN): `maidinappropriatereg` (ON, 13240-13249): EA's Nap / Bathtub.TakeBubbleBath / ServingContainerSingle.LickClean ForceDefinition static constructors (Maid.AddInappropriateAction) never run because nothing touches the private nested types; run once at load; MaidSituation.InappropriateActions also drops its cache on alone -> not alone
