@@ -5372,6 +5372,8 @@ for (const [n, j] of jobs.entries()) {
     if (ml) { row.memAtLoad = ml; row.verdict.push(`REPORT: ${memAtLoadLine(ml)}`); } else row.verdict.push('REPORT: mem@load: no diag: mem load line in the log ([MemDiag] Light off?)');
     for (const l of saveLines(ruleLogs(row).map(ruleLogText).join('\n'))) row.verdict.push(`REPORT: ${l}`);
   } catch (e) { log(`${j.id}: memAtLoad: ${e}`); }
+  // docs/12387: the last visitor-count sample carries every now/average/peak column
+  if (launched) { const vc = ruleLogs(row).map(ruleLogText).join('\n').match(/visitor-count: sample=.*/g)?.pop(); if (vc) row.verdict.push(`REPORT: ${vc}`); }
   // repro event checks (docs/169): the job passes only when the repro fired what it is for (native counter deltas, log lines)
   const forbid = jobLogForbid(j);
   const logGone = (j.logRequire || forbid) && !(row.nativeLog && existsSync(row.nativeLog));

@@ -82,3 +82,13 @@ Log line: `visitor-count: sample=N clouded=C cand=K deer= raccoon= unicorn= hors
 No sample = no line (HOLLOW: no line, or clouded=0). Other lines: `visitor-count: round threw <type>`, `visitor-count: a household walk hit its cap, no sample`.
 Left: docs/12387 design corrections (above); docs/index.md line; queue (2x30 min, recloudAuto, profile.fixesOn cloudedvisitorcount, read-back,
 dry-run, pick saves); build + builds.json row; selftest-all; ts3-rule-reviewer; gate; PLAN.md.
+
+## Agent 4 (2026-12-27): queue and repros written, WIP (context cap)
+Done: repros `visitor-count-ap` / `-bp` (repros.json), queue tools/harness/queues/clouded-lot-visitors-1227.json (new games, no save
+used), queue.ts prints the last `visitor-count:` line as REPORT (harness change). Not dry-run, not selftested.
+Left, in order: docs/12387 corrections (above; no slots, log lines only, quiet mode sRvQuiet) + docs/index.md + PLAN.md line;
+`node tools/setup/build-fixes.ts --tag clouded-lot-visitors-1227`, copy to game-copy/ts3fixes.package.clouded-lot-visitors-1227
+(the queue names that path), builds.json row `fixes.clouded-lot-visitors-1227` (switch OFF); `queue.ts --dry-run` and read the text;
+selftest-all; ts3-rule-reviewer (CloudedRecloudTrigger.cs: switch off = unchanged, no path leaves sRvQuiet set); gate.
+Asi/ini/agent are the follow-up-fold-1224 set (patches passes the unlisted switch through, no agent build needed).
+Start: `cd C:/ts3wt/clouded-lot-visitors-1227 && TS3_PROPAGATE=0 node tools/harness/chain.ts start clv1227 C:/ts3wt/clouded-lot-visitors-1227/tools/harness/queues/clouded-lot-visitors-1227.json`
