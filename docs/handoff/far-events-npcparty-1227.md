@@ -102,3 +102,11 @@ Open, in order:
 - `FevNpcBring`: on-lot guests first; cap = `Room` + own `Built` (staged/live), every brought guest counts. This differs from the core handoff's extra-only formula, which could pass 20.
 - Queue and repro: after `look` the record is `phase=Live`. Part 10's "Gate" lines are about the old head.
 - Open: rule review of this delta, selftest-all, gate-check, smoke. Nothing run in game.
+- Stopped at the context cap after merge commit c403cf8c72 (farevents selftest ok, 52 mutants). NOT done:
+  1. Build `TS3_REF_DIR=<main checkout>/game-copy/assemblies node tools/setup/build-fixes.ts --on kFarEvents,kFarEvNpcParty --tag far-events-npcparty-1227-f`
+     (not compiled since the merge), stage in main `game-copy/`, `builds.ts register --lineage farevnpc` (check the printed version
+     read-back), repin `far-events-npcparty-smoke-1227.json` (`fixesPackage` still `-e`, the old core). Agent `-d` predates the
+     core's agent sources if any changed; check `builds.ts check`.
+  2. `builds.ts --self-check`, registry check, check-docs-code, merge-reached selftests (cloudedmodplaced, cloudedsliced, desimrefs,
+     frozenpageout, householdexempt, savebarrier, venuegate), queue `--dry-run` (read `V superseded`, `preflight: FAIL`).
+  3. Rule review of `ca75e091f6..HEAD`, then gate and smoke.
