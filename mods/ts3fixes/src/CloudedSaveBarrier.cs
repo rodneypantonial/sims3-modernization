@@ -203,6 +203,7 @@ namespace Ts3Fixes
         // a warning drawn over a closing world is not seen: the save's name waits in ts3native\save-lost.txt (native Carry op 24:
         // lo 0 = one char, a newline adds the line; 1 = load, its length; 2 = char hi; 3 = delete) and is told once in the next world
         const int kSbNoteOp = 24;
+        const int kSbNoteRead = 1024;   // ts3native SwLost reads this many characters at once
         const string kSbNoted = "A save did not happen before the game closed: ";
         static bool sSbNoteSeen;   // looked in this world, or written by it: a closing world never takes its own note
 
@@ -220,22 +221,26 @@ namespace Ts3Fixes
 
         // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0);", ";"]
         // mutant: ["the note does not name the save", "told += (told.Length == 0 ? \"\" : \", \") + one;", "told = \"a game\";"]
+        // mutant: ["a note read in part is deleted", "&& !cut", ""]
         static void SbNoteShow()
         {
             int n = CloudedIc.Carry(kSbNoteOp, 1, 0);
             if (n <= 0) return;   // none, unreadable, or an older native
             System.Text.StringBuilder all = new System.Text.StringBuilder();
             for (int i = 0; i < n; i++) all.Append((char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i));
-            string told = "";
-            foreach (string line in all.ToString().Split('\n'))
+            // shortcut: a longer note is told as its first names in every world, the file stays; a paged native read would end that
+            bool cut = n >= kSbNoteRead;
+            string read = all.ToString(), told = "";
+            if (cut) read = read.Substring(0, read.LastIndexOf('\n') + 1);   // no half name
+            foreach (string line in read.Split('\n'))
             {
                 string name = line.EndsWith(".sims3") ? line.Substring(0, line.Length - 6) : line;
                 string one = name.Length == 0 ? "a new game" : "\"" + name + "\"";
                 if (told.Contains(one) || line.Length == 0) continue;
                 told += (told.Length == 0 ? "" : ", ") + one;
             }
-            if (SgNotice(kSbNoted + (told.Length == 0 ? "a new game" : told) + ". What you did since the save before is not in it."))
-                CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown: kept for the next world
+            if (SgNotice(kSbNoted + (told.Length == 0 ? "a new game" : told) + (cut ? " and more, listed in ts3native\\save-lost.txt" : "") + ". What you did since the save before is not in it.") && !cut)
+                CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown, or not all of it: kept for the next world
         }
 
         // from CbStep. A field, not a waiting task: a trip destroys tasks. After a trip it is written in the destination world:

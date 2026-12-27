@@ -224,7 +224,7 @@ static class CloudedIc {   // native op 24, the file in memory
   public static int Carry(int op, uint lo, uint hi) {
     if (Bad) return -1;
     if (lo == 0) { In += (char)hi; if ((char)hi == '\\n') { File += In; In = ""; } return 1; }
-    if (lo == 1) return File.Length;
+    if (lo == 1) return Math.Min(File.Length, 1024);   // as native: one 2048-byte read
     if (lo == 2) return File[(int)hi];
     File = ""; return 1;
   }
@@ -322,6 +322,10 @@ static partial class Fixes {
     // a note that could not be shown is kept
     said.Clear(); noShow = true; CloudedIc.File = "Town.sims3\\n"; sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 1 && CloudedIc.File == "Town.sims3\\n";
     noShow = false; sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 2 && CloudedIc.File == "";
+    // a note longer than one native read: nothing unshown is deleted, no half name, the file is named
+    said.Clear(); CloudedIc.File = ""; for (int i = 0; i < 100; i++) CloudedIc.File += "Long town " + i + ".sims3\\n";
+    string whole = CloudedIc.File; sSbNoteSeen = false; SbOweStep();
+    ok &= said.Count == 1 && CloudedIc.File == whole && said[0].Contains("save-lost.txt") && said[0].Contains("\\"Long town 0\\"") && !said[0].Contains("\\"Long town 56");
     return ok ? 0 : 1;
   }
 }`);
@@ -357,7 +361,7 @@ for (const [from, to] of laterMut) {
   if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);
   else if (laterRun(counted.replace(at, to), '-mut')) console.log('FAIL mutant survived: ' + from); else laterKilled++;
 }
-const oweMut: [string, string][] = [['m.SaveName = sSbOwedName;', '{ }'], ['finally { m.SaveName = now; }', 'finally { }'], ['ok = m.SaveGame(true, true, false)', 'ok = m.SaveGame(false, true, false)'],
+const oweMut: [string, string][] = [['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['m.SaveName = sSbOwedName;', '{ }'], ['finally { m.SaveName = now; }', 'finally { }'], ['ok = m.SaveGame(true, true, false)', 'ok = m.SaveGame(false, true, false)'],
   ['if (!SbSaveOff()) return ea(); SbOwe', 'return ea(); SbOwe'], ['|| SbSaveOff()) return;', ') return;'], ['!ok && !sSbOwed', 'false'],
   ['TickCount, true, saveAs);', 'TickCount, true, false);'], ['SbQueueSave(kind, forceSaveAs);', 'SbQueueSave(kind, false);'], ['sSbOweTask = Simulator.AddObject', 'Simulator.AddObject'],
   ['SbOwe(kind); sSbOwedName = want;', ''], ['if (!SbNoteWrite(sSbOwedName)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0);', ';'], ['if (SgNotice(kSbNoted', 'if (true | SgNotice(kSbNoted'],
