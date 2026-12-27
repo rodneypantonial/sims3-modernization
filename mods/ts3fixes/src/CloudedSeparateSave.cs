@@ -199,9 +199,15 @@ namespace Ts3Fixes
                     // mutant: ["a refusal before the dialog reads as a cancel", "bool refused = SgSaveRefused();", "bool refused = false;"]
                     bool refused = SgSaveRefused();
                     saved = SaveOrig(forceUseSaveName, forceSaveAs); pre = false;
-                    // EA sets SaveName once its name dialog is accepted: untouched = the player cancelled
+                    // EA's SaveGameSynchronous (IL the same in 1.67 and 1.69) opens the name dialog only if SaveName is empty or forceSaveAs:
+                    //   SaveName set, not forceSaveAs     no dialog, set_SaveName(the same string)  not saved = failure
+                    //   empty or forceSaveAs, cancelled   SaveName untouched                        cancel
+                    //   empty or forceSaveAs, accepted    set_SaveName(name + ".sims3", a new one)  not saved = failure
+                    //   refused at entry, no dialog       SaveName untouched                        failure
+                    // A cancel of EA's clipboard or disaster question, before the name, reads as a failure: in doubt it is one
+                    // mutant: ["a failed write with no loaded file reads as a cancel", "string.IsNullOrEmpty(before))", "string.IsNullOrEmpty(GameStates.LoadFileName))"]
                     // mutant: ["a cancel is not seen", "object.ReferenceEquals(before, m.SaveName)) sSbCancelled", "false) sSbCancelled"]
-                    if (!saved && !refused && (forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName)) && object.ReferenceEquals(before, m.SaveName)) sSbCancelled = true;
+                    if (!saved && !refused && (forceSaveAs || string.IsNullOrEmpty(before)) && object.ReferenceEquals(before, m.SaveName)) sSbCancelled = true;
                 }
                 finally
                 {

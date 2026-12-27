@@ -29,7 +29,7 @@ namespace Ts3Fixes
     {
         public static Dictionary<string, string> Files = new Dictionary<string, string>();
         public static string Typed, Forced;
-        public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
+        public static bool WriteFails; public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
         public static Action AfterAsk, AfterWrite;
         static string Bare(string n) { n = n.ToLower(); return n.EndsWith(".sims3") ? n.Substring(0, n.Length - 6) : n; }
         public static bool There(string n) { return Files.ContainsKey(Bare(n)); }
@@ -48,6 +48,7 @@ namespace Ts3Fixes
             if ((saveAs || m.SaveName == "") && Typed == null) return false;   // the name dialog, cancelled
             if (saveAs || m.SaveName == "") { string n = Typed; if (n.ToLower().EndsWith(".sims3")) n = n.Substring(0, n.Length - 6); Ask(Fixes.SaveExistsHook.ExistsHook(n), n); m.SaveName = n; }
             m.SaveName = Ext(m.SaveName);
+            if (WriteFails) return false;
             if (PreThrow) throw new InvalidOperationException();
             if (Fixes.Write(m.SaveName) != 0) return false;
             Files[Bare(m.SaveName)] = "new"; if (AfterWrite != null) AfterWrite(); return true;
@@ -144,6 +145,12 @@ namespace Ts3Fixes
             // the name dialog cancelled is no failure; EA refusing before it opens is one
             load(""); SepWorld.Typed = null; sSbCancelled = false;
             Ok(!SepWorld.Save(true) && sSbCancelled, "cancelled name dialog: a cancel");
+            // a town never saved has no loaded file but can have a name: no dialog, so a failed write is a failure
+            load(""); Sims3.Gameplay.GameStates.LoadFileName = null; SepWorld.WriteFails = true; sSbCancelled = false;
+            Ok(!SepWorld.Save(false) && !sSbCancelled, "no dialog, write fails, no loaded file: not a cancel");
+            load(""); SepWorld.Typed = "Old"; sSbCancelled = false;
+            Ok(!SepWorld.Save(true) && !sSbCancelled, "Save As under the same name, write fails: not a cancel");
+            SepWorld.WriteFails = false;
             for (int r = 0; r < 3; r++)
             {
                 load(""); SepWorld.Typed = "Brand"; sSbCancelled = false;
