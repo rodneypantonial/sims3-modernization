@@ -428479,7 +428479,14 @@
           ],
           "everyS": 3,
           "maxS": 180,
-          "hollow": "the lot under test never went out: no clouded lot, the test proves nothing"
+          "hollow": "the lot under test never went out: no clouded lot, the test proves nothing",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: (recloud|clouded-savecomplete)"
+            },
+            "maxS": 150
+          }
         },
         "note": "House Plan B goes out; the save must bring it back in"
       },
@@ -429439,7 +429446,14 @@
           ],
           "everyS": 3,
           "maxS": 180,
-          "hollow": "the lot under test never went out: no clouded lot, the test proves nothing"
+          "hollow": "the lot under test never went out: no clouded lot, the test proves nothing",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: (recloud|clouded-savecomplete)"
+            },
+            "maxS": 150
+          }
         },
         "note": "House Plan B goes out; the save must bring it back in"
       },
@@ -429589,7 +429603,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 1800
+          "maxS": 1800,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: (recloud|clouded-savecomplete)"
+            },
+            "maxS": 150
+          }
         },
         "note": "the lots cloud again after Save"
       },
@@ -429653,7 +429674,14 @@
           ],
           "everyS": 3,
           "maxS": 180,
-          "hollow": "the lot under test never went out: no clouded lot, the test proves nothing"
+          "hollow": "the lot under test never went out: no clouded lot, the test proves nothing",
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: (recloud|clouded-savecomplete)"
+            },
+            "maxS": 150
+          }
         },
         "note": "House Plan B goes out; the save must bring it back in"
       },
@@ -429773,7 +429801,8 @@
             }
           ],
           "everyS": 1,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 110
         },
         "note": "all lots came in, so EA asks to overwrite"
       },
@@ -429873,7 +429902,14 @@
             }
           ],
           "everyS": 5,
-          "maxS": 1800
+          "maxS": 1800,
+          "progress": {
+            "cmd": "native_log",
+            "args": {
+              "match": "^ts3fixes: (recloud|clouded-savecomplete)"
+            },
+            "maxS": 150
+          }
         },
         "note": "the lots cloud again after Save As"
       },
