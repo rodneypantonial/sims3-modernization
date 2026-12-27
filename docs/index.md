@@ -903,3 +903,5 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2127-gnome-posse-alarm.md` (2026-12-22, decompiled, built, NOT RUN): `gnomeposse` (ON, 47030-47034): `MagicGnome.sPosseUpAlarm` is an unsaved static over a saved, self-renewing `PosseUp` alarm chain: one more chain per game restart (`gnomeposse`: one kept at world load); `PosseUp` re-arms with `kChancePosseUp` as the delay instead of `kPosseUpCooldown` (`gnomepossedelay`, 47036-47038). Forced repros `gnomeposse-force`, `gnomepossedelay-force`.
+- `docs/2127-gnome-posse-alarm.md` (2026-12-22, decompiled, built, NOT RUN): `gnomepossedelay` (ON, 47036-47038): see `gnomeposse` above (same doc): `gnomepossedelay` moves `PosseUp`'s re-arm from `kChancePosseUp` days to `kPosseUpCooldown` days.
