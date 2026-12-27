@@ -1337,6 +1337,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kAgingScan value="False" />
     <kStartDup value="True" />
     <kActiveActorNull value="True" />
+    <kNpcStallFinished value="False" />
     <kStreetParkingListen value="True" />
     <kOwElevIdle value="True" />
     <kOwIdleHome value="True" />

@@ -1916,6 +1916,7 @@ namespace Ts3Fixes
         [Tunable] public static float kNpcStallEndHours = 3f;          // npcstallend: sim-hours without progress before the cancel (1..1000, else 3)
         [Tunable] public static bool kHouseboatNoDest = false;  // houseboatnodest (docs/2006, HouseboatNoDest.cs): logging only; a Sim whose plans from one spot end with no destination 3 times for 2+ goals gets its lot, houseboat and route state dumped (3 lines)
         [Tunable] public static bool kObjFailMemo = true;              // objfailmemo (docs/650): a Sim (household included, docs/1024) whose plans to one object failed (no path / no destination / locked portal) kObjFailMemoFails times within kObjFailMemoWindowHours is refused that object in autonomy for kObjFailMemoHours
+        [Tunable] public static bool kNpcStallFinished = false;        // npcstallfinished (docs/2004): with npcstallend, a cut that falls due while EA's ExitReason.Finished is set waits kNpcStallEndHours from the first pass that saw the flag (NPCs only)
         [Tunable] public static int kObjFailMemoFails = 2;             // objfailmemo: failed attempts (interaction instances) before the block (1..100, else 2)
         [Tunable] public static float kObjFailMemoWindowHours = 2f;    // objfailmemo: sim-hours from the first counted failure in which the attempts count
         [Tunable] public static float kObjFailMemoHours = 1f;          // objfailmemo: sim-hours a block lasts
