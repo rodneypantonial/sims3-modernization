@@ -154,6 +154,7 @@ namespace Ts3Agent
             RegisterFightOrphan(); // FightOrphanHandlers.cs, repro ip-fight-orphan
             RegisterForceWeddingStateCleanup(); // ForceWeddingStateCleanupHandlers.cs, docs/2544
             RegisterSimResetAlarms(); // SimResetAlarmsHandlers.cs, repro sim-reset-alarms (docs/357)
+            RegisterForceWolfBladder(); // ForceWolfBladderHandlers.cs, repro wolfbladder-force (docs/2178)
             RegisterServiceLeaveLive(); // ServiceLeaveLiveHandlers.cs, repro service-leave-reset live arms (docs/357 §4)
             RegisterHouseboatLegRepro(); // HouseboatLegReproHandlers.cs, docs/853 §2-§3
             RegisterBoatRoamRepro(); // BoatRoamReproHandlers.cs, docs/853 §4

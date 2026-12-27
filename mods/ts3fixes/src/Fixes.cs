@@ -1349,6 +1349,7 @@ namespace Ts3Fixes
         // [2983-2985] petpoolghost (Batch588bLogic.cs, docs/588 B10 §19): ghost ids dropped / ghost ids seen (switch off) / errors.
         // [2986-2988] eatpostonce (Batch589Logic.cs, docs/589 B11 §1): Cleanup posts skipped / doubled posts (switch off) / cut-off eats posted by Cleanup.
         // [2989-2991] motivemultonce (Batch589Logic.cs, docs/589 B11 §2): updates with the multiplier once / stacked updates (switch off) / errors.
+        // [11400-11402] wolfbladder(hh) (WolfBladder.cs, docs/2178): werewolf Bladder / Fun decay steps scaled / of them household Sims / errors. 11400-11449 reserved (fixes-11400).
         // [2992-2994] fightbroadcastend (Batch589Logic.cs, docs/589 B11 §3): broadcasters ended at Cleanup / left running (switch off) / errors.
         // [2995-2997] reactioncopy (Batch589Logic.cs, docs/589 B11 §4): Sims given the caller's reaction / Sims given an earlier Sim's trait reaction (switch off) / errors.
         // [2998-3000] carpoolschoolskip (Batch589Logic.cs, docs/589 B11 §5): skipping riders sent on their own / Runs that threw (switch off) / errors.
@@ -3797,6 +3798,8 @@ namespace Ts3Fixes
                 case "petpoolghost": return Instantiator.kPetPoolGhost;
                 case "eatpostonce": return Instantiator.kEatPostOnce;
                 case "motivemultonce": return Instantiator.kMotiveMultOnce;
+                case "wolfbladder": return Instantiator.kWolfBladder;  // docs/2178 (WolfBladder.cs), EA bug fix, ON (EA intent, 2026-12-21)
+                case "wolfbladderhh": return Instantiator.kWolfBladderHh;  // docs/2178, household twin, ON (EA intent, 2026-12-21)
                 case "rhimportcache": return Instantiator.kRhImportCache;  // RhImportCache.cs (docs/692 §7)
                 case "rhimportcacheverify": return Instantiator.kRhImportCacheVerify;
                 case "taxiwarm": return Instantiator.kTaxiWarm;  // TaxiWarm.cs (docs/910 part 2)
@@ -5851,6 +5854,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
