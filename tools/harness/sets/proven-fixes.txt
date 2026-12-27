@@ -669,3 +669,4 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# windowreachmemo (docs/714), proven in game s2591 2026-12-09 (forced probe repro; hh variant not run), default off until review:

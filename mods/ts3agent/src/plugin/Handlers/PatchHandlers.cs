@@ -1017,6 +1017,7 @@ namespace Ts3Agent
             if (c.Length > 36482) { r["hhbabymotive_would"] = c[36480]; r["hhbabymotive_fixed"] = c[36481]; r["hhbabymotive_errors"] = c[36482]; } // HhBabyMotive.cs (docs/3808)
             if (c.Length > 28819) { r["heirfamilyinv_would"] = c[28816]; r["heirfamilyinv_fixed"] = c[28817]; r["heirfamilyinv_items"] = c[28818]; r["heirfamilyinv_errors"] = c[28819]; } // HeirFamilyInv.cs
             if (c.Length > 28827) { r["containergiveback_would"] = c[28824]; r["containergiveback_fixed"] = c[28825]; r["containergiveback_items"] = c[28826]; r["containergiveback_errors"] = c[28827]; } // ContainerGiveBack.cs
+            if (c.Length > 8225) { r["windowreachmemo_fixed_probe"] = c[8220]; r["windowreachmemo_fixed_npc"] = c[8221]; r["windowreachmemohh_fixed"] = c[8222]; r["windowreachmemo_would"] = c[8223]; r["windowreachmemo_remembered"] = c[8224]; r["windowreachmemo_errors"] = c[8225]; } // WindowReachMemo.cs (docs/714)
             r["unseenboat_log"] = d.GetData("ts3fixes.unseenboat.log"); // docs/248: first refusals per reason
             if (c.Length > 28614) { r["snackbowlfunds_would"] = c[28612]; r["snackbowlfunds_fixed"] = c[28613]; r["snackbowlfunds_errors"] = c[28614]; } // SnackBowlFunds.cs
             if (c.Length > 28623) { r["stagechatcooldown_would"] = c[28622]; r["stagechatcooldown_fixed"] = c[28620]; r["stagechatcooldown_fixed_zero"] = c[28621]; r["stagechatcooldown_errors"] = c[28623]; } // StageChatCooldown.cs
