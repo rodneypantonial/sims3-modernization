@@ -17513,6 +17513,36 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12325",
+      "kind": "doc",
+      "from": 12325,
+      "to": 12325,
+      "by": "singskill-build-1223",
+      "what": "karaokeskill, duetskill",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117026",
+      "kind": "fixes",
+      "from": 117026,
+      "to": 117055,
+      "by": "singskill-build-1223",
+      "what": "karaokeskill 117026-117028, duetskill 117029-117031, the rest spare",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117301",
+      "kind": "fixes",
+      "from": 117301,
+      "to": 117303,
+      "by": "singskill-build-1223",
+      "what": "singfast 117301-117303",
+      "at": "2026-12-23T20:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
