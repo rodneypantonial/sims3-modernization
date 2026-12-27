@@ -62,7 +62,7 @@ Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not a
 
 ## 4. Open
 
-- Compiled against the EA 1.69 assemblies (`ts3fixes.package.separate-save-1227-ea169`). Not run in the game. Test: arm `saveguard-fail`, save three times (all refused), then Save As over the old name: the file must be byte-identical.
+- Compiled against the EA 1.69 assemblies (`ts3fixes.package.separate-save-1227-ea169-r2`, sha256 `f136cf4b171ae6db`, from 1591aa764). Not run in the game. Test: arm `saveguard-fail`, save three times (all refused), then Save As over the old name: the file must be byte-identical.
 - Same test with the fault armed only before the first Save As over an old name: that first one must keep the file too. Then Save As to a new name: refused, no new file. Then disarm: Save As over the old name works and lots cloud again.
 - Left: all lots load before the delete, but one fails in the write right after it (for example the freeze was dropped while the question stayed open). The save is then refused, but the old file, which the player agreed to replace, is already gone.
 - Save As over an existing name now loads all clouded lots first, also with carry-save; the cost is not measured.
