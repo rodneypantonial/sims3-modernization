@@ -29,7 +29,7 @@ All 58 conflicts resolved (no markers left). NOTHING is compiled or tested yet.
 
 ## Phase 2 (2026-12-27), stopped at the context limit
 
-Done (commit e3950f2db8 onward):
+Done (commit 69e3904302 onward):
 - Switch comparison, whole tree (`C:/ts3wt/tmp-v037m/sw.js <master> <release> <merged> <base>`, output `sw-final.txt`, run on
   f0ff730176): no v0.3.7 switch is OFF in the merge, no master ON value lost. Only master-vs-merged differences:
   `kCounterSlots` 10000 -> 119131 and the version string. Release-only values not in the merge: the burnt tile renewal
