@@ -151,6 +151,7 @@ namespace Ts3Fixes
                 case "cachedreflection": return EpJoin(EpJoin(EpLive(typeof(ClassDBHook), 0), EpLive(typeof(PersistedClassHook), 0)), EpLive(typeof(TypeCodeHook), 0));
                 case "callcensus": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CcActionData), 1), EpLive(typeof(CcAutonomy), 1)), EpLive(typeof(CcBar), 1)), EpLive(typeof(CcBuffs), 1)), EpLive(typeof(CcQueue), 1)), EpLive(typeof(CcSinging), 1)), EpLive(typeof(CcSocial), 2)), EpLive(typeof(CcStatic), 12)), EpLive(typeof(CcTraits), 1)), EpLive(typeof(CcTv), 1));
                 case "calljarsfree": return EpJoin(EpJoin(EpJoin(EpLive(typeof(BnfFireHook), 0), EpLive(typeof(BnfJarHook), 1)), EpLive(typeof(BnfPitHook), 0)), EpLive(typeof(BnfStoryHook), 0));
+                case "cancelindexguard": return EpLive(typeof(CigHook), 4);
                 case "cancelposturedef": return EpLive(typeof(BCpHook), 1);
                 case "caneearly": return EpLive(typeof(CaneEarlyOutHook), 0);
                 case "canmakefacts": return EpLive(typeof(CmkHook), 1);
