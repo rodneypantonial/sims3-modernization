@@ -377,6 +377,7 @@ namespace Ts3Fixes
             Patch(typeof(LotManager), "SelectRandomLotForNPCMoveIn", typeof(CbHooks), "NpcPickHook", "NpcPickOrig");
             Patch(typeof(RealEstateManager), "ChooseLot", typeof(CbHooks), "ChooseLotHook", "ChooseLotOrig");
             Patch(typeof(Sims3.Gameplay.UI.MovingDialog), "Show", typeof(CbHooks), "MovingShowHook", "MovingShowOrig");
+            Patch(typeof(Sims3.Gameplay.Moving.GameplayMovingModel), "Apply", Type.EmptyTypes, typeof(CmiModelHook), "ApplyHook", "CmiApplyOrig");   // CloudedMoveIn.cs: after ApplyMoveFix, so a refused move skips its work too
             // docs/990 §3.4 / docs/370 §217.3: a hull bound to a port (helm pick, NPC move, change-port social, a hull created at the gangway)
             // moves a non-Sim onto the port lot; the §56 destination rule sees only Sims, so the port pages in here
             Patch(typeof(Sims3.Gameplay.Objects.Island.Houseboat), "SetPortGangway", new Type[] { typeof(Sims3.Gameplay.Objects.Island.Gangway) }, typeof(CbPortHook), "PortHook", "PortOrig");
@@ -3488,6 +3489,12 @@ namespace Ts3Fixes
             public static Lot ChooseLotOrig(List<Lot> candidates, Sim sim, string confirmText, bool doFundsCheck) { return null; } // receives the original body
 
             public static bool MovingShowHook(IMovingModel model)
+            {
+                try { CbPageAll("move dialog", true, null); } catch (Exception x) { ShortcutLog("cloudedborn: move dialog threw " + x.GetType().Name); }
+                return CmiShown(MovingShowOrig(model), model);
+            }
+            // released body, for a Sim saved asleep in it (docs/1021)
+            public static bool MovingShowHook_v035(IMovingModel model)
             {
                 try { CbPageAll("move dialog", true, null); } catch (Exception x) { ShortcutLog("cloudedborn: move dialog threw " + x.GetType().Name); }
                 return MovingShowOrig(model);

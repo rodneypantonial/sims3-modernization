@@ -1,6 +1,26 @@
 # Handoff: family moved onto a clouded home lot (2026-12-27)
 
-Status: analysis only. No code, test, queue, build or registry row exists yet. Base 955fc05bd.
+Status: WIP. The Move dialog refusal is written and compiles for EA 1.69; it has NO selftest of its own and no game run. Base 955fc05bd.
+
+## Built: Move dialog onto a clouded lot
+- `CloudedMoveIn.cs`: `CmiModelHook.ApplyHook` runs before `GameplayMovingModel.Apply`, outside MoveFix's hook. It pages the target lot in
+  and waits up to 20 s (20 ms step) behind EA's "Processing" dialog. Lot still out: `OnCanceled`, log line `cloudedborn: move refused lot=`,
+  notice with the lot name, and EA's Apply does not run.
+- `CloudedBorn.cs` `MovingShowHook` returns false for that model (`CmiShown`). `MovingShowHook_v035` keeps the released body (docs/1021).
+- No new switch: without clouded lots both hooks only call EA.
+- `OnCanceled` (IL 1621463) only clears and destroys `mTempHousehold`. All six callers of `MovingDialog.Show` discard its result, so a
+  refused move acts like a cancelled one there. [verified]
+- The page-in can clear while the dialog is open (the native defers need ScriptTick / CbStep). [inferred]
+- `ChangeHouseboatSize` can swap the target lot inside EA's Apply, after our wait; the new hull lot is not clouded. [inferred]
+
+## Next step: selftest, then `selftest-all.ts`
+Add `tools/selftest/cloudedmovein/run.ts` (list it in `tools/selftest-pure.txt` and in the CSC map of `selftest-all.ts`, as `playpick`).
+Compile the shipped `CloudedMoveIn.cs` with stubs for the Sims3 types, `HlBorn`, `HlPage`, `SaveRun` and the logs, and a fake Apply that packs,
+pays and moves. Cases: lot in at once, in after some steps, never in (no pack, no pay, temp household dropped, Show false, name in the
+notice), world shutting down, no target lot, next move after a refused one. Control: the fake Apply without the hook must fail the
+"never in" case. Mutants on the wait, the limit, the refusal and `CmiShown`; source check that the patch sits after `ApplyMoveFix`.
+Later: family switch, Edit Town merge and split, Bin.PlaceHousehold, repro queue, package, registry and ledger rows, docs entry.
+The lists below are the original analysis; its step 1 and the Apply part of step 2 are done.
 Marks: [verified] = read in our source or in the EA 1.69 IL. [inferred] = not checked.
 Our files are in `mods/ts3fixes/src/`. IL line numbers are for the local EA 1.69 disassembly of Sims3GameplaySystems and UI.
 
