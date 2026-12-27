@@ -2,7 +2,7 @@
  "note": "NOT ARMED, NOT RUN. Family switch onto a clouded home, picker and Edit Town paths (handoff family-switch-1227), EA 1.69. Correctness; writes only the harness save Repro-family-switch-1227.",
  "rewind": "off",
  "rewindGroupBySave": true,
- "gateBranch": "bugfix/family-switch-1227",
+ "gateBranch": "bugfix/family-switch-fix-1227",
  "independentJobs": true,
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.family-switch2-1227-ea169",
