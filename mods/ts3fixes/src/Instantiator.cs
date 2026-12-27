@@ -107,6 +107,13 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kHelpercolor = true;  // ON by default (EA bug fix); helpercolor (docs/8502): a helper called to the group science project charges the colour of the Sim who called
+        [Tunable] public static bool kBoardpresent = true;  // ON by default (EA bug fix); boardpresent (docs/8502): a whiteboard whose presentation was cut off is free again
+        [Tunable] public static bool kStudyitemback = true;  // ON by default (EA bug fix); studyitemback (docs/8502): a skeleton or a specimen put down from the pocket goes back there when the work does not begin or is reset
+        [Tunable] public static bool kMelderphone = true;  // ON by default (EA bug fix); melderphone (docs/8502): the smartphone of a reset Mind Melder worker is removed
+        [Tunable] public static bool kTestsubjectgone = true;  // ON by default (EA bug fix; looks every five sim-minutes, and only while the wait runs); testsubjectgone (docs/8502): the researcher stops waiting for a test subject who is not coming
+        [Tunable] public static bool kSamplenobody = true;  // ON by default (crash guard); samplenobody (docs/8502): a DNA sample of a Sim who no longer exists is not cloned
+        [Tunable] public static bool kStudytestfast = true;  // ON by default (speed only, same answer; menus are unchanged); studytestfast (docs/8502): the autonomy tests of whiteboard and brain machine ask the cheap questions first
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
