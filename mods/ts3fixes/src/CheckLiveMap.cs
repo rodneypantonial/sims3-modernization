@@ -757,6 +757,7 @@ namespace Ts3Fixes
                 case "oppsuppresscards": return EpLive(typeof(OscHook), 1);
                 case "opptrackerrelisten": return EpLive(typeof(BOtHook), 1);
                 case "oppupdatefast": return EpLive(typeof(OufHook), 1, "sOufRemoved", sOufRemoved, null);
+                case "oppworldavail": return EpLive(typeof(OwaHook), 1);
                 case "optionsnoopapply": return EpLive(typeof(OnaHook), 1);
                 case "optionsweatherkeep": return EpJoin(EpJoin(EpLive(typeof(MoApplyHook), 0, "sMoNew", sMoNew, null, "sMoOld", sMoOld, null, "sMoPhase", sMoPhase, typeof(int), "sMoFixed", sMoFixed, typeof(bool)), EpLive(typeof(MoTipHook), 0, "sMoLast", sMoLast, typeof(uint), "sMoIcon", sMoIcon, null)), EpLive(typeof(MoWeatherHook), 0));
                 case "orderedmoodends": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmPlayHook), 0));
