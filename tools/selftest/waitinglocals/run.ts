@@ -130,9 +130,10 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
 if (real.violations.length) fail('new save-unsafe hook frame(s) (fix, or allow-list with a proof in waiting-hooks.txt):\n' + real.violations.join('\n'));
 
 // Allow lines "# no-sleep <hash>" are proofs from the sleep triage: recompute from the real DLL and the callgraph index; stale = fail.
-const IDX = join(ROOT, 'game-copy', 'analysis', 'callgraph', 'index.json');
+const GC = process.env.TS3_GAME_COPY ?? join(ROOT, 'game-copy');   // a worktree has none: point at the main checkout's
+const IDX = join(GC, 'analysis', 'callgraph', 'index.json');
 const nsl = readFileSync(join(import.meta.dirname, 'waiting-hooks.txt'), 'utf8').split(/\r?\n/).map((l) => /^allow (\S+) \S+ # no-sleep ([0-9a-f]{10}):/.exec(l)).filter((x): x is RegExpExecArray => !!x);
-if (nsl.length && !existsSync(IDX) || nsl.length && !existsSync(join(ROOT, 'game-copy', 'assemblies'))) console.log(`note: ${nsl.length} no-sleep proofs not re-verified (callgraph index or game assemblies absent)`);
+if (nsl.length && !existsSync(IDX) || nsl.length && !existsSync(join(GC, 'assemblies'))) console.log(`note: ${nsl.length} no-sleep proofs not re-verified (callgraph index or game assemblies absent)`);
 else if (nsl.length) {
   const res = new Map(analyze(a, JSON.parse(readFileSync(IDX, 'utf8')) as Index).results.map((r) => [r.id, r]));
   const stale = nsl.filter((x) => { const r = res.get(x[1]); return !r || r.cls !== 'no' || r.hash !== x[2]; });
@@ -140,7 +141,7 @@ else if (nsl.length) {
 }
 // Callee report (tools/waiting-hook-callees.ts): needs the callgraph index; closure callees are not in the checked set, no Orig stubs, only methods with findings, class yes carries a witness callee.
 if (existsSync(IDX)) {
-  const co = execFileSync('node', [join(ROOT, 'tools', 'waiting-hook-callees.ts'), join(dir, 'Ts3Fixes.dll')], { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).split(/\r?\n/);
+  const co = execFileSync('node', [join(ROOT, 'tools', 'waiting-hook-callees.ts'), join(dir, 'Ts3Fixes.dll')], { cwd: join(GC, '..'), encoding: 'utf8', maxBuffer: 1 << 28 }).split(/\r?\n/);
   const m0 = /^set (\d+) closure-callees (\d+)$/.exec(co[0] ?? '');
   if (!m0 || +m0[1] < 100 || +m0[2] < 100) fail('waiting-hook-callees header: ' + co[0]);
   const rows = co.slice(2).filter((l) => l).map((l) => l.split('\t'));
