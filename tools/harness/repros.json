@@ -428119,7 +428119,7 @@
     "bug": "a lot that cannot load: Save As deleted the old file, or a save wrote the lot empty",
     "fix": "separate save guard (CloudedSeparateSave.cs SaveExistsHook / SeparateSaveHook, docs/1061)",
     "save": "menu",
-    "note": "New Sunset Valley game, own save names only. Needs the second pass and kCloudedRecloud on. HOLLOW when no lot was clouded or the fault did not hit. NOT RUN (2026-12-27).",
+    "note": "STALE since copy-first (docs/1061 section 4): expects refusals, rewrite before a run. New Sunset Valley game, own save names only. Needs the second pass and kCloudedRecloud on. HOLLOW when no lot was clouded or the fault did not hit. NOT RUN (2026-12-27).",
     "expect": "seven refusals, each naming the lot; the old file byte-equal throughout; no new file; the game can still quit",
     "regexCases": {
       "save-guard: notice: Not saved: these lots could not be loaded back: [^.]+": {
@@ -429069,7 +429069,7 @@
     "bug": "after the fault is gone, Save and Save As over the old name must work and keep every lot",
     "fix": "separate save guard (CloudedSeparateSave.cs SaveExistsHook / SeparateSaveHook, docs/1061)",
     "save": "menu",
-    "note": "New Sunset Valley game, own save names only. Needs the second pass and kCloudedRecloud on. HOLLOW when no lot was clouded or the fault did not hit. NOT RUN (2026-12-27).",
+    "note": "STALE since copy-first (docs/1061 section 4): expects refusals, rewrite before a run. New Sunset Valley game, own save names only. Needs the second pass and kCloudedRecloud on. HOLLOW when no lot was clouded or the fault did not hit. NOT RUN (2026-12-27).",
     "expect": "one refused save, then Save and Save As work, no lot empty, lots cloud again, the reload has the lot; save_watch gives the Save As time (recorded, not judged)",
     "regexCases": {
       "save-guard: notice: Not saved: these lots could not be loaded back: [^.]+": {

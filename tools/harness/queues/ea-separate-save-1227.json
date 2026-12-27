@@ -1,5 +1,5 @@
 {
- "note": "EA 1.69, docs/1061: a lot that cannot load. Both jobs must pass; no clouded lot or a fault that did not hit is HOLLOW. The Save As time (save_watch) is recorded, not judged.",
+ "note": "DO NOT RUN: stale, expects the 2026-12-26 refusals; rewrite for copy-first and repin first. EA 1.69, docs/1061: a lot that cannot load. Both jobs must pass; no clouded lot or a fault that did not hit is HOLLOW. The Save As time (save_watch) is recorded, not judged.",
  "gateBranch": "bugfix/clouding-separate-save-1227",
  "rewind": "off",
  "rewindReason": "both jobs start new games at the menu; a rewound world would hold other clouded lots",
