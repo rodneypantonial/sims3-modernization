@@ -159,3 +159,206 @@ Lanes:
 Done: rule review PASS on a2cc911aea (6 minors fixed; the later edits are not reviewed), UdTied honours claims, `FevArriving`, `FevSeen` camera ring, farevents selftest ok (52 mutants), package compiled with TS3_REF_DIR = main checkout game-copy/assemblies and registered (ts3fixes.package.far-events-core-live-1227, sha256 6a9b9ff85a35...), check-docs-code and check-live-map ok.
 Next: selftest-all, gate-check --branch feature/far-events-core-live-1227, run-mutants on FarEvent.cs (never stop midway; new marker lines in the stage step), review of the post-a2cc911aea diff, report to Lenovo (docs/1064 "Camera").
 No background runs alive.
+
+## Review and gate pass (2026-12-27)
+Second rule review of a2cc911aea..3b236da5a8: FAIL (1 major, 2 minor), all three fixed in cd4de969a0 (an arriving guest now pages the parked lot in, `CbFirst`; test asserts it; `sFevLiveThrew` resets with the world). `StageLive` unchanged. Build ts3fixes.package.far-events-core-live-1227-b (713c4528d873).
+Game-side `// mutant:` markers on FarEvent.cs NOT run: the selftest scope guard allows mutant runs only to ts3-merger on a fold/merge/master/release branch. Left for the merger.
+Gate: `tools/selftest/farevents/run.ts` listed PURE; save-matrix queue `tools/harness/queues/far-events-core-live-1227-savematrix.json` (needs a game run, not run; package staged in the main checkout game-copy); fix-ledger row added.
+
+## Handoff 2026-12-27: second review of the core (FAIL at 8b65e83460)
+
+Fixed: findings 1, 3, 4, 5 (View and Pose run for NPC guests), 6, 7, and finding 2 for the fallback run gate only
+(`CloudedSliced.cs` FevGuestWait). ts3fixes compiles; farevents, cloudedmodplaced, cloudedsliced, savedlanding pass.
+
+**OPEN, finding 2 default path (needs a decision):** `VgRun` (`CloudedVenueGate.cs`) still calls `CbFirst` for an arriving
+guest, so one guest shows the lot before the stage is complete or the 10 s deadline. Against Rodney's rule.
+Not fixed: `VgRun` hangs off `PushRunningInteraction` / `get_StandardEntryCalled`, chosen because they cannot yield
+(docs/1016: a sleeping frame of ours ends up on saved stacks). Delaying there means sleeping there.
+Removing `CbFirst` makes the guest route onto a lot without footprints (EA cancels it). Refusing at test/insert is not allowed.
+Options:
+- A: let `VnRun.RunningHook` (not the immediate getter) wait, with saved-stack support for that frame and an exit on the
+  save barrier. Needs static RE of the stack swap and a save-during-wait run.
+- B: the event adapter (or the source of the guest's push) issues it only after the reveal. No hook sleeps; covers only
+  pushes we or the adapter can reach, not EA's own situation pushes until each source is hooked.
+- C: accept the early show for arriving guests (changes Rodney's rule).
+- D: use the fallback run gate (already yields, waits now) while far events are on; it brings the run gate's saved frames back.
+
+Left: fresh ts3-rule-reviewer on `git diff 8b65e83460..HEAD`, then selftest-all + gate-check. Neither run on this head.
+The registered package `.far-events-core-live-1227-b` and the save-matrix queue's pin predate these source changes:
+rebuild, register, repin before the run. No game run. No runs of this lane are alive.
+
+## Handoff 2026-12-27: option E and steps 2-5, design read and written down, NO source edit yet (context cap)
+
+Task list (from the coordinator; Rodney's rules): 1 option E (C:/ts3wt/early-reveal-options-1227.md), 2 household on the
+lot, 2b far events have priority over features that add Sims where the player looks, 3 minor findings, 4 selftests with
+mutants + package + repin save-matrix queue + smoke queue (dry-run both, read the text), 5 one ts3-rule-reviewer pass on
+the diff from a121566a73, then selftest-all + gate-check in the background. Commit after each step, push to `dev` only.
+Never edit RecloudCore.cs or CloudedPreload.cs. A Hold that writes nothing returns false. No EA alarm removed from a save,
+no far take inside a save, no whole guest build in a forced load, no Start check in MayResume, never stop run-mutants
+midway. No game chain. Commit last line `Assisted with AI`. Sources: mods/ts3fixes/src.
+
+### Step 1 design (checked against the code at a121566a73)
+- `CloudedSliced.cs`: `SpiFrozen` (:34) gets `bool Foot`. New `SpiFootprints(ulong id)` by `SpiRestore`: no-op unless the
+  id is in `sSpiLoading` and `!Foot`; set `Foot`; for flags `== Flags[i] | Model | Footprint` write `Flags[i] | Model`.
+  `SpiRestore` accepts that too: `now == (old|hide) || (f.Foot && now == (old|Model))`.
+- `SpiRunHook` (:532): `if (kActRefuse && FevArriving(a, lot)) { SpiFootprints(lot.LotId); return true; }`; delete `FevGuestWait`.
+- `VgRun` (`CloudedVenueGate.cs:149`): `if (FevArriving(a, vl)) { SpiFootprints(vl.LotId); return; }`.
+- `CloudedArrive.cs` `CaArrive`, after `if (st == kLoaded) return;` (:49): `if (!IsPlayerSim(sim) && FevWalkIn(sim, lot)) return;`.
+  `CaStep`, first thing in the try (before `w.Far` and `CbFirst`): same test when `w.S` alive and `w.S.LotCurrent == w.L`,
+  then `sCaWaits.RemoveAt(i); continue;`.
+- `FarEvent.cs`: `FevStage` gets `Dictionary<ObjectGuid,uint> Walk` (not Ids/Sims: walkers must never reach `FevPlace`,
+  `sFevBack` or a give-back). `FevWalkIn(s, lot)`: true only when `FevStaging(id) && SpiLoading(id)`; `SpiFootprints(id)`;
+  skip tracking when the guid is in `st.Ids`, in a `sFevBack` value, or its Model bit is already set (EA hid it: restoring
+  would fight EA), unless `sFevStuck` has it (use that `was`); else `Walk[g] = now; FevSetHidden(g)`.
+- TRAP: `FevBuild`'s `EcMake` puts the new Sim on the lot, so `CaArrive` may track it as a walker BEFORE `st.Own`; then
+  `FevHide` returns "already hidden" and the reveal leaves it invisible. `FevStage.Own` must take `was` from `Walk` and
+  remove the entry. (Also check: today that `CaArrive` call may itself far-take or `CbFirst` the built guest.)
+- `FevRehide`: also walkers; a walker gone from the lot, destroyed or now `IsPlayerSim` is unhidden and dropped (a held
+  stage that looks away has no time limit). `FevBeforeSave` and the stage-removal path of `FevReveal` unhide `Walk`.
+- `FevArriving` (:372 area): `return !st.Sims.Contains(id) && (id == st.R.Host || guests contains id);` (drop
+  `a.LotCurrent != lot`). Walkers are not in `Ids`, so the reveal does not reposition them.
+- `tools/selftest/farevents/run.ts`: update the rules that expect `CbFirst(vl, "fev guest")`, `FevGuestWait` and
+  `return a.LotCurrent != lot && (id == st.R.Host`.
+
+### Step 2 (verified in code: confirmed; small, about 8 lines)
+With a household Sim on the lot, `FevPark` never parks, `FevOnView` never stages (`FevHh`), `FevView` returns on `FevHh`
+before both `FevStart` and `a.View`, and a running live stage ends by `FevComing` (`FevShowNow` releases the unbuilt).
+So a StageLive event's bodiless guests are never built. Change:
+- `FevView`: `bool hh = FevHh(r); bool live = Planned && FevLiveOf(a, r) == true; if (hh && !(live &&
+  Household.ActiveHousehold != null)) return; if (live && FevStart(r, true)) return; if (!hh) a.View(r)` (keeps HlCamNear).
+  The `!FevComing(r)` term goes.
+- Live stage with `FevComing`: no `FevShowNow`; set new `st.Hh` and keep building. `FevStaging` = `!Done && !Hh`, so a
+  parked lot shows at once and nothing is re-clouded. Bodies stay hidden until complete or 10 s (shown-lot stage).
+- `FevReveal` keep-building condition: `st.Next < st.Want.Count && (st.Live || !FevHh(st.R))`.
+- `FevBuild` already skips household (`IsPlayerDesc`); `FevPlace` skips `IsPlayerSim`.
+- run.ts mutants/rules to update: "a household Sim waits for a live build", "half-built crowd shown".
+- Held (holdable) events with household on the lot are not parked, EA runs them: nothing to do.
+
+### Step 2b (not verified yet)
+Rule: while a far event is staging or live on a lot (StageLive too), features that add Sims where the player looks skip
+that lot (new and already picked Sims), and start again at the end; Sims on the lot stay; no household effect. One shared
+`FevOwnsLot(lot)` in the core, near-free with no records (`sFevBook.Count == 0`); a counter in `FevStatus`; a selftest
+check with a mutant per skipped feature; a line in docs/1064. Candidates: liveness floor (`Liveness.cs` `LgFloor` :371,
+`LivenessCore.Short`; same pick rule in `FarScene.cs:234`), `eventcrowd` (`EventCrowd.cs`, already asks `FevHolds` at
+`EcScan`: covers holds, not Live/Own records or Sims already picked), `eventcrowdring`; also look at `FarSceneYard.cs`
+(:210), `FarSimRing.cs`, `FarSimVisit.cs`, `FarSimT4.cs`, `FarView.cs`, `FarWalk.cs`. A file that belongs to another lane
+or a larger change goes back to the coordinator. Leave the core filler (`FevPick`) as it is; report how many it can add:
+from the code it only replaces a failed non-lead place one for one, so at most the planned non-lead places (< 20);
+confirm `FevCore.OnFail` / `kFill` before reporting (no "less than half" limit seen in `FevPlaceFailed`).
+
+### Step 3
+`FarEvent.cs` `FevPlaceFailed` live branch (`if (st.Live) { st.Next++; ...`): add `FevRelease(id, st.R.Key)` (this is the
+":922" finding). `run.ts:97` (`linkOk` / "mutant survived" lines ~97-102) and `run.ts:102` as in the coordinator's text;
+PLAN.md row near :2484; docs/1064.
+
+### State
+Head before this note a121566a73. No build, test or queue change in this pass. No runs alive.
+
+## Handoff 2026-12-27: steps 2 and 1 (option E) built
+
+Done: step 2 (`FevStage.Hh`: a live stage with a household Sim involved shows the lot and keeps building hidden bodies) and
+step 1 (`SpiFootprints`, `FevWalkIn`, `FevStage.Walk`; `FevGuestWait` deleted). ts3fixes builds (refs-resolve 0 unresolved);
+farevents, cloudedmodplaced, cloudedsliced, savedlanding and cloudedarrive selftests pass. New rules and `// mutant:` lines
+are in farevents (they cover CloudedSliced, CloudedVenueGate and CloudedArrive too: run-mutants needs
+`--check "node tools/selftest/farevents/run.ts"` for those three). Not tested in game.
+
+Open: step 2b (features that add Sims where the player looks skip an event lot), step 3 (minor findings), package and
+`docs/data/builds.json`, save-matrix repin and smoke queue, rule review, selftest-all, gate-check, the fold's mutant run,
+docs/1064 and the PLAN.md row.
+
+Left as designed, for the review: a walker or built body stays hidden on a lot that shows for a household Sim, until the
+stage is complete or 10 s. `FevClear` (world quit) drops the walker list with the world, as it does the built bodies.
+
+## Handoff 2026-12-27: steps 2b, 3, 4 and review done (context cap)
+
+Done at 27d41d6f37 (pushed to dev): step 2b (`FevOwnsLot`, `ownskips=`), step 3, package
+`ts3fixes.package.far-events-core-live-1227-c` (22736b14df25, `builds.ts add`, lineage far-events-core), save-matrix
+queue repinned to it (dry run preflight ok, NOT run), docs/1064 and the PLAN.md row. ts3fixes builds (refs-resolve 0
+unresolved); farevents, cloudedmodplaced, cloudedsliced, savedlanding, cloudedarrive, liveness, eventcrowd, farsceneyard,
+farwalk selftests and check-docs-code pass. ts3-rule-reviewer PASS on a121566a73..27d41d6f37.
+
+Open:
+1. `node tools/selftest-all.ts` (was started, then stopped before finishing: no stamp), then
+   `node <main checkout>/tools/harness/gate-check.ts --branch feature/far-events-core-live-1227`.
+2. Smoke queue not written: every adapter on this branch is a stub, so nothing can stage. Needs a lane adapter (F3) merged.
+3. Mutant run of the `// mutant:` markers is the merger's. An earlier `run-mutants --dry` of FarEvent.cs printed nothing
+   (cause not looked at); search strings of the five touched files were checked unique by script.
+4. Review minors, not fixed: FarEvent.cs:408 a walker moving between two staging lots is not tracked on the second
+   [inferred]; :654 an NPC companion of a household Sim stays hidden up to 10 s on the shown lot; :297 `Running` ignores
+   the lane switch after a mid-session switch-off [inferred].
+
+## Part 11 (2026-12-27): known failures cleared (bcf20d8438), stopped at the context cap
+Passing on bcf20d8438 content: selftest-all / proven-fixes / fix-repro-check `--self-check`, savebarrier, desimrefs,
+farevents (52), householdexempt (sites relisted: each line keeps or widens the exemption), cloudedmodplaced,
+cloudedsliced, check-docs-code. `FevFail` and adapter refusals now also DiagLine once per cause; a household Sim's NPC
+companion is unhidden on the shown lot. ts3fixes NOT recompiled since the FarEvent.cs edit.
+
+Left, in order:
+1. Package: `node tools/setup/build-fixes.ts --on kFarEvents --tag far-events-core-live-1227-d` (TS3_REF_DIR = main checkout
+   game-copy/assemblies), builds.json row, repin `tools/harness/queues/far-events-core-live-1227-savematrix.json`, dry-run and
+   read the text; confirm its `saveMatrix` job pins the new build.
+   The queue still tests every far-event switch OFF (logForbid `.*kFarEv`, and `.*kClouded`). With kFarEvents on, flip that
+   regex and its regexCases. `ApplyFarEvents` (FarEvent.cs ~98) needs `sCbSaveHooked` (set at CloudedBorn.cs:412, inside
+   the clouding apply), else "save hook missing, off MISSING": find the switch that installs it, add it to `--on` and drop
+   the matching logForbid. Add `farevents: .*MISSING` to logForbid.
+2. Selftests of touched files, push.
+3. Last, on the final commit: background script `selftest-all` then `<main>/tools/harness/gate-check.ts --branch
+   feature/far-events-core-live-1227`, log in %TEMP%, path written here; no commit after starting it.
+No background runs alive.
+
+## Part 12 (2026-12-27): builds and save-matrix queue
+- "`--on kFarEvents` alone: save hook missing" (Part 11, inferred) is wrong [verified, code]: `ApplyCloudedBorn` (called from
+  `Apply`, no switch gate) sets `sCbSaveHooked`; `ApplyFarEvents` runs later, in `ApplyTuned`. `SbRunOnce` calls
+  `FevBeforeSave` on every save and travel save. No clouding switch is needed; the line shows only if a SaveGame / SaveTravel
+  patch fails, and then far events are refused.
+- Clouding tunables are ON in the current default package, so the queue's old `.*kClouded` forbid would always have failed; removed.
+- Builds (`builds.ts add`, lineage far-events-core): `ts3fixes.package.far-events-core-live-1227-d` (aef94ba0cdb2, far events
+  off), `-d-farev` (7376136ef2c1, all 16 `kFarEv*` on).
+- Queue `far-events-core-live-1227-savematrix.json`: `fevoff` proves the save-path diff with the feature off; `fevon` proves
+  saving works with the hooks installed. Neither stages an event (all adapters are stubs), so unhide-before-save is untested.
+  Dry run: preflight ok. NOT RUN.
+- Gate run log: `%TEMP%/core-gate.log`.
+
+## Part 13 (2026-12-27): last two selftest failures
+- Both were pins: `cd4de969a0` changed `f.Linked` to `HhLinkedNpc(a, ii) || FevArriving(a, vl)`. The household-plan half is
+  unchanged and the OR only widens the never-refused set [verified, code]. Pins updated; `venuegate --mutate` has one mutant per
+  intent (no linking at all; household-plan NPC not asked). No mod code changed, packages unchanged.
+- Gate run on the final commit: `%TEMP%/core-gate2.log`.
+
+## Part 14 (2026-12-27): review minors, stopped at the context cap (no code changed)
+
+Question: can a walk-in guest be hidden or a body staged after `FevBeforeSave` (CloudedSaveBarrier.cs:332) and before the
+write? Answer: no hidden guest reaches the file [verified, code read]. No guard added.
+- `FevWalkIn` (FarEvent.cs ~405; callers CloudedArrive.cs CaArrive / CaStep, no save check of their own) CAN hide during a
+  drain frame before the settle, but only on a `SpiLoading` lot.
+- `SbPass` (CloudedSaveBarrier.cs:451) runs `SpiFlushAll` -> `SpiActivate` -> `FevReveal` for every loading lot: it unhides
+  `st.Walk` (stage removed) or calls `FevBeforeSave` (stage kept, `save` true). `Settle` calls the pass at least once, before
+  `snapshot` and `write`.
+- After that no lot turns loading under `sSaveBarrier`: `SpiStep` (CloudedSliced.cs:381), CbStep's `return` and `PlStep` gate
+  (CloudedBorn.cs 2852-2853) block new sliced starts; settle page-ins use `CbPageIn`, which does not `SpiFreeze`. So
+  `FevWalkIn` returns false.
+- Staging/re-hide (`FevRehide`, `FevBuild`, `FevBackStep`) only run from `FevStageStep`, which returns on
+  `sSaveBarrier || SaveInProgress()` (FarEvent.cs:604). Venue gate `SpiFootprints` hides lot objects' models on a loading lot
+  only, restored by `SpiActivate`; it hides no guest.
+- [inferred] `FevBuild`'s `EcMake` does not yield mid-build.
+
+Left, in order (none started):
+1. Delete FarEvent.cs `if (st.Hh && HhLinkedNpc(s, s.CurrentInteraction)) return true;` in `FevWalkIn` (dead: `FevStaging`
+   above returns false when `st.Hh`, line 597 [verified]), its `// mutant:` "a household companion walks in hidden", and the
+   pin at tools/selftest/farevents/run.ts:123. `FevRehide` already has mutant "a household companion stays hidden on the shown
+   lot" and its pin at run.ts:124.
+2. CloudedVenueGate.cs:99 (`c[kVgBase + kVgHh]++`): one-line comment that arriving NPC guests count here too, and in
+   `kFpoGap+1` when frozen. Same note in docs/registry.md. No far-events row covers the venue gate slot 9292+, so no new slot.
+3. `hh-allow: <reason>` on CloudedArrive.cs:93, CloudedVenueGate.cs:153, FarEvent.cs:698 (within hh-lint's window), rows in
+   docs/1024 under "Kept teleport sites". Reasons checked in code this pass: :93 and CaArrive:51 gate on `!IsPlayerSim` before
+   `FevWalkIn`, a player Sim falls through to the page-in; VenueGate :153 `!IsPlayerSim(a)` before footprints only, else
+   `CbFirst`; FarEvent :698 `keep` requires `!IsPlayerSim(s)`, :699 extends to the linked NPC companion.
+4. Build + builds.json row, repin and dry-run `far-events-core-live-1227-savematrix.json` (read the text), selftests
+   farevents, venuegate, frozenpageout, savebarrier, householdexempt, desimrefs, check-docs-code, mutants for changed files.
+5. ts3-rule-reviewer over eb1f644573..HEAD, then gate only if no other gate or full selftest runs:
+   `node <main checkout>/tools/harness/gate-check.ts --branch feature/far-events-core-live-1227`
+No background runs alive.
+
+## Part 15 (2026-12-27): review minors done, -e builds
+- Part 14 items 1-4 done. The farevents count stays 52: run.ts counts only the FarEventCore.cs mutants it applies; `// mutant:` lines in FarEvent.cs belong to run-mutants.
+- Builds `ts3fixes.package.far-events-core-live-1227-e` (all `kFarEv*` off) and `-e-farev` (all 16 on, test only); savematrix queue repinned, dry run preflight ok. NOT RUN.

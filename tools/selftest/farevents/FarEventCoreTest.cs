@@ -36,6 +36,10 @@ static class FarEventCoreTest
         Is(fb.NextEnd() == long.MaxValue, "nothing held");
 
         Is(!fb.Holds(3, 50), "unviewed live event holds nothing");
+        Is(fb.Running(3, 50) && !fb.Running(3, 100) && !fb.Running(4, 50), "a live event runs on its lot to the end");
+        live.Far = true;
+        Is(!fb.Running(3, 50), "a withdrawn event is not on the lot");
+        live.Far = false;
         live.Flags = FevFlags.Viewed;
         Is(fb.Holds(3, 50) && !fb.Holds(3, 100) && !fb.Holds(4, 50), "viewed live event holds its lot to the end");
         live.Flags = FevFlags.None; live.Phase = FevPhase.Staging;

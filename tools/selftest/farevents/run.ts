@@ -91,18 +91,55 @@ for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', '
   if (!ph.includes(`"${n}"`)) fail(n + ' missing in PatchHandlers names');
 }
 // both refusal sites of a parked lot let an arriving guest through
-if (!src('CloudedVenueGate.cs').includes('FevArriving(a, vl)') || !src('CloudedSliced.cs').includes('FevArriving(a, lot)')) fail('a parked lot refuses the event guests');
+const linkOk = (g: string) => g.includes('f.Linked = !f.Player && (HhLinkedNpc(a, ii) || FevArriving(a, vl));');
+const gate = src('CloudedVenueGate.cs');
+if (!linkOk(gate) || !src('CloudedSliced.cs').includes('FevArriving(a, lot)')) fail('a parked lot refuses the event guests');
+// an arriving NPC guest gives a parked lot its footprints back and walks, hidden; nothing sleeps. A household Sim keeps the
+// old path, and a live stage it is involved in builds on behind the shown lot.
+const bare = (n: string) => src(n).replace(/^\s*\/\/.*\r?\n/gm, '');
+const sl = bare('CloudedSliced.cs'), arr = bare('CloudedArrive.cs'), vg = bare('CloudedVenueGate.cs');
+if (/FevGuestWait/.test(sl)) fail('an event guest still sleeps');
+for (const [text, a] of [
+  [sl, 'FevArriving(a, lot)) { SpiFootprints(lot.LotId); return true; }'],
+  [sl, 'World.ObjectSetHiddenFlags(g, f.Flags[i] | model);'],
+  [sl, ' || (f.Foot && now == (f.Flags[i] | (uint)HiddenFlags.Model))'],
+  [vg, 'if (!IsPlayerSim(a) && FevStaging(vl.LotId)) { SpiFootprints(vl.LotId); return; }'],
+  [vg, 'CbFirst(vl, "fev guest");'],
+  [arr, 'if (!IsPlayerSim(sim) && FevWalkIn(sim, lot)) return;'],
+  [arr, '!IsPlayerSim(w.S) && FevWalkIn(w.S, w.L)) { sCaWaits.RemoveAt(i); continue; }'],
+  [fe, '!FevStaging(lot.LotId) || !SpiLoading(lot.LotId)'],
+  [fe, '{ was = w; Walk.Remove(g); }'],
+  [fe, 'st.Walk[g] = was; FevSetHidden(g);'],
+  [fe, 'if ((was & (uint)HiddenFlags.Model) != 0) return true;'],
+  [fe, 'LotId == st.R.Lot && !IsPlayerSim(s);'],
+  [fe, 'bool mine = s != null && !s.HasBeenDestroyed && !IsPlayerSim(s);'],
+  [fe, 'if (keep) FevSetHidden(p.Key); else { st.Walk.Remove(p.Key); FevUnhide(p.Key, p.Value); }'],
+  [fe, '                    foreach (KeyValuePair<ObjectGuid, uint> p in st.Walk) FevUnhide(p.Key, p.Value);'],
+  [fe, 'return !st.Sims.Contains(id) && (id == st.R.Host'],
+  [fe, 'st.Hh = st.Live && FevComing(r);'],
+  [fe, '!st.Done && !st.Hh; }'],
+  [fe, 'if (hh && !(live && Household.ActiveHousehold != null)) return;'],
+  [fe, 'if (hh) return;'],
+  [fe, 'if (keep && st.Hh) keep = !HhLinkedNpc(s, s.CurrentInteraction);'],
+  [fe, 'AppliedLog().Add("tuned: " + line); DiagLine(line);'],
+  [fe, 'if (sFevMissed.ContainsKey(what)) return;'],
+] as [string, string][]) if (!text.includes(a)) fail('walk-in / household rule: ' + a);
+if (!/sFevStages\.Remove\(lotId\);\s*foreach \(KeyValuePair<ObjectGuid, uint> p in st\.Walk\) FevUnhide/.test(fe)) fail('the reveal keeps a walker hidden');
+if (!/if \(\(r\.Flags & FevFlags\.Own\) != 0 && r\.Phase == FevPhase\.Staging\)[^\n]*\n\s*\{\s*r\.Phase = FevPhase\.Live;\s*if \(!FevViewable\(r\) \|\| !HlCamNear\(LotManager\.GetLot\(lotId\)\)\) continue;[\s\S]{0,200}?o\.View\(r\);[\s\S]{0,120}?FevPoseAll\(o, r\);\s*continue;/.test(fe.replace(/^\s*\/\/.*\r?\n/gm, ''))) fail('Own record at a reveal: Live, View and Pose');
+if (!fe.includes('if (st.Live) FevShowNow(st, "deadline"); else FevWithdraw(st, "ceiling"')) fail('the deadline does not show a live build');
+if (!/for \(int i = st\.Next; i < st\.Want\.Count; i\+\+\) FevRelease\(st\.Want\[i\], st\.R\.Key\);/.test(fe)) fail('an early show keeps claims on unbuilt guests');
+if (!fe.includes('if ((r.Flags & FevFlags.Own) != 0) sFevBook.Unstage(r);')) fail('a failed Own record keeps its claims');
 // UdTied (re-cloud route fade, frozen page-out, walk-off end) keeps a claimed body; the claim is timed, so it leaves after the event
 if (!/bool UdTied\(Sim s\).*FevClaimed/.test(src('FarSimRebuild.cs'))) fail('UdTied does not honour the claim');
 if (!/\n\s+ApplyFarEvents\(\);/.test(fx.slice(fx.indexOf('internal static void ApplyTuned(')))) fail('ApplyFarEvents is not called from ApplyTuned');
 // hand mutants of the staging list and the holds are in the list above; these are the game-side source rules
-for (const a of ['if (FevHh(r) || (shown && !load)) { FevUnpark(a, r); return; }', 'r.Far = load && !near;', 'if (near) FevStart(r, true);', 'bool back = st.R.Far && !FevHh(st.R);', 'if (st.Next < st.Want.Count && !(st.Live ? FevComing(st.R) : FevHh(st.R)))', 'if (st.Done) { if (st.Shown) FevReveal(p.Key); continue; }', '&& !IsPlayerSim(s);', 'if (sFevStages.ContainsKey(r.Lot)) return false;', 'sFevBook.Room(now, waiting)', 'if (!CbLive()) { FevUnpark(a, r); return; }', 'finally { FevUnhide(st.Ids[i], st.Flags[i]); }', 'FevUnhide(b.G, b.Flags); sFevBack.Remove(p.Key); FevFail', 'catch (Exception e) { sFevErrors++; if (!sFevStuck.ContainsKey(g)) FevFail("unhide", e); sFevStuck[g] = was; }', 'else if (r.Phase == FevPhase.Held) FevHeldSweep(r);', 'try { return a.Table(r); }', 'try { FevFinishShown(id); }', 'if (r.Phase == FevPhase.Staging && !sFevStages.ContainsKey(id))', 'long from = r.Phase == FevPhase.Staging ? 0 : r.Start;', 'sFevBook.Stageable(lot, now,', 'FevRetryUnhide();\n', 'if (stay && s.LotCurrent != lot) return;', 'try { FevPlace(lotId, st.Ids[i], st.Shown && st.Left); }', 'FevStart(r, true); continue; }', 'sFevAtLoad = true;', 'sFevNotHeld++;', 'if (IsPlayerDesc(d)) { st.Next++; return; }', 'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;',
+for (const a of ['if (FevHh(r) || (shown && !load)) { FevUnpark(a, r); return; }', 'r.Far = load && !near;', 'if (near) FevStart(r, true);', 'bool back = st.R.Far && !FevHh(st.R);', 'if (st.Next < st.Want.Count && (st.Live || !FevHh(st.R)))', 'if (st.Done) { if (st.Shown) FevReveal(p.Key); continue; }', '&& !IsPlayerSim(s);', 'if (sFevStages.ContainsKey(r.Lot)) return false;', 'sFevBook.Room(now, waiting)', 'if (!CbLive()) { FevUnpark(a, r); return; }', 'finally { FevUnhide(st.Ids[i], st.Flags[i]); }', 'FevUnhide(b.G, b.Flags); sFevBack.Remove(p.Key); FevFail', 'catch (Exception e) { sFevErrors++; if (!sFevStuck.ContainsKey(g)) FevFail("unhide", e); sFevStuck[g] = was; }', 'else if (r.Phase == FevPhase.Held) FevHeldSweep(r);', 'try { return a.Table(r); }', 'try { FevFinishShown(id); }', 'if (r.Phase == FevPhase.Staging && !sFevStages.ContainsKey(id))', 'long from = r.Phase == FevPhase.Staging ? 0 : r.Start;', 'sFevBook.Stageable(lot, now,', 'FevRetryUnhide();\n', 'if (stay && s.LotCurrent != lot) return;', 'try { FevPlace(lotId, st.Ids[i], st.Shown && st.Left); }', 'FevStart(r, true); continue; }', 'sFevAtLoad = true;', 'sFevNotHeld++;', 'if (IsPlayerDesc(d)) { st.Next++; return; }', 'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;',
   'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'FevSetHidden(g);                                     // owned even if the write fails', 'World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);', 'sFevOffLot++;', 'foreach (FevStage h in sFevStages.Values) FevRehide(h);', 'FevBackStep();', 'if (HlCamNear(LotManager.GetLot(lotId))) r.Flags |= FevFlags.Viewed;',
   'else if (!hh) { r.Phase = FevPhase.Ended;', 'if (FevHh(r)) { FevGo(r); return; }', 'if (r.Phase == FevPhase.Held && !FevHh(r) && SimClock.CurrentTicks < r.Start) continue;', 'foreach (FevBack b in sFevBack.Values) FevSetHidden(b.G);', 'r.Built = st.Want.Count;', '(why = FevNoBody(d, st.R)) == null',
   'if (Household.ActiveHousehold == null) { sFevLoadPending |= sFevAtLoad; return; }',
   'catch (Exception) { return true; }                  // unknown counts as household',
-  'if (!sCbSaveHooked) {', '|| FevLiveOf(a, r) != null) return;', 'if (st.Live && s != null) { st.Next++; st.Tries = 0; return; }', 'return a.LotCurrent != lot && (id == st.R.Host',
-  '|| !FevSeen(p.Key))', 'if (FevAlive(st.R)) sFevBook.Unstage(st.R); else sFevBook.Drop(st.R.Key);', 'if (FevComing(st.R)) { FevShowNow', 'if (st.Live) FevShowNow(st, "error");',
+  'if (!sCbSaveHooked) {', 'st.Tries = 0; FevRelease(id, st.R.Key);', '!sFevStages.ContainsKey(lot) && !FevHolds(lot) && !sFevBook.Running(lot, SimClock.CurrentTicks)', '|| FevLiveOf(a, r) != null) return;', 'if (st.Live && s != null) { st.Next++; st.Tries = 0; return; }', 'return !st.Sims.Contains(id) && (id == st.R.Host',
+  '|| !FevSeen(p.Key))', 'if (FevAlive(st.R)) sFevBook.Unstage(st.R); else sFevBook.Drop(st.R.Key);', 'if (!st.Hh && FevComing(st.R)) st.Hh = true;', 'if (st.Live) FevShowNow(st, "error");',
   '|| CbIndex(r.Lot) >= 0) sFevBook.Unstage(r);', 'if (st.Live) { st.Next++; st.Tries = 0;',
   // the page hold asks Alive, a throwing Alive ends that hold only, and logs once per record
   'FevCore.HoldsPageIn(x.Phase, live, FevAlive(x, false), FevHh(x)', 'static bool FevAlive(FevRec r, bool ifThrows = true)', 'return ifThrows;',
@@ -110,7 +147,7 @@ for (const a of ['if (FevHh(r) || (shown && !load)) { FevUnpark(a, r); return; }
   if (!fe.replace(/\r/g, '').includes(a)) fail('rule gone: ' + a);
 if (fe.split('.Table(r)').length !== 2) fail('Table() called outside FevTableOf');
 for (const [f, a] of [['CloudedSliced.cs', 'FevHolds(id) ? "far-event"'], ['CloudedSliced.cs', 'FevOnView(id);'], ['CloudedSliced.cs', 'FevReveal(id);'],
-  ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedSaveBarrier.cs', 'FevBeforeSave();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['CloudedBorn.cs', 'FevShownStep();'], ['DesimSave.cs', 'FevMoodBack(d);'], ['FarSimT4.cs', 'sFt4AsPlaced != id && FrbAt(d, p.Position,'], ['EventCrowd.cs', '|| FevHolds(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))'],
+  ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedSaveBarrier.cs', 'FevBeforeSave();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['CloudedBorn.cs', 'FevShownStep();'], ['DesimSave.cs', 'FevMoodBack(d);'], ['FarSimT4.cs', 'sFt4AsPlaced != id && FrbAt(d, p.Position,'], ['EventCrowd.cs', '|| FevOwnsLot(l.LotId)) continue;'], ['Liveness.cs', 'if (FevOwnsLot(l.LotId)) continue;'], ['Liveness.cs', 'CbOut(l) || FevOwnsLot(l.LotId)) continue;'], ['FarScene.cs', '&& !FevOwnsLot(sVwLots[i].LotId)) lot'], ['FarSceneYard.cs', '&& !FevOwnsLot(sYrdLots[i].LotId)) lot'], ['FarWalk.cs', '|| FevOwnsLot(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))'],
   ['CloudedSliced.cs', 'if (n.Preload && FevPageHold(n.Id)) { sSpiQueue.RemoveAt(k); PlDropRequested(n.Id); return false; }'],   // a held lot's queued preload or fill never starts, a must-load does
   ['CloudedPreload.cs', '!SpiLoading(p.Id) && FevPageHold(p.Id)) { PsCancel(p.Id);'],
   ['CloudedPreload.cs', 'if (sPlLots.TryGetValue(id, out p) && p.State == PreloadCore.kRequested) { PsCancel(id); sPlLots.Remove(id); }']])   // and gives its ring cap slot back

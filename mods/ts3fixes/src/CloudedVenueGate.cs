@@ -80,7 +80,7 @@ namespace Ts3Fixes
             Sim ts = ii.Target as Sim;
             f.TargetPlayer = ts != null && IsPlayerSim(ts);
             f.UserDirected = ii.GetPriority().Level >= InteractionPriorityLevel.UserDirected;   // [inferred] F5: the read Batch589Logic.cs makes
-            f.Linked = !f.Player && (HhLinkedNpc(a, ii) || FevArriving(a, vl));   // never refused: see FevArriving
+            f.Linked = !f.Player && (HhLinkedNpc(a, ii) || FevArriving(a, vl));   // never refused: see FevArriving   // arriving NPC event guests (FevArriving) count under kVgHh too (kFpoGap+1 if frozen): not household-only
             f.RefusedBefore = f.Player ? 0 : sVgMemo.Count(a.SimDescription.SimDescriptionId, vl.LotId, VgNowMin());
             return VenueGateCore.Decide(f, out why);
         }
@@ -146,6 +146,14 @@ namespace Ts3Fixes
             if (FpoFrozen(vl.LotId)) PatchCounters()[kVgBase + kVgRunFrozen]++;
             FpoDirtyRun(vl, a);
             RcSliceFlushLot(vl, "run");   // ends a freeze (FpoFCancel) or a re-cloud slice of that lot: the vanilla path
+            // mutant: ["a household guest waits on a parked lot","!IsPlayerSim(a) && FevStaging","FevStaging"]
+            if (FevArriving(a, vl))
+            {
+                // an NPC guest of a staging lot: footprints only, the lot stays hidden (VnDestOf skips a Loading lot)
+                // hh-allow: only an NPC guest gets footprints on a lot that stays hidden; a household Sim reaches CbFirst (docs/1024)
+                if (!IsPlayerSim(a) && FevStaging(vl.LotId)) { SpiFootprints(vl.LotId); return; }
+                CbFirst(vl, "fev guest");   // a parked lot has no footprints
+            }
             VnDestOf(vl, "run ", ii, a);
         }
 

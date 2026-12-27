@@ -47,6 +47,9 @@ namespace Ts3Fixes
             if (!GameStates.IsLiveState || GameStates.IsTravelling) return;
             int st = CaState(lot);
             if (st == CloudedArriveCore.kLoaded) return;
+            // mutant: ["a household arrival is hidden","!IsPlayerSim(sim) && FevWalkIn","FevWalkIn"]
+            // hh-allow: only an NPC takes the hidden walk-in; a household or selected Sim falls through to the page-in (docs/1024)
+            if (!IsPlayerSim(sim) && FevWalkIn(sim, lot)) return;   // far-event staging: the lot stays hidden
             if (RtOurs(lot.LotId) && !IsPlayerSim(sim) && FpoArriveCancel(lot, sim)) return;   // docs/416 sec. 1: NPC only: the lot stays live, no far take; a household-scope Sim keeps the flush and retry below
             sCaIn = true;
             try
@@ -80,13 +83,16 @@ namespace Ts3Fixes
         }
 
         // CbStep, every tick: far takes, then page-ins a flushed drop held back
+        // mutant: ["a queued arrival pages the parked lot in"," && FevWalkIn(w.S, w.L)"," && false"]
         static void CaStep()
         {
             for (int i = sCaWaits.Count - 1; i >= 0; i--)
             {
-                CaWait w = sCaWaits[i];
+                    CaWait w = sCaWaits[i];
                 try
                 {
+                    // hh-allow: only an NPC takes the hidden walk-in; a household or selected Sim keeps the wait and its page-in retry (docs/1024)
+                    if (w.S != null && !w.S.HasBeenDestroyed && w.S.LotCurrent == w.L && !IsPlayerSim(w.S) && FevWalkIn(w.S, w.L)) { sCaWaits.RemoveAt(i); continue; }
                     if (w.Far)
                     {
                         w.Far = false;

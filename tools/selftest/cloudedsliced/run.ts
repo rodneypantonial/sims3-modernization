@@ -58,9 +58,9 @@ const pp = between(sl, 'static bool SpiPlayerPaused()', 'static bool SpiPark(');
 for (const t of ['SpiPaused()', '!Sims3.Gameplay.Gameflow.GameSpeedLocked', 'GameStates.IsLiveState', '!GameStates.IsTravelling', '!sSaveBarrier'])
   if (!pp.includes(t)) fail('player pause must test ' + t + ' (Build/Buy, CAS, menus, save lock the speed)');
 const park = between(sl, 'static bool SpiPark(CbCheck k)', 'static void SpiRevealAtUnpause()');
-if (!park.includes('if (sSaveBarrier || !SpiPaused() || !sSpiLoading.TryGetValue(k.Id, out f)) return false;') || !park.includes('PatchCounters()[6064]++;')) fail('park: only a Loading lot, only in a pause, never in a save drain; counter 6064');
+if (!park.includes('if (sSaveBarrier || !(SpiPaused() || FevStaging(k.Id)) || !sSpiLoading.TryGetValue(k.Id, out f)) return false;') || !/if \(!SpiPaused\(\)\) return true;[^\n]*\n\s*f\.PausedLoad = true;\s*PatchCounters\(\)\[6064\]\+\+;/.test(park)) fail('park: only a Loading lot, only in a pause, never in a save drain; counter 6064');
 const rv = between(sl, 'static void SpiRevealAtUnpause()', 'static bool SpiPipeline(');
-if (!rv.includes('if (SpiPaused()) return;') || !rv.includes('PatchCounters()[6065] += parked.Count;') || !rv.includes('CloudedSlicedCore.RevealAppendOrder(keys)')) fail('reveal: unpaused only, counter 6065, household-first order');
+if (!rv.includes('if (SpiPaused()) return;') || !rv.includes('c.Parked && !FevStaging(c.Id)') || !rv.includes('return sSpiLoading.TryGetValue(c.Id, out f) && f.PausedLoad; }).Count;') || !rv.includes('PatchCounters()[6065] += paused;') || !rv.includes('CloudedSlicedCore.RevealAppendOrder(keys)')) fail('reveal: unpaused only, counter 6065, household-first order');
 if (!between(step, 'PcFrame(tickMs);', 'long mt0').includes('SpiRevealAtUnpause();')) fail('CbStep: reveal before the checks run');
 const rc = between(born, 'static void CbRunChecks()', 'static void CbHomeInventories(');
 if (!/CbCheck k = sCbChecks\[i\];\s+if \(k\.Parked \|\| k\.Replaying\) continue;/.test(rc)) fail('CbRunChecks: a parked check is skipped');
