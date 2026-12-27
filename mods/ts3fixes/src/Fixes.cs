@@ -1006,6 +1006,8 @@ namespace Ts3Fixes
         // [9810-9811] owprobespawn (OverwatchProbe.cs, docs/2075; reservation fixes-9810): spawn-spot probes marked (hidden from
         //   Overwatch) / spawn-spot probes left counted (owprobespawn or owprobeplans off). 9812 spare.
         // [24640] owprobespawn errors (OverwatchProbe.cs, docs/2075; block 24640-24679, fixes-24640).
+        // [9813] nextplan pass hold (NextPlan.cs, docs/2076; reservation fixes-9810): searches of an Autonomy our pass holds,
+        //   from another task, refused. 9814 spare.
         // [293-294] owprobeplans (OverwatchProbe.cs, docs/163 §9): EA stuck-check plans hidden from Overwatch's Stuck Check V2 / stuck-check runs flagged.
         // [295-296] preplancb (RouteBackoff.cs, docs/185 §5): AboutToPlanCallback pre-calls before a START / door lists restored after the original plan.
         // [297-301] stuck-check outcomes (FewerPlans.cs StuckCheckRun, docs/163 §10, counted with any switch): [297] stuckcheckcap PROBE marks
@@ -5851,6 +5853,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives

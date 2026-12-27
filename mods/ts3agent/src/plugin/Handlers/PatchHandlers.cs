@@ -554,6 +554,7 @@ namespace Ts3Agent
                 r["disposespread_gone"] = c[286]; r["disposespread_full"] = c[287]; r["disposespread_dropped"] = c[288]; r["disposespread_max_wait_ticks"] = c[289];
             }
             if (c.Length > 292) { r["owstucknotice_held"] = c[290]; r["owstucknotice_summaries"] = c[291]; r["owstucknotice_named"] = c[292]; } // overwatchstucknotice (OverwatchNotice.cs, docs/145 §13)
+            if (c.Length > 9813) r["nextplan_hold_refused"] = c[9813];  // nextplan pass hold (NextPlan.cs, docs/2076)
             if (c.Length > 294) { r["owprobeplans_hidden"] = c[293]; r["owprobeplans_runs"] = c[294]; } // owprobeplans (OverwatchProbe.cs, docs/163 §9)
             if (c.Length > 24640) { r["owprobespawn_would"] = c[9811]; r["owprobespawn_fixed"] = c[9810]; r["owprobespawn_errors"] = c[24640]; } // owprobespawn (OverwatchProbe.cs, docs/2075): would = spawn probes left counted, fixed = marked
             if (c.Length > 296) { r["preplancb_precalls"] = c[295]; r["preplancb_doors_restored"] = c[296]; } // preplancb (RouteBackoff.cs PreCb, docs/185 §5)
