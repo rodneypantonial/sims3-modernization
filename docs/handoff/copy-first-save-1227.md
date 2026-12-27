@@ -99,3 +99,11 @@ Open:
 - Mutant lines added for findings 1 and 2 not run (saveguard mutants run at the fold). Finding 3 and 5a mutants run in savebarrier: killed.
 - Exit codes: compile 1.67 0, EA 1.69 0, savebarrier 0 (17/17 queued-save mutants), saveguard+sepsave 0, compaction 0.
 - Scratch files `.scratch_*` in the worktree root are untracked and left (delete was blocked by a hook).
+
+## Fifth builder (2026-12-28, stopped at context limit)
+- waitinglocals: cherry-picked 3f9ef24fb and 7c346e72a; exit 0 (with TS3_GAME_COPY) before the hold change. Both frames (SeparateSaveHook::SaveHook local, SbLater closure) exist in the source at 5f3cd8be5. Allow proofs are the SAVE ROOTS lines of waiting-hooks.txt (no caller is a saved stack; docs/1016 hook-frame fault needs a saved frame).
+- MoveNotice: a stuck lot, failed check, throwing or dead hold and a caller that cannot wait now warn and go. Only the urn check (sThWhy, UrnTripNotice / UrnHomeNotice) still holds: open, it needs proof that the full copy is armed for parked urns before it may go. travelhold 0, saveguard+sepsave 0. saveaudit (stubs edited) and waitinglocals NOT rerun after it, 1.67 and EA 1.69 NOT rebuilt.
+- thwait lane (C:\ts3wt\thwait-save-stack-1228) edits the same ThWait lines: its hold ceiling cancels the trip as stuck. At merge, that path must go too.
+- mods/ts3fixes/src/CheckLiveMap.cs is modified in the worktree and uncommitted; not from this builder, left alone.
+
+Still open, in order: kNoCopyNoSave (CloudedSaveGuard.cs, the two SgSay sites: only when Separate is false; make it save and warn unless the save would be unloadable); world-transition table (TransitionToEditTown, PlayFlow, GameStateToInWorld, LoadMovingSave, StartupApp, QuitTask, ReturnState); own saves against IsSaveDisabled while a trip is held; unused notices and stale comments (list above), .scratch_* files; compaction and saveaudit selftests, mutants of b59cb6cfe and 06aae43a2; both builds.
