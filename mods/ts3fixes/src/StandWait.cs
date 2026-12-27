@@ -116,6 +116,15 @@ namespace Ts3Fixes
                 bool failedBefore = SwfPlanFailed(mInterruptedPath);
                 // simpass (ShareLanes.cs, docs/686 §8.8) and clipwait (ClipWait.cs, §9), off by default: a wait that goes on past the grace with only Sims in the way ends
                 return SwfCycle(this, mRoutingSim, mInterruptedPath, failedBefore, CycleOrig(controller, userData)) && SpsObstacleCycle(this, mRoutingSim, mInterruptedPath)
+                    && NpzCycle(this, mRoutingSim, mInterruptedPath) && ClwObstacleCycle(this, mRoutingSim, mInterruptedPath);  // nearportalclip (NearPortalClip.cs, docs/2012): near a portal at once
+            }
+
+            // CycleHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool CycleHook_v036(object controller, object userData)
+            {
+                bool failedBefore = SwfPlanFailed(mInterruptedPath);
+                // simpass (ShareLanes.cs, docs/686 §8.8) and clipwait (ClipWait.cs, §9), off by default: a wait that goes on past the grace with only Sims in the way ends
+                return SwfCycle(this, mRoutingSim, mInterruptedPath, failedBefore, CycleOrig(controller, userData)) && SpsObstacleCycle(this, mRoutingSim, mInterruptedPath)
                     && ClwObstacleCycle(this, mRoutingSim, mInterruptedPath);
             }
             public bool CycleOrig(object controller, object userData) { return true; } // receives StandAndWaitCycleHandler's original body

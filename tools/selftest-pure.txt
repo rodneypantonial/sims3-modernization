@@ -166,6 +166,7 @@ tools/selftest/moneyfix1214/run.ts
 tools/selftest/celfix1214/run.ts
 tools/selftest/mopclaim/run.ts
 tools/selftest/nearestlot/run.ts
+tools/selftest/nearportalclip/run.ts PURE
 tools/selftest/nextplan/run.ts
 tools/selftest/imffix1215/run.ts
 tools/selftest/boobytrapsnitch/run.ts

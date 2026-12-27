@@ -208,6 +208,75 @@ namespace Ts3Fixes
                         iExempt = pool ? kPlsExempt : spiral ? kSpiExempt : kShlExempt;
                     c[iFails]++;
                     bool on = ShortcutOn(pool ? "poolshare" : spiral ? "spiralshare" : "sharelanes"), hhOn = ShortcutOn(pool ? "poolsharehh" : spiral ? "spiralsharehh" : "sharelaneshh");
+                    bool npzHh = !(on && hhOn) && NpzDoorShare(kind);  // nearportalcliphh (docs/2012 rule 3): door and gate lanes for household Sims; stairs keep their switches
+                    if (npzHh) { on = true; hhOn = true; }
+                    int n; string names;
+                    ShareLanesCore.Holder[] h = ShlHolders(this, hhOn || !on, out n, out names);  // off: count what both switches would do
+                    bool pref = true;
+                    List<Slot> starts = GetStartSlotsForApproachingSim(s, preferredPos, ref pref);
+                    bool sharable = false;
+                    if (starts != null && n > 0)
+                        foreach (Slot st in starts)
+                            if (st != Slot.None && ShareLanesCore.Lane(h, n, GetLaneIndexFromSlot(st), (uint)st) == ShareLanesCore.kLaneOpposite) { sharable = true; break; }
+                    int d = ShareLanesCore.Decide(on, ShlScope(s, hhOn), true, sharable);
+                    if (d == ShareLanesCore.kNone) return false;  // refused for another reason (the portal's extra checks, an elevator lane)
+                    c[iSharable]++;
+                    if (d == ShareLanesCore.kWould) { c[iWould]++; return false; }
+                    if (d == ShareLanesCore.kExempt) { c[iExempt]++; return false; }
+                    if (npzHh && IsPlayerSim(s)) c[kNpzDoorShareHh]++;
+
+                    List<Slot> list = new List<Slot>(starts.Count);
+                    foreach (Slot st in starts) if (st != Slot.None) list.Add(st);
+                    bool haveFallback = false;
+                    LaneInfo fallback = laneInfo;
+                    while (list.Count > 0)
+                    {
+                        Slot near = Owner.GetNearestSlot(s, false, preferredPos, list.ToArray());
+                        if (!list.Remove(near)) break;  // a slot that is not in the list: nothing more to ask
+                        uint lane = GetLaneIndexFromSlot(near);
+                        h = ShlHolders(this, hhOn, out n, out names);  // read again: a check below may have slept
+                        if (lane == uint.MaxValue || (n > 0 && ShareLanesCore.Lane(h, n, lane, (uint)near) == ShareLanesCore.kLaneClosed)) { pref = false; continue; }
+                        Slot[] slots = new Slot[] { near, GetPairedSlot(near) };
+                        LaneInfo li = new LaneInfo(lane, slots, GetLaneFlagsForLaneIndex(lane));
+                        bool extraOk = DoAdditionalLaneChecks(pref, s, li);
+                        bool free = extraOk && IsLaneUnobstructed(slots, s, true, Route.RouteOption.None);
+                        bool isFallback;
+                        if (ShareLanesCore.Take(extraOk, free, li.NoLanesAvailableSkipsAdditionalLaneChecks, ref haveFallback, out isFallback))
+                        {
+                            laneInfo = li; preferredLaneSelected = pref;
+                            c[iShared]++;
+                            return true;
+                        }
+                        if (isFallback) fallback = li;
+                        pref = false;
+                    }
+                    if (haveFallback)
+                    {
+                        laneInfo = fallback; preferredLaneSelected = false;
+                        c[iShared]++;
+                        return true;
+                    }
+                }
+                catch (ResetException) { throw; }
+                catch (Exception e) { ShlError(0, e); }
+                return false;
+            }
+
+            // FreeLaneHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool FreeLaneHook_v036(Sim s, Vector3 preferredPos, bool checkForSims, Route.RouteOption routeOptions, out LaneInfo laneInfo, out bool preferredLaneSelected)
+            {
+                if (FreeLaneOrig(s, preferredPos, checkForSims, routeOptions, out laneInfo, out preferredLaneSelected)) return true;
+                int[] c = PatchCounters();
+                try
+                {
+                    int kind = s == null || sShlLocked == null ? ShareLanesCore.kOther : ShlKind(this);
+                    if (kind == ShareLanesCore.kOther) return false;
+                    bool spiral = kind == ShareLanesCore.kSpiral, pool = kind == ShareLanesCore.kPoolLadder;  // own switch pairs and counters, same search
+                    int iFails = pool ? kPlsFails : spiral ? kSpiFails : kShlFails, iSharable = pool ? kPlsSharable : spiral ? kSpiSharable : kShlSharable,
+                        iShared = pool ? kPlsShared : spiral ? kSpiShared : kShlShared, iWould = pool ? kPlsWould : spiral ? kSpiWould : kShlWould,
+                        iExempt = pool ? kPlsExempt : spiral ? kSpiExempt : kShlExempt;
+                    c[iFails]++;
+                    bool on = ShortcutOn(pool ? "poolshare" : spiral ? "spiralshare" : "sharelanes"), hhOn = ShortcutOn(pool ? "poolsharehh" : spiral ? "spiralsharehh" : "sharelaneshh");
                     int n; string names;
                     ShareLanesCore.Holder[] h = ShlHolders(this, hhOn || !on, out n, out names);  // off: count what both switches would do
                     bool pref = true;
@@ -629,8 +698,9 @@ namespace Ts3Fixes
                         FollowRouteAction fa = sSpsAction.GetValue(this) as FollowRouteAction;
                         Route route = fa == null ? null : fa.RouteToBeFollowed;
                         bool counted = false;
-                        if (!StpObst(sim, fa, obstacles) && !PrxPass(sim, route, obstacles, false))  // stairstop (StairStop.cs, docs/697) first: the walk to a stair lane start
-                            SpsPass(sim, route, obstacles, kSpsAtEvent, ref counted);  // petrelax (PetRelax.cs, §11) before simpass: small pets
+                        if (!StpObst(sim, fa, obstacles) && !PrxPass(sim, route, obstacles, false)  // stairstop (StairStop.cs, docs/697) first: the walk to a stair lane start
+                            && !SpsPass(sim, route, obstacles, kSpsAtEvent, ref counted))  // petrelax (PetRelax.cs, §11) before simpass: small pets
+                            NpzPass(sim, route, obstacles, kNpzAtEvent, 0f);  // nearportalclip (NearPortalClip.cs, docs/2012): what simpass leaves near a portal
                     }
                 }
                 catch (ResetException) { throw; }
@@ -649,7 +719,8 @@ namespace Ts3Fixes
                 if (sim == null || path == null || !path.PlanResult.Succeeded()) return false;
                 ObjectGuid[] obstacles = path.FindObstaclesForSim(sim.Proxy);
                 bool counted = false;
-                return obstacles != null && (PrxPass(sim, path, obstacles, true) || SpsPass(sim, path, obstacles, kSpsAtBegin, ref counted));
+                return obstacles != null && (PrxPass(sim, path, obstacles, true) || SpsPass(sim, path, obstacles, kSpsAtBegin, ref counted)
+                    || NpzPass(sim, path, obstacles, kNpzAtBegin, 0f));  // nearportalclip (docs/2012)
             }
             catch (ResetException) { throw; }
             catch (Exception e) { ShlError(7, e); return false; }
