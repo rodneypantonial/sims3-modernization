@@ -62,3 +62,7 @@ Open:
 4. builds.json row for the new package (not registered), lane gate.
 Unproven: `Instantiate` position on a lot without footprints; the Model hidden flag keeping a Sim unseen; `FbForget` covering every
 path that gives a body back (moodlets); floor, unit and `kCloudedSlicedPageIn`-off views show at once and only `Resume`.
+
+## F0b part 3 (2026-12-27, fifth pass)
+Done: retry, eventcrowd filler, lead withdraw, look-away pause, end mid-build, 2 s Hold retry, UTF-8 section signs, F5 no longer needs docs/8605. Details and pre-mortem in docs/1064 §4. 5.1 interface unchanged (added field FevRec.Far, optional StageList argument). farevents selftest ok; run-mutants --dry: FarEvent.cs 10/10, FarEventCore.cs 3/3.
+Left: staging smoke queue (needs a lane adapter: no adapter is registered on this branch, so require adapters>=1, held>=1, built>=1 from farevents-status; fail on "farevents: WITHDRAWN" and MISSING); check-docs-code, refs-resolve, check-live-map; lane gate. Older "Left" lists above are superseded.

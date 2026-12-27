@@ -125,6 +125,15 @@ static class FarEventCoreTest
             fa.Built = 3; Is(fb.Room(1500) == 17 && fb.Room(2000) == 20, "room");
             fa.Flags = FevFlags.Hh; Is(fb.Holds(9, 900, 100) && !fb.Holds(9, 899, 100) && !fb.Holds(9, 2000, 100), "live only holds from the lead window");
         }
+        {
+            Is(FevCore.OnFail(1, false) == FevCore.kRetry && FevCore.OnFail(1, true) == FevCore.kRetry, "a failed place is retried");
+            Is(FevCore.OnFail(2, false) == FevCore.kFill && FevCore.OnFail(2, true) == FevCore.kWithdraw, "guest filled, lead never replaced");
+            FevRec w = Rec(1); w.End = 2000;
+            Is(FevCore.MayResume(w, 1999, false) && !FevCore.MayResume(w, 2000, false) && FevCore.MayResume(w, 2000, true), "resume until the end, household always");
+            w.Far = true; Is(!FevCore.MayResume(w, 1999, false) && FevCore.MayResume(w, 1999, true), "a withdrawn event is not resumed");
+            w.Host = 5; w.Guests = new ulong[] { 6, 7 }; FevState p = new FevState(); p.Guests = new FevGuest[2]; p.Guests[0].Id = 6; p.Guests[0].Here = true; p.Guests[1].Id = 7;
+            Is(string.Join(",", FevCore.StageList(w, p, 20, 7).ConvertAll(x => x.ToString()).ToArray()) == "5,7,6", "both leads first, there or not");
+        }
         Book();
         if (sFails == 0) Console.WriteLine("farevents core ok");
         return sFails == 0 ? 0 : 1;

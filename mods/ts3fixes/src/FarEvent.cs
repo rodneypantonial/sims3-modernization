@@ -165,6 +165,8 @@ namespace Ts3Fixes
             sFevBook.Clear();
             sFevStages.Clear(); sFevShownLots.Clear(); sFevMood.Clear();
             sFevEnded = sFevLiveOnly = sFevHeld = sFevStaged = sFevAborted = sFevErrors = 0;
+            sFevRetried = sFevFilled = sFevWithdrawn = sFevAway = sFevEndedMid = 0;
+            sFevSweepUs = 0;
             FevRemoveAlarm(ref sFevDue);
             FevRemoveAlarm(ref sFevDaily);
         }
@@ -203,8 +205,12 @@ namespace Ts3Fixes
             foreach (FevRec r in sFevBook.All())
             {
                 if (r.Phase == FevPhase.Planned) FevPark(r);
-                // a household Sim got involved, or a view we did not see: EA goes on
-                else if (r.Phase == FevPhase.Held && (CbIndex(r.Lot) < 0 || FevHh(r))) FevGo(r);
+                // a household Sim got involved, or a view we did not see: EA goes on (never a withdrawn event, unless household)
+                else if (r.Phase == FevPhase.Held)
+                {
+                    bool hh = FevHh(r);
+                    if ((CbIndex(r.Lot) < 0 || hh) && FevCore.MayResume(r, SimClock.CurrentTicks, hh)) FevGo(r);
+                }
             }
             FevArm();
         }
@@ -227,25 +233,32 @@ namespace Ts3Fixes
             sFevDue = AlarmManager.Global.AddAlarm(h, TimeUnit.Hours, FevDueNow, "Ts3Fixes far events end", AlarmType.NeverPersisted, null);
         }
 
-        // docs/1064 ง1.6: no yield between the checks and End, so a save cannot fall between them.
+        // docs/1064 ยง1.6: no yield between the checks and End, so a save cannot fall between them.
         static void FevDueNow()
         {
             sFevDue = AlarmHandle.kInvalidHandle;
-            foreach (FevRec r in sFevBook.Due(SimClock.CurrentTicks))
-            {
-                if (!FevAlive(r)) { sFevBook.Drop(r.Key); continue; }
-                bool done = false;
-                if (!FevHh(r))
-                {
-                    FevAdapter a = FevFor(r);
-                    try { done = a.End(r); }
-                    catch (Exception e) { FevFail(a.GetType().Name + " end", e); }
-                }
-                if (done) { r.Phase = FevPhase.Ended; sFevEnded++; }
-                else { sFevLiveOnly++; FevGo(r); }                  // rule 3: a household event never ends clouded
-            }
+            foreach (FevRec r in sFevBook.Due(SimClock.CurrentTicks)) FevEnd(r);
             FevArm();
         }
+
+        // The end of a held event. A withdrawn one is never handed to EA: when End refuses it is dropped as ended.
+        // mutant: ["withdrawn event run live by EA", "else if (r.Far && !hh)", "else if (false)"]
+        static void FevEnd(FevRec r)
+        {
+            if (!FevAlive(r)) { sFevBook.Drop(r.Key); return; }
+            bool done = false, hh = FevHh(r);
+            if (!hh)
+            {
+                FevAdapter a = FevFor(r);
+                try { done = a.End(r); }
+                catch (Exception e) { FevFail(a.GetType().Name + " end", e); }
+            }
+            if (done) { r.Phase = FevPhase.Ended; sFevEnded++; }
+            else if (r.Far && !hh) { r.Phase = FevPhase.Ended; FevLog("farevents: end refused for a withdrawn event lot=0x" + r.Lot.ToString("X16") + " MISSING"); }
+            else { sFevLiveOnly++; FevGo(r); }                      // rule 3: a household event never ends clouded
+        }
+
+        static void FevLog(string l) { ShortcutLog(l); DiagLine(l); }
 
         static void FevAdd(FevRec r)                            // idempotent on Key; sets a 0 Seed and a 0 Key
         {
@@ -296,16 +309,21 @@ namespace Ts3Fixes
         {
             public FevRec R;
             public List<ulong> Want;
-            public int Next;
+            public ulong Partner;                   // second lead (the couple), 0 = none
+            public int Next, Tries;
             public long LastUs, SpentUs;
-            public bool Done;
+            public bool Done, Away;
+            public List<EventCrowdCore.Cand> Fill;  // the eventcrowd picker's list, read at the first failed place
+            public int FillAt;
             public readonly List<ObjectGuid> Ids = new List<ObjectGuid>();
             public readonly List<uint> Flags = new List<uint>();
         }
 
         static readonly Dictionary<ulong, FevStage> sFevStages = new Dictionary<ulong, FevStage>();   // by lot
         static readonly List<ulong> sFevShownLots = new List<ulong>();
-        static int sFevHeld, sFevStaged, sFevAborted, sFevErrors;
+        static int sFevHeld, sFevStaged, sFevAborted, sFevErrors, sFevRetried, sFevFilled, sFevWithdrawn, sFevAway, sFevEndedMid;
+        static long sFevSweepUs;
+        const long kFevSweepUs = 2000000;
 
         // SpiFreeze: the lot is hidden now. true = staging, SpiPark keeps it so until FevStaging says otherwise.
         // A live-only event is not staged: EA builds its own guests once the lot shows.
@@ -320,11 +338,18 @@ namespace Ts3Fixes
                     if (r.Phase != FevPhase.Held || now >= r.End || !FevOn(r.Kind) || FevHh(r)) continue;
                     FevStage st = new FevStage();
                     st.R = r;
-                    st.Want = FevCore.StageList(r, FevCore.StateAt(r, FevFor(r).Table(r), now), sFevBook.Room(now));
+                    SimDescription h = r.Host == 0 ? null : SimDescription.Find(r.Host);
+                    if (h != null && h.Partner != null && r.Guests != null && Array.IndexOf(r.Guests, h.Partner.SimDescriptionId) >= 0)
+                        st.Partner = h.Partner.SimDescriptionId;
+                    r.Far = false;                              // a new view tries a withdrawn event again
+                    st.Want = FevCore.StageList(r, FevCore.StateAt(r, FevFor(r).Table(r), now), sFevBook.Room(now), st.Partner);
                     st.LastUs = CbNowUs();
                     r.Phase = FevPhase.Staging;
                     r.Built = 0;
                     sFevStages[lot] = st;
+                    FevClaimAll(r, r.End);
+                    if ((r.Host != 0 && !st.Want.Contains(r.Host)) || (st.Partner != 0 && !st.Want.Contains(st.Partner)))
+                        FevWithdraw(st, "no-room", r.Host);     // D6: no room for a lead
                     return true;                                // one event a lot; the others resume when it shows
                 }
             }
@@ -332,12 +357,31 @@ namespace Ts3Fixes
             return false;
         }
 
+        static void FevClaimAll(FevRec r, long until)
+        {
+            if (r.Host != 0) sFevBook.Claim(r.Host, until);
+            if (r.Guests != null) foreach (ulong id in r.Guests) sFevBook.Claim(id, until);
+        }
+
+        // Not shown this view: the far record stays (EA's stage stays parked), its Sims are free again. It ends far at due.
+        static void FevWithdraw(FevStage st, string why, ulong sim)
+        {
+            st.Done = true;
+            st.R.Far = true;
+            st.R.Phase = FevPhase.Held;
+            st.R.Built = 0;
+            FevClaimAll(st.R, 0);
+            sFevWithdrawn++;
+            FevLog("farevents: WITHDRAWN lot=0x" + st.R.Lot.ToString("X16") + " kind=" + st.R.Kind + " why=" + why + " sim=" + sim);
+            FevArm();
+        }
+
         static bool FevStaging(ulong lot) { FevStage st; return sFevStages.TryGetValue(lot, out st) && !st.Done; }
 
         // CbStep, every frame: nothing while paused, saving, travelling or outside live mode.
         static void FevStageStep()
         {
-            if (sFevStages.Count == 0 && sFevShownLots.Count == 0) return;
+            if (sFevBook.Count == 0 && sFevStages.Count == 0 && sFevShownLots.Count == 0) return;
             if (SpiPaused() || sSaveBarrier || SaveInProgress() || !GameStates.IsLiveState || GameStates.IsTravelling) return;
             try
             {
@@ -348,59 +392,154 @@ namespace Ts3Fixes
                     foreach (ulong id in shown) FevFinishShown(id);
                 }
                 long now = CbNowUs();
-                foreach (KeyValuePair<ulong, FevStage> p in sFevStages)
+                // after a load, a view that ended, a household Sim that left: park what can be parked now
+                if (now - sFevSweepUs >= kFevSweepUs)
+                {
+                    sFevSweepUs = now;
+                    foreach (FevRec r in sFevBook.All()) if (r.Phase == FevPhase.Planned) FevPark(r);
+                }
+                if (sFevStages.Count == 0) return;
+                foreach (KeyValuePair<ulong, FevStage> p in new List<KeyValuePair<ulong, FevStage>>(sFevStages))
                 {
                     FevStage st = p.Value;
                     if (st.Done) continue;
-                    st.SpentUs += Math.Min(now - st.LastUs, 100000);   // a pause or a save does not use up the cap
+                    long step = Math.Min(now - st.LastUs, 100000);      // a pause or a save does not use up the ceiling
                     st.LastUs = now;
-                    if (st.Next >= st.Want.Count || st.SpentUs >= FevCore.kStageCapUs) { st.Done = true; continue; }
-                    FevBuild(p.Key, st, st.Want[st.Next++]);
-                    return;                                      // one Sim a frame
+                    if (SimClock.CurrentTicks >= st.R.End) { FevEndMidBuild(st); continue; }
+                    if (FevHh(st.R)) { st.Done = true; continue; }      // a household Sim got involved: EA's event, live
+                    if (!HlCamNear(LotManager.GetLot(p.Key))) { FevLookAway(st); continue; }
+                    if (st.Away) { st.Away = false; st.Next = st.Tries = 0; FevClaimAll(st.R, st.R.End); }
+                    st.SpentUs += step;
+                    if (st.Next >= st.Want.Count) { st.Done = true; continue; }
+                    if (st.SpentUs >= FevCore.kStageCapUs) { FevWithdraw(st, "ceiling", st.Want[st.Next]); continue; }
+                    FevBuild(p.Key, st);
+                    return;                                             // one Sim a frame
                 }
             }
             catch (Exception e) { sFevErrors++; FevFail("stage step", e); }
         }
 
-        // One guest's body, hidden until the reveal. Household, selected and unknown-scope Sims are not built or moved,
-        // and a body that already stands elsewhere is not teleported.
-        // mutant: ["household guest built", "|| IsPlayerDesc(d)", ""]
-        // mutant: ["built body shown at once", "was | (uint)HiddenFlags.Model", "was"]
-        static void FevBuild(ulong lotId, FevStage st, ulong id)
+        // Nobody looks: the claims go, so far-Sim may take the bodies back after its own dwell. The lot stays clouded and
+        // the bodies hidden; a new look builds from the start and keeps whoever still has a body.
+        static void FevLookAway(FevStage st)
         {
+            if (st.Away) return;
+            st.Away = true;
+            st.R.Built = 0;
+            FevClaimAll(st.R, 0);
+            sFevAway++;
+        }
+
+        // The event ended during the build: its outcome once, the Sims free, the lot shows without it.
+        static void FevEndMidBuild(FevStage st)
+        {
+            st.Done = true;
+            st.R.Far = true;                                            // not finished: EA never runs it live
+            st.R.Phase = FevPhase.Held;
+            st.R.Built = 0;
+            FevClaimAll(st.R, 0);
+            sFevEndedMid++;
+            FevEnd(st.R);
+            FevArm();
+        }
+
+        // One place, hidden until the reveal. Household, selected and unknown-scope Sims are not built or moved, and a
+        // body that already stands elsewhere is not teleported: that place counts as failed.
+        // mutant: ["household guest built", "if (IsPlayerDesc(d)) { st.Next++; return; }", ""]
+        // mutant: ["built body shown at once", "was | (uint)HiddenFlags.Model", "was"]
+        static void FevBuild(ulong lotId, FevStage st)
+        {
+            ulong id = st.Want[st.Next];
+            string why = "no-sim";
             try
             {
                 SimDescription d = SimDescription.Find(id);
                 Lot lot = LotManager.GetLot(lotId);
-                if (d == null || lot == null || IsPlayerDesc(d)) return;
-                Sim s = d.CreatedSim;
-                if (s != null) { if (s.LotCurrent == lot) st.R.Built++; return; }
-                s = EcMake(d, true, lot.GetCenterPosition());
-                if (s == null || s.HasBeenDestroyed) { sFevErrors++; return; }
-                uint was = World.ObjectGetHiddenFlags(s.ObjectId);
-                World.ObjectSetHiddenFlags(s.ObjectId, was | (uint)HiddenFlags.Model);
-                st.Ids.Add(s.ObjectId); st.Flags.Add(was);
-                st.R.Built++;
-                sFevStaged++;
-                FevMoodBack(d);
+                if (d != null && lot != null)
+                {
+                    if (IsPlayerDesc(d)) { st.Next++; return; }
+                    Sim s = d.CreatedSim;
+                    if (s != null && s.LotCurrent == lot) { st.R.Built++; st.Next++; st.Tries = 0; return; }
+                    why = "elsewhere";
+                    if (s == null)
+                    {
+                        why = "not-built";
+                        s = EcMake(d, true, lot.GetCenterPosition());
+                        if (s != null && !s.HasBeenDestroyed)
+                        {
+                            uint was = World.ObjectGetHiddenFlags(s.ObjectId);
+                            World.ObjectSetHiddenFlags(s.ObjectId, was | (uint)HiddenFlags.Model);
+                            st.Ids.Add(s.ObjectId); st.Flags.Add(was);
+                            st.R.Built++; st.Next++; st.Tries = 0;
+                            sFevStaged++;
+                            FevMoodBack(d);
+                            return;
+                        }
+                    }
+                }
             }
-            catch (Exception e) { sFevErrors++; FevFail("build", e); }
+            catch (Exception e) { sFevErrors++; why = "threw"; FevFail("build", e); }
+            FevPlaceFailed(st, id, why);
         }
 
-        // SpiActivate, the lot becomes visible: our bodies too, in the same tick. Before the staging ended this is a forced
-        // load (save, travel, edge wait, mode change): nothing is delayed, what is built stays as ordinary NPCs, EA's object
-        // is still parked in its own stage, and Resume waits for the next live unpaused frame after the save.
+        // Retry; then a lead withdraws the event, anyone else gives the place to a Sim of the eventcrowd picker.
+        static void FevPlaceFailed(FevStage st, ulong id, string why)
+        {
+            bool lead = id == st.R.Host || id == st.Partner;
+            int act = FevCore.OnFail(++st.Tries, lead);
+            if (act == FevCore.kRetry) { sFevRetried++; return; }
+            ulong other = act == FevCore.kFill ? FevPick(st) : 0;
+            if (other == 0) { FevWithdraw(st, (lead ? "lead-" : "no-filler-") + why, id); return; }
+            st.Want[st.Next] = other;
+            st.Tries = 0;
+            int i = st.R.Guests == null ? -1 : Array.IndexOf(st.R.Guests, id);
+            if (i >= 0) st.R.Guests[i] = other;
+            sFevBook.Claim(id, 0);
+            sFevBook.Claim(other, st.R.End);
+            sFevFilled++;
+            FevLog("farevents: place filled lot=0x" + st.R.Lot.ToString("X16") + " failed=" + id + " why=" + why + " with=" + other);
+        }
+
+        // The next idle Sim without a body from eventcrowd's picker (EcMay: never household, selected, unknown or claimed);
+        // parked Sims come back on their own task, so they are not used here. 0 = nobody left.
+        // mutant: ["household filler", "|| IsPlayerDesc(d)) continue;", ") continue;"]
+        static ulong FevPick(FevStage st)
+        {
+            try
+            {
+                if (st.Fill == null)
+                {
+                    Lot lot = LotManager.GetLot(st.R.Lot);
+                    if (lot == null) return 0;
+                    st.Fill = EcCands(lot.GetCenterPosition());
+                }
+                while (st.FillAt < st.Fill.Count)
+                {
+                    EventCrowdCore.Cand c = st.Fill[st.FillAt++];
+                    if (c.Src == EventCrowdCore.SParked || st.Want.Contains(c.Id) || FevClaimed(c.Id)) continue;
+                    SimDescription d = SimDescription.Find(c.Id);
+                    if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;
+                    return c.Id;
+                }
+            }
+            catch (Exception e) { sFevErrors++; FevFail("pick", e); }
+            return 0;
+        }
+
+        // SpiActivate, the lot becomes visible: our bodies too, in the same tick. With places still open this is a forced
+        // load (save, travel, edge wait, mode change): nothing waits, the event is withdrawn (not shown half-built), EA's
+        // object stays parked in its own stage, so the save holds only that.
+        // mutant: ["half-built event resumed", "if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, \"forced-load\", st.Want[st.Next]); }", ""]
         static void FevReveal(ulong lotId)
         {
             FevStage st;
             if (sFevStages.TryGetValue(lotId, out st))
             {
                 sFevStages.Remove(lotId);
-                if (!st.Done) sFevAborted++;
-                else if (st.R.Host != 0 && st.Want.Contains(st.R.Host))
+                if (!st.Done)
                 {
-                    SimDescription h = SimDescription.Find(st.R.Host);
-                    if (h == null || h.CreatedSim == null) AppliedLog().Add("tuned: farevents: EMPTY lot=0x" + lotId.ToString("X16") + " host not built");
+                    if (st.Away) st.Next = 0;
+                    if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, "forced-load", st.Want[st.Next]); }
                 }
                 for (int i = 0; i < st.Ids.Count; i++)
                 {
@@ -437,6 +576,7 @@ namespace Ts3Fixes
                 }
                 if (r.Phase != FevPhase.Held && r.Phase != FevPhase.Staging) continue;
                 if (!FevAlive(r)) { sFevBook.Drop(r.Key); continue; }
+                if (!FevCore.MayResume(r, SimClock.CurrentTicks, FevHh(r))) continue;   // withdrawn or over: ends far at due
                 r.Flags |= FevFlags.Viewed;
                 FevGo(r);
                 FevAdapter a = FevFor(r);
@@ -455,7 +595,7 @@ namespace Ts3Fixes
             FevArm();
         }
 
-        // docs/1064 ง4 rule 2, asked fresh each time. Live only when a household, selected or unknown-scope Sim hosts it or is
+        // docs/1064 ยง4 rule 2, asked fresh each time. Live only when a household, selected or unknown-scope Sim hosts it or is
         // on its lot, or the adapter says so (on the way, competing). An invited Sim elsewhere does not count, so End must
         // still test each Sim it writes (HouseholdExempt / IsPlayerDesc).
         static bool FevHh(FevRec r)
@@ -538,7 +678,8 @@ namespace Ts3Fixes
             return "records=" + sFevBook.Count + " claims=" + sFevBook.Claims + " lotholds=" + sFevBook.LotHolds
                 + " ended=" + sFevEnded + " live-only=" + sFevLiveOnly + " adapters=" + sFevAdapters.Count
                 + " held=" + sFevHeld + " staging=" + sFevStages.Count + " built=" + sFevStaged + " aborted=" + sFevAborted
-                + " moods=" + sFevMood.Count + " errors=" + sFevErrors;
+                + " retried=" + sFevRetried + " filled=" + sFevFilled + " withdrawn=" + sFevWithdrawn + " away=" + sFevAway
+                + " ended-mid=" + sFevEndedMid + " moods=" + sFevMood.Count + " errors=" + sFevErrors;
         }
     }
 }

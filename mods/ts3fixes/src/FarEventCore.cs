@@ -23,6 +23,7 @@ namespace Ts3Fixes
         public int Sub;         // lane-owned variant within Kind (which EA class); picks the adapter
         public object Ea;       // EA's object; null when EA has only tuning, or none yet. Never saved
         public int Built;       // bodies shown by our staging (D6 counts them)
+        public bool Far;        // withdrawn: not shown, never handed to EA live, ends far (a new view tries again). Never saved
     }
 
     // One per kind. ArriveMin / LeaveMin: sim-minute windows after Start / before End. Activity[i] drawn with Weight[i].
@@ -183,14 +184,31 @@ namespace Ts3Fixes
 
         static readonly FevTable kNoTable = new FevTable();
 
-        internal const long kStageCapUs = 30000000;   // docs/1064 1.4 ceiling, unpaused real time: what is missing then counts as failed
+        internal const long kStageCapUs = 30000000;   // crash guard, unpaused real time: the event is withdrawn then
 
-        // Who to build, one a frame: the host first, then the guests who are there at now; at most room.
-        internal static List<ulong> StageList(FevRec r, FevState s, int room)
+        internal const int kTries = 2, kRetry = 0, kFill = 1, kWithdraw = 2;
+
+        // A place that failed for the tries-th time. A lead (host, couple) is never replaced.
+        // mutant: ["a lead is replaced", "lead ? kWithdraw : kFill", "kFill"]
+        // mutant: ["no retry", "if (tries < kTries) return kRetry;", ""]
+        internal static int OnFail(int tries, bool lead)
+        {
+            if (tries < kTries) return kRetry;
+            return lead ? kWithdraw : kFill;
+        }
+
+        // May EA run a parked event on? A household event always; else only one not withdrawn and not over.
+        // mutant: ["withdrawn event resumed", "!r.Far && now < r.End", "now < r.End"]
+        internal static bool MayResume(FevRec r, long now, bool hh) { return hh || (!r.Far && now < r.End); }
+
+        // Who to build, one a frame: the leads first (host, then partner, there or not), then the guests who are there at
+        // now; at most room.
+        internal static List<ulong> StageList(FevRec r, FevState s, int room, ulong partner = 0)
         {
             List<ulong> l = new List<ulong>();
             if (r.Host != 0 && s.Phase != FevPhase.Ended) l.Add(r.Host);
-            if (s.Guests != null) foreach (FevGuest g in s.Guests) if (g.Here && g.Id != r.Host) l.Add(g.Id);
+            if (partner != 0 && partner != r.Host && s.Phase != FevPhase.Ended) l.Add(partner);
+            if (s.Guests != null) foreach (FevGuest g in s.Guests) if (g.Here && g.Id != r.Host && g.Id != partner) l.Add(g.Id);
             if (l.Count > room) l.RemoveRange(Math.Max(0, room), l.Count - Math.Max(0, room));
             return l;
         }
