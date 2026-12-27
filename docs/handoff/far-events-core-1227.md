@@ -132,3 +132,8 @@ Open: not game tested; hold/load order unproven until a smoke; the dry run of th
 ## Part 9 (2026-12-27): second review fixes
 Done: findings 1-7 and 9 fixed, 8 explained (`--tag` adds a build comment to the tuning XML); docs/1064 "Second review". farevents (40 core mutants) and unloaddesim selftests, check-docs-code, check-live-map ok. Package far-events-core-1227-g, sha256 931da49925bf9332103c7da60f07c4d5d488e2e5f6171f5004ad2ada202b57ae (builds.json).
 Open: not game tested; the new game-side mutant markers in FarEvent.cs are not yet run (merger/Duet); refs-resolve skipped by build-fixes (needs build/Ts3Fixes.dll); no full selftest set, lane gate or staging queue. No background runs alive.
+
+## Part 10 (2026-12-27): third review fixes (57bcaf4078)
+Done: claim ranking (started or staging over future), `Drop` releases claims, household sweep under a stage, safe `Table()` and one try per lot, failed hide/unhide kept tracked (no load cleanup, docs/1064 "Third review"). farevents (47 core mutants), unloaddesim, check-docs-code, check-live-map ok. Package far-events-core-1227-h, sha256 a22cc8d7966c8c6bf0e5eb6d6711ad7174bc6e9eaa864c6cdacc58d6006f928f.
+Adapter contract: `FevClaim(sim, until, ev, from)` (future event: `from` = `r.Start`); `Drop`/`FevDrop` releases host and guest claims; a throwing `Table()` means no table.
+Open: not game tested; game-side mutant markers in FarEvent.cs not run; no full selftest set, lane gate or staging queue; a view can stage a held event before its start. No background runs alive.
