@@ -131,6 +131,17 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kRoommatetend value="True" />
+    <kDormantchain value="True" />
+    <kNeighborwater value="True" />
+    <kHarvestquality value="True" />
+    <kWaterkeepmost value="True" />
+    <kWaterfloor value="True" />
+    <kSeedpickeven value="True" />
+    <kSeedhelperall value="True" />
+    <kPlantseedkeep value="True" />
+    <kCompostquality value="True" />
+    <kRoommatemeal value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
