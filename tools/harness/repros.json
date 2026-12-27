@@ -431321,7 +431321,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 240
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -431507,7 +431508,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 60
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -431527,6 +431529,31 @@
         "args": {
           "speed": "pause"
         }
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "career"
+            }
+          ],
+          "naOn": {
+            "path": "career",
+            "matches": "^$",
+            "why": "the active Sim has no job, so the car menu has no Work"
+          },
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "career precondition: no job ends N/A, not FAIL"
       },
       {
         "cmd": "own_vehicle",
@@ -431656,7 +431683,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 240
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -431842,7 +431870,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 60
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -431862,6 +431891,31 @@
         "args": {
           "speed": "pause"
         }
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "career"
+            }
+          ],
+          "naOn": {
+            "path": "career",
+            "matches": "^$",
+            "why": "the active Sim has no job, so the car menu has no Work"
+          },
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "career precondition: no job ends N/A, not FAIL"
       },
       {
         "cmd": "own_vehicle",
@@ -431975,7 +432029,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 240
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -432161,7 +432216,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 90
+          "maxS": 90,
+          "sameMaxS": 60
         },
         "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
       },
@@ -432181,6 +432237,31 @@
         "args": {
           "speed": "pause"
         }
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "career"
+            }
+          ],
+          "naOn": {
+            "path": "career",
+            "matches": "^$",
+            "why": "the active Sim has no job, so the car menu has no Work"
+          },
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "career precondition: no job ends N/A, not FAIL"
       },
       {
         "cmd": "own_vehicle",
