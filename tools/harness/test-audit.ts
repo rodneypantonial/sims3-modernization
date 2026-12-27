@@ -142,10 +142,12 @@ async function selfCheck(mutants: boolean) {
       assert.equal(hit('s2-fam', fam, age).length, 1, 'no registered set behind them: not siblings');
       assert.equal(hit('s2-fam', plain, fam, age, B(`${P}s4`, { ...S, srcDigest: 'd3', created: '2026-12-03' })).length, 1, 'a variant pin is superseded by a newer set');
       assert.equal(hit('s2-fam', plain, fam, { ...age, srcDigest: 'd5' }).length, 1, 'a sibling rebuilt from other source supersedes');
-      const [p1, p2] = ['p1', 'p2'].map(v => B(`${P}s2-${v}`, { ...S, srcDigest: 'd6', tuningDigest: v, created: '2026-12-02T07:00:00' }));
-      assert.deepEqual(hit('s2', plain, p1, p2), [], 'proof variants from later source leave the base set');
-      assert.equal(hit('s2', plain, p1).length, 1, 'one later variant supersedes');
-      assert.equal(hit('s2', plain, p1, { ...p2, tuningDigest: 'p1' }).length, 1, 'same tuning twice is a rebuild, not proof variants');
+      const later = { ...S, srcDigest: 'd6', created: '2026-12-02T07:00:00' }, [on2, off2] = ['on', 'off'].map(v => B(`${P}s2-${v}`, { ...later, tuningDigest: v }));
+      assert.equal(hit('s2', plain, on2, off2).length, 1, 'an unmarked -on/-off pair from newer source supersedes');
+      const [p1, p2] = [on2, off2].map(b => ({ ...b, proofOf: 's2' }));
+      assert.deepEqual(hit('s2', plain, p1, p2), [], 'marked proof builds leave the base set');
+      assert.equal(hit('s2', plain, { ...p1, kind: 'asi' }).length, 1, 'a mark of another kind does not exempt');
+      assert.equal(hit('s2', plain, { ...p1, proofOf: 's1' }).length, 1, 'a mark for another set does not exempt');
       assert.equal(hit('s2', plain, p1, p2, B(`${P}s4`, { ...S, srcDigest: 'd7', created: '2026-12-03' })).length, 1, 'a newer set still supersedes'); }],
     ['3 stale version read-back (escaped dots too)', () => {
       const f = pins.check(ctx('write', Q('q', { rewind: 'auto', jobs: [J('a', { logRequire: { '^ts3native 0\\.36\\.1-s1 ': 1 } })] })), E());
