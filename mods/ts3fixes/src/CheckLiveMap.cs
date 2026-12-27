@@ -645,6 +645,8 @@ namespace Ts3Fixes
                 case "marrysurname": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtkDeathHook), 0), EpLive(typeof(FtkMarryHook), 0)), EpLive(typeof(FtkPurgeHook), 0)), EpLive(typeof(FtkSpouseHook), 0)), EpLive(typeof(FtkTreeHook), 0));
                 case "massagebackache": return EpLive(typeof(MduMassageHook), 0, "sMduWho", sMduWho, null, "sMduWhat", sMduWhat, null);
                 case "mausoleumghostguard": return EpLive(typeof(SpnTripHook), 2);
+                case "mealcallbusy": return EpLive(typeof(McbHook), 1);
+                case "mealcallgroup": return EpLive(typeof(McgHook), 1);
                 case "mealguestleft": return EpJoin(EpLive(typeof(CloGuestHook), 0), EpLive(typeof(CloMachineHook), 0));
                 case "medalarmnull": return EpLive(typeof(ManHook), 1);
                 case "meditatementalcat": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
