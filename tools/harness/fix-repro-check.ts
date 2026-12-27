@@ -24,9 +24,26 @@ const DIAG = 'diagnostic switch (verify / probe / fake upstream): a test aid, no
 const SHADOW = 'diagnostic: shadow mode of a read-only fix (runs both answers and compares); the fix itself has repros';
 const OFFLOAD = 'sim-thread offload on the [AutShadow] worker (docs/208): checked by Mode R A0-A5 and the dry checks in offload3-moder.json / offload3-act.json / offload-ranks.json, not a hitch repro';
 const MONO ='Mono offload, parked: no Mono game runs allowed now (memory mono-parked, docs/118)';
+const FAREV = 'far events (docs/1064), off: every adapter on this branch is a stub; the staging smoke queue needs a lane adapter';
 const DEADSIM = 'opt-in, Dalexlol leak stress (#40, al342-al358)';
 // Switches with no repro on purpose. Dead ends: "dead end: <evidence>"; diagnostics; parked work.
 export const EXEMPT: Record<string, string> = {
+  farevents: FAREV,
+  farevcrowd: FAREV,
+  farevfestival: FAREV,
+  farevfuture: FAREV,
+  farevgather: FAREV,
+  farevguests: FAREV,
+  farevhold: FAREV,
+  farevmisc: FAREV,
+  farevnight: FAREV,
+  farevnpcparty: FAREV,
+  farevplayerparty: FAREV,
+  farevrecloud: FAREV,
+  farevschool: FAREV,
+  farevshow: FAREV,
+  farevtrouble: FAREV,
+  farevwedding: FAREV,
   repairlostsim: 'rare save-loss safety net (AGENTS.md, owner rule 2026-12-22): ON (Rodney 2026-12-23); smoke queue repairlostsim-smoke-1223; rules in tools/selftest/clearnpc',
   clearnpc: 'rare save-loss safety net (AGENTS.md, owner rule 2026-12-22): review, static analysis and leak check, no game test of its own; rules in tools/selftest/clearnpc',
   cloudedtokenprune: 'memory only (docs/370 §242, docs/1056 H15): drops our own bookkeeping (re-cloud tokens no out page can name, dead seen-set ids, world-quit memo maps), no Sim decision to force; rule and wiring in tools/selftest/tokenprune, judged by a 2 h trigger soak (live KB, tokens= / pruned= / deadkept= lines)',

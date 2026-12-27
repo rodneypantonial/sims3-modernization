@@ -290,6 +290,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/cloudedspawngate/run.ts': CSC,
   'tools/selftest/cloudedtwinslot/run.ts': CSC,
   'tools/selftest/desimrefs/run.ts': CSC,
+'tools/selftest/farevents/run.ts': CSC,
   'tools/selftest/directsave/run.ts': CSC,
   'tools/selftest/errortrapcloud/run.ts': CSC,
   'tools/selftest/farfire/run.ts': CSC,

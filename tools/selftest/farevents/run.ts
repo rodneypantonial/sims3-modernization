@@ -120,6 +120,10 @@ for (const [text, a] of [
   [fe, '!st.Done && !st.Hh; }'],
   [fe, 'if (hh && !(live && Household.ActiveHousehold != null)) return;'],
   [fe, 'if (hh) return;'],
+  [fe, 'if (st.Hh && HhLinkedNpc(s, s.CurrentInteraction)) return true;'],
+  [fe, 'if (keep && st.Hh) keep = !HhLinkedNpc(s, s.CurrentInteraction);'],
+  [fe, 'AppliedLog().Add("tuned: " + line); DiagLine(line);'],
+  [fe, 'if (sFevMissed.ContainsKey(what)) return;'],
 ] as [string, string][]) if (!text.includes(a)) fail('walk-in / household rule: ' + a);
 if (!/sFevStages\.Remove\(lotId\);\s*foreach \(KeyValuePair<ObjectGuid, uint> p in st\.Walk\) FevUnhide/.test(fe)) fail('the reveal keeps a walker hidden');
 if (!/if \(\(r\.Flags & FevFlags\.Own\) != 0 && r\.Phase == FevPhase\.Staging\)[^\n]*\n\s*\{\s*r\.Phase = FevPhase\.Live;\s*if \(!FevViewable\(r\) \|\| !HlCamNear\(LotManager\.GetLot\(lotId\)\)\) continue;[\s\S]{0,200}?o\.View\(r\);[\s\S]{0,120}?FevPoseAll\(o, r\);\s*continue;/.test(fe.replace(/^\s*\/\/.*\r?\n/gm, ''))) fail('Own record at a reveal: Live, View and Pose');

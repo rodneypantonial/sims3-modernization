@@ -143,14 +143,24 @@ namespace Ts3Fixes
             foreach (FevAdapter b in sFevAdapters)
                 if (b.Kind == a.Kind && FevCore.Clash(a.Sub, b.Sub))
                 {
-                    AppliedLog().Add("tuned: farevents: duplicate adapter " + a.Kind + "/" + a.Sub + " " + a.GetType().Name + " refused, " + b.GetType().Name + " kept MISSING");
+                    FevMissing("duplicate " + a.GetType().Name, "duplicate adapter " + a.Kind + "/" + a.Sub + " " + a.GetType().Name + " refused, " + b.GetType().Name + " kept");
                     return;
                 }
             try { a.Hooks(); sFevAdapters.Add(a); }
             catch (Exception e) { FevFail(a.GetType().Name + " hooks", e); }
         }
 
-        static void FevFail(string what, Exception e) { AppliedLog().Add("tuned: farevents: " + what + " threw " + e.GetType().Name + " MISSING"); }
+        static void FevFail(string what, Exception e) { FevMissing(what, what + " threw " + e.GetType().Name); }
+
+        // Queue logForbids read the DiagLine. Once per what: a sweep that throws every 2 s must not grow the log.
+        static readonly Dictionary<string, bool> sFevMissed = new Dictionary<string, bool>();
+        static void FevMissing(string what, string text)
+        {
+            if (sFevMissed.ContainsKey(what)) return;
+            sFevMissed[what] = true;
+            string line = "farevents: " + text + " MISSING";
+            AppliedLog().Add("tuned: " + line); DiagLine(line);
+        }
 
         static void FevWorldQuit(object sender, EventArgs e)
         {
@@ -389,6 +399,7 @@ namespace Ts3Fixes
 
         // CaArrive / CaStep, an NPC on a parked staging lot: footprints back so it walks at once, its model hidden until the
         // reveal. false = not such a lot, the caller pages it in as always.
+        // mutant: ["a household companion walks in hidden", "if (st.Hh && HhLinkedNpc(s, s.CurrentInteraction)) return true;", ""]
         // mutant: ["a walker is not hidden", "st.Walk[g] = was; FevSetHidden(g);", ""]
         // mutant: ["a game hidden walker is taken over", "if ((was & (uint)HiddenFlags.Model) != 0) return true;", ""]
         static bool FevWalkIn(Sim s, Lot lot)
@@ -400,6 +411,7 @@ namespace Ts3Fixes
             {
                 ObjectGuid g = s.ObjectId;
                 if (st.Ids.Contains(g) || st.Walk.ContainsKey(g)) return true;
+                if (st.Hh && HhLinkedNpc(s, s.CurrentInteraction)) return true;   // the lot is shown for that household Sim
                 foreach (FevBack b in sFevBack.Values) if (b.G == g) return true;
                 uint was;
                 if (!sFevStuck.TryGetValue(g, out was))
@@ -425,7 +437,7 @@ namespace Ts3Fixes
         {
             FevAdapter a = FevFor(r);
             r.Phase = FevPhase.Live;
-            try { if (!a.Resume(r, FevCore.StateAt(r, FevTableOf(a, r), SimClock.CurrentTicks))) AppliedLog().Add("tuned: farevents: " + a.GetType().Name + " resume refused MISSING"); }
+            try { if (!a.Resume(r, FevCore.StateAt(r, FevTableOf(a, r), SimClock.CurrentTicks))) FevMissing(a.GetType().Name + " resume refused", a.GetType().Name + " resume refused"); }
             catch (Exception e) { FevFail(a.GetType().Name + " resume", e); }
         }
 
@@ -670,6 +682,7 @@ namespace Ts3Fixes
 
         // A reset, a fade-in or AddToWorld clears our hidden bit: set it again every frame.
         // mutant: ["hidden bit not set again", "World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);", ";"]
+        // mutant: ["a household companion stays hidden on the shown lot", "keep = !HhLinkedNpc(s, s.CurrentInteraction);", "keep = true;"]
         // mutant: ["a household walker stays hidden","LotId == st.R.Lot && !IsPlayerSim(s);","LotId == st.R.Lot;"]
         static void FevRehide(FevStage st)
         {
@@ -683,6 +696,7 @@ namespace Ts3Fixes
                 {
                     Sim s = GameObject.GetObject<Sim>(p.Key);
                     keep = s != null && !s.HasBeenDestroyed && s.LotCurrent != null && s.LotCurrent.LotId == st.R.Lot && !IsPlayerSim(s);
+                    if (keep && st.Hh) keep = !HhLinkedNpc(s, s.CurrentInteraction);   // the companion of the household Sim there
                 }
                 catch (Exception) { }                   // unknown counts as household
                 if (keep) FevSetHidden(p.Key); else { st.Walk.Remove(p.Key); FevUnhide(p.Key, p.Value); }
