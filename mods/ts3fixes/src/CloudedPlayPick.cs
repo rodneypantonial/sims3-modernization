@@ -55,22 +55,22 @@ namespace Ts3Fixes
                     using (SaveRun.Yield()) Simulator.Sleep(0);
                     if (unchecked(System.Environment.TickCount - last) < CloudedPlayPickCore.kStepMs) continue;
                     last = System.Environment.TickCount;
-                    HlPage(lotId, "play pick wait");
+                    CmiPage(lotId, "play pick wait");
                 }
                 if (gen != sPpGen || GameStates.IsWorldShuttingDown) { DiagLine("cloudedborn: play pick wait dropped lot=0x" + lotId.ToString("X16") + " (newer Play or world gone)"); return; }
                 asked = CloudedPlayPickCore.Ask(HlBorn(lotId), false);
                 bool yes = asked && FsAsk(lot);
                 if (gen != sPpGen) return;
                 after = CloudedPlayPickCore.After(HlBorn(lotId), yes, GameStates.IsWorldShuttingDown);
-                FsNote(lotId, true, after);
                 if (after == CloudedPlayPickCore.kGo)
                 {
                     PpMake(lotId, lot, born);
-                    if (asked && !FsBodyThere(lot)) after = CloudedPlayPickCore.kStay;
+                    if (!FsBodyThere(lot)) after = CloudedPlayPickCore.kStay;
                 }
+                FsNote(lotId, true, after);
             }
             catch (Sims3.SimIFace.ResetException) { throw; }
-            catch (Exception x) { DiagLine("cloudedborn: play pick threw " + x.GetType().Name + ": " + x.Message); }
+            catch (Exception x) { after = CloudedPlayPickCore.AfterThrow(asked, after); DiagLine("cloudedborn: play pick threw " + x.GetType().Name + ": " + x.Message); }
             if (gen != sPpGen || GameStates.IsWorldShuttingDown) return;
             if (CloudedPlayPickCore.MayPlay(asked, after)) play();
             else if (CloudedPlayPickCore.RestoreNav(true, after) && Sims3.UI.GameEntry.PlayFlowInstructions.Singleton != null) Sims3.UI.GameEntry.PlayFlowInstructions.Singleton.EnableNavButtons(true);

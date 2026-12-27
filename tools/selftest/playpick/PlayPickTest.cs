@@ -49,9 +49,11 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.MayPlay(false, CloudedPlayPickCore.kStay), true, "throw before the question: play");
         Eq(CloudedPlayPickCore.HomeOut(true, true), false, "Yes: lot taken as in");
         Eq(CloudedPlayPickCore.HomeOut(true, false), true, "lot out otherwise");
-        Eq(CloudedPlayPickCore.CanBody(false, false, false), false, "nobody: no Yes");
-        Eq(CloudedPlayPickCore.CanBody(false, false, true), true, "can be made");
-        Eq(CloudedPlayPickCore.CanBody(false, true, false), true, "can be woken");
+        Eq(CloudedPlayPickCore.AfterThrow(true, CloudedPlayPickCore.kGo) == CloudedPlayPickCore.kStay, true, "throw after Yes: stay");
+        Eq(CloudedPlayPickCore.AfterThrow(false, CloudedPlayPickCore.kGo) == CloudedPlayPickCore.kGo, true, "throw before the question: unchanged");
+        Eq(CloudedPlayPickCore.BodyOk(false, false), true, "lot in: EA's switch");
+        Eq(CloudedPlayPickCore.BodyOk(true, false), false, "lot out, nobody: needs a place");
+        Eq(CloudedPlayPickCore.BodyOk(true, true), true, "lot out, a Sim at home");
         Console.WriteLine(bad == 0 ? "playpick: all cases passed" : "playpick: " + bad + " FAILED");
         return bad == 0 ? 0 : 1;
     }

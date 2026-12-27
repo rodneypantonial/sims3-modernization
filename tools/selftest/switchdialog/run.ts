@@ -15,4 +15,6 @@ assert.ok(question.includes(rule[1]), 'rule text is not in CloudedPlayPickCore.Q
 assert.ok(question.includes('switch anyway?'));
 const guard = agent.indexOf('dialog is not the expected one, nothing clicked');
 assert.ok(guard > 0 && guard < agent.indexOf('AnswerLifetimeWish(modal, r)) return r'), 'expect guard must run before every answer path');
+// the only dialog of the family switch is the question
+assert.ok(!/SimpleMessageDialog|Switch not made/.test(read('mods/ts3fixes/src/CloudedFamilySwitch.cs')), 'second dialog');
 console.log('switchdialog: OK');

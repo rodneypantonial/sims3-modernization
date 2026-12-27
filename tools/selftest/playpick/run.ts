@@ -21,8 +21,8 @@ const hook = trace.slice(trace.indexOf('public void PlayExistingHook'), trace.in
 if (!(hook.indexOf('PlayPickPageIn(lotId, delegate') > 0 && hook.indexOf('PlayPickPageIn(lotId, delegate') < hook.indexOf('PlayExistingOrig(lotId);'))) fail('PlayExistingOrig must run inside the pick (play delegate)');
 if (/PlayExistingOrig\(lotId\);[\s\S]*PlayExistingOrig\(lotId\);/.test(hook.slice(0, hook.lastIndexOf('public')))) fail('PlayExistingOrig called twice');
 if (!shell.includes('"play pick"') || !shell.includes('Ft4Wake(d, FarSimT4Core.KScope)') || !shell.includes('UdRsMake(d, lot, 1)')) fail('page-in and rebuild paths');
-if (!shell.includes('UnloadDesimCore.Reinstate(d.CreatedSim != null, false, CbIndex(lot.LotId) >= 0')) fail('eligibility from the shared core');
-if (!shell.includes('CloudedPlayPickCore.WaitMore(HlBorn(lotId)') || !shell.includes('HlPage(lotId, "play pick wait")')) fail('deferred page-in wait loop');
+if (!shell.includes('UnloadDesimCore.Reinstate(d.CreatedSim != null, false, CloudedPlayPickCore.HomeOut(CbIndex(lot.LotId) >= 0, asIfIn)')) fail('eligibility from the shared core');
+if (!shell.includes('CloudedPlayPickCore.WaitMore(HlBorn(lotId)') || !shell.includes('CmiPage(lotId, "play pick wait")') || !shell.includes('after = CloudedPlayPickCore.AfterThrow(asked, after)')) fail('deferred page-in wait loop');
 // the wait must yield to the game (CbPageIn defers clear only on ScriptTick / CbStep): a task with Simulator.Sleep(0), never a CbNowUs spin
 if (!shell.includes('Simulator.AddObject(new LoopTask(delegate { PpWaitThenPlay(') || !/while \([^)]*WaitMore[\s\S]{0,120}\{\s*(?:using \(SaveRun\.Yield\(\)\) )?Simulator\.Sleep\(0\);/.test(shell) || shell.includes('CbNowUs')) fail('wait must run in a yielding task');
 if (!shell.includes('finally { if (!queued) play(); }') || !shell.includes('if (gen != sPpGen || GameStates.IsWorldShuttingDown) return;')) fail('play runs exactly once (inline or after the wait), not after a newer press');
@@ -31,8 +31,9 @@ const rx = /^cloudedborn: play pick lot=0x[0-9A-F]{16} born=[01] paged=[01] made
 if (!rx.test('cloudedborn: play pick lot=0x00000000000000AB born=1 paged=1 made=4 left=0') || rx.test('cloudedborn: play pick lot=0x1 born=1')) fail('regex cases');
 
 const fsw = rd('CloudedFamilySwitch.cs');
-if (!shell.includes('CloudedPlayPickCore.Ask(HlBorn(lotId), false) && FsAsk(lot)') || !shell.includes('if (CloudedPlayPickCore.MayPlay(asked, after)) play();')) fail('picker asks before play');
-if (!fsw.includes('Simulator.CheckYieldingContext(false)') || !fsw.includes('CmiLotIn(lot)') || !fsw.includes('PpMake(id, lot, true)') || !fsw.includes('if (!FsCanBody(lot))') || !rd('CloudedMoveIn.cs').includes('finally { ProgressDialog.Close(); }') || !rd('CloudedSaveGuard.cs').includes('if (sFsAccepted.Contains(id)') || !fsw.includes('SaveGameInProgress') || !fsw.includes('finally { sFsHousehold = 0; }')) fail('edit town switch wiring');
+if (!shell.includes('CloudedPlayPickCore.Ask(HlBorn(lotId), false);') || !shell.includes('asked && FsAsk(lot)') || !shell.includes('if (CloudedPlayPickCore.MayPlay(asked, after)) play();')) fail('picker asks before play');
+if (!fsw.includes('Simulator.CheckYieldingContext(false)') || !fsw.includes('CmiLotIn(lot)') || !fsw.includes('PpMake(id, lot, true)') || !fsw.includes('if (!FsBodyThere(lot)) after = CloudedPlayPickCore.kStay;') || !fsw.includes('CloudedPlayPickCore.BodyOk(HlBorn(lot.LotId), has) || FsPlaceOne(lot)') || !rd('CloudedMoveIn.cs').includes('finally { ProgressDialog.Close(); }') || !rd('CloudedSaveGuard.cs').includes('if (sFsAccepted.Contains(id)') || !fsw.includes('SaveGameInProgress') || !fsw.includes('finally { sFsHousehold = 0; }')) fail('edit town switch wiring');
+for (const [f, src] of [['picker', shell], ['edit town', fsw]]) if (!(src.indexOf('!FsBodyThere(lot)') > 0 && src.indexOf('!FsBodyThere(lot)') < src.indexOf('FsNote('))) fail(f + ': lot accepted before the body check');
 const srx = /^cloudedborn: family switch lot=0x[0-9A-F]{16} picker=[01] result=(switch|stay|drop)$/;
 if (!srx.test('cloudedborn: family switch lot=0x00000000000000AB picker=0 result=switch') || srx.test('cloudedborn: family switch lot=0x1 picker=0 result=switch')) fail('switch regex cases');
 
@@ -57,6 +58,10 @@ const mutants: [string, string, string][] = [
   ['yes ignored', '!stillOut || yes ?', '!stillOut ?'],
   ['quit switches', 'return quitting ? kDrop :', 'return false ? kDrop :'],
   ['arrows always', 'return picker && after == kStay;', 'return after == kStay;'],
+  ['throw after Yes plays', 'return asked ? kStay : after;', 'return after;'],
+  ['throw before the question stays', 'return asked ? kStay : after;', 'return kStay;'],
+  ['loaded lot body checked', 'return !stillOut || hasSim;', 'return hasSim;'],
+  ['empty out lot passes', 'return !stillOut || hasSim;', 'return true;'],
   ['left dropped', '" left=" + left', '" left=0"'],
 ];
 let killed = 0;

@@ -50,7 +50,10 @@ namespace Ts3Fixes
         public static bool MayPlay(bool asked, int after) { return !asked || after == kGo; }
         // Yes with the lot still out: rebuild as if it were in
         public static bool HomeOut(bool inIndex, bool asIfIn) { return inIndex && !asIfIn; }
-        public static bool CanBody(bool hasSim, bool farHeld, bool eligible) { return hasSim || Action(false, farHeld, eligible) != kNone; }
+        // a throw after the question was put never plays
+        public static int AfterThrow(bool asked, int after) { return asked ? kStay : after; }
+        // with the lot in, EA's own switch: no body check
+        public static bool BodyOk(bool stillOut, bool hasSim) { return !stillOut || hasSim; }
         public static string NoBody(string name)
         {
             return name + " could not be loaded, and nobody in that family can be brought in without it, so the switch was not made. Loading the house keeps being retried; try again later.";

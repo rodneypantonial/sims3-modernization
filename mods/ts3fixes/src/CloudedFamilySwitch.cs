@@ -53,30 +53,58 @@ namespace Ts3Fixes
                 int after = CloudedPlayPickCore.After(HlBorn(id), yes, GameStates.IsWorldShuttingDown);
                 // EA checked for a running save before the wait; one may have started since
                 if (after == CloudedPlayPickCore.kGo && Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress) after = CloudedPlayPickCore.kStay;
+                if (after == CloudedPlayPickCore.kGo)
+                {
+                    PpMake(id, lot, true);   // EA's ActivateSim needs a Sim
+                    if (!FsBodyThere(lot)) after = CloudedPlayPickCore.kStay;
+                }
                 FsNote(id, false, after);
-                if (after != CloudedPlayPickCore.kGo) return false;
-                PpMake(id, lot, true);   // EA's ActivateSim needs a Sim
-                return FsBodyThere(lot);
+                return after == CloudedPlayPickCore.kGo;
             }
             catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception x) { ShortcutLog("cloudedborn: family switch threw " + x.GetType().Name + ": " + x.Message); return false; }
         }
 
+        // EA needs one active Sim. A lot that is in is EA's own switch; with it out and nobody at home, one member is put somewhere loaded.
         static bool FsBodyThere(Lot lot)
         {
+            bool has = false;
             if (lot.Household != null)
                 foreach (SimDescription d in lot.Household.AllSimDescriptions)
-                    if (d.CreatedSim != null) return true;
+                    if (d.CreatedSim != null) has = true;
+            if (CloudedPlayPickCore.BodyOk(HlBorn(lot.LotId), has) || FsPlaceOne(lot)) return true;
             FsNoBody(lot);
             return false;
         }
 
-        // could PpMake give anyone a Sim, with the lot taken as in
-        static bool FsCanBody(Lot lot)
+        // the house's front position, then any loaded community lot [inferred: not run in game]
+        static bool FsPlaceOne(Lot lot)
         {
-            if (lot.Household != null)
-                foreach (SimDescription d in new List<SimDescription>(lot.Household.AllSimDescriptions))
-                    if (CloudedPlayPickCore.CanBody(d.CreatedSim != null, d.CreatedSim == null && (sFt4.Has(d.SimDescriptionId) || ClwHas(d)), PpEligible(d, lot, true))) return true;
+            if (lot.Household == null) return false;
+            List<Vector3> spots = new List<Vector3>();
+            try
+            {
+                spots.Add(lot.Position);
+                foreach (object o in LotManager.AllLots)
+                {
+                    Lot l = o as Lot;
+                    if (l != null && l != lot && !l.IsWorldLot && l.IsCommunityLot && !HlBorn(l.LotId)) spots.Add(l.EntryPoint());
+                }
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch spots threw " + x.GetType().Name); }
+            foreach (SimDescription d in new List<SimDescription>(lot.Household.AllSimDescriptions))
+            {
+                if (!PpEligible(d, lot, true)) continue;
+                foreach (Vector3 at in spots)
+                    try
+                    {
+                        if (d.Instantiate(at) == null) continue;
+                        DiagLine("cloudedborn: family switch lot=0x" + lot.LotId.ToString("X16") + " placed away from home sim=" + d.FullName);
+                        return true;
+                    }
+                    catch (Sims3.SimIFace.ResetException) { throw; }
+                    catch (Exception x) { ShortcutLog("cloudedborn: family switch place threw " + x.GetType().Name); }
+            }
             return false;
         }
 
@@ -86,17 +114,16 @@ namespace Ts3Fixes
         {
             string l = "cloudedborn: family switch lot=0x" + lot.LotId.ToString("X16") + " refused, nobody can be brought in";
             ShortcutLog(l); DiagLine(l);
-            try { SimpleMessageDialog.Show("Switch not made", CloudedPlayPickCore.NoBody(FsName(lot)), ModalDialog.PauseMode.PauseSimulator); }
+            try { StyledNotification.Show(new StyledNotification.Format(CloudedPlayPickCore.NoBody(FsName(lot)), StyledNotification.NotificationStyle.kSystemMessage)); }
             catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception x) { ShortcutLog("cloudedborn: family switch notice threw " + x.GetType().Name); }
         }
 
-        // A dialog that fails counts as No. No Yes is offered when nobody could be brought in.
+        // A dialog that fails counts as No.
         static bool FsAsk(Lot lot)
         {
             try
             {
-                if (!FsCanBody(lot)) { FsNoBody(lot); return false; }
                 return TwoButtonDialog.Show(CloudedPlayPickCore.Question(FsName(lot)), "Yes", "No");
             }
             catch (Sims3.SimIFace.ResetException) { throw; }
