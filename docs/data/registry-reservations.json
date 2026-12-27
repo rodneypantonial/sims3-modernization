@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2142",
+      "kind": "doc",
+      "from": 2142,
+      "to": 2142,
+      "by": "leaks-1222",
+      "what": "bookcaseclose: sliding bookcase stays open when the walker's close alarm is lost",
+      "at": "2026-12-22T02:05:06.209Z",
+      "worktree": "/home/<user>/dev/s3m-cooldowntraitlost"
+    },
+    {
+      "id": "fixes-28632",
+      "kind": "fixes",
+      "from": 28632,
+      "to": 28635,
+      "by": "leaks-1222",
+      "what": "bookcaseclose (fix/bookcaseclose, docs/2142): stale open closed / would / routing Sim kept on refusal / errors; written by hand under the registry lock (reserve fixes --contributor has no free block, --at runs node out of memory)",
+      "at": "2026-12-22T02:05:25.000Z",
+      "worktree": "/home/<user>/dev/s3m-bookcaseclose"
     }
   ]
 }

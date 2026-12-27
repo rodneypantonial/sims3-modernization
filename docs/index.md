@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2142-bookcase-close.md` (2026-12-22, decompiled, built, NOT RUN): `bookcaseclose` (ON, routing-adjacent, 28632-28635): the sliding bookcase's close step is a 2-minute DeleteOnReset alarm owned by the walking Sim; a reset or despawn inside it leaves the bookcase open and every later Sim fails its route there; before EA's OnPortalStart a stuck-open bookcase runs EA's CloseBookcase, and a refused Sim no longer replaces the routing Sim; pure check `bookcaseclose-check`
