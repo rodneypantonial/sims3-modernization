@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12445",
+      "kind": "doc",
+      "from": 12445,
+      "to": 12445,
+      "by": "socialslips1225",
+      "what": "reboundkiss, nohumortalk, friendschat: slips in the social data",
+      "at": "2026-12-25T21:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-120081",
+      "kind": "fixes",
+      "from": 120081,
+      "to": 120100,
+      "by": "socialslips1225",
+      "what": "SocialSlips.cs, docs/12445; written by hand",
+      "at": "2026-12-25T21:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
