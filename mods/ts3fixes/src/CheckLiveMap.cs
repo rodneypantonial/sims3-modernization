@@ -293,8 +293,11 @@ namespace Ts3Fixes
                 case "doorprivacynull": return EpLive(typeof(B12DpHook), 1, "sDpNeed", sDpNeed, typeof(bool), "sDpHandler", sDpHandler, null, "sDpNeed", sDpNeed, null);
                 case "doorshare": return EpJoin(EpLive(typeof(DoorShareCbHook), 0), EpLive(typeof(DoorShareLotHook), 2));
                 case "dragoncurserun": return EpLive(typeof(WsCurseHook), 1);
+                case "dreamanimstate": return EpJoin(EpJoin(EpLive(typeof(DpfAnimHook), 0, "sDpfLast", sDpfLast, typeof(int)), EpLive(typeof(DpfShieldHook), 0)), EpLive(typeof(DpfZzzHook), 0));
                 case "dreamcleanup": return EpLive(typeof(DcHook), 1, "sDcRemoval", sDcRemoval, null);
+                case "dreamcleanupran": return EpJoin(EpJoin(EpLive(typeof(DpfAnimHook), 0, "sDpfLast", sDpfLast, typeof(int)), EpLive(typeof(DpfCleanHook), 0)), EpLive(typeof(DpfShieldHook), 0));
                 case "dreamrootorphan": return EpLive(typeof(WlNode), 0, "sWlListener", sWlListener, null);
+                case "dreamskillneed": return EpJoin(EpJoin(EpLive(typeof(DpfAnimHook), 0, "sDpfLast", sDpfLast, typeof(int)), EpLive(typeof(DpfNeedHook), 0)), EpLive(typeof(DpfShieldHook), 0));
                 case "drillgnome": return EpLive(typeof(HreGnomeHook), 0, "sHreGnomes", sHreGnomes, null, "sHreGnomes", sHreGnomes, "static");
                 case "drivertaskasync": return EpLive(typeof(RouteBackoffHook), 4);
                 case "dueltopic": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkSkillHook), 0));
@@ -833,6 +836,7 @@ namespace Ts3Fixes
                 case "playpenflags": return EpJoin(EpJoin(EpLive(typeof(E500OutsideHook), 0), EpLive(typeof(E500SocialHook), 0)), EpLive(typeof(E500TakeOutHook), 0, "sE5Pick1", sE5Pick1, typeof(ulong)));
                 case "plumbbobfade": return EpLive(typeof(MlqHook), 1, "sMlqTarget", sMlqTarget, null);
                 case "plumbotfacelistener": return EpLive(typeof(PlumbotFaceHook), 0, "sPfOwner", sPfOwner, null);
+                case "podshieldcount": return EpJoin(EpLive(typeof(DpfAnimHook), 0, "sDpfLast", sDpfLast, typeof(int)), EpLive(typeof(DpfShieldHook), 0));
                 case "policeprank": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SvfBurglarHook), 0), EpLive(typeof(SvfCleanHook), 0)), EpLive(typeof(SvfLectureHook), 1)), EpLive(typeof(SvfMaidHook), 1)), EpLive(typeof(SvfQuitHook), 1)), EpLive(typeof(SvfRepoHook), 0));
                 case "policeprankhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SvfBurglarHook), 0), EpLive(typeof(SvfCleanHook), 0)), EpLive(typeof(SvfLectureHook), 1)), EpLive(typeof(SvfMaidHook), 1)), EpLive(typeof(SvfQuitHook), 1)), EpLive(typeof(SvfRepoHook), 0));
                 case "pollenpunch": return EpLive(typeof(PpnHook), 0, "sPpnSound", sPpnSound, null, "sPpnChance", sPpnChance, typeof(float), "sPpnChance", sPpnChance, "static");
