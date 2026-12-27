@@ -849,6 +849,8 @@ namespace Ts3Fixes
             ApplyCalledOff();    // CalledOff.cs (docs/12285): babymachineleft, mealguestleft; hooks only when on at load
             ApplyOppItems();           // OppItems.cs (docs/12297): oppphotocount, oppstaylateagain, oppdoubleall, oppcheapest; hooks only when on at load
             ApplyFamilyFire();         // FamilyFire.cs (docs/12150): fireinsurecar, fireownedlot, firebravepanic, firesafe, orphanroommate; hooks only when on at load
+            ApplyWaitCancel();         // WaitCancel.cs (docs/12323): linekeep, sleepkeep, wfhkeep, rockmoodkeep, swingwatchkeep, dollkeep, flirtykeep, queuekeep; ON by default, read at every call
+            ApplyWaitCancelTwo();      // WaitCancelTwo.cs (docs/12324): poolkeep, sparkeep, pingpongkeep, boardkeep, djsocialkeep, icecreamkeep; ON by default, read at every call
             ApplySmcSetActor();        // SmcSetActor.cs: StateMachineClient.SetActor for servingshare (docs/686 §14), a one-int test while nothing is armed
             ApplyElevSkip();           // docs/686 §33 (ElevSkip.cs): elevskip / elevskiphh / elevskiphhunseen, elevtriplog; elevskip ON by default since the 2026-11-27 import, the rest off (counts either way); swaps ElevatorDoorsPortalComponent.TryTeleportSkip and ElevatorPortalComponent.OnPortalStart, the line step is in CrowdPort.cs CpLineHook
             ApplyElevParked();         // docs/686 §34 (ElevParked.cs): elevparked / elevparkedhh; elevparked ON by default since the 2026-11-27 import, elevparkedhh off (counts either way); swaps ElevatorDoorsPortalComponent.OnApproachingPortalObject
@@ -3295,6 +3297,20 @@ namespace Ts3Fixes
                 case "firebravepanic": return Instantiator.kFirebravepanic;  // FamilyFire.cs (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first, ON (EA bug fix)
                 case "firesafe": return Instantiator.kFiresafe;  // FamilyFire.cs (docs/12150): children and pets leave a burning house, ON (EA bug fix)
                 case "orphanroommate": return Instantiator.kOrphanroommate;  // FamilyFire.cs (docs/12150): a roommate does not count as the adult who looks after the children, off
+                case "linekeep": return Instantiator.kLinekeep;  // WaitCancel.cs (docs/12323): cancelling a waiting order for an object no longer throws the Sim out of the line he is standing in for it, ON (EA bug fix)
+                case "sleepkeep": return Instantiator.kSleepkeep;  // WaitCancel.cs (docs/12323): cancelling a waiting sleep or nap order no longer marks a sleeping Sim as awake, ON (EA bug fix)
+                case "wfhkeep": return Instantiator.kWfhkeep;  // WaitCancel.cs (docs/12323): cancelling a second work-from-home order no longer ends the working-from-home mark of the Sim at work, ON (EA bug fix)
+                case "rockmoodkeep": return Instantiator.kRockmoodkeep;  // WaitCancel.cs (docs/12323): cancelling a waiting rock or read order no longer removes the moodlet of the Sim who is rocking, ON (EA bug fix)
+                case "swingwatchkeep": return Instantiator.kSwingwatchkeep;  // WaitCancel.cs (docs/12323): cancelling a waiting watch order no longer ends the bonus of the child who is being watched in the baby swing, ON (EA bug fix)
+                case "dollkeep": return Instantiator.kDollkeep;  // WaitCancel.cs (docs/12323): cancelling a waiting dollhouse order no longer ends the shared play of the others, ON (EA bug fix)
+                case "flirtykeep": return Instantiator.kFlirtykeep;  // WaitCancel.cs (docs/12323): cancelling a waiting Be Flirty order no longer ends the running one at the kissing booth, ON (EA bug fix)
+                case "queuekeep": return Instantiator.kQueuekeep;  // WaitCancel.cs (docs/12323): the same for the oil puddle, scarecrow, cat jungle gym, jungle gym, pool table and tablet, ON (EA bug fix)
+                case "poolkeep": return Instantiator.kPoolkeep;  // WaitCancelTwo.cs (docs/12324): cancelling a player's second pool order no longer takes him out of the running game, a waiting one no longer takes the props of trick shots, ON (EA bug fix)
+                case "sparkeep": return Instantiator.kSparkeep;  // WaitCancelTwo.cs (docs/12324): cancelling a waiting spar order no longer stops the Athletic and Martial Arts gain of either Sim, ON (EA bug fix)
+                case "pingpongkeep": return Instantiator.kPingpongkeep;  // WaitCancelTwo.cs (docs/12324): cancelling a waiting ping pong order no longer frees the place of a player or ends the score display, ON (EA bug fix)
+                case "boardkeep": return Instantiator.kBoardkeep;  // WaitCancelTwo.cs (docs/12324): cancelling a waiting board breaking order no longer destroys the boards in use, ON (EA bug fix)
+                case "djsocialkeep": return Instantiator.kDjsocialkeep;  // WaitCancelTwo.cs (docs/12324): a DJ social cancelled while it waited no longer starts the wait time for the next one, ON (EA bug fix)
+                case "icecreamkeep": return Instantiator.kIcecreamkeep;  // WaitCancelTwo.cs (docs/12324): cancelling a waiting ice cream order no longer destroys the ice cream already bought, ON (EA bug fix)
                 case "standwaitfix": return Instantiator.kStandWaitFix;  // StandWait.cs (docs/686): a blocked obstacle stand-and-wait yields to pushes, pushes its blockers, passes when only people block, ON (2026-11-29 decision)
                 case "standwaitlocked": return Instantiator.kStandWaitLocked;  // StandWaitLocked.cs (docs/686 §7): a stand-and-wait at a privacy-locked room ends after kStandWaitLockedCycles cycles, ON (2026-11-28 import)
                 case "standwaitlockedhh": return Instantiator.kStandWaitLockedHousehold;  // StandWaitLocked.cs (docs/686 §7): standwaitlocked for household and selected Sims too, ON (2026-11-28 import)
@@ -5851,6 +5867,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives

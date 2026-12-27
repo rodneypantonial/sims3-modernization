@@ -17513,6 +17513,46 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12323",
+      "kind": "doc",
+      "from": 12323,
+      "to": 12323,
+      "by": "waitcancel1223",
+      "what": "linekeep ... queuekeep (WaitCancel.cs)",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-116966",
+      "kind": "fixes",
+      "from": 116966,
+      "to": 116995,
+      "by": "waitcancel1223",
+      "what": "linekeep, sleepkeep, wfhkeep, rockmoodkeep, swingwatchkeep, dollkeep, flirtykeep, queuekeep: three each; 116984-116986 and 116993-116995 spare",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-12324",
+      "kind": "doc",
+      "from": 12324,
+      "to": 12324,
+      "by": "waitcancel2-1223",
+      "what": "poolkeep ... icecreamkeep (WaitCancelTwo.cs)",
+      "at": "2026-12-23T14:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-116996",
+      "kind": "fixes",
+      "from": 116996,
+      "to": 117025,
+      "by": "waitcancel2-1223",
+      "what": "poolkeep, sparkeep, pingpongkeep, boardkeep, djsocialkeep, icecreamkeep: three each; 117014-117025 spare",
+      "at": "2026-12-23T14:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
