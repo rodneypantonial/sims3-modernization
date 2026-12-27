@@ -885,6 +885,7 @@ namespace Ts3Fixes
             ApplyStairNear();          // docs/876 (StairNear.cs): stairadj / stairobjpass / stairreset off, hh variants imported off (act only with the base switch); swaps PortalComponent.IsFullyBlocked (stairreset rides StairDup82's OnPortalStart hook, stairadj RouteBackoff's plan hooks)
             ApplySib1205();       // docs/982 (Sib1205.cs): portalbeamgone (swaps AncientPortal.CatchABeam.Cleanup), waterjumpgone (WaterJump.Drink / MountedDrink.Cleanup), watchfirefail (FireSource.WatchFire.Run), household gate sibstalehh, all off by default
             ApplyVhomeFadeWalk();      // docs/783 (VhomeFadeWalk.cs): vhomefadewalk, off by default; swaps RoutingComponent.RouteToLot, ShellWithDoor.RouteInsideShell and GameObject.FadeOut(bool, bool) only when on at load
+            ApplyRoommateSwitch();     // docs/2131 (RoommateSwitch.cs): roommateswitch / roommateswitchhh, off by default; swaps RoommateManager.RoommateValidation and KickExistingRoommates only when kRoommateSwitch is True at load
             ApplyServiceFadeWalk();    // docs/783 §3 (VhomeFadeWalk.cs): servicefadewalk, off by default; swaps ServiceSituation.CleanUp (over serviceshowalarm's swap) only when on at load
             ApplySpellChance();        // docs/2229 (SpellChance.cs): spellchance / spellchancehh, off by default; swaps both MagicWand.SuccessChance overloads only when on at load
             ApplyBotCopyRules();       // BotCopyRules.cs (docs/2203): botcopyrules, on; swaps SaunaClassic.StartSaunaSeatedCuddleA.Definition.CanCuddle and Computer.LeaveUniversity.Definition.PopulatePieMenuPicker only when on at load
@@ -1490,6 +1491,8 @@ namespace Ts3Fixes
         // [2178-2180] fireleftover (FireLeftover.cs, docs/862): emergency rescue tasks dropped with nobody trapped left / window-fire tasks completed with no window fire left / errors.
         // [2181-2183] aptgasleak (AptJobTargets.cs, docs/863): earthquake gas leaks in hidden apartment units dropped / seen with the switch off / errors.
         // [2184-2186] aptpossess (AptJobTargets.cs, docs/863): ghost-hunter spirit hops into hidden apartment units re-picked / seen with the switch off / errors.
+        // [10550-10554] roommateswitch(hh) (RoommateSwitch.cs, docs/2131; reservation fixes-10550, block 10550-10599, 2026-12-19, fix/roommateswitch;
+        //   10555-10559 spare): roommate validations paused / kicks kept / would pause (off) / would keep (off) / errors.
         // [2187-2190] firedoorkeep (FireDoorKeep.cs, docs/864): door locks given back after a large-fire cleanup / job door locks undone after another job type / doors seen with the switch off / errors.
         // [6340-6355] inusesweep (InUseSweep.cs, docs/961; 6356-6379 spare): passes / stopped / holds checked / marked orphaned / use-list holds released /
         // part holds released / would (off) / exempt (household without inusesweephh, toddlers) / errors / lines / marks high-water / mark overflows /
@@ -3295,6 +3298,8 @@ namespace Ts3Fixes
                 case "firebravepanic": return Instantiator.kFirebravepanic;  // FamilyFire.cs (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first, ON (EA bug fix)
                 case "firesafe": return Instantiator.kFiresafe;  // FamilyFire.cs (docs/12150): children and pets leave a burning house, ON (EA bug fix)
                 case "orphanroommate": return Instantiator.kOrphanroommate;  // FamilyFire.cs (docs/12150): a roommate does not count as the adult who looks after the children, off
+                case "roommateswitch": return Instantiator.kRoommateSwitch;  // off (RoommateSwitch.cs, docs/2131): the roommate service of a household the player switched away from waits instead of moving strangers into, paying rent to, or kicking roommates for the new active household
+                case "roommateswitchhh": return Instantiator.kRoommateSwitchHousehold;  // off (RoommateSwitch.cs, docs/2131): needed with roommateswitch for it to act (it keeps EA from changing household data); counts only without it
                 case "standwaitfix": return Instantiator.kStandWaitFix;  // StandWait.cs (docs/686): a blocked obstacle stand-and-wait yields to pushes, pushes its blockers, passes when only people block, ON (2026-11-29 decision)
                 case "standwaitlocked": return Instantiator.kStandWaitLocked;  // StandWaitLocked.cs (docs/686 §7): a stand-and-wait at a privacy-locked room ends after kStandWaitLockedCycles cycles, ON (2026-11-28 import)
                 case "standwaitlockedhh": return Instantiator.kStandWaitLockedHousehold;  // StandWaitLocked.cs (docs/686 §7): standwaitlocked for household and selected Sims too, ON (2026-11-28 import)
@@ -5851,6 +5856,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
