@@ -13,9 +13,10 @@ namespace Ts3Fixes
 {
     // Far events lane F3 (docs/1064 3.3): NPC party. Switch farevnpcparty (default off, needs farevents).
     // EA's party is only alarms and a lot-change listener until BringNpcGuests. Hold is runtime only: while it is set, EA's
-    // stage alarm re-arms itself (EA's own callback, name and owner) instead of advancing, so a save holds nothing but EA's
-    // party, which runs on without this mod. After a load the core scans and holds again. The pulse alarm is left alone: it
-    // only ends a party nobody came to. A viewed party that has started gets EA's own BringNpcGuests (EA only calls it for a
+    // stage alarm re-arms itself (EA's own callback, name and owner) instead of advancing, and EA's repeating pulse (which
+    // ends a party nobody came to at its end time) does nothing, so a save holds nothing but EA's party, which runs on without
+    // this mod. After a load the core scans and holds again. A host deleted or moved out and a cancelled party still go
+    // through EA's Exit, which clears sNpcParty: the core then drops the record and its claims. A viewed party that has started gets EA's own BringNpcGuests (EA only calls it for a
     // selectable Sim on the lot). Unseen to the end: EA had no guests, so there is no outcome, only Exit.
     public static partial class Fixes
     {
@@ -51,6 +52,8 @@ namespace Ts3Fixes
                     || !Patch(soon, "DoPartyStartingSoon", Type.EmptyTypes, typeof(FevNpcHook), "SoonHook", "SoonOrig")
                     || !Patch(soon, "DoNpcInvitationPhoneCall", Type.EmptyTypes, typeof(FevNpcHook), "CallHook", "CallOrig"))
                     throw new MissingMethodException("NpcParty stage alarms");
+                if (!Patch(typeof(NpcParty), "Pulse", Type.EmptyTypes, typeof(FevNpcHook), "PulseHook", "PulseOrig"))
+                    throw new MissingMethodException("NpcParty.Pulse");
                 Type[] place = new Type[] { typeof(Sim), typeof(Vector3), typeof(Vector3), typeof(Lot) };
                 MethodInfo m = typeof(NpcParty).GetMethod("ForcePlaceSim", kF | BindingFlags.FlattenHierarchy, null, place, null);
                 if (m == null || !Patch(m.DeclaringType, "ForcePlaceSim", place, typeof(FevNpcHook), "PlaceHook", "PlaceOrig"))
@@ -154,18 +157,23 @@ namespace Ts3Fixes
         static Type sFnStarting, sFnWait;
         static FevRec sFevNpcHeld;
 
-        // True = EA's stage alarm was re-armed and the callback must not run. A shown lot, a household Sim or the switch off
-        // lets it run even before the core has resumed the event. Any failure lets EA run.
+        // True = this EA party is held now (FevNpcRules). The switch off lets EA run.
+        // mutant: ["another party stopped", "|| r.Ea != (object)p", ""]
+        static bool FevNpcStopped(NpcParty p)
+        {
+            FevRec r = sFevNpcHeld;
+            return r != null && p != null && r.Ea == (object)p && FevOn(r.Kind)
+                && FevNpcRules.Stopped(r.Phase, FevHh(r), CbIndex(r.Lot) < 0, r.Far, SimClock.CurrentTicks, r.End + SimClock.ConvertToTicks(1f, TimeUnit.Hours));
+        }
+
+        // True = EA's stage alarm was re-armed and the callback must not run. Any failure lets EA run.
         // mutant: ["held stage runs", "return true;   // put off", "return false;"]
-        // mutant: ["a shown lot stays held", "|| CbIndex(r.Lot) < 0", ""]
         static bool FevNpcDefer(object child, MethodInfo stage, string name)
         {
             try
             {
-                FevRec r = sFevNpcHeld;
                 NpcParty p = sFnParty.GetValue(null) as NpcParty;
-                if (r == null || p == null || r.Ea != (object)p || (object)p.Child != child) return false;
-                if (!FevOn(r.Kind) || CbIndex(r.Lot) < 0 || FevHh(r)) return false;
+                if (!FevNpcStopped(p) || (object)p.Child != child) return false;
                 FieldInfo f = stage.DeclaringType.GetField("mAlarmHandle", BindingFlags.Instance | BindingFlags.NonPublic);
                 if (f == null) return false;
                 f.SetValue(child, AlarmManager.Global.AddAlarm(kFevNpcDeferHours, TimeUnit.Hours,
@@ -357,6 +365,16 @@ namespace Ts3Fixes
                 catch (Exception e) { PatchCounters()[kFevNpcPartySlot + 5]++; FevFail("npc party add", e); }
             }
             public void InitOrig(NpcParty parent) { } // receives NpcParty+DisplayInvitation.Init
+
+            // `this` is the NpcParty. Skipped, not removed: EA's repeating alarm goes on and works again after the release.
+            // mutant: ["a held party ends at its end time", "if (FevNpcStopped((NpcParty)(object)this)) return;", ""]
+            public void PulseHook()
+            {
+                try { if (FevNpcStopped((NpcParty)(object)this)) return; }
+                catch (Exception e) { PatchCounters()[kFevNpcPartySlot + 5]++; FevFail("npc party pulse", e); }
+                PulseOrig();
+            }
+            public void PulseOrig() { }
 
             // `this` is EA's child situation in all three
             public void DisplayHook() { if (!FevNpcDefer(this, sFnDisplay, "NPC Party - Display Invitation")) DisplayOrig(); }
