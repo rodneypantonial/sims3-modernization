@@ -42,3 +42,38 @@ Needs `saveguard-keepout:<lot>` (refuses every page-in of one lot) on a test sav
 5. Picker: same with Play; No leaves the arrows usable and Play works again.
 6. Control: lot not kept out: no dialog on either path.
 The test agent has no step that presses a dialog button or SwitchToClick as far as checked: add test-only ones or run by hand.
+
+## Review fixes (bugfix/family-switch-fix-1227, 2026-12-27)
+Replaces "After Yes" and the Repro cases 3-4 where they differ. No game run.
+
+**Must not ship before every save made with the house still out makes its full copy first.**
+
+Done:
+- A throw in the Edit Town wait returns "did not leave"; `CmiLotIn` closes the progress dialog in `finally`.
+- Picker: after the question, play only on Yes.
+- Yes with the house out: both paths run `PpMake` with the lot taken as in. No Yes when nobody can get a body (player told why).
+- Rule (Rodney 2026-12-27): let the player act, warn. An accepted lot no longer refuses the first save: full copy, then write.
+  A game save whose copy cannot be made is still refused.
+- Save As / first save under a name with no file: the loaded save is copied too (native op 19); a failure warns, never refuses.
+- Dialog: "<lot> could not be loaded, so the family would arrive on an empty lot. Loading the house keeps being retried. Saves
+  made before it has loaded may have it empty; a full copy of your save is made first. Switch anyway?"
+- bugfix/clouding-separate-save-1227 not merged (it refuses such saves; being reworked).
+
+For the separate-save rework (writes without a sure copy, or that still refuse):
+- Trips and town moves EA cannot stop: written with a warning when the copy cannot be armed or fails.
+- Save As over an existing name and the Passport: EA deletes the target before the save; only a warning. Save As over the
+  loaded save's own name leaves nothing to copy.
+- A new game never saved has nothing to copy.
+- The accepted lot list is per world session: after a reload a lot still out refuses once again, as do other lots that are out.
+- Short lots and lots without saved scripts still refuse once. Travel hold, `BuSaveRefuse` and the clear-NPC copy run unchecked.
+
+Open:
+- Closing the dialog without an answer counts as No: NOT proven (no ildasm on PATH; check `TwoButtonDialog` in the IL).
+- Objects placed on the empty lot (not fixed). The count hint is safe (`KeptHint` voids on any extra object; one-shot). But
+  `CbClearEnsure` on a retry accepts `objects >= seen` (`KeepBeside`), so the house loads beside player-placed objects
+  [verified in source]. Smallest fix: on a retry refuse script-visible objects outside placeholders, ponds, spawns and kept
+  ones; needs the kept set by identity and a run, or the house may never load.
+- Offline: playpick cases pass (mutants not run); ts3fixes builds against `assemblies` and `assemblies-ea169`.
+  `waitinglocals/run.ts` timed out at 115 s: not passed. selftest-all not run.
+- `game-copy` in this worktree is a junction: remove the worktree only with `tools/worktree-clean.ts`.
+
