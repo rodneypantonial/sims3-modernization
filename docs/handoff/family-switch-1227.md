@@ -227,3 +227,12 @@ caller would get EA's switch; no body check is added for that.
 - PASS: playpick (mutants 24/24), switchdialog, saveaudit, `realism.ts --self-check`, `queue.ts --self-check`, native selftest
   (first run hit the load-sensitive assert at p5c-test.h:391; one rerun passed).
 - Left before review: selftest-all, gate-check (mutation record), push; a game run for anything marked [inferred].
+
+## Fourth review minors (2026-12-27)
+- Inline Play pick rethrows `ResetException` and does not play.
+- The held notice has a 10 minute wall-clock ceiling; at it one log line, no notification.
+- A `SwitchToClick` caller that cannot sleep, on a clouded home, is moved into a `OneShotFunctionTask` (made from EA's patched
+  method with `Delegate.CreateDelegate`); a second call while it waits is dropped. [inferred: not run in game]
+- The registered set `family-switch3-1227-ea169` (built at dac7715df) is now older than the source. The next set is built when
+  this lane is stacked on copy-first-save-1227. Nothing registered, queue untouched.
+- PASS: playpick (mutants 27/27), switchdialog, ts3fixes compile against 1.67 and 1.69.
