@@ -7,13 +7,17 @@ namespace Ts3Fixes
     // A tile is hidden only after two NoDestination failures of non-household Sims at least kGapHours apart (one failure can
     // be a temporary blocker: a Sim standing there, an object briefly in the way), for kHideHours, and only from non-household
     // Sims. A first failure with no second one within kPendHours is forgotten. Times are sim-hours.
+    // Renewal (PR #850, v0.3.7): a hidden tile's record outlives kHideHours; when one such expired tile fails again, every
+    // expired tile of its lot is hidden again at once (one failed try per lot and expiry, not two per tile).
     // mutant: ["household teaches", "if (household) return kSkip;", ""]
     // mutant: ["household Sim loses the tile", "if (household) return false;", ""]
     // mutant: ["one failure hides", "if (now - r.First < kGapHours) return kPending;", ""]
     // mutant: ["gap boundary", "now - r.First < kGapHours", "now - r.First <= kGapHours"]
     // mutant: ["no lot cap", "if (m.Count >= kMaxPerLot) return kFull;", ""]
     // mutant: ["pending hides", "return r.Hidden >= 0f;", "return true;"]
-    // mutant: ["hidden for ever", "now - r.Hidden >= kHideHours", "false"]
+    // mutant: ["hidden for ever", "now - r.Hidden < kHideHours", "true"]
+    // mutant: ["no renewal", "o.Hidden = now; Renewed++;", ""]
+    // mutant: ["renewal takes live tiles", "now - o.Hidden >= kHideHours", "true"]
     // mutant: ["pending kept for ever", "now - r.First >= kPendHours", "false"]
     // mutant: ["clock going back ignored", "if (now < r.First) return true;", ""]
     // mutant: ["forget all forgets nothing", "if (lot == 0) mLots.Clear(); else", ""]
@@ -21,12 +25,13 @@ namespace Ts3Fixes
     public sealed class BtMemo
     {
         public const float kGapHours = 1f, kPendHours = 24f, kHideHours = 6f;
-        public const int kPending = 0, kLearned = 1, kRepeat = 2, kSkip = 3, kFull = 4;
+        public const int kPending = 0, kLearned = 1, kRepeat = 2, kSkip = 3, kFull = 4, kRenewed = 5;
         public const int kMaxPerLot = 256;
 
         sealed class Rec { public float First, Hidden = -1f; }
         readonly Dictionary<ulong, Dictionary<int, Rec>> mLots = new Dictionary<ulong, Dictionary<int, Rec>>();
 
+        public int Renewed;  // tiles hidden again by the last kRenewed
         public int Count { get { return mLots.Count; } }
         public bool HasLot(ulong lot) { return mLots.ContainsKey(lot); }
 
@@ -44,7 +49,13 @@ namespace Ts3Fixes
                 m[key] = new Rec { First = now };
                 return kPending;
             }
-            if (r.Hidden >= 0f) return kRepeat;
+            if (r.Hidden >= 0f)
+            {
+                if (now - r.Hidden < kHideHours) return kRepeat;
+                Renewed = 0;
+                foreach (Rec o in m.Values) if (o.Hidden >= 0f && now - o.Hidden >= kHideHours) { o.Hidden = now; Renewed++; }
+                return kRenewed;
+            }
             if (now - r.First < kGapHours) return kPending;  // the same blocked moment: still one failure
             r.Hidden = now;
             return kLearned;
@@ -58,7 +69,7 @@ namespace Ts3Fixes
             Rec r;
             if (!mLots.TryGetValue(lot, out m) || !m.TryGetValue(key, out r)) return false;
             if (Stale(r, now)) { m.Remove(key); return false; }
-            return r.Hidden >= 0f;
+            return r.Hidden >= 0f && now - r.Hidden < kHideHours;
         }
 
         // learned (hidden) tiles of lot, for the harness list
@@ -69,7 +80,7 @@ namespace Ts3Fixes
         static bool Stale(Rec r, float now)
         {
             if (now < r.First) return true;  // clock went back (load): start over
-            return r.Hidden >= 0f ? now - r.Hidden >= kHideHours : now - r.First >= kPendHours;
+            return r.Hidden < 0f && now - r.First >= kPendHours;  // hidden records stay, for the renewal
         }
     }
 }

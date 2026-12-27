@@ -26,7 +26,11 @@ static class BurntTileFloorTest
         Check(m.Fail(lot, k, 12f, false) == BtMemo.kRepeat, "failure on a hidden tile: repeat");
         Check(m.Hide(lot, k, 11.2f + BtMemo.kHideHours - 0.01f, false), "still hidden just before expiry");
         Check(!m.Hide(lot, k, 11.2f + BtMemo.kHideHours, false), "expired after kHideHours");
-        Check(m.Fail(lot, k, 18f, false) == BtMemo.kPending, "after expiry: starts over at pending");
+        m.Fail(lot, k + 1, 17f, false); m.Fail(lot, k + 1, 18.5f, false);  // a second tile, still live below
+        m.Fail(lot, k + 2, 11f, false); m.Fail(lot, k + 2, 12.5f, false);
+        Check(m.Fail(lot, k, 19f, false) == BtMemo.kRenewed && m.Renewed == 2, "failure on an expired tile renews the lot's expired tiles only");
+        Check(m.Hide(lot, k, 19.1f, false) && m.Hide(lot, k + 2, 19.1f, false), "renewed tiles are hidden again");
+        Check(!m.Hide(lot, k + 1, 18.5f + BtMemo.kHideHours, false), "a tile that was live at renewal keeps its own expiry");
 
         BtMemo h = new BtMemo();
         Check(h.Fail(lot, k, 1f, true) == BtMemo.kSkip && h.Fail(lot, k, 5f, true) == BtMemo.kSkip, "household failures never teach");

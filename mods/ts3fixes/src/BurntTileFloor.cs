@@ -35,17 +35,15 @@ namespace Ts3Fixes
     // withheld from non-household puddle mops for those hours; split per definition if that ever shows up.
     // Counters (registry fixes-1135, fixes-1139): [1135] answers withheld from a non-household Sim, [1136] answers on a
     // hidden tile kept for a household Sim (exempt), [1137] first failures held pending (not hidden), [1138] errors,
-    // [1139] tiles learned (hidden), [1140] NoDestination fails on a tile already hidden. Harness check: BurntTileCheck
+    // [1139] tiles learned (hidden), [1140] NoDestination fails on a tile already hidden, [97945] expired tiles hidden again together. Harness check: BurntTileCheck
     // ("list", "push", "result"), repros burnt-tile-floor*, burnttile-blocker-hh.
     public static partial class Fixes
     {
-        const int kCBtDropped = 1135, kCBtHhKept = 1136, kCBtPending = 1137, kCBtErr = 1138, kCBtLearned = 1139, kCBtRepeat = 1140;
+        const int kCBtDropped = 1135, kCBtHhKept = 1136, kCBtPending = 1137, kCBtErr = 1138, kCBtLearned = 1139, kCBtRepeat = 1140, kCBtRenewed = 97945;
         static bool sBtReady;  // set by ApplyMopUnreachable when its MopFloor.IsLocationMoppableBySim hook is in
         static readonly BtMemo sBtMemo = new BtMemo();  // main thread only: plan results and autonomy tests
         static ulong sBtTestLot;  // harness only: the tile BurntTileCheck("burnhere") burnt
         static LotLocation sBtTestLoc;
-
-        static int[] sBtForceBase;  // BurntTileCheck "expire" / "read" (repro burnttilefloor-force)
 
         static int BtKey(LotLocation l) { return (l.mLevel & 0xFF) << 24 | (l.mX & 0xFFF) << 12 | (l.mZ & 0xFFF); }
         static float BtNow() { return SimClock.ElapsedTime(TimeUnit.Hours); }
@@ -70,6 +68,7 @@ namespace Ts3Fixes
                     case BtMemo.kPending: c[kCBtPending]++; break;
                     case BtMemo.kLearned: c[kCBtLearned]++; break;
                     case BtMemo.kRepeat: c[kCBtRepeat]++; break;
+                    case BtMemo.kRenewed: c[kCBtRenewed] += sBtMemo.Renewed; break;
                 }
             }
             catch (ResetException) { throw; }
@@ -105,7 +104,7 @@ namespace Ts3Fixes
             int[] c = PatchCounters();
             if (what == "result")
                 return "burnttilefloor: withheld npc 1135=" + c[kCBtDropped] + ", household kept 1136=" + c[kCBtHhKept] + ", pending 1137=" + c[kCBtPending]
-                    + ", errors 1138=" + c[kCBtErr] + ", learned 1139=" + c[kCBtLearned] + ", repeat 1140=" + c[kCBtRepeat];
+                    + ", errors 1138=" + c[kCBtErr] + ", learned 1139=" + c[kCBtLearned] + ", repeat 1140=" + c[kCBtRepeat] + ", renewed 97945=" + c[kCBtRenewed];
             Sim sim = Sim.ActiveActor;
             Lot lot = sim != null ? sim.LotCurrent : null;
             if (lot == null || lot.IsWorldLot) return "burnttilefloor check: no active Sim on a lot";
