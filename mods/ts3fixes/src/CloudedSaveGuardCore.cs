@@ -131,7 +131,7 @@ namespace Ts3Fixes
     // mutant: ["the plain save goes on under a kept name", "return string.IsNullOrEmpty(old) || sNames.ContainsKey(Key(old)) ? \"\" : old;", "return saveName;"]
     // mutant: ["the earlier name is put back though it is the kept one", "string.IsNullOrEmpty(old) || sNames.ContainsKey(Key(old))", "string.IsNullOrEmpty(old)"]
     // Passport and the first save in a new town (docs/1061): EA was told that a save of this name is not there, so it neither asked nor
-    // deleted. No write to the name while that file exists; a file that is gone was deleted by EA after the player agreed.
+    // deleted. No write to the name while that file exists, until the player agrees to replace it (Agreed); a file that is gone has nothing to lose.
     public static class SepKept
     {
         static readonly Dictionary<string, string> sNames = new Dictionary<string, string>();   // name, SaveName before it
@@ -142,6 +142,7 @@ namespace Ts3Fixes
             return n.EndsWith(".sims3") ? n.Substring(0, n.Length - 6) : n;
         }
         public static void Keep(string name, string saveName) { sNames[Key(name)] = saveName; }
+        public static void Agreed(string name) { if (name != null) sNames.Remove(Key(name)); }
         // name: null = a travel save, writes no named file; "" = unreadable, may be the kept one
         public static bool Refuses(string name, Predicate<string> there)
         {

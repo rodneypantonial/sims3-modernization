@@ -22,6 +22,7 @@ namespace Ts3Fixes
     // mutant: ["a running Passport upload loses the freeze", "if (sSgUpload.GetValue(null) == null) SgPassportEnd();", "SgPassportEnd();"]
     // mutant: ["a failed Passport upload leaves the freeze", "finally { SgPassportEnd(); }", "finally { }"]
     // mutant: ["a second separate save writes over the first", "SepName(from, CnThere);", "SepName(from, n => SaveExistsHook.ExistsHook(n));"]
+    // mutant: ["a kept name stays refused after the player agreed", "SepKept.Agreed(name);", ""]
     // mutant: ["Save As misses a typed extension", "bool there = ExistsOrig(CloudedSaveGuardCore.Bare(saveName));", "bool there = ExistsOrig(saveName);"]
     // mutant: ["the new-town save misses a typed extension", "if (!ExistsOrig(CloudedSaveGuardCore.Bare(fileName))) return false;", "if (!ExistsOrig(fileName)) return false;"]
     // mutant: ["the Passport save misses a typed extension", "return ExistsOrig(CloudedSaveGuardCore.Bare(fileName)) &&", "return ExistsOrig(fileName) &&"]
@@ -42,6 +43,8 @@ namespace Ts3Fixes
                 ShortcutLog("separatesave: ERROR the first save in a new town is not guarded over an existing save");
             if (CloudedSaveGuardCore.Separate && !Patch(typeof(Sims3.Gameplay.Passport.PassportWizardModel), "SaveFileNameExists", new Type[] { typeof(string) }, typeof(PassportExistsHook), "ExistsHook", "ExistsOrig"))
                 ShortcutLog("separatesave: ERROR the Passport save is not guarded over an existing save");
+            if (CloudedSaveGuardCore.Separate && !Patch(typeof(GameUtils), "DeleteSaveFile", new Type[] { typeof(string) }, typeof(DeleteHook), "Hook", "Orig"))
+                ShortcutLog("separatesave: ERROR a kept name stays refused when EA's delete leaves the file");
             sSgUpload = typeof(Sims3.Gameplay.Passport.Passport).GetField("mUploadSim", BindingFlags.Static | BindingFlags.NonPublic);
             if (CloudedSaveGuardCore.Separate && (sSgUpload == null || !Patch(typeof(Sims3.Gameplay.Passport.PassportWizardModel), "SaveAndEnd", new Type[0], typeof(PassportEndHook), "EndHook", "EndOrig")
                 || !Patch(typeof(Sims3.Gameplay.Passport.Passport), "OnPassportErrorNotify", new Type[] { typeof(uint) }, typeof(PassportErrorHook), "ErrorHook", "ErrorOrig")))
@@ -145,6 +148,13 @@ namespace Ts3Fixes
                 return false;
             }
             public static bool ExistsOrig(string saveName) { return false; } // OptionsModel.SaveFileNameExists(string)
+        }
+
+        // EA deletes a save only after the player's yes: from here on that name may be written, also when the file is still there
+        public static class DeleteHook
+        {
+            public static bool Hook(string name) { SepKept.Agreed(name); return Orig(name); }
+            public static bool Orig(string name) { return false; } // GameUtils.DeleteSaveFile(string)
         }
 
         // EA's two other "replace?" questions before a delete. They save later, in another task: SepKept refuses that write by its name.

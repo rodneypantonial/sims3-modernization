@@ -7,7 +7,7 @@ using Sims3.Gameplay.UI;
 using Sims3.SimIFace;
 using Ts3Fixes;
 
-namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class Simulator { public static ObjectGuid CurrentTask; } }
+namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator { public static ObjectGuid CurrentTask; } }
 namespace Sims3.UI
 {
     public static class TwoButtonDialog { public static bool Yes; public static bool Show(string a, string b, string c) { return Yes; } }
@@ -34,8 +34,10 @@ namespace Ts3Fixes
         // EA's SaveFileNameExists: the listed names lose their extension, the asked name does not
         public static bool Exists(string n) { return Files.ContainsKey(n.ToLower()); }
         public static int Asked;
+        public static bool DeleteFails;
+        public static bool Delete(string n) { return !DeleteFails && Files.Remove(Bare(n)); }
         // EA: exists, "replace?" (yes), DeleteSaveFile
-        static void Ask(bool there, string n) { if (there) { Asked++; Files.Remove(Bare(n)); } if (AfterAsk != null) AfterAsk(); }
+        static void Ask(bool there, string n) { if (there) { Asked++; Fixes.DeleteHook.Hook(n); } if (AfterAsk != null) AfterAsk(); }
         static string Ext(string n) { return n.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? n : n + ".sims3"; }
         public static bool Sync(bool force, bool saveAs)
         {
@@ -147,6 +149,16 @@ namespace Ts3Fixes
             New("lot"); SepWorld.Files["old - separate"] = "old"; M.SaveName = "Old.sims3"; SepWorld.AskSep = true; Sims3.UI.TwoButtonDialog.Yes = true;
             Ok(SepWorld.Save(false) && Kept && SepWorld.Files["old - separate"] == "old" && M.SaveName == "Old - separate 2.sims3", "a second separate save takes the next free name");
             Sims3.UI.TwoButtonDialog.Yes = false;
+            // the player agreed, but EA's delete left the file: the kept mark goes with the agreement, not with the file
+            foreach (string typed in new string[] { "Old", "Old.sims3" })
+            {
+                New("lot"); SepWorld.Live(); SepWorld.DeleteFails = true; SepWorld.Typed = typed;
+                Ok(SepWorld.Save(true) && SepWorld.Files["old"] == "new", typed + ": an agreed replace works when the delete left the file");
+                New("lot"); SepWorld.Live(); SepWorld.Typed = typed; SepWorld.Live(); Ok(SepWorld.Files["old"] == "new", typed + ": the same on the new-town route");
+                SepWorld.DeleteFails = false;
+            }
+            New("lot"); SepWorld.Live(); Ok(new LiveExistsHook().ExistsHook("Old") && SbHead("Old") == 11, "asked but not agreed: the name stays kept");
+            DeleteHook.Hook("Other"); Ok(SbHead("Old") == 11, "another file's delete does not free the name");
             foreach (string why in new string[] { "lot", "throw", "busy" }) { New(why); Ok(SgBeforeDelete("Old"), why + ": the file is kept"); sBusy = false; Ok(!sSaveBarrier, why + ": no freeze after a kept file"); }
             // SgBeforeDelete, all lots in: the freeze holds until the save, then the lots are clouded again
             New(""); Ok(!SgBeforeDelete("Old") && sSaveBarrier && sSgPrePaged.Count == 1 && sNotice == null, "all in: EA may delete, the freeze holds");

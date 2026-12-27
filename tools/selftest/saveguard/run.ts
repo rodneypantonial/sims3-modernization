@@ -21,6 +21,7 @@ let sep = src('CloudedSeparateSave.cs');
 sep = cut(sep, '(OptionsModel)(object)this', 'Responder.Instance.OptionsModel');
 sep = cut(sep, '{ return false; } // OptionsModel.SaveGameSynchronous', '{ return SepWorld.Sync(forceUseSaveName, forceSaveAs); } //');
 sep = cut(sep, /\(string (\w+)\) \{ return false; \} \/\/ \w+\.SaveFileNameExists/g, '(string $1) { return SepWorld.Exists($1); } //');
+sep = cut(sep, '{ return false; } // GameUtils.DeleteSaveFile', '{ return SepWorld.Delete(name); } //');
 sep = cut(sep, '{ } // PassportWizardModel.SaveAndEnd', '{ SepWorld.Wizard(); } //');
 const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRun run = SaveRun\.Cur = new SaveRun\(\);[^]*?)CnApply\(name \?\? last, gone\);/);
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
