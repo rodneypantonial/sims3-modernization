@@ -256,7 +256,15 @@ namespace Ts3Fixes
         // kGoneLots is true only for a write that goes ahead, and the separate save has its own message
         public static bool GoneTold(bool ignored, bool refused) { return TargetGone && ignored && !refused; }
         // one ".sims3" off: EA adds it only when missing, so this is the name of the file a typed name is written to, also for a doubled one
-        public static string Bare(string save) { return save != null && save.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? save.Substring(0, save.Length - 6) : save; }
+        // ':' first: LoadFileName is "<name>.sims3:<world>" after a trip home or Edit Town of another world (GameStates.SetLoadFileName).
+        // No file name holds a ':', and native rejects one.
+        // mutant: ["the world suffix stays in the name", "if (i >= 0) save = save.Substring(0, i);", ""]
+        public static string Bare(string save)
+        {
+            int i = save == null ? -1 : save.IndexOf(':');
+            if (i >= 0) save = save.Substring(0, i);
+            return save != null && save.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? save.Substring(0, save.Length - 6) : save;
+        }
         // what a separate name is built from: our suffix comes off, so it never stacks; a long name is cut
         // mutant: ["a long name is not cut", "if (b.Length > 40) b = b.Substring(0, 40);", ""]
         public static string SepBase(string save)

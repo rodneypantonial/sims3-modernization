@@ -139,6 +139,16 @@ namespace Ts3Fixes
             Ok(SepWorld.Save(false) && CloudedIc.Copies == 0 && Kept && SepWorld.Files.ContainsKey("brand"), "never saved: nothing to copy, EA's name dialog");
             load(""); sBusy = sQueueEnds = true;
             Ok(SepWorld.Save(false) && sQueued == 1, "second save during a save: queued, then written");
+            // after a trip home or Edit Town of another world EA's name is "<name>.sims3:<world>" (GameStates.SetLoadFileName)
+            load(""); Sims3.Gameplay.GameStates.LoadFileName = "Old.sims3:Sunset Valley";
+            Ok(SepWorld.Save(false) && CloudedIc.Copies == 1 && CloudedIc.From == "Old.sims3" && CloudedIc.Bytes == "old", "world suffix: the file is copied");
+            load(""); Sims3.Gameplay.GameStates.LoadFileName = "Old.sims3:Sunset Valley"; CloudedIc.Fail = true;
+            Ok(SepWorld.Save(false) && Kept && SepWorld.Files.ContainsKey("old - separate") && M.SaveName == "Old - separate.sims3" && !sNotice.Contains(":Sunset"), "world suffix, copy fails: a new name, the old file untouched");
+            Ok(SepWorld.Save(false) && SepWorld.Files.Count == 3, "world suffix: the same new file again");
+            Ok(new List<string>(SepWorld.Files.Keys).TrueForAll(k => k.IndexOf(':') < 0), "world suffix: no file name holds ':'");
+            // no listed save of that name: still no ':' in what is written
+            load(""); SepWorld.Files.Remove("old"); Sims3.Gameplay.GameStates.LoadFileName = "Old.sims3:Sunset Valley"; CloudedIc.Fail = true;
+            Ok(SepWorld.Save(false) && M.SaveName.IndexOf(':') < 0 && new List<string>(SepWorld.Files.Keys).TrueForAll(k => k.IndexOf(':') < 0), "world suffix, no listed file: no ':' in the name");
             Sims3.Gameplay.GameStates.LoadFileName = null; sOut.Clear();
         }
 

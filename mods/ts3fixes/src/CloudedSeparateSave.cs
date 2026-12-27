@@ -154,7 +154,7 @@ namespace Ts3Fixes
             if (sSgOutKept.TryGetValue(id, out m) && m.Contains(name) || sSgNoScriptKept.TryGetValue(id, out m) && m.Contains(name)) return true;
             return sSgShort.Exists(e => e.Id == id && e.Kept != null && e.Kept.Contains(name));
         }
-        static bool SgSameName(string a, string b) { return a != null && b != null && string.Equals(CloudedSaveGuardCore.Bare(a), b, StringComparison.OrdinalIgnoreCase); }
+        static bool SgSameName(string a, string b) { return a != null && b != null && string.Equals(CloudedSaveGuardCore.Bare(a), CloudedSaveGuardCore.Bare(b), StringComparison.OrdinalIgnoreCase); }
 
         public class SeparateSaveHook
         {
