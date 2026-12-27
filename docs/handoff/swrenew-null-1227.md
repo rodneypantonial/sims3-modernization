@@ -141,3 +141,41 @@ Smoke of 2 boots first. Needs: asi build from this branch, pins, builds.json row
 ### Still open
 Register, queue + dry run, PLAN.md, fix-ledger, docs/index.md, pre-mortem, static review; design note for the flag window
 (a second thread reading 0x100 at 0xE56370 before we clear it).
+
+## Sixth pass (2026-12-27): registered, boot queue written, papers
+- Builds: `ts3native.asi.swrenew-null-1227-ea169` (b8ddeb05088d, 0.36.376-followfold1224b), `ts3fixes.package.swrenew-null-1227-ea169`
+  (1452f4fd128c), lineage `swrenew-null-1227`. `--clouded`, `--ilpatch`, `--nullip` pass on the built selftest.exe.
+  builds.json also carries the `far-recover-body-1226-ea169` package row, copied from bugfix/far-recover-recskip-1227.
+- Queue `tools/harness/queues/swrenew-boot-1227-ea.json`, dry run exit 0, NOT RUN. 3 boots, about 5 min each [estimate]:
+  `snb-off` (fixed package, old asi: MOD OFF line, PatchCounters answers), `snb-on` (fixed package, its asi: `GoHome.Run: ok`),
+  `snb-prefix` (old bug, last). PASS on snb-prefix means REPRODUCED: new job key `expectCrash` in queue.ts turns the crash into
+  PASS and a quiet run into FAIL. It proves only that the pre-fix pair crashed after loading the old asi, not where.
+- No 4th arm: no asi is refused by the harness, and no package built at 9b02ccdb8 (silent all-off) is registered.
+- Worktree: `game-copy` is now a junction to the main checkout's (old copies moved to `build/game-copy-own-1227`). Unlink
+  before removing the worktree.
+
+### Static review (diff of 71dc330e9 against the cause; harness diff)
+- `NativeGateOff` no longer touches the applied list before it exists: notes wait in `sNgPending`; `Flush` creates the list when
+  none is there. Early flush happens only when the mod is off, so `Apply` returning on an existing list skips nothing wanted.
+- The constructor body is in a try that logs; a failure no longer leaves a failed class init behind [covered by
+  `tools/selftest/nativegate/run.ts`, not by a game run].
+- No teleport, fake or save-changing path: no household exemption needed. No new switch.
+- `expectCrash` requires `crashHunt`, a logRequire proof line and no `expectFail`; killed, N/A, VOID and known-cause rows are untouched.
+
+### Pre-mortem
+- snb-prefix stays up: the queue's `patches` call did not reach `ShortcutOn` at the main menu. Reads FAIL NOT REPRODUCED.
+- snb-prefix crashes for another reason: reads PASS. Read the crash triage in the row (expected: mono null ip in SwRenew).
+- snb-off/on: the menu does not construct Instantiator before `patches`: the mustMatch fails, not a false PASS.
+- PatchCounters answers zeros with the mod off: the step only proves the call no longer throws; `GoHome.Run: ok` proves the patches.
+- The old bug hides behind a different asi/package pair (any asi without viewer code 40): same branch, covered by snb-off.
+
+### Flag-window design (not built)
+Window: EA sets `rm+0x44 |= 0x100` (0xE64AE3, under CS 0x11F4174) even when generation failed; `IlpRun` clears it after the
+transform returns. A second thread reading the flag at 0xE56370 in between jumps to code 0.
+- Option A (preferred): in the `IlpRun` path hold EA's own CS 0x11F4174 across transform and the clear. It is recursive for the
+  same thread, but the reader at 0xE56370 takes no lock, so this alone does not close it.
+- Option B: hook EA's flag write (0xE64AE3): set 0x100 only when `rm->code != 0` or a native body exists (+0x24). No window,
+  one site, no per-call cost; the next caller transforms again and gets the exception EA meant to raise. Needs the site bytes
+  checked on 1.67 and 1.69 and a selftest. This is the one to build.
+- Not needed for the two hits (this fix removes their cause); build it only when a `no code (failed)` line shows up.
+
