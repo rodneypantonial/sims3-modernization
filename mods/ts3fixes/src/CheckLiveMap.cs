@@ -761,6 +761,7 @@ namespace Ts3Fixes
                 case "optionsweatherkeep": return EpJoin(EpJoin(EpLive(typeof(MoApplyHook), 0, "sMoNew", sMoNew, null, "sMoOld", sMoOld, null, "sMoPhase", sMoPhase, typeof(int), "sMoFixed", sMoFixed, typeof(bool)), EpLive(typeof(MoTipHook), 0, "sMoLast", sMoLast, typeof(uint), "sMoIcon", sMoIcon, null)), EpLive(typeof(MoWeatherHook), 0));
                 case "orderedmoodends": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmPlayHook), 0));
                 case "orphanroommate": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0), EpLive(typeof(FfrHouseHook), 0)), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
+                case "outdoorwatch": return EpLive(typeof(OdwLotHook), 1);
                 case "outerwearautoloop": return EpLive(typeof(OwTestHook), 3);
                 case "outerwearrestore": return EpLive(typeof(OwRunHook), 1);
                 case "outfitidxsync": return EpLive(typeof(OisHook), 0);
