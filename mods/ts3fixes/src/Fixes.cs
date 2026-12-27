@@ -2608,6 +2608,7 @@ namespace Ts3Fixes
                 case "cloudedborn": return Instantiator.kCloudedBorn;  // CloudedBorn.cs: born-paged mark and fill (docs/370 P2)
                 case "cloudedcatchup": return Instantiator.kCloudedCatchUp;  // CloudedCatchUp.cs: page-in catch-up of per-object sim time (docs/370 sec. 54)
                 case "cloudedrecloudauto": return Instantiator.kCloudedRecloudAuto;  // docs/416 in-play trigger
+                case "cloudedvisitorcount": return Instantiator.kCloudedVisitorCensus;  // CloudedVisitorCount.cs (docs/12387): counts only, test only
                 case "cloudedrecloudhomes": return Instantiator.kCloudedRecloudHomes;  // docs/416 sec. 6: the trigger may take NPC homes too
                 case "cloudedrecloudroutecross": return Instantiator.kCloudedRecloudRouteCross;  // docs/416 sec. 8
                 case "cloudedrecloudnpccancel": return Instantiator.kCloudedRecloudNpcCancel;

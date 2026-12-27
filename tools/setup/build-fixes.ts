@@ -477,6 +477,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedRecloudAuto value="True" />
     <kCloudedRecloudDistance value="370" />
     <kCloudedRecloudCamDistance value="390" />
+    <kCloudedVisitorCensus value="False" />
     <kCloudedRecloudHomes value="True" />
     <kCloudedRecloudRouteCross value="True" />
     <kCloudedRecloudNpcCancel value="True" />

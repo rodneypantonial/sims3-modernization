@@ -58,3 +58,15 @@ Read in the local decompile (Sims3GameplaySystems):
 Game chain `chain-lot-retry-refs-rerun10c-1227.ts` running (main session's). Other lanes were running
 `selftest-all.ts --full` and gate-checks for feature/no-refusals-a-1227 and feature/far-events-core-live-1227: check
 before running heavy work.
+
+## Agent 2 (2026-12-27): code written, on feature/clouded-lot-visitors-1227
+Build (node tools/setup/build-fixes.ts --tag clv1227) exit 1 at this commit; errors, if any, in the next agent's rebuild.
+Done: CloudedVisitorCount.cs + CloudedVisitorCountCore.cs (ns Ts3Fixes), switch wiring (Instantiator, Fixes, build-fixes XML,
+PatchHandlers), RvStep next to RtStep, RvReset in RtReset, RtRound Census/NoScript + RtWalks extracted so the trigger's own
+RtLotRefusal is reused (no second copy of the gates). game-copy junction made in this worktree (remove with cleanup.ts only).
+No counter slots: tools/registry.ts refused (maintainer blocks 0-1999, 6000-6999, 9200-9999 full), so log lines only; no version.
+Log line: `visitor-count: sample=N clouded=C cand=K <col>=now/avg/peak ... unreadable=E max-us=` (HOLLOW: no line, or clouded=0).
+Left: fix compile errors; run tools/selftest/recloudtrigger/run.ts (source-shape regexes touch the edited lines);
+tools/selftest/visitorcount/run.ts with mutants (copy recloudtrigger/run.ts shape; add to tools/selftest-all.ts ~:350);
+docs/12387 (design corrections above) + docs/index.md; queue (2x30 min, recloudAuto, profile.fixesOn cloudedvisitorcount,
+read-back, dry-run, pick saves); builds.json row; ts3-rule-reviewer; gate.
