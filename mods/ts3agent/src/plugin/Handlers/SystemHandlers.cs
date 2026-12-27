@@ -197,6 +197,8 @@ namespace Ts3Agent
             RegisterForceBonfireSmall(); // ForceBonfireSmallHandlers.cs, docs/12377
             RegisterForceFamilyKeep(); // ForceFamilyKeepHandlers.cs, docs/12379
             RegisterForceTownMatch(); // ForceTownMatchHandlers.cs, repros townmatch-force, townjobs-force (docs/12385)
+            RegisterForceLeadfix(); // ForceLeadfixHandlers.cs, forced repros of docs/929 (missingkeyremove, emptylistguard, emptypickend)
+            RegisterForceEmptyPickAdopt(); // ForceEmptyPickAdoptHandlers.cs, forced repro of docs/929 par. 4 site 3 (emptypickendhh)
         }
 
         static object Ping(Args a)
