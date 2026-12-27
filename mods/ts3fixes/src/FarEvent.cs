@@ -54,7 +54,7 @@ namespace Ts3Fixes
             public abstract void Pose(FevRec r, Sim s, FevGuest g);         // push one interaction
             public abstract bool End(FevRec r);                             // EA's outcome once; no yield
             // every 2 s while the camera is at a started event whose lot is loaded (no page-in to react to), and right after a
-            // StageLive build shows. Idempotent.
+            // StageLive build shows. Idempotent. A household Sim may be involved by then: never touch one.
             public virtual void View(FevRec r) { }
         }
 
@@ -509,6 +509,7 @@ namespace Ts3Fixes
         {
             st.Done = true;
             st.R.Built = st.Next;
+            if (st.Want != null) for (int i = st.Next; i < st.Want.Count; i++) FevRelease(st.Want[i], st.R.Key);   // never built: free
             sFevEarly++;
             FevLog("farevents: shown early lot=0x" + st.R.Lot.ToString("X16") + " kind=" + st.R.Kind + " why=" + why + " built=" + st.Next + "/" + st.Want.Count);
         }
@@ -741,7 +742,11 @@ namespace Ts3Fixes
                     sFevErrors++; FevFail("shown step", e);
                     // the list is cleared: a record left Staging with no stage would never be looked at again
                     foreach (FevRec r in sFevBook.At(id))
-                        if (r.Phase == FevPhase.Staging && !sFevStages.ContainsKey(id)) { r.Phase = (r.Flags & FevFlags.Own) != 0 ? FevPhase.Planned : FevPhase.Held; r.Built = 0; }
+                        if (r.Phase == FevPhase.Staging && !sFevStages.ContainsKey(id))
+                        {
+                            if ((r.Flags & FevFlags.Own) != 0) sFevBook.Unstage(r);
+                            else { r.Phase = FevPhase.Held; r.Built = 0; }
+                        }
                 }
             }
         }
@@ -1024,7 +1029,8 @@ namespace Ts3Fixes
                 if ((r.Flags & FevFlags.Own) != 0 && r.Phase == FevPhase.Staging)    // EA runs it: no Resume
                 {
                     r.Phase = FevPhase.Live;
-                    if (!FevViewable(r) || FevHh(r) || !HlCamNear(LotManager.GetLot(lotId))) continue;
+                    // also with a household Sim involved: the built NPC guests still get their push (FevPoseAll skips household)
+                    if (!FevViewable(r) || !HlCamNear(LotManager.GetLot(lotId))) continue;
                     FevAdapter o = FevFor(r);
                     try { o.View(r); }
                     catch (Exception x) { FevFail(o.GetType().Name + " view", x); }

@@ -91,9 +91,18 @@ for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', '
   if (!ph.includes(`"${n}"`)) fail(n + ' missing in PatchHandlers names');
 }
 // both refusal sites of a parked lot let an arriving guest through
-if (!src('CloudedVenueGate.cs').includes('FevArriving(a, vl)') || !src('CloudedSliced.cs').includes('FevArriving(a, lot)')) fail('a parked lot refuses the event guests');
-// and the run stage pages the parked lot in for them (a hidden lot has no footprints)
-if (!src('CloudedVenueGate.cs').includes('CbFirst(vl, "fev guest")') || !src('CloudedSliced.cs').includes('CbFirst(lot, "fev guest")')) fail('the event guest does not page the lot in');
+const linkOk = (g: string) => g.includes('f.Linked = !f.Player && (HhLinkedNpc(a, ii) || FevArriving(a, vl));');
+const gate = src('CloudedVenueGate.cs');
+if (!linkOk(gate) || !src('CloudedSliced.cs').includes('FevArriving(a, lot)')) fail('a parked lot refuses the event guests');
+if (linkOk(gate.replace(' || FevArriving(a, vl)', ''))) fail('mutant survived: the venue gate refuses an arriving guest');
+// the run stage pages the parked lot in for them (a hidden lot has no footprints); the fallback run gate waits for the whole lot
+if (!gate.includes('CbFirst(vl, "fev guest")')) fail('the event guest does not page the lot in');
+if (!src('CloudedSliced.cs').includes('FevArriving(a, lot)) { FevGuestWait(a, lot); return true; }')
+  || !/static void FevGuestWait\(Sim a, Lot lot\)\s*\{\s*while \(\(FevStaging\(lot\.LotId\) \|\| SpiLoading\(lot\.LotId\)\)/.test(src('CloudedSliced.cs'))) fail('the fallback run gate does not wait for the whole lot');
+if (!/if \(\(r\.Flags & FevFlags\.Own\) != 0 && r\.Phase == FevPhase\.Staging\)[^\n]*\n\s*\{\s*r\.Phase = FevPhase\.Live;\s*if \(!FevViewable\(r\) \|\| !HlCamNear[^\n]*continue;[\s\S]{0,200}?o\.View\(r\);[\s\S]{0,120}?FevPoseAll\(o, r\);\s*continue;/.test(fe.replace(/^\s*\/\/.*\r?\n/gm, ''))) fail('Own record at a reveal: Live, View and Pose');
+if (!fe.includes('if (st.Live) FevShowNow(st, "deadline"); else FevWithdraw(st, "ceiling"')) fail('the deadline does not show a live build');
+if (!/for \(int i = st\.Next; i < st\.Want\.Count; i\+\+\) FevRelease\(st\.Want\[i\], st\.R\.Key\);/.test(fe)) fail('an early show keeps claims on unbuilt guests');
+if (!fe.includes('if ((r.Flags & FevFlags.Own) != 0) sFevBook.Unstage(r);')) fail('a failed Own record keeps its claims');
 // UdTied (re-cloud route fade, frozen page-out, walk-off end) keeps a claimed body; the claim is timed, so it leaves after the event
 if (!/bool UdTied\(Sim s\).*FevClaimed/.test(src('FarSimRebuild.cs'))) fail('UdTied does not honour the claim');
 if (!/\n\s+ApplyFarEvents\(\);/.test(fx.slice(fx.indexOf('internal static void ApplyTuned(')))) fail('ApplyFarEvents is not called from ApplyTuned');

@@ -39,7 +39,8 @@
         "^ts3fixes: settings on: .*kClouded": 0,
         "^ts3fixes: settings on: .*kMoveFinishHh(, |$)": 0,
         "^ts3fixes: settings on: .*kSaveStackMap": 0,
-        "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0
+        "^ts3fixes: settings on: .*kMoveFlagKeep(, |$)": 0,
+        "^ts3fixes: settings on: .*kFarEv": 0
       },
       "regexCases": {
         "^ts3fixes: settings on: .*kClouded": {
@@ -115,6 +116,16 @@
           "noMatch": [
             "ts3native 0.36.1-old 2026-12-26 12:00:00",
             "ts3native 0.36.376-followfold1224bx 2026-12-26 12:00:00"
+          ]
+        },
+        "^ts3fixes: settings on: .*kFarEv": {
+          "match": [
+            "ts3fixes: settings on: kA, kFarEvents",
+            "ts3fixes: settings on: kFarEvWedding"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kA, kFarSim",
+            "ts3fixes: settings off: kFarEvents"
           ]
         }
       }

@@ -164,3 +164,25 @@ No background runs alive.
 Second rule review of a2cc911aea..3b236da5a8: FAIL (1 major, 2 minor), all three fixed in cd4de969a0 (an arriving guest now pages the parked lot in, `CbFirst`; test asserts it; `sFevLiveThrew` resets with the world). `StageLive` unchanged. Build ts3fixes.package.far-events-core-live-1227-b (713c4528d873).
 Game-side `// mutant:` markers on FarEvent.cs NOT run: the selftest scope guard allows mutant runs only to ts3-merger on a fold/merge/master/release branch. Left for the merger.
 Gate: `tools/selftest/farevents/run.ts` listed PURE; save-matrix queue `tools/harness/queues/far-events-core-live-1227-savematrix.json` (needs a game run, not run; package staged in the main checkout game-copy); fix-ledger row added.
+
+## Handoff 2026-12-27: second review of the core (FAIL at 8b65e83460)
+
+Fixed: findings 1, 3, 4, 5 (View and Pose run for NPC guests), 6, 7, and finding 2 for the fallback run gate only
+(`CloudedSliced.cs` FevGuestWait). ts3fixes compiles; farevents, cloudedmodplaced, cloudedsliced, savedlanding pass.
+
+**OPEN, finding 2 default path (needs a decision):** `VgRun` (`CloudedVenueGate.cs`) still calls `CbFirst` for an arriving
+guest, so one guest shows the lot before the stage is complete or the 10 s deadline. Against Rodney's rule.
+Not fixed: `VgRun` hangs off `PushRunningInteraction` / `get_StandardEntryCalled`, chosen because they cannot yield
+(docs/1016: a sleeping frame of ours ends up on saved stacks). Delaying there means sleeping there.
+Removing `CbFirst` makes the guest route onto a lot without footprints (EA cancels it). Refusing at test/insert is not allowed.
+Options:
+- A: let `VnRun.RunningHook` (not the immediate getter) wait, with saved-stack support for that frame and an exit on the
+  save barrier. Needs static RE of the stack swap and a save-during-wait run.
+- B: the event adapter (or the source of the guest's push) issues it only after the reveal. No hook sleeps; covers only
+  pushes we or the adapter can reach, not EA's own situation pushes until each source is hooked.
+- C: accept the early show for arriving guests (changes Rodney's rule).
+- D: use the fallback run gate (already yields, waits now) while far events are on; it brings the run gate's saved frames back.
+
+Left: fresh ts3-rule-reviewer on `git diff 8b65e83460..HEAD`, then selftest-all + gate-check. Neither run on this head.
+The registered package `.far-events-core-live-1227-b` and the save-matrix queue's pin predate these source changes:
+rebuild, register, repin before the run. No game run. No runs of this lane are alive.

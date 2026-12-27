@@ -529,10 +529,18 @@ namespace Ts3Fixes
             if (lot == null || !SpiOn() || !SpiPipeline(lot.LotId)) return true;
             Sim a = ii.InstanceActor as Sim;
             int act = CloudedSlicedCore.RunAct(IsPlayerSim(a), SpiLoading(lot.LotId), SpiEtaOn());
-            if (act == CloudedSlicedCore.kActRefuse && FevArriving(a, lot)) { CbFirst(lot, "fev guest"); return true; }
+            if (act == CloudedSlicedCore.kActRefuse && FevArriving(a, lot)) { FevGuestWait(a, lot); return true; }
             if (act == CloudedSlicedCore.kActRefuse) { PatchCounters()[6024]++; DiagLine(CloudedSlicedCore.RefuseLine(lot.LotId, "run")); return false; }
             if (act == CloudedSlicedCore.kActWait) SpiWaitLoaded(a, lot.LotId, "run", -1);
             return true;
+        }
+
+        // An arriving event guest (NPC only, FevArriving) waits until the lot is whole: FevStageStep ends the staging by its
+        // deadline. Not SpiWaitLoaded: a waiter there counts as household and would show the lot at once.
+        static void FevGuestWait(Sim a, Lot lot)
+        {
+            while ((FevStaging(lot.LotId) || SpiLoading(lot.LotId)) && !a.HasExitReason(ExitReason.Canceled) && !a.HasExitReason(ExitReason.CanceledByScript))
+                using (SaveRun.Yield()) Simulator.Sleep(0);
         }
 
         // BuRouteHook.RouteHook (a successful plan, before the walk): a household Sim's route that ends on a clouded / loading lot
