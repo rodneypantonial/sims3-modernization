@@ -374,6 +374,61 @@ namespace Ts3Fixes
                     catch (Exception e) { FrsError(e); }
                     if (now) return ExitOrig(sim, 0f, exitReasons);  // EA's loop reads the new place at once
                 }
+                // docs/935 (LineWake.cs): linewake / linewakehh, the wait in 2-tick slices, ended when the Sim's place moved up
+                int lwMode, lwPlace0; long lwEnd;
+                if (LnwBegin(this, sim, minutesToWait, out lwMode, out lwPlace0, out lwEnd))
+                {
+                    bool lwSeen = false;
+                    while (true)
+                    {
+                        float slice = LnwSlice(lwEnd);
+                        if (slice <= 0f) return false;
+                        if (ExitOrig(sim, slice, exitReasons)) return true;
+                        if (LnwMoved(this, sim, lwMode, lwPlace0, lwEnd, ref lwSeen)) return false;
+                    }
+                }
+                return ExitOrig(sim, minutesToWait, exitReasons);
+            }
+
+            // ExitHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool ExitHook_v036(Sim sim, float minutesToWait, ExitReason exitReasons)
+            {
+                if (sLswWaits.Count > 0)
+                {
+                    // docs/686 §36 (FacilityPlan.cs): the facility planner first (a sooner object, or something else first);
+                    // lineswitch's free-twin rule after it
+                    try
+                    {
+                        LswWait fw;
+                        if (sim != null && sLswWaits.TryGetValue(sim, out fw) && object.ReferenceEquals(fw.Queue, this) && FpWait(this, sim, fw)) return true;
+                    }
+                    catch (ResetException) { throw; }
+                    catch (Exception e) { FpError(e); }
+                    try { if (LswCheck(this, sim)) return true; }
+                    catch (ResetException) { throw; }
+                    catch (Exception e) { LswError(e); }
+                }
+                if (sLstHeads.Count > 0)  // docs/686 §29 (LineStale.cs): a head that is not coming leaves the line
+                {
+                    try { LstCheck(this, sim); }
+                    catch (ResetException) { throw; }
+                    catch (Exception e) { LstError(e); }
+                }
+                if (sUnsSlideHeads.Count > 0)  // docs/686 §37 (UnseenSkip.cs): a slide hang-out past EA's HangOutTimeMax ends
+                {
+                    try { UnsSlideCheck(this, sim); }
+                    catch (ResetException) { throw; }
+                    catch (Exception e) { UnsError(e); }
+                }
+                // docs/686 §41 (FridgeShare.cs): a fridge waiter shares the fridge or goes before a head still walking over
+                if (sim != null && minutesToWait > 0f)
+                {
+                    bool now = false;
+                    try { now = FrsCheck(this, sim); }
+                    catch (ResetException) { throw; }
+                    catch (Exception e) { FrsError(e); }
+                    if (now) return ExitOrig(sim, 0f, exitReasons);  // EA's loop reads the new place at once
+                }
                 return ExitOrig(sim, minutesToWait, exitReasons);
             }
             public bool ExitOrig(Sim sim, float minutesToWait, ExitReason exitReasons) { return false; }  // receives SimQueue.WaitForExitReasonOnSim
