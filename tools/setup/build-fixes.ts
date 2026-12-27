@@ -1817,6 +1817,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kReactImmediate value="True" />
     <kPhysEdSports value="True" />
     <kOppCallTime value="True" />
+    <kKleptoStealNull value="True" />
+    <kKleptoStealPick value="True" />
+    <kKleptoNpcSwipe value="True" />
     <kHudSelectKeep value="True" />
     <kStaleLevel value="False" />
     <kStaleLevelHh value="False" />

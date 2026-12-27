@@ -57,6 +57,7 @@ const TARGET_VARS: Record<string, string> = {
   'UiCaches.cs:bar': 'MotivesPanel+MotiveBar', 'MapViewKeep.cs:mvc': 'Sims3.UI.Hud.MapViewController', 'UiCaches.cs:panel': 'MotivesPanel', 'EaVacation.cs:sVacBack': 'ParentsLeavingTownSituation+ParentsAreBack',
   'BarBrawlExit.cs:sBbxStart': 'Sims3.Gameplay.Situations.BarBrawlSituation+StartBrawl',
   'SnorkelShellCount.cs:sSscType': 'Sims3.Gameplay.Pools.Snorkeling',
+  'KleptoSteal.cs:def': 'Sims3.Gameplay.Core.SwipeSomethingAutonomous+Definition',
   'Fixes.cs:t': 'mod-subclass:VisitCommunityLot', 'typeof:AutonomyT': 'Sims3.Gameplay.Autonomy.Autonomy',
   'AutShadow.cs:soil': 'Sims3.Gameplay.Objects.Gardening.Soil', 'AutShadow.cs:hoop': 'Sims3.Store.Objects.BBallHoop+BBallHoopBall',
   'AutShadow.cs:arcade': 'Sims3.Store.Objects.BBallArcade+BBallArcadeBall', 'AutShadow.cs:skewer': 'Sims3.Store.Objects.ChocolateFountain+ChocolateFountainSkewer',

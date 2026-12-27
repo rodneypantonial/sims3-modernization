@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-32824",
+      "kind": "fixes",
+      "from": 32824,
+      "to": 32831,
+      "by": "aut-1222",
+      "what": "kleptonpcswipe / kleptostealpick (fix/kleptosteal); registry.ts reserve refuses (contributor blocks full), entered by hand",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3202",
+      "kind": "doc",
+      "from": 3202,
+      "to": 3202,
+      "by": "aut-1222",
+      "what": "Kleptomaniac steal fixes (fix/kleptosteal)",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
