@@ -6060,4 +6060,4 @@ Agent command that ends or polls the visits on an NPC lot is built and selfteste
 
 - 2026-12-23 claims-tied (`bugfix/claims-tied-fix-1223`, NOT RUN): home wake waits for the page-in, load and placeholder holds wake (docs/405 §33). Queues `far-claims-tied-rerun17-1223`, then `save-matrix-claims-tied-1223`.
 
-- 2026-12-27 separate-save (`bugfix/clouding-separate-save-1227`, NOT RUN, docs/1061): a lot that cannot load refuses two saves of the player, then a separate save under a new name; the lot is empty in it until the record merge exists.
+- 2026-12-27 separate-save (`bugfix/clouding-separate-save-1227`, NOT RUN, docs/1061): a lot that cannot load keeps the save refused; the separate save under a new name is not written until it can hold the older copy or the shipped lot (`SepFilled`, docs/1061 section 5).
