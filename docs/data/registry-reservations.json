@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2902",
+      "kind": "doc",
+      "from": 2902,
+      "to": 2902,
+      "by": "wishes-1222",
+      "what": "wishdeadtriggers: Resurrect $sim / cheated-on gate / arena win wishes whose trigger EA never delivers (wishes/traits 12-22 wave, docs 2900-2929)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-wishdeadtriggers"
+    },
+    {
+      "id": "fixes-30420",
+      "kind": "fixes",
+      "from": 30420,
+      "to": 30459,
+      "by": "wishes-1222",
+      "what": "wishdeadtriggers (fix/wishdeadtriggers, docs/2902): wishresurrect 30420-30422, wishbetrayer 30423-30425, wisharenawin 30426-30428 (fixed / would / errors), 30429-30459 spare; written by hand (wave block 30400-30799, reserve --contributor full)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-wishdeadtriggers"
     }
   ]
 }

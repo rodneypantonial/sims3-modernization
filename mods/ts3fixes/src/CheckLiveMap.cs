@@ -1318,6 +1318,8 @@ namespace Ts3Fixes
                 case "windowreachmemo": return EpLive(typeof(WrmHook), 0);
                 case "wingshapeinherit": return EpLive(typeof(WsiHook), 0, "sWsiMutate", sWsiMutate, typeof(float), "sWsiMutate", sWsiMutate, "static");
                 case "wingswhilehidden": return EpLive(typeof(WwhHook), 0);
+                case "wisharenawin": return EpLive(typeof(WdtArenaHook), 0, "sWdtOver", sWdtOver, typeof(bool), "sWdtSlots", sWdtSlots, null);
+                case "wishbetrayer": return EpLive(typeof(WdtBetHook), 1);
                 case "wishcaninelittle": return EpLive(typeof(WcCanineHook), 1);
                 case "wishcompletefirst": return EpLive(typeof(WnlNodeHook), 0);
                 case "wishdateroothh": return EpLive(typeof(WcDateRootHook), 1);
@@ -1335,6 +1337,7 @@ namespace Ts3Fixes
                 case "wishphotosalehh": return EpLive(typeof(WcPhotoSaleHook), 1);
                 case "wishpromisedecayhh": return EpLive(typeof(WcPromiseDecayHook), 1);
                 case "wishpromisedretest": return EpLive(typeof(WnlMgrHook), 0);
+                case "wishresurrect": return EpLive(typeof(WdtResHook), 1);
                 case "wishschoolgatehh": return EpLive(typeof(WcSchoolGateHook), 1);
                 case "wishsubjectgone": return EpLive(typeof(W86MgrHook), 3);
                 case "wishtravellist": return EpLive(typeof(WtlHook), 1);
