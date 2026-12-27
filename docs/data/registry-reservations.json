@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-11800",
+      "kind": "fixes",
+      "from": 11800,
+      "to": 11849,
+      "by": "lockeyremap",
+      "what": "lockeyremap and other missing-localization-key fixes (docs/2202-2204): 11800-11802 lockeyremap swapped / kept / errors; rest spare",
+      "at": "2026-12-19T16:44:23.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-2202",
+      "kind": "doc",
+      "from": 2202,
+      "to": 2204,
+      "by": "lockeyremap",
+      "what": "missing localization keys: lockeyremap (2202), 2203-2204 spare",
+      "at": "2026-12-19T16:44:23.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
