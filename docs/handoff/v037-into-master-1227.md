@@ -141,5 +141,6 @@ Left:
 - build-steam167/ is untracked scratch output (copies are in game-copy/); left in place, delete by hand.
 - mutation NOT changed: gate-check.ts `WAIVER_BRANCH` names one fold and `WAIVER_FILES` limits the waiver to three gate
   tools, so adding this merge means widening the check. Needs Rodney: e.g. a per-branch file list for this branch.
-- Left: dry-run result of the 23 queues (below if added), mutation decision, review (ts3-rule-reviewer on the final sha),
+- Dry runs: 23 of 23 pass (variant rows carry no lineage, else they supersede the set).
+- Left: mutation decision, review (ts3-rule-reviewer on the final sha),
   full selftest with TIMING on a quiet PC, game smoke, then land.
