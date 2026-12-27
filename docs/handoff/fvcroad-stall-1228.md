@@ -20,13 +20,23 @@ State: WIP. Source fix and selftest committed; NOT compiled as ts3fixes, not bui
 | FsbAim (FarSchoolBus) | test command only | left |
 | UnseenTraffic ExitHook | replaces EA's own ask, once per drive-away; a second far one only if all known bad | left |
 
+## State 2 (2026-12-28, second agent)
+Done: EcSpot asks through FarRoadAsk; a road probe needs terrain WorldRoad (before: any world-lot point, so cars could trigger
+with no road in view); 129 probes (8 rings of 16, 8-64 m); hold on 500 ms of search time summed over 1 s, not only one call;
+one line per FvcRoad call `farviewcars: road=<0|1> us=<n>` (capped by kFwkLogCap, its own count is shared with the trigger
+lines, one call per 10 s of settled view). Selftests farview, farwalk, eventcrowd, farschoolbus passed (mutants not run).
+Worst case per frame: under 0.5 s of searches plus one more (about 1 s seen), about 1.5 s, then none for 60 s. Not covered:
+UnseenTraffic ExitHook (EA's own ask, up to 2 searches per drive-away, no hold), FsbAim (test command).
+Built, NOT registered: native/ts3native/out-steam167/ts3native.asi + ini (selftest ok), native/ts3native/out-ea169/
+ts3native-ea169.asi, build/ts3fixes.package (includes this commit), build/ts3agent.package (Steam).
+EA ts3fixes/ts3agent: game-copy/assemblies-ea169 is absent on this PC. The game-copy junction is in the worktree.
+build-ea.log / build-steam.log in native/ts3native are untracked scratch (a hook refuses the delete).
+
 ## Left
-1. EcSpot (above), then add `direct('EventCrowd.cs') == 0` to tools/selftest/farwalk/run.ts.
-2. Fast selftests passed before this handoff: farwalk, farschoolbus, farview, eventcrowd, farsimsearch, belongings, farlease.
-3. Build ts3fixes Steam 1.67 and EA 1.69 (worktree needs the game-copy junction; how v037into did it: docs/handoff/v037-into-master-1227.md),
-   and the EA asi (the diagnostic changed native source). Register with a lane note and new lineage `fvcroad` (not `v037into`: `V superseded`).
-4. Queue fvcroad-stall-1228: the 2 fireblastbake jobs of syncroute-caller-1227 (both PASS, no `sync burst first:` naming
-   FindPlaceOnRoadOffScreen), bp-steam, sv-steam, ageupabort from v037into-steam-smoke-1227, farwalk and farschoolbus repros,
-   `"gateBranch": "bugfix/fvcroad-stall-1228"`; dry-run, read the full output. Never `propagate.ts fix-pending`.
-5. PLAN.md, docs/index.md line, fix ledger; ts3-rule-reviewer on the final head; `node tools/selftest-all.ts`.
-6. `probe-out/edit.mjs`, `edit2.mjs` are scratch (ignored; a hook refused the delete).
+1. Register set fvcroad-stall-1228-steam167 (asi, ini, ts3fixes, ts3agent) and the EA asi, lineage fvcroad / fvcroad-ea169.
+2. Queue (2 fireblastbake jobs, bp-steam, sv-steam, ageupabort, farwalk, farschoolbus repros, gateBranch), dry-run, not started.
+   The repros may expect road points: check against the road-tile rule.
+3. Run mutants of FarWalkCore/FarViewCore; consider one for the summed hold (it is in FarWalk.cs, pinned by source only).
+4. PLAN.md, docs/index.md, fix ledger, docs/51 ([inferred]: GetTerrainType gives WorldRoad on every road point; 8 m rings hit a
+   road). ts3-rule-reviewer on the head, then `node tools/selftest-all.ts`.
+5. Lenovo's open branches also touch EventCrowd.cs / FarWalk.cs: the second to fold rebases (the diff here is small there).
