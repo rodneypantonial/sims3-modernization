@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-21920",
+      "kind": "fixes",
+      "from": 21920,
+      "to": 21959,
+      "by": "svc-build-1221",
+      "what": "consignskillcurve 21920-21922, studybuffbonus 21923-21926, geniusiqboost 21927-21930, lunacychance 21931-21934 (would / fixed (npc / hh) / errors; moved from statics), 21935-21959 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
