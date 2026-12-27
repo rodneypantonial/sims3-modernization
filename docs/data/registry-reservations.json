@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2206",
+      "kind": "doc",
+      "from": 2206,
+      "to": 2206,
+      "by": "sib2-1222",
+      "what": "storeslowdance (fix/storeslowdance-1222; first number was taken on an origin branch)",
+      "at": "2026-12-22T02:33:10.742Z",
+      "worktree": "<worktree>"
     }
   ]
 }
