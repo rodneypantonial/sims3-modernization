@@ -189,6 +189,19 @@ const owed = sbText.slice(sbText.indexOf('        const string kSbOwedNotice'), 
   static W Wrap(W ea, string kind) { string asked = SbAsked(); W write; ${oweWrap} return write; }`;
 // the Save As wait before EA's delete: SaveName is still the current file there, so it owes no name
 if (!/SbWait\("save as", System\.Environment\.TickCount, false, null\);/.test(readFileSync(join(SRC, 'CloudedSeparateSave.cs'), 'utf8'))) { console.log('FAIL the Save As wait before the delete owes the current name'); process.exit(1); }
+// every claim site and every reader of the owner (docs/1061 section 7)
+const strip = (n: string) => readFileSync(join(SRC, n), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/.*\n/gm, '');
+const dsAll = strip('DisposeSpread.cs'), sepAll = strip('CloudedSeparateSave.cs'), sbAll = strip('CloudedSaveBarrier.cs');
+const sites: [string, string, RegExp][] = [
+  ['options save claims before EA, sidecars before the name goes back', dsAll, /back = SbLend\([^\n]*out mine\);\s*saved = SaveOrig\([^]{0,200}SaveThaw\(\)[^]*?FarSaveDone\(saved\)[^]*?StoneSidecarSave\(\)[^]*?finally[^]{0,200}SbGiveBack\([^\n]*back, mine\)/],
+  ['worker write claims', dsAll, /bool mine = SbClaim\(\);[^]{0,600}m\.SaveGame\(true,[^]{0,400}SbRelease\(mine\)/],
+  ['separate save claims before EA and releases after the retry', sepAll, /back = SbLend\([^\n]*out mine\);[^]*?saved = SaveOrig\(forceUseSaveName, forceSaveAs\)[^]*?saved = SaveOrig\(true, false\)[^]*?finally \{ SbGiveBack\(/],
+  ['separate save temporary names are recorded', sepAll, /SbSet\([^\n]*fresh \+ "\.sims3"\)[^]*?SbSet\([^\n]*name \+ "\.sims3"\)/],
+  ['travel and move wait for the owner', sbAll, /if \(SbBusy\(\) \|\| SbLent\(\)\)\s*\{\s*if \(mustWrite\) SbWait/],
+  ['reset gives the name back', sbAll, /static void SbReset\(\) \{ SbRestore\(\);/],
+];
+const badSites = sites.filter(([, text, re]) => !re.test(text));
+if (badSites.length) { for (const [what] of badSites) console.log('FAIL claim site: ' + what); process.exit(1); }
 // the real name rule, in the stub class below
 const fileRule = core.match(/ {8}public static string File\([^\n]*\n/)![0] + core.match(/ {8}public static string Bare\([^]*?\n {8}\}\n/)![0];
 function laterRun(code: string, tag: string, owe = owed): boolean {
@@ -206,10 +219,11 @@ static class Simulator {
   public static ObjectGuid CurrentTask = new ObjectGuid { Value = 7 };
   public static List<LoopTask> Q = new List<LoopTask>();
   public static ObjectGuid AddObject(LoopTask t) { Q.Add(t); ObjectGuid g = new ObjectGuid(); g.N = Q.Count; return g; }
-  public static LoopTask GetTask(ObjectGuid g) { return g.N > 0 ? Q[g.N - 1] : null; }
+  public static LoopTask GetTask(ObjectGuid g) { return g.N > 0 ? Q[g.N - 1] : g.Value != 0 && g.Value != Dead ? new LoopTask(null) : null; }
+  public static ulong Dead;
   public static bool CheckYieldingContext(bool b) { return false; }
   public static Action OnSleep;   // a sleep lets the running save end; after the run the row's own state is back
-  public static void Sleep(uint n) { Fixes.busy = false; Fixes.sSbReal = null; if (OnSleep != null) { Action a = OnSleep; OnSleep = null; a(); } }
+  public static void Sleep(uint n) { Fixes.busy = false; if (OnSleep != null) { Action a = OnSleep; OnSleep = null; a(); } }
   public static void Run() { bool b = Fixes.busy; for (int i = 0; i < Q.Count; i++) if (Q[i] != null) { try { Q[i].F(); } catch (ResetException) { } Q[i] = null; } Fixes.busy = b; }
 }
 namespace Sims3 { namespace Gameplay { namespace UI { public class OptionsModel { public string SaveName { get; set; } public OptionsModel() { SaveName = "old.sims3"; } } } } }
@@ -390,11 +404,34 @@ static partial class Fixes {
       && said[0].Split('"').Length - 1 == 2 * (whole.Substring(0, 1024).Split('\\n').Length - 1);   // whole lines only
     live = true; CloudedIc.File = ""; said.Clear(); busy = false; off = false;
     // the worker has lent SaveName and is not at the gate yet
-    s.SaveName = "temp.sims3"; sSbReal = "mine.sims3"; sSbBy = 1; Simulator.OnSleep = delegate { s.SaveName = "mine.sims3"; }; SbOptionsRefused(true, false);
-    if (s.SaveName != "mine.sims3") { ok = false; Console.WriteLine("FAIL row in-task save during a lent name: writes " + s.SaveName); } sSbReal = null; Simulator.OnSleep = null;
+    ObjectGuid me = Simulator.CurrentTask, other = new ObjectGuid { Value = 8 };
+    Action<bool, string> need = delegate(bool good, string what) { if (!good) { ok = false; Console.WriteLine("FAIL row " + what + ": SaveName=" + s.SaveName + " wrote=" + s.Wrote); } };
+    bool sy, u, mine, mineA; string back, backA;
+    // another task has its own name in SaveName and is not at the gate yet
+    s.SaveName = "mine.sims3"; Simulator.CurrentTask = other; bool mineB = SbClaim(); SbSet(s, "temp.sims3"); Simulator.CurrentTask = me;
+    Simulator.OnSleep = delegate { Simulator.CurrentTask = other; s.SaveName = "mine.sims3"; SbRelease(mineB); Simulator.CurrentTask = me; }; SbOptionsRefused(true, false);
+    need(s.SaveName == "mine.sims3" && !SbLent(), "in-task save during a lent name");
+    // two saves inside EA's sleep: A keeps its name, so it changes nothing, and still owns SaveName until it has written
+    sy = false; u = true; backA = SbLend(s, "mine.sims3", ref sy, ref u, out mineA);
+    Simulator.CurrentTask = other; need(mineA && backA == null && SbLent(), "an unchanged name is claimed");
+    s.All.Clear(); busy = false; need(SbLater(s, false, false, false), "a request during the claim is listed");
+    Simulator.OnSleep = delegate { ObjectGuid w = Simulator.CurrentTask; Simulator.CurrentTask = me; need(s.SaveName == "mine.sims3" && s.All.Count == 0, "the worker waits for the owner"); SbGiveBack(s, backA, mineA); Simulator.CurrentTask = w; };
+    Simulator.Run(); need(s.Wrote == "loaded.sims3" && s.SaveName == "mine.sims3" && !SbLent(), "the listed save follows the owner"); Simulator.Q.Clear(); s.All.Clear();
+    // a nested call by the owner passes and does not free it
+    Simulator.CurrentTask = me; mineA = SbClaim(); need(mineA && !SbClaim(), "nested claim"); SbRelease(false); Simulator.CurrentTask = other; need(SbLent(), "a nested release frees nothing");
+    // the owner is destroyed and its finally never runs
+    Simulator.CurrentTask = me; SbSet(s, "fresh.sims3"); Simulator.CurrentTask = other; Simulator.Dead = me.Value;
+    need(!SbLent() && s.SaveName == "mine.sims3", "dead owner"); Simulator.Dead = 0;
+    // quit or load during a claim
+    mineA = SbClaim(); SbSet(s, "fresh.sims3"); SbRestore(); need(s.SaveName == "mine.sims3" && !sSbHeld, "reset during a claim");
+    // outside a task nothing can wait: the call gets its own name, the stopped owner gets its name back
+    Simulator.CurrentTask = me; mineA = SbClaim(); SbSet(s, "fresh.sims3"); Simulator.CurrentTask = new ObjectGuid();
+    Simulator.OnSleep = delegate { throw new InvalidOperationException(); }; sy = true; u = false; back = SbLend(s, "asked.sims3", ref sy, ref u, out mine);
+    need(!mine && u && s.SaveName == "asked.sims3", "outside a task: its own name"); SbGiveBack(s, back, mine);
+    need(s.SaveName == "fresh.sims3" && sSbHeld, "outside a task: the owner's name is back"); Simulator.CurrentTask = me; SbRestore(); Simulator.OnSleep = null;
     // waited behind a Save As
-    s.SaveName = "mine.sims3"; busy = true; s.All.Clear(); Simulator.OnSleep = delegate { s.SaveName = "new.sims3"; }; string askd = SbTarget(true); SbOptionsRefused(true, false); bool sy = false, u = false; string back = SbLend(s, askd, ref sy, ref u); s.SaveHook(sy, u, false); SbGiveBack(s, back);
-    if (s.SaveName != "new.sims3" || sSbReal != null) { ok = false; Console.WriteLine("FAIL row the Save As name is not given back: " + s.SaveName); }
+    s.SaveName = "mine.sims3"; busy = true; s.All.Clear(); Simulator.OnSleep = delegate { s.SaveName = "new.sims3"; }; string askd = SbTarget(true); SbOptionsRefused(true, false); sy = false; u = false; back = SbLend(s, askd, ref sy, ref u, out mine); s.SaveHook(sy, u, false); SbGiveBack(s, back, mine);
+    if (s.SaveName != "new.sims3" || sSbHeld) { ok = false; Console.WriteLine("FAIL row the Save As name is not given back: " + s.SaveName); }
     if (s.Wrote != "mine.sims3") { ok = false; Console.WriteLine("FAIL row in-task save behind a Save As: wrote " + s.Wrote); } s.SaveName = "mine.sims3"; busy = false;
     // destroyed with no trip: quit or load
     said.Clear(); CloudedIc.File = ""; SbDestroyed("save", "a.sims3");
