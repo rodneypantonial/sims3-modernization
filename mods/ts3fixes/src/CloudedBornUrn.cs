@@ -44,7 +44,6 @@ namespace Ts3Fixes
         static int sBuStranded, sBuPark, sBuDup, sBuIn, sBuFail, sBuOther, sBuMarkLift, sBuMarkPin;
         static bool sBuSaveAttached;
         // urns that stayed out of a save, cleared once attached again: refused once, then written after a full copy (SgKeepWrite)
-        static readonly Dictionary<ulong, int> sBuAsked = new Dictionary<ulong, int>();   // urn guid -> the save the player was told at
         static readonly Dictionary<ulong, string> sBuKept = new Dictionary<ulong, string>();   // a full copy was made before it was left out
         static readonly List<ulong> sSgKeepUrn = new List<ulong>();   // this write: urns written without for the first time
         static Sim[] sBuMarkSims;
@@ -132,7 +131,7 @@ namespace Ts3Fixes
         {
             foreach (BuPark p in sBuParked.Values) if (p.Served && p.Desc != null) sCiHeld.Remove(p.Desc.SimDescriptionId);
             sBuParked.Clear(); sBuSaveAttached = false;
-            sBuAsked.Clear(); sBuKept.Clear(); sSgKeepUrn.Clear();
+            sBuKept.Clear(); sSgKeepUrn.Clear();
             sBuStranded = sBuPark = sBuDup = sBuIn = sBuFail = sBuOther = 0;
         }
 
@@ -347,29 +346,24 @@ namespace Ts3Fixes
             // a written save: broken NPC urns are marked, SgKeepWrite destroys them (Rodney 2026-12-24); they neither refuse nor need a copy
             if (BuDestroyArmed()) try { BuLastTry(); }
                 catch (Exception x) { DiagLine("bornurn: last try threw " + x.GetType().Name); }
-            bool written = CloudedSaveGuardCore.Written(travel, kind), refuse = false;
             int left = 0;
             foreach (BuPark p in sBuParked.Values)
             {
-                if (p.In) { sBuAsked.Remove(p.Guid); sBuKept.Remove(p.Guid); continue; }
-                if (p.Doomed) continue;
+                if (p.In) { sBuKept.Remove(p.Guid); continue; }
+                if (p.Doomed || BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;   // a linked urn saves by itself
                 left++;
-                int a;
-                bool r = !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.NoScriptRefuses(written, kind, sBuAsked.TryGetValue(p.Guid, out a) && a < sSgSave);
-                if (r && kind == CloudedSaveGuardCore.kGame && !sBuAsked.ContainsKey(p.Guid)) { sBuAsked[p.Guid] = sSgSave; }
-                if (!r) sSgKeepUrn.Add(p.Guid);
-                refuse |= r; sSgRefused |= r;
+                sSgKeepUrn.Add(p.Guid);   // never refused: SgKeepWrite copies the old save first and warns
             }
             if (left == 0) return false;
-            string l = "bornurn: " + (refuse ? "save refused, not attached " : kind + " save written without ") + left + " parked urns";
+            string l = "bornurn: " + kind + " save written without " + left + " parked urns";
             ShortcutLog(l); DiagLine(l);
-            if (!refuse) foreach (BuPark p in sBuParked.Values) if (!p.In && !p.Doomed)
+            foreach (BuPark p in sBuParked.Values) if (sSgKeepUrn.Contains(p.Guid))
             {   // the ids a later repair of a kept urn starts from (docs/370 §241); the copy's folder is in the native log
                 l = "bornurn: left out urn=0x" + p.Guid.ToString("X16") + " sim=0x" + (p.Desc == null ? 0 : p.Desc.SimDescriptionId).ToString("X16")
                     + " home=0x" + (p.Logic == null ? 0 : p.Logic.mOriginalHouseholdId).ToString("X16");
                 ShortcutLog(l); DiagLine(l);
             }
-            return refuse;
+            return false;
         }
 
         // the trip holds (sThOut): would every parked urn go into a save now? Attach, count, detach. Not Edit Town. It never holds the trip
