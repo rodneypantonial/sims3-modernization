@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2540-npc-party-leftover.md` (2026-12-21, decompiled, built, NOT RUN): `kegleftover` (ON, restores EA intent, 13400-13403): NPC party end states AllGuestsHaveLeft / AllHostsHaveLeft run EA's OnOver once like HouseParty (University juice keg / bonfire no longer left on the host lot, guests get OnOver's influence), OnOver's influence given once instead of every pulse after the end time, props left at CleanUp removed
