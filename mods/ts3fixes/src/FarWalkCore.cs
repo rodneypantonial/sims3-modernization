@@ -125,9 +125,37 @@ namespace Ts3Fixes
             return nowUs - startUs >= kLeaseUs || nowUs < startUs ? LTimeout : LKeep;
         }
 
+        // ---- EA's off-screen road search: a call of kRoadSlowUs or more holds the next one, counted from the time it ENDED: first
+        // kRoadHoldUs, doubled by each further slow call up to kRoadHoldMaxUs, back to the first after a fast ask whose spot the caller TOOK.
+        // (A fast answer the caller refuses must not reset: VfwRoadSpot asks 30 m, refuses, then asks 200 m, which can be slow.)
+        public const long kRoadSlowUs = 500000, kRoadHoldUs = 60000000, kRoadHoldMaxUs = 480000000;
+        // mutant: ["road hold: counted from the start", "return endUs + lenUs;", "return startUs + lenUs;"]
+        // mutant: ["road hold: never", "endUs - startUs < kRoadSlowUs", "true"]
+        // mutant: ["road hold: a fast call ends it", "return holdUntilUs;", "return 0;"]
+        // mutant: ["road hold: a fast ask resets with no spot taken", "return holdUntilUs;", "{ lenUs = 0; return holdUntilUs; }"]
+        // mutant: ["road hold: no doubling", "System.Math.Min(lenUs * 2, kRoadHoldMaxUs)", "kRoadHoldUs"]
+        // mutant: ["road hold: no ceiling", "System.Math.Min(lenUs * 2, kRoadHoldMaxUs)", "lenUs * 2"]
+        public static long RoadHold(long startUs, long endUs, ref long lenUs, long holdUntilUs)
+        {
+            if (endUs - startUs < kRoadSlowUs) return holdUntilUs;
+            lenUs = lenUs <= 0 ? kRoadHoldUs : System.Math.Min(lenUs * 2, kRoadHoldMaxUs);
+            return endUs + lenUs;
+        }
+        // the hold length after the caller took a spot; spentUs = the search time that ask was judged by
+        // mutant: ["road hold: a taken spot does not reset", "spentUs < kRoadSlowUs ? 0 : lenUs", "lenUs"]
+        // mutant: ["road hold: a slow taken spot resets", "spentUs < kRoadSlowUs ? 0 : lenUs", "0"]
+        public static long RoadTook(long spentUs, long lenUs) { return spentUs < kRoadSlowUs ? 0 : lenUs; }
+        // mutant: ["road hold: ignored", "return nowUs < holdUntilUs", "return false"]
+        // mutant: ["road hold: a clock going back holds for ever", " && holdUntilUs - nowUs <= kRoadHoldMaxUs", ""]
+        public static bool RoadHeld(long holdUntilUs, long nowUs) { return nowUs < holdUntilUs && holdUntilUs - nowUs <= kRoadHoldMaxUs; }
+
+        // A road point is kept only within the asked radius of the asked point (FindPlacesOnRoad has no radius of its own).
+        // mutant: ["road point: radius ignored", "Dist(x, z, px, pz) <= m", "true"]
+        public static bool RoadKeep(float x, float z, float px, float pz, float m) { return Dist(x, z, px, pz) <= m; }
+
         // ---- F6 cars on the viewed road
         public const long kEmptyUs = 30000000, kRoadRecheckUs = 10000000;
-        public const float kRoadM = 80f, kTransitCrossM = 60f;
+        public const float kTransitCrossM = 60f;
         long mEmptySinceUs = -1, mRoadAtUs = -1;
         bool mRoad;
 

@@ -416402,7 +416402,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 90,
+          "maxS": 180,
           "progress": {
             "cmd": "time",
             "path": "minutes_total",
@@ -416509,7 +416509,7 @@
             }
           ],
           "everyS": 5,
-          "maxS": 90,
+          "maxS": 180,
           "progress": {
             "cmd": "time",
             "path": "minutes_total",
@@ -416622,6 +416622,484 @@
         ],
         "noMatch": [
           "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ]
+      }
+    }
+  },
+  {
+    "id": "farviewcars-road-sv",
+    "bug": "fvcroad stall (docs/handoff/fvcroad-stall-1228.md): farviewcars asked EA for a road (one call took 12 s); the road probes that replaced it must still find a road where our cars steer",
+    "fix": "ts3fixes FarWalk.cs FvcRoad / FarSchoolBus.cs FsbRoadHits: terrain WorldRoad probes, no road search",
+    "save": "menu",
+    "note": "NOT RUN (2026-12-28). Sunset Valley (not a city, so F6 steers): street crossing of farwalk-street-sv, 30 m above, two visits with the camera away for 60 s. No save, no travel. The long-search and stall failures are the queue job logForbid; the probe hit count is the log line \"farviewcars: road=1 hits=<n>/129 us=<n>\".",
+    "expect": "off: nothing made; on: farviewcars read back on, city=0, cars seen or a car trigger in each visit within 150 s (trigger 0 in both visits proves the road test only); player 0, made-onscreen 0, errors 0",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "clouddesimreturn": true,
+          "clouddesimkeep": false,
+          "unloaddesimfar": true,
+          "farsim": true,
+          "farsimshadow": false,
+          "farsimt3": true,
+          "farhold": true,
+          "farsimt4": true,
+          "farsimoneinst": true,
+          "farsimnraas": true,
+          "cloudedrecloudauto": false,
+          "cloudedrecloudhomes": false,
+          "livecensus": true,
+          "npcpartyhost": true,
+          "farsimfloor": true,
+          "farsimvisitt4": true,
+          "farsimaway": true,
+          "eventcrowd": true,
+          "farwalk": false,
+          "farviewcars": false
+        },
+        "waitS": 1,
+        "note": "far stack as in the 12-19 package (floor, T4 visits, away, festival crowd on); farwalk and farviewcars off first (the off arm)"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Sunset Valley.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game Sunset Valley"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "autonomy",
+        "args": {
+          "sim": "household",
+          "enabled": false
+        },
+        "note": "hold the household at home: run 2026-12-12 refused the seed lot as near a household Sim (250 m) 2.5 min after it passed the same test at the seed; a member walked closer [inferred]"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "desimreturn"
+          ]
+        },
+        "mustMatch": "^desimreturn: state on=1 keep=0 ",
+        "note": "switch read-back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "secondpass"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "secondpass"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "done=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600,
+          "sameMaxS": 150
+        },
+        "note": "the feed: one re-cloud per candidate; feed= or running= changes with every lot"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarSimShadow",
+          "args": [
+            "start"
+          ]
+        },
+        "waitS": 40,
+        "mustMatch": "farsim: shadow started, model v",
+        "note": "live far driver (sFs) up"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "farstate"
+          ]
+        },
+        "mustMatch": "^clouded-desim: far state on=True ",
+        "note": "the hand-off gate is open"
+      },
+      {
+        "cmd": "clock_hour",
+        "args": {
+          "day": "Monday",
+          "hour": 11
+        },
+        "waitS": 2,
+        "note": "Monday 11:00"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 30
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farwalk: status on=0 .* \\| farviewcars: status on=0 .* \\(arm\\)$",
+        "note": "read-back: both switches off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "expect broken"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^as expected: switches off player 0 made-onscreen 0 errors 0 \\(expect broken\\)$",
+        "note": "OFF arm: nothing made"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "farviewcars": true
+        },
+        "waitS": 2,
+        "note": "on: farviewcars"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farwalk: status on=[01] .* \\| farviewcars: status on=1 city=0 .* \\(arm\\)$",
+        "note": "visit 1: switch read-back, counters kept"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1026,
+            "y": 73,
+            "z": 996
+          },
+          "target": {
+            "x": 1026,
+            "y": 43,
+            "z": 1026
+          }
+        },
+        "waitS": 3,
+        "note": "visit 1: camera on the street crossing, 30 m above its target"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarWalkCheck",
+            "args": [
+              "wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: wait made [0-9]+ push [0-9]+ cars-seen ([1-9][0-9]* trigger [0-9]+|0 trigger [1-9][0-9]*)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 150,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "mustMatch": "^armed: wait made [0-9]+ push [0-9]+ cars-seen ([1-9][0-9]* trigger [0-9]+|0 trigger [1-9][0-9]*) player 0 made-onscreen 0 errors 0 \\(wait\\)$",
+        "note": "a road in the settled view and no car for 30 s: cars are seen or the car trigger fires (player 0, made-onscreen 0, errors 0)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "note": "counters into the log (road= cars-seen= trigger= transit=)"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1426,
+            "y": 103,
+            "z": 1366
+          },
+          "target": {
+            "x": 1426,
+            "y": 43,
+            "z": 1426
+          }
+        },
+        "waitS": 60,
+        "note": "camera away for 60 s (the second visit is a fresh view)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "arm"
+          ]
+        },
+        "waitS": 1,
+        "mustMatch": "^armed: farwalk: status on=[01] .* \\| farviewcars: status on=1 city=0 .* \\(arm\\)$",
+        "note": "visit 2: switch read-back, counters kept"
+      },
+      {
+        "cmd": "camera",
+        "args": {
+          "pos": {
+            "x": 1026,
+            "y": 73,
+            "z": 996
+          },
+          "target": {
+            "x": 1026,
+            "y": 43,
+            "z": 1026
+          }
+        },
+        "waitS": 3,
+        "note": "visit 2: camera on the street crossing, 30 m above its target"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkCheck",
+          "args": [
+            "wait"
+          ]
+        },
+        "waitS": 2,
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarWalkCheck",
+            "args": [
+              "wait"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: wait made [0-9]+ push [0-9]+ cars-seen ([1-9][0-9]* trigger [0-9]+|0 trigger [1-9][0-9]*)"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 150,
+          "progress": {
+            "cmd": "time",
+            "path": "minutes_total",
+            "maxS": 60
+          }
+        },
+        "mustMatch": "^armed: wait made [0-9]+ push [0-9]+ cars-seen ([1-9][0-9]* trigger [0-9]+|0 trigger [1-9][0-9]*) player 0 made-onscreen 0 errors 0 \\(wait\\)$",
+        "note": "a road in the settled view and no car for 30 s: cars are seen or the car trigger fires (player 0, made-onscreen 0, errors 0)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarWalkStatus",
+          "args": []
+        },
+        "waitS": 1,
+        "note": "counters into the log (road= cars-seen= trigger= transit=)"
+      }
+    ],
+    "regexCases": {
+      "^armed: farwalk: status on=0 .* \\| farviewcars: status on=0 .* \\(arm\\)$": {
+        "match": [
+          "armed: farwalk: status on=0 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+        ],
+        "noMatch": [
+          "armed: farwalk: status on=1 settled=1 close=1 checks=4 enough=0 capped=0 nolot=0 nospot=1 nocand=0 made=1 push=1 pushno=0 arrived=0 timeout=0 gone=0 player=0 errors=0 made-onscreen=0 live=1 | farviewcars: status on=0 city=1 car-checks=40 road=4 cars-seen=3 trigger=1 no-steer=1 transit=0 transit-push=0 no-transit=0 player 0 made-onscreen 0 errors 0 (arm)"
+        ]
+      },
+      "^as expected: switches off player 0 made-onscreen 0 errors 0 \\(expect broken\\)$": {
+        "match": [
+          "as expected: switches off player 0 made-onscreen 0 errors 0 (expect broken)"
+        ],
+        "noMatch": [
+          "WRONG: switches off player 0 made-onscreen 0 errors 0 (expect broken)",
+          "as expected: switches off player 1 made-onscreen 0 errors 0 (expect broken)"
+        ]
+      },
+      "^desimreturn: state on=1 keep=0 ": {
+        "match": [
+          "desimreturn: state on=1 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ],
+        "noMatch": [
+          "desimreturn: state on=1 keep=1 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0",
+          "desimreturn: state on=0 keep=0 removed=0 back=0 other=0 gone=0 waiting=0 failed=0 load-made=0 home-pageins=0 homes-kept=0"
+        ]
+      },
+      "done=True": {
+        "match": [
+          "cloudedborn: secondpass done=True marked=12"
+        ],
+        "noMatch": [
+          "cloudedborn: secondpass done=False marked=3"
+        ]
+      },
+      "farsim: shadow started, model v": {
+        "match": [
+          "farsim: shadow started, model v7"
+        ],
+        "noMatch": [
+          "farsim: shadow already running"
+        ]
+      },
+      "^clouded-desim: far state on=True ": {
+        "match": [
+          "clouded-desim: far state on=True gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ],
+        "noMatch": [
+          "clouded-desim: far state on=False gate=open save-keep=True kept=0 offered=3 pending=0 held=1 refused scope=2 excl=1 age-career=4 seen=0 timeouts=0 cancels=0 confirms=1 must0=0 errors=0 inflight=0 ordered=3 order-bad=0 farfirst=False wake-cld=True/0 at-home=False/0"
+        ]
+      },
+      "^armed: farwalk: status on=[01] .* \\| farviewcars: status on=1 city=0 .* \\(arm\\)$": {
+        "match": [
+          "armed: farwalk: status on=0 settled=1 | farviewcars: status on=1 city=0 car-checks=40 road=4 cars-seen=0 trigger=0 player 0 made-onscreen 0 errors 0 (arm)"
+        ],
+        "noMatch": [
+          "armed: farwalk: status on=0 settled=1 | farviewcars: status on=0 city=0 car-checks=40 road=4 cars-seen=0 trigger=0 player 0 made-onscreen 0 errors 0 (arm)",
+          "armed: farwalk: status on=0 settled=1 | farviewcars: status on=1 city=1 car-checks=40 road=4 cars-seen=0 trigger=0 player 0 made-onscreen 0 errors 0 (arm)"
+        ]
+      },
+      "^armed: wait made [0-9]+ push [0-9]+ cars-seen ([1-9][0-9]* trigger [0-9]+|0 trigger [1-9][0-9]*) player 0 made-onscreen 0 errors 0 \\(wait\\)$": {
+        "match": [
+          "armed: wait made 0 push 0 cars-seen 2 trigger 1 player 0 made-onscreen 0 errors 0 (wait)",
+          "armed: wait made 0 push 0 cars-seen 2 trigger 0 player 0 made-onscreen 0 errors 0 (wait)",
+          "armed: wait made 0 push 0 cars-seen 0 trigger 1 player 0 made-onscreen 0 errors 0 (wait)"
+        ],
+        "noMatch": [
+          "armed: wait made 0 push 0 cars-seen 0 trigger 0 player 0 made-onscreen 0 errors 0 (wait)",
+          "armed: wait made 0 push 0 cars-seen 2 trigger 1 player 0 made-onscreen 0 errors 2 (wait)"
+        ]
+      },
+      "^armed: wait made [0-9]+ push [0-9]+ cars-seen ([1-9][0-9]* trigger [0-9]+|0 trigger [1-9][0-9]*)": {
+        "match": [
+          "armed: wait made 0 push 0 cars-seen 2 trigger 1 player 0 made-onscreen 0 errors 0 (wait)",
+          "armed: wait made 0 push 0 cars-seen 2 trigger 0 player 0 made-onscreen 0 errors 0 (wait)",
+          "armed: wait made 0 push 0 cars-seen 0 trigger 1 player 0 made-onscreen 0 errors 0 (wait)"
+        ],
+        "noMatch": [
+          "armed: wait made 0 push 0 cars-seen 0 trigger 0 player 0 made-onscreen 0 errors 0 (wait)"
         ]
       }
     }

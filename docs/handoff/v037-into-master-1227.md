@@ -155,3 +155,17 @@ Left:
 - oldframes: `StrayHook@v0.3.6` allowed after comparing both IL (same checksum, locals, call offset, stack, result type). A resumed frame skips `SepPick` once, as in v0.3.6.
 - Open: the comment on `StrayHook_v036` (StrayCap.cs:327) says the old frame lands there. It lands in `StrayHook` (own name and checksum). Fix at the next ts3fixes rebuild.
 - Mutants run for the four files outside the waiver: all killed (BurntTileFloorCore's stale `pending hides` marker repaired).
+
+## FvcRoad fix folded (2026-12-28)
+
+- Merged bugfix/fvcroad-stall-1228 @ec806d570c. mods/ and native/ equal that commit. Smoke queue repinned to set
+  `fvcroad-stall-1228b-steam167` (5 jobs, bp job does save plus reload); dry run 5 of 5, 0 fail. Not run.
+- Reload freeze added to known issues (CHANGELOG v0.3.7, release notes).
+- After the fvcroad chain ends, from this worktree, clean tree:
+  1. `node tools/selftest-trace.ts --stale`
+  2. `TS3_SELFTEST_FULL=1 node tools/selftest-all.ts --full`
+  3. FarWalkCore.cs, FarViewCore.cs, FarSchoolBus.cs carry mutant lines and are not in `V037_FILES`:
+     `TS3_SELFTEST_FULL=1 node tools/harness/gate-check.ts --run-mutants <file>` for each, or Rodney widens the waiver.
+  4. The waiver note names 2889e88e80; write it again for the final head (Rodney 12-27).
+  5. `node tools/harness/gate-check.ts --branch merge/v037-into-master-1227 --base master --full-timing`
+  6. `TS3_PROPAGATE=0 node tools/harness/chain.ts start v037into-steam-smoke-1227 C:/ts3wt/v037-into-master-1227/tools/harness/queues/v037into-steam-smoke-1227.json`

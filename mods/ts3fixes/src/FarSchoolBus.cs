@@ -164,6 +164,7 @@ namespace Ts3Fixes
                 if (settled && !block && !road) sFsb.K[SB.NoRoad]++;
                 if (!SB.WantBus(settled, road, win, true, sFsbRun != null, block, sFsb.Runs, us, sFsb.LastTryUs)) return;
                 if (!sLg.BudgetOk(sLgFrame)) return;   // the floor's build budget (docs/325); asked again next second
+                if (FarRoadHeld()) return;   // no road search now: the try is not used up
                 sFsb.Tried(us);
                 FsbMake(sc, c, win, us);
             }
@@ -321,34 +322,39 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
-        // F1's road points when farview runs (settled view), else EA's road query near the centre (the F6 frame's stand-in).
-        static bool FsbRoadInView(Vector3 c)
+        // The road view of farschoolbus and farviewcars: F1's road points when farview has a settled view, else the same probes
+        // asked here. Never EA's road search: it plans routes on the sim thread (one call took 12 s, 2026-12-28).
+        static bool FsbRoadInView(Vector3 c) { return FsbRoadHits(c) > 0; }
+        static int FsbRoadHits(Vector3 c)   // probes on a road tile in view
         {
-            if (VwOn() && sVw.Settled) return sVwRoads.Count > 0;
-            Vector3[] pos;
-            Quaternion[] rot;
-            if (!World.FindPlaceOnRoadOffScreen(null, c, FindPlaceOnRoadOption.Road, FarWalkCore.kRoadM, out pos, out rot) || pos == null) return false;
-            foreach (Vector3 x in pos) if (SB.Dist(x.x, x.z, c.x, c.z) <= FarWalkCore.kRoadM) return true;
-            return false;
+            if (VwOn() && sVw.Settled) return sVwRoads.Count;
+            Vector3 q;
+            int hits = 0;
+            for (int i = 0; i < FarViewCore.kRoadProbes; i++) if (VwRoadAt(c, i, out q)) hits++;
+            return hits;
         }
 
+        static int sFsbCursor;
         // An unseen road point on the far side of the view from the school entry; facing toward the school.
         static bool FsbStart(Vector3 c, Vector3 e, out Vector3 spot, out Vector3 fwd)
         {
             spot = Vector3.Invalid; fwd = Vector3.Invalid;
-            for (int i = 0; i < SB.kProbes; i++)
+            for (int k = 0; k < SB.kProbes; k++)
             {
+                if (FarRoadHeld()) return false;
+                int i = sFsbCursor % SB.kProbes;   // goes on across tries: a slow or unreachable point is not asked first again
+                sFsbCursor++;
                 float px, pz;
                 SB.Probe(i, c.x, c.z, e.x, e.z, out px, out pz);
                 Vector3[] pos;
-                Quaternion[] rot;
-                if (!World.FindPlaceOnRoadOffScreen(null, new Vector3(px, c.y, pz), FindPlaceOnRoadOption.Road, SB.kRoadAskM, out pos, out rot) || pos == null) continue;
+                if (!FarRoadAsk(new Vector3(px, c.y, pz), FindPlaceOnRoadOption.Road, SB.kRoadAskM, out pos)) continue;
                 foreach (Vector3 x in pos)
                 {
                     if (!SB.StartOk(x.x, x.z, c.x, c.z, e.x, e.z) || !UfPosUnseen(x, kFsbBusRadiusM)) continue;
                     float dx = e.x - x.x, dz = e.z - x.z, l = (float)Math.Sqrt(dx * dx + dz * dz);
                     if (l < 0.01f) continue;
                     spot = x; fwd = new Vector3(dx / l, 0f, dz / l);
+                    FarRoadTook();
                     return true;
                 }
             }
@@ -358,7 +364,12 @@ namespace Ts3Fixes
         static void FsbMake(FsbSchool sc, Vector3 c, int win, long us)
         {
             Vector3 e = sc.L.EntryPoint(), spot, fwd;
-            if (!FsbStart(c, e, out spot, out fwd)) { sFsb.K[SB.NoSpot]++; return; }
+            if (!FsbStart(c, e, out spot, out fwd))
+            {
+                if (FarRoadHeld()) sFsb.Tried(-1);   // a held search is neither a missing spot nor a try
+                else sFsb.K[SB.NoSpot]++;
+                return;
+            }
             CarNpcManager cm = CarNpcManager.Singleton;
             NpcDriversManager pool = cm != null ? cm.NpcDriversManager : null;
             if (pool == null) { sFsb.K[SB.CreateNo]++; return; }
@@ -932,12 +943,12 @@ namespace Ts3Fixes
             if (best == null) return "WRONG: no school with its lot loaded";
             Vector3 e = best.L.EntryPoint();
             Vector3[] pos;
-            Quaternion[] rot;
-            if (World.FindPlaceOnRoadOffScreen(null, e, FindPlaceOnRoadOption.Road, 80f, out pos, out rot) && pos != null)
+            if (FarRoadAsk(e, FindPlaceOnRoadOption.Road, 80f, out pos))
                 foreach (Vector3 t in pos)
                 {
                     float d = SB.Dist(t.x, t.z, e.x, e.z);
                     if (d < 40f || d > 80f) continue;
+                    FarRoadTook();
                     CameraController.SetPositionAndTarget(new Vector3(t.x, t.y + 40f, t.z - 30f), t);
                     return "aimed: school=0x" + best.L.LotId.ToString("X16") + " hours=" + best.Start.ToString("0.##") + "-" + best.Finish.ToString("0.##")
                         + " road=" + (int)t.x + "," + (int)t.z + " from-entry-m=" + (int)d;
