@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2652-houseboat-dock-retry.md` (2026-12-22, decompiled Houseboat / Gangway, built, NOT RUN): `hbdockretry` (ON, 28720-28727): Houseboat.ReturnToPort / LeavePort give up after one push of Sims off the gangway docking footprint; the fix retries EA's own step up to 3 times, 2 sim-min apart, while the driver waits (exit reasons end it). Repro `hbdockretry-force`, queue `force-hbdockretry-1222`.
