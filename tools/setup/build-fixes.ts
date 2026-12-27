@@ -923,6 +923,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kChaseVoxName value="True" />
     <kGigOrphan value="True" />
     <kGigOrphanHh value="True" />
+    <kPetSleepNear value="True" />
     <kMiniHomeLot value="True" />
     <kConsignSkillCurve value="False" />
     <kConsignSkillCurveHh value="False" />
