@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12470",
+      "kind": "doc",
+      "from": 12470,
+      "to": 12470,
+      "by": "smallslips1225",
+      "what": "six small slips of EA",
+      "at": "2026-12-25T23:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-120171",
+      "kind": "fixes",
+      "from": 120171,
+      "to": 120190,
+      "by": "smallslips1225",
+      "what": "SmallSlips.cs, docs/12470; written by hand",
+      "at": "2026-12-25T23:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
