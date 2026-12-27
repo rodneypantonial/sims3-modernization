@@ -55,6 +55,7 @@ namespace Ts3Fixes
             {
                 string name = string.IsNullOrEmpty(lot.Name) ? lot.Address : lot.Name;
                 StyledNotification.Show(new StyledNotification.Format(name + " could not be loaded, so nobody moved. Nothing was packed or moved. Please try the move again; if it happens again, saving and reloading may help.", StyledNotification.NotificationStyle.kSystemMessage));
+                DiagLine("cloudedborn: move notice shown");
             }
             catch (Exception x) { ShortcutLog("cloudedborn: move notice threw " + x.GetType().Name); }
         }

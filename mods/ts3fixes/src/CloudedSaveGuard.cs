@@ -163,7 +163,7 @@ using Sims3.SimIFace;
 // mutant: ["the half load is forced on every lot", "if (id != sSgHalf) return;", "if (sSgHalf == 0) return;"]
 // mutant: ["the half load is forced again on the retry", "sSgHalf = 0;   // one load", "// one load"]
 // mutant: ["the half load takes every object", "|| i++ % 3 != 0) continue;", ") continue;"]
-// mutant: ["saveguard-on leaves the half load armed", "{ sSgOff = sSgFailIn = false; sSgHalf = 0; }", "sSgOff = sSgFailIn = false;"]
+// mutant: ["saveguard-on leaves the half load armed", "{ sSgOff = sSgFailIn = false; sSgHalf = sKoLot = 0; }", "sSgOff = sSgFailIn = false;"]
 // mutant: ["load line always", "if (ScOn()) return;", ""]
 // mutant: ["an older native is asked for saved ids", "if (CloudedIc.Version() < 19) return 0;\n            uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            return", "uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            return"]
 // mutant: ["a born row is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (rc == 0 || rc == -21) k.RowLost"]
@@ -227,6 +227,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static bool sSgOff, sSgFailIn;   // harness only (saveguard-off / -fail), cleared by saveguard-on; every save logs them
+        static ulong sKoLot;   // harness only (saveguard-keepout:<lot>): every page-in of this lot is refused, in a save or not; 0 = off, cleared by saveguard-on
         static ulong sSgHalf;   // harness only (saveguard-half:<lot>): the next page-in of this re-clouded lot loses every third object
         static int sSgT0 { get { return SaveRun.Cur.sSgT0; } set { SaveRun.Cur.sSgT0 = value; } }
         // Source = census lines of the page-in's source, null = only the object count N is known; Lost = what was lost at the first look
@@ -1041,12 +1042,18 @@ namespace Ts3Fixes
         {
             if (op == "saveguard-off") sSgOff = true;
             else if (op == "saveguard-fail") sSgFailIn = true;
-            else if (op == "saveguard-on") { sSgOff = sSgFailIn = false; sSgHalf = 0; }
+            else if (op == "saveguard-on") { sSgOff = sSgFailIn = false; sSgHalf = sKoLot = 0; }
             else if (op.StartsWith("saveguard-half:") && ulong.TryParse(op.Substring(15).Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out sSgHalf) && sSgHalf != 0)
             {
                 string h = "save-guard: half load armed lot=0x" + sSgHalf.ToString("X16");
                 DiagLine(h);
                 return h;
+            }
+            else if (op.StartsWith("saveguard-keepout:") && ulong.TryParse(op.Substring(18).Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out sKoLot) && sKoLot != 0)
+            {
+                string k = "save-guard: TEST MODE keepout armed lot=0x" + sKoLot.ToString("X16");
+                DiagLine(k);
+                return k;
             }
             else return "save-guard: unknown op " + op;
             string r = "save-guard: off=" + (sSgOff ? 1 : 0) + " fail=" + (sSgFailIn ? 1 : 0);

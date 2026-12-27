@@ -1684,6 +1684,7 @@ namespace Ts3Fixes
             // docs/405 §3: inside EA's native lot / object event the page-in (and every flush it starts) waits for CbStep; a lot that is not
             // born and not mid-drop has nothing to flush: it answers as before (true), without finishing another lot's sliced page-in here
             if (sSaveBarrier && sSgFailIn) { DiagLine("save-guard: page-in refused by the harness lot=0x" + id.ToString("X16") + " why=" + why); return false; }   // test only
+            if (sKoLot != 0 && id == sKoLot) { DiagLine("save-guard: page-in refused by keepout lot=0x" + id.ToString("X16") + " why=" + why); return false; }   // test only
             bool nev = NevDefers();
             if (nev && ((CbCount() > 0 && CbIndex(id) >= 0) || RcSlicing(id) || sSpiFlight == id) && NevDeferPageIn(id, why)) return false;
             bool nested = !nev && !SpiBeforeSync(id);   // docs/384: a sliced page-in in flight finishes first (one stream at a time)
