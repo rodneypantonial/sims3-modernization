@@ -354,6 +354,7 @@ namespace Ts3Fixes
                     float dx = e.x - x.x, dz = e.z - x.z, l = (float)Math.Sqrt(dx * dx + dz * dz);
                     if (l < 0.01f) continue;
                     spot = x; fwd = new Vector3(dx / l, 0f, dz / l);
+                    FarRoadTook();
                     sFsbCursor = FarWalkCore.NextCursor(sFsbCursor - 1, true, FarRoadHeld());
                     return true;
                 }
@@ -943,12 +944,12 @@ namespace Ts3Fixes
             if (best == null) return "WRONG: no school with its lot loaded";
             Vector3 e = best.L.EntryPoint();
             Vector3[] pos;
-            Quaternion[] rot;
-            if (World.FindPlaceOnRoadOffScreen(null, e, FindPlaceOnRoadOption.Road, 80f, out pos, out rot) && pos != null)
+            if (FarRoadAsk(e, FindPlaceOnRoadOption.Road, 80f, out pos))
                 foreach (Vector3 t in pos)
                 {
                     float d = SB.Dist(t.x, t.z, e.x, e.z);
                     if (d < 40f || d > 80f) continue;
+                    FarRoadTook();
                     CameraController.SetPositionAndTarget(new Vector3(t.x, t.y + 40f, t.z - 30f), t);
                     return "aimed: school=0x" + best.L.LotId.ToString("X16") + " hours=" + best.Start.ToString("0.##") + "-" + best.Finish.ToString("0.##")
                         + " road=" + (int)t.x + "," + (int)t.z + " from-entry-m=" + (int)d;

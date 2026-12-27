@@ -42,8 +42,12 @@ for (const [f, head] of [['FarWalk.cs', 'static bool FvcRoad('], ['FarSchoolBus.
 assert.ok(method('FarWalk.cs', 'static bool FvcRoad(').includes('int hits = FsbRoadHits(c);'), 'FvcRoad = the shared road view');
 const direct = (f: string) => code(f).split('FindPlaceOnRoadOffScreen(').length - 1;
 assert.equal(direct('FarWalk.cs'), 1, 'FarWalk: the one direct call is in FarRoadAsk');
-assert.ok(method('FarWalk.cs', 'static bool FarRoadAsk(').includes('FindPlaceOnRoadOffScreen(') && method('FarWalk.cs', 'static bool FarRoadAsk(').includes('finally { long end = CbNowUs(); if (start - sRoadWinUs >= 1000000 || start < sRoadWinUs) { sRoadWinUs = start; sRoadSpentUs = 0; } sRoadSpentUs += end - start; sRoadHoldUs = FarWalkCore.RoadHold(end - sRoadSpentUs, end, found, ref sRoadLenUs, sRoadHoldUs);'), 'hold set from the end of the call, also after a throw');
-assert.equal(direct('FarSchoolBus.cs'), 1, 'FarSchoolBus: only the test-only FsbAim asks directly');
+assert.ok(method('FarWalk.cs', 'static bool FarRoadAsk(').includes('FindPlaceOnRoadOffScreen(') && method('FarWalk.cs', 'static bool FarRoadAsk(').includes('finally { long end = CbNowUs(); if (start - sRoadWinUs >= 1000000 || start < sRoadWinUs) { sRoadWinUs = start; sRoadSpentUs = 0; } sRoadSpentUs += end - start; sRoadHoldUs = FarWalkCore.RoadHold(end - sRoadSpentUs, end, ref sRoadLenUs, sRoadHoldUs);'), 'hold set from the end of the call, also after a throw');
+assert.equal(direct('FarSchoolBus.cs'), 0, 'FarSchoolBus: every ask, the test-only FsbAim too, goes through FarRoadAsk');
+// only a spot the caller takes resets the hold length
+for (const [f, take] of [['FarWalk.cs', 'if (found) FarRoadTook();'], ['FarSchoolBus.cs', ''], ['EventCrowd.cs', 'FarRoadTook(); e.Probe'], ['VhomeFadeWalk.cs', 'spot = p; FarRoadTook(); return true;']])
+  if (f === 'FarSchoolBus.cs') assert.equal(code(f).split('FarRoadTook();').length - 1, 2, f + ': the bus start and the aim take a spot');
+  else assert.ok(code(f).includes(take), f + ': a taken spot is reported');
 for (const f of ['FarWalk.cs', 'FarSchoolBus.cs', 'EventCrowd.cs']) assert.ok(code(f).includes('FarWalkCore.NextCursor('), f + ': the shared cursor rule');
 assert.ok(code('FarWalk.cs').includes('int k = sFwkCursor++;'), 'FwkWhere moves on before the ask');
 assert.ok(code('EventCrowd.cs').includes('if (FarRoadHeld()) break;') && code('EventCrowd.cs').includes('e.Probe = (n + 1) % kEcProbes;'), 'EcSpot: held skips no point, moves on before the ask');

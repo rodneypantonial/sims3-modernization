@@ -126,21 +126,25 @@ namespace Ts3Fixes
         }
 
         // ---- EA's off-screen road search: a call of kRoadSlowUs or more holds the next one, counted from the time it ENDED: first
-        // kRoadHoldUs, doubled by each further slow call up to kRoadHoldMaxUs, back to the first after a fast call that found a place.
+        // kRoadHoldUs, doubled by each further slow call up to kRoadHoldMaxUs, back to the first after a fast ask whose spot the caller TOOK.
+        // (A fast answer the caller refuses must not reset: VfwRoadSpot asks 30 m, refuses, then asks 200 m, which can be slow.)
         public const long kRoadSlowUs = 500000, kRoadHoldUs = 60000000, kRoadHoldMaxUs = 480000000;
         // mutant: ["road hold: counted from the start", "return endUs + lenUs;", "return startUs + lenUs;"]
         // mutant: ["road hold: never", "endUs - startUs < kRoadSlowUs", "true"]
         // mutant: ["road hold: a fast call ends it", "return holdUntilUs;", "return 0;"]
+        // mutant: ["road hold: a fast ask resets with no spot taken", "return holdUntilUs;", "{ lenUs = 0; return holdUntilUs; }"]
         // mutant: ["road hold: no doubling", "System.Math.Min(lenUs * 2, kRoadHoldMaxUs)", "kRoadHoldUs"]
         // mutant: ["road hold: no ceiling", "System.Math.Min(lenUs * 2, kRoadHoldMaxUs)", "lenUs * 2"]
-        // mutant: ["road hold: a fast find does not reset", "if (found) lenUs = 0;", ""]
-        // mutant: ["road hold: any fast call resets", "if (found) lenUs = 0;", "lenUs = 0;"]
-        public static long RoadHold(long startUs, long endUs, bool found, ref long lenUs, long holdUntilUs)
+        public static long RoadHold(long startUs, long endUs, ref long lenUs, long holdUntilUs)
         {
-            if (endUs - startUs < kRoadSlowUs) { if (found) lenUs = 0; return holdUntilUs; }
+            if (endUs - startUs < kRoadSlowUs) return holdUntilUs;
             lenUs = lenUs <= 0 ? kRoadHoldUs : System.Math.Min(lenUs * 2, kRoadHoldMaxUs);
             return endUs + lenUs;
         }
+        // the hold length after the caller took a spot; spentUs = the search time that ask was judged by
+        // mutant: ["road hold: a taken spot does not reset", "spentUs < kRoadSlowUs ? 0 : lenUs", "lenUs"]
+        // mutant: ["road hold: a slow taken spot resets", "spentUs < kRoadSlowUs ? 0 : lenUs", "0"]
+        public static long RoadTook(long spentUs, long lenUs) { return spentUs < kRoadSlowUs ? 0 : lenUs; }
         // mutant: ["road hold: ignored", "return nowUs < holdUntilUs", "return false"]
         // mutant: ["road hold: a clock going back holds for ever", " && holdUntilUs - nowUs <= kRoadHoldMaxUs", ""]
         public static bool RoadHeld(long holdUntilUs, long nowUs) { return nowUs < holdUntilUs && holdUntilUs - nowUs <= kRoadHoldMaxUs; }
