@@ -98,6 +98,10 @@ namespace Ts3Fixes
                 return true;
             }
 
+            // a started party on an already loaded lot: no page-in, so EA's own bring makes the guests. Repeats do nothing
+            // once EA is in Happening.
+            public override void View(FevRec r) { FevNpcBring(r); }
+
             // EA's Happening gives the party motives that drive the guests; there is no activity of ours to push
             public override void Pose(FevRec r, Sim s, FevGuest g) { }
 
