@@ -116,3 +116,48 @@ write, no loss); world quit during the wait throws `ResetException` as before.
 **2026-12-27 review fix 3:** a save gone over and given up is told for every kind; past the 10 min ceiling it is still written once more when the other save has stopped.
 
 Known limit (fifth review, inferred): a lost-save note (`ts3native\save-lost.txt`) that can be read but not deleted (read-only file) is told in every world.
+
+## 7. One save-request record (2026-12-28, design only, NOT BUILT)
+
+Root cause of the six reviews: the target is read from `SaveName` late, and owed/queued saves live in single statics
+(`sSbOwedName`, `sSbLaterWant`, `sSbLaterAs`, `sSbOweTask`).
+
+Write condition [verified, EA 1.69 IL `SaveGameSynchronous` IL_0480-04a2]:
+`forceUseSaveName ? mSaveName : (LoadSaveManager.GetCurrentSaveGameInfo().ID ?? mSaveName)`, read after
+`Simulator.Sleep` (IL_035d). `SaveName` alone is therefore not the target when `forceUseSaveName` is false.
+
+Record: `class SbReq { string Name; bool SaveAs; }`. `Name` = the file, with `.sims3`; null = Save As with no name yet.
+Captured once, by the condition above, before the request's first yield. No task field: one worker runs the list.
+List: `sSbList`, every request not finished and not owned by its caller (queued, owed). Same name (`SgSameName`) = one
+entry, the newer wins. An entry leaves only when written or told, so a trip that destroys the worker loses nothing.
+
+Who creates: `SbLater` (menu over a running save: add, start worker); `SbDestroyed` after a trip (waiter's own record,
+added); the trip-during-wait recheck in `SbRun` (name = `info.ID`, the file EA passes to `LoadSaveManager.SaveGame`).
+Who consumes: one worker task, started by `SbLater` or by `CbStep` when not busy, not travelling, saving allowed. It
+waits for the running save, sets `SaveName = req.Name`, saves synchronously with `forceUseSaveName = true`, restores.
+Failure: told; with a held quit, retried once under a new name (as now). Null name: EA's dialog (`forceSaveAs`).
+
+Losing a request: name unknown (unnamed Save As destroyed, or `info.ID` null) = never written, told. Waiter destroyed
+without a trip (quit, load) = note in `save-lost.txt` (today it returns silently). World drop, quit with no worker, held
+quit at its ceiling = EVERY list entry (and the running one) noted; an unnamed one is told as "a new game", also next
+to named ones.
+
+`SaveName` writes and reads:
+- Temporary writes (worker, its retry): the player's own name is kept in `sSbReal` meanwhile; every capture reads
+  `sSbReal ?? SaveName`. A waiter other than the worker also waits while `sSbReal` is set.
+- `CloudedSeparateSave` `SaveHook`/`SgKeepName`: writes of a new name stay (EA's own flow); its captures use the same
+  helper. It reads `SaveName` to pick a copy-first target BEFORE any yield after its wait: that is its capture.
+- `DisposeSpread` `SbRetry`: `old` comes from the record, not from `SaveName`.
+- `SbOwe`, `SbAsked`, `SbWait`'s `want`: replaced by the record. `SaveTravelHook` has no info: travel saves are
+  `Ignored`, never owed, name null.
+
+A rename after a save was owed (Save As, Passport): the entry keeps the name it was asked for. That is a file the player
+did ask for [inferred: it may be older than the game they now play under the new name; the write does not touch the new
+file]. A Passport upload that deletes the old name: not checked.
+
+Known limit (add to the fifth review's): a lost-save note of 1024 characters or more is kept, so every world shows the
+same first names.
+
+Unproven: EA's overlay blocks input during the pre-write `Sleep` (so nothing else sets `SaveName` there); format of
+`LoadSaveFileInfo.ID` (with or without `.sims3`); quit teardown destroying waiters with `ResetException`, and its order
+against `SbReset`.

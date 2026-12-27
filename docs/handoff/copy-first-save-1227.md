@@ -227,3 +227,12 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
 - Other callers: `SbOptionsRefused` and `SeparateSaveHook` pass `forceSaveAs`; the `SbRun` waits run inside the write, after `set_SaveName` [verified order; no yield in between inferred].
 - OPEN, same fault class [inferred, not fixed]: `SbOver` calls `SbQueue(kind)` while the newer save runs, so `SbAsked()` there is the newer save's name; a trip then owes that name, not ours. Fix: read the name once at `SbRun` entry and hand it through `SbOver` to the wait.
 - OPEN: brief steps 2 (lost-save note over 2048 bytes), 3 (native op 24: `.scratch_nat.txt` did not end with `built` when last read; check whether that build is still alive before another), 4 (builds 1.67 and EA 1.69, six suites; only savebarrier rerun), 5 (papers).
+
+## One request record (2026-12-28, stopped at context limit: design only)
+- Done: design in docs/1061 section 7 (write condition read in EA 1.69 IL, known limit added). No code, no tests, no suites run, no mutants.
+- Left, in order:
+  1. Tests first: overlap table in `tools/selftest/savebarrier/run.ts` `laterRun` (the embedded C# over `DisposeSpread.cs` + the owed text; `SbWait` is stubbed there). Rows: menu save, Save As, own save, trip, quit, two and three at once; assert files written and every unwritten save told. Findings 1 (second owe overwrites the first), 2 (capture during a temporary name) and 3 (`SbRun` record from `SaveName`, not `info.ID`; that one belongs in `SaveOverlapTest.cs`, stubs `SbOwe`/`SbAsked`/`SbDestroyed` at lines 76-79) must fail first.
+  2. Code per section 7: `CloudedSaveBarrier.cs` (`SbOwe`, `SbAsked`, `SbDestroyed`, `SbOweDrop`, `SbOweStep`, `SbWait`, `SbRun` line 404 wrapper), `DisposeSpread.cs` (`SbLater` .. `SbHold`, statics 281-285), `CloudedSeparateSave.cs` captures. Delete the four statics; `Compaction.cs` uses `SbPending()`.
+  3. `run.ts` shape checks and mutant anchors (`laterMut`, `oweMut`, `oweShape`, the `SbWait("save as"...)` regex) and the `// mutant:` lines follow the new text; saveguard has a source shape and a `SbQueueSave` stub.
+  4. savebarrier, saveguard, saveaudit, compaction, travelhold, waitinglocals; compile 1.67 and EA 1.69.
+- Findings 1 to 6: all still open in code (6: text added in docs/1061).
