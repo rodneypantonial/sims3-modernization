@@ -892,6 +892,7 @@ namespace Ts3Fixes
             OutLot(); WriteTried("save"); CloudedIc.KeepRes = 0; Ok(!WriteTried("save") && SgKeepWrite(false, "save", W3) == 3 && sSgNoCopy.Count == 0, "failed write, no copy: no mark");
             // the log names a late copy as a copy
             ShortLot(); SgOutWarn(Us(10), CloudedSaveGuardCore.kOutCopiedLate); Ok(Logged("full copy first, of a file written without one") && !Logged("(no copy)"), "late copy: logged as a copy");
+            ShortLot(); SaveRun.Cur.sSgCopyHeld = true; Notices.Clear(); SgOutWarn(Us(10), CloudedSaveGuardCore.kOutCopiedLate); Ok(Notices.Count == 1, "late copy made for this save: the damage is still told"); SaveRun.Cur.sSgCopyHeld = false;
             // a copy that ran clears the displaced note; a failed one does not
             RuleReset(); sSgNoRun = true; CloudedIc.KeepRes = -1; sSgKeepUrn.Add(77); SgKeepWrite(false, CloudedSaveGuardCore.kMove, W0); Ok(sSgNoRun, "displaced note: a failed copy keeps it");
             CloudedIc.KeepRes = 1; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Ok(!sSgNoRun, "displaced note: a copy that ran clears it");

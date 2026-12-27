@@ -184,7 +184,6 @@ using Sims3.SimIFace;
 // mutant: ["the travel hold arms a copy", "|| kind == CloudedSaveGuardCore.kHold || !CbLive()", "|| !CbLive()"]
 // mutant: ["a refused save is not told", "if (CloudedSaveGuardCore.KeepRefused(strict, armed, res, w))", "if (false)"]
 // mutant: ["a travel save or a town move is refused for its copy", "bool strict = !CloudedSaveGuardCore.Written(travel, kind);", "bool strict = true;"]
-// mutant: ["a held write is strict", "kind) && !held;", "kind);"]
 // mutant: ["a write without its copy is not counted", "PatchCounters()[9582]++;", ""]
 // mutant: ["the native copy is not told to refuse", "CloudedIc.Carry(12, strict ? 1u : 0u, 0)", "CloudedIc.Carry(12, 0, 0)"]
 // mutant: ["no old file of the name counts as a copy", "if (res == 1 && name", "if ((res == 1 || res == 2) && name"]
@@ -411,7 +410,7 @@ namespace Ts3Fixes
         // every write with a lot still out says so
         static readonly Dictionary<ulong, bool> sSgLateTold = new Dictionary<ulong, bool>();   // "the copy already misses content" is its own kind
         // mutant: ["a lot already reported hides the damaged copy", "Dictionary<ulong, bool> told = late ? sSgLateTold : sSgCopyTold;", "Dictionary<ulong, bool> told = sSgCopyTold;"]
-        // mutant: ["a made copy hides that it is already damaged", "(late || !SaveRun.Cur.sSgCopyHeld)", "!SaveRun.Cur.sSgCopyHeld"]
+        // mutant: ["a made copy hides that it is already damaged", "(late || !SaveRun.Cur.sSgCopyHeld)", "(late && !late || !SaveRun.Cur.sSgCopyHeld)"]
         static void SgOutWarn(List<ulong> ids, int how)
         {
             bool late = how == CloudedSaveGuardCore.kOutCopiedLate;
@@ -976,7 +975,7 @@ namespace Ts3Fixes
                 return r;
             }
             int armed = -1, res = 0;
-            bool strict = !CloudedSaveGuardCore.Written(travel, kind) && !held;   // held: copied, or a new file of ours: nothing to protect   // EA ignores the result of a trip and of the town move and goes on (docs/51)
+            bool strict = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
             // a travel save: its info step holds the working folder, not the save. Native copies Saves\<the name given here>; an older native
             // has no such call and would copy the working folder, so it is not armed.
             try { if (!travel || CloudedIc.KeepFrom(SgTripSave()) == 1) armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
