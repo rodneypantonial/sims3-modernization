@@ -107,3 +107,14 @@ Left:
 - Not checked: docs/data JSON merge by key (registry-reservations.json, verified-switches.json, builds.json had only a line-level pass), queue.ts missing import line, other auto-merged harness files changed on one side only.
 - builds.json row: not added (files not final).
 - Runs alive: none.
+
+## Final offline pass (2026-12-27)
+
+- Set `v037into-1227-steam167` (asi, ini, ts3fixes, ts3agent) in `game-copy/`, builds.json rows, lineage `v037into` (no repin). NOT RUN.
+- Done: clock_hour rules in `ClockHourCore.cs` + `clock-hour-core.ts`; doubled repro-loop self-check removed; doubled `fixes-6029`
+  reservation removed; docs/data key compare and queue.ts imports clean; five contributor switches' Hh twins are covered by
+  Rodney 12-22 (PLAN.md, "with their `hh` twins"), unchanged.
+- Queue `tools/harness/queues/v037into-steam-smoke-1227.json`: dry run 5 of 5, 0 errors; 3 WARN on fireblastbake result formats.
+- Selftests run: clock-hour-core, repro-loop, queue, builds (all pass). registry.ts check: the 4 known problems.
+- Left (needs a game-free PC): the smoke, selftest-all with TIMING, gate, then land. EA ts3fixes/ts3agent: Lenovo.
+- Runs alive: none.
