@@ -11,6 +11,9 @@ namespace Ts3Fixes
     {
         [Tunable] public static bool kBabymachineleft = true;  // ON by default (EA bug fix); babymachineleft (docs/12285): a partner who no longer takes part in the baby machine is not taken home
         [Tunable] public static bool kMealguestleft = true;  // ON by default (EA bug fix); mealguestleft (docs/12285): a guest whose order at the restaurant has ended is not fed from afar
+        [Tunable] public static bool kPlatecancelspoil = true;  // ON by default (EA bug fix); platecancelspoil (docs/12258): a meal whose order is cancelled while it is plated gets its quality and spoils like any other
+        [Tunable] public static bool kPutawaynohome = true;  // ON by default (EA bug fix); putawaynohome (docs/12258): Put away leftovers is not offered where the fridge has no place for the food
+        [Tunable] public static bool kStovepotclear = false;  // OFF by default (EA excludes the stove on purpose); stovepotclear (docs/12258): anybody may clean a burnt pot, pan or baking dish off a stove
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
         [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
