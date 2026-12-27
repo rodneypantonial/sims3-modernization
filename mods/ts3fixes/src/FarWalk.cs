@@ -44,7 +44,7 @@ namespace Ts3Fixes
         static readonly long[] sFwkArm = new long[FarWalkCore.kK];
         static object sFwkModel;
         static long sFwkCheckUs = -1, sFwkLastUs = -1;
-        static int sFwkLines, sFvcLines;
+        static int sFwkLines, sFvcLines, sFvcRoadLines, sFwkCursor;
         static bool sFvrSettled, sFvrClose;
         static Vector3 sFvrCentre;
 
@@ -53,7 +53,7 @@ namespace Ts3Fixes
         static bool FwkOn() { return ShortcutOn("farwalk") && sFs != null && FsoLive(); }
         static bool FvcOn() { return ShortcutOn("farviewcars") && sFs != null && FsoLive(); }
 
-        static void FwkReset() { sFwk.Clear(); sFvr.Reset(); sFwkLeases.Clear(); sFwkLastUs = -1; sFwkCheckUs = -1; sFvrSettled = false; }
+        static void FwkReset() { sFwk.Clear(); sFvr.Reset(); sFwkLeases.Clear(); sFwkLastUs = -1; sFwkCheckUs = -1; sFvrSettled = false; sFwkCursor = 0; sFsbCursor = 0; }
 
         // ---- view stand-in. SWAP FOR F1 (farview, other lane): this reads the camera the way the far ring does (FrFrame) and
         // keeps only "settled", "close" and the centre. One sample per check.
@@ -72,6 +72,7 @@ namespace Ts3Fixes
         {
             bool walk = FwkOn(), cars = FvcOn(), bus = FsbOn();   // bus: farschoolbus (FarSchoolBus.cs, F9) shares this view frame
             FsbGuard(bus);
+            if (sFwkModel != sFs) sRoadHoldUs = sRoadWinUs = sRoadSpentUs = 0;   // a new world (also when only eventcrowd or vhome ask)
             if (sFwkModel != sFs || (!walk && !cars && !bus)) { if (sFwkCheckUs >= 0 || sFwkLeases.Count > 0) FwkReset(); sFwkModel = sFs; if (!walk && !cars && !bus) return; }
             long us = CbNowUs();
             if (sFwkCheckUs >= 0 && us - sFwkCheckUs < FarWalkCore.kCheckUs && us >= sFwkCheckUs) return;
@@ -156,22 +157,24 @@ namespace Ts3Fixes
             }
             if (lots.Count == 0) { sFwk.K[FarWalkCore.NoLot]++; return false; }
             lots.Sort(delegate(KeyValuePair<float, Lot> a, KeyValuePair<float, Lot> b) { return a.Key.CompareTo(b.Key); });
-            int asks = 0;
-            foreach (KeyValuePair<float, Lot> kv in lots)
+            // nearest lot first, kProbes points each; sFwkCursor walks all of them across checks
+            for (int asks = 0; asks < FarWalkCore.kProbesPerCheck; asks++)
             {
-                Vector3 e = kv.Value.EntryPoint();
-                for (int i = 0; i < FarWalkCore.kProbes && asks < FarWalkCore.kProbesPerCheck; i++, asks++)
-                {
-                    float px, pz;
-                    FarWalkCore.Probe(i, c.x, c.z, e.x, e.z, out px, out pz);
-                    Vector3[] pos;
-                    if (!FarRoadAsk(new Vector3(px, c.y, pz), FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos)) continue;
+                if (FarRoadHeld()) return false;   // no search now: not a missing spot
+                int n = sFwkCursor % (lots.Count * FarWalkCore.kProbes);
+                Lot lot = lots[n / FarWalkCore.kProbes].Value;
+                Vector3 e = lot.EntryPoint();
+                float px, pz;
+                FarWalkCore.Probe(n % FarWalkCore.kProbes, c.x, c.z, e.x, e.z, out px, out pz);
+                Vector3[] pos;
+                bool found = false;
+                if (FarRoadAsk(new Vector3(px, c.y, pz), FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos))
                     foreach (Vector3 x in pos)
-                        if (FarWalkCore.SpotOk(x.x, x.z, c.x, c.z, e.x, e.z) && UfPosUnseen(x, kUfSimRadiusM)) { best = kv.Value; spot = x; return true; }
-                }
-                if (asks >= FarWalkCore.kProbesPerCheck) break;
+                        if (FarWalkCore.SpotOk(x.x, x.z, c.x, c.z, e.x, e.z) && UfPosUnseen(x, kUfSimRadiusM)) { best = lot; spot = x; found = true; break; }
+                sFwkCursor = FarWalkCore.NextCursor(sFwkCursor, found, FarRoadHeld());
+                if (found) return true;
             }
-            sFwk.K[FarWalkCore.NoSpot]++;
+            if (!FarRoadHeld()) sFwk.K[FarWalkCore.NoSpot]++;
             return false;
         }
 
@@ -260,7 +263,7 @@ namespace Ts3Fixes
         {
             long t = CbNowUs();
             bool road = FsbRoadInView(c);
-            FvcLog("farviewcars: road=" + (road ? 1 : 0) + " us=" + (CbNowUs() - t));
+            if (sFvcRoadLines++ < kFwkLogCap) DiagLine("farviewcars: road=" + (road ? 1 : 0) + " us=" + (CbNowUs() - t));   // own cap: the trigger lines keep theirs
             if (!road) return false;
             sFwk.K[FarWalkCore.CRoad]++;
             return true;

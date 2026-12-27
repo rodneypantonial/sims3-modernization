@@ -332,12 +332,16 @@ namespace Ts3Fixes
             return false;
         }
 
+        static int sFsbCursor;
         // An unseen road point on the far side of the view from the school entry; facing toward the school.
         static bool FsbStart(Vector3 c, Vector3 e, out Vector3 spot, out Vector3 fwd)
         {
             spot = Vector3.Invalid; fwd = Vector3.Invalid;
-            for (int i = 0; i < SB.kProbes; i++)
+            for (int k = 0; k < SB.kProbes; k++)
             {
+                if (FarRoadHeld()) return false;
+                int i = sFsbCursor % SB.kProbes;   // goes on across tries, so a slow point is not asked first again
+                sFsbCursor++;
                 float px, pz;
                 SB.Probe(i, c.x, c.z, e.x, e.z, out px, out pz);
                 Vector3[] pos;
@@ -348,6 +352,7 @@ namespace Ts3Fixes
                     float dx = e.x - x.x, dz = e.z - x.z, l = (float)Math.Sqrt(dx * dx + dz * dz);
                     if (l < 0.01f) continue;
                     spot = x; fwd = new Vector3(dx / l, 0f, dz / l);
+                    sFsbCursor = FarWalkCore.NextCursor(sFsbCursor - 1, true, FarRoadHeld());
                     return true;
                 }
             }
@@ -357,7 +362,12 @@ namespace Ts3Fixes
         static void FsbMake(FsbSchool sc, Vector3 c, int win, long us)
         {
             Vector3 e = sc.L.EntryPoint(), spot, fwd;
-            if (!FsbStart(c, e, out spot, out fwd)) { sFsb.K[SB.NoSpot]++; return; }
+            if (!FsbStart(c, e, out spot, out fwd))
+            {
+                if (FarRoadHeld()) sFsb.Tried(-1);   // a held search is neither a missing spot nor a try
+                else sFsb.K[SB.NoSpot]++;
+                return;
+            }
             CarNpcManager cm = CarNpcManager.Singleton;
             NpcDriversManager pool = cm != null ? cm.NpcDriversManager : null;
             if (pool == null) { sFsb.K[SB.CreateNo]++; return; }
