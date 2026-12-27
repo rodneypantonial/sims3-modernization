@@ -24,7 +24,7 @@ function shape(g: string, u: string, d: string, s: string): string[] {
     ['off by default', /kDirectSimSave = false;/.test(rd('Instantiator.cs')) && /"directsimsave"/.test(g)],
     ['alarms leave memory in the barrier finally', /finally\s*\{\s*try \{ if \(!SaveGate\.Shared\(\)\) DvClear\(\); \}/.test(s)],
     ['a refused save clears too', /!SaveGate\.Shared\(\)\) DvClear\(\); SaveThaw\(\);/.test(s)],
-    ['recheck right before the write', /if \(!DvRecheck\([^\n]*\n\s*if \(own [^\n]*\n\s*sSgMove = ownMove;\n\s*SgDisarm\(\);[^\n]*(?:\n\s*\/\/[^\n]*)*\n\s*SoOut\(\);\n\s*try \{ return write\(\); \}/.test(s)],
+    ['recheck right before the write', /if \(!DvRecheck\([^\n]*\n\s*if \(own [^\n]*\n\s*sSgMove = ownMove;\n\s*SgDisarm\(\);[^\n]*\n\s*return write\(\);/.test(s)],
     ['the rule of every arm is DsDecide (household, selected, unknown scope)', /sDv\.Arm\(ids, delegate\(ulong id\) \{ return DsDecide\(desc\[id\]\); \}/.test(g)],
     ['the load asks the shared predicate', /LoadRule\(IsPlayerDesc\(d\), DsHasSim\(d\)/.test(load)],
     ['load: claimed before the alarm goes', load.indexOf('DsClaim(d, null);') > 0 && load.indexOf('DsClaim(d, null);') < load.indexOf('am.RemoveAlarm(')],

@@ -76,6 +76,8 @@ namespace Ts3Fixes
         static int CslDeferCount() { return 0; }
         static long CbNowUs() { return 0; }
         static void SgDisarm() { sArm = null; }
+        static void SoOut() { }
+        static void SoBack() { }
         // as DesimSave.cs: the flags are cleared, the drain yields, then only what this save needs is set
         static string DsBeforeSave(bool travel, string kind)
         {

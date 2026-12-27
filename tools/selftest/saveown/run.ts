@@ -10,8 +10,8 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'saveown-test.exe');
 const src = (name: string) => join(ROOT, 'mods', 'ts3fixes', 'src', name);
-if (!/SoOut\(\);\s*try \{ return write\(\); \} finally \{ SoBack\(\); \}/.test(readFileSync(src('CloudedSaveBarrier.cs'), 'utf8')))
-  throw new Error('saveown: CloudedSaveBarrier.cs no longer writes between SoOut and a finally SoBack');
+if (!/raw = delegate \{ SoOut\(\); try \{ return inner\(\); \} finally \{ SoBack\(\); \} \};/.test(readFileSync(src('CloudedSaveBarrier.cs'), 'utf8')))
+  throw new Error('saveown: CloudedSaveBarrier.cs no longer wraps the EA write in SoOut and a finally SoBack');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,
   join(import.meta.dirname, 'SaveOwnTest.cs'), src('SaveOwnCore.cs')], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit' });

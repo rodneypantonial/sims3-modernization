@@ -65,10 +65,21 @@ static class SaveOwnTest
         SaveOwnCore.Out(l, delegate(object o) { return false; }, delegate(object o) { return false; }, Stand, sTaken, ref left);
         Eq("EA entries only: none taken", "0", sTaken.Count.ToString());
 
-        // the write itself moved the queue: stand-in gone, ours still comes back, once
+        // the stand-in left the queue, moved, or started before the put-back: ours is not put over it
         l = Q("E1", "O1");
-        Out(l, null, Stand); l.RemoveAt(0); l.RemoveAt(0); SaveOwnCore.Back(sTaken);
-        Eq("stand-in gone: ours re-inserted within the list", "O1", S(l));
+        Out(l, null, Stand); l.RemoveAt(1);
+        Eq("stand-in gone: counted", "1", SaveOwnCore.Back(sTaken).ToString());
+        Eq("stand-in gone: ours stays out", "E1", S(l));
+        l = Q("E1", "O1");
+        Out(l, null, Stand); l.RemoveAt(0);
+        Eq("stand-in moved: counted", "1", SaveOwnCore.Back(sTaken).ToString());
+        Eq("stand-in moved: left in place", "S1", S(l));
+        l = Q("E1", "O1");
+        bool started = false; int n = 0;
+        SaveOwnCore.Out(l, Ours, delegate(object o) { return started && (string)o == "S1"; }, Stand, sTaken, ref n);
+        started = true;
+        Eq("stand-in running: counted", "1", SaveOwnCore.Back(sTaken).ToString());
+        Eq("stand-in running: left in place", "E1,S1", S(l));
 
         Console.WriteLine(sFail == 0 ? "saveown: all cases pass" : "saveown: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;

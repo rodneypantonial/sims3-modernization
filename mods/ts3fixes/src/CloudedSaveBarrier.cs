@@ -357,7 +357,11 @@ namespace Ts3Fixes
             bool notSettled = false;
             // merge 1212: the lane's refusal (docs/370 §10.2): a normal save with a deferred lot still out is not written (11 =
             // eLoadSaveErrorCode.kPreSaveCallbackFailure, EA keeps the old file); the barrier's rollback restores the keep data
-            SaveBarrierCore.Write raw = write, ea = delegate { return DsWriteLinked(raw); };
+            // our queued interactions out around EA's own write only (SaveOwn.cs): everything above may wait frames, and in one of
+            // them a Sim could start the stand-in
+            // mutant: ["our interactions written", "SoOut();", ""]
+            SaveBarrierCore.Write inner = write, raw = delegate { SoOut(); try { return inner(); } finally { SoBack(); } };
+            SaveBarrierCore.Write ea = delegate { return DsWriteLinked(raw); };
             // warned before: written, behind a safety copy of the old save (armed right at EA's call, so no refusal leaves it armed)
             SaveBarrierCore.Write linked = ea;
             if (go) ea = delegate { int res = 0; try { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out res); } finally { sCnGoRes = res; } };
@@ -394,10 +398,7 @@ namespace Ts3Fixes
                         if (own != null && (over = !own())) return 11;
                         sSgMove = ownMove;
                         SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
-                        // our queued interactions out for the write only (SaveOwn.cs); here, not in SbSnapshot: DvRecheck may wait frames
-                        // mutant: ["our interactions written", "SoOut();", ""]
-                        SoOut();
-                        try { return write(); } finally { SoBack(); }
+                        return write();
                     },
                     delegate
                     {

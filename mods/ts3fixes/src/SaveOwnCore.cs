@@ -10,6 +10,7 @@ namespace Ts3Fixes
         public sealed class Taken
         {
             public IList List; public int At; public object Ours, Stand;   // Stand: what the file gets instead, or null
+            public Predicate<object> Busy;
         }
 
         // Takes our entries out of one queue's list for the time of the write. ours: our types. busy: running or in transition,
@@ -24,7 +25,7 @@ namespace Ts3Fixes
                 // mutant: ["running entry taken", "if (busy(o)) { left++; continue; }", ""]
                 if (busy(o)) { left++; continue; }
                 Taken t = new Taken();
-                t.List = list; t.At = i; t.Ours = o;
+                t.List = list; t.At = i; t.Ours = o; t.Busy = busy;
                 // mutant: ["a throwing stand-in keeps our entry", "catch (Exception) { t.Stand = null; }", "catch (Exception) { continue; }"]
                 try { t.Stand = stand(o); } catch (Exception) { t.Stand = null; }
                 if (t.Stand != null && ours(t.Stand)) t.Stand = null;
@@ -34,22 +35,28 @@ namespace Ts3Fixes
             }
         }
 
-        // newest first, so each index means what it meant when it was recorded
-        public static void Back(List<Taken> taken)
+        // newest first, so each index means what it meant when it was recorded. A stand-in that moved, left or started since
+        // is EA's now and stays as it is; returns how many of ours were not put back for that reason.
+        public static int Back(List<Taken> taken)
         {
+            int lost = 0;
             // mutant: ["restored oldest first", "for (int k = taken.Count - 1; k >= 0; k--)", "for (int k = 0; k < taken.Count; k++)"]
             for (int k = taken.Count - 1; k >= 0; k--)
             {
                 Taken t = taken[k];
-                if (t.Stand != null)
+                if (t.Stand == null)
                 {
-                    int i = t.List.IndexOf(t.Stand);
-                    // mutant: ["stand-in left in the queue", "if (i >= 0) { t.List[i] = t.Ours; continue; }", "if (i >= 0) { continue; }"]
-                    if (i >= 0) { t.List[i] = t.Ours; continue; }
+                    if (!t.List.Contains(t.Ours)) t.List.Insert(Math.Min(t.At, t.List.Count), t.Ours);
+                    continue;
                 }
-                if (!t.List.Contains(t.Ours)) t.List.Insert(Math.Min(t.At, t.List.Count), t.Ours);
+                // mutant: ["moved stand-in overwritten", "t.At >= t.List.Count || t.List[t.At] != t.Stand", "false"]
+                // mutant: ["running stand-in overwritten", "|| t.Busy(t.Stand)", ""]
+                if (t.At >= t.List.Count || t.List[t.At] != t.Stand || t.Busy(t.Stand)) { lost++; continue; }
+                // mutant: ["stand-in left in the queue", "t.List[t.At] = t.Ours;", ""]
+                t.List[t.At] = t.Ours;
             }
             taken.Clear();
+            return lost;
         }
     }
 }

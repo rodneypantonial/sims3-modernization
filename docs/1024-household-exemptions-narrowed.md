@@ -383,6 +383,10 @@ tree 138 -> 138 (the site had no lint hit: the skip is the game's, called from i
 
 The save writer in `CloudedSaveBarrier.cs` refuses (code 11) or writes the whole save for every Sim alike. Nothing is teleported, faked or changed, so it carries no household exemption.
 
+## Own interaction swap
+
+`SaveOwn.cs` swaps our queued interactions for EA's (or leaves them out) around EA's save write, for every Sim, household and selected included, and puts them back. It changes what the file holds, so it is a save-changing path without an exemption: an exemption would write our class into the save, which fails to load as written without the mod. A waiting trip whose lot is still out is dropped from the file.
+
 ## v0.3.6 candidate gate notes (2026-12-21)
 
 Pre-mortem: the only code change in the release-evidence fold is two `// mutant:` comment lines in `tools/claude-clear-probe/driver/drive.ts` (mutation-gate data, no behaviour). Failure mode would be a comment that breaks the script; none, the line is a plain comment.
