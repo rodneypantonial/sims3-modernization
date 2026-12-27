@@ -55,3 +55,27 @@ Not done:
   item 5 (IL proof that autosave, pause menu, save-as, save-and-quit reach `SaveGameSynchronous`), 1.67 / 1.69 compile.
 - Step 2 picked: a496af7c7, 413762d58, 475eb259c. Its 11 selftest commits are not picked; third review pending.
 - Untracked `.scratch_edit*.py` in the worktree root: delete (a hook blocked it).
+
+## State after step 3 and part of step 4 (2026-12-27, supersedes the lines above where they differ)
+Done:
+- Step 1: ts3fixes compiles against `game-copy/assemblies` (1.67) and `assemblies-ea169` (1.69) [verified, TS3_BUILD_DIR absolute].
+- Step 2 [verified, managed-callgraph]: `LoadSaveManager.SaveGame` has one managed caller, `OptionsModel.SaveGameSynchronous`,
+  reached only from `SaveGame(bool,bool,bool)` and `SaveGameTask`. Menu save, save and quit, autosave, passport and town move all
+  go through `SaveGame`, so through `SaveHook` (only when `kCloudedSeparateSave`, default True, and its patch installs).
+  `SaveTravel` is a separate forwarder (step 5).
+- Lot-source-keep fixes 2200c1c63..fd60caf43 picked (conflict in SgKeepWrite resolved: `held` also gates `lateEarly`).
+- Step 3 (cd3a8c0fd): async save outside a task over a running one is queued as one task (`SbLater`). Not game-tested [inferred:
+  the menu click is such a caller].
+- saveguard main part 428/428.
+
+Open:
+- saveguard second part (sepsave harness) does not compile: `SgMarkCopied`, `sSgCopyTold` missing from the generated
+  sepsave-src.cs (extraction list in `tools/selftest/saveguard/run.ts` or stubs in SepSaveTest.cs).
+- saveaudit missing mutant anchor; savebarrier, householdexempt, clearnpc not rerun after the picks and step 3.
+- Dead code: `SgAskTell`, `SgSepRule`, `sSgSepAsk`, `sSgTold` (nothing sets it in production now, so urn/thrown-check saves with no
+  armable copy always go to a new name), refusal notice strings; `.keep` total size log (native savewrite.cpp).
+- Once-per-lot notice: a later damaged-copy warning for an already told lot is no longer shown (test line ~893). Review.
+- Mutant lines for the rewritten checks not updated or run. PLAN.md, docs/1061, fix ledger, build registration not done.
+- Refusals left: CloudedSaveBarrier.cs ~222 (synchronous caller outside a task over a running save), ~256 (direct forwarder
+  caller, not in a task), ~272 (another save went over this one while it waited), ~245 town move `ThTry` (step 5),
+  `DsRefuse` x3, world-change writes (step 5).
