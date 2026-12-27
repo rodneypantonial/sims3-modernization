@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-97910",
+      "kind": "fixes",
+      "from": 97910,
+      "to": 97929,
+      "by": "clash-1223",
+      "what": "reachcensus (ReachCensus.cs, PR 889), moved from 5440-5459: another PR counts there too",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

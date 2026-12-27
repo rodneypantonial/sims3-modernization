@@ -669,3 +669,7 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# docs/904 reachcensus (post/reach-1204): read-only census of route fails the shared reach key predicts, default off, diagnostics only:
+#   reachcensus
+# docs/904 §6 reachskip (post/reach-1204): skips route plans the shared reach key refuses, default off until its off/on proof is merged:
+#   reachskip reachskiphh
