@@ -135,3 +135,27 @@ moves, so "nearest lot first" holds only for the first ask (not zeroed: that wou
    g. Nice: farwalk-street-sv wait maxS 90 to 180.
 3. Dry-run, commit, selftest-all last (fail, timeout, unlisted, pureViolations all 0), then gate (not this agent).
 The selftest-all started on 374f4a1d85 was stopped; no runs alive.
+
+## State 7 (2026-12-28, bounding one call: analysis done, no code changed; stopped on context)
+**Why one call is slow** [verified, disassembly of game-copy/bin/TS3W.exe]. icall table at 0x11624ec is (func, name):
+`World_FindPlaceOnRoadOffScreen` = 0x78b680 -> 0xc7cb70 -> 0xc7bf70. 0xc7bf70 lists candidate road points from nearby
+streets, then in two passes (call sites 0xc7c6e3 and 0xc7c9d5) plans one whole route (0x82c6e0) PER candidate until one
+succeeds. No cap on plans or time; only the candidate list bounds it (`distance` filters it). A start no route reaches
+fails every plan (about 400-800 ms each on Bridgeport: 29 = 12.1 s). So FarWalk, FarSchoolBus, EventCrowd and VhomeFadeWalk
+can all hit it [verified path; which options/radii hit it in game is inferred].
+
+**Option A (preferred, managed, not built).** Replace only the body of `FarRoadAsk` (FarWalk.cs) with
+`World.FindPlacesOnRoad(null, null, p, option, count, separation, out pos, out rot)` (IC 0x78b4a0 -> 0xc7b5c0) and keep
+only points within `m` of p. Direct-call walk from 0x78b4a0 (677 functions) never reaches the planner [verified, direct
+calls only; virtual calls not followed]; EA places Sims from it unchecked (BinCommon.cs:770). The five callers stay as they
+are (empty = their existing "no spot"); EA and Steam both work, no asi. Put the distance filter in FarWalkCore.cs with a
+test and `// mutant:` lines; farwalk/run.ts pins `FindPlaceOnRoadOffScreen(` in FarRoadAsk (lines 44-45), change it.
+Costs: (1) no routability check: a point on a disconnected road can be returned; check what a failed route does in
+FarWalk.FwkBring, the school-bus drive and VfwWalkHere (which fades anyway). (2) Its own cost is unmeasured (keep the hold,
+log us). (3) What it returns far from any road, and for count/separation, is not read (0xc7b5c0, 653 instructions).
+
+**Option B (native, exact routability).** Patch the two call sites 0xc7c6e3 / 0xc7c9d5 only: after ~300 ms inside one IC
+call, skip the plan and leave the route empty (check that 0xc7c6e8..0xc7c70b then rejects the candidate), so it ends "no
+spot"; no other plan is touched. Worst case about 300 ms + one plan (785 ms seen) = about 1.1 s. Costs: new asi, a flag set
+by native_set around our ask (else EA's own callers change too), EA 1.69 addresses needed (0 = off there).
+The older PlanDeadline exits are not usable as is: a plan with a null proxy has unknown scope and is not cut (29 over cap).
