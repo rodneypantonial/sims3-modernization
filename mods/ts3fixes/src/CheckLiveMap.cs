@@ -227,6 +227,7 @@ namespace Ts3Fixes
                 case "couchpotatojog": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrsConfHook), 1), EpLive(typeof(TrsGiftHook), 2, "sTrsTmDesc", sTrsTmDesc, null)), EpLive(typeof(TrsJogHook), 2)), EpLive(typeof(TrsPuddleHook), 2)), EpLive(typeof(TrsScopeHook), 3)), EpLive(typeof(TrsSwimHook), 1)), EpLive(typeof(TrsWeightsHook), 1));
                 case "couchpotatojoghh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrsConfHook), 1), EpLive(typeof(TrsGiftHook), 2, "sTrsTmDesc", sTrsTmDesc, null)), EpLive(typeof(TrsJogHook), 2)), EpLive(typeof(TrsPuddleHook), 2)), EpLive(typeof(TrsScopeHook), 3)), EpLive(typeof(TrsSwimHook), 1)), EpLive(typeof(TrsWeightsHook), 1));
                 case "courselistener": return EpJoin(EpLive(typeof(ClHook), 0), EpLive(typeof(ClSpecHook), 0));
+                case "crowdwishown": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GdyAddHook), 0), EpLive(typeof(GdyEndHook), 0)), EpLive(typeof(GdyLoopHook), 0)), EpLive(typeof(GdyPickHook), 0, "sGdyAsked", sGdyAsked, typeof(bool))), EpLive(typeof(GdyWishHook), 0));
                 case "cuddledollload": return EpLive(typeof(I15DollHook), 1, "sI15Doll", sI15Doll, null);
                 case "cuddledollloadhh": return EpLive(typeof(I15DollHook), 1, "sI15Doll", sI15Doll, null);
                 case "culinarydiscount": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FodCookHook), 1), EpLive(typeof(FodEatHook), 2)), EpLive(typeof(FodFridgeHook), 1, "sFodFridgeField", sFodFridgeField, null)), EpLive(typeof(FodLearnHook), 0, "sFodLearnRate", sFodLearnRate, null)), EpLive(typeof(FodMealHook), 1)), EpLive(typeof(FodPrefHook), 1)), EpLive(typeof(FodQualityHook), 1)), EpLive(typeof(FodStandHook), 2)), EpLive(typeof(RhHhCostHook), 0));
@@ -320,6 +321,7 @@ namespace Ts3Fixes
                 case "embezzleclamphh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CrxCloneHook), 2), EpLive(typeof(CrxEmbezzleHook), 0)), EpLive(typeof(CrxGoalHook), 1)), EpLive(typeof(CrxJnAlarmHook), 0)), EpLive(typeof(CrxLeAlarmHook), 0)), EpLive(typeof(CrxLeaveHook), 0)), EpLive(typeof(CrxLoadHook), 0)), EpLive(typeof(CrxSelectHook), 0)), EpLive(typeof(CrxXpHook), 0));
                 case "emptypick2": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(Ep2CaveHook), 0), EpLive(typeof(Ep2ConvictHook), 1)), EpLive(typeof(Ep2PingPongHook), 0)), EpLive(typeof(Ep2SerenadeHook), 0)), EpLive(typeof(Ep2SnuggleHook), 0));
                 case "emptypick2hh": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(Ep2CaveHook), 0), EpLive(typeof(Ep2ConvictHook), 1)), EpLive(typeof(Ep2PingPongHook), 0)), EpLive(typeof(Ep2SerenadeHook), 0)), EpLive(typeof(Ep2SnuggleHook), 0));
+                case "engagingmeter": return EpJoin(EpJoin(EpJoin(EpLive(typeof(GdyAddHook), 0), EpLive(typeof(GdyEndHook), 0)), EpLive(typeof(GdyLoopHook), 0)), EpLive(typeof(GdyPickHook), 0, "sGdyAsked", sGdyAsked, typeof(bool)));
                 case "errfirstlog": return EpLive(typeof(ErrorTrapLoopHook), 1);
                 case "errortraploop": return EpLive(typeof(ErrorTrapLoopHook), 1);
                 case "etderefdiag": return EpLive(typeof(EtdHook), 1);
@@ -456,6 +458,8 @@ namespace Ts3Fixes
                 case "giftreceiver": return EpLive(typeof(GrcHook), 0);
                 case "giganorphan": return EpLive(typeof(Sw15TimeoutHook), 0);
                 case "giganorphanhh": return EpLive(typeof(Sw15TimeoutHook), 0);
+                case "gigendclean": return EpJoin(EpJoin(EpJoin(EpLive(typeof(GdyAddHook), 0), EpLive(typeof(GdyEndHook), 0)), EpLive(typeof(GdyLoopHook), 0)), EpLive(typeof(GdyPickHook), 0, "sGdyAsked", sGdyAsked, typeof(bool)));
+                case "giglatestart": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GdyAddHook), 0), EpLive(typeof(GdyEndHook), 0)), EpLive(typeof(GdyLateHook), 0, "sGdyStart", sGdyStart, null)), EpLive(typeof(GdyLoopHook), 0)), EpLive(typeof(GdyPickHook), 0, "sGdyAsked", sGdyAsked, typeof(bool)));
                 case "gigmaster": return EpLive(typeof(B12GmHook), 1, "sGmNeed", sGmNeed, typeof(int), "sGmNeed", sGmNeed, "static");
                 case "gigpullaudience": return EpLive(typeof(GigPullHook), 0);
                 case "gigwaitleave": return EpJoin(EpLive(typeof(GwSingerHook), 0), EpLive(typeof(GwStylistHook), 0));
@@ -964,6 +968,7 @@ namespace Ts3Fixes
                 case "sarcmummynpc": return EpLive(typeof(SmHook), 1, "sSmMummy", sSmMummy, null);
                 case "saunawoohoopreg": return EpLive(typeof(E500SaunaHook), 1);
                 case "savedstacks": return EpLive(typeof(SavedStackHook), 1);
+                case "savedstagego": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GdyAddHook), 0), EpLive(typeof(GdyEndHook), 0)), EpLive(typeof(GdyLoopHook), 0)), EpLive(typeof(GdyManualHook), 0)), EpLive(typeof(GdyPickHook), 0, "sGdyAsked", sGdyAsked, typeof(bool)));
                 case "savestackdump": return EpLive(typeof(SmReadHook), 3);
                 case "savestackmap": return EpLive(typeof(SmWriteHook), 1);
                 case "scarepriority": return EpJoin(EpJoin(EpLive(typeof(SpMegaHook), 0), EpLive(typeof(SpScareHook), 0)), EpLive(typeof(SpShockHook), 0));
@@ -1026,9 +1031,11 @@ namespace Ts3Fixes
                 case "simresetalarmprobe": return EpLive(typeof(SraHook), 1, "sSraType", sSraType, "get", "sSraIndex", sSraIndex, null);
                 case "simresetalarms": return EpLive(typeof(SraHook), 1, "sSraType", sSraType, "get", "sSraIndex", sSraIndex, null);
                 case "simulonvload": return EpLive(typeof(SvlHook), 1);
+                case "singagramdays": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GdyAddHook), 0), EpLive(typeof(GdyEndHook), 0)), EpLive(typeof(GdyLoopHook), 0)), EpLive(typeof(GdyPickHook), 0, "sGdyAsked", sGdyAsked, typeof(bool))), EpLive(typeof(GdySingHook), 0));
                 case "singedreact": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
                 case "singedreacthh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
                 case "singedtwin": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(M4dFightHook), 0), EpLive(typeof(M4dMirrorHook), 0)), EpLive(typeof(M4dRoutineHook), 0)), EpLive(typeof(M4dSonicHook), 0)), EpLive(typeof(M4dSwagHook), 0, "sM4dSwagSoh", sM4dSwagSoh, null)), EpLive(typeof(M4dWolfHook), 0));
+                case "singercarryon": return EpJoin(EpJoin(EpJoin(EpLive(typeof(GdyAddHook), 0), EpLive(typeof(GdyEndHook), 0)), EpLive(typeof(GdyLoopHook), 0)), EpLive(typeof(GdyPickHook), 0, "sGdyAsked", sGdyAsked, typeof(bool)));
                 case "sinkfree": return EpJoin(EpLive(typeof(SnfHook), 1), EpLive(typeof(SnfWashHook), 1));
                 case "sinkfreehh": return EpLive(typeof(SnfHook), 1);
                 case "sinkfreelog": return EpJoin(EpLive(typeof(SnfHook), 1), EpLive(typeof(SnfWashHook), 1));

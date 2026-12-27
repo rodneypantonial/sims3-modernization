@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/10600-performer-day.md` (2026-12-22, decompiled, built, NOT RUN): the day of singers, acrobats and magicians, all ON: `gigendclean` (93000-93002), `giglatestart` (93003-93005), `singagramdays` (93006-93008), `engagingmeter` (93009-93011), `crowdwishown` (93012-93014), `singercarryon` (93015-93017), `savedstagego` (93018-93020). Repros `<switch>-force`, queues `force-<switch>-1222`.
