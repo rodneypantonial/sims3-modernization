@@ -493,6 +493,15 @@ namespace Ts3Fixes
             int RouteEnded(Route r)
             {
                 Sim sim = OwnerSim;
+                if (sDssOn) DssWalkEnded(sim, r);  // doorstopstep (DoorStopStep.cs, docs/2009): a walk stopped in a door's portal marks its Sim
+                if (r.PlanResult.mType == RoutePlanResultType.Succeeded || sim == null || sim.HasBeenDestroyed || sim.HasExitReason()) return kStNo;
+                return RouteBlocked(r, true);
+            }
+
+            // RouteEnded as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            int RouteEnded_v036(Route r)
+            {
+                Sim sim = OwnerSim;
                 if (r.PlanResult.mType == RoutePlanResultType.Succeeded || sim == null || sim.HasBeenDestroyed || sim.HasExitReason()) return kStNo;
                 return RouteBlocked(r, true);
             }
