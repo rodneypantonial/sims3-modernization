@@ -525,9 +525,36 @@ namespace Ts3Fixes
             catch (Exception) { return true; }                  // unknown counts as household
         }
 
+        // Keeps a lot out of the ring's and the fill's page sets (never out of a must-load, save or Edit Town page-in).
+        static bool FevPageHold(ulong lot)
+        {
+            if (sFevBook.Count == 0 || sFevStages.ContainsKey(lot)) return false;
+            try
+            {
+                return sFevBook.Stageable(lot, SimClock.CurrentTicks, delegate(FevRec x)
+                {
+                    FevAdapter a = FevFor(x);
+                    if (a == null || !FevOn(x.Kind) || x.Phase != FevPhase.Planned) return false;
+                    bool? live = FevLiveOf(a, x);
+                    return live == true && FevCore.HoldsPageIn(x.Phase, live, FevHh(x), FevSeen(lot), FevComing(x));
+                }) != null;
+            }
+            catch (Exception e) { FevFail("page hold", e); }
+            return false;                                       // unreadable: the lot pages in as before
+        }
+
         static bool FevHeads(Sim s, ulong lot)
         {
-            if (s == null || s.InteractionQueue == null) return false;
+            if (s == null) return false;
+            SimRoutingComponent rc = s.SimRoutingComponent;     // Go Here on terrain: only the route's end names the lot
+            if (rc != null && rc.IsRouting)
+            {
+                Route route = rc.GetCurrentRoute();
+                uint n = route == null ? 0 : route.GetNumSegments();
+                Vector3 end; Lot to = LotManager.GetLot(lot);
+                if (n != 0 && to != null && route.GetSegmentEndPoint(n - 1, out end) && CldDist(end, to) <= 0f) return true;
+            }
+            if (s.InteractionQueue == null) return false;
             Sims3.Gameplay.Interactions.InteractionInstance i = s.InteractionQueue.GetCurrentInteraction() as Sims3.Gameplay.Interactions.InteractionInstance;
             if (i == null || i.Target == null) return false;
             Lot l = (object)i.Target as Lot;

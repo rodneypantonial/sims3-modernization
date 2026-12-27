@@ -255,6 +255,11 @@ namespace Ts3Fixes
         // mutant: ["a failed hold is staged", "live == true", "live != false"]
         internal static bool Stages(FevPhase p, bool? live) { return p == FevPhase.Held || (p == FevPhase.Planned && live == true); }
 
+        // the preload ring and the fill leave the lot clouded: a StageLive build is owed and nobody is there to see or use it
+        // mutant: ["a household Sim waits for the camera", "&& !hh", ""]
+        // mutant: ["held with the camera there", "&& !seen", ""]
+        internal static bool HoldsPageIn(FevPhase p, bool? live, bool hh, bool seen, bool coming) { return p == FevPhase.Planned && live == true && !hh && !seen && !coming; }
+
         internal const int kTries = 2, kRetry = 0, kFill = 1, kWithdraw = 2;
 
         // A place that failed for the tries-th time. A lead (host, couple) is never replaced.

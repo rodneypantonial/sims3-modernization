@@ -153,7 +153,7 @@ namespace Ts3Fixes
             for (int i = 0; i < rows; i++)
             {
                 ulong id = CloudedIc.Id(i);
-                if (sPlLots.ContainsKey(id)) continue;
+                if (sPlLots.ContainsKey(id) || FevPageHold(id)) continue;   // a far event builds its guests first
                 Lot lot = LotManager.GetLot(id);
                 if (lot == null) continue;
                 double extra; string why; float dA = PlNearest(anchors, lot, out extra, out why);
