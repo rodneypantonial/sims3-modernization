@@ -10863,3 +10863,10 @@ The actions are read in the disassembly and each has a blind second namer. In th
 | I-880-3 | 512 §6 | A timer with no callback in an alarm manager may be normal in a real town; one owned by neither this Sim nor its aging state is not this Sim's aging alarm, so `aging_alarm` only counts it (`nullcb=K`) | Inferred: not observed in game | the `nullcb=` value in the first run | alarm jobs read `alarms=N` | `alarms=unreadable(null callback, ...)` | OPEN, not run |
 
 Nothing of the cancel has run in the game. Verified offline only: the cause in code (1.67, 1.69), queue dry runs, selftests. Membership in AgingManager's list cannot be read.
+
+## 883. EA road search stall and the terrain road view (2026-12-28, docs/handoff/fvcroad-stall-1228.md; not run in game)
+
+| Id | Doc | Claim | Basis | Settled by | Result |
+|---|---|---|---|---|---|
+| I-883-1 | fvcroad | Terrain `WorldRoad` probes (129 points, rings 8 m apart to 64 m) hit the roads in view, also on slopes and bridges | Inferred: terrain type read in code; never measured on a road, slope or bridge | queue `fvcroad-stall-1228`: the `farviewcars: road=1 hits=N/129` line on a viewed road, then a slope and a bridge | open |
+| I-883-2 | fvcroad | The other failed smoke jobs (v037into-steam-smoke-1227, rerun in this queue) stalled in the same caller, `FvcRoad` | Inferred: same symptom; the caller was not logged in each of those runs | the same jobs on the fixed build show no sync-plan burst and pass | open |

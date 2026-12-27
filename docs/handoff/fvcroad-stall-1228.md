@@ -1,12 +1,12 @@
 # Handoff: fvcroad-stall-1228 (EA road search stalls the sim thread)
 
 Branch `bugfix/fvcroad-stall-1228`, from 2889e88e80, fast-forwarded to bugfix/syncroute-caller-1227 @aa14266d64 (caller diagnostic).
-State: WIP, see State 3 at the end.
+State: built, registered, queued, not run in game. See State 5 at the end.
 
 ## Fix
 - `FvcRoad` calls `FsbRoadInView`; neither asks EA's road search. With a settled farview view: `sVwRoads` (probe points on the
-  world lot and in view). Farview off or not settled: the same 17 probes asked on the spot (`VwRoadAt`, FarView.cs), so both
-  features keep working. `sVwRoads` is street or open ground, not proven road: the trigger can pass with no road in view.
+  world lot and in view). Farview off or not settled: the same probes asked on the spot (`VwRoadAt`, FarView.cs), so both
+  features keep working. A probe counts only on a terrain WorldRoad tile in view (129 probes, State 2).
 - `FarRoadAsk` (FarWalk.cs): after a search of 500 ms or more, no further one for 60 s counted from its END (one log line
   `farroad:`). `FarWalkCore.RoadHold/RoadHeld`, mutants listed there (not run). A single slow call still stalls once.
 
@@ -84,3 +84,23 @@ Part 2: mutants (FarWalkCore.cs: road hold no doubling / no ceiling / a fast fin
 road cursor stays / a slow find stays / reset after a find; FarViewCore road probes; new-world reset and EcSpot order are
 pinned by source only), PLAN.md, docs/index.md, fix ledger, docs/51, fresh rule review (base aa14266d64), selftest-all.
 No runs of mine are alive.
+
+## Static review
+Diff aa14266d64..HEAD against "Fix" and "Other callers": no new switch, no teleport, fake result or save-changing path, so no
+new household exemption; existing `IsPlayerSim` checks before the far-walk pushes are unchanged (pinned by farwalk/run.ts).
+Hold and cursor state are a few static numbers, reset on a new world; nothing grows. Reviews of 98769d19fd and c3c9e7fc5d
+were fixed (State 3, 4).
+
+## Pre-mortem
+- Terrain probes miss a road (bridge, steep slope): no cars or buses there; the log line shows road=0 (docs/51 I-883-1).
+- One slow search still stalls once before the hold starts; UnseenTraffic ExitHook keeps EA's own unheld ask.
+- The hold starves walkers or buses for up to 8 min in a town with slow searches; `farroad:` lines show it.
+- The smoke failures have a second cause: the rerun jobs in the queue fail again (I-883-2).
+- The EA line lacks ts3fixes/ts3agent until Lenovo builds them.
+
+## State 5 (2026-12-28, part 2)
+Mutants: the lane hook denies mutant runs (ts3-merger on the fold only). Read by hand, not run: each of the 12 `// mutant:`
+lines in FarWalkCore.cs has a FarWalkTest assertion that fails under it. FarViewCore probe geometry is pinned by
+FarViewTest; new-world reset and EcSpot order by source pins. Merger: run them at the fold.
+Done: PLAN.md, docs/index.md, fix ledger, docs/51 §883. Left: rule review and queue audit findings, selftest-all on the
+final head, gate.
