@@ -428115,6 +428115,450 @@
     }
   },
   {
+    "id": "visitor-count-ap",
+    "memory": true,
+    "save": "menu",
+    "bug": "docs/12387: how many lots stay loaded only because of strays, wild animals, service or role Sims",
+    "fix": "none: measurement only (ts3fixes switch cloudedvisitorcount, test only, off)",
+    "note": "NOT RUN. New AppaloosaPlains.world game twice (the second one is born clouded), then 32 min idle with the counter on.",
+    "expect": "one visitor-count: line about each minute; at least 15 with clouded lots, else HOLLOW",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AppaloosaPlains.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "AppaloosaPlains.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 2400,
+          "accept_all": true,
+          "all_seconds": 2400
+        },
+        "note": "dialogs during the idle time must not pause the game"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedvisitorcount": true
+        },
+        "mustMatch": "\"cloudedvisitorcount\":true",
+        "note": "switch on, read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1920,
+        "note": "the counter and re-cloud run on unpaused frames only"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "sample="
+            }
+          ],
+          "everyS": 30,
+          "maxS": 60,
+          "hollow": "fewer than 15 visitor-count samples with clouded lots"
+        }
+      }
+    ],
+    "regexCases": {
+      "\"cloudedvisitorcount\":true": {
+        "match": [
+          "{\"unlisted\":{\"cloudedvisitorcount\":true}}"
+        ],
+        "noMatch": [
+          "{\"cloudedvisitorcount\":false}"
+        ]
+      },
+      "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* ": {
+        "match": [
+          "ts3fixes: visitor-count: sample=15 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
+          "ts3fixes: visitor-count: sample=29 clouded=3 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ],
+        "noMatch": [
+          "ts3fixes: visitor-count: sample=14 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
+          "ts3fixes: visitor-count: sample=29 clouded=0 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ]
+      },
+      "sample=": {
+        "match": [
+          "log_match: ts3fixes: visitor-count: sample=15 clouded=4 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      }
+    }
+  },
+  {
+    "id": "visitor-count-bp",
+    "memory": true,
+    "save": "menu",
+    "bug": "docs/12387: how many lots stay loaded only because of strays, wild animals, service or role Sims",
+    "fix": "none: measurement only (ts3fixes switch cloudedvisitorcount, test only, off)",
+    "note": "NOT RUN. New Bridgeport.world game twice (the second one is born clouded), then 32 min idle with the counter on.",
+    "expect": "one visitor-count: line about each minute; at least 15 with clouded lots, else HOLLOW",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 2400,
+          "accept_all": true,
+          "all_seconds": 2400
+        },
+        "note": "dialogs during the idle time must not pause the game"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedvisitorcount": true
+        },
+        "mustMatch": "\"cloudedvisitorcount\":true",
+        "note": "switch on, read back"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 1920,
+        "note": "the counter and re-cloud run on unpaused frames only"
+      },
+      {
+        "cmd": "log_match",
+        "args": {
+          "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
+        },
+        "until": {
+          "cmd": "log_match",
+          "args": {
+            "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "sample="
+            }
+          ],
+          "everyS": 30,
+          "maxS": 60,
+          "hollow": "fewer than 15 visitor-count samples with clouded lots"
+        }
+      }
+    ],
+    "regexCases": {
+      "\"cloudedvisitorcount\":true": {
+        "match": [
+          "{\"unlisted\":{\"cloudedvisitorcount\":true}}"
+        ],
+        "noMatch": [
+          "{\"cloudedvisitorcount\":false}"
+        ]
+      },
+      "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* ": {
+        "match": [
+          "ts3fixes: visitor-count: sample=15 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
+          "ts3fixes: visitor-count: sample=29 clouded=3 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ],
+        "noMatch": [
+          "ts3fixes: visitor-count: sample=14 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
+          "ts3fixes: visitor-count: sample=29 clouded=0 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ]
+      },
+      "sample=": {
+        "match": [
+          "log_match: ts3fixes: visitor-count: sample=15 clouded=4 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
+        ],
+        "noMatch": [
+          "log_match: none"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
@@ -431299,449 +431743,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
-  {
-    "id": "visitor-count-ap",
-    "memory": true,
-    "save": "menu",
-    "bug": "docs/12387: how many lots stay loaded only because of strays, wild animals, service or role Sims",
-    "fix": "none: measurement only (ts3fixes switch cloudedvisitorcount, test only, off)",
-    "note": "NOT RUN. New AppaloosaPlains.world game twice (the second one is born clouded), then 32 min idle with the counter on.",
-    "expect": "one visitor-count: line about each minute; at least 15 with clouded lots, else HOLLOW",
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "progress": {
-            "cmd": "game_state",
-            "path": "sub_state",
-            "maxS": 150
-          }
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "AppaloosaPlains.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "AppaloosaPlains.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 2400,
-          "accept_all": true,
-          "all_seconds": 2400
-        },
-        "note": "dialogs during the idle time must not pause the game"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "cloudedvisitorcount": true
-        },
-        "mustMatch": "\"cloudedvisitorcount\":true",
-        "note": "switch on, read back"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 1920,
-        "note": "the counter and re-cloud run on unpaused frames only"
-      },
-      {
-        "cmd": "log_match",
-        "args": {
-          "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
-        },
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "sample="
-            }
-          ],
-          "everyS": 30,
-          "maxS": 60,
-          "hollow": "fewer than 15 visitor-count samples with clouded lots"
-        }
-      }
-    ],
-    "regexCases": {
-      "\"cloudedvisitorcount\":true": {
-        "match": [
-          "{\"unlisted\":{\"cloudedvisitorcount\":true}}"
-        ],
-        "noMatch": [
-          "{\"cloudedvisitorcount\":false}"
-        ]
-      },
-      "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* ": {
-        "match": [
-          "ts3fixes: visitor-count: sample=15 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
-          "ts3fixes: visitor-count: sample=29 clouded=3 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ],
-        "noMatch": [
-          "ts3fixes: visitor-count: sample=14 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
-          "ts3fixes: visitor-count: sample=29 clouded=0 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ]
-      },
-      "sample=": {
-        "match": [
-          "log_match: ts3fixes: visitor-count: sample=15 clouded=4 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ],
-        "noMatch": [
-          "log_match: none"
-        ]
-      }
-    }
-  },
-  {
-    "id": "visitor-count-bp",
-    "memory": true,
-    "save": "menu",
-    "bug": "docs/12387: how many lots stay loaded only because of strays, wild animals, service or role Sims",
-    "fix": "none: measurement only (ts3fixes switch cloudedvisitorcount, test only, off)",
-    "note": "NOT RUN. New Bridgeport.world game twice (the second one is born clouded), then 32 min idle with the counter on.",
-    "expect": "one visitor-count: line about each minute; at least 15 with clouded lots, else HOLLOW",
-    "steps": [
-      {
-        "cmd": "game_state",
-        "until": {
-          "cmd": "auto_dialog",
-          "args": {
-            "accept": true
-          },
-          "all": [
-            {
-              "path": "title"
-            }
-          ],
-          "everyS": 2,
-          "maxS": 330,
-          "progress": {
-            "cmd": "game_state",
-            "path": "sub_state",
-            "maxS": 150
-          }
-        },
-        "note": "accept Mod Scripts Found at the main menu"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 1800,
-          "accept_all": true,
-          "all_seconds": 1800
-        },
-        "note": "the autopilot accepts new-game dialogs"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Bridgeport.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "main_menu",
-        "waitS": 5,
-        "until": {
-          "cmd": "game_state",
-          "all": [
-            {
-              "path": "in_world",
-              "equals": false
-            }
-          ],
-          "everyS": 3,
-          "maxS": 600
-        },
-        "note": "quit to the main menu"
-      },
-      {
-        "cmd": "load_world",
-        "timeoutS": 900,
-        "args": {
-          "file": "Bridgeport.world",
-          "state": "PlayFlow"
-        },
-        "waitS": 10,
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "controller",
-              "equals": true
-            },
-            {
-              "path": "model_ready",
-              "equals": true
-            }
-          ],
-          "everyS": 10,
-          "maxS": 900
-        },
-        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
-      },
-      {
-        "cmd": "picker_play",
-        "args": {},
-        "until": {
-          "cmd": "picker_state",
-          "all": [
-            {
-              "path": "live",
-              "equals": true
-            },
-            {
-              "path": "target_active",
-              "equals": true
-            }
-          ],
-          "everyS": 5,
-          "maxS": 300
-        },
-        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
-      },
-      {
-        "cmd": "dialog_expect",
-        "args": {
-          "seconds": 2400,
-          "accept_all": true,
-          "all_seconds": 2400
-        },
-        "note": "dialogs during the idle time must not pause the game"
-      },
-      {
-        "cmd": "patches",
-        "args": {
-          "cloudedvisitorcount": true
-        },
-        "mustMatch": "\"cloudedvisitorcount\":true",
-        "note": "switch on, read back"
-      },
-      {
-        "cmd": "set_speed",
-        "args": {
-          "speed": "normal"
-        },
-        "waitS": 1920,
-        "note": "the counter and re-cloud run on unpaused frames only"
-      },
-      {
-        "cmd": "log_match",
-        "args": {
-          "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
-        },
-        "until": {
-          "cmd": "log_match",
-          "args": {
-            "match": "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* "
-          },
-          "all": [
-            {
-              "path": "",
-              "matches": "sample="
-            }
-          ],
-          "everyS": 30,
-          "maxS": 60,
-          "hollow": "fewer than 15 visitor-count samples with clouded lots"
-        }
-      }
-    ],
-    "regexCases": {
-      "\"cloudedvisitorcount\":true": {
-        "match": [
-          "{\"unlisted\":{\"cloudedvisitorcount\":true}}"
-        ],
-        "noMatch": [
-          "{\"cloudedvisitorcount\":false}"
-        ]
-      },
-      "visitor-count: sample=(1[5-9]|[2-9][0-9]) clouded=[1-9][0-9]* ": {
-        "match": [
-          "ts3fixes: visitor-count: sample=15 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
-          "ts3fixes: visitor-count: sample=29 clouded=3 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ],
-        "noMatch": [
-          "ts3fixes: visitor-count: sample=14 clouded=40 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900",
-          "ts3fixes: visitor-count: sample=29 clouded=0 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ]
-      },
-      "sample=": {
-        "match": [
-          "log_match: ts3fixes: visitor-count: sample=15 clouded=4 cand=12 deer=0/0.00/0 held=1/0.50/2 unreadable=0 max-us=900"
-        ],
-        "noMatch": [
-          "log_match: none"
-        ]
-      }
-    }
   }
 ]

@@ -92,7 +92,10 @@ Code: `CloudedVisitorCount.cs`, `CloudedVisitorCountCore.cs`.
 - **Script reason.** A script reason (Situation or service request) usually also keeps a service Sim's lot loaded. Those
   lots are reported as `scripted=`, not in `held=`.
 - **No side effects.** Quiet mode `sRvQuiet` keeps the shared checks it reuses from writing the warp-link cache, counters
-  and logs.
+  and logs. Not quiet: the `played: ownhas` query and its cache, which the trigger would fill with the same answer, so it
+  may log or ask earlier.
+- **Time limit.** The slice bound applies between lots; one visitor-held lot can run over it (two refusal checks, each with
+  a full Sim reference walk). Slice inside the lot before this is ever armed. `max-us` includes the setup and last step.
 - **No counter slots** (the registry had no free block): log lines only.
 
 One line per sample, each column as now/average/peak (`sample`, `clouded`, `cand`, `unreadable`, `max-us` are single values):

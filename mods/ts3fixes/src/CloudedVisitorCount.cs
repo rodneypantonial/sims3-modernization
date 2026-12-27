@@ -40,7 +40,8 @@ namespace Ts3Fixes
             {
                 sRvQuiet = false;
                 sRtWalkUs = walk; sRtScanUs = scan;   // the trigger's step-max line keeps only its own time
-                if (r != null) r.MaxUs = Math.Max(r.MaxUs, CbNowUs() - t0);
+                RvRound timed = r ?? sRvRound;   // r is null on the setup step, which built the round
+                if (timed != null) timed.MaxUs = Math.Max(timed.MaxUs, CbNowUs() - t0);
             }
         }
 
@@ -85,6 +86,7 @@ namespace Ts3Fixes
                 return;
             }
             if (p.Movers == null) { p.Movers = RtScan(p.Sims); return; }
+            // shortcut: the slice bound applies between lots only; one visitor-held lot can overrun it (docs/12387), slice inside RvLot before this is ever armed
             p.Next = CloudedVisitorCountCore.Slice(p.Next, p.Lots.Count, CbNowUs, until, i =>
             {
                 try { RvLot(r, p.Lots[i]); }
@@ -92,6 +94,7 @@ namespace Ts3Fixes
             });
             if (p.Next < p.Lots.Count) return;
             sRvRound = null;
+            r.MaxUs = Math.Max(r.MaxUs, CbNowUs() - now);   // this last step, before it is printed
             string cols = sRvSum.Take(r.S);
             DiagLine("visitor-count: sample=" + sRvSum.Samples + " clouded=" + r.Clouded + " cand=" + r.Cand + cols + " unreadable=" + r.Unreadable + " max-us=" + r.MaxUs);
         }

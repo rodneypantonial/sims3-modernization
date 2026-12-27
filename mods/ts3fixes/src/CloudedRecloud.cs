@@ -195,9 +195,12 @@ namespace Ts3Fixes
             try { return RcTaskWalk(id, kinds, omit); }
             finally
             {
+                if (!sRvQuiet)   // the visitor counter's walks are not the job's
+                {
                 int[] c = PatchCounters();
                 int us = (int)Math.Min(CbNowUs() - t0, int.MaxValue);
                 c[kRcTaskWalks]++; c[kRcTaskUs] += us; if (us > c[kRcTaskUsMax]) c[kRcTaskUsMax] = us;
+                }
             }
         }
 
