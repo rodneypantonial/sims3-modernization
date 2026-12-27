@@ -39,6 +39,8 @@ export interface Input {
 
 const LEDGER = 'docs/51-inference-ledger.md', REGISTRY = 'docs/registry.md', RES = 'docs/data/registry-reservations.json';
 const NATIVE_CPP = 'native/ts3native/ts3native.cpp';
+const isQueue = (p: string) => /^tools\/harness\/queues\/[^/]+\.json$/.test(p);
+const isCaseFile = (p: string) => isQueue(p) || p === 'tools/harness/repros.json';
 const docNum = (p: string) => { const m = p.match(/^docs\/(\d+)-[^/]*\.md$/); return m ? +m[1] : null; };
 const ledgerHeads = (t: string | null) => new Map([...(t ?? '').matchAll(/^## (\d+)\.\s*(.*)$/gm)].map(m => [+m[1], m[2].trim()] as [number, string]));
 const nativeVersion = (t: string | null) => t?.match(/#define TS3NATIVE_VERSION "(\d+)\.(\d+)\.(\d+)"/)?.slice(1).map(Number) ?? null;
@@ -174,8 +176,8 @@ export function analyze(x: Input): Finding[] {
   // regexCases no run checks (fixes-require.ts), in repros.json and the queues the branch changes: old queues keep unused
   // queue-level cases (docs/handoff/regexcases-gap-1204.md), so only changed ones are held to the rule
   for (const p of x.headDiff.keys()) {
-    const queue = /^tools\/harness\/queues\/[^/]+\.json$/.test(p);
-    if (!queue && p !== 'tools/harness/repros.json') continue;
+    if (!isCaseFile(p)) continue;
+    const queue = isQueue(p);
     let j: unknown;
     try { j = JSON.parse(x.head.read(p) ?? ''); } catch { continue; } // deleted, or bad JSON: queue.ts and the self-checks say so
     for (const e of queue ? queueRegexGaps(p.split('/').pop()!, j) : reproRegexErrors(j as any[])) bad('check', `regexCases: ${e}`);
@@ -187,10 +189,24 @@ export function analyze(x: Input): Finding[] {
 // 512 MiB: a diff against a base with another history is ~360 MB (spawnSync ENOBUFS); V8 strings end just above this
 const MAX_OUT = 1 << 29;
 const run = (cmd: string, args: string[], cwd: string) => execFileSync(cmd, args, { windowsHide: true, cwd, encoding: 'utf8', maxBuffer: MAX_OUT, stdio: ['ignore', 'pipe', 'pipe'] });
-function tree(cwd: string, ref: string): Tree {
-  const cache = new Map<string, string | null>();
+// File texts at ref from one `git cat-file --batch` (null = missing): one `git show` per file is ~200 ms on Windows.
+export function batchRead(cwd: string, ref: string, paths: string[]): (string | null)[] {
+  if (!paths.length) return [];
+  const b = execFileSync('git', ['cat-file', '--batch'], { windowsHide: true, cwd, input: paths.map(p => `${ref}:${p}\n`).join(''), maxBuffer: MAX_OUT, stdio: ['pipe', 'pipe', 'pipe'] });
+  let at = 0;
+  return paths.map(() => {
+    const nl = b.indexOf(10, at), head = b.toString('utf8', at, nl);
+    at = nl + 1;
+    if (head.endsWith(' missing')) return null;
+    const [, type, size] = head.split(' '), text = type === 'blob' ? b.toString('utf8', at, at + +size) : null;
+    at += +size + 1;
+    return text;
+  });
+}
+function tree(cwd: string, ref: string, preload: string[] = []): Tree {
+  const texts = batchRead(cwd, ref, preload), cache = new Map(preload.map((p, i) => [p, texts[i]]));
   return {
-    read: p => { if (!cache.has(p)) { try { cache.set(p, run('git', ['show', `${ref}:${p}`], cwd)); } catch { cache.set(p, null); } } return cache.get(p)!; },
+    read: p => { if (!cache.has(p)) cache.set(p, batchRead(cwd, ref, [p])[0]); return cache.get(p)!; },
     docs: run('git', ['ls-tree', '--name-only', ref, 'docs/'], cwd).split('\n').filter(Boolean),
   };
 }
@@ -212,9 +228,11 @@ export function gather(cwd: string, baseRef: string, headRef: string, claims: Ma
   const mt = spawnSync('git', ['merge-tree', '--write-tree', '--name-only', '--no-messages', baseRef, headRef], { windowsHide: true, cwd, encoding: 'utf8', maxBuffer: MAX_OUT });
   const conflicts = mt.status === 1 ? mt.stdout.split('\n').slice(1).filter(Boolean) : [];
   if (mt.status !== 0 && mt.status !== 1) throw new Error(`git merge-tree failed (needs git 2.38+): ${mt.stderr.trim()}`);
+  const headDiff = addedLines(run('git', ['diff', '-U0', mbRef, headRef], cwd));
+  const fixed = [LEDGER, RES, REGISTRY, NATIVE_CPP]; // what analyze() reads on every side; head also its changed queues
   return {
-    mb: tree(cwd, mbRef), base: tree(cwd, baseRef), head: tree(cwd, headRef), headAdded,
-    headDiff: addedLines(run('git', ['diff', '-U0', mbRef, headRef], cwd)),
+    mb: tree(cwd, mbRef, fixed), base: tree(cwd, baseRef, fixed), head: tree(cwd, headRef, [...fixed, ...[...headDiff.keys()].filter(isCaseFile)]), headAdded,
+    headDiff,
     conflicts, bothChanged: baseFiles.filter(f => headFiles.has(f)), openClaims: claims, baseName: baseRef,
   };
 }
@@ -250,7 +268,7 @@ function checks(dir: string, changed: string[]): Finding[] {
     const fails = (s.stdout + s.stderr).split('\n').filter(l => /\b(FAIL|TIMEOUT|UNLISTED|compile error|no self-check)\b/i.test(l) && !/^self-checks: \d+ PASS/.test(l));
     out.push({ kind: 'check', problem: s.status !== 0, text: `self-checks of ${scripts.length} changed script(s): ${s.status === 0 ? 'ok' : 'FAILED: ' + (fails.slice(0, 3).join(' | ') || (s.stdout + s.stderr).trim().split('\n').slice(-2).join(' | '))}` });
   }
-  const queues = changed.filter(f => /^tools\/harness\/queues\/[^/]+\.json$/.test(f));
+  const queues = changed.filter(isQueue);
   const ls = node(['tools/harness/log-sinks.ts', ...queues]), lsOut = (ls.stdout + ls.stderr).trim().split('\n');
   out.push({ kind: 'check', problem: ls.status !== 0, text: `log sinks of ${queues.length} changed queue(s): ${ls.status === 0 ? 'ok' : 'FAILED: ' + (lsOut.filter(l => l.startsWith('PROBLEM')).slice(0, 3).join(' | ') || lsOut.slice(-2).join(' | '))}` });
   const allQ = lsOut.filter(l => /all queues/.test(l)).pop();
@@ -306,6 +324,10 @@ async function selfCheck() {
       [NATIVE_CPP]: '#define TS3NATIVE_VERSION "0.36.12"\n', 'shared.txt': 'one\nTHEIRS\nthree\n',
     });
     g('add', '-A'); g('commit', '-qm', 'base');
+    put({ 'b/u.txt': 'é✨\nno newline', 'b/e.txt': '' }); g('add', '-A'); g('commit', '-qm', 'batch');
+    t(JSON.stringify(batchRead(dir, 'HEAD', ['b/u.txt', 'b/none', 'b/e.txt', 'b', 'shared.txt'])) === JSON.stringify(['é✨\nno newline', null, '', null, 'one\nTHEIRS\nthree\n']), 'batch reader: multibyte, missing, empty, directory, order');
+    t(batchRead(dir, 'HEAD', []).length === 0 && batchRead(dir, 'nope', ['shared.txt'])[0] === null, 'batch reader: no paths, unknown ref');
+    g('reset', '-q', '--hard', 'HEAD~1');
     const x = gather(dir, 'main', 'branch', new Map([[52, [99]]]));
     const f = analyze(x), has = (k: Kind, s: string) => f.some(i => i.problem && i.kind === k && i.text.includes(s));
     t(has('doc', 'docs/12-mine.md: 12 is taken on main by docs/12-theirs.md; next free: 53'), 'doc 12 clash, next free past the base max (51) skips 52 (open PR)');
@@ -401,7 +423,7 @@ if (process.argv[1]?.endsWith('pr-preflight.ts')) {
     label += ` (${run('git', ['rev-parse', '--short', headRef], cwd).trim()})`;
     const baseDocs = tree(cwd, v.base!).docs;
     const claims = v['no-prs'] ? null : openClaims(cwd, v.repo, self, baseDocs);
-    const x = { ...gather(cwd, v.base!, headRef, claims ?? new Map()), ranges: !v.maintainer, author: v.author ?? author(cwd, v.repo, self) };
+    const x = { ...gather(cwd, v.base!, headRef, claims ?? new Map()), ranges: !v.maintainer, author: v.author ?? (v.maintainer ? undefined : author(cwd, v.repo, self)) };
     const f = analyze(x);
     if (!v['no-prs'] && !claims) f.push({ kind: 'note', problem: false, text: 'open PRs not checked (gh not available or not logged in)' });
     if (!v.pr && run('git', ['status', '--porcelain'], cwd).trim()) f.push({ kind: 'note', problem: false, text: 'uncommitted changes are not part of this check' });
