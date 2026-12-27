@@ -885,6 +885,7 @@ namespace Ts3Fixes
                 case "raidback": return EpJoin(EpLive(typeof(CrbkLawHook), 3), EpLive(typeof(CrbkPressHook), 3));
                 case "rainsheltercheap": return EpLive(typeof(RfHook), 1, "sRfNextField", sRfNextField, null, "sRfSchedule", sRfSchedule, 1);
                 case "rakedeadpos": return EpLive(typeof(RdpHook), 1);
+                case "rakeon": return EpLive(typeof(FouRakeHook), 0);
                 case "rakepick": return EpLive(typeof(RkpHook), 1);
                 case "rakepickhh": return EpLive(typeof(RkpHook), 1);
                 case "randomcallrecheck": return EpLive(typeof(RandomCallRecheckHook), 1);
@@ -1178,6 +1179,8 @@ namespace Ts3Fixes
                 case "trashpileimport": return EpLive(typeof(BTpHook), 1, "sTpAlarm", sTpAlarm, null, "sTpBroad", sTpBroad, null);
                 case "travelbuffsideeffects": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
                 case "travelbuffsideeffectshh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
+                case "treatfar": return EpLive(typeof(FouLotHook), 0);
+                case "treatgroup": return EpLive(typeof(FouGoneHook), 0);
                 case "treehousetrait": return EpLive(typeof(TtHook), 1, "sTtLinked", sTtLinked, null, "sTtTraits", sTtTraits, "get");
                 case "trickortreatalarm": return EpLive(typeof(TrickOrTreatHook), 1);
                 case "tricksocials": return EpLive(typeof(B12MtHook), 1);
