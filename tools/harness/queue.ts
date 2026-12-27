@@ -1242,6 +1242,8 @@ export const savedName = (line: string) => line.match(/^\d\d:\d\d:\d\d saved (\S
 // nativeRequire: flatDelta (fixes-require.ts, shared with the native_mark / native_check repro steps)
 // logRequire / logForbid text: the early and end checks read the log the same way (utf8: ts3native writes "§" as C2 A7; a latin1
 // read made it "Â§" and the early check missed every "§44" rule, bp-vbowner-correct-1 m1124b 2026-11-24)
+// docs/12387: the counter's last sample line (its other lines are not samples)
+function lastVisitorCount(text: string): string | undefined { return text.match(/visitor-count: sample=.*/g)?.pop(); }
 export const ruleLogText = (f: string) => readFileSync(f, 'utf8');
 // logRequire: { "<regex>": min lines } over this job's ts3native.log copy; failed rules as text
 export function logFails(text: string, req: Record<string, number>): string[] {
@@ -2547,6 +2549,8 @@ if (values['self-check']) {
     assert.deepEqual(vanillaRefusals(aj({ asi: 'none', apexLogForbid: { x: 0 } })[0]), ['apexLogForbid']);
     assert.deepEqual(vanillaRefusals(aj({ asi: 'none', agentPackage: 'game-copy/ts3agent.package.t' })[0]), ['agentPackage']);
   }
+  assert.equal(lastVisitorCount('x visitor-count: sample=1 clouded=2\nx visitor-count: sample=2 clouded=3\n'), 'visitor-count: sample=2 clouded=3');
+  assert.equal(lastVisitorCount('visitor-count: round threw X\nvisitor-count: a household walk hit its cap, no sample\n'), undefined);
   { // regexCases: the 11-09 miss (#d+ matched the letter d) is refused, a tested pair passes, an untested regex is refused
     const rc = (regexCases: object, logRequire: object = { '^save #\\d+ ok': 1 }) => parseQueue([{ id: 'v', asi: 'x', save: 'S', logRequire, regexCases, run: { soak: { minutes: 1 } } }]);
     assert.equal(rc({ '^save #\\d+ ok': { match: ['save #12 ok'], noMatch: ['save #d ok'] } }).length, 1);
@@ -5373,7 +5377,7 @@ for (const [n, j] of jobs.entries()) {
     for (const l of saveLines(ruleLogs(row).map(ruleLogText).join('\n'))) row.verdict.push(`REPORT: ${l}`);
   } catch (e) { log(`${j.id}: memAtLoad: ${e}`); }
   // docs/12387: the last visitor-count sample carries every now/average/peak column
-  if (launched) { const vc = ruleLogs(row).map(ruleLogText).join('\n').match(/visitor-count: sample=.*/g)?.pop(); if (vc) row.verdict.push(`REPORT: ${vc}`); }
+  if (launched) { const vc = lastVisitorCount(ruleLogs(row).map(ruleLogText).join('\n')); if (vc) row.verdict.push(`REPORT: ${vc}`); }
   // repro event checks (docs/169): the job passes only when the repro fired what it is for (native counter deltas, log lines)
   const forbid = jobLogForbid(j);
   const logGone = (j.logRequire || forbid) && !(row.nativeLog && existsSync(row.nativeLog));

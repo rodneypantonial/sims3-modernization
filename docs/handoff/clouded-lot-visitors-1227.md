@@ -96,3 +96,10 @@ Start: `cd C:/ts3wt/clouded-lot-visitors-1227 && TS3_PROPAGATE=0 node tools/harn
 ## Agent 5 (2026-12-27): package, dry run, selftests, review
 Done: package `ts3fixes.package.clouded-lot-visitors-1227` (builds.json, kCloudedVisitorCensus OFF, built from 35c3e3fe12); queue dry run clean; selftest-all incremental 184 PASS 0 FAIL at the b638bfe8e2 tree; visitorcount mutants 33/33. Rule review PASS on 405179f4bb with 5 minors: task-walk counters, resort mark counters/log and max-us fixed; ownhas cache/log and slice bound documented (docs/12387).
 Left: ts3-rule-reviewer on the final head (the fixes are unreviewed), then gate (after the far-events core gate and the v0.3.7 gate).
+
+## Agent 6 (2026-12-28): review FAIL fixed
+Blocker: the counter's refusal check kept `SimsOn = yes` from the lot's holders, so community lots counted as `reason=`.
+Fixed in RtLotRefusal for the census path only. Added source shapes (override, quiet guards in CloudedResort/CloudedRecloud)
+and `lastVisitorCount` cases in the queue.ts selftest (harness change). The untracked
+docs/data/results/2026-12-27-queue-clouded-lot-visitors-1227.md is from the aborted run of the old build: its `held=`
+numbers are invalid. Do not commit it as a result.

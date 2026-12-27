@@ -359,6 +359,7 @@ namespace Ts3Fixes
             RkScanBegin();   // docs/1003: as CbScan
             try { CldFacts(f, lot, hh, LotManager.ActiveLot, CameraController.GetTarget(), p.Sims, p.Refs, p.RefsKnown, GameUtils.IsFutureWorld()); }
             finally { sRkScan = null; }
+            if (p.Census != null) f.SimsOn = CloudedCore.kNo;   // docs/12387: every Sim on the lot is a holder the counter leaves out
             if (f.WorldLot != CloudedCore.kNo) return "world lot";
             if (sRcUnitHb == id) f.Houseboat = CloudedCore.kNo;   // as the unit op (docs/370 §78.2)
             if (p.NoScript) f.ScriptRefers = CloudedCore.kNo;

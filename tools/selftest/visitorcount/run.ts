@@ -12,8 +12,9 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
 const G = 'CloudedVisitorCount.cs', C = 'CloudedVisitorCountCore.cs', S = 'CloudedSpecial.cs', T = 'CloudedRecloudTrigger.cs';
+const Z = 'CloudedResort.cs', K = 'CloudedRecloud.cs';
 type Src = Record<string, string>;
-const real: Src = Object.fromEntries([G, C, S, T, 'Instantiator.cs', 'Fixes.cs'].map(f => [f, rd(f)]));
+const real: Src = Object.fromEntries([G, C, S, T, Z, K, 'Instantiator.cs', 'Fixes.cs'].map(f => [f, rd(f)]));
 
 const rules = (core: string, tag: string): boolean => {
   const c = join(out, `visitorcount-core${tag}.cs`), exe = join(out, `visitorcount-test${tag}.exe`);
@@ -33,6 +34,13 @@ const SHAPES: [string, string, string][] = [
   ['no link re-read asked', S, 'if (r == CloudedCore.kUnknown && !sRvQuiet) sSpLinkAsked |= kind;'],
   ['no route counter', T, 'if (!sRvQuiet) PatchCounters()[CloudedLimits.kCtrRtDist + stage]++;'],
   ['no NPC pass or cancel', T, 'if (p.Census == null) { string hold = RtNpcHold('],
+  ['the holders do not count as Sims on the lot', T, 'finally { sRkScan = null; }\n            if (p.Census != null) f.SimsOn = CloudedCore.kNo;'],
+  ['quiet resort: owned venue not counted', Z, '{ if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }\n                ResortManager'],
+  ['quiet resort: unreadable check-ins not counted', Z, 'if (c == null) { if (!sRvQuiet) sRzMarkKept++;'],
+  ['quiet resort: mark not counted', Z, 'if (!sRvQuiet) { if (born) sRzMarkYes++; else sRzMarkKept++; }'],
+  ['quiet resort: no mark log line', Z, 'if (!sRvQuiet) CbDiag("cloudedresort: mark'],
+  ['quiet resort: throw not counted', Z, '(kept)"); if (!sRvQuiet) sRzMarkKept++;'],
+  ['quiet task walk: not counted', K, 'if (!sRvQuiet)   // the visitor counter\'s walks are not the job\'s\n                {\n                int[] c = PatchCounters();'],
   ['the lot loop is sliced', G, 'p.Next = CloudedVisitorCountCore.Slice(p.Next, p.Lots.Count, CbNowUs, until, '],
   ['not done: next step', G, 'if (p.Next < p.Lots.Count) return;'],
   ['a dropped sample is not summed', G, 'if (!RtGate(now, false)) { sRvRound = null; return; }'],

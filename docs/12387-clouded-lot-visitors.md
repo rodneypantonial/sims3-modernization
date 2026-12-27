@@ -96,6 +96,9 @@ Code: `CloudedVisitorCount.cs`, `CloudedVisitorCountCore.cs`.
   may log or ask earlier.
 - **Time limit.** The slice bound applies between lots; one visitor-held lot can run over it (two refusal checks, each with
   a full Sim reference walk). Slice inside the lot before this is ever armed. `max-us` includes the setup and last step.
+- **Holders and `SimsOn`.** The refusal check the counter reuses gets `SimsOn = no`: every counted Sim on the lot is a
+  holder. Before this fix (2026-12-28) a community lot with a visitor on it counted as `reason=`, not `held=` or
+  `scripted=`; `held=` numbers from builds of `35c3e3fe12` are invalid.
 - **No counter slots** (the registry had no free block): log lines only.
 
 One line per sample, each column as now/average/peak (`sample`, `clouded`, `cand`, `unreadable`, `max-us` are single values):
