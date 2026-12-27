@@ -10848,3 +10848,9 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - [inferred] That wait costs a lot load up to about one main frame plus the job, because the main thread takes such jobs once per frame (docs/36). It is loading-screen time, not in-game stutter. Test: a timer around 0xACF862.
 - [verified, disassembly] The buildable shell refresh 0xACE220 is called only when lot `+0x2E8` is set (0xACF482 in `Lot_FinishLoad`, 0xACE7B5 in the import 0xACE4A0).
 - [verified, disassembly] 0xACD140 does more than fill the tile lists: it also sets the buildable shell object (`+0x2E8`), sends message 0xA80B189 for it, and sets the object at `+0x318` with the greenhouse object `+0x31C`.
+
+## 884. Own interactions and the save (save-own-interactions-1228, 2026-12-28, docs/1070)
+- [inferred] A save holding a running interaction of ours loads without the mod; that Sim is reset, loses the trip and the rest of its queue, and is not stuck (load steps read in EA 1.69 IL). Test: queue job (c).
+- [inferred] EA's `SaveGame` and the calls after it inside the wrapped write delegate do not give up the frame. Test: read `LostSim.cs`'s wait and the delegate callees.
+- [inferred] A loaded stand-in interaction runs without its `OnAddedToQueue`. Test: queue job (a), load, Sim goes on its trip.
+- [inferred] A queued `RhHhWaitWork` / a queued `HsHelmHandOff` are reachable from a save through `InteractionQueue.mInteractionList`. Test: queue control arm, class names in the save.
