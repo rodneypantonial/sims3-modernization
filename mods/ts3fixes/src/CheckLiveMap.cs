@@ -103,6 +103,7 @@ namespace Ts3Fixes
                 case "boobytrapsnitch": return EpLive(typeof(BoobyTrapSnitchHook), 1, "sBtsOwner", sBtsOwner, null, "sBtsCast", sBtsCast, null);
                 case "boobytrapsnitchhh": return EpLive(typeof(BoobyTrapSnitchHook), 1, "sBtsOwner", sBtsOwner, null, "sBtsCast", sBtsCast, null);
                 case "bookcarry": return EpLive(typeof(BookCarryHook), 1);
+                case "botcaregiver": return EpLive(typeof(TcCountHook), 0);
                 case "botcopyrules": return EpJoin(EpLive(typeof(BcrPickHook), 1), EpLive(typeof(BcrSaunaHook), 1));
                 case "botrepaironce": return EpLive(typeof(HrpBotHook), 0);
                 case "bouncermemo": return EpJoin(EpLive(typeof(BoatLegHook), 1), EpLive(typeof(VehicleLegHook), 1));
@@ -985,6 +986,7 @@ namespace Ts3Fixes
                 case "seatclashhh": return EpJoin(EpJoin(EpJoin(EpLive(typeof(ScChairHook), 2), EpLive(typeof(ScPickHook), 1)), EpLive(typeof(ScPushHook), 1)), EpLive(typeof(ScStoolHook), 1));
                 case "seatclashlog": return EpJoin(EpJoin(EpJoin(EpLive(typeof(ScChairHook), 2), EpLive(typeof(ScPickHook), 1)), EpLive(typeof(ScPushHook), 1)), EpLive(typeof(ScStoolHook), 1));
                 case "seedidrestack": return EpLive(typeof(SirHook), 1);
+                case "selfpickupcarrier": return EpLive(typeof(TcPickHook), 0, "sTcrHasParams", sTcrHasParams, typeof(bool), "sTcrParams", sTcrParams, null);
                 case "sellcursorleak": return EpLive(typeof(SclHook), 2, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sBilHandle", sBilHandle, "get");
                 case "sendhomenull": return EpLive(typeof(NpcPopSendHook), 0);
                 case "sendhomenullhh": return EpLive(typeof(NpcPopSendHook), 0);

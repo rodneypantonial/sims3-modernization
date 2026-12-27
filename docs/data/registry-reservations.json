@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-4105",
+      "kind": "doc",
+      "from": 4105,
+      "to": 4105,
+      "by": "babytoddler-1222",
+      "what": "toddlercarer: self-pickup carrier ties and bot rule, bot caregiver count",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-38250",
+      "kind": "fixes",
+      "from": 38250,
+      "to": 38259,
+      "by": "babytoddler-1222",
+      "what": "toddlercarer 38250-38254, 38255-38259 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
