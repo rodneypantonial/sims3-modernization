@@ -89,8 +89,8 @@ namespace Ts3Fixes
         static bool SbPass(bool t, List<ulong> paged) { if (sThrow) throw new InvalidOperationException(); if (sOut.Count == 0) paged.Add(5); return false; }
         static List<ulong> SgOutChecked() { return sOut; }
         static bool SgKeepsOld() { return sOut.Count > 0; }
-        static string SgLotNames(List<ulong> l) { return "Lot" + l[0]; }
-        static void SgNotice(string t) { sNotice = t; }
+        static string SgLotNames(List<ulong> l) { return l.Count > 0 ? "Lot" + l[0] : ""; }
+        static void SgNotice(string t) { sNotice += t; }
         static void ShortcutLog(string s) { }
         static void ScAfterSave(List<ulong> l, bool t, uint rc, int n) { sReclouded += l.Count; }
         static bool Patch(Type t, string n, Type[] a, Type h, string x, string y) { return true; }
@@ -107,7 +107,7 @@ namespace Ts3Fixes
         static OptionsModel M { get { return Sims3.UI.Responder.Instance.OptionsModel; } }
         static void New(string why)
         {
-            SgSepReset(); SaveRun.MoveReset(); sSgOutKept.Clear(); sOut.Clear(); sBusy = sThrow = sSaveBarrier = false; sReclouded = 0; sNotice = null; sSbWhy = null;
+            SgSepReset(); SaveRun.MoveReset(); CloudedIc.Fail = true; sSgOutKept.Clear(); sSgCopyTold.Clear(); sOut.Clear(); sBusy = sThrow = sSaveBarrier = false; sReclouded = 0; sNotice = null; sSbWhy = null;
             SepWorld.Asked = 0; SepWorld.Files.Clear(); SepWorld.Files["old"] = "old"; SepWorld.Files["mine"] = "old"; SepWorld.Typed = "Old"; SepWorld.Upload = true; SepWorld.PreThrow = false; SepWorld.AnyWay = true; M.SaveName = "";
             SepWorld.AfterAsk = delegate { sBusy = sThrow = false; sOut.Clear(); };   // the reason is gone at the write: the lot loads on retry
             if (why == "lot" || why == "lot stays") sOut.Add(9);
@@ -148,7 +148,7 @@ namespace Ts3Fixes
                     New(why); SepWorld.Typed = typed; if (route == "save as") M.SaveName = "mine.sims3";
                     if (route == "save as") SepWorld.Save(true); else if (route == "new town") SepWorld.Live(); else { new PassportEndHook().EndHook(); Ok(Kept, n + "kept after the wizard"); SepWorld.Later(); }
                     Ok(Kept, n + "the existing file is not written over");
-                    Ok(M.SaveName == (route == "save as" ? "mine.sims3" : ""), n + "the earlier name is back");
+                    Ok(string.Equals(M.SaveName, (route == "save as" ? "mine" : "Old") + " - separate.sims3", StringComparison.OrdinalIgnoreCase), n + "the player is on the new name");
                     Ok(sNotice != null && sNotice.Contains("Lot9") == why.StartsWith("lot"), n + "the lot is named");
                     Ok(!sSaveBarrier && sSgPrePaged.Count == 0, n + "no freeze left");
                     // the next plain save: EA asks for a name when it has none
@@ -172,9 +172,9 @@ namespace Ts3Fixes
                     }
                 }
             // the old town's name is still the save's name after "Continue without saving"
-            New("lot"); M.SaveName = "OLD.sims3"; SepWorld.Live(); Ok(Kept && M.SaveName == "", "new town under the old town's name: kept, and the name is not put back");
-            New("lot"); M.SaveName = "mine"; SepWorld.Live(); Ok(Kept && M.SaveName == "mine", "new town: another earlier name is put back");
-            New("lot"); SepWorld.Live(); M.SaveName = "Old.sims3"; Ok(!SepWorld.Save(false) && Kept, "a kept name set again by anyone is refused, with its extension");
+            New("lot"); M.SaveName = "OLD.sims3"; SepWorld.Live(); Ok(Kept && M.SaveName.ToLower() == "old - separate.sims3", "new town under the old town's name: kept, the player is on the new name");
+            New("lot"); M.SaveName = "mine"; SepWorld.Live(); Ok(Kept && M.SaveName == "Old - separate.sims3", "new town: the player is on the new name");
+            New("lot"); SepWorld.Live(); M.SaveName = "Old.sims3"; Ok(SepWorld.Save(false) && Kept && SepWorld.Files.Count == 3, "a kept name set again goes to the same new file");
             New("lot"); SepWorld.Live(); Ok(SbHead("") == 11 && SbHead(null) == 0, "an unreadable name is refused, a travel save is not touched");
             New("lot"); M.SaveName = "mine.sims3"; SepWorld.PreThrow = true; try { SepWorld.Save(true); } catch (InvalidOperationException) { } Ok(Kept && M.SaveName == "mine.sims3", "a save that throws puts the name back");
             New("lot"); SepWorld.PreThrow = true; try { SepWorld.Live(); } catch (InvalidOperationException) { } Ok(Kept && M.SaveName == "", "a new-town save that throws puts the name back");
@@ -183,10 +183,7 @@ namespace Ts3Fixes
             New(""); SaveRun.SepBegin(Simulator.CurrentTask.Value, false); SaveRun.SepKeepOld(Simulator.CurrentTask.Value);
             Ok(SbHead("Old", CloudedSaveGuardCore.kMove) == 11 && SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move: a kept file stops the move");
             New("lot"); SepWorld.Live(); Ok(SbHead("Old") == 11 && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "a refused plain save leaves no move mark");
-            // a second separate save with the lot still out: the name of the first one is taken
-            New("lot"); SepWorld.Files["old - separate"] = "old"; M.SaveName = "Old.sims3"; SepWorld.AskSep = true; Sims3.UI.TwoButtonDialog.Yes = true;
-            Ok(SepWorld.Save(false) && Kept && SepWorld.Files["old - separate"] == "old" && M.SaveName == "Old - separate 2.sims3", "a second separate save takes the next free name");
-            Sims3.UI.TwoButtonDialog.Yes = false;
+            New("lot"); SepWorld.Files["old - separate"] = "old"; SepWorld.Live(); Ok(Kept && SepWorld.Files["old - separate"] == "old" && M.SaveName == "Old - separate 2.sims3", "the new name is taken: the next free one");
             // the player agreed, but EA's delete left the file: the kept mark goes with the agreement, not with the file
             foreach (string typed in new string[] { "Old", "Old.sims3" })
             {

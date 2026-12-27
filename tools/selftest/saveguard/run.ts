@@ -23,6 +23,9 @@ sep = cut(sep, '{ return false; } // OptionsModel.SaveGameSynchronous', '{ retur
 sep = cut(sep, /\(string (\w+)\) \{ return false; \} \/\/ \w+\.SaveFileNameExists/g, '(string $1) { return SepWorld.Exists($1); } //');
 sep = cut(sep, '{ return false; } // GameUtils.DeleteSaveFile', '{ return SepWorld.Delete(name); } //');
 sep = cut(sep, '{ } // PassportWizardModel.SaveAndEnd', '{ SepWorld.Wizard(); } //');
+const copied = src('CloudedSaveGuard.cs').match(/^ *static readonly Dictionary<ulong, bool> sSgCopyTold[^]*?static void SgMarkCopied\([^]*?^ {8}\}$/m);
+if (!copied) throw new Error('SepSaveTest: SgMarkCopied not found');
+sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n} }\n`;
 const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRun run = SaveRun\.Cur = new SaveRun\(\);[^]*?)CnApply\(name \?\? last, gone\);/);
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
 const sweep = src('CloudedSaveBarrier.cs').match(/^ *static bool sSbIdle;[^]*?static void SbSweep\(int now\)[^]*?^ {8}\}$/m);
@@ -44,7 +47,7 @@ const shape: [string, boolean][] = [
   ['born / deferred page-in judged in CbFinish after the set-piece pairing', /int paired = CbPageInMovieSetPaired\(id, st\);[^\n]*\n\s*SgJudge\(k, null, st, paired\);/.test(born)],
   ['re-cloud judged in RcFinish after the boat filter, before the late kills', /static void RcFinish\((?:(?!\n        static )[^])*?HsSkip\(k\.Id\)(?:(?!\n        static )[^])*?SgJudge\(k, r\.Census, null, 0\);(?:(?!\n        static )[^])*?FpoKillAfterPageIn\(/.test(rc)],
   ['retry runs in the settle pass, the judging in the write', /work \+= SgRetry\(travel, paged\);/.test(sb) && /if \(CbLive\(\)\) SgWriteJudge\(travel, kind, notSettled\);/.test(sb)],
-  ['the list of clouded lots: around every write, told once after the second one', /return 11; return SgManifestWrite\(travel, kind, delegate \{ return SgKeepWrite\(travel, kind, /.test(sb) && /static uint SbRunRedo\([^\n]*\n\s*\{\s*try \{ return SbRunTwice\(travel, kind, write, own\); \}\s*finally \{ SgManifestTell\(\); \}/.test(sb) && count(/\bSgManifestTell\(\)/g) === 2],
+  ['the list of clouded lots: around every write, told once after the second one', /SgWriteJudge\(travel, kind, notSettled\); return SgManifestWrite\(travel, kind, delegate \{ return SgKeepWrite\(travel, kind, /.test(sb) && /static uint SbRunRedo\([^\n]*\n\s*\{\s*try \{ return SbRunTwice\(travel, kind, write, own\); \}\s*finally \{ SgManifestTell\(\); \}/.test(sb) && count(/\bSgManifestTell\(\)/g) === 2],
   ['a deferred row is known after its row ended', /k\.Flags = CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 3\); k\.Defer = CslDeferred\(id\);/.test(born)],
   ['every save run starts disarmed', /out int broke\)\n\s*\{\s*carried = 0; broke = -1;\s*SgDisarm\(\);/.test(sb)],
   ['the saved census is kept before RcSaveBegin clears it', sb.indexOf('sSgSaved = rcSaved;') > 0 && sb.indexOf('sSgSaved = rcSaved;') < sb.indexOf('RcSaveBegin();')],

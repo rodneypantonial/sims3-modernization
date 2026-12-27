@@ -26,6 +26,7 @@ namespace Ts3Fixes
     // mutant: ["a failed Passport upload leaves the freeze", "finally { SgPassportEnd(); }", "finally { }"]
     // mutant: ["a second separate save writes over the first", "SepName(from, CnThere);", "SepName(from, n => SaveExistsHook.ExistsHook(n));"]
     // mutant: ["a kept name stays refused after the player agreed", "SepKept.Agreed(name);", ""]
+    // mutant: ["an agreed replace still goes to our new name", "if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null;", ""]
     // mutant: ["Save As misses a typed extension", "bool there = ExistsOrig(CloudedSaveGuardCore.Bare(saveName));", "bool there = ExistsOrig(saveName);"]
     // mutant: ["the new-town save misses a typed extension", "if (!ExistsOrig(CloudedSaveGuardCore.Bare(fileName))) return false;", "if (!ExistsOrig(fileName)) return false;"]
     // mutant: ["the Passport save misses a typed extension", "return ExistsOrig(CloudedSaveGuardCore.Bare(fileName)) &&", "return ExistsOrig(fileName) &&"]
@@ -235,7 +236,7 @@ namespace Ts3Fixes
         // EA deletes a save only after the player's yes: from here on that name may be written, also when the file is still there
         public static class DeleteHook
         {
-            public static bool Hook(string name) { SepKept.Agreed(name); return Orig(name); }
+            public static bool Hook(string name) { SepKept.Agreed(name); if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null; return Orig(name); }   // agreed: no redirect
             public static bool Orig(string name) { return false; } // GameUtils.DeleteSaveFile(string)
         }
 

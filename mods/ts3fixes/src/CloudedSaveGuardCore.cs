@@ -274,7 +274,7 @@ namespace Ts3Fixes
             return null;
         }
         public static string CopyNotice(string lots) { return "These lots could not be loaded back completely: " + lots + ". A full copy of your save was made first."; }
-        public static string CopyNewNameNotice(string lots, string name) { return "These lots could not be loaded back completely: " + lots + ". Your earlier save could not be copied, so it was not changed. The game was saved as \"" + name + "\" and you are now playing that save."; }
+        public static string CopyNewNameNotice(string lots, string name) { return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ") + "Your earlier save could not be copied, so it was not changed. The game was saved as \"" + name + "\" and you are now playing that save."; }
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
         public const string kSepQuestion = "Some lots still cannot be loaded back. The game can be saved as a separate save under a new name. Those lots are then older copies in it: their latest changes are missing. Your own save is not changed. Save separately?";
         public static string SepKeptNotice(string name, string lots) { return "The save \"" + name + "\" was not replaced: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ". It was not deleted."; }
