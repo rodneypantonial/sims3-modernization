@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-8830",
+      "kind": "fixes",
+      "from": 8830,
+      "to": 8839,
+      "by": "repro-1221",
+      "what": "ghostfootprint counters 8830-8839 (GhostFootprint.cs, docs/660), in docs/registry.md but not reserved before",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-27330",
+      "kind": "fixes",
+      "from": 27330,
+      "to": 27339,
+      "by": "repro-1221",
+      "what": "#1033 repro block: 27330 ghostfootprint would (GhostFootprint.cs, docs/660), 27331-27339 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
