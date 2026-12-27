@@ -135,5 +135,6 @@
  "PcCheck": ["pccheck.cpp"],
  "AdaptDiag": ["adaptdiag.cpp"],
  "ImageGuard": ["imgguard.cpp"],
+ "ThumbDrainCap": ["odthumb.cpp"],
  "DirWatchGuard": ["dirwatch.cpp"]
 }
