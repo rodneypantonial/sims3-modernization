@@ -1407,6 +1407,10 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 Switch `lostsimkeep` (ON): a Sim the save still has no body for is noted (sidecar file, nothing in the save) and rebuilt on a later load. Builds `*.bodiless-sim-keep-1224-steam167`, queue `lostsim-census-smoke-1224` (reload, travel, save matrix) not armed. Open: rebuild has no clouded-lot test, no game run. Details: `docs/1057-lost-sim-list.md`.
 
+## Lane clouded-home-movein-1227 (2026-12-27): refusal built, not run in a game
+
+A move onto a clouded lot that does not load is refused before EA changes anything. Status, other entry paths and what is left: `docs/handoff/clouded-home-movein-1227.md`.
+
 ## HANDOFF 2026-10-27 ~16:00 PHT: tonight's runs + where things stand (read first)
 
 **State:** hold ON (`probe-out/queue/hold`), Bin = test asi (`unseenfb-finish`, 0.36.105; install the release asi + ini before playing). Master has: hitch guard A/B/C + camera checks + strict-300, crash S fix (`[ArenaGuard] InitobjFix` + `TailPad`, EA Mono `initobj` clears 12 bytes for 8-byte values; docs/67 §22.9), guard-cost fixes, D for lot trips, finish-the-walk (off), CI-skipped timing selftests. Not merged: `bugfix/ufb-guard-cost-2` (UfSitesLoop per-tick spread), `feature/ufb-loop-break-ladder` (loop breaker steps 1-4, ships ON only after its repros pass).

@@ -4,7 +4,7 @@ Status: WIP. The Move dialog refusal is written and compiles for EA 1.69; it has
 
 ## Built: Move dialog onto a clouded lot
 - `CloudedMoveIn.cs`: `CmiModelHook.ApplyHook` runs before `GameplayMovingModel.Apply`, outside MoveFix's hook. It pages the target lot in
-  and waits up to 20 s (20 ms step) behind EA's "Processing" dialog. Lot still out: `OnCanceled`, log line `cloudedborn: move refused lot=`,
+  and waits up to 20 s (a try every 250 ms; ends early on the second counted refusal in one wait) behind EA's "Processing" dialog. Lot still out: `OnCanceled`, log line `cloudedborn: move refused lot=`,
   notice with the lot name, and EA's Apply does not run.
 - `CloudedBorn.cs` `MovingShowHook` returns false for that model (`CmiShown`). `MovingShowHook_v035` keeps the released body (docs/1021).
 - No new switch: without clouded lots both hooks only call EA.
@@ -14,7 +14,7 @@ Status: WIP. The Move dialog refusal is written and compiles for EA 1.69; it has
 
 ## Selftest (2026-12-27): done
 `tools/selftest/cloudedmovein/run.ts`, listed in `selftest-pure.txt` and `selftest-all.ts`. Shipped `CloudedMoveIn.cs` and `MovingShowHook`
-against stubs with a fake clock. Exit 0: cases pass, the control without the hook fails, mutants 20/20 caught. [verified]
+against stubs with a fake clock. Exit 0: cases pass, the control without the hook fails, mutants 23/23 caught. [verified]
 Also exit 0: `waitinglocals` (its earlier exit 1 was only the missing `game-copy`), `playpick` 14/14, `movefix` 44/44, `hookbodies`,
 `refs-resolve-check.ts build/selftest-waitinglocals/real/Ts3Fixes.dll` (0 unresolved; without the path it skips).
 **`game-copy` in this worktree is a junction to the main checkout's** (made 2026-12-27, the same link queue.ts preflight makes). Remove the
@@ -75,3 +75,5 @@ Skipping only `MoveInOrig` would leave a family without a home and with changed 
 For a whole page (not half loaded), loading beside what stands on the family's lot brings the page's own objects next to them: a second mailbox
 or trash can, and overlap with things the family placed [inferred]. Removing the newer mailbox is not safe, it can hold the family's mail [inferred].
 The `half` path is different: native skips objects that are already in, so it does not prove the whole-page case safe.
+
+Review of 8b228c53c (passed): findings applied (250 ms, early stop, notice text, virtual `OnCanceled`). Not changed: `PlayPickPageIn`'s wait retries every `kStepMs` and ignores backoff too.

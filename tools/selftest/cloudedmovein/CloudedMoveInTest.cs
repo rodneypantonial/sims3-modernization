@@ -12,7 +12,7 @@ namespace Sims3.Gameplay
     {
         public Sims3.Gameplay.Core.Lot mTargetLot;
         public object mTempHousehold = new object();
-        public void OnCanceled() { mTempHousehold = null; }
+        public virtual void OnCanceled() { mTempHousehold = null; }
     }
 }
 namespace Sims3.Gameplay.Utilities { public static class Localization { public static string LocalizeString(string k) { return k; } } }
@@ -57,10 +57,11 @@ namespace Ts3Fixes
 
     public static partial class Fixes
     {
-        static bool born, pageThrows; static int pageIn;   // the lot comes in on page call number pageIn (0 = never)
+        static bool born, pageThrows, pageFails; static int pageIn;   // the lot comes in on page call number pageIn (0 = never)
+        static readonly Dictionary<ulong, int> sCbFails = new Dictionary<ulong, int>();   // CbPageIn's counted refusals
         static readonly List<int> pages = new List<int>(); static readonly List<string> log = new List<string>();
         static bool HlBorn(ulong id) { return born; }
-        static void HlPage(ulong id, string why) { pages.Add(Simulator.Now); if (pageThrows) throw new Exception("page"); if (pages.Count == pageIn) born = false; }
+        static void HlPage(ulong id, string why) { pages.Add(Simulator.Now); if (pageFails) { int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = f + 1; } if (pageThrows) throw new Exception("page"); if (pages.Count == pageIn) born = false; }
         static void ShortcutLog(string s) { log.Add(s); }
         static void DiagLine(string s) { }
 
@@ -77,7 +78,7 @@ namespace Ts3Fixes
 
         static CmiModelHook New(string n, bool clouded, int inOn)
         {
-            name = n; born = clouded; pageIn = inOn; pageThrows = false; pages.Clear(); log.Clear(); StyledNotification.Shown.Clear();
+            name = n; born = clouded; pageIn = inOn; pageThrows = false; pageFails = false; sCbFails.Clear(); pages.Clear(); log.Clear(); StyledNotification.Shown.Clear();
             packed = paid = moved = 0; ProgressDialog.Open = false; ProgressDialog.Shows = 0;
             GameStates.IsWorldShuttingDown = false; Simulator.Sleeps = 0; Simulator.OnSleep = null;
             Simulator.Now = int.MaxValue - 100;   // the tick count wraps during the wait
@@ -107,16 +108,26 @@ namespace Ts3Fixes
             m = New("in at once", true, 1); Moved(MovingShowHook(m)); Check(Simulator.Sleeps == 0 && ProgressDialog.Shows == 0 && pages.Count == 1, "no wait");
             m = New("in after some steps", true, 5); Moved(MovingShowHook(m));
             Check(pages.Count == 5 && ProgressDialog.Shows == 1, "5 tries behind Processing");
-            for (int i = 2; i < pages.Count; i++) Check(unchecked(pages[i] - pages[i - 1]) == kCmiStepMs, "20 ms step");
-            m = New("in late", true, 900); Moved(MovingShowHook(m)); Check(Elapsed() > 17000, "still waiting near the limit");
+            for (int i = 2; i < pages.Count; i++) Check(unchecked(pages[i] - pages[i - 1]) == 250, "250 ms between tries");
+            m = New("in late", true, 75); Moved(MovingShowHook(m)); Check(Elapsed() > 17000, "still waiting near the limit");
 
             m = New("never in", true, 0); Refused(MovingShowHook(m));
             Check(m.mTempHousehold == null, "temp household dropped");
             Check(Elapsed() >= 20000 && Elapsed() <= 20100, "gives up at 20 s, got " + Elapsed());
-            Check(pages.Count >= 990 && pages.Count <= 1010, "one try per step, got " + pages.Count);
+            Check(pages.Count >= 80 && pages.Count <= 82, "one try per 250 ms, got " + pages.Count);
             Check(StyledNotification.Shown.Count == 1 && StyledNotification.Shown[0].StartsWith("Goth Manor could not be loaded"), "notice names the lot, after the dialog");
             Check(log.Count == 1 && log[0] == "cloudedborn: move refused lot=0x00000000000000AB (still clouded, nothing moved)", "log line");
 
+            // the lot lands from the deferred queue between two tries: seen on the next tick, not the next try
+            m = New("in between tries", true, 0); Simulator.OnSleep = delegate { if (Simulator.Sleeps == 60) born = false; };
+            Moved(MovingShowHook(m)); Check(Elapsed() == 300 && pages.Count == 2, "seen between tries, got " + Elapsed());
+            // a counted refusal that repeats ends the wait; one from before the wait does not count
+            m = New("lasting refusal", true, 0); sCbFails[0xAB] = 7; pageFails = true; Refused(MovingShowHook(m));
+            Check(pages.Count == 3 && Elapsed() <= 600, "stops on the second counted refusal in the wait, got " + pages.Count);
+            m = New("one counted refusal, then in", true, 4); sCbFails[0xAB] = 7; Simulator.OnSleep = delegate { pageFails = pages.Count == 1; };
+            Moved(MovingShowHook(m));
+
+            m = New("never in", true, 0); Refused(MovingShowHook(m));
             // next move after a refused one: another model, then the same model once the lot is in
             born = false; var other = new CmiModelHook(); other.mTargetLot = m.mTargetLot; StyledNotification.Shown.Clear(); Moved(MovingShowHook(other));
             packed = paid = moved = 0; Moved(MovingShowHook(m));

@@ -13,7 +13,7 @@ namespace Ts3Fixes
     // No switch: without clouded lots both hooks only call EA. No Sim or save data is touched, so no exemption question.
     public static partial class Fixes
     {
-        internal const int kCmiCeilingMs = 20000, kCmiStepMs = 20;   // the player looks at "Processing" for this long at most
+        internal const int kCmiCeilingMs = 20000, kCmiStepMs = 250;   // ceiling: how long "Processing" may stay; step: between page-in attempts
         static object sCmiRefused;   // the model whose Apply was refused, until its MovingDialog.Show returns
 
         // True when the lot is in. Sleeps in the dialog's own task, where EA's Apply sleeps too.
@@ -23,9 +23,9 @@ namespace Ts3Fixes
             ulong id = lot.LotId;
             CmiPage(id, "move dialog accept");
             if (!HlBorn(id)) return true;
-            int t0 = System.Environment.TickCount, last = t0;
+            int t0 = System.Environment.TickCount, last = t0, f0 = CmiFails(id);
             ProgressDialog.Show(Sims3.Gameplay.Utilities.Localization.LocalizeString("Ui/Caption/Global:Processing"), false);
-            while (!GameStates.IsWorldShuttingDown && HlBorn(id) && unchecked(System.Environment.TickCount - t0) < kCmiCeilingMs)
+            while (!GameStates.IsWorldShuttingDown && HlBorn(id) && CmiFails(id) - f0 < 2 && unchecked(System.Environment.TickCount - t0) < kCmiCeilingMs)
             {
                 using (SaveRun.Yield()) Simulator.Sleep(0);
                 if (unchecked(System.Environment.TickCount - last) < kCmiStepMs) continue;
@@ -35,6 +35,9 @@ namespace Ts3Fixes
             ProgressDialog.Close();   // before the notice; EA's Apply opens its own
             return !GameStates.IsWorldShuttingDown && !HlBorn(id);
         }
+
+        // Counted refusals only: a "not yet" (lag, settle) is not counted. Two of them in one wait will not turn into a yes.
+        static int CmiFails(ulong id) { int f; sCbFails.TryGetValue(id, out f); return f; }
 
         static void CmiPage(ulong id, string why)
         {
@@ -51,7 +54,7 @@ namespace Ts3Fixes
             try
             {
                 string name = string.IsNullOrEmpty(lot.Name) ? lot.Address : lot.Name;
-                StyledNotification.Show(new StyledNotification.Format(name + " could not be loaded, so nobody moved. Nothing was packed or paid. Please try the move again.", StyledNotification.NotificationStyle.kSystemMessage));
+                StyledNotification.Show(new StyledNotification.Format(name + " could not be loaded, so nobody moved. Nothing was packed or moved. Please try the move again; if it happens again, saving and reloading may help.", StyledNotification.NotificationStyle.kSystemMessage));
             }
             catch (Exception x) { ShortcutLog("cloudedborn: move notice threw " + x.GetType().Name); }
         }
