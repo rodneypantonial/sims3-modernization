@@ -441,6 +441,7 @@ namespace Ts3Fixes
                 case "genealogycycle": return EpLive(typeof(GgHook), 4, "sGgAnc", sGgAnc, null);
                 case "geniebanish": return EpLive(typeof(GbHook), 0);
                 case "ghostageupgrave": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GlAgeUpHook), 0, "sGlStandardExit", sGlStandardExit, 2), EpLive(typeof(GlChessHook), 0)), EpLive(typeof(GlGenieHook), 0)), EpLive(typeof(GlReaperRunHook), 0)), EpLive(typeof(GlSpawnHook), 0));
+                case "ghostgravecache": return EpJoin(EpLive(typeof(GgFindHook), 1), EpLive(typeof(GgLifeHook), 3));
                 case "ghosthunterscan": return EpLive(typeof(Ghh15Hook), 0, "sGhhCount", sGhhCount, typeof(int), "sGhhCount", sGhhCount, "static", "sGhhCount", sGhhCount, null);
                 case "ghosthunterscanhh": return EpLive(typeof(Ghh15Hook), 0, "sGhhCount", sGhhCount, typeof(int), "sGhhCount", sGhhCount, "static", "sGhhCount", sGhhCount, null);
                 case "ghostjobload": return EpLive(typeof(GjlHook), 0);
