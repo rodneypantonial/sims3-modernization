@@ -174,6 +174,7 @@ namespace Ts3Fixes
             if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;
             // Reset first: nobody stamped the gate all this time (a live save under it would), so a save left under it is dead too
             sSbIdle = false; sSbDead = false; SaveGate.Reset(); SaveThaw(); sSbSwept++;
+            if (sSgPassport || sSgPrePaged.Count > 0) SgPreEnd(false);   // a replace whose save never came: its lots may go out again
             string l = "save-barrier: thawed, its owner is gone why=" + sSbWhy + " n=" + sSbSwept;
             ShortcutLog(l); DiagLine(l);
         }

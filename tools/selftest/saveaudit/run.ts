@@ -191,6 +191,8 @@ static class T {
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   ${body}
   // true when the freeze survives an hour of steps
+  static bool sSgPassport; static readonly System.Collections.Generic.List<ulong> sSgPrePaged = new System.Collections.Generic.List<ulong>(); static int ended;
+  static void SgPreEnd(bool saved) { if (!saved) ended++; sSgPassport = false; sSgPrePaged.Clear(); }
   static bool Kept(int from) { sSaveBarrier = true; sSbIdle = false; for (int t = from; t < from + 3600000; t += 1000) SbSweep(t); return sSaveBarrier; }
   static int Main() {
     sSaveBarrier = true; SbSweep(0); SbSweep(SaveGate.kStaleMs); if (!sSaveBarrier) return 1; SbSweep(SaveGate.kStaleMs + 1); if (sSaveBarrier) return 2;
@@ -200,9 +202,11 @@ static class T {
     TravelUtil.PlayerMadeTravelRequest = true; if (!Kept(0)) return 6; TravelUtil.PlayerMadeTravelRequest = false;
     GameStates.IsEditTownState = true; if (!Kept(0)) return 7; GameStates.IsEditTownState = false;
     inProgress = true; sSbDead = true; if (Kept(0) || sSbDead) return 9; inProgress = false;       // a waiting save was destroyed
+    ended = 0; if (Kept(0) || ended != 0) return 10;                                            // nothing paged in before a delete: nothing to end
+    sSgPassport = true; if (Kept(0) || ended != 1) return 11; sSgPrePaged.Add(5); if (Kept(0) || ended != 2) return 12;   // docs/1061: those lots may go out again
     sSbTravel = true; return Kept(0) ? 0 : 8;
   }
-}`, sweep, [['no-grace', swap(sweep, 'if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;', '')], ['never', swap(sweep, 'SaveThaw(); sSbSwept++;', 'sSbSwept++;')],
+}`, sweep, [['replace-lots-stay', swap(sweep, 'if (sSgPassport || sSgPrePaged.Count > 0) SgPreEnd(false);', '')], ['no-grace', swap(sweep, 'if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;', '')], ['never', swap(sweep, 'SaveThaw(); sSbSwept++;', 'sSbSwept++;')],
   ['ea-flag-blocks', swap(sweep, '(!SaveGate.Held() && !sSbDead && SaveInProgress())', 'SaveInProgress()')], ['trip-ignored', swap(sweep, '|| sThBusy ', '')],
   ['dead-blocks', swap(sweep, '!sSbDead && ', '')], ['dead-sticks', swap(sweep, 'sSbDead = false; SaveGate.Reset(); SaveThaw();', 'SaveGate.Reset(); SaveThaw();')]]);
 wiring('f2-step', (s: string) => method(s, 'static void CbStep(double tickMs)').includes('SbSweep(System.Environment.TickCount);') ? [] : ['CbStep must sweep the freeze'], fix('CloudedBorn.cs'),
