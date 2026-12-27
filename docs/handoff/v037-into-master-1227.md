@@ -118,3 +118,11 @@ Left:
 - Selftests run: clock-hour-core, repro-loop, queue, builds (all pass). registry.ts check: the 4 known problems.
 - Left (needs a game-free PC): the smoke, selftest-all with TIMING, gate, then land. EA ts3fixes/ts3agent: Lenovo.
 - Runs alive: none.
+
+## Slot overlap settled (2026-12-27)
+
+- v0.3.7 (published) keeps 9845-9850, 9875-9876, 9977-9980: rows added to registry-reservations.json (`fixes-9875`, `fixes-9970`).
+- Far-Sim code (on master) was already moved to 119131-119211 on this branch. Duet: far-Sim work must use those
+  (farscene 119131, farwalk 119153, farschoolbus 119177), not 9838-9883 / 9962-9988. Not posted.
+- The main checkout's uncommitted registry-reservations.json still has `fixes-9838`, `fixes-9860`, `fixes-9962`: drop them
+  when merging that file, or they come back.

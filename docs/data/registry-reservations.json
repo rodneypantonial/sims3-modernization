@@ -18917,6 +18917,24 @@
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
     },
     {
+      "id": "fixes-9875",
+      "kind": "fixes",
+      "from": 9875,
+      "to": 9876,
+      "by": "ageup-leftover-1224",
+      "what": "v0.3.7 (published): ageupabort leftover aging alarm, cancelled / failed cancels (AgeUpAbort.cs, docs/512)",
+      "at": "2026-12-24T00:00:00.000Z"
+    },
+    {
+      "id": "fixes-9970",
+      "kind": "fixes",
+      "from": 9970,
+      "to": 9984,
+      "by": "lifeevents1218",
+      "what": "v0.3.7 (published): revivemarry 9970-9972, cakecarrier 9973-9976, traitweights 9977-9980, adoptexit 9981-9984",
+      "at": "2026-12-18T00:00:00.000Z"
+    },
+    {
       "id": "fixes-119204",
       "kind": "fixes",
       "from": 119204,
