@@ -103,7 +103,7 @@ static class T {
   static bool sSbTravel, sSaveBarrier, sSbDead; static void SaveThaw() {}
   ${runMembers}
   static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
-  static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
+  static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   static bool SbSaveOff() { return false; } static void SbOwe(string kind, string n) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {}
   static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { return w(); }
@@ -223,7 +223,7 @@ using System.Collections.Generic;
 enum WorldName { A }
 static class T {
   static bool frozen, request, on = true;
-  static bool SbBusy() { return busy; } static bool busy; static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string why, int fare) { return true; } static void ThEditStays() {} static void ThEditRestore() {} static bool SbHold(Action a, Action b) { return false; } static class GameStates { public static void EditWorld(WorldName w, bool b) {} }
+  static bool SbLent() { return false; } static bool SbBusy() { return busy; } static bool busy; static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string why, int fare) { return true; } static void ThEditStays() {} static void ThEditRestore() {} static bool SbHold(Action a, Action b) { return false; } static class GameStates { public static void EditWorld(WorldName w, bool b) {} }
   static void SaveFreeze(string s) { frozen = true; } static void SaveThaw() { frozen = false; }
   static class ThHooks { public static void HomeOrig() { if (boom) throw new Exception(); } }
   static List<int> days = new List<int>(); static object sThHeld; static void ThDaysApply(object d, int sign) { days.Add(sign); }
@@ -255,7 +255,7 @@ ${method(sbs, 'public static class SaveGate')}
 static class T {
   static bool sSaveBarrier, sSbTravel, sSbDead, boom; static int wrote; ${runMembers}
   static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static void ShortcutLog(string s) {} static void DiagLine(string s) {}
-  static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
+  static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   ${method(sbs, 'static void SaveThaw()')}
   static bool drop;
   static bool SbSaveOff() { return false; } static void SbOwe(string kind, string n) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {}
@@ -506,7 +506,7 @@ static class T {
   static int sThHome; static int ThCost(List<Sim> s) { return 0; } static void ThPay(Household h, int a) {}
   static int ours, holds, ea; static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
   static int unmarks; static bool eaNo; static void BuUnmark() { unmarks++; }
-  static void SgNotice(string s) { ours++; } static void ThLog(string s) {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbBusy() { return false; } static bool ThOn() { return true; }
+  static void SgNotice(string s) { ours++; } static void ThLog(string s) {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbLent() { return false; } static bool SbBusy() { return false; } static bool ThOn() { return true; }
   static string BoardState(Household h, List<Sim> s) { return ""; } static string BoardRefusal(List<Sim> s, WorldName w) { return ""; }
   static bool BoardOrig(Household h, List<Sim> s, WorldName w, bool move) { ea++; return !sThOut && !eaNo; }
   static bool ThWaitTry(string why, int fare) { if (!ThWork()) return true; holds++; if (!urnBad) return true; sThWhy = "trip 1"; return false; }
@@ -727,7 +727,7 @@ static class T {
   static bool ThOn() { return true; } static bool ThWork() { return work; } static bool ThWaitTry(string s, int fare) { wait(); return held; }
   static bool BoardOrig(Household h, List<Sim> s, WorldName w, bool m) { if (boom) throw new Exception(); return boards; }
   static string BoardState(Household h, List<Sim> s) { return ""; } static string BoardRefusal(List<Sim> s, WorldName w) { return ""; }
-  static void BuUnmark() {} static void ThLog(string s) {} static void ThNotice() {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbBusy() { return false; }
+  static void BuUnmark() {} static void ThLog(string s) {} static void ThNotice() {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbLent() { return false; } static bool SbBusy() { return false; }
   static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
   ${body}
   // EA has taken 100; the watcher runs for n yields while the Sim waits, the Sim alive or not
@@ -790,7 +790,7 @@ static class T {
   static bool ThOn() { return true; } static bool ThWork() { return true; } static void SgTripCheck() {} static bool ThAttempt() { return true; } static void ThTask() {}
   static bool BoardOrig(Household h, List<Sim> s, WorldName w, bool m) { if (boom) throw new Exception(); return boards; }
   static string BoardState(Household h, List<Sim> s) { return ""; } static string BoardRefusal(List<Sim> s, WorldName w) { return ""; }
-  static void BuUnmark() {} static void ThLog(string s) {} static void ThNotice() {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbBusy() { return false; }
+  static void BuUnmark() {} static void ThLog(string s) {} static void ThNotice() {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbLent() { return false; } static bool SbBusy() { return false; }
   static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
   ${body}
   // three sleeps, another trip's finally clears the flag during each

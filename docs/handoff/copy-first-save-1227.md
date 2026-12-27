@@ -261,3 +261,8 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
 - Open: a save asked inside a task between the worker's SaveName write and the gate still reads the temporary name in EA's own code (`SbLater` covers only saves asked outside a task).
 - Open: an in-task save that waited behind a Save As still lets EA write the new SaveName; its record is used only when a trip stops it.
 - Open: a waiter destroyed with no trip (quit, load) still returns silently (`SbDestroyed`), docs/1061 section 7 wants a note.
+
+## Three save-name gaps (2026-12-28)
+- Closed, each with a savebarrier row and mutants: waiter destroyed with no trip is noted in `save-lost.txt` and shown (not written first: the held quit/load path holds only for the list worker, and holding for an in-task waiter would be a new wait); a save waits while another task has SaveName lent (`SbLent`); an in-task save keeps the name it was asked for (`SbLend` / `SbGiveBack` in `DisposeSaveHook`, forces synchronous when it lends).
+- Open: move and travel kinds (`CloudedSaveGuardCore.Ignored`) do not wait or lend. A direct `SaveGameSynchronous` call (not through `SaveGame`) waits but does not lend. Destroy order against `OnWorldQuit` not verified in game.
+- `waitinglocals`: stale allow line for the removed `SbLater` lambda deleted.
