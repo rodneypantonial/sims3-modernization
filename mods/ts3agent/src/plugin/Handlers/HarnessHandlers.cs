@@ -62,6 +62,7 @@ namespace Ts3Agent
             RegisterStartPaths();
             RegisterFixedWork();
             RegisterReproOutfitIdxSync(); // ReproOutfitIdxSyncHandlers.cs, docs/2110 forced repro
+            RegisterReproBlogRelisten(); // ReproBlogRelistenHandlers.cs, docs/2116 forced repro
             Dispatcher.Register("patch_test", PatchTest);
             Dispatcher.Register("method_handle", MethodHandle);
             Dispatcher.Register("patch_test_cold", PatchTestCold);

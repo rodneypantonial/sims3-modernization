@@ -650,6 +650,7 @@ tools/selftest/plantalarms/run.ts PURE
 tools/selftest/regrolenull/run.ts PURE
 tools/selftest/socialworker/run.ts PURE
 tools/selftest/servicefix/run.ts PURE
+tools/selftest/blogrelisten/run.ts PURE
 tools/selftest/bufffix/run.ts PURE
 tools/selftest/jazzparamremap/run.ts PURE
 tools/selftest/spellchance/run.ts PURE

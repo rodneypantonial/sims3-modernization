@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-10300",
+      "kind": "fixes",
+      "from": 10300,
+      "to": 10349,
+      "by": "kidsfame-1219",
+      "what": "children's life and social media fixes (blogrelisten 10300-10304), docs/2116-2118",
+      "at": "2026-12-19T12:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-blogrelisten"
+    },
+    {
+      "id": "doc-2116",
+      "kind": "doc",
+      "from": 2116,
+      "to": 2118,
+      "by": "kidsfame-1219",
+      "what": "children's life and social media fixes (2116 blogrelisten)",
+      "at": "2026-12-19T12:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-blogrelisten"
     }
   ]
 }
