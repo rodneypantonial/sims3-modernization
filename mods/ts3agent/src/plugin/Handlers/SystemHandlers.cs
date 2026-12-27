@@ -148,6 +148,7 @@ namespace Ts3Agent
             RegisterForceFriendVisitDecline(); // ForceFriendVisitDeclineHandlers.cs, repro friendvisitdecline-force (docs/2620)
             RegisterRouteStorm(); // RouteStormHandlers.cs, docs/668
             RegisterWindowReach(); // WindowReachHandlers.cs, docs/714 §6
+            RegisterForcePlayerLogs1226(); // ForcePlayerLogs1226Handlers.cs, repros fightslotlost-force, toddlercareempty-force (docs/12520)
             RegisterSchoolCensus(); // SchoolCensusHandlers.cs, docs/574 §9
             RegisterSimHealth(); // SimHealthHandlers.cs: soak health census
             RegisterInteractionSweep(); // InteractionSweepHandlers.cs, docs/268
