@@ -1615,6 +1615,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSafeSpotRadius value="12" />
     <kWatchdogActors value="False" />
     <kHorseshoeActors value="False" />
+    <kOmniSeedQuality value="True" />
+    <kOmniSeedQualityHh value="True" />
     <kCarpetFailMemo value="False" />
     <kDesignerCookMetric value="True" />
     <kPaparazziRadius value="False" />

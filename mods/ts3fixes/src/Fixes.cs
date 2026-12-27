@@ -685,6 +685,7 @@ namespace Ts3Fixes
             ApplyDesignerCookMetric(); // DesignerCookMetric.cs (docs/2226): designercookmetric, off; swaps InteriorDesigner+Renovation.Metric_Trait_NaturalCook only when on
             ApplyRegRoleNull();        // docs/2280 (RegRoleNull.cs): regrolenull, ON (EA intent); swaps ShoppingRegister.BuyWithRegister.TryGetRegister only when on at load
             ApplyPaparazziRadius();    // PaparazziRadius.cs (docs/960 �4.6): paparazziradius, off; swaps FollowCelebrity.RouteCloseToSim
+            ApplyOmniSeedQuality();    // OmniSeedQuality.cs (docs/2199): omniseedquality / omniseedqualityhh, off; swaps RewardsManager.GiveRewards and PlantableNonIngredient.Create only when on
             ApplyCarpetFailMemo();     // CarpetFailMemo.cs (docs/960 �4.4): carpetfailmemo / carpetfailmemohh, off; swaps Sim+PetPlayOnCarpet.GetCarpetLocation
             ApplyNullSimGuard();       // docs/2235 (NullSimGuard.cs): boatsamenull / daycaresitnull, ON (EA intent); swaps Boat.AreSimsUsingTheSameBoat / DaycareSituation.GetDaycareSituationForSim only when on at load
             ApplyDishBcastEnd();       // DishBcastEnd.cs (docs/2450): dishbcastend, ON (EA intent); swaps ServingContainer.Dispose
@@ -1168,6 +1169,7 @@ namespace Ts3Fixes
         // [2780-2782] fireworkswatchlate (FireworksWatchLate.cs): late watchers sent through LoopWatch before Exit / members not found (EA's Run used) / EA's Run threw SacsErrorException (switch off).
         // [12200-12203] designercookmetric (DesignerCookMetric.cs, docs/2226): Natural Cook metrics with the cooking-appliance points / left to EA (switch off) / errors / metrics changed. 12200-12249 reserved (fixes-12200).
         // [4078-4079] unseenrelax (RouteBackoff.cs UrxBegin, contributor range): unseen townie plans run without ReplanToFindObstacleWhenPathPlanFails / BlockedByPeople / BlockedByDynamicFootprints / of them still failed.
+        // [11750-11752] omniseedquality / omniseedqualityhh (OmniSeedQuality.cs, docs/2199): Any-quality reward omni seeds given a real quality / left to EA (hh off or out of scope) / errors. 11750-11799 reserved (fixes-11750).
         // [6840-6849] penwait / penwaithh (PenWait.cs, docs/939 §2): waits ended with the owner gone / per site playpen pick-up, outside play, social, walker pick-up / walker take-out loops capped / stale walker flags cleared at the Test / waits ended as in EA / out of scope / errors
         // [6850-6859] flagwait / flagwaithh (FlagWait.cs, docs/939 §5): ended with the owner gone / by the cap / per site toy oven, baby basket, ping pong, shower, tattoo, dj / out of scope / errors; [6865] interactions watched, [6866] watcher passes
         // [9520-9527] bunkmakebed (BunkMakeBed.cs, docs/723; 9528-9529 spare): Make Bed runs whose parts route through another object / walked to its slots and in the part /
@@ -4055,6 +4057,8 @@ namespace Ts3Fixes
                 case "musicboxreset": return Instantiator.kMusicBoxReset;  // MusicBoxReset.cs, ON (EA intent, 2026-12-21)
                 case "beeattackstale": return Instantiator.kBeeAttackStale;  // BeeAttackStale.cs, ON (EA intent, 2026-12-21)
                 case "beeattackstalehh": return Instantiator.kBeeAttackStaleHousehold;  // BeeAttackStale.cs, ON (EA intent, 2026-12-21)
+                case "omniseedquality": return Instantiator.kOmniSeedQuality;  // docs/2199 (OmniSeedQuality.cs), EA bug fix, ON (EA intent, 2026-12-21)
+                case "omniseedqualityhh": return Instantiator.kOmniSeedQualityHh;  // household Sims too, off (docs/2199)
                 case "carpetfailmemo": return Instantiator.kCarpetFailMemo;  // CarpetFailMemo.cs (docs/960 �4.4): a pet's failed carpet search in a rugless room is not repeated for 10 sim-minutes, off
                 case "carpetfailmemohh": return Instantiator.kCarpetFailMemoHh;  // CarpetFailMemo.cs: household and selected pets too, off
                 case "horseshoeactors": return Instantiator.kHorseshoeActors;  // HorseshoeSolo.cs (docs/960 �4.3): courts from the Sims' interactions instead of a world query, off
@@ -5851,6 +5855,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives

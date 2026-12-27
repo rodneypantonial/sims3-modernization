@@ -894,6 +894,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kWatchdogActors = false;  // watchdogactors (docs/960 §4.2): the stuck watchdog's pass walks LotManager.Actors, not a world GetObjects<Sim> query
         [Tunable] public static bool kDesignerCookMetric = true;  // ON (EA intent, 2026-12-21); designercookmetric (docs/2226): an Architect's Natural Cook client scores non-cheap cooking appliances with EA's cooking-appliance tunable, not the food-prep one
         [Tunable] public static bool kPaparazziRadius = false;  // paparazziradius (docs/960 §4.6): FollowCelebrity's spot search bounded to kRefollowCelebrityRange; NPC actors only
+        [Tunable] public static bool kOmniSeedQuality = true;    // ON (EA intent, 2026-12-21); omniseedquality (docs/2199): a "RandomQuality" omni plant seed reward never gets Quality.Any (which throws in the seed's PlantableComponent); it gets EA's GetInt(1, 11)
+        [Tunable] public static bool kOmniSeedQualityHh = true;  // ON (EA intent, 2026-12-21); omniseedqualityhh (docs/2199): the same for household Sims (the seeds land in their inventory)
         [Tunable] public static bool kCarpetFailMemo = false;  // carpetfailmemo (docs/960 §4.4): a pet's failed carpet search in a rugless room is answered false for 10 sim-minutes
         [Tunable] public static bool kCarpetFailMemoHh = false;  // carpetfailmemohh: household and selected pets too
         [Tunable] public static bool kMusicBoxReset = true;    // ON (EA intent, 2026-12-21): musicboxreset (docs//241): a music box reset while in use no longer leaves its users on the lot's autonomous-disable count
