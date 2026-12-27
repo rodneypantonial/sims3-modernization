@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-3022",
+      "kind": "doc",
+      "from": 3022,
+      "to": 3022,
+      "by": "mam-1222",
+      "what": "venuetotalonce: the hourly town population curve reads each venue's type and tuning once instead of 24 times (exact)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-31780",
+      "kind": "fixes",
+      "from": 31780,
+      "to": 31789,
+      "by": "mam-1222",
+      "what": "venuetotalonce 31780-31789 (would (calls given to EA's method, runtime switch off) / fixed (curves built by the hook) / errors / check mismatches / 31784-31789 spare); part of the mam-1222 block 31760-31799, written by hand (contributor ranges full)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
