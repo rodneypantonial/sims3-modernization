@@ -355,6 +355,13 @@ namespace Ts3Fixes
             // docs/1061: two refused saves, then a separate save; a background save does not count
             Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; PageInAfter = 1000; Rows.Add(10); Def.Add(10);
             CloudedSaveGuardCore.Separate = true; SgTarget("a.sims3", true);
+            BeginTry(); Ok(SgKeepsOld() && sSgSepRefused[10] == 1, "save as: a lot that fails for the first time keeps the old file, and counts");
+            SgOutForget(10); SgTarget("new.sims3", false);
+            foreach (string sk in new string[] { "save", CloudedSaveGuardCore.kBackground })
+            { BeginTry(); bool no = SgOutRefuse(SgOut(), true, sk); Ok(no && !sSgKeepOut.Contains(10) && !CloudedSaveGuardCore.GoneTold(false, true, no), "new name: refused, never empty, no old-file text: " + sk); }
+            Ok(CloudedSaveGuardCore.GoneTold(false, true, false) && !CloudedSaveGuardCore.GoneTold(true, true, false), "gone text: only a write that goes ahead, not the separate save");
+            Ok(!CloudedSaveGuardCore.WorldChange(false, null) && CloudedSaveGuardCore.WorldChange(true, null) && CloudedSaveGuardCore.WorldChange(false, "x"), "world change: travelling or moving, not a stay on a travel world");
+            SgOutForget(10); SgTarget("a.sims3", true);
             BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !sSgSepAsk, "separate: first save refused");
             BeginTry(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && !sSgSepAsk && sSgSepRefused[10] == 1, "separate: a background save is refused and not counted");
             BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !sSgSepAsk, "separate: second save refused");

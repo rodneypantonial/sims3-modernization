@@ -380,7 +380,7 @@ namespace Ts3Fixes
             List<ulong> outOnly = ids.FindAll(o => !sSgNoScript.ContainsKey(o));
             bool sep = CloudedSaveGuardCore.Separate && !trip;   // Rodney 2026-12-26: the player's save is never written with a lot empty (CloudedSeparateSave.cs)
             string own;
-            bool r = CloudedCore.SaveRefuse(outOnly.FindAll(o => sep ? !(sSgSepLots.TryGetValue(o, out own) && own == sSgName) : !SgOutLetGo(o, asked)).Count, ignored);
+            bool r = CloudedCore.SaveRefuse(outOnly.FindAll(o => sep ? !(sSgSepLots.TryGetValue(o, out own) && own == sSgName) : !SgOutLetGo(o, asked)).Count, ignored && (!sep || sSgSepNow));   // a new name too: no old file is no reason to write the lot empty
             if (!r && kind != CloudedSaveGuardCore.kHold) sSgKeepOut.AddRange(outOnly.FindAll(o => o != 0));
             foreach (ulong id in sSgNoScript.Keys) r |= SgNoScriptRefuse(id, ignored, kind);
             List<ulong> known = new List<ulong>(sSgOutAsked.Keys); known.AddRange(sSgOutHeld.Keys); known.AddRange(sSgOutKept.Keys); known.AddRange(sSgWaited.Keys);
@@ -409,9 +409,8 @@ namespace Ts3Fixes
             foreach (ulong id in outOnly) if (SgTried(id)) { sSgSepRefused.TryGetValue(id, out n); sSgSepRefused[id] = n + 1; }
             return false;
         }
-        // Save As over a save that is there: EA deletes that file before our guard runs. A lot that is out and already made a save refuse
-        // is enough to keep it. shortcut: a lot that first fails in this very save is not known yet; needs a page-in before the delete
-        static bool SgKeepsOld() { return !sSgOff && SgOut().Exists(o => sSgOutAsked.ContainsKey(o)); }
+        // asked after the page-in that runs before EA deletes a file (SgBeforeDelete): judged and counted as the save's own refusal
+        static bool SgKeepsOld() { return !sSgOff && SgOutRefuse(SgOutChecked(), false, CloudedSaveGuardCore.kGame); }
         static void SgOutForget(ulong id) { sSgSepRefused.Remove(id); sSgSepLots.Remove(id); sSgOutAsked.Remove(id); sSgOutHeld.Remove(id); sSgOutKept.Remove(id); sSgWaited.Remove(id); }
         // a lot whose page-in only waited (flush settle, household not known) has not failed: it counts as tried after kShortLoads saves
         // of waiting, so it cannot refuse saves for ever either

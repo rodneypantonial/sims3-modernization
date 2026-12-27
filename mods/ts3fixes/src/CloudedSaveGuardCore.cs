@@ -200,6 +200,10 @@ namespace Ts3Fixes
         // then the third save is refused like the first two, never written with an empty lot
         public static bool SepFilled;
         public const int kSepRefusals = 2;
+        // not HasTravelData: it is sTravelData != null, true all the time on a travel world (as CbSaveHook)
+        public static bool WorldChange(bool travelling, string moving) { return travelling || moving != null; }
+        // kGoneLots is true only for a write that goes ahead, and the separate save has its own message
+        public static bool GoneTold(bool sepNow, bool ignored, bool refused) { return TargetGone && !sepNow && ignored && !refused; }
         // the first free name; null = none, then nothing is written
         public static string SepName(string save, Predicate<string> exists)
         {
@@ -233,7 +237,7 @@ namespace Ts3Fixes
         public const string kCopiedLate = "A safety copy of the save file was made first. " + kEarlierNoCopy;
         // only for a copy that cannot be armed or would not run: disk space is kKeepRefused's case
         public const string kOutNoCopy = "Not saved: some lots could not be loaded back and no safety copy of your save can be made here (the copy step is not running). Your last save is untouched. Save As with a new name to keep your progress.";
-        public const string kGoneLots = "Some lots could not be loaded and are saved empty. The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed.";
+        public const string kGoneLots = "Some lots could not be loaded and are saved empty. There was no old file of this save name to keep, so the save was written instead of refused. Your other saves are not changed.";
         public static string GoneSims(string names) { return "Saved without a Sim for " + names + ". The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed."; }
 
         // a load that failed half way (I/O error, fault) with objects on the lot: a second load would double them
