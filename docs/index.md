@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2664-veh-respect-owner.md` (2026-12-22, decompiled, built, NOT RUN): `vehrespectowner` / `vehrespectownerhh` (both ON, 29560-29565): `Sim.GetBroomOrMostExpensiveUsableVehicle` takes the most expensive usable vehicle and never asks whether another household member set it as preferred; on: EA's method picks from the vehicles nobody else prefers first, and a claimed one is still used when it is the only usable one; player-picked, reserved and own preferred vehicles are decided before it
