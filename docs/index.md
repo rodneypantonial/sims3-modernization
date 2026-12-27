@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2515-repoman-lot.md` (2026-12-21, decompiled, built, NOT RUN): `repomanlot` (ON, 13290-13299): RepomanSituation keeps mHouseholdToReproFrom but InitialRepomanNotifications.Init / RepoWithRegularRouting.Init read Lot.Household (NRE on an empty lot, he stands there for good; a new family's furniture taken for the old debt); both Inits now send him to EA's SetToLeave when the lot's household is not his
