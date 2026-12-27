@@ -199,6 +199,7 @@ namespace Ts3Fixes
                 case "cleandeferhh": return EpLive(typeof(CdHook), 1);
                 case "cleandeferlog": return EpLive(typeof(CdHook), 1);
                 case "cleanflag": return EpJoin(EpLive(typeof(CfBasketHook), 0), EpLive(typeof(CfPitHook), 0));
+                case "cleannext": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(HczFridgeForHook), 0), EpLive(typeof(HczNextHook), 0)), EpLive(typeof(HczPrepareHook), 0)), EpLive(typeof(HczServeHook), 0)), EpLive(typeof(HczSynthForHook), 0));
                 case "cleanupvfx": return EpLive(typeof(B12CvHook), 1, "sCvList", sCvList, null);
                 case "cleanupwasher": return EpLive(typeof(CuwHook), 0);
                 case "cloudedborn": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CbAptHooks), 1), EpLive(typeof(CbChestHooks), 1)), EpLive(typeof(CbEpVenueHook), 1)), EpLive(typeof(CbHooks), 4)), EpLive(typeof(CbLotHook), 2)), EpLive(typeof(CbSaveHook), 2)), EpLive(typeof(CbTruckHook), 2));
@@ -645,6 +646,8 @@ namespace Ts3Fixes
                 case "marrysurname": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtkDeathHook), 0), EpLive(typeof(FtkMarryHook), 0)), EpLive(typeof(FtkPurgeHook), 0)), EpLive(typeof(FtkSpouseHook), 0)), EpLive(typeof(FtkTreeHook), 0));
                 case "massagebackache": return EpLive(typeof(MduMassageHook), 0, "sMduWho", sMduWho, null, "sMduWhat", sMduWhat, null);
                 case "mausoleumghostguard": return EpLive(typeof(SpnTripHook), 2);
+                case "mealforall": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(HczAllHook), 0), EpLive(typeof(HczFridgeForHook), 0)), EpLive(typeof(HczPrepareHook), 0)), EpLive(typeof(HczServeHook), 0)), EpLive(typeof(HczSynthForHook), 0));
+                case "mealforawake": return EpJoin(EpJoin(EpJoin(EpLive(typeof(HczFridgeForHook), 0), EpLive(typeof(HczPrepareHook), 0)), EpLive(typeof(HczServeHook), 0)), EpLive(typeof(HczSynthForHook), 0));
                 case "mealguestleft": return EpJoin(EpLive(typeof(CloGuestHook), 0), EpLive(typeof(CloMachineHook), 0));
                 case "medalarmnull": return EpLive(typeof(ManHook), 1);
                 case "meditatementalcat": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
@@ -785,6 +788,7 @@ namespace Ts3Fixes
                 case "partylotlistener": return EpJoin(EpLive(typeof(BPlHappenHook), 1), EpLive(typeof(BPlWaitHook), 1));
                 case "partymotive": return EpLive(typeof(PfRemoveHook), 1, "sPfMotives", sPfMotives, null);
                 case "partyoutcome": return EpLive(typeof(PfOutcomeHook), 2);
+                case "partyplates": return EpJoin(EpJoin(EpJoin(EpLive(typeof(HczFridgeForHook), 0), EpLive(typeof(HczPrepareHook), 0)), EpLive(typeof(HczServeHook), 0)), EpLive(typeof(HczSynthForHook), 0));
                 case "partyswitchlot": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DatAskHook), 0), EpLive(typeof(DatBeginHook), 0)), EpLive(typeof(DatEndHook), 0)), EpLive(typeof(DatHomeHook), 0)), EpLive(typeof(DatLeaveHook), 0)), EpLive(typeof(DatNoticeHook), 0)), EpLive(typeof(DatOverHook), 0)), EpLive(typeof(DatReadyHook), 0));
                 case "penwait": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PenPickHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenPick1", sPenPick1, null), EpLive(typeof(PenPlayingHook), 1, "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenSocialHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenWkPickHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTakeOutHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTestHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null));
                 case "penwaithh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PenPickHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenPick1", sPenPick1, null), EpLive(typeof(PenPlayingHook), 1, "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenSocialHook), 1, "sPenPick1", sPenPick1, typeof(ulong), "sPenStartIdle", sPenStartIdle, 1)), EpLive(typeof(PenWkPickHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTakeOutHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null)), EpLive(typeof(PenWkTestHook), 1, "sPenWkPicked", sPenWkPicked, typeof(bool), "sPenWkPicked", sPenWkPicked, null));
