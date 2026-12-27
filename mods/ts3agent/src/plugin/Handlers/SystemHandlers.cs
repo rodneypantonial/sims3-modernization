@@ -137,6 +137,7 @@ namespace Ts3Agent
             RegisterForceOvertimeTone(); // ForceOvertimeToneHandlers.cs, repro overtimetone-force (docs/2814)
             RegisterForceLtrUpdates(); // ForceLtrUpdatesHandlers.cs, repros lostfriendorigin-force / hauntedbothsides-force (docs/3010)
             RegisterForceEaCaches(); // ForceEaCachesHandlers.cs, repros agingscan-force / startdup-force / activeactornull-force (docs/746)
+            RegisterForcePrefVenueMemo(); // ForcePrefVenueMemoHandlers.cs, repro prefvenuememo-force (docs/3021)
             RegisterBoatGone(); // BoatGoneHandlers.cs
             RegisterForceLetterMailNull(); // ForceLetterMailNullHandlers.cs, repro lettermailnull-force (docs/2529)
             RegisterForceCEventStale(); // ForceCEventStaleHandlers.cs (repro ceventstale-force)
@@ -197,6 +198,7 @@ namespace Ts3Agent
             RegisterForceBonfireSmall(); // ForceBonfireSmallHandlers.cs, docs/12377
             RegisterForceFamilyKeep(); // ForceFamilyKeepHandlers.cs, docs/12379
             RegisterForceTownMatch(); // ForceTownMatchHandlers.cs, repros townmatch-force, townjobs-force (docs/12385)
+            RegisterForcePrefVenueDefer(); // ForcePrefVenueDeferHandlers.cs, repro prefvenuedefer-force (docs/3408)
         }
 
         static object Ping(Args a)
