@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/8606-show-rest.md` (2026-12-22, decompiled, built, NOT RUN): pool, trampoline, pension of active careers after a trip, all ON: `poolodds` (73180-73182), `pooljoin` (73183-73185), `trampolinelevel` (73186-73188), `pensiontravel` (73189-73191). Repros `<switch>-force`, queues `force-<switch>-1222`.
