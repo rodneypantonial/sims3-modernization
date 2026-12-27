@@ -57,3 +57,23 @@ Core note (not changed): the sweep's `FevPark` has no alive check, so a Planned 
   `order ea-tick stopped=True` 2; ultra until `started=1`, `look`, until `shown=1` then mustMatch
   `shown=1 onlot=[1-9]`; until `party=0` with `ended=0 errors=0` (EA's own end). Second job, never looked:
   `party=0 .*ended=[1-9]`.
+
+## Part 8 (12-27): option (a) done, stopped at the context cap
+- 5b3e5b5afe: `FevNpcParty.Hold` returns false; stage alarm and pulse hooks, `FevNpcRules` + its test, lead fetch removed. Parts 1-7
+  above about holding are history. Household, selected and unknown-scope guests are never in EA's bring (selectable ones too).
+- farevents selftest PASS (47 mutants). Build compiles with `TS3_REF_DIR=<main checkout>/game-copy/assemblies`.
+  Registered `ts3fixes.package.far-events-npcparty-1227-c` (sha 56bdf8e4729d, `--on kFarEvents,kFarEvNpcParty`, in main `game-copy/`).
+- Core view, read in code: `FevView` accepts Planned records, so a camera at the started party's shown lot calls `View` every 2 s.
+  A clouded lot is not staged (`Stageable` takes Held only): it shows first, guests follow within about 2 s.
+- Core lacks (not edited): (1) "clouded until complete" for a not-held event; (2) `Room` does not count `Built` of a Planned record
+  (20-over-all-events cap), and takes no claims or lot hold for it. Each poll logs nothing; `HOLD-FAILED` is logged once per record and is expected.
+
+Open, in order:
+1. Repro `far-events-npcparty` + smoke queue. Steps: `far-eventcrowd-sv` 0-6, 12, 13 (patches farevents, farevnpcparty on, eventcrowd
+   off); test op `Ts3Fixes.Fixes.FevNpcPartyTest`: `start 6` `^npcparty start lot=0x`, `away`, `state` `phase=Planned .*shown=0`;
+   `save_game {name: Repro-FevNpc}`, `load_save {file: Repro-FevNpc.sims3, reload: true}`, state `party=1`; ultra until `started=1`,
+   `look`, until `shown=1 onlot=[1-9]` and `brought=[1-9]` `errors=0`; check `guests=` unchanged by the reload (not duplicated).
+   Second job, never `look`: until `party=0 .*brought=0 .*errors=0` (EA's own end). `scriptErrorsMax: 0`,
+   `gateBranch` this branch, `fixesPackage` the `-c` file; `queue.ts --dry-run`, read the text.
+2. Registry 9503-9510, docs/index.md, docs/1064 line 274 wording ("NPC party today" now returns false), PLAN.md, fix ledger.
+3. ts3-rule-reviewer, selftest-all, gate-check. None run.
