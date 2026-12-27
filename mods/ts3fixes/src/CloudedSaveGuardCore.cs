@@ -257,19 +257,14 @@ namespace Ts3Fixes
         public static bool GoneTold(bool ignored, bool refused) { return TargetGone && ignored && !refused; }
         // one ".sims3" off: EA adds it only when missing, so this is the name of the file a typed name is written to, also for a doubled one
         public static string Bare(string save) { return save != null && save.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? save.Substring(0, save.Length - 6) : save; }
-        // what a separate name is built from: a long name is cut, so the earlier save is found by the same rule
+        // what a separate name is built from: our suffix comes off, so it never stacks; a long name is cut
         // mutant: ["a long name is not cut", "if (b.Length > 40) b = b.Substring(0, 40);", ""]
         public static string SepBase(string save)
         {
-            string b = Bare(save) ?? "";
+            // mutant: ["the suffix stacks", "@\" - separate( [0-9]+)?$\"", "\"$^\""]
+            string b = System.Text.RegularExpressions.Regex.Replace(Bare(save) ?? "", @" - separate( [0-9]+)?$", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             if (b.Length > 40) b = b.Substring(0, 40);
             return b.Trim();
-        }
-        // the save a "<b> - separate" was split from. A sibling "<b> - separate 2" of a cut name has the same base: not it
-        // mutant: ["a sibling counts as the earlier save", "&& !Bare(file).StartsWith(b + \" - separate\", StringComparison.OrdinalIgnoreCase)", ""]
-        public static bool SepFrom(string file, string b)
-        {
-            return string.Equals(SepBase(file), b, StringComparison.OrdinalIgnoreCase) && !Bare(file).StartsWith(b + " - separate", StringComparison.OrdinalIgnoreCase);
         }
         // the first free name; null = none, then nothing is written
         public static string SepName(string save, Predicate<string> exists)

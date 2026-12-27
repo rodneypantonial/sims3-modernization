@@ -62,7 +62,7 @@ namespace Ts3Fixes
         static bool sSgUploadFailed;   // our own flag: a later EA Notify still reads the field, so it is not cleared
         static bool SgUploading() { return sSgUpload != null && !sSgUploadFailed && sSgUpload.GetValue(null) != null; }
         static bool sSgPassport;   // a Passport replace was allowed, its save is still to come
-        static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); sSgOursFrom = sSgOurs = null; }   // world quit: those lots are gone
+        static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); sSgOursFrom = sSgOurs = null; sSgOursLots = null; }   // world quit: those lots are gone
 
         // EA is about to delete the save of this name: copy it first when a lot would be missing from the next one. True = the copy
         // failed, keep the file (the write then goes to a new name).
@@ -104,6 +104,17 @@ namespace Ts3Fixes
         // Rule 12-27 (never stop the player): before EA writes over a save, lots out, short or without scripts get a full copy of it.
         // The copy fails: the old save is left alone and the game goes to a new name, which stays ours so each autosave reuses it.
         static string sSgOursFrom, sSgOurs;
+        static List<ulong> sSgOursLots;   // the lots already missing in sSgOurs as this session last wrote it
+        static List<ulong> SgMissing()
+        {
+            List<ulong> lots = new List<ulong>(SgOut());
+            foreach (ulong id in sSgNoScript.Keys) if (!lots.Contains(id)) lots.Add(id);
+            foreach (SgEntry e in sSgShort) if (!lots.Contains(e.Id)) lots.Add(e.Id);
+            return lots;
+        }
+        // our own file may be written over without a copy: only missing lots it is already without
+        // mutant: ["our own file is written over whatever it holds", "return sSgOursLots != null && lots.TrueForAll", "return true || lots.TrueForAll"]
+        static bool SgNothingLost(List<ulong> lots) { return sSgOursLots != null && lots.TrueForAll(sSgOursLots.Contains); }
         // the damaged lots after one settle pass; copy: 0 = nothing to copy or no file, 1 = copied now, -1 = failed
         static List<ulong> SgCopyFirst(string file, out int copy)
         {
@@ -118,9 +129,7 @@ namespace Ts3Fixes
                     SaveFreeze("copy first"); sSbPassN = 0; SgBegin();
                     bool settled;
                     SaveBarrierCore.Settle(delegate { return SbPass(false, sSgPrePaged); }, out settled);
-                    lots.AddRange(SgOut());
-                    foreach (ulong id in sSgNoScript.Keys) if (!lots.Contains(id)) lots.Add(id);
-                    foreach (SgEntry e in sSgShort) if (!lots.Contains(e.Id)) lots.Add(e.Id);
+                    lots.AddRange(SgMissing());
                     string name = "|" + CloudedSaveGuardCore.Bare(file).ToLowerInvariant() + "|", m = null;
                     // mutant: ["a copied lot is copied again at every save", "lots.Exists(o => !SgHasCopy(o, name))", "lots.Count > 0"]
                     if (lots.Exists(o => !SgHasCopy(o, name)))
@@ -147,26 +156,6 @@ namespace Ts3Fixes
         }
         static bool SgSameName(string a, string b) { return a != null && b != null && string.Equals(CloudedSaveGuardCore.Bare(a), b, StringComparison.OrdinalIgnoreCase); }
 
-        // After a reload sSgOurs is gone and no mod data is in the save: the name says it. Ours only for the loaded save,
-        // and only while the file it was split from is still there.
-        // mutant: ["a reloaded new name is not ours", "return SgSameName(name, loaded)", "return false && SgSameName(name, loaded)"]
-        // mutant: ["any save with our suffix is ours", "return SgSameName(name, loaded) &&", "return"]
-        // mutant: ["ours without the earlier save", "&& SgEarlierThere(m.Groups[1].Value)", ""]
-        // mutant: ["the earlier save of a cut name is looked up whole", "&& SgEarlierThere(m.Groups[1].Value)", "&& CnThere(m.Groups[1].Value)"]
-        static bool SgOurName(string name)
-        {
-            string loaded = CloudedSaveGuardCore.Bare(GameStates.LoadFileName);
-            Match m = Regex.Match(CloudedSaveGuardCore.Bare(name) ?? "", @"^(.+) - separate( [0-9]+)?$", RegexOptions.IgnoreCase);
-            return SgSameName(name, loaded) && m.Success && SgEarlierThere(m.Groups[1].Value);
-        }
-
-        static bool SgEarlierThere(string b)
-        {
-            try { return CnAny(f => CloudedSaveGuardCore.SepFrom(f, b)); }
-            // unreadable list: as CnThere, the file may be there
-            catch (Exception) { return true; }
-        }
-
         public class SeparateSaveHook
         {
             public bool SaveHook(bool forceUseSaveName, bool forceSaveAs)
@@ -190,9 +179,9 @@ namespace Ts3Fixes
                         int copy;
                         lots = SgCopyFirst(ours ? sSgOurs : over, out copy);
                         failed = copy < 0;
-                        if (ours) fresh = sSgOurs;   // a failed copy of our own file: written all the same, the player's save is the untouched one
+                        if (ours && (copy >= 0 || SgNothingLost(lots))) fresh = sSgOurs;
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
-                        else if (copy < 0) fresh = SgOurName(over) ? CloudedSaveGuardCore.Bare(over) : CloudedSaveGuardCore.SepName(over, CnThere);
+                        else if (copy < 0) fresh = CloudedSaveGuardCore.SepName(over, CnThere);
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
                         if (fresh != null) { m.SaveName = fresh + ".sims3"; forceUseSaveName = true; }
                     }
@@ -207,6 +196,8 @@ namespace Ts3Fixes
                     if (pre || sSbWhy == "save as" || sSbWhy == "copy first" || sSgPrePaged.Count > 0) SgPreEnd(saved);
                 }
                 if (saved && lots != null) SgCopyTell(lots, over, fresh, failed, run);
+                // mutant: ["a lot the write brought back still counts as missing", "lots.FindAll(SgMissing().Contains)", "lots"]
+                if (saved && fresh != null) sSgOursLots = lots.FindAll(SgMissing().Contains);
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "!run.sSgKeepOld", "true"]
                 if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
@@ -214,8 +205,9 @@ namespace Ts3Fixes
                 // mutant: ["save as names the new file after the old one", "forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :", ""]
                 string from = forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :
                     forceUseSaveName || forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
-                try { name = SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs) ? sSgOurs :
-                    !forceSaveAs && SgOurName(from) ? CloudedSaveGuardCore.Bare(from) : CloudedSaveGuardCore.SepName(from, CnThere); }   // ours again, else a free name (not EA's test: hooked)
+                List<ulong> missing = null;
+                try { missing = SgMissing();   // ours again if nothing is lost by it, else a free name (not EA's test: hooked)
+                    name = (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepName(from, CnThere); }
                 catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
                 if (name == null) { SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 try
@@ -228,7 +220,7 @@ namespace Ts3Fixes
                 }
                 finally { SaveRun.SepTake(task); if (!saved) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
-                if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; }
+                if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
                 SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);
                 return saved;
             }
@@ -268,7 +260,7 @@ namespace Ts3Fixes
         // EA deletes a save only after the player's yes: from here on that name may be written, also when the file is still there
         public static class DeleteHook
         {
-            public static bool Hook(string name) { SepKept.Agreed(name); if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null; return Orig(name); }   // agreed: no redirect
+            public static bool Hook(string name) { SepKept.Agreed(name); if (SgSameName(name, sSgOurs)) sSgOursLots = null; if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null; return Orig(name); }   // agreed: no redirect
             public static bool Orig(string name) { return false; } // GameUtils.DeleteSaveFile(string)
         }
 

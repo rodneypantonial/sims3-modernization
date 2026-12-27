@@ -28,7 +28,7 @@ namespace Ts3Fixes
         public static Dictionary<string, string> Files = new Dictionary<string, string>();
         public static string Typed, Forced;
         public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
-        public static Action AfterAsk;
+        public static Action AfterAsk, AfterWrite;
         static string Bare(string n) { n = n.ToLower(); return n.EndsWith(".sims3") ? n.Substring(0, n.Length - 6) : n; }
         public static bool There(string n) { return Files.ContainsKey(Bare(n)); }
         // EA's SaveFileNameExists: the listed names lose their extension, the asked name does not
@@ -46,7 +46,7 @@ namespace Ts3Fixes
             m.SaveName = Ext(m.SaveName);
             if (PreThrow) throw new InvalidOperationException();
             if (Fixes.Write(m.SaveName) != 0) return false;
-            Files[Bare(m.SaveName)] = "new"; return true;
+            Files[Bare(m.SaveName)] = "new"; if (AfterWrite != null) AfterWrite(); return true;
         }
         public static void Wizard() { Sims3.Gameplay.Passport.Passport.Set(null); Ask(Fixes.PassportExistsHook.ExistsHook(Typed), Typed); Forced = Typed; if (Upload) Sims3.Gameplay.Passport.Passport.Set("sim"); }
         public static void Live() { Ask(new Fixes.LiveExistsHook().ExistsHook(Typed), Typed); Forced = Typed; Later(); }
@@ -124,11 +124,15 @@ namespace Ts3Fixes
             load(""); CloudedIc.Fail = true;
             Ok(SepWorld.Save(false) && Kept && SepWorld.Files["old - separate"] == "new" && M.SaveName == "Old - separate.sims3" && sNotice.Contains("Old - separate"), "copy fails: written under a new name, old save untouched, name told");
             sNotice = null; Ok(SepWorld.Save(false) && Kept && SepWorld.Files.Count == 3 && sNotice != null && sNotice.Contains("Old - separate"), "copy fails: the autosave writes the same new file, and says where");
+            sOut.Add(8); sNotice = null; Ok(SepWorld.Save(false) && Kept && SepWorld.Files.Count == 4 && SepWorld.Files["old - separate 2"] == "new" && sNotice.Contains("Old - separate 2"), "copy fails, another lot missing now: our own file is kept, a next name is told");
             sNotice = null; SgCopyTell(new List<ulong>(), sSgOurs, sSgOurs, true, new SaveRun()); Ok(sNotice == CloudedSaveGuardCore.kKeepFailed, "copy of the file being written fails, same name: said");
             SaveRun told = new SaveRun(); told.sSgSaid.Add(CloudedSaveGuardCore.kKeepFailed); sNotice = null; SgCopyTell(new List<ulong>(), "Old - separate", "Old - separate", true, told);
             Ok(sNotice == null, "the write already said the copy failed: not twice");
             SaveRun.Cur = new SaveRun(); sNotice = null; SgSay("a"); SgSay("a"); Ok(sNotice == "aa", "two saves outside a retry: both told"); SaveRun.Cur = new SaveRun();
             SgSay("a"); SaveRun.Cur.sSgNewName = true; sNotice = null; SgSay("a"); SgSay("b"); Ok(sNotice == "b", "the retry of one save: only what was not said"); SaveRun.Cur = new SaveRun(); SgSay("a"); SaveRun.Cur = new SaveRun(); SaveRun.Cur.sSgNewName = true; sNotice = null; SgSay("a"); Ok(sNotice == "a", "the next save under a new name says it again"); SaveRun.Cur = new SaveRun();
+            load(""); CloudedIc.Fail = true; SepWorld.AfterWrite = delegate { sOut.Clear(); };   // the write brings the lot back: the new file holds it
+            bool first = SepWorld.Save(false); SepWorld.AfterWrite = null; sOut.Clear(); sOut.Add(9);
+            Ok(first && SepWorld.Save(false) && SepWorld.Files.ContainsKey("old - separate 2"), "lot written good, then out again: our own file is kept");
             load(""); CloudedIc.Fail = true; SepWorld.Files["old - separate"] = "other";
             Ok(SepWorld.Save(false) && SepWorld.Files["old - separate"] == "other" && SepWorld.Files["old - separate 2"] == "new", "copy fails, name taken: the next free name");
             load(""); Sims3.Gameplay.GameStates.LoadFileName = null; M.SaveName = ""; SepWorld.Typed = "Brand";
@@ -145,21 +149,9 @@ namespace Ts3Fixes
             bool all = true; for (int i = 0; i < 10; i++) all &= SepWorld.Save(false);
             Ok(all && SepWorld.Files.Count == files + 1 && Kept, "ten autosaves, no copy: one new file, the old one untouched");
             // reload of the new file: nothing in memory is left
-            SgSepReset(); Sims3.Gameplay.GameStates.LoadFileName = "Old - separate"; M.SaveName = "Old - separate.sims3"; SepWorld.Files["old - separate"] = "old";
+            SgSepReset(); SepWorld.AfterAsk = null; sOut.Clear(); sOut.Add(9); Sims3.Gameplay.GameStates.LoadFileName = "Old - separate"; M.SaveName = "Old - separate.sims3"; SepWorld.Files["old - separate"] = "old";
             for (int i = 0; i < 10; i++) all &= SepWorld.Save(false);
-            Ok(all && SepWorld.Files.Count == files + 1 && SepWorld.Files["old - separate"] == "new" && Kept, "reloaded new file: still ours, no second new file");
-            SgSepReset(); SepWorld.Files.Remove("old"); SepWorld.Files["old - separate"] = "old";
-            Ok(SepWorld.Save(false) && SepWorld.Files["old - separate"] == "old", "our suffix without the earlier save: not ours, kept");
-            SgSepReset(); SepWorld.Files["old"] = "old"; SepWorld.Files["b - separate"] = "old"; SepWorld.Files["b"] = "old"; M.SaveName = "b - separate.sims3"; Sims3.Gameplay.GameStates.LoadFileName = "Old";
-            Ok(!SgOurName("b - separate") && !SgOurName("Old"), "not the loaded save: not ours");
-            // a name longer than 40: the separate name is cut, the earlier save is found by the same cut
-            string whole = new string('n', 45), cutName = CloudedSaveGuardCore.SepName(whole, n => false);
-            SgSepReset(); SepWorld.Files[whole] = "old"; SepWorld.Files[cutName] = "old"; Sims3.Gameplay.GameStates.LoadFileName = cutName; M.SaveName = cutName + ".sims3";
-            files = SepWorld.Files.Count; all = true;
-            for (int i = 0; i < 10; i++) all &= SepWorld.Save(false);
-            Ok(cutName == new string('n', 40) + " - separate" && all && SepWorld.Files.Count == files && SepWorld.Files[cutName] == "new" && SepWorld.Files[whole] == "old", "reloaded cut name: still ours, no second new file");
-            SepWorld.Files.Remove(whole); SepWorld.Files[cutName + " 2"] = "old";
-            Ok(!SgOurName(cutName), "only a sibling of the cut name left: not ours");
+            Ok(all && SepWorld.Files.Count == files + 2 && SepWorld.Files["old - separate"] == "old" && SepWorld.Files["old - separate 2"] == "new" && Kept, "reloaded new file, no copy: not written by this session, kept; one next file for ten saves");
             Sims3.Gameplay.GameStates.LoadFileName = null; sOut.Clear();
         }
 
