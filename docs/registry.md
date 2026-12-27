@@ -1133,7 +1133,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 9668-9670 | reserved (gap2-faraway15-1221, `fixes-9668`; ported to the cancel-first and fte-routewait lanes 12-22, same meaning) | cloudedrecloudroutewait: waits, cleared, ended in a retry |
 | 9678-9679 | reserved (far-claims-tied-rerun13-1222, `fixes-9678`) | re-cloud final refusal: far takes of the lot released (releases, Sims woken) |
 | 9680-9687 | reserved (lostsim-recreate, `fixes-9680`) | desimsave recreatelostsim and lost-Sim drop/refusal counters (DesimSave.cs kDsRe) |
-| 9688-9690 | reserved (save-trip-hold-1222, `fixes-9688`) | urn trip hold: trips cancelled, urns without proxy, restores failed |
+| 9688-9690 | reserved (save-trip-hold-1222, `fixes-9688`) | urn trip hold: [9688] unused since 2026-12-28 (no trip is cancelled), urns without proxy, restores failed |
 | 9691-9693 | reserved (save-trip-hold-1222, `fixes-9691`) | trip hold: visa days held back, urn check gave way on the trip home, travel fare refunded |
 | 9694-9696 | reserved (save-trip-hold-1222, `fixes-9694`) | urn trip home last try: urns repaired, left broken, deleted |
 | 9831-9837 | reserved (duet/farsim-live-view-scene, `fixes-9831`) | farview (FarView.cs, F1 far-Sim liveness): FarViewCore.K mirrored, kVwSlots; picked past every origin branch (highest 9830, redemptor/clouding-1217-fixes) |
@@ -1145,7 +1145,7 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 9941-9961 | reserved (duet/farsim-live-yard, `fixes-9941`) | farsceneyard (FarSceneYard.cs, F12 far-Sim liveness): FarSceneYardCore.K mirrored, kYrdSlots |
 | 9962-9988 | reserved (duet/farsim-live-schoolbus, `fixes-9962`) | farschoolbus (FarSchoolBus.cs, F9 far-Sim liveness): FarSchoolBusCore.K mirrored, kFsbSlots |
 | 9989-9997 | reserved (duet/farsim-live-act-packs, `fixes-9989`) | farsceneact watch of non-autonomous pushes (FarSceneAct.cs, F8 dance floor, PR #3 comment 7861463747): FarSceneActCore.D mirrored, kFsaSlots2 |
-| 9688-9690 | reserved (save-trip-hold-1222, `fixes-9688`) | urn trip hold: [9688] trips cancelled, [9689] parked urns without a proxy, [9690] restores failed |
+| 9688-9690 | reserved (save-trip-hold-1222, `fixes-9688`) | urn trip hold: [9688] unused since 2026-12-28 (no trip is cancelled), [9689] parked urns without a proxy, [9690] restores failed |
 | 9691-9693 | reserved (save-trip-hold-1222, `fixes-9691`) | trip hold: [9691] visa days held back, [9692] urn check gave way on the trip home, [9693] travel fare refunded |
 | 9694-9696 | reserved (save-trip-hold-1222, `fixes-9694`) | urn trip home last try: [9694] urns repaired, [9695] left broken, [9696] deleted (ownerless, after the full copy) |
 | **9998+** | next free | reserve here  |

@@ -10848,3 +10848,12 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - [inferred] That wait costs a lot load up to about one main frame plus the job, because the main thread takes such jobs once per frame (docs/36). It is loading-screen time, not in-game stutter. Test: a timer around 0xACF862.
 - [verified, disassembly] The buildable shell refresh 0xACE220 is called only when lot `+0x2E8` is set (0xACF482 in `Lot_FinishLoad`, 0xACE7B5 in the import 0xACE4A0).
 - [verified, disassembly] 0xACD140 does more than fill the tile lists: it also sets the buildable shell object (`+0x2E8`), sends message 0xA80B189 for it, and sets the object at `+0x318` with the greenhouse object `+0x31C`.
+
+## Copy-first save (bugfix/copy-first-save-1227, 2026-12-28)
+
+- [inferred] A loaded urn always gets its Sim now that the link comes before the field copy (a plain assignment), so the destroy of broken NPC urns is practically unreachable.
+- [inferred] `PlayFlowState.OnModelInitComplete` clears `WorldMoveRequested` before the player can click, so EA allows a save at the move-back path.
+- [inferred] Our world-load `ScReset` runs before `PostTravelingFixUp` clears `IsTravelling`, so an owed save survives a trip.
+- [inferred] The synchronous queued and owed saves run only inside our own LoopTasks, which may yield.
+- [inferred] A trip's save writes only the working copy, so writing the owed save in the destination world is what EA's own save there does.
+- [inferred] A write refused during `WorldChange` or outside a task is not reachable from EA code.

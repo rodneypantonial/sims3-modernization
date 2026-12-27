@@ -8,13 +8,19 @@ Rule (Rodney 2026-12-27): never stop the player. Warn, copy, repair after. This 
 
 | Case | What happens at this head |
 |---|---|
+| What is refused | nothing by the mod's checks: a save, trip or town move goes; at the write the checks only choose what the copy covers. EA's "not saved" answer (11) remains when saving is off at the write (the save is then postponed) and for a save asked outside a task over a running one [verified in code] |
 | Save with a lot out | every save retries the lot; at the write a full copy (`.keep-<time>`) is made first, then the save is written; notice names the lots [verified in code] |
 | No copy possible (not armed, or the copy failed) | the old file stays; the game is written under `<name> - separate` and the player is told [verified in code] |
 | Save As over a name, first save in a new town, Passport | lots are paged in first; one still out: EA's delete is skipped, the old file kept, the save goes to a new name [verified in code, EA sites verified in IL] |
 | Copy and new-name write both fail | notice "The separate save could not be written. Your earlier save was not changed." [verified in code] |
-| EA method of the separate save missing | the save is refused with a notice that says to use Save As (`kNoCopyNoSave`); the one refusal left, see section 4 [verified in code] |
+| EA method of the separate save missing, or no copy and no separate save | the save is written, with a warning [verified in code, selftest `saveguard`] |
+| A dead Sim's urn does not come back | the trip is not held. A lot that is in with such an urn counts as short: full copy and warning, then written. A parked urn never refuses; a linked urn is skipped unless its reattach failed; the Sim is linked before the field copy [verified in code] |
+| Trip or town move with a stuck lot or a failed check | goes, with a notice that names the lots [verified in code, selftest `travelhold`] |
+| Save that waited behind another, or was postponed | keeps the name it was asked with and runs synchronously, so a failure is seen [verified 1.69 IL; not run in game] |
+| A trip destroys the waiting save, or saving is off at the write | the save is owed and written after the trip, in the destination world, under the asked name; a Save As with no name yet only gets the "did not happen" notice; a town change drops it and says so [verified in code, not run in game] |
+| Edit another town, or return to the old town, with a waiting save | both wait for it (hooks on the Edit Town button and `TransitionToLoadMovingSave`) [verified in code; that EA allows a save there is partly inferred] |
 | Second save while one writes | queued, section 6 (`kCloudedSaveQueue`, default ON) |
-| Quit or load while a save is queued or running | held until it ends; one notice [verified in code] |
+| Quit or load while a save is queued or running | held until it ends; one notice. After 600 s (`kSbOverMs`), or when the queued task is gone, the held quit goes with a warning [verified in code] |
 | Queued save fails with a quit or load held | one more try under a new name, notice, then the quit goes. Both fail: notice, the held quit is dropped and the game stays open, as EA does after a failed save-and-quit (`SaveGame` false, no transition) [EA part verified in 1.67 and 1.69 IL] |
 | EA refuses before its name dialog (`IsSaveDisabled`, modal window, screen grab) | takes the failed-save path, not read as a cancel [verified in code and 1.69 IL] |
 | Player cancels the name dialog | no failure, no notice [verified in code] |
@@ -36,7 +42,10 @@ Build: `mods/ts3fixes/src/CloudedSeparateSave.cs`, `CloudedSaveGuard*.cs`, `Clou
 | New name already exists | a save is lost | first free name, tested with EA's unhooked test; own file reused only if nothing is lost by it |
 | Lot missing in the written save found later | old content gone | full copy before the write; `.keep` copies are never deleted |
 | `.keep` copies fill the disk | later saves fail | size logged once per session; no player notice yet (needs a native op) |
-| Hook not armed after a game update | refusal remains | ERROR line in the log |
+| Hook not armed after a game update | a quit can drop a queued save | ERROR line in the log |
+| Quit goes at the 600 s ceiling during a hung write | the last save may be damaged | not checked whether EA writes a temporary file first (section 4) |
+| A trip destroys the waiting save | progress lost unwarned | owed save, retried once saving is allowed; world change tells the player |
+| Owed save written under a name set in between | wrong file overwritten | the asked name is kept and restored after |
 
 ## 3. Static review
 
@@ -49,18 +58,17 @@ Found by review of 5f3cd8be5, fix in the following commits:
 3. Compaction's own reload can destroy a queued save (`Compaction.cs:221-229`).
 4. No read-back log line for `kCloudedSaveQueue`.
 
+Second review: fixed up to 8640e065e. Third review: FAIL on ed96ca119; fixes 52a2b54e8..35b52f442, head 8e0ec7f33 (selftests savebarrier, saveguard, saveaudit, compaction, travelhold, waitinglocals exit 0; 1.67 and EA 1.69 compile). Fourth review: pending.
+
 ## 4. Open
 
-- Left refusal: with the separate save's EA method missing a failed copy refuses the save. Travel and town-move saves are written after a copy where possible; `MoveNotice` still holds a trip or move once.
+- Not checked: whether EA's native save writes a temporary file first (a quit at the 600 s ceiling during a hung write); Save As postponed by a trip on vacation; the owed save in game.
 - The repros `separate-save-armed-sv` / `-disarmed-sv` and queue `ea-separate-save-1227` still expect the 2026-12-26 refusals: rewrite before a run.
-- The bullets below date from the refusal design; where they say "refused", the table in section 1 applies.
+- The bullets below date from the refusal design and are history; section 1 applies.
 
-- Compiled against the EA 1.69 assemblies (`ts3fixes.package.separate-save-1227-ea169-r5`, sha256 `629dae4ddcb060f4`, from 4670ab8ec). Not run in the game. Test: arm `saveguard-fail`, save three times (all refused), then Save As over the old name: the file must be byte-identical.
-- Same test with the fault armed only before the first Save As over an old name: that first one must keep the file too. Then Save As to a new name: refused, no new file. Then disarm: Save As over the old name works and lots cloud again.
-- Left: all lots load before the delete, but one fails in the write right after it (for example the freeze was dropped while the question stayed open). The save is then refused, but the old file, which the player agreed to replace, is already gone.
 - Save As over an existing name now loads all clouded lots first, also with carry-save; the cost is not measured.
 - Keep data written by a page-in before `RcSaveBegin` is cleared by the save itself; thought harmless because those lots are in [inferred].
-- **Waits for Rodney's decision:** a travel save and a town-move save still write such a lot empty, after a copy of the save. EA ignores a refusal there. Not changed here.
+- A travel save and a town-move save write a lot that is out as empty, after a copy of the save. EA ignores a refusal there.
 - New town saved under the old town's name after "Continue without saving": this is `LiveModeState` 03b0, so `LiveExistsHook` sees it. A lot that is still out keeps the old town's file, before the delete. All lots in and the player agrees: EA's normal replace, and we make no copy.
 - EA's own test misses a typed extension: it compares the name with the names without `.sims3`. New town and Passport do not strip the typed name, so "Old.sims3" was "not there"; Save As strips it once, so "Old.sims3.sims3" was "not there" too. Each time EA then wrote `Old.sims3` without asking [verified in IL; whether the dialogs allow a dot is unknown]. All three hooks now take one `.sims3` off (any case) before EA's test. That is the file EA writes on every route, because it adds the extension only when it is missing. Typed on a forced route, "Old.sims3.sims3" is another file, and that one is checked.
 - `<name>.sims3.sims3` typed in Save As over an existing save: EA asks, then calls `DeleteSaveFile` with "Old.sims3". That is the same call as in a normal replace: EA's `SimIFace.GameUtils.DeleteSaveFile` adds `.sims3` only when it is missing [verified in IL, EA 1.69].
