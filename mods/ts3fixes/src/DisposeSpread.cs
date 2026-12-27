@@ -218,6 +218,20 @@ namespace Ts3Fixes
             return true;
         }
 
+        // the held quit or load has a ceiling (that of a save gone over, kSbOverMs): a hung save or a destroyed task lets it go, with a warning
+        const int kSbHeldMs = 600000;
+        static int sSbHeldAt;
+        // mutant: ["a hung save holds the quit for ever", "&& unchecked(now - sSbHeldAt) < kSbHeldMs", ""]
+        // mutant: ["a destroyed queued save drops the held quit", "Simulator.GetTask(sSbLater) != null && ", ""]
+        static void SbHeldStep(int now)
+        {
+            if (sSbThen == null || Simulator.GetTask(sSbLater) != null && unchecked(now - sSbHeldAt) < kSbHeldMs) return;
+            Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
+            sSbLater = ObjectGuid.InvalidObjectGuid;
+            SgNotice(kSbLaterLost);
+            Simulator.AddObject(new LoopTask(then));
+        }
+
         const string kSbLaterLost = "Your last save did not happen. Please save again.";
         const string kSbQuitHeld = "Your game is still saving. It quits or loads as soon as the save is done.";
 
@@ -261,6 +275,7 @@ namespace Ts3Fixes
         // stacks, and a frame of ours must not be in it. So the request is held, and the queued save's task makes it again when it is done.
         static string sSbOwedName;
         static bool sSbOwed;   // a save held back because a trip came in during our wait (SbRun); written when saving is allowed again
+        static bool sSbLost, sSbUnnamed;   // lost notice still to show; the waiting save is a Save As with no name yet
         static bool SbHold(Sims3.Gameplay.Function quit)
         {   // these quits end this game: an owed save cannot be written into another one, so it is told
             if (sSbOwed && !sSbOwnLoad) { sSbOwed = false; SgNotice(kSbLaterLost); }
@@ -270,7 +285,7 @@ namespace Ts3Fixes
         static bool SbHold(Sims3.Gameplay.Function quit, Sims3.Gameplay.Function stays)
         {
             if (sSbOwnLoad || Simulator.GetTask(sSbLater) == null) return false;
-            if (sSbThen == null) SgNotice(kSbQuitHeld);
+            if (sSbThen == null) { SgNotice(kSbQuitHeld); sSbHeldAt = Environment.TickCount; }
             sSbThen = quit; sSbStays = stays;   // the newest wins
             return true;
         }

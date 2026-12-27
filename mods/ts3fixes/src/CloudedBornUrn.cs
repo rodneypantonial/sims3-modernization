@@ -350,7 +350,7 @@ namespace Ts3Fixes
             foreach (BuPark p in sBuParked.Values)
             {
                 if (p.In) { sBuKept.Remove(p.Guid); continue; }
-                if (p.Doomed || BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;   // a linked urn saves by itself
+                if (p.Doomed || !p.Failed && BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;   // a linked urn saves by itself
                 left++;
                 sSgKeepUrn.Add(p.Guid);   // never refused: SgKeepWrite copies the old save first and warns
             }

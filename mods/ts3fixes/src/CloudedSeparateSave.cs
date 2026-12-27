@@ -181,7 +181,7 @@ namespace Ts3Fixes
                 ulong task = Simulator.CurrentTask.Value;
                 OptionsModel m = (OptionsModel)(object)this;
                 string old = m.SaveName, name = null;
-                if (SbBusy()) SbQueue("save");
+                if (SbBusy()) { sSbUnnamed = forceSaveAs; SbQueue("save"); sSbUnnamed = false; }
                 SaveRun.SepBegin(task);
                 bool saved = false, pre = true, failed = false;
                 SaveRun run = null;

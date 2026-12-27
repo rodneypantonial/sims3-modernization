@@ -164,7 +164,7 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; sSbDead = false; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
+        static void SbReset() { SbOweDrop(); sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
         static bool SbSaveOff() { try { string why; return Sims3.Gameplay.Gameflow.Singleton.IsSaveDisabled(out why); } catch (Exception) { return false; } }
@@ -180,10 +180,30 @@ namespace Ts3Fixes
             SgNotice(kSbOwedNotice);
         }
 
-        // from CbStep. A field, not a waiting task: a trip destroys tasks
+        static string SbAsked() { try { return Sims3.UI.Responder.Instance.OptionsModel.SaveName; } catch (Exception) { return null; } }
+
+        // a trip destroyed a save that was waiting its turn: the request is kept under the name it had when the wait began
+        // mutant: ["a trip that destroys a waiting save loses it", "SbOwe(kind); sSbOwedName = want;", ""]
+        static void SbDestroyed(string kind, string want)
+        {
+            bool unnamed = sSbUnnamed; sSbUnnamed = false;
+            if (!(TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested || GameStates.IsTravelling) || CloudedSaveGuardCore.Ignored(false, kind)) return;
+            if (unnamed) { sSbLost = true; return; }   // a Save As with no name yet: writing the current file was not asked
+            SbOwe(kind); sSbOwedName = want;
+        }
+
+        // world quit and load: the owed save stays through a trip and our own reload, it never reaches another town
+        // mutant: ["an owed save reaches the next town", "sSbOwed = false; sSbLost = true;", ""]
+        static void SbOweDrop() { if (sSbOwed && !sSbOwnLoad && !GameStates.IsTravelling) { sSbOwed = false; sSbLost = true; } }   // told in the next world: a closed one shows nothing
+
+        // from CbStep. A field, not a waiting task: a trip destroys tasks. After a trip it is written in the destination world:
+        // EA's own save there writes SaveName with the travel data, and the trip's save writes only the working copy
         static void SbOweStep()
         {
-            if (!sSbOwed || SbBusy() || SbSaveOff()) return;
+            if (sSbLost && !GameStates.IsTravelling) { sSbLost = false; SgNotice(kSbLaterLost); }
+            if (!sSbOwed || SbBusy() || GameStates.IsTravelling || SbSaveOff()) return;
+            // mutant: ["the owed save is asked while EA would refuse it", "if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;", ""]
+            if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;
             sSbOwed = false;
             Simulator.AddObject(new LoopTask(delegate
             {
@@ -237,12 +257,14 @@ namespace Ts3Fixes
         static void SbWait(string kind, int t0) { SbWait(kind, t0, false); }
         static void SbWait(string kind, int t0, bool queued)
         {
+            string want = SbAsked();
             while (queued ? SbBusy() : SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write
                     sSbDead = true;
                     string d = "save-barrier: a waiting save was destroyed, nothing written kind=" + kind;
-                    ShortcutLog(d); DiagLine(d); throw;
+                    ShortcutLog(d); DiagLine(d);
+                    SbDestroyed(kind, want); throw;
                 }
                 catch (Exception) { break; }   // not in a task: the other save cannot go on
             }

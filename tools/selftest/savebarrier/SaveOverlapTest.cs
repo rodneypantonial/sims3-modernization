@@ -74,6 +74,8 @@ namespace Ts3Fixes
         static void SgManifestTell() { }
         static bool SbSaveOff() { return false; }
         static void SbOwe(string kind) { }
+        static string SbAsked() { return null; }
+        static void SbDestroyed(string kind, string want) { }
         static void CarryRedoRefuse(uint r, int c, int b) { }
         static int CslDeferCount() { return 0; }
         static long CbNowUs() { return 0; }
