@@ -4,6 +4,7 @@ import { execFileSync, CSC } from '../selftest/csc-shim.ts';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
+// mutant: ["self-check flag refused", "!== '--self-check'", "=== '--self-check'"]
 const ROOT = resolve(import.meta.dirname, '..', '..');
 if (process.argv[2] !== '--self-check') { console.error('usage: clock-hour-core.ts --self-check'); process.exit(2); }
 const out = join(ROOT, 'build', 'selftest');
