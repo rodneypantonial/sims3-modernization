@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2109-snub-end.md` (2026-12-22, decompiled, built, NOT RUN): `snubend` (ON, 28400-28409): a teen's snub really ends at EA's NPC timeout, Stop Snub / apology, kSnubDurationHours and the snubber's age-up (EA left the target list behind, so the snub was permanent)

@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2109",
+      "kind": "doc",
+      "from": 2109,
+      "to": 2109,
+      "by": "kids-1222",
+      "what": "snubend: snub ends at timeout/apology/expiry (fix/snubend)",
+      "at": "2026-12-22T01:43:01.277Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-28400",
+      "kind": "fixes",
+      "from": 28400,
+      "to": 28409,
+      "by": "kids-1222",
+      "what": "snubend (fix/snubend): fixed timeout / stop / expiry / age-up / startup, would, errors, spare",
+      "at": "2026-12-22T01:48:43.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
