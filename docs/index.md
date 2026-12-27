@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2157-hot-tub-seats.md` (2026-12-22, decompiled + logs, built, NOT RUN): `hottubseats` (ON, 28680-28687): autonomous hot tub arrivals plan to free unclaimed seats first (EA's list only if that fails), the autonomous GetIn test counts Sims on their way, an NPC never pushes ChangeSeat onto a household Sim's player order; hooks GetIn.RouteToHottub / MoveSimToDifferentSeat, rides XwgHotTubHook for the test; repro `hottubseats-force`, queue `force-hottubseats-1222`

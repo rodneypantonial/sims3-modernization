@@ -351,6 +351,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kStairResetHh value="False" />
     <kForcedTraitRoom value="False" />
     <kForcedTraitRoomHh value="False" />
+    <kHotTubSeats value="True" />
     <kSimbotWaterGate value="False" />
     <kSimbotWaterGateHh value="False" />
     <kTransformBakeOnce value="True" />
