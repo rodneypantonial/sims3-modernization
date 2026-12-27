@@ -172,6 +172,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x005EECD0, 0x005EF080},
     {0x005EFD60, 0x005F0110},
     {0x005EFE11, 0x005F01C1},
+    {0x005F0E50, 0x00000000},
     {0x005F12A3, 0x005F1673},
     {0x005FA6D4, 0x005FACA4},
     {0x00600280, 0x006007F0},
@@ -1587,12 +1588,14 @@ constexpr unsigned long ts3addr_pairs[][2] = {
     {0x011C7984, 0x011C8984},
     {0x011C7E54, 0x011C8E54},
     {0x011CB864, 0x011CC864},
+    {0x011CB8FC, 0x00000000},
     {0x011CB928, 0x011CC928},
     {0x011CC928, 0x011CD928},
     {0x011CC964, 0x011CD964},
     {0x011CDBC5, 0x011CEBC5},
     {0x011CDD00, 0x011CED00},
     {0x011CDD10, 0x011CED10},
+    {0x011CDD48, 0x00000000},
     {0x011CE2D0, 0x011CF2D0},
     {0x011CE6A0, 0x011CF6A0},
     {0x011CEB88, 0x011CFB88},
@@ -1753,7 +1756,7 @@ constexpr unsigned long ts3addr_pairs[][2] = {
 // unresolved: 0x00E597F0 no-retail-row native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
 // unresolved: 0x00E59841 no-retail-row native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
 // unresolved: 0x00E59872 no-retail-row native/ts3native/interpdepth.cpp ([Interp] Depth128, kIdSites in interpdepth.h; Steam 1.67 only, docs/873)
-constexpr int ts3addr_count = 1725;
+constexpr int ts3addr_count = 1728;
 // unresolved: 0x0061A340 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x0061A410 no-retail-row native/ts3native/eafix.cpp (VbFreeDelay, retail stub logs SKIP; docs/314 §5)
 // unresolved: 0x005A2C00 xref-none native/ts3native/allocsites-owners.h:16 (+1)
@@ -1889,3 +1892,6 @@ constexpr int ts3addr_count = 1725;
 // unresolved: 0x004DAED1 no-retail-1.67-address native/ts3native/dirwatch.cpp
 // unresolved: 0x004DAF06 no-retail-1.67-address native/ts3native/dirwatch.cpp
 // unresolved: 0x004DAF22 no-retail-1.67-address native/ts3native/dirwatch.cpp
+// unresolved: 0x005F0E50 no-retail-1.67-address native/ts3native/casbudget.cpp (docs/12291)
+// unresolved: 0x011CB8FC no-retail-1.67-address native/ts3native/casbudget.cpp (docs/12291)
+// unresolved: 0x011CDD48 no-retail-1.67-address native/ts3native/casbudget.cpp (docs/12291)

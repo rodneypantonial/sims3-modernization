@@ -135,5 +135,6 @@
  "PcCheck": ["pccheck.cpp"],
  "AdaptDiag": ["adaptdiag.cpp"],
  "ImageGuard": ["imgguard.cpp"],
+ "CasFrameBudget": ["casbudget.cpp"],
  "DirWatchGuard": ["dirwatch.cpp"]
 }
