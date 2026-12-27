@@ -43,37 +43,18 @@ Needs `saveguard-keepout:<lot>` (refuses every page-in of one lot) on a test sav
 6. Control: lot not kept out: no dialog on either path.
 The test agent has no step that presses a dialog button or SwitchToClick as far as checked: add test-only ones or run by hand.
 
-## Repro: design worked out, not written (context limit, 2026-12-27)
-No repro, agent step, queue or index line yet. game-copy junction not made, reference-resolve check not run.
-Paths below: agent = mods/ts3agent/src/plugin/Handlers.
-
-Reuse:
-- `auto_dialog` (HarnessHandlers.cs) presses; `dialog_expect {seconds}` without title holds the autopilot off every dialog (ApExpected).
-- Without a hold, the autopilot's kSafeWords would answer "No" to our dialog by itself [inferred].
-- kDialogRules row: fragment "could not be loaded, so the family would arrive on an empty lot" (lowercase), button "no".
-  No = `auto_dialog {}`; Yes = `auto_dialog {accept:true, rules:false}`.
-- Add to AutoDialog: arg `expect` (substring) and `key` (LocalizeString of it); throw unless the dialog text contains it, so no
-  other dialog is ever pressed. Assert game_state modal_title first.
-- Picker path: `enter_play_flow`, `picker_play {name}`, `picker_state`.
-- `lot_objects {lot}` for the object count (Sims counted apart); `save_game {name:"TS3FSW1227"}`, `save_result`.
-- `reflect_call Ts3Fixes.Fixes.CloudedBornCheck`: `recloud:0x<lot>` + `recloud-poll`, `saveguard-keepout:0x<lot>`, `saveguard-on`;
-  `RcIsOut(<decimal>)` proves the lot is out.
-
-One new command, `et_switch {action: find|switch, name?}` (StartPathHandlers.cs, row in docs/data/gameplay-preconditions.csv):
-- find: non-active, non-service household with a home lot; return name, lot id hex and decimal (repro keeps them).
-- switch (in Edit Town, `et_move_lot {action:"enter"}`): set `EditTownInfoPanel.sInstance.mInfo` = `BinModel.GetLotInfo(lot)`,
-  call `SwitchToClick` through RunAsync (yielding task). Refuse if sInstance is null.
-- EA 1.69 SwitchToClick [verified in IL] first shows two AcceptCancelDialogs when an active household exists:
-  `Ui/Caption/GameEntry/EditTown:ChangeActiveHousehold`, then `...:LoseDescendantWarning` or `...:LoseWPWarning`. Accept each by `key`.
-  ExitEditTown false restores the panel (set_Visible true).
-- [inferred] reflection Invoke of the MonoPatcher-patched SwitchToClick runs ClickHook; the `family switch ... picker=0` line proves it.
-
-Flow (new game 2 as in repro `clouded-movein-refused-sv`, steps 0-10, then): find B; lot_objects (keep total); recloud B's home;
-keepout (cases 2-4); RcIsOut true; switch; answer. Case 1: recloud without keepout; expect `result=switch`, no dialog.
-logRequire (missing = HOLLOW proof of "really out"): `page-in refused by keepout lot=0x<B>`,
-`cloudedborn: family switch lot=0x<B> picker=[01] result=(stay|switch)`.
-Case 3: after Yes `saveguard-on`, wait RcIsOut false, lot_objects total equals the kept one.
-Case 4: log lines `save-guard: lot=0x<B> ... (save refused: EA keeps the old file)` then `(refused before: written as it is)`,
-`save-guard: notice:` and `save-guard: full copy before the write`.
-B needs a fixed home for the regexes: take it from a first `find` run or name a Sunset Valley household.
-Open: does recloud accept an occupied NPC home by id (`recloud-npc` exists, so likely [inferred]).
+## Repro: picker path written, not run (2026-12-27)
+- Agent: `auto_dialog {expect|key}` presses only that dialog; kDialogRules answers ours with No; self-check
+  `tools/selftest/switchdialog/run.ts`. `list_households {name}` answers `home_id` (decimal) and `home_id_hex`.
+- Repros `family-switch-picker-{loads,no,yes,yes-save}-sv` (household Goth); queue
+  `tools/harness/queues/family-switch-1227-ea169.json`, dry run preflight ok. Packages `*.family-switch-1227-ea169` registered.
+- The picker path logs `picker=1` (`picker=0` is Edit Town). Case loads logs no `family switch` line: proof is RcIsOut true
+  then `play pick ... paged=1`.
+- No EA confirm dialog is accepted on the picker path: none expected from the existing picker repros [inferred]. If one shows,
+  the wait for our dialog fails and nothing is pressed.
+- Not done: `et_switch` (Edit Town, cases No and Yes), its gameplay-preconditions.csv row. Design: command takes
+  `{action: switch, name}` in Edit Town (`et_move_lot {action:"enter"}`), sets `EditTownInfoPanel.sInstance.mInfo` =
+  `BinModel.GetLotInfo(lot)`, calls `SwitchToClick` via RunAsync; accept EA's two dialogs with `auto_dialog {key, accept:true,
+  rules:false}`: `Ui/Caption/GameEntry/EditTown:ChangeActiveHousehold`, then `...:LoseDescendantWarning` or `...:LoseWPWarning`.
+- Before a gate row: et_switch cases, a game run, mutation record, PLAN.md and fix ledger, push.
+- Unknown until run: recloud on an occupied NPC home; Play pressed again after No (picker flow state); object count stable.
