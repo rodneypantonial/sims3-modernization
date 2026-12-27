@@ -285,7 +285,7 @@ namespace Ts3Fixes
         static bool SbHold(Sims3.Gameplay.Function quit, Sims3.Gameplay.Function stays)
         {
             if (sSbOwnLoad || Simulator.GetTask(sSbLater) == null) return false;
-            if (sSbThen == null) { SgNotice(kSbQuitHeld); sSbHeldAt = Environment.TickCount; }
+            if (sSbThen == null) { SgNotice(kSbQuitHeld); sSbHeldAt = System.Environment.TickCount; }
             sSbThen = quit; sSbStays = stays;   // the newest wins
             return true;
         }

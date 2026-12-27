@@ -159,3 +159,13 @@ Still open, in order: kNoCopyNoSave (CloudedSaveGuard.cs, the two SgSay sites: o
 - `TransitionToGameStateReloadWorld`: only EA caller in the script DLLs is the private `InWorldState.ReloadLastWorld`, with no IL caller; ours are compaction (guarded by `CpTripAsked`) and ts3agent. A normal trip does not use it [verified IL]. No change.
 - CheckLiveMap: `check-live-map.ts --check` exit 0; the map is per hook class and `QuitSaveHook` is already listed with 0 required swaps, the same for all six quit hooks. Nothing added.
 - Open (point 4): SgGraves behaviour test with mutant; trip with a parked urn (copy and warning); copy impossible (goes, warns); save with a lot out written with the copy. The recheck at the write now has a behaviour case (savebarrier).
+
+## Third review fixes (2026-12-28, stopped at context cap)
+- 1: `SbWait`'s ResetException calls `SbDestroyed`: with a trip asked or running, owed under the name the wait began with; town move not owed; a Save As with no name yet only shows the lost notice. After the trip it is written in the destination world: `SaveGameSynchronous` passes `HasTravelData` to `LoadSaveManager.SaveGame` and our call forces `SaveName` [verified, EA 1.69 IL], so it is what a normal save there does; the trip's save writes only the working copy (source comment, inferred). Not tried in game; Save As on vacation not checked.
+- 2: `SbOweStep` also waits on `SgSaveRefused` and `IsTravelling`.
+- 3: parked urn skipped only when `!p.Failed` (saveaudit bu-attach updated).
+- 4: `SbOweDrop` in `SbReset`, not while `IsTravelling` (cleared in `PostTravelingFixUp` [verified IL]; that our world-load `ScReset` runs before it is inferred) or `sSbOwnLoad`; the lost notice shows in the next world.
+- 5: `SbHeldStep` (CbStep): held quit goes with a warning after 600 s (`kSbOverMs`) or when the queued task is gone. No progress signal, so the ceiling is flat. OPEN: whether EA's native save writes a temporary file first was not checked: a quit during a hung write may damage the last save.
+- 6: the synchronous saves run only inside our own LoopTasks (`SbNamed`, `SbRetry`, `SbOweStep`), which may yield [inferred from the call sites].
+- 7: behaviour cases and `// mutant:` lines for 1, 2, 4, 5 in savebarrier.
+- Run: savebarrier, saveguard, saveaudit, compaction, travelhold exit 0; 1.67 and EA 1.69 compile. waitinglocals exit 1: it starts build-fixes itself and was run without TS3_REF_DIR/with EA 1.69 refs before the last fixes, not rerun.

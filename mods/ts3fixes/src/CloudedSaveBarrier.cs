@@ -263,8 +263,8 @@ namespace Ts3Fixes
                 {   // audit J3b-1: this task was destroyed, do not write
                     sSbDead = true;
                     string d = "save-barrier: a waiting save was destroyed, nothing written kind=" + kind;
-                    ShortcutLog(d); DiagLine(d);
-                    SbDestroyed(kind, want); throw;
+                    SbDestroyed(kind, want);
+                    ShortcutLog(d); DiagLine(d); throw;
                 }
                 catch (Exception) { break; }   // not in a task: the other save cannot go on
             }

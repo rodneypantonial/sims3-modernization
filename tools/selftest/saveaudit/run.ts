@@ -105,7 +105,7 @@ static class T {
   static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
-  static bool SbSaveOff() { return false; } static void SbOwe(string kind) {}
+  static bool SbSaveOff() { return false; } static void SbOwe(string kind) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {} static bool sSbUnnamed;
   static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { return w(); }
   static void SbWait(string kind, int t0) {} static void SbQueue(string kind) {}
   ${body}
@@ -258,7 +258,7 @@ static class T {
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   ${method(sbs, 'static void SaveThaw()')}
   static bool drop;
-  static bool SbSaveOff() { return false; } static void SbOwe(string kind) {}
+  static bool SbSaveOff() { return false; } static void SbOwe(string kind) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {} static bool sSbUnnamed;
   static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { sSaveBarrier = true; if (travel) sSbTravel = true; if (drop) sSbTravel = false; if (boom) throw new Exception(); wrote++; return 0; }
   ${body}
   static bool Threw(bool travel) { try { SbRun(travel, "travel", null); return false; } catch (Exception) { return true; } }
@@ -358,7 +358,8 @@ behaviour('bu-attach', (body) => buStubs(body) + `
     a = new BuPark(); a.Guid = 1; a.Served = true; sBuParked[1] = a; sCiHeld[7] = a.Desc; GameObject.Back = new Urnstone(); CloudedIdentityCore.Fail = 3; sBuFail = 0;
     BuReattach(); BuReattach(); if (!sBuParked.ContainsKey(1) || !sCiHeld.ContainsKey(7) || sBuFail != 1 || counters[9690] != 1) return 18;
     if (GameObject.Back.DeadSimsDescription != a.Desc) return 27;   // the field copy threw: the urn still holds its Sim
-    left = ""; if (BuSaveRefuse(false, "game") || sSgKeepUrn.Count != 1 || sSgKeepUrn[0] != 2) return 28;   // urn 1 saves by itself: no copy, no warning for it
+    left = ""; if (BuSaveRefuse(false, "game") || sSgKeepUrn.Count != 2) return 28;   // urn 1 has default fields: copy and warning for it too
+    a.Failed = false; if (BuSaveRefuse(false, "game") || sSgKeepUrn.Count != 1 || sSgKeepUrn[0] != 2) return 29; a.Failed = true;   // a whole linked urn saves by itself
     BuSaveAttach(); if (a.In || a.Group.On != 0 || !b.In) return 19;
     BuSaveDetach(); sThOut = true; if (BuSaveRefuse(false, "hold") || b.In || b.Group.On != 0) return 20;   // a parked urn never holds the trip
     BuReattach(); if (sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7)) return 21;   // the retry worked
@@ -367,7 +368,7 @@ behaviour('bu-attach', (body) => buStubs(body) + `
     b.Logic.Proxy = new IScriptProxy(); sThWhy = null; if (BuSaveRefuse(false, "hold") || sThWhy != null || b.In || b.Group.On != 0) return 23;   // healthy: goes, left as it was
     sThOut = false; b.Logic.Proxy = null; check = ""; return !BuSaveRefuse(false, "hold") && check == "" ? 0 : 24;   // not an outbound trip: no urn check
   }
-}`, bu, [['link-after-copy', swap(bu, 'f.DeadSimsDescription = p.Desc;\n                    foreach', 'foreach')], ['holds-warned', swap(bu, 'if (p.Doomed || BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;', 'if (p.Doomed) continue;')], ['no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')],
+}`, bu, [['link-after-copy', swap(bu, 'f.DeadSimsDescription = p.Desc;\n                    foreach', 'foreach')], ['holds-warned', swap(bu, 'if (p.Doomed || !p.Failed && BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;', 'if (p.Doomed) continue;')], ['no-copy', swap(bu, 'sSgKeepUrn.Add(p.Guid);', ';')],
   ['detach-forgets', swap(bu, 'return;\n            }\n            p.In = p.Stuck = false;', '}\n            p.In = p.Stuck = false;')], ['no-undo', swap(bu, '                        BuUnattach(p);\n', '')], ['no-retry', swap(bu, 'i < 2', 'i < 1')],
   ['log-every-frame', swap(bu, 'if (!p.Logged) {', '{')], ['reattach-forgets', swap(bu, 'if (p.Stuck) continue; }', '}')], ['freed-not-moved', swap(bu, 'if (freed) BuReattach();', '')], ['refused', swap(bu, 'if (left == 0) return false;', 'if (left == 0) return false; else if (left > 0) return true;')],
   ['twice', swap(bu, 'if (p.In || p.Back) continue;', 'if (p.Back) continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')],
@@ -482,7 +483,7 @@ behaviour('bu-lasttry', (body) => buStubs(body) + `
   ['switch-ignored', swap(bu, 'return Instantiator.kCloudedUrnTripDestroy;', 'return true;')], ['not-reattached', swap(bu, 'try { BuSaveAttach(); } catch (Exception x) { ShortcutLog', 'try { } catch (Exception x) { ShortcutLog')],
   ['linked-destroyed', swap(bu, ' || BuUrnHolds(p, f) || BuOwnUrn', ' || BuOwnUrn')], ['linked-left-broken', swap(bu, 'if (BuUrnHolds(p, GameObject.GetObject<Urnstone>(new ObjectGuid(p.Guid)))) continue;', '')],
   ['never-destroyed', swap(bu, 'f.Destroy();', ';')], ['stays-in-inventory', swap(bu, 'inv.TryToRemove(f);', ';')],
-  ['doomed-counted', swap(bu, 'if (p.Doomed || BuUrnHolds', 'if (BuUrnHolds')], ['healthy-goes', swap(bu, 'p.In || p.Stuck || !BuMayDestroy', '!BuMayDestroy')], ['ghost-goes', swap(bu, '|| d.IsPlayableGhost ', '')],
+  ['doomed-counted', swap(bu, 'if (p.Doomed || !p.Failed && BuUrnHolds', 'if (BuUrnHolds')], ['healthy-goes', swap(bu, 'p.In || p.Stuck || !BuMayDestroy', '!BuMayDestroy')], ['ghost-goes', swap(bu, '|| d.IsPlayableGhost ', '')],
   ['member-goes', swap(bu, 'm.SimDescriptionId == d.SimDescriptionId', 'false')], ['out-blocked', swap(bu, 'if (p.Doomed) doomed++;', 'if (p.Doomed) {}')], ['mark-stays', swap(bu, 'if (kind != CloudedSaveGuardCore.kHold) BuUnmark();', '')]]);
 
 

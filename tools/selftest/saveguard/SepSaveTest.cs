@@ -67,6 +67,7 @@ namespace Ts3Fixes
         static List<ulong> sOut = new List<ulong>();
         static bool CbLive() { return true; }
         static bool SbBusy() { return sBusy; }
+        static bool sSbUnnamed;
         static void SbWait(string k, int t) { }
         static void SbQueue(string k) { sQueued++; if (sQueueEnds) sBusy = false; }
         static bool sQueueEnds;
