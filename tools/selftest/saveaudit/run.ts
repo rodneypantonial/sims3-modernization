@@ -358,9 +358,10 @@ behaviour('bu-attach', (body) => buStubs(body) + `
     a = new BuPark(); a.Guid = 1; a.Served = true; sBuParked[1] = a; sCiHeld[7] = a.Desc; GameObject.Back = new Urnstone(); CloudedIdentityCore.Fail = 3; sBuFail = 0;
     BuReattach(); BuReattach(); if (!sBuParked.ContainsKey(1) || !sCiHeld.ContainsKey(7) || sBuFail != 1 || counters[9690] != 1) return 18;
     BuSaveAttach(); if (a.In || a.Group.On != 0 || !b.In) return 19;
-    BuSaveDetach(); sThOut = true; if (!BuSaveRefuse(false, "hold") || sThWhy != "trip 1" || b.In || b.Group.On != 0) return 20;
+    BuSaveDetach(); sThOut = true; if (BuSaveRefuse(false, "hold") || b.In || b.Group.On != 0) return 20;   // a parked urn never holds the trip
     BuReattach(); if (sBuParked.ContainsKey(1) || sCiHeld.ContainsKey(7)) return 21;   // the retry worked
-    b.Logic.Proxy = null; sThWhy = null; if (!BuSaveRefuse(false, "hold") || sThWhy != "trip 1" || !BuSaveRefuse(false, "background") || counters[9689] != 1) return 22;   // no proxy: not attached, logged once
+    b.Logic.Proxy = null; sThWhy = null; if (BuSaveRefuse(false, "hold") || !BuSaveRefuse(false, "background") || counters[9689] != 1) return 22;   // no proxy: not attached, logged once
+    sThBack = true; int gone = counters[9692]; if (BuSaveRefuse(false, "hold") || counters[9692] != gone + 1) return 26; sThBack = false;   // the trip home goes, the urn without a proxy counted as left out
     b.Logic.Proxy = new IScriptProxy(); sThWhy = null; if (BuSaveRefuse(false, "hold") || sThWhy != null || b.In || b.Group.On != 0) return 23;   // healthy: goes, left as it was
     sThOut = false; b.Logic.Proxy = null; return !BuSaveRefuse(false, "hold") ? 0 : 24;   // not an outbound trip: no urn check
   }
@@ -369,7 +370,7 @@ behaviour('bu-attach', (body) => buStubs(body) + `
   ['log-every-frame', swap(bu, 'if (!p.Logged) {', '{')], ['reattach-forgets', swap(bu, 'if (p.Stuck) continue; }', '}')], ['freed-not-moved', swap(bu, 'if (freed) BuReattach();', '')], ['never-refused', swap(bu, 'return refuse;', 'return false;')],
   ['twice', swap(bu, 'if (p.In || p.Back) continue;', 'if (p.Back) continue;').replace('i < 2 && !p.In &&', 'i < 2 &&')],
   ['park-gone-first', swap(bu, 'p.Back = true;', 'p.Back = true; sBuParked.Remove(p.Guid);')], ['attach-beside', swap(bu, '|| p.Back) continue;', ') continue;')], ['restore-logged-always', swap(bu, 'if (p.Failed) return;', '')],
-  ['proxy-skipped', swap(bu, 'if (p.In || BuUrnHolds(p, f)) continue;', 'if (p.In || p.Logic.Proxy == null || BuUrnHolds(p, f)) continue;')], ['trip-goes', swap(bu, 'return held > 0;', 'return false;')], ['trip-stays-attached', swap(bu, 'else held++;\n            }\n            BuSaveDetach();', 'else held++;\n            }')],
+  ['proxy-skipped', swap(bu, 'if (p.In || BuUrnHolds(p, f)) continue;', 'if (p.In || p.Logic.Proxy == null || BuUrnHolds(p, f)) continue;')], ['trip-holds', swap(bu, 'parked urns"); }\n            return false;', 'parked urns"); }\n            return left > 0;')], ['trip-stays-attached', swap(bu, '}\n            BuSaveDetach();\n            string l = "bornurn: trip check', '}\n            string l = "bornurn: trip check')],
   ['home-checked', swap(bu, '!sThOut || ', '')]]);
 
 // ---- the urn rule on the trip home's last try: repaired, left broken, or (ownerless, after the copy) deleted ----

@@ -124,3 +124,11 @@ Still open, in order: kNoCopyNoSave (CloudedSaveGuard.cs, the two SgSay sites: o
 - saveguard exit 1: does not compile, SaveGuardTest.cs:938 uses the removed `kNoCopyNoSave` (also lines ~866-940 expect refusals: no copy means written and warned). Next: update, then sepsave, savebarrier, compaction, waitinglocals, saveaudit, new cases, mutants (b59cb6cfe, 06aae43a2, urn), 1.67 + EA 1.69 builds.
 - Urn answer [inferred from code, BuTripRefuse CloudedBornUrn.cs:376-398]: a parked urn that does not attach is not in the travel save; it is detached again (`BuSaveDetach`), and the trip goes. What holds it is the `.keep-` copy of the old save (`SgKeepWrite` Carry(12)) and the logged ids. Whether the parked record survives the trip or a reload was NOT checked: next agent must, before calling it safe.
 - Not checked: manifest arm is `strict = !Written` (CloudedSaveManifest.cs:34), so native can still fail a game save whose lot list cannot be written, also with no SaveHook.
+
+## Test agent (2026-12-28, stopped at context cap)
+- Done: point 1 (commit 8984f900e): saveguard 427/427, sepsave 403, exit 0. Changed only Separate = false expectations (written and warned; copy-armed cases told of the copy). travelhold 17/17 + 23 shape checks, exit 0.
+- Open, saveaudit (WIP commit, run fails): bu-attach updated (hold never refused; new check 26 so mutant proxy-skipped is killed; trip-goes replaced by trip-holds). Not rerun since check 26.
+- Open, bu-lasttry in saveaudit/run.ts: BuTripRefuse now always returns false and sets no sThWhy. Update `!Out()` / `sThWhy != "trip 1"` / `!BuTripRefuse()` expectations (returns 10+k, 72+k, 9, 40, 110); drop or replace mutant `every-round` (anchor `if (!sThBack || sThLast) try` gone), check `own-holds-trip` and `out-blocked` (`held++` gone). Then the later saveaudit sections (kNoCopyNoSave stubs at lines ~548 and ~586, not looked at).
+- Open, point 3 (three new cases, saveguard fits: real SgKeepWrite): parked urn trip goes with copy and warning (sSgKeepUrn + KeepNotice; CloudedBornUrn.cs itself must not change); copy impossible, goes and warns; save with a lot out written with the copy.
+- Open, point 4: sepsave done with saveguard; savebarrier, compaction, waitinglocals, saveaudit not run; builds 1.67 and EA 1.69 not run.
+- Finding: none so far. No product code changed. No background runs alive.
