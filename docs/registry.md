@@ -1150,8 +1150,8 @@ Source of truth: the comment block above `PatchCounters()` in `mods/ts3fixes/src
 | 9694-9696 | reserved (save-trip-hold-1222, `fixes-9694`) | urn trip home last try: [9694] urns repaired, [9695] left broken, [9696] deleted (ownerless, after the full copy) |
 | 6320-6339 | reserved (far-events-core-1227, `fixes-6320`) | far events F13b, F13c (ten each), docs/1067 |
 | 6393-6407 | reserved (far-events-core-1227, `fixes-6393`) | far events F13d (10) and F13e (6403-6407), docs/1067 |
-| 9463-9512 | reserved (far-events-core-1227, `fixes-9463`) | far events F0 (20: 9463-9482) and F1-F3 (ten each), docs/1064 |
-| 9503-9510 | `FarEventNpcParty.cs` (`fixes-9463` block, F3), `farevnpcparty` | built 2026-12-27, default off, not run in game: added / guests brought / unused / refused (household) / left out (room) / errors / unused (9509, 9510) |
+| 9463-9502 | reserved (far-events-core-1227, `fixes-9463`) | far events F0 (20: 9463-9482), F1 and F2 (ten each), docs/1064; F3 has the next row |
+| 9503-9512 | `FarEventNpcParty.cs` (`fixes-9463` block, F3), `farevnpcparty` | built 2026-12-27, default off, not run in game: added / guests brought / unused / refused (household) / left out (room) / errors / unused (9509-9512) |
 | 9766-9805 | reserved (far-events-core-1227, `fixes-9766`) | far events F4-F7 (ten each), docs/1064 |
 | 9420-9459 | reserved (far-events-core-1227, `fixes-9420`) | far events F8, F10, F11, F12 (ten each), docs/1064, 1067 |
 | **9998+** | next free | reserve here  |
