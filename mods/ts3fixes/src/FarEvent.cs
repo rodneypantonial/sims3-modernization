@@ -439,6 +439,7 @@ namespace Ts3Fixes
             public readonly List<ulong> Sims = new List<ulong>();   // Ids, Flags, Sims: only bodies this build created
             // NPCs that walked onto the parked lot: hidden until the reveal, never placed or given back. Flags before.
             public readonly Dictionary<ObjectGuid, uint> Walk = new Dictionary<ObjectGuid, uint>();
+            // mutant: ["a guest built onto the lot stays hidden","{ was = w; Walk.Remove(g); }","{ }"]
             public void Own(ObjectGuid g, uint was, ulong sim)
             {
                 uint w;                                 // EcMake put it on the lot: tracked as a walker, hidden, before we own it
@@ -659,6 +660,7 @@ namespace Ts3Fixes
 
         // A reset, a fade-in or AddToWorld clears our hidden bit: set it again every frame.
         // mutant: ["hidden bit not set again", "World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);", ";"]
+        // mutant: ["a household walker stays hidden"," && !IsPlayerSim(s);",";"]
         static void FevRehide(FevStage st)
         {
             foreach (ObjectGuid g in st.Ids) FevSetHidden(g);
@@ -718,6 +720,7 @@ namespace Ts3Fixes
         }
 
         // SbRunOnce, before EA writes: a save never holds our hidden bit (it would stay after a load). Hidden again after.
+        // mutant: ["a save keeps a walker hidden","foreach (KeyValuePair<ObjectGuid, uint> p in st.Walk) FevUnhide(p.Key, p.Value);",";"]
         static void FevBeforeSave()
         {
             try
@@ -1019,6 +1022,7 @@ namespace Ts3Fixes
         // A stage that is not shown (withdrawn, ended) hands its bodies to FevBackStep, still hidden.
         // mutant: ["placement throw leaves the body hidden", "finally { FevUnhide(st.Ids[i], st.Flags[i]); }", "FevUnhide(st.Ids[i], st.Flags[i]);"]
         // mutant: ["half-built crowd shown", "if (st.Next < st.Want.Count && (st.Live || !FevHh(st.R)))", "if (false)"]
+        // mutant: ["the reveal keeps a walker hidden","sFevStages.Remove(lotId);\n                foreach","sFevStages.Remove(lotId);\n                if (false) foreach"]
         static void FevReveal(ulong lotId)
         {
             FevStage st;

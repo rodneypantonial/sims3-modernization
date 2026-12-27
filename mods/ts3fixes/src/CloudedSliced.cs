@@ -214,6 +214,7 @@ namespace Ts3Fixes
         }
 
         // far events (FevWalkIn, an arriving guest): a staging lot gets its footprints back, the models stay hidden
+        // mutant: ["footprints not given back","World.ObjectSetHiddenFlags(g, f.Flags[i] | model);",";"]
         static void SpiFootprints(ulong id)
         {
             SpiFrozen f;
@@ -233,6 +234,7 @@ namespace Ts3Fixes
         }
 
         // activation: each object's flags back, unless something set them while frozen (its own OnStartup): that value stays
+        // mutant: ["a footprinted object stays hidden"," || (f.Foot && now == (f.Flags[i] | (uint)HiddenFlags.Model))",""]
         static int SpiRestore(SpiFrozen f)
         {
             int r = 0;
@@ -543,6 +545,7 @@ namespace Ts3Fixes
         // true = the lot is the sliced path's now (VnDest's sync page-in is skipped)
         static bool SpiOwnsDest(Lot lot) { return lot != null && SpiEtaOn() && SpiPipeline(lot.LotId); }
 
+        // mutant: ["the arriving guest is refused at the run gate","{ SpiFootprints(lot.LotId); return true; }","{ }"]
         // VnInst.RunHook: false = refuse (an NPC on a Loading lot); a household Sim waits for the lot (edge wait)
         static bool SpiRunHook(InteractionInstance ii, Lot lot)
         {

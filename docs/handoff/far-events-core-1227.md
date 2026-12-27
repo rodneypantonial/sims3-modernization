@@ -253,3 +253,18 @@ PLAN.md row near :2484; docs/1064.
 
 ### State
 Head before this note a121566a73. No build, test or queue change in this pass. No runs alive.
+
+## Handoff 2026-12-27: steps 2 and 1 (option E) built
+
+Done: step 2 (`FevStage.Hh`: a live stage with a household Sim involved shows the lot and keeps building hidden bodies) and
+step 1 (`SpiFootprints`, `FevWalkIn`, `FevStage.Walk`; `FevGuestWait` deleted). ts3fixes builds (refs-resolve 0 unresolved);
+farevents, cloudedmodplaced, cloudedsliced, savedlanding and cloudedarrive selftests pass. New rules and `// mutant:` lines
+are in farevents (they cover CloudedSliced, CloudedVenueGate and CloudedArrive too: run-mutants needs
+`--check "node tools/selftest/farevents/run.ts"` for those three). Not tested in game.
+
+Open: step 2b (features that add Sims where the player looks skip an event lot), step 3 (minor findings), package and
+`docs/data/builds.json`, save-matrix repin and smoke queue, rule review, selftest-all, gate-check, the fold's mutant run,
+docs/1064 and the PLAN.md row.
+
+Left as designed, for the review: a walker or built body stays hidden on a lot that shows for a household Sim, until the
+stage is complete or 10 s. `FevClear` (world quit) drops the walker list with the world, as it does the built bodies.

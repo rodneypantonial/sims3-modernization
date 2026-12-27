@@ -95,10 +95,33 @@ const linkOk = (g: string) => g.includes('f.Linked = !f.Player && (HhLinkedNpc(a
 const gate = src('CloudedVenueGate.cs');
 if (!linkOk(gate) || !src('CloudedSliced.cs').includes('FevArriving(a, lot)')) fail('a parked lot refuses the event guests');
 if (linkOk(gate.replace(' || FevArriving(a, vl)', ''))) fail('mutant survived: the venue gate refuses an arriving guest');
-// the run stage pages the parked lot in for them (a hidden lot has no footprints); the fallback run gate waits for the whole lot
-if (!gate.includes('CbFirst(vl, "fev guest")')) fail('the event guest does not page the lot in');
-if (!src('CloudedSliced.cs').includes('FevArriving(a, lot)) { FevGuestWait(a, lot); return true; }')
-  || !/static void FevGuestWait\(Sim a, Lot lot\)\s*\{\s*while \(\(FevStaging\(lot\.LotId\) \|\| SpiLoading\(lot\.LotId\)\)/.test(src('CloudedSliced.cs'))) fail('the fallback run gate does not wait for the whole lot');
+// an arriving NPC guest gives a parked lot its footprints back and walks, hidden; nothing sleeps. A household Sim keeps the
+// old path, and a live stage it is involved in builds on behind the shown lot.
+const bare = (n: string) => src(n).replace(/^\s*\/\/.*\r?\n/gm, '');
+const sl = bare('CloudedSliced.cs'), arr = bare('CloudedArrive.cs'), vg = bare('CloudedVenueGate.cs');
+if (/FevGuestWait/.test(sl)) fail('an event guest still sleeps');
+for (const [text, a] of [
+  [sl, 'FevArriving(a, lot)) { SpiFootprints(lot.LotId); return true; }'],
+  [sl, 'World.ObjectSetHiddenFlags(g, f.Flags[i] | model);'],
+  [sl, ' || (f.Foot && now == (f.Flags[i] | (uint)HiddenFlags.Model))'],
+  [vg, 'if (!IsPlayerSim(a) && FevStaging(vl.LotId)) { SpiFootprints(vl.LotId); return; }'],
+  [vg, 'CbFirst(vl, "fev guest");'],
+  [arr, 'if (!IsPlayerSim(sim) && FevWalkIn(sim, lot)) return;'],
+  [arr, '!IsPlayerSim(w.S) && FevWalkIn(w.S, w.L)) { sCaWaits.RemoveAt(i); continue; }'],
+  [fe, '!FevStaging(lot.LotId) || !SpiLoading(lot.LotId)'],
+  [fe, '{ was = w; Walk.Remove(g); }'],
+  [fe, 'st.Walk[g] = was; FevSetHidden(g);'],
+  [fe, 'if ((was & (uint)HiddenFlags.Model) != 0) return true;'],
+  [fe, ' && !IsPlayerSim(s);'],
+  [fe, 'if (keep) FevSetHidden(p.Key); else { st.Walk.Remove(p.Key); FevUnhide(p.Key, p.Value); }'],
+  [fe, 'foreach (KeyValuePair<ObjectGuid, uint> p in st.Walk) FevUnhide(p.Key, p.Value);'],
+  [fe, 'return !st.Sims.Contains(id) && (id == st.R.Host'],
+  [fe, 'st.Hh = st.Live && FevComing(r);'],
+  [fe, '!st.Done && !st.Hh; }'],
+  [fe, 'if (hh && !(live && Household.ActiveHousehold != null)) return;'],
+  [fe, 'if (hh) return;'],
+] as [string, string][]) if (!text.includes(a)) fail('walk-in / household rule: ' + a);
+if (!/sFevStages\.Remove\(lotId\);\s*foreach \(KeyValuePair<ObjectGuid, uint> p in st\.Walk\) FevUnhide/.test(fe)) fail('the reveal keeps a walker hidden');
 if (!/if \(\(r\.Flags & FevFlags\.Own\) != 0 && r\.Phase == FevPhase\.Staging\)[^\n]*\n\s*\{\s*r\.Phase = FevPhase\.Live;\s*if \(!FevViewable\(r\) \|\| !HlCamNear[^\n]*continue;[\s\S]{0,200}?o\.View\(r\);[\s\S]{0,120}?FevPoseAll\(o, r\);\s*continue;/.test(fe.replace(/^\s*\/\/.*\r?\n/gm, ''))) fail('Own record at a reveal: Live, View and Pose');
 if (!fe.includes('if (st.Live) FevShowNow(st, "deadline"); else FevWithdraw(st, "ceiling"')) fail('the deadline does not show a live build');
 if (!/for \(int i = st\.Next; i < st\.Want\.Count; i\+\+\) FevRelease\(st\.Want\[i\], st\.R\.Key\);/.test(fe)) fail('an early show keeps claims on unbuilt guests');
@@ -112,7 +135,7 @@ for (const a of ['if (FevHh(r) || (shown && !load)) { FevUnpark(a, r); return; }
   'else if (!hh) { r.Phase = FevPhase.Ended;', 'if (FevHh(r)) { FevGo(r); return; }', 'if (r.Phase == FevPhase.Held && !FevHh(r) && SimClock.CurrentTicks < r.Start) continue;', 'foreach (FevBack b in sFevBack.Values) FevSetHidden(b.G);', 'r.Built = st.Want.Count;', '(why = FevNoBody(d, st.R)) == null',
   'if (Household.ActiveHousehold == null) { sFevLoadPending |= sFevAtLoad; return; }',
   'catch (Exception) { return true; }                  // unknown counts as household',
-  'if (!sCbSaveHooked) {', '|| FevLiveOf(a, r) != null) return;', 'if (st.Live && s != null) { st.Next++; st.Tries = 0; return; }', 'return a.LotCurrent != lot && (id == st.R.Host',
+  'if (!sCbSaveHooked) {', '|| FevLiveOf(a, r) != null) return;', 'if (st.Live && s != null) { st.Next++; st.Tries = 0; return; }', 'return !st.Sims.Contains(id) && (id == st.R.Host',
   '|| !FevSeen(p.Key))', 'if (FevAlive(st.R)) sFevBook.Unstage(st.R); else sFevBook.Drop(st.R.Key);', 'if (!st.Hh && FevComing(st.R)) st.Hh = true;', 'if (st.Live) FevShowNow(st, "error");',
   '|| CbIndex(r.Lot) >= 0) sFevBook.Unstage(r);', 'if (st.Live) { st.Next++; st.Tries = 0;'])
   if (!fe.replace(/\r/g, '').includes(a)) fail('rule gone: ' + a);
