@@ -25,7 +25,9 @@ sep = cut(sep, '{ return false; } // GameUtils.DeleteSaveFile', '{ return SepWor
 sep = cut(sep, '{ } // PassportWizardModel.SaveAndEnd', '{ SepWorld.Wizard(); } //');
 const copied = src('CloudedSaveGuard.cs').match(/^ *static readonly Dictionary<ulong, bool> sSgCopyTold[^]*?static void SgMarkCopied\([^]*?^ {8}\}$/m);
 if (!copied) throw new Error('SepSaveTest: SgMarkCopied not found');
-sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n} }\n`;
+const say = src('CloudedSaveGuard.cs').match(/^ *static string sSgSaid[^]*?static void SgSay\([^]*?^ {8}\}$/m);
+if (!say) throw new Error('SepSaveTest: SgSay not found');
+sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n${say[0]}\n} }\n`;
 const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRun run = SaveRun\.Cur = new SaveRun\(\);[^]*?)CnApply\(name \?\? last, gone\);/);
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
 const sweep = src('CloudedSaveBarrier.cs').match(/^ *static bool sSbIdle;[^]*?static void SbSweep\(int now\)[^]*?^ {8}\}$/m);

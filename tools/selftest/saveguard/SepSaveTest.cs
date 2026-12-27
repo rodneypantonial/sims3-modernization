@@ -123,7 +123,12 @@ namespace Ts3Fixes
             sNotice = null; Ok(SepWorld.Save(false) && CloudedIc.Copies == 1 && sNotice == null, "copy first: one copy and one notice per lot");
             load(""); CloudedIc.Fail = true;
             Ok(SepWorld.Save(false) && Kept && SepWorld.Files["old - separate"] == "new" && M.SaveName == "Old - separate.sims3" && sNotice.Contains("Old - separate"), "copy fails: written under a new name, old save untouched, name told");
-            sNotice = null; Ok(SepWorld.Save(false) && Kept && SepWorld.Files.Count == 3 && sNotice == null, "copy fails: the autosave writes the same new file");
+            sNotice = null; Ok(SepWorld.Save(false) && Kept && SepWorld.Files.Count == 3 && sNotice != null && sNotice.Contains("Old - separate"), "copy fails: the autosave writes the same new file, and says where");
+            sSgSaid = ""; sNotice = null; SgCopyTell(new List<ulong>(), sSgOurs, sSgOurs, true); Ok(sNotice == CloudedSaveGuardCore.kKeepFailed, "copy of the file being written fails, same name: said");
+            sSgSaid = CloudedSaveGuardCore.kKeepFailed; sNotice = null; SgCopyTell(new List<ulong>(), "Old - separate", "Old - separate", true);
+            Ok(sNotice == null, "the write already said the copy failed: not twice"); sSgSaid = "";
+            SaveRun.Cur = new SaveRun(); sNotice = null; SgSay("a"); SgSay("a"); Ok(sNotice == "aa", "two saves outside a retry: both told"); sSgSaid = "";
+            SgSay("a"); SaveRun.Cur.sSgNewName = true; sNotice = null; SgSay("a"); SgSay("b"); Ok(sNotice == "b", "the retry of one save: only what was not said"); SaveRun.Cur = new SaveRun(); sSgSaid = "";
             load(""); CloudedIc.Fail = true; SepWorld.Files["old - separate"] = "other";
             Ok(SepWorld.Save(false) && SepWorld.Files["old - separate"] == "other" && SepWorld.Files["old - separate 2"] == "new", "copy fails, name taken: the next free name");
             load(""); Sims3.Gameplay.GameStates.LoadFileName = null; M.SaveName = ""; SepWorld.Typed = "Brand";

@@ -81,7 +81,7 @@ namespace Ts3Fixes
                     keep = copy < 0;
                     if (!keep && lots.Count > 0)
                     {
-                        SgCopyTell(lots, name, null);
+                        SgCopyTell(lots, name, null, false);
                         SaveRun.SepCopy(Simulator.CurrentTask.Value, true, false);
                     }
                 }
@@ -176,7 +176,8 @@ namespace Ts3Fixes
                 string old = m.SaveName, name = null;
                 if (SbBusy()) SbQueue("save");
                 SaveRun.SepBegin(task);
-                bool saved = false, pre = true;
+                bool saved = false, pre = true, failed = false;
+                sSgSaid = "";
                 SaveRun run = null;
                 List<ulong> lots = null;
                 string over = null, fresh = null, typed = null;
@@ -189,6 +190,7 @@ namespace Ts3Fixes
                         bool ours = SgSameName(over, sSgOursFrom) || SgSameName(over, sSgOurs);
                         int copy;
                         lots = SgCopyFirst(ours ? sSgOurs : over, out copy);
+                        failed = copy < 0;
                         if (ours) fresh = sSgOurs;   // a failed copy of our own file: written all the same, the player's save is the untouched one
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
                         else if (copy < 0) fresh = SgOurName(over) ? CloudedSaveGuardCore.Bare(over) : CloudedSaveGuardCore.SepName(over, CnThere);
@@ -205,7 +207,7 @@ namespace Ts3Fixes
                     m.SaveName = SepKept.Restore(m.SaveName);   // the player never agreed to replace that file
                     if (pre || sSbWhy == "save as" || sSbWhy == "copy first" || sSgPrePaged.Count > 0) SgPreEnd(saved);
                 }
-                if (saved && lots != null) SgCopyTell(lots, over, fresh);
+                if (saved && lots != null) SgCopyTell(lots, over, fresh, failed);
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "!run.sSgKeepOld", "true"]
                 if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
@@ -233,15 +235,20 @@ namespace Ts3Fixes
             public bool SaveOrig(bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGameSynchronous(bool, bool)
         }
 
-        static void SgCopyTell(List<ulong> lots, string from, string fresh)
+        static void SgCopyTell(List<ulong> lots, string from, string fresh, bool failed)
         {
             bool renamed = fresh != null && !SgSameName(fresh, sSgOurs);
             List<ulong> news = lots.FindAll(o => !sSgCopyTold.ContainsKey(o));
             if (renamed) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = fresh; }
+            // another name than the player chose, or no copy: told at every such save (Rodney 2026-12-27)
+            bool other = fresh != null && !SgSameName(fresh, from);
             // mutant: ["a lot is told at every save", "List<ulong> news = lots.FindAll(o => !sSgCopyTold.ContainsKey(o));", "List<ulong> news = lots;"]
-            // mutant: ["the new name is not told", "if (renamed) SgNotice(", "if (false) SgNotice("]
-            if (renamed) SgNotice(CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(lots), fresh));
-            else if (news.Count > 0) SgNotice(CloudedSaveGuardCore.CopyNotice(SgLotNames(news)));
+            // mutant: ["the new name is not told", "if (other) SgNotice(", "if (false) SgNotice("]
+            // mutant: ["a later save to the other name is silent", "other = fresh != null && !SgSameName(fresh, from)", "other = renamed"]
+            // mutant: ["a failed copy of our own file is silent", "else if (failed &&", "else if (false &&"]
+            if (other) SgNotice(CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(lots), fresh));
+            else if (failed && !sSgSaid.Contains(CloudedSaveGuardCore.kKeepFailed)) SgNotice(CloudedSaveGuardCore.kKeepFailed);
+            else if (!failed && news.Count > 0) SgNotice(CloudedSaveGuardCore.CopyNotice(SgLotNames(news)));
             foreach (ulong o in news) sSgCopyTold[o] = true;
         }
 

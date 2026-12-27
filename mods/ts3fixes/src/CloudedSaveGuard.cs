@@ -180,7 +180,7 @@ using Sims3.SimIFace;
 // mutant: ["an unarmed copy is never refused", "if (CloudedSaveGuardCore.UnarmedRefuses(", "if (false && CloudedSaveGuardCore.UnarmedRefuses("]
 // mutant: ["the next save does not disarm", "static void SgDisarm() { try { CloudedIc.Carry(13, 1, 0)", "static void SgDisarm() { try { CloudedIc.Carry(13, 0, 0)"]
 // mutant: ["the copy is not armed", "armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0);", ";"]
-// mutant: ["no warning before the write", "SgNotice(CloudedSaveGuardCore.KeepNotice(", "if (false) SgNotice(CloudedSaveGuardCore.KeepNotice("]
+// mutant: ["no warning before the write", "SgSay(CloudedSaveGuardCore.KeepNotice(", "if (false) SgSay(CloudedSaveGuardCore.KeepNotice("]
 // mutant: ["the travel hold arms a copy", "|| kind == CloudedSaveGuardCore.kHold || !CbLive()", "|| !CbLive()"]
 // mutant: ["a refused save is not told", "if (CloudedSaveGuardCore.KeepRefused(strict, armed, res, w))", "if (false)"]
 // mutant: ["a travel save or a town move is refused for its copy", "bool strict = !CloudedSaveGuardCore.Written(travel, kind);", "bool strict = true;"]
@@ -421,6 +421,15 @@ namespace Ts3Fixes
             string names = SgLotNames(ids), l = "save-guard: ERROR written with lots still out: " + names + (how == CloudedSaveGuardCore.kOutCopied ? " (full copy first)" : how == CloudedSaveGuardCore.kOutEarlier ? " (copied before an earlier save)" : how == CloudedSaveGuardCore.kOutNoOld ? " (no old file of this name)" : how == CloudedSaveGuardCore.kOutCopiedLate ? " (full copy first, of a file written without one)" : " (no copy)");
             ShortcutLog(l); DiagLine(l);
             if (late || !SaveRun.Cur.sSgCopyHeld) { SgNotice(CloudedSaveGuardCore.OutWritten(names, how)); foreach (ulong o in ids) told[o] = true; }   // the separate save has its own message (SepDoneNotice)
+        }
+
+        // one save, one notice of a kind: the write under a new name (sSgNewName) repeats nothing the refused write of this save said
+        static string sSgSaid = "";
+        // mutant: ["the retry shows the notice twice", "SaveRun.Cur.sSgNewName && sSgSaid.Contains(t)", "false"]
+        static void SgSay(string t)
+        {
+            if (SaveRun.Cur.sSgNewName && sSgSaid.Contains(t)) return;
+            sSgSaid += t; SgNotice(t);
         }
 
         // review F4: a lot without its saved scripts in this write. Refused = the player's save that meets it first (and a background save
@@ -993,7 +1002,7 @@ namespace Ts3Fixes
                 SaveRun.Cur.sSgKeepOld = true;
                 return 11;   // eLoadSaveErrorCode.kPreSaveCallbackFailure: nothing written
             }
-            if (sh.Count + ns.Count + us.Count > 0) SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count - t, armed == 1, us.Count, t) + (armed == 1 && sSgNoCopy.ContainsKey(name) ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));
+            if (sh.Count + ns.Count + us.Count > 0) SgSay(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count - t, armed == 1, us.Count, t) + (armed == 1 && sSgNoCopy.ContainsKey(name) ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));
             uint w = ea();
             if (armed == 1) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
             if (armed == 1 && res == 0 && w == 0) sSgNoRun = true;   // armed, written, never reached: the save hook is not ours now
@@ -1012,7 +1021,8 @@ namespace Ts3Fixes
                 SaveRun.Cur.sSgKeepOld = true;
                 return w;   // native failed the info step: the game wrote nothing
             }
-            if (warned && armed == 1) SgNotice(travel ? CloudedSaveGuardCore.kKeepFailedTrip : CloudedSaveGuardCore.kKeepFailed);
+            // no copy could be armed and no KeepNotice either: a failed copy is told at every such save all the same
+            if (warned && (armed == 1 || sh.Count + ns.Count + us.Count == 0 && ou.TrueForAll(sSgCopyTold.ContainsKey))) SgSay(travel ? CloudedSaveGuardCore.kKeepFailedTrip : CloudedSaveGuardCore.kKeepFailed);
             bool late = res == 1 && sSgNoCopy.ContainsKey(name);   // the copy is of a file that was itself written without one
             // mutant: ["Save As keeps the displaced note", "if (res == 1 || res == 2) sSgNoRun", "if (res == 1) sSgNoRun"]
             if (res == 1 || res == 2) sSgNoRun = false;   // copied, or no old file to copy: our hook ran
