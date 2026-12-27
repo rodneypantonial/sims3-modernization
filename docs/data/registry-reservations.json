@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-22640",
+      "kind": "fixes",
+      "from": 22640,
+      "to": 22679,
+      "by": "svc-build-1221",
+      "what": "ltwcashcount / bsltwguard / ltwretest / ltwrecurse / ltwcountnull / ltwcareerhighest 22640-22660 (would / would hh / fixed / errors), 22661-22679 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
