@@ -355,9 +355,9 @@ async function selfCheck() {
     t(ar.some(i => i.problem && i.kind === 'range' && i.text.includes('docs/500-x.md: 500 is outside') && i.text.includes('next free: 900 (') && i.text.includes('--author alexvixell35-stack')), 'range: author alexvixell35-stack, doc 500 outside, next free 900');
     // no clash: the branch rebased on main
     g('checkout', '-qb', 'clean', 'main'); put({ 'docs/13-ok.md': '# ok\n' }); g('add', '-A'); g('commit', '-qm', 'ok');
-    const f2 = analyze(gather(dir, 'main', 'clean', new Map()));
+    const clean = gather(dir, 'main', 'clean', new Map()), f2 = analyze(clean);
     t(!f2.some(i => i.problem) && f2.some(i => i.text.startsWith('docs/13-ok.md: 13 is free')), 'clean branch has no problems');
-    const f4 = analyze(gather(dir, 'main', 'clean', new Map([[13, [77]]])));
+    const f4 = analyze({ ...clean, openClaims: new Map([[13, [77]]]) });
     t(f4.some(i => i.problem && i.text.includes('open PR #77 also adds docs/13')), 'open PR claim on the same number');
     // a status edit of rows main already has (same slots, same version) is not a claim, in or out of the ranges
     g('checkout', '-qb', 'edit', 'main');
@@ -366,7 +366,7 @@ async function selfCheck() {
     const fe = analyze({ ...gather(dir, 'main', 'edit', new Map()), ranges: true });
     t(!fe.some(i => i.problem && (i.kind === 'registry' || i.kind === 'range')), 'registry row status edit is not a new claim');
     // two new docs with one number in the same branch
-    const f3 = analyze({ ...gather(dir, 'main', 'clean', new Map()), headAdded: ['docs/13-x.md', 'docs/13-y.md'] });
+    const f3 = analyze({ ...clean, headAdded: ['docs/13-x.md', 'docs/13-y.md'] });
     t(f3.some(i => i.problem && i.text.includes("taken by this branch's docs/13-x.md")), 'same number twice in a branch');
     // regexCases no run checks, in a changed queue and repros.json; an unchanged queue is not read
     const ab = { match: ['a'], noMatch: ['b'] }, files: Record<string, string> = {
@@ -374,7 +374,7 @@ async function selfCheck() {
       'tools/harness/repros.json': JSON.stringify([{ id: 'r', regexCases: { a: ab }, steps: [], cleanup: [{ cmd: 'c', mustMatch: 'a' }] }]),
       'tools/harness/queues/old.json': JSON.stringify({ regexCases: { z: ab }, jobs: [] }),
     };
-    const xr = gather(dir, 'main', 'clean', new Map());
+    const xr = clean;
     const rc = analyze({ ...xr, headDiff: new Map(Object.keys(files).slice(0, 2).map(p => [p, ['x']])), head: { ...xr.head, read: p => files[p] ?? xr.head.read(p) } })
       .filter(i => i.problem && i.kind === 'check').map(i => i.text);
     t(rc.length === 2 && rc[0] === 'regexCases: q.json: queue regexCases /z/ is no log rule of any job' && rc[1].startsWith('regexCases: r: regexCases /a/ is no mustMatch'), 'regexCases gaps in changed queue / repros.json only');
