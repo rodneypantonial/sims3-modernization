@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2651-houseboat-npc-port-return.md` (2026-12-22, decompiled Houseboat / Helm, built, NOT RUN): `hbnpcportreturn` (ON, 28710-28713): Houseboat.NpcMovePortCallback skips the at-sea Return To Port when the daily move roll wins but no other port is free; the fix pushes EA's PushSimToReturnHouseboatToPort after EA's callback when the NPC boat is still at sea with nothing queued. Repro `hbnpcportreturn-force`, queue `force-hbnpcportreturn-1222`.

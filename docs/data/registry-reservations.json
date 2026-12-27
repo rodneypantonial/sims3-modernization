@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2651",
+      "kind": "doc",
+      "from": 2651,
+      "to": 2651,
+      "by": "water-boats-1222",
+      "what": "hbnpcportreturn: NPC houseboat at sea returns to port when the move roll wins but no port is free (fix/hbnpcportreturn); registry.ts reserve refuses (contributor doc ranges full), entered by hand above every origin branch",
+      "at": "2026-12-22T02:22:09.685Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-28710",
+      "kind": "fixes",
+      "from": 28710,
+      "to": 28719,
+      "by": "water-boats-1222",
+      "what": "hbnpcportreturn (fix/hbnpcportreturn): fixed, would, errors and the rest per docs/2651; entered by hand above every origin branch",
+      "at": "2026-12-22T02:22:09.685Z",
+      "worktree": "<worktree>"
     }
   ]
 }
