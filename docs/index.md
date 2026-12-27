@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2548-ageup-lock.md` (2026-12-21, decompiled, built, NOT RUN): `ageuplock` (ON, 13474-13476): `AgeUp.Cleanup` / `AgeDown.Cleanup` clear EA's static ActiveAgingInteraction flag unconditionally, also from an instance that never held it (privacy refusal, travel, pre-empted wait); with the switch the flag is set again when another instance of the class is still mid-transition
