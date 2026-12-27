@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-97950",
+      "kind": "fixes",
+      "from": 97950,
+      "to": 97955,
+      "by": "repro-1221",
+      "what": "(moved from 21930-21935) step-asides B would / errors (PR #493, docs/803)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<merge>"
+    },
+    {
+      "id": "fixes-22040",
+      "kind": "fixes",
+      "from": 22040,
+      "to": 22058,
+      "by": "merge-1223",
+      "what": "step-asides B counters, moved from 3427-3445 (PR #493, docs/803)",
+      "at": "2026-12-23T12:00:00.000Z",
+      "worktree": "<merge>"
     }
   ]
 }

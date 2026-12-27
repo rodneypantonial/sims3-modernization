@@ -93,6 +93,7 @@ namespace Ts3Fixes
             Patch(typeof(Sims3.Gameplay.Autonomy.ReactionBroadcaster), "PulseSims", typeof(BroadcasterPulseHook), "PulseHook", "PulseOrig");
             ApplyRouteFixes();
             ApplyRouteBackoff();
+            ApplyJobYieldPark();  // JobYieldPark.cs, docs/803
             ApplyRouteFailLog();  // docs/226: logging only (routefaillog)
             ApplyDoorGen();       // DoorGen.cs: door-answer generation for ts3native DoorMemoX=3 (switch doorgen, on)
             ApplyDoorShare();     // DoorShare.cs (docs/674): Sim class and shareable door answers for ts3native DoorShare (switch doorshare, off)
@@ -2009,6 +2010,8 @@ namespace Ts3Fixes
         // Test agree, top 1 valid / agree), game C2 order misses, game-only pairs, game records capped
         // [6036-6038] readyowndone (RouteBackoff.cs AsyncWait, docs/664): JOBBUSY op 3 asks / not busy (READY polled) / busy (poll skipped). [6039] spare.
         // [1270-1291] jobyieldroad / jobyieldroadow / jobyieldspawn / jobyieldready / jobyieldfp (JobYieldRoad.cs, RouteBackoff.cs AsyncWait, docs/800): step-aside asks, sleeps, ms slept and cars / objects gone per site
+        // [22040-22058] step-asides B (docs/803): jobyieldfpend 22040-22042 asks / slept / ms, jobyieldpark 22043-22048 asks / slept / ms / left out / gone / taken, jobyieldstart 22049-22052 START due / CANCEL due / slept / ms, obstacleasync 22053-22055 and interruptasync 22056-22058 tags sent / started / refused (RouteBackoff.cs AsyncKindStart)
+        // [97950-97955] step-asides B (docs/803): would with the switch off: jobyieldfpend / jobyieldpark / jobyieldstart / obstacleasync / interruptasync, errors
         // [1057] householdtoo (PlayerSims.cs HouseholdExempt, docs/271, ts3native [Experimental] HouseholdToo=1): household, selected or
         // unknown-scope asks the flag let through to a realistic-only path (worker answers, exact go-live); 0 with the flag off
         // [1230-1240] envlistmemoapply / envlistmemoverify (EnvBcProbes.cs EnvListApply, docs/274 §9): scans tried, memo reuse, live listed,
@@ -2959,6 +2962,11 @@ namespace Ts3Fixes
                 case "jobyieldready": return Instantiator.kJobYieldReady;
                 case "readyowndone": return Instantiator.kReadyOwnDone;  // docs/664 (RouteBackoff.cs AsyncWait), needs jobyieldready, ON in v0.3.5
                 case "jobyieldfp": return Instantiator.kJobYieldFp;
+                case "jobyieldfpend": return Instantiator.kJobYieldFpEnd;
+                case "jobyieldpark": return Instantiator.kJobYieldPark;
+                case "jobyieldstart": return Instantiator.kJobYieldStart;
+                case "obstacleasync": return Instantiator.kObstacleAsync;
+                case "interruptasync": return Instantiator.kInterruptAsync;
                 case "drivertaskasync": return Instantiator.kDriverTaskAsync;
                 case "stuckcheckown": return Instantiator.kStuckCheckOwn;
                 case "overwatchstuckslice": return Instantiator.kOverwatchStuckSlice;
@@ -5851,6 +5859,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
