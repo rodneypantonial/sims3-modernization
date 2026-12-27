@@ -551,7 +551,7 @@ function tuningPinMiss(j: { fixesPackage?: string; logRequire?: Record<string, n
 }
 
 // every top-level job key queue.ts reads (Job type plus the optional extras); anything else is a typo or a profile key at the wrong level
-const JOB_KEYS = new Set(['id', 'recloudAuto', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow']);
+const JOB_KEYS = new Set(['id', 'recloudAuto', 'foldGroup', 'soloRepro', 'needs', 'lotTypePair', 'memAtLoad', 'sweepRewind', 'sweepResumeOf', 'atlasRequires', 'preflightGone', 'preflightExternal', 'clearUserDirs', 'atlasSet', 'dogfood', 'quitsGame', 'note', 'expectHang', 'asi', 'ini', 'defaultIni', 'optionsIni', 's3ppIni', 's3ssToml', 'apexProfiler', 'apexToml', 'dxvkConf', 'd3d9Dll', 'gameArgs', 'launch', 'fixes', 'fixesBuild', 'fixesPackage', 'iniBase', 'scriptErrorsAllow', 'fixesRequire', 'save', 'content', 'ccSet', 'ccLots', 'modSet', 'callSites', 'run', 'saveMatrix', 'pin', 'pinReason', 'rerunOf', 'shadowCheck', 'timeoutMin', 'minCounters', 'nativeRequire', 'logRequire', 'logForbid', 'neverLogControl', 'apexLogRequire', 'apexLogForbid', 'regexCases', 'noiseCheck', 'earlyGates', 'report', 'routingFailFast', 'scriptErrorsMax', 'scriptErrorsReport', 'scriptErrorsReportBefore', 'stopQueueOnFail', 'crashHunt', 'reuseSession', 'rewind', 'releaseDefaults', 'skipIfMissing', 'ourMods', 'agentArm', 'recordGif', 'rewindRequire', 'rewindAt', 'checkAt', 'expectFail', 'expectFailSeen', 'expectCrash', 'agentPackage', 'extraAsi', 'probeTestSqueeze', 'neverLogAllow']);
 // ---- vanilla mode (docs/236): what a job may not ask for without ts3native/ts3fixes, and the checks the row names as N/A
 // results md cell: at most `max` chars, cut at an item boundary (", " / "; " / "<br>") and marked, never inside a number
 // (docs/277 §1: the cut at 400 turned aut_l0_pairn_hh 397 / 3163 into "3" / "316"; full values stay in the jsonl row)
@@ -829,6 +829,7 @@ export function parseQueue(json: unknown): Job[] {
     if (j.lotTypePair !== undefined) for (const i of j.lotTypePair.eaMissing ?? []) if (!/^0x[0-9A-F]+$/.test(i)) throw new Error(`${at}: lotTypePair.eaMissing "${i}" must be an 0x id (upper-case hex)`);
     checkCheckAt(j.checkAt, j.logRequire, at);
     if (j.expectFail !== undefined && typeof j.expectFail !== 'boolean') throw new Error(`${at}: expectFail must be true or false`);
+    if (j.expectCrash !== undefined && !(j.expectCrash === true && j.crashHunt === true && !j.expectFail && Object.keys(j.logRequire ?? {}).length)) throw new Error(`${at}: expectCrash needs true, crashHunt, a logRequire proof line and no expectFail`);
     if (j.expectFailSeen !== undefined && !(j.expectFail && (j.logRequire ?? {})[j.expectFailSeen] >= 1)) throw new Error(`${at}: expectFailSeen needs expectFail and the same key in logRequire`);
     if (j.probeTestSqueeze !== undefined && j.probeTestSqueeze !== true) throw new Error(`${at}: probeTestSqueeze must be true (or left out)`);
     if (j.recloudAuto !== undefined && j.recloudAuto !== true) throw new Error(`${at}: recloudAuto must be true (or left out)`);
@@ -1290,6 +1291,18 @@ export function checkCheckAt(c: unknown, req: Record<string, number> | undefined
 // expectFail: true (night run 11-24: the tuneisolate OFF arm FAILs by design and cost a whole-queue rerun): a FAIL row is a PASS as
 // expected (old FAIL lines kept as "(failed as expected) ..."); a PASS row is a FAIL (the repro does not separate the arms); a
 // crash, kill, N/A or VOID row stays what it is
+// expectCrash: true (with crashHunt and a logRequire proof line): the arm that must take the game down. A crash with its proof lines
+// is a PASS "REPRODUCED" (crashed cleared, so verdict.ts does not read a crash), no crash or a missing proof line a FAIL.
+// mutant: ["a quiet run passes", "if (!row.crashed || miss)", "if (miss)"]
+// mutant: ["a crash without proof passes", "if (!row.crashed || miss)", "if (!row.crashed)"]
+export function expectedCrash(row: { pass?: boolean; crashed?: boolean; crash?: unknown; crashExpected?: unknown; killed?: boolean; na?: boolean; knownCause?: string; verdict: string[]; error?: string | null; selfCheckFail?: string; exitCode?: number | null }) {
+  if (row.killed || row.na || naRow(row) || row.knownCause) return;
+  const miss = row.verdict.some(v => isFail(v) && v.includes('log rules: '));
+  if (!row.crashed || miss) { row.verdict.push(row.crashed ? 'FAIL: HOLLOW crash: a proof line is missing, not the hunted crash' : 'FAIL: NOT REPRODUCED: the expectCrash job did not crash'); row.pass = false; return; }
+  const old = [...row.verdict.filter(isFail), ...(row.error ? [`error: ${row.error}`] : [])];
+  row.verdict = [`PASS: REPRODUCED: crashed as expected (expectCrash): ${String(row.crash ?? '').split('\n')[0].slice(0, 160)}`, ...row.verdict.filter(v => !isFail(v)), ...old.map(v => `(crashed as expected) ${v}`)];
+  row.crashExpected = row.crash ?? true; delete row.crash; row.crashed = false; row.error = null; row.exitCode = 0; delete row.selfCheckFail; row.pass = true;
+}
 export function expectedFail(j: { expectFail?: boolean; expectFailSeen?: string }, row: { pass?: boolean; crashed?: boolean; killed?: boolean; na?: boolean; knownCause?: string; verdict: string[]; error?: string | null; selfCheckFail?: string; exitCode?: number | null }) {
   if (!j.expectFail || row.crashed || row.killed || row.na || naRow(row) || row.knownCause) return;
   if (row.pass) { row.verdict.push('FAIL: expectFail job passed (the repro does not separate this arm)'); row.pass = false; return; }
@@ -3462,6 +3475,10 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     const r1 = f(); expectedFail({ expectFail: true }, r1); assert.ok(r1.pass && /^PASS: failed as expected/.test(r1.verdict[0]) && r1.verdict.includes('(failed as expected) FAIL: x'));
     const r2: any = { pass: true, verdict: ['PASS: y'] }; expectedFail({ expectFail: true }, r2); assert.ok(!r2.pass && r2.verdict.some(isFail), 'an expectFail PASS is a FAIL');
     const r3 = { ...f(), crashed: true }; expectedFail({ expectFail: true }, r3); assert.ok(!r3.pass, 'a crash stays a crash');
+    const c1: any = { pass: false, crashed: true, crash: 'x', verdict: ['FAIL: game died'], error: 'e' }; expectedCrash(c1); assert.ok(c1.pass && !c1.crashed && !c1.verdict.some(isFail) && /REPRODUCED/.test(c1.verdict[0]));
+    const c2: any = { pass: true, verdict: ['PASS: y'] }; expectedCrash(c2); assert.ok(!c2.pass && c2.verdict.some(v => /NOT REPRODUCED/.test(v)), 'no crash is a FAIL');
+    const c3: any = { pass: false, crashed: true, verdict: ['FAIL: log rules: log /v/ 0 lines (want >= 1)'] }; expectedCrash(c3); assert.ok(!c3.pass && c3.crashed, 'crash without proof stays a crash');
+    assert.throws(() => parseQueue([{ id: 's', asi: 'x', save: 'S', expectCrash: true, run: { soak: { minutes: 1 } } }]), /expectCrash needs/);
     const rs = (v: string[]): any => ({ pass: false, verdict: v, error: 'e', exitCode: 1 }), seen = { expectFail: true, expectFailSeen: 'a b' };
     const h1 = rs(['FAIL: x', 'FAIL: log rules: log /a b/ 0 lines (want >= 1)']); expectedFail(seen, h1); assert.ok(!h1.pass && h1.verdict.some(v => /HOLLOW control/.test(v)), 'proof line unseen = HOLLOW, not expected-fail');
     const h2 = rs(['FAIL: x', 'FAIL: log rules: log /other/ 0 lines (want >= 1)']); expectedFail(seen, h2); assert.ok(h2.pass, 'another rule missing: still expected-fail');

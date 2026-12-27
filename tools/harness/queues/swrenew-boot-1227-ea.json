@@ -1,0 +1,121 @@
+{
+ "note": "swrenew boot fix, 3 main-menu boots (docs/handoff/swrenew-null-1227.md). Arm a (snb-prefix, last) is the OLD bug: its game must crash; queue.ts expectCrash reads that as PASS REPRODUCED and a quiet run as FAIL NOT REPRODUCED. Not covered: no asi at all (harness refuses it), the on-screen notice (world load only).",
+ "agentPackage": "game-copy/ts3agent.package.claims-tied-fix-1223b-ea169",
+ "gateBranch": "bugfix/swrenew-null-1227",
+ "edition": "ea",
+ "rewind": "off",
+ "independentJobs": true,
+ "regexCases": {
+  "^ts3native 0\\.36\\.370-rc1219n ": {
+   "match": [
+    "ts3native 0.36.370-rc1219n loaded"
+   ],
+   "noMatch": [
+    "ts3native 0.36.376-followfold1224b loaded"
+   ]
+  },
+  "^ts3native 0\\.36\\.376-followfold1224b ": {
+   "match": [
+    "ts3native 0.36.376-followfold1224b loaded"
+   ],
+   "noMatch": [
+    "ts3native 0.36.370-rc1219n loaded"
+   ]
+  },
+  "ts3native gave no answer \\(missing, not loaded or older\\), MOD OFF": {
+   "match": [
+    "native gate: ts3native gave no answer (missing, not loaded or older), MOD OFF for this session"
+   ],
+   "noMatch": [
+    "native gate: ts3native could not be asked, mod left on"
+   ]
+  },
+  "GoHome\\.Run: ok": {
+   "match": [
+    "GoHome.Run: ok"
+   ],
+   "noMatch": [
+    "GoHome.Run: REFUSED"
+   ]
+  },
+  "^\"?\\[[0-9]+, ?[0-9]+, ?[0-9]+,": {
+   "match": [
+    "[1,1,0,0,2]",
+    "\"[1, 1, 0, 0, 2]\""
+   ],
+   "noMatch": [
+    "mono jit: Fixes.PatchCounters refused",
+    "\"PatchCounters refused\""
+   ]
+  }
+ },
+ "jobs": [
+  {
+   "id": "snb-off",
+   "note": "[est 5 min] fixed package, old asi: no crash, MOD OFF, PatchCounters answers",
+   "asi": "game-copy/ts3native.asi.rc1219b-fold-1218-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219b-fold-1218-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.swrenew-null-1227-ea169",
+   "pinReason": "swrenew boot fix: swrenew-null-1227-ea169 with asi rc1219b-fold-1218-ea169",
+   "releaseDefaults": true,
+   "save": "menu",
+   "noiseCheck": false,
+   "ini": {
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "nativegate-boot-off"
+   },
+   "timeoutMin": 12,
+   "logRequire": {
+    "^ts3native 0\\.36\\.370-rc1219n ": 1
+   },
+   "scriptErrorsMax": 0
+  },
+  {
+   "id": "snb-on",
+   "note": "[est 5 min] fixed package, its own asi: fixes applied, PatchCounters answers",
+   "asi": "game-copy/ts3native.asi.swrenew-null-1227-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.swrenew-null-1227-ea169",
+   "pinReason": "swrenew boot fix: swrenew-null-1227-ea169 with asi swrenew-null-1227-ea169",
+   "releaseDefaults": true,
+   "save": "menu",
+   "noiseCheck": false,
+   "ini": {
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "nativegate-boot-on"
+   },
+   "timeoutMin": 12,
+   "logRequire": {
+    "^ts3native 0\\.36\\.376-followfold1224b ": 1
+   },
+   "scriptErrorsMax": 0
+  },
+  {
+   "id": "snb-prefix",
+   "note": "[est 5 min] pre-fix pair: EXPECTED CRASH (PASS = reproduced)",
+   "asi": "game-copy/ts3native.asi.rc1219b-fold-1218-ea169",
+   "iniBase": "game-copy/ts3native.ini.rc1219b-fold-1218-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.far-recover-body-1226-ea169",
+   "pinReason": "swrenew boot fix: far-recover-body-1226-ea169 with asi rc1219b-fold-1218-ea169",
+   "releaseDefaults": true,
+   "save": "menu",
+   "noiseCheck": false,
+   "ini": {
+    "UserDiag.LinesPerPrefix": 8000
+   },
+   "run": {
+    "repro": "nativegate-boot-prefix"
+   },
+   "timeoutMin": 12,
+   "logRequire": {
+    "^ts3native 0\\.36\\.370-rc1219n ": 1
+   },
+   "crashHunt": true,
+   "expectCrash": true
+  }
+ ]
+}
