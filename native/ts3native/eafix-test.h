@@ -490,7 +490,7 @@ static void TestVbDelay() {
     VqDrain(GetTickCount() + 20000, kVqCap);
 #ifndef TS3A_TABLE  // VbGuard is Steam 1.67 only
     // VbGuard: the owner from a 0xA84D00 frame, nothing from another caller
-    DWORD item[2] = {0x1111, 0x22334450}, sp[9] = {kVbDrawRet, 0, 0, 0, 0, 0, 0, 0x7A0AD9, (DWORD)(uintptr_t)item};
+    DWORD item[2] = {0x1111, 0x22334450}, sp[9] = {kVbDrawRet, 0, 0, 0, 0, 0, 0, TS3A(0x7A0AD9), (DWORD)(uintptr_t)item};
     assert(VbOwnerOf(sp) == 0x22334450);
     sp[0] = 0x0068F5EB;
     assert(VbOwnerOf(sp) == 0);

@@ -425,7 +425,7 @@ static void TestUnseenFallbackSites() {
         DeleteFileW(ini);
     }
     // restore
-    g_ufcAcq = (LockAcquireFn)(uintptr_t)0x004E16F0, g_ufcRel = (LockReleaseFn)(uintptr_t)0x004E17B0;
+    g_ufcAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0), g_ufcRel = (LockReleaseFn)(uintptr_t)TS3A(0x004E17B0);
     g_ufcListNext = (UtListFn)(uintptr_t)UT_LIST, g_ufcAvA = (UfcAvAFn)(uintptr_t)UFC_AV_A;
     g_unComp = compSave, g_unPos = posSave, g_unFrustum = frSave, g_unInFrustum = inSave, g_unCamPos = cpSave, g_unCamTgt = ctSave;
     g_unFind = findSave, g_unBitTransform = btSave, g_unBitSim = bsSave, g_unObjMgr = mgrSave;
@@ -629,7 +629,7 @@ static void TestUfStrict() {
     t_ufLockFail = false;
     // restore
     g_ufcFkR = 1;
-    g_ufcAcq = (LockAcquireFn)(uintptr_t)0x004E16F0, g_ufcRel = (LockReleaseFn)(uintptr_t)0x004E17B0;
+    g_ufcAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0), g_ufcRel = (LockReleaseFn)(uintptr_t)TS3A(0x004E17B0);
     g_async = asyncSave, t_pd = pdSave, t_ufSess = sessSave;
     memcpy(g_ufOver, save, sizeof(save));
     k.ufUs = us0, k.ufMode = mode0, k.workerMode = wm0;

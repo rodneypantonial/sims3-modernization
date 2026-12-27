@@ -36,7 +36,7 @@ static void TestGoalValidRO() {
                       offsetof(Ts3nCounters, gvShadowEmpty) == 0x4820 && sizeof(Ts3nCounters) == 6981 * 4,
                   "counters v118 layout after v117 (docs/registry.md)");
     assert(k.version == 912);
-    assert(kGvSite.site == 0x0075A647 && kGvSite.target == 0x0082EDB0);
+    assert(kGvSite.site == TS3A(0x0075A647) && kGvSite.target == TS3A(0x0082EDB0));
     memset(&k.gvReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, gvReady));
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     const GvFn savedOrig = g_gvOrig;

@@ -14,7 +14,7 @@ static void __cdecl RcTEnter(DWORD ret) {  // the query's acquire and rtsites.cp
     EnterCriticalSection(g_rcTLock);
     t_steerRet = ret;
     if (g_rcTCase != 6) g_rcTestRet = ret;
-    if (g_rcTCase == 10) t_stubKey = 0x00755990;  // the query runs under a call-site stub (IcStub)
+    if (g_rcTCase == 10) t_stubKey = TS3A(0x00755990);  // the query runs under a call-site stub (IcStub)
 }
 static void __cdecl RcTLeave() { t_steerRet = 0, t_stubKey = 0; }
 static __declspec(naked) void RcTQuery() {  // thiscall-like, 3 stack arguments (a, b, vector), ret 0xC

@@ -530,7 +530,7 @@ static void TestCasTrimInv() {
     frame[4] = (DWORD)(uintptr_t)recs[1], frame[5] = (DWORD)(uintptr_t)outfit, frame[6] = (DWORD)(uintptr_t)recs[2], frame[7] = 0x005EFE16;
     frame[8] = 0x1234, frame[9] = 1;
     CONTEXT c = {};
-    c.Eip = 0x005E772C, c.Esp = (DWORD)(uintptr_t)frame, c.Esi = (DWORD)(uintptr_t)bad, c.Ebx = 4;
+    c.Eip = TS3A(0x005E772C), c.Esp = (DWORD)(uintptr_t)frame, c.Esi = (DWORD)(uintptr_t)bad, c.Ebx = 4;
     g_ctInvFaults = 0;
     CtInvFault(&c);
     c.Esp = 0x10, c.Esi = 0x10;  // nothing readable: still no fault
@@ -610,7 +610,7 @@ static void TestCasTrimCells() {
     CtRelHook((DWORD*)(uintptr_t)vec, NULL, cells + 7, cells);
     CtRelHook((DWORD*)(uintptr_t)vec, NULL, NULL, NULL);
     assert(g_ctsRelCalls == 5);
-    assert(CtRelPath(0x005E7638) == 2 && CtRelPath(0x005E6E65) == 1);
+    assert(CtRelPath(TS3A(0x005E7638)) == 2 && CtRelPath(TS3A(0x005E6E65)) == 1);
     // the save path walks the cells too (no guard there), and remembers the outfit's save
     memcpy(cells, init, sizeof(init)), *(DWORD**)(outfit + 0xC0) = cells + 7;
     g_ctInvSave = 7, g_ctInvCells = g_ctInvCellBad = g_ctF5Save = 0;
@@ -618,16 +618,16 @@ static void TestCasTrimCells() {
     assert(g_ctInvCells == 5 && g_ctInvCellBad == 3 && g_ctF5Save == 2 && !memcmp(cells, init, sizeof(init)) && CtSeenSave(outfit) == 7 && CtSeenSave(outfit + 4) == -1);
     // the fault decoders: 0xD4B156 with the 0x5AF640 frame (values laid out as the 11-08 EA report), 0x5AF67E, another caller
     static DWORD fr[18];
-    fr[0] = 0x007287EC, fr[1] = CT_F5, fr[5] = 0x00728DD4, fr[10] = 0x005AF66D, fr[11] = (DWORD)(uintptr_t)(cells + 4);
-    fr[14] = (DWORD)(uintptr_t)outfit, fr[15] = 0x005E7638, fr[16] = (DWORD)(uintptr_t)cells, fr[17] = (DWORD)(uintptr_t)(cells + 7);
+    fr[0] = TS3A(0x007287EC), fr[1] = CT_F5, fr[5] = TS3A(0x00728DD4), fr[10] = TS3A(0x005AF66D), fr[11] = (DWORD)(uintptr_t)(cells + 4);
+    fr[14] = (DWORD)(uintptr_t)outfit, fr[15] = TS3A(0x005E7638), fr[16] = (DWORD)(uintptr_t)cells, fr[17] = (DWORD)(uintptr_t)(cells + 7);
     CONTEXT c = {};
     c.Eip = 0x00D4B156, c.Esp = (DWORD)(uintptr_t)fr;
     char t[1400];
     assert(CtRelFaultText(&c, t, sizeof(t)) && strstr(t, "entry 4 of 7") && strstr(t, "destructor 0x5E75A0") && strstr(t, "(float 5.0)") && strstr(t, "save #7") &&
            strstr(t, "[40A00000]"));
     static DWORD f2[18];
-    f2[1] = (DWORD)(uintptr_t)outfit, f2[2] = 0x005E6E65, f2[3] = (DWORD)(uintptr_t)cells, f2[4] = (DWORD)(uintptr_t)(cells + 7);
-    c.Eip = 0x005AF67E, c.Esp = (DWORD)(uintptr_t)f2, c.Esi = (DWORD)(uintptr_t)(cells + 3), c.Ecx = (DWORD)(uintptr_t)zero;
+    f2[1] = (DWORD)(uintptr_t)outfit, f2[2] = TS3A(0x005E6E65), f2[3] = (DWORD)(uintptr_t)cells, f2[4] = (DWORD)(uintptr_t)(cells + 7);
+    c.Eip = TS3A(0x005AF67E), c.Esp = (DWORD)(uintptr_t)f2, c.Esi = (DWORD)(uintptr_t)(cells + 3), c.Ecx = (DWORD)(uintptr_t)zero;
     assert(CtRelFaultText(&c, t, sizeof(t)) && strstr(t, "entry 3 of 7") && strstr(t, "clear 0x5E6E20"));
     fr[5] = 0;
     c.Eip = 0x00D4B156, c.Esp = (DWORD)(uintptr_t)fr;
@@ -712,8 +712,8 @@ static void TestCasTrimMb() {
     // the fault decoder: the 11-09 frame (record 1 cell 1 = float 5, from the dtor call), then the holder call, loop 1, another caller
     static DWORD fr[18], holder[4];
     memcpy(recs + 0x74 + 4, init + 4, 16);
-    fr[0] = 0x007287EC, fr[1] = CT_F5, fr[3] = (DWORD)(uintptr_t)(recs + 3 * 0x74), fr[4] = (DWORD)(uintptr_t)(recs + 0x74), fr[5] = 0x00728DD4;
-    fr[6] = (DWORD)(uintptr_t)(recs + 0x74 + 8), fr[10] = 0x005D8377, fr[14] = (DWORD)(uintptr_t)mb, fr[17] = CT_MB_RET_DTOR;
+    fr[0] = TS3A(0x007287EC), fr[1] = CT_F5, fr[3] = (DWORD)(uintptr_t)(recs + 3 * 0x74), fr[4] = (DWORD)(uintptr_t)(recs + 0x74), fr[5] = TS3A(0x00728DD4);
+    fr[6] = (DWORD)(uintptr_t)(recs + 0x74 + 8), fr[10] = TS3A(0x005D8377), fr[14] = (DWORD)(uintptr_t)mb, fr[17] = CT_MB_RET_DTOR;
     CONTEXT c = {};
     c.Eip = 0x00D4B154, c.Esp = (DWORD)(uintptr_t)fr;
     char t[3072];
@@ -723,11 +723,11 @@ static void TestCasTrimMb() {
     char want2[40];
     sprintf_s(want2, "builder 0x%08lX", (DWORD)(uintptr_t)mb);
     assert(CtMbFaultText(&c, t, sizeof(t)) && strstr(t, "holder release 0x5D96AD") && strstr(t, want2));
-    fr[10] = 0x005D82CF;
+    fr[10] = TS3A(0x005D82CF);
     assert(CtMbFaultText(&c, t, sizeof(t)) && strstr(t, "list +0x1C") && strstr(t, "record bytes: none"));
-    fr[10] = 0x005AF66D;  // the outfit release: not this decoder (CtRelFaultText's)
+    fr[10] = TS3A(0x005AF66D);  // the outfit release: not this decoder (CtRelFaultText's)
     assert(!CtMbFaultText(&c, t, sizeof(t)) && CtRelFaultText(&c, t, sizeof(t)));
-    fr[10] = 0x005D8377, c.Eip = 0x005AF67E;
+    fr[10] = TS3A(0x005D8377), c.Eip = TS3A(0x005AF67E);
     assert(!CtMbFaultText(&c, t, sizeof(t)));
     c.Eip = 0x00D4B154, c.Esp = 0x10;
     assert(!CtMbFaultText(&c, t, sizeof(t)));
@@ -810,7 +810,7 @@ static void TestCasTrimOs() {
     // the fault decoder: the 11-09 stack (A at esp+0x100), eip in the CRT; then no 0x5BF5E0, an unreadable esp
     static DWORD st[0x100];
     const int a = 0x40;
-    st[0xF] = 0x00408C3A, st[a] = 0x005E621C, st[a - 0x19] = 0x005BF5E0, st[a + 0x15] = CT_OS_RET, st[a - 0x16] = (DWORD)(uintptr_t)recs[3];
+    st[0xF] = TS3A(0x00408C3A), st[a] = TS3A(0x005E621C), st[a - 0x19] = TS3A(0x005BF5E0), st[a + 0x15] = CT_OS_RET, st[a - 0x16] = (DWORD)(uintptr_t)recs[3];
     st[a - 0x18] = CT_F5, st[a - 0x17] = CT_STR_EMPTY, st[a - 0x1B] = (DWORD)(uintptr_t)objs[3], st[a + 3] = (DWORD)(uintptr_t)outfit;
     CONTEXT c = {};
     c.Eip = 0x700973D0, c.Esp = (DWORD)(uintptr_t)st;

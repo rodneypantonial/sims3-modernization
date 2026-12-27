@@ -54,7 +54,7 @@ static void TestBinderTypeHandle() {
     assert(kTdNew[9] == 0xEB && 11 + kTdNew[10] == 32);
     // results: EA's window (stand-in get_Value) vs ours, for edge and random handles
     const TdFrameFn ea = TdFrame(x, kTdBody + 0x1E, true), ours = TdFrame(x + 0x400, kTdNew, false);
-    DWORD hs[1024] = {0, 1, 2, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x44230000, 0x4423ABCD, 0x01220E40, 0xDEADBEEF};
+    DWORD hs[1024] = {0, 1, 2, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x44230000, 0x4423ABCD, TS3A(0x01220E40), 0xDEADBEEF};
     DWORD s = 12345;
     for (int i = 10; i < 1024; i++) s = s * 1103515245u + 12345u, hs[i] = s ^ ((DWORD)i << 20);
     DWORD out = 0;

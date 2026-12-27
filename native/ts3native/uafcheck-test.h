@@ -134,7 +134,7 @@ static void TestUafCheck() {
 
     CloseHandle(g_uafArmEv), g_uafArmEv = NULL;
     g_uafDrArms = 0, g_uafDrChunk = 0, g_uafDrWant = 0, g_uafOn = false;
-    g_uafHeapAt = (void* const*)(uintptr_t)0x011CB864, g_uafFree = NULL;
+    g_uafHeapAt = (void* const*)(uintptr_t)TS3A(0x011CB864), g_uafFree = NULL;
     VirtualFree(g_uafRing, 0, MEM_RELEASE), g_uafRing = NULL;
     VirtualFree(mem, 0, MEM_RELEASE);
     printf("uafcheck: ring, pattern, eviction, verify-all, float-5, second free, pass-throughs, byte cap, DR hold-aside, free tags, recently-freed ring, near-our-free lookup ok\n");

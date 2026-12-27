@@ -215,10 +215,10 @@ static void TestP5b() {
     {
         DWORD fs[12] = {};
         t_p5bSlot = fs + 2;
-        const DWORD cases[][4] = {{13, 0x0062F782, 0x0076F15D, P5B_G12}, {13, 0x0062F782, 0x0080CF36, P5B_NO},
-                                  {13, 0x0062FB74, 0, P5B_NO},           {13, 0x00631814, 0, P5B_G12},
-                                  {13, 0x00631F40, 0, P5B_NO},           {1, 0x0062EF7A, 0, P5B_G0},  // F-G: docs/155
-                                  {11, 0x00760BFF, 0, P5B_NO},           {13, 0, 0, P5B_NO}};
+        const DWORD cases[][4] = {{13, TS3A(0x0062F782), TS3A(0x0076F15D), P5B_G12}, {13, TS3A(0x0062F782), 0x0080CF36, P5B_NO},
+                                  {13, TS3A(0x0062FB74), 0, P5B_NO},           {13, TS3A(0x00631814), 0, P5B_G12},
+                                  {13, TS3A(0x00631F40), 0, P5B_NO},           {1, TS3A(0x0062EF7A), 0, P5B_G0},  // F-G: docs/155
+                                  {11, TS3A(0x00760BFF), 0, P5B_NO},           {13, 0, 0, P5B_NO}};
         for (const auto& c : cases) {
             t_p5bSite = (int)c[0], t_waitKey = c[1], t_p5bSlot[7] = c[2];
             k.p5bGates = 0;
@@ -257,7 +257,7 @@ static void TestP5b() {
         DWORD fs[12] = {};
         DWORD* slot = fs + 2;
         slot[-2] = (DWORD)(uintptr_t)(lp + 0x48);
-        t_p5bSlot = slot, t_p5bSite = 1, t_waitKey = 0x0062EF7A;
+        t_p5bSlot = slot, t_p5bSite = 1, t_waitKey = TS3A(0x0062EF7A);
         const LONG acq0 = k.p5bGateAcq[1], miss0 = k.p5bGateMiss;
         slot[1] = (DWORD)(uintptr_t)hitKey;
         assert(P5bLock(lock, NULL, &kP5bTry) == -2);  // switch off: as before
@@ -268,10 +268,10 @@ static void TestP5b() {
         assert(P5bLock(lock, NULL, &kP5bTry) == -2 && !P5bMine() && k.p5bGateMiss == miss0 + 1 && t_p5bSite == 0);
         assert(*(LONG*)(g_p5bW + 0x938) == 0);
         // docs/155 §8: gate-12 F-G (0x631F40) is not admitted: held out like a writer and counted; F-C still gets the lock
-        t_p5bSite = 13, t_waitKey = 0x00631F40;
+        t_p5bSite = 13, t_waitKey = TS3A(0x00631F40);
         const LONG fg0 = k.p5bFgHeldOut, ho0 = k.p5bHeldOut, g12a = k.p5bGateAcq[0];
         assert(P5bLock(lock, NULL, &kP5bTry) == -2 && !P5bMine() && k.p5bFgHeldOut == fg0 + 1 && k.p5bHeldOut == ho0 + 1);
-        t_waitKey = 0x00631814;
+        t_waitKey = TS3A(0x00631814);
         assert(P5bLock(lock, NULL, &kP5bTry) == 1 && P5bMine() && k.p5bGateAcq[0] == g12a + 1 && k.p5bFgHeldOut == fg0 + 1);
         P5bRel(lock, NULL);
         t_p5bSlot = NULL, t_waitKey = 0, t_p5bSite = 0, k.p5bGates = 0;
@@ -351,23 +351,23 @@ static void TestP5b() {
                 LONG r;
                 if (act < 14) {  // a steering call (rtsites.cpp RT_STEER frame: t_steerRet = its caller)
                     c = C_STEER;
-                    t_steerRet = 0x0085FE10;
+                    t_steerRet = TS3A(0x0085FE10);
                     r = LockAcquireHook(lock, NULL, &kP5bInf);
                 } else if (act < 20) {  // gate-12 reads: F-B (second frame in the slot position helper), F-C; F-G (docs/155: a
                                         // read leaf with an unlocked writer tail, not admitted) counts with the writer families
-                    static const DWORD kKey[3] = {0x0062F782, 0x00631814, 0x00631F40};
+                    static const DWORD kKey[3] = {TS3A(0x0062F782), TS3A(0x00631814), TS3A(0x00631F40)};
                     const int f = (int)(act % 3);
                     c = f == 2 ? C_G12W : C_G12R;
-                    r = P5bGateWait(12, kKey[f], f ? 0 : 0x0076F15D, hitKey);
+                    r = P5bGateWait(12, kKey[f], f ? 0 : TS3A(0x0076F15D), hitKey);
                 } else if (act < 22) {  // gate-12 writer families: F-A / F-D through PortalsForObject, GetIfPresent
                     c = C_G12W;
-                    r = act & 1 ? P5bGateWait(12, 0x0062F782, 0x0080CF36, hitKey) : P5bGateWait(12, 0x0062FB74, 0, hitKey);
+                    r = act & 1 ? P5bGateWait(12, TS3A(0x0062F782), 0x0080CF36, hitKey) : P5bGateWait(12, TS3A(0x0062FB74), 0, hitKey);
                 } else if (act < 26) {  // gate 0 (transform wrapper): hits, every 4th a miss
                     c = act == 25 ? C_G0M : C_G0H;
-                    r = P5bGateWait(0, 0x0062EF7A, 0, act == 25 ? missKey : hitKey);
+                    r = P5bGateWait(0, TS3A(0x0062EF7A), 0, act == 25 ? missKey : hitKey);
                 } else {  // writers: footprint updates (plain acquire, no frame) and the goal step's gate
                     c = C_WR;
-                    r = act < 29 ? LockAcquireHook(lock, NULL, &kP5bInf) : P5bGateWait(10, 0x00760BFF, 0, hitKey);
+                    r = act < 29 ? LockAcquireHook(lock, NULL, &kP5bInf) : P5bGateWait(10, TS3A(0x00760BFF), 0, hitKey);
                 }
                 assert(r > 0 && P5bMine());
                 const bool inJob = g_p5bBody != 0;

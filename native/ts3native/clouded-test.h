@@ -2083,8 +2083,8 @@ static void TestClouded() {
         static const u8 kEa[11] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x60, 0xA1, 0xF0, 0xE1, 0x24, 0x01};
         static const u8 kHooked[11] = {0xE9, 0x11, 0x22, 0x33, 0x44, 0x90, 0xA1, 0xF0, 0xE1, 0x24, 0x01};  // 6-byte entry hook
         static const u8 kOther[11] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x60, 0x8B, 0x0D, 0xF0, 0xE1, 0x24};
-        assert(ClCallerGateOk(kSteam, 0x011F4160) && ClCallerGateOk(kEa, 0x0124E1F0) && ClCallerGateOk(kHooked, 0x0124E1F0));
-        assert(!ClCallerGateOk(kEa, 0x011F4160) && !ClCallerGateOk(kSteam, 0x0124E1F0) && !ClCallerGateOk(kOther, 0x0124E1F0));
+        assert(ClCallerGateOk(kSteam, TS3A(0x011F4160)) && ClCallerGateOk(kEa, 0x0124E1F0) && ClCallerGateOk(kHooked, 0x0124E1F0));
+        assert(!ClCallerGateOk(kEa, TS3A(0x011F4160)) && !ClCallerGateOk(kSteam, 0x0124E1F0) && !ClCallerGateOk(kOther, 0x0124E1F0));
         assert(!ClCallerGateOk(NULL, 0x0124E1F0));
     }
     {  // docs/1007: live Lot LOD distance (WorldManager +0xDC), whole metres rounded up, 0 when absent or implausible

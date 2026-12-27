@@ -467,7 +467,7 @@ static void TestSatbNativeWriters() {
         SatbBindCall((DWORD)(uintptr_t)g_snFrame, 0);
         assert(g_snCalls == 7 && g_snSelf != (DWORD)(uintptr_t)shared && g_snWord0 == 0x4650 && shared[5] == 0 && shared[0] == 0x4651);
         assert(g_snFrame[3] == (DWORD)(uintptr_t)shared && c.sbVtGiveUp == vt0 + 1 && c.sbLowHdr == low0);
-        assert(ts3native_autshadow.satbWGiveUp == give0 + 1 && ts3native_autshadow.satbWGiveUpOp == 0xE525C0 && g_asStop == 1);
+        assert(ts3native_autshadow.satbWGiveUp == give0 + 1 && ts3native_autshadow.satbWGiveUpOp == TS3A(0xE525C0) && g_asStop == 1);
         DWORD priv[8] = {0x4650};
         g_snFrame[3] = (DWORD)(uintptr_t)priv;
         SatbBindCall((DWORD)(uintptr_t)g_snFrame, 0);

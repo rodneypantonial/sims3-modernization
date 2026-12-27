@@ -16,18 +16,18 @@ static void TestHitchAttr() {
 
     g_async.owner = GetCurrentThreadId();
     f.enabled = 0;
-    HaNote(0x0085FE10, 500, HA_LOCK);  // off: nothing
+    HaNote(TS3A(0x0085FE10), 500, HA_LOCK);  // off: nothing
     assert(f.n == 0 && k.haWaits[HA_LOCK] == w0);
     f.enabled = 1;
-    HaNote(0x0085FE10, 500, HA_LOCK);
-    HaNote(0x0062EF7A, 2000, HA_LOCK);
+    HaNote(TS3A(0x0085FE10), 500, HA_LOCK);
+    HaNote(TS3A(0x0062EF7A), 2000, HA_LOCK);
     HaNote(0x02000003, 1500, HA_JOB);
     HaNote(0x05000000, 0, HA_PLANWAIT);  // no time: not a wait
     assert(f.us[HA_LOCK] == 2500 && f.us[HA_JOB] == 1500 && f.us[HA_PLANWAIT] == 0 && f.n == 3);
-    assert(f.maxUs == 2000 && f.maxKey == 0x0062EF7A);
+    assert(f.maxUs == 2000 && f.maxKey == TS3A(0x0062EF7A));
     assert(k.haWaits[HA_LOCK] == w0 + 2 && k.haUs[HA_LOCK] == u0 + 2500 && k.haUs[HA_JOB] == j0 + 1500 && k.haMaxUs >= 2000);
     g_async.owner = GetCurrentThreadId() + 1;  // not the job owner: not the sim's wait
-    HaNote(0x0085FE10, 9000, HA_LOCK);
+    HaNote(TS3A(0x0085FE10), 9000, HA_LOCK);
     assert(f.n == 3 && f.maxUs == 2000);
 
     g_async.owner = ownerSave;

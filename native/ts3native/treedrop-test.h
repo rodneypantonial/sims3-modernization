@@ -230,13 +230,13 @@ static void TestTreeDropDiag() {
     TcAfterLoad((DWORD)(uintptr_t)lotB, 0xF59000345CBEA780ull, true);  // off: nothing
     assert(k.countReloads == k0.countReloads + 2);
     g_tcComp = cf0, g_tcKeyAt = ka0, g_tcOn = on0, g_tcN = tc0;
-    assert(TD_TREE_KEY == 0x011E9290 && TD_COMP_FN == 0x00935770);
+    assert(TD_TREE_KEY == TS3A(0x011E9290) && TD_COMP_FN == TS3A(0x00935770));
     g_tdMergeN = mn0;
     g_tdDestroyEa = ea0, g_tdFind = f0, k = k0, g_tdLines = lines0, g_tdMaxLines = max0;
     // 7. the sites are EA 1.67's (PatchCalls checks the E8 targets again at load)
-    assert(TD_MERGE_SITE == 0x0095EFB6 && TD_SKIP_SITE == 0x0094EFEE && TD_SKIP_TO == 0x0094F10C && sizeof kTdMergeBytes == 8);
-    assert(TD_WRITE_SITE == 0x00C6F9B4 && TD_WRITE_FN == 0x00939220 && TD_PH_SITE == 0x00C7122A && TD_DESTROY_FN == 0x00939420 && k.version == 4);
-    assert(TD_BIND_SITE == 0x0094F08B && TD_BIND_BACK == TD_BIND_SITE + 7 && TD_BIND_FAIL == 0x0094F0CB && sizeof kTdDestroySites / 4 == 17);
+    assert(TD_MERGE_SITE == TS3A(0x0095EFB6) && TD_SKIP_SITE == TS3A(0x0094EFEE) && TD_SKIP_TO == TS3A(0x0094F10C) && sizeof kTdMergeBytes == 8);
+    assert(TD_WRITE_SITE == TS3A(0x00C6F9B4) && TD_WRITE_FN == TS3A(0x00939220) && TD_PH_SITE == TS3A(0x00C7122A) && TD_DESTROY_FN == TS3A(0x00939420) && k.version == 4);
+    assert(TD_BIND_SITE == TS3A(0x0094F08B) && TD_BIND_BACK == TD_BIND_SITE + 7 && TD_BIND_FAIL == TS3A(0x0094F0CB) && sizeof kTdDestroySites / 4 == 17);
 }
 #else
 static void TestTreeDropDiag() {}

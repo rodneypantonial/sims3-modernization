@@ -112,7 +112,7 @@ static void TestYieldRefuseDiag() {
     assert(YrRun(stk, stk + 16, state, line, sizeof(line)) == 3 && strstr(line, "(call 0xD7FA74) at +0x2C;") && !strstr(line, "+0x30"));
     assert(YrRun(stk + 13, stk + 16, state, line, sizeof(line)) == -1 && !strcmp(line, "; run not found on the stack; state+0xC empty"));
     assert(YrRun(stk, stk + 16, (const u8*)(uintptr_t)0x10, line, sizeof(line)) == 3 && strstr(line, "+0x2C; state+0xC unreadable"));
-    assert(kYrRunRet[2] == 0x00D7FE06 && kYrRunRet[3] == 0x00D80101 && kYrRunRet[6] == 0x00D8069C);  // Steam 1.67 (E8 calls, 5 bytes)
+    assert(kYrRunRet[2] == 0x00D7FE06 && kYrRunRet[3] == 0x00D80101 && kYrRunRet[6] == TS3A(0x00D8069C));  // Steam 1.67 (E8 calls, 5 bytes)
     // the install site's bytes are EA 1.67's (checked again by InstallDetour at load)
-    assert(YR_THROW == 0x00E593B7 && kYrThrow[0] == 0x8B && kYrThrow[3] == 0x68 && *(const DWORD*)(kYrThrow + 4) == 0x0108E7CC);
+    assert(YR_THROW == TS3A(0x00E593B7) && kYrThrow[0] == 0x8B && kYrThrow[3] == 0x68 && *(const DWORD*)(kYrThrow + 4) == 0x0108E7CC);
 }

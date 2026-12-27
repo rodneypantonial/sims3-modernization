@@ -26,7 +26,7 @@ static void P5fJob(void* lock, int* list, int seq, DWORD holdMs = 0) {
             assert(false);
         }
         if (g_p5bWin && g_p5bBody) {  // a steering call (RT_STEER frame) while the window is open
-            t_steerRet = 0x0085FE10;
+            t_steerRet = TS3A(0x0085FE10);
             const LONG r = LockAcquireHook(lock, NULL, &kP5bInf);
             assert(r > 0 && P5bMine());
             if (g_p5bWin) g_p5fSteerIn++;

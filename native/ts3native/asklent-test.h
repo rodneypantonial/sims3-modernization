@@ -114,7 +114,7 @@ static void TestAskLent() {
     assert(P5bAllowed(lock) == P5B_NO);
     g_auAsk = 1;
     assert(P5bAllowed(lock) == P5B_AU);
-    t_waitKey = 0x00760BFF;
+    t_waitKey = TS3A(0x00760BFF);
     assert(P5bAllowed(lock) == P5B_AU);
     t_waitKey = 0;
     g_auAsk = 0, g_inInvoke = 0;
