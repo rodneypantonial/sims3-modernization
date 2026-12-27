@@ -1104,7 +1104,7 @@ namespace Ts3Fixes
         // save-pagein-first (handoff save-pagein-first-1224): before a save is refused for a lot that is out: wait for a running save,
         // retry 30 s and name the lot if it still fails. No load beside what stands there before the first refusal: it can double a spawn
         [Tunable] public static bool kCloudedSavePageInFirst = true;
-        // save guard (CloudedSeparateSave.cs, docs/1061): a save with a lot that cannot load is refused and names the lot. The separate save under a new name is not possible yet (SepFilled)
+        // save guard (CloudedSeparateSave.cs, docs/1061): the separate save under a new name. Off changes nothing while the save guard is armed
         [Tunable] public static bool kCloudedSeparateSave = true;
         [Tunable] public static bool kCloudedSaveQueue = true;  // DisposeSpread.cs: a save asked over a running one is queued, and quits and loads wait for it
         [Tunable] public static bool kCloudedSaveComplete = true;  // cloudedborn: every out lot pages in before a save (mod-off safe save), re-clouds after (docs/370 §67, CloudedSaveAll.cs); re-cloud needs kCloudedRecloud

@@ -33,7 +33,7 @@ namespace Ts3Fixes
     // mutant: ["the Passport save misses a typed extension", "return ExistsOrig(CloudedSaveGuardCore.Bare(fileName)) &&", "return ExistsOrig(fileName) &&"]
     // mutant: ["a world quit keeps the lots of the old town", "sSgPrePaged.Clear(); sSgPassport = false;", "sSgPassport = false;"]
     // mutant: ["a world quit keeps the kept names", "SepKept.Reset(); }", "}"]
-    // docs/1061: a save with a lot that cannot be loaded back is refused. After two refusals the player may save under a new name, but only once that save can hold the lot's older copy (SepFilled).
+    // docs/1061: a save with a lot that cannot be loaded back is written after a full copy of the old save and the player is warned.
     public static partial class Fixes
     {
         static void ApplySeparateSave()

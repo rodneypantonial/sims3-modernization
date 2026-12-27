@@ -359,8 +359,8 @@ namespace Ts3Fixes
         }
 
         // A lot that is out would be written empty, and the save file this save replaces can be the only one that holds it: every save
-        // retries it (SgRetry) first. Still out: refused once per lot with a warning that names it, the next save is written after a full
-        // copy of the old save; no copy, no save (Rodney 2026-12-24, replaces 2026-12-13 "refused as long as it is out").
+        // retries it (SgRetry) first. Still out: the save is written after a full copy of the old save and the player is warned (Rodney
+        // 2026-12-27, warn, do not interrupt). No copy possible: written and warned.
         // SAVE-OUT-ANSWER: the one place for a better answer to a lot that can never be read (docs/370 sec. 233). It may take a lot off
         // ids only when the new save file holds that lot's objects some other way.
         // ids = the lots that are out, null = not known (kept under lot 0)
