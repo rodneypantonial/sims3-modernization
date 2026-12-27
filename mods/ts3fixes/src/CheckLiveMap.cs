@@ -935,6 +935,7 @@ namespace Ts3Fixes
                 case "resvehdead": return EpLive(typeof(RvdHook), 0);
                 case "retryscope": return EpLive(typeof(RouteBackoffHook), 4);
                 case "revivedmemories": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtkDeathHook), 0), EpLive(typeof(FtkMarryHook), 0)), EpLive(typeof(FtkPurgeHook), 0)), EpLive(typeof(FtkSpouseHook), 0)), EpLive(typeof(FtkTreeHook), 0));
+                case "revivemarry": return EpLive(typeof(RmGhostHook), 1);
                 case "rewardgiver": return EpLive(typeof(RewardGiverHook), 1, "sObjComponents", sObjComponents, null);
                 case "rhentryrelax": return EpLive(typeof(RheEnterHook), 1);
                 case "rhentryrelaxnear": return EpLive(typeof(RheEnterHook), 1);
