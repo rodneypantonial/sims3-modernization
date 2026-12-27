@@ -247,11 +247,12 @@ namespace Ts3Fixes
         public static bool WorldChange(bool travelling, string moving) { return travelling || moving != null; }
         // kGoneLots is true only for a write that goes ahead, and the separate save has its own message
         public static bool GoneTold(bool sepNow, bool ignored, bool refused) { return TargetGone && !sepNow && ignored && !refused; }
+        // one ".sims3" off: EA adds it only when missing, so this is the name of the file a typed name is written to, also for a doubled one
+        public static string Bare(string save) { return save != null && save.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? save.Substring(0, save.Length - 6) : save; }
         // the first free name; null = none, then nothing is written
         public static string SepName(string save, Predicate<string> exists)
         {
-            string b = save ?? "";
-            if (b.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase)) b = b.Substring(0, b.Length - 6);
+            string b = Bare(save) ?? "";
             if (b.Length > 40) b = b.Substring(0, 40);
             b = b.Trim();
             if (b.Length == 0) return null;

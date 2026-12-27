@@ -21,6 +21,9 @@ namespace Ts3Fixes
     // mutant: ["a Passport upload that did not start leaves the freeze", "if (sSgUpload.GetValue(null) == null) SgPassportEnd();", ""]
     // mutant: ["a running Passport upload loses the freeze", "if (sSgUpload.GetValue(null) == null) SgPassportEnd();", "SgPassportEnd();"]
     // mutant: ["a failed Passport upload leaves the freeze", "finally { SgPassportEnd(); }", "finally { }"]
+    // mutant: ["Save As misses a typed extension", "bool there = ExistsOrig(CloudedSaveGuardCore.Bare(saveName));", "bool there = ExistsOrig(saveName);"]
+    // mutant: ["the new-town save misses a typed extension", "if (!ExistsOrig(CloudedSaveGuardCore.Bare(fileName))) return false;", "if (!ExistsOrig(fileName)) return false;"]
+    // mutant: ["the Passport save misses a typed extension", "return ExistsOrig(CloudedSaveGuardCore.Bare(fileName)) &&", "return ExistsOrig(fileName) &&"]
     // mutant: ["a world quit keeps the lots of the old town", "sSgPrePaged.Clear(); sSgPassport = false;", "sSgPassport = false;"]
     // mutant: ["a world quit keeps the kept names", "SepKept.Reset(); }", "}"]
     // docs/1061: a save with a lot that cannot be loaded back is refused. After two refusals the player may save under a new name, but only once that save can hold the lot's older copy (SepFilled).
@@ -136,7 +139,7 @@ namespace Ts3Fixes
         {
             public static bool ExistsHook(string saveName)
             {
-                bool there = ExistsOrig(saveName);
+                bool there = ExistsOrig(CloudedSaveGuardCore.Bare(saveName));   // EA compares the typed name with names without extension
                 if (!there || !SgBeforeDelete(saveName)) return there;
                 SaveRun.SepKeepOld(Simulator.CurrentTask.Value);
                 return false;
@@ -155,14 +158,14 @@ namespace Ts3Fixes
         {
             public bool ExistsHook(string fileName)
             {
-                if (!ExistsOrig(fileName)) return false;
+                if (!ExistsOrig(CloudedSaveGuardCore.Bare(fileName))) return false;
                 return !SgKeepName(fileName);
             }
             public bool ExistsOrig(string fileName) { return false; } // LiveModeState.SaveFileNameExists(string)
         }
         public class PassportExistsHook
         {
-            public static bool ExistsHook(string fileName) { return ExistsOrig(fileName) && !SgKeepName(fileName) && (sSgPassport = true); }
+            public static bool ExistsHook(string fileName) { return ExistsOrig(CloudedSaveGuardCore.Bare(fileName)) && !SgKeepName(fileName) && (sSgPassport = true); }
             public static bool ExistsOrig(string fileName) { return false; } // PassportWizardModel.SaveFileNameExists(string)
         }
         // no upload started, or it failed: no save follows, so the freeze and the lots paged in for it end here
