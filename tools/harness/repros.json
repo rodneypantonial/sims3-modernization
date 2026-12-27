@@ -428194,7 +428194,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 330
+          "maxS": 330,
+          "sameMaxS": 330
         },
         "note": "accept Mod Scripts Found at the main menu"
       },
@@ -428228,7 +428229,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
       },
@@ -428248,7 +428250,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -428275,7 +428278,8 @@
             }
           ],
           "everyS": 3,
-          "maxS": 600
+          "maxS": 600,
+          "sameMaxS": 600
         },
         "note": "quit to the main menu"
       },
@@ -428300,7 +428304,8 @@
             }
           ],
           "everyS": 10,
-          "maxS": 900
+          "maxS": 900,
+          "sameMaxS": 900
         },
         "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
       },
@@ -428320,7 +428325,8 @@
             }
           ],
           "everyS": 5,
-          "maxS": 300
+          "maxS": 300,
+          "sameMaxS": 300
         },
         "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
       },
@@ -428396,7 +428402,8 @@
             }
           ],
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 120
         },
         "note": "the target lot is clouded again"
       },
@@ -428434,7 +428441,8 @@
           ],
           "failOn": "error",
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 120
         },
         "note": "leg a: the lot cannot load, the move must be refused"
       },
@@ -428512,7 +428520,8 @@
           ],
           "failOn": "error",
           "everyS": 2,
-          "maxS": 120
+          "maxS": 120,
+          "sameMaxS": 120
         },
         "note": "leg b: the same move with the lot allowed"
       },
