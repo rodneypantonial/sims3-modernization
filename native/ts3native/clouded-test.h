@@ -1319,7 +1319,7 @@ static void TestClouded() {
                             assert(ClCarryImpl(25, 0) == 1 && !g_swKeepName[0] && !there(ksrc) && wcsstr(g_swKeepDst, L".sims3.keep-") && holds(g_swKeepDst));
                             wcscpy_s(g_clRoot, was), RemoveTree(g_swKeepDst);
                             wcscpy_s(g_swKeepName, L"gone.sims3"), g_swKeepDst[0] = 0;  // target missing: nothing made
-                            assert(SwKeepNow(root, true) == -1 && !g_swKeepDst[0]);
+                            assert(SwKeepNow(root, true) == 2 && !g_swKeepDst[0]);
                             make(L"busy.sims3");  // a file of the save is open: no rename, the full copy op 19 still works
                             HANDLE lk = CreateFileW(w, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
                             assert(lk != INVALID_HANDLE_VALUE && SwKeepNow(root, true) == -1 && holds(ksrc) && !there(g_swKeepDst));

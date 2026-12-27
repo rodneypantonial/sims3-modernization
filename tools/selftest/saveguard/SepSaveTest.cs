@@ -85,8 +85,8 @@ namespace Ts3Fixes
                 string k = From.ToLower(); if (k.EndsWith(".sims3")) k = k.Substring(0, k.Length - 6);
                 if (op == 25)   // the rename: no second file
                 {
+                    if (!SepWorld.Files.ContainsKey(k)) return 2;   // as native: absent from Saves is 2, before any rename
                     if (RenameFail) return -1;
-                    if (!SepWorld.Files.ContainsKey(k)) return 2;
                     SepWorld.Files[k + ".keep"] = SepWorld.Files[k]; SepWorld.Files.Remove(k); return 1;
                 }
                 if (Fail) return -1;

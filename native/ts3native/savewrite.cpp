@@ -484,9 +484,12 @@ static bool SwRename(const wchar_t* part, const wchar_t* dst) {
     }
 }
 static wchar_t g_swKeepName[MAX_PATH];  // "<name>.sims3" for a travel save's copy, from ts3fixes; cleared with the arm
+static bool SwKeepNameOk(const wchar_t* n) {  // one file name, inside Saves
+    return wcslen(n) > 6 && EndsWithI(n, L".sims3") && !wcspbrk(n, L"\\/:*?\"<>|");
+}
 static bool SwTripSource(const wchar_t* nhd, wchar_t (&src)[MAX_PATH]) {
     const wchar_t* n = g_swKeepName;
-    if (wcslen(n) <= 6 || !EndsWithI(n, L".sims3") || wcspbrk(n, L"\\/:*?\"<>|")) return false;  // one file name, inside Saves
+    if (!SwKeepNameOk(n)) return false;
     wchar_t up[MAX_PATH];
     WCpy(up, nhd);
     for (int i = 0; i < 3 && wcschr(up, L'\\'); i++) {
@@ -592,6 +595,7 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
 // Op 19: the full copy of Saves\<the name KeepFrom gave> at once, outside a save (root = our folder under the game's user folder).
 // 1 = copied, 2 = no such save, -1 = no name or the copy failed.
+// mutant: ["a rename looks above the user folder", ": SwKeepNameOk(g_swKeepName) && PathFmt(", ": false && PathFmt("]
 // Op 25: the same, but the save is renamed to the copy's name (Save As over an existing name, docs/1071): no second copy on disk.
 // mutant: ["a replaced save is copied, not renamed", "if (move) {", "if (false) {"]
 // mutant: ["a rename takes an earlier copy for itself", "if (!move) if (SwSame", "if (SwSame"]
@@ -603,7 +607,10 @@ static int SwKeepNow(const wchar_t* root, bool move = false) {
     SYSTEMTIME t;
     GetSystemTime(&t);
     if (!end) return -1;
-    const int r = PathFmt(nhd, L"%.*s\\now.nhd", (int)(end - root), root) ? SwKeepCopy(nhd, t, true, move) : -1;
+    // a rename is of <user>\Saves\<name> only, 2 when it is not there; a copy finds its source as a travel save does
+    const int u = (int)(end - root);
+    const int r = !move ? (PathFmt(nhd, L"%.*s\\now.nhd", u, root) ? SwKeepCopy(nhd, t, true) : -1)
+                : SwKeepNameOk(g_swKeepName) && PathFmt(nhd, L"%.*s\\Saves\\%s\\now.nhd", u, root, g_swKeepName) ? SwKeepCopy(nhd, t, false, true) : -1;
     g_swKeepName[0] = 0;
     return r;
 }
