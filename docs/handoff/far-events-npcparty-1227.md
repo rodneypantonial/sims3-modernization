@@ -110,3 +110,6 @@ Open, in order:
   2. `builds.ts --self-check`, registry check, check-docs-code, merge-reached selftests (cloudedmodplaced, cloudedsliced, desimrefs,
      frozenpageout, householdexempt, savebarrier, venuegate), queue `--dry-run` (read `V superseded`, `preflight: FAIL`).
   3. Rule review of `ca75e091f6..HEAD`, then gate and smoke.
+
+## Part 12 (12-27): D6 cap fixes after review
+- `FevNpcRoom` (replaces Part 11 formula): counts other events' hidden bodies and the host, so host + brought guests <= 20; only guests still in EA's list are invited. Cases in the farevents selftest. Package `-g`. Not game tested.

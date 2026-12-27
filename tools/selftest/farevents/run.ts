@@ -11,9 +11,12 @@ mkdirSync(out, { recursive: true });
 const read = (...p: string[]) => readFileSync(join(ROOT, ...p), 'latin1');
 const fail = (m: string) => { console.error('FAIL ' + m); process.exit(1); };
 const core = read('mods', 'ts3fixes', 'src', 'FarEventCore.cs').replace(/^.*\/\/ mutant:.*$/gm, '');
+// lane F3's pure D6 cap, compiled with the core
+const npcSrc = read('mods', 'ts3fixes', 'src', 'FarEventNpcParty.cs');
+const npcCap = '\nnamespace Ts3Fixes { static class NpcCap {\n' + npcSrc.slice(npcSrc.indexOf('// pure-begin'), npcSrc.indexOf('// pure-end')) + '\n} }\n';
 const run = (cs: string, name: string, quiet: boolean) => {
   const src = join(out, name + '.cs'), exe = join(out, name + '.exe');
-  writeFileSync(src, cs, 'latin1');
+  writeFileSync(src, cs + npcCap, 'latin1');
   execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:649', `/out:${exe}`, src, join(import.meta.dirname, 'FarEventCoreTest.cs')], { stdio: 'inherit' });
   execFileSync(exe, [], { stdio: quiet ? 'pipe' : 'inherit' });
 };
@@ -151,7 +154,7 @@ for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister
   if (!fe.includes(a)) fail("lane wiring changed: " + a);
 // lane F3 source rules (game types: not run offline)
 const np = src('FarEventNpcParty.cs').replace(/^.*\/\/ mutant:.*$/gm, '');
-for (const a of ['if (IsPlayerDesc(d)) { PatchCounters', 'if (pass == 1 && bring.Count >= room)', 'return FevNpcOwes(r);', 'SimClock.CurrentTicks >= r.Start && FevNpcOwed(r) != null', '|| sFnParty.GetValue(null) != (object)p', 'sFnBring.Invoke(p, null);',
+for (const a of ['FevNpcRoom(sFevBook, r, sFevBack.Keys,', 'if (d == null || !all.Contains(d)) continue;', 'bring.Count + (r.Host != 0 ? 1 : 0)', 'if (IsPlayerDesc(d)) { PatchCounters', 'if (pass == 1 && bring.Count >= room)', 'return FevNpcOwes(r);', 'SimClock.CurrentTicks >= r.Start && FevNpcOwed(r) != null', '|| sFnParty.GetValue(null) != (object)p', 'sFnBring.Invoke(p, null);',
   'public override bool Hold(FevRec r) { return false;', 'public override void View(FevRec r) { FevNpcBring(r); }', 'if (p == null) return true;'])
   if (!np.includes(a)) fail('npc party rule gone: ' + a);
 for (const a of ['DoDisplayInvitation', '"Pulse"', 'AlarmManager', '.Exit();\n                PatchCounters'])

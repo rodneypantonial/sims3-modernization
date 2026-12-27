@@ -165,6 +165,18 @@ static class FarEventCoreTest
             Is(fb.Room(1500, 4) == 13 && fb.Room(2000, 25) == 0, "room: hidden bodies waiting for a take count");
             fa.Flags = FevFlags.Hh; Is(fb.Holds(9, 900, 100) && !fb.Holds(9, 899, 100) && !fb.Holds(9, 2000, 100), "live only holds from the lead window");
         }
+        {   // lane F3 (FarEventNpcParty.cs): at most 20 bodies with EA's bring
+            FevRec n = Rec(1); n.Host = 5; n.Lot = 9; n.Guests = new ulong[30]; for (int i = 0; i < 30; i++) n.Guests[i] = (ulong)(100 + i);
+            n.Start = 1000; n.End = 2000;
+            FevBook nb = new FevBook(); nb.Add(n, 1);
+            ulong[] none = new ulong[0];
+            Is(NpcCap.FevNpcRoom(nb, n, none, 1500) + 1 == 20, "npc cap: unstaged, host + guests = 20");
+            n.Phase = FevPhase.Live; n.Built = 20;      // host + 19 built by the core
+            Is(NpcCap.FevNpcRoom(nb, n, none, 1500) + 1 == 20, "npc cap: staged, host + guests = 20");
+            Is(NpcCap.FevNpcRoom(nb, n, new ulong[] { 900, 901, 902 }, 1500) + 1 + 3 == 20, "npc cap: another event's hidden bodies count");
+            n.Built = 5;
+            Is(NpcCap.FevNpcRoom(nb, n, new ulong[] { 5, 100, 900 }, 1500) + 1 + 1 == 20, "npc cap: own hidden bodies are taken over");
+        }
         {
             Is(FevCore.OnFail(1, false) == FevCore.kRetry && FevCore.OnFail(1, true) == FevCore.kRetry, "a failed place is retried");
             Is(FevCore.OnFail(2, false) == FevCore.kFill && FevCore.OnFail(2, true) == FevCore.kWithdraw, "guest filled, lead never replaced");

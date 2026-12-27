@@ -144,10 +144,26 @@ namespace Ts3Fixes
 
         static bool sFevNpcPlacing;
 
+        // D6 guest places for EA's bring, the host not in it: Room, less the hidden bodies of other events still waiting
+        // for a take (as FevStart counts them), plus this record's own reservation, less the host's body.
+        // mutant: ["host not counted", "- (r.Host != 0 ? 1 : 0)", "- 0"]
+        // mutant: ["hidden bodies of another event not counted", "book.Room(now, waiting - own)", "book.Room(now, -own)"]
+        // mutant: ["own hidden bodies counted twice", "&& (r.Guests == null || Array.IndexOf(r.Guests, id) < 0)", ""]
+        // pure-begin (compiled by tools/selftest/farevents)
+        internal static int FevNpcRoom(FevBook book, FevRec r, ICollection<ulong> back, long now)
+        {
+            int waiting = 0;
+            foreach (ulong id in back)
+                if (id != r.Host && (r.Guests == null || Array.IndexOf(r.Guests, id) < 0)) waiting++;
+            int own = r.Phase == FevPhase.Planned ? 0 : r.Built;    // Room already took these off
+            return Math.Max(0, book.Room(now, waiting - own) - (r.Host != 0 ? 1 : 0));    // inside Room: its clamp hides no deficit
+        }
+        // pure-end
+
         // EA's own BringNpcGuests, for a viewed, started party whose guests EA has not brought. Called directly, so the
         // guests are in the party in the same frame: ForcePlaceSim is the only sleep in it and our hook skips that.
         // It instantiates and teleports every guest description it finds, so for the call the list holds only: guests
-        // (r.Guests) already on the lot, plus others up to the D6 room (the core's builds for this party are in r.Built). A household, selected or
+        // of r.Guests that EA still lists: those already on the lot, plus others up to FevNpcRoom. A household, selected or
         // unknown-scope guest is never in it (no teleport).
         // mutant: ["household guest teleported", "if (IsPlayerDesc(d)) { PatchCounters", "if (false) { PatchCounters"]
         // mutant: ["brought over the cap", "if (pass == 1 && bring.Count >= room)", "if (false)"]
@@ -158,21 +174,19 @@ namespace Ts3Fixes
             {
                 NpcParty p = FevNpcOwed(r);    // callers are a view (Viewed) only; the lot may still be hidden
                 if (p == null) return;
-                List<SimDescription> all = FevNpcGuests(p), bring = new List<SimDescription>(), added = new List<SimDescription>();
-                // Room already took off a staged or live record's own builds: give them back, then count every guest brought
-                int room = sFevBook.Room(SimClock.CurrentTicks) + (r.Phase == FevPhase.Planned ? 0 : r.Built);
+                List<SimDescription> all = FevNpcGuests(p), bring = new List<SimDescription>();
+                int room = FevNpcRoom(sFevBook, r, sFevBack.Keys, SimClock.CurrentTicks);
                 if (r.Guests != null) for (int pass = 0; pass < 2; pass++) foreach (ulong id in r.Guests)    // those on the lot first
                 {
                     SimDescription d = SimDescription.Find(id);
-                    if (d == null) continue;
+                    if (d == null || !all.Contains(d)) continue;    // r.Guests is a snapshot: never invite a guest EA has dropped
                     if (IsPlayerDesc(d)) { PatchCounters()[kFevNpcPartySlot + 3] += 1 - pass; continue; }
                     if ((d.CreatedSim != null && d.CreatedSim.LotCurrent == p.Host.LotHome) != (pass == 0)) continue;
                     if (pass == 1 && bring.Count >= room) { PatchCounters()[kFevNpcPartySlot + 4]++; continue; }
                     bring.Add(d);
-                    if (!all.Contains(d)) added.Add(d);                  // a filler is invited, not a gatecrasher
                 }
-                r.Built = Math.Max(r.Built, bring.Count);
                 if (bring.Count == 0) return;    // an empty EA bring could still move the party on, without its guests
+                r.Built = Math.Max(r.Built, bring.Count + (r.Host != 0 ? 1 : 0));    // the host is a body too
                 try
                 {
                     sFevNpcPlacing = true;
@@ -182,7 +196,6 @@ namespace Ts3Fixes
                 finally
                 {
                     sFevNpcPlacing = false;
-                    all.AddRange(added);
                     sFnGuests.SetValue(p, all);
                 }
                 PatchCounters()[kFevNpcPartySlot + 1]++;
