@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2130-power-cell-count.md` (2026-12-22, decompiled, built, NOT RUN): `powercellcount` (ON, 47000-47003): `PowerCell.CollectPowerCell.sPowerCellsCollected` is not saved (the opportunity and the collected cells are): 0 of 5 after a restart, stale after cancel and retake; raised to the cells held in inventories at world load, zeroed in `HelpTimeTravelerOpportunity1.OnAdded`. `TimePortal.ClearStatics` is called (reflection), nothing to fix there. Forced repro `powercellcount-force`.
