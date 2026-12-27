@@ -24,3 +24,6 @@ Next (from the worktree, no game running):
   This build was registered with `lineage: v037into`, so it superseded the set those queues pin. Lineage removed from its row, like
   the other v037into variants. The farsim-life-1222 ledger row stays as it is.
 - Missing row for the lane: the build's note now names the branch. Hash, version, commit and pins unchanged.
+- Review: both jobs now require the `sim loop: sync burst diagnostic` startup line (hook not armed = FAIL, not "no bursts").
+- Known limits of this build (need a rebuild): `sync burst first:` is per frame, not at most one per 2 s, and shares 20 lines/min with
+  `sync burst frame:`; the caller text is cut at 119 characters, so outer callers can be missing (use the `stall watch` stack then).

@@ -4256,6 +4256,14 @@
     "OK   clouded: record skip RecordSkip=0 version 1 "
    ]
   },
+  "^OK   sim loop: sync burst diagnostic: frame end runs at the end of every Simulate iteration$": {
+   "match": [
+    "OK   sim loop: sync burst diagnostic: frame end runs at the end of every Simulate iteration"
+   ],
+   "noMatch": [
+    "SKIP sim loop: sync burst diagnostic: frame end not added"
+   ]
+  },
   "^route async: LogFallbackCaller=8: ": {
    "match": [
     "route async: LogFallbackCaller=8: sync plan lines name their managed caller"
@@ -4289,7 +4297,7 @@
    "asi": "game-copy/ts3native.asi.syncroute-1227-steam167",
    "iniBase": "game-copy/ts3native.ini.v037into-1227-steam167",
    "fixesPackage": "game-copy/ts3fixes.package.v037into-1227-steam167",
-   "pinReason": "PLACEHOLDER asi: set after the syncroute-caller-1227 build (docs/handoff/syncroute-caller-1227.md); ts3fixes package unchanged.",
+   "pinReason": "Diagnostic asi of bugfix/syncroute-caller-1227 (docs/handoff/syncroute-caller-1227.md); ts3fixes package unchanged.",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "noiseCheck": false,
@@ -4424,6 +4432,7 @@
     "^OK   clouded: born version 1 Born=1 ": 1,
     "^OK   clouded: record skip RecordSkip=1 version \\d+ ": 1,
     "^route async: LogFallbackCaller=8: ": 1,
+    "^OK   sim loop: sync burst diagnostic: frame end runs at the end of every Simulate iteration$": 1,
     "^OK   stall watch \\(docs/67 §25\\): sim thread stack logged after 4000 ms ": 1
    },
    "logForbid": {
@@ -4448,7 +4457,7 @@
    "asi": "game-copy/ts3native.asi.syncroute-1227-steam167",
    "iniBase": "game-copy/ts3native.ini.v037into-1227-steam167",
    "fixesPackage": "game-copy/ts3fixes.package.v037into-1227-steam167",
-   "pinReason": "PLACEHOLDER asi: set after the syncroute-caller-1227 build (docs/handoff/syncroute-caller-1227.md); ts3fixes package unchanged.",
+   "pinReason": "Diagnostic asi of bugfix/syncroute-caller-1227 (docs/handoff/syncroute-caller-1227.md); ts3fixes package unchanged.",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "noiseCheck": false,
@@ -4581,6 +4590,7 @@
     "^ts3fixes: settings on: (.*, )?kCloudedModGuardG2(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": 1,
     "^route async: LogFallbackCaller=8: ": 1,
+    "^OK   sim loop: sync burst diagnostic: frame end runs at the end of every Simulate iteration$": 1,
     "^OK   stall watch \\(docs/67 §25\\): sim thread stack logged after 4000 ms ": 1,
     "^SKIP clouded: born version 1 Born=0 .*: off \\(Born=0\\)$": 1
    },
