@@ -305,3 +305,16 @@ Left, in order:
 3. Last, on the final commit: background script `selftest-all` then `<main>/tools/harness/gate-check.ts --branch
    feature/far-events-core-live-1227`, log in %TEMP%, path written here; no commit after starting it.
 No background runs alive.
+
+## Part 12 (2026-12-27): builds and save-matrix queue
+- "`--on kFarEvents` alone: save hook missing" (Part 11, inferred) is wrong [verified, code]: `ApplyCloudedBorn` (called from
+  `Apply`, no switch gate) sets `sCbSaveHooked`; `ApplyFarEvents` runs later, in `ApplyTuned`. `SbRunOnce` calls
+  `FevBeforeSave` on every save and travel save. No clouding switch is needed; the line shows only if a SaveGame / SaveTravel
+  patch fails, and then far events are refused.
+- Clouding tunables are ON in the current default package, so the queue's old `.*kClouded` forbid would always have failed; removed.
+- Builds (`builds.ts add`, lineage far-events-core): `ts3fixes.package.far-events-core-live-1227-d` (aef94ba0cdb2, far events
+  off), `-d-farev` (7376136ef2c1, all 16 `kFarEv*` on).
+- Queue `far-events-core-live-1227-savematrix.json`: `fevoff` proves the save-path diff with the feature off; `fevon` proves
+  saving works with the hooks installed. Neither stages an event (all adapters are stubs), so unhide-before-save is untested.
+  Dry run: preflight ok. NOT RUN.
+- Gate run log: `%TEMP%/core-gate.log`.
