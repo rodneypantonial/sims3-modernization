@@ -17513,6 +17513,24 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-10350",
+      "kind": "fixes",
+      "from": 10350,
+      "to": 10399,
+      "by": "fix/petbowlowner",
+      "what": "petbowlowner / petbowlownerhh (PetBowlOwner.cs, docs/2119) and the pets2-1219 builds, reserved by hand",
+      "at": "2026-12-19T12:00:00.000Z"
+    },
+    {
+      "id": "doc-2119",
+      "kind": "doc",
+      "from": 2119,
+      "to": 2121,
+      "by": "fix/petbowlowner",
+      "what": "pets2-1219: docs/2119 pet bowl owner; 2120-2121 held for that round",
+      "at": "2026-12-19T12:00:00.000Z"
     }
   ]
 }
