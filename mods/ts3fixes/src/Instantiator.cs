@@ -107,6 +107,17 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kFloortocrib = true;  // ON by default (logic improvement); floortocrib (docs/10400): a toddler asleep on the floor at home is carried to a free crib and sleeps on there
+        [Tunable] public static bool kInfantexitfair = true;  // ON by default (EA bug fix); infantexitfair (docs/10400): a baby or toddler ends what an adult chose himself only when that adult can do something for it now
+        [Tunable] public static bool kLetthemsleep = true;  // ON by default (EA bug fix); letthemsleep (docs/10400): nobody plays with, teaches or reads to a sleeping baby or toddler by free will
+        [Tunable] public static bool kServefoodhungry = true;  // ON by default (EA bug fix); servefoodhungry (docs/10400): food is served at the high chair by how hungry the toddler is
+        [Tunable] public static bool kCribchoice = true;  // ON by default (EA bug fix); cribchoice (docs/10400): the crib or high chair: a free one nobody is heading for first, the same floor first, and the next one when the way fails
+        [Tunable] public static bool kToddlerbookgone = true;  // ON by default (EA bug fix); toddlerbookgone (docs/10400): reading to a toddler ends when somebody else took the book
+        [Tunable] public static bool kNokidsfast = true;  // ON by default (same answers, less work); nokidsfast (docs/10400): a Sim without small children is told so without building a list
+        [Tunable] public static bool kBabyneedfirst = true;  // ON by default (EA bug fix); babyneedfirst (docs/9600): a hungry, dirty or lonely baby on the floor is cared for first, the crib comes after
+        [Tunable] public static bool kBabyoneclaim = true;  // ON by default (EA bug fix); babyoneclaim (docs/9600): while one teen or adult takes care of a baby or toddler, the others neither go there on their own nor stop what they chose themselves because of it
+        [Tunable] public static bool kBabywalkone = true;  // ON by default (EA bug fix); babywalkone (docs/9600): at night one teen or adult walks over to the crying baby, not everyone who was woken
+        [Tunable] public static bool kBacktobed = true;  // ON by default (EA bug fix); backtobed (docs/9600): a Sim woken by noise at night goes back to the same bed when it is quiet
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
