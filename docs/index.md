@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2514-taken-aging.md` (2026-12-21, decompiled, built, NOT RUN): `takenaging` (ON, 13280-13289): SocialWorkerChildAbuseSituation.WaitToRoute.Init calls AgingState.DeathTransitionStarted (AgingManager.RemoveSimDescription) on every Sim to collect and nothing adds them back, so taken children and pets never age again; the situation's CleanUp now gives them to EA's AgingManager.AddSimDescription (simler90 core patches DeathTransitionStarted itself: overlap note)
