@@ -339,6 +339,7 @@ namespace Ts3Fixes
                 case "fairygiftweights": return EpJoin(EpLive(typeof(Fy15GiftHook), 2), EpLive(typeof(Fy15PartyHook), 1, "sFy15Mood", sFy15Mood, null));
                 case "fairypartymood": return EpJoin(EpLive(typeof(Fy15GiftHook), 2), EpLive(typeof(Fy15PartyHook), 1, "sFy15Mood", sFy15Mood, null));
                 case "fairytaglink": return EpJoin(EpLive(typeof(FtlHook), 0, "sTagOther", sTagOther, null), EpLive(typeof(TusRunHook), 0, "sTutorFirst", sTutorFirst, null));
+                case "faithfulliking": return EpLive(typeof(FthLikeHook), 0, "sFthParent", sFthParent, null);
                 case "fakemetabackoff": return EpLive(typeof(FakeMetaFindHook), 1);
                 case "fakemetaseen": return EpLive(typeof(FakeMetaFindHook), 1);
                 case "famappreciate": return EpLive(typeof(FapHook), 1);
