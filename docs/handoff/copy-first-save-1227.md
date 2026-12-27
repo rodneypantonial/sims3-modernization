@@ -289,3 +289,9 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
   `tools/harness/queues/save-matrix-separate-save-1227-ea.json`.
 - Not run in game. If `ok=0`, a destroyed owner holds `SaveName` until a world quit and waiting saves wait with it.
 - 1.67 and EA 1.69 compiled into a temp dir.
+- Ninth review passed. Then: a 10-minute ceiling on a move or travel save's wait for a live owner (`SbHung`, 6aa060e8e)
+  and two 7.1 limits (20b304df7). After them: savebarrier (79/79 queued-save mutants), saveguard, saveaudit, compile
+  1.67 and EA 1.69 all exit 0. No gate-check, selftest-all, package build or game run.
+- "Passport rename": not in this handoff and no rename target found, so nothing done. 7.1 only says "A rename after a
+  save was owed (Save As, Passport): the entry keeps the name it was asked for" and "A Passport upload that deletes the
+  old name: not checked."
