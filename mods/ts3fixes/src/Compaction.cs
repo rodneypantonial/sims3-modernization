@@ -198,7 +198,7 @@ namespace Ts3Fixes
 
         static void CompactGo()
         {
-            string file = GameStates.LoadFileName;
+            string file = GameStates.LoadFileName == null ? null : GameStates.LoadFileName.Split(':')[0];  // "X.sims3:World" after a trip home / Edit Town
             SaveGameMetadata meta = new SaveGameMetadata();
             meta.mSaveFile = file;
             if (string.IsNullOrEmpty(file) || !Sims3.Gameplay.UI.Responder.Instance.MainMenuModel.GetSaveFileDetails(ref meta)) { CpFail(kCpWhyNoDetails); return; }
