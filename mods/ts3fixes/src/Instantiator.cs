@@ -1989,6 +1989,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kSkillsport = true;  // ON by default (EA bug fix); skillsport (docs/12328): door kicked in, flying disc, collegiate sport and surfing give a Sim without the Athletic skill that skill first
+        [Tunable] public static bool kSkillcontest = true;  // ON by default (EA bug fix); skillcontest (docs/12328): the gardening and the trivia competition give a Sim without their skills those skills first
+        [Tunable] public static bool kSkillcampus = true;  // ON by default (EA bug fix); skillcampus (docs/12328): radio station, presentation, whiteboard and group science lever give a Sim without their skill that skill first
+        [Tunable] public static bool kSkillfood = true;  // ON by default (EA bug fix); skillfood (docs/12328): futuristic bar and ice cream maker give a Sim without their skill that skill first
+        [Tunable] public static bool kSkillopen = false;  // OFF by default (intent open); skillopen (docs/12328): meditating at the aroma machine and watching a show give a Sim without the skill that skill first
+        [Tunable] public static bool kSkillrepair = true;  // skillrepair (docs/12328): repairing the futuristic sleep pod starts the Handiness skill before the gain begins, so the first repair counts
 
         public const string Version = "0.1.1";
 
