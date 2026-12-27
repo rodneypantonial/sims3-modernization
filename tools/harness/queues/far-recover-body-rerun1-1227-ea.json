@@ -70,12 +70,12 @@
     "ts3fixes: cloudedborn: ep-venue recloud lot=0x7D6F001A00D62480 out"
    ]
   },
-  "^ts3native 0\\.36\\.370-rc1219n ": {
+  "^ts3native 0\\.36\\.376-followfold1224b ": {
    "match": [
-    "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
+    "ts3native 0.36.376-followfold1224b 2026-01-01 00:00:00"
    ],
    "noMatch": [
-    "ts3native 0.36.369-rc1219m 2026-12-18 15:20:00"
+    "ts3native 0.36.370-rc1219n 2026-12-18 21:20:00"
    ]
   },
   "cloudedborn: .* threw": {
@@ -1065,10 +1065,10 @@
   {
    "id": "frb-claims-tied",
    "note": "[est 25 min] far Sim Xander Clavell was lost here: claim wake made the body, Overwatch was refused and destroyed it. Now the check must be allowed and the body stay.",
-   "asi": "game-copy/ts3native.asi.rc1219d-fold-1219-ea169",
+   "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
    "iniBase": "game-copy/ts3native.ini.rc1219d-fold-1219-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.far-recover-body-1226-ea169",
-   "pinReason": "lane test build far-recover-body-1226-ea169 (agent stays claims-tied-fix-1223b)",
+   "pinReason": "lane test build far-recover-body-1226-ea169 (agent stays claims-tied-fix-1223b); asi repinned 12-27: rc1219d lacks gate code 40, the mod would not load",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -1089,7 +1089,7 @@
    "timeoutMin": 45,
    "scriptErrorsMax": 0,
    "logRequire": {
-    "^ts3native 0\\.36\\.370-rc1219n ": 1,
+    "^ts3native 0\\.36\\.376-followfold1224b ": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimTied(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kCloudedDesimWake(, |$)": 1,
     "^ts3fixes: settings on: (.*, )?kFarRebuildUnseen(, |$)": 1,
