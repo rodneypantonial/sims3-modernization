@@ -125,22 +125,32 @@ namespace Ts3Fixes
             return nowUs - startUs >= kLeaseUs || nowUs < startUs ? LTimeout : LKeep;
         }
 
-        // ---- EA's off-screen road search: a call of kRoadSlowUs or more holds the next one until kRoadHoldUs after it ENDED
-        public const long kRoadSlowUs = 500000, kRoadHoldUs = 60000000;
-        // mutant: ["road hold: counted from the start", "return endUs - startUs >= kRoadSlowUs ? endUs + kRoadHoldUs", "return endUs - startUs >= kRoadSlowUs ? startUs + kRoadHoldUs"]
-        // mutant: ["road hold: never", "endUs - startUs >= kRoadSlowUs ?", "false ?"]
-        // mutant: ["road hold: a fast call ends it", ": holdUntilUs;", ": 0;"]
-        public static long RoadHold(long startUs, long endUs, long holdUntilUs) { return endUs - startUs >= kRoadSlowUs ? endUs + kRoadHoldUs : holdUntilUs; }
+        // ---- EA's off-screen road search: a call of kRoadSlowUs or more holds the next one, counted from the time it ENDED: first
+        // kRoadHoldUs, doubled by each further slow call up to kRoadHoldMaxUs, back to the first after a fast call that found a place.
+        public const long kRoadSlowUs = 500000, kRoadHoldUs = 60000000, kRoadHoldMaxUs = 480000000;
+        // mutant: ["road hold: counted from the start", "return endUs + lenUs;", "return startUs + lenUs;"]
+        // mutant: ["road hold: never", "endUs - startUs < kRoadSlowUs", "true"]
+        // mutant: ["road hold: a fast call ends it", "return holdUntilUs;", "return 0;"]
+        // mutant: ["road hold: no doubling", "System.Math.Min(lenUs * 2, kRoadHoldMaxUs)", "kRoadHoldUs"]
+        // mutant: ["road hold: no ceiling", "System.Math.Min(lenUs * 2, kRoadHoldMaxUs)", "lenUs * 2"]
+        // mutant: ["road hold: a fast find does not reset", "if (found) lenUs = 0;", ""]
+        // mutant: ["road hold: any fast call resets", "if (found) lenUs = 0;", "lenUs = 0;"]
+        public static long RoadHold(long startUs, long endUs, bool found, ref long lenUs, long holdUntilUs)
+        {
+            if (endUs - startUs < kRoadSlowUs) { if (found) lenUs = 0; return holdUntilUs; }
+            lenUs = lenUs <= 0 ? kRoadHoldUs : System.Math.Min(lenUs * 2, kRoadHoldMaxUs);
+            return endUs + lenUs;
+        }
         // mutant: ["road hold: ignored", "return nowUs < holdUntilUs", "return false"]
-        // mutant: ["road hold: a clock going back holds for ever", " && holdUntilUs - nowUs <= kRoadHoldUs", ""]
-        public static bool RoadHeld(long holdUntilUs, long nowUs) { return nowUs < holdUntilUs && holdUntilUs - nowUs <= kRoadHoldUs; }
+        // mutant: ["road hold: a clock going back holds for ever", " && holdUntilUs - nowUs <= kRoadHoldMaxUs", ""]
+        public static bool RoadHeld(long holdUntilUs, long nowUs) { return nowUs < holdUntilUs && holdUntilUs - nowUs <= kRoadHoldMaxUs; }
 
-        // Where the next road search of a check starts: the next point after every ask, so a point that is slow every time is not
-        // asked again first; back to the nearest after a fast ask that found a spot.
-        // mutant: ["road cursor: stays", ": cursor + 1;", ": cursor;"]
-        // mutant: ["road cursor: a slow find restarts", "found && !held ? 0", "found ? 0"]
-        // mutant: ["road cursor: never restarts", "found && !held ? 0", "false ? 0"]
-        public static int NextCursor(int cursor, bool found, bool held) { return found && !held ? 0 : cursor + 1; }
+        // Where the next road search starts. The caller advances before it asks (a throw or a slow point moves on); a fast ask that
+        // found a spot stays on that point, so a slow point ahead of it is not asked again.
+        // mutant: ["road cursor: stays on a slow or failed point", ": cursor + 1;", ": cursor;"]
+        // mutant: ["road cursor: a slow find stays", "found && !held ? cursor", "found ? cursor"]
+        // mutant: ["road cursor: reset after a find", "found && !held ? cursor", "found && !held ? 0"]
+        public static int NextCursor(int cursor, bool found, bool held) { return found && !held ? cursor : cursor + 1; }
 
         // ---- F6 cars on the viewed road
         public const long kEmptyUs = 30000000, kRoadRecheckUs = 10000000;

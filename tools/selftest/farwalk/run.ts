@@ -37,13 +37,17 @@ assert.ok(fw.includes('UfPosUnseen(x, kUfSimRadiusM)') && fw.includes('EcMake(d,
 // mod-timer ask goes through FarRoadAsk, which holds after a slow call
 const code = (f: string) => readFileSync(src(f), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\/[^\n"]*$/gm, '').replace(/\s+/g, ' ');
 const method = (f: string, head: string) => { const s = code(f), i = s.indexOf(head); assert.ok(i >= 0, head); return s.slice(i, s.indexOf(' static ', i + head.length)); };
-for (const [f, head] of [['FarWalk.cs', 'static bool FvcRoad('], ['FarSchoolBus.cs', 'static bool FsbRoadInView(']])
+for (const [f, head] of [['FarWalk.cs', 'static bool FvcRoad('], ['FarSchoolBus.cs', 'static int FsbRoadHits(']])
   assert.ok(!/FindPlaceOnRoad|FarRoadAsk/.test(method(f, head)), head + ' asks no road search');
-assert.ok(method('FarWalk.cs', 'static bool FvcRoad(').includes('bool road = FsbRoadInView(c);'), 'FvcRoad = the shared road view');
+assert.ok(method('FarWalk.cs', 'static bool FvcRoad(').includes('int hits = FsbRoadHits(c);'), 'FvcRoad = the shared road view');
 const direct = (f: string) => code(f).split('FindPlaceOnRoadOffScreen(').length - 1;
 assert.equal(direct('FarWalk.cs'), 1, 'FarWalk: the one direct call is in FarRoadAsk');
-assert.ok(method('FarWalk.cs', 'static bool FarRoadAsk(').includes('FindPlaceOnRoadOffScreen(') && method('FarWalk.cs', 'static bool FarRoadAsk(').includes('finally { long end = CbNowUs(); if (start - sRoadWinUs >= 1000000 || start < sRoadWinUs) { sRoadWinUs = start; sRoadSpentUs = 0; } sRoadSpentUs += end - start; sRoadHoldUs = FarWalkCore.RoadHold(end - sRoadSpentUs, end, sRoadHoldUs);'), 'hold set from the end of the call, also after a throw');
+assert.ok(method('FarWalk.cs', 'static bool FarRoadAsk(').includes('FindPlaceOnRoadOffScreen(') && method('FarWalk.cs', 'static bool FarRoadAsk(').includes('finally { long end = CbNowUs(); if (start - sRoadWinUs >= 1000000 || start < sRoadWinUs) { sRoadWinUs = start; sRoadSpentUs = 0; } sRoadSpentUs += end - start; sRoadHoldUs = FarWalkCore.RoadHold(end - sRoadSpentUs, end, found, ref sRoadLenUs, sRoadHoldUs);'), 'hold set from the end of the call, also after a throw');
 assert.equal(direct('FarSchoolBus.cs'), 1, 'FarSchoolBus: only the test-only FsbAim asks directly');
+for (const f of ['FarWalk.cs', 'FarSchoolBus.cs', 'EventCrowd.cs']) assert.ok(code(f).includes('FarWalkCore.NextCursor('), f + ': the shared cursor rule');
+assert.ok(code('FarWalk.cs').includes('int k = sFwkCursor++;'), 'FwkWhere moves on before the ask');
+assert.ok(code('EventCrowd.cs').includes('if (FarRoadHeld()) break;') && code('EventCrowd.cs').includes('e.Probe = (n + 1) % kEcProbes;'), 'EcSpot: held skips no point, moves on before the ask');
+assert.ok(code('FarWalk.cs').includes('sRoadHoldUs = sRoadLenUs = sRoadWinUs = sRoadSpentUs = 0;'), 'a new world resets the hold length');
 assert.equal(direct('EventCrowd.cs'), 0, 'EcSpot asks through FarRoadAsk');
 assert.ok(method('FarView.cs', 'static bool VwRoadAt(').includes('== TerrainType.WorldRoad && VwInView('), 'a road probe is a road tile in view');
 assert.equal(direct('VhomeFadeWalk.cs'), 0, 'VfwRoadSpot asks through FarRoadAsk');

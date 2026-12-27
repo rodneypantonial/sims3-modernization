@@ -253,17 +253,20 @@ namespace Ts3Fixes
         static bool EcSpot(EcEvent e, out Vector3 spot)
         {
             Vector3 entry = CbOut(e.L) ? e.L.GetCenterPosition() : e.L.EntryPoint();   // a home that is out (Liveness.cs LaBring): no object of it is asked
-            for (int i = 0; i < kEcTriesPerCheck; i++, e.Probe = (e.Probe + 1) % kEcProbes)
+            for (int i = 0; i < kEcTriesPerCheck; i++)
             {
+                if (FarRoadHeld()) break;   // held after a slow search: no spot, and no point is skipped
+                int n = e.Probe;
+                e.Probe = (n + 1) % kEcProbes;   // moved on before the ask, as FwkWhere
                 Vector3 p = entry;
-                if (e.Probe > 0)
+                if (n > 0)
                 {
-                    double a = (e.Probe - 1) % 8 * Math.PI / 4, r = 100 + 50 * ((e.Probe - 1) / 8);
+                    double a = (n - 1) % 8 * Math.PI / 4, r = 100 + 50 * ((n - 1) / 8);
                     p = new Vector3(entry.x + (float)(Math.Cos(a) * r), entry.y, entry.z + (float)(Math.Sin(a) * r));
                 }
                 Vector3[] pos;
-                if (!FarRoadAsk(p, FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos)) continue;   // held after a slow search: no spot
-                foreach (Vector3 x in pos) if (UfPosUnseen(x, kUfSimRadiusM)) { spot = x; return true; }
+                if (!FarRoadAsk(p, FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos)) continue;
+                foreach (Vector3 x in pos) if (UfPosUnseen(x, kUfSimRadiusM)) { spot = x; e.Probe = FarWalkCore.NextCursor(n, true, FarRoadHeld()) % kEcProbes; return true; }
             }
             spot = Vector3.Invalid;
             return false;
