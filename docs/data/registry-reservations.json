@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12282",
+      "kind": "doc",
+      "from": 12282,
+      "to": 12282,
+      "by": "births-build-1223",
+      "what": "birthleftfollower, pregdadback, trasheatcancel",
+      "at": "2026-12-23T10:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-116093",
+      "kind": "fixes",
+      "from": 116093,
+      "to": 116122,
+      "by": "births-build-1223",
+      "what": "birthleftfollower 116093-116095, pregdadback 116096-116098, trasheatcancel 116099-116101, the rest spare",
+      "at": "2026-12-23T10:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
