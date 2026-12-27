@@ -135,6 +135,7 @@ namespace Ts3Fixes
         public static string LivenessOp(string op)
         {
             if (op == "eventcrowd") return EcStatus();
+            if (op == "farevents-status") return FevStatus();
             if (op == "away") return LaStatus();
             if (op == "floor-force" || op == "visit-force") { try { return LgForce(op == "visit-force"); } catch (ResetException) { throw; } catch (Exception x) { return op + ": ERROR " + x.GetType().Name + ": " + x.Message; } }
             if (op == "away-venue" || op == "away-visit") { try { return LaForce(op == "away-visit"); } catch (ResetException) { throw; } catch (Exception x) { return "liveaway: op ERROR " + x.GetType().Name + ": " + x.Message; } }

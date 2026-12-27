@@ -44,6 +44,11 @@ const mutants: [string, string, string][] = [
   ['due late', 'now >= r.End) l.Add(r);', 'now > r.End) l.Add(r);'],
   ['unviewed holds', '(r.Flags & FevFlags.Viewed) != 0 && ', ''],
   ['holds never expire', 'if (now < until) return true;', 'return true;'],
+  ['list ignores room', 'l.RemoveRange(', 'l.GetRange('],
+  ['list builds absent guests', 'g.Here && g.Id != r.Host', 'g.Id != r.Host'],
+  ['room ignores built', 'n -= r.Built;', 'n -= 0;'],
+  ['live-only never holds', '(r.Flags & FevFlags.Hh) != 0 && now >= r.Start - leadTicks', 'false'],
+  ['participant ignores phase', '(r.Phase == FevPhase.Held || r.Phase == FevPhase.Staging)', 'true'],
   ['until 0 keeps the claim', 'mClaims[sim] = until; else mClaims.Remove(sim);', 'mClaims[sim] = until;'],
 ];
 for (const [name, from, to] of mutants) {
@@ -64,10 +69,14 @@ for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', '
   if (!ph.includes(`"${n}"`)) fail(n + ' missing in PatchHandlers names');
 }
 if (!/\n\s+ApplyFarEvents\(\);/.test(fx.slice(fx.indexOf('internal static void ApplyTuned(')))) fail('ApplyFarEvents is not called from ApplyTuned');
-// what is not built yet keeps EA's behaviour (no view staging, no taking: nothing may park EA's stage)
-for (const a of ['FevOnView(ulong lot) { return false; }', 'FevTaking(ulong simId) { return false; }', 'catch (Exception) { return true; }                  // unknown counts as household'])
-  if (!fe.includes(a)) fail('stub changed: ' + a);
-if (/\.(Hold|Resume)\(r\b/.test(fe)) fail('Hold / Resume called before the view path exists');
+// hand mutants of the staging list and the holds are in the list above; these are the game-side source rules
+for (const a of ['|| CbIndex(r.Lot) < 0 || FevHh(r)) return;', 'if (d == null || lot == null || IsPlayerDesc(d)) return;',
+  'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'was | (uint)HiddenFlags.Model',
+  'catch (Exception) { return true; }                  // unknown counts as household'])
+  if (!fe.includes(a)) fail('rule gone: ' + a);
+for (const [f, a] of [['CloudedSliced.cs', 'FevHolds(id) ? "far-event"'], ['CloudedSliced.cs', 'FevOnView(id);'], ['CloudedSliced.cs', 'FevReveal(id);'],
+  ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['EventCrowd.cs', '|| FevHolds(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))']])
+  if (!src(f).includes(a)) fail('consumer gone in ' + f + ': ' + a);
 for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister(all);", "if (ShortcutOn(\"farevfuture\"))", "if (ShortcutOn(\"farevhold\"))"])
   if (!fe.includes(a)) fail("lane wiring changed: " + a);
 console.log(`farevents ok (${mutants.length} mutants killed, switches default off)`);

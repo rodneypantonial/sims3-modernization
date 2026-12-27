@@ -2059,6 +2059,7 @@ namespace Ts3Fixes
                 PcChecks(pk, pt); pk = null;
                 bool judged = true;   // rc1219 C2: false = CbEnsureLate judges it and queues these two then
                 try { judged = CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); }
+                FevShown(k.Id);   // far events: a lot shown without staging resumes its event
                 if (!judged) continue;
                 MpQueue(k.Id, lot);   // docs/376 §11.12 GC-11: mods see the paged-in objects, spread over ticks (off unless kCloudedModPlaced)
                 SmLateRun(k.Id, "finish");   // docs/370 sec. 200: M18 again once the lot's script objects exist (after MpQueue: cloudedmodplaced selftest pins CbFinish then MpQueue)
@@ -2819,6 +2820,7 @@ namespace Ts3Fixes
             RtStep();   // docs/416: the in-play re-cloud trigger reads its ended job, else may queue the next one
             if (sCiScan != null && RecloudCore.StepRuns(true, RcPaused(), sSaveBarrier || SaveInProgress())) CiStaticStep();   // triage 1209: the deferred static scan, 10 ms a step
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in
+            FevStageStep();   // FarEvent.cs: one guest body a frame while a lot is staged
             SpiRevealAtUnpause();   // docs/384 §13.2: lots loaded in a pause come back in the first unpaused frame
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
             if (sCbEnsureHeld.Count > 0) { sCdOwn++; try { CbEnsureLate("step", false); } finally { sCdOwn--; } }   // sec. 233: held lots asked again (objects it makes are ours)

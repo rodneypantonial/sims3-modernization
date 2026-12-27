@@ -91,7 +91,7 @@ namespace Ts3Fixes
                 Lot l = o as Lot;
                 if (l == null || !l.IsCommunityLot || l.IsWorldLot || l.Household != null) continue;
                 MetaAutonomyVenueType v = l.GetMetaAutonomyVenueType();
-                if (!EcFestival(v) || (CbCount() > 0 && CbIndex(l.LotId) >= 0)) continue;   // out: never page a lot in for a crowd
+                if (!EcFestival(v) || (CbCount() > 0 && CbIndex(l.LotId) >= 0) || FevHolds(l.LotId)) continue;   // a far event has this lot   // out: never page a lot in for a crowd
                 MetaAutonomyTuning t = MetaAutonomyManager.GetTuning(v);
                 if (t == null) continue;
                 if (residents < 0) residents = EcResidents();
@@ -173,7 +173,7 @@ namespace Ts3Fixes
         {
             try
             {
-                if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;
+                if (d == null || d.CreatedSim != null || IsPlayerDesc(d) || FevClaimed(d.SimDescriptionId)) return false;
                 bool odd = !d.IsValidDescription || !d.IsHuman || !d.TeenOrAbove || d.IsDead || d.IsGhost || d.IsPregnant || d.IsGenie || d.IsImaginaryFriend
                     || d.AssignedRole != null || d.HasActiveRole || d.CreatedByService != null;
                 bool away = d.IsEnrolledInBoardingSchool() || ParentsLeavingTownSituation.IsSimOnFreeVacation(d.SimDescriptionId) || d.IsAwayForPassport || d.IsTravelingForPassport;
@@ -241,7 +241,7 @@ namespace Ts3Fixes
                 foreach (ulong id in Fp.Ids())
                 {
                     Sim s;
-                    if (sEc.Has(id) || Fp.Woken(id) || sFs.Find(id) == null || !LgIdle(id) || sLg.IsPending(id) || sFsvVenue.ContainsKey(id)
+                    if (sEc.Has(id) || FevClaimed(id) || Fp.Woken(id) || sFs.Find(id) == null || !LgIdle(id) || sLg.IsPending(id) || sFsvVenue.ContainsKey(id)
                         || !sFpSims.TryGetValue(id, out s) || s == null || s.HasBeenDestroyed || IsPlayerSim(s) || s.SimDescription == null || !s.SimDescription.IsHuman || !s.SimDescription.TeenOrAbove) continue;
                     c.Add(new EventCrowdCore.Cand(id, EventCrowdCore.SParked, EcDistCm(s.Position, at)));
                 }
@@ -378,6 +378,7 @@ namespace Ts3Fixes
         // FsExcl, last: our Sim on its way to a running event or on its lot stays live.
         static int EcExcl(Sim s)
         {
+            if (FevClaimed(s.SimDescription.SimDescriptionId)) return FM.XReaderNeedsSim;   // far events: host or guest of a parked event
             if (sEc.Count == 0 || !EcOn()) return FM.XNone;
             EventCrowdCore.Own o = sEc.Get(s.SimDescription.SimDescriptionId);
             if (o == null || !o.Live || !EventCrowdCore.Keep(o, sEcEv.ContainsKey(o.Lot), s.LotCurrent != null && s.LotCurrent.LotId == o.Lot, SimClock.CurrentTicks, sFs.C.Ticks(kEcWayMin))) return FM.XNone;

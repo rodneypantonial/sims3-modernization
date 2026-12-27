@@ -42,3 +42,23 @@ Hidden lot until ready: not with today's code. `SpiFreeze` (`CloudedSliced.cs`) 
 is staging, with a real-time cap; (b) bodies kept out of sight until the reveal (the parked lot refuses NPC queue / run and has no
 footprint, so poses go after the reveal); (c) unit lots, floor starts with `kCloudedSlicedPageIn` off, save / travel flush, sync
 reader and edge wait still show the lot at once: those views fall back to "loaded, EA runs it".
+
+## F0b part 2 (2026-12-27, fourth pass)
+Done: hold / resume, view staging under the sliced page-in (one Sim a frame, 30 s unpaused ceiling, 20 over all events), reveal,
+forced-load abort, taking predicate, moodlets for bodiless Sims (memory only), `farevents-status` (Liveness op), consumers of
+holds (re-cloud via `SpiRecloudRefusal`, eventcrowd `EcScan`) and claims (`EcMay`, parked pick, `EcExcl` in `FsExcl`). Compiles;
+`tools/selftest/farevents` passes. docs/1064 sections 1-4 now follow design a966f1ae29. 5.1 interface unchanged. Not game tested.
+
+Forced load while staging (save, travel, edge wait, mode): nothing waits. Our built Sims are unhidden in the same tick and stay as
+ordinary NPCs, EA's object is still parked in its own stage (the save holds only that), `Resume` runs on the next live unpaused
+frame. Adapter rule: the state `Hold` leaves must run on by itself after a load.
+
+Open:
+1. Pre-mortem in docs/1064 and the staging smoke queue (write, dry-run only).
+2. check-docs-code, refs-resolve, `tools/static/check-live-map.ts`, run-mutants on FarEvent.cs (four new `// mutant:` markers, not dry-run).
+3. Design 1.4 not built: retry a failed guest, fill from the `eventcrowd` picker below half, release on look-away or end during
+   the build. `FevTaking` has no hook and `FevRebind` no caller (F9). `Hold` happens only at add and the daily scan (no leave path,
+   so a lot clouded after the event was added waits for the daily scan).
+4. builds.json row for the new package (not registered), lane gate.
+Unproven: `Instantiate` position on a lot without footprints; the Model hidden flag keeping a Sim unseen; `FbForget` covering every
+path that gives a body back (moodlets); floor, unit and `kCloudedSlicedPageIn`-off views show at once and only `Resume`.

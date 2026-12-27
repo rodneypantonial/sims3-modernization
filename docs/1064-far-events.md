@@ -34,7 +34,7 @@ about it with a pure function, and either lets EA continue (viewed) or applies E
 `FevRec`: `Key, Kind, Lot, Host, Guests[], Start, End, Seed, Phase, Flags, Ea`. IDs are `ulong`, times are sim ticks, `Ea` is the
 reference to EA's object (null for a festival, which EA has only as venue tuning and hours).
 
-- Phases: `Planned`, `Held` (runs unseen, EA's object parked), `Staging` (being built for a viewer), `Live` (EA runs it), `Ended`.
+- Phases: `Planned`, `Held` (runs unseen, EA's object parked), `Staging` (being built for a viewer, lot still clouded), `Live` (EA runs it), `Ended`.
 - `Seed` = hash(world, kind, lot, host, start). The same event gives the same answers before and after a load.
 - `Guests` comes from EA's list where EA has one. Else it is drawn from the seed at the first question and kept in memory.
 
@@ -49,21 +49,43 @@ reference to EA's object (null for a festival, which EA has only as venue tuning
 
 ### 1.4 View: catch up, then show
 
-1. The existing ring and page-in path (docs/355, `CbPageIn`) says a lot is about to be viewed. The core is asked once: `FevOnView`.
-2. Compute state(now). Page in the lot. Build present guests from their far records, host first, one per frame at most, within
-   `BudgetOk` / `TakeGoLive`, at unseen spots inside the lot, **before** the lot is revealed.
-3. Hand EA's object its next stage, so EA runs the rest. Push each guest's activity as an ordinary interaction. A pose that cannot
-   be entered at once becomes "standing, then goes there", never a snapped pose in view.
-4. Reveal gate: host plus min(4, present) are there, or 3 real seconds passed. The rest arrives on foot from the road
-   (`EcSpot`, which `farroadpause` guards).
-5. If fewer than half could be built, fill from other idle NPCs through `eventcrowd`'s picker, only for kinds with a public crowd.
-   **A viewed running event is never shown empty.** If even the host fails, the lot stays loaded, EA's normal path runs, and a
-   `farevents: EMPTY` line fails the repro.
+**General rule, every far event (Rodney, 12-27):** "we build the event in slices and keep it clouded until event is ready to show up
+complete and ready." No body and no event object is built until the player views the event. Then it is built in slices over several
+ticks while the lot stays clouded, and it is shown in one step, complete, never half-built. Viewing includes what EA brings to a
+household Sim (a prom date calling at home). An event that is already live for a household Sim (rules 2 and 3) is not clouded again;
+the prom is the case where a household Sim attends and the NPCs still get no body (3.6).
+
+1. The existing ring and page-in path (docs/355, `CbPageIn`) says a lot is viewed. It asks `FevOnView` on every pass while the view
+   lasts: true = building, keep the cloud; false = ready or no event. The record is `Staging` while it builds.
+2. Each call does one slice. Compute state(now). Page in the lot under the cloud [I: possible; F0b confirms]. Build from the far records,
+   host first, at most one Sim per frame, within `BudgetOk` / `TakeGoLive`, at most 20 guests per event (D6; EA's own list at a
+   household party is not cut), at unseen spots inside the lot.
+3. When every present guest is built: hand EA's object its next stage (objects such as arch and cake come with it), push each guest's
+   activity as an ordinary interaction, set `Live`, lift the cloud. A pose that cannot be entered at once becomes "standing, then goes
+   there". Only guests whose arrival time is later than now walk in afterwards (`EcSpot`, which `farroadpause` guards).
+
+**Meanwhile** the player sees the cloud, as before the view. No progress display. Nothing is built while paused or in a mode without
+sim work, so the cloud stays until play resumes.
+
+**Look away during the build:** no more calls, so no more slices. EA's object is still parked and nobody was handed to it, so far-Sim
+takes the built Sims back after the normal far dwell [I; needs no F9]. A new view continues with whoever still has a body.
+
+**Event ends during the build:** `End` runs once, as unseen (1.6). The build stops, the built Sims are released to far-Sim under the
+cloud, then the lot is shown without the event.
+
+**Something cannot be built** (the cloud never stays for ever):
+- A guest or object fails twice: skip it, log it. The event is complete without it. A household party's guest is never dropped: EA's
+  own loop takes over (3.7).
+- The host fails, or EA's next stage fails: lift the cloud, EA's normal path runs, a `farevents: EMPTY` line fails the repro.
+- Ceiling: 30 real seconds of unpaused viewing [I; F0b measures build times]. Whatever is still missing then counts as failed, under
+  the two rules above.
+- If fewer than half could be built, fill from other idle NPCs through `eventcrowd`'s picker before the reveal, only for kinds with a
+  public crowd. **A viewed running event is never shown empty.**
 
 ### 1.5 Leave again
 
 After the normal far dwell, a `Live` event with no household Sim present goes back to `Held`: copy guest ids and activities, park
-EA's stage, then let far-Sim take the bodies. EA would end the party when the host's body goes (1.1), so `FevTaking(id)` guards one
+EA's stage, then let far-Sim take the bodies. A household-hosted party never goes back to `Held` (D2). EA would end the party when the host's body goes (1.1), so `FevTaking(id)` guards one
 hook on `HostedSituation.OnParticipantDeleted`; when the bodies are back, `FevRebind` puts the new `Sim` references in EA's lists.
 Until lane F9 exists, an event that was viewed once stays live to its end.
 
@@ -81,7 +103,7 @@ Until lane F9 exists, an event that was viewed once stays live to its end.
 
 No mod data in saves. The save holds EA's own object in its own stage with its own alarms. After load the core scans
 `Situation.sAllSituations`, the SimFest schedule and the festival hours once and makes the same records again (same seed). Without the
-mod, EA's alarm fires and EA runs the event. During `Staging` a save first finishes the current guest. While `Held` after a view, EA's
+mod, EA's alarm fires and EA runs the event. During `Staging` a save first finishes the current guest; after a load the build starts again and skips Sims that have a body. While `Held` after a view, EA's
 description lists stay filled; only the live-Sim lists are short, so the event is thinner without the mod, not broken.
 
 ### 1.8 Cost
@@ -105,7 +127,7 @@ Build and test times are wall-clock for one agent; "test" is game time for smoke
 | SimFest | `SimFestManager`, `Proprietor` | Daily schedule alarm / winner | Winner, trophy, money I | Proprietor and stage need bodies I | Seeded winner | 45 / 30 |
 | DJ | `DoDjSituation`, booth | Service or club / alarm | Tips, skill I | Audience thin EC | Dance crowd | 25 / 20 |
 | Gig | `Gig : Job` | Household career only / job timeout | XP, cash, missed-gig event | Audience only from live Sims (`Gig.cs:176`) V | Audience demand, page-in | 25 / 20 |
-| Prom | `PromSituation` | Weekly draw (:527) / own stages | Buffs, dates, King and Queen, romance | Builds every teen, may page in homes EC | Bodies only when viewed | 45 / 30 |
+| Prom | `PromSituation` | Weekly draw (:527) / own stages | Buffs, dates, King and Queen, romance | Builds every teen, may page in homes EC | No NPC teen body unseen; candidates from descriptions | 45 / 30 |
 | Graduation | `CollegeGraduation` | First graduate / own stages | `IGraduatedFromUniversity`, diploma | Acts on live Sims (:255) V | Procession on view | 35 / 25 |
 | Sports game | `ProSports` | 18:00 for 3 h / career | Win and loss record, performance, pay | None in the lot: it is inside the stadium V | Fans outside on view | 20 / 15 |
 | Autograph, vaccination, clinic, film promotion | own situations | Household career, max-duration alarm | Money, XP | Audience only from live Sims EC | Audience demand | with gig |
@@ -124,7 +146,8 @@ Build and test times are wall-clock for one agent; "test" is game time for smoke
   `WeddingCanceled` after impatience (docs/563).
 - **NPC wedding** (resort V; NPC pairs marrying on their own I). Unseen end: married, wedding name and household as EA does it.
   Use EA's relationship change to spouse: `LongTermRelationship.cs:1021-1047` calls `Genealogy.Marry` for descriptions V (whether it
-  covers every effect of the ring callback at `SocialCallback.cs:1501` is I). Parents who are guests get EA's buff V. No random
+  covers every effect of the ring callback at `SocialCallback.cs:1501` is I). Parents who are guests get EA's buff V. An NPC relative of the household may marry unseen (D3: yes); a household relative gets the
+  moodlet only if present. No random
   cancel: EA's cancel comes from impatience or a jilt, and neither has a chance we may invent.
 - View midway: before the rings, pair at the arch, guests seated; after, cake stage. **The ring moment is never skipped into view:** if a viewer
   arrives within 10 sim minutes of it, stage `GatherRound` and let EA run the exchange.
@@ -135,7 +158,7 @@ Built: page-out outside the window, replay on page-in (docs/370 §164, docs/398)
   season kick is pending.
 - (b) Nothing to pay out for NPCs I. At close the record drops; the lights alarm belongs to the marker and the replay already sets it.
 - (c) `eventcrowd` brings one Sim per real second after the lot is loaded, so a midway view starts empty. The core asks
-  `EcResidents` and the target for the count, and builds the first group before reveal. `EcTick` then only tops up.
+  `EcResidents` and the target for the count, and builds the whole group (at most 20) before reveal. `EcTick` then only replaces leavers.
 - (d) `EcTick` skips lots that the core holds.
 - A household Sim at the festival (tickets, contests, pictures) means live.
 
@@ -143,7 +166,7 @@ Built: page-out outside the window, replay on page-in (docs/370 §164, docs/398)
 EA's result is always `kGoodParty` (`NpcParty.GetPartyOutcome`) V, and the liking change is applied when a Sim goes home (`OnSimGoingHome`) V.
 - Unseen to the end: EA itself had no guests, so there is no outcome to apply. Exit EA's object. No invented friendships.
 - Viewed with the camera only: EA shows a host alone. For goal (c) the core starts `BringNpcGuests` on view, with
-  `npcpartyhost` waking the host. That is more than EA does (decision D1).
+  `npcpartyhost` waking the host. That is more than EA does (D1: yes).
 - An invited household Sim on its way: live from that moment.
 - `kCloudedNpcParty` already pages the home in for bonfire and keg; it becomes "page in when viewed" for unseen parties. Food, fire
   and keg objects are created on `OnHappening`, so they appear with the view.
@@ -152,7 +175,7 @@ EA's result is always `kGoodParty` (`NpcParty.GetPartyOutcome`) V, and the likin
 - Schedule: `SimFestManager` static and persisted V; `NPCShowManager` alarms are `NeverPersisted` and set again at startup V.
 - `NPCShowManager` can pick a description without a body (:250) and build it on the target lot (:269) V. A held show keeps only the
   description. `performerjobs` and `simfestcrowd` (docs/8605, other branch) must merge first: they fix who is picked and who watches.
-- SimFest unseen, no household contestant: winner = seeded draw weighted by performer level, the inputs of
+- SimFest unseen, no household contestant: winner = draw from a fixed seed (1.2, D4) weighted by performer level, the inputs of
   `Proprietor.DetermineSimFestWinner` (:833) [weights I]. Clear with `ClearSimFestData` V. Viewed midway: earlier acts are done, act n runs.
 - `showstagerelease` (docs/973) must run on every exit, or the stage stays "in progress".
 
@@ -163,14 +186,25 @@ EA's result is always `kGoodParty` (`NpcParty.GetPartyOutcome`) V, and the likin
 - NPC DJ: the club's crowd is a venue target like a festival. Unseen end: nothing but the service exit I.
 
 ### 3.6 Prom and graduation
-- Prom: `PromSituation.sInstance`, persisted; most of it is inside a rabbit hole. EA builds every teen (:1032-1060) EC. New (Rodney 2026-12-27): no teen gets a body before the lot is viewed; on view the event is built in slices and
-  stays clouded until ready. Unviewed teens get a seeded result on their descriptions. King and Queen
-  come from EA's weighted draw (:747, :896 [which draw is which: I]). With a household teen inside, EA's text events stay EA's.
+- **Prom: no body for an NPC teen while unseen (D5).** `PromSituation.sInstance`, persisted; most of it is inside a rabbit hole. EA builds
+  every teen (:1029-1069) and reads the new Sim with no test V. What needs attendees:
+  - Random events (King, Queen, fight, kiss, ditch, moodlets) run only for a **selectable** Sim inside (`GoToProm.Update`,
+    `ExecuteEventForActor`) V. No NPC is ever King or Queen and no NPC gets a moodlet, so there is nothing to compute for them.
+  - Pictures are taken only for a selectable actor (:186-216) V; the picture shows the date's body.
+  - The one use of NPC attendees: a household teen with no date draws a kiss or new romance from the teens inside
+    (`GetDateOrRandomRomanticInterestForSim`, :867) V. It filters and weights on descriptions, and the writes take descriptions V;
+    that they work with no body is I.
+- Smallest design: with `farevschool` on, a prefix replaces `PushAllNpcTeensToLocationOneShot` and builds nobody (this also drops the
+  docs/1056 path that builds held teens for the prom). A second hook adds the eligible NPC teens' descriptions (teen, not at boarding
+  school) to the candidate pool of :867; without it a household teen would lose that result.
+- Household teens: EA's events, draws and weights, nothing computed by us (rule 1). A household teen's date is still built and sent to
+  the home by EA (`OnPushDatesToActiveHousehold`, :694) V. Attending does not build the NPC crowd.
+- Viewed (camera on the school lot before the end): the NPC teens are built in slices and pushed to `GoToProm` as EA does.
 - Graduation: one `CollegeGraduation` at the graduation rabbit hole (:119, :129) V. A household graduate or invited relative = live. Unseen NPC
   graduates: moodlet into the far record, diploma I. View midway: gowns on, throw or celebrate outside.
 
 ### 3.7 Player party and funeral
-Household hosts, so nothing is faked. `GetPartyOutcome` divides the summed guest mood by the number of guests and adds celebrity and bonus points V;
+Household hosts, so nothing is faked. **Never clouded, also after the household's Sims have left (D2, "Keep it live").** `GetPartyOutcome` divides the summed guest mood by the number of guests and adds celebrity and bonus points V;
 a guest who fails to build would change the score, so the core never drops one: it retries, then hands it back to EA's loop. Lot
 rules as for the player wedding. Funeral: `WhoDied` is read at creation V, so the lot must be loaded when it is planned if it was the death lot.
 
@@ -193,24 +227,27 @@ their lot is not clouded while they run, as today.
 2. An event is **live only** (`FevFlags.Hh`) as soon as such a Sim hosts it, is on its way, is there, performs or competes in it. The core
    asks again at every phase change and before `End`. An invited Sim who does not go does not make it live; that Sim gets EA's
    effect or none, never one of ours.
-3. A live-only event's lot may be clouded only before the lead window. It never ends clouded.
+3. A live-only event's lot may be clouded only before the lead window. It never ends clouded. A household-hosted party's lot is never
+   clouded while the party runs (D2).
 4. No empty lot at a view (1.4 step 5). A refusal always falls back to "loaded, EA runs it".
 5. EA's outcome only: when EA has no outcome for an unseen event, we apply none.
 6. A Sim is at one place: the core claims host and guests in the far ownership table (docs/handoff/fs6-ownership-1204.md); a claimed
    Sim cannot be drawn for a second event or by `eventcrowd`.
 7. Everything behind switches, default off until its repro passes.
 
-### Decisions for Rodney
-Answered 2026-12-27: D1 yes, D2 keep it live, D3 yes, D4 random seed, D5 bodies only when viewed, D6 at most 20. For every event the
-bodies are built only when viewed, in slices, and the lot stays clouded until the event is complete and ready to show.
-| # | Question | Recommended |
+### Rodney's decisions (2026-12-27)
+| # | Question | Decision |
 |---|---|---|
-| D1 | EA shows no guests at an NPC party unless a household Sim comes. Show them for the camera too? | Yes, it is what "they show up" asks |
-| D2 | The household hosts a party at a venue and all its Sims leave. May the lot be clouded? | No, live to the end |
-| D3 | Two NPCs marry unseen and one is a relative of the household. Compute it? | Yes; the household relative gets a moodlet only if present |
-| D4 | SimFest without a household contestant: seeded winner instead of acts played out? | Yes |
-| D5 | Prom: NPC teens without a tie to the household are not built, only their result is stored? | Bodies only when viewed, as every event |
-| D6 | Most guests on view, all events together | 20, as `eventcrowd` has now |
+| D1 | NPC party, only the camera views the lot: show guests? | Yes |
+| D2 | Party hosted by the household, its Sims leave: may the lot be clouded? | No, "Keep it live" |
+| D3 | An NPC relative of the household marries while nobody watches | Yes |
+| D4 | SimFest unseen | Winner by a fixed random seed |
+| D5 | Prom: NPC teens | No body while unseen; built in slices over several ticks only when the player looks at or sees the event. General rule, 1.4 |
+| D6 | Most guests | 20 per event |
+
+**D6 reading (2026-12-27):** the stricter one holds: 20 guests over all events together, as `eventcrowd` does now (`FevBook.Room`); this wins over any per-event reading above.
+
+**Built in F0b (FarEvent.cs):** staging under the sliced page-in, 30 s unpaused ceiling; at the ceiling a built host means the event shows with the guests that exist, a missing host logs `farevents: EMPTY` and EA runs it. A forced load (save, travel, edge wait, mode change) shows the lot at once: built Sims stay as ordinary NPCs, EA keeps its parked stage in the save and `Resume` runs on the next live unpaused frame. Not yet built: retry of a failed guest, fill from the `eventcrowd` picker below half, release on look-away and on end during the build, leave again (F9).
 
 ## 5. Build order: lanes for several agents
 

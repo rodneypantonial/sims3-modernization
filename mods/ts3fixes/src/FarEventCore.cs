@@ -22,6 +22,7 @@ namespace Ts3Fixes
         public FevFlags Flags;
         public int Sub;         // lane-owned variant within Kind (which EA class); picks the adapter
         public object Ea;       // EA's object; null when EA has only tuning, or none yet. Never saved
+        public int Built;       // bodies shown by our staging (D6 counts them)
     }
 
     // One per kind. ArriveMin / LeaveMin: sim-minute windows after Start / before End. Activity[i] drawn with Weight[i].
@@ -71,13 +72,41 @@ namespace Ts3Fixes
 
         // Must the lot stay loaded? An explicit hold, a lot being built for a viewer, or a viewed event still running
         // (it stays live to its end until lane F9).
-        public bool Holds(ulong lot, long now)
+        // A live-only (household) event also holds from leadTicks before its start to its end (rules 2, 3 and D2).
+        public bool Holds(ulong lot, long now, long leadTicks = 0)
         {
             if (Live(mLots, lot, now)) return true;
             foreach (FevRec r in mRecs.Values)
                 if (r.Lot == lot && (r.Phase == FevPhase.Staging
+                    || (r.Phase != FevPhase.Ended && (r.Flags & FevFlags.Hh) != 0 && now >= r.Start - leadTicks && now < r.End)
                     || (r.Phase == FevPhase.Live && (r.Flags & FevFlags.Viewed) != 0 && now < r.End))) return true;
             return false;
+        }
+
+        public List<FevRec> At(ulong lot)
+        {
+            List<FevRec> l = new List<FevRec>();
+            foreach (FevRec r in mRecs.Values) if (r.Lot == lot) l.Add(r);
+            l.Sort(delegate(FevRec a, FevRec b) { return a.Start != b.Start ? a.Start.CompareTo(b.Start) : a.Key.CompareTo(b.Key); });
+            return l;
+        }
+
+        // Is the Sim host or guest of an event whose EA object is parked? Losing its body would end the event (docs/1064 1.5).
+        public bool Participant(ulong sim)
+        {
+            foreach (FevRec r in mRecs.Values)
+                if ((r.Phase == FevPhase.Held || r.Phase == FevPhase.Staging)
+                    && (r.Host == sim || (r.Guests != null && Array.IndexOf(r.Guests, sim) >= 0))) return true;
+            return false;
+        }
+
+        // D6: bodies still free for a new view, over all events.
+        public int Room(long now)
+        {
+            int n = FevCore.kD6MaxViewGuests;
+            foreach (FevRec r in mRecs.Values)
+                if (r.Phase == FevPhase.Staging || (r.Phase == FevPhase.Live && now < r.End)) n -= r.Built;
+            return Math.Max(0, n);
         }
 
         // Held events whose end has come. Only those: EA's own alarm ends every other one.
@@ -153,6 +182,18 @@ namespace Ts3Fixes
         internal static bool Clash(int a, int b) { return a == b || a < 0 || b < 0; }
 
         static readonly FevTable kNoTable = new FevTable();
+
+        internal const long kStageCapUs = 30000000;   // docs/1064 1.4 ceiling, unpaused real time: what is missing then counts as failed
+
+        // Who to build, one a frame: the host first, then the guests who are there at now; at most room.
+        internal static List<ulong> StageList(FevRec r, FevState s, int room)
+        {
+            List<ulong> l = new List<ulong>();
+            if (r.Host != 0 && s.Phase != FevPhase.Ended) l.Add(r.Host);
+            if (s.Guests != null) foreach (FevGuest g in s.Guests) if (g.Here && g.Id != r.Host) l.Add(g.Id);
+            if (l.Count > room) l.RemoveRange(Math.Max(0, room), l.Count - Math.Max(0, room));
+            return l;
+        }
 
         // Pure: reads only the record, the table and now; nothing accumulates.
         internal static FevState StateAt(FevRec r, FevTable t, long now)

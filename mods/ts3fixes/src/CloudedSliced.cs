@@ -119,8 +119,10 @@ namespace Ts3Fixes
         static bool SpiPark(CbCheck k)
         {
             SpiFrozen f;
-            if (sSaveBarrier || !SpiPaused() || !sSpiLoading.TryGetValue(k.Id, out f)) return false;
-            k.Parked = true; f.PausedLoad = true;
+            if (sSaveBarrier || !(SpiPaused() || FevStaging(k.Id)) || !sSpiLoading.TryGetValue(k.Id, out f)) return false;
+            k.Parked = true;
+            if (!SpiPaused()) return true;   // far-event staging (FarEvent.cs): no pause counters
+            f.PausedLoad = true;
             PatchCounters()[6064]++;
             DiagLine(CloudedSlicedCore.PausedLoadLine(k.Id, (CbNowUs() - f.StartUs) / 1000.0));
             return true;
@@ -132,7 +134,7 @@ namespace Ts3Fixes
         static void SpiRevealAtUnpause()
         {
             if (SpiPaused()) return;
-            List<CbCheck> parked = sCbChecks.FindAll(c => c.Parked);
+            List<CbCheck> parked = sCbChecks.FindAll(c => c.Parked && !FevStaging(c.Id));
             if (parked.Count == 0) return;
             int[] keys = new int[parked.Count];
             for (int i = 0; i < keys.Length; i++)
@@ -140,9 +142,10 @@ namespace Ts3Fixes
                 SpiFrozen f; sSpiLoading.TryGetValue(parked[i].Id, out f);
                 keys[i] = CloudedSlicedCore.RevealKey(SpiWaitState(parked[i].Id) > 0, f == null ? CloudedSlicedCore.kPrioFill : f.Prio);
             }
-            sCbChecks.RemoveAll(c => c.Parked);
+            sCbChecks.RemoveAll(c => parked.Contains(c));
             foreach (int i in CloudedSlicedCore.RevealAppendOrder(keys)) { parked[i].Parked = false; sCbChecks.Add(parked[i]); }
-            PatchCounters()[6065] += parked.Count;
+            int paused = parked.FindAll(c => { SpiFrozen f; return sSpiLoading.TryGetValue(c.Id, out f) && f.PausedLoad; }).Count;
+            PatchCounters()[6065] += paused;
             DiagLine(CloudedSlicedCore.RevealLine(parked.Count));
         }
 
@@ -207,6 +210,7 @@ namespace Ts3Fixes
                 catch (Exception) { }
             }
             sSpiLoading[id] = f;
+            FevOnView(id);   // far events: a held event on this lot is staged while it is hidden
         }
 
         // activation: each object's flags back, unless something set them while frozen (its own OnStartup): that value stays
@@ -237,6 +241,7 @@ namespace Ts3Fixes
             if (pk != null) pk.Parked = false;   // §13.2: a flush, sync reader or wait cap ends the park; the check finishes as usual
             if (path == "check") path = f.PausedLoad ? "unpause" : (f.Path ?? "check");   // docs/384 §10.3: the normal end names the native path (single / sliced)
             int r = SpiRestore(f);
+            FevReveal(id);   // far events: staged guests show in the same tick
             long now = CbNowUs();
             sSpiLoadedAt[id] = now;
             PatchCounters()[6023]++;
@@ -470,7 +475,7 @@ namespace Ts3Fixes
         }
 
         // re-cloud (RcOut): never a lot in the sliced pipeline (P4 adds its ring and dwell refusals here)
-        static string SpiRecloudRefusal(ulong id) { return SpiPipeline(id) ? "sliced-loading" : null; }   // §154: a floor lot with P1 off too
+        static string SpiRecloudRefusal(ulong id) { return SpiPipeline(id) ? "sliced-loading" : FevHolds(id) ? "far-event" : null; }   // §154: a floor lot with P1 off too
 
         // ---- docs/384 §12.2: the page-in request interface (P3 hooks and the P4 ring call these; sim thread only) ----
         // request: queue a clouded lot (no-op if not clouded or already Loading); prio CloudedSlicedCore.kPrio*, etaMs < 0 = no deadline

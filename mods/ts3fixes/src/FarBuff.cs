@@ -126,6 +126,7 @@ namespace Ts3Fixes
 
         static void FbForget(ulong id, SimDescription d)
         {
+            FevMoodBack(d);   // FarEvent.cs: moodlets an event gave a Sim without a body
             List<FbRec> l;
             if (!sFbHeld.TryGetValue(id, out l)) return;
             sFbHeld.Remove(id);
