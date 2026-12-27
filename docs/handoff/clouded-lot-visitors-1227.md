@@ -103,3 +103,10 @@ Fixed in RtLotRefusal for the census path only. Added source shapes (override, q
 and `lastVisitorCount` cases in the queue.ts selftest (harness change). The untracked
 docs/data/results/2026-12-27-queue-clouded-lot-visitors-1227.md is from the aborted run of the old build: its `held=`
 numbers are invalid. Do not commit it as a result.
+
+Results at 50193db6da: build `ts3fixes.package.clouded-lot-visitors-1227b` (from 8662f66b5e), queue dry run clean,
+selftest-all 184 PASS 0 FAIL, visitorcount mutants 40/40, rule review PASS. Open minors from that review (not fixed, each
+needs a rebuild): `RtCamM`/`RtOutM` may still write `sCldLodSeen`/`sRtDist` and log a distance line in quiet mode
+(CloudedCensus.cs:61, CloudedRecloudTrigger.cs:88); `HsKeepPlan` writes `k.Kept` on sail docks (CloudedHbSailLive.cs:44);
+a round dropped by `RtGate` retries only after 60 s (CloudedVisitorCount.cs:80), so samples may fall below 15 (HOLLOW) and
+lean to quiet periods. Left: gate, then the chain run.
