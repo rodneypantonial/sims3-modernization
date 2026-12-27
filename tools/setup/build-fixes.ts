@@ -133,6 +133,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kOrphanroommate value="False" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
+    <kMinifridgeline value="True" />
+    <kDeskline value="True" />
+    <kFacepainttrip value="True" />
     <kGoHomeShortcut value="True" />
     <kRaidback value="True" />
     <kNewsstoryagent value="True" />

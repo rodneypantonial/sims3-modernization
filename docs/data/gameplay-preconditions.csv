@@ -586,3 +586,6 @@ townmatch_force,ForceTownMatchHandlers,Live,"none (forced repro): draws the seco
 townjobs_force,ForceTownMatchHandlers,Live,"none (forced repro): GetJob.ChooseRandomCareer called 200 times per person; no job is assigned",stress,,handler,live
 containergiveback_force,ForceContainerGiveBackHandlers,Live,"none: creates a catalogue treasure chest owned by the home lot (kept out of the world), stores two toy boats in it and destroys it with the buy-mode flag set for that one call, as a Buy mode delete does; undo removes the toys (test set-up, docs/2185)",cheat,"an active household with a home lot; World Adventures (TreasureChest)",handler,live
 aging_alarm,AgingAlarmHandlers,Live,"none (read: one Sim's aging alarm; docs/512 §6)",harness,,handler,none
+minifridgeline_force,ForceFestLinesHandlers,Live,none: the active Sim is put in line and the Cleanup of an order that never ran is called (docs/12312 repro),stress,,handler,none
+deskline_force,ForceFestLinesHandlers,Live,none: the active Sim is put in line and the Cleanup of an order that never ran is called (docs/12312 repro),stress,,handler,none
+facepainttrip_force,ForceFestLinesHandlers,Live,none: face paint on the active Sim and the two parts of the fix called for him without a trip (docs/12312 repro),stress,,handler,none

@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12312",
+      "kind": "doc",
+      "from": 12312,
+      "to": 12312,
+      "by": "festlines-build-1223",
+      "what": "minifridgeline, deskline, facepainttrip",
+      "at": "2026-12-23T18:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-116683",
+      "kind": "fixes",
+      "from": 116683,
+      "to": 116712,
+      "by": "festlines-build-1223",
+      "what": "minifridgeline 116683-116685, deskline 116686-116688, facepainttrip 116692-116694, the rest spare",
+      "at": "2026-12-23T18:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
