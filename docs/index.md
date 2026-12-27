@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2140-heckled-stuck.md` (2026-12-22, decompiled, built, NOT RUN): `heckledstuck` (ON, 28628-28630): Sim+Heckle's 30-minute reset of the target's saved Heckled flag is an alarm on the heckler's Sim object; when the heckler despawns inside it the target stays Heckled (no more heckles, treated as Unlucky); cleared at the read sites (Heckle Definition.Test, BuffFeelingUnlucky.ShouldAdd) when no HeckleReset timer names it; forced repro `heckledstuck-force`
