@@ -358,3 +358,7 @@ Left, in order (none started):
 5. ts3-rule-reviewer over eb1f644573..HEAD, then gate only if no other gate or full selftest runs:
    `node <main checkout>/tools/harness/gate-check.ts --branch feature/far-events-core-live-1227`
 No background runs alive.
+
+## Part 15 (2026-12-27): review minors done, -e builds
+- Part 14 items 1-4 done. The farevents count stays 52: run.ts counts only the FarEventCore.cs mutants it applies; `// mutant:` lines in FarEvent.cs belong to run-mutants.
+- Builds `ts3fixes.package.far-events-core-live-1227-e` (all `kFarEv*` off) and `-e-farev` (all 16 on, test only); savematrix queue repinned, dry run preflight ok. NOT RUN.

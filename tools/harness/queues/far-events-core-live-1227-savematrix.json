@@ -1,5 +1,5 @@
 {
-  "note": "Save matrix for the far-events core branch (NOT RUN): its diff touches the save path (CloudedSaveBarrier.cs, DesimSave.cs). Job 1 far events off, job 2 all far-event switches on (stub adapters: no event is staged). ts3fixes far-events-core-live-1227-d / -d-farev on ts3native/ts3agent follow-up-fold-1224, Steam, Baseline-BP-Spring. Needs a game run.",
+  "note": "Save matrix for the far-events core branch (NOT RUN): its diff touches the save path (CloudedSaveBarrier.cs, DesimSave.cs). Job 1 far events off, job 2 all far-event switches on (stub adapters: no event is staged). ts3fixes far-events-core-live-1227-e / -d-farev on ts3native/ts3agent follow-up-fold-1224, Steam, Baseline-BP-Spring. Needs a game run.",
   "stopQueueOnFail": false,
   "independentJobs": true,
   "gateBranch": "feature/far-events-core-live-1227",
@@ -12,8 +12,8 @@
       "note": "[est 12 min] Shipped defaults (far events off, clouding on): full save matrix in release mode on Baseline-BP-Spring, both reload loads run by queue.ts. Proves the save-path diff does not change saving with the feature off. Pass: every case passes, 0 crashes, no new script error, version and settings read back.",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
-      "fixesPackage": "game-copy/ts3fixes.package.far-events-core-live-1227-d",
-      "pinReason": "save-path diff of feature/far-events-core-live-1227: ts3fixes .far-events-core-live-1227-d (docs/data/builds.json) on set follow-up-fold-1224",
+      "fixesPackage": "game-copy/ts3fixes.package.far-events-core-live-1227-e",
+      "pinReason": "save-path diff of feature/far-events-core-live-1227: ts3fixes .far-events-core-live-1227-e (docs/data/builds.json) on set follow-up-fold-1224",
       "releaseDefaults": true,
       "agentArm": "sim_gone_load",
       "gameArgs": [
@@ -146,8 +146,8 @@
       "note": "[est 12 min] All 16 kFarEv* switches on, clouding on: same matrix. Proves saving works with the far-events hooks and save pre-step installed and no farevents MISSING line. Proves nothing about staged, held or hidden bodies: every event adapter on this branch is a stub, so no event is staged and the unhide-before-save step runs over empty lists.",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224",
-      "fixesPackage": "game-copy/ts3fixes.package.far-events-core-live-1227-d-farev",
-      "pinReason": "save-path diff of feature/far-events-core-live-1227: ts3fixes .far-events-core-live-1227-d-farev (docs/data/builds.json) on set follow-up-fold-1224",
+      "fixesPackage": "game-copy/ts3fixes.package.far-events-core-live-1227-e-farev",
+      "pinReason": "save-path diff of feature/far-events-core-live-1227: ts3fixes .far-events-core-live-1227-e-farev (docs/data/builds.json) on set follow-up-fold-1224",
       "releaseDefaults": true,
       "agentArm": "sim_gone_load",
       "gameArgs": [
