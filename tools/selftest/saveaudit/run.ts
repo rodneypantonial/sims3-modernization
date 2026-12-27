@@ -539,7 +539,7 @@ const keep = method(fix('CloudedSaveGuard.cs'), 'static uint SgKeepWrite(bool tr
 behaviour('keep-travel', (body) => `using System; using System.Collections.Generic;
 delegate uint SgWriteFn();
 class SgEntry { public string Kept; }
-static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e) { return ""; } public static string KeepResult(int a, int r) { return ""; }
+static class CloudedSaveGuardCore { public static bool TargetGone; public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e) { return ""; } public static string KeepResult(int a, int r) { return ""; }
   public static bool KeepWarned(int a, int r, uint w) { return false; } public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4; public const string kEarlierNoCopy = "", kKeepRefused = "", kKeepFailed = "", kKeepFailedTrip = "", kOutNoCopy = "", kBackground = "background save", kMove = "move save"; public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool UnarmedRefuses(')} }
 static class CloudedIc { public static int Arm, Res, Arms; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { if (op == 12) Arms++; return op == 12 ? Arm : Res; } }
@@ -548,7 +548,7 @@ static class T {
   const ulong kSgOutThrew = ulong.MaxValue - 1, kSgShortThrew = ulong.MaxValue - 2, kSgUrnThrew = ulong.MaxValue - 3; static bool IsThrowKey(ulong id) { return id >= kSgUrnThrew && id <= kSgOutThrew; }
   static Dictionary<ulong, string> sSgNoScriptKept = new Dictionary<ulong, string>(), sBuKept = new Dictionary<ulong, string>(), sSgOutKept = new Dictionary<ulong, string>(); static List<ulong> sSgKeepOut = new List<ulong>(); static void SgOutWarn(List<ulong> a, int how) {}
   static Dictionary<string, int> sSgTold = new Dictionary<string, int>(); static int sSgSave = 1; static string sSgName = "a";
-  static bool sSgNoRun; static Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>(); static bool SgStrictNative() { return true; } static void SgDisarm() {}
+  static bool sSgNoRun; static Dictionary<string, bool> sSgNoCopy = new Dictionary<string, bool>(); static bool SgStrictNative() { return true; } static void SgDisarm() {} static void SgCopyLoaded(string k) {}
   static bool CbLive() { return true; } static string SgTripSave() { return "a.sims3"; } static void SgThrew(int a, string b, Exception x) {} static void SgNotice(string s) {} static void ShortcutLog(string s) {} static void DiagLine(string s) {} static int[] PatchCounters() { return new int[10000]; }
   static string order = ""; static void BuDestroyAtWrite() { order += "D"; }
   ${body}
@@ -630,8 +630,9 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
       'const DWORD a = GetFileAttributesW(src);', 'if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;',
       'if (a == INVALID_FILE_ATTRIBUTES) return 2;', 'WCpy(g_swKeepDst, dst);', 'if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;',
       'if (!PathFmt(part, L"%s.part", dst)) return -1;', 'if (dir) RemoveTree(part); else DeleteFileW(part);',
-      'const bool ok = (dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part)) && SwRename(part, dst);',
-      'if (!ok && dir) RemoveTree(part);', 'else if (!ok) DeleteFileW(part);', 'return ok ? 1 : -1;']),
+      'bool ok = dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part);', 'const bool sizeBad = ok && !dir && !SameSize(src, part);',
+      'ok = ok && !sizeBad && SwRename(part, dst);', 'const DWORD err = ok || sizeBad ? 0 : GetLastError();',
+      'if (!ok && dir) RemoveTree(part);', 'else if (!ok) DeleteFileW(part);', 'if (sizeBad) Log(', '(size mismatch)', 'return ok ? 1 : -1;']),
   ];
   const MARK = /^\s*\/\/ mutant: /, marks: string[] = [];
   const masked = sw.split('\n').map(l => MARK.test(l) ? `\u0000M${marks.push(l) - 1}\u0000` : l).join('\n');

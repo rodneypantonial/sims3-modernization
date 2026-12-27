@@ -450,6 +450,7 @@ static void SwNoteNhd(const u8* info) {
 // mutant: ["a travel save copies the working folder", "if (travel) {", "if (travel && !nhd) {"]
 // mutant: ["a travel name may leave Saves", "|| wcspbrk(n, L\"\\\\/:*?\\\"<>|\"))", ")"]
 // mutant: ["the trip's name stays for the next save", "g_swKeepName[0] = 0;  // and its name", "// and its name"]
+// mutant: ["a size mismatch logs a stale error", "if (sizeBad) Log(", "if (false) Log("]
 // mutant: ["a half copy stays", "if (!ok && dir) RemoveTree(part);", "if (false) RemoveTree(part);"]
 // mutant: ["a copy cut off by a crash has the final name", "if (!PathFmt(part, L\"%s.part\", dst)) return -1;", "WCpy(part, dst);"]
 // mutant: ["no old save counts as copied", "if (a == INVALID_FILE_ATTRIBUTES) return 2;", "if (a == INVALID_FILE_ATTRIBUTES) return 1;"]
@@ -521,10 +522,14 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
     wchar_t part[MAX_PATH];
     if (!PathFmt(part, L"%s.part", dst)) return -1;
     if (dir) RemoveTree(part); else DeleteFileW(part);
-    const bool ok = (dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part) && SameSize(src, part)) && SwRename(part, dst);
+    bool ok = dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part);
+    const bool sizeBad = ok && !dir && !SameSize(src, part);  // no API failed: the last error would be stale
+    ok = ok && !sizeBad && SwRename(part, dst);
+    const DWORD err = ok || sizeBad ? 0 : GetLastError();  // before the clean up overwrites it
     if (!ok && dir) RemoveTree(part);  // a half copy is no copy
     else if (!ok) DeleteFileW(part);
-    Log("save keep: full copy of the old save %s %ls -> %ls (err %lu)", ok ? "made" : "FAILED", Tail(src), Tail(dst), ok ? 0 : GetLastError());
+    if (sizeBad) Log("save keep: full copy of the old save FAILED %ls -> %ls (size mismatch)", Tail(src), Tail(dst));
+    else Log("save keep: full copy of the old save %s %ls -> %ls (err %lu)", ok ? "made" : "FAILED", Tail(src), Tail(dst), err);
     return ok ? 1 : -1;
 }
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
