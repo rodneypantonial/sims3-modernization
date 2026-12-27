@@ -380,6 +380,6 @@ namespace Ts3Fixes
             public static void ErrorHook(uint error) { try { ErrorOrig(error); } finally { sSgUploadFailed = true; SgPassportEnd(); } }
             public static void ErrorOrig(uint error) { } // Passport.OnPassportErrorNotify(uint)
         }
-        static void SgPassportEnd() { if (sSgPassport) SgPreEnd(false); }
+        static void SgPassportEnd() { if (sSgPassport) { SgReplacedDone(false); SgPreEnd(false); } }   // no write follows
     }
 }

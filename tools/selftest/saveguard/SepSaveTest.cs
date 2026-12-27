@@ -130,6 +130,8 @@ namespace Ts3Fixes
             New(""); ulong t = Simulator.CurrentTask.Value; SaveRun.SepBegin(t); SgBeforeDelete("Old"); DeleteHook.Hook("Old");
             Simulator.CurrentTask.Value++; SgReplacedDone(false); SgReplacedDone(true); Ok(sNotice == null, "another task's save neither takes nor clears the notice");
             Simulator.CurrentTask.Value = t; SgReplacedDone(false); Ok(sNotice != null && sNotice.Contains("keep-"), "the owner's result is told"); SaveRun.SepTake(t);
+            New(""); SepWorld.Upload = false; new PassportEndHook().EndHook(); Ok(sNotice != null && sNotice.Contains("keep-"), "passport replaced, no upload: told where the old save is");
+            New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); SbSweep(0); SbSweep(120000); Ok(sNotice != null && sNotice.Contains("keep-"), "replaced and never written: the sweep tells");
             New(""); SgBeforeDelete("Old"); Simulator.CurrentTask.Value++; DeleteHook.Hook("Old"); Ok(!SepWorld.Files.ContainsKey("old.keep") && !SepWorld.Files.ContainsKey("old"), "the menu's delete stays a delete");
             New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Mine"); Ok(!SepWorld.Files.ContainsKey("mine.keep") && !SepWorld.Files.ContainsKey("mine"), "another name is deleted");
             New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); Ok(SgReplaced(11) == 11 && sNotice.Contains("keep-"), "a later task's refused write says it too");
