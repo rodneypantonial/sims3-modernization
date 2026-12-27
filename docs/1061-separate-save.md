@@ -74,6 +74,7 @@ Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not a
 - The Steam 1.67 IL was not compared.
 - **Waits for Rodney's decision:** nothing sets `SepFilled`, so the separate save is never offered (section 5).
 - A Passport replace whose upload takes long: while `Passport.mUploadSim` is set the freeze sweep waits 10 min, not 60 s, and the 60 s start again when the upload ends. EA never clears the field after a failed send (EA 1.69 IL), and a later `Passport.Notify` reads it, so the mod keeps its own "upload failed" flag instead, set by `OnPassportErrorNotify` and reset at the next `SaveAndEnd` (selftest `saveguard`). Not run in the game; an upload over 10 min is still swept.
+- Sixth review, "a Passport send that fails to start counts as a running upload": not a fault [verified, EA 1.69 IL]. `SaveAndEnd` calls `SetUploadSim(null)` (`ldnull` before IL_016d and IL_0427) and sets the Sim (IL_0242, IL_04b5) only after `CreateHostMySimInvite` / `AcceptSendMeYourSimInvite` returned true, so a failed start leaves `mUploadSim` null. Every return of both send routes after the replace question passes one of the two nulls, and `SetUploadSim` has no other caller, so no stale value from an earlier upload survives (only an exception before the null would leave one; the 10 min ceiling ends that). This corrects "EA never clears the field" above and in the `sSgUpload` comment: only a failed upload after a started one leaves it set. No code change.
 
 ## 5. Filling the lot
 

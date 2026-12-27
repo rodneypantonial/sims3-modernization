@@ -7,3 +7,5 @@ EA 1.69 build `ts3fixes.package.separate-save-1227-ea169-r5` (sha256 `629dae4ddc
 To do:
 1. Mutants, not run: the scope guard allows them only to ts3-merger on a fold branch. Files: `CloudedSaveGuardCore.cs` (`--check "node tools/selftest/saveguard/run.ts"`), `CloudedSaveBarrier.cs` (`--check "node tools/selftest/savebarrier/run.ts"`). The new markers for the sweep restart, the 10 min ceiling (both in CloudedSaveBarrier.cs) and the failed-upload flag (CloudedSeparateSave.cs) are only tested by `saveguard`, so check them with that command; `savebarrier` alone would report them as survivors.
 2. Gate and game runs. No push, gate or game run so far.
+
+Sixth review: the reported fault (failed Passport start counted as running) is not real, see docs/1061 (EA passes null to `SetUploadSim` before the start call). No source change, no -r6; queues stay on r5.
