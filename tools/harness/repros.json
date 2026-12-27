@@ -428591,7 +428591,7 @@
         "note": "the earlier file is byte-identical after save 3"
       },
       {
-        "cmd": "native_log",
+        "cmd": "log_match",
         "args": {
           "match": "save-guard: notice: Not saved: these lots could not be loaded back: "
         },
@@ -429483,7 +429483,7 @@
         "note": "refused"
       },
       {
-        "cmd": "native_log",
+        "cmd": "log_match",
         "args": {
           "match": "save-guard: notice: Not saved: these lots could not be loaded back: "
         },
