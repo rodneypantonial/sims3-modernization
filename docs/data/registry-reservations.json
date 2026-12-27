@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-21040",
+      "kind": "fixes",
+      "from": 21040,
+      "to": 21079,
+      "by": "svc-build-1221",
+      "what": "unseenskipwalk 21040 / npcclipgrace 21041 would (runtime switch off), 21042-21079 spare (fix/siblings-1212, #1066)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

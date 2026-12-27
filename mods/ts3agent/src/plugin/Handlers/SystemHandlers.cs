@@ -142,6 +142,7 @@ namespace Ts3Agent
             RegisterForceCEventStale(); // ForceCEventStaleHandlers.cs (repro ceventstale-force)
             RegisterForceSchoolOppKeep(); // ForceSchoolOppKeepHandlers.cs (repro schooloppkeep-force)
             RegisterBoatGetOutStress(); // BoatGetOutStressHandlers.cs
+            RegisterSiblingsForce(); // SiblingsForceHandlers.cs, docs/2002 forced repros (TEST-ONLY)
             RegisterBoatNoPathRepro(); // BoatNoPathReproHandlers.cs, docs/851
             RegisterForceBarBrawlExit(); // ForceBarBrawlExitHandlers.cs, repro barbrawlexit-force (docs/2566)
             RegisterForceCelebGatePet(); // ForceCelebGatePetHandlers.cs, repro celebgatepet-force (docs/2562)

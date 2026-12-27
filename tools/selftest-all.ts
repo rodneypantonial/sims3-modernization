@@ -403,6 +403,8 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/boobytrapsnitch/run.ts': CSC,
   'tools/selftest/hhshared/run.ts': CSC,
   'tools/selftest/levelpin/run.ts': CSC,
+  'tools/selftest/unseenskipmeet/run.ts': CSC,
+  'tools/selftest/unseenskipwalk/run.ts': CSC,
   'tools/selftest/basementsweep/run.ts': CSC,
   'tools/selftest/sib1205/run.ts': CSC,
   'tools/selftest/oldsib1205/run.ts': CSC,

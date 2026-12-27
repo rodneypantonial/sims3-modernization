@@ -9,7 +9,8 @@ namespace Ts3Fixes
 {
     // What the household fixes share (docs/686 §41; rules in HhSharedCore.cs). No switch and no hook of its own: each
     // helper only acts for a fix whose switch is on.
-    //   HhGraceMin / HhGraceMs     the one grace (kClipGraceMinutes): clipwait, simpass, petrelax, seatreach, seatclash
+    //   HhGraceMin / HhGraceMs     the one grace (kClipGraceMinutes): clipwait, simpass, petrelax, seatreach, seatclash;
+    //                              called with the waiting Sim, an NPC's grace is the shorter one when npcclipgrace is on
     //   HhDirected / HhPlayerOrder the one "not the Sim's own pick" test: facilityplan, lineswitch, clipwait, seatclash, mopclaim
     //   HhHold / HhHolder / HhDrop reservations in nextplan's claim table (NextPlanCore.Hold): a chair walked to, a puddle
     //                              being mopped; every search (nextplan's pick factor) and every fix reads the same table
@@ -20,6 +21,22 @@ namespace Ts3Fixes
     {
         static float HhGraceMin() { return HhSharedCore.GraceMin(Instantiator.kClipGraceMinutes); }
         static int HhGraceMs() { return HhSharedCore.GraceMs(Instantiator.kClipGraceMinutes); }
+        // npcclipgrace (docs/2011 §3, default off): the grace of the Sim that waits. An NPC gets kNpcClipGraceMinutes (1 sim-min,
+        // about 1 s); a household, selected or unknown-scope Sim (IsPlayerSim: true on any doubt) and a null Sim get the
+        // shared grace above, whatever the switch says. Counters: [9762] NPC answers with the shorter grace (on), [21041] the
+        // same NPC answers with the switch off (would; the shared grace is returned). The off path pays the on path's one
+        // IsPlayerSim: every caller is a waiter of a fix whose own switch is on.
+        const int kNcgNpc = 9762, kNcgWould = 21041;
+        static float HhGraceMin(Sim who)
+        {
+            float shared = HhGraceMin();
+            if (who == null) return shared;
+            bool on = ShortcutOn("npcclipgrace"), npc = !IsPlayerSim(who);
+            float g = HhSharedCore.GraceFor(Instantiator.kClipGraceMinutes, Instantiator.kNpcClipGraceMinutes, true, npc);
+            if (npc && g < shared) PatchCounters()[on ? kNcgNpc : kNcgWould]++;
+            return on ? g : shared;
+        }
+        static int HhGraceMs(Sim who) { return HhSharedCore.GraceMs(HhGraceMin(who)); }
 
         static bool HhDirected(InteractionInstance ii) { return HhSharedCore.Directed(ii != null, ii != null && ii.Autonomous); }
         static bool HhPlayerOrder(InteractionInstance ii) { return ii != null && HhSharedCore.PlayerOrder(true, ii.Autonomous, IsPlayerSim(ii.InstanceActor)); }
