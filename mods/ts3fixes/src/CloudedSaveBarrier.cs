@@ -17,6 +17,8 @@ using Sims3.SimIFace;
 // mutant: ["any save frees the gate", "for (int i = sIn.Count - 1; i >= 0; i--) if (sIn[i].Token == token) sIn.RemoveAt(i);", "sIn.Clear();"]
 // mutant: ["gate never left", "for (int i = sIn.Count - 1; i >= 0; i--) if (sIn[i].Token == token) sIn.RemoveAt(i);", ""]
 // mutant: ["reset keeps the gate", "public static void Reset() { sIn.Clear(); }", "public static void Reset() { }"]
+// mutant: ["the sweep count does not restart when an upload ends", " || up != sSbUpload", ""]
+// mutant: ["a running upload has no 10 min ceiling", "(up ? SaveGate.kUploadMs : SaveGate.kStaleMs)) return;", "(up ? int.MaxValue : SaveGate.kStaleMs)) return;"]
 // mutant: ["travel waits without a ceiling", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return Busy(now);"]
 // mutant: ["travel waits for nobody", "return Busy(now) && unchecked(now - since) < kTravelWaitMs;", "return unchecked(now - since) < kTravelWaitMs;"]
 // mutant: ["inner normal save written", "if (SbBusy() && !mustWrite)", "if (false)"]

@@ -18,9 +18,11 @@ namespace Ts3Fixes
     // mutant: ["the Passport name is not kept", "&& !SgKeepName(fileName) &&", "&& !SgBeforeDelete(fileName) &&"]
     // mutant: ["the kept name stays the save's name", "m.SaveName = SepKept.Restore(m.SaveName);", ""]
     // mutant: ["Save As leaves the refused name", "if (!saved && (forceSaveAs || run != null && run.sSgKeepOld)) m.SaveName = old;", ""]
-    // mutant: ["a Passport upload that did not start leaves the freeze", "if (sSgUpload.GetValue(null) == null) SgPassportEnd();", ""]
+    // mutant: ["a Passport upload that did not start leaves the freeze", "if (!SgUploading()) SgPassportEnd();", ""]
     // mutant: ["a slow Passport upload is swept like a dead save", "sSgUpload.GetValue(null) != null; }", "false; }"]
-    // mutant: ["a running Passport upload loses the freeze", "if (sSgUpload.GetValue(null) == null) SgPassportEnd();", "SgPassportEnd();"]
+    // mutant: ["a running Passport upload loses the freeze", "if (!SgUploading()) SgPassportEnd();", "SgPassportEnd();"]
+    // mutant: ["a failed Passport upload still counts as running", "sSgUploadFailed = true; ", ""]
+    // mutant: ["a new Passport upload after a failed one is not seen", "sSgUploadFailed = false; ", ""]
     // mutant: ["a failed Passport upload leaves the freeze", "finally { SgPassportEnd(); }", "finally { }"]
     // mutant: ["a second separate save writes over the first", "SepName(from, CnThere);", "SepName(from, n => SaveExistsHook.ExistsHook(n));"]
     // mutant: ["a kept name stays refused after the player agreed", "SepKept.Agreed(name);", ""]
@@ -54,8 +56,9 @@ namespace Ts3Fixes
         }
 
         static readonly List<ulong> sSgPrePaged = new List<ulong>();   // paged in before the delete: clouded again after the save
-        static FieldInfo sSgUpload;   // Passport.mUploadSim: null = no upload is running
-        static bool SgUploading() { return sSgUpload != null && sSgUpload.GetValue(null) != null; }
+        static FieldInfo sSgUpload;   // Passport.mUploadSim: null = no upload; non-null can be a failed one, EA never clears it
+        static bool sSgUploadFailed;   // our own flag: a later EA Notify still reads the field, so it is not cleared
+        static bool SgUploading() { return sSgUpload != null && !sSgUploadFailed && sSgUpload.GetValue(null) != null; }
         static bool sSgPassport;   // a Passport replace was allowed, its save is still to come
         static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); }   // world quit: those lots are gone
 
@@ -183,12 +186,12 @@ namespace Ts3Fixes
         // no upload started, or it failed: no save follows, so the freeze and the lots paged in for it end here
         public class PassportEndHook
         {
-            public void EndHook() { try { EndOrig(); } finally { if (sSgUpload.GetValue(null) == null) SgPassportEnd(); } }
+            public void EndHook() { sSgUploadFailed = false; try { EndOrig(); } finally { if (!SgUploading()) SgPassportEnd(); } }
             public void EndOrig() { } // PassportWizardModel.SaveAndEnd()
         }
         public class PassportErrorHook
         {
-            public static void ErrorHook(uint error) { try { ErrorOrig(error); } finally { SgPassportEnd(); } }
+            public static void ErrorHook(uint error) { try { ErrorOrig(error); } finally { sSgUploadFailed = true; SgPassportEnd(); } }
             public static void ErrorOrig(uint error) { } // Passport.OnPassportErrorNotify(uint)
         }
         static void SgPassportEnd() { if (sSgPassport) SgPreEnd(false); }

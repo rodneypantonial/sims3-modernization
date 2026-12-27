@@ -171,6 +171,8 @@ namespace Ts3Fixes
             Sims3.Gameplay.Passport.Passport.Set(null); SbSweep(121000); SbSweep(150000); Ok(sSaveBarrier, "sweep: the save after the upload has its own minute");
             SbSweep(182000); Ok(!sSaveBarrier && sReclouded == 1, "sweep: no save came");
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); SbSweep(0); SbSweep(600001); Ok(!sSaveBarrier && sReclouded == 1, "sweep: an upload that never ends has a ceiling");
+            New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); PassportErrorHook.ErrorHook(1); SgBeforeDelete("Old"); SbSweep(0); SbSweep(60001); Ok(!sSaveBarrier, "sweep: after a failed upload, EA's field still set, a dead freeze thaws in a minute");
+            New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); SbSweep(0); SbSweep(120000); Ok(sSaveBarrier, "sweep: an upload after a failed one counts again");
             New("lot"); SepWorld.Live(); sSgPrePaged.Add(5); SgSepReset(); Ok(sSgPrePaged.Count == 0 && SbHead("Old") == 0, "world quit clears the lots and the kept names");
             if (sFails == 0) Console.WriteLine("sepsave ok (" + sN + " checks)");
             return sFails;
