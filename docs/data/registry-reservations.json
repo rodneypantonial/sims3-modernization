@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2197",
+      "kind": "doc",
+      "from": 2197,
+      "to": 2197,
+      "by": "sib2-1222",
+      "what": "horsecompfreeze (fix/horsecompfreeze-1222)",
+      "at": "2026-12-22T02:31:17.280Z",
+      "worktree": "<worktree>"
     }
   ]
 }
