@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/9302-cars.md` (2026-12-22, decompiled, built, NOT RUN): base game cars, all ON: `caridlesound` (80060-80062), `carprefinventory` (80063-80065), `carvisitwith` (80066-80068), `carschoolnull` (80069-80071), `oppworkplacenull` (80072-80074), `ecocarpool` (80075-80077), `forcecardist` (80078-80080), `svcleavenow` (80081-80083), `svcarrivesmooth` (80084-80086), `npcteencab` (80087-80089), `labortrip` (80090-80092). Repros `<switch>-force` (not `forcecardist`), queues `force-<switch>-1222`.
