@@ -107,6 +107,13 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kHologroupgenre = true;  // ON by default (EA bug fix); hologroupgenre (docs/8405): a holo-adventure seen with a group or a date gives its moodlet and has its sound
+        [Tunable] public static bool kHologroupprice = true;  // ON by default (EA bug fix); hologroupprice (docs/8405): the group price of a holo-adventure is the sum of what each Sim pays
+        [Tunable] public static bool kSynthprogramdone = true;  // ON by default (EA bug fix; it closes a shortcut some players may use); synthprogramdone (docs/8405): a cancelled "Program Recipe" teaches the food synthesizer nothing
+        [Tunable] public static bool kFutureupgradecarry = true;  // ON by default (EA bug fix); futureupgradecarry (docs/8405): food synthesizer and sonic shower keep their upgrades when they are packed
+        [Tunable] public static bool kSonicjetreset = true;  // ON by default (EA bug fix); sonicjetreset (docs/8405): a reset turns off all jets of the sonic shower
+        [Tunable] public static bool kShowerbagcleanup = true;  // ON by default (EA bug fix); showerbagcleanup (docs/8405): a broken off shower upgrade or night in a sleeping bag leaves nothing behind
+        [Tunable] public static bool kAlmanacqueststeps = true;  // ON by default (EA bug fix); almanacqueststeps (docs/8405): the Time Almanac knows the later steps of a future quest too
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

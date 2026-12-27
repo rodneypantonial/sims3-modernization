@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/8405-future-objects.md` (2026-12-22, decompiled, built, NOT RUN): objects of Into the Future, all ON: `hologroupgenre` (71130-71132), `hologroupprice` (71133-71135), `synthprogramdone` (71136-71138), `futureupgradecarry` (71142-71144), `sonicjetreset` (71145-71147), `showerbagcleanup` (71148-71150), `almanacqueststeps` (71151-71153). Repros `<switch>-force`, queues `force-<switch>-1222`.
