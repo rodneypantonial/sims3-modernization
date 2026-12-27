@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2933",
+      "kind": "doc",
+      "from": 2933,
+      "to": 2933,
+      "by": "life-1222",
+      "what": "lightningrearm: chain moodlet alarms armed again after a reset (fix/lightningrearm); entered by hand",
+      "at": "2026-12-22T06:50:00.000Z",
+      "worktree": "s3m-lightningrearm"
+    },
+    {
+      "id": "fixes-31030",
+      "kind": "fixes",
+      "from": 31030,
+      "to": 31039,
+      "by": "life-1222",
+      "what": "lightningrearm (fix/lightningrearm): fixed reset 31030, fixed load 31031, would 31032, errors 31033, 31034-31039 spare; entered by hand, the contributor range is full",
+      "at": "2026-12-22T06:50:00.000Z",
+      "worktree": "s3m-lightningrearm"
     }
   ]
 }
