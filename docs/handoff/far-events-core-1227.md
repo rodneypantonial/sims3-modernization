@@ -318,3 +318,9 @@ No background runs alive.
   saving works with the hooks installed. Neither stages an event (all adapters are stubs), so unhide-before-save is untested.
   Dry run: preflight ok. NOT RUN.
 - Gate run log: `%TEMP%/core-gate.log`.
+
+## Part 13 (2026-12-27): last two selftest failures
+- Both were pins: `cd4de969a0` changed `f.Linked` to `HhLinkedNpc(a, ii) || FevArriving(a, vl)`. The household-plan half is
+  unchanged and the OR only widens the never-refused set [verified, code]. Pins updated; `venuegate --mutate` has one mutant per
+  intent (no linking at all; household-plan NPC not asked). No mod code changed, packages unchanged.
+- Gate run on the final commit: `%TEMP%/core-gate2.log`.
