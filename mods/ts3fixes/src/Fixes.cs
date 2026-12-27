@@ -910,6 +910,7 @@ namespace Ts3Fixes
             ApplyOppCallTime();       // OppCallTime.cs (docs/3505): oppcalltime, on; swaps the private Sim.ScheduleOpportunityCall(int, int, float) only when on at load
             ApplyAutoSkillDesire();  // AutoSkillDesire.cs (docs/4503): autoskilldesire, ON (restores EA intent)
             ApplyCareerBack();         // CareerBack.cs (docs/12330): raidback, newsstoryagent, newsstorykeep, ON; always patched, switches read per call
+            ApplyMoveInRejectOnce();   // docs/2166 (MoveInRejectOnce.cs): moveinrejectonce / moveinrejectoncehh, off by default; swaps SocialComponent.OnMoveInRequestRejected only when kMoveInRejectOnce is True at load
             // Last, so its hooks are the outermost of every stacked swap: a hook patched later that answers without calling its
             // original (initstacktrace's OnAddedToQueue) would cut the probe off (docs/684 §7; tools/probe-swap-order.ts checks)
             ApplyEmptyPick2();    // docs/957 (EmptyPick2.cs): emptypick2 / emptypick2hh, empty picks EA null-checks end on its null path (swaps Violin.Serenade.PerformSetup, PingPongTable.PlayPingPong.Run, UnderwaterCave.WoohooInCave.Run, PetBed.SnugglePetPicker.Run, DrillHole.TriggerConvictEscape), off by default
@@ -1492,6 +1493,8 @@ namespace Ts3Fixes
         // [2184-2186] aptpossess (AptJobTargets.cs, docs/863): ghost-hunter spirit hops into hidden apartment units re-picked / seen with the switch off / errors.
         // [2187-2190] firedoorkeep (FireDoorKeep.cs, docs/864): door locks given back after a large-fire cleanup / job door locks undone after another job type / doors seen with the switch off / errors.
         // [6340-6355] inusesweep (InUseSweep.cs, docs/961; 6356-6379 spare): passes / stopped / holds checked / marked orphaned / use-list holds released /
+        // [11200-11202] moveinrejectonce(hh) (MoveInRejectOnce.cs, docs/2166; reservation fixes-11200, block 11200-11249, 2026-12-19, fix/moveinrejectonce;
+        //   11203-11209 spare): repeat rejection hits skipped / repeats seen with the switches off / errors.
         // part holds released / would (off) / exempt (household without inusesweephh, toddlers) / errors / lines / marks high-water / mark overflows /
         // objects in the last pass / longest slice us / check errors / released holds of household Sims.
         // [6356-6374] siteatchair / napseat / tileguard / resetcleanuplog (InUseDirect.cs, docs/961 �7; 6375-6379 spare): chairs released / would / exempt /
@@ -2697,6 +2700,8 @@ namespace Ts3Fixes
             {
                 case "savestackmap": return false;  // SaveStackHooks.cs (docs/1016 §9): off until its game tests have passed
                 case "traitweights": return Instantiator.kTraitWeights;  // EA bug fix, off (TraitWeights.cs, docs/2092)
+                case "moveinrejectonce": return Instantiator.kMoveInRejectOnce;  // off (MoveInRejectOnce.cs, docs/2166): a "no" to an NPC's Ask to Move In costs the relationship hit once, not twice
+                case "moveinrejectoncehh": return Instantiator.kMoveInRejectOnceHousehold;  // off (MoveInRejectOnce.cs, docs/2166): needed with moveinrejectonce for it to act (the active Sim's relationship); counts only without it
                 case "gohome": return Instantiator.kGoHomeShortcut;
                 case "visitarrive": return Instantiator.kVisitArrive;
                 case "visitonlot": return Instantiator.kVisitOnLot;
@@ -5851,6 +5856,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
