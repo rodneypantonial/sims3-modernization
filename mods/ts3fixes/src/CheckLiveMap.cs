@@ -224,7 +224,7 @@ namespace Ts3Fixes
                 case "disposebase": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BDbBubbleHook), 1), EpLive(typeof(BDbFogHook), 1)), EpLive(typeof(BDbJunkHook), 1)), EpLive(typeof(BDbPetBedHook), 1)), EpLive(typeof(BDbRegisterHook), 1));
                 case "disposebase2": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BDb2BowlHook), 1), EpLive(typeof(BDb2FvRegisterHook), 1)), EpLive(typeof(BDb2PedestalHook), 1)), EpLive(typeof(BDb2RepellentHook), 1)), EpLive(typeof(OsGrabCleanupHook), 0)), EpLive(typeof(OsGrabRunHook), 0)), EpLive(typeof(OsSnoopCleanupHook), 0)), EpLive(typeof(OsSnoopRunHook), 0, "sOsSnoopStyle", sOsSnoopStyle, null, "sOsSnoopStyle", sOsSnoopStyle, "static"));
                 case "disposebase3": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(AsGypsyCleanupHook), 0), EpLive(typeof(AsHoneyHook), 0)), EpLive(typeof(AsSprinklerCleanupHook), 0)), EpLive(typeof(BDb3ArcadeHook), 1)), EpLive(typeof(BDb3DecadesHook), 1)), EpLive(typeof(BDb3PinballHook), 1));
-                case "disposespread": return EpJoin(EpJoin(EpJoin(EpLive(typeof(DestroyMyselfHook), 1), EpLive(typeof(DisposeSaveHook), 1)), EpLive(typeof(FadeDestroyHook), 1)), EpLive(typeof(TrafficReleaseHook), 1));
+                case "disposespread": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DestroyMyselfHook), 1), EpLive(typeof(DisposeSaveHook), 1)), EpLive(typeof(FadeDestroyHook), 1)), EpLive(typeof(QuitSaveHook), 2)), EpLive(typeof(TrafficReleaseHook), 1));
                 case "disposevirtualslot": return EpLive(typeof(BDvHook), 1);
                 case "distressgate": return EpLive(typeof(BDgHook), 1, "sDgSim", sDgSim, null);
                 case "djcleanup": return EpJoin(EpLive(typeof(DjPlayHook), 0), EpLive(typeof(DjRequestHook), 1));
@@ -1000,7 +1000,7 @@ namespace Ts3Fixes
                 case "unseenservice": return EpJoin(EpLive(typeof(SvcEnqHook), 1, "sSvcQueue", sSvcQueue, null, "sSvcBartender", sSvcBartender, null, "sSvcDest", sSvcDest, null), EpLive(typeof(SvcRunHook), 1));
                 case "unseenservice_offscreen": return EpLive(typeof(SvcRunHook), 1);
                 case "unseenservicewait": return EpLive(typeof(SvcRunHook), 1);
-                case "unseentraffic": return EpJoin(EpJoin(EpJoin(EpLive(typeof(DisposeSaveHook), 1), EpLive(typeof(FadeDestroyHook), 1)), EpLive(typeof(ParkingSpotHook), 0)), EpLive(typeof(TrafficReleaseHook), 1));
+                case "unseentraffic": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DisposeSaveHook), 1), EpLive(typeof(FadeDestroyHook), 1)), EpLive(typeof(ParkingSpotHook), 0)), EpLive(typeof(QuitSaveHook), 2)), EpLive(typeof(TrafficReleaseHook), 1));
                 case "upgradefailalarm": return EpLive(typeof(UfaHook), 2);
                 case "vacationalarms": return EpLive(typeof(B12VaHook), 1, "sVaSingle", sVaSingle, null, "sVaSingle", sVaSingle, "static", "sVaMake", sVaMake, 0, "sVaHour", sVaHour, typeof(float), "sVaHour", sVaHour, "static");
                 case "vaccinationfill": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SfxBallHook), 1), EpLive(typeof(SfxGiftHook), 1, "sSfxGiftBad", sSfxGiftBad, null, "sSfxGiftAge", sSfxGiftAge, null, "sSfxGiftTrait", sSfxGiftTrait, null)), EpLive(typeof(SfxGiftOpenHook), 1)), EpLive(typeof(SfxIoHook), 1)), EpLive(typeof(SfxLoveHook), 0)), EpLive(typeof(SfxSnowHook), 2)), EpLive(typeof(SfxVacHook), 1)), EpLive(typeof(SfxVacRouteHook), 1));

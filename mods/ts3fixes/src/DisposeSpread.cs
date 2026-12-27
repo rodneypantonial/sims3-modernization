@@ -39,6 +39,8 @@ namespace Ts3Fixes
             Patch(typeof(Sim.DestroyMyself), "Run", Type.EmptyTypes, typeof(DestroyMyselfHook), "RunHook", "RunOrig");
             Patch(typeof(CarNpcWithNoDriver), "DriveOffscreenAndRelease", Type.EmptyTypes, typeof(TrafficReleaseHook), "ReleaseHook", "ReleaseOrig");
             Patch(typeof(OptionsModel), "SaveGame", new Type[] { typeof(bool), typeof(bool), typeof(bool) }, typeof(DisposeSaveHook), "SaveHook", "SaveOrig");
+            Patch(typeof(GameStates), "TransitionToLeaveInWorld", Type.EmptyTypes, typeof(QuitSaveHook), "LeaveHook", "LeaveOrig");
+            Patch(typeof(GameStates), "TransitionToGameStateQuitTask", Type.EmptyTypes, typeof(QuitSaveHook), "QuitHook", "QuitOrig");
         }
 
         // 0 run, 1 destroy everything now (save, travel, build/buy or any other non-live state), 2 drop (world going away)
@@ -188,10 +190,42 @@ namespace Ts3Fixes
             if (Simulator.GetTask(sSbLater) == null)
             {
                 // a request made while the queued one writes runs after it
-                sSbLater = Simulator.AddObject(new LoopTask(delegate { while (sSbLaterAgain) { sSbLaterAgain = false; save.SaveHook(false, sSbLaterName, sSbLaterAs); } }));
+                sSbLater = Simulator.AddObject(new LoopTask(delegate
+                {
+                    while (sSbLaterAgain)
+                    {
+                        sSbLaterAgain = false;
+                        try { save.SaveHook(false, sSbLaterName, sSbLaterAs); }
+                        catch (ResetException) { throw; }
+                        catch (Exception x) { ShortcutLog("save-barrier: queued save threw " + x.GetType().Name); SgNotice(kSbLaterLost); }
+                    }
+                }));
                 ShortcutLog("save-barrier: queued behind the running save");
             }
             return true;
+        }
+
+        const string kSbLaterLost = "Your last save did not happen. Please save again.";
+
+        // EA's quits without saving do not wait, so the queued save would die with the world: theirs run once it is done.
+        // Both are task functions (ExitToMainMenu*, TransitionToGameStateQuitTask), so they may sleep; a caller that may not goes on at once.
+        static void SbLaterWait()
+        {
+            if (Simulator.GetTask(sSbLater) == null || !Simulator.CheckYieldingContext(false)) return;
+            int from = System.Environment.TickCount;
+            while (Simulator.GetTask(sSbLater) != null)
+            {
+                if (unchecked(System.Environment.TickCount - from) > SaveGate.kUploadMs) { SgNotice(kSbLaterLost); return; }
+                Simulator.Sleep(0);
+            }
+        }
+
+        public static class QuitSaveHook
+        {
+            public static void LeaveHook() { SbLaterWait(); LeaveOrig(); }
+            public static void LeaveOrig() { } // receives GameStates.TransitionToLeaveInWorld's original header
+            public static void QuitHook() { SbLaterWait(); QuitOrig(); }
+            public static void QuitOrig() { } // receives GameStates.TransitionToGameStateQuitTask's original header
         }
 
         public class DisposeSaveHook
