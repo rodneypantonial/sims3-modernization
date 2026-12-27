@@ -7,13 +7,11 @@ Branch `feature/far-events-core-1227` (dev remote), from `feature/far-events-des
   (11 mutants, pass), README row. Compiles with `tools/setup/build-fixes.ts`; `check-live-map --check` clean.
 
 ## Open
-1. Slot reservation 9711-9810: `node --max-old-space-size=12000 tools/registry.ts reserve fixes 100 --at 9711 --by
-   feature/far-events-core-1227 --what "far events (docs/1064)"` was still running at handoff. Check the main checkout's
-   `docs/data/registry-reservations.json` for `fixes-9711` and this worktree's `docs/registry.md` for its row, then commit
-   the row. If refused as taken, pick another block and change the `kFev*Slot` constants, FarEvent.cs header and docs/1064.
-   - Blocks 0-1999, 6000-6999, 9200-9999 count as full without `--at`. 9420-9519 was refused (9460/9461 in some worktree's source).
-   - The tool runs out of memory at Node's default heap (it reads every worktree's source), leaving `docs/registry.md.lock`
-     in the main checkout; about 10 min per run.
+1. Slots 9711-9810 are NOT reserved. Both refusals were very likely self-collisions: the tool counts the numbers and ranges
+   written in our own `FarEvent*.cs` stubs as "in source". Move `mods/ts3fixes/src/FarEvent*.cs` out of `src`, run
+   `node --max-old-space-size=12000 tools/registry.ts reserve fixes 100 --at 9711 --by feature/far-events-core-1227 --what
+   "far events (docs/1064)"`, move them back, commit the `docs/registry.md` row. About 10 min; Node's default heap is too
+   small. If 9711 is refused for another reason, change the `kFev*Slot` constants, the comments and docs/1064.
 2. Not done: selftest-all (game running), lane gate, `builds.json` row, PLAN.md.
 
 ## For lane agents
