@@ -8,11 +8,16 @@ Rule: never stop the player (warn, copy, repair after). No game, selftest-all, g
 - C (c49232784): `sSbOwnLoad` around Compaction.CompactGo's reload. savebarrier 0 (14/14).
 - thwait merge (C:\ts3wt\thwait-save-stack-1228): DisposeSpread.cs changed in the queued task loop inside SbLater, new SbQueued/SbRetry below kSbLaterLost, one condition in SbHold. SbRun and SbOptionsRefused untouched.
 
-## Still open, this order
-- D: in `SbHold`, `SgNotice` "Your game is still saving. It quits or loads as soon as the save is done." New `[Tunable] public static bool kCloudedSaveQueue = true;` (Instantiator.cs ~1108) plus `<kCloudedSaveQueue value="True" />` (build-fixes.ts ~450); gate only `SbLater` (`!Instantiator.kCloudedSaveQueue ||` return false; no task, so no hold). Stub it in savebarrier/run.ts laterRun.
-- E: CloudedSeparateSave.cs, before `if (saved || run == null || !run.sSgKeepOld ...`: `if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);` plus a sepsave case and mutant. The new-name retry path already tells (name null, not written).
-- F: tests/mutants for D, E; real sepsave case for the `// mutant: ["a cancel is not seen"...]` line (no test kills it yet); full saveaudit run (not run); savebarrier, saveguard again; compile 1.67 and EA 1.69.
-- Then the list below: steps 0 and 3 done except as above; `.keep` notice, Save As sleep in IL, compaction "no details" after a trip home (`:World` suffix), stale texts, papers (PLAN.md, fix ledger, docs/1061).
+## Done 2026-12-28, third builder
+- 227c33e2d: EA refusing before the name dialog (IsSaveDisabled, modal window, screen grab; same test in il-ea169 OptionsModel::SaveGameSynchronous) no longer reads as a cancel (`SgSaveRefused`, CloudedSeparateSave.cs). A refusal takes the failed-save path. EA itself stays in the game then (SaveGame false).
+- d44ee6ccf: D done (notice once per held quit, `kCloudedSaveQueue` default ON).
+- d7b462b74: E done; tests and mutants for D, E and the cancel check; saveguard shape regex follows the new SbLater line.
+- savebarrier, saveguard, sepsave pass at d7b462b74.
+
+## Deferred to the next agent
+- Not yet run unless a later line says so: full saveaudit, compile 1.67 and EA 1.69 (`TS3_REF_DIR` = game-copy/assemblies or assemblies-ea169 of the main checkout, `TS3_BUILD_DIR`, `node tools/setup/build-fixes.ts`).
+- `.keep` notice, Save As sleep in IL, compaction "no details" after a trip home (`:World` suffix), stale texts, papers (PLAN.md, fix ledger, docs/1061).
+- Player cancel of EA's disaster or clipboard prompt on a queued save of a loaded town still counts as a failure: one retry (asks again), then stays.
 
 ## Earlier handoff
 ## Done
