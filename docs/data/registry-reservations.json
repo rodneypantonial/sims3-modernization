@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-3005",
+      "kind": "doc",
+      "from": 3005,
+      "to": 3005,
+      "by": "decay-1222",
+      "what": "decayboarding: boarding-school decay exemption on both sides of the pair",
+      "at": "2026-12-22T07:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-31640",
+      "kind": "fixes",
+      "from": 31640,
+      "to": 31643,
+      "by": "decay-1222",
+      "what": "decayboarding 31640-31643 (would / fixed / errors / EA DecayAll runs); part of the decay-1222 block 31640-31679, written by hand",
+      "at": "2026-12-22T07:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
