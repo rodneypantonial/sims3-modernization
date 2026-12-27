@@ -567,6 +567,7 @@ namespace Ts3Fixes
             ApplyDaycareFix1215();  // docs/2065 (DaycareFix1215.cs): problemchildclear, ON (EA bug, hh twin ON)
             ApplyGhostHunterFix1215();  // docs/2069 (GhostHunterFix1215.cs): ghosthunterscan, ON (EA bug, hh twin ON)
             ApplyPerformerFix1216();  // docs/2073 (PerformerFix1216.cs): performernoshow, ON (EA bug, hh twin ON)
+            ApplyHolidayDayCount();  // docs/2158 (HolidayDays.cs): holidaydaycount, off: Spooky Day day count from day indices
             ApplyFakeMetaSeen();  // docs/854: fakemetaseen / fakemetabackoff (ON since the 2026-12-10 import): fake meta-autonomy NPCs only onto seen / not failing lots
             ApplyPlaceholderUnseen();  // docs/854: placeholderunseen (opt-in, NPC households): children stay placeholders on unseen home lots
             ApplyDeadTuning();  // docs/2024: consignskillcurve, studybuffbonus, geniusiqboost, lunacychance (+ hh)
@@ -1698,6 +1699,7 @@ namespace Ts3Fixes
         // [3127-3129] intmultiple (Batch591Logic.cs, B12 §22, docs/591 C6, 592 S4): draws our way / EA's draws (switch off) / errors.
         // [3130-3132] doorprivacynull (Batch591Logic.cs, B12 §23, docs/591 C7): updates with a null target skipped / updates that threw (switch off) / errors.
         // [3133-3135] leafburnfail (Batch591Logic.cs, B12 §24, docs/591 R1): piles freed / left blocked (switch off) / errors.
+        // [11000-11003] holidaydaycount (HolidayDays.cs, docs/2158): answers changed / would change (switch off) / EA kept (start not a midnight) / errors.
         // [3136-3138] catchpreyodds (Batch591Logic.cs, B12 §25, docs/591 R2): rolls taken / sure catches (switch off) / errors.
         // [3139-3141] picnicants (Batch591Logic.cs, B12 §26, docs/591 R3): cleanups done / left (switch off) / errors.
         // [3142-3144] loyaldoglay (Batch591Logic.cs, B12 §27, docs/591 R5): lay-downs queued / refused targets (switch off) / errors.
@@ -3717,6 +3719,7 @@ namespace Ts3Fixes
                 case "lifeguardsurvey": return Instantiator.kLifeguardSurvey;
                 case "moonriselistener": return Instantiator.kMoonRiseListener;
                 case "holidaylights": return Instantiator.kHolidayLights;
+                case "holidaydaycount": return Instantiator.kHolidayDayCount;  // EA bug fix, off (HolidayDays.cs, docs/2158)
                 case "doorlockowner": return Instantiator.kDoorLockOwner;
                 case "elevatorkitten": return Instantiator.kElevatorKitten;
                 case "elevatorresetriders": return Instantiator.kElevatorResetRiders;
@@ -5851,6 +5854,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
