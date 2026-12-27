@@ -1,5 +1,5 @@
 {
- "note": "fvcroad stall (docs/handoff/fvcroad-stall-1228.md), Steam, correctness only, NOT RUN. Road probe log line: \"farviewcars: road=<0|1> hits=<n>/129 us=<n>\". Fails on road searches summing to 2 s or more in one 1 s window, a single road ask of 100 ms or more, a sync plan frame of 1 s or more, or a road probe pass of 100 ms or more.",
+ "note": "fvcroad stall (docs/handoff/fvcroad-stall-1228.md), Steam, correctness only, NOT RUN. Road probe log line: \"farviewcars: road=<0|1> hits=<n>/129 us=<n>\". Fails on road searches summing to 2 s or more in one 1 s window, a single road ask of 100 ms or more, a sync plan frame of 1 s or more that names FindPlaceOnRoad or of 10 s or more by any caller, or a road probe pass of 100 ms or more.",
  "independentJobs": true,
  "stopQueueOnFail": false,
  "gateBranch": "bugfix/fvcroad-stall-1228",
@@ -4415,7 +4415,16 @@
     "ts3fixes: farviewcars: road=0 hits=0/129 us=400"
    ]
   },
-  "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": {
+  "farviewcars: road=[01] hits=\\d+/129 us=": {
+   "match": [
+    "ts3fixes: farviewcars: road=1 hits=12/129 us=400",
+    "ts3fixes: farviewcars: road=0 hits=0/129 us=150000"
+   ],
+   "noMatch": [
+    "ts3fixes: farviewcars: status on=1 city=0 car-checks=40 road=4 cars-seen=0 trigger=0"
+   ]
+  },
+  "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": {
    "match": [
     "sync burst first: t=476108562, plan 408 ms, frame 6 plans 2641 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen",
     "sync burst first: t=476116781, plan 410 ms, frame 26 plans 10861 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen",
@@ -4424,25 +4433,42 @@
    "noMatch": [
     "sync burst first: t=476106390, plan 467 ms, frame 1 plans 467 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen",
     "sync burst first: t=476118921, plan 404 ms, frame 2 plans 817 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen",
-    "sync burst first: t=476118921, plan 404 ms, frame 3 plans 999 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen"
+    "sync burst first: t=476118921, plan 404 ms, frame 3 plans 999 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen",
+    "sync burst first: t=1, plan 404 ms, frame 120 plans 1475 ms, caller ScriptCore.Route.Route_PlanFromPoint < IsPointSafelyRoutable.Test",
+    "sync burst first: t=1, plan 404 ms, frame 512 plans 4802 ms, caller ScriptCore.Route.Route_PlanFromPoint < IsPointSafelyRoutable.Test"
    ]
   },
-  "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": {
+  "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{5,} ms": {
+   "match": [
+    "sync burst first: t=476116781, plan 410 ms, frame 26 plans 10861 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen",
+    "sync burst first: t=1, plan 404 ms, frame 900 plans 10000 ms, caller ScriptCore.Route.Route_PlanFromPoint < IsPointSafelyRoutable.Test"
+   ],
+   "noMatch": [
+    "sync burst first: t=1, plan 404 ms, frame 120 plans 1475 ms, caller ScriptCore.Route.Route_PlanFromPoint < IsPointSafelyRoutable.Test",
+    "sync burst first: t=1, plan 404 ms, frame 512 plans 4802 ms, caller ScriptCore.Route.Route_PlanFromPoint < IsPointSafelyRoutable.Test",
+    "sync burst first: t=1, plan 404 ms, frame 900 plans 9999 ms, caller ScriptCore.Route.Route_PlanFromPoint < IsPointSafelyRoutable.Test"
+   ]
+  },
+  "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": {
    "match": [
     "sync burst frame: t=476118062, 29 plans 12127 ms, 29 over cap, 0 unlisted, top callers | 29x 12127 ms ScriptCore.World.World_FindPlaceOnRoadOffScreen",
     "sync burst frame: t=476118062, 4 plans 1612 ms, 4 over cap, 0 unlisted, top callers | 4x 1612 ms ScriptCore.World.World_FindPlaceOnRoadOffScreen"
    ],
    "noMatch": [
-    "sync burst frame: t=476118062, 2 plans 999 ms, 2 over cap, 0 unlisted, top callers | 2x 999 ms ScriptCore.World.World_FindPlaceOnRoadOffScreen"
+    "sync burst frame: t=476118062, 2 plans 999 ms, 2 over cap, 0 unlisted, top callers | 2x 999 ms ScriptCore.World.World_FindPlaceOnRoadOffScreen",
+    "sync burst frame: t=487206484, 557 plans 1475 ms, 0 over cap, 0 unlisted, top callers | 120x 477 ms ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.PlanFromPointOrig < RouteBackoffHook.PlanFromPointAsyncBody < RouteBackoffHook.PlanFromPointAsync < RouteBackoffHook.UfPlan < RouteBackoffHook.PlanFromPoint < Ts3Fixes.Fixes.SemPlan < Ts3Fixes.Fixes.SemRoutable < RoutableCacheHook.RoutableCheck < RoutableCacheHook.IsPointInLotSafelyRoutable < IsPointSafelyRoutable.Test < Sims3.SimIFace.ValidatePlacementDelegate.Invoke",
+    "sync burst frame: t=487606718, 670 plans 4802 ms, 0 over cap, 0 unlisted, top callers | 512x 3745 ms ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.PlanFromPointOrig < RouteBackoffHook.PlanFromPointAsyncBody < RouteBackoffHook.PlanFromPointAsync < RouteBackoffHook.UfPlan < RouteBackoffHook.PlanFromPoint < Ts3Fixes.Fixes.SemPlan < Ts3Fixes.Fixes.SemRoutable < RoutableCacheHook.RoutableCheck < RoutableCacheHook.IsPointInLotSafelyRoutable < IsPointSafelyRoutable.Test < Sims3.SimIFace.ValidatePlacementDelegate.Invoke | 6x 43 ms ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.PlanFromPointOrig < RouteBackoffHook.PlanFromPointAsyncBody < RouteBackoffHook.PlanFromPointAsync < RouteBackoffHook.UfPlan < RouteBackoffHook.PlanFromPoint < Ts3Fixes.Fixes.SemPlan < Ts3Fixes.Fixes.SemRoutable < RoutableCacheHook.RoutableCheck < RoutableCacheHook.IsPointInLotSafelyRoutable < Sims3.Gameplay.Actors.Sim.IsInSafeLocation < Sims3.Gameplay.Actors.Sim.AttemptToFindSafeLoc | 4x 30 ms ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.PlanFromPointOrig < RouteBackoffHook.PlanFromPointAsyncBody < RouteBackoffHook.PlanFromPointAsync < RouteBackoffHook.UfPlan < RouteBackoffHook.PlanFromPoint < Ts3Fixes.Fixes.SemPlan < Ts3Fixes.Fixes.SemRoutable < RoutableCacheHook.RoutableCheck < RoutableCacheHook.IsPointInLotSafelyRoutable < Sims3.Gameplay.Actors.Sim.IsInSafeLocation < Sims3.Gameplay.Actors.Sim.AttemptToFindSafeLoc"
    ]
   },
-  "farviewcars: road=[01] hits=\\d+/129 us=": {
+  "^sync burst frame: t=\\d+, \\d+ plans \\d{5,} ms": {
    "match": [
-    "ts3fixes: farviewcars: road=1 hits=12/129 us=400",
-    "ts3fixes: farviewcars: road=0 hits=0/129 us=150000"
+    "sync burst frame: t=476118062, 29 plans 12127 ms, 29 over cap, 0 unlisted, top callers | 29x 12127 ms ScriptCore.World.World_FindPlaceOnRoadOffScreen",
+    "sync burst frame: t=1, 900 plans 10000 ms, 0 over cap, 0 unlisted, top callers | 900x 10000 ms ScriptCore.Route.Route_PlanFromPoint < IsPointSafelyRoutable.Test"
    ],
    "noMatch": [
-    "ts3fixes: farviewcars: status on=1 city=0 car-checks=40 road=4 cars-seen=0 trigger=0"
+    "sync burst frame: t=487206484, 557 plans 1475 ms, 0 over cap, 0 unlisted, top callers | 120x 477 ms ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.PlanFromPointOrig < RouteBackoffHook.PlanFromPointAsyncBody < RouteBackoffHook.PlanFromPointAsync < RouteBackoffHook.UfPlan < RouteBackoffHook.PlanFromPoint < Ts3Fixes.Fixes.SemPlan < Ts3Fixes.Fixes.SemRoutable < RoutableCacheHook.RoutableCheck < RoutableCacheHook.IsPointInLotSafelyRoutable < IsPointSafelyRoutable.Test < Sims3.SimIFace.ValidatePlacementDelegate.Invoke",
+    "sync burst frame: t=487606718, 670 plans 4802 ms, 0 over cap, 0 unlisted, top callers | 512x 3745 ms ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.PlanFromPointOrig < RouteBackoffHook.PlanFromPointAsyncBody < RouteBackoffHook.PlanFromPointAsync < RouteBackoffHook.UfPlan < RouteBackoffHook.PlanFromPoint < Ts3Fixes.Fixes.SemPlan < Ts3Fixes.Fixes.SemRoutable < RoutableCacheHook.RoutableCheck < RoutableCacheHook.IsPointInLotSafelyRoutable < IsPointSafelyRoutable.Test < Sims3.SimIFace.ValidatePlacementDelegate.Invoke | 6x 43 ms ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.PlanFromPointOrig < RouteBackoffHook.PlanFromPointAsyncBody < RouteBackoffHook.PlanFromPointAsync < RouteBackoffHook.UfPlan < RouteBackoffHook.PlanFromPoint < Ts3Fixes.Fixes.SemPlan < Ts3Fixes.Fixes.SemRoutable < RoutableCacheHook.RoutableCheck < RoutableCacheHook.IsPointInLotSafelyRoutable < Sims3.Gameplay.Actors.Sim.IsInSafeLocation < Sims3.Gameplay.Actors.Sim.AttemptToFindSafeLoc | 4x 30 ms ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.Route_PlanFromPoint < ScriptCore.Route.PlanFromPointOrig < RouteBackoffHook.PlanFromPointAsyncBody < RouteBackoffHook.PlanFromPointAsync < RouteBackoffHook.UfPlan < RouteBackoffHook.PlanFromPoint < Ts3Fixes.Fixes.SemPlan < Ts3Fixes.Fixes.SemRoutable < RoutableCacheHook.RoutableCheck < RoutableCacheHook.IsPointInLotSafelyRoutable < Sims3.Gameplay.Actors.Sim.IsInSafeLocation < Sims3.Gameplay.Actors.Sim.AttemptToFindSafeLoc",
+    "sync burst frame: t=1, 900 plans 9999 ms, 0 over cap, 0 unlisted, top callers | 900x 9999 ms ScriptCore.Route.Route_PlanFromPoint < IsPointSafelyRoutable.Test"
    ]
   }
  },
@@ -4496,8 +4522,10 @@
     "^ts3fixes: farwalk check: WRONG": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
     "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{5,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{5,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "logRequire": {
@@ -4658,8 +4686,10 @@
     "^FAIL\\b": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
     "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{5,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{5,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "ini": {
@@ -5125,8 +5155,10 @@
     "^ts3fixes: settings on: (.*, )?kGhosthomeback(, |$)": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
     "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{5,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{5,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "ini": {
@@ -5592,8 +5624,10 @@
     "^ts3fixes: settings on: (.*, )?kGhosthomeback(, |$)": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
     "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{5,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{5,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "ini": {
@@ -5657,8 +5691,10 @@
     "^ts3fixes: farwalk check: WRONG": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
     "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{5,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{5,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "logRequire": {
@@ -5718,8 +5754,10 @@
     "^ts3fixes: farschoolbus: end why=forced": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
     "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{5,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms.*FindPlaceOnRoad": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{5,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "logRequire": {

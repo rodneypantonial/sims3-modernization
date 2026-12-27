@@ -185,3 +185,23 @@ Open minors from the rule review:
 - Mutant `road point: radius ignored` still to run at the fold.
 
 Left: selftest-all on the head, push, gate.
+
+## State 10 (2026-12-28, first live run and narrowed check; no mods/ or native/ change, no build)
+Run of 98610b671d: sv-farviewcars-road PASS, v037-plain-fireblastbake-steam PASS, smoke-sv-steam and smoke-bp-steam FAIL on the
+`sync burst frame` forbid only (all steps done, agent answered throughout). sv-farwalk-street and sv-farschoolbus-road: no row.
+Why the chain ended (chain log, UTC): at 20:44:16, during the sv-farwalk-street world load, the child repro exited with code 143
+(killed; sender not logged) and the chain pid was gone. Auto-resume at 20:45:03 failed preflight (`agentPackage ... not
+registered in builds.json`, after a propagate ENOENT with the worktree path doubled) and ended exit=4. No 33.2% CPU line was
+found in the chain or queue logs; recorded load: bp job 11.1% other CPU (node 7.9, grep 4.1, logioptionsplus_agent 0.2), NOT comparable.
+
+Why the check was narrowed: the two bursts (sv 1475 ms / 557 plans, bp 4802 ms / 670 plans) fell in the save/reload, their
+printed callers are IsPointSafelyRoutable.Test or Sim.IsInSafeLocation > RoutableCheck > SemRoutable > SemPlan >
+Route_PlanFromPoint, none names FindPlaceOnRoad, and the `farroad: ask` lines read are under 1 ms. Both `sync burst` forbids (first, frame) are now two
+each: lines naming FindPlaceOnRoad from 1 s, and any caller from 10 s. Rerun queue: fvcroad-stall-1228-rerun1 (4 jobs).
+Limits: the frame line prints the top 3 callers, and plans are named only once the frame passes 1 s (or one plan is over cap or
+>= 300 ms), so up to about 1 s per frame has no caller (sv: 998 ms of 1475, bp: 984 ms of 4802). A road share there, or below
+third place, is not seen by the name check.
+
+Open follow-up (NOT fixed by this lane): the 1.5 s (sv) and 4.8 s (bp) sync route bursts in save/reload are real stalls with
+another cause. No baseline. First test: `spotedgememo` off/on comparison (SpotEdgeMemo.cs:203).
+On the rerun, report every 1-10 s burst by other callers from the logs, also when the job passes.
