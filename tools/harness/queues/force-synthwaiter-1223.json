@@ -1,0 +1,71 @@
+{
+  "note": "Forced repro synthwaiter-force (2026-12-23): synthwaiter off then on (runtime switch, default on): SIMULATED, EA's look of the waiting guest at his place is called directly: a free place, then the meal (control); an old used plate; with the switch on also the meal after it, and a plate when no waiter has the order (the wait ends without a meal); off = BROKEN (would 117056), on = FIXED (117057). Not yet run in game in this form.",
+  "stopQueueOnFail": false,
+  "rewind": "auto",
+  "jobs": [
+    {
+      "id": "force-synthwaiter",
+      "note": "[est 15 min] synthwaiter off then on (runtime switch, default on): SIMULATED, EA's look of the waiting guest at his place is called directly: a free place, then the meal (control); an old used plate; with the switch on also the meal after it, and a plate when no waiter has the order (the wait ends without a meal); off = BROKEN (would 117056), on = FIXED (117057).",
+      "asi": "tested",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "synthwaiter-force"
+      },
+      "timeoutMin": 35,
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kSynthWaiter(, |$)": 1,
+        "^ts3fixes: synthwaiter result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+": 1,
+        "^ts3fixes: synthwaiter result \\(switch on\\): .*(fixed|plates cleared) \\d+=[1-9]\\d*": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: settings on: (.*, )?kSynthWaiter(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kAaa, kSynthWaiter, kZzz",
+            "ts3fixes: settings on: kSynthWaiter"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kAaa, kSynthWaiterX, kZzz",
+            "ts3fixes: settings on: kAaa, kZzz"
+          ]
+        },
+        "^ts3fixes: synthwaiter result \\(switch off\\): would \\d+=[1-9]\\d*, fixed \\d+=\\d+": {
+          "match": [
+            "ts3fixes: synthwaiter result (switch off): would 117056=1, fixed 117057=0"
+          ],
+          "noMatch": [
+            "ts3fixes: synthwaiter result (switch off): would 117056=0, fixed 117057=0",
+            "ts3fixes: synthwaiter result (switch on): would 117056=1, fixed 117057=1",
+            "synthwaiter result (switch off): would 117056=1, fixed 117057=0"
+          ]
+        },
+        "^ts3fixes: synthwaiter result \\(switch on\\): .*(fixed|plates cleared) \\d+=[1-9]\\d*": {
+          "match": [
+            "ts3fixes: synthwaiter result (switch on): would 117056=1, fixed 117057=1"
+          ],
+          "noMatch": [
+            "ts3fixes: synthwaiter result (switch on): would 117056=1, fixed 117057=0",
+            "ts3fixes: synthwaiter result (switch off): would 117056=1, fixed 117057=1",
+            "synthwaiter result (switch on): would 117056=1, fixed 117057=1"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x",
+            "SKIP uaf check: x"
+          ]
+        }
+      }
+    }
+  ]
+}

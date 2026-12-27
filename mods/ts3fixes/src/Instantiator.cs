@@ -1990,6 +1990,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
 
+        [Tunable] public static bool kSynthWaiter = true;  // ON by default; synthwaiter (docs/12326): a meal ordered from a synthesizer waiter is not mistaken for an old plate, and is paid when served
+        [Tunable] public static bool kTattooFunds = true;  // ON by default; tattoofunds (docs/12326): a tattoo from another Sim needs the money it costs
+
         public const string Version = "0.1.1";
 
         // True once the tuning loader has written the fields (every ts3fixes tuning sets kInstantiator True). The static

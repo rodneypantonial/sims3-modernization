@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12326",
+      "kind": "doc",
+      "from": 12326,
+      "to": 12326,
+      "by": "paidnothing-build-1223",
+      "what": "synthwaiter, tattoofunds",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117056",
+      "kind": "fixes",
+      "from": 117056,
+      "to": 117085,
+      "by": "paidnothing-build-1223",
+      "what": "synthwaiter 117056-117062 and 117068-117069, tattoofunds 117063-117067, the rest spare",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
