@@ -168,4 +168,4 @@ Still open, in order: kNoCopyNoSave (CloudedSaveGuard.cs, the two SgSay sites: o
 - 5: `SbHeldStep` (CbStep): held quit goes with a warning after 600 s (`kSbOverMs`) or when the queued task is gone. No progress signal, so the ceiling is flat. OPEN: whether EA's native save writes a temporary file first was not checked: a quit during a hung write may damage the last save.
 - 6: the synchronous saves run only inside our own LoopTasks (`SbNamed`, `SbRetry`, `SbOweStep`), which may yield [inferred from the call sites].
 - 7: behaviour cases and `// mutant:` lines for 1, 2, 4, 5 in savebarrier.
-- Run: savebarrier, saveguard, saveaudit, compaction, travelhold exit 0; 1.67 and EA 1.69 compile. waitinglocals exit 1: it starts build-fixes itself and was run without TS3_REF_DIR/with EA 1.69 refs before the last fixes, not rerun.
+- Run: savebarrier, saveguard, saveaudit, compaction, travelhold exit 0; 1.67 and EA 1.69 compile. waitinglocals exit 0 (TS3_REF_DIR = 1.67 assemblies).
