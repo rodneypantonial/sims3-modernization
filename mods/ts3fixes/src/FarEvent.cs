@@ -90,6 +90,8 @@ namespace Ts3Fixes
         static void ApplyFarEvents()
         {
             if (!ShortcutOn("farevents")) return;
+            // no save hook: nothing would unhide a staged body for the write, so no far events at all
+            if (!sCbSaveHooked) { FevLog("farevents: save hook missing, off MISSING"); return; }
             List<FevAdapter> all = new List<FevAdapter>();
             FevWeddingRegister(all);
             FevFestivalRegister(all);

@@ -81,7 +81,8 @@ for (const a of ['if (FevHh(r) || (shown && !load)) { FevUnpark(a, r); return; }
   'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'was | (uint)HiddenFlags.Model', 'World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);', 'sFevOffLot++;', 'foreach (FevStage h in sFevStages.Values) FevRehide(h);', 'FevBackStep();', 'if (HlCamNear(LotManager.GetLot(lotId))) r.Flags |= FevFlags.Viewed;',
   'else if (!hh) { r.Phase = FevPhase.Ended;', 'if (FevHh(r)) { FevGo(r); return; }', 'foreach (FevBack b in sFevBack.Values) FevSetHidden(b.G);', 'r.Built = st.Want.Count;', '(why = FevNoBody(d, st.R)) == null',
   'if (Household.ActiveHousehold == null) { sFevLoadPending |= sFevAtLoad; return; }',
-  'catch (Exception) { return true; }                  // unknown counts as household'])
+  'catch (Exception) { return true; }                  // unknown counts as household',
+  'if (!sCbSaveHooked) {'])
   if (!fe.includes(a)) fail('rule gone: ' + a);
 for (const [f, a] of [['CloudedSliced.cs', 'FevHolds(id) ? "far-event"'], ['CloudedSliced.cs', 'FevOnView(id);'], ['CloudedSliced.cs', 'FevReveal(id);'],
   ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedSaveBarrier.cs', 'FevBeforeSave();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['CloudedBorn.cs', 'FevShownStep();'], ['DesimSave.cs', 'FevMoodBack(d);'], ['FarSimT4.cs', 'sFt4AsPlaced != id && FrbAt(d, p.Position,'], ['EventCrowd.cs', '|| FevHolds(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))']])

@@ -124,3 +124,7 @@ Open, next agent:
 2. Dry run of run-mutants on FarEvent.cs / FarEventCore.cs (never stop midway); check-docs-code; check-live-map; builds.json row; selftest-all; lane gate.
 3. Item 13 (coordinator): UdOdd (UnloadDesim.cs:43) does not call FevClaimed; confirm, then let a claimed Sim keep its body until the claim end, with a selftest case. docs/1067 3.15/3.16 ("claim after EA built the Sim", not "wake first") only if on this branch (no docs/1067 here).
 4. Unchecked: whether SbRunOnce runs for every save kind when clouding is off (else a hidden bit can be saved); EA 1.69; FevOrder lines live; parked EA object stays orphaned if the lane switch is off at load (no adapter registered).
+
+## Part 8 (2026-12-27, finish pass)
+Done: item 1 save paths checked in code (docs/1064 section 4; far events now off when the save hooks fail); item 13 fixed (UdOdd honours claims); switched-off orphan documented as a known limit (all adapters here are stubs); docs/1064 forced load, adapter contract, 3.7 inferred. farevents and unloaddesim selftests ok, check-docs-code and check-live-map ok, package far-events-core-1227-f built.
+Open: not game tested; hold/load order unproven until a smoke; the dry run of the mutation runner not done this pass; refs check skipped; full selftest set and lane gate not run; no staging queue.
