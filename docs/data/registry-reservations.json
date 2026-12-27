@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12392",
+      "kind": "doc",
+      "from": 12392,
+      "to": 12392,
+      "by": "fix/lotevents2-1223",
+      "what": "gigcrowd, contestloser, applealone, promtownies",
+      "at": "2026-12-23T18:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119351",
+      "kind": "fixes",
+      "from": 119351,
+      "to": 119390,
+      "by": "fix/lotevents2-1223",
+      "what": "gigcrowd 119351-119353, contestloser 119354-119356, applealone 119357-119359, promtownies 119360-119362, the rest spare",
+      "at": "2026-12-23T18:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
