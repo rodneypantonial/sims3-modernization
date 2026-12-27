@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12405",
+      "kind": "doc",
+      "from": 12405,
+      "to": 12405,
+      "by": "npclife1225",
+      "what": "npcgrades, npccareerbranch: NPC pupils earn grades, NPC career branches follow skills",
+      "at": "2026-12-25T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119711",
+      "kind": "fixes",
+      "from": 119711,
+      "to": 119740,
+      "by": "npclife1225",
+      "what": "NpcLife.cs, docs/12405; written by hand",
+      "at": "2026-12-25T18:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
