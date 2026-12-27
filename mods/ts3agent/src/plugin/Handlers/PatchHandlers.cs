@@ -995,6 +995,14 @@ namespace Ts3Agent
             if (c.Length > 109808) { r["firebravepanic_would"] = c[109806]; r["firebravepanic_fixed"] = c[109807]; r["firebravepanic_errors"] = c[109808]; } // FamilyFire.cs
             if (c.Length > 109811) { r["firesafe_would"] = c[109809]; r["firesafe_fixed"] = c[109810]; r["firesafe_errors"] = c[109811]; } // FamilyFire.cs
             if (c.Length > 109814) { r["orphanroommate_would"] = c[109812]; r["orphanroommate_fixed"] = c[109813]; r["orphanroommate_errors"] = c[109814]; } // FamilyFire.cs
+            if (c.Length > 23162) { r["kissboothpay_would"] = c[23160]; r["kissboothpay_fixed"] = c[23161]; r["kissboothpay_errors"] = c[23162]; } // SeasonFix1214.cs
+            if (c.Length > 23165) { r["lovetesteroccult_would"] = c[23163]; r["lovetesteroccult_fixed"] = c[23164]; r["lovetesteroccult_errors"] = c[23165]; } // SeasonFix1214.cs
+            if (c.Length > 23168) { r["giftodds_would"] = c[23166]; r["giftodds_fixed"] = c[23167]; r["giftodds_errors"] = c[23168]; } // SeasonFix1214.cs
+            if (c.Length > 23171) { r["giftpileempty_would"] = c[23169]; r["giftpileempty_fixed"] = c[23170]; r["giftpileempty_errors"] = c[23171]; } // SeasonFix1214.cs
+            if (c.Length > 23178) { r["snowballhitchance_would"] = c[23176]; r["snowballhitchance_fixed"] = c[23177]; r["snowballhitchance_errors"] = c[23178]; } // SeasonFix1214.cs
+            if (c.Length > 23181) { r["insideoutsidespam_would"] = c[23179]; r["insideoutsidespam_fixed"] = c[23180]; r["insideoutsidespam_errors"] = c[23181]; } // SeasonFix1214.cs
+            if (c.Length > 23184) { r["vaccinationfill_would"] = c[23182]; r["vaccinationfill_fixed"] = c[23183]; r["vaccinationfill_errors"] = c[23184]; } // SeasonFix1214.cs
+            if (c.Length > 23175) { r["snowdayoff_would"] = c[23172]; r["snowdayoff_fixed"] = c[23173]; r["snowdayoff_errors"] = c[23174]; r["snowdayoff_fixed_clear"] = c[23175]; } // SeasonFix1214.cs
             if (c.Length > 302) r["owstuck_max_select_us"] = c[302]; // overwatchstuckslice: longest stretch at the IsSelectable hook (OverwatchStuck.cs, docs/145 §12)
             if (c.Length > 14420) { r["barbrawlexit_would"] = c[14420]; r["barbrawlexit_fixed"] = c[13560]; r["barbrawlexit_fixed_cop"] = c[13561]; r["barbrawlexit_errors"] = c[13562]; } // BarBrawlExit.cs
             if (c.Length > 28618) { r["gossippets_would"] = c[28616]; r["gossippets_fixed"] = c[28617]; r["gossippets_errors"] = c[28618]; } // GossipPets.cs
