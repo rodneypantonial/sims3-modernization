@@ -55,3 +55,19 @@ reservations diff), CRLF check of the files f0ff730176 committed, step 4 builds 
 
 Skip the mutant runs for merge/v037-into-master-1227, this merge only. Everything else still applies: selftests, gate, Steam
 and EA builds, game smoke. (This replaces the open mutant question under "Left to do" item 6.)
+
+## Phase 3 (2026-12-27), stopped at the context limit
+
+- Builds ok, no source errors: ts3native.asi Steam (native selftest ok) and EA 1.69 (out-ea169), ts3fixes and ts3agent Steam
+  (build-steam167, untracked; rebuilt after a6cb2ae0a7). EA 1.69 ts3fixes/ts3agent NOT built: game-copy/assemblies-ea169 is
+  absent on this PC (Lenovo makes them).
+- BurntTileFloor: household exemption removed (a6cb2ae0a7), verified against 335c0b9d8f.
+- Checks: ts3a-raw-addr ok; none of master's 88 deleted files came back; duplicate moneyfix1214-check removed;
+  registry-reservations.json back to indent 2.
+- registry.ts check: 14 problems. Beyond the known 9688/9691/9694: overlaps 1135-1140, 8810, 9040, 9549, 9617-9661,
+  9838-9883, 9962-9988 and source slots 12200-12203, 14530, 27290-27292 in no doc row. NOT compared with master.
+- ts3addr-ea169.h: header comment says 1498 pairs, ts3addr_count = 1868; NOT checked with addr-codemod.
+- pre-push prints "pr-preflight skipped (timeout or error)"; cause not looked at.
+- Left: the two checks above, native version 0.36.377-v037into against docs/data/builds.json, line endings of merge-changed
+  files, kCBt labels (PatchHandlers hhkept removed; lists/empty labels already gone), release-side lines not in the merge
+  (step 4 list), rerun sw.js, selftests (repro.ts, parse of tools). Then land.
