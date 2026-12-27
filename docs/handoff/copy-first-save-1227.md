@@ -205,3 +205,15 @@ Left:
 - Not run: game, selftest-all, gate-check, whole-file mutants, `--clouded` native run; builds not registered, no queue.
 - `SbLater` has a source-shape check only. saveguard main count is 420 here, 429 in an earlier entry (not traced).
 - Untracked `.scratch_edit*.py` in the worktree root.
+
+## Review fixes (2026-12-27, stopped at the context cap)
+
+Done: finding 1, commit 89f067e9b. `sSgOursLots` / `SgNothingLost` in CloudedSeparateSave.cs; `SgOurName`, `SgEarlierThere`, `SepFrom` removed; `SepBase` strips " - separate N" so names do not stack. saveguard 420/420 and sepsave 387 ok; three hand-run mutants killed. Not run: savebarrier, saveaudit, ts3fixes 1.67/1.69 compile.
+
+Left:
+2. DisposeSpread.cs:191: catch inside the `SbLater` loop (rethrow ResetException), tell "this save did not happen". Quit does not wait [verified, IL 1.69]: "Save and quit" calls `SaveGame(true)` (sync, never queued), but "quit without saving" goes straight to `GameStates.TransitionToLeaveInWorld`, so a queued menu save (or queued Save As) is lost. Plan: forwarder on that method, sleep while `Simulator.GetTask(sSbLater) != null`, `CheckYieldingContext(false)`, ceiling `SaveGate.kUploadMs`; tell if still pending. Behaviour test: none for `SbLater` yet (only source-shape rows in saveguard/run.ts:68-70).
+3. CloudedSaveBarrier.cs `SbOver`: drop the `Told(kind)` condition on the notice; loop `while (over && r == 11 && (elapsed < kSbOverMs || !SbBusy() && extra-- > 0))` with `int extra = 1` ("stopped" = `SaveGate.Busy` false, stale 60 s).
+4. CloudedSaveGuard.cs `UnarmedRefuses` branch (returns 11, `sSgKeepOld`): with `CloudedSaveGuardCore.Separate` false nothing retries; at least `SgSay` a notice there.
+5. Commit 1e3c188d7 lacks the `Assisted with AI` line; local, left as is.
+
+The untracked `.scratch_edit*.py` files at the worktree root were there before this pass.

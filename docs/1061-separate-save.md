@@ -107,3 +107,5 @@ Smallest way [inferred]: in the separate save's manifest, point the lot's row to
 Static review: `SbOver` leaves the gate before each wait and re-enters after it; `Covered` still ends a save that the newer
 one already wrote. Pre-mortem: a stale gate (60 s) lets a save go over a slow one, the loop then writes again (one extra
 write, no loss); world quit during the wait throws `ResetException` as before.
+
+**2026-12-27 review fix:** our own `- separate` file is written over without a copy only when this session wrote it and no further lot is missing; else the next free name is taken and told. Open review findings: docs/handoff/copy-first-save-1227.md.
