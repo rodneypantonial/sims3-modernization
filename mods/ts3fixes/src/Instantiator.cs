@@ -644,6 +644,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFairyGiftWeightsHh = true;  // fairygiftweightshh (docs/2059): the same for household Sims
         [Tunable] public static bool kFairyPartyMood = true;  // fairypartymood (docs/2059): the fairy house party mood average counts guests only, and the last guest too
         [Tunable] public static bool kFairyPartyMoodHh = true;  // fairypartymoodhh (docs/2059): the same for household Sims
+        [Tunable] public static bool kBorrowHorse = true;  // ON by default; borrowhorse (docs/12316): a pregnant horse of another family is not offered to ride and never borrowed; a family member who swims is skipped when permission is asked
+        [Tunable] public static bool kGuardAsleep = true;  // ON by default; guardasleep (docs/12316): "Guard" on an object lists no sleeping pets
+        [Tunable] public static bool kGuardHouseRoute = true;  // ON by default; guardhouseroute (docs/12316): a pet whose walk to the front door broke off still guards the house
+        [Tunable] public static bool kLureEmpty = true;  // ON by default; lureempty (docs/12316): the cat in its bag gets no "Lure..." entry when nobody can be lured
         [Tunable] public static bool kSaunaWooHooPreg = true;     // ON by default (2026-12-10 import, docs/500): sauna WooHoo is not offered on a visibly pregnant target (EA tested the actor twice) (EaBugs500.cs)
         [Tunable] public static bool kTubBoomBox = true;  // ON by default; tubboombox (docs/12306): the last Sim out of a hot tub only takes a boom box of his own household
         [Tunable] public static bool kWoohooPartnerNext = true;  // ON by default; woohoopartnernext (docs/12306): the partner's half of a WooHoo in the all-in-one bathroom, leaf pile, hay stack and pet house comes next in the queue, not last
