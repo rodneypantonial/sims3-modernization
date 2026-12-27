@@ -1,6 +1,6 @@
 # 1071. Save As over an existing name keeps the old save
 
-Status: built, offline selftest only, not run in game. Branch `bugfix/saveas-keep-old-1228`, on top of `bugfix/copy-first-save-1227`.
+Status: built (native, Steam 1.67, EA 1.69), offline selftests only, not run in game. Branch `bugfix/saveas-keep-old-1228`, on top of `bugfix/copy-first-save-1227`.
 
 ## Problem
 After "replace?" EA calls `DeleteSaveFile` before the write and makes no new `.backup` (Save As, new town, Passport). The old save is gone for the whole save. These callers ignore the delete's result (EA 1.69 IL).
@@ -30,7 +30,7 @@ One replace keeps one old save folder (the size of that save); nothing removes `
 - EA ignores the commit result at `0xAB12C1` (later lane).
 
 ## Static review
-Diff checked against the design above by the author only.
+Diff checked against the design above by the author only. The only source-shape changes the older checks saw: `SaveGameHook` wraps `SbRun` in `SgReplaced` (savebarrier check follows it), `SwKeepCopy` got a `move` argument (saveaudit check follows it and now covers the move branch).
 
 ## Pre-mortem
 - Rename refused (file open in Explorer or a sync tool): falls back to the copy.

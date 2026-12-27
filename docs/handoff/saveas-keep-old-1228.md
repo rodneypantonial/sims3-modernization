@@ -2,11 +2,11 @@
 
 Design: docs/1071. Base 031b6a10a (copy-first-save-1227).
 
-Done: managed + native op 25, saveguard selftest ok before this session, native op 25 behaviour test (clouded-test.h), 1.67 backup step and load menu checked by disassembly (docs/1071).
+Done: managed + native op 25, native op 25 behaviour test, 1.67 disassembly and load menu check. Native build.cmd exit 0 (selftest ok); Steam 1.67 and EA 1.69 packages built and registered (EA confirmed: its publicized reference DLL equals publicize() of assemblies-ea169); saveguard, savebarrier, compaction, saveaudit selftests exit 0; asi, two packages, PLAN, ledger rows.
 
 Open:
-- Native: asi built; `out-saveas\selftest.exe --clouded` exit 0, clouded PASS, with the new test. The full `build.cmd` still exits 1: 1st this session at selftest.cpp:8247 (p1bUs >= 10000, timing), 2nd at monojit-test.h:2243 (`_wfopen_s` of its ini failed; [inferred] another selftest running on the machine), earlier p5b-test.h:432. None in code this branch touches. Helper tools after selftest.exe were not built. Rerun on a quiet machine.
-- Managed builds 1.67 and EA 1.69 (TS3_REF_DIR = game-copy\\assemblies-ea169, absolute); selftests saveguard, savebarrier, saveaudit (600 s), compaction, one at a time.
-- No builds.json entry, no queue, no gate-check, no selftest-all, no `--record-mutation` (mutants run at the fold).
-- copy-first worktree had an uncommitted native op 24 (`SwLost`): expect adjacent-line conflicts in `savewrite.cpp` and `clouded-carry.inl`.
+- Restack on the new copy-first head: expect adjacent-line conflicts with its op 24 in `savewrite.cpp` and `clouded-carry.inl`; rebuild and register new builds after it.
+- No selftest-all, no queue, no gate-check, not run in game, no `--record-mutation` (mutants run at the fold).
+- Earlier build.cmd failures: monojit-test.h reopened fixed %TEMP% names shared by all worktrees (`_wfopen_s` opens unshared), fixed with a per-process name; [inferred] that a parallel selftest caused that failure. selftest.cpp:8247 (timing, `p1bUs >= 10000`) and p5b-test.h:432 passed on this run, cause [inferred] load. Other fixed %TEMP% names remain in other test headers.
+- build.cmd is LF only; started from PowerShell with `&` it failed with "'Builds' is not recognized". Ran a CRLF copy (build/build-crlf.cmd) with exit 0.
 - `game-copy` in this worktree is a junction: remove only with `tools/worktree-clean.ts`.
