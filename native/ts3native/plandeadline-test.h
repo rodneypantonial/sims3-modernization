@@ -288,6 +288,9 @@ static void TestSyncBurst() {
     assert(g_pdBurst.n == 3 && g_pdBurst.over == 3 && g_pdBurst.us == 1200000 && g_pdBurst.first && g_pdBurst.w[0].n == 3 && !g_pdBurst.w[1].n);
     PdBurstFrameEnd();
     assert(!g_pdBurst.n && !g_pdBurst.first);
+    PdBurstNote(400000, false);  // one long search alone is named
+    assert(g_pdBurst.n == 1 && g_pdBurst.w[0].n == 1 && g_pdBurst.first);
+    PdBurstFrameEnd();
     PdBurstNote(1000, false);
     assert(g_pdBurst.n == 1 && !g_pdBurst.w[0].n);
     PdBurstFrameEnd();

@@ -679,15 +679,17 @@ static void KdCeilClose(const PdSess& s, LONGLONG now, bool ok) {
 }
 
 // Burst diagnostic, on with [RouteAsync] LogFallbackCaller > 0: many sync plans back to back in one Simulate iteration read as a
-// hang (agent-silent-cross-1227). The first plan over its old cap logs at once (a frame that never ends still names one caller),
+// hang (agent-silent-cross-1227). A plan over its old cap or >= 300 ms logs at once, at most one per 2 s (a frame that never ends still names one caller),
 // the rest of the iteration goes into one summary line at its end. Sim thread only: fixed slots, no lock, no allocation.
 static const LONG kPdBurstUs = 1000000;
+static const LONG kPdBurstOneUs = 300000;  // one search this long names its caller, at most one such line per 2 s
 static const int kPdBurstSlots = 8;
 struct PdBurstWho { char who[120]; LONG n, us; };
 struct PdBurst { LONG n, us, over, other; bool first; PdBurstWho w[kPdBurstSlots]; };
 static PdBurst g_pdBurst;
 static DWORD g_pdBurstMinute;
 static LONG g_pdBurstLines;
+static DWORD g_pdBurstOneTick;
 static bool PdBurstLineOk() {
     const DWORD tick = GetTickCount();
     if (tick - g_pdBurstMinute >= 60000) g_pdBurstMinute = tick, g_pdBurstLines = 0;
@@ -697,7 +699,7 @@ static void PdBurstNote(LONG us, bool over) {
     PdBurst& b = g_pdBurst;
     b.n++, b.us += us;
     if (over) b.over++;
-    else if (b.us <= kPdBurstUs) return;
+    else if (us < kPdBurstOneUs && b.us <= kPdBurstUs) return;
     char who[120];
     if (FbStackText(who, sizeof(who), 6) <= 0) SCpy(who, "unreadable");  // script frame records, innermost first
     int i = 0;
@@ -707,8 +709,8 @@ static void PdBurstNote(LONG us, bool over) {
         if (!b.w[i].n) SCpy(b.w[i].who, who);
         b.w[i].n++, b.w[i].us += us;
     }
-    if (over && !b.first) {
-        b.first = true;
+    if ((over || us >= kPdBurstOneUs) && (!b.first || GetTickCount() - g_pdBurstOneTick >= 2000)) {
+        b.first = true, g_pdBurstOneTick = GetTickCount();
         if (PdBurstLineOk()) Log("sync burst first: t=%lu, plan %ld ms, frame %ld plans %ld ms, caller %s", GetTickCount(), us / 1000, b.n, b.us / 1000, who);
     }
 }
