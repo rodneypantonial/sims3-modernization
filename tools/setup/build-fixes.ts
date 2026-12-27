@@ -907,6 +907,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPerformerNoShow value="True" />
     <kPerformerNoShowHh value="True" />
     <kSaveStaleFlag value="True" />
+    <kResortBankruptClose value="True" />
+    <kResortBankruptCloseHh value="True" />
+    <kResortCheckinWarn value="True" />
+    <kResortCheckinWarnHh value="True" />
     <kLotEntryPet value="False" />
     <kHorseLotEntry value="False" />
     <kSocialRuleTies value="False" />
