@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2744-carry-drive.md` (2026-12-22, code, built, NOT RUN): `carrydrive` (ON, 29940-29944): `Sim.GetVehicle` skips every owned vehicle for a household Sim with something in the right hand and hires a taxi; EA's own `GetOwnedAndUsableVehicle` is now asked first (cars only, a carried child keeps EA's taxi). Forced repro `carrydrive-force`.

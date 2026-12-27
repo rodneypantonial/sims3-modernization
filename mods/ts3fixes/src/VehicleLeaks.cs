@@ -359,6 +359,26 @@ namespace Ts3Fixes
             public Vehicle GetHook(Lot lot, bool allowUFO)
             {
                 uint t0 = sCtAny ? SrcNowUs() : 0u;  // cartrip(log) spawn timing (CarTrip.cs, docs/693)
+                // carrydrive (CarryDrive.cs, docs/2744): a household Sim that carries an object is given its own car first
+                Vehicle v;
+                int cyd = CydBefore((Sim)(object)this, lot, allowUFO, out v);
+                if (cyd != 2) { v = GetOrig(lot, allowUFO); if (cyd == 1) CydWould(v); }
+                try
+                {
+                    if (t0 != 0u && ((Sim)(object)this).IsNPC) CtSpawnTimed(unchecked(SrcNowUs() - t0));
+                    if (sVlGiActive.Count > 0)
+                    {
+                        Sim s = (Sim)(object)this;
+                        if (sVlGiActive.ContainsKey(s)) { sVlGiGot[s] = v; VlGiArmedGot(s, v); }
+                    }
+                }
+                catch (Exception) { }
+                return v;
+            }
+            // GetHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021). Frozen: its code stays as released.
+            public Vehicle GetHook_v036(Lot lot, bool allowUFO)
+            {
+                uint t0 = sCtAny ? SrcNowUs() : 0u;  // cartrip(log) spawn timing (CarTrip.cs, docs/693)
                 Vehicle v = GetOrig(lot, allowUFO);
                 try
                 {
