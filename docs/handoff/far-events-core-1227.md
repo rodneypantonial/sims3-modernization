@@ -286,3 +286,22 @@ Open:
 4. Review minors, not fixed: FarEvent.cs:408 a walker moving between two staging lots is not tracked on the second
    [inferred]; :654 an NPC companion of a household Sim stays hidden up to 10 s on the shown lot; :297 `Running` ignores
    the lane switch after a mid-session switch-off [inferred].
+
+## Part 11 (2026-12-27): known failures cleared (bcf20d8438), stopped at the context cap
+Passing on bcf20d8438 content: selftest-all / proven-fixes / fix-repro-check `--self-check`, savebarrier, desimrefs,
+farevents (52), householdexempt (sites relisted: each line keeps or widens the exemption), cloudedmodplaced,
+cloudedsliced, check-docs-code. `FevFail` and adapter refusals now also DiagLine once per cause; a household Sim's NPC
+companion is unhidden on the shown lot. ts3fixes NOT recompiled since the FarEvent.cs edit.
+
+Left, in order:
+1. Package: `node tools/setup/build-fixes.ts --on kFarEvents --tag far-events-core-live-1227-d` (TS3_REF_DIR = main checkout
+   game-copy/assemblies), builds.json row, repin `tools/harness/queues/far-events-core-live-1227-savematrix.json`, dry-run and
+   read the text; confirm its `saveMatrix` job pins the new build.
+   The queue still tests every far-event switch OFF (logForbid `.*kFarEv`, and `.*kClouded`). With kFarEvents on, flip that
+   regex and its regexCases. `ApplyFarEvents` (FarEvent.cs ~98) needs `sCbSaveHooked` (set at CloudedBorn.cs:412, inside
+   the clouding apply), else "save hook missing, off MISSING": find the switch that installs it, add it to `--on` and drop
+   the matching logForbid. Add `farevents: .*MISSING` to logForbid.
+2. Selftests of touched files, push.
+3. Last, on the final commit: background script `selftest-all` then `<main>/tools/harness/gate-check.ts --branch
+   feature/far-events-core-live-1227`, log in %TEMP%, path written here; no commit after starting it.
+No background runs alive.
