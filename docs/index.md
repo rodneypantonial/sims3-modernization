@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2665-home-space-lend.md` (2026-12-22, decompiled, built, NOT RUN): `homespacelend` / `homespacelendhh` (both ON, 29570-29574): a home space keeps its reservation for a household car that sits in an inventory or on another lot, and `GetClosestUnreservedParkingSpace` skips it even when empty, so the next car home goes to a pocket; on: when `TryParkCarInSpace` finds no space, such a space is released with `UnReserveSpot` and used
