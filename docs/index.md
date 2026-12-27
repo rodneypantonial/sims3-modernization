@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2148-pool-safe-latch.md` (2026-12-22, code, built, NOT RUN): `poolsafelatch` (ON, 28648-28652): `WaterSlide` / `DivingBoard.TestRoutabilitySafety` keeps one Sim's failed route verdict for every Sim after six failures until Build/Buy is left; a latched unsafe verdict is now asked again after 30 sim-minutes (EA's own reset state, EA's own plan). Forced repro `poolsafelatch-force`.
