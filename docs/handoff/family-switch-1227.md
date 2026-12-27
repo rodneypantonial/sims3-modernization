@@ -99,3 +99,22 @@ Open:
   rules:false}`: `Ui/Caption/GameEntry/EditTown:ChangeActiveHousehold`, then `...:LoseDescendantWarning` or `...:LoseWPWarning`.
 - Before a gate row: et_switch cases, a game run, mutation record, PLAN.md and fix ledger, push.
 - Unknown until run: recloud on an occupied NPC home; Play pressed again after No (picker flow state); object count stable.
+
+## Objects placed on the empty lot: design (not built, 2026-12-27)
+Replaces the "Smallest fix" in Open (refuse on retry): that is not needed and could keep the house out for good.
+- `CbSpawns` (CloudedBorn.cs) lists every script object that is no Sim, PlumbBob, ensure object, pond or kept object, so
+  player-placed objects are already in `sp`. `KeepBeside` then passes on the first try (`objects == seen`), not only on a retry;
+  the `>=` covers only objects script does not see [verified in source].
+- So the house loads beside the player's objects and both stay. `CbClearEnsure` destroys ensure placeholders only.
+  Proposal: change nothing in the load condition. Do not add a refusal.
+- Not proven, check by run before any code: (1) native's page-in beside player objects of build/buy kinds (walls, floors: not in
+  the object list at all, the lot's page may overwrite them); (2) what the after-load re-place does to a player object the house
+  now overlaps (expected: moved, not deleted [inferred from the §17 comment]); (3) a player object with the same resource key,
+  level and spot (0.05) as a layer one pairs as a twin (`SpotTwins`): read which copy goes; (4) a half loaded lot
+  (`SgSpawns` returns none there, so placed objects make the count differ).
+- Smallest follow-up if (2) or (3) loses something: put that player object in the family inventory with one notification.
+- Repro: yes case, then buy one object on the empty lot, lift the keepout, check object and house are both there.
+
+## State at the end of this session (2026-12-27)
+- `waitinglocals/run.ts`: passed, 201 s (2610 methods, limit 900 s).
+- ts3agent builds against `assemblies-ea169` (not registered again); `switchdialog` self-check OK. No game run, push, gate.
