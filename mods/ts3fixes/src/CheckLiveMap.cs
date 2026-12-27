@@ -53,6 +53,7 @@ namespace Ts3Fixes
                 case "autqueuehh": return EpLive(typeof(AqMgrHook), 0);
                 case "autroommemo": return EpJoin(EpLive(typeof(ArmLotCacheHook), 0), EpLive(typeof(ArmPairHook), 0));
                 case "autslicetime": return EpJoin(EpLive(typeof(ArmLotCacheHook), 0), EpLive(typeof(ArmPairHook), 0));
+                case "avantgardeskill": return EpJoin(EpJoin(EpLive(typeof(BtskGainHook), 1), EpLive(typeof(BtskLoseHook), 1)), EpLive(typeof(BtskReadHook), 1));
                 case "awardkeep": return EpLive(typeof(AwardKeepHook), 1);
                 case "awkwardscience": return EpLive(typeof(B12AsHook), 1, "sAsOwner", sAsOwner, null);
                 case "babymachineleft": return EpJoin(EpLive(typeof(CloGuestHook), 0), EpLive(typeof(CloMachineHook), 0));
@@ -62,6 +63,7 @@ namespace Ts3Fixes
                 case "bakesaleseller": return EpLive(typeof(BakeSaleHook), 3, "sBstNpc", sBstNpc, null);
                 case "balloondepth": return EpLive(typeof(BdHook), 1);
                 case "bandjam": return EpLive(typeof(BjHook), 1);
+                case "bandtraitskill": return EpJoin(EpJoin(EpLive(typeof(BtskGainHook), 1), EpLive(typeof(BtskLearnHook), 1)), EpLive(typeof(BtskLoseHook), 1));
                 case "barbrawlexit": return EpLive(typeof(BbxHook), 1, "sBbxSit", sBbxSit, null, "sBbxMasterDef", sBbxMasterDef, null, "sBbxMasterDef", sBbxMasterDef, "static");
                 case "barcloseorphan": return EpLive(typeof(BarCloseOrphanHook), 1);
                 case "barorderlog": return EpLive(typeof(BarOrderLogHook), 1);
