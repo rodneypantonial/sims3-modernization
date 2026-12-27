@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
+using Sims3.Gameplay;
 using Sims3.Gameplay.Situations;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
@@ -144,7 +145,7 @@ namespace Ts3Fixes
                 if (p == null || sFnParty.GetValue(null) != (object)p || SimClock.CurrentTicks >= r.End || !FevOn(r.Kind)) return;
                 object child = p.Child;
                 if (child == null || (child.GetType() != sFnWait && child.GetType() != sFnStarting) || sFnPending.GetValue(p) != null) return;
-                if (p.Host == null || p.Host.LotHome == null || CbIndex(p.Host.LotHome.LotId) >= 0) return;   // no body before the lot shows
+                if (p.Host == null || p.Host.LotHome == null) return;    // callers are a view (Viewed) only; the lot may still be hidden
                 int missing = 0;
                 foreach (SimDescription d in FevNpcGuests(p))
                 {
