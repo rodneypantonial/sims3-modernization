@@ -205,3 +205,111 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
 - EA leaves `.backup` alone when the target is gone: the native backup step (0xAB134E) runs only if the target's `<world>.nhd` exists (comment in `native/ts3native/savewrite.cpp`, not re-disassembled here) [inferred for a renamed-away target].
 - Risk for the plan: if the new write fails after it wrote its `.nhd`, the next save deletes `.backup` (then the player's old save) and copies the partial one. So `.backup` alone is not a safe last source: keep the `KeepFrom` copy made before the rename, and name that copy in the failure notice.
 - Point 3 code not started (plan in the section above). No `.scratch_*` or `build/` file is committed.
+
+## Lost-save note, point 4 (2026-12-28)
+- Done: a held quit or load that goes ahead without its save (600 s ceiling, task gone, owed save dropped by a quit or load) writes the save's name to `ts3native\save-lost.txt` (UTF-16, one name per line); `SbOweStep` reads it once per world, names all saves in one notice, deletes it. Native `Carry` op 24 (`SwLost`, savewrite.cpp); no new internal call. Missing, unreadable or older native: nothing happens. Op 23 is left for the Save As lane.
+- Point 3 (Save As replace keeps the old save) moved to lane `bugfix/saveas-keep-old-1228`; the plan above is its starting point. Not built here.
+- Not tested: the native file read and write (only the managed side has behaviour cases, over a stub), the notice in game. Fifth review pending.
+- At 5f6e4342d: six suites exit 0, 1.67 and EA 1.69 compile. Native build.cmd stopped once on the p5b-test.h:466 timing assert (adm2 < adm1); rerun of the built selftest.exe: `selftest ok`, exit 0. The build.cmd steps after selftest.exe did not run.
+
+## Fifth review fixes, native test (2026-12-28, stopped at context cap)
+- 1 confirmed by reading [verified]: `sSbUnnamed` was one static across the wait's yields; a second `SbQueueSave` cleared it. Now a parameter (`SbQueueSave` / `SbWait` / `SbDestroyed`). Two-waiter case added in savebarrier.
+- 2: `SbLater` resets a dead `sSbOweTask`. 3: a waiting Save As is noted as "" (told as "a new game"; next to other names that line is skipped). 4: `SgNotice` returns bool, the note is deleted only if shown. 5: known limit in docs/1061.
+- savebarrier (43/43 queued-save mutants), saveguard, saveaudit, compaction, travelhold, waitinglocals exit 0 (415d2dbca). Not rebuilt for 1.67 / EA 1.69 after these fixes.
+- Native build.cmd (out-copyfirst-1227, log .scratch_nat.txt) compiled and was still running its selftest at handoff: check the log ends with "built"; the test below is not proven until then.
+- Native op 24 test in clouded-test.h (two non-ASCII names, missing folder, held file, long name, oversized file), `// mutant:` lines in savewrite.cpp with source rules in saveaudit; native mutants not run. Read found: a note over 2048 bytes is read only to 1024 characters, then deleted whole.
+- Open (not in the review): `SgBeforeDelete`'s `SbWait("save as")` (CloudedSeparateSave.cs:76) is also a Save As wait and passes unnamed=false; which name `SaveName` holds there was not checked.
+- Open: no builds.json row and no version bump for op 24 (managed code treats an older native as "nothing happens").
+- Open: live repros (none built), PLAN.md / ledger row for 415d2dbca.
+
+## Step 4 close-out, part 1 (2026-12-28, stopped at context cap)
+- Done: `SbWait("save as")` (CloudedSeparateSave.cs `SgBeforeDelete`) had the current-name fault. EA 1.69 `SaveGameSynchronous` asks `SaveFileNameExists` (IL_028e) and deletes (IL_02b4) before `set_SaveName` (IL_02e8) [verified]. Now `unnamed = true`: lost notice, nothing owed. Source-shape check in savebarrier/run.ts; savebarrier exit 0, 43/43.
+- Other callers: `SbOptionsRefused` and `SeparateSaveHook` pass `forceSaveAs`; the `SbRun` waits run inside the write, after `set_SaveName` [verified order; no yield in between inferred].
+- OPEN, same fault class [inferred, not fixed]: `SbOver` calls `SbQueue(kind)` while the newer save runs, so `SbAsked()` there is the newer save's name; a trip then owes that name, not ours. Fix: read the name once at `SbRun` entry and hand it through `SbOver` to the wait.
+- OPEN: brief steps 2 (lost-save note over 2048 bytes), 3 (native op 24: `.scratch_nat.txt` did not end with `built` when last read; check whether that build is still alive before another), 4 (builds 1.67 and EA 1.69, six suites; only savebarrier rerun), 5 (papers).
+
+## One request record (2026-12-28, stopped at context limit: design only)
+- Done: design in docs/1061 section 7 (write condition read in EA 1.69 IL, known limit added). No code, no tests, no suites run, no mutants.
+- Left, in order:
+  1. Tests first: overlap table in `tools/selftest/savebarrier/run.ts` `laterRun` (the embedded C# over `DisposeSpread.cs` + the owed text; `SbWait` is stubbed there). Rows: menu save, Save As, own save, trip, quit, two and three at once; assert files written and every unwritten save told. Findings 1 (second owe overwrites the first), 2 (capture during a temporary name) and 3 (`SbRun` record from `SaveName`, not `info.ID`; that one belongs in `SaveOverlapTest.cs`, stubs `SbOwe`/`SbAsked`/`SbDestroyed` at lines 76-79) must fail first.
+  2. Code per section 7: `CloudedSaveBarrier.cs` (`SbOwe`, `SbAsked`, `SbDestroyed`, `SbOweDrop`, `SbOweStep`, `SbWait`, `SbRun` line 404 wrapper), `DisposeSpread.cs` (`SbLater` .. `SbHold`, statics 281-285), `CloudedSeparateSave.cs` captures. Delete the four statics; `Compaction.cs` uses `SbPending()`.
+  3. `run.ts` shape checks and mutant anchors (`laterMut`, `oweMut`, `oweShape`, the `SbWait("save as"...)` regex) and the `// mutant:` lines follow the new text; saveguard has a source shape and a `SbQueueSave` stub.
+  4. savebarrier, saveguard, saveaudit, compaction, travelhold, waitinglocals; compile 1.67 and EA 1.69.
+- Findings 1 to 6: all still open in code (6: text added in docs/1061).
+
+## One request record, step a only (2026-12-28, WIP, stopped at context budget)
+- Done: failing rows. No product code changed. savebarrier exits 1 on purpose until step b.
+  - `run.ts` (top of laterRun Main): "two owed saves" wrote `b.sims3`, want `a.sims3,b.sims3`; "asked while a temporary name is in SaveName" wrote `a.sims3,a.sims3`, want `a.sims3,mine.sims3`. See them with `build/selftest/sblater.exe` (run.ts hides its output and runs SaveOverlapTest first).
+  - `SaveOverlapTest.cs`: "destroyed wait owes info.ID" fails (got the late SaveName). New `sLate` = SaveName at SbRun entry.
+  - run.ts mutants still 45/45 killed; those kills mean nothing while the base run fails.
+- Step b, as worked out (not written):
+  - Record `SbReq { Name, SaveAs, bool Owed }`, list `sSbList`, `sSbTask` (the one worker), `sSbNow` (record being written), `sSbReal`. Removes `sSbLater`, `sSbLaterAgain/Name/As/Want`, `sSbOwed`, `sSbOwedName`, `sSbOweTask`.
+  - `SbFile(n)`: null/empty stays null, else append `.sims3` if missing (only normalisation; add a row for both forms). `SbTarget(useSaveName)`: `sSbReal ?? SbAsked()`, or `GetCurrentSaveGameInfo().ID` over it when useSaveName is false; then SbFile. Test harnesses need a LoadSaveManager stub.
+  - `SbRun`: `asked = SbFile(name)` (name = sCnAsked = info.ID). `SbOwe(kind, name)`; null name = do not write, tell.
+  - `SbQueueSave(kind, useSaveName, saveAs)` and `SbOptionsRefused(useSaveName, saveAs)` pass `SbTarget(useSaveName)` into SbWait before the yield.
+  - Worker: take the first record with `!Owed || !SbSaveOff() && !SgSaveRefused`; `while (SbBusy()) Sleep` BEFORE setting SaveName (so its nested save captures its own file); skip if replaced meanwhile; write with `m.SaveGame(true, true, false)` (`(true, false, true)` for SaveAs with no name) through `IOptionsModel` (a cast to DisposeSaveHook would throw in game); remove by reference, told only if it was still listed. `SbRetry` takes `old` from the record.
+  - `SbOweDrop` and `SbHold` (no worker) must note and clear EVERY entry, else one is written into the next town. Ceiling (`SbHeldStep`) removes and notes only `sSbNow ?? first`.
+  - laterRun's `SbWait` stub passes the fixed "cur.sims3": give it `string asked = null` and pass `asked ?? SbAsked()`. The harness Simulator needs a Sleep that clears `busy`.
+- Unproven: `.sims3` on `LoadSaveFileInfo.ID` (CloudedSaveGuardCore.TripSave and a ClearNpc.cs comment say it has it [inferred]); the section 7 items.
+
+## One request record, step b (2026-12-28)
+- Done: `SbReq` list (`sSbList`), one worker (`SbWork`), `sSbNow`, `sSbReal`; names go through `CloudedSaveGuardCore.File`, captured by `SbTarget` / `SbAsked`. `sSbOwedName`, `sSbLaterWant`, `sSbLaterAs`, `sSbLater`, `sSbLaterAgain`, `sSbLaterName`, `sSbOwed`, `sSbOweTask` are gone. `SbQueueSave` is merged into `SbQueue(kind, asked)`; null name = unknown, told, never written.
+- `SeparateSaveHook` reads `old` after its wait: before it, SaveName could be the worker's temporary name.
+- Every open entry is noted at a quit or world quit; an unnamed one is told as "a new game" also next to named ones.
+- Compiles for 1.67 and EA 1.69 (TS3_BUILD_DIR in the temp dir). Not run in game.
+- Open: `waitinglocals` not rerun after the compile fix (it runs build-fixes.ts into the worktree's `build/`).
+- Open: a save asked inside a task between the worker's SaveName write and the gate still reads the temporary name in EA's own code (`SbLater` covers only saves asked outside a task).
+- Open: an in-task save that waited behind a Save As still lets EA write the new SaveName; its record is used only when a trip stops it.
+- Open: a waiter destroyed with no trip (quit, load) still returns silently (`SbDestroyed`), docs/1061 section 7 wants a note.
+
+## Three save-name gaps (2026-12-28)
+- Closed, each with a savebarrier row and mutants: waiter destroyed with no trip is noted in `save-lost.txt` and shown (not written first: the held quit/load path holds only for the list worker, and holding for an in-task waiter would be a new wait); a save waits while another task has SaveName lent (`SbLent`); an in-task save keeps the name it was asked for (`SbLend` / `SbGiveBack` in `DisposeSaveHook`, forces synchronous when it lends).
+- Open: move and travel kinds (`CloudedSaveGuardCore.Ignored`) do not wait or lend. A direct `SaveGameSynchronous` call (not through `SaveGame`) waits but does not lend. Destroy order against `OnWorldQuit` not verified in game.
+- `waitinglocals`: stale allow line for the removed `SbLater` lambda deleted.
+
+## One SaveName owner (2026-12-28, seventh review)
+
+- Built: docs/1061 section 7.1 (invariant, claim sites, limits). Product f93e945e5, rows red first in 0aac25b3e.
+- After the last product edit, all exit 0: savebarrier (74/74 queued-save mutants, 8/8, 36/36), saveguard with sepsave
+  (404 checks), saveaudit, compaction, travelhold, cloudedcarry, waitinglocals. 1.67 and EA 1.69 compiled into a temp dir.
+- Behaviour changes: move and travel saves wait for the owner (ceiling as for a running save); a Save As owns `SaveName`
+  while its name dialog is open, so other saves wait behind it; a direct `SaveGameSynchronous` that waited writes the file
+  current when asked.
+- Not covered by a behaviour row: the real `SeparateSaveHook` under another owner (claim sites are text checks in
+  savebarrier; sepsave stubs `SbLend`/`SbGiveBack` and only counts that every exit releases).
+- Open: not run in game, including what `Simulator.GetTask` returns for a destroyed task whose `finally` has not run; the
+  two limits in 7.1; no push.
+
+## Eighth review (2026-12-28)
+
+- Fixed, one commit each: `SbLend` never writes `SaveName` under a live owner from a task, and a move or travel save
+  waits while the owner lives (891af2f92); sepsave compiles the real claim region (c95ed6247); a kept name remembers
+  the player's `SaveName` (4b20e64f5); 7.1 known limits (39aea2a1b); `GetTask` self-check at the first claim in a task,
+  logged as `save-barrier: GetTask(current) ok=0|1` and required/forbidden in
+  `tools/harness/queues/save-matrix-separate-save-1227-ea.json`.
+- Not run in game. If `ok=0`, a destroyed owner holds `SaveName` until a world quit and waiting saves wait with it.
+- 1.67 and EA 1.69 compiled into a temp dir.
+- Ninth review passed. Then: a 10-minute ceiling on a move or travel save's wait for a live owner (`SbHung`, 6aa060e8e)
+  and two 7.1 limits (20b304df7). After them: savebarrier (79/79 queued-save mutants), saveguard, saveaudit, compile
+  1.67 and EA 1.69 all exit 0. No gate-check, selftest-all, package build or game run.
+- "Passport rename": not in this handoff and no rename target found, so nothing done. 7.1 only says "A rename after a
+  save was owed (Save As, Passport): the entry keeps the name it was asked for" and "A Passport upload that deletes the
+  old name: not checked."
+
+## FvcRoad stall fix brought in (2026-12-28)
+
+- Cherry-picked 108165433, 1d6aa5b11, 98769d19f, c3c9e7fc5, 105106c1e, 318fbff58, f29f7f5d0; only docs conflicts.
+  farview (after a stale save pin fix) and farwalk exit 0. No package build, gate-check or game run.
+- householdexempt exited 1 here (unlisted scope site in CloudedSaveBarrier.cs); listed since, see the next section.
+
+## Late owner after the ceiling (2026-12-28, not run in game)
+
+- One rule, `SbLate()` (DisposeSpread.cs), replaces `SbMine()`: nested and outer owners, the write, the separate save.
+- Awake-time cap in `SbWait`; householdexempt site listed; docs/1061 7.1 updated.
+- A late task drops nobody (`SbHung`): else its nested call could drop the newer save's claim after 10 more minutes.
+- Late options save: `FarSaveDone` now skipped (it keys by the loaded save, so it could mislabel the newer save's far block);
+  `StoneSidecarSave` only logs a line, `PlayedSyncKey` only rereads the loaded save's key: both left.
+- The write refusal (result 11) has a source-shape check only: the delegate is anonymous inside `SaveHook`, which the suite
+  does not compile (it stubs `SaveHook`).
+- Open: EA's dialog `set_SaveName` after a drop.
+- 2026-12-28 on the final tree: compile 1.67 and EA 1.69, savebarrier, saveguard, savekept, saveaudit, householdexempt exit 0.

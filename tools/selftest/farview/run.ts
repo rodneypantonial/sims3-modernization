@@ -74,7 +74,7 @@ assert.ok(sc.includes('KMirror(sScn.K, kScnSlots, FarSceneCore.kSlots);'), 'mirr
 const ds = readFileSync(src('DisposeSpread.cs'), 'utf8'), fp = readFileSync(src('FarSimPark.cs'), 'utf8');
 assert.ok(!ds.includes('ScnSaveFlush'), 'the save hook body stays as it is (a Sim asleep in it restarts on load)');
 assert.ok(/static void FpSaveFlush\(\) \{ try \{ ScnSaveFlush\(\); \} catch \(Exception\) \{ \}[^\n]*Ft4Flush\(true\);/.test(fp), 'the scene flush runs first in FpSaveFlush, before FS-16 and before EA writes');
-assert.ok(ds.indexOf('FpSaveFlush();') > 0 && ds.indexOf('FpSaveFlush();') < ds.indexOf('try { saved = SaveOrig('), 'FpSaveFlush runs before EA writes');
+assert.ok(ds.indexOf('FpSaveFlush();') > 0 && ds.indexOf('FpSaveFlush();') < ds.indexOf('saved = SaveOrig(synchronous'), 'FpSaveFlush runs before EA writes');
 // rule-review fixes 2026-12-23 (docs/handoff/farsimlive duet): text pins, game side
 const code = (n: string) => readFileSync(src(n), 'utf8').replace(/^\s*\/\/ mutant: .*$/gm, '').replace(/(^|\s)\/\/.*$/gm, '$1').replace(/\s+/g, ' ');
 const sim = code('FarScene.cs'), gr = code('FarGroup.cs'), yd = code('FarSceneYard.cs'), lv = code('FarSimLive.cs'), sw = code('FarSimShadow.cs');

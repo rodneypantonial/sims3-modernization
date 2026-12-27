@@ -143,6 +143,35 @@ static class FarWalkTest
         Eq("clear", 0L, f.K[FarWalkCore.Made]);
         Eq("no-steer name", "no-steer", FarWalkCore.kName[FarWalkCore.CNoSteer]);
 
+        // road search hold: counted from the END of a slow call
+        long S1 = FarWalkCore.kRoadSlowUs, len = 0;
+        Eq("fast call holds nothing", 0L, FarWalkCore.RoadHold(10 * S, 10 * S + S1 - 1, ref len, 0));
+        Eq("fast call keeps a hold", 99L, FarWalkCore.RoadHold(10 * S, 10 * S, ref len, 99));
+        long hold = FarWalkCore.RoadHold(10 * S, 22 * S, ref len, 0);
+        Eq("slow call holds from its end", 22 * S + FarWalkCore.kRoadHoldUs, hold);
+        Eq("held right after", true, FarWalkCore.RoadHeld(hold, 22 * S));
+        Eq("held to the last us", true, FarWalkCore.RoadHeld(hold, hold - 1));
+        Eq("free at the end", false, FarWalkCore.RoadHeld(hold, hold));
+        Eq("free with no hold", false, FarWalkCore.RoadHeld(0, 1));
+        Eq("clock back does not hold for ever", false, FarWalkCore.RoadHeld(hold, -500 * S));
+        foreach (long want in new long[] { 120, 240, 480, 480 })
+        {
+            FarWalkCore.RoadHold(0, 1, ref len, 0);   // a fast answer the caller refused comes first (VfwRoadSpot: 30 m, then 200 m)
+            hold = FarWalkCore.RoadHold(0, S1, ref len, 0);
+            len = FarWalkCore.RoadTook(S1, len);      // a slow spot taken does not reset either
+            Eq("hold doubles to the ceiling", want * S, len);
+            Eq("the long hold is held", true, FarWalkCore.RoadHeld(hold, S1));
+        }
+        FarWalkCore.RoadHold(0, 1, ref len, 0);
+        Eq("a fast ask with no spot taken keeps the length", 480 * S, len);
+        len = FarWalkCore.RoadTook(S1 - 1, len);
+        Eq("a fast taken spot resets", 0L, len);
+        FarWalkCore.RoadHold(0, S1, ref len, 0);
+        Eq("back to the first hold", FarWalkCore.kRoadHoldUs, len);
+        Eq("road point at the radius is kept", true, FarWalkCore.RoadKeep(130f, 0f, 100f, 0f, 30f));
+        Eq("road point past the radius is dropped", false, FarWalkCore.RoadKeep(100f, 30.5f, 100f, 0f, 30f));
+        Eq("an unfilled (0,0) slot is dropped", false, FarWalkCore.RoadKeep(0f, 0f, 500f, 500f, 200f));
+
         Console.WriteLine(sFail == 0 ? "farwalk: all checks passed" : "farwalk: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;
     }

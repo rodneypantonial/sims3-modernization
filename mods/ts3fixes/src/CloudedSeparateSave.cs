@@ -69,11 +69,15 @@ namespace Ts3Fixes
         // EA is about to delete the save of this name: copy it first when a lot would be missing from the next one. True = the copy
         // failed, keep the file (the write then goes to a new name).
         // The freeze stays on when the file goes, so no lot goes out again before the write; SgPreEnd ends it.
+        // mutant: ["a dropped Save As deletes with the save hooks off", "if (SbLate()) { SbTellLate(); return true; }   // also with CbLive false", ""]
         static bool SgBeforeDelete(string name)
         {
+            if (SbLate()) { SbTellLate(); return true; }   // also with CbLive false
             if (!sCbSaveHooked || !CbLive()) return false;
             bool keep = true;   // a throw or a save still running keeps the file
-            if (SbBusy()) SbWait("save as", System.Environment.TickCount);
+            // EA deletes before it sets SaveName: destroyed here by a trip, it must not owe the current name
+            if (SbBusy()) SbWait("save as", System.Environment.TickCount, false, null);
+            if (SbLate()) { SbTellLate(); return true; }   // the write is refused: EA must not delete the file either
             if (!SbBusy())
             {
                 try
@@ -143,8 +147,10 @@ namespace Ts3Fixes
             if (!saved) SgNotice(CloudedSaveGuardCore.ReplaceFailedNotice(sSgReplacedOld));
             sSgReplacedOld = null;
         }
+        // mutant: ["a late owner takes the newer save's paged lots", "if (SbLate() && (SbBusy() || SbLent())) return;", ""]
         static void SgPreEnd(bool saved)
         {
+            if (SbLate() && (SbBusy() || SbLent())) return;   // a newer save runs: the list and the freeze are its to end; alone, we end them
             sSgPassport = false;
             if (!SbBusy()) SaveThaw();
             if (sSgPrePaged.Count == 0) return;
@@ -230,8 +236,13 @@ namespace Ts3Fixes
             {
                 ulong task = Simulator.CurrentTask.Value;
                 OptionsModel m = (OptionsModel)(object)this;
+                string want = forceSaveAs ? null : SbTarget(forceUseSaveName);   // as asked, before any wait
+                bool mine, sync = true;
+                string back = SbLend(m, want, ref sync, ref forceUseSaveName, out mine);
+                try
+                {
+                // after the wait: before it SaveName can be the owner's temporary name, and EA reads it now
                 string old = m.SaveName, name = null;
-                if (SbBusy()) SbQueueSave("save", forceSaveAs);
                 SaveRun.SepBegin(task);
                 bool saved = false, pre = true, failed = false;
                 SaveRun run = null;
@@ -251,7 +262,10 @@ namespace Ts3Fixes
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
                         else if (copy < 0) fresh = CloudedSaveGuardCore.SepName(over, CnThere);
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
-                        if (fresh != null) { m.SaveName = fresh + ".sims3"; forceUseSaveName = true; }
+                        // mutant: ["a late owner renames under the newer save", "if (SbLate()) return false;", ""]
+                        if (SbLate()) SbTellLate();
+                        if (SbLate()) return false;   // hung past SbWait's ceiling: writes nothing now
+                        if (fresh != null) { SbSet(m, fresh + ".sims3"); forceUseSaveName = true; }
                     }
                     string before = m.SaveName;
                     // EA's own test at its entry, no yield in between: it refuses before the name dialog could open
@@ -275,8 +289,12 @@ namespace Ts3Fixes
                     // final here, unless the retry below follows
                     if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SgReplacedDone(saved);
                     if (forceSaveAs) typed = m.SaveName;   // the name the player typed, before it is put back
-                    if (!saved && (forceSaveAs || fresh != null || run != null && run.sSgKeepOld)) m.SaveName = old;   // EA has set the name of a save that was kept or not written
-                    m.SaveName = SepKept.Restore(m.SaveName);   // the player never agreed to replace that file
+                    // mutant: ["a late owner restores its old name", "if (!SbLate())   // the name", "if (true)   // the name"]
+                    if (!SbLate())   // the name is this save's
+                    {
+                        if (!saved && (forceSaveAs || fresh != null || run != null && run.sSgKeepOld)) m.SaveName = old;   // EA has set the name of a save that was kept or not written
+                        m.SaveName = SepKept.Restore(m.SaveName);   // the player never agreed to replace that file
+                    }
                     if (pre || sSbWhy == "save as" || sSbWhy == "copy first" || sSgPrePaged.Count > 0) SgPreEnd(saved);
                 }
                 if (saved && lots != null) SgCopyTell(lots, over, fresh, failed, run);
@@ -287,7 +305,8 @@ namespace Ts3Fixes
                 if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "!run.sSgKeepOld", "true"]
-                if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
+                // mutant: ["a late owner writes again", "saved || SbLate() ||", "saved ||"]
+                if (saved || SbLate() || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
                 // EA writes the loaded save's name unless told to use SaveName
                 // mutant: ["save as names the new file after the old one", "forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :", ""]
                 string from = forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :
@@ -297,19 +316,22 @@ namespace Ts3Fixes
                     name = (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepName(from, CnThere); }
                 catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
                 if (name == null) { SgReplacedDone(false); SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
+                // mutant: ["a failed late retry restores its old name", "!saved && !SbLate()) m", "!saved) m"]
                 try
                 {
                     SaveRun.SepBegin(task);
                     SaveRun.SepCopy(task, true, true);
                     SaveRun.SepSaid(task, run.sSgSaid);
-                    m.SaveName = name + ".sims3";   // as EA's own Save As sets it
+                    SbSet(m, name + ".sims3");   // as EA's own Save As sets it
                     saved = SaveOrig(true, false);
                 }
-                finally { SaveRun.SepTake(task); SgReplacedDone(saved); if (!saved) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
+                finally { SaveRun.SepTake(task); SgReplacedDone(saved); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
                 SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);
                 return saved;
+                }
+                finally { SbGiveBack(m, back, mine); }
             }
             public bool SaveOrig(bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGameSynchronous(bool, bool)
         }
@@ -355,7 +377,7 @@ namespace Ts3Fixes
         static bool SgKeepName(string name)
         {
             if (!SgBeforeDelete(name)) return false;
-            SepKept.Keep(name, Sims3.UI.Responder.Instance.OptionsModel.SaveName);
+            SepKept.Keep(name, (SbLent() ? sSbReal : null) ?? Sims3.UI.Responder.Instance.OptionsModel.SaveName);
             return true;
         }
         public class LiveExistsHook

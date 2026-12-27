@@ -20,7 +20,7 @@ Rule (Rodney 2026-12-27): never stop the player. Warn, copy, repair after. This 
 | A trip destroys the waiting save, or saving is off at the write | the save is owed and written after the trip, in the destination world, under the asked name; a Save As with no name yet only gets the "did not happen" notice; a town change drops it and says so [verified in code, not run in game] |
 | Edit another town, or return to the old town, with a waiting save | both wait for it (hooks on the Edit Town button and `TransitionToLoadMovingSave`) [verified in code; that EA allows a save there is partly inferred] |
 | Second save while one writes | queued, section 6 (`kCloudedSaveQueue`, default ON) |
-| Quit or load while a save is queued or running | held until it ends; one notice. After 600 s (`kSbOverMs`), or when the queued task is gone, the held quit goes with a warning [verified in code] |
+| Quit or load while a save is queued or running | held until it ends; one notice. After 600 s (`kSbOverMs`), or when the queued task is gone, the held quit goes with a warning; that warning is drawn over a closing world, so the save's name also goes to `ts3native\save-lost.txt` (native Carry op 24) and is told once in the next world, after a quit to Windows too, then the file is deleted; no dialog, no wait, nothing in the save [verified in code; showing it in game not run] |
 | Queued save fails with a quit or load held | one more try under a new name, notice, then the quit goes. Both fail: notice, the held quit is dropped and the game stays open, as EA does after a failed save-and-quit (`SaveGame` false, no transition) [EA part verified in 1.67 and 1.69 IL] |
 | EA refuses before its name dialog (`IsSaveDisabled`, modal window, screen grab) | takes the failed-save path, not read as a cancel [verified in code and 1.69 IL] |
 | Player cancels the name dialog | no failure, no notice [verified in code] |
@@ -58,7 +58,21 @@ Found by review of 5f3cd8be5, fix in the following commits:
 3. Compaction's own reload can destroy a queued save (`Compaction.cs:221-229`).
 4. No read-back log line for `kCloudedSaveQueue`.
 
-Second review: fixed up to 8640e065e. Third review: FAIL on ed96ca119; fixes 52a2b54e8..35b52f442, head 8e0ec7f33 (selftests savebarrier, saveguard, saveaudit, compaction, travelhold, waitinglocals exit 0; 1.67 and EA 1.69 compile). Fourth review: pending.
+Second review: fixed up to 8640e065e. Third review: FAIL on ed96ca119; fixes 52a2b54e8..35b52f442, head 8e0ec7f33 (selftests savebarrier, saveguard, saveaudit, compaction, travelhold, waitinglocals exit 0; 1.67 and EA 1.69 compile). Fourth review: FAIL, four points: (1) a destroyed waiting Save As in the options menu and (2) a quit while the owed save runs lost the save, fixed (`SbQueueSave(kind, saveAs)`, `sSbOweTask` / `SbPending`, behaviour cases); (3) Save As replace drops the old save, moved to lane `bugfix/saveas-keep-old-1228`, not fixed here; (4) the held quit's warning was never seen, fixed by the note file (section 1). Fifth review: pending.
+
+### 3.1 Open minors, accepted for now (2026-12-28)
+
+Nothing of this branch has run in game: every claim above comes from code, IL reading and offline selftests.
+
+- `CloudedSeparateSave.cs:74`: with the save hooks on and `CbLive()` false it returns before the `SbLate` check, so a dropped Save As still deletes the old file [inferred, needs a save hung for 10 min].
+- `CloudedSaveBarrier.cs:335`: the same task id releasing and claiming again keeps `waited`.
+- `DisposeSpread.cs:313-317`: with a quit held the player can read "did not happen" and then "saved as X".
+- A drop between EA's delete and the write (`CloudedSaveBarrier.cs:593`) loses the file; narrow window, not new.
+- No behaviour test for review findings M2 and M4; M1 has a source-text check only.
+
+### 3.2 Builds and queue for the gate (2026-12-28)
+
+`ts3fixes.package.copy-first-save-1227` (Steam 1.67) and `-ea169` (refs `game-copy/assemblies-ea169`) from 90815ba2d; native `ts3native.asi.copyfirst1227[-ea169]` unchanged since 8a9b840d6. Queue `save-matrix-separate-save-1227-ea`: dry run green, not run; about 3 game jobs, up to 90 min each.
 
 ## 4. Open
 
@@ -114,3 +128,91 @@ write, no loss); world quit during the wait throws `ResetException` as before.
 **2026-12-27 review fix 2:** a queued save that throws is told ("did not happen") and the queue goes on. EA quits without saving (`TransitionToLeaveInWorld`, `TransitionToGameStateQuitTask`) now wait for the queued save, ceiling 10 min. Not game-tested. [inferred] both run in a yielding task, and the queued save may write with the waiting quit frame on a task stack.
 
 **2026-12-27 review fix 3:** a save gone over and given up is told for every kind; past the 10 min ceiling it is still written once more when the other save has stopped.
+
+Known limit (fifth review, inferred): a lost-save note (`ts3native\save-lost.txt`) that can be read but not deleted (read-only file) is told in every world.
+
+## 7. One save-request record (2026-12-28, design only, NOT BUILT)
+
+Root cause of the six reviews: the target is read from `SaveName` late, and owed/queued saves live in single statics
+(`sSbOwedName`, `sSbLaterWant`, `sSbLaterAs`, `sSbOweTask`).
+
+Write condition [verified, EA 1.69 IL `SaveGameSynchronous` IL_0480-04a2]:
+`forceUseSaveName ? mSaveName : (LoadSaveManager.GetCurrentSaveGameInfo().ID ?? mSaveName)`, read after
+`Simulator.Sleep` (IL_035d). `SaveName` alone is therefore not the target when `forceUseSaveName` is false.
+
+Record: `class SbReq { string Name; bool SaveAs; }`. `Name` = the file, with `.sims3`; null = Save As with no name yet.
+Captured once, by the condition above, before the request's first yield. No task field: one worker runs the list.
+List: `sSbList`, every request not finished and not owned by its caller (queued, owed). Same name (`SgSameName`) = one
+entry, the newer wins. An entry leaves only when written or told, so a trip that destroys the worker loses nothing.
+
+Who creates: `SbLater` (menu over a running save: add, start worker); `SbDestroyed` after a trip (waiter's own record,
+added); the trip-during-wait recheck in `SbRun` (name = `info.ID`, the file EA passes to `LoadSaveManager.SaveGame`).
+Who consumes: one worker task, started by `SbLater` or by `CbStep` when not busy, not travelling, saving allowed. It
+waits for the running save, sets `SaveName = req.Name`, saves synchronously with `forceUseSaveName = true`, restores.
+Failure: told; with a held quit, retried once under a new name (as now). Null name: EA's dialog (`forceSaveAs`).
+
+Losing a request: name unknown (unnamed Save As destroyed, or `info.ID` null) = never written, told. Waiter destroyed
+without a trip (quit, load) = note in `save-lost.txt` (today it returns silently). World drop, quit with no worker, held
+quit at its ceiling = EVERY list entry (and the running one) noted; an unnamed one is told as "a new game", also next
+to named ones.
+
+### 7.1 `SaveName` has one owner (built 2026-12-28, not run in game)
+
+At most one task owns `SaveName` (`sSbHeld`, `sSbBy`). Every save claims it after its waits and before EA's
+`SaveGameSynchronous`, also when the name does not change (EA sleeps at IL_035d before it reads the name at IL_0494),
+and releases it in `finally` after all that reads it. `sSbReal` is the player's name while the owner has a temporary one
+in `SaveName` (`SbSet`). A nested call by the owner passes.
+
+Ceiling (10 minutes on a live owner, `SbHung`): every waiter that is not queued reaches it, so "save as" waits and
+"gone" saves do too. EA calls `set_SaveName` on its no-dialog path as well, not only for Save As. Only awake waiting
+counts (each loop turn adds at most 1 s), so a sleeping laptop does not trip it. `SbDrop` marks the dropped owner's task
+and `SbLate()` is the one rule until that task's outermost `SbRelease`, nested calls included: no claim, no `SaveName`
+write, the write itself returns 11, and `SgPreEnd` is left to a newer save if one runs. Not covered: EA's own
+`set_SaveName` from a name dialog answered after the drop. A late task also drops no claim itself (`SbHung`). Of the
+options save's calls after `SaveOrig`, the far sidecar block is skipped when late; the other two write no save data.
+
+Claim sites:
+- `DisposeSaveHook.SaveHook` (options save): `SbLend` .. `SbGiveBack`, after the sidecar writes and `PlayedSyncKey`.
+- `SeparateSaveHook.SaveHook` (EA `SaveGameSynchronous`, direct or in EA's save task): `SbLend` .. `SbGiveBack`, around
+  the fresh-name write and the retry. It now writes the file current when asked, like the options save.
+- `SbWrite` (list worker, its retry): `SbClaim` .. `SbRelease`.
+
+Who tests the owner (`SbLent`): `SbLater`, the worker's loop, `SbQueue`/`SbWait` (in-task waiters; move and travel
+kinds wait too, also in `SbOptionsRefused` and `SbRun`), `SbAsked`.
+
+- Destroyed owner: `Simulator.GetTask(owner)` is null, so `SbLent` puts the player's name back and frees it. It is
+  never asked about the running task (that is tested first) or about a caller outside a task (value 0).
+  [inferred from the mod's other `GetTask` liveness tests; not checked in game]. Self-check at the first claim in a task:
+  `save-barrier: GetTask(current) ok=0|1`; on 0 no owner is ever treated as dead (its name is then held until a world
+  quit, and waiting saves wait with it). The lane's save matrix queue requires `ok=1` and forbids `ok=0`.
+- World quit or load: `SbReset` calls `SbRestore` (name back, claim dropped).
+- Outside a task while another owns it (no wait possible; the owner is stopped): the call gets its own name in
+  `SaveName`, and the owner's name is put back after it. Nothing refused.
+- Inside a task `SaveName` is never written under a live owner: the claim fails. A move or travel save therefore waits
+  for as long as the owner lives (no 30 s ceiling for the owner), so it is written under its own name, up to 10 minutes.
+- 10-minute ceiling (`SbHung`, real time): a move or travel save still waiting on a live owner puts the player's name back,
+  drops the claim, logs one line and goes on. The late owner then writes no `SaveName` and does no retry (`SbMine`).
+
+Limits:
+- An in-task caller that cannot yield fails the claim, but `SaveOrig` still runs while `SaveName` holds the owner's
+  temporary name [inferred; probably unreachable].
+- The 10-minute ceiling ends only the move or travel wait; queued saves keep waiting. An owner that wakes after it may
+  still have `SaveName` set by EA's own code inside `SaveOrig` (a Save As), which the mod cannot guard.
+- A save destroyed inside EA's own sleep gets no save-lost note (only the mod's waits note it): a note at the claim
+  would double the one `SbWait` writes for a nested wait.
+- With `separatesave` not armed (no switch, no save guard) `SaveGameSynchronous` is not hooked, so EA's save task
+  (`SaveGame(false)` that keeps its name) claims nothing.
+- With `separatesave` unarmed, a save destroyed inside EA's own sleep leaves no save-lost note (vanilla leaves none
+  either).
+- EA's `PassportTaskInfo` and `ControlID` `SaveWhenModalExits` set `SaveName` without asking the owner.
+
+A rename after a save was owed (Save As, Passport): the entry keeps the name it was asked for. That is a file the player
+did ask for [inferred: it may be older than the game they now play under the new name; the write does not touch the new
+file]. A Passport upload that deletes the old name: not checked.
+
+Known limit (add to the fifth review's): a lost-save note of 1024 characters or more is kept, so every world shows the
+same first names.
+
+Unproven: EA's overlay blocks input during the pre-write `Sleep` (so nothing else sets `SaveName` there); format of
+`LoadSaveFileInfo.ID` (with or without `.sims3`); quit teardown destroying waiters with `ResetException`, and its order
+against `SbReset`.

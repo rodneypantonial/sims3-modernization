@@ -266,6 +266,9 @@ namespace Ts3Fixes
             if (i >= 0) save = save.Substring(0, i);
             return save != null && save.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? save.Substring(0, save.Length - 6) : save;
         }
+        // the file a save request names: the one place its form is made. null = no name
+        // mutant: ["a name without its ending is another file", "Bare(save) + \".sims3\"", "save"]
+        public static string File(string save) { return string.IsNullOrEmpty(Bare(save)) ? null : Bare(save) + ".sims3"; }
         // what a separate name is built from: our suffix comes off, so it never stacks; a long name is cut
         // mutant: ["a long name is not cut", "if (b.Length > 40) b = b.Substring(0, 40);", ""]
         public static string SepBase(string save)

@@ -648,5 +648,6 @@
   {"file":"CloudedRecloudTrigger.cs","text":"if (lot.Household != null)","cls":"exempt","test":"recloudtrigger homes: household rules re-checked at the commit"},
   {"file":"CloudedRecloudTrigger.cs","text":"Household hh = Household.ActiveHousehold;","cls":"read","test":"recloudtrigger homes: household rules re-checked at the commit (second read, unknown refuses on the next line)"},
   {"file":"CloudedRecloudTrigger.cs","text":"if (hh == null || Cb2HomeGate(lot, CloudedCore.kCloudable, hh) != CloudedCore.kCloudable || RkExemptSimOn(lot)) return \"home: household-scope or unknown at the commit\";","cls":"exempt","test":"recloudtrigger homes: household rules re-checked at the commit (+ mutants)"},
-  {"file":"CloudedRecloudTrigger.cs","text":"if (h.LotHome != null && h.LotHome.LotId == id) res[d.SimDescriptionId] = h.HouseholdId;","cls":"harness","test":"test op counts: resident household ids, read only"}
+  {"file":"CloudedRecloudTrigger.cs","text":"if (h.LotHome != null && h.LotHome.LotId == id) res[d.SimDescriptionId] = h.HouseholdId;","cls":"harness","test":"test op counts: resident household ids, read only"},
+ {"file": "CloudedSaveBarrier.cs", "text": "if (TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested || GameStates.IsTravelling) { SbOwe(kind, want); return; }", "cls": "vanilla", "test": "savebarrier (reads trip and move state, not a Sim's scope)"}
 ]

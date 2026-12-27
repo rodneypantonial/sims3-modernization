@@ -1,0 +1,137 @@
+# Handoff: fvcroad-stall-1228 (EA road search stalls the sim thread)
+
+Branch `bugfix/fvcroad-stall-1228`, from 2889e88e80, fast-forwarded to bugfix/syncroute-caller-1227 @aa14266d64 (caller diagnostic).
+State: built, registered, queued, not run in game. See State 5 at the end.
+
+## Fix
+- `FvcRoad` calls `FsbRoadInView`; neither asks EA's road search. With a settled farview view: `sVwRoads` (probe points on the
+  world lot and in view). Farview off or not settled: the same probes asked on the spot (`VwRoadAt`, FarView.cs), so both
+  features keep working. A probe counts only on a terrain WorldRoad tile in view (129 probes, State 2).
+- `FarRoadAsk` (FarWalk.cs): after a search of 500 ms or more, no further one for 60 s counted from its END (one log line
+  `farroad:`). `FarWalkCore.RoadHold/RoadHeld`, mutants listed there (not run). A single slow call still stalls once.
+
+## Other callers of the EA search
+| Caller | Sim thread, how often, retry | Action |
+|---|---|---|
+| FwkWhere (FarWalk) | 1/s while street Sims < 2, up to 6 asks, no back-off before | FarRoadAsk |
+| FsbStart (FarSchoolBus) | per bus try, every 10 s, up to 6 asks | FarRoadAsk; held = try not used |
+| EcSpot (EventCrowd.cs:266) | up to 1/s per short event, up to 6 asks | NOT done: needs `FarRoadAsk(p, ..., 30f, out pos)`; held = existing no-spot fallback after 10 s |
+| VfwRoadSpot (VhomeFadeWalk) | per fade event, and FarSimSearch Place up to 8 per source, 2 asks each | FarRoadAsk; held = EA's fade / EA's search answer |
+| FsbAim (FarSchoolBus) | test command only | left |
+| UnseenTraffic ExitHook | replaces EA's own ask, once per drive-away; a second far one only if all known bad | left |
+
+## State 2 (2026-12-28, second agent)
+Done: EcSpot asks through FarRoadAsk; a road probe needs terrain WorldRoad (before: any world-lot point, so cars could trigger
+with no road in view); 129 probes (8 rings of 16, 8-64 m); hold on 500 ms of search time summed over 1 s, not only one call;
+one line per FvcRoad call `farviewcars: road=<0|1> us=<n>` (capped by kFwkLogCap, its own count is shared with the trigger
+lines, one call per 10 s of settled view). Selftests farview, farwalk, eventcrowd, farschoolbus passed (mutants not run).
+Worst case per frame: under 0.5 s of searches plus one more (about 1 s seen), about 1.5 s, then none for 60 s. Not covered:
+UnseenTraffic ExitHook (EA's own ask, up to 2 searches per drive-away, no hold), FsbAim (test command).
+Built, NOT registered: native/ts3native/out-steam167/ts3native.asi + ini (selftest ok), native/ts3native/out-ea169/
+ts3native-ea169.asi, build/ts3fixes.package (includes this commit), build/ts3agent.package (Steam).
+EA ts3fixes/ts3agent: game-copy/assemblies-ea169 is absent on this PC. The game-copy junction is in the worktree.
+build-ea.log / build-steam.log in native/ts3native are untracked scratch (a hook refuses the delete).
+
+## Left
+1. Register set fvcroad-stall-1228-steam167 (asi, ini, ts3fixes, ts3agent) and the EA asi, lineage fvcroad / fvcroad-ea169.
+2. Queue (2 fireblastbake jobs, bp-steam, sv-steam, ageupabort, farwalk, farschoolbus repros, gateBranch), dry-run, not started.
+   The repros may expect road points: check against the road-tile rule.
+3. Run mutants of FarWalkCore/FarViewCore; consider one for the summed hold (it is in FarWalk.cs, pinned by source only).
+4. PLAN.md, docs/index.md, fix ledger, docs/51 ([inferred]: GetTerrainType gives WorldRoad on every road point; 8 m rings hit a
+   road). ts3-rule-reviewer on the head, then `node tools/selftest-all.ts`.
+5. Lenovo's open branches also touch EventCrowd.cs / FarWalk.cs: the second to fold rebases (the diff here is small there).
+
+## State 3 (2026-12-28, third agent; stopped on context)
+Review of 98769d19fd (FAIL): fixed in source, farwalk + farschoolbus selftests pass. NOT compiled as ts3fixes, NOT rebuilt.
+- MAJOR repeat of one slow point: sFwkCursor / sFsbCursor + FarWalkCore.NextCursor (next point after every ask; back to the
+  nearest after a fast find). No back-off added: the rotation is the fix. EcSpot already rotated (e.Probe).
+- Road log line has its own cap (sFvcRoadLines), keeps us=. A held search counts no NoSpot; bus try given back (Tried(-1)).
+  Road hold reset on a new world (FwkFrame). Mutants for NextCursor written in FarWalkCore.cs, not run.
+- Wide camera (120 m+ above target): road view false, so no cars/buses. Consistent: UfPosUnseen answers "seen" there, so
+  nothing could be made anyway [from the unseenfb.cpp comment]. No change. farviewcars-road-bp visits 2/4 (150 m) will log road=0.
+
+## Left (in order)
+1. Rebuild: ts3fixes.package Steam (the asi/ini/agent did not change: native/ts3native/out-steam167, out-ea169,
+   build/ts3agent.package). EA ts3fixes/ts3agent not possible here: no assemblies-ea169 anywhere (Lenovo builds EA).
+2. Register: builds.ts add <file> --name <kind>.fvcroad-stall-1228-steam167 --lineage fvcroad --commit <head>, then
+   register <set> --lineage fvcroad; EA asi: ts3native.asi.fvcroad-stall-1228-ea169, lineage fvcroad-ea169, --no-repin.
+   Unregistered copies of the OLD build lie in game-copy/*.fvcroad-stall-1228-* (overwrite them; the ts3fixes one is stale).
+   builds.ts add took over 3 min for the four files: run it in the background.
+3. Queue fvcroad-stall-1228 (edition steam, gateBranch, dry-run, do not start):
+   - both jobs of syncroute-caller-1227.json; v037into-steam-smoke-1227.json bp, sv, ageupabort jobs: swap asi/ini/fixes,
+     add logRequire "settings on: ... kFarViewCars" (kFarViewCars ships ON).
+   - farsim-live-cars-1218-bp-steam167.json bp-farviewcars-road; farsim-live-walk-/bus-1218-sv-ea169.json jobs moved to the
+     Steam set. These repros set farviewcars off in walk/bus and BP is a city (no steer): add a repro farviewcars-road-sv
+     (farviewcars-road-bp in Sunset Valley, camera of farwalk-street-sv) so our own cars are checked.
+   - All jobs: logForbid "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms" and
+     "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d{4,} ms" (with regexCases; copy the syncroute job ini keys
+     StallWatch.*, HitchAttr.HitchMs, RouteAsync.LogFallbackCaller and their armed lines). Silent agent already fails.
+   - Road probes: logRequire "farviewcars: road=1 us=" in the car jobs. The log does not count probe hits; if Lenovo needs
+     the number, add it to that line (farview off path asks until the first hit only).
+4. Mutants (FarWalkCore hold, cursor; FarViewCore road probes; summed hold in FarWalk.cs is pinned by source only).
+5. PLAN.md, docs/index.md, fix ledger, docs/51 ([inferred]: GetTerrainType gives WorldRoad on every road point, also on
+   slopes and bridges; 8 m rings hit a road).
+6. Fresh ts3-rule-reviewer on the new head (base aa14266d64, give it the findings above), then selftest-all last.
+
+## State 4 (2026-12-28, part 1 done)
+Review of c3c9e7fc5d fixed in 105106c1e5 (cursor kept on a fast find, advance before ask incl. EcSpot, held skips no point,
+hold 60/120/240/480 s, reset on fast find and new world; road line `farviewcars: road=<0|1> hits=<n>/129 us=<n>`).
+ts3fixes Steam compiles; farview, farwalk, eventcrowd, farschoolbus pass. Registered set fvcroad-stall-1228-steam167
+(asi, ini, ts3fixes, ts3agent) and ts3native.asi.fvcroad-stall-1228-ea169. Repro farviewcars-road-sv and queue
+fvcroad-stall-1228 (9 jobs) written; dry run exit 0, NOT started. EA ts3fixes/ts3agent: not built (Lenovo).
+Unverified: nothing run in game; road probes hitting roads; SV trigger needs 30 s with no EA car on screen.
+Part 2: mutants (FarWalkCore.cs: road hold no doubling / no ceiling / a fast find does not reset / any fast call resets;
+road cursor stays / a slow find stays / reset after a find; FarViewCore road probes; new-world reset and EcSpot order are
+pinned by source only), PLAN.md, docs/index.md, fix ledger, docs/51, fresh rule review (base aa14266d64), selftest-all.
+No runs of mine are alive.
+
+## Static review
+Diff aa14266d64..HEAD against "Fix" and "Other callers": no new switch, no teleport, fake result or save-changing path, so no
+new household exemption; existing `IsPlayerSim` checks before the far-walk pushes are unchanged (pinned by farwalk/run.ts).
+Hold and cursor state are a few static numbers, reset on a new world; nothing grows. Reviews of 98769d19fd and c3c9e7fc5d
+were fixed (State 3, 4).
+
+## Pre-mortem
+- Terrain probes miss a road (bridge, steep slope): no cars or buses there; the log line shows road=0 (docs/51 I-883-1).
+- One slow search still stalls once before the hold starts; UnseenTraffic ExitHook keeps EA's own unheld ask.
+- The hold starves walkers or buses for up to 8 min in a town with slow searches; `farroad:` lines show it.
+- The smoke failures have a second cause: the rerun jobs in the queue fail again (I-883-2).
+- The EA line lacks ts3fixes/ts3agent until Lenovo builds them.
+
+## State 5 (2026-12-28, part 2)
+Mutants: the lane hook denies mutant runs (ts3-merger on the fold only). Read by hand, not run: each of the 12 `// mutant:`
+lines in FarWalkCore.cs has a FarWalkTest assertion that fails under it. FarViewCore probe geometry is pinned by
+FarViewTest; new-world reset and EcSpot order by source pins. Merger: run them at the fold.
+Done: PLAN.md, docs/index.md, fix ledger, docs/51 §883. Left: rule review and queue audit findings, selftest-all on the
+final head, gate.
+
+## State 6 (2026-12-28, part 2 stopped on context)
+**One call can block for seconds.** Old `FvcRoad` (aa14266d64) made exactly one FindPlaceOnRoadOffScreen call, no loop (17 probes
+were never in it) [verified, code]; log of chain syncroute-caller-1227 job 1 has 29 plans / 12127 ms from that caller in one sim
+frame, and 15+ / 8054 ms in the next [verified, log]; so one call ran them all. The "about 1.5 s per frame" worst case above is
+wrong: the hold cannot cut a call short, it only spaces them. That other callers' options and radii can be as slow is [inferred].
+Fixed in source, NOT built: only a spot the caller takes (`FarRoadTook`) resets the hold length; FsbAim asks through FarRoadAsk.
+farwalk, eventcrowd, farschoolbus selftests pass; new mutant lines not run.
+
+Minors, fix only if seen in logs (rule review of fe6f862808: PASS): one caller's slow points block all callers for up to 8 min
+(they fall back, no stall, no save change); six fast asks of about 100 ms add up to a hold; the cursor is not reset when the view
+moves, so "nearest lot first" holds only for the first ask (not zeroed: that would ask the same slow point again).
+
+## Left (in order)
+1. Rebuild ts3fixes.package (Steam) from this head, update builds.json rows, register, repin. New head needs a short review.
+2. Queue audit, "change first" (queue / repros.json / test-case files only):
+   a. logForbid: replace in every job by `^sync burst first: t=\d+, plan \d+ ms, frame \d+ plans ([2-9]\d{3}|\d{5,}) ms` (the old one
+      wants `frame NNNN ms`, native prints `frame <n> plans <ms> ms`, plandeadline.cpp:716); regexCases from real lines.
+   b. add `^sync burst frame: t=\d+, \d+ plans ([2-9]\d{3}|\d{5,}) ms`. Both must match the failing log
+      (C:/ts3wt/syncroute-caller-1227/probe-out/queue/*fireblastbake-steam-1725-ts3native.log) and not the passing
+      bornoff-1728 one; report the line counts.
+   c. logRequire in fireblastbake and both smoke jobs: `farviewcars: road=[01] hits=\d+/129 us=`.
+   d. repros.json farviewcars-road-sv, both wait steps (until, mustMatch): `cars-seen [0-9]+ trigger [1-9][0-9]*` becomes
+      `cars-seen ([1-9][0-9]* trigger [0-9]+|0 trigger [1-9][0-9]*)`; job note: trigger 0 in both visits proves the road test
+      only, not that our cars still trigger; the verdict must say so.
+   e. Cut ageupabort, bornoff and BP car jobs. Order: sv-farviewcars-road, fireblastbake, sv smoke, bp smoke, farwalk,
+      farschoolbus. (FsbAim note not needed: it is now held like the rest; "no road point" right after a `farroad:` line is the hold.)
+   f. This file: farschoolbus does not turn farviewcars off, only farwalk does.
+   g. Nice: farwalk-street-sv wait maxS 90 to 180.
+3. Dry-run, commit, selftest-all last (fail, timeout, unlisted, pureViolations all 0), then gate (not this agent).
+The selftest-all started on 374f4a1d85 was stopped; no runs alive.

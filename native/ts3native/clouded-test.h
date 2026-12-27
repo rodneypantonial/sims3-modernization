@@ -1345,6 +1345,33 @@ static void TestClouded() {
                             make(longName), g_swKeepDst[0] = 0;
                             assert(SwKeepNow(root, true) == -1 && holds(ksrc) && !g_swKeepDst[0]), RemoveTree(ksrc);
                         }
+                        {   // op 24, the lost-save note: two names, read back after, delete; the folder missing, the file locked or too big
+                            wchar_t user[MAX_PATH], root[MAX_PATH], dir[MAX_PATH], note[MAX_PATH];
+                            _snwprintf_s(user, MAX_PATH, _TRUNCATE, L"%slost", tmp), _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%s\\ts3native\\lw\\clouded\\", user);
+                            _snwprintf_s(dir, MAX_PATH, _TRUNCATE, L"%s\\ts3native", user), _snwprintf_s(note, MAX_PATH, _TRUNCATE, L"%s\\save-lost.txt", dir);
+                            auto name = [&](const wchar_t* s) { for (; *s; ++s) assert(SwLost(root, 0, *s) == 1); return SwLost(root, 0, L'\n'); };
+                            static wchar_t lostBuf[1100];  // the loaded note
+                            int lostN = 0;
+                            auto lostLoad = [&]() { lostN = SwLost(root, 1, 0); for (int i = 0; i < lostN; i++) lostBuf[i] = (wchar_t)SwLost(root, 2, i); lostBuf[lostN] = 0; return (const wchar_t*)lostBuf; };
+                            RemoveTree(user);
+                            assert(name(L"gone") == 0 && !*lostLoad() && SwLost(root, 3, 0) == 0);  // no user folder: nothing is made
+                            assert(CreateDirectoryW(user, NULL) && !*lostLoad() && SwLost(root, 3, 0) == 0);  // no note yet
+                            assert(name(L"Town \x00e9") == 1 && name(L"\x65e5\x672c") == 1);  // makes ts3native; the failed name above left nothing behind
+                            assert(!wcscmp(lostLoad(), L"Town \x00e9\n\x65e5\x672c\n") && SwLost(root, 2, -1) == 0 && SwLost(root, 2, 99) == 0);
+                            assert(ClCarryImpl(24, 2 | (ClU64)1 << 32) == L'o');  // the op word: what in the low half, x in the high half
+                            assert(SwLost(L"C:\\no-marker\\", 0, L'\n') == 0 && SwLost(L"", 1, 0) == 0);  // no root
+                            assert(*lostLoad());
+                            HANDLE lk3 = CreateFileW(note, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);  // held by another process
+                            assert(lk3 != INVALID_HANDLE_VALUE && name(L"x") == 0 && SwLost(root, 1, 0) == 0 && SwLost(root, 2, 0) == 0 && SwLost(root, 3, 0) == 0);
+                            CloseHandle(lk3), assert(!wcscmp(lostLoad(), L"Town \x00e9\n\x65e5\x672c\n") && SwLost(root, 3, 0) == 1 && !*lostLoad());
+                            wchar_t longName[MAX_PATH + 41] = {0}, cut[MAX_PATH + 2] = {0};  // a name over MAX_PATH is cut and keeps its newline
+                            for (int i = 0; i < MAX_PATH + 40; i++) longName[i] = L'a';
+                            memcpy(cut, longName, MAX_PATH * sizeof(wchar_t)), cut[MAX_PATH] = L'\n';
+                            assert(name(longName) == 1 && !wcscmp(lostLoad(), cut));
+                            for (int i = 0; i < 4; i++) assert(name(longName) == 1);
+                            lostLoad(), assert(lostN == 1024);  // bigger than the read buffer: the first 1024 characters, no overrun
+                            assert(SwLost(root, 3, 0) == 1), RemoveTree(user);
+                        }
                         wcscpy_s(g_swKeepName, L"t\x00e9.sims3");
                         SwKeep(true), save(1, 0), assert(SwKeep(false) == 1 && !g_swKeepName[0]);  // through the hook; the name ends with its save
                         RemoveTree(sd);

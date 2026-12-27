@@ -21,3 +21,12 @@ Open (next agent):
 - savebarrier, saveaudit, compaction selftests not rerun since the fixes; no selftest-all, no gate, not run in game.
 - Unproven [inferred]: every trigger (locked/over-long file, older asi, Passport without a write); that EA's caller accepts a "successful" delete that left the file. For a later task's save the notice owner is "the next save that ends" (shortcut comment in `SgReplaceDelete`).
 - Native build of the head exited 1: selftest assertion on `C_STEER`/`C_G12R`/`C_G0H` means (not code this lane touched; load flake [inferred]), at below-normal priority. Not rerun (context limit). The changed op 25 assert in `clouded-test.h` is NOT shown to have run: rerun the build and check it first. Do not register `build/saveas/ts3native.asi` from this run.
+
+## Merge of cc0a3bcff (2026-12-28)
+
+Done: merge commit; a dropped Save As is checked before `CbLive()` in `SgBeforeDelete` (with test row). b) [inferred from code]: covered by this lane, the old save is renamed or copied before EA deletes it, and a refused write tells where it is; no SbLate-specific test. `savebarrier` and `saveguard` exit 0.
+
+Open:
+- `saveaudit` exit 1: the `f2-travel` harness does not declare `sSbBy` (step 4's SbWait; [inferred] already broken at cc0a3bcff).
+- `sepsave` did not compile after the merge (`SbTellLate` not extracted); fixed in `saveguard/run.ts`. [inferred] step 4's branch has the same break.
+- Native build and native selftest not run on the merged head (context limit). No new packages or registrations.

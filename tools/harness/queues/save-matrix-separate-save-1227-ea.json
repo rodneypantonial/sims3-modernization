@@ -1,6 +1,6 @@
 {
- "note": "EA 1.69 save matrix for the separate-save-1227-ea169-r5 build (CloudedSaveGuard.cs, CloudedSeparateSave.cs changed; docs/1061). Run ONLY after ea-separate-save-1227 has passed. Baseline saves are loaded, never written: save-matrix.ts writes new Matrix-<world>-<label>-<n> names only. BP (with travel), SV, IP.",
- "gateBranch": "bugfix/clouding-separate-save-1227",
+ "note": "EA 1.69 save matrix for the copy-first-save-1227-ea169 build with its own asi and ini (docs/1061). Saves with clouded lots born (Clouded.Born=1). Baseline saves are loaded, never written: save-matrix.ts writes new Matrix-<world>-<label>-<n> names only. BP (with travel), SV, IP.",
+ "gateBranch": "bugfix/copy-first-save-1227",
  "rewind": "off",
  "rewindReason": "each job runs save-matrix.ts from a fresh load of its own baseline save",
  "stopQueueOnFail": false,
@@ -9,10 +9,10 @@
  "jobs": [
   {
    "id": "bp-savematrix-sepsave-1227",
-   "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
-   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.separate-save-1227-ea169-r5",
-   "pinReason": "ts3fixes separate-save-1227-ea169-r5, the fix build of this branch; asi, ini and agent as in ea-separate-save-1227",
+   "asi": "game-copy/ts3native.asi.copyfirst1227-ea169",
+   "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227-ea169",
+   "pinReason": "ts3fixes, asi and ini built on this branch (commits 90815ba2d and 8a9b840d6, native unchanged since); agent follow-up-fold-1224-ea169 (mods/ts3agent unchanged)",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -32,14 +32,20 @@
     "fixes": "shipped"
    },
    "timeoutMin": 90,
-   "scriptErrorsMax": 0
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "save-barrier: GetTask\\(current\\) ok=1": 1
+   },
+   "logForbid": {
+    "save-barrier: GetTask\\(current\\) ok=0": 0
+   }
   },
   {
    "id": "sv-savematrix-sepsave-1227",
-   "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
-   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.separate-save-1227-ea169-r5",
-   "pinReason": "ts3fixes separate-save-1227-ea169-r5, the fix build of this branch; asi, ini and agent as in ea-separate-save-1227",
+   "asi": "game-copy/ts3native.asi.copyfirst1227-ea169",
+   "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227-ea169",
+   "pinReason": "ts3fixes, asi and ini built on this branch (commits 90815ba2d and 8a9b840d6, native unchanged since); agent follow-up-fold-1224-ea169 (mods/ts3agent unchanged)",
    "releaseDefaults": true,
    "save": "Baseline-SV-Spring",
    "gameArgs": [
@@ -57,14 +63,20 @@
     "fixes": "shipped"
    },
    "timeoutMin": 90,
-   "scriptErrorsMax": 0
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "save-barrier: GetTask\\(current\\) ok=1": 1
+   },
+   "logForbid": {
+    "save-barrier: GetTask\\(current\\) ok=0": 0
+   }
   },
   {
    "id": "ip-savematrix-sepsave-1227",
-   "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
-   "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.separate-save-1227-ea169-r5",
-   "pinReason": "ts3fixes separate-save-1227-ea169-r5, the fix build of this branch; asi, ini and agent as in ea-separate-save-1227",
+   "asi": "game-copy/ts3native.asi.copyfirst1227-ea169",
+   "iniBase": "game-copy/ts3native.ini.copyfirst1227-ea169",
+   "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227-ea169",
+   "pinReason": "ts3fixes, asi and ini built on this branch (commits 90815ba2d and 8a9b840d6, native unchanged since); agent follow-up-fold-1224-ea169 (mods/ts3agent unchanged)",
    "releaseDefaults": true,
    "save": "Baseline-IP-Spring",
    "gameArgs": [
@@ -82,7 +94,31 @@
     "fixes": "shipped"
    },
    "timeoutMin": 90,
-   "scriptErrorsMax": 0
+   "scriptErrorsMax": 0,
+   "logRequire": {
+    "save-barrier: GetTask\\(current\\) ok=1": 1
+   },
+   "logForbid": {
+    "save-barrier: GetTask\\(current\\) ok=0": 0
+   }
   }
- ]
+ ],
+ "regexCases": {
+  "save-barrier: GetTask\\(current\\) ok=1": {
+   "match": [
+    "ts3fixes: save-barrier: GetTask(current) ok=1"
+   ],
+   "noMatch": [
+    "ts3fixes: save-barrier: GetTask(current) ok=0"
+   ]
+  },
+  "save-barrier: GetTask\\(current\\) ok=0": {
+   "match": [
+    "ts3fixes: save-barrier: GetTask(current) ok=0"
+   ],
+   "noMatch": [
+    "ts3fixes: save-barrier: GetTask(current) ok=1"
+   ]
+  }
+ }
 }

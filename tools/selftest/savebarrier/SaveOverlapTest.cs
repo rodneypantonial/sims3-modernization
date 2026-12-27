@@ -70,12 +70,13 @@ namespace Ts3Fixes
         static void SaveFreeze(string why) { sSaveBarrier = true; }
         static string SgSaveKind() { return CloudedSaveGuardCore.kGame; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }
-        static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
+        static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbLate() { return false; } static void SbDrop() { } static void SbRestore() { } static int sSbBroken; struct SbOwner { public ulong Value; } static SbOwner sSbBy;
         static void SgManifestTell() { }
-        static bool SbSaveOff() { return false; }
-        static void SbOwe(string kind) { }
-        static string SbAsked() { return null; }
-        static void SbDestroyed(string kind, string want) { } static bool sSbUnnamed;
+        static bool sOff; static bool SbSaveOff() { return sOff; }
+        static string sLate; static string sSaveName, sSbOwedName;   // OptionsModel.SaveName: the save asked for last
+        static void SbOwe(string kind, string name) { sSbOwedName = name; }
+        static bool SbLent() { return false; } static string SbAsked() { return CloudedSaveGuardCore.File(sSaveName); } static string SbTarget(bool useSaveName) { return SbAsked(); }
+        static void SbDestroyed(string kind, string want) { sSaw["owed"] = want ?? "?"; }
         static void CarryRedoRefuse(uint r, int c, int b) { }
         static int CslDeferCount() { return 0; }
         static long CbNowUs() { return 0; }
@@ -175,7 +176,7 @@ namespace Ts3Fixes
             Task k = new Task { Name = name };
             k.T = new Thread(delegate()
             {
-                sTask = k; sRunning = name; sCnAsked = name; Simulator.Id = name[0];
+                sTask = k; sRunning = name; sCnAsked = name; sSaveName = sLate ?? name; Simulator.Id = name[0];
                 try
                 {
                     k.Result = SbRun(travel, kind, delegate
@@ -249,10 +250,10 @@ namespace Ts3Fixes
             World("options save, the first ends in its wait");
             a = Start("A", false, g);
             Simulator.OnSleep = delegate { Simulator.OnSleep = delegate { throw new InvalidOperationException(); }; Resume(a); };
-            Check("goes on", !SbOptionsRefused(false)); Check("A written", sWritten.Contains("A")); Check("no notice", sNotices.Count == 0);
+            Check("goes on", !SbOptionsRefused(true, false)); Check("A written", sWritten.Contains("A")); Check("no notice", sNotices.Count == 0);
             World("options save, the first still runs");
             a = Start("A", false, g);
-            Check("refused", SbOptionsRefused(false)); Check("told", sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
+            Check("refused", SbOptionsRefused(true, false)); Check("told", sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
             Resume(a);
 
             // name, gone target, town move, wait start, paged-in list: each save keeps its own, whoever resumes first, B throwing too
@@ -283,6 +284,26 @@ namespace Ts3Fixes
                 if (aFirst) { Check("B still running: A not written, told", a.Result == 11 && !sWritten.Contains("A") && sNotices.Count > 0); continue; }
                 Check("another file: A written after B, no failure told", a.Result == 0 && sWritten.Contains("A") && !sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
             }
+            // save A waits behind B, which has another name, then a trip: what is owed is A, never B
+            World("gone over, a trip while A waits"); sFiles.Remove("B"); sLotOut = true;
+            a = Start("A", false, g); b = Start("B", false, g);
+            Simulator.OnSleep = delegate { throw new Sims3.SimIFace.ResetException(); }; Resume(a);
+            Simulator.OnSleep = delegate { throw new InvalidOperationException(); }; Resume(b);
+            Check("destroyed wait owes A", sSaw.ContainsKey("owed") && sSaw["owed"] == "A.sims3" && !sWritten.Contains("A"));
+            // info.ID is the request's own file; SaveName may be another by the time SbRun runs
+            World("a trip while A waits, SaveName already another"); sFiles.Remove("B"); sLotOut = true; sLate = "Z";
+            a = Start("A", false, g); b = Start("B", false, g); sLate = null;
+            Simulator.OnSleep = delegate { throw new Sims3.SimIFace.ResetException(); }; Resume(a);
+            Simulator.OnSleep = delegate { throw new InvalidOperationException(); }; Resume(b);
+            Check("destroyed wait owes info.ID", sSaw.ContainsKey("owed") && sSaw["owed"] == "A.sims3");
+            World("info.ID with .sims3"); sFiles.Remove("B"); sFiles.Add("A.sims3"); sLotOut = true; sLate = "Z";
+            a = Start("A.sims3", false, g); b = Start("B", false, g); sLate = null;
+            Simulator.OnSleep = delegate { throw new Sims3.SimIFace.ResetException(); }; Resume(a);
+            Simulator.OnSleep = delegate { throw new InvalidOperationException(); }; Resume(b);
+            Check("info.ID with .sims3 owes the same file", sSaw.ContainsKey("owed") && sSaw["owed"] == "A.sims3");
+            World("gone over, saving off at A's second write"); sFiles.Remove("B"); sLotOut = true; sSbOwedName = null;
+            a = Start("A", false, g); b = Start("B", false, g); Resume(b); a.GoOn.Set(); a.Parked.WaitOne(10000); sOff = true; Resume(a); sOff = false;
+            Check("held write owes A", sSbOwedName == "A.sims3" && !sWritten.Contains("A"));
             World("background save gone over, the newer one still running"); sFiles.Remove("B"); sLotOut = true;
             a = Start("A", false, CloudedSaveGuardCore.kBackground); b = Start("B", false, g); Resume(a); Resume(b);
             Check("background A not written: told too", a.Result == 11 && !sWritten.Contains("A") && sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));

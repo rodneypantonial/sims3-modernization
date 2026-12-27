@@ -7,7 +7,7 @@ using Sims3.Gameplay.UI;
 using Sims3.SimIFace;
 using Ts3Fixes;
 
-namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator { public static ObjectGuid CurrentTask; } }
+namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator { public static ObjectGuid CurrentTask; public static object GetTask(ObjectGuid g) { return g.Value != 0 ? new object() : null; } } }
 namespace Sims3.UI
 {
     public static class TwoButtonDialog { public static bool Yes; public static bool Show(string a, string b, string c) { return Yes; } }
@@ -30,7 +30,7 @@ namespace Ts3Fixes
         public static Dictionary<string, string> Files = new Dictionary<string, string>();
         public static string Typed, Forced;
         public static bool WriteFails; public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
-        public static Action AfterAsk, AfterWrite;
+        public static Action AfterAsk, AfterWrite, InSync;
         static string Bare(string n) { n = n.ToLower(); return n.EndsWith(".sims3") ? n.Substring(0, n.Length - 6) : n; }
         public static bool There(string n) { return Files.ContainsKey(Bare(n)); }
         // EA's SaveFileNameExists: the listed names lose their extension, the asked name does not
@@ -43,11 +43,13 @@ namespace Ts3Fixes
         static string Ext(string n) { return n.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? n : n + ".sims3"; }
         public static bool Sync(bool force, bool saveAs)
         {
+            Fixes.AtSaveOrig();
             OptionsModel m = Sims3.UI.Responder.Instance.OptionsModel;
             if (Sims3.Gameplay.Gameflow.Disabled || Sims3.UI.UIManager.Modal != null || Sims3.UI.ScreenGrabController.InProgress || m.UiOff) return false;   // EA's refusals: no dialog
             if ((saveAs || m.SaveName == "") && Typed == null) return false;   // the name dialog, cancelled
             if (saveAs || m.SaveName == "") { string n = Typed; if (n.ToLower().EndsWith(".sims3")) n = n.Substring(0, n.Length - 6); Ask(Fixes.SaveExistsHook.ExistsHook(n), n); m.SaveName = n; }
             m.SaveName = Ext(m.SaveName);
+            if (InSync != null) { Action a = InSync; InSync = null; a(); }
             if (WriteFails) return false;
             if (PreThrow) throw new InvalidOperationException();
             if (Fixes.Write(m.SaveName) != 0) return false;
@@ -56,7 +58,7 @@ namespace Ts3Fixes
         public static void Wizard() { Sims3.Gameplay.Passport.Passport.Set(null); Ask(Fixes.PassportExistsHook.ExistsHook(Typed), Typed); Forced = Typed; if (Upload) Sims3.Gameplay.Passport.Passport.Set("sim"); }
         public static void Live() { Ask(new Fixes.LiveExistsHook().ExistsHook(Typed), Typed); Forced = Typed; Later(); }
         public static bool Later() { Simulator.CurrentTask.Value++; Sims3.UI.Responder.Instance.OptionsModel.SaveName = Forced; return Save(false); }   // SaveWhenModalExits
-        public static bool Save(bool saveAs) { return new Fixes.SeparateSaveHook().SaveHook(false, saveAs); }
+        public static bool Save(bool saveAs) { try { return new Fixes.SeparateSaveHook().SaveHook(false, saveAs); } finally { Fixes.AtReturn(); } }
     }
 
     public static partial class Fixes
@@ -65,11 +67,14 @@ namespace Ts3Fixes
         static string sSbWhy, sNotice;
         static int sSbPassN, sScLots, sReclouded, sFails, sN;
         static List<ulong> sOut = new List<ulong>();
-        static bool CbLive() { return true; }
-        static bool SbBusy() { return sBusy; }
-        static bool sSbUnnamed;
-        static void SbWait(string k, int t) { }
-        static void SbQueue(string k) { sQueued++; if (sQueueEnds) sBusy = false; } static void SbQueueSave(string k, bool saveAs) { SbQueue(k); }
+        static bool sLive = true;
+        static bool CbLive() { return sLive; }
+        static bool SbBusy() { return sBusy; } static string SgSaveKind() { return "save"; }
+        // the claim region itself is DisposeSpread.cs's (run.ts): owned at every SaveOrig as the worker sees it, given back on every exit
+        public static void AtSaveOrig() { ObjectGuid me = Simulator.CurrentTask; Simulator.CurrentTask = new ObjectGuid { Value = 999 }; Ok(SbLent(), "SaveName is owned while EA saves"); Simulator.CurrentTask = me; }
+        public static void AtReturn() { Ok(!sSbHeld && sSbReal == null, "the separate save gives SaveName back"); }
+        static void SbWait(string k, int t, bool q, string asked) { } static string SbTarget(bool useSaveName) { return null; } static string SbAsked() { return null; }
+        static void SbQueue(string k, string asked) { sQueued++; if (sQueueEnds) sBusy = false; }
         static bool sQueueEnds;
         sealed class SgEntry { public ulong Id; public string Kept; }
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();
@@ -77,12 +82,13 @@ namespace Ts3Fixes
         static List<ulong> SgOut() { return new List<ulong>(sOut); }
         static class CloudedIc   // the native copy: Saves\<name> to <name>.keep-*
         {
-            public static int Copies; public static bool Fail, RenameFail, Missing; public static string From, Bytes;
+            public static int Copies; public static bool Fail, RenameFail, Missing; public static string From, Bytes; public static Action OnCarry;
             public static int KeepFrom(string n) { From = n; return 1; }
             public static int Carry(int op, uint a, uint b)
             {
                 if (Missing) throw new MissingMethodException();
                 string k = From.ToLower(); if (k.EndsWith(".sims3")) k = k.Substring(0, k.Length - 6);
+                if (OnCarry != null) OnCarry();
                 if (op == 25)   // the rename: no second file
                 {
                     if (!SepWorld.Files.ContainsKey(k)) return 2;   // as native: absent from Saves is 2, before any rename
@@ -119,6 +125,7 @@ namespace Ts3Fixes
         static OptionsModel M { get { return Sims3.UI.Responder.Instance.OptionsModel; } }
         static void ReplaceKeepsOld()
         {
+            ulong t0 = Simulator.CurrentTask.Value;
             Func<bool> saveAs = delegate { bool ok = SepWorld.Save(true); SepWorld.WriteFails = CloudedIc.RenameFail = false; return ok; };
             New(""); CloudedIc.Copies = 0; Ok(saveAs() && SepWorld.Files["old.keep"] == "old" && SepWorld.Files["old"] == "new" && CloudedIc.Copies == 0 && sNotice == null, "replace: the old save is renamed, not deleted");
             New(""); SepWorld.WriteFails = true; Ok(!saveAs() && SepWorld.Files["old.keep"] == "old" && sNotice.Contains("Old.sims3.keep-"), "replace, write fails: the notice says where the old save is");
@@ -127,6 +134,8 @@ namespace Ts3Fixes
             New(""); CloudedIc.RenameFail = true; SepWorld.Live(); CloudedIc.RenameFail = false; Ok(SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new" && sNotice.Contains("Old - separate"), "new town, no copy: the same");
             New(""); CloudedIc.Missing = true; Ok(saveAs() && SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new", "older asi: the save goes through, the old one stays");
             CloudedIc.Missing = false;
+            New(""); Simulator.CurrentTask.Value = 41; SbClaim(); SbDrop(); sLive = false; Ok(SgBeforeDelete("Old") && sNotice == kSbLaterLost, "a dropped Save As with CbLive false: no delete, told");
+            sLive = true; SbRelease(true); Simulator.CurrentTask.Value = t0;
             New(""); ulong t = Simulator.CurrentTask.Value; SaveRun.SepBegin(t); SgBeforeDelete("Old"); DeleteHook.Hook("Old");
             Simulator.CurrentTask.Value++; SgReplacedDone(false); SgReplacedDone(true); Ok(sNotice == null, "another task's save neither takes nor clears the notice");
             Simulator.CurrentTask.Value = t; SgReplacedDone(false); Ok(sNotice != null && sNotice.Contains("keep-"), "the owner's result is told"); SaveRun.SepTake(t);
@@ -298,6 +307,25 @@ namespace Ts3Fixes
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); SbSweep(0); SbSweep(120000); Ok(sSaveBarrier, "sweep: an upload after a failed one counts again");
             New("lot"); SepWorld.Live(); sSgPrePaged.Add(5); SgSepReset(); Ok(sSgPrePaged.Count == 0 && SbHead("Old") == 0, "world quit clears the lots and the kept names");
             ReplaceKeepsOld();
+            // the kept name remembers the player's SaveName, not the temporary one another task has in it
+            New("lot"); M.SaveName = "mine.sims3"; Simulator.CurrentTask.Value = 5; bool theirs = SbClaim(); SbSet(M, "temp.sims3"); Simulator.CurrentTask.Value = 6;
+            Ok(theirs && SgKeepName("Old") && SepKept.Restore("Old") == "mine.sims3", "kept under an owned SaveName: the player's own is remembered, got " + SepKept.Restore("Old")); SbRestore();
+            // the ceiling dropped a nested owner's claim and a newer save owns SaveName: the late one changes nothing
+            Action mover = delegate { ulong me = Simulator.CurrentTask.Value; SbDrop(); Simulator.CurrentTask.Value = 99; SbClaim(); SbSet(M, "mover.sims3"); sSgPrePaged.Add(5); Simulator.CurrentTask.Value = me; };
+            Action<string, bool, Action> late = delegate(string row, bool saveAs, Action arm)
+            {
+                Simulator.CurrentTask.Value = 41; SbClaim(); sSgPrePaged.Add(5); arm();
+                int files = SepWorld.Files.Count; if (saveAs) SepWorld.Typed = "Old";
+                new SeparateSaveHook().SaveHook(false, saveAs);
+                Ok(M.SaveName == "mover.sims3" && SepWorld.Files.Count == files && sSgPrePaged.Count > 0, "late owner, " + row + ": got " + M.SaveName + " files=" + (SepWorld.Files.Count - files) + " paged=" + sSgPrePaged.Count);
+                CloudedIc.OnCarry = null; CloudedIc.Fail = false; SepWorld.InSync = null; SepWorld.WriteFails = false; sSgPrePaged.Clear();
+                SbRelease(true); Simulator.CurrentTask.Value = 99; SbRelease(true); Simulator.CurrentTask.Value = 41;
+            };
+            Action<string> old = delegate(string why) { New(why); sOut.Add(9); Sims3.Gameplay.GameStates.LoadFileName = "Old.sims3"; M.SaveName = "Old.sims3"; };
+            old(""); late("hung in the copy", false, delegate { CloudedIc.Fail = true; CloudedIc.OnCarry = delegate { CloudedIc.OnCarry = null; mover(); }; });
+            old(""); late("failed write", false, delegate { CloudedIc.Fail = true; SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; });
+            New("lot"); late("kept file", true, delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; });
+            New("lot"); late("hung in the second write", true, delegate { SepWorld.InSync = delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; }; });
             CopyFirst();
             Instantiator.kCloudedSeparateSave = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave();
             Ok(CloudedSaveGuardCore.Separate, "switch off, save guard armed: a new name is still possible");

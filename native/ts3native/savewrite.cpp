@@ -614,6 +614,36 @@ static int SwKeepNow(const wchar_t* root, bool move = false) {
     g_swKeepName[0] = 0;
     return r;
 }
+// Op 24: saves that did not happen, told in the next world (ts3native\save-lost.txt, UTF-16, one name per line). what: 0 = char x of a
+// name (a newline appends the line), 1 = load (its length, 0 none or unreadable), 2 = loaded char x, 3 = delete. Script thread only.
+// mutant: ["a second lost name overwrites the first", "add ? FILE_APPEND_DATA : GENERIC_READ", "add ? GENERIC_WRITE : GENERIC_READ"]
+// mutant: ["the note's folder is not made", "if (add) CreateDirectoryW(dir, NULL);", ""]
+// mutant: ["delete leaves the note", "if (what == 3) return DeleteFileW(path) ? 1 : 0;", "if (what == 3) return 1;"]
+// mutant: ["a failed load keeps the earlier one", "    outN = 0;", ""]
+// mutant: ["names run together", "in[n] = L'\\n';", "in[n] = L' ';"]
+static int SwLost(const wchar_t* root, int what, int x) {
+    static wchar_t in[MAX_PATH + 1], out[1024];
+    static int inN = 0, outN = 0;
+    const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
+    wchar_t dir[MAX_PATH], path[MAX_PATH];
+    if (what == 2) return x >= 0 && x < outN ? out[x] : 0;
+    if (what == 0 && x != L'\n') { if (inN < MAX_PATH) in[inN++] = (wchar_t)x; return 1; }
+    const int n = inN;
+    inN = 0;
+    if (!end || !PathFmt(dir, L"%.*s\\ts3native", (int)(end - root), root) || !PathFmt(path, L"%s\\save-lost.txt", dir)) return 0;
+    if (what == 3) return DeleteFileW(path) ? 1 : 0;
+    const bool add = what == 0;
+    if (add) CreateDirectoryW(dir, NULL);
+    const HANDLE f = CreateFileW(path, add ? FILE_APPEND_DATA : GENERIC_READ, FILE_SHARE_READ, NULL, add ? OPEN_ALWAYS : OPEN_EXISTING, 0, NULL);
+    DWORD done = 0;
+    outN = 0;
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    in[n] = L'\n';
+    const bool ok = add ? WriteFile(f, in, (n + 1) * 2, &done, NULL) != 0 : ReadFile(f, out, sizeof out, &done, NULL) != 0;
+    CloseHandle(f);
+    if (add) return ok ? 1 : 0;
+    return outN = ok ? (int)(done / 2) : 0;
+}
 static int SwKeepThere() { return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2; }
 // A copy is made only if the info call still goes to our hook: else the write would take no copy, so nothing is armed (strict 2 too: the
 // clear-NPC copy run would write). shortcut: a mod that chains over this call and still calls ours is refused too; none known does
