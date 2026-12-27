@@ -91,3 +91,29 @@ located yet (no `SelectActor` call for it in `EditTownModel`); the load-time pic
 
 Left: family switch (decision), the repro test switch (keep one named lot out outside a save), package, builds.json / registry / ledger rows,
 pre-mortem, gate, game run. Selftest: 27/27 mutants, both controls fail without their hook.
+
+## Test switch and EA build (2026-12-27, second session)
+- Step 1 rerun after `EditTownHook` [verified]: hookbodies PASS (also after the switch), waitinglocals ok (needs more than 200 s),
+  `tools/static/refs-resolve-check.ts` 0 unresolved (on the build before the switch).
+- Switch (ed89169b5): `Ts3Fixes.Fixes.CloudedBornCheck` op `saveguard-keepout:<hex lot id>` refuses every page-in of that lot, in a
+  save or not. Default off (`sKoLot` 0), cleared by `saveguard-on`, not cleared by a world quit (like `saveguard-fail`).
+  Notice shown now logs `cloudedborn: move notice shown`. saveguard 393/393, cloudedmovein 27/27.
+- EA 1.69 package built, NOT registered: `build/ea169/ts3fixes.package` in this worktree
+  (`TS3_REF_DIR=<wt>/game-copy/assemblies-ea169 TS3_BUILD_DIR=<wt>/build/ea169 node tools/setup/build-fixes.ts --tag clouded-home-movein-1227-ea169`).
+
+### Left: repro and queue (design, not written)
+1. Repro `clouded-movein-refused-sv`, above the `sweep-*` block. Start as `recloud-sv-move` does (new game SV for the mark, new game
+   again, wait `CloudedBornLeft` 0), then `recloud:0x6C11001AFEEEF710` (vacant SV lot used by the recloud repros; residential and
+   affordable for the first family: not checked), `recloud-poll` until `recloud out`, `saveguard-keepout:0x6C11001AFEEEF710`.
+2. Refused leg: `look` (household, funds, members); `move_active_household {lot:"0x6C11001AFEEEF710"}`; status `state` applied,
+   `home_is_target` false, `modal` false; `look` again with the same funds and members; `RcIsOut 7787005346646521616` true.
+   Without the hook the family moves, so `home_is_target` false fails.
+3. Allowed leg: `saveguard-on`, the same move, `home_is_target` true, `RcIsOut` false.
+4. Job: `logRequire` `move refused lot=`, `page-in refused by keepout`, `move notice shown`; `logForbid` `move notice threw`;
+   `scriptErrorsMax: 0`; household-save-untouched check; unique save names; `regexCases`; `gateBranch`.
+5. Edit Town merge/split: no agent step drives it (`move_active_household` builds only `GameplayMovingModel`). Missing: an agent
+   command that builds EA's Edit Town merge model, picks the target lot and calls `Apply`. Offline selftest only until then.
+6. Register the package (`builds.ts add`, lineage = lane) with its ea169 asi / ini / agent set (newest seen:
+   `follow-up-fold-1224-ea169`, commit 55455d714c, an ancestor of this head). The queue pins `game-copy/...`, which here is the
+   junction to the main checkout: staging the file there writes into the main checkout, so it needs the main agent's OK.
+7. Dry run, test audit, ledger row, PLAN.md, pre-mortem, index line, gate, game run.
