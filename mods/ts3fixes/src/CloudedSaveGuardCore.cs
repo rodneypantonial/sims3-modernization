@@ -116,10 +116,13 @@ namespace Ts3Fixes
         // The separate save (docs/1061), found by its task like a town move: sSgSepNow = this write is it, sSgSepAsk = refused, a separate save is due,
         // sSgKeepOld = Save As over a save EA was kept from deleting (SaveExistsHook): this write is always refused
         public bool sSgSepNow, sSgSepAsk, sSgKeepOld;
+        // copy-first (CloudedSeparateSave.cs): sSgCopyHeld = no further full copy for this write; sSgNewName = written under a new name, never refused for a lot
+        public bool sSgCopyHeld, sSgNewName;
         static readonly Dictionary<ulong, SaveRun> sSeps = new Dictionary<ulong, SaveRun>();
         public static void SepBegin(ulong task, bool now) { SaveRun r = new SaveRun(); r.sSgSepNow = now; sSeps[task] = r; }
-        public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgSepNow = r.sSgSepNow; sSgKeepOld = r.sSgKeepOld; sSeps[task] = this; } }
+        public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgSepNow = r.sSgSepNow; sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSeps[task] = this; } }
         public static bool SepKeepOld(ulong task) { SaveRun r; return sSeps.TryGetValue(task, out r) && (r.sSgKeepOld = true); }
+        public static void SepCopy(ulong task, bool held, bool newName) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { r.sSgCopyHeld = held; r.sSgNewName = newName; } }
         public static SaveRun SepTake(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) sSeps.Remove(task); return r; }
         public static void MoveReset() { sMoves.Clear(); sSeps.Clear(); sParked.Clear(); }   // world quit: a frame torn down without Dispose leaves nothing
     }
@@ -268,6 +271,8 @@ namespace Ts3Fixes
             }
             return null;
         }
+        public static string CopyNotice(string lots) { return "These lots could not be loaded back completely: " + lots + ". A full copy of your save was made first."; }
+        public static string CopyNewNameNotice(string lots, string name) { return "These lots could not be loaded back completely: " + lots + ". Your earlier save could not be copied, so it was not changed. The game was saved as \"" + name + "\" and you are now playing that save."; }
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
         public const string kSepQuestion = "Some lots still cannot be loaded back. The game can be saved as a separate save under a new name. Those lots are then older copies in it: their latest changes are missing. Your own save is not changed. Save separately?";
         public static string SepKeptNotice(string name, string lots) { return "Not saved: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ", so the existing save \"" + name + "\" was not deleted or replaced."; }

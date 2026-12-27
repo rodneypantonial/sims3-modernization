@@ -17,7 +17,7 @@ namespace Ts3Fixes
     // mutant: ["the new-town name is not kept", "return !SgKeepName(fileName);", "return !SgBeforeDelete(fileName);"]
     // mutant: ["the Passport name is not kept", "&& !SgKeepName(fileName) &&", "&& !SgBeforeDelete(fileName) &&"]
     // mutant: ["the kept name stays the save's name", "m.SaveName = SepKept.Restore(m.SaveName);", ""]
-    // mutant: ["Save As leaves the refused name", "if (!saved && (forceSaveAs || run != null && run.sSgKeepOld)) m.SaveName = old;", ""]
+    // mutant: ["Save As leaves the refused name", "if (!saved && (forceSaveAs || fresh != null || run != null && run.sSgKeepOld)) m.SaveName = old;", ""]
     // mutant: ["a Passport upload that did not start leaves the freeze", "if (!SgUploading()) SgPassportEnd();", ""]
     // mutant: ["a slow Passport upload is swept like a dead save", "sSgUpload.GetValue(null) != null; }", "false; }"]
     // mutant: ["a running Passport upload loses the freeze", "if (!SgUploading()) SgPassportEnd();", "SgPassportEnd();"]
@@ -60,7 +60,7 @@ namespace Ts3Fixes
         static bool sSgUploadFailed;   // our own flag: a later EA Notify still reads the field, so it is not cleared
         static bool SgUploading() { return sSgUpload != null && !sSgUploadFailed && sSgUpload.GetValue(null) != null; }
         static bool sSgPassport;   // a Passport replace was allowed, its save is still to come
-        static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); }   // world quit: those lots are gone
+        static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); sSgOursFrom = sSgOurs = null; sSgCopyTold.Clear(); }   // world quit: those lots are gone
 
         // EA is about to delete the save of this name: page every lot in now, as a save does. True = one is still out, keep the file.
         // The freeze stays on when all are in, so none goes out again before the write; SgPreEnd ends it.
@@ -102,6 +102,60 @@ namespace Ts3Fixes
             try { ScAfterSave(l, false, saved ? 0u : 1u, 0); } catch (Exception x) { ShortcutLog("separatesave: re-cloud after the save threw " + x.GetType().Name); }
         }
 
+        // Rule 12-27 (never stop the player): before EA writes over a save, lots out, short or without scripts get a full copy of it.
+        // The copy fails: the old save is left alone and the game goes to a new name, which stays ours so each autosave reuses it.
+        static string sSgOursFrom, sSgOurs;
+        static readonly Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>();   // one notice per lot and session
+        // the damaged lots after one settle pass; copy: 0 = nothing to copy or no file, 1 = copied now, -1 = failed
+        static List<ulong> SgCopyFirst(string file, out int copy)
+        {
+            copy = 0;
+            List<ulong> lots = new List<ulong>();
+            if (!sCbSaveHooked || !CbLive()) return lots;
+            int token = SaveGate.Enter(System.Environment.TickCount);
+            try
+            {
+                using (SaveRun.Hold())
+                {
+                    SaveFreeze("copy first"); sSbPassN = 0; SgBegin();
+                    bool settled;
+                    SaveBarrierCore.Settle(delegate { return SbPass(false, sSgPrePaged); }, out settled);
+                    lots.AddRange(SgOut());
+                    foreach (ulong id in sSgNoScript.Keys) if (!lots.Contains(id)) lots.Add(id);
+                    foreach (SgEntry e in sSgShort) if (!lots.Contains(e.Id)) lots.Add(e.Id);
+                    string name = "|" + CloudedSaveGuardCore.Bare(file).ToLowerInvariant() + "|", m = null;
+                    // mutant: ["a copied lot is copied again at every save", "lots.Exists(o => !SgHasCopy(o, name))", "lots.Count > 0"]
+                    if (lots.Exists(o => !SgHasCopy(o, name)))
+                    {
+                        // mutant: ["a failed copy reads as made", "copy = r == 1 ? 1 : r == 2 ? 0 : -1;", "copy = 1;"]
+                        int r = CloudedIc.KeepFrom(CloudedSaveGuardCore.Bare(file) + ".sims3") == 1 ? CloudedIc.Carry(19, 0, 0) : -1;
+                        copy = r == 1 ? 1 : r == 2 ? 0 : -1;
+                        if (copy == 1) foreach (ulong o in lots) SgMarkCopied(o, name);
+                        string l = "save-guard: " + (copy < 0 ? "ERROR " : "") + "copy first, lots=" + lots.Count + " result=" + r;
+                        ShortcutLog(l); DiagLine(l);
+                    }
+                }
+            }
+            catch (ResetException) { throw; }
+            catch (Exception x) { copy = -1; ShortcutLog("save-guard: ERROR copy first threw " + x.GetType().Name); }   // unknown state: protect the old save
+            finally { SaveGate.Leave(token); }
+            return lots;
+        }
+        static bool SgHasCopy(ulong id, string name)
+        {
+            string m;
+            if (sSgOutKept.TryGetValue(id, out m) && m.Contains(name) || sSgNoScriptKept.TryGetValue(id, out m) && m.Contains(name)) return true;
+            return sSgShort.Exists(e => e.Id == id && e.Kept != null && e.Kept.Contains(name));
+        }
+        static void SgMarkCopied(ulong id, string name)
+        {
+            string m;
+            sSgOutKept[id] = (sSgOutKept.TryGetValue(id, out m) ? m : "") + name;
+            if (sSgNoScript.ContainsKey(id)) sSgNoScriptKept[id] = (sSgNoScriptKept.TryGetValue(id, out m) ? m : "") + name;
+            foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
+        }
+        static bool SgSameName(string a, string b) { return a != null && b != null && string.Equals(CloudedSaveGuardCore.Bare(a), b, StringComparison.OrdinalIgnoreCase); }
+
         public class SeparateSaveHook
         {
             public bool SaveHook(bool forceUseSaveName, bool forceSaveAs)
@@ -109,17 +163,37 @@ namespace Ts3Fixes
                 ulong task = Simulator.CurrentTask.Value;
                 OptionsModel m = (OptionsModel)(object)this;
                 string old = m.SaveName, name = null;
+                if (SbBusy()) SbQueue("save");
                 SaveRun.SepBegin(task, false);
                 bool saved = false, pre = true;
                 SaveRun run = null;
-                try { saved = SaveOrig(forceUseSaveName, forceSaveAs); pre = false; }
+                List<ulong> lots = null;
+                string over = null, fresh = null;
+                try
+                {
+                    // Save As names its file later, and over an existing one SgBeforeDelete guards it
+                    if (!forceSaveAs && !SbBusy()) over = forceUseSaveName || string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
+                    if (!string.IsNullOrEmpty(over))
+                    {
+                        bool ours = SgSameName(over, sSgOursFrom) || SgSameName(over, sSgOurs);
+                        int copy;
+                        lots = SgCopyFirst(ours ? sSgOurs : over, out copy);
+                        if (ours) fresh = sSgOurs;   // a failed copy of our own file: written all the same, the player's save is the untouched one
+                        // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
+                        else if (copy < 0) fresh = CloudedSaveGuardCore.SepName(over, CnThere);
+                        SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
+                        if (fresh != null) { m.SaveName = fresh + ".sims3"; forceUseSaveName = true; }
+                    }
+                    saved = SaveOrig(forceUseSaveName, forceSaveAs); pre = false;
+                }
                 finally
                 {
                     run = SaveRun.SepTake(task);
-                    if (!saved && (forceSaveAs || run != null && run.sSgKeepOld)) m.SaveName = old;   // EA has set the name of a save that was kept or not written
+                    if (!saved && (forceSaveAs || fresh != null || run != null && run.sSgKeepOld)) m.SaveName = old;   // EA has set the name of a save that was kept or not written
                     m.SaveName = SepKept.Restore(m.SaveName);   // the player never agreed to replace that file
-                    if (pre || sSbWhy == "save as" || sSgPrePaged.Count > 0) SgPreEnd(saved);
+                    if (pre || sSbWhy == "save as" || sSbWhy == "copy first" || sSgPrePaged.Count > 0) SgPreEnd(saved);
                 }
+                if (saved && lots != null) SgCopyTell(lots, over, fresh);
                 if (saved || run == null || !run.sSgSepAsk) return saved;
                 if (CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) { SgNotice(CloudedSaveGuardCore.kSepTrip); return false; }
                 using (SaveRun.Yield()) if (!TwoButtonDialog.Show(CloudedSaveGuardCore.kSepQuestion, "Save separately", "Cancel")) return false;
@@ -140,6 +214,18 @@ namespace Ts3Fixes
                 return saved;
             }
             public bool SaveOrig(bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGameSynchronous(bool, bool)
+        }
+
+        static void SgCopyTell(List<ulong> lots, string from, string fresh)
+        {
+            bool renamed = fresh != null && !SgSameName(fresh, sSgOurs);
+            List<ulong> news = lots.FindAll(o => !sSgCopyTold.ContainsKey(o));
+            if (renamed) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = fresh; }
+            // mutant: ["a lot is told at every save", "List<ulong> news = lots.FindAll(o => !sSgCopyTold.ContainsKey(o));", "List<ulong> news = lots;"]
+            // mutant: ["the new name is not told", "if (renamed) SgNotice(", "if (false) SgNotice("]
+            if (renamed) SgNotice(CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(lots), fresh));
+            else if (news.Count > 0) SgNotice(CloudedSaveGuardCore.CopyNotice(SgLotNames(news)));
+            foreach (ulong o in news) sSgCopyTold[o] = true;
         }
 
         // EA asks this right before "replace?" and DeleteSaveFile. "Not there" skips both; the write itself is then refused (SbRun).

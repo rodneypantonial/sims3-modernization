@@ -191,9 +191,13 @@ namespace Ts3Fixes
         delegate bool SbOwnFn();
 
         // waits up to 30 s for the running save to end; throws when this save's task is destroyed
-        static void SbWait(string kind, int t0)
+        // rule 12-27: a second save queues behind the running one, no ceiling but the gate's own staleness; never two writes, never a refusal
+        // mutant: ["a queued save gives up after the travel ceiling", "SbWait(kind, System.Environment.TickCount, true);", "SbWait(kind, System.Environment.TickCount, false);"]
+        static void SbQueue(string kind) { SbWait(kind, System.Environment.TickCount, true); }
+        static void SbWait(string kind, int t0) { SbWait(kind, t0, false); }
+        static void SbWait(string kind, int t0, bool queued)
         {
-            while (SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
+            while (queued ? SbBusy() : SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write
                     sSbDead = true;
@@ -212,8 +216,8 @@ namespace Ts3Fixes
         {
             string kind = SgSaveKind();
             if (!SbBusy() || CloudedSaveGuardCore.Ignored(false, kind)) return false;
-            if (Instantiator.kCloudedSavePageInFirst) SbWait(kind, System.Environment.TickCount);
-            if (!SbBusy()) return false;
+            SbQueue(kind);
+            if (!SbBusy()) return false;   // still busy = not in a task, the other save cannot go on from here
             ShortcutLog("save-barrier: refused before its pre-work, another save is still running");
             if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
             return true;
@@ -240,9 +244,9 @@ namespace Ts3Fixes
             if (move && !ThTry(kind) && !gone) return 11;   // EA shows its save error, MoveHook stops the move
             // never refused: EA ignores the result (travel, town move), or the target file is gone and a refusal leaves none
             bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || gone;
-            if (SbBusy() && (mustWrite || Instantiator.kCloudedSavePageInFirst))
+            if (SbBusy())
             {
-                SbWait(kind, t0);
+                if (mustWrite) SbWait(kind, t0); else SbQueue(kind);
             }
             if (SbBusy() && !mustWrite)
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
@@ -376,7 +380,7 @@ namespace Ts3Fixes
             SaveBarrierCore.Write linked = ea;
             if (go) ea = delegate { int res = 0; try { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out res); } finally { sCnGoRes = res; } };
             // hh-allow: docs/1024 "Save write gate": refuses or writes the whole save, exempts no Sim
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && SgAskTell(CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && SgRefusedUnlessNew(CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
             if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); return SgAskTell(CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind)) ? 11 : CnCopy(ea); };
             uint r = 1;

@@ -259,6 +259,15 @@ namespace Ts3Fixes
         static int sSgAskUrn;
         static void SgTarget(string name, bool there) { sSgName = (name ?? "").ToLowerInvariant(); CloudedSaveGuardCore.TargetGone = !there; }
 
+        // the new name of copy-first: the old save is untouched, so nothing about a lot refuses this write
+        // mutant: ["the new name is refused like the old one", "if (!SaveRun.Cur.sSgNewName) return SgAskTell(refuse);", "return SgAskTell(refuse);"]
+        static bool SgRefusedUnlessNew(bool refuse)
+        {
+            if (!SaveRun.Cur.sSgNewName) return SgAskTell(refuse);
+            sSgAskShort = sSgAskNoScript = sSgAskUrn = sSgAskThrew = 0;
+            return false;
+        }
+
         // one refusal and one message for everything wrong with this write; no copy possible is told here too: short and scriptless lots
         // then stay refused (SgKeepWrite), anything else is written at the next try
         static bool SgAskTell(bool refuse)
@@ -463,7 +472,7 @@ namespace Ts3Fixes
             if (ids.Count == 0) return;
             string names = SgLotNames(ids), l = "save-guard: ERROR written with lots still out: " + names + (how == CloudedSaveGuardCore.kOutCopied ? " (full copy first)" : how == CloudedSaveGuardCore.kOutEarlier ? " (copied before an earlier save)" : how == CloudedSaveGuardCore.kOutNoOld ? " (no old file of this name)" : how == CloudedSaveGuardCore.kOutCopiedLate ? " (full copy first, of a file written without one)" : " (no copy)");
             ShortcutLog(l); DiagLine(l);
-            if (!sSgSepNow) SgNotice(CloudedSaveGuardCore.OutWritten(names, how));   // the separate save has its own message (SepDoneNotice)
+            if (!sSgSepNow && !SaveRun.Cur.sSgCopyHeld) SgNotice(CloudedSaveGuardCore.OutWritten(names, how));   // the separate save has its own message (SepDoneNotice)
         }
 
         // review F4: a lot without its saved scripts in this write. Refused = the player's save that meets it first (and a background save
@@ -966,7 +975,8 @@ namespace Ts3Fixes
         // again. Every save EA can refuse, whatever RecordSkip is; a travel save and a town move that EA cannot stop are written and warned.
         static uint SgKeepWrite(bool travel, string kind, SgWriteFn ea)
         {
-            if (kind != CloudedSaveGuardCore.kHold && CbLive()) SgCopyDeferred(travel);   // copied lots are not "new" below
+            bool held = SaveRun.Cur.sSgCopyHeld;   // copy-first made the copy, or the write goes to a new name: one copy per save
+            if (!held && kind != CloudedSaveGuardCore.kHold && CbLive()) SgCopyDeferred(travel);   // copied lots are not "new" below
             // copied = a copy of the save of this name was made for it; a copy of another name saves nothing of this one
             string name = "|" + (travel ? SgTripSave().ToLowerInvariant() : sSgName) + "|", m = null;
             List<SgEntry> sh = sSgKeepShort.FindAll(e => e.Kept == null || !e.Kept.Contains(name));
@@ -975,6 +985,7 @@ namespace Ts3Fixes
             List<ulong> ou = new List<ulong>(sSgKeepOut), ouNew = ou.FindAll(o => !(sSgOutKept.TryGetValue(o, out m) && m.Contains(name)));
             bool whole = sSgKeepShort.Count + sSgKeepNoScript.Count + sSgKeepUrn.Count + sSgKeepOut.Count == 0;   // nothing damaged goes into this write
             sSgKeepShort.Clear(); sSgKeepNoScript.Clear(); sSgKeepOut.Clear();   // used
+            if (held) { sh.Clear(); ns.Clear(); us.Clear(); ouNew.Clear(); }
             int t = ns.FindAll(IsThrowKey).Count;
             // 3: a check that keeps throwing after its one copy: written, but never silently. No new copy; native never writes over or
             // removes a copy (SwKeepCopy), so the first one stays

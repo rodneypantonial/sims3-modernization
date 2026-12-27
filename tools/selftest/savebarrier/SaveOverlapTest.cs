@@ -113,6 +113,7 @@ namespace Ts3Fixes
         static bool CbLive() { return true; }
         static void RsSaveCheck() { }
         static bool SgAskTell(bool refuse) { return refuse; }
+        static bool SgRefusedUnlessNew(bool r) { return SgAskTell(r); }
         static bool CslSaveRefuse(bool travel, string kind, bool notSettled) { return sLotOut && !CloudedSaveGuardCore.Written(travel, kind); }
         static bool SgRefuse(bool travel, string kind) { return false; }
         static bool BuSaveRefuse(bool travel, string kind) { return false; }

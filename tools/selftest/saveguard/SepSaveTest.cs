@@ -64,6 +64,25 @@ namespace Ts3Fixes
         static bool CbLive() { return true; }
         static bool SbBusy() { return sBusy; }
         static void SbWait(string k, int t) { }
+        static void SbQueue(string k) { sQueued++; if (sQueueEnds) sBusy = false; }
+        static bool sQueueEnds;
+        sealed class SgEntry { public ulong Id; public string Kept; }
+        static readonly List<SgEntry> sSgShort = new List<SgEntry>();
+        static readonly Dictionary<ulong, string> sSgOutKept = new Dictionary<ulong, string>(), sSgNoScript = new Dictionary<ulong, string>(), sSgNoScriptKept = new Dictionary<ulong, string>();
+        static List<ulong> SgOut() { return new List<ulong>(sOut); }
+        static class CloudedIc   // the native copy: Saves\<name> to <name>.keep-*
+        {
+            public static int Copies; public static bool Fail; public static string From, Bytes;
+            public static int KeepFrom(string n) { From = n; return 1; }
+            public static int Carry(int op, uint a, uint b)
+            {
+                string k = From.ToLower().Replace(".sims3", "");
+                if (Fail) return -1;
+                if (!SepWorld.Files.ContainsKey(k)) return 2;
+                Bytes = SepWorld.Files[k]; Copies++; return 1;
+            }
+        }
+        static int sQueued;
         static void SaveFreeze(string w) { if (!sSaveBarrier) sSbWhy = w; sSaveBarrier = true; }
         static void SaveThaw() { sSaveBarrier = false; }
         static void SgBegin() { }
@@ -88,7 +107,7 @@ namespace Ts3Fixes
         static OptionsModel M { get { return Sims3.UI.Responder.Instance.OptionsModel; } }
         static void New(string why)
         {
-            SgSepReset(); SaveRun.MoveReset(); sOut.Clear(); sBusy = sThrow = sSaveBarrier = false; sReclouded = 0; sNotice = null; sSbWhy = null;
+            SgSepReset(); SaveRun.MoveReset(); sSgOutKept.Clear(); sOut.Clear(); sBusy = sThrow = sSaveBarrier = false; sReclouded = 0; sNotice = null; sSbWhy = null;
             SepWorld.Asked = 0; SepWorld.Files.Clear(); SepWorld.Files["old"] = "old"; SepWorld.Files["mine"] = "old"; SepWorld.Typed = "Old"; SepWorld.Upload = true; SepWorld.PreThrow = false; SepWorld.AnyWay = true; M.SaveName = "";
             SepWorld.AfterAsk = delegate { sBusy = sThrow = false; sOut.Clear(); };   // the reason is gone at the write: the lot loads on retry
             if (why == "lot" || why == "lot stays") sOut.Add(9);
@@ -96,6 +115,25 @@ namespace Ts3Fixes
             if (why == "busy") sBusy = true;
             if (why == "throw") sThrow = true;
         }
+        static void CopyFirst()
+        {
+            // the lot stays out; the write refusals of step 4 are not modelled here (AnyWay)
+            Action<string> load = delegate(string why) { New(""); sOut.Add(9); sQueued = 0; CloudedIc.Copies = 0; CloudedIc.Fail = false; CloudedIc.Bytes = null; Sims3.Gameplay.GameStates.LoadFileName = "Old.sims3"; M.SaveName = "Old.sims3"; };
+            load("");
+            Ok(SepWorld.Save(false) && CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && sNotice.Contains("Lot9"), "copy first: copy holds the old save, then it is written");
+            sNotice = null; Ok(SepWorld.Save(false) && CloudedIc.Copies == 1 && sNotice == null, "copy first: one copy and one notice per lot");
+            load(""); CloudedIc.Fail = true;
+            Ok(SepWorld.Save(false) && Kept && SepWorld.Files["old - separate"] == "new" && M.SaveName == "Old - separate.sims3" && sNotice.Contains("Old - separate"), "copy fails: written under a new name, old save untouched, name told");
+            sNotice = null; Ok(SepWorld.Save(false) && Kept && SepWorld.Files.Count == 3 && sNotice == null, "copy fails: the autosave writes the same new file");
+            load(""); CloudedIc.Fail = true; SepWorld.Files["old - separate"] = "other";
+            Ok(SepWorld.Save(false) && SepWorld.Files["old - separate"] == "other" && SepWorld.Files["old - separate 2"] == "new", "copy fails, name taken: the next free name");
+            load(""); Sims3.Gameplay.GameStates.LoadFileName = null; M.SaveName = ""; SepWorld.Typed = "Brand";
+            Ok(SepWorld.Save(false) && CloudedIc.Copies == 0 && Kept && SepWorld.Files.ContainsKey("brand"), "never saved: nothing to copy, EA's name dialog");
+            load(""); sBusy = sQueueEnds = true;
+            Ok(SepWorld.Save(false) && sQueued == 1, "second save during a save: queued, then written");
+            Sims3.Gameplay.GameStates.LoadFileName = null; sOut.Clear();
+        }
+
         static bool Kept { get { return SepWorld.Files.ContainsKey("old") && SepWorld.Files["old"] == "old"; } }
 
         static int Main()
@@ -174,6 +212,7 @@ namespace Ts3Fixes
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); PassportErrorHook.ErrorHook(1); SgBeforeDelete("Old"); SbSweep(0); SbSweep(60001); Ok(!sSaveBarrier, "sweep: after a failed upload, EA's field still set, a dead freeze thaws in a minute");
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); SbSweep(0); SbSweep(120000); Ok(sSaveBarrier, "sweep: an upload after a failed one counts again");
             New("lot"); SepWorld.Live(); sSgPrePaged.Add(5); SgSepReset(); Ok(sSgPrePaged.Count == 0 && SbHead("Old") == 0, "world quit clears the lots and the kept names");
+            CopyFirst();
             if (sFails == 0) Console.WriteLine("sepsave ok (" + sN + " checks)");
             return sFails;
         }
