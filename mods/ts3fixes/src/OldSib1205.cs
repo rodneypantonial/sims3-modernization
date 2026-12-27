@@ -17,7 +17,7 @@ namespace Ts3Fixes
     // docs/986 (siblings of older proven fixes, 2026-12-05): the same bug shapes as megaphonerun / dragoncurserun /
     // vhomewalk / gohomewalk (Sim-level walk-style requests EA never takes back, docs/608, docs/560), disposebase (Dispose
     // overrides that skip the base teardown, docs/582 B6) and the stored-alarm fixes (sandwichalarm, visitgreetalarm), found
-    // again by tools/static/sib-shapes (WALKSTYLELEAK, ALARMDISCARD, DISPOSENOBASE). All switches are off by default.
+    // again by tools/static/sib-shapes (WALKSTYLELEAK, ALARMDISCARD, DISPOSENOBASE). gnomegrabwalk and snoopleak are on by default since docs/12341, the others off.
     //
     // gnomegrabwalk. MagicGnomeBase.GrabAngryGnome.Run requests Run on the Sim (an on-duty firefighter) and its route event
     // StartSneaking requests Sneak; after the route EA takes back only the one style the Sim *currently* walks in
@@ -101,6 +101,7 @@ namespace Ts3Fixes
             object[] st;
             if (me == null || !sOsBefore.TryGetValue(me, out st)) return false;
             sOsBefore.Remove(me);
+            int leftSlot = first == 7443 ? 7445 : first + 1, errSlot = leftSlot + 1;  // snoopleak has the removed alarms (7444) in between
             try
             {
                 Sim a = me.InstanceActor;
@@ -113,14 +114,14 @@ namespace Ts3Fixes
                     int left = OldSib1205Core.Leftover(before[i], WsCount(a, styles[i]));
                     for (int k = 0; k < left; k++)
                     {
-                        if (!acts) { PatchCounters()[first + 1]++; continue; }
+                        if (!acts) { PatchCounters()[leftSlot]++; continue; }
                         a.UnrequestWalkStyle(styles[i]);
                         PatchCounters()[first]++;
                     }
                 }
                 return acts;
             }
-            catch (Exception) { PatchCounters()[first + 2]++; return false; }
+            catch (Exception) { PatchCounters()[errSlot]++; return false; }
         }
 
         // snoopleak: the Sim's pending alarms whose callback is this interaction (EA's discarded "snoop finished" alarm).
