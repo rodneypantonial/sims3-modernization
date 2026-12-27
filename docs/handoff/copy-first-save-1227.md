@@ -174,3 +174,18 @@ Not done (next agent):
 - Deleted tests in 99bc7ca19..cc36665ec (diff of tools read, first 6 KB of removed lines): the ones seen go through `SgAskTell`
   or assert its texts; live assertions reappear without the asked/told parts. None restored. Rest of the removed lines not read.
 - `build/fix.cjs`, `build/fix2.cjs` scratch files left (delete blocked by hook).
+
+## Notice rule and three mutants (2026-12-27, supersedes the lines above where they differ)
+- Rule (c448ccb2b): held/broken lot warning once per lot per session; a save to another name than the player chose, or a
+  failed copy, is told at every such save. Fixed: silent repeat saves to our own new file; silent failed copy of the file
+  being written; failed copy with only out lots already told. One save shows the same KeepNotice / kKeepFailed once
+  (`SgSay`, `sSgSaid`). `sSgSaid` is process wide, so overlapping saves can share it (not tested).
+- Mutants (122e70b77): the three are settled. "a held write is strict" was equivalent (held clears all lists before strict is
+  read): dead `&& !held` and its mutant removed. "a made copy hides ..." did not compile: rewritten, test added, killed.
+  "a kept file refuses the save": killed. The five new notice mutants run: killed.
+- Whole-file mutant runs of the files changed since dba6de2b9: NOT run (Guard 245, Core 57, Separate 37, Barrier 30,
+  savewrite.cpp 42, ClearNpc 3; saveguard alone is about 12 s a mutant).
+- ts3fixes compile for 1.67 and 1.69: exit 0 (tools/setup/build-fixes.ts, TS3_REF_DIR assemblies / assemblies-ea169).
+- Results at 122e70b77 plus this commit (test stubs only): saveguard 420/420, sepsave 388, source shape 38,
+  savebarrier PASS, householdexempt PASS (136/136), clearnpc PASS (96/96, 70/70), saveaudit PASS (259 lines).
+  savebarrier: `sSgSaid` added to PROCESS_WIDE.
