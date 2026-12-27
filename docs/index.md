@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2138-cooldown-trait-lost.md` (2026-12-22, decompiled, built, NOT RUN): `cooldowntraitlost` (ON, 28624-28627): EA's hidden KrakenCooldownHiddenTrait (Release the Kraken) and RecentlyGotUniversityOpportunity (class opportunities) stay for good when the Sim-owned alarm that removes them dies with the Sim object (trip); removed with EA's RemoveElement at the read site (Kraken Definition.Test, class InRabbitHole); confirms docs/572's inferred University lead; forced repro `cooldowntraitlost-force`
