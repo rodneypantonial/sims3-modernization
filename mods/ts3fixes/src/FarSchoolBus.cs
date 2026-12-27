@@ -164,6 +164,7 @@ namespace Ts3Fixes
                 if (settled && !block && !road) sFsb.K[SB.NoRoad]++;
                 if (!SB.WantBus(settled, road, win, true, sFsbRun != null, block, sFsb.Runs, us, sFsb.LastTryUs)) return;
                 if (!sLg.BudgetOk(sLgFrame)) return;   // the floor's build budget (docs/325); asked again next second
+                if (FarRoadHeld()) return;   // no road search now: the try is not used up
                 sFsb.Tried(us);
                 FsbMake(sc, c, win, us);
             }
@@ -321,14 +322,13 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
-        // F1's road points when farview runs (settled view), else EA's road query near the centre (the F6 frame's stand-in).
+        // The road view of farschoolbus and farviewcars: F1's road points when farview has a settled view, else the same probes
+        // asked here. Never EA's road search: it plans routes on the sim thread (one call took 12 s, 2026-12-28).
         static bool FsbRoadInView(Vector3 c)
         {
             if (VwOn() && sVw.Settled) return sVwRoads.Count > 0;
-            Vector3[] pos;
-            Quaternion[] rot;
-            if (!World.FindPlaceOnRoadOffScreen(null, c, FindPlaceOnRoadOption.Road, FarWalkCore.kRoadM, out pos, out rot) || pos == null) return false;
-            foreach (Vector3 x in pos) if (SB.Dist(x.x, x.z, c.x, c.z) <= FarWalkCore.kRoadM) return true;
+            Vector3 q;
+            for (int i = 0; i < FarViewCore.kRoadProbes; i++) if (VwRoadAt(c, i, out q)) return true;
             return false;
         }
 
@@ -341,8 +341,7 @@ namespace Ts3Fixes
                 float px, pz;
                 SB.Probe(i, c.x, c.z, e.x, e.z, out px, out pz);
                 Vector3[] pos;
-                Quaternion[] rot;
-                if (!World.FindPlaceOnRoadOffScreen(null, new Vector3(px, c.y, pz), FindPlaceOnRoadOption.Road, SB.kRoadAskM, out pos, out rot) || pos == null) continue;
+                if (!FarRoadAsk(new Vector3(px, c.y, pz), FindPlaceOnRoadOption.Road, SB.kRoadAskM, out pos)) continue;
                 foreach (Vector3 x in pos)
                 {
                     if (!SB.StartOk(x.x, x.z, c.x, c.z, e.x, e.z) || !UfPosUnseen(x, kFsbBusRadiusM)) continue;

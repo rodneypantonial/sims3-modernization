@@ -125,6 +125,16 @@ namespace Ts3Fixes
             return nowUs - startUs >= kLeaseUs || nowUs < startUs ? LTimeout : LKeep;
         }
 
+        // ---- EA's off-screen road search: a call of kRoadSlowUs or more holds the next one until kRoadHoldUs after it ENDED
+        public const long kRoadSlowUs = 500000, kRoadHoldUs = 60000000;
+        // mutant: ["road hold: counted from the start", "return endUs - startUs >= kRoadSlowUs ? endUs + kRoadHoldUs", "return endUs - startUs >= kRoadSlowUs ? startUs + kRoadHoldUs"]
+        // mutant: ["road hold: never", "endUs - startUs >= kRoadSlowUs ?", "false ?"]
+        // mutant: ["road hold: a fast call ends it", ": holdUntilUs;", ": 0;"]
+        public static long RoadHold(long startUs, long endUs, long holdUntilUs) { return endUs - startUs >= kRoadSlowUs ? endUs + kRoadHoldUs : holdUntilUs; }
+        // mutant: ["road hold: ignored", "return nowUs < holdUntilUs", "return false"]
+        // mutant: ["road hold: a clock going back holds for ever", " && holdUntilUs - nowUs <= kRoadHoldUs", ""]
+        public static bool RoadHeld(long holdUntilUs, long nowUs) { return nowUs < holdUntilUs && holdUntilUs - nowUs <= kRoadHoldUs; }
+
         // ---- F6 cars on the viewed road
         public const long kEmptyUs = 30000000, kRoadRecheckUs = 10000000;
         public const float kRoadM = 80f, kTransitCrossM = 60f;

@@ -104,8 +104,7 @@ namespace Ts3Fixes
             foreach (float ask in VhomeFadeWalkCore.kAsks)
             {
                 Vector3[] pos;
-                Quaternion[] rot;
-                if (!World.FindPlaceOnRoadOffScreen(null, start, FindPlaceOnRoadOption.FootpathOrSidewalk, ask, out pos, out rot) || pos == null || pos.Length == 0)
+                if (!FarRoadAsk(start, FindPlaceOnRoadOption.FootpathOrSidewalk, ask, out pos) || pos.Length == 0)
                 {
                     sVfwNoSpot = (sVfwNoSpot != null ? sVfwNoSpot + ", " : "") + ask.ToString("0") + " m: none";
                     continue;

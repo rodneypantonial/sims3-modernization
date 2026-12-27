@@ -143,6 +143,17 @@ static class FarWalkTest
         Eq("clear", 0L, f.K[FarWalkCore.Made]);
         Eq("no-steer name", "no-steer", FarWalkCore.kName[FarWalkCore.CNoSteer]);
 
+        // road search hold: counted from the END of a slow call
+        Eq("fast call holds nothing", 0L, FarWalkCore.RoadHold(10 * S, 10 * S + FarWalkCore.kRoadSlowUs - 1, 0));
+        Eq("fast call keeps a hold", 99L, FarWalkCore.RoadHold(10 * S, 10 * S, 99));
+        long hold = FarWalkCore.RoadHold(10 * S, 22 * S, 0);
+        Eq("slow call holds from its end", 22 * S + FarWalkCore.kRoadHoldUs, hold);
+        Eq("held right after", true, FarWalkCore.RoadHeld(hold, 22 * S));
+        Eq("held to the last us", true, FarWalkCore.RoadHeld(hold, hold - 1));
+        Eq("free at the end", false, FarWalkCore.RoadHeld(hold, hold));
+        Eq("free with no hold", false, FarWalkCore.RoadHeld(0, 1));
+        Eq("clock back does not hold for ever", false, FarWalkCore.RoadHeld(hold, 0));
+
         Console.WriteLine(sFail == 0 ? "farwalk: all checks passed" : "farwalk: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;
     }

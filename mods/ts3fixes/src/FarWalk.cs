@@ -133,6 +133,7 @@ namespace Ts3Fixes
             if (onScreen >= FarWalkCore.kWalkersEnough) { sFwk.K[FarWalkCore.Enough]++; return; }
             if (!FarWalkCore.WantWalker(true, true, onScreen, sFwkLeases.Count, us, sFwkLastUs)) { sFwk.K[FarWalkCore.Capped]++; return; }
             if (!sLg.BudgetOk(sLgFrame)) return;   // the floor's build budget (docs/325); asked again next second
+            if (FarRoadHeld()) return;
             Lot lot;
             Vector3 spot;
             if (!FwkWhere(out lot, out spot)) return;
@@ -164,8 +165,7 @@ namespace Ts3Fixes
                     float px, pz;
                     FarWalkCore.Probe(i, c.x, c.z, e.x, e.z, out px, out pz);
                     Vector3[] pos;
-                    Quaternion[] rot;
-                    if (!World.FindPlaceOnRoadOffScreen(null, new Vector3(px, c.y, pz), FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos, out rot) || pos == null) continue;
+                    if (!FarRoadAsk(new Vector3(px, c.y, pz), FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos)) continue;
                     foreach (Vector3 x in pos)
                         if (FarWalkCore.SpotOk(x.x, x.z, c.x, c.z, e.x, e.z) && UfPosUnseen(x, kUfSimRadiusM)) { best = kv.Value; spot = x; return true; }
                 }
@@ -255,15 +255,34 @@ namespace Ts3Fixes
             FvcLog("farviewcars: trigger world=" + (city ? "city" : "other") + " action=" + act + " at=" + (int)sFvrCentre.x + "," + (int)sFvrCentre.z);
         }
 
-        // The view holds a road: EA's road query finds a road point within kRoadM of the centre [guess: the query answers off-screen
-        // points only, so a road wholly on screen inside a wide view can be missed; F1's road points replace this at the merge].
+        // The view holds a road (FsbRoadInView: farview's probes, no road search).
         static bool FvcRoad(Vector3 c)
         {
-            Vector3[] pos;
-            Quaternion[] rot;
-            if (!World.FindPlaceOnRoadOffScreen(null, c, (FindPlaceOnRoadOption)0, FarWalkCore.kRoadM, out pos, out rot) || pos == null) return false;
-            foreach (Vector3 x in pos) if (FarWalkCore.Dist(x.x, x.z, c.x, c.z) <= FarWalkCore.kRoadM) { sFwk.K[FarWalkCore.CRoad]++; return true; }
-            return false;
+            if (!FsbRoadInView(c)) return false;
+            sFwk.K[FarWalkCore.CRoad]++;
+            return true;
+        }
+
+        // Our own asks of EA's off-screen road search. It plans routes on the sim thread; after a slow call none is made for
+        // FarWalkCore.kRoadHoldUs, counted from the END of that call, and the caller gets "no spot" (its existing fallback).
+        static long sRoadHoldUs;
+        static bool FarRoadHeld() { return FarWalkCore.RoadHeld(sRoadHoldUs, CbNowUs()); }
+        static bool FarRoadAsk(Vector3 p, FindPlaceOnRoadOption option, float m, out Vector3[] pos)
+        {
+            pos = null;
+            long start = CbNowUs();
+            if (FarWalkCore.RoadHeld(sRoadHoldUs, start)) return false;
+            try
+            {
+                Quaternion[] rot;
+                return World.FindPlaceOnRoadOffScreen(null, p, option, m, out pos, out rot) && pos != null;
+            }
+            finally
+            {
+                long end = CbNowUs();
+                sRoadHoldUs = FarWalkCore.RoadHold(start, end, sRoadHoldUs);
+                if (end - start >= FarWalkCore.kRoadSlowUs) DiagLine("farroad: road search took " + ((end - start) / 1000) + " ms, none for " + (FarWalkCore.kRoadHoldUs / 1000000) + " s");
+            }
         }
 
         // City worlds (fact 3, PR #3 Reads 3 and 4): the design wants an unseen taxi's next destination chosen so its route crosses
