@@ -103,7 +103,7 @@ static class T {
   static bool sSbTravel, sSaveBarrier, sSbDead; static void SaveThaw() {}
   ${runMembers}
   static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
-  static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
+  static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbHung(string kind, int t0) { return false; }
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   static bool SbSaveOff() { return false; } static void SbOwe(string kind, string n) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {}
   static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { return w(); }
@@ -255,7 +255,7 @@ ${method(sbs, 'public static class SaveGate')}
 static class T {
   static bool sSaveBarrier, sSbTravel, sSbDead, boom; static int wrote; ${runMembers}
   static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static void ShortcutLog(string s) {} static void DiagLine(string s) {}
-  static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
+  static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbHung(string kind, int t0) { return false; }
   ${method(sbs, 'static void SaveThaw()')}
   static bool drop;
   static bool SbSaveOff() { return false; } static void SbOwe(string kind, string n) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {}

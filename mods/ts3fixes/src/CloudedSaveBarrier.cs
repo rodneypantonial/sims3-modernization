@@ -317,9 +317,20 @@ namespace Ts3Fixes
         // destroyed by a trip, it must not owe the current one
         // mutant: ["a queued save gives up after the travel ceiling", "SbWait(kind, System.Environment.TickCount, true, asked);", "SbWait(kind, System.Environment.TickCount, false, asked);"]
         static void SbQueue(string kind, string asked) { SbWait(kind, System.Environment.TickCount, true, asked); }
+        const int kSbLentMs = 600000;   // hard ceiling on a live owner: the player is never stopped
+        // an owner that hangs in EA's write would leave a move or travel on its loading screen for good
+        static bool SbHung(string kind, int t0)
+        {
+            if (!SbLent() || unchecked(System.Environment.TickCount - t0) < kSbLentMs) return false;
+            SbRestore(); sSbBroken++;
+            string c = "save-barrier: the running save hung for 10 minutes, its name claim is dropped and this save goes on kind=" + kind;
+            ShortcutLog(c); DiagLine(c); return true;
+        }
         static void SbWait(string kind, int t0, bool queued, string asked)
         {
-            while (queued ? SbBusy() || SbLent() : SaveGate.Wait(System.Environment.TickCount, t0) || SbLent()) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
+            while (queued ? SbBusy() || SbLent() : SaveGate.Wait(System.Environment.TickCount, t0) || SbLent()) {
+                if (!queued && SbHung(kind, t0)) break;
+                try { using (SaveRun.Yield()) Simulator.Sleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write
                     sSbDead = true;

@@ -207,6 +207,7 @@ namespace Ts3Fixes
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
                         else if (copy < 0) fresh = CloudedSaveGuardCore.SepName(over, CnThere);
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
+                        if (mine && !SbMine()) return false;   // hung past SbWait's ceiling: writes nothing now
                         if (fresh != null) { SbSet(m, fresh + ".sims3"); forceUseSaveName = true; }
                     }
                     string before = m.SaveName;
@@ -229,8 +230,11 @@ namespace Ts3Fixes
                 {
                     run = SaveRun.SepTake(task);
                     if (forceSaveAs) typed = m.SaveName;   // the name the player typed, before it is put back
-                    if (!saved && (forceSaveAs || fresh != null || run != null && run.sSgKeepOld)) m.SaveName = old;   // EA has set the name of a save that was kept or not written
-                    m.SaveName = SepKept.Restore(m.SaveName);   // the player never agreed to replace that file
+                    if (!mine || SbMine())
+                    {
+                        if (!saved && (forceSaveAs || fresh != null || run != null && run.sSgKeepOld)) m.SaveName = old;   // EA has set the name of a save that was kept or not written
+                        m.SaveName = SepKept.Restore(m.SaveName);   // the player never agreed to replace that file
+                    }
                     if (pre || sSbWhy == "save as" || sSbWhy == "copy first" || sSgPrePaged.Count > 0) SgPreEnd(saved);
                 }
                 if (saved && lots != null) SgCopyTell(lots, over, fresh, failed, run);
@@ -241,7 +245,7 @@ namespace Ts3Fixes
                 if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "!run.sSgKeepOld", "true"]
-                if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
+                if (saved || mine && !SbMine() || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
                 // EA writes the loaded save's name unless told to use SaveName
                 // mutant: ["save as names the new file after the old one", "forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :", ""]
                 string from = forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :
@@ -259,7 +263,7 @@ namespace Ts3Fixes
                     SbSet(m, name + ".sims3");   // as EA's own Save As sets it
                     saved = SaveOrig(true, false);
                 }
-                finally { SaveRun.SepTake(task); if (!saved) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
+                finally { SaveRun.SepTake(task); if (!saved && (!mine || SbMine())) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
                 SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);

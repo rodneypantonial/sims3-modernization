@@ -201,6 +201,7 @@ namespace Ts3Fixes
         static bool sSbHeld;
         static ObjectGuid sSbBy;     // the owner (value 0 = a caller outside a task)
         static string sSbReal;       // the player's own SaveName while the owner has another in it, null = unchanged
+        static int sSbBroken;        // claims dropped by SbWait's ceiling
         static bool sSbProbed, sSbBlind;   // blind: GetTask is null even for the running task, so null proves no owner dead
         // another task owns SaveName: whoever reads or sets it waits
         // mutant: ["a destroyed owner holds SaveName for good", "SbRestore(); return false;", "return true;"]
@@ -225,6 +226,8 @@ namespace Ts3Fixes
         // mutant: ["a dead or reset owner leaves its temporary name", "if (sSbReal == null) sSbReal = m.SaveName ?? \"\"; ", ""]
         static void SbSet(Sims3.UI.IOptionsModel m, string name) { if (sSbReal == null) sSbReal = m.SaveName ?? ""; m.SaveName = name; }
         static void SbRelease(bool mine) { if (mine && sSbBy.Value == Simulator.CurrentTask.Value) { sSbHeld = false; sSbReal = null; } }
+        // false inside an owner = its claim was dropped under it: SaveName is no longer its to write
+        static bool SbMine() { return sSbHeld && sSbBy.Value == Simulator.CurrentTask.Value; }
         static void SbRestore()
         {
             if (sSbReal != null) try { Sims3.UI.Responder.Instance.OptionsModel.SaveName = sSbReal; } catch (Exception) { }
@@ -268,7 +271,7 @@ namespace Ts3Fixes
             synchronous = useSaveName = true;   // EA's async form would read SaveName after it is put back
             return now;
         }
-        static void SbGiveBack(Sims3.UI.IOptionsModel m, string back, bool mine) { if (back != null) m.SaveName = back; SbRelease(mine); }
+        static void SbGiveBack(Sims3.UI.IOptionsModel m, string back, bool mine) { if (back != null && (!mine || SbMine())) m.SaveName = back; SbRelease(mine); }
 
         static bool SbLater(DisposeSaveHook save, bool synchronous, bool forceUseSaveName, bool forceSaveAs)
         {
@@ -355,7 +358,7 @@ namespace Ts3Fixes
             }
             catch (ResetException) { throw; }
             catch (Exception x) { ShortcutLog("save-barrier: queued save threw " + x.GetType().Name); return false; }
-            finally { if (name != null) m.SaveName = now; SbRelease(mine); }
+            finally { if (name != null && (!mine || SbMine())) m.SaveName = now; SbRelease(mine); }
         }
 
         static bool SbRetry(SbReq r)
@@ -363,8 +366,9 @@ namespace Ts3Fixes
             string name = null;
             try { name = CloudedSaveGuardCore.SepName(r.Name ?? SbTarget(false), CnThere); }
             catch (Exception x) { ShortcutLog("save-barrier: name test threw " + x.GetType().Name); }
+            int broken = sSbBroken;
             if (name == null || !SbWrite(name + ".sims3", false)) return false;
-            Sims3.UI.Responder.Instance.OptionsModel.SaveName = name + ".sims3";
+            if (broken == sSbBroken) Sims3.UI.Responder.Instance.OptionsModel.SaveName = name + ".sims3";
             SgNotice("Your save did not work, so your game was saved as \"" + name + "\" instead.");
             return true;
         }
