@@ -696,12 +696,63 @@ static size_t ClSeenLine(const char* in, char* out, size_t cap) {
     return n;
 }
 
+// lot-source-keep-1227: <guid dir>\bad.txt, one lot id (16 hex) per line: its page-in failed, or it came in short or without scripts. Until a
+// whole load clears the line, no page of the lot is pruned and it is not re-clouded. Ours only, never in the save
+static volatile bool g_clBadLost;  // a mark could not be written: nothing is pruned or re-clouded until the game quits
+// the marked ids; -1 = unreadable (the callers then treat every lot as marked)
+static int ClBadRead(const wchar_t* dir, ClU64* out) {  // out[CL_MAX]
+    wchar_t f[MAX_PATH];
+    if (_snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\bad.txt", dir) < 0) return -1;
+    DWORD len = 0, err = 0;
+    u8* p = ClReadAll(f, &len, &err);
+    if (err) return -1;
+    int n = 0;
+    for (DWORD i = 0; i < len; i += 17) {
+        char line[17] = {0};
+        char* end = NULL;
+        if (len - i >= 17 && p[i + 16] == '\n') memcpy(line, p + i, 16);
+        const ClU64 id = _strtoui64(line, &end, 16);
+        if (!id || end != line + 16 || n >= CL_MAX) { n = -1; break; }
+        out[n++] = id;
+    }
+    free(p);
+    return n;
+}
+static bool ClBad(const wchar_t* dir, ClU64 id) {
+    ClU64 a[CL_MAX];
+    const int n = g_clBadLost ? -1 : ClBadRead(dir, a);
+    for (int i = 0; i < n; i++)
+        if (a[i] == id) return true;
+    return n < 0;
+}
+static void ClBadWrite(const wchar_t* dir, ClU64 id, bool bad) {
+    ClU64 a[CL_MAX];
+    int n = ClBadRead(dir, a), k = 0;
+    if (n < 0) return;  // left as it is: it already blocks everything
+    while (k < n && a[k] != id) k++;
+    if (bad == (k < n)) return;
+    bool ok = !bad || n < CL_MAX;
+    if (ok) {
+        if (bad) a[n++] = id;
+        else a[k] = a[--n];
+        char buf[CL_MAX * 17 + 1];
+        for (int i = 0; i < n; i++) _snprintf_s(buf + i * 17, 18, _TRUNCATE, "%016I64x\n", a[i]);
+        wchar_t f[MAX_PATH];
+        ok = _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\bad.txt", dir) >= 0 && ClWriteAll(f, buf, (DWORD)n * 17, true);
+    }
+    if (!ok && bad) g_clBadLost = true;
+    Log("clouded: bad-lot %s lot=0x%016I64X%s", bad ? "mark" : "cleared", id, ok ? "" : " FAILED");
+}
+
 // re-cloud page files no kept manifest and no live row names are deleted (manifests are never pruned, docs/370 §53 S2; a page of the live set stays even when
 // no save has listed it yet). A manifest that cannot be read keeps every page (fails safe: nothing a save may need is deleted).
 // docs/395: `live` = the live set at the call (the worker gets a copy); apply false = dry run (nothing deleted, the sim thread's
 // verify side); returns the pages deleted (or that would be), *hash = FNV of their names in directory order
 static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash) {
     *hash = 2166136261u;
+    ClU64 bad[CL_MAX];
+    const int badN = g_clBadLost ? -1 : ClBadRead(dir, bad);
+    if (badN < 0) return 0;
     int cap = CL_MAX * (CL_KEEP + 1), n = 0, del = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
     ClLot* rows = (ClLot*)malloc(cap * sizeof(ClLot));
     if (!rows) return 0;
@@ -744,6 +795,9 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         ClU64 id = 0;
         DWORD gen = 0;
         if (!ClPageNameParse(d.cFileName, &id, &gen) || ClPageKept(id, gen, rows, n)) continue;
+        int b = 0;
+        while (b < badN && bad[b] != id) b++;
+        if (b < badN) continue;
         del++, *hash = CoNameHash(*hash, d.cFileName);
         if (!apply) continue;
         _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
