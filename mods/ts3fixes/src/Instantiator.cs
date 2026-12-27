@@ -11,6 +11,11 @@ namespace Ts3Fixes
     {
         [Tunable] public static bool kBabymachineleft = true;  // ON by default (EA bug fix); babymachineleft (docs/12285): a partner who no longer takes part in the baby machine is not taken home
         [Tunable] public static bool kMealguestleft = true;  // ON by default (EA bug fix); mealguestleft (docs/12285): a guest whose order at the restaurant has ended is not fed from afar
+        [Tunable] public static bool kDatenoword = true;  // ON by default (EA bug fix); datenoword (docs/12279): a date by phone that cannot begin says why
+        [Tunable] public static bool kDatetripcancel = true;  // ON by default (EA bug fix); datetripcancel (docs/12279): a trip to a date or Meet at that the player cancelled is not started again
+        [Tunable] public static bool kDatemovingon = true;  // ON by default (EA bug fix); datemovingon (docs/12279): no word of leaving when both go on together
+        [Tunable] public static bool kHostoutsidestuck = true;  // ON by default (EA bug fix); hostoutsidestuck (docs/12279): a guest whose chat outside is broken off is asked in or leaves
+        [Tunable] public static bool kJamcancelstay = true;  // ON by default (EA bug fix); jamcancelstay (docs/12279): a jam the player cancelled is not ordered again
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
         [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
