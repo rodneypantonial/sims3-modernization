@@ -99,3 +99,21 @@ Left:
   show before the new-name notice); `.keep` total size log.
 - Step 7: PLAN.md, docs/1061, fix ledger.
 - Seen: Save As over a file whose copy fails writes "<old name> - separate", not "<typed name> - separate".
+
+## Steps after the review pass (2026-12-27, supersedes the lines above where they differ)
+Done (offline selftests only; saveguard, sepsave, savebarrier PASS):
+- Step 1: a reloaded "<name> - separate" stays ours (loaded save, our suffix, and "<name>" still there; names cut at
+  40 characters get one new copy a session). Ten-autosave tests and mutant lines. Held-write test and mutant line.
+- Step 2: Save As over a file whose copy fails writes "<typed name> - separate". Tested.
+- Step 3: a save gone over is done when the newer save wrote its file, else written once more (`SbOver`). Refused only
+  when the newer save is still running and this one is not in a task. savebarrier mutants 8/8, overlap 33/33.
+- The saveguard and sepsave mutant lines added here were not run.
+
+Left:
+- Step 4: `sSgTold` is dead: only `SgAskTell` sets it and `SgAskTell` has no production caller. Remove it with the
+  `asked` argument of `UnarmedRefuses`: CloudedSaveGuard.cs mutants 183-188, lines 258, 286, 298, 1026, 1050, 1060;
+  CloudedSaveGuardCore.cs 375; SaveGuardTest "told:" checks (~933-940); saveaudit/run.ts 549, 555.
+- Step 5: saveaudit anchor; rerun saveaudit, householdexempt, clearnpc.
+- Step 6: compile 1.67 / 1.69 (not done since these changes).
+- Step 7: dead code (`SgAskTell` and its tests, `SgSepRule`/`sSgSepAsk` if unreachable, `SepKeptNotice`), `.keep` size log.
+- Step 8: PLAN.md, docs/1061, fix ledger.
