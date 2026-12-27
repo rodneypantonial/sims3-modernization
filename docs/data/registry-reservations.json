@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2204",
+      "kind": "doc",
+      "from": 2204,
+      "to": 2204,
+      "by": "sib2-1222",
+      "what": "wrongpicks (fix/wrongpicks-1222)",
+      "at": "2026-12-22T02:31:20.073Z",
+      "worktree": "<worktree>"
     }
   ]
 }
