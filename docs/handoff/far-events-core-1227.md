@@ -324,3 +324,37 @@ No background runs alive.
   unchanged and the OR only widens the never-refused set [verified, code]. Pins updated; `venuegate --mutate` has one mutant per
   intent (no linking at all; household-plan NPC not asked). No mod code changed, packages unchanged.
 - Gate run on the final commit: `%TEMP%/core-gate2.log`.
+
+## Part 14 (2026-12-27): review minors, stopped at the context cap (no code changed)
+
+Question: can a walk-in guest be hidden or a body staged after `FevBeforeSave` (CloudedSaveBarrier.cs:332) and before the
+write? Answer: no hidden guest reaches the file [verified, code read]. No guard added.
+- `FevWalkIn` (FarEvent.cs ~405; callers CloudedArrive.cs CaArrive / CaStep, no save check of their own) CAN hide during a
+  drain frame before the settle, but only on a `SpiLoading` lot.
+- `SbPass` (CloudedSaveBarrier.cs:451) runs `SpiFlushAll` -> `SpiActivate` -> `FevReveal` for every loading lot: it unhides
+  `st.Walk` (stage removed) or calls `FevBeforeSave` (stage kept, `save` true). `Settle` calls the pass at least once, before
+  `snapshot` and `write`.
+- After that no lot turns loading under `sSaveBarrier`: `SpiStep` (CloudedSliced.cs:381), CbStep's `return` and `PlStep` gate
+  (CloudedBorn.cs 2852-2853) block new sliced starts; settle page-ins use `CbPageIn`, which does not `SpiFreeze`. So
+  `FevWalkIn` returns false.
+- Staging/re-hide (`FevRehide`, `FevBuild`, `FevBackStep`) only run from `FevStageStep`, which returns on
+  `sSaveBarrier || SaveInProgress()` (FarEvent.cs:604). Venue gate `SpiFootprints` hides lot objects' models on a loading lot
+  only, restored by `SpiActivate`; it hides no guest.
+- [inferred] `FevBuild`'s `EcMake` does not yield mid-build.
+
+Left, in order (none started):
+1. Delete FarEvent.cs `if (st.Hh && HhLinkedNpc(s, s.CurrentInteraction)) return true;` in `FevWalkIn` (dead: `FevStaging`
+   above returns false when `st.Hh`, line 597 [verified]), its `// mutant:` "a household companion walks in hidden", and the
+   pin at tools/selftest/farevents/run.ts:123. `FevRehide` already has mutant "a household companion stays hidden on the shown
+   lot" and its pin at run.ts:124.
+2. CloudedVenueGate.cs:99 (`c[kVgBase + kVgHh]++`): one-line comment that arriving NPC guests count here too, and in
+   `kFpoGap+1` when frozen. Same note in docs/registry.md. No far-events row covers the venue gate slot 9292+, so no new slot.
+3. `hh-allow: <reason>` on CloudedArrive.cs:93, CloudedVenueGate.cs:153, FarEvent.cs:698 (within hh-lint's window), rows in
+   docs/1024 under "Kept teleport sites". Reasons checked in code this pass: :93 and CaArrive:51 gate on `!IsPlayerSim` before
+   `FevWalkIn`, a player Sim falls through to the page-in; VenueGate :153 `!IsPlayerSim(a)` before footprints only, else
+   `CbFirst`; FarEvent :698 `keep` requires `!IsPlayerSim(s)`, :699 extends to the linked NPC companion.
+4. Build + builds.json row, repin and dry-run `far-events-core-live-1227-savematrix.json` (read the text), selftests
+   farevents, venuegate, frozenpageout, savebarrier, householdexempt, desimrefs, check-docs-code, mutants for changed files.
+5. ts3-rule-reviewer over eb1f644573..HEAD, then gate only if no other gate or full selftest runs:
+   `node <main checkout>/tools/harness/gate-check.ts --branch feature/far-events-core-live-1227`
+No background runs alive.
