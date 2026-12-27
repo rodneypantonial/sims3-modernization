@@ -72,3 +72,7 @@ Done: static-staging fixes 1-3, F3 needs (FevAdapter.View, Viewed only near came
 Open: forced load shows a partial crowd (docs/1064 §4 OPEN, needs a design choice). Unchecked: EA 1.69, native use of the hidden bit, AttemptToPutInSafeLocation answering in the reveal tick (live).
 Note: run-mutants --dry takes over 3 min; stopping it mid-run leaves FarEvent.cs mutated (check the markers, then restore).
 Next: builds.json row if missing, lane gate, staging smoke queue once a lane adapter exists.
+
+Item 7 (from lane F13d), OPEN: confirmed in code. `FevBook.Claim` / `HoldLot` (FarEventCore.cs:61, 63) overwrite the end time, so a
+shorter renewal cuts a longer claim. They carry no owner, so "same event keeps the later end" needs an owner (event key) on claim and
+hold, or a separate extend-only call; `until` 0 must still release at once. Add a FarEventCoreTest case and a run.ts mutant row.
