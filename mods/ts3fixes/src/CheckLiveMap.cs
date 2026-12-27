@@ -370,6 +370,7 @@ namespace Ts3Fixes
                 case "fightbroadcastend": return EpLive(typeof(BFbHook), 1);
                 case "fightstaycap": return EpLive(typeof(FightStayCapHook), 1);
                 case "filtergridleak": return EpLive(typeof(FglHook), 0);
+                case "findsimfilter": return EpLive(typeof(FsfHook), 1);
                 case "fireblastbake": return EpJoin(EpJoin(EpLive(typeof(WlgEndHook), 0), EpLive(typeof(WlgFireHook), 0, "sWlgGood", sWlgGood, typeof(bool), "sWlgEpic", sWlgEpic, typeof(bool))), EpLive(typeof(WlgJigHook), 0, "sWlgPreSync", sWlgPreSync, typeof(int), "sWlgPreSync", sWlgPreSync, "static"));
                 case "firebravepanic": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfrBraveHook), 0), EpLive(typeof(FfrFireHook), 0)), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "fireclip": return EpJoin(EpLive(typeof(FcpRemoveHook), 0, "sFcpCur", sFcpCur, null), EpLive(typeof(FcrPlanHook), 0));
