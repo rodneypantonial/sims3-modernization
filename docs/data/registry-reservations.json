@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12356",
+      "kind": "doc",
+      "from": 12356,
+      "to": 12356,
+      "by": "sleepreset1223",
+      "what": "trancesleepplaces, hypnoreset, tentwoohooreset",
+      "at": "2026-12-23T22:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-118171",
+      "kind": "fixes",
+      "from": 118171,
+      "to": 118200,
+      "by": "sleepreset1223",
+      "what": "trancesleepplaces 118171-118173, hypnoreset 118174-118176, tentwoohooreset 118177-118179, the rest spare",
+      "at": "2026-12-23T22:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

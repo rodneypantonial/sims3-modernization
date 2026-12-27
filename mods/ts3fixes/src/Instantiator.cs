@@ -1989,6 +1989,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kTranceSleepPlaces = true;  // ON by default; trancesleepplaces (docs/12356): Meditative Trance Sleep and the Sleeping Elixir count in the tree house and the resort room too
+        [Tunable] public static bool kHypnoReset = true;  // ON by default; hypnoreset (docs/12356): a Sim reset during a hypnotizer trick no longer leaves the onlookers reacting to an idle machine
+        [Tunable] public static bool kTentWooHooReset = true;  // ON by default; tentwoohooreset (docs/12356): a Sim reset during WooHoo in a tent or igloo no longer leaves it making Sims nearby react
 
         public const string Version = "0.1.1";
 
