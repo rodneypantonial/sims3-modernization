@@ -8,7 +8,7 @@ namespace Ts3Fixes
     enum FevKind { Festival, NpcParty, PlayerParty, Wedding, NpcShow, SimFest, Dj, Gig, Prom, Graduation, Sports, Misc,
                    Brawl, Invasion, Orientation, Science, Jam, Visit, Alien }   // append only: the number is part of the seed
     enum FevPhase { Planned, Held, Staging, Live, Ended }
-    [Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4 }  // Hh = live only (a household, selected or unknown-scope Sim)
+    [Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4, NotHeld = 8 }  // Hh = live only (a household, selected or unknown-scope Sim)
     struct FevGuest { public ulong Id; public bool Here; public int Activity; public int Spot; }  // Activity -1 = not here
     struct FevState { public FevPhase Phase; public int Present; public FevGuest[] Guests; }      // Guests: one per FevRec.Guests, same order
 
@@ -206,6 +206,18 @@ namespace Ts3Fixes
         {
             if (tries < kTries) return kRetry;
             return lead ? kWithdraw : kFill;
+        }
+
+        internal const int kBackTries = 10, kBackDrop = 0, kBackWait = 1, kBackTake = 2;
+
+        // A body of a cut-off build. Not ours any more (gone, household, selected): dropped. Claimed by an event, or the camera
+        // at the lot: asked again later, not counted.
+        // mutant: ["body taken in view", "claimed || inView", "claimed"]
+        // mutant: ["claimed body taken", "claimed || inView", "inView"]
+        internal static int OnBack(bool mine, bool claimed, bool inView)
+        {
+            if (!mine) return kBackDrop;
+            return claimed || inView ? kBackWait : kBackTake;
         }
 
         // May EA run a parked event on? A household event always; else only one not withdrawn and not over.

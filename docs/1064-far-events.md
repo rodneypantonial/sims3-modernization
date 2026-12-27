@@ -264,6 +264,13 @@ Pre-mortem:
 - A withdrawn event whose `End` refuses is dropped as ended with a MISSING line; EA's parked object stays.
 - A filler has its own arrival time, so it may stand without a pose.
 
+### Cut-off builds, claims and the Hold contract (items A, B; 2026-12-27)
+
+- **Claims (B):** `FevClaim` / `FevHoldLot` take an optional event key. A renewal with the same non-zero key keeps the later end; `until` 0 releases; another or no key overwrites.
+- **Forced load, mode change, save, withdraw during a build (A):** the event is unseen and held at once. Bodies this build created are unhidden; inside a save nothing else is done to them (they save as ordinary Sims). In later live, unpaused frames they are given back with `FxTakeForUnload`, one a frame, 5 s apart per Sim. They wait while the camera is at the lot or an event claims them; after 10 refusals, or with far takes off (`unloaddesimfar`, [Far] Surface=1), they stay ordinary Sims. A new view takes back the ones still queued, so no Sim is built twice. Household, selected and Sims that were already there are never queued or taken. The queue is memory only: after a reload saved bodies stay ordinary Sims.
+- **After a load:** records are rebuilt in the world-load-finished handler and `Hold` is called there [inferred: no EA alarm ticks before that handler returns]. A started event on a loaded lot away from the camera is held too, never resumed live; its lot stays loaded, so it is built again only after a re-cloud and page-in, else it ends far. Not held: an event the camera is at during the load (EA runs it with whatever Sims the save has).
+- **Hold contract for adapters:** return true only when EA can no longer run the event by itself (no EA alarm, situation or party tick starts, advances or ends it), also in a save made now and loaded again, until `Resume` or `End`. Return false when EA was not stopped, and write nothing then. Idempotent: it is called again after every load. The core counts a false once per record (`not-held`, log `farevents: HOLD-FAILED`). The core cannot check a true: an adapter that writes nothing (NPC party today) must return false.
+
 ## 5. Build order: lanes for several agents
 
 Each lane fits one agent of about 100k tokens, has its own worktree and its own queue file. Build times: about 7 h of agent work in total,

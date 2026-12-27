@@ -53,6 +53,9 @@ const mutants: [string, string, string][] = [
   ['renewal cuts the claim', '&& old.Until > until) return;', '&& false) return;'],
   ['any event keeps the claim', 'old.Ev == ev && ', ''],
   ['no event keeps the claim', 'ev != 0 && ', ''],
+  ['body taken in view', 'return claimed || inView ?', 'return claimed ?'],
+  ['claimed body taken', 'return claimed || inView ?', 'return inView ?'],
+  ['foreign body given back', 'if (!mine) return kBackDrop;', ''],
 ];
 for (const [name, from, to] of mutants) {
   if (!core.includes(from)) fail('mutant text gone: ' + name);
@@ -73,8 +76,8 @@ for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', '
 }
 if (!/\n\s+ApplyFarEvents\(\);/.test(fx.slice(fx.indexOf('internal static void ApplyTuned(')))) fail('ApplyFarEvents is not called from ApplyTuned');
 // hand mutants of the staging list and the holds are in the list above; these are the game-side source rules
-for (const a of ['|| CbIndex(r.Lot) < 0 || FevHh(r)) return;', 'if (IsPlayerDesc(d)) { st.Next++; return; }', 'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;',
-  'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'was | (uint)HiddenFlags.Model', 'World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);', 'sFevOffLot++;', 'foreach (FevStage h in sFevStages.Values) FevRehide(h);', 'FevPlace(lotId, st.Ids[i]);', 'if (HlCamNear(LotManager.GetLot(lotId))) r.Flags |= FevFlags.Viewed;',
+for (const a of ['if (FevHh(r) || (shown && !cut)) return;', 'r.Far = cut;', 'bool back = st.R.Far && !FevHh(st.R);', 'if (!(back && save)) FevPlace', '&& !IsPlayerSim(s);', 'sFevAtLoad = true;', 'sFevNotHeld++;', 'if (IsPlayerDesc(d)) { st.Next++; return; }', 'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;',
+  'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'was | (uint)HiddenFlags.Model', 'World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);', 'sFevOffLot++;', 'foreach (FevStage h in sFevStages.Values) FevRehide(h);', 'FevBackStep();', 'if (HlCamNear(LotManager.GetLot(lotId))) r.Flags |= FevFlags.Viewed;',
   'if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, "forced-load", st.Want[st.Next]); }',
   'else if (r.Far && !hh)',
   'if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, "forced-load", st.Want[st.Next]); }',

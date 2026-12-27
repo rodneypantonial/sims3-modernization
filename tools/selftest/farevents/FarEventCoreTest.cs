@@ -144,6 +144,8 @@ static class FarEventCoreTest
             w.Host = 5; w.Guests = new ulong[] { 6, 7 }; FevState p = new FevState(); p.Guests = new FevGuest[2]; p.Guests[0].Id = 6; p.Guests[0].Here = true; p.Guests[1].Id = 7;
             Is(string.Join(",", FevCore.StageList(w, p, 20, 7).ConvertAll(x => x.ToString()).ToArray()) == "5,7,6", "both leads first, there or not");
         }
+        Is(FevCore.OnBack(false, false, false) == FevCore.kBackDrop && FevCore.OnBack(true, false, false) == FevCore.kBackTake, "give back: ours only");
+        Is(FevCore.OnBack(true, true, false) == FevCore.kBackWait && FevCore.OnBack(true, false, true) == FevCore.kBackWait, "give back waits: claimed, in view");
         Book();
         if (sFails == 0) Console.WriteLine("farevents core ok");
         return sFails == 0 ? 0 : 1;

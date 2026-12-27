@@ -37,8 +37,10 @@ namespace Ts3Fixes
             // F0b keeps an Ended record until this call.
             public virtual void PagedIn(FevRec r) { }
             public abstract FevTable Table(FevRec r);
-            // park EA's stage; false = stay live. Idempotent. The parked state is saved by EA, so EA must be able to run on
-            // from it after a load with no call from us (a save can happen while held or staging).
+            // Contract (docs/1064 §4): true only when EA can no longer run the event by itself (no EA alarm, situation or
+            // party tick starts, advances or ends it), also in a save made now and loaded again, until Resume or End.
+            // false = EA was not stopped and nothing was written. Idempotent: called again after every load. The parked state
+            // is saved by EA, so Resume must work from it.
             public abstract bool Hold(FevRec r);
             // EA continues. Usually the host is built; on a fallback view or a live-only end there may be no body at all.
             public abstract bool Resume(FevRec r, FevState s);
@@ -166,7 +168,8 @@ namespace Ts3Fixes
         static void FevClear()                                  // world quit: drop every record
         {
             sFevBook.Clear();
-            sFevStages.Clear(); sFevShownLots.Clear(); sFevMood.Clear();
+            sFevStages.Clear(); sFevShownLots.Clear(); sFevMood.Clear(); sFevBack.Clear();
+            sFevNotHeld = sFevGivenBack = sFevKept = 0;
             sFevEnded = sFevLiveOnly = sFevHeld = sFevStaged = sFevAborted = sFevErrors = 0;
             sFevRetried = sFevFilled = sFevWithdrawn = sFevAway = sFevEndedMid = sFevOffLot = 0;
             sFevSweepUs = 0;
@@ -188,9 +191,11 @@ namespace Ts3Fixes
                 FevRemoveAlarm(ref sFevDaily);
                 sFevDaily = AlarmManager.Global.AddAlarmRepeating(24f, TimeUnit.Hours, FevScanAll, 24f, TimeUnit.Hours,
                     "Ts3Fixes far events scan", AlarmType.NeverPersisted, null);
+                sFevAtLoad = true;                              // nothing has ticked yet: hold before EA's stage can run
                 FevScanAll();
             }
             catch (Exception x) { FevFail("world load", x); }
+            finally { sFevAtLoad = false; }
         }
 
         static void FevScanAll()
@@ -282,17 +287,31 @@ namespace Ts3Fixes
 
         // ---- hold / resume ----
 
-        // Park EA's stage, only for a lot nobody sees and no household, selected or unknown-scope Sim in it.
-        // mutant: ["a shown lot is parked", "|| CbIndex(r.Lot) < 0", ""]
-        // mutant: ["a household event is parked", "|| FevHh(r)", ""]
+        // Park EA's stage, only for a lot nobody sees and no household, selected or unknown-scope Sim in it. Right after a load
+        // that includes a loaded lot away from the camera (it may hold the Sims of a build the save cut off): held, unseen.
+        // mutant: ["a shown lot is parked", "|| (shown && !cut))", ")"]
+        // mutant: ["a household event is parked", "FevHh(r) || (shown", "(shown"]
         static void FevPark(FevRec r)
         {
             FevAdapter a = FevFor(r);
             long now = SimClock.CurrentTicks;
-            if (a == null || r.Phase != FevPhase.Planned || now >= r.End || !FevOn(r.Kind) || CbIndex(r.Lot) < 0 || FevHh(r)) return;
-            try { if (!a.Hold(r)) return; }
-            catch (Exception e) { FevFail(a.GetType().Name + " hold", e); return; }
+            if (a == null || r.Phase != FevPhase.Planned || now >= r.End || !FevOn(r.Kind)) return;
+            bool shown = CbIndex(r.Lot) < 0;
+            Lot lot = shown && sFevAtLoad && now >= r.Start ? LotManager.GetLot(r.Lot) : null;
+            bool cut = lot != null && !HlCamNear(lot), held = false;
+            if (FevHh(r) || (shown && !cut)) return;
+            try { held = a.Hold(r); }
+            catch (Exception e) { FevFail(a.GetType().Name + " hold", e); }
+            if (!held)
+            {
+                if ((r.Flags & FevFlags.NotHeld) != 0) return;      // the sweep asks again: counted once
+                r.Flags |= FevFlags.NotHeld;
+                sFevNotHeld++;
+                FevLog("farevents: HOLD-FAILED EA still runs it lot=0x" + r.Lot.ToString("X16") + " kind=" + r.Kind);
+                return;
+            }
             r.Phase = FevPhase.Held;
+            r.Far = cut;                                            // loaded lot: never handed to EA live
             sFevHeld++;
             if (r.Host != 0) FevClaim(r.Host, r.End, r.Key);
             if (r.Guests != null) foreach (ulong id in r.Guests) FevClaim(id, r.End, r.Key);
@@ -320,7 +339,16 @@ namespace Ts3Fixes
             public int FillAt;
             public readonly List<ObjectGuid> Ids = new List<ObjectGuid>();
             public readonly List<uint> Flags = new List<uint>();
+            public readonly List<ulong> Sims = new List<ulong>();   // Ids, Flags, Sims: only bodies this build created
+            public void Own(ObjectGuid g, uint was, ulong sim) { Ids.Add(g); Flags.Add(was); Sims.Add(sim); }
         }
+
+        // Bodies of a build that was cut off (forced load, mode change, save, withdrawn): given back to far-Sim later.
+        class FevBack { public ObjectGuid G; public ulong Lot; public int Tries; public long NextUs; public bool Place; }
+        static readonly Dictionary<ulong, FevBack> sFevBack = new Dictionary<ulong, FevBack>();   // by Sim
+        static int sFevNotHeld, sFevGivenBack, sFevKept;
+        static bool sFevAtLoad;
+        const long kFevBackUs = 5000000;
 
         static readonly Dictionary<ulong, FevStage> sFevStages = new Dictionary<ulong, FevStage>();   // by lot
         static readonly List<ulong> sFevShownLots = new List<ulong>();
@@ -384,12 +412,13 @@ namespace Ts3Fixes
         // CbStep, every frame: nothing while paused, saving, travelling or outside live mode.
         static void FevStageStep()
         {
-            if (sFevBook.Count == 0 && sFevStages.Count == 0 && sFevShownLots.Count == 0) return;
+            if (sFevBook.Count == 0 && sFevStages.Count == 0 && sFevShownLots.Count == 0 && sFevBack.Count == 0) return;
             if (SpiPaused() || sSaveBarrier || SaveInProgress() || !GameStates.IsLiveState || GameStates.IsTravelling) return;
             try
             {
                 foreach (FevStage h in sFevStages.Values) FevRehide(h);
                 FevShownStep();
+                FevBackStep();
                 long now = CbNowUs();
                 // after a load, a view that ended, a household Sim that left: park what can be parked now
                 if (now - sFevSweepUs >= kFevSweepUs)
@@ -516,7 +545,12 @@ namespace Ts3Fixes
                     if (IsPlayerDesc(d)) { st.Next++; return; }
                     if (d.ToddlerOrBelow && d.LotHome != lot) { st.Next++; return; }   // EA's safe spot sends them home
                     Sim s = d.CreatedSim;
-                    if (s != null && s.LotCurrent == lot) { st.R.Built++; st.Next++; st.Tries = 0; return; }
+                    if (s != null && s.LotCurrent == lot)
+                    {
+                        FevBack b;                          // ours from a cut-off build, not given back yet: ours again
+                        if (sFevBack.TryGetValue(id, out b) && b.G == s.ObjectId) { sFevBack.Remove(id); st.Own(b.G, FevHide(b.G), id); }
+                        st.R.Built++; st.Next++; st.Tries = 0; return;
+                    }
                     why = "elsewhere";
                     if (s == null)
                     {
@@ -527,9 +561,8 @@ namespace Ts3Fixes
                         finally { sFt4AsPlaced = asPlaced; }
                         if (s != null && !s.HasBeenDestroyed)
                         {
-                            uint was = World.ObjectGetHiddenFlags(s.ObjectId);
-                            World.ObjectSetHiddenFlags(s.ObjectId, was | (uint)HiddenFlags.Model);
-                            st.Ids.Add(s.ObjectId); st.Flags.Add(was);
+                            sFevBack.Remove(id);
+                            st.Own(s.ObjectId, FevHide(s.ObjectId), id);
                             st.R.Built++; st.Next++; st.Tries = 0;
                             sFevStaged++;
                             FevMoodBack(d);
@@ -540,6 +573,46 @@ namespace Ts3Fixes
             }
             catch (Exception e) { sFevErrors++; why = "threw"; FevFail("build", e); }
             FevPlaceFailed(st, id, why);
+        }
+
+        static uint FevHide(ObjectGuid g)                        // returns the flags before
+        {
+            uint was = World.ObjectGetHiddenFlags(g);
+            World.ObjectSetHiddenFlags(g, was | (uint)HiddenFlags.Model);
+            return was;
+        }
+
+        // Live, unpaused frames only (FevStageStep), at most one far take a frame. Waits while the camera is at the lot or an
+        // event claims the Sim; after kBackTries refusals, or with far takes off, the Sim stays an ordinary Sim.
+        // mutant: ["household body given back", " && !IsPlayerSim(s);", ";"]
+        static void FevBackStep()
+        {
+            if (sFevBack.Count == 0) return;
+            long now = CbNowUs();
+            foreach (KeyValuePair<ulong, FevBack> p in new List<KeyValuePair<ulong, FevBack>>(sFevBack))
+            {
+                FevBack b = p.Value;
+                if (now < b.NextUs) continue;
+                b.NextUs = now + kFevBackUs;
+                try
+                {
+                    Sim s = Sims3.SimIFace.Objects.IsValid(b.G) ? GameObject.GetObject<Sim>(b.G) : null;
+                    bool mine = s != null && !s.HasBeenDestroyed && !IsPlayerSim(s);
+                    if (mine && b.Place) { b.Place = false; FevPlace(b.Lot, b.G); }
+                    Lot lot = LotManager.GetLot(b.Lot);
+                    int act = FevCore.OnBack(mine, mine && FevClaimed(p.Key), lot != null && HlCamNear(lot));
+                    if (act == FevCore.kBackWait) continue;
+                    if (act == FevCore.kBackDrop) { sFevBack.Remove(p.Key); continue; }
+                    int refuse;
+                    FarTake t = FxTakeForUnload(s, 0, 0, out refuse);    // lot 0: no lot waits for it
+                    if (t == FarTake.Refused && ++b.Tries < FevCore.kBackTries) return;
+                    sFevBack.Remove(p.Key);
+                    if (t == FarTake.Pending || t == FarTake.Taken) sFevGivenBack++;
+                    else { sFevKept++; FevLog("farevents: guest kept as an ordinary Sim sim=" + p.Key + " take=" + t + " why=" + refuse); }
+                    return;
+                }
+                catch (Exception e) { sFevErrors++; sFevBack.Remove(p.Key); FevFail("give back", e); }
+            }
         }
 
         // Retry; then a lead withdraws the event, anyone else gives the place to a Sim of the eventcrowd picker.
@@ -587,8 +660,9 @@ namespace Ts3Fixes
         }
 
         // SpiActivate, the lot becomes visible: our bodies too, in the same tick. With places still open this is a forced
-        // load (save, travel, edge wait, mode change): nothing waits, the event is withdrawn (not shown half-built), EA's
-        // object stays parked in its own stage, so the save holds only that.
+        // load (save, travel, edge wait, mode change): nothing waits, the event is withdrawn (unseen and held), EA's object
+        // stays parked in its own stage. The bodies we made are unhidden (valid ordinary Sims in a save) and queued for
+        // FevBackStep; inside a save nothing else is done to them.
         // mutant: ["half-built event resumed", "if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, \"forced-load\", st.Want[st.Next]); }", ""]
         static void FevReveal(ulong lotId)
         {
@@ -601,14 +675,23 @@ namespace Ts3Fixes
                     if (st.Away) st.Next = 0;
                     if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, "forced-load", st.Want[st.Next]); }
                 }
+                // mutant: ["cut-off bodies not given back", "bool back = st.R.Far && !FevHh(st.R);", "bool back = false;"]
+                bool back = st.R.Far && !FevHh(st.R);
+                // mutant: ["body moved inside a save", "if (!(back && save)) FevPlace", "FevPlace"]
+                bool save = sSaveBarrier || SaveInProgress();
                 for (int i = 0; i < st.Ids.Count; i++)
                 {
                     try
                     {
                         if (!Sims3.SimIFace.Objects.IsValid(st.Ids[i])) continue;
-                        FevPlace(lotId, st.Ids[i]);         // footprints are back (SpiRestore ran); may clear the bit, restored next
+                        if (!(back && save)) FevPlace(lotId, st.Ids[i]);         // footprints are back (SpiRestore ran); may clear the bit, restored next
                         uint m = (uint)HiddenFlags.Model;
                         World.ObjectSetHiddenFlags(st.Ids[i], (World.ObjectGetHiddenFlags(st.Ids[i]) & ~m) | (st.Flags[i] & m));
+                        if (back)
+                        {
+                            FevBack b = new FevBack(); b.G = st.Ids[i]; b.Lot = lotId; b.Place = save;
+                            sFevBack[st.Sims[i]] = b;
+                        }
                     }
                     catch (Exception e) { sFevErrors++; FevFail("reveal", e); }
                 }
@@ -740,7 +823,7 @@ namespace Ts3Fixes
                 + " ended=" + sFevEnded + " live-only=" + sFevLiveOnly + " adapters=" + sFevAdapters.Count
                 + " held=" + sFevHeld + " staging=" + sFevStages.Count + " built=" + sFevStaged + " aborted=" + sFevAborted
                 + " retried=" + sFevRetried + " filled=" + sFevFilled + " withdrawn=" + sFevWithdrawn + " away=" + sFevAway
-                + " ended-mid=" + sFevEndedMid + " off-lot=" + sFevOffLot + " moods=" + sFevMood.Count + " errors=" + sFevErrors;
+                + " ended-mid=" + sFevEndedMid + " off-lot=" + sFevOffLot + " moods=" + sFevMood.Count + " not-held=" + sFevNotHeld + " back=" + sFevBack.Count + " given-back=" + sFevGivenBack + " kept=" + sFevKept + " errors=" + sFevErrors;
         }
     }
 }

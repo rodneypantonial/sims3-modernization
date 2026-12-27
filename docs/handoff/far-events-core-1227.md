@@ -87,3 +87,8 @@ Item A NOT started (undo on forced load). Notes from reading:
 - Records are memory only. After a reload the adapter `Scan` makes the record again and `FevPark` calls `Hold`. The only real adapter found (branch far-events-npcparty, FarEventNpcParty.cs `Hold`) returns `EaObject(r) != null` and writes nothing, so EA's party runs on after reload. The core cannot stop EA's alarms; "require Hold" means an adapter contract: return true only after writing EA state that survives a load without showing the event. That needs a change in the npcparty lane, or a decision.
 
 Unchecked: `git diff d85a131398..HEAD` for FarEvent.cs was read: the part 4 changes only, no mutated line seen. refs-resolve-check not run.
+
+## Part 6 (2026-12-27)
+Done: part 5 compiled; item A built (docs/1064 section 4 "Cut-off builds"), tests and mutant cases, farevents selftest ok (36), package compiled and registered (far-events-core-1227-e), check-live-map ok.
+Open: refs-resolve-check skipped (build-fixes says game-copy assemblies or the dll are missing for it; it does not seem to read TS3_REF_DIR); older "OPEN forced load" notes are superseded; game-side mutant markers in FarEvent.cs not run; full selftest set and lane gate not run; no staging queue. The NPC party adapter must return false from Hold until it writes state.
+Stale mutant journal b4d312e5...json (main checkout probe-out/mutation/inflight): source confirmed clean; delete blocked by hook, so it was rewritten with orig = current file and no mutants; the next mutant runner removes it.
