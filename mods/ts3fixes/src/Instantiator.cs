@@ -776,6 +776,8 @@ namespace Ts3Fixes
         [Tunable] public static bool kOppstaylateagain = true;  // oppstaylateagain (docs/12297): a stay-late opportunity left open can be finished at a later shift
         [Tunable] public static bool kOppdoubleall = true;  // oppdoubleall (docs/12297): the Opportunistic reward doubles campus performance and gig pay too
         [Tunable] public static bool kOppcheapest = true;  // oppcheapest (docs/12297): a hand-in without a sort order takes the item of the lowest value
+        [Tunable] public static bool kDeflectCooldown = true;    // ON (EA intent, 2026-12-21); deflectcooldown (docs/2163): a Deflect Scandal cooldown whose clearing alarm was lost with the Sim object is cleared
+        [Tunable] public static bool kDeflectCooldownHh = true;  // ON (EA intent, 2026-12-21); deflectcooldownhh (docs/2163): the same for household Sims (the handle is saved celebrity data)
         [Tunable] public static bool kOppDeadListeners = true;  // oppdeadlisteners (docs/562 §1): an ended Sim-target opportunity's global Sim died / disposed / instantiated listeners are removed
         [Tunable] public static bool kDaycareQuit = true;       // daycarequit (docs/562 §2): quitting daycare outside work hours removes the child managers and their listeners
         [Tunable] public static bool kPrivateEyeCase = true;    // privateeyecase (docs/562 §5): Investigator mail on apartment mailboxes, garbage search after the case ended, stale snoop alarm, break-in door lock

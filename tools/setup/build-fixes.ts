@@ -1007,6 +1007,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kOppstaylateagain value="True" />
     <kOppdoubleall value="True" />
     <kOppcheapest value="True" />
+    <kDeflectCooldown value="True" />
+    <kDeflectCooldownHh value="True" />
     <kOppDeadListeners value="True" />
     <kDaycareQuit value="True" />
     <kPrivateEyeCase value="True" />

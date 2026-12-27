@@ -327,6 +327,7 @@ namespace Ts3Fixes
             ApplyHhCleanupDup();   // docs/588 B10 §13
             ApplyVirtualHomeShare();   // docs/588 B10 §14
             ApplyCelebAlarmNull();   // docs/588 B10 §15
+            ApplyDeflectCooldown();  // docs/2163 (DeflectCooldown.cs): deflectcooldown / deflectcooldownhh, off by default
             ApplyDisposeVirtualSlot();   // docs/588 B10 §16
             ApplyAgingAlarmCancel();   // docs/588 B10 §17
             ApplyVirtualMoveInDup();   // docs/588 B10 §18
@@ -1170,6 +1171,7 @@ namespace Ts3Fixes
         // [4078-4079] unseenrelax (RouteBackoff.cs UrxBegin, contributor range): unseen townie plans run without ReplanToFindObstacleWhenPathPlanFails / BlockedByPeople / BlockedByDynamicFootprints / of them still failed.
         // [6840-6849] penwait / penwaithh (PenWait.cs, docs/939 §2): waits ended with the owner gone / per site playpen pick-up, outside play, social, walker pick-up / walker take-out loops capped / stale walker flags cleared at the Test / waits ended as in EA / out of scope / errors
         // [6850-6859] flagwait / flagwaithh (FlagWait.cs, docs/939 §5): ended with the owner gone / by the cap / per site toy oven, baby basket, ping pong, shower, tattoo, dj / out of scope / errors; [6865] interactions watched, [6866] watcher passes
+        // [11150-11152] deflectcooldown / deflectcooldownhh (DeflectCooldown.cs, docs/2163): stale Deflect Scandal cooldowns cleared / left (off or out of scope) / errors. 11150-11199 reserved (fixes-11150).
         // [9520-9527] bunkmakebed (BunkMakeBed.cs, docs/723; 9528-9529 spare): Make Bed runs whose parts route through another object / walked to its slots and in the part /
         // walk failed / part taken / would (off, or household without bunkmakebedhh) / EA's walk (mixed targets or gone) / errors / lifted reads.
         // [9400-9407] inventorybuffsweep / inventorybuffsweephh (InvBuffSweep.cs, docs/793; 9408-9419 spare): unpaused / dropped / kept (item still there) / out of scope / errors / passes / lines / running buff removed (Seeing Aces)
@@ -3104,6 +3106,8 @@ namespace Ts3Fixes
                 case "vampirehuntglow": return Instantiator.kVampireHuntGlow;
                 case "hottubwoohoofx": return Instantiator.kHotTubWoohooFx;
                 case "bribeguard": return Instantiator.kBribeGuard;
+                case "deflectcooldown": return Instantiator.kDeflectCooldown;  // docs/2163 (DeflectCooldown.cs), EA bug fix, ON (EA intent, 2026-12-21)
+                case "deflectcooldownhh": return Instantiator.kDeflectCooldownHh;  // household Sims too, off (docs/2163)
                 case "oppdeadlisteners": return Instantiator.kOppDeadListeners;
                 case "daycarequit": return Instantiator.kDaycareQuit;
                 case "privateeyecase": return Instantiator.kPrivateEyeCase;
@@ -5851,6 +5855,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
