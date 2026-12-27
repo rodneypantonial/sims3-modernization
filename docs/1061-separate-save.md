@@ -31,7 +31,10 @@ So setting `SaveName` and calling with `(true, false)` takes the same steps as E
 Build (`mods/ts3fixes/src/CloudedSeparateSave.cs`):
 
 - `SeparateSaveHook` wraps the function. With `SepFilled`, the third save is tried under its own name, then the player is asked, then the first free name (`<name> - separate`, `2` to `99`) is written. `SgSepRule` refuses that write when the target is there or `SepFilled` is false.
-- `SaveExistsHook` wraps `SaveFileNameExists`, which EA calls at 028e, before the question and `DeleteSaveFile` (02b4) [verified in IL; its only caller]. If the name exists and a lot that already made a save refuse is still out, it answers "not there", so EA skips the delete, and marks this save; `SbRun` then always refuses it and `SaveName` is put back.
+- `SaveExistsHook` wraps `SaveFileNameExists`, which EA calls at 028e, before the question and `DeleteSaveFile` (02b4) [verified in IL; its only caller]. If the name exists, `SgBeforeDelete` pages every lot in with the save's own settle pass (waits and retries up to 30 s) and asks the save guard. A lot still out, a throw or another save still running: the answer is "not there", so EA skips the delete, `SbRun` refuses this save and `SaveName` is put back. All lots in: page-outs stay frozen until the save returns, then those lots are clouded again.
+- Waiting is safe at that point: EA's own name dialog (025f) and question (02ab) yield in the same task just before and after it [verified in IL].
+- `LiveExistsHook` (first save in a new town, `LiveModeState` 03b0, delete at 03dc) and `PassportExistsHook` do the same. The file is kept, so the write guard refuses by itself. After a refused first save in a new town the name is emptied, so EA asks for a name again.
+- A save under a new name is refused like any other and names the lot; it is never written with the lot empty. `kGoneLots` now only shows for a write that goes ahead (old rule, town move) and no longer says that the game removed a file.
 - The marks are in `SaveRun`, found by the task of the save.
 - A real world change is `IsTravelling` or `MovingWorldName`. `HasTravelData` is only `sTravelData != null`, which `IsOnVacation` also needs, so it is true on a vacation world [verified in IL].
 
@@ -51,14 +54,18 @@ Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not a
 
 - Verified in code: no path writes a separate save while `SepFilled` is false; a marked Save As returns 11 before any write; another task's save takes no mark (selftest `saveguard`).
 - The false "old file was removed" and "saved with lots" messages are not shown for a separate write [verified in code, no selftest].
+- The new-name refusal, the "no old file" text and the world-change test are covered by selftest `saveguard`. `SgBeforeDelete` itself has no selftest.
 - Inferred: `SaveFileNameExists` is not inlined (119 bytes of IL with a loop); `SaveGame` runs in the task of `SaveGameSynchronous`.
 - Nothing is stored in the save. No Sim, lot or object is changed. The unreadable page file is not touched.
 
 ## 4. Open
 
-- Not compiled against the game assemblies and not run in the game. Test: arm `saveguard-fail`, save three times (all refused), then Save As over the old name: the file must be byte-identical.
-- Save As over an existing name when a lot first fails in that same save: EA has deleted the file by then, and the save is written with the lot empty. It needs a page-in before the delete.
-- Save As to a new name with a lot out is still written with that lot empty (older rule). `kGoneLots` then wrongly says that an old file was removed.
+- Compiled against the EA 1.69 assemblies (`ts3fixes.package.separate-save-1227-ea169`). Not run in the game. Test: arm `saveguard-fail`, save three times (all refused), then Save As over the old name: the file must be byte-identical.
+- Same test with the fault armed only before the first Save As over an old name: that first one must keep the file too. Then Save As to a new name: refused, no new file. Then disarm: Save As over the old name works and lots cloud again.
+- Left: all lots load before the delete, but one fails in the write right after it (for example the freeze was dropped while the question stayed open). The save is then refused, but the old file, which the player agreed to replace, is already gone.
+- Save As over an existing name now loads all clouded lots first, also with carry-save; the cost is not measured.
+- Keep data written by a page-in before `RcSaveBegin` is cleared by the save itself; thought harmless because those lots are in [inferred].
+- The Passport route after the kept file was not followed in the IL.
 - The Steam 1.67 IL was not compared.
 
 ## 5. Filling the lot
