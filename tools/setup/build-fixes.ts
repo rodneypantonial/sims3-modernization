@@ -586,6 +586,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFireworksWatchLate value="True" />
     <kRoleNullPurge value="True" />
     <kRegRoleNull value="True" />
+    <kRoleDupSlot value="True" />
+    <kRoleDupSlotHh value="True" />
     <kErrorTrapLoop value="True" />
     <kFightStayCap value="True" />
     <kLoopIdleBridge value="True" />
