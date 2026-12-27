@@ -180,6 +180,7 @@ namespace Ts3Fixes
         }
 
         static FevRec sFevNpcTest;
+        static int sFevNpcFirst;     // guest count at "start": a save + load must not change it
 
         // Test op for the queue (reflect_call): "start <hours>" | "state" | "look" | "away". Only harness test saves. It never
         // ends or starts a party that has a household, selected or unknown-scope guest; "start" retries until EA picked an NPC
@@ -209,6 +210,7 @@ namespace Ts3Fixes
                         sFevNpcTest = null;
                         foreach (FevRec r in sFevBook.All()) if (r.Ea == (object)p) sFevNpcTest = r;
                         if (sFevNpcTest == null) return "FAIL npcparty: no record";
+                        sFevNpcFirst = FevNpcGuests(p).Count;
                         return "npcparty start lot=0x" + p.Lot.LotId.ToString("X16") + " guests=" + sFevNpcTest.Guests.Length + " tries=" + tries;
                     }
                     return "FAIL npcparty: no party on a clouded lot in 20 tries";
@@ -239,7 +241,7 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 string names = "added,brought,,refused,left,errors";
                 string s = "npcparty state party=" + (p != null && p.Child != null ? "1" : "0") + " child=" + (p == null || p.Child == null ? "none" : p.Child.GetType().Name)
-                    + " started=" + (SimClock.CurrentTicks >= sFevNpcTest.Start ? "1" : "0") + " phase=" + sFevNpcTest.Phase + " shown=" + (CbIndex(sFevNpcTest.Lot) < 0 ? "1" : "0") + " onlot=" + on + " guests=" + all + " dup=" + dup + " hhon=" + hhon;
+                    + " started=" + (SimClock.CurrentTicks >= sFevNpcTest.Start ? "1" : "0") + " phase=" + sFevNpcTest.Phase + " shown=" + (CbIndex(sFevNpcTest.Lot) < 0 ? "1" : "0") + " onlot=" + on + " guests=" + all + " dup=" + dup + " hhon=" + hhon + " first=" + sFevNpcFirst;
                 string[] n = names.Split(',');
                 for (int i = 0; i < n.Length; i++) if (n[i] != "") s += " " + n[i] + "=" + c[kFevNpcPartySlot + i];
                 return s + " | " + FevStatus();
