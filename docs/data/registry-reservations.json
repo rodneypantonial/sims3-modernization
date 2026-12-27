@@ -17513,6 +17513,36 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2493",
+      "kind": "doc",
+      "from": 2493,
+      "to": 2493,
+      "what": "butlercookpath: the butler's own cooking rules",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-13150",
+      "kind": "fixes",
+      "from": 13150,
+      "to": 13154,
+      "what": "butlercookpath 13150-13154",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-14080",
+      "kind": "fixes",
+      "from": 14080,
+      "to": 14080,
+      "what": "butlercookpath would 14080",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
     }
   ]
 }
