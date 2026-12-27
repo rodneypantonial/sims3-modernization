@@ -17513,6 +17513,24 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-28508",
+      "kind": "fixes",
+      "from": 28508,
+      "to": 28511,
+      "by": "deepvalues-1222",
+      "what": "sitpartrepair (fix/sitpartrepair): would / fixed / errors / spare; reserved by hand under the registry lock",
+      "at": "2026-12-22T01:56:17.000Z"
+    },
+    {
+      "id": "doc-2120",
+      "kind": "doc",
+      "from": 2120,
+      "to": 2120,
+      "by": "deepvalues-1222",
+      "what": "sitpartrepair (fix/sitpartrepair), deep-values-1222",
+      "at": "2026-12-22T01:55:46.000Z"
     }
   ]
 }
