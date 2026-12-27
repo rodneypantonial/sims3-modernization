@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-32200",
+      "kind": "fixes",
+      "from": 32200,
+      "to": 32215,
+      "by": "events-1222",
+      "what": "events-1222 core block: evremoveskip 32200-32204 (32205-32207 spare), evthrowkeep 32208-32211 (32212-32215 spare); registry.ts reserve refuses (contributor blocks full), entered by hand",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3100",
+      "kind": "doc",
+      "from": 3100,
+      "to": 3100,
+      "by": "events-1222",
+      "what": "evremoveskip/evthrowkeep (fix/evremoveskip-1222)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
