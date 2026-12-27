@@ -2404,8 +2404,9 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
         g_clSet[k].flags |= CL_FOREIGN;
         return now;
     }
-    // lot-source-keep-1227: -2 / -8 = busy or not ready, asked again; -21 with objects is in (ts3fixes' short check decides)
-    if (rc != 0 && rc != -2 && rc != -8 && !(rc == -21 && now > 0)) ClBadSet(id, true);
+    // lot-source-keep-1227: -1 (clouding not live), -2 / -8 (busy, not ready) and -3 (save being written, no world) come before
+    // the source is read: asked again, never marked. -21 with objects is in (ts3fixes' short check decides)
+    if (rc != 0 && rc != -1 && rc != -2 && rc != -3 && rc != -8 && !(rc == -21 && now > 0)) ClBadSet(id, true);
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
     // in from its own page, not from a save's content: a whole verdict on this load is proof, so it may clear an earlier mark
     if ((rc == 0 || (rc == -21 && now > 0)) && !(defer & CL_SLDEF) && !refill) ClBadProve(id);

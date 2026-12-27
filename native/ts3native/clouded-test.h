@@ -420,6 +420,10 @@ static void TestClPend() {
     ClBadSet(L1, true), ClQuitImpl(), g_clLive = true, wcscpy_s(g_clSrc, L"C:\\none\\Pend Test.world");
     ClBadSet(L1, false), lots(0), assert(ClBadAsk(L1) == 1 && ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p2));
     ClBadProve(L1), ClBadSet(L1, false), assert(!ClBadAsk(L1));  // a load from the older page clears it
+    // a result from before the source was read says nothing about it
+    for (int rc : {-1, -2, -3, -8}) lots(1), ClDoneImpl(L1, rc, 0), assert(!ClBad(dir, L1));
+    lots(1), ClDoneImpl(L1, -4, 0), assert(ClBad(dir, L1));
+    ClBadProve(L1), ClBadSet(L1, false), assert(!ClBad(dir, L1));
     lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && there(p1) && !there(p2));
     DeleteFileW(pend), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && !there(p1));
     // a page that equals the world file: the file says born from the start, the live row only after a good save
