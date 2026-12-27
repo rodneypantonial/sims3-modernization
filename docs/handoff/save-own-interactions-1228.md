@@ -118,3 +118,6 @@ Prefix for the save jobs: steps 0-19 of repro `clouded-rhhh-bp` (new Bridgeport 
 After the run, on each save folder: `node tools/save-has-class.ts <folder> RhHhWaitWork RhHhCarDef HsHelmHandOff`
 (expected: SvOwnQ 0, SvOwnC 1, SvOwnR 1). No queue key runs a script after a job: this is a manual step.
 Missing: no agent command reads "Sim not stuck"; judge it from `sim_details` twice with sim time between. `HsHelmHandOff` has no job (needs a houseboat).
+
+## Fifth pass (2026-12-28): queue written, not run
+`tools/harness/queues/save-own-1228-ea.json` + repros `save-own-make-q|r|c`, `save-own-load`; registered the `-eacrash` ini. Dry run exit 2 (reach 0 errors, preflight ok, P advisories seen in the tail; cause of exit 2 not confirmed). Open: car menu label "Work" [inferred]; paused save may give `lot-out=1` (job a then FAILs); d may not reproduce; whether the active Sim has a job; reach WARN on step 5 (copied from clouded-rhhh-bp); gate not run.

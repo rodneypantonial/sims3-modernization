@@ -24,3 +24,7 @@
 - [verified, code] household and selected Sims are swapped too: the file holds EA's instance or nothing in place of our object, not their exact state (docs/1024 "Own interaction swap", `hh-allow`); Rodney has NOT yet confirmed this household save-data case. No teleport, no faked result.
 - [verified, code] the helm stand-in comes from EA's definition directly: no helm interaction listing (and no Test) during a save.
 - [verified, run] `tools/selftest/saveown`, `directsave`, `savecomplete`, `savebarrier`, `saveguard`, `clearnpc`, `householdexempt` pass. SaveOwnCore mutants run at the fold.
+
+## Live queue (not run)
+`tools/harness/queues/save-own-1228-ea.json`: a fix, paused save; b its load with the mod; c its load without our mods; d save at once at normal speed (running-left); e its load without our mods; control base package. The class check is a manual step, commands in the queue note. "Not stuck" = the active Sim changes position within 60 s at ultra.
+Gap: `HsHelmHandOff` has no job; it needs a houseboat and no existing repro reaches the hand-off.
