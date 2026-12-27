@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2742-traffic-guard.md` (2026-12-22, code, built, NOT RUN): `trafficguard` (ON, 29920-29925): `Lot.StreetParking` is null for an undocked houseboat lot and food truck, ice cream truck and traffic code use it with no test (a random-lot pick in `FoodTruckBase.OneShotRouteToLot`); a null answer becomes one spot-less parking with EA's own "no spot" answers, and a throw in `TrafficManager`'s task costs one pass. Forced repro `trafficguard-force`.
