@@ -8,7 +8,7 @@ namespace Ts3Fixes
     enum FevKind { Festival, NpcParty, PlayerParty, Wedding, NpcShow, SimFest, Dj, Gig, Prom, Graduation, Sports, Misc,
                    Brawl, Invasion, Orientation, Science, Jam, Visit, Alien }   // append only: the number is part of the seed
     enum FevPhase { Planned, Held, Staging, Live, Ended }
-    [Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4, NotHeld = 8 }  // Hh = live only (a household, selected or unknown-scope Sim)
+    [Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4, NotHeld = 8, Withdrawn = 16 }  // Hh = live only (a household, selected or unknown-scope Sim)
     struct FevGuest { public ulong Id; public bool Here; public int Activity; public int Spot; }  // Activity -1 = not here
     struct FevState { public FevPhase Phase; public int Present; public FevGuest[] Guests; }      // Guests: one per FevRec.Guests, same order
 
@@ -22,7 +22,7 @@ namespace Ts3Fixes
         public FevFlags Flags;
         public int Sub;         // lane-owned variant within Kind (which EA class); picks the adapter
         public object Ea;       // EA's object; null when EA has only tuning, or none yet. Never saved
-        public int Built;       // bodies shown by our staging (D6 counts them)
+        public int Built;       // places our staging reserved (D6 counts them, built or not)
         public bool Far;        // withdrawn: not shown, never handed to EA live, ends far (a new view tries again). Never saved
     }
 
@@ -63,15 +63,17 @@ namespace Ts3Fixes
         public bool Claimed(ulong sim, long now) { return Live(mClaims, sim, now); }
         public void HoldLot(ulong lot, long until, ulong ev = 0) { Set(mLots, lot, until, ev); }
 
-        // A renewal by the same event keeps the later end; any other call overwrites; until 0 releases.
+        // A renewal by the same event keeps the later end; any other call overwrites; until 0 releases only the same key's.
         static void Set(Dictionary<ulong, Till> d, ulong id, long until, ulong ev)
         {
             Till old;
-            if (until <= 0) { d.Remove(id); return; }
+            if (until <= 0) { if (d.TryGetValue(id, out old) && old.Ev == ev) d.Remove(id); return; }
             if (ev != 0 && d.TryGetValue(id, out old) && old.Ev == ev && old.Until > until) return;
             Till t; t.Until = until; t.Ev = ev;
             d[id] = t;
         }
+
+        public bool ClaimedByOther(ulong sim, long now, ulong ev) { return Live(mClaims, sim, now) && mClaims[sim].Ev != ev; }
 
         static bool Live(Dictionary<ulong, Till> d, ulong id, long now)
         {
@@ -208,17 +210,12 @@ namespace Ts3Fixes
             return lead ? kWithdraw : kFill;
         }
 
-        internal const int kBackTries = 10, kBackDrop = 0, kBackWait = 1, kBackTake = 2;
+        internal const int kBackTries = 10, kBackDrop = 0, kBackTake = 2;
 
-        // A body of a cut-off build. Not ours any more (gone, household, selected): dropped. Claimed by an event, or the camera
-        // at the lot: asked again later, not counted.
-        // mutant: ["body taken in view", "claimed || inView", "claimed"]
-        // mutant: ["claimed body taken", "claimed || inView", "inView"]
-        internal static int OnBack(bool mine, bool claimed, bool inView)
-        {
-            if (!mine) return kBackDrop;
-            return claimed || inView ? kBackWait : kBackTake;
-        }
+        // A hidden body of a build that was not shown. Not ours any more (gone, household, selected) or claimed by an event:
+        // unhidden and dropped. Else taken, camera or not (nobody sees it).
+        // mutant: ["claimed body taken", "!mine || claimed", "!mine"]
+        internal static int OnBack(bool mine, bool claimed) { return !mine || claimed ? kBackDrop : kBackTake; }
 
         // May EA run a parked event on? A household event always; else only one not withdrawn and not over.
         // mutant: ["withdrawn event resumed", "!r.Far && now < r.End", "now < r.End"]

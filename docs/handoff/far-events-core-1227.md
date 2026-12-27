@@ -116,3 +116,11 @@ Then:
 Rodney's rules: bodies only when viewed; built in slices and clouded or hidden until complete, never half built; at most 20 Sims, all events together; not holding up = fix, not EA live; household and selected Sims never staged, moved or given back; never stop player actions, avoid refusals and waits, repair afterwards.
 
 From the NPC party lane (branch far-events-npcparty-1227): its Hold defers EA's stage alarm by 10 sim minutes, but EA can still end a held party (pulse alarm) or advance it when a selectable Sim enters.
+
+## Part 7 state (context cap reached)
+Done in code (items 1-12): forced load keeps building in slices with bodies hidden (FevBeforeSave unhides for the write); shown-lot staging (FevStart, FevStage.Shown) for load with camera on lot, floor/unit views, held sweep; unshown bodies stay hidden until taken; Want reserved for the cap; FevAdapter.Parked; held+household resumes; release needs the claim key; item 8; FevNoBody; unviewed refused End = Ended; b.Place removed; order log lines; unique moodlet mutant. Package compiles; tools/selftest/farevents passes (37 mutants).
+Open, next agent:
+1. docs/1064: update section 4 (the OPEN forced load and "cut-off builds" text are now wrong) and the contract: `Parked(r)`; a held EA object may end on its own (Alive false: record dropped, claims released) or advance when a selectable Sim enters (core resumes; Resume must accept it); FevRelease takes the claim key (lanes F13b-e must pass r.Key).
+2. Dry run of run-mutants on FarEvent.cs / FarEventCore.cs (never stop midway); check-docs-code; check-live-map; builds.json row; selftest-all; lane gate.
+3. Item 13 (coordinator): UdOdd (UnloadDesim.cs:43) does not call FevClaimed; confirm, then let a claimed Sim keep its body until the claim end, with a selftest case. docs/1067 3.15/3.16 ("claim after EA built the Sim", not "wake first") only if on this branch (no docs/1067 here).
+4. Unchecked: whether SbRunOnce runs for every save kind when clouding is off (else a hidden bit can be saved); EA 1.69; FevOrder lines live; parked EA object stays orphaned if the lane switch is off at load (no adapter registered).

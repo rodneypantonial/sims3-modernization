@@ -54,7 +54,7 @@ static class FarEventCoreTest
         Is(!fb.Holds(9, 50) && !fb.Claimed(8, 50), "another event overwrites");
         fb.HoldLot(9, 80); fb.Claim(8, 80); fb.HoldLot(9, 50); fb.Claim(8, 50);
         Is(!fb.Holds(9, 50) && !fb.Claimed(8, 50), "no event overwrites");
-        fb.HoldLot(9, 80, 1); fb.Claim(8, 80, 1); fb.HoldLot(9, 0, 1); fb.Claim(8, 0);
+        fb.HoldLot(9, 80, 1); fb.Claim(8, 80, 1); fb.HoldLot(9, 0, 2); fb.Claim(8, 0); Is(fb.LotHolds == 1 && fb.Claims == 1, "release needs the key"); Is(fb.ClaimedByOther(8, 0, 2) && !fb.ClaimedByOther(8, 0, 1), "claimed by another"); fb.HoldLot(9, 0, 1); fb.Claim(8, 0, 1);
         Is(fb.LotHolds == 0 && fb.Claims == 0, "release frees a longer claim");
     }
 
@@ -144,8 +144,8 @@ static class FarEventCoreTest
             w.Host = 5; w.Guests = new ulong[] { 6, 7 }; FevState p = new FevState(); p.Guests = new FevGuest[2]; p.Guests[0].Id = 6; p.Guests[0].Here = true; p.Guests[1].Id = 7;
             Is(string.Join(",", FevCore.StageList(w, p, 20, 7).ConvertAll(x => x.ToString()).ToArray()) == "5,7,6", "both leads first, there or not");
         }
-        Is(FevCore.OnBack(false, false, false) == FevCore.kBackDrop && FevCore.OnBack(true, false, false) == FevCore.kBackTake, "give back: ours only");
-        Is(FevCore.OnBack(true, true, false) == FevCore.kBackWait && FevCore.OnBack(true, false, true) == FevCore.kBackWait, "give back waits: claimed, in view");
+Is(FevCore.OnBack(false, false) == FevCore.kBackDrop && FevCore.OnBack(true, false) == FevCore.kBackTake, "give back: ours only");
+        Is(FevCore.OnBack(true, true) == FevCore.kBackDrop, "give back: claimed dropped");
         Book();
         if (sFails == 0) Console.WriteLine("farevents core ok");
         return sFails == 0 ? 0 : 1;
