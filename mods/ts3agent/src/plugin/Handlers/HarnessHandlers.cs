@@ -34,6 +34,8 @@ namespace Ts3Agent
             RegisterRare();
             RegisterReproTraitWeights(); // ReproTraitWeightsHandlers.cs, repro traitweights-forced (docs/2092)
             RegisterRareVehicles();
+            RegisterReproEarlyConsign(); // ReproEarlyConsignHandlers.cs, repros earlyconsign-forced, earlyrelic-forced (docs/12308)
+            RegisterReproConsignReturn(); // ReproConsignReturnHandlers.cs, repro consignreturnhh-forced (docs/2099)
             RegisterVehicleCensus(); // VehicleCensusHandlers.cs, docs/544
             RegisterTownieTrips(); // TownieTripsHandlers.cs, docs/544 §5
             RegisterLeakCensus(); // LeakCensusHandlers.cs, docs/191 leak_census
