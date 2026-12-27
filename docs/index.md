@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4101-baby-crying-alarm.md` (2026-12-22, decompiled, built, NOT RUN): `cryroomdrop` / `swingcryalarm` (ON, 38210-38214): after IdleManager.StopCrying or the store baby swing's StopChildCrying the crying alarm is rebuilt from the causes left (EA's Lot or Room alarm), so a baby with only room-level causes no longer disturbs the whole lot and the swing's Hungry pulse ends; forced repro babycry-force, queue force-babycry-1222.

@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-4101",
+      "kind": "doc",
+      "from": 4101,
+      "to": 4101,
+      "by": "babytoddler-1222",
+      "what": "babycry: crying alarm lot-to-room drop and baby swing alarm",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-38210",
+      "kind": "fixes",
+      "from": 38210,
+      "to": 38219,
+      "by": "babytoddler-1222",
+      "what": "babycry 38210-38214 (fixed room / swing, would room / swing, errors), 38215-38219 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
