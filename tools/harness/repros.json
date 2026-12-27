@@ -330011,6 +330011,335 @@
     "cleanup": []
   },
   {
+    "id": "arcadewatch-force",
+    "bug": "Nobody ever watches an upright arcade machine by free will: two scoring functions share the name WatchGameScoringFunction, the arcade table's wins in EA's list and answers 0 for every other machine (docs/12408)",
+    "fix": "ts3fixes ArcadeWatch.cs: arcadewatch, arcadewatchhh (default on), docs/12408",
+    "save": "any home town",
+    "note": "SIMULATED: arcade machines that exist only in memory, a townsperson noted as the player, game time set by hand; the function that EA's own list holds is asked for the wish to watch. The line names the class whose function won, so it also decides the case with simler90's core. Control in both arms: arcade table above 0, an upright machine without a player 0, the played Sim as arcadewatchhh says. Not covered: a Sim walking over to watch. Nothing is put into the world.",
+    "expect": "off: 'verdict: BROKEN' (would 119801 up). on: 'verdict: FIXED' (fixed 119802 up). Errors = 0. 'setup:' = no verdict, 'BAD' = the control failed or an error.",
+    "switches": [
+      "arcadewatch",
+      "arcadewatchhh"
+    ],
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ArcadeWatchCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "mustMatch": "verdict: OK",
+        "note": "the rules and the hook"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "arcadewatch": false
+        },
+        "mustMatch": "\"arcadewatch\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "arcadewatch_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 2,
+        "note": "off arm: EA's scoring function of the watch orders on prepared machines"
+      },
+      {
+        "cmd": "arcadewatch_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ArcadeWatchCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "off arm counters (also in ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "arcadewatch": true
+        },
+        "mustMatch": "\"arcadewatch\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "arcadewatch_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 2,
+        "note": "on arm: EA's scoring function of the watch orders on prepared machines"
+      },
+      {
+        "cmd": "arcadewatch_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.ArcadeWatchCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also in ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "arcadewatchhh": false
+        },
+        "mustMatch": "\"arcadewatchhh\":false",
+        "waitS": 1,
+        "note": "played Sims left out"
+      },
+      {
+        "cmd": "arcadewatch_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 2,
+        "note": "the played Sim's wish stays EA's 0 now"
+      },
+      {
+        "cmd": "arcadewatch_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*hh off\\).*verdict: FIXED",
+        "note": "hh off verdict"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "arcadewatch": true,
+          "arcadewatchhh": true
+        },
+        "note": "switches back to the default"
+      }
+    ],
+    "regexCases": {
+      "verdict: OK": {
+        "match": [
+          "arcadewatch check (switch on): rows and hook True; verdict: OK; would"
+        ],
+        "noMatch": [
+          "arcadewatch check (switch on): rows and hook False; verdict: UNEXPECTED; would"
+        ]
+      },
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "arcadewatch force (switch off), simulated: x; control ok; would 1, fixed 0, errors 0; verdict: BROKEN"
+        ],
+        "noMatch": [
+          "arcadewatch force (switch off), simulated: x; control ok; would 1, fixed 0, errors 0; verdict: UNCLEAR"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "arcadewatch result (switch off): would 119801=3, fixed 119802=0, errors 119804=0"
+        ],
+        "noMatch": [
+          "arcadewatch result (switch off): would 119801=3, fixed 119802=0, errors 119804=2"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "arcadewatch force (switch on), simulated: x; control ok; would 1, fixed 0, errors 0; verdict: FIXED"
+        ],
+        "noMatch": [
+          "arcadewatch force (switch on), simulated: x; control ok; would 1, fixed 0, errors 0; verdict: UNCLEAR"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "arcadewatch result (switch on): would 119801=0, fixed 119802=3, errors 119804=0"
+        ],
+        "noMatch": [
+          "arcadewatch result (switch on): would 119801=0, fixed 119802=3, errors 119804=2"
+        ]
+      },
+      "\\(switch on\\).*hh off\\).*verdict: FIXED": {
+        "match": [
+          "arcadewatch force (switch on), simulated: x (hh off); control ok; would 0, fixed 3, errors 0; verdict: FIXED"
+        ],
+        "noMatch": [
+          "arcadewatch force (switch on), simulated: x (hh on); control ok; would 0, fixed 3, errors 0; verdict: FIXED"
+        ]
+      }
+    }
+  },
+  {
+    "id": "familydinner-force",
+    "bug": "A townsperson who cooks a family-size meal by free will eats alone: the end of cooking calls people only when the order said so (docs/12408)",
+    "fix": "ts3fixes FamilyDinner.cs: familydinner (default on), docs/12408",
+    "save": "any home town",
+    "note": "SIMULATED: five test Sims of one family off the map, their lot field set to a home lot that is not the played one, moodlets, sleep and a talk set by hand, a finished family meal off the map. EA's own end of cooking is called for the cook, and the order it leaves in her queue is read. Expected call: the hungry member only. Control in both arms: the sleeping member, the full one, the one in a talk and the cook are not named, a cook who is not at home calls nobody, and EA lets the hungry member take a plate. Not covered: anybody walking to the table or eating. Makes and removes test Sims named Nph in one call: don't save.",
+    "expect": "off: 'verdict: BROKEN' (would 119811 up). on: 'verdict: FIXED' (fixed 119812 up). Errors = 0. 'setup:' = no verdict, 'BAD' = the control failed or an error.",
+    "switches": [
+      "familydinner"
+    ],
+    "steps": [
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FamilyDinnerCheck",
+          "args": [
+            "run"
+          ]
+        },
+        "mustMatch": "verdict: OK",
+        "note": "the rules and the hook"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "familydinner": false
+        },
+        "mustMatch": "\"familydinner\":false",
+        "waitS": 1,
+        "note": "arm off"
+      },
+      {
+        "cmd": "familydinner_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 2,
+        "note": "off arm: EA's end of cooking with a prepared family and dish"
+      },
+      {
+        "cmd": "familydinner_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "note": "off arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FamilyDinnerCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "off arm counters (also in ts3native.log)"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "familydinner": true
+        },
+        "mustMatch": "\"familydinner\":true",
+        "waitS": 1,
+        "note": "arm on"
+      },
+      {
+        "cmd": "familydinner_force",
+        "args": {
+          "op": "trigger"
+        },
+        "waitS": 2,
+        "note": "on arm: EA's end of cooking with a prepared family and dish"
+      },
+      {
+        "cmd": "familydinner_force",
+        "args": {
+          "op": "read"
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "note": "on arm verdict"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FamilyDinnerCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b",
+        "note": "on arm counters (also in ts3native.log)"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "familydinner": true
+        },
+        "note": "switches back to the default"
+      }
+    ],
+    "regexCases": {
+      "verdict: OK": {
+        "match": [
+          "familydinner check (switch on): rows and hook True; verdict: OK; would"
+        ],
+        "noMatch": [
+          "familydinner check (switch on): rows and hook False; verdict: UNEXPECTED; would"
+        ]
+      },
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "familydinner force (switch off), simulated: x; control ok; would 1, fixed 0, errors 0; verdict: BROKEN"
+        ],
+        "noMatch": [
+          "familydinner force (switch off), simulated: x; control ok; would 1, fixed 0, errors 0; verdict: UNCLEAR"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "familydinner result (switch off): would 119811=3, fixed 119812=0, errors 119814=0"
+        ],
+        "noMatch": [
+          "familydinner result (switch off): would 119811=3, fixed 119812=0, errors 119814=2"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "familydinner force (switch on), simulated: x; control ok; would 1, fixed 0, errors 0; verdict: FIXED"
+        ],
+        "noMatch": [
+          "familydinner force (switch on), simulated: x; control ok; would 1, fixed 0, errors 0; verdict: UNCLEAR"
+        ]
+      },
+      "\\(switch on\\): .*fixed \\d+=[1-9].*errors \\d+=0\\b": {
+        "match": [
+          "familydinner result (switch on): would 119811=0, fixed 119812=3, errors 119814=0"
+        ],
+        "noMatch": [
+          "familydinner result (switch on): would 119811=0, fixed 119812=3, errors 119814=2"
+        ]
+      }
+    }
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",
