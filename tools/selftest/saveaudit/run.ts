@@ -577,13 +577,13 @@ static class T {
     CloudedIc.Arms = 0; sSgKeepUrn.Add(1); SgKeepWrite(false, "x", delegate { return 0; });
     if (CloudedIc.Arms != 0) return 6;   // one copy per save name
     // no SaveHook: a copy that fails at the write is told; with it, SaveHook tells
-    sSgKeepUrn.Clear(); CloudedSaveGuardCore.Separate = false; said = ""; Write(false, "game", true); if (!said.Contains("N")) return 8;
-    CloudedSaveGuardCore.Separate = true; said = ""; Write(false, "game", true); return said.Contains("N") ? 9 : 0;
+    sSgKeepUrn.Clear(); CloudedSaveGuardCore.Separate = false; said = ""; sBuKept.Clear(); sSgKeepUrn.Add(1); Write(false, "game", false); if (!said.Contains("N")) return 8;
+    CloudedSaveGuardCore.Separate = true; said = ""; sBuKept.Clear(); sSgKeepUrn.Add(1); Write(false, "game", false); return said.Contains("N") ? 9 : 0;
   }
 }`, keep, [['unarmed-marked', swap(keep, 'res == 1 && name', '(res == 1 || armed != 1) && name')], ['failed-marked', swap(keep, 'res == 1 && name', 'res != 0 && name')], ['no-file-marked', swap(keep, 'res == 1 && name', '(res == 1 || res == 2) && name')],
   ['refusable-destroys', swap(keep, '(sh.Count + ns.Count + us.Count + ouNew.Count == 0 || CloudedSaveGuardCore.Written(travel, kind))', 'true')], ['never-destroys', swap(keep, 'BuDestroyAtWrite();', ';')],
   ['after-write', swap(swap(keep, 'BuDestroyAtWrite();', ';'), 'uint w = ea();', 'uint w = ea(); BuDestroyAtWrite();')], ['copied-twice', swap(keep, 'sBuKept.TryGetValue(o, out m) && m.Contains(name)', 'false')],
-  ['failed-copy-silent', swap(keep, 'if (!CloudedSaveGuardCore.Separate) SgSay(CloudedSaveGuardCore.kNoCopyNoSave);', '')]]);
+  ['failed-copy-silent', swap(keep, '                if (!CloudedSaveGuardCore.Separate) SgSay(CloudedSaveGuardCore.kNoCopyNoSave);', '')]]);
 
 // ---- a new freeze clears the mark of a destroyed waiting save ----
 const sf = method(sbs, 'static void SaveFreeze(string why)');

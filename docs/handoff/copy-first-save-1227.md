@@ -11,7 +11,7 @@ Noted, not changed:
 - A refused write during `WorldChange` returns silently from `SaveHook`; a town move shows EA's ForceMoveCancel notice, a kGame save while travelling shows none [inferred: EA blocks saving then].
 
 ## Open, in this order (commit after each, last line `Assisted with AI`)
-0. saveaudit: run `node tools/selftest/saveaudit/run.ts` (slower than 120 s, run in background); new keep-travel case + mutant `failed-copy-silent` of step 2.
+0. saveaudit: full run had one FAIL (mutant failed-copy-silent hit the comment); anchor fixed and that mutant killed by hand (exit 8). Rerun `node tools/selftest/saveaudit/run.ts` once (about 10 min, run in background) before handing on.
 3. MAJOR. src/DisposeSpread.cs:202-209: a queued save fails, the notice fires, and the held quit or load runs at once: progress lost unwarned. When a queued save throws or returns false and a quit/load is held, try once more under a new name (existing separate-name path), then let the quit go. If that fails too, do what EA's own save-and-quit does on a failed save; read it in the IL of 1.67 and 1.69 and say what it is. Either way the player's next quit goes straight through. No dialog of ours.
 4. MINOR, all:
    - cancelling the name dialog of a queued Save As must not say the save did not happen, and is no failure for step 3;
