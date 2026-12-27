@@ -69,13 +69,14 @@ namespace Ts3Fixes
                 after = CloudedPlayPickCore.After(HlBorn(lotId), yes, GameStates.IsWorldShuttingDown);
                 if (after == CloudedPlayPickCore.kGo)
                 {
+                    asked = true;   // from here a throw or no body never plays
                     PpMake(lotId, lot, born);
-                    if (!FsBodyThere(lot)) { after = CloudedPlayPickCore.kStay; asked = true; }   // never play without a Sim
+                    if (!FsBodyThere(lot)) after = CloudedPlayPickCore.kStay;
                 }
                 FsNote(lotId, true, after);
             }
             catch (Sims3.SimIFace.ResetException) { throw; }
-            catch (Exception x) { after = CloudedPlayPickCore.AfterThrow(asked, after); DiagLine("cloudedborn: play pick threw " + x.GetType().Name + ": " + x.Message); }
+            catch (Exception x) { after = CloudedPlayPickCore.AfterThrow(asked, after); DiagLine("cloudedborn: play pick threw " + x.GetType().Name + ": " + x.Message); if (asked) FsNotice(CloudedPlayPickCore.Failed(FsName(lot))); }
             if (gen != sPpGen || GameStates.IsWorldShuttingDown) return;
             if (CloudedPlayPickCore.MayPlay(asked, after)) play();
             else if (CloudedPlayPickCore.RestoreNav(true, after)) FsRestoreNav();

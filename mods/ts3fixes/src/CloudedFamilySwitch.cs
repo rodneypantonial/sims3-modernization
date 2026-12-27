@@ -62,7 +62,12 @@ namespace Ts3Fixes
                 return after == CloudedPlayPickCore.kGo;
             }
             catch (Sims3.SimIFace.ResetException) { throw; }
-            catch (Exception x) { ShortcutLog("cloudedborn: family switch threw " + x.GetType().Name + ": " + x.Message); return false; }
+            catch (Exception x)
+            {
+                ShortcutLog("cloudedborn: family switch threw " + x.GetType().Name + ": " + x.Message);
+                FsNotice(CloudedPlayPickCore.Failed(FsName(lot)));
+                return false;
+            }
         }
 
         // EA needs one active Sim. A lot that is in is EA's own switch; with it out and nobody at home, one member is put somewhere loaded.
@@ -118,9 +123,20 @@ namespace Ts3Fixes
         {
             string l = "cloudedborn: family switch lot=0x" + lot.LotId.ToString("X16") + " refused, nobody can be brought in";
             ShortcutLog(l); DiagLine(l);
-            try { StyledNotification.Show(new StyledNotification.Format(CloudedPlayPickCore.NoBody(FsName(lot)), StyledNotification.NotificationStyle.kSystemMessage)); }
-            catch (Sims3.SimIFace.ResetException) { throw; }
-            catch (Exception x) { ShortcutLog("cloudedborn: family switch notice threw " + x.GetType().Name); }
+            FsNotice(CloudedPlayPickCore.NoBody(FsName(lot)));
+        }
+
+        // said from the picker or Edit Town, where a notification may not show [inferred]: held until live mode is back
+        static void FsNotice(string text)
+        {
+            Simulator.AddObject(new LoopTask(delegate
+            {
+                while (!GameStates.IsLiveState && !GameStates.IsWorldShuttingDown) using (SaveRun.Yield()) Simulator.Sleep(0);
+                if (GameStates.IsWorldShuttingDown) return;
+                try { StyledNotification.Show(new StyledNotification.Format(text, StyledNotification.NotificationStyle.kSystemMessage)); }
+                catch (Sims3.SimIFace.ResetException) { throw; }
+                catch (Exception x) { ShortcutLog("cloudedborn: family switch notice threw " + x.GetType().Name); }
+            }));
         }
 
         // A dialog that fails counts as No.

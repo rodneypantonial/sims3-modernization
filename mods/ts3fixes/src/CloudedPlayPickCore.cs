@@ -41,6 +41,10 @@ namespace Ts3Fixes
         {
             return name + " could not be loaded, so the family would arrive on an empty lot. Loading the house keeps being retried. Saves made before it has loaded may have it empty; a full copy of your save is made first. Switch anyway?";
         }
+        public static string Failed(string name)
+        {
+            return "Something went wrong while bringing in the family of " + name + ", so the switch was not made. Try again.";
+        }
         public static string SwitchLine(ulong lot, bool picker, int after)
         {
             return "cloudedborn: family switch lot=0x" + lot.ToString("X16") + " picker=" + (picker ? 1 : 0) + " result=" + (after == kGo ? "switch" : after == kStay ? "stay" : "drop");

@@ -34,8 +34,9 @@ const fsw = rd('CloudedFamilySwitch.cs');
 if (!shell.includes('CloudedPlayPickCore.Ask(HlBorn(lotId), false);') || !shell.includes('asked && FsAsk(lot)') || !shell.includes('if (CloudedPlayPickCore.MayPlay(asked, after)) play();')) fail('picker asks before play');
 if (!fsw.includes('Simulator.CheckYieldingContext(false)') || !fsw.includes('CmiLotIn(lot)') || !fsw.includes('PpMake(id, lot, true)') || !fsw.includes('if (!FsBodyThere(lot)) after = CloudedPlayPickCore.kStay;') || !fsw.includes('CloudedPlayPickCore.BodyOk(has) || FsPlaceOne(lot)') || !rd('CloudedMoveIn.cs').includes('finally { ProgressDialog.Close(); }') || !rd('CloudedSaveGuard.cs').includes('if (sFsAccepted.Contains(id)') || !fsw.includes('SaveGameInProgress') || !fsw.includes('finally { sFsHousehold = 0; }')) fail('edit town switch wiring');
 for (const [f, src] of [['picker', shell], ['edit town', fsw]]) if (!(src.indexOf('!FsBodyThere(lot)') > 0 && src.indexOf('!FsBodyThere(lot)') < src.indexOf('FsNote('))) fail(f + ': lot accepted before the body check');
-if (!shell.includes('if (born && !FsBodyThere(lot))') || !shell.includes('after = CloudedPlayPickCore.kStay; asked = true; }')) fail('picker: inline path checks the body, no body never plays');
+if (!shell.includes('if (born && !FsBodyThere(lot))') || !shell.includes('asked = true;   // from here')) fail('picker: inline path checks the body, no body never plays');
 if (!fsw.includes('FsRank(d) != rank || !PpEligible(d, lot, true)')) fail('placement order');
+if (!shell.includes('if (asked) FsNotice(CloudedPlayPickCore.Failed(') || !fsw.includes('FsNotice(CloudedPlayPickCore.Failed(') || !fsw.includes('while (!GameStates.IsLiveState') || fsw.split('StyledNotification.Show').length !== 2) fail('a throw is told, and every notice waits for live mode');
 const srx = /^cloudedborn: family switch lot=0x[0-9A-F]{16} picker=[01] result=(switch|stay|drop)$/;
 if (!srx.test('cloudedborn: family switch lot=0x00000000000000AB picker=0 result=switch') || srx.test('cloudedborn: family switch lot=0x1 picker=0 result=switch')) fail('switch regex cases');
 
