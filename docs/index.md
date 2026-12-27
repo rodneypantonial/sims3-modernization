@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2115-omni-plant-fed-object.md` (2026-12-22, decompiled, built, NOT RUN): `omnifedleak` (ON, 27412-27415): an Omni Plant's fed item (`OmniPlant.FedObject`) goes back to the Sim's inventory on Re-Feed (EA overwrites it) and is destroyed when a fed plant is disposed of (EA's Dispose chain leaves it out of the world); forced repro `omnifedleak-force`, queue `force-omnifedleak-1222`
