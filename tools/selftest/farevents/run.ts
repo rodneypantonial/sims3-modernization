@@ -82,5 +82,9 @@ for (const [f, a] of [['CloudedSliced.cs', 'FevHolds(id) ? "far-event"'], ['Clou
   if (!src(f).includes(a)) fail('consumer gone in ' + f + ': ' + a);
 for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister(all);", "if (ShortcutOn(\"farevfuture\"))", "if (ShortcutOn(\"farevhold\"))"])
   if (!fe.includes(a)) fail("lane wiring changed: " + a);
- // lane F3 source rules (game types: not run offline) const np = src('FarEventNpcParty.cs').replace(/^.*\/\/ mutant:.*$/gm, ''); for (const a of ['&& (d.CreatedSim == null || !d.CreatedSim.IsSelectable)', 'if (missing > sFevBook.Room(SimClock.CurrentTicks))', '|| sFnParty.GetValue(null) != (object)p', 'if ((r.Flags & FevFlags.Viewed) == 0) return true;', 'if (p == null) return true;']) if (!np.includes(a)) fail('npc party rule gone: ' + a);
+// lane F3 source rules (game types: not run offline)
+const np = src('FarEventNpcParty.cs').replace(/^.*\/\/ mutant:.*$/gm, '');
+for (const a of ['if (IsPlayerDesc(d) && (d.CreatedSim == null || !d.CreatedSim.IsSelectable))', 'if (extra >= room)', '|| sFnParty.GetValue(null) != (object)p',
+  'sFnBring.Invoke(p, null);', 's.LotCurrent == lot || IsPlayerDesc(d)', 'if ((r.Flags & FevFlags.Viewed) == 0) return true;', 'if (p == null) return true;'])
+  if (!np.includes(a)) fail('npc party rule gone: ' + a);
 console.log(`farevents ok (${mutants.length} mutants killed, switches default off)`);

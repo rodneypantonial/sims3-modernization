@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Situations;
 using Sims3.Gameplay.Utilities;
@@ -16,7 +17,7 @@ namespace Ts3Fixes
     // Sim on the lot). Unseen to the end: EA had no guests, so there is no outcome, only Exit.
     public static partial class Fixes
     {
-        const int kFevNpcPartySlot = 9503;                       // +0 added at creation, +1 guests brought, +2 ended, +3 refused (household), +4 refused (room), +5 errors
+        const int kFevNpcPartySlot = 9503;                       // +0 added at creation, +1 guests brought, +2 ended, +3 refused (household), +4 left out (room), +5 errors, +6 host or partner fetched
         static void FevNpcPartyRegister(List<FevAdapter> into) { into.Add(new FevNpcParty()); }
 
         class FevNpcParty : FevAdapter
@@ -38,6 +39,10 @@ namespace Ts3Fixes
                 // the daily scan alone would miss a party made at 4:00 and started the same day
                 if (!Patch(typeof(NpcParty).GetNestedType("DisplayInvitation", kF), "Init", new Type[] { typeof(NpcParty) }, typeof(FevNpcHook), "InitHook", "InitOrig"))
                     throw new MissingMethodException("DisplayInvitation.Init");
+                Type[] place = new Type[] { typeof(Sim), typeof(Vector3), typeof(Vector3), typeof(Lot) };
+                MethodInfo m = typeof(NpcParty).GetMethod("ForcePlaceSim", kF | BindingFlags.FlattenHierarchy, null, place, null);
+                if (m == null || !Patch(m.DeclaringType, "ForcePlaceSim", place, typeof(FevNpcHook), "PlaceHook", "PlaceOrig"))
+                    throw new MissingMethodException("ForcePlaceSim");
             }
 
             public override void Scan(List<FevRec> into)
@@ -58,6 +63,7 @@ namespace Ts3Fixes
             {
                 NpcParty p = r.Ea as NpcParty;
                 if (p == null) return true;
+                FevNpcFetch(r);
                 foreach (SimDescription d in FevNpcGuests(p))
                 {
                     if (d == null || !IsPlayerDesc(d) || d.CreatedSim == null || d.CreatedSim.InteractionQueue == null) continue;
@@ -131,12 +137,43 @@ namespace Ts3Fixes
             return r;
         }
 
-        // EA's own BringNpcGuests, only for a viewed, started party whose guests EA has not brought.
-        // It instantiates and teleports every guest description it finds without a selectable Sim, so a household, selected or
-        // unknown-scope guest that is not selectable stops it.
-        // mutant: ["household guest teleported", "&& (d.CreatedSim == null || !d.CreatedSim.IsSelectable)", "&& false"]
-        // mutant: ["brought over the cap", "if (missing > sFevBook.Room(SimClock.CurrentTicks))", "if (false)"]
+        // The core withdraws an event whose host or partner has a body elsewhere (at work, out in town). EA itself puts an NPC
+        // host home for its party (DisplayInvitation.EnsureHostAtHome). The core has no adapter call for this; it asks
+        // HhInvolved each staging frame before it builds, so the fetch runs there: the body is hidden and listed with the
+        // stage's own, and the reveal places and shows it. Household, selected and unknown-scope Sims are never moved.
+        // mutant: ["household lead moved", "s.LotCurrent == lot || IsPlayerDesc(d)", "s.LotCurrent == lot"]
+        static void FevNpcFetch(FevRec r)
+        {
+            FevStage st;
+            if (r.Phase != FevPhase.Staging || !sFevStages.TryGetValue(r.Lot, out st) || st.R != r || st.Done) return;
+            Lot lot = LotManager.GetLot(r.Lot);
+            if (lot == null || !HlCamNear(lot)) return;
+            foreach (ulong id in new ulong[] { r.Host, st.Partner })
+            {
+                if (id == 0) continue;
+                SimDescription d = SimDescription.Find(id);
+                Sim s = d == null ? null : d.CreatedSim;
+                if (s == null || s.HasBeenDestroyed || s.LotCurrent == lot || IsPlayerDesc(d)) continue;
+                s.SetObjectToReset();
+                uint was = World.ObjectGetHiddenFlags(s.ObjectId);
+                World.ObjectSetHiddenFlags(s.ObjectId, was | (uint)HiddenFlags.Model);
+                st.Ids.Add(s.ObjectId); st.Flags.Add(was);
+                s.SetPosition(lot.GetCenterPosition());
+                PatchCounters()[kFevNpcPartySlot + 6]++;
+            }
+        }
+
+        static bool sFevNpcPlacing;
+
+        // EA's own BringNpcGuests, for a viewed, started party whose guests EA has not brought. Called directly, so the
+        // guests are in the party in the same frame: ForcePlaceSim is the only sleep in it and our hook skips that.
+        // It instantiates and teleports every guest description it finds, so for the call the list holds only: guests
+        // (r.Guests, with the core's fillers) already on the lot, plus others up to the D6 room. A household, selected or
+        // unknown-scope guest that is not selectable is never in it.
+        // mutant: ["household guest teleported", "if (IsPlayerDesc(d) && (d.CreatedSim == null || !d.CreatedSim.IsSelectable))", "if (false)"]
+        // mutant: ["brought over the cap", "if (extra >= room)", "if (false)"]
         // mutant: ["brought on an ended party", "|| sFnParty.GetValue(null) != (object)p", ""]
+        // mutant: ["guests a sim step late", "sFnBring.Invoke(p, null);", "Simulator.AddObject(new OneShotFunction((Function)Bind(typeof(Function), p, sFnBring)));"]
         static void FevNpcBring(FevRec r)
         {
             try
@@ -146,24 +183,34 @@ namespace Ts3Fixes
                 object child = p.Child;
                 if (child == null || (child.GetType() != sFnWait && child.GetType() != sFnStarting) || sFnPending.GetValue(p) != null) return;
                 if (p.Host == null || p.Host.LotHome == null) return;    // callers are a view (Viewed) only; the lot may still be hidden
-                int missing = 0;
-                foreach (SimDescription d in FevNpcGuests(p))
+                List<SimDescription> all = FevNpcGuests(p), bring = new List<SimDescription>(), added = new List<SimDescription>();
+                int room = sFevBook.Room(SimClock.CurrentTicks), extra = 0;
+                if (r.Guests != null) foreach (ulong id in r.Guests)
                 {
+                    SimDescription d = SimDescription.Find(id);
                     if (d == null) continue;
-                    if (IsPlayerDesc(d) && (d.CreatedSim == null || !d.CreatedSim.IsSelectable)) { PatchCounters()[kFevNpcPartySlot + 3]++; return; }
-                    if (d.CreatedSim == null) missing++;
+                    if (IsPlayerDesc(d) && (d.CreatedSim == null || !d.CreatedSim.IsSelectable)) { PatchCounters()[kFevNpcPartySlot + 3]++; continue; }
+                    if (d.CreatedSim == null || d.CreatedSim.LotCurrent != p.Host.LotHome)
+                    {
+                        if (extra >= room) { PatchCounters()[kFevNpcPartySlot + 4]++; continue; }
+                        extra++;
+                    }
+                    bring.Add(d);
+                    if (!all.Contains(d)) added.Add(d);                  // a filler is invited, not a gatecrasher
                 }
-                if (missing > sFevBook.Room(SimClock.CurrentTicks))
+                r.Built += extra;
+                try
                 {
-                    PatchCounters()[kFevNpcPartySlot + 4]++;
-                    AppliedLog().Add("tuned: farevents: npc party guests over the cap, not brought MISSING");
-                    return;
+                    sFevNpcPlacing = true;
+                    sFnGuests.SetValue(p, bring);
+                    sFnBring.Invoke(p, null);
                 }
-                r.Built += missing;
-                Function f = (Function)Bind(typeof(Function), p, sFnBring);
-                OneShotFunction task = new OneShotFunction(f);
-                sFnPending.SetValue(p, task);
-                Simulator.AddObject(task);
+                finally
+                {
+                    sFevNpcPlacing = false;
+                    all.AddRange(added);
+                    sFnGuests.SetValue(p, all);
+                }
                 PatchCounters()[kFevNpcPartySlot + 1]++;
             }
             catch (Exception e) { PatchCounters()[kFevNpcPartySlot + 5]++; FevFail("npc party bring", e); }
@@ -182,6 +229,16 @@ namespace Ts3Fixes
                 catch (Exception e) { PatchCounters()[kFevNpcPartySlot + 5]++; FevFail("npc party add", e); }
             }
             public void InitOrig(NpcParty parent) { } // receives NpcParty+DisplayInvitation.Init
+
+            public static void PlaceHook(Sim sim, Vector3 position, Vector3 forward, Lot greetSimOnLot)
+            {
+                if (!sFevNpcPlacing) { PlaceOrig(sim, position, forward, greetSimOnLot); return; }
+                sim.SetObjectToReset();                  // EA's body without its Sleep(0)
+                if (greetSimOnLot != null) sim.GreetSimOnLot(greetSimOnLot);
+                sim.SetPosition(position);
+                sim.SetForward(forward);
+            }
+            public static void PlaceOrig(Sim sim, Vector3 position, Vector3 forward, Lot greetSimOnLot) { } // receives ForcePlaceSim
         }
     }
 }
