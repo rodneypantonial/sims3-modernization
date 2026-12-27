@@ -1,5 +1,5 @@
 {
- "note": "fvcroad stall (docs/handoff/fvcroad-stall-1228.md), Steam, correctness only, NOT RUN. Road probe log line: \"farviewcars: road=<0|1> hits=<n>/129 us=<n>\". Fails on a road search of 2 s or more, a sync plan frame of 1 s or more, or a road probe pass of 100 ms or more.",
+ "note": "fvcroad stall (docs/handoff/fvcroad-stall-1228.md), Steam, correctness only, NOT RUN. Road probe log line: \"farviewcars: road=<0|1> hits=<n>/129 us=<n>\". Fails on road searches summing to 2 s or more in one 1 s window, a single road ask of 100 ms or more, a sync plan frame of 1 s or more, or a road probe pass of 100 ms or more.",
  "independentJobs": true,
  "stopQueueOnFail": false,
  "gateBranch": "bugfix/fvcroad-stall-1228",
@@ -8,6 +8,15 @@
  "rewind": "off",
  "rewindReason": "one tour, the two visits of a stop are the repeat",
  "regexCases": {
+  "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": {
+   "match": [
+    "ts3fixes: farroad: ask m=30 kept=0 us=100000",
+    "farroad: ask m=200 kept=12 us=1500000"
+   ],
+   "noMatch": [
+    "ts3fixes: farroad: ask m=30 kept=5 us=99999"
+   ]
+  },
   "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": {
    "match": [
     "ts3fixes: savefail: savefail_ours 0 savefail_game 0 savefail_unknown 0 (session: ours 0 game 0 unknown 0)",
@@ -4406,22 +4415,25 @@
     "ts3fixes: farviewcars: road=0 hits=0/129 us=400"
    ]
   },
-  "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": {
+  "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": {
    "match": [
     "sync burst first: t=476108562, plan 408 ms, frame 6 plans 2641 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen",
-    "sync burst first: t=476116781, plan 410 ms, frame 26 plans 10861 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen"
+    "sync burst first: t=476116781, plan 410 ms, frame 26 plans 10861 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen",
+    "sync burst first: t=476118921, plan 404 ms, frame 3 plans 1000 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen"
    ],
    "noMatch": [
     "sync burst first: t=476106390, plan 467 ms, frame 1 plans 467 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen",
-    "sync burst first: t=476118921, plan 404 ms, frame 2 plans 817 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen"
+    "sync burst first: t=476118921, plan 404 ms, frame 2 plans 817 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen",
+    "sync burst first: t=476118921, plan 404 ms, frame 3 plans 999 ms, caller ScriptCore.World.World_FindPlaceOnRoadOffScreen"
    ]
   },
-  "^sync burst frame: t=\\d+, \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": {
+  "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": {
    "match": [
-    "sync burst frame: t=476118062, 29 plans 12127 ms, 29 over cap, 0 unlisted, top callers | 29x 12127 ms ScriptCore.World.World_FindPlaceOnRoadOffScreen"
+    "sync burst frame: t=476118062, 29 plans 12127 ms, 29 over cap, 0 unlisted, top callers | 29x 12127 ms ScriptCore.World.World_FindPlaceOnRoadOffScreen",
+    "sync burst frame: t=476118062, 4 plans 1612 ms, 4 over cap, 0 unlisted, top callers | 4x 1612 ms ScriptCore.World.World_FindPlaceOnRoadOffScreen"
    ],
    "noMatch": [
-    "sync burst frame: t=476118062, 4 plans 1612 ms, 4 over cap, 0 unlisted, top callers | 4x 1612 ms ScriptCore.World.World_FindPlaceOnRoadOffScreen"
+    "sync burst frame: t=476118062, 2 plans 999 ms, 2 over cap, 0 unlisted, top callers | 2x 999 ms ScriptCore.World.World_FindPlaceOnRoadOffScreen"
    ]
   },
   "farviewcars: road=[01] hits=\\d+/129 us=": {
@@ -4483,8 +4495,9 @@
     "scripts are missing": 0,
     "^ts3fixes: farwalk check: WRONG": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
+    "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "logRequire": {
@@ -4644,8 +4657,9 @@
     "^ts3fixes: fireblastbake result .*errors \\d+=[1-9]": 0,
     "^FAIL\\b": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
+    "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "ini": {
@@ -5110,8 +5124,9 @@
     "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 0,
     "^ts3fixes: settings on: (.*, )?kGhosthomeback(, |$)": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
+    "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "ini": {
@@ -5576,8 +5591,9 @@
     "^ts3fixes: settings on: (.*, )?kOverwatchIgnoreSpawnProbes(, |$)": 0,
     "^ts3fixes: settings on: (.*, )?kGhosthomeback(, |$)": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
+    "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "ini": {
@@ -5640,8 +5656,9 @@
     "scripts are missing": 0,
     "^ts3fixes: farwalk check: WRONG": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
+    "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "logRequire": {
@@ -5700,8 +5717,9 @@
     "^ts3fixes: farschoolbus check: WRONG": 0,
     "^ts3fixes: farschoolbus: end why=forced": 0,
     "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
-    "^sync burst frame: t=\\d+, \\d+ plans ([2-9]\\d{3}|\\d{5,}) ms": 0,
+    "^(ts3fixes: )?farroad: ask m=\\d+ kept=\\d+ us=\\d{6,}": 0,
+    "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d+ plans \\d{4,} ms": 0,
+    "^sync burst frame: t=\\d+, \\d+ plans \\d{4,} ms": 0,
     "^(ts3fixes: )?farviewcars: road=[01] hits=\\d+/129 us=\\d{6,}": 0
    },
    "logRequire": {

@@ -170,3 +170,18 @@ EA's fade; SfwWalkOff alarm then fade; FarSimSearch places the Sim there, no own
 is `farroad: ask m=.. kept=.. us=..` (I-883-3). "kept=0" also means all points on screen.
 Left: review of the new head, selftest-all, then gate. Mutants at the fold.
 Queue repinned to -1228b- (auto-repin 1 OK), dry run exit 0, not started. No runs of this agent are alive.
+
+## State 9 (2026-12-28, queue forbids tightened; no mods/ or native/ change, no build)
+Queue: both `sync burst` forbids now fail at 1 s (`plans \d{4,} ms`; were 2 s against a note saying 1 s; no normal load frame
+of 1 s or more is on record). New forbid in all 6 jobs: `farroad: ask m=.. kept=.. us=\d{6,}` (one ask of 100 ms or more).
+Matching lines, syncroute-caller-1227 logs: failing run first 8, frame 1; bornoff run 0, 0. Dry run exit 0, not started.
+Limit: the `farroad: ask` line has a cap of 100 per process (`kFwkLogCap`, FarWalk.cs:304, never reset), so later asks of
+100-499 ms are not seen. Asks of 500 ms or more still log the uncapped `road searches took` line, forbidden from 2000 ms.
+
+Open minors from the rule review:
+- UnseenTraffic.cs:238 and :244 still use EA's unbounded road search (follow-up).
+- EcSpot users FarGroup.cs:104, FarScene.cs:210, FarSceneYard.cs:180 get unchecked points.
+- FarSchoolBus.cs:946 test aim can false-fail `^aimed:`.
+- Mutant `road point: radius ignored` still to run at the fold.
+
+Left: selftest-all on the head, push, gate.
