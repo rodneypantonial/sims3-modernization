@@ -95,3 +95,26 @@ No runs left alive.
 Review of 4e93abecc FAILED: SoOut sat before our write(), which waits frames (SgKeepWrite, BuDestroyAtWrite). Fixed: the swap wraps `raw` in CloudedSaveBarrier.cs (barrier writes, safety copy and redo go through it); SoBack leaves a moved, gone or started stand-in alone and logs `save-own: not put back=N`; the log line is now `save-own: out=N lot-out=K running-left=M`; hh-allow and docs/1024 "Own interaction swap". saveown, directsave, savecomplete, savebarrier, saveguard, clearnpc, householdexempt pass; EA 1.69 build checked. Mutants of the new SaveOwnCore markers are for the fold. [inferred] EA's native SaveGame and the lines after it inside the wrapped delegate (SaveNamesLog, PlayedSeal, HmSave, LsWrite) do not give up the frame (LostSim.cs has one such call in it, not read).
 
 Not done: design doc (next free number after 1069), index line, fix ledger row, docs/51 lines, builds.json (new name, never register 4e93abecc), live queue, inicheck. Queue notes: `"ourMods": false` (queue.ts:577) loads without ts3native/ts3fixes and keeps ts3agent, so the without-mod job can be judged by agent commands (`sim_details` queue) and scriptErrorsMax, with no logRequire there. Queue entries show localized names, not class names. No existing command reads a class name out of a save: a small script over tools/save-objs.ts `openObjs().classes` is the missing tool. A queued wait comes from the `clouded-rhhh-bp` repro steps (own_vehicle, do_interaction Work on @vehicle).
+
+## Fourth pass (2026-12-28): papers, packages, check script; queue NOT written
+Done: docs/1070, docs/1024 wording, fix-ledger, docs/51 §884, index, PLAN. `tools/save-has-class.ts <save folder or .nhd> <Class>...`
+(exit 0 none, 1 found, 2 cannot read; `--self-check` passes; `Baseline-BP` gives 0 for ours, 1 for `GoHome`).
+Packages (game-copy, main checkout): `ts3fixes.package.save-own-1228-ea169` (commit 9f2508a44, lineage save-own-ea169) and control
+`ts3fixes.package.save-own-base-1228-ea169` (955fc05bd, lineage save-own-base-ea169). refs-resolve-check was skipped at the build.
+Natives for the queue: `ts3native.asi.follow-up-fold-1224-ea169` (its commit 55455d714c has `native/` identical to this branch)
+with `ts3native.ini.follow-up-fold-1224-ea169-eacrash` (90e21027c4ce; register it if not in this branch's builds.json).
+
+### Queue still to write (repros.json + tools/harness/queues/save-own-1228-ea.json), then dry run and shift61/inicheck.cjs
+Prefix for the save jobs: steps 0-19 of repro `clouded-rhhh-bp` (new Bridgeport game, hold, picker_play).
+- (a) save: `set_speed pause`, `own_vehicle {kind:car,sim:active}`, `do_interaction {sim:active,target:@vehicle,interaction:Work}`,
+  `sim_details`, `save_game {name:SvOwnQ-1228}`, `save_result` until ok. logRequire (hollow guard)
+  `save-own: out=[1-9]\d* lot-out=0 running-left=0`. [inferred, unverified] the demand binds the lot while paused and a save
+  works paused; `lot-out=1` means the trip was left out, so the load job proves nothing about going on the trip.
+- (b) load SvOwnQ-1228 with the mod: `sim_details`, run, `sim_details`; the agent reads that the Sim goes on its trip.
+- (c) same save, `"ourMods": false` (only `run.repro` and agentPackage; no asi/ini/fixes, no logRequire), scriptErrorsMax 0, `sim_details`.
+- (d) save SvOwnR-1228: as (a) at normal speed, save at once. logRequire `running-left=[1-9]`; a FAIL means not reproduced (the
+  wait may end in the barrier's settle). (e) load it with ourMods false.
+- control: (a) with the base package, name SvOwnC-1228.
+After the run, on each save folder: `node tools/save-has-class.ts <folder> RhHhWaitWork RhHhCarDef HsHelmHandOff`
+(expected: SvOwnQ 0, SvOwnC 1, SvOwnR 1). No queue key runs a script after a job: this is a manual step.
+Missing: no agent command reads "Sim not stuck"; judge it from `sim_details` twice with sim time between. `HsHelmHandOff` has no job (needs a houseboat).
