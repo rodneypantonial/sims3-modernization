@@ -1176,6 +1176,14 @@ namespace Ts3Fixes
         // [6860-6864] objfailmemohh (ObjFailMemo.cs, docs/939 §3): household fails counted / not counted (transient result or a blocker) / motive objects skipped / household autonomous candidates refused / household pairs blocked
         // [4080-4082] iafailmemo (RouteBackoff.cs IaAnswer, contributor range): townie failures remembered (Sim + interaction + start lot + goal lot + options) / repeat plans answered from the memo / ms of the remembered plans the answers stood for.
         // [3982-3984] boatroutenull (BoatRouteNull.cs): Boat.RouteBoatToLandOnWayToPosition false for a boat with no RoutingComponent / seen with the switch off (EA throws) / errors.
+        // [4062-4063] boattripdead (BoatTrip.cs): trip starts failed fast on a goal lot proven unreachable / goal lots marked.
+        // [4067-4068] privacygoal (PrivacyGoal.cs): plans answered locked without planning / errors.
+        // [4069] deadgoal / boattripdead: failed plans ts3native said a deadline cut (CUT ANY?): not learned as proven no-paths.
+        // [4129] deadgoal: plans of an unseen Sim answered from a remembered cut (same interaction type, kind, start, goal);
+        // [16365] cut plans remembered for that (DeadGoal.cs DgCutKey; was 4130, dishpilecap's slot).
+        // [16361-16362] deadgoal (DeadGoal.cs): would-fix (off): failed plans the memo would have learned / errors.
+        // [16363] privacygoal (PrivacyGoal.cs): would-fix (off): plans the lock test would have answered. [16364] boattripdead (BoatTrip.cs): would-fix (off): trip starts the mark would have failed fast.
+        // [4064-4066] deadgoal (DeadGoal.cs): plans answered without planning / failures remembered / ms of the remembered plans the answers stood for.
         // [4070-4074] boattrip (BoatTrip.cs): boats placed or moved to an open-water cell / trip starts that took a boat start, a walk or another shore / boat plans a step 1-4 answered / trips where every step failed / leftover boats released, parked or footprint off.
         // [4075] boatplace (BoatPlace.cs): boats placed on an open-water cell outside the lot. [4076] retryscope (RetryScope.cs): scope answers sent again before boattrip's sync plans. [4077] boatlandstuck (BoatLandStuck.cs): Sims put ashore by Boat.GetOut after a failed GetOutOfBoat.Run.
         // [3985-3987] outfitmissing (OutfitMissing.cs): SwitchOutfitHelper.Init for a missing outfit (pregnant Sims' special outfits) made no-change / seen with the switch off (EA throws) / guard errors.
@@ -4170,7 +4178,12 @@ namespace Ts3Fixes
                 case "fireworksfizzle": return Instantiator.kFireworksFizzle;
                 case "boatroutenull": return Instantiator.kBoatRouteNull;
                 case "unseenrelax": return Instantiator.kUnseenRelax;
+                case "privacygoal": return Instantiator.kPrivacyGoal;      // PrivacyGoal.cs (2026-12-20): a plan into a room another Sim has privacy in fails at once, NPCs, off
+                case "privacygoalhh": return Instantiator.kPrivacyGoalHh;  // PrivacyGoal.cs: the same for household and selected Sims, off
+                case "deadgoal": return Instantiator.kDeadGoal;      // DeadGoal.cs (2026-12-20): a plan to a goal lot just proven out of reach (empty path, 100 ms+) is answered without planning, NPCs, off
+                case "deadgoalhh": return Instantiator.kDeadGoalHh;  // DeadGoal.cs: the same for household and selected Sims, off
                 case "iafailmemo": return Instantiator.kIaFailMemo;
+                case "boattripdead": return Instantiator.kBoatTripDead;  // BoatTrip.cs (2026-12-20): a trip to a goal lot just proven unreachable fails fast, without the extra sync plans, off
                 case "boattrip": return Instantiator.kBoatTrip;
                 case "boatplace": return Instantiator.kBoatPlace;
                 case "retryscope": return Instantiator.kRetryScope;
@@ -5851,6 +5864,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
