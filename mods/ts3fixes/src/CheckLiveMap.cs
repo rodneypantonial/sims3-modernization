@@ -129,6 +129,7 @@ namespace Ts3Fixes
                 case "buffloadalarm": return EpLive(typeof(GrcHook), 0);
                 case "buffloadlisten": return EpLive(typeof(BllHook), 1);
                 case "buffpausedtimeout": return EpLive(typeof(BptHook), 1);
+                case "buffpauseleak": return EpJoin(EpLive(typeof(BplMeditateHook), 1), EpLive(typeof(BplPleadHook), 1));
                 case "buffremovedelayed": return EpLive(typeof(BBrdHook), 1);
                 case "buffremovemerge": return EpJoin(EpJoin(EpLive(typeof(BBrdHook), 1), EpLive(typeof(BuffParseHook), 0)), EpLive(typeof(BuffRemoveHook), 0, "sBrCountList", sBrCountList, null));
                 case "buffremovenoop": return EpJoin(EpLive(typeof(BuffParseHook), 0), EpLive(typeof(BuffRemoveHook), 0, "sBrCountList", sBrCountList, null));
