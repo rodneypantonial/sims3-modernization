@@ -136,7 +136,10 @@ async function selfCheck(mutants: boolean) {
       assert.deepEqual(hit('s2', { ...on, created: '2026-12-02T06:00:00' }, plain), []);
       assert.match(hit('s2-on', on, plain, B(`${P}s4`, { ...S, srcDigest: 'd3', created: '2026-12-03' }))[0], /has s4 /);
       assert.equal(hit('s2', plain, B(`${P}s2-fix`, { ...S, srcDigest: 'd4', created: '2026-12-03' })).length, 1, 'a fix build named after the set has another source');
-      assert.equal(hit('s2b', { ...on, name: `${P}s2b` }, B(`${P}s2c`, { ...S, created: '2026-12-03' })).length, 1, 'same source, another set'); }],
+      assert.equal(hit('s2b', { ...on, name: `${P}s2b` }, B(`${P}s2c`, { ...S, created: '2026-12-03' })).length, 1, 'same source, another set');
+      const fam = B(`${P}s2-fam`, { ...S, created: '2026-12-02T06:52:00' }), age = B(`${P}s2-age`, { ...S, created: '2026-12-02T06:52:26' });
+      assert.deepEqual(hit('s2-fam', plain, fam, age), [], 'two variants of one registered set');
+      assert.equal(hit('s2-fam', fam, age).length, 1, 'no registered set behind them: not siblings'); }],
     ['3 stale version read-back (escaped dots too)', () => {
       const f = pins.check(ctx('write', Q('q', { rewind: 'auto', jobs: [J('a', { logRequire: { '^ts3native 0\\.36\\.1-s1 ': 1 } })] })), E());
       assert.deepEqual(ids(f), ['v:stale-version']); assert.match(f[0].msg, /names 0\.36\.1-s1, the pinned ts3native\.asi\.s2 is 0\.36\.2-s2/); }],
