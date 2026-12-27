@@ -176,3 +176,8 @@ Replaces the "No Yes when nobody can get a body" rule and the second dialog abov
 - An earlier `selftest-all` (incremental) hit `--max-hours 1` with exit 3: not green. Its one FAIL seen was the realism mode
   model after No.
 - Left: a full `selftest-all` run on this head is still missing; gate not run.
+
+## Realism self-check fix (2026-12-27)
+- `realism.ts --self-check` failed on the two `et` repros: the `et_switch` CSV row said `Map` (the family picker), but the command runs only in Edit Town (`StartPathHandlers.cs`, EtSwitch).
+- Row is now `EditTown`. The mode model: `et_switch` ends in live mode; No to "Switch anyway?" returns to Edit Town (picker: to the map view). Self-check covers both. No repro or other command row changed.
+- Self-check rc 0; `queue.ts ... family-switch-1227-ea169.json --dry-run` rc 0. No game run.
