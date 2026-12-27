@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12347",
+      "kind": "doc",
+      "from": 12347,
+      "to": 12347,
+      "by": "moodclocks1223",
+      "what": "chatmoodstay, hoverbedreset",
+      "at": "2026-12-23T20:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117891",
+      "kind": "fixes",
+      "from": 117891,
+      "to": 117920,
+      "by": "moodclocks1223",
+      "what": "chatmoodstay 117891-117893, hoverbedreset 117894-117896, the rest spare",
+      "at": "2026-12-23T20:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
