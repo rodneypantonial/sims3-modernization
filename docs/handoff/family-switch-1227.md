@@ -118,3 +118,7 @@ Replaces the "Smallest fix" in Open (refuse on retry): that is not needed and co
 ## State at the end of this session (2026-12-27)
 - `waitinglocals/run.ts`: passed, 201 s (2610 methods, limit 900 s).
 - ts3agent builds against `assemblies-ea169` (not registered again); `switchdialog` self-check OK. No game run, push, gate.
+- `repro-loop.ts` self-check passes; queue dry-run rc=0 (WARNs only: pending-ledger rows of other branches, hollow-risk notes,
+  search budget). Two waits got `sameMaxS`.
+- Before a run: `ts3fixes.package.family-switch-1227-ea169` is older than this branch's ts3fixes source (the review fixes are
+  not in it). Rebuild, register and repin it, or the yes-save job fails on the old refusal.
