@@ -73,7 +73,7 @@ namespace Ts3Fixes
         static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
         static void SgManifestTell() { }
         static bool sOff; static bool SbSaveOff() { return sOff; }
-        static string sSaveName, sSbOwedName;   // OptionsModel.SaveName: the save asked for last
+        static string sLate; static string sSaveName, sSbOwedName;   // OptionsModel.SaveName: the save asked for last
         static void SbOwe(string kind) { sSbOwedName = sSaveName; }
         static string SbAsked() { return sSaveName; }
         static void SbDestroyed(string kind, string want, bool unnamed) { sSaw["owed"] = want ?? "?"; }
@@ -176,7 +176,7 @@ namespace Ts3Fixes
             Task k = new Task { Name = name };
             k.T = new Thread(delegate()
             {
-                sTask = k; sRunning = name; sCnAsked = sSaveName = name; Simulator.Id = name[0];
+                sTask = k; sRunning = name; sCnAsked = name; sSaveName = sLate ?? name; Simulator.Id = name[0];
                 try
                 {
                     k.Result = SbRun(travel, kind, delegate
@@ -290,6 +290,12 @@ namespace Ts3Fixes
             Simulator.OnSleep = delegate { throw new Sims3.SimIFace.ResetException(); }; Resume(a);
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); }; Resume(b);
             Check("destroyed wait owes A", sSaw.ContainsKey("owed") && sSaw["owed"] == "A" && !sWritten.Contains("A"));
+            // info.ID is the request's own file; SaveName may be another by the time SbRun runs
+            World("a trip while A waits, SaveName already another"); sFiles.Remove("B"); sLotOut = true; sLate = "Z";
+            a = Start("A", false, g); b = Start("B", false, g); sLate = null;
+            Simulator.OnSleep = delegate { throw new Sims3.SimIFace.ResetException(); }; Resume(a);
+            Simulator.OnSleep = delegate { throw new InvalidOperationException(); }; Resume(b);
+            Check("destroyed wait owes info.ID", sSaw.ContainsKey("owed") && sSaw["owed"] == "A");
             World("gone over, saving off at A's second write"); sFiles.Remove("B"); sLotOut = true; sSbOwedName = null;
             a = Start("A", false, g); b = Start("B", false, g); Resume(b); a.GoOn.Set(); a.Parked.WaitOne(10000); sOff = true; Resume(a); sOff = false;
             Check("held write owes A", sSbOwedName == "A" && !sWritten.Contains("A"));

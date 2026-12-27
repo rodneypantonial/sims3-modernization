@@ -238,14 +238,26 @@ static partial class Fixes {
   static void ShortcutLog(string s) { }
   static bool noShow; static bool SgNotice(string s) { said.Add(s); return !noShow; }
   static bool CnThere(string n) { return false; }
-  public class DisposeSaveHook : Sims3.Gameplay.UI.OptionsModel, Sims3.UI.IOptionsModel { public bool Throw, Cancel, Other; public int Fails; public string Wrote;
+  public class DisposeSaveHook : Sims3.Gameplay.UI.OptionsModel, Sims3.UI.IOptionsModel { public bool Throw, Cancel, Other; public int Fails; public string Wrote; public List<string> All = new List<string>(); public Sims3.Gameplay.Function During;
     public bool SaveGame(bool a, bool b, bool c) { return SaveHook(a, b, c); }
-    public bool SaveHook(bool a, bool b, bool c) { order += "s"; if (!a) return true; Wrote = SaveName; if (Cancel) { sSbCancelledBy = Other ? 9UL : Simulator.CurrentTask.Value; return false; } if (Fails == 0) return true; Fails--; if (Throw) throw new InvalidOperationException(); return false; } }
+    public bool SaveHook(bool a, bool b, bool c) { order += "s"; if (!a) return true; Wrote = SaveName; All.Add(SaveName); if (During != null) { Sims3.Gameplay.Function d = During; During = null; d(); } if (Cancel) { sSbCancelledBy = Other ? 9UL : Simulator.CurrentTask.Value; return false; } if (Fails == 0) return true; Fails--; if (Throw) throw new InvalidOperationException(); return false; } }
   static ulong sSbCancelledBy;
   ${code}
   ${owe}
   static int Main() {
     var s = new DisposeSaveHook(); bool ok = true;
+    Sims3.UI.Responder.Instance.OptionsModel = s;
+    Action<string, string> row = delegate(string what, string want) {   // the files written, in order; a row that passes told nothing lost
+      for (int i = 0; i < 3; i++) { SbOweStep(); Simulator.Run(); }
+      string got = string.Join(",", s.All.ToArray()); bool pass = got == want && s.SaveName == "mine.sims3" && !said.Contains(kSbLaterLost);
+      if (!pass) { ok = false; Console.WriteLine("FAIL row " + what + ": wrote " + got + " want " + want + " SaveName=" + s.SaveName); }
+      s.All.Clear(); said.Clear(); order = ""; Simulator.Q.Clear(); busy = false; };
+    s.SaveName = "mine.sims3"; busy = false; GameStates.IsTravelling = true;
+    SbDestroyed("save", "a.sims3", false); SbDestroyed("save", "b.sims3", false); GameStates.IsTravelling = false;
+    row("two owed saves", "a.sims3,b.sims3");
+    GameStates.IsTravelling = true; SbDestroyed("save", "a.sims3", false); GameStates.IsTravelling = false;
+    s.During = delegate { busy = true; SbLater(s, false, true, false); busy = false; };
+    row("asked while a temporary name is in SaveName", "a.sims3,mine.sims3");
     Sims3.Gameplay.Function[] quits = { GameStates.TransitionToLeaveInWorld, GameStates.TransitionToGameStateQuit, GameStates.TransitionToGameStateQuitNoCheck, InWorldState.ExplorerExitToLauncher, GameStates.TransitionToLoadMovingSave,
       delegate { GameStates.TransitionToGameStateReloadWorld("a", null, InWorldState.SubState.LiveMode, true); } };
     foreach (var quit in quits) {

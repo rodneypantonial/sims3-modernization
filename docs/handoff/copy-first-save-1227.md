@@ -236,3 +236,18 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
   3. `run.ts` shape checks and mutant anchors (`laterMut`, `oweMut`, `oweShape`, the `SbWait("save as"...)` regex) and the `// mutant:` lines follow the new text; saveguard has a source shape and a `SbQueueSave` stub.
   4. savebarrier, saveguard, saveaudit, compaction, travelhold, waitinglocals; compile 1.67 and EA 1.69.
 - Findings 1 to 6: all still open in code (6: text added in docs/1061).
+
+## One request record, step a only (2026-12-28, WIP, stopped at context budget)
+- Done: failing rows. No product code changed. savebarrier exits 1 on purpose until step b.
+  - `run.ts` (top of laterRun Main): "two owed saves" wrote `b.sims3`, want `a.sims3,b.sims3`; "asked while a temporary name is in SaveName" wrote `a.sims3,a.sims3`, want `a.sims3,mine.sims3`. See them with `build/selftest/sblater.exe` (run.ts hides its output and runs SaveOverlapTest first).
+  - `SaveOverlapTest.cs`: "destroyed wait owes info.ID" fails (got the late SaveName). New `sLate` = SaveName at SbRun entry.
+  - run.ts mutants still 45/45 killed; those kills mean nothing while the base run fails.
+- Step b, as worked out (not written):
+  - Record `SbReq { Name, SaveAs, bool Owed }`, list `sSbList`, `sSbTask` (the one worker), `sSbNow` (record being written), `sSbReal`. Removes `sSbLater`, `sSbLaterAgain/Name/As/Want`, `sSbOwed`, `sSbOwedName`, `sSbOweTask`.
+  - `SbFile(n)`: null/empty stays null, else append `.sims3` if missing (only normalisation; add a row for both forms). `SbTarget(useSaveName)`: `sSbReal ?? SbAsked()`, or `GetCurrentSaveGameInfo().ID` over it when useSaveName is false; then SbFile. Test harnesses need a LoadSaveManager stub.
+  - `SbRun`: `asked = SbFile(name)` (name = sCnAsked = info.ID). `SbOwe(kind, name)`; null name = do not write, tell.
+  - `SbQueueSave(kind, useSaveName, saveAs)` and `SbOptionsRefused(useSaveName, saveAs)` pass `SbTarget(useSaveName)` into SbWait before the yield.
+  - Worker: take the first record with `!Owed || !SbSaveOff() && !SgSaveRefused`; `while (SbBusy()) Sleep` BEFORE setting SaveName (so its nested save captures its own file); skip if replaced meanwhile; write with `m.SaveGame(true, true, false)` (`(true, false, true)` for SaveAs with no name) through `IOptionsModel` (a cast to DisposeSaveHook would throw in game); remove by reference, told only if it was still listed. `SbRetry` takes `old` from the record.
+  - `SbOweDrop` and `SbHold` (no worker) must note and clear EVERY entry, else one is written into the next town. Ceiling (`SbHeldStep`) removes and notes only `sSbNow ?? first`.
+  - laterRun's `SbWait` stub passes the fixed "cur.sims3": give it `string asked = null` and pass `asked ?? SbAsked()`. The harness Simulator needs a Sleep that clears `busy`.
+- Unproven: `.sims3` on `LoadSaveFileInfo.ID` (CloudedSaveGuardCore.TripSave and a ClearNpc.cs comment say it has it [inferred]); the section 7 items.
