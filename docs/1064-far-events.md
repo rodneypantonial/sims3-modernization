@@ -277,8 +277,12 @@ builds under its branch name as version, with its own `builds.json` row; only th
 - Added after review, with docs/1067 F0c (the code in `FarEvent.cs` / `FarEventCore.cs` wins over the block above): `FevRec.Sub` and `Ea`; adapters are
   matched by (Kind, `Sub`), `Sub` -1 = all, a duplicate is refused with a MISSING line; virtuals `Alive` (override when EA has no object), `HhInvolved`,
   `Reset` (world quit), `Rebind`; `FevKind` + `Brawl, Invasion, Orientation, Science, Jam, Visit`; switches `farevtrouble`, `farevgather`, `farevguests`;
-  `FevCore.Roll`; a bad `FevTable` no longer throws. F10-F12 have no counter slots yet. Not added: docs/1067 F13 `Alien` kind, `farevnight`, `farevfuture`,
-  `farevhold`.
+  `FevCore.Roll`; a bad `FevTable` no longer throws.
+- Added for the docs/1067 lanes: `FevKind.Alien`; switches `farevnight`, `farevfuture`, `farevhold`; virtual `PagedIn`; stubs `FevClaim`,
+  `FevRelease`, `FevHoldLot` (bodies F0b); stub files `FarEventNight/Future/Holds/Resort.cs`. F13c-F13e have no `FevKind`: their `ApplyFev*`
+  runs when its switch is on. The unicorn is `Alien` with `Sub` 1.
+- Slots: F10 9389, F11 9399, F12 9409, F13b 9419, F13c 9429, F13d 9439 (ten each), F13e 9449-9453.
+- `FevRebind` has no caller: lane F9 adds it in `FarEventRecloud.cs`, from the hook that sees a taken Sim's body again (§1.5).
 - D1-D6 are the constants `kD1...` to `kD6...` in `FarEventCore.cs`, marked OPEN.
 
 ### 5.2 Lanes

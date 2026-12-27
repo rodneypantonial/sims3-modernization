@@ -49,7 +49,7 @@ for (const [name, from, to] of mutants) {
 const src = (f: string) => read('mods', 'ts3fixes', 'src', f);
 const fx = src('Fixes.cs'), fe = src('FarEvent.cs'), inst = src('Instantiator.cs');
 const bf = read('tools', 'setup', 'build-fixes.ts'), ph = read('mods', 'ts3agent', 'src', 'plugin', 'Handlers', 'PatchHandlers.cs');
-for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', 'Crowd', 'School', 'Misc', 'Trouble', 'Gather', 'Guests', 'Recloud']) {
+for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', 'Crowd', 'School', 'Misc', 'Trouble', 'Gather', 'Guests', 'Night', 'Future', 'Hold', 'Recloud']) {
   const k = s ? 'kFarEv' + s : 'kFarEvents', n = s ? 'farev' + s.toLowerCase() : 'farevents';
   if (!inst.includes(`public static bool ${k} = false;`)) fail(k + ' default is not false in Instantiator.cs');
   if (!bf.includes(`<${k} value="False" />`)) fail(k + ' is not False in build-fixes.ts');
@@ -60,4 +60,9 @@ if (!/\n\s+ApplyFarEvents\(\);/.test(fx.slice(fx.indexOf('internal static void A
 // the stub answers that keep the game as it is (F0b replaces them, and this block, with real bodies)
 for (const a of ['FevHolds(ulong lot) { return false; }', 'FevOnView(ulong lot) { return false; }', 'FevHh(FevRec r) { return true; }', 'FevTaking(ulong simId) { return false; }'])
   if (!fe.includes(a)) fail('stub changed: ' + a);
+// docs/1067 lanes: new kind, its switch, and the hook-only lanes gated by their own switch
+// mutant: ["alien switch", "case FevKind.Alien: return \"farevnight\";", ""]
+// mutant: ["hold lanes ungated", "if (ShortcutOn(\"farevhold\"))", "if (true)"]
+for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister(all);", "if (ShortcutOn(\"farevfuture\"))", "if (ShortcutOn(\"farevhold\"))", "static void FevClaim(ulong simId, long until) { }"])
+  if (!fe.includes(a)) fail("lane wiring changed: " + a);
 console.log(`farevents ok (${mutants.length} mutants killed, switches default off)`);

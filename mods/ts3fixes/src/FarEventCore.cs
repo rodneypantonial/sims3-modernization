@@ -5,7 +5,7 @@ namespace Ts3Fixes
     // Far events (docs/1064): the shared record and the pure state(t). No game types, so it is tested offline
     // (tools/selftest/farevents). IDs are ulong, times are sim ticks.
     enum FevKind { Festival, NpcParty, PlayerParty, Wedding, NpcShow, SimFest, Dj, Gig, Prom, Graduation, Sports, Misc,
-                   Brawl, Invasion, Orientation, Science, Jam, Visit }   // append only: the number is part of the seed
+                   Brawl, Invasion, Orientation, Science, Jam, Visit, Alien }   // append only: the number is part of the seed
     enum FevPhase { Planned, Held, Staging, Live, Ended }
     [Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4 }  // Hh = live only (a household, selected or unknown-scope Sim)
     struct FevGuest { public ulong Id; public bool Here; public int Activity; public int Spot; }  // Activity -1 = not here

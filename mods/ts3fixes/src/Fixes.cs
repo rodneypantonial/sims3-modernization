@@ -2529,6 +2529,9 @@ namespace Ts3Fixes
                 case "farevtrouble": return Instantiator.kFarEvTrouble;  // FarEvent.cs (docs/1067), off
                 case "farevgather": return Instantiator.kFarEvGather;  // FarEvent.cs (docs/1067), off
                 case "farevguests": return Instantiator.kFarEvGuests;  // FarEvent.cs (docs/1067), off
+                case "farevnight": return Instantiator.kFarEvNight;  // FarEvent.cs (docs/1067), off
+                case "farevfuture": return Instantiator.kFarEvFuture;  // FarEvent.cs (docs/1067), off
+                case "farevhold": return Instantiator.kFarEvHold;  // FarEvent.cs (docs/1067), off
                 case "farevrecloud": return Instantiator.kFarEvRecloud;  // FarEvent.cs (docs/1064), off
                 case "balloondepth": return Instantiator.kBalloonDepth;  // BalloonDepth.cs (docs/970 �6): a depth error in an idle's thought-balloon pick gives no balloon instead of a Sim reset, every Sim, off
                 case "followveh": return Instantiator.kFollowVeh;  // FollowVeh.cs (docs/886): deleted Sims dropped from a trip's follower list (ea-follower-vehicle-nre)

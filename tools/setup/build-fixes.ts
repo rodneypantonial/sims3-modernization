@@ -1848,6 +1848,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFarEvTrouble value="False" />
     <kFarEvGather value="False" />
     <kFarEvGuests value="False" />
+    <kFarEvNight value="False" />
+    <kFarEvFuture value="False" />
+    <kFarEvHold value="False" />
     <kFarEvRecloud value="False" />
     <kLiveCensus value="False" />
     <kCompatStoryProgressionShim value="False" />

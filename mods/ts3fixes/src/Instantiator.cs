@@ -1237,6 +1237,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kFarEvTrouble = false;  // farevtrouble: FarEventTrouble.cs: bar brawl, UFO invasion; off until its repro passes
         [Tunable] public static bool kFarEvGather = false;  // farevgather: FarEventGather.cs: orientation, science gathering, band jam; off until its repro passes
         [Tunable] public static bool kFarEvGuests = false;  // farevguests: FarEventGuests.cs: visitors, welcome wagon, tournaments, mascot; off until its repro passes
+        [Tunable] public static bool kFarEvNight = false;  // farevnight: FarEventNight.cs: alien visit, full moon, unicorn, werewolf; off until its repro passes
+        [Tunable] public static bool kFarEvFuture = false;  // farevfuture: FarEventFuture.cs: meteor shower page-in, future world checks; off until its repro passes
+        [Tunable] public static bool kFarEvHold = false;  // farevhold: FarEventHolds.cs, FarEventResort.cs: holds and claims for household events, resorts; off until its repro passes
         [Tunable] public static bool kFarEvRecloud = false;  // farevrecloud: FarEventRecloud.cs: leave again; off until its repro passes
         [Tunable] public static bool kLiveCensus = false;  // livecensus (docs/1002 §4): world-liveness census, test-only diagnostic, logs only
         [Tunable] public static bool kCloudedCensus = true;  // cloudedcensus (docs/370): one log line per lot with its clouded-load must-load reason at world load; changes nothing

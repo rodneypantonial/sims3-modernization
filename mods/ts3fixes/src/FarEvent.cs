@@ -10,7 +10,7 @@ namespace Ts3Fixes
     // Every stub answers "nothing held, not staged, household": with any switch on the game behaves as before.
     // Lanes edit only their own FarEvent<Lane>.cs (and the shared entry their docs/1064 §5.2 row names).
     // Slots: F0 9711-9730 (F9 included), F1-F8 ten each from 9731.
-    // F10-F13 have no slots yet: each lane reserves its own.
+    // F10 9389, F11 9399, F12 9409, F13b 9419, F13c 9429, F13d 9439 (ten each), F13e 9449-9453.
     public static partial class Fixes
     {
         // One per FevKind, or per (FevKind, Sub) where one kind covers events with their own rules.
@@ -28,6 +28,9 @@ namespace Ts3Fixes
             public virtual bool HhInvolved(FevRec r) { return false; }
             public virtual void Reset() { }                                 // world quit: drop every EA and Sim reference
             public virtual void Rebind(FevRec r, Sim s) { }                 // s has a new body after a re-cloud: put it in EA's lists
+            // r.Lot is paged in and not yet visible: replay what End could not place (burnt tiles, rocks, event layout).
+            // F0b keeps an Ended record until this call.
+            public virtual void PagedIn(FevRec r) { }
             public abstract FevTable Table(FevRec r);
             public abstract bool Hold(FevRec r);                            // park EA's stage; false = stay live
             public abstract bool Resume(FevRec r, FevState s);              // host is built, EA continues
@@ -58,6 +61,7 @@ namespace Ts3Fixes
                 case FevKind.Brawl: case FevKind.Invasion: return "farevtrouble";
                 case FevKind.Orientation: case FevKind.Science: case FevKind.Jam: return "farevgather";
                 case FevKind.Visit: return "farevguests";
+                case FevKind.Alien: return "farevnight";
                 default: return "farevmisc";
             }
         }
@@ -80,11 +84,25 @@ namespace Ts3Fixes
             FevTroubleRegister(all);
             FevGatherRegister(all);
             FevGuestsRegister(all);
+            FevNightRegister(all);
             World.OnWorldQuitEventHandler -= FevWorldQuit;
             World.OnWorldQuitEventHandler += FevWorldQuit;
             foreach (FevAdapter a in all)
             {
                 if (FevOn(a.Kind)) FevRegister(a);
+            }
+            // lanes without a FevKind: hooks only, gated here by their own switch
+            if (ShortcutOn("farevfuture"))
+            {
+                try { ApplyFevFuture(); }
+                catch (Exception e) { FevFail("future hooks", e); }
+            }
+            if (ShortcutOn("farevhold"))
+            {
+                try { ApplyFevHolds(); }
+                catch (Exception e) { FevFail("hold hooks", e); }
+                try { ApplyFevResort(); }
+                catch (Exception e) { FevFail("resort hooks", e); }
             }
             if (ShortcutOn("farevrecloud"))
             {
@@ -137,6 +155,10 @@ namespace Ts3Fixes
         static bool FevTaking(ulong simId) { return false; }
         static bool FevMoodlet(ulong simId, BuffNames b, Origin o, long at) { return false; }  // false = Sim is live or household
         static bool FevMoodletClear(ulong simId, BuffNames b) { return false; }  // take it off the far record (sunrise, new moon)
+        // For events with nothing to cloud: keep a Sim out of far takes, or a lot loaded, until a sim time.
+        static void FevClaim(ulong simId, long until) { }
+        static void FevRelease(ulong simId) { }
+        static void FevHoldLot(ulong lot, long until) { }       // FevHolds answers for it; until 0 = release
         static string FevStatus() { return ""; }                // op farevents-status
     }
 }
