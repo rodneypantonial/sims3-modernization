@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12387",
+      "kind": "doc",
+      "from": 12387,
+      "to": 12387,
+      "by": "townfamilies1223",
+      "what": "youngfamily, falsefarewell, homelesskin, babyfit: families in town live on",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119171",
+      "kind": "fixes",
+      "from": 119171,
+      "to": 119210,
+      "by": "townfamilies1223",
+      "what": "TownFamilies.cs, docs/12387; written by hand",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
