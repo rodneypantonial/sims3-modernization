@@ -18,6 +18,7 @@ namespace Ts3Agent
             RegisterBuild();
             RegisterSaver();
             RegisterForceResortWorkerMotive();
+            RegisterForceSocialRules(); // ForceSocialRulesHandlers.cs, repros socialruleties-force / socialdesiretarget-force (docs/2023)
             RegisterHarness();
             RegisterPets(); // PetHandlers.cs
             RegisterSocialRound(); // SocialRoundHandlers.cs
