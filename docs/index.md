@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2644-boat-driver-handoff.md` (2026-12-22, decompiled, built, NOT RUN): `boatdriverhandoff` (ON, 29150-29156; not when the driver dives or windsurfs): when a boat driver who jumped off leaves the ocean, an able passenger of the boat's home lot with no player order takes the helm (EA's BecomeDriver) instead of SwimmingInPool.OnExitPosture forcing every passenger into the water and parking the boat
