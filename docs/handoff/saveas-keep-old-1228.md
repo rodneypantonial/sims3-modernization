@@ -10,3 +10,13 @@ Open:
 - Earlier build.cmd failures: monojit-test.h reopened fixed %TEMP% names shared by all worktrees (`_wfopen_s` opens unshared), fixed with a per-process name; [inferred] that a parallel selftest caused that failure. selftest.cpp:8247 (timing, `p1bUs >= 10000`) and p5b-test.h:432 passed on this run, cause [inferred] load. Other fixed %TEMP% names remain in other test headers.
 - build.cmd is LF only; started from PowerShell with `&` it failed with "'Builds' is not recognized". Ran a CRLF copy (build/build-crlf.cmd) with exit 0.
 - `game-copy` in this worktree is a junction: remove only with `tools/worktree-clean.ts`.
+
+## Review fixes (2026-12-28)
+
+All six findings fixed, one commit each (3de7d349d, ed0971b7e, f2feb11a1, 764a04ce9, 775cf9f37, a8a0127ae). `node tools/selftest/saveguard/run.ts` exit 0 (saveguard 431, sepsave 417, shape 39). `kReplaceNoCopy` is gone: with no copy the delete is skipped and the retry's new-name notice tells the player.
+
+Open (next agent):
+- The registered saveas-keep-old-1228 asi and both packages are older than these fixes: do not test them. Rebuild Steam 1.67 and EA 1.69 packages from the head (`TS3_BUILD_DIR=<wt>/build/saveas2 node tools/setup/build-fixes.ts`; EA: `.../saveas2-ea169` with absolute `TS3_REF_DIR=<wt>/game-copy/assemblies-ea169`) and register asi and packages under new names (`-r2`).
+- Native build of the head: `build/build-crlf.cmd build/saveas`, log `build/native-saveas.log`.
+- savebarrier, saveaudit, compaction selftests not rerun since the fixes; no selftest-all, no gate, not run in game.
+- Unproven [inferred]: every trigger (locked/over-long file, older asi, Passport without a write); that EA's caller accepts a "successful" delete that left the file. For a later task's save the notice owner is "the next save that ends" (shortcut comment in `SgReplaceDelete`).
