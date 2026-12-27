@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12335",
+      "kind": "doc",
+      "from": 12335,
+      "to": 12335,
+      "by": "stuckflags-build-1223",
+      "what": "doorbellstuck, icecreamstuck, slothackstuck, partyhostdied",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117431",
+      "kind": "fixes",
+      "from": 117431,
+      "to": 117470,
+      "by": "stuckflags-build-1223",
+      "what": "doorbellstuck 117431-117433, icecreamstuck 117434-117436, slothackstuck 117437-117439, partyhostdied 117440-117442, the rest spare",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
