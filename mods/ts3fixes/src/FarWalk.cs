@@ -258,14 +258,17 @@ namespace Ts3Fixes
         // The view holds a road (FsbRoadInView: farview's probes, no road search).
         static bool FvcRoad(Vector3 c)
         {
-            if (!FsbRoadInView(c)) return false;
+            long t = CbNowUs();
+            bool road = FsbRoadInView(c);
+            FvcLog("farviewcars: road=" + (road ? 1 : 0) + " us=" + (CbNowUs() - t));
+            if (!road) return false;
             sFwk.K[FarWalkCore.CRoad]++;
             return true;
         }
 
         // Our own asks of EA's off-screen road search. It plans routes on the sim thread; after a slow call none is made for
         // FarWalkCore.kRoadHoldUs, counted from the END of that call, and the caller gets "no spot" (its existing fallback).
-        static long sRoadHoldUs;
+        static long sRoadHoldUs, sRoadWinUs, sRoadSpentUs;   // spent: search time of the last second, so several under-slow asks hold too
         static bool FarRoadHeld() { return FarWalkCore.RoadHeld(sRoadHoldUs, CbNowUs()); }
         static bool FarRoadAsk(Vector3 p, FindPlaceOnRoadOption option, float m, out Vector3[] pos)
         {
@@ -280,8 +283,10 @@ namespace Ts3Fixes
             finally
             {
                 long end = CbNowUs();
-                sRoadHoldUs = FarWalkCore.RoadHold(start, end, sRoadHoldUs);
-                if (end - start >= FarWalkCore.kRoadSlowUs) DiagLine("farroad: road search took " + ((end - start) / 1000) + " ms, none for " + (FarWalkCore.kRoadHoldUs / 1000000) + " s");
+                if (start - sRoadWinUs >= 1000000 || start < sRoadWinUs) { sRoadWinUs = start; sRoadSpentUs = 0; }
+                sRoadSpentUs += end - start;
+                sRoadHoldUs = FarWalkCore.RoadHold(end - sRoadSpentUs, end, sRoadHoldUs);
+                if (sRoadSpentUs >= FarWalkCore.kRoadSlowUs) DiagLine("farroad: road searches took " + (sRoadSpentUs / 1000) + " ms, none for " + (FarWalkCore.kRoadHoldUs / 1000000) + " s");
             }
         }
 

@@ -39,10 +39,10 @@ const code = (f: string) => readFileSync(src(f), 'utf8').replace(/^\s*\/\/.*$/gm
 const method = (f: string, head: string) => { const s = code(f), i = s.indexOf(head); assert.ok(i >= 0, head); return s.slice(i, s.indexOf(' static ', i + head.length)); };
 for (const [f, head] of [['FarWalk.cs', 'static bool FvcRoad('], ['FarSchoolBus.cs', 'static bool FsbRoadInView(']])
   assert.ok(!/FindPlaceOnRoad|FarRoadAsk/.test(method(f, head)), head + ' asks no road search');
-assert.ok(method('FarWalk.cs', 'static bool FvcRoad(').includes('if (!FsbRoadInView(c)) return false;'), 'FvcRoad = the shared road view');
+assert.ok(method('FarWalk.cs', 'static bool FvcRoad(').includes('bool road = FsbRoadInView(c);'), 'FvcRoad = the shared road view');
 const direct = (f: string) => code(f).split('FindPlaceOnRoadOffScreen(').length - 1;
 assert.equal(direct('FarWalk.cs'), 1, 'FarWalk: the one direct call is in FarRoadAsk');
-assert.ok(method('FarWalk.cs', 'static bool FarRoadAsk(').includes('FindPlaceOnRoadOffScreen(') && method('FarWalk.cs', 'static bool FarRoadAsk(').includes('finally { long end = CbNowUs(); sRoadHoldUs = FarWalkCore.RoadHold(start, end, sRoadHoldUs);'), 'hold set from the end of the call, also after a throw');
+assert.ok(method('FarWalk.cs', 'static bool FarRoadAsk(').includes('FindPlaceOnRoadOffScreen(') && method('FarWalk.cs', 'static bool FarRoadAsk(').includes('finally { long end = CbNowUs(); if (start - sRoadWinUs >= 1000000 || start < sRoadWinUs) { sRoadWinUs = start; sRoadSpentUs = 0; } sRoadSpentUs += end - start; sRoadHoldUs = FarWalkCore.RoadHold(end - sRoadSpentUs, end, sRoadHoldUs);'), 'hold set from the end of the call, also after a throw');
 assert.equal(direct('FarSchoolBus.cs'), 1, 'FarSchoolBus: only the test-only FsbAim asks directly');
 assert.equal(direct('EventCrowd.cs'), 0, 'EcSpot asks through FarRoadAsk');
 assert.ok(method('FarView.cs', 'static bool VwRoadAt(').includes('== TerrainType.WorldRoad && VwInView('), 'a road probe is a road tile in view');
