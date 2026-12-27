@@ -164,12 +164,17 @@ kinds wait too, also in `SbOptionsRefused` and `SbRun`), `SbAsked`.
 - World quit or load: `SbReset` calls `SbRestore` (name back, claim dropped).
 - Outside a task while another owns it (no wait possible; the owner is stopped): the call gets its own name in
   `SaveName`, and the owner's name is put back after it. Nothing refused.
+- Inside a task `SaveName` is never written under a live owner: the claim fails. A move or travel save therefore waits
+  for as long as the owner lives (no 30 s ceiling for the owner), so it is written under its own name.
 
 Limits:
 - A save destroyed inside EA's own sleep gets no save-lost note (only the mod's waits note it): a note at the claim
   would double the one `SbWait` writes for a nested wait.
 - With `separatesave` not armed (no switch, no save guard) `SaveGameSynchronous` is not hooked, so EA's save task
   (`SaveGame(false)` that keeps its name) claims nothing.
+- With `separatesave` unarmed, a save destroyed inside EA's own sleep leaves no save-lost note (vanilla leaves none
+  either).
+- EA's `PassportTaskInfo` and `ControlID` `SaveWhenModalExits` set `SaveName` without asking the owner.
 
 A rename after a save was owed (Save As, Passport): the entry keeps the name it was asked for. That is a file the player
 did ask for [inferred: it may be older than the game they now play under the new name; the write does not touch the new
