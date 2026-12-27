@@ -294,7 +294,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgTold.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgSepRefused.Clear(); sSgSepLots.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgTold.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgSepRefused.Clear(); sSgSepLots.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -468,13 +468,18 @@ namespace Ts3Fixes
             return SgTried(id) && asked.TryGetValue(id, out a) && a < sSgSave;
         }
         // every write with a lot still out says so
+        static readonly Dictionary<ulong, bool> sSgLateTold = new Dictionary<ulong, bool>();   // "the copy already misses content" is its own kind
+        // mutant: ["a lot already reported hides the damaged copy", "Dictionary<ulong, bool> told = late ? sSgLateTold : sSgCopyTold;", "Dictionary<ulong, bool> told = sSgCopyTold;"]
+        // mutant: ["a made copy hides that it is already damaged", "(late || !SaveRun.Cur.sSgCopyHeld)", "!SaveRun.Cur.sSgCopyHeld"]
         static void SgOutWarn(List<ulong> ids, int how)
         {
-            ids = ids.FindAll(o => !sSgCopyTold.ContainsKey(o));   // once per lot and session
+            bool late = how == CloudedSaveGuardCore.kOutCopiedLate;
+            Dictionary<ulong, bool> told = late ? sSgLateTold : sSgCopyTold;
+            ids = ids.FindAll(o => !told.ContainsKey(o));   // once per lot, kind and session
             if (ids.Count == 0) return;
             string names = SgLotNames(ids), l = "save-guard: ERROR written with lots still out: " + names + (how == CloudedSaveGuardCore.kOutCopied ? " (full copy first)" : how == CloudedSaveGuardCore.kOutEarlier ? " (copied before an earlier save)" : how == CloudedSaveGuardCore.kOutNoOld ? " (no old file of this name)" : how == CloudedSaveGuardCore.kOutCopiedLate ? " (full copy first, of a file written without one)" : " (no copy)");
             ShortcutLog(l); DiagLine(l);
-            if (!sSgSepNow && !SaveRun.Cur.sSgCopyHeld) { SgNotice(CloudedSaveGuardCore.OutWritten(names, how)); foreach (ulong o in ids) sSgCopyTold[o] = true; }   // the separate save has its own message (SepDoneNotice)
+            if (!sSgSepNow && (late || !SaveRun.Cur.sSgCopyHeld)) { SgNotice(CloudedSaveGuardCore.OutWritten(names, how)); foreach (ulong o in ids) told[o] = true; }   // the separate save has its own message (SepDoneNotice)
         }
 
         // review F4: a lot without its saved scripts in this write. Refused = the player's save that meets it first (and a background save
@@ -985,7 +990,7 @@ namespace Ts3Fixes
             // the deferred lots' early copy, so they are not "new" below; of a file written without its copy it is a late one, said as such
             bool held = SaveRun.Cur.sSgCopyHeld;   // copy-first made the copy, or the write goes to a new name: one copy per save
             bool lateEarly = !held && kind != CloudedSaveGuardCore.kHold && CbLive() && SgCopyDeferred(travel) == 1 && sSgNoCopy.ContainsKey(name);
-            int earlier = lateEarly ? CloudedSaveGuardCore.kOutCopiedLate : CloudedSaveGuardCore.kOutEarlier;
+            int earlier = lateEarly || held && sSgNoCopy.ContainsKey(name) ? CloudedSaveGuardCore.kOutCopiedLate : CloudedSaveGuardCore.kOutEarlier;
             List<SgEntry> sh = sSgKeepShort.FindAll(e => e.Kept == null || !e.Kept.Contains(name));
             List<ulong> ns = sSgKeepNoScript.FindAll(o => !(sSgNoScriptKept.TryGetValue(o, out m) && m.Contains(name)));
             List<ulong> us = sSgKeepUrn.FindAll(o => !(sBuKept.TryGetValue(o, out m) && m.Contains(name)));
@@ -1073,7 +1078,7 @@ namespace Ts3Fixes
             bool late = res == 1 && sSgNoCopy.ContainsKey(name);   // the copy is of a file that was itself written without one
             // mutant: ["Save As keeps the displaced note", "if (res == 1 || res == 2) sSgNoRun", "if (res == 1) sSgNoRun"]
             if (res == 1 || res == 2) sSgNoRun = false;   // copied, or no old file to copy: our hook ran
-            if (w == 0 && res != 1 && name != "||") sSgNoCopy[name] = true;
+            if (w == 0 && res != 1 && (!held || SaveRun.Cur.sSgNewName) && name != "||") sSgNoCopy[name] = true;   // held: the helper copied it
             if (w == 0) SgOutWarn(ou, ouNew.Count == 0 ? earlier : late ? CloudedSaveGuardCore.kOutCopiedLate : res == 1 ? CloudedSaveGuardCore.kOutCopied : res == 2 ? CloudedSaveGuardCore.kOutNoOld : CloudedSaveGuardCore.kOutNone);
             // only a real copy counts (res 1): none made, or no old file of this name (2), and the next save of the name copies
             if (res == 1 && name != "||")
@@ -1141,7 +1146,7 @@ namespace Ts3Fixes
 // mutant: ["a lot no retry reached counts as asked", "(sSgTried.ContainsKey(id) || SgHold(id))", "true"]
 // mutant: ["an urn's copy is made again", "sBuKept[id] = m + name;", ""]
 // mutant: ["an urn's copy counts for every name", "sBuKept.TryGetValue(o, out m) && m.Contains(name)", "sBuKept.TryGetValue(o, out m)"]
-// mutant: ["permissions kept over a world quit", "sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); ", ""]
+// mutant: ["permissions kept over a world quit", "sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); ", ""]
 // mutant: ["a wait counts as a try", "if (failed || sCbFails.TryGetValue(id, out now) && now > was)", "if (true)"]
 // mutant: ["a lot that only waits refuses for ever", "if (w.Count >= CloudedSaveGuardCore.kShortLoads) sSgTried[id] = true;", ""]
 // mutant: ["a failed write says Saved", "if (r == 0 && kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn", "if (kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn"]

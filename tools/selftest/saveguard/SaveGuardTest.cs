@@ -842,7 +842,7 @@ namespace Ts3Fixes
             foreach (string name in new string[] { "town", "town2" })
             {
                 SgTarget(name, true); CloudedIc.KeepRes = 1; Order.Clear();
-                Ok(!WriteTried("save") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,write,carry13", "Save As, out lot: " + name + " copies");
+                Ok(!WriteTried("save") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,write,carry13" + (name == "town2" ? ",notice" : ""), "Save As, out lot: " + name + " copies (town2 was written without one: said so)");
             }
             ShortLot(); Short("save"); SgTarget("town2", false); CloudedIc.KeepRes = 2; Ok(!Short("save") && SgKeepWrite(false, "save", W0) == 0, "Save As, short lot: written");
             SgTarget("town", true); CloudedIc.KeepRes = 1; Order.Clear(); Ok(!Short("save") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "Save As, short lot: the old name copies");
@@ -890,7 +890,8 @@ namespace Ts3Fixes
             OutLot(); WriteTried("save"); CloudedIc.KeepRes = 0; Ok(!WriteTried("save") && SgKeepWrite(false, "save", W0) == 0 && Told("No safety copy could be made") && sSgOutKept.Count == 0, "hook displaced: written once, said so, no mark");
             Order.Clear(); Ok(!WriteTried("save") && KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write"), "hook displaced: then the file is kept");
             // and the copy made once the hook works again is of that file: not called the old save
-            sSgNoRun = false; CloudedIc.KeepRes = 1; Notices.Clear(); Ok(!WriteTried("save") && SgKeepWrite(false, "save", W0) == 0 && Notices.Count == 0 && Did() == "carry12,write,carry13", "after a copy-less write: the lot was already told, one notice only");
+            sSgNoRun = false; CloudedIc.KeepRes = 1; Notices.Clear(); Ok(!WriteTried("save") && SgKeepWrite(false, "save", W0) == 0 && Notices.Count == 1 && Told("may already miss content") && Did() == "carry12,write,carry13,notice", "after a copy-less write: a lot already reported is still told that the copy misses content");
+            Notices.Clear(); Order.Clear(); Ok(!WriteTried("save") && SgKeepWrite(false, "save", W0) == 0 && Notices.Count == 0, "and only once");
             ShortLot(); Short("save"); CloudedIc.Armed = 0; Short("save"); SgKeepWrite(false, CloudedSaveGuardCore.kMove, W0); CloudedIc.Armed = 1; Notices.Clear(); Short("save"); Ok(SgKeepWrite(false, "save", W0) == 0 && Told("may already miss content"), "short lot, after a copy-less write: said so");
 
             // a write that failed wrote no file: the name is not marked
