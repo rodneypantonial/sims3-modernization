@@ -600,6 +600,11 @@ static int SwKeepNow(const wchar_t* root) {
 }
 // Op 24: saves that did not happen, told in the next world (ts3native\save-lost.txt, UTF-16, one name per line). what: 0 = char x of a
 // name (a newline appends the line), 1 = load (its length, 0 none or unreadable), 2 = loaded char x, 3 = delete. Script thread only.
+// mutant: ["a second lost name overwrites the first", "add ? FILE_APPEND_DATA : GENERIC_READ", "add ? GENERIC_WRITE : GENERIC_READ"]
+// mutant: ["the note's folder is not made", "if (add) CreateDirectoryW(dir, NULL);", ""]
+// mutant: ["delete leaves the note", "if (what == 3) return DeleteFileW(path) ? 1 : 0;", "if (what == 3) return 1;"]
+// mutant: ["a failed load keeps the earlier one", "    outN = 0;", ""]
+// mutant: ["names run together", "in[n] = L'\\n';", "in[n] = L' ';"]
 static int SwLost(const wchar_t* root, int what, int x) {
     static wchar_t in[MAX_PATH + 1], out[1024];
     static int inN = 0, outN = 0;

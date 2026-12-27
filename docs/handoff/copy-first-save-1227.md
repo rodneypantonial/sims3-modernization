@@ -211,3 +211,13 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
 - Point 3 (Save As replace keeps the old save) moved to lane `bugfix/saveas-keep-old-1228`; the plan above is its starting point. Not built here.
 - Not tested: the native file read and write (only the managed side has behaviour cases, over a stub), the notice in game. Fifth review pending.
 - At 5f6e4342d: six suites exit 0, 1.67 and EA 1.69 compile. Native build.cmd stopped once on the p5b-test.h:466 timing assert (adm2 < adm1); rerun of the built selftest.exe: `selftest ok`, exit 0. The build.cmd steps after selftest.exe did not run.
+
+## Fifth review fixes, native test (2026-12-28, stopped at context cap)
+- 1 confirmed by reading [verified]: `sSbUnnamed` was one static across the wait's yields; a second `SbQueueSave` cleared it. Now a parameter (`SbQueueSave` / `SbWait` / `SbDestroyed`). Two-waiter case added in savebarrier.
+- 2: `SbLater` resets a dead `sSbOweTask`. 3: a waiting Save As is noted as "" (told as "a new game"; next to other names that line is skipped). 4: `SgNotice` returns bool, the note is deleted only if shown. 5: known limit in docs/1061.
+- savebarrier (43/43 queued-save mutants), saveguard, saveaudit, compaction, travelhold, waitinglocals exit 0 (415d2dbca). Not rebuilt for 1.67 / EA 1.69 after these fixes.
+- Native build.cmd (out-copyfirst-1227, log .scratch_nat.txt) compiled and was still running its selftest at handoff: check the log ends with "built"; the test below is not proven until then.
+- Native op 24 test in clouded-test.h (two non-ASCII names, missing folder, held file, long name, oversized file), `// mutant:` lines in savewrite.cpp with source rules in saveaudit; native mutants not run. Read found: a note over 2048 bytes is read only to 1024 characters, then deleted whole.
+- Open (not in the review): `SgBeforeDelete`'s `SbWait("save as")` (CloudedSeparateSave.cs:76) is also a Save As wait and passes unnamed=false; which name `SaveName` holds there was not checked.
+- Open: no builds.json row and no version bump for op 24 (managed code treats an older native as "nothing happens").
+- Open: live repros (none built), PLAN.md / ledger row for 415d2dbca.
