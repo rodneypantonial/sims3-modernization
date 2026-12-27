@@ -92,9 +92,11 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { ShortcutLog("cloudedborn: family switch spots threw " + x.GetType().Name); }
-            foreach (SimDescription d in new List<SimDescription>(lot.Household.AllSimDescriptions))
+            List<SimDescription> all = new List<SimDescription>(lot.Household.AllSimDescriptions);
+            for (int rank = 0; rank <= 2; rank++)
+            foreach (SimDescription d in all)
             {
-                if (!PpEligible(d, lot, true)) continue;
+                if (FsRank(d) != rank || !PpEligible(d, lot, true)) continue;
                 foreach (Vector3 at in spots)
                     try
                     {
@@ -107,6 +109,8 @@ namespace Ts3Fixes
             }
             return false;
         }
+
+        static int FsRank(SimDescription d) { return CloudedPlayPickCore.Rank(d.Baby, d.IsHuman, d.TeenOrAbove, d.Child); }
 
         static string FsName(Lot lot) { return string.IsNullOrEmpty(lot.Name) ? lot.Address : lot.Name; }
 

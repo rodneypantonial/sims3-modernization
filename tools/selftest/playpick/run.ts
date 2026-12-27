@@ -35,11 +35,15 @@ if (!shell.includes('CloudedPlayPickCore.Ask(HlBorn(lotId), false);') || !shell.
 if (!fsw.includes('Simulator.CheckYieldingContext(false)') || !fsw.includes('CmiLotIn(lot)') || !fsw.includes('PpMake(id, lot, true)') || !fsw.includes('if (!FsBodyThere(lot)) after = CloudedPlayPickCore.kStay;') || !fsw.includes('CloudedPlayPickCore.BodyOk(has) || FsPlaceOne(lot)') || !rd('CloudedMoveIn.cs').includes('finally { ProgressDialog.Close(); }') || !rd('CloudedSaveGuard.cs').includes('if (sFsAccepted.Contains(id)') || !fsw.includes('SaveGameInProgress') || !fsw.includes('finally { sFsHousehold = 0; }')) fail('edit town switch wiring');
 for (const [f, src] of [['picker', shell], ['edit town', fsw]]) if (!(src.indexOf('!FsBodyThere(lot)') > 0 && src.indexOf('!FsBodyThere(lot)') < src.indexOf('FsNote('))) fail(f + ': lot accepted before the body check');
 if (!shell.includes('if (born && !FsBodyThere(lot))') || !shell.includes('after = CloudedPlayPickCore.kStay; asked = true; }')) fail('picker: inline path checks the body, no body never plays');
+if (!fsw.includes('FsRank(d) != rank || !PpEligible(d, lot, true)')) fail('placement order');
 const srx = /^cloudedborn: family switch lot=0x[0-9A-F]{16} picker=[01] result=(switch|stay|drop)$/;
 if (!srx.test('cloudedborn: family switch lot=0x00000000000000AB picker=0 result=switch') || srx.test('cloudedborn: family switch lot=0x1 picker=0 result=switch')) fail('switch regex cases');
 
 const core = rd('CloudedPlayPickCore.cs');
 const mutants: [string, string, string][] = [
+  ['pet ranks as adult', 'human && teenUp ? 0', 'teenUp ? 0'],
+  ['child ranks last', 'human && child ? 1 : 2', 'human && child ? 2 : 2'],
+  ['baby placed', 'return baby ? -1 :', 'return false ? -1 :'],
   ['has Sim still acted on', 'if (hasSim) return kNone;', ''],
   ['far held not woken', 'if (farHeld) return kWake;', ''],
   ['not eligible still made', 'return eligible ? kMake : kNone;', 'return kMake;'],

@@ -54,6 +54,8 @@ namespace Ts3Fixes
         public static int AfterThrow(bool asked, int after) { return asked ? kStay : after; }
         // EA needs one active Sim whether or not the lot is in: only a member who can be it counts
         public static bool BodyOk(bool hasSim) { return hasSim; }
+        // who is put down first: teen or older human, child, then whatever else can be the active Sim; -1 (baby) never [inferred]
+        public static int Rank(bool baby, bool human, bool teenUp, bool child) { return baby ? -1 : human && teenUp ? 0 : human && child ? 1 : 2; }
         public static string NoBody(string name)
         {
             return "Nobody in the family of " + name + " could be brought in, so the switch was not made. Try again later.";

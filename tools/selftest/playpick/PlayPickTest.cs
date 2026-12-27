@@ -51,6 +51,9 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.HomeOut(true, false), true, "lot out otherwise");
         Eq(CloudedPlayPickCore.AfterThrow(true, CloudedPlayPickCore.kGo) == CloudedPlayPickCore.kStay, true, "throw after Yes: stay");
         Eq(CloudedPlayPickCore.AfterThrow(false, CloudedPlayPickCore.kGo) == CloudedPlayPickCore.kGo, true, "throw before the question: unchanged");
+        Eq(CloudedPlayPickCore.Rank(false, true, true, false) == 0 && CloudedPlayPickCore.Rank(false, true, false, true) == 1, true, "teen+ before child");
+        Eq(CloudedPlayPickCore.Rank(false, false, true, false) == 2 && CloudedPlayPickCore.Rank(false, true, false, false) == 2, true, "pet, toddler last");
+        Eq(CloudedPlayPickCore.Rank(true, true, false, false) == -1, true, "baby never");
         Eq(CloudedPlayPickCore.BodyOk(false), false, "nobody, lot in or out: needs a place");
         Eq(CloudedPlayPickCore.BodyOk(true), true, "a Sim there");
         Console.WriteLine(bad == 0 ? "playpick: all cases passed" : "playpick: " + bad + " FAILED");
