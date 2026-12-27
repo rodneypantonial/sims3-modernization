@@ -14,3 +14,18 @@ Result (selftest exe only, each build compiled by hand, not `build.cmd`):
 Next: `selftest.cpp:6656` sets `parent[0]` to the literal `0x01042CA8`; `crashfx.cpp:141` compares `TS3A(0x01042CA8)`
 (EA 0x0108DCD0). Wrap it (and any `0x0107396C` there), rebuild EA, continue. Test literal, not shipped code [verified by reading].
 The rest of the EA run is unknown.
+
+## Sweep (2026-12-28, second pass)
+
+Bulk wrap of test literals that have a moved EA row and are used by shipped code as `TS3A(...)`. Left: literals with no
+table row (350 hits, not checked one by one) and literals inside message strings. Reverted where the consumer is a Steam
+value: `heapcall-test.h` (invented register value), `allocsites-test.h` (raw Steam owner table).
+
+Result (same hand compile; `probe-out/scratch/build.cmd ea|st`, ignored by git):
+- Steam: `selftest ok`. The first run failed the timing assert at `p5b-test.h:466`; the rerun passed.
+- EA: still FAILS, at `apex-test.h:67` (`g_apexStood == st1 + 4`). Not analysed: fix-round limit reached. The rest of the
+  EA run is unknown. `saveslim-test.h:208` failed once and passed on the rerun (cause not checked).
+
+Shipped finding, not changed [verified by reading]: `allocsites.cpp:993-998` stands the Steam owner ranges
+(`allocsites-owners.h`) down only under `TS3A_RETAIL`, so on EA 1.69 `[MemDiag] AllocSitesOwners=1` labels owners from
+Steam ranges. Default 0; diagnostic labels only, patches nothing.
