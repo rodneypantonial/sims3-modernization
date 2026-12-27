@@ -343365,12 +343365,39 @@
         "args": {
           "path": "Ts3Fixes.Fixes.CloudedBornCheck",
           "args": [
-            "farnpc"
+            "farnpc-teen"
           ]
         },
         "waitS": 3,
         "mustMatch": "^clouded-desim: farnpc lot=0x[0-9A-F]{16} sim=.+ placed=(on-lot|instantiated|moved on True)$",
         "note": "an eligible NPC stands on the NPC home that clouds next (harness only)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.FarReproCheck",
+          "args": [
+            "tied-npc"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.FarReproCheck",
+            "args": [
+              "tied-npc"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^armed: npc on .+ lot=0x[0-9A-F]{16} age=(Teen|YoungAdult|Adult|Elder) \\(tied-npc\\)$"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 20
+        },
+        "note": "the placed Sim (teen or older) stands on the lot (put back while it walked off); removed by our code or body gone = WRONG, not hollow"
       },
       {
         "cmd": "reflect_call",
@@ -343696,6 +343723,7 @@
           "clouded-desim: farnpc none (no NPC home)"
         ]
       },
+      "^armed: npc on .+ lot=0x[0-9A-F]{16} age=(Teen|YoungAdult|Adult|Elder) \\(tied-npc\\)$": {"match":["armed: npc on Ann Bee lot=0x0908001F397A8970 age=Teen (tied-npc)"],"noMatch":["armed: putting back Ann Bee lot=0x0908001F397A8970 (tied-npc)","armed: npc on Ann Bee lot=0x0908001F397A8970 age=Child (tied-npc)","WRONG: the placed Sim Ann Bee lot=0x0908001F397A8970 was removed: body False, taken by our code True (tied-npc)"]},
       "^armed: tied .+ lot=0x[0-9A-F]{16} why=romance \\(romance with .+\\) \\(tied-arm\\)$": {
         "match": [
           "armed: tied Ann Bee lot=0x0908001F397A8970 why=romance (romance with Cy Dee) (tied-arm)"

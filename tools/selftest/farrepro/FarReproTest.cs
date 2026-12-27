@@ -27,6 +27,8 @@ static class FarReproTest
         T(C.TiedControlOk(false, false, true, 0), "tied control: taken, then woken home once the lot was out (rerun13 Molly French)");
         T(!C.TiedControlOk(true, false, true, 0) && !C.TiedControlOk(false, false, true, 1), "tied control: a home wake with the lot still loaded, or household held");
 
+        T(C.PlacedState(true, false, true) == 0 && C.PlacedState(true, false, false) == 1, "placed npc: on its lot, or walked off");
+        T(C.PlacedState(false, false, false) == 2 && C.PlacedState(true, true, true) == 2 && C.PlacedState(true, true, false) == 2, "placed npc: body gone or taken by us fails");
         T(C.PartyOff(false, 0) && !C.PartyOff(false, 1) && !C.PartyOff(true, 0), "party off");
         T(C.PartyOk(true, 2, 0, 0) && !C.PartyOk(true, 0, 0, 0) && !C.PartyOk(true, 2, 1, 0) && !C.PartyOk(false, 2, 0, 0) && !C.PartyOk(true, 2, 0, 1), "party put-back");
 

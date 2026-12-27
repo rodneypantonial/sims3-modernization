@@ -3045,6 +3045,7 @@ namespace Ts3Fixes
             if (op == "desimstate") return UdState();   // docs/370 §42: fades by kind, inventory stashed / restored, beds released
             if (op == "farstate") return UhState();   // docs/385 far hand-off: offered / pending / held / refused / confirms / must0
             if (op == "farnpc") return UhPlaceNpc();   // docs/385 repro: an eligible NPC on the lot recloud-npc picks
+            if (op == "farnpc-teen") return UhPlaceNpc(true);
             if (op == "farnpc-visit") return UhPlaceNpcVisit();
             if (op == "farview") return UhWakeView();
             if (op == "npchome-fartake" || op == "npchome-fartake-poll") return UhNpcHomeFar(op == "npchome-fartake-poll");   // save-mbx-npchome-sv: far-take every resident of one NPC home (test only)

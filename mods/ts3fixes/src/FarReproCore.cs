@@ -28,6 +28,11 @@ namespace Ts3Fixes
         // mutant: ["tied control: the lot must be out","return !lotLoaded && (taken || wokeFromLot) && hhHeld == 0;","return (taken || wokeFromLot) && hhHeld == 0;"]
         public static bool TiedControlOk(bool lotLoaded, bool taken, bool wokeFromLot, int hhHeld) { return !lotLoaded && (taken || wokeFromLot) && hhHeld == 0; }
 
+        // the Sim "farnpc-teen" placed, before tied-arm: 0 on its lot, 1 it left (put back, ask again), 2 our code took it or its body is
+        // gone = FAIL, never hollow (frb-claims-tied 12-27: placed=moved, 3 s later "no NPC on lot (hollow)")
+        // mutant: ["placed npc: a taken Sim is not on","return !body || taken ? 2 : onLot ? 0 : 1;","return !body ? 2 : onLot ? 0 : 1;"]
+        public static int PlacedState(bool body, bool taken, bool onLot) { return !body || taken ? 2 : onLot ? 0 : 1; }
+
         public static bool PartyOff(bool on, int back) { return !on && back == 0; }
         public static bool PartyOk(bool on, int back, int player, int hhHeld) { return on && back >= 1 && player == 0 && hhHeld == 0; }
 

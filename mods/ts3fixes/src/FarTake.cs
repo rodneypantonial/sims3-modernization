@@ -326,8 +326,18 @@ namespace Ts3Fixes
         // harness "cloudedborn farnpc" (repro clouded-desimfar-bp): an eligible NPC stands on the lot recloud-npc picks next.
         // A resident of that lot with no Sim is made there by EA's SimDescription.Instantiate(entry point); else an unseen
         // eligible NPC elsewhere is moved there (harness only). Never a household, selected or unknown-scope Sim.
-        static string UhPlaceNpc()
+        static Sim sUhPlaced;   // harness: the Sim the last farnpc put there ("tied-npc" and "tied-arm" follow it)
+        static ulong sUhPlacedId;
+        static string sUhPlacedName;
+        static string UhPlaced(Sim s, string at, string how)
         {
+            sUhPlaced = s; sUhPlacedId = s.SimDescription.SimDescriptionId; sUhPlacedName = s.FullName;
+            return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=" + how;
+        }
+        // teen ("farnpc-teen"): only a teen or older, for checks that tie the Sim by romance (tied-arm)
+        static string UhPlaceNpc(bool teen = false)
+        {
+            sUhPlaced = null;
             ulong id = RcPickNpc();
             Lot lot = id == 0 ? null : LotManager.GetLot(id);
             if (lot == null) return "clouded-desim: farnpc none (no NPC home)";
@@ -341,20 +351,20 @@ namespace Ts3Fixes
             // FarSimT4Check "level-arm" needs a held NPC with a career: career holders first, then anyone (UD.PlaceTakes)
             for (int pass = 0; pass < UD.kPlacePasses; pass++)
             {
-                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (UhEligible(s) && s.LotCurrent == lot && UhPlaceTakes(pass, s.SimDescription)) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=on-lot";
+                foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>()) if (UhEligible(s) && s.LotCurrent == lot && (!teen || s.SimDescription.TeenOrAbove) && UhPlaceTakes(pass, s.SimDescription)) return UhPlaced(s, at, "on-lot");
                 if (lot.Household != null)
                     foreach (SimDescription d in lot.Household.SimDescriptions)
                     {
-                        if (d == null || d.CreatedSim != null || !Ft4AgeOk(d) || !Ft4CareerOk(d) || !UhPlaceTakes(pass, d)) continue;
+                        if (d == null || d.CreatedSim != null || (teen && !d.TeenOrAbove) || !Ft4AgeOk(d) || !Ft4CareerOk(d) || !UhPlaceTakes(pass, d)) continue;
                         Sim s = d.Instantiate(lot.EntryPoint());
-                        if (UhEligible(s)) return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=instantiated";
+                        if (UhEligible(s)) return UhPlaced(s, at, "instantiated");
                     }
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                 {
-                    if (!UhEligible(s) || !TownieUnseen(s, null) || !UhPlaceTakes(pass, s.SimDescription)) continue;
+                    if (!UhEligible(s) || !TownieUnseen(s, null) || (teen && !s.SimDescription.TeenOrAbove) || !UhPlaceTakes(pass, s.SimDescription)) continue;
                     try { if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions(); } catch (Exception) { }
                     s.SetPosition(lot.EntryPoint());
-                    return "clouded-desim: farnpc " + at + " sim=" + s.FullName + " placed=moved on " + (s.LotCurrent == lot);
+                    return UhPlaced(s, at, "moved on " + (s.LotCurrent == lot));
                 }
             }
             sRcNpcPrepared = 0;
