@@ -121,6 +121,12 @@ export const testedBuild = (db: Build[]) =>
   db.filter((b): b is AsiBuild => b.kind === 'asi' && MASTER_ASI_RE.test(b.name)).sort((a, b) => a.created.localeCompare(b.created)).pop();
 
 // ---- checks used by queue.ts: '' = ok, else why
+// "-ea169" in an asi's name = the EA 1.69 build (/DTS3A_TABLE carries its host name) and only that; saysEa = the queue's edition
+export function eaEditionProblem(name: string, buf: Buffer, saysEa = false): string {
+  const n = basename(name), ea = buf.includes('EA app 1.69.47'), tag = /-ea169(?![a-z0-9])/.test(n);
+  if ((tag || saysEa) && !ea) return `${n} says EA (${tag ? '-ea169 name' : 'queue edition ea'}) but has no 'EA app 1.69.47' host string (a Steam build?)`;
+  return ea && !tag && !saysEa ? `${n} is an EA app 1.69.47 build but its name has no -ea169` : '';
+}
 export function asiCheck(db: Build[], jobAsi: Buffer, jobAsiName: string, binAsi: Buffer): { fails: string[]; sha: string; names: string[]; version?: string } {
   const sha = sha256(jobAsi), fails: string[] = [];
   if (sha256(binAsi) !== sha) fails.push(`Bin/ts3native.asi (${sha256(binAsi).slice(0, 12)}) is not the job's asi ${jobAsiName} (${sha.slice(0, 12)})`);
@@ -250,6 +256,11 @@ if (process.argv[1]?.endsWith('builds.ts')) {
     assert.match(asiCheck(fdb, asi, 'x', other).fails[0], /is not the job's asi/);
     assert.match(asiCheck(fdb, other, 'game-copy/ts3native.asi.t1', other).fails[0], /parked build changed/);
     assert.match(asiCheck([{ ...fdb[0], version: '0.1.0' } as Build], asi, 'y', asi).fails[0], /DB ts3native.asi.t1 says ts3native 0.1.0/);
+    const eaBin = Buffer.from('host is not EA app 1.69.47'), steamBin = Buffer.from('host is not TS3W.exe at 0x400000');
+    assert.match(eaEditionProblem('ts3native.asi.x-1228-ea169', steamBin), /says EA/);
+    assert.match(eaEditionProblem('ts3native.asi.x-1228', eaBin), /name has no -ea169/);
+    assert.match(eaEditionProblem('ts3native.asi.x-1228-p1', steamBin, true), /queue edition ea/);
+    for (const [n, b, q] of [['ts3native.asi.x-1228-ea169', eaBin], ['ts3native.asi.x-1228-ea169-p1', eaBin], ['ts3native.asi.x-1228', steamBin], ['ts3native.asi.x-p1', eaBin, true]] as const) assert.equal(eaEditionProblem(n, b, q), '');
     assert.equal(asiCheck(fdb, other, 'z', other).version, '0.36.40'); // not in the DB: the binary's string
     assert.match(asiCheck(fdb, Buffer.from('no'), 'z', Buffer.from('no')).fails[0], /no ts3native version/);
     // fixes: by DB name and by build/ (stale install = the 2026-10-24 case)
@@ -354,6 +365,8 @@ if (process.argv[1]?.endsWith('builds.ts')) {
       } else {
         const version = asiVersion(buf);
         if (!version) { console.error(`add: ${file}: no ts3native version string (not a ts3native.asi?)`); process.exit(2); }
+        const wrong = eaEditionProblem(name, buf);
+        if (wrong) { console.error(`add: ${wrong}`); process.exit(2); }
         entry = { name, kind: 'asi', sha256: sha256(buf), version, ...(commit && { commit }), created, ...(note && { note }) };
       }
     }

@@ -424,7 +424,7 @@ import { loadRun as hitchRun, runIters, toolCosts, toolsOn, withBaseIni } from '
 import { mergeFile as mergeCallsites } from '../callsite-db.ts';
 import { recordMemAtLoad, saveLines, memLine as memAtLoadLine } from './mem-at-load.ts';
 import { agentSlot, pinJobs, restartPinned } from './agent-pin.ts';
-import { agentDbProblem, isGateQueue, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
+import { agentDbProblem, eaEditionProblem, isGateQueue, asiCheck, asiVersion, fixesCheck, loadDb, logVersionCheck, packageTuning, testedBuild, type Build } from '../builds.ts';
 import { community, defaultSpec as vanillaSpec, install as vanillaInstall, mfile as vanillaMf, ourModsSpec, problems as vanillaProblems, restore as vanillaRestore, vanilla as vanillaEnv } from './vanilla.ts';
 import { PreGuard, offlineFails, parseNeeds, isPre } from './precheck.ts';
 import { inventory as modInventory, modClash, MOD_SET_RE, scriptAsmLine } from '../mod-set.ts';
@@ -3842,6 +3842,11 @@ if (values['dry-run']) {
   // saves an earlier job's repro writes (save_game); "savesFromEarlierQueue" = saves an earlier queue of the chain writes (dry run only; a missing one still N/As the job at start)
   const made = new Set<string>(((queueJson.savesFromEarlierQueue as string[] | undefined) ?? []).map(saveFile));
   for (const j of jobs) {
+    // a wrong-edition asi loads but skips everything (swrenew snb-on, 12-28); a missing file is left to the job's own refusal
+    if (j.asi && j.asi !== 'none' && existsSync(asiPath(j))) {
+      const why = eaEditionProblem(j.asi === 'tested' ? TESTED_REL : j.asi, readFileSync(asiPath(j)), queueJson.edition === 'ea');
+      if (why) { console.log(`edition: ERROR ${j.id}: ${why}`); errs++; }
+    }
     const ids = [j.run.repro, j.run.profile?.repro, ...(itemsOf(j) ?? []).map(it => it.id)].filter((x): x is string => !!x);
     const sv = saveOf(j);
     for (const id of ids.length ? ids : [undefined]) {
