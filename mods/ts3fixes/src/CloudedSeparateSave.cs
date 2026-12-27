@@ -97,7 +97,7 @@ namespace Ts3Fixes
         // docs/1071: EA deletes the replaced save before it writes the new one. That delete, and only that one (same task and name as
         // the question above; the menu's delete stays a delete), renames the save to a .keep name instead.
         static string sSgReplaceName, sSgReplacedOld;
-        static ulong sSgReplaceTask;
+        static ulong sSgReplaceTask, sSgReplacedTask;   // Replaced: the Save As that owns it, 0 = the next save (another task)
         // true = renamed, EA's delete is not run
         // mutant: ["the menu delete is turned into a rename", "|| sSgReplaceTask != Simulator.CurrentTask.Value ", ""]
         // mutant: ["a failed rename takes no copy", "r = SgKeepOld(name, 19);", ""]
@@ -109,7 +109,13 @@ namespace Ts3Fixes
             bool renamed = r == 1;
             if (!renamed && r != 2) r = SgKeepOld(name, 19);
             if (r == 2) return false;   // no such save
-            if (r == 1) { sSgReplacedOld = CloudedSaveGuardCore.Bare(name); return renamed; }
+            if (r == 1)
+            {
+                sSgReplacedOld = CloudedSaveGuardCore.Bare(name);
+                // shortcut: with another task's save to come, whichever save ends first takes the notice; match by name if that happens
+                sSgReplacedTask = SaveRun.SepIn(Simulator.CurrentTask.Value) ? Simulator.CurrentTask.Value : 0;
+                return renamed;
+            }
             // no copy, no delete: the write goes under a new name, which SaveHook tells. A save from another task is refused by its name
             // mutant: ["no copy still deletes", "return true;   // the old save stays", "return false;"]
             // mutant: ["a later save writes over the file that has no copy", "SepKept.Keep(name, Sims3.UI.Responder.Instance.OptionsModel.SaveName);   // another task", ";"]
@@ -130,7 +136,8 @@ namespace Ts3Fixes
         static uint SgReplaced(uint r) { SgReplacedDone(r == 0); return r; }
         static void SgReplacedDone(bool saved)
         {
-            if (sSgReplacedOld == null) return;
+            // mutant: ["another save takes the notice", "|| sSgReplacedTask != 0 && sSgReplacedTask != Simulator.CurrentTask.Value", ""]
+            if (sSgReplacedOld == null || sSgReplacedTask != 0 && sSgReplacedTask != Simulator.CurrentTask.Value) return;
             if (!saved) SgNotice(CloudedSaveGuardCore.ReplaceFailedNotice(sSgReplacedOld));
             sSgReplacedOld = null;
         }
