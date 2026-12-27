@@ -362,7 +362,7 @@ const rewindExe = () => rewindExeState(REWIND_EXE);
 import { saveForeground } from './focus-game.ts';
 import { parseStory, smokeFails, storyFile } from './story-report.ts';
 import { reapLine } from './reap-watchers.ts';
-import { pinsOf, queueGate } from './gate-stamp.ts';
+import { noCommit, pinsOf, queueGate } from './gate-stamp.ts';
 import { otherQueues } from './proc-role.ts';
 import { realProcs } from './track.ts';
 import { clearJob, MAIN_ROOT, markJob, QUEUE_DIR, registerOwner, waitConsole, waitHold } from './hold.ts';
@@ -3864,6 +3864,11 @@ if (typeof queueJson?.gateBranch === 'string' && !values['dry-run']) {
     if (!r.ok) { console.error(`refusing to start: no gate pass for the sha the pinned set of ${gb} was built from: ${r.line}; node tools/harness/gate-check.ts --branch ${gb}`); process.exit(2); }
     console.log(`gate: ${r.line}`);
   }
+}
+
+if (typeof queueJson?.gateBranch === 'string' && values['dry-run'] && !String(queueJson.gateWaived ?? '').trim()) {
+  const bad = noCommit(pinsOf(jobs as any[], v => v === 'tested' ? TESTED_ASI : resolve(ROOT, v), queueJson.agentPackage), JSON.parse(readFileSync(join(ROOT, 'docs', 'data', 'builds.json'), 'utf8')).builds);
+  if (bad.length) { console.error(`the start would refuse: ${bad.join('; ')}; rebuild and register with builds.ts add --commit`); process.exit(2); }
 }
 
 // measurement smoke (header): planned here so --dry-run shows it, run below before the queue touches the machine

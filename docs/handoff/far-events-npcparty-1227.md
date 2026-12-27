@@ -113,3 +113,10 @@ Open, in order:
 
 ## Part 12 (12-27): D6 cap fixes after review
 - `FevNpcRoom` (replaces Part 11 formula): counts other events' hidden bodies and the host, so host + brought guests <= 20; only guests still in EA's list are invited. Cases in the farevents selftest. Package `-g`. Not game tested.
+
+## Part 13 (12-28): chain refusal fixed. No background runs alive after selftest-all.
+- `fevnpc-smoke` refused before launch: the `ts3agent.package.far-events-npcparty-1227-d` row had no `commit` (registered without `--commit`).
+- Rebuilt from clean head addc146547, byte-identical (311073c0c538); registered as `-h` with `builds.ts add --commit`, queue repinned by hand
+  (auto-repin skips a queue that also pins the follow-up-fold set). Other pins had commits and matching hashes.
+- `queue.ts --dry-run` now exits 2 for a gateBranch queue with a compiled pin that no row gives a commit (`noCommit`, gate-stamp.ts). Needs a short review.
+- Not pushed. The gate must pass again on the new head before the chain starts (the old stamp's builds.json has no `-h` row).

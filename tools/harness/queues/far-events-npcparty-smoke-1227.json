@@ -4,7 +4,7 @@
   "rewind": "off",
   "independentJobs": true,
   "stopQueueOnFail": false,
-  "agentPackage": "game-copy/ts3agent.package.far-events-npcparty-1227-d",
+  "agentPackage": "game-copy/ts3agent.package.far-events-npcparty-1227-h",
   "jobs": [
     {
       "id": "sv-fevnpc-unseen",
