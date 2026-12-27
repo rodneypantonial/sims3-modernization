@@ -431488,7 +431488,7 @@
             }
           ],
           "everyS": 30,
-          "maxS": 90,
+          "maxS": 60,
           "hollow": "fewer than 15 visitor-count samples with clouded lots"
         }
       }
@@ -431710,7 +431710,7 @@
             }
           ],
           "everyS": 30,
-          "maxS": 90,
+          "maxS": 60,
           "hollow": "fewer than 15 visitor-count samples with clouded lots"
         }
       }

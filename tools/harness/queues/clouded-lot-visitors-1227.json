@@ -4,6 +4,7 @@
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
+ "rewindGroupBySave": true,
  "stopQueueOnFail": false,
  "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224",
  "regexCases": {
