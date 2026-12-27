@@ -342,7 +342,7 @@ namespace Ts3Fixes
             for (int k = 0; k < SB.kProbes; k++)
             {
                 if (FarRoadHeld()) return false;
-                int i = sFsbCursor % SB.kProbes;   // goes on across tries, so a slow point is not asked first again
+                int i = sFsbCursor % SB.kProbes;   // goes on across tries: a slow or unreachable point is not asked first again
                 sFsbCursor++;
                 float px, pz;
                 SB.Probe(i, c.x, c.z, e.x, e.z, out px, out pz);
@@ -355,7 +355,6 @@ namespace Ts3Fixes
                     if (l < 0.01f) continue;
                     spot = x; fwd = new Vector3(dx / l, 0f, dz / l);
                     FarRoadTook();
-                    sFsbCursor = FarWalkCore.NextCursor(sFsbCursor - 1, true, FarRoadHeld());
                     return true;
                 }
             }

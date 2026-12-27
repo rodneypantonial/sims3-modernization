@@ -157,7 +157,7 @@ namespace Ts3Fixes
             }
             if (lots.Count == 0) { sFwk.K[FarWalkCore.NoLot]++; return false; }
             lots.Sort(delegate(KeyValuePair<float, Lot> a, KeyValuePair<float, Lot> b) { return a.Key.CompareTo(b.Key); });
-            // nearest lot first, kProbes points each; sFwkCursor walks all of them across checks
+            // nearest lot first, kProbes points each; sFwkCursor walks all of them across checks and never stays on one (it may be unreachable)
             for (int asks = 0; asks < FarWalkCore.kProbesPerCheck; asks++)
             {
                 if (FarRoadHeld()) return false;   // no search now: not a missing spot
@@ -172,9 +172,7 @@ namespace Ts3Fixes
                 if (FarRoadAsk(new Vector3(px, c.y, pz), FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos))
                     foreach (Vector3 x in pos)
                         if (FarWalkCore.SpotOk(x.x, x.z, c.x, c.z, e.x, e.z) && UfPosUnseen(x, kUfSimRadiusM)) { best = lot; spot = x; found = true; break; }
-                if (found) FarRoadTook();
-                sFwkCursor = FarWalkCore.NextCursor(k, found, FarRoadHeld());
-                if (found) return true;
+                if (found) { FarRoadTook(); return true; }
             }
             if (!FarRoadHeld()) sFwk.K[FarWalkCore.NoSpot]++;
             return false;
@@ -272,8 +270,12 @@ namespace Ts3Fixes
             return true;
         }
 
-        // Our own asks of EA's off-screen road search. It plans routes on the sim thread; after a slow call none is made for
-        // FarWalkCore.kRoadHoldUs, counted from the END of that call, and the caller gets "no spot" (its existing fallback).
+        // Our own road asks. EA's FindPlaceOnRoadOffScreen plans a route per candidate on the sim thread without limit (12 s in one
+        // call), so this asks FindPlacesOnRoad (no planner) and keeps points within m of p that are unseen. They are NOT checked for a
+        // route. Its cost is unmeasured: every ask is timed, and after a slow one none is made for FarWalkCore.kRoadHoldUs, counted from
+        // the END of that call. Held, empty or nothing kept = "no spot" (the caller's existing fallback).
+        const uint kRoadPoints = 64; const float kRoadStepM = 4f;   // [inferred] spacing that spans the 200 m ask
+        static int sFarRoadLines;
         static long sRoadHoldUs, sRoadLenUs, sRoadWinUs, sRoadSpentUs;   // spent: search time of the last second, so several under-slow asks hold too
         static bool FarRoadHeld() { return FarWalkCore.RoadHeld(sRoadHoldUs, CbNowUs()); }
         // the caller of the last FarRoadAsk took one of its spots
@@ -285,8 +287,13 @@ namespace Ts3Fixes
             if (FarWalkCore.RoadHeld(sRoadHoldUs, start)) return false;
             try
             {
-                Quaternion[] rot;
-                return World.FindPlaceOnRoadOffScreen(null, p, option, m, out pos, out rot) && pos != null;
+                Vector3[] all; Quaternion[] rot;
+                if (!World.FindPlacesOnRoad(null, null, p, option, kRoadPoints, kRoadStepM, out all, out rot) || all == null) return false;
+                List<Vector3> keep = new List<Vector3>();
+                foreach (Vector3 x in all)
+                    if (FarWalkCore.RoadKeep(x.x, x.z, p.x, p.z, m) && UfPosUnseen(x, kUfSimRadiusM)) keep.Add(x);
+                pos = keep.ToArray();
+                return pos.Length > 0;
             }
             finally
             {
@@ -294,6 +301,7 @@ namespace Ts3Fixes
                 if (start - sRoadWinUs >= 1000000 || start < sRoadWinUs) { sRoadWinUs = start; sRoadSpentUs = 0; }
                 sRoadSpentUs += end - start;
                 sRoadHoldUs = FarWalkCore.RoadHold(end - sRoadSpentUs, end, ref sRoadLenUs, sRoadHoldUs);
+                if (sFarRoadLines++ < kFwkLogCap) DiagLine("farroad: ask m=" + (int)m + " kept=" + (pos == null ? 0 : pos.Length) + " us=" + (end - start));
                 if (sRoadSpentUs >= FarWalkCore.kRoadSlowUs) DiagLine("farroad: road searches took " + (sRoadSpentUs / 1000) + " ms, none for " + (sRoadLenUs / 1000000) + " s");
             }
         }
