@@ -647,16 +647,16 @@ namespace Ts3Fixes
             CloudedIc.KeepRes = -1; Notices.Clear(); Order.Clear(); int rf0 = sC[9581], w0 = sC[9582];
             Ok(KeptOld(SgKeepWrite(false, "save", no)) && CloudedIc.Strict == 1 && sC[9581] == rf0 + 1 && sC[9582] == w0 && Notices.Count == 1 && Logged(": copy failed write=11"), "copy failed: the old save is kept for a new name, counted, no refusal notice");
             Order.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(KeptOld(SgKeepWrite(false, "save", no)) && sC[9581] == rf0 + 2 && Did() == "carry12,notice,refused,carry13", "copy failed again: kept again");
-            CloudedIc.KeepRes = 1; Order.Clear(); Notices.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13" && Notices[0].Contains("A full copy of your save is made first"), "copy refused before: the old save is whole, the next save copies it");
+            CloudedSaveGuardCore.Separate = true; CloudedIc.KeepRes = 1; Order.Clear(); Notices.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13" && Notices[0].Contains("A full copy of your save is made first"), "copy refused before: the old save is whole, the next save copies it");
             // written although the copy failed (an older native ignores strict; result 0: our hook is displaced): the old save is gone, never announced as a full copy again
             foreach (int bad in new int[] { -1, 0 })
             {
                 Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
                 CloudedIc.KeepRes = bad; Notices.Clear(); Order.Clear(); rf0 = sC[9581]; w0 = sC[9582];
                 Ok(SgKeepWrite(false, "save", ea) == 0 && sC[9581] == rf0 && sC[9582] == w0 + 1 && Notices.Count == 2 && Notices[1] == CloudedSaveGuardCore.kKeepFailed && Logged("written without its full copy"), "written without its copy (" + bad + "): told, counted, not called refused");
-                CloudedIc.KeepRes = 1; Order.Clear(); Notices.Clear(); SgBegin(); SgRefuse(false, "save"); uint next = SgKeepWrite(false, "save", ea);
+                CloudedSaveGuardCore.Separate = true; CloudedIc.KeepRes = 1; Order.Clear(); Notices.Clear(); SgBegin(); SgRefuse(false, "save"); uint next = SgKeepWrite(false, "save", ea);
                 if (bad == -1) Ok(next == 0 && Did() == "carry12,notice,write,carry13", "written without its copy (-1): no copy mark, the next save of the name copies");
-                else Ok(KeptOld(next) && Did() == "carry12,carry13", "written past a displaced hook (0): the next save keeps the file");
+                else Ok(KeptOld(next) && Did() == "carry12,carry13", "written past a displaced hook (0): the next save keeps the file"); CloudedSaveGuardCore.Separate = false;
             }
             // EA's own failure before the copy: nothing written, nothing said about a copy, the copy still to be made
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
@@ -673,7 +673,7 @@ namespace Ts3Fixes
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             CloudedIc.Armed = -1; Notices.Clear(); Order.Clear();
             int u0 = sC[9581];
-            Ok(KeptOld(SgKeepWrite(false, "save", ea)) && Did() == "carry12,carry13" && Notices.Count == 0 && sC[9581] == u0 + 1, "no copy possible: the damaged save is kept, no refusal notice");
+            CloudedSaveGuardCore.Separate = true; Ok(KeptOld(SgKeepWrite(false, "save", ea)) && Did() == "carry12,carry13" && Notices.Count == 0 && sC[9581] == u0 + 1, "no copy possible: the damaged save is kept, no refusal notice"); CloudedSaveGuardCore.Separate = false;
             Notices.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(KeptOld(SgKeepWrite(false, "save", ea)) && !Did().Contains("write"), "no copy possible: the next save keeps it too");
             SgTarget("new", false); Order.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write" && Notices[Notices.Count - 1].Contains("No copy of your save could be made"), "no copy possible: a new name is written, warned"); CloudedSaveGuardCore.TargetGone = false;
             // nothing damaged: never refused. A trip and a town move: never refused
@@ -853,7 +853,7 @@ namespace Ts3Fixes
             Order.Clear(); Ok(!WriteTried(move) && SgKeepWrite(false, move, W0) == 0 && Did() == "carry12,write,notice" && Told(CloudedSaveGuardCore.kKeepFailed), "no copy, a lot already told: the failed copy is told again");
             Ok(WriteTried("save") && !WriteTried("save") && KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write"), "no copy, out lot: the save after the move keeps the file");
             ShortLot(); CloudedIc.Armed = 0; Ok(!Short(move) && SgKeepWrite(false, move, W0) == 0 && Did() == "carry12,notice,write" && Told(noCopy), "no copy, short lot: the move goes, warned");
-            Notices.Clear(); Short("save"); Ok(!Short("save") && KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write") && !Told("Not saved:"), "no copy, short lot: the save after the move keeps the file");
+            CloudedSaveGuardCore.Separate = true; Notices.Clear(); Short("save"); Ok(!Short("save") && KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write") && !Told("Not saved:"), "no copy, short lot: the save after the move keeps the file"); CloudedSaveGuardCore.Separate = false;
             Notices.Clear(); Ok(!Short("save") && KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write") && !Told("without a copy"), "no copy, short lot: and at every try");
             RuleReset(); CloudedIc.Armed = 0; SgNoScript(12, "t"); Ok(Write("save") && !Told("without a copy"), "no copy, no scripts: the first refusal promises nothing");
             Order.Clear(); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 11 && !Write("save") && SgKeepWrite(false, "save", W0) == 11 && !Did().Contains("write"), "no copy, no scripts: refused at every try");
@@ -866,7 +866,7 @@ namespace Ts3Fixes
             OutLot(); CloudedIc.Armed = 0; WriteTried("save"); Ok(!WriteTried("save") && SgKeepWrite(false, "save", W0) == 11 && !WriteTried("save") && SgKeepWrite(false, "save", W0) == 11 && !Told("without a copy"), "no copy, out lot: no promise of a write");
             RuleReset(); CloudedIc.Armed = 0; sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, move, W0) == 0 && Did() == "carry12,notice,write" && Told(noCopy) && sBuKept.Count == 0, "no copy, urn: the move goes, warned");
             sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, "save", W0) == 11 && !Did().Contains("write"), "no copy, urn: the save after the move is refused");
-            Notices.Clear(); SgBegin(); sSgKeepUrn.Add(77); Ok(KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write") && Notices.Count == 0, "no copy, urn: the old save is kept for a new name");
+            CloudedSaveGuardCore.Separate = true; Notices.Clear(); SgBegin(); sSgKeepUrn.Add(77); Ok(KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write") && Notices.Count == 0, "no copy, urn: the old save is kept for a new name"); CloudedSaveGuardCore.Separate = false;
 
             // (d) in flight at the first save, failing at the second: that one is the lot's first refusal
             OutLot(); BeginTry(); sSpiFlight = 10; Ok(SgOutRefuse(SgOut(), false, "save") && sSgOutAsked.Count == 0, "in flight: refused, not counted as asked"); sSpiFlight = 0;
@@ -915,6 +915,7 @@ namespace Ts3Fixes
             Ok(WriteTried("save") && sSgOutAsked.Count == 1 && !WriteTried("save"), "waiting lot: bounded, then asked once and let go");
 
             // (f) only an armed write forgets the unarmed question (urns, checks that threw); a new one after it is refused once again
+            CloudedSaveGuardCore.Separate = true;
             RuleReset(); sSgKeepUrn.Add(77); CloudedIc.Armed = -1; Ok(KeptOld(SgKeepWrite(false, "save", W0)) && Notices.Count == 0, "told: kept once, no question");
             SgBegin(); sSgKeepUrn.Add(77); Ok(KeptOld(SgKeepWrite(false, "save", W0)) && Notices.Count == 0, "told: unarmed, kept at every try");
             CloudedIc.Armed = 1; SgBegin(); sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, "save", W0) == 0, "told: an armed write goes on");
@@ -923,6 +924,19 @@ namespace Ts3Fixes
             SgBegin(); sSgKeepUrn.Add(77); SaveRun.Cur.sSgCopyHeld = true; Ok(SgKeepWrite(false, "save", W0) == 0 && !SaveRun.Cur.sSgKeepOld, "held: no copy armable, the old save is safe, written"); SaveRun.Cur.sSgCopyHeld = false;
             // nothing left to copy: the question is forgotten too
             RuleReset(); sSgKeepUrn.Add(77); CloudedIc.Armed = -1; SgKeepWrite(false, "save", W0); SaveRun.Cur.sSgKeepOld = false; sSgKeepUrn.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && !SaveRun.Cur.sSgKeepOld, "told: a clean save is written under its own name");
+            CloudedSaveGuardCore.Separate = false;
+            // no separate save: a copy made here lets the save go on; without one the old file stays, with a warning
+            string file = sSgName; sSgName = "town";
+            foreach (int armed in new[] { -1, 0 })
+            {
+                RuleReset(); sSgKeepUrn.Add(77); CloudedIc.Armed = armed; CloudedIc.CopyNow = 1; CloudedIc.KeepRes = 0; Order.Clear(); SaveRun.Cur.sSgKeepOld = false;
+                Ok(SgKeepWrite(false, "save", W0) == 0 && Did().Contains("write") && !SaveRun.Cur.sSgKeepOld && Told("A full copy") && !Told(CloudedSaveGuardCore.kKeepFailed) && CloudedIc.From == "town.sims3", "no separate save, urn: copied now, written, told (arm " + armed + ")");
+                ShortLot(); Short("save"); Short("save"); CloudedIc.Armed = armed; CloudedIc.CopyNow = 1; Order.Clear(); Notices.Clear();
+                Ok(SgKeepWrite(false, "save", W0) == 0 && Did().Contains("write") && Told("A full copy") && !Told(CloudedSaveGuardCore.kKeepFailed), "no separate save, short lot: copied now, written (arm " + armed + ")");
+                RuleReset(); sSgKeepUrn.Add(77); CloudedIc.Armed = armed; CloudedIc.CopyNow = -1; Order.Clear();
+                Ok(KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write") && Told(CloudedSaveGuardCore.kNoCopyNoSave), "no separate save, no copy possible: old file kept, told (arm " + armed + ")");
+            }
+            CloudedIc.CopyNow = -1; sSgName = file;
             RuleReset(); SgShortReset(); Reset();
         }
 
