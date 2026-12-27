@@ -131,6 +131,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kOnlinedatekept value="True" />
+    <kSnowtargetwait value="True" />
+    <kSnowangelorder value="True" />
+    <kCouplespinboth value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
