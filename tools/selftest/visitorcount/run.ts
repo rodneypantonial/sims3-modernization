@@ -13,8 +13,9 @@ mkdirSync(out, { recursive: true });
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
 const G = 'CloudedVisitorCount.cs', C = 'CloudedVisitorCountCore.cs', S = 'CloudedSpecial.cs', T = 'CloudedRecloudTrigger.cs';
 const Z = 'CloudedResort.cs', K = 'CloudedRecloud.cs';
+const N = 'CloudedCensus.cs', H = 'CloudedHbSailLive.cs', D = 'HouseholdDeeds.cs', M = 'CloudedHouseholdMade.cs';
 type Src = Record<string, string>;
-const real: Src = Object.fromEntries([G, C, S, T, Z, K, 'Instantiator.cs', 'Fixes.cs'].map(f => [f, rd(f)]));
+const real: Src = Object.fromEntries([G, C, S, T, Z, K, N, H, D, M, 'Instantiator.cs', 'Fixes.cs'].map(f => [f, rd(f)]));
 
 const rules = (core: string, tag: string): boolean => {
   const c = join(out, `visitorcount-core${tag}.cs`), exe = join(out, `visitorcount-test${tag}.exe`);
@@ -43,7 +44,16 @@ const SHAPES: [string, string, string][] = [
   ['quiet task walk: not counted', K, 'if (!sRvQuiet)   // the visitor counter\'s walks are not the job\'s\n                {\n                int[] c = PatchCounters();'],
   ['the lot loop is sliced', G, 'p.Next = CloudedVisitorCountCore.Slice(p.Next, p.Lots.Count, CbNowUs, until, '],
   ['not done: next step', G, 'if (p.Next < p.Lots.Count) return;'],
-  ['a dropped sample is not summed', G, 'if (!RtGate(now, false)) { sRvRound = null; return; }'],
+  ['a dropped sample is not summed, retried soon, counted', G, 'if (!RtGate(now, false)) { sRvRound = null; sRvDropped++; sRvNext = now + kRvRetryUs; return; }'],
+  ['a round not started is counted', G, '{ sRvDeferred++; return; }'],
+  ['drop counts are printed', G, '" dropped=" + sRvDropped + " deferred=" + sRvDeferred'],
+  ['quiet: no distance noted or logged', T, 'if (sRvQuiet) return m;'],
+  ['quiet: no lod latch', N, 'catch (Exception) { if (!sRvQuiet) sCldNoLod = true; }'],
+  ['quiet: no lod noted or logged', N, 'if (!sRvQuiet && lod != sCldLodSeen)'],
+  ['quiet: no sail keep set written', H, 'if (!sRvQuiet) k.Kept = kept;'],
+  ['quiet resort: no throw log line', Z, 'catch (Exception x) { if (!sRvQuiet) DiagLine('],
+  ['quiet: no deed log latch', D, '!known && !sRvQuiet &&'],
+  ['quiet: no household record load', M, 'if (sRvQuiet && !sHmLoaded) return true;'],
   ['a world load clears it', G, 'sRvSum = new CloudedVisitorCountCore.Sum(); }'],
 ];
 const missing = (s: Src) => SHAPES.filter(([, f, t]) => !s[f].includes(t)).map(([n]) => n);

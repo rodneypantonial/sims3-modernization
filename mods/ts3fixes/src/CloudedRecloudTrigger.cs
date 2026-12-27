@@ -85,6 +85,7 @@ namespace Ts3Fixes
         static float RtDistM(int i, float set, float def, float ring)
         {
             float m = RecloudTriggerCore.DistM(set, def, ring);
+            if (sRvQuiet) return m;   // docs/12387: the visitor counter notes and logs no distance
             if (m != set && m != sRtDist[i]) DiagLine("recloud-auto: distance " + (i == 0 ? "household" : "camera") + " set=" + set + " used=" + (int)m + " page-in ring=" + (int)ring);
             sRtDist[i] = m;
             return m;

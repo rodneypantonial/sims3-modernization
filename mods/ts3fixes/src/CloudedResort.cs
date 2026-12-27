@@ -58,7 +58,7 @@ namespace Ts3Fixes
                 if (!sRvQuiet) CbDiag("cloudedresort: mark lot=0x" + lot.LotId.ToString("X16") + " manager=" + (rm != null) + " checkins=" + checkins + " born=" + (born ? "yes" : "no"));
                 return born ? CloudedCore.kNo : CloudedCore.kYes;
             }
-            catch (Exception x) { DiagLine("cloudedresort: mark lot=0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (kept)"); if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }
+            catch (Exception x) { if (!sRvQuiet) DiagLine("cloudedresort: mark lot=0x" + lot.LotId.ToString("X16") + " threw " + x.GetType().Name + " (kept)"); if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }
         }
 
         // DoUpdate skips only for a lot that is out, with a known active household that does not own it; household / no household /

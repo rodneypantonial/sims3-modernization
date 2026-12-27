@@ -41,7 +41,7 @@ namespace Ts3Fixes
                 kept[o] = true;
             }
             if (kept.Count == 0 || kept.Count >= vector.Count) return "sail keep set empty or the whole lot";
-            k.Kept = kept;
+            if (!sRvQuiet) k.Kept = kept;   // docs/12387: the visitor counter only asks
             return null;
         }
 

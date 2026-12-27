@@ -55,9 +55,9 @@ namespace Ts3Fixes
         static float CldCamNearM()
         {
             int lod = 0;
-            if (sCbNative && !sCldNoLod) { try { lod = CloudedIc.LodDist(); } catch (Exception) { sCldNoLod = true; } }
+            if (sCbNative && !sCldNoLod) { try { lod = CloudedIc.LodDist(); } catch (Exception) { if (!sRvQuiet) sCldNoLod = true; } }
             float ring = CloudedCore.CameraNearM(lod);
-            if (lod != sCldLodSeen) { sCldLodSeen = lod; DiagLine("cloudedborn: camera ring lod=" + lod + " ring=" + (int)ring); }
+            if (!sRvQuiet && lod != sCldLodSeen) { sCldLodSeen = lod; DiagLine("cloudedborn: camera ring lod=" + lod + " ring=" + (int)ring); }
             return ring;
         }
 

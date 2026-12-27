@@ -24,10 +24,11 @@ namespace Ts3Fixes
         }
         static RvRound sRvRound;
         static long sRvNext;
+        static int sRvDropped, sRvDeferred;   // rounds dropped half way / not started: the gate was shut (bias toward quiet times)
         static bool sRvQuiet;   // set while the counter runs: the shared checks it reuses note, count and log nothing
         static CloudedVisitorCountCore.Sum sRvSum = new CloudedVisitorCountCore.Sum();
 
-        static void RvReset() { sRvRound = null; sRvNext = 0; sRvSum = new CloudedVisitorCountCore.Sum(); }
+        static void RvReset() { sRvRound = null; sRvNext = 0; sRvDropped = sRvDeferred = 0; sRvSum = new CloudedVisitorCountCore.Sum(); }
 
         static void RvStep()
         {
@@ -54,7 +55,7 @@ namespace Ts3Fixes
                 if (now < sRvNext) return;
                 sRvNext = now + kRvRetryUs;
                 Household hh = Household.ActiveHousehold;
-                if (!RtGate(now, false) || hh == null) return;
+                if (!RtGate(now, false) || hh == null) { sRvDeferred++; return; }
                 List<Vector3> anchors = RtAnchors();
                 if (anchors == null) return;
                 sRvNext = now + kRvEveryUs;
@@ -66,7 +67,7 @@ namespace Ts3Fixes
                 return;
             }
             RtRound p = r.P;
-            if (!RtGate(now, false)) { sRvRound = null; return; }   // the sample is dropped, not half counted
+            if (!RtGate(now, false)) { sRvRound = null; sRvDropped++; sRvNext = now + kRvRetryUs; return; }   // the sample is dropped, not half counted
             long until = now + RecloudTriggerCore.kSliceUs;
             if (p.W < p.Walks.Count)
             {
@@ -96,7 +97,7 @@ namespace Ts3Fixes
             sRvRound = null;
             r.MaxUs = Math.Max(r.MaxUs, CbNowUs() - now);   // this last step, before it is printed
             string cols = sRvSum.Take(r.S);
-            DiagLine("visitor-count: sample=" + sRvSum.Samples + " clouded=" + r.Clouded + " cand=" + r.Cand + cols + " unreadable=" + r.Unreadable + " max-us=" + r.MaxUs);
+            DiagLine("visitor-count: sample=" + sRvSum.Samples + " clouded=" + r.Clouded + " cand=" + r.Cand + cols + " unreadable=" + r.Unreadable + " max-us=" + r.MaxUs + " dropped=" + sRvDropped + " deferred=" + sRvDeferred);
         }
 
         static void RvLot(RvRound r, Lot lot)

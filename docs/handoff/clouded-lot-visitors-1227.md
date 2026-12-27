@@ -110,3 +110,17 @@ needs a rebuild): `RtCamM`/`RtOutM` may still write `sCldLodSeen`/`sRtDist` and 
 (CloudedCensus.cs:61, CloudedRecloudTrigger.cs:88); `HsKeepPlan` writes `k.Kept` on sail docks (CloudedHbSailLive.cs:44);
 a round dropped by `RtGate` retries only after 60 s (CloudedVisitorCount.cs:80), so samples may fall below 15 (HOLLOW) and
 lean to quiet periods. Left: gate, then the chain run.
+
+## Agent 7 (2026-12-28): the three review minors fixed, WIP (context cap)
+Done: a sample dropped by `RtGate` retries after 5 s and the sample line ends with `dropped=` (half-done rounds) and
+`deferred=` (rounds not started). Quiet mode now writes and logs no distance state (RtDistM, sCldLodSeen, sCldNoLod), no
+sail keep set (HsKeepPlan). Also found on the quiet path and closed: resort "threw" log line, household-deed log latch,
+lazy load of the household record from CldHeld via Cb2HomeGate (now answers household when not loaded). Kept: memo caches
+(sHmAsked, type and view caches). Mark-only writes (CbSpecialHold, CtsLift, GnJudge, BuMarkHold, CldHookPin) are not
+reachable: sCldLiftWb / sCwtMarkFuture are set only inside the mark pass. Sample count: one a minute over 32 min idle
+(about 30, need 15) [inferred, not run]. visitorcount mutants 49/49; package compiles.
+Left, in order: package is at game-copy/ts3fixes.package.clouded-lot-visitors-1227b.wip (rebuild from the committed head
+with `node tools/setup/build-fixes.ts --tag clouded-lot-visitors-1227c`); builds.json row; point the queue's
+fixesPackage (both jobs) at it; queue.ts --dry-run and read the text; mutants of other changed files; fresh
+ts3-rule-reviewer; selftest-all on the final head in the background (record: fail, timeout, unlisted, pureViolations 0).
+No run of mine is alive.
