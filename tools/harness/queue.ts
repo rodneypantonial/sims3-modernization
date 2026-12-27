@@ -3517,7 +3517,7 @@ assert.throws(() => parseQueue([{ ...pj('n'), memAtLoad: 'yes' }]), /memAtLoad/)
     assert.match(code, /\nconst pinsOptional = !!values\['dry-run'\] && !!values\['no-preflight'\];/, 'pins optional only for --dry-run --no-preflight');
     assert.match(code, /if \(!pinsOptional\) process\.exit\(2\); \}/, 'missing pins refuse the queue unless waived');
     // the dry-run's test-audit pass gets the --only/--from slice and its exit 2 stays exit 2 unless TS3_AUDIT_EXIT=0
-    assert.match(code, /\[H\('test-audit\.ts'\), '--at', 'write', resolve\(file\) \+ \(values\.only \|\| values\.from \? `\?\$\{\[values\.only && `--only=\$\{values\.only\}`, values\.from && `--from=\$\{values\.from\}`\]\.filter\(Boolean\)\.join\('&'\)\}` : ''\)\]/, 'dry-run audit sees the --only/--from slice');
+    assert.match(code, /\[H\('test-audit\.ts'\), '--at', 'write', \.\.\.\(process\.env\.TS3_AUDIT_BASE \? \['--base', process\.env\.TS3_AUDIT_BASE\] : \[\]\), resolve\(file\) \+ \(values\.only \|\| values\.from \? `\?\$\{\[values\.only && `--only=\$\{values\.only\}`, values\.from && `--from=\$\{values\.from\}`\]\.filter\(Boolean\)\.join\('&'\)\}` : ''\)\]/, 'dry-run audit sees the --only/--from slice');
     assert.match(code, /\n\s*process\.exit\(audit\.status === 2 && process\.env\.TS3_AUDIT_EXIT !== '0' \? 2 : 0\);/, 'audit failure exits 2 unless TS3_AUDIT_EXIT=0');
     // the job's and each window's events line go through eventsLine with hollowWhy; logForbid keeps its own FAIL line
     assert.match(code, /\n\s*row\.verdict\.push\(eventsLine\(fails, fails\.length \? hollowWhy\(row\.verdict, row\.repros\) : ''\)\);[^\n]*\n\s*if \(fails\.length\) row\.pass = false;/, 'job events line: eventsLine + hollowWhy, row not passed');
@@ -4004,7 +4004,7 @@ if (values['dry-run']) {
   console.log(`backup: node tools/harness/backup-docs.ts${backupFull ? ' --full' : ''} --tag ${queueName} at the start (skipped when identical); end: cleanup.ts saves --apply --harness-only, backups --apply`);
   // test-audit.ts (docs/1011 §3.2): queue-write rules; a V line fails the dry-run (exit 2) unless TS3_AUDIT_EXIT=0 (repin.ts checks its
   // own rewrite, queue-wiring-selftest checks wiring: both print the lines but do not fail on rules about other keys)
-  const audit = spawnSync(process.execPath, [H('test-audit.ts'), '--at', 'write', resolve(file) + (values.only || values.from ? `?${[values.only && `--only=${values.only}`, values.from && `--from=${values.from}`].filter(Boolean).join('&')}` : '')], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
+  const audit = spawnSync(process.execPath, [H('test-audit.ts'), '--at', 'write', ...(process.env.TS3_AUDIT_BASE ? ['--base', process.env.TS3_AUDIT_BASE] : []), resolve(file) + (values.only || values.from ? `?${[values.only && `--only=${values.only}`, values.from && `--from=${values.from}`].filter(Boolean).join('&')}` : '')], { stdio: 'inherit', windowsHide: true, timeout: 300000 });
   process.exit(audit.status === 2 && process.env.TS3_AUDIT_EXIT !== '0' ? 2 : 0);
 }
 

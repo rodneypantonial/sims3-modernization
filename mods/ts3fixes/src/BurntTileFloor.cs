@@ -45,6 +45,8 @@ namespace Ts3Fixes
         static ulong sBtTestLot;  // harness only: the tile BurntTileCheck("burnhere") burnt
         static LotLocation sBtTestLoc;
 
+        static int[] sBtForceBase;  // BurntTileCheck "expire" / "read" (repro burnttilefloor-force)
+
         static int BtKey(LotLocation l) { return (l.mLevel & 0xFF) << 24 | (l.mX & 0xFFF) << 12 | (l.mZ & 0xFFF); }
         static float BtNow() { return SimClock.ElapsedTime(TimeUnit.Hours); }
 
@@ -70,6 +72,7 @@ namespace Ts3Fixes
                     case BtMemo.kRepeat: c[kCBtRepeat]++; break;
                 }
             }
+            catch (ResetException) { throw; }
             catch (Exception) { c[kCBtErr]++; }
         }
 

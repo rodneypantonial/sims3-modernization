@@ -99,6 +99,7 @@ static __declspec(naked) void DwgStub() {
 
 static void InstallDirWatchGuard(const wchar_t* ini) {
     if (!GetPrivateProfileIntW(L"DirWatchGuard", L"Enabled", 0, ini)) return;
+    // no ts3a_noaddr return: EA 1.69.47 has all four rows (docs/890 §7); a 0 row (retail) or other bytes fail Matches and SKIP
     if (!Matches((const void*)(uintptr_t)DWG_SITE, kDwgSite, sizeof(kDwgSite)) ||
         !Matches((const void*)(uintptr_t)DWG_READ, kDwgRead, sizeof(kDwgRead)) ||
         !Matches((const void*)(uintptr_t)DWG_COPY, kDwgCopy, sizeof(kDwgCopy))) {

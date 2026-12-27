@@ -898,6 +898,16 @@ namespace Ts3Agent
         {
             IOptionsModel om = Sims3.Gameplay.UI.Responder.Instance.OptionsModel;
             if (om.SaveGameInProgress || SaveWaiting()) throw new McpException("a save is already in progress");
+            WindowBase modal = UIManager.GetModalWindow();
+            if (modal != null)
+                throw new McpException("close the open dialog before saving: " + string.Join(" | ", ((List<string>)DescribeDialog(modal)["text"]).ToArray()));
+            if (!om.CanSaveGame()) throw new McpException("the game cannot save right now");
+            // EA asks first while the Grim Reaper, a move, a birth ... is under way; the autopilot answers Cancel, and nothing is written (r22-m9)
+            string emergency = null;
+            if (Sims3.Gameplay.UI.Responder.Instance.HudModel.CheckForEmergency(ref emergency)) throw new McpException("save_game: EA would ask before a save (" + emergency + " in the household), not safe yet");
+            if (a.Has("name")) om.SaveName = a.Str("name");
+            if (string.IsNullOrEmpty(om.SaveName))
+                throw new McpException("this game has no save name yet; pass name=\"...\"");
             // forceUseSaveName: without it the game ignores SaveName and overwrites the currently loaded file.
             bool asNew = a.Has("name");
             string name = asNew ? a.Str("name") : om.SaveName;

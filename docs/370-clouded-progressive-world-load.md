@@ -10435,3 +10435,27 @@ What survives for a later repair of a kept urn:
 - [verified] the log names them: `bornurn: left out urn=0x.. sim=0x.. home=0x..` (added now); the native log names the copy (`save keep: full copy of the old save made`).
 
 Rule (Rodney, 2026-12-25 fold): broken NPC urns are destroyed, also with no relatives or when the Sim died after the last save. A household urn is kept, the trip goes on, repair later. No copy available: the trip goes on with a warning and no repair.
+
+## 79. v0.3.7: ini comment on saves (2026-12-26, comment only)
+
+What changed: only the `[Clouded]` comment in `native/ts3native/ts3native.ini` (line 3177 on). No value line and no code
+changed. The old text said "Saves stay vanilla", which is wrong when clouding is turned on by hand.
+
+Facts (verified in code by the rule review of `426dbd120`):
+
+- Lots still clouded out at a save are written empty into that save.
+- The mod refills them from `Documents\Electronic Arts\The Sims 3\ts3native\lw\clouded\`.
+- Without the mod, or with `Born=0` (`clouded.cpp` `ClReadyMsg`, `CloudedBorn.cs:184`), those lots load empty.
+- Steam 1.67 only. Off by default.
+- The switch `kCloudedSaveComplete` (off by default) pages the lots back in before the save.
+
+### Pre-mortem
+
+- A player who turns clouding on, saves, then removes the mod or its `lw\clouded\` files finds those lots empty.
+- The comment goes stale if the save design in docs/1059 lands.
+- The EA ini carries the same text, including "Steam 1.67 only".
+
+### Static review
+
+The diff of the source ini replaces 2 comment lines with 4; 0 value lines change. The `ea-ini` and
+`release-defaults-check` self-checks pass.

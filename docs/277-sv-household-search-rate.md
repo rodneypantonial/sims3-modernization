@@ -388,3 +388,5 @@ household answers kept on a hidden tile / first failures held pending. Consequen
 Keaton lot every failed plan came from the two household Sims, so the §8.4 cut (~5460 -> ~910 failed plans/h) does not
 carry over; the fix now only cuts NPC retries. Selftest `tools/selftest/burnttilefloor`; repro `burnttile-blocker-hh`
 (household Sim mops a tile hidden from NPCs).
+
+**Renewal proof (PR #850, 2026-12-21):** forced repro `burnttilefloor-force` (queue `tools/harness/queues/force-pr850-1221.json`) learns the Keaton tile, ages it past kBtMemoHours with `BurntTileCheck expire`, pushes again; `read` gives `verdict: FIXED` when the expired tiles were renewed together (counter 97945). `result` logs one `burnttilefloor result (switch on|off)` line. Built from code, not yet run in game.
