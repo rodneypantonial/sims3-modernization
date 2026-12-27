@@ -149,3 +149,9 @@ Left:
 
 - `gate-check.ts` has a second, separate entry `V037_BRANCH`/`V037_FILES` (52 files); the note on refs/notes/waivers names one head, so write it again after any new commit.
 - Not covered (conflict resolution or gate-row fixes only): `mods/ts3fixes/src/BurntTileFloorCore.cs`, `mods/ts3fixes/src/FarSceneCore.cs`, `tools/apply-tuning-gate.ts`, `tools/harness/clock-hour-core.ts`. The row FAILs until their mutants run (`--run-mutants <file>`).
+
+## After the first full selftest (2026-12-27)
+
+- oldframes: `StrayHook@v0.3.6` allowed after comparing both IL (same checksum, locals, call offset, stack, result type). A resumed frame skips `SepPick` once, as in v0.3.6.
+- Open: the comment on `StrayHook_v036` (StrayCap.cs:327) says the old frame lands there. It lands in `StrayHook` (own name and checksum). Fix at the next ts3fixes rebuild.
+- Mutants run for the four files outside the waiver: all killed (BurntTileFloorCore's stale `pending hides` marker repaired).

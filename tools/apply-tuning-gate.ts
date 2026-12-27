@@ -109,6 +109,8 @@ export function tunables(text: string): Set<string> {
   return new Set([...text.matchAll(/\[Tunable[^\]]*\][^;=]*?\b(k\w+)\s*[=;]/g)].map((m) => m[1]));
 }
 
+// mutant: ["deferred bodies counted", "const body = dropDeferred(m.body);", "const body = m.body;"]
+// mutant: ["tunable reads ignored", "if (tun.has(r[0]))", "if (false)"]
 // static methods reached from the roots by direct calls, and the tunables each of them reads
 export function scan(ms: Method[], tun: Set<string>, roots: string[], sw = new Map<string, string>()): { reached: string[]; findings: Finding[] } {
   const byName = new Map<string, Method[]>();

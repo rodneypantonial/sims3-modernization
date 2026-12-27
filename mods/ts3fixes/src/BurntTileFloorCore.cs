@@ -11,7 +11,7 @@ namespace Ts3Fixes
     // mutant: ["one failure hides", "if (now - r.First < kGapHours) return kPending;", ""]
     // mutant: ["gap boundary", "now - r.First < kGapHours", "now - r.First <= kGapHours"]
     // mutant: ["no lot cap", "if (m.Count >= kMaxPerLot) return kFull;", ""]
-    // mutant: ["pending hides", "return r.Hidden >= 0f;", "return true;"]
+    // mutant: ["pending hides", "return r.Hidden >= 0f && now - r.Hidden < kHideHours;", "return true;"]
     // mutant: ["hidden for ever", "now - r.Hidden < kHideHours", "true"]
     // mutant: ["no renewal", "o.Hidden = now; Renewed++;", ""]
     // mutant: ["renewal takes live tiles", "now - o.Hidden >= kHideHours", "true"]

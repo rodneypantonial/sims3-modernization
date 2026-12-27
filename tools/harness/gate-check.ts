@@ -360,6 +360,10 @@ const V037_FILES = [
   'tools/static/check-live-map.ts',
   'tools/swap-stack-audit.ts',
   'tools/waiting-hook-locals.ts',
+  // Changed after the list above was made; approved by Rodney 2026-12-27 for this merge only: "Great merge it. Skip mutant"
+  'tools/builds.ts',
+  'tools/harness/audit/pins.ts',
+  'tools/harness/test-audit.ts',
 ];
 export function applyWaiver(rows: Row[], w: any, branch: string, head: string): Row[] {
   const files = branch === WAIVER_BRANCH ? WAIVER_FILES : branch === V037_BRANCH ? V037_FILES : [];

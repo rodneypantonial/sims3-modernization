@@ -112,3 +112,10 @@ Checked by reading the diff and the sources at v0.3.7 and the branch head; no fu
   the selftest on every line until added to BASES (intended). It sees local tags only: an unfetched tag is not noticed.
 - `saved-hook-names.txt`: additions only, apart from the `# tags:` header line (read as a set, so its order does not matter).
 - `run.ts --self-check`: exit 0.
+
+### 6.2 On the final merge head (2026-12-28)
+
+The branch now holds merge/v037-into-master-1227 at 2889e88e80 (7 commits after 197243240). One conflict: both sides had added the
+same `StrayHook@v0.3.6` allow line; one copy kept. Full `oldframes` run on the merged tree: v0.3.5, v0.3.6 and v0.3.7 with 0 FAIL and
+0 unused lines (17, 7 and 6 allowed rows) [verified].
+The gate PASS of 2889e88e80 is the Alienware's report (2026-12-27); no gate note for it is on dev.
