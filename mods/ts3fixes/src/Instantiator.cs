@@ -107,6 +107,13 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kMenuguard = true;  // ON by default (crash guard); menuguard (docs/8000): one entry or item that throws no longer takes a whole object menu down
+        [Tunable] public static bool kMixedstackfind = true;  // ON by default (EA bug fix); mixedstackfind (docs/8000): a search in an inventory looks at the type of every item, not only of the first one in a stack
+        [Tunable] public static bool kEmptystack = true;  // ON by default (EA bug fix); emptystack (docs/8000): an inventory stack without items is taken out, one stops every cooking menu
+        [Tunable] public static bool kCookscanlive = true;  // ON by default (EA bug fix); cookscanlive (docs/8000): the ingredient scan hands out no missing or destroyed item of a mixed stack
+        [Tunable] public static bool kDragrefused = true;  // ON by default (EA bug fix); dragrefused (docs/8000): a drop in the inventory window moves only what left its inventory
+        [Tunable] public static bool kOnelist = true;  // ON by default (EA bug fix); onelist (docs/8000): an item is listed in one inventory, once; doubled entries of a save are dropped at load
+        [Tunable] public static bool kStacksplit = true;  // ON by default (EA bug fix); stacksplit (docs/8000): an item that no longer belongs to its stack moves to the right one: after seeds are identified, and at load
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

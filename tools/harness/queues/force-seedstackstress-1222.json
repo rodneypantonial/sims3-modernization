@@ -1,0 +1,115 @@
+{
+  "note": "Stress step seedstackstress (2026-12-22, docs/8000): random EA operations on 53 special seeds, every stack checked after each. First with the seven switches off (expected: pass 1 breaks), then on (expected: clean). Older versions ran in r22-m2, r22-m2b and r22-m5; this one has not run yet.",
+  "stopQueueOnFail": false,
+  "rewind": "auto",
+  "jobs": [
+    {
+      "id": "force-seedstackstress",
+      "note": "[est 25 min] all seven switches off at runtime, EA's own code: the refused drags must leave broken stacks in pass 1. A CLICK finding is the players' bug. Read the 'seedstack stress found' lines; 200 + 400 operations, one save and reload.",
+      "asi": "tested",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "seedstackstress"
+      },
+      "timeoutMin": 50,
+      "logRequire": {
+        "^ts3fixes: seedstack stress: identify False: .*verdict: (CAUSE|BROKEN)": 1,
+        "^ts3fixes: seedstack stress: identify True: .*reloads 1; verdict: (CAUSE|BROKEN|CLEAN)": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: seedstack stress: identify False: .*verdict: (CAUSE|BROKEN)": {
+          "match": [
+            "ts3fixes: seedstack stress: identify False: EMPTY 0 CLICK 0 KEY 0 DEAD 80 LOST 300 PARENT 2100 DOUBLE 700 THROW 0; reloads 0; verdict: BROKEN",
+            "ts3fixes: seedstack stress: identify False: EMPTY 0 CLICK 3 KEY 0 DEAD 80 LOST 300 PARENT 2100 DOUBLE 700 THROW 0; reloads 0; verdict: CAUSE"
+          ],
+          "noMatch": [
+            "ts3fixes: seedstack stress: identify False: EMPTY 0 CLICK 0 KEY 0 DEAD 0 LOST 0 PARENT 0 DOUBLE 0 THROW 0; reloads 0; verdict: CLEAN",
+            "ts3fixes: seedstack stress: identify False: EMPTY 0 CLICK 0 KEY 0 DEAD 0 LOST 0 PARENT 0 DOUBLE 0 THROW 0; reloads 0; verdict: HOLLOW",
+            "ts3fixes: seedstack stress: identify True: EMPTY 0 CLICK 0 KEY 0 DEAD 80 LOST 300 PARENT 2100 DOUBLE 700 THROW 0; reloads 1; verdict: BROKEN"
+          ]
+        },
+        "^ts3fixes: seedstack stress: identify True: .*reloads 1; verdict: (CAUSE|BROKEN|CLEAN)": {
+          "match": [
+            "ts3fixes: seedstack stress: identify True: EMPTY 0 CLICK 0 KEY 0 DEAD 80 LOST 300 PARENT 2100 DOUBLE 700 THROW 0; reloads 1; verdict: BROKEN",
+            "ts3fixes: seedstack stress: identify True: EMPTY 0 CLICK 3 KEY 0 DEAD 80 LOST 300 PARENT 2100 DOUBLE 700 THROW 0; reloads 1; verdict: CAUSE",
+            "ts3fixes: seedstack stress: identify True: EMPTY 0 CLICK 0 KEY 0 DEAD 0 LOST 0 PARENT 0 DOUBLE 0 THROW 0; reloads 1; verdict: CLEAN"
+          ],
+          "noMatch": [
+            "ts3fixes: seedstack stress: identify True: EMPTY 0 CLICK 0 KEY 0 DEAD 0 LOST 0 PARENT 0 DOUBLE 0 THROW 0; reloads 1; verdict: HOLLOW",
+            "ts3fixes: seedstack stress: identify False: EMPTY 0 CLICK 0 KEY 0 DEAD 80 LOST 300 PARENT 2100 DOUBLE 700 THROW 0; reloads 0; verdict: BROKEN"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x"
+          ]
+        }
+      }
+    },
+    {
+      "id": "force-seedstackstress-on",
+      "note": "[est 25 min] all seven switches on: none of the broken states may be made and no fridge click may fail; 200 + 400 operations, one save and reload.",
+      "asi": "tested",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "seedstackstress-on"
+      },
+      "timeoutMin": 50,
+      "logRequire": {
+        "^ts3fixes: seedstack stress: identify False: .*verdict: CLEAN": 1,
+        "^ts3fixes: seedstack stress: identify True: .*reloads 1; verdict: CLEAN": 1
+      },
+      "logForbid": {
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: seedstack stress: identify False: .*verdict: CLEAN": {
+          "match": [
+            "ts3fixes: seedstack stress: identify False: EMPTY 0 CLICK 0 KEY 0 DEAD 0 LOST 0 PARENT 0 DOUBLE 0 THROW 0; reloads 0; verdict: CLEAN"
+          ],
+          "noMatch": [
+            "ts3fixes: seedstack stress: identify False: EMPTY 0 CLICK 0 KEY 0 DEAD 80 LOST 300 PARENT 2100 DOUBLE 700 THROW 0; reloads 0; verdict: BROKEN",
+            "ts3fixes: seedstack stress: identify False: EMPTY 0 CLICK 3 KEY 0 DEAD 80 LOST 300 PARENT 2100 DOUBLE 700 THROW 0; reloads 0; verdict: CAUSE",
+            "ts3fixes: seedstack stress: identify False: EMPTY 0 CLICK 0 KEY 0 DEAD 0 LOST 0 PARENT 0 DOUBLE 0 THROW 0; reloads 0; verdict: HOLLOW",
+            "ts3fixes: seedstack stress: identify True: EMPTY 0 CLICK 0 KEY 0 DEAD 0 LOST 0 PARENT 0 DOUBLE 0 THROW 0; reloads 1; verdict: CLEAN"
+          ]
+        },
+        "^ts3fixes: seedstack stress: identify True: .*reloads 1; verdict: CLEAN": {
+          "match": [
+            "ts3fixes: seedstack stress: identify True: EMPTY 0 CLICK 0 KEY 0 DEAD 0 LOST 0 PARENT 0 DOUBLE 0 THROW 0; reloads 1; verdict: CLEAN"
+          ],
+          "noMatch": [
+            "ts3fixes: seedstack stress: identify True: EMPTY 0 CLICK 0 KEY 0 DEAD 80 LOST 300 PARENT 2100 DOUBLE 700 THROW 0; reloads 1; verdict: BROKEN",
+            "ts3fixes: seedstack stress: identify True: EMPTY 0 CLICK 3 KEY 0 DEAD 80 LOST 300 PARENT 2100 DOUBLE 700 THROW 0; reloads 1; verdict: CAUSE",
+            "ts3fixes: seedstack stress: identify True: EMPTY 0 CLICK 0 KEY 0 DEAD 0 LOST 0 PARENT 0 DOUBLE 0 THROW 0; reloads 1; verdict: HOLLOW",
+            "ts3fixes: seedstack stress: identify False: EMPTY 0 CLICK 0 KEY 0 DEAD 0 LOST 0 PARENT 0 DOUBLE 0 THROW 0; reloads 0; verdict: CLEAN"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x"
+          ]
+        }
+      }
+    }
+  ]
+}

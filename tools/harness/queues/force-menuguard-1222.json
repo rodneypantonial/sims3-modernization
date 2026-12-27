@@ -1,0 +1,81 @@
+{
+  "note": "Forced repro menuguard-force (2026-12-22): menuguard off then on (runtime switch, default on): 15 of EA's own clicks on the fridge, the active Sim and a carried apple, each with one entry that fails (no definition, empty, or a mod's entry that throws in Test, GetInteractionName or AddInteractions); off = BROKEN (would 68000), on = FIXED (fixed 68001). Built from code, not yet run in game.",
+  "stopQueueOnFail": false,
+  "rewind": "auto",
+  "jobs": [
+    {
+      "id": "force-menuguard",
+      "note": "[est 8 min] menuguard off then on (runtime switch, default on): 15 of EA's own clicks on the fridge, the active Sim and a carried apple, each with one entry that fails (no definition, empty, or a mod's entry that throws in Test, GetInteractionName or AddInteractions); off = BROKEN (would 68000), on = FIXED (fixed 68001).",
+      "asi": "tested",
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "scriptErrorsMax": 0,
+      "save": "Baseline-BP-Spring",
+      "run": {
+        "repro": "menuguard-force"
+      },
+      "timeoutMin": 18,
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kMenuguard(, |$)": 1,
+        "^ts3fixes: menuguard result \\(switch off\\): would \\d+=[1-9]": 1,
+        "^ts3fixes: menuguard result \\(switch on\\): .*fixed \\d+=[1-9]": 1
+      },
+      "logForbid": {
+        "^ts3fixes: menuguard result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: settings on: (.*, )?kMenuguard(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kAaa, kMenuguard, kZzz",
+            "ts3fixes: settings on: kMenuguard"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kAaa, kMenuguardX, kZzz",
+            "ts3fixes: settings on: kAaa, kZzz"
+          ]
+        },
+        "^ts3fixes: menuguard result \\(switch off\\): would \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: menuguard result (switch off): would 68000=1, fixed 68001=0, errors 68002=0; verdict: BROKEN"
+          ],
+          "noMatch": [
+            "ts3fixes: menuguard result (switch off): would 68000=0, fixed 68001=0, errors 68002=0; verdict: NOBUG",
+            "ts3fixes: menuguard result (switch on): would 68000=1, fixed 68001=1, errors 68002=0; verdict: FIXED",
+            "menuguard result (switch off): would 68000=1, fixed 68001=0, errors 68002=0; verdict: BROKEN"
+          ]
+        },
+        "^ts3fixes: menuguard result \\(switch on\\): .*fixed \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: menuguard result (switch on): would 68000=1, fixed 68001=1, errors 68002=0; verdict: FIXED"
+          ],
+          "noMatch": [
+            "ts3fixes: menuguard result (switch on): would 68000=1, fixed 68001=0, errors 68002=0; verdict: NOBUG",
+            "ts3fixes: menuguard result (switch off): would 68000=1, fixed 68001=0, errors 68002=0; verdict: BROKEN",
+            "menuguard result (switch on): would 68000=1, fixed 68001=1, errors 68002=0; verdict: FIXED"
+          ]
+        },
+        "^ts3fixes: menuguard result .*errors \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: menuguard result (switch on): would 68000=1, fixed 68001=1, errors 68002=2; verdict: NOBUG"
+          ],
+          "noMatch": [
+            "ts3fixes: menuguard result (switch on): would 68000=1, fixed 68001=1, errors 68002=0; verdict: FIXED",
+            "ts3fixes: menuguard result (switch off): would 68000=1, fixed 68001=0, errors 68002=0; verdict: BROKEN"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x",
+            "SKIP uaf check: x"
+          ]
+        }
+      }
+    }
+  ]
+}

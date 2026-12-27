@@ -171,7 +171,7 @@ namespace Ts3Fixes
         // The remove of EA's MoveObjectsTo loop: on the item's own stack, private. RemoveByForce searches for the stack with
         // StacksWith, which can throw or say no and leave the item behind; it is only the fallback, for a method that is not
         // there or whose call threw with the item still held.
-        static readonly MethodInfo sCgbRemove = typeof(Sims3.Gameplay.Inventory).GetMethod("RemoveInternal", BindingFlags.Instance | BindingFlags.NonPublic,
+        static readonly MethodInfo sCgbRemove = typeof(Sims3.Gameplay.Inventory).GetMethod("RemoveInternal", BindingFlags.Instance | BindingFlags.NonPublic,   // swapinvoke-ok: the hooked one (StackGuard.cs) is the overload with a fourth argument
             null, new Type[] { typeof(InventoryItem), typeof(bool), typeof(InventoryStack) }, null);
 
         static void CgbRemove(Sims3.Gameplay.Inventory inv, InventoryStack stack, InventoryItem item, int[] c)
