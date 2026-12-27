@@ -107,6 +107,14 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kMemorypicturefree = true;  // ON by default (EA bug fix); memorypicturefree (docs/8704): the picture of a memory that is never shown is deleted
+        [Tunable] public static bool kToyboxrefill = true;  // ON by default (EA bug fix); toyboxrefill (docs/8704): a toy box that has toys gets no starter toys on a move or a copy
+        [Tunable] public static bool kWalkerdrag = true;  // ON by default (EA bug fix); walkerdrag (docs/8704): a baby walker is free again after a failed Put in
+        [Tunable] public static bool kToastretry = true;  // ON by default (EA bug fix); toastretry (docs/8704): a toast that was cancelled before the speech can be made later
+        [Tunable] public static bool kStrollershare = true;  // ON by default (better logic; nothing is moved before somebody uses it); strollershare (docs/8704): a parent at home can take the stroller the other one carries
+        [Tunable] public static bool kSeesawcallwait = true;  // ON by default (EA bug fix); seesawcallwait (docs/8704): a call to the seesaw that comes too late no longer leaves the second Sim waiting for ever
+        [Tunable] public static bool kSlidepets = true;  // ON by default (EA bug fix); slidepets (docs/8704): pets are not offered as guests for the slip slide
+        [Tunable] public static bool kWasherdrag = true;  // ON by default (EA bug fix); washerdrag (docs/8704): clothes dragged into the washing machine are used up
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
