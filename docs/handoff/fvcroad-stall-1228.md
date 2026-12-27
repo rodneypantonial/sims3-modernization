@@ -205,3 +205,12 @@ third place, is not seen by the name check.
 Open follow-up (NOT fixed by this lane): the 1.5 s (sv) and 4.8 s (bp) sync route bursts in save/reload are real stalls with
 another cause. No baseline. First test: `spotedgememo` off/on comparison (SpotEdgeMemo.cs:203).
 On the rerun, report every 1-10 s burst by other callers from the logs, also when the job passes.
+
+## State 11 (2026-12-28, rerun NOT started; agent stopped on context)
+Gate of 9a520d2941: exit 2, one FAIL: `selftest`, no stamp for tree 7f501b5586. selftest-all had reported 270 PASS, 0 FAIL, but
+the worktree held the chain's uncommitted records (change ledger, ai-usage), likely why the stamp did not match [inferred].
+All other rows PASS or WARN (build+queues: 278 dry runs ok). preflight.ts on the rerun1 queue: no failure.
+The gate takes about 24 min: give it `timeout 3600` or more, in the background.
+Left: on a clean tree `node tools/selftest-all.ts`, gate-check (check pureViolations), on PASS
+`cd C:/ts3wt/fvcroad-stall-1228 && TS3_PROPAGATE=0 node tools/harness/chain.ts start fvcroad-stall-1228-rerun1 C:/ts3wt/fvcroad-stall-1228/tools/harness/queues/fvcroad-stall-1228-rerun1.json`,
+confirm the first job's build check and world load. About 30 min of game time for the 4 jobs [inferred].
