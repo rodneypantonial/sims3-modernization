@@ -84,3 +84,9 @@ and EA builds, game smoke. (This replaces the open mutant question under "Left t
 - sw.js rerun: no master ON value lost (kCounterSlots and version differ).
 - Steam ts3fixes rebuilt ok (build-steam167, untracked). Native and ts3agent sources unchanged since phase 3.
 - Selftests: runner C:/ts3wt/tmp-v037m/st.js (log st.log, failures st-*.log).
+- Selftest run (TS3_MUTATE_QUICK=1; without it farsimshells runs a long mutation loop): 49 jobs, 42 passed first time, 2756
+  json files parse. Merge damage fixed: second WAIVER_BRANCH/applyWaiver block in gate-check.ts, repeated imports in
+  repro-loop.ts, release repro speed "paused" (master wants "pause"). The 7 failed checks then pass (two needed
+  --self-check; repro.ts's own checks are repro-loop.ts, reprostep/run.ts, repro-wiring-selftest.ts).
+- Left: land (not armed or synced). The 30 first-pass selftests ran without TS3_MUTATE_QUICK. Stale ea169 header count.
+  Household Sims and burnt tiles: done in a6cb2ae0a7.

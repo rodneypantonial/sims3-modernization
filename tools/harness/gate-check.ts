@@ -313,14 +313,6 @@ export function applyWaiver(rows: Row[], w: any, branch: string, head: string): 
 }
 const waiverNote = (root: string, sha: string): any => { try { return JSON.parse(git(root, 'notes', '--ref=waivers', 'show', sha)); } catch { return undefined; } };
 
-// One-off waiver (Rodney 2026-12-25, v0.3.7 only): the mutation row of this one fold, for the one head named in the note on refs/notes/waivers
-// ({"check":"mutation","branch","sha","who","date","reason"}). A note sits outside the tree, so recording it does not move the head.
-const WAIVER_BRANCH = 'merge/v037-final-1224';
-export function applyWaiver(rows: Row[], w: any, branch: string, head: string): Row[] {
-  const good = branch === WAIVER_BRANCH && w?.check === 'mutation' && w.branch === branch && w.sha === head && w.who && w.date && w.reason;
-  return rows.map(r => good && r.check === 'mutation' && r.status === 'FAIL' ? { check: r.check, status: 'WAIVED', detail: [`waived by ${w.who} on ${w.date}: ${w.reason} (${r.detail.length} finding(s) not run)`] } : r);
-}
-const waiverNote = (root: string, sha: string): any => { try { return JSON.parse(git(root, 'notes', '--ref=waivers', 'show', sha)); } catch { return undefined; } };
 
 // ---------------------------------------------------------------- real repo wiring
 const git = (cwd: string, ...a: string[]) => execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', windowsHide: true, maxBuffer: 1 << 28 });

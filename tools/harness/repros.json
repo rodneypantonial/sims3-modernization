@@ -483653,7 +483653,7 @@
       {
         "cmd": "set_speed",
         "args": {
-          "speed": "paused"
+          "speed": "pause"
         },
         "setup": true,
         "waitS": 1,
