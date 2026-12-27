@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2410-sim-alarm-stale-handle.md` (2026-12-21, static, built, NOT RUN): `simalarmstale` / `simalarmstalehh` (ON, 12900-12904): saved HealthManager / ActiveFireFighter / InventingSkill alarm handles outlive the Sim-owned alarm when the Sim object is re-created; EA re-arms only on an invalid handle, so illness checks stop for good. Stale handles reset before EA's re-arm.
