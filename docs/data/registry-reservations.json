@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-3011",
+      "kind": "doc",
+      "from": 3011,
+      "to": 3011,
+      "by": "ltr-1222",
+      "what": "datecallhours: attraction date call hour clamped into PhoneService's window",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-31690",
+      "kind": "fixes",
+      "from": 31690,
+      "to": 31693,
+      "by": "ltr-1222",
+      "what": "datecallhours 31690-31693 (would / fixed / errors / spare); part of the ltr-1222 block 31680-31719, written by hand (contributor ranges full)",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
