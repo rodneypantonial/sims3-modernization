@@ -2528,6 +2528,8 @@ namespace Ts3Fixes
         // [10200-10204] outfitidxsync / outfitidxsynchh (OutfitIdxSync.cs, docs/2110; 10200-10249 reserved by hand 2026-12-19): post-CAS
         // outfit info re-read changed it (NPC / household) / household left to EA / re-read unchanged / errors.
         // [16116] outfitidxsync / outfitidxsynchh (OutfitIdxSync.cs): would-fix (off): Sim left with an outfit index at or past its category count that the switches would re-read (repro-1221)
+        // [9920-9925] socialjigmemo (SocialJigMemo.cs, docs/2081; fixes-9920, block 9920-9939 shared): two-person placements tracked /
+        // failed jig-slot plans stored / plans answered from the memo (on) / would answer (off) / stores refused at the cap / errors; 9926-9927 spare.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
@@ -3514,6 +3516,7 @@ namespace Ts3Fixes
                 case "overtimetone": return Instantiator.kOvertimeTone;  // OvertimeTone.cs (docs/2814): the end-of-shift alarm no longer wipes the live work-tone bonus of a Sim still at work (overtime), ON (restores EA intent)
                 case "lostfriendorigin": return Instantiator.kLostFriendOrigin;  // LtrUpdates.cs (docs/3010): Lost a Friend / Misunderstood for B come "from neglect" when A has no Sim object, ON (restores EA intent)
                 case "hauntedbothsides": return Instantiator.kHauntedBothSides;  // LtrUpdates.cs (docs/3010): B's Haunted buff is also tested when A has a Haunted buff of its own, ON (restores EA intent)
+                case "socialjigmemo": return Instantiator.kSocialJigMemo;  // SocialJigMemo.cs (docs/2081): a jig spot whose slot plan failed in this placement is not planned again with the same start, off
                 case "socialreachhh": return Instantiator.kSocialReachHousehold;  // SocialReach.cs: the same for pairs with a household or selected Sim (stands alone), off
                 case "socialreachlog": return Instantiator.kSocialReachLog;  // SocialReach.cs (docs/686 §17): one line per act, off
                 case "dishnoiseactor": return Instantiator.kDishNoiseActor;  // DishNoiseActor.cs (docs/5701): a dishwasher loaded by a Heavy Sleeper or Turbo Sleep Sim still makes EA's noise broadcaster (the reacting Sims' own sleep tests stay), ON (EA intent)
@@ -5851,6 +5854,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
