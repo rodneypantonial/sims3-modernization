@@ -884,6 +884,7 @@ namespace Ts3Fixes
                 case "queueproximity": return EpLive(typeof(SqPlaceHook), 1);
                 case "raidback": return EpJoin(EpLive(typeof(CrbkLawHook), 3), EpLive(typeof(CrbkPressHook), 3));
                 case "rainsheltercheap": return EpLive(typeof(RfHook), 1, "sRfNextField", sRfNextField, null, "sRfSchedule", sRfSchedule, 1);
+                case "rainstartcheap": return EpLive(typeof(RstHook), 0);
                 case "rakedeadpos": return EpLive(typeof(RdpHook), 1);
                 case "rakepick": return EpLive(typeof(RkpHook), 1);
                 case "rakepickhh": return EpLive(typeof(RkpHook), 1);
