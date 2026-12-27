@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12255-moodlets6.md` (2026-12-23, decompiled, built, NOT RUN): two moodlets that a trip breaks, a picture that is never shown, a partner dressed without being asked: `betrayaltrip` (115340-115342, ON), `heartbrokentrip` (115343-115345, ON), `royalthumb` (115346-115348, ON), `caravanpartner` (115349-115351, ON). Repros `<switch>-force`, queues `force-<switch>-1223`.
