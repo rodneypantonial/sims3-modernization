@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12396",
+      "kind": "doc",
+      "from": 12396,
+      "to": 12396,
+      "by": "questsimsafe1223",
+      "what": "no death of old age for the Sim of a running quest",
+      "at": "2026-12-23T23:45:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-119481",
+      "kind": "fixes",
+      "from": 119481,
+      "to": 119510,
+      "by": "questsimsafe1223",
+      "what": "questsimsafe: would / deaths dropped / errors / daily checks answered no / the same for Sims of other worlds 119481-119485; the rest spare",
+      "at": "2026-12-23T23:45:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
