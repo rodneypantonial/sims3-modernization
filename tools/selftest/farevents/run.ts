@@ -120,7 +120,6 @@ for (const [text, a] of [
   [fe, '!st.Done && !st.Hh; }'],
   [fe, 'if (hh && !(live && Household.ActiveHousehold != null)) return;'],
   [fe, 'if (hh) return;'],
-  [fe, 'if (st.Hh && HhLinkedNpc(s, s.CurrentInteraction)) return true;'],
   [fe, 'if (keep && st.Hh) keep = !HhLinkedNpc(s, s.CurrentInteraction);'],
   [fe, 'AppliedLog().Add("tuned: " + line); DiagLine(line);'],
   [fe, 'if (sFevMissed.ContainsKey(what)) return;'],

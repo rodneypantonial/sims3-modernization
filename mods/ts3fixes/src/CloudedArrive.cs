@@ -48,6 +48,7 @@ namespace Ts3Fixes
             int st = CaState(lot);
             if (st == CloudedArriveCore.kLoaded) return;
             // mutant: ["a household arrival is hidden","!IsPlayerSim(sim) && FevWalkIn","FevWalkIn"]
+            // hh-allow: only an NPC takes the hidden walk-in; a household or selected Sim falls through to the page-in (docs/1024)
             if (!IsPlayerSim(sim) && FevWalkIn(sim, lot)) return;   // far-event staging: the lot stays hidden
             if (RtOurs(lot.LotId) && !IsPlayerSim(sim) && FpoArriveCancel(lot, sim)) return;   // docs/416 sec. 1: NPC only: the lot stays live, no far take; a household-scope Sim keeps the flush and retry below
             sCaIn = true;

@@ -399,7 +399,6 @@ namespace Ts3Fixes
 
         // CaArrive / CaStep, an NPC on a parked staging lot: footprints back so it walks at once, its model hidden until the
         // reveal. false = not such a lot, the caller pages it in as always.
-        // mutant: ["a household companion walks in hidden", "if (st.Hh && HhLinkedNpc(s, s.CurrentInteraction)) return true;", ""]
         // mutant: ["a walker is not hidden", "st.Walk[g] = was; FevSetHidden(g);", ""]
         // mutant: ["a game hidden walker is taken over", "if ((was & (uint)HiddenFlags.Model) != 0) return true;", ""]
         static bool FevWalkIn(Sim s, Lot lot)
@@ -411,7 +410,6 @@ namespace Ts3Fixes
             {
                 ObjectGuid g = s.ObjectId;
                 if (st.Ids.Contains(g) || st.Walk.ContainsKey(g)) return true;
-                if (st.Hh && HhLinkedNpc(s, s.CurrentInteraction)) return true;   // the lot is shown for that household Sim
                 foreach (FevBack b in sFevBack.Values) if (b.G == g) return true;
                 uint was;
                 if (!sFevStuck.TryGetValue(g, out was))
@@ -695,6 +693,7 @@ namespace Ts3Fixes
                 try
                 {
                     Sim s = GameObject.GetObject<Sim>(p.Key);
+                    // hh-allow: a household Sim's model is never held hidden; the next line extends this to its linked NPC companion (docs/1024)
                     keep = s != null && !s.HasBeenDestroyed && s.LotCurrent != null && s.LotCurrent.LotId == st.R.Lot && !IsPlayerSim(s);
                     if (keep && st.Hh) keep = !HhLinkedNpc(s, s.CurrentInteraction);   // the companion of the household Sim there
                 }
