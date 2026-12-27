@@ -578,6 +578,7 @@ namespace Ts3Fixes
             ApplyGraduationKeep();  // docs/546 §12, off by default (hsgradkeep, unigradkeep)
             ApplyBoardingRefund();  // docs/546 §12, off by default
             ApplyBoobyTrapSnitch();  // docs/2149 (BoobyTrapSnitch.cs): boobytrapsnitch / boobytrapsnitchhh, off
+            ApplyInvPickHide();  // docs/2175 (InvPickHide.cs): invpickhide / invpickhidehh, off
             ApplyHiddenRoomNpc();  // docs/552, off by default (no hook: a sweep alarm started at world load)
             ApplyHiddenRoomSpawn();  // docs/552, off by default (hiddenroomspawn)
             ApplyAptLeave();  // docs/553, off by default (household guests: exact, deferred to the real lot exit)
@@ -4140,6 +4141,8 @@ namespace Ts3Fixes
                 case "bsrefund": return Instantiator.kBsRefund;
                 case "boobytrapsnitch": return Instantiator.kBoobyTrapSnitch;  // EA bug fix, off (BoobyTrapSnitch.cs, docs/2149): one booby trap or stink bomb is punished once, not once per Sim walking in
                 case "boobytrapsnitchhh": return Instantiator.kBoobyTrapSnitchHh;  // the same for household and selected pranksters, ON (EA intent, 2026-12-21)
+                case "invpickhide": return Instantiator.kInvPickHide;  // EA bug fix, off (InvPickHide.cs, docs/2175): a Sim reset during an inventory pick-up no longer leaves the object hidden for good or out of every inventory
+                case "invpickhidehh": return Instantiator.kInvPickHideHh;  // the same for household and selected Sims, ON (EA intent, 2026-12-21)
                 case "comboprotest": return Instantiator.kComboProtest;
                 case "combovenue": return Instantiator.kComboVenue;
                 case "combosituation": return Instantiator.kComboSituation;
@@ -5851,6 +5854,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
