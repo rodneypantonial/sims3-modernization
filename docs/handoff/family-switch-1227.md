@@ -219,3 +219,11 @@ new name, repin the queue (6 asi, 6 fixes, 1 agent; ini stays unless the build w
 - [inferred] a `Task` is a yielding context (EA shows modal `AcceptCancelDialog`s in that same method, which need it).
 The test step `et_switch` runs it through `RunAsync`. A third-party mod calling `SwitchToClick` directly from a non-yielding
 caller would get EA's switch; no body check is added for that.
+
+### Builds, queue and tests at the end of this session
+- Set `family-switch3-1227-ea169` (lineage family-switch-ea169): asi (`0.36.376-famswitch1227`), ts3fixes (`--tag family-switch3-1227`)
+  and ts3agent built at dac7715df; ini is the same bytes as the follow-up-fold ea169 ini (ini source unchanged).
+- Queue family-switch-1227-ea169 repinned (6 jobs, no old pin left), dry run rc=0, preflight ok. Not armed.
+- PASS: playpick (mutants 24/24), switchdialog, saveaudit, `realism.ts --self-check`, `queue.ts --self-check`, native selftest
+  (first run hit the load-sensitive assert at p5c-test.h:391; one rerun passed).
+- Left before review: selftest-all, gate-check (mutation record), push; a game run for anything marked [inferred].
