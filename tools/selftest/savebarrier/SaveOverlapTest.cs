@@ -70,7 +70,7 @@ namespace Ts3Fixes
         static void SaveFreeze(string why) { sSaveBarrier = true; }
         static string SgSaveKind() { return CloudedSaveGuardCore.kGame; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }
-        static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static void SbRestore() { } static int sSbBroken;
+        static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbLate() { return false; } static void SbDrop() { } static void SbRestore() { } static int sSbBroken;
         static void SgManifestTell() { }
         static bool sOff; static bool SbSaveOff() { return sOff; }
         static string sLate; static string sSaveName, sSbOwedName;   // OptionsModel.SaveName: the save asked for last

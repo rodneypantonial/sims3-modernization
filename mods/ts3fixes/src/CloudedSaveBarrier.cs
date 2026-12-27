@@ -164,7 +164,7 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; sSbDead = false; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { SbRestore(); SbOweDrop(); sSbNoteSeen = false; sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
+        static void SbReset() { SbRestore(); sSbGone.Clear(); SbOweDrop(); sSbNoteSeen = false; sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
         static bool SbSaveOff() { try { string why; return Sims3.Gameplay.Gameflow.Singleton.IsSaveDisabled(out why); } catch (Exception) { return false; } }
@@ -319,17 +319,19 @@ namespace Ts3Fixes
         static void SbQueue(string kind, string asked) { SbWait(kind, System.Environment.TickCount, true, asked); }
         const int kSbLentMs = 600000;   // hard ceiling on a live owner: the player is never stopped
         // an owner that hangs in EA's write would leave a move or travel on its loading screen for good
-        static bool SbHung(string kind, int t0)
+        static bool SbHung(string kind, int waited)
         {
-            if (!SbLent() || unchecked(System.Environment.TickCount - t0) < kSbLentMs) return false;
-            SbRestore(); sSbBroken++;
+            if (!SbLent() || waited < kSbLentMs) return false;
+            SbDrop();
             string c = "save-barrier: the running save hung for 10 minutes, its name claim is dropped and this save goes on kind=" + kind;
             ShortcutLog(c); DiagLine(c); return true;
         }
         static void SbWait(string kind, int t0, bool queued, string asked)
         {
+            int last = t0, waited = 0;   // awake time only: TickCount counts a sleeping laptop, so a turn adds 1 s at most
             while (queued ? SbBusy() || SbLent() : SaveGate.Wait(System.Environment.TickCount, t0) || SbLent()) {
-                if (!queued && SbHung(kind, t0)) break;
+                int now = System.Environment.TickCount; waited += Math.Min(unchecked(now - last), 1000); last = now;
+                if (!queued && SbHung(kind, waited)) break;
                 try { using (SaveRun.Yield()) Simulator.Sleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write
@@ -586,6 +588,7 @@ namespace Ts3Fixes
                         if (own != null && (over = !own())) return 11;
                         sSgMove = ownMove;
                         SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
+                        if (SbLate()) return 11;   // hung past SbWait's ceiling: the name is no longer this save's
                         return write();
                     },
                     delegate

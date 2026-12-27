@@ -149,6 +149,13 @@ At most one task owns `SaveName` (`sSbHeld`, `sSbBy`). Every save claims it afte
 and releases it in `finally` after all that reads it. `sSbReal` is the player's name while the owner has a temporary one
 in `SaveName` (`SbSet`). A nested call by the owner passes.
 
+Ceiling (10 minutes on a live owner, `SbHung`): every waiter that is not queued reaches it, so "save as" waits and
+"gone" saves do too. EA calls `set_SaveName` on its no-dialog path as well, not only for Save As. Only awake waiting
+counts (each loop turn adds at most 1 s), so a sleeping laptop does not trip it. `SbDrop` marks the dropped owner's task
+and `SbLate()` is the one rule until that task's outermost `SbRelease`, nested calls included: no claim, no `SaveName`
+write, the write itself returns 11, and `SgPreEnd` is left to a newer save if one runs. Not covered: EA's own
+`set_SaveName` from a name dialog answered after the drop, and the options save's sidecar calls after `SaveOrig`.
+
 Claim sites:
 - `DisposeSaveHook.SaveHook` (options save): `SbLend` .. `SbGiveBack`, after the sidecar writes and `PlayedSyncKey`.
 - `SeparateSaveHook.SaveHook` (EA `SaveGameSynchronous`, direct or in EA's save task): `SbLend` .. `SbGiveBack`, around

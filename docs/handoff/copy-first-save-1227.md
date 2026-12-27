@@ -302,3 +302,10 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
   farview (after a stale save pin fix) and farwalk exit 0. No package build, gate-check or game run.
 - Open: selftest householdexempt exits 1, unlisted scope site in CloudedSaveBarrier.cs
   (`tools/selftest/householdexempt/sites.json`). The gate's green selftest row needs it.
+
+## Late owner after the ceiling (2026-12-28, not run in game)
+
+- One rule, `SbLate()` (DisposeSpread.cs), replaces `SbMine()`: nested and outer owners, the write, the separate save.
+- Awake-time cap in `SbWait`; householdexempt site listed; docs/1061 7.1 updated.
+- Open: EA's dialog `set_SaveName` after a drop; `FarSaveDone`, `StoneSidecarSave`, `PlayedSyncKey` still run for a late
+  options save. The write refusal (result 11) is checked by source shape only, no behaviour row.

@@ -30,7 +30,7 @@ namespace Ts3Fixes
         public static Dictionary<string, string> Files = new Dictionary<string, string>();
         public static string Typed, Forced;
         public static bool WriteFails; public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
-        public static Action AfterAsk, AfterWrite;
+        public static Action AfterAsk, AfterWrite, InSync;
         static string Bare(string n) { n = n.ToLower(); return n.EndsWith(".sims3") ? n.Substring(0, n.Length - 6) : n; }
         public static bool There(string n) { return Files.ContainsKey(Bare(n)); }
         // EA's SaveFileNameExists: the listed names lose their extension, the asked name does not
@@ -49,6 +49,7 @@ namespace Ts3Fixes
             if ((saveAs || m.SaveName == "") && Typed == null) return false;   // the name dialog, cancelled
             if (saveAs || m.SaveName == "") { string n = Typed; if (n.ToLower().EndsWith(".sims3")) n = n.Substring(0, n.Length - 6); Ask(Fixes.SaveExistsHook.ExistsHook(n), n); m.SaveName = n; }
             m.SaveName = Ext(m.SaveName);
+            if (InSync != null) { Action a = InSync; InSync = null; a(); }
             if (WriteFails) return false;
             if (PreThrow) throw new InvalidOperationException();
             if (Fixes.Write(m.SaveName) != 0) return false;
@@ -80,11 +81,12 @@ namespace Ts3Fixes
         static List<ulong> SgOut() { return new List<ulong>(sOut); }
         static class CloudedIc   // the native copy: Saves\<name> to <name>.keep-*
         {
-            public static int Copies; public static bool Fail; public static string From, Bytes;
+            public static int Copies; public static bool Fail; public static string From, Bytes; public static Action OnCarry;
             public static int KeepFrom(string n) { From = n; return 1; }
             public static int Carry(int op, uint a, uint b)
             {
                 string k = From.ToLower().Replace(".sims3", "");
+                if (OnCarry != null) OnCarry();
                 if (Fail) return -1;
                 if (!SepWorld.Files.ContainsKey(k)) return 2;
                 Bytes = SepWorld.Files[k]; Copies++; return 1;
@@ -275,6 +277,22 @@ namespace Ts3Fixes
             // the kept name remembers the player's SaveName, not the temporary one another task has in it
             New("lot"); M.SaveName = "mine.sims3"; Simulator.CurrentTask.Value = 5; bool theirs = SbClaim(); SbSet(M, "temp.sims3"); Simulator.CurrentTask.Value = 6;
             Ok(theirs && SgKeepName("Old") && SepKept.Restore("Old") == "mine.sims3", "kept under an owned SaveName: the player's own is remembered, got " + SepKept.Restore("Old")); SbRestore();
+            // the ceiling dropped a nested owner's claim and a newer save owns SaveName: the late one changes nothing
+            Action mover = delegate { ulong me = Simulator.CurrentTask.Value; SbDrop(); Simulator.CurrentTask.Value = 99; SbClaim(); SbSet(M, "mover.sims3"); sSgPrePaged.Add(5); Simulator.CurrentTask.Value = me; };
+            Action<string, bool, Action> late = delegate(string row, bool saveAs, Action arm)
+            {
+                Simulator.CurrentTask.Value = 41; SbClaim(); sSgPrePaged.Add(5); arm();
+                int files = SepWorld.Files.Count; if (saveAs) SepWorld.Typed = "Old";
+                new SeparateSaveHook().SaveHook(false, saveAs);
+                Ok(M.SaveName == "mover.sims3" && SepWorld.Files.Count == files && sSgPrePaged.Count > 0, "late owner, " + row + ": got " + M.SaveName + " files=" + (SepWorld.Files.Count - files) + " paged=" + sSgPrePaged.Count);
+                CloudedIc.OnCarry = null; CloudedIc.Fail = false; SepWorld.InSync = null; SepWorld.WriteFails = false; sSgPrePaged.Clear();
+                SbRelease(true); Simulator.CurrentTask.Value = 99; SbRelease(true); Simulator.CurrentTask.Value = 41;
+            };
+            Action<string> old = delegate(string why) { New(why); sOut.Add(9); Sims3.Gameplay.GameStates.LoadFileName = "Old.sims3"; M.SaveName = "Old.sims3"; };
+            old(""); late("hung in the copy", false, delegate { CloudedIc.Fail = true; CloudedIc.OnCarry = delegate { CloudedIc.OnCarry = null; mover(); }; });
+            old(""); late("failed write", false, delegate { CloudedIc.Fail = true; SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; });
+            New("lot"); late("kept file", true, delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; });
+            New("lot"); late("hung in the second write", true, delegate { SepWorld.InSync = delegate { SepWorld.InSync = delegate { mover(); SepWorld.WriteFails = true; }; }; });
             CopyFirst();
             Instantiator.kCloudedSeparateSave = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave();
             Ok(CloudedSaveGuardCore.Separate, "switch off, save guard armed: a new name is still possible");

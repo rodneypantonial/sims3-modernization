@@ -199,6 +199,7 @@ namespace Ts3Fixes
         static SbReq sSbNow;         // the worker's record; another one or null = the worker was given up
         // docs/1061 section 7: SaveName has at most one owner task, from before EA's SaveGameSynchronous until all that reads it has run
         static bool sSbHeld;
+        static readonly List<ulong> sSbGone = new List<ulong>();   // tasks whose claim the ceiling dropped, until their outermost release
         static ObjectGuid sSbBy;     // the owner (value 0 = a caller outside a task)
         static string sSbReal;       // the player's own SaveName while the owner has another in it, null = unchanged
         static int sSbBroken;        // claims dropped by SbWait's ceiling
@@ -214,7 +215,7 @@ namespace Ts3Fixes
         // true = owned from here, give it to SbRelease. false = owned already: by this task (nested call), or by another
         static bool SbClaim()
         {
-            if (SbLent() || sSbHeld) return false;
+            if (SbLate() || SbLent() || sSbHeld) return false;
             sSbHeld = true; sSbBy = Simulator.CurrentTask; sSbReal = null;
             if (!sSbProbed && sSbBy.Value != 0)
             {   // once, at the first claim inside a task
@@ -225,9 +226,10 @@ namespace Ts3Fixes
         }
         // mutant: ["a dead or reset owner leaves its temporary name", "if (sSbReal == null) sSbReal = m.SaveName ?? \"\"; ", ""]
         static void SbSet(Sims3.UI.IOptionsModel m, string name) { if (sSbReal == null) sSbReal = m.SaveName ?? ""; m.SaveName = name; }
-        static void SbRelease(bool mine) { if (mine && sSbBy.Value == Simulator.CurrentTask.Value) { sSbHeld = false; sSbReal = null; } }
-        // false inside an owner = its claim was dropped under it: SaveName is no longer its to write
-        static bool SbMine() { return sSbHeld && sSbBy.Value == Simulator.CurrentTask.Value; }
+        static void SbRelease(bool mine) { if (!mine) return; sSbGone.Remove(Simulator.CurrentTask.Value); if (sSbBy.Value == Simulator.CurrentTask.Value) { sSbHeld = false; sSbReal = null; } }
+        // true = this task's claim was dropped under it, nested calls too: it writes no name and no file any more
+        static bool SbLate() { return sSbGone.Contains(Simulator.CurrentTask.Value); }
+        static void SbDrop() { if (sSbBy.Value != 0) sSbGone.Add(sSbBy.Value); SbRestore(); sSbBroken++; }
         static void SbRestore()
         {
             if (sSbReal != null) try { Sims3.UI.Responder.Instance.OptionsModel.SaveName = sSbReal; } catch (Exception) { }
@@ -271,7 +273,8 @@ namespace Ts3Fixes
             synchronous = useSaveName = true;   // EA's async form would read SaveName after it is put back
             return now;
         }
-        static void SbGiveBack(Sims3.UI.IOptionsModel m, string back, bool mine) { if (back != null && (!mine || SbMine())) m.SaveName = back; SbRelease(mine); }
+        static void SbBack(Sims3.UI.IOptionsModel m, string back) { if (back != null && !SbLate()) m.SaveName = back; }
+        static void SbGiveBack(Sims3.UI.IOptionsModel m, string back, bool mine) { SbBack(m, back); SbRelease(mine); }
 
         static bool SbLater(DisposeSaveHook save, bool synchronous, bool forceUseSaveName, bool forceSaveAs)
         {
@@ -358,7 +361,7 @@ namespace Ts3Fixes
             }
             catch (ResetException) { throw; }
             catch (Exception x) { ShortcutLog("save-barrier: queued save threw " + x.GetType().Name); return false; }
-            finally { if (name != null && (!mine || SbMine())) m.SaveName = now; SbRelease(mine); }
+            finally { if (name != null && !SbLate()) m.SaveName = now; SbRelease(mine); }
         }
 
         static bool SbRetry(SbReq r)
@@ -448,7 +451,7 @@ namespace Ts3Fixes
                 }
                 finally
                 {
-                    if (back != null) Sims3.UI.Responder.Instance.OptionsModel.SaveName = back;
+                    SbBack(Sims3.UI.Responder.Instance.OptionsModel, back);
                     try { PlayedSyncKey(); } catch (Exception) { } // Save As: the played-household sidecar follows the new name (PlayedHouseholds.cs)
                     SbGiveBack(Sims3.UI.Responder.Instance.OptionsModel, back, mine);
                 }
