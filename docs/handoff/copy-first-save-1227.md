@@ -45,3 +45,5 @@ Noted, not changed:
 Then compile 1.67 and EA 1.69, run savebarrier, saveguard, sepsave (in saveguard/run.ts), saveaudit with new cases and mutants for 3. Do not touch CloudedTravelHold.cs (lane C:\ts3wt\thwait-save-stack-1228).
 
 Untracked `.scratch_edit*.py` in the worktree root predate this run; a hook blocks deleting them. Scratch of this run: C:\ts3wt\scratch-cfs (mut.py runs one `// mutant:` line).
+
+- saveaudit full run at d7b462b74: no FAIL or survived line in C:\ts3wt\scratch-cfs\sa.log. Compile 1.67 / EA 1.69: still open.
