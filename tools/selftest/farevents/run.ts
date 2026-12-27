@@ -58,7 +58,7 @@ const mutants: [string, string, string][] = [
   ['a dropped event keeps the host', 'Claim(r.Host, 0, key);', ';'],
   ['a dropped event keeps the guests', 'Claim(id, 0, key);', ';'],
   ['an over event takes the stage', 'now < r.End && may(r)', 'may(r)'],
-  ['an unparked event takes the stage', 'r.Phase == FevPhase.Held && now < r.End && may', 'now < r.End && may'],
+  ['an unparked event takes the stage', 'r.Phase == FevPhase.Held && now >= r.Start', 'now >= r.Start'],
   ['the stage ignores the game test', '&& may(r)) return r;', ') return r;'],
   ['renewal cuts the claim', '!(ev == 0 || until > l[i].Until)', 'false'],
   ['no event keeps the claim', 'ev == 0 || ', ''],

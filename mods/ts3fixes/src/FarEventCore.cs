@@ -99,10 +99,11 @@ namespace Ts3Fixes
             return l[Math.Max(0, i)].Ev != ev;
         }
 
-        // Which event of a clouded lot takes its one stage on a view: the earliest held one that is not over.
+        // Which event of a clouded lot takes its one stage on a view: the earliest held one that has started and is not over.
+        // mutant: ["staged before its start", "now >= r.Start && now < r.End && may(r)", "now < r.End && may(r)"]
         public FevRec Stageable(ulong lot, long now, Predicate<FevRec> may)
         {
-            foreach (FevRec r in At(lot)) if (r.Phase == FevPhase.Held && now < r.End && may(r)) return r;
+            foreach (FevRec r in At(lot)) if (r.Phase == FevPhase.Held && now >= r.Start && now < r.End && may(r)) return r;
             return null;
         }
 

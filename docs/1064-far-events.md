@@ -55,6 +55,8 @@ ticks while the lot stays clouded, and it is shown in one step, complete, never 
 household Sim (a prom date calling at home). An event that is already live for a household Sim (rules 2 and 3) is not clouded again;
 the prom is the case where a household Sim attends and the NPCs still get no body (3.6).
 
+No staging before the event's Start; an adapter that wants early arrival sets an earlier Start.
+
 1. The existing ring and page-in path (docs/355, `CbPageIn`) says a lot is viewed. It asks `FevOnView` on every pass while the view
    lasts: true = building, keep the cloud; false = ready or no event. The record is `Staging` while it builds.
 2. Each call does one slice. Compute state(now). Page in the lot under the cloud [I: possible; F0b confirms]. Build from the far records,
