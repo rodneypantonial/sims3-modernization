@@ -69,7 +69,7 @@ using Sims3.SimIFace;
 // mutant: ["the last save's reason is shown", "sSgRc.Clear(); ", ""]
 // mutant: ["town move has the short retry", "travel || sSgMove || Instantiator", "travel || Instantiator"]
 // mutant: ["short lot refuses the town move", "Refuses(bad, ignored, hh,", "Refuses(bad, travel, hh,"]
-// mutant: ["a background save uses up the question", "kind != CloudedSaveGuardCore.kBackground && ", ""]
+// mutant: ["a background save uses up the question", "!CloudedSaveGuardCore.Quiet(kind) && ", ""]
 // mutant: ["beside noted in play", "if (!sSaveBarrier || sSgOff) return;", "if (sSgOff) return;"]
 // mutant: ["old beside note used", " sSgBeside.Remove(k.Id);", ""]
 // mutant: ["a save's beside note used in play", "if (sSaveBarrier && sSgBeside", "if (sSgBeside"]
@@ -129,7 +129,7 @@ using Sims3.SimIFace;
 // mutant: ["a lot that is out is never refused", "bool r = CloudedCore.SaveRefuse(outOnly.FindAll(o => !SgOutLetGo(o, asked)).Count, ignored);", "bool r = false;"]
 // mutant: ["out: unknown count is written", "if (ids == null) { ids = new List<ulong>(); ids.Add(0); }", "if (ids == null) ids = new List<ulong>();"]
 // mutant: ["out: the retry of the same save counts as the next one", "asked.TryGetValue(id, out a) && a < sSgSave;", "asked.TryGetValue(id, out a) && a <= sSgSave;"]
-// mutant: ["out: a background save asks the player", "if (r && CloudedSaveGuardCore.kBackground != kind) foreach", "if (r) foreach"]
+// mutant: ["out: a background save asks the player", "if (r && !CloudedSaveGuardCore.Quiet(kind)) foreach", "if (r) foreach"]
 // mutant: ["out: a lot that came in stays asked", "if (!ids.Contains(id)) SgOutForget(id);", "if (false) SgOutForget(id);"]
 // mutant: ["out: asked lots kept over a world quit", "sSgOutAsked.Clear(); ", ""]
 // mutant: ["the last save's census kept over a world quit", " sSgSaved = null; foreach", " foreach"]
@@ -180,8 +180,8 @@ using Sims3.SimIFace;
 // mutant: ["a short lot's copy counts for every name", "e.Kept == null || !e.Kept.Contains(name)", "e.Kept == null"]
 // mutant: ["told at every refusal", "if (r && !before && kind == CloudedSaveGuardCore.kGame) sSgAskShort++;", "if (r) sSgAskShort++;"]
 // mutant: ["an unarmed copy is never refused", "if (CloudedSaveGuardCore.UnarmedRefuses(", "if (false && CloudedSaveGuardCore.UnarmedRefuses("]
-// mutant: ["an unarmed copy is refused at every save", "if (kind != CloudedSaveGuardCore.kBackground) { sSgTold[sSgName] = sSgSave; SgNotice(", "if (kind != CloudedSaveGuardCore.kBackground) { SgNotice("]
-// mutant: ["a background save counts as asked for the copy", "if (kind != CloudedSaveGuardCore.kBackground) { sSgTold[sSgName]", "if (true) { sSgTold[sSgName]"]
+// mutant: ["an unarmed copy is refused at every save", "if (!CloudedSaveGuardCore.Quiet(kind)) { sSgTold[sSgName] = sSgSave; SgNotice(", "if (!CloudedSaveGuardCore.Quiet(kind)) { SgNotice("]
+// mutant: ["a background save counts as asked for the copy", "if (!CloudedSaveGuardCore.Quiet(kind)) { sSgTold[sSgName]", "if (true) { sSgTold[sSgName]"]
 // mutant: ["asked for the copy kept over a successful save", "if (w == 0 && !travel && armed == 1) sSgTold.Clear();", ""]
 // mutant: ["an unarmed write forgets the question", "!travel && armed == 1) sSgTold.Clear();", "!travel) sSgTold.Clear();"]
 // mutant: ["asked for the copy kept over an undamaged save", "if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold) sSgTold.Clear();", ""]
@@ -375,7 +375,7 @@ namespace Ts3Fixes
             sSgAskNoScript = sSgAskThrew = 0; sSgKeepNoScript.Clear(); sSgKeepOut.Clear();   // this write
             if (ids == null) { ids = new List<ulong>(); ids.Add(0); }
             foreach (ulong id in sSgNoScript.Keys) if (!ids.Contains(id)) ids.Add(id);   // the caller's log names them too
-            bool trip = kind != CloudedSaveGuardCore.kGame && kind != CloudedSaveGuardCore.kBackground;
+            bool trip = kind != CloudedSaveGuardCore.kGame && !CloudedSaveGuardCore.Quiet(kind);
             Dictionary<ulong, int> asked = trip ? sSgOutHeld : sSgOutAsked;
             List<ulong> outOnly = ids.FindAll(o => !sSgNoScript.ContainsKey(o));
             bool sep = CloudedSaveGuardCore.Separate && !trip;   // Rodney 2026-12-26: the player's save is never written with a lot empty (CloudedSeparateSave.cs)
@@ -386,7 +386,7 @@ namespace Ts3Fixes
             List<ulong> known = new List<ulong>(sSgOutAsked.Keys); known.AddRange(sSgOutHeld.Keys); known.AddRange(sSgOutKept.Keys); known.AddRange(sSgWaited.Keys);
             foreach (ulong id in known) if (!ids.Contains(id)) SgOutForget(id);   // in again
             if (sep) r |= SgSepRule(outOnly, r, kind);
-            if (r && CloudedSaveGuardCore.kBackground != kind) foreach (ulong id in ids) if (!asked.ContainsKey(id) && SgTried(id)) asked[id] = sSgSave;
+            if (r && !CloudedSaveGuardCore.Quiet(kind)) foreach (ulong id in ids) if (!asked.ContainsKey(id) && SgTried(id)) asked[id] = sSgSave;
             return r;
         }
         // The separate save (docs/1061). sSgSepNow = this write is it: only under a name that is not there yet. Else only refused saves
@@ -921,7 +921,7 @@ namespace Ts3Fixes
                 bool before = sSgAsked.TryGetValue(e.Id, out asked) && asked < sSgSave;
                 bool r = CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, Instantiator.kCloudedSaveRefuseShort);
                 // EA ignores a background save's result: refused, but the player was not asked yet
-                if (r && kind != CloudedSaveGuardCore.kBackground && !sSgAsked.ContainsKey(e.Id)) sSgAsked[e.Id] = sSgSave;
+                if (r && !CloudedSaveGuardCore.Quiet(kind) && !sSgAsked.ContainsKey(e.Id)) sSgAsked[e.Id] = sSgSave;
                 refuse |= r; sSgRefused |= r;
                 if (r && !before && kind == CloudedSaveGuardCore.kGame) sSgAskShort++;   // the player is told why (SgRefuse's end)
                 if (!r) sSgKeepShort.Add(e);   // written as it is, the first time: a full copy first (SgKeepWrite; not for a travel save)
@@ -985,7 +985,7 @@ namespace Ts3Fixes
                 PatchCounters()[9581]++;
                 string nl = "save-guard: refused, no full copy could be armed kind=" + kind + " arm=" + armed + " out=" + ouNew.Count + " short=" + sh.Count + " no-scripts=" + (ns.Count - t);
                 ShortcutLog(nl); DiagLine(nl);
-                if (kind != CloudedSaveGuardCore.kBackground) SgNotice(CloudedSaveGuardCore.NoCopyNotice(ouNew.Count > 0, sh.Count, ns.Count - t, us.Count, t));
+                if (!CloudedSaveGuardCore.Quiet(kind)) SgNotice(CloudedSaveGuardCore.NoCopyNotice(ouNew.Count > 0, sh.Count, ns.Count - t, us.Count, t));
                 return 11;
             }
             // unarmed: refused once, so the player knows before anything is written. Save As over a name and the Passport delete the
@@ -996,7 +996,7 @@ namespace Ts3Fixes
                 string ul = "save-guard: refused once, no full copy could be armed kind=" + kind + " arm=" + armed + " short=" + sh.Count + " no-scripts=" + ns.Count + " urns=" + us.Count;
                 ShortcutLog(ul); DiagLine(ul);
                 // EA ignores a background save's result: refused, but the player was not asked yet
-                if (kind != CloudedSaveGuardCore.kBackground) { sSgTold[sSgName] = sSgSave; SgNotice(CloudedSaveGuardCore.UnarmedNotice(sh.Count, ns.Count - t, us.Count, t)); }
+                if (!CloudedSaveGuardCore.Quiet(kind)) { sSgTold[sSgName] = sSgSave; SgNotice(CloudedSaveGuardCore.UnarmedNotice(sh.Count, ns.Count - t, us.Count, t)); }
                 return 11;   // eLoadSaveErrorCode.kPreSaveCallbackFailure: nothing written
             }
             if (sh.Count + ns.Count + us.Count > 0) SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count - t, armed == 1, us.Count, t) + (armed == 1 && sSgNoCopy.ContainsKey(name) ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));

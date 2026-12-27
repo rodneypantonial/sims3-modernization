@@ -45,13 +45,14 @@ wiring('a3-drop', (s: string) => {
 // what SbRun names beside its own logic: a per-save object, the name guard and the gate's words
 const runStubs = (pageInFirst: boolean) => `delegate bool SbOwnFn();
 static class Instantiator { public static bool kCloudedSavePageInFirst = ${pageInFirst}; }
+static class SepKept { public static bool Refuses(string name, Predicate<string> there) { return false; } }
 class SaveRun { public static SaveRun Cur = new SaveRun(), Move; public bool MoveCancel; public bool sSgKeepOld; public void SepJoin(ulong task) { }
   public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); }
   public void MoveBegin(ulong task) { MoveCancel = true; Move = this; } }`;
 const runMembers = `static string sCnAsked, sCnName; static int sCnAttempt;
   static bool CnThere(string n) { return true; } static void CnApply(string n, bool gone) {} static bool CnOn() { return false; } static bool HhbOn() { return false; } static bool ShortcutOn(string s) { return false; }
   static void SgNotice(string s) {}`;
-const guardStub = (ignored: string) => `static class CloudedSaveGuardCore { public const string kMove = "move", kGame = "game", kBusyNotice = "busy"; public static bool MoveCancels, TargetGone; public static bool Ignored(bool travel, string k) { return ${ignored}; } }`;
+const guardStub = (ignored: string) => `static class CloudedSaveGuardCore { public const string kMove = "move", kGame = "game", kBusyNotice = "busy"; public static bool Told(string kind) { return kind == kGame; } public static bool MoveCancels, TargetGone; public static bool Ignored(bool travel, string k) { return ${ignored}; } }`;
 const simStub = (body: string) => `static class Simulator { public struct Task { public ulong Value; } public static Task CurrentTask { get { return new Task(); } } ${body} }`;
 
 // ---- G2-2: a failed save is written again only when native says backup and copy were never entered ----
@@ -540,7 +541,7 @@ behaviour('keep-travel', (body) => `using System; using System.Collections.Gener
 delegate uint SgWriteFn();
 class SgEntry { public string Kept; }
 static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e) { return ""; } public static string KeepResult(int a, int r) { return ""; }
-  public static bool KeepWarned(int a, int r, uint w) { return false; } public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4; public const string kEarlierNoCopy = "", kKeepRefused = "", kKeepFailed = "", kKeepFailedTrip = "", kOutNoCopy = "", kBackground = "background save", kMove = "move save"; public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
+  public static bool KeepWarned(int a, int r, uint w) { return false; } public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4; public const string kEarlierNoCopy = "", kKeepRefused = "", kKeepFailed = "", kKeepFailedTrip = "", kOutNoCopy = "", kBackground = "background save", kMove = "move save"; public static bool Quiet(string kind) { return kind == kBackground; } public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool UnarmedRefuses(')} }
 static class CloudedIc { public static int Arm, Res, Arms; public static int KeepFrom(string s) { return 1; } public static int Carry(int op, uint a, int b) { if (op == 12) Arms++; return op == 12 ? Arm : Res; } }
 static class T {

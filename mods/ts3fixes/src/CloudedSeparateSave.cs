@@ -8,7 +8,22 @@ using Sims3.UI;
 
 namespace Ts3Fixes
 {
-    // docs/1061: a save with a lot that cannot be loaded back is refused. After two refusals the player may save under a new name, once that save can hold the lot's older copy (SepFilled).
+    // mutant: ["a throw lets EA delete", "bool keep = true;", "bool keep = false;"]
+    // mutant: ["a running save lets EA delete", "if (!SbBusy())\n            {", "keep = false; if (!SbBusy())\n            {"]
+    // mutant: ["a lot still out lets EA delete", "keep = SgKeepsOld();", "keep = false;"]
+    // mutant: ["the kept file has no lot names", "if (keep) lots = SgLotNames(SgOutChecked());", ""]
+    // mutant: ["a kept file leaves the freeze", "if (keep) SgPreEnd(false);", ""]
+    // mutant: ["Save As over a kept file is written", "SaveRun.SepKeepOld(Simulator.CurrentTask.Value);", ""]
+    // mutant: ["the new-town name is not kept", "return !SgKeepName(fileName);", "return !SgBeforeDelete(fileName);"]
+    // mutant: ["the Passport name is not kept", "&& !SgKeepName(fileName) &&", "&& !SgBeforeDelete(fileName) &&"]
+    // mutant: ["the kept name stays the save's name", "m.SaveName = SepKept.Restore(m.SaveName);", ""]
+    // mutant: ["Save As leaves the refused name", "if (!saved && (forceSaveAs || run != null && run.sSgKeepOld)) m.SaveName = old;", ""]
+    // mutant: ["a Passport upload that did not start leaves the freeze", "if (sSgUpload.GetValue(null) == null) SgPassportEnd();", ""]
+    // mutant: ["a running Passport upload loses the freeze", "if (sSgUpload.GetValue(null) == null) SgPassportEnd();", "SgPassportEnd();"]
+    // mutant: ["a failed Passport upload leaves the freeze", "finally { SgPassportEnd(); }", "finally { }"]
+    // mutant: ["a world quit keeps the lots of the old town", "sSgPrePaged.Clear(); sSgPassport = false;", "sSgPassport = false;"]
+    // mutant: ["a world quit keeps the kept names", "SepKept.Reset(); }", "}"]
+    // docs/1061: a save with a lot that cannot be loaded back is refused. After two refusals the player may save under a new name, but only once that save can hold the lot's older copy (SepFilled).
     public static partial class Fixes
     {
         static MethodInfo sSgNameExists;   // OptionsModel.SaveFileNameExists(string): EA's own test before a Save As
@@ -24,17 +39,24 @@ namespace Ts3Fixes
                 ShortcutLog("separatesave: ERROR the first save in a new town is not guarded over an existing save");
             if (CloudedSaveGuardCore.Separate && !Patch(typeof(Sims3.Gameplay.Passport.PassportWizardModel), "SaveFileNameExists", new Type[] { typeof(string) }, typeof(PassportExistsHook), "ExistsHook", "ExistsOrig"))
                 ShortcutLog("separatesave: ERROR the Passport save is not guarded over an existing save");
+            sSgUpload = typeof(Sims3.Gameplay.Passport.Passport).GetField("mUploadSim", BindingFlags.Static | BindingFlags.NonPublic);
+            if (CloudedSaveGuardCore.Separate && (sSgUpload == null || !Patch(typeof(Sims3.Gameplay.Passport.PassportWizardModel), "SaveAndEnd", new Type[0], typeof(PassportEndHook), "EndHook", "EndOrig")
+                || !Patch(typeof(Sims3.Gameplay.Passport.Passport), "OnPassportErrorNotify", new Type[] { typeof(uint) }, typeof(PassportErrorHook), "ErrorHook", "ErrorOrig")))
+                ShortcutLog("separatesave: ERROR a failed Passport upload does not end the freeze, the sweep does");
             ShortcutLog("separatesave: " + (CloudedSaveGuardCore.Separate ? "on" : "ERROR not armed, the save guard keeps its old rule"));
         }
 
         static readonly List<ulong> sSgPrePaged = new List<ulong>();   // paged in before the delete: clouded again after the save
-        static string sSgLiveKept;   // the name typed for the first save in a new town, whose old file was kept
+        static FieldInfo sSgUpload;   // Passport.mUploadSim: null = no upload is running
+        static bool sSgPassport;   // a Passport replace was allowed, its save is still to come
+        static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); }   // world quit: those lots are gone
 
         // EA is about to delete the save of this name: page every lot in now, as a save does. True = one is still out, keep the file.
         // The freeze stays on when all are in, so none goes out again before the write; SgPreEnd ends it.
         static bool SgBeforeDelete(string name)
         {
             if (!sCbSaveHooked || !CbLive()) return false;
+            string lots = null;
             bool keep = true;   // a throw or a save still running keeps the file
             if (SbBusy()) SbWait("save as", System.Environment.TickCount);
             if (!SbBusy())
@@ -48,6 +70,7 @@ namespace Ts3Fixes
                         bool settled;
                         SaveBarrierCore.Settle(delegate { return SbPass(false, sSgPrePaged); }, out settled);
                         keep = SgKeepsOld();
+                        if (keep) lots = SgLotNames(SgOutChecked());
                     }
                 }
                 catch (ResetException) { throw; }
@@ -55,11 +78,12 @@ namespace Ts3Fixes
                 finally { SaveGate.Leave(token); if (keep) SgPreEnd(false); }
             }
             ShortcutLog("separatesave: before the delete of an existing save: " + (keep ? "a lot is still out, the file is kept" : "all lots in"));
-            if (keep) SgNotice(CloudedSaveGuardCore.SepKeptNotice(name));
+            if (keep) SgNotice(CloudedSaveGuardCore.SepKeptNotice(name, lots));
             return keep;
         }
         static void SgPreEnd(bool saved)
         {
+            sSgPassport = false;
             if (!SbBusy()) SaveThaw();
             if (sSgPrePaged.Count == 0) return;
             List<ulong> l = new List<ulong>(sSgPrePaged); sSgPrePaged.Clear();
@@ -76,12 +100,15 @@ namespace Ts3Fixes
                 string old = m.SaveName, name = null;
                 SaveRun.SepBegin(task, false);
                 bool saved = false, pre = true;
+                SaveRun run = null;
                 try { saved = SaveOrig(forceUseSaveName, forceSaveAs); pre = false; }
-                finally { if (pre) SaveRun.SepTake(task); if (pre || sSbWhy == "save as" || sSgPrePaged.Count > 0) SgPreEnd(saved); }
-                SaveRun run = SaveRun.SepTake(task);
-                if (!saved && (forceSaveAs || run != null && run.sSgKeepOld)) m.SaveName = old;   // EA has set the name of a save that was kept or not written
-                if (!saved && sSgLiveKept != null) m.SaveName = "";   // the player never agreed to replace that file: EA asks for a name again
-                sSgLiveKept = null;
+                finally
+                {
+                    run = SaveRun.SepTake(task);
+                    if (!saved && (forceSaveAs || run != null && run.sSgKeepOld)) m.SaveName = old;   // EA has set the name of a save that was kept or not written
+                    m.SaveName = SepKept.Restore(m.SaveName);   // the player never agreed to replace that file
+                    if (pre || sSbWhy == "save as" || sSgPrePaged.Count > 0) SgPreEnd(saved);
+                }
                 if (saved || run == null || !run.sSgSepAsk) return saved;
                 if (CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) { SgNotice(CloudedSaveGuardCore.kSepTrip); return false; }
                 using (SaveRun.Yield()) if (!TwoButtonDialog.Show(CloudedSaveGuardCore.kSepQuestion, "Save separately", "Cancel")) return false;
@@ -96,7 +123,7 @@ namespace Ts3Fixes
                     m.SaveName = name + ".sims3";   // as EA's own Save As sets it
                     saved = SaveOrig(true, false);
                 }
-                finally { SaveRun.SepTake(task); if (!saved) m.SaveName = old; }
+                finally { SaveRun.SepTake(task); if (!saved) m.SaveName = SepKept.Restore(old); }
                 ShortcutLog("separatesave: " + (saved ? "written" : "ERROR not written"));
                 SgNotice(saved ? CloudedSaveGuardCore.SepDoneNotice(name) : CloudedSaveGuardCore.kSepFailed);
                 return saved;
@@ -117,22 +144,38 @@ namespace Ts3Fixes
             public static bool ExistsOrig(string saveName) { return false; } // OptionsModel.SaveFileNameExists(string)
         }
 
-        // EA's two other "replace?" questions before a delete. The file is kept, so the write guard sees it and refuses the save itself.
+        // EA's two other "replace?" questions before a delete. They save later, in another task: SepKept refuses that write by its name.
+        static bool SgKeepName(string name)
+        {
+            if (!SgBeforeDelete(name)) return false;
+            SepKept.Keep(name, Sims3.UI.Responder.Instance.OptionsModel.SaveName);
+            return true;
+        }
         public class LiveExistsHook
         {
             public bool ExistsHook(string fileName)
             {
                 if (!ExistsOrig(fileName)) return false;
-                bool keep = SgBeforeDelete(fileName);
-                if (keep) sSgLiveKept = fileName;
-                return !keep;
+                return !SgKeepName(fileName);
             }
             public bool ExistsOrig(string fileName) { return false; } // LiveModeState.SaveFileNameExists(string)
         }
         public class PassportExistsHook
         {
-            public static bool ExistsHook(string fileName) { return ExistsOrig(fileName) && !SgBeforeDelete(fileName); }
+            public static bool ExistsHook(string fileName) { return ExistsOrig(fileName) && !SgKeepName(fileName) && (sSgPassport = true); }
             public static bool ExistsOrig(string fileName) { return false; } // PassportWizardModel.SaveFileNameExists(string)
         }
+        // no upload started, or it failed: no save follows, so the freeze and the lots paged in for it end here
+        public class PassportEndHook
+        {
+            public void EndHook() { try { EndOrig(); } finally { if (sSgUpload.GetValue(null) == null) SgPassportEnd(); } }
+            public void EndOrig() { } // PassportWizardModel.SaveAndEnd()
+        }
+        public class PassportErrorHook
+        {
+            public static void ErrorHook(uint error) { try { ErrorOrig(error); } finally { SgPassportEnd(); } }
+            public static void ErrorOrig(uint error) { } // Passport.OnPassportErrorNotify(uint)
+        }
+        static void SgPassportEnd() { if (sSgPassport) SgPreEnd(false); }
     }
 }

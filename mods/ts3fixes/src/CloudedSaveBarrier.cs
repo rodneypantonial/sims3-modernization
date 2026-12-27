@@ -209,7 +209,7 @@ namespace Ts3Fixes
             if (Instantiator.kCloudedSavePageInFirst) SbWait(kind, System.Environment.TickCount);
             if (!SbBusy()) return false;
             ShortcutLog("save-barrier: refused before its pre-work, another save is still running");
-            if (kind == CloudedSaveGuardCore.kGame) SgNotice(CloudedSaveGuardCore.kBusyNotice);
+            if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.kBusyNotice);
             return true;
         }
 
@@ -221,6 +221,8 @@ namespace Ts3Fixes
             string last = sCnName;
             SaveRun run = SaveRun.Cur = new SaveRun();   // this save's own, until it returns; a yield of any other hands it back
             run.SepJoin(Simulator.CurrentTask.Value);
+            // mutant: ["a kept name is written over", "if (SepKept.Refuses(name, CnThere)) return 11;", ""]
+            if (SepKept.Refuses(name, CnThere)) return 11;   // before every rule that writes anyway (docs/1061)
             if (run.sSgKeepOld) return 11;   // kPreSaveCallbackFailure: nothing written, the save of this name stays (docs/1061)
             CnApply(name ?? last, gone);   // the town move's dry run reads it
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
@@ -236,7 +238,7 @@ namespace Ts3Fixes
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
                 string l = "save-barrier: refused, another save is still running kind=" + kind;
                 ShortcutLog(l); DiagLine(l);
-                if (kind == CloudedSaveGuardCore.kGame) SgNotice(CloudedSaveGuardCore.kBusyNotice);
+                if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.kBusyNotice);
                 return 11;
             }
             bool keepTravel = SbBusy() && sSbTravel;   // going ahead over a travel save: its freeze is not ours to drop
@@ -252,7 +254,7 @@ namespace Ts3Fixes
                 {
                     string l = "save-barrier: refused, another save went over this one kind=" + kind;
                     ShortcutLog(l); DiagLine(l);
-                    if (kind == CloudedSaveGuardCore.kGame) SgNotice(CloudedSaveGuardCore.kBusyNotice);
+                    if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.kBusyNotice);
                 }
                 return mustWrite;
             };

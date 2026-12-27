@@ -872,7 +872,7 @@ namespace Ts3Fixes
             bool refuse = SgOutRefuse(ids, ignored, why);
             if (CloudedSaveGuardCore.GoneTold(sSgSepNow, ignored, refuse) && ids != null && ids.Exists(o => !sSgNoScript.ContainsKey(o))) SgNotice(CloudedSaveGuardCore.kGoneLots);
             if (ids != null) left = ids.Count;   // with the lots that are in without their scripts
-            if (refuse && why == CloudedSaveGuardCore.kGame && ids != null)
+            if (refuse && CloudedSaveGuardCore.Told(why) && ids != null)
             {   // lots that are out only: a lot without its scripts has its own question (SgAskTell)
                 List<ulong> outOnly = ids.FindAll(o => !sSgNoScript.ContainsKey(o));
                 if (outOnly.Count > 0) SgNotice(CloudedSaveGuardCore.Separate ? CloudedSaveGuardCore.SepOutNotice(SgLotNames(outOnly)) : CloudedSaveGuardCore.OutNotice(SgLotNames(outOnly)));

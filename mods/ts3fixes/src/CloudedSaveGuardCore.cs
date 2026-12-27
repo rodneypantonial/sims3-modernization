@@ -3,9 +3,9 @@ using System.Collections.Generic;
 using System.Globalization;
 
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveGuardCore.cs --check "node tools/selftest/saveguard/run.ts"
-// mutant: ["no scripts: a travel hold waits for them", "(kind == kGame || kind == kBackground); }", "(kind != kMove); }"]
+// mutant: ["no scripts: a travel hold waits for them", "(kind == kGame || Quiet(kind)); }", "(kind != kMove); }"]
 // mutant: ["no scripts: asked again at every save", "return !ignored && !asked && (kind == kGame", "return !ignored && (kind == kGame"]
-// mutant: ["no scripts: a background save writes before the question", "(kind == kGame || kind == kBackground); }", "kind == kGame; }"]
+// mutant: ["no scripts: a background save writes before the question", "(kind == kGame || Quiet(kind)); }", "kind == kGame; }"]
 // mutant: ["no scripts: a travel save is refused", "return !ignored && !asked && (kind == kGame", "return !asked && (kind == kGame"]
 // mutant: ["carried lot counts as out", "return !carried && (", "return ("]
 // mutant: ["deferred lot is not out", "(deferred || (rowFlags", "((rowFlags"]
@@ -124,6 +124,44 @@ namespace Ts3Fixes
         public static void MoveReset() { sMoves.Clear(); sSeps.Clear(); sParked.Clear(); }   // world quit: a frame torn down without Dispose leaves nothing
     }
 
+    // mutant: ["a kept name is matched as typed only", "return n.EndsWith(\".sims3\") ? n.Substring(0, n.Length - 6) : n;", "return n;"]
+    // mutant: ["a kept name is written when its file is there", "if (there(name)) return true;", ""]
+    // mutant: ["an unreadable name is written", "if (name.Length == 0) return true;", "if (name.Length == 0) return false;"]
+    // mutant: ["a kept name blocks after the player agreed to replace it", "sNames.Remove(Key(name));\n            return false;", "return true;"]
+    // mutant: ["the plain save goes on under a kept name", "return string.IsNullOrEmpty(old) || sNames.ContainsKey(Key(old)) ? \"\" : old;", "return saveName;"]
+    // mutant: ["the earlier name is put back though it is the kept one", "string.IsNullOrEmpty(old) || sNames.ContainsKey(Key(old))", "string.IsNullOrEmpty(old)"]
+    // Passport and the first save in a new town (docs/1061): EA was told that a save of this name is not there, so it neither asked nor
+    // deleted. No write to the name while that file exists; a file that is gone was deleted by EA after the player agreed.
+    public static class SepKept
+    {
+        static readonly Dictionary<string, string> sNames = new Dictionary<string, string>();   // name, SaveName before it
+        static string Key(string n)   // as ClearNpc.CnExists compares
+        {
+            n = n.ToLower();
+            if (n.IndexOf(':') >= 0) n = n.Substring(0, n.IndexOf(':'));
+            return n.EndsWith(".sims3") ? n.Substring(0, n.Length - 6) : n;
+        }
+        public static void Keep(string name, string saveName) { sNames[Key(name)] = saveName; }
+        // name: null = a travel save, writes no named file; "" = unreadable, may be the kept one
+        public static bool Refuses(string name, Predicate<string> there)
+        {
+            if (name == null || sNames.Count == 0) return false;
+            if (name.Length == 0) return true;
+            if (!sNames.ContainsKey(Key(name))) return false;
+            if (there(name)) return true;
+            sNames.Remove(Key(name));
+            return false;
+        }
+        // the SaveName to go on with: never a kept name; "" = EA asks for one
+        public static string Restore(string saveName)
+        {
+            string old;
+            if (string.IsNullOrEmpty(saveName) || !sNames.TryGetValue(Key(saveName), out old)) return saveName;
+            return string.IsNullOrEmpty(old) || sNames.ContainsKey(Key(old)) ? "" : old;
+        }
+        public static void Reset() { sNames.Clear(); }
+    }
+
     // Pure rules, no game types. A line is RecloudCore.CensusLine: "ID16:class".
     public static class CloudedSaveGuardCore
     {
@@ -173,16 +211,21 @@ namespace Ts3Fixes
         public static List<string> StillLost(List<string> lost, List<string> before) { return before == null ? lost : lost.FindAll(before.Contains); }
 
         // The kind of a normal save by its call stack ("Type.Method"). EA ignores the result of the town move and of the background saves.
-        public const string kGame = "save", kMove = "move save", kBackground = "background save", kHold = "travel hold";
+        public const string kForced = "first save", kGame = "save", kMove = "move save", kBackground = "background save", kHold = "travel hold";
         public static string Kind(IEnumerable<string> frames)
         {
             foreach (string f in frames)
             {
                 if (f.EndsWith(".MovingWorldUtil.SaveGameForWorldMove")) return kMove;
-                if (f.EndsWith(".SaveWhenModalExits") || f.Contains(".AutoSave.")) return kBackground;
+                if (f.EndsWith(".SaveWhenModalExits")) return kForced;
+                if (f.Contains(".AutoSave.")) return kBackground;
             }
             return kGame;
         }
+
+        // EA ignores the result of kForced too (Passport, first save in a new town), but the player started it and is told
+        public static bool Told(string kind) { return kind == kGame || kind == kForced; }
+        public static bool Quiet(string kind) { return kind == kBackground || kind == kForced; }   // never counts as asked
 
         // Saves that are written whatever is missing. The town move saves before GameStates knows the new town, so it looks like a normal
         // save; refused, EA goes on to the new town ("continue without saving") and everything since the last save is lost, not one lot.
@@ -221,7 +264,7 @@ namespace Ts3Fixes
         }
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
         public const string kSepQuestion = "Some lots still cannot be loaded back. The game can be saved as a separate save under a new name. Those lots are then older copies in it: their latest changes are missing. Your own save is not changed. Save separately?";
-        public static string SepKeptNotice(string name) { return "Not saved: some lots could not be loaded back, so the existing save \"" + name + "\" was not deleted or replaced."; }
+        public static string SepKeptNotice(string name, string lots) { return "Not saved: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ", so the existing save \"" + name + "\" was not deleted or replaced."; }
         public static string SepDoneNotice(string name) { return "Saved as a separate save: \"" + name + "\". Lots that could not be loaded back are older copies in it, without their latest changes. Your earlier save was not changed. You are now playing the separate save."; }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
         public const string kSepTrip = "Not saved: a separate save is not possible while the game changes worlds. Your earlier save was not changed.";
@@ -238,7 +281,7 @@ namespace Ts3Fixes
         // only for a copy that cannot be armed or would not run: disk space is kKeepRefused's case
         public const string kOutNoCopy = "Not saved: some lots could not be loaded back and no safety copy of your save can be made here (the copy step is not running). Your last save is untouched. Save As with a new name to keep your progress.";
         public const string kGoneLots = "Some lots could not be loaded and are saved empty. There was no old file of this save name to keep, so the save was written instead of refused. Your other saves are not changed.";
-        public static string GoneSims(string names) { return "Saved without a Sim for " + names + ". The game had already removed the old file of this save name, so the save was written instead of refused. Your other saves are not changed."; }
+        public static string GoneSims(string names) { return "Saved without a Sim for " + names + ". There was no old file of this save name to keep, so the save was written instead of refused. Your other saves are not changed."; }
 
         // a load that failed half way (I/O error, fault) with objects on the lot: a second load would double them
         // shortcut: objects that were there before the load count too; compare with the count before it if such a lot is ever seen blocked
@@ -373,7 +416,7 @@ namespace Ts3Fixes
         // review F4: a lot without its saved scripts (nothing brings them back before the world loads again). Refused only by the player's
         // save that has not asked yet, and by a background save before that question (EA ignores its result); a trip, the travel hold and
         // the town move never wait for it. asked = an earlier player's save was refused for it.
-        public static bool NoScriptRefuses(bool ignored, string kind, bool asked) { return !ignored && !asked && (kind == kGame || kind == kBackground); }
+        public static bool NoScriptRefuses(bool ignored, string kind, bool asked) { return !ignored && !asked && (kind == kGame || Quiet(kind)); }
 
         // record skip (docs/370): one refusal for all its short lots together. Once the player was asked for one of them, every other one found later counts as asked (0 = an earlier save).
         public static void AskedTogether(List<ulong> ids, Dictionary<ulong, int> asked)

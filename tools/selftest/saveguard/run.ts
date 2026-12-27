@@ -2,7 +2,7 @@
 // The mutants are the `// mutant:` lines of both files (gate-check.ts --run-mutants). Windows (.NET Framework csc).
 //   node tools/selftest/saveguard/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -13,6 +13,22 @@ const exe = join(out, 'saveguard-test.exe');
 const files = ['CloudedSaveGuard.cs', 'CloudedSaveManifest.cs', 'CloudedSaveGuardCore.cs', 'CloudedCore.cs', 'UnloadDesimCore.cs', 'CloudedSpawnGateCore.cs', 'RecloudCore.cs', 'CloudedIdentityCore.cs'];
 execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'SaveGuardTest.cs'), ...files.map(f => join(SRC, f))], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 });
+
+// SepSaveTest: the real CloudedSeparateSave.cs and the real head of SbRun on EA's three save routes (IL 1.69), EA's own bodies modelled
+const src = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '');
+const cut = (s: string, from: string | RegExp, to: string) => { const n = s.replace(from, to); if (n === s) throw new Error('SepSaveTest anchor gone: ' + from); return n; };
+let sep = src('CloudedSeparateSave.cs');
+sep = cut(sep, '(OptionsModel)(object)this', 'Responder.Instance.OptionsModel');
+sep = cut(sep, '{ return false; } // OptionsModel.SaveGameSynchronous', '{ return SepWorld.Sync(forceUseSaveName, forceSaveAs); } //');
+sep = cut(sep, /\(string (\w+)\) \{ return false; \} \/\/ \w+\.SaveFileNameExists/g, '(string $1) { return SepWorld.Exists($1); } //');
+sep = cut(sep, '{ } // PassportWizardModel.SaveAndEnd', '{ SepWorld.Wizard(); } //');
+const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRun run = SaveRun\.Cur = new SaveRun\(\);[^]*?)CnApply\(name \?\? last, gone\);/);
+if (!head) throw new Error('SepSaveTest: head of SbRun not found');
+const sepCs = join(out, 'sepsave-src.cs'), headCs = join(out, 'sepsave-head.cs'), sepExe = join(out, 'sepsave-test.exe');
+writeFileSync(sepCs, sep);
+writeFileSync(headCs, `using Sims3.SimIFace; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name) { ${head[1]} return 0; } } }`);
+execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${sepExe}`, join(import.meta.dirname, 'SepSaveTest.cs'), sepCs, headCs, ...files.slice(2).map(f => join(SRC, f))], { stdio: 'inherit' });
+execFileSync(sepExe, [], { stdio: 'inherit', timeout: 60000 });
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r\n/g, '\n');
 const born = rd('CloudedBorn.cs'), rc = rd('CloudedRecloud.cs'), sb = rd('CloudedSaveBarrier.cs'), ds = rd('DisposeSpread.cs');

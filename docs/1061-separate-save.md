@@ -33,7 +33,9 @@ Build (`mods/ts3fixes/src/CloudedSeparateSave.cs`):
 - `SeparateSaveHook` wraps the function. With `SepFilled`, the third save is tried under its own name, then the player is asked, then the first free name (`<name> - separate`, `2` to `99`) is written. `SgSepRule` refuses that write when the target is there or `SepFilled` is false.
 - `SaveExistsHook` wraps `SaveFileNameExists`, which EA calls at 028e, before the question and `DeleteSaveFile` (02b4) [verified in IL; its only caller]. If the name exists, `SgBeforeDelete` pages every lot in with the save's own settle pass (waits and retries up to 30 s) and asks the save guard. A lot still out, a throw or another save still running: the answer is "not there", so EA skips the delete, `SbRun` refuses this save and `SaveName` is put back. All lots in: page-outs stay frozen until the save returns, then those lots are clouded again.
 - Waiting is safe at that point: EA's own name dialog (025f) and question (02ab) yield in the same task just before and after it [verified in IL].
-- `LiveExistsHook` (first save in a new town, `LiveModeState` 03b0, delete at 03dc) and `PassportExistsHook` do the same. The file is kept, so the write guard refuses by itself. After a refused first save in a new town the name is emptied, so EA asks for a name again.
+- `LiveExistsHook` (first save in a new town, `LiveModeState` 03b0, delete at 03dc) and `PassportExistsHook` (`PassportWizardModel.SaveAndEnd` 0085 and 0334) do the same, but EA saves later in another task, and neither route has a refusal of its own after "not there" [verified in IL]. So `SepKept` remembers the name and the `SaveName` from before. The head of `SbRun` refuses every write to a kept name while its file exists, before the rules that write anyway (town move, target gone). If the file is gone, EA deleted it after the player agreed: the name is free again. `SeparateSaveHook` puts the earlier `SaveName` back, also on a throw; a kept name is never put back, then EA asks for a name.
+- Passport: `PassportEndHook` (no upload started) and `PassportErrorHook` (`OnPassportErrorNotify`, every failed upload) end the freeze and cloud the lots again. An upload that never answers is ended by the sweep. A world quit clears the lots and the kept names.
+- Passport and first-town saves are `kForced`: the refusal names the lot, but it does not count as one of the two refusals.
 - A save under a new name is refused like any other and names the lot; it is never written with the lot empty. `kGoneLots` now only shows for a write that goes ahead (old rule, town move) and no longer says that the game removed a file.
 - The marks are in `SaveRun`, found by the task of the save.
 - A real world change is `IsTravelling` or `MovingWorldName`. `HasTravelData` is only `sTravelData != null`, which `IsOnVacation` also needs, so it is true on a vacation world [verified in IL].
@@ -54,7 +56,7 @@ Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not a
 
 - Verified in code: no path writes a separate save while `SepFilled` is false; a marked Save As returns 11 before any write; another task's save takes no mark (selftest `saveguard`).
 - The false "old file was removed" and "saved with lots" messages are not shown for a separate write [verified in code, no selftest].
-- The new-name refusal, the "no old file" text and the world-change test are covered by selftest `saveguard`. `SgBeforeDelete` itself has no selftest.
+- The new-name refusal, the "no old file" text and the world-change test are covered by selftest `saveguard`. `SgBeforeDelete`, the three routes and the kept names are covered by `SepSaveTest.cs` (run by selftest `saveguard`), with EA's own steps modelled from the IL.
 - Inferred: `SaveFileNameExists` is not inlined (119 bytes of IL with a loop); `SaveGame` runs in the task of `SaveGameSynchronous`.
 - Nothing is stored in the save. No Sim, lot or object is changed. The unreadable page file is not touched.
 
@@ -65,7 +67,9 @@ Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not a
 - Left: all lots load before the delete, but one fails in the write right after it (for example the freeze was dropped while the question stayed open). The save is then refused, but the old file, which the player agreed to replace, is already gone.
 - Save As over an existing name now loads all clouded lots first, also with carry-save; the cost is not measured.
 - Keep data written by a page-in before `RcSaveBegin` is cleared by the save itself; thought harmless because those lots are in [inferred].
-- The Passport route after the kept file was not followed in the IL.
+- **Waits for Rodney's decision:** a travel save and a town-move save still write such a lot empty, after a copy of the save. EA ignores a refusal there. Not changed here.
+- New town saved under the old town's name after "Continue without saving": this is `LiveModeState` 03b0, so `LiveExistsHook` sees it. A lot that is still out keeps the old town's file, before the delete. All lots in and the player agrees: EA's normal replace, and we make no copy.
+- That question can be missed: EA compares the typed name with the names without `.sims3`. On the new-town and Passport routes the typed name is not stripped, so "Old.sims3" is "not there" by EA's own test [verified in IL for Passport; whether the dialog allows a dot is unknown]. Not changed.
 - The Steam 1.67 IL was not compared.
 
 ## 5. Filling the lot
