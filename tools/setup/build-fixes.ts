@@ -131,6 +131,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kTraitglowindex value="True" />
+    <kOppslotpick value="True" />
+    <kOppcancelask value="True" />
+    <kRewardshopopen value="True" />
+    <kSelfinfojob value="True" />
+    <kPickerkeepsel value="True" />
+    <kOccultinfoshare value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
