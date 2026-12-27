@@ -27,7 +27,7 @@ namespace Ts3Fixes
     {
         public static Dictionary<string, string> Files = new Dictionary<string, string>();
         public static string Typed, Forced;
-        public static bool AskSep, Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
+        public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
         public static Action AfterAsk;
         static string Bare(string n) { n = n.ToLower(); return n.EndsWith(".sims3") ? n.Substring(0, n.Length - 6) : n; }
         public static bool There(string n) { return Files.ContainsKey(Bare(n)); }
@@ -45,7 +45,6 @@ namespace Ts3Fixes
             if (saveAs || m.SaveName == "") { string n = Typed; if (n.ToLower().EndsWith(".sims3")) n = n.Substring(0, n.Length - 6); Ask(Fixes.SaveExistsHook.ExistsHook(n), n); m.SaveName = n; }
             m.SaveName = Ext(m.SaveName);
             if (PreThrow) throw new InvalidOperationException();
-            if (AskSep) { AskSep = false; Fixes.SepAsk(m.SaveName); return false; }
             if (Fixes.Write(m.SaveName) != 0) return false;
             Files[Bare(m.SaveName)] = "new"; return true;
         }
@@ -103,7 +102,6 @@ namespace Ts3Fixes
             if (SepWorld.AnyWay) return 0;
             return sBusy || sOut.Count > 0 && CnThere(name) ? 11u : 0u;
         }
-        public static void SepAsk(string name) { SbHead(name); SaveRun.Cur.sSgSepAsk = true; }   // refused by SgSepRule, a separate save is due
         static void Ok(bool ok, string n) { sN++; if (!ok) { sFails++; Console.WriteLine("FAIL sepsave: " + n); } }
         static OptionsModel M { get { return Sims3.UI.Responder.Instance.OptionsModel; } }
         static void New(string why)
@@ -206,7 +204,7 @@ namespace Ts3Fixes
             New("lot"); SepWorld.PreThrow = true; try { SepWorld.Live(); } catch (InvalidOperationException) { } Ok(Kept && M.SaveName == "", "a new-town save that throws puts the name back");
             // a town move whose save is refused at the head of SbRun: MoveHook must find the refusal by the task
             New("lot"); SepWorld.Live(); Ok(SbHead("Old", CloudedSaveGuardCore.kMove) == 11 && SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move: a kept name stops the move");
-            New(""); SaveRun.SepBegin(Simulator.CurrentTask.Value, false); SaveRun.SepKeepOld(Simulator.CurrentTask.Value);
+            New(""); SaveRun.SepBegin(Simulator.CurrentTask.Value); SaveRun.SepKeepOld(Simulator.CurrentTask.Value);
             Ok(SbHead("Old", CloudedSaveGuardCore.kMove) == 11 && SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move: a kept file stops the move");
             New("lot"); SepWorld.Live(); Ok(SbHead("Old") == 11 && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "a refused plain save leaves no move mark");
             New("lot"); SepWorld.Files["old - separate"] = "old"; SepWorld.Live(); Ok(Kept && SepWorld.Files["old - separate"] == "old" && M.SaveName == "Old - separate 2.sims3", "the new name is taken: the next free one");

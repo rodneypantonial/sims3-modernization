@@ -142,3 +142,21 @@ Selftests at this head: saveguard 430, sepsave 384, shape 38, savebarrier, house
 extracted f1-gate.cs lacks `SbOver` (CS0103, stub or extract it in saveaudit/run.ts); the sSbIdleAt anchor is not reached yet.
 
 Also left: saveaudit, `.keep` size log, PLAN.md, docs/1061, fix ledger.
+
+## Dead code removed (2026-12-27, supersedes the lines above where they differ)
+Done (step 1 of the last order):
+- Removed `SgAskTell` and its counters, `sSgTold`, the `asked` argument of `UnarmedRefuses`, `AskNotice`,
+  `UnarmedNotice`, `NoCopyNotice`, `kOutNoCopy`, `SgSepRule` and its state (`sSgSepNow`, `sSgSepAsk`, `sSgSepRefused`,
+  `sSgSepLots`), `SepFilled`, `kSepRefusals`, `kSepQuestion`, `kSepTrip`, and their mutant lines.
+- No live behaviour change [verified by grep of callers: nothing in production set or read them to effect].
+- ts3fixes compiles for 1.67 and 1.69. saveguard main part PASS, sepsave 384, source shape 38.
+- "a kept file refuses the save" mutant line is now `!run.sSgKeepOld` -> `true` (old replacement no longer compiles). Not run.
+
+Not done (next agent):
+- Step 2: saveaudit. Besides `SbOver` and the `SgCopyDeferred` stub, `tools/selftest/saveaudit/run.ts` still uses the
+  removed code: `bu-told` wiring (~372, reads `SgAskTell`: delete), stubs ~323-364, 527, 549, 555
+  (`sSgAskUrn`, `sSgTold`, 4-argument `UnarmedRefuses`).
+- Step 3: the three mutants. "a held write is strict" should now die (`asked` is gone), not confirmed. Who tells the
+  player on a new-name save: `SaveHook` (`CopyNewNameNotice`); exactly-once not re-checked.
+- Step 4: savebarrier, householdexempt, clearnpc not rerun after the removal; no mutants run. Check stubs in
+  `cloudedretryrefs` and `savebarrier/SaveOverlapTest.cs` (`sSgAsk*`).

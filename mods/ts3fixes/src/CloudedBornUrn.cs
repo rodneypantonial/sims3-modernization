@@ -337,10 +337,10 @@ namespace Ts3Fixes
 
         // the write's refusal while a parked urn is not attached, as for a lot without its scripts: once, with the reason; later saves
         // are written after a full copy of the old save. A travel or town move save EA cannot stop is written after the copy too
-        static bool BuSaveRefuse(bool travel, string kind) { if (kind == CloudedSaveGuardCore.kHold) { sSgKeepUrn.Clear(); sSgAskUrn = 0; return !sSgOff && BuTripRefuse(); } return SgChecked(kSgUrnThrew, "urn check", travel, kind, delegate { return BuSaveRefuseRun(travel, kind); }); }
+        static bool BuSaveRefuse(bool travel, string kind) { if (kind == CloudedSaveGuardCore.kHold) { sSgKeepUrn.Clear(); return !sSgOff && BuTripRefuse(); } return SgChecked(kSgUrnThrew, "urn check", travel, kind, delegate { return BuSaveRefuseRun(travel, kind); }); }
         static bool BuSaveRefuseRun(bool travel, string kind)
         {
-            sSgKeepUrn.Clear(); sSgAskUrn = 0;   // this write
+            sSgKeepUrn.Clear();   // this write
             if (kind != CloudedSaveGuardCore.kHold) BuUnmark();   // a trip that never saved leaves no mark behind
             if (kind == CloudedSaveGuardCore.kHold || sSgOff) return false;   // a hold goes to BuTripRefuse in BuSaveRefuse
             // a written save: broken NPC urns are marked, SgKeepWrite destroys them (Rodney 2026-12-24); they neither refuse nor need a copy
@@ -355,7 +355,7 @@ namespace Ts3Fixes
                 left++;
                 int a;
                 bool r = !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.NoScriptRefuses(written, kind, sBuAsked.TryGetValue(p.Guid, out a) && a < sSgSave);
-                if (r && kind == CloudedSaveGuardCore.kGame && !sBuAsked.ContainsKey(p.Guid)) { sBuAsked[p.Guid] = sSgSave; sSgAskUrn++; }
+                if (r && kind == CloudedSaveGuardCore.kGame && !sBuAsked.ContainsKey(p.Guid)) { sBuAsked[p.Guid] = sSgSave; }
                 if (!r) sSgKeepUrn.Add(p.Guid);
                 refuse |= r; sSgRefused |= r;
             }

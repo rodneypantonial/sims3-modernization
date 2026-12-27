@@ -175,7 +175,7 @@ namespace Ts3Fixes
                 OptionsModel m = (OptionsModel)(object)this;
                 string old = m.SaveName, name = null;
                 if (SbBusy()) SbQueue("save");
-                SaveRun.SepBegin(task, false);
+                SaveRun.SepBegin(task);
                 bool saved = false, pre = true;
                 SaveRun run = null;
                 List<ulong> lots = null;
@@ -207,7 +207,7 @@ namespace Ts3Fixes
                 }
                 if (saved && lots != null) SgCopyTell(lots, over, fresh);
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
-                // mutant: ["a kept file refuses the save", "run.sSgKeepOld", "run.sSgSepAsk"]
+                // mutant: ["a kept file refuses the save", "!run.sSgKeepOld", "true"]
                 if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
                 // EA writes the loaded save's name unless told to use SaveName
                 // mutant: ["save as names the new file after the old one", "forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :", ""]
@@ -219,7 +219,7 @@ namespace Ts3Fixes
                 if (name == null) { SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 try
                 {
-                    SaveRun.SepBegin(task, false);
+                    SaveRun.SepBegin(task);
                     SaveRun.SepCopy(task, true, true);
                     m.SaveName = name + ".sims3";   // as EA's own Save As sets it
                     saved = SaveOrig(true, false);

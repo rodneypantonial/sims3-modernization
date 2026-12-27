@@ -491,7 +491,7 @@ namespace Ts3Fixes
         {
             SaveRun.Cur.sSgWrite = true;
             try { CslSaveRefuse(travel, kind, notSettled); SgRefuse(travel, kind); BuSaveRefuse(travel, kind); }
-            finally { SaveRun.Cur.sSgWrite = false; sSgAskShort = sSgAskNoScript = sSgAskUrn = sSgAskThrew = 0; }
+            finally { SaveRun.Cur.sSgWrite = false; }
         }
 
         // one settle pass (docs/412 §3.2.2); true when it did any work

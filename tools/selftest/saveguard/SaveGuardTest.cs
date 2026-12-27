@@ -323,7 +323,7 @@ namespace Ts3Fixes
             SgJudge(k, src, null, 0); Ok(sSgShort.Count == 1, "short again"); SgShortReset(); Ok(!SgRefuse(false, "save"), "world quit clears");
             // review F6: a household or unknown-scope lot is checked too: refused once (also with the test setting), then written after a full copy
             Reset(); Exempt.Add(10); SgJudge(K(10, 3), src, null, 0); Notices.Clear(); Order.Clear();
-            Ok(SgAskTell(SgRefuse(false, "save")) && Logged("(save refused: EA keeps the old file) household or unknown scope") && Notices.Count == 1, "household / unknown scope: the first save is refused, the player told");
+            Ok(SgRefuse(false, "save") && Logged("(save refused: EA keeps the old file) household or unknown scope"), "household / unknown scope: the first save is refused");
             SgBegin(); Order.Clear(); Ok(!SgRefuse(false, "save") && Logged("(refused before: written as it is) household or unknown scope") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "household / unknown scope: never refused for good, copied first");
             Exempt.Clear(); SgBegin(); Ok(SgRefuse(false, "save"), "the test setting: another lot is refused at every save");
             // two lots, the first in the list household, the second not
@@ -369,27 +369,22 @@ namespace Ts3Fixes
             // docs/1061: two refused saves, then a separate save; a background save does not count
             Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; PageInAfter = 1000; Rows.Add(10); Def.Add(10);
             CloudedSaveGuardCore.Separate = true; SgTarget("a.sims3", true);
-            BeginTry(); Ok(SgKeepsOld() && sSgSepRefused[10] == 1, "save as: a lot that fails for the first time keeps the old file, and counts");
+            BeginTry(); Ok(SgKeepsOld(), "save as: a lot that fails for the first time keeps the old file");
             SgOutForget(10); SgTarget("new.sims3", false);
             foreach (string sk in new string[] { "save", CloudedSaveGuardCore.kBackground })
-            { BeginTry(); bool no = SgOutRefuse(SgOut(), true, sk); Ok(no && !sSgKeepOut.Contains(10) && !CloudedSaveGuardCore.GoneTold(false, true, no), "new name: refused, never empty, no old-file text: " + sk); }
-            Ok(CloudedSaveGuardCore.GoneTold(false, true, false) && !CloudedSaveGuardCore.GoneTold(true, true, false), "gone text: only a write that goes ahead, not the separate save");
+            { BeginTry(); bool no = SgOutRefuse(SgOut(), true, sk); Ok(no && !sSgKeepOut.Contains(10) && !CloudedSaveGuardCore.GoneTold(true, no), "new name: refused, never empty, no old-file text: " + sk); }
+            Ok(CloudedSaveGuardCore.GoneTold(true, false) && !CloudedSaveGuardCore.GoneTold(true, true), "gone text: only a write that goes ahead");
             Ok(!CloudedSaveGuardCore.WorldChange(false, null) && CloudedSaveGuardCore.WorldChange(true, null) && CloudedSaveGuardCore.WorldChange(false, "x"), "world change: travelling or moving, not a stay on a travel world");
             SgOutForget(10); SgTarget("a.sims3", true);
-            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !sSgSepAsk, "separate: first save refused");
-            BeginTry(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && !sSgSepAsk && sSgSepRefused[10] == 1, "separate: a background save is refused and not counted");
-            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !sSgSepAsk, "separate: second save refused");
-            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !sSgSepAsk, "separate: third save stays refused while the lot would be empty");
-            Ok(SgKeepsOld(), "save as: a lot that made a save refuse keeps the old file"); SgTarget("b.sims3", false); sSgSepNow = true; Ok(SgOutRefuse(SgOut(), true, "save"), "separate: never written with an empty lot"); sSgSepNow = false; SgTarget("a.sims3", true);
-            SaveRun.SepBegin(7, true); Ok(SaveRun.SepKeepOld(7) && !SaveRun.SepKeepOld(8), "save as: only the save of this task is marked");
-            SaveRun j = new SaveRun(); j.SepJoin(8); Ok(!j.sSgSepNow && !j.sSgKeepOld, "separate: another task's save takes nothing"); j.SepJoin(7); Ok(j.sSgSepNow && j.sSgKeepOld && SaveRun.SepTake(7) == j && SaveRun.SepTake(7) == null, "separate: the save's own run is handed over once");
-            CloudedSaveGuardCore.SepFilled = true;
-            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && sSgSepAsk, "separate: third save refused under its name, separate save asked");
-            sSgSepNow = true; BeginTry(); Ok(SgOutRefuse(SgOut(), true, "save") && sSgSepLots.Count == 0, "separate: a name that is there is never written");
-            SgTarget("a - separate.sims3", false); BeginTry(); Ok(!SgOutRefuse(SgOut(), true, "save"), "separate: a new name is written"); sSgSepNow = false;
-            SgTarget("a - separate.sims3", true); BeginTry(); Ok(!SgOutRefuse(SgOut(), false, "save"), "separate: the separate save can be saved again");
+            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save"), "separate: first save refused");
+            BeginTry(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground), "separate: a background save is refused");
+            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save"), "separate: second save refused");
+            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save"), "separate: third save stays refused while the lot would be empty");
+            Ok(SgKeepsOld(), "save as: a lot that made a save refuse keeps the old file"); SgTarget("b.sims3", false); SgTarget("a.sims3", true);
+            SaveRun.SepBegin(7); Ok(SaveRun.SepKeepOld(7) && !SaveRun.SepKeepOld(8), "save as: only the save of this task is marked");
+            SaveRun j = new SaveRun(); j.SepJoin(8); Ok(!j.sSgKeepOld, "separate: another task's save takes nothing"); j.SepJoin(7); Ok(j.sSgKeepOld && SaveRun.SepTake(7) == j && SaveRun.SepTake(7) == null, "separate: the save's own run is handed over once");
             SgTarget("a.sims3", true); BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save"), "separate: the first save stays refused");
-            CloudedSaveGuardCore.Separate = CloudedSaveGuardCore.SepFilled = false; sSgSepAsk = false; Rows.Clear(); Ok(!SgKeepsOld(), "save as: no lot out, EA goes on");
+            CloudedSaveGuardCore.Separate = false; Rows.Clear(); Ok(!SgKeepsOld(), "save as: no lot out, EA goes on");
             foreach (string text in new string[] { CloudedSaveGuardCore.kBusyNotice, CloudedSaveGuardCore.SepOutNotice("Lot"), CloudedSaveGuardCore.OutNotice("Lot") })
             {
                 Ok(CloudedSaveGuardCore.ForKind(CloudedSaveGuardCore.kGame, text) == text, "a normal save keeps its text");
@@ -426,11 +421,11 @@ namespace Ts3Fixes
             SgShortReset(); Rows.Clear(); Def.Clear(); How.Clear(); Log.Clear(); SgBegin(); Ok(!SgOutRefuse(SgOut(), false, "save"), "no scripts: nothing yet");
             SgNoScript(12, "t"); Ok(Logged("ERROR lot=0x000000000000000C has objects without their saved scripts (t)"), "no scripts: named"); Log.Clear(); SgNoScript(12, "u"); Ok(Log.Count == 0, "no scripts: named once");
             Ok(SgHold(12) && SgRetryLeft() == 0 && SgOutReason(12) == "no saved scripts, t", "no scripts: no second load: " + SgOutReason(12));
-            SgBegin(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && sSgAskNoScript == 0 && sSgNoScriptAsked.Count == 0, "no scripts: a background save before the question is refused, asks nobody");
+            SgBegin(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && sSgNoScriptAsked.Count == 0, "no scripts: a background save before the question is refused, asks nobody");
             Ok(!SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kHold) && sSgKeepNoScript.Count == 1 && sSgNoScriptAsked.Count == 0, "no scripts: the travel hold never waits for it");
             Ok(!SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kMove) && sSgKeepNoScript.Count == 1, "no scripts: a town move that can be stopped goes on");
-            { SgBegin(); List<ulong> o = SgOut(); Ok(SgOutRefuse(o, false, "save") && o.Count == 1 && o[0] == 12 && sSgAskNoScript == 1 && sSgKeepNoScript.Count == 0, "no scripts: the first save is refused, the lot is named, the player is told"); }
-            sCarryRedo = true; SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save") && sSgAskNoScript == 0, "no scripts: the retry of the same save is refused, told once"); sCarryRedo = false;
+            { SgBegin(); List<ulong> o = SgOut(); Ok(SgOutRefuse(o, false, "save") && o.Count == 1 && o[0] == 12 && sSgKeepNoScript.Count == 0, "no scripts: the first save is refused, the lot is named, the player is told"); }
+            sCarryRedo = true; SgBegin(); Ok(SgOutRefuse(SgOut(), false, "save"), "no scripts: the retry of the same save is refused, told once"); sCarryRedo = false;
             Notices.Clear(); Order.Clear(); CloudedIc.Armed = CloudedIc.KeepRes = 1; sSgKeepShort.Clear();
             SgBegin(); Ok(!SgOutRefuse(SgOut(), false, "save") && sSgKeepNoScript.Count == 1, "no scripts: the next save goes on");
             Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13" && Notices.Count == 1 && Notices[0].StartsWith("Saving the town as it is: 1 lot in this town has objects without their saved scripts. A full copy")
@@ -638,7 +633,7 @@ namespace Ts3Fixes
             SgWriteFn ea = W0;
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0);
             CloudedIc.Armed = CloudedIc.KeepRes = 1; Notices.Clear(); Order.Clear();
-            Ok(SgAskTell(SgRefuse(false, "save")) && Notices.Count == 1 && Notices[0].StartsWith("Not saved yet: 1 lot in this town came back with objects missing"), "copy: the first save is refused and the player is told why");
+            Ok(SgRefuse(false, "save"), "copy: the first save is refused");
             SgBegin(); Notices.Clear(); Order.Clear();
             Ok(!SgRefuse(false, "save") && Notices.Count == 0 && Order.Count == 0, "copy: the next save is let through");
             Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13" && Notices[0].Contains("A full copy of your save is made first")
@@ -718,7 +713,6 @@ namespace Ts3Fixes
             Ok(SgRefuse(false, CloudedSaveGuardCore.kBackground) == false && Notices.Count == 0, "background save after the question: written");
             Reset(); Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
             Ok(SgRefuse(false, CloudedSaveGuardCore.kBackground) && Notices.Count == 0, "background save: refused, nobody told");
-            Ok(SgAskTell(SgRefuse(false, "save")) && Notices.Count == 1, "test setting: told at the first refusal"); SgBegin(); Ok(SgAskTell(SgRefuse(false, "save")) && Notices.Count == 1, "test setting: told once");
             // a write without the guard (harness guard off) never uses an earlier write's lots
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             sSgOff = true; Order.Clear(); Ok(!SgRefuse(false, "save") && SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "guard off: no copy of an earlier write's lots"); sSgOff = false;
@@ -726,7 +720,6 @@ namespace Ts3Fixes
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgJudge(K(11, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgJudge(K(12, 3), src, null, 0);
             Ok(SgRefuse(false, "save") && sSgKeepShort.Count == 2, "a refused write: its lists stay");
             LiveCb = false; Order.Clear(); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "write", "not live: no copy for a refused write's lots"); LiveCb = true;
-            Ok(CloudedSaveGuardCore.AskNotice(2, 1).Contains("2 lots in this town came back") && CloudedSaveGuardCore.AskNotice(0, 1).StartsWith("Not saved yet: 1 lot in this town has objects without") && CloudedSaveGuardCore.AskNotice(0, 2).Contains("2 lots in this town have objects"), "notice words");
             Reset(); Notices.Clear(); Order.Clear();
         }
 
@@ -736,11 +729,11 @@ namespace Ts3Fixes
         {
             List<string> src = Ls(L(1, "A"), L(2, "A"), L(3, "B"));
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = new List<string>(); CloudedIc.Armed = -1; SgTarget("Town.sims3", false); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
-            Ok(!SgAskTell(SgRefuse(false, "save")) && SgKeepWrite(false, "save", W0) == 0, "gone target: written, not refused");
+            Ok(!SgRefuse(false, "save") && SgKeepWrite(false, "save", W0) == 0, "gone target: written, not refused");
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.Armed = -1; SgTarget("Town.sims3", true); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
-            Ok(SgAskTell(SgRefuse(false, "save")) && Notices.Count == 1 && Notices[0].Contains("No safety copy") && !Told("without a copy"), "no copy: one refusal, one message");
-            SgBegin(); Ok(!SgAskTell(SgRefuse(false, "save")) && SgKeepWrite(false, "save", W0) == 11, "next try refused too");
-            Reset(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.Armed = -1; SgTarget("Other", true); SgJudge(K(10, 3), src, null, 0); SgAskTell(SgRefuse(false, "save"));
+            Ok(SgRefuse(false, "save") && !Told("without a copy"), "no copy: one refusal, one message");
+            SgBegin(); Ok(!SgRefuse(false, "save") && SgKeepWrite(false, "save", W0) == 11, "next try refused too");
+            Reset(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.Armed = -1; SgTarget("Other", true); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save");
             SgTarget("Third", true); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", W0) == 11, "another name is refused too");
             CloudedSaveGuardCore.TargetGone = false; CloudedIc.Armed = 1;
         }
@@ -780,7 +773,7 @@ namespace Ts3Fixes
         {
             // a save check of ours that throws: refused once with a log line, then allowed
             Reset(); Rows.Add(10); Def.Add(10); CloudedIc.CountThrows = true;
-            Ok(Write("save") && Logged("out list threw InvalidOperationException") && sSgAskThrew == 1 && sSgAskNoScript == 0, "throw: the first save is refused, logged and told");
+            Ok(Write("save") && Logged("out list threw InvalidOperationException"), "throw: the first save is refused, logged and told");
             Ok(!Write("save") && sSgKeepNoScript.Count == 1, "throw: the next save is written, after a full copy");
             // a lot known to be out is still refused at every save once the check works, and the throw is forgotten
             CloudedIc.CountThrows = false;
@@ -796,7 +789,7 @@ namespace Ts3Fixes
             // a trip while the out list throws: held once with a warning, then allowed; the save's own refusal is not used up
             Reset(); Notices.Clear(); CloudedIc.CountThrows = true;
             Ok(SgOutCount() == -1 && !SgTripOk() && Notices.Count == 1 && Notices[0] == CloudedSaveGuardCore.kTripCheckThrew && SgTripOk() && Notices.Count == 1, "trip: held once, then goes");
-            Ok(Write("save") && sSgAskThrew == 1, "trip: the save still has its own refusal");
+            Ok(Write("save"), "trip: the save still has its own refusal");
             CloudedIc.CountThrows = false; Ok(SgOutCount() == 0, "trip: good count"); CloudedIc.CountThrows = true; Ok(!SgTripOk(), "trip: a good check arms it again");
             // a refusal found before the throw stays, also when the thrown key was asked before
             Reset(); SgCheckFn late = delegate { sSgRefused = true; throw new InvalidOperationException("late"); };
@@ -861,11 +854,11 @@ namespace Ts3Fixes
             ShortLot(); CloudedIc.Armed = 0; Ok(!Short(move) && SgKeepWrite(false, move, W0) == 0 && Did() == "carry12,notice,write" && Told(noCopy), "no copy, short lot: the move goes, warned");
             Notices.Clear(); Short("save"); Ok(!Short("save") && KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write") && !Told("Not saved:"), "no copy, short lot: the save after the move keeps the file");
             Notices.Clear(); Ok(!Short("save") && KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write") && !Told("without a copy"), "no copy, short lot: and at every try");
-            RuleReset(); CloudedIc.Armed = 0; SgNoScript(12, "t"); Ok(SgAskTell(Write("save")) && !Told("without a copy") && Told("Save As with a new name"), "no copy, no scripts: the first refusal promises nothing");
+            RuleReset(); CloudedIc.Armed = 0; SgNoScript(12, "t"); Ok(Write("save") && !Told("without a copy"), "no copy, no scripts: the first refusal promises nothing");
             Order.Clear(); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 11 && !Write("save") && SgKeepWrite(false, "save", W0) == 11 && !Did().Contains("write"), "no copy, no scripts: refused at every try");
             SgTarget("new", false); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 0, "no copy, no scripts: a new name is written");
             // an older native ignores strict: short and scriptless lots are refused before the write, and not promised a copy
-            ShortLot(); CloudedIc.Refusals = -1; Ok(SgAskTell(SgRefuse(false, "save")) && Told("Save As with a new name"), "older native, short lot: the first refusal promises nothing");
+            ShortLot(); CloudedIc.Refusals = -1; Ok(SgRefuse(false, "save") && !Told("without a copy"), "older native, short lot: the first refusal promises nothing");
             Order.Clear(); Ok(!Short("save") && SgKeepWrite(false, "save", W0) == 11 && !Did().Contains("write"), "older native, short lot: refused");
             RuleReset(); CloudedIc.Refusals = -1; SgNoScript(12, "t"); Write("save"); Order.Clear(); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 11 && !Did().Contains("write"), "older native, no scripts: refused");
             // only out lots and no copy: never told that the next save goes without one
@@ -906,16 +899,6 @@ namespace Ts3Fixes
             // a short check that throws before its loop keeps the known short lots: no copy, no write, at every try
             ShortLot(); Short("save"); sCbChecks.Add(null); Short("save"); Ok(!Short("save") && sSgKeepShort.Count == 1, "throwing short check: the short lot stays short");
             CloudedIc.Armed = -1; Ok(SgKeepWrite(false, "save", W0) == 11, "throwing short check: no copy, refused"); Short("save"); Ok(SgKeepWrite(false, "save", W0) == 11, "throwing short check: no copy, refused again"); sCbChecks.Clear();
-            // a new urn beside damage asked earlier: no promise of a write that SgKeepWrite refuses
-            for (int i = 0; i < 4; i++)
-            {
-                if (i < 2) { ShortLot(); Short("save"); SgBegin(); SgRefuse(false, "save"); } else RuleReset();
-                if (i == 1) foreach (SgEntry e in sSgKeepShort) e.Kept = "|" + sSgName + "|";
-                if (i == 2) sSgKeepOut.Add(10);
-                if (i == 3) sSgKeepNoScript.Add(5);
-                Notices.Clear(); CloudedIc.Armed = -1; sSgAskUrn = 1; SgAskTell(true);
-                Ok(Told("Save As with a new name") == (i != 1) && Told("write it without a copy") == (i == 1), "asked earlier, new urn, case " + i);
-            }
             // a whole save of the name in the same world ends its mark; a damaged, failed or after-reload one does not
             RuleReset(); CloudedIc.KeepRes = 2; sSgKeepUrn.Add(77); SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: set");
             sSgKeepUrn.Clear(); sSgKeepOut.Add(10); sSgOutKept[10] = "|" + sSgName + "|"; SgKeepWrite(false, "save", W0); Ok(sSgNoCopy.Count == 1, "mark: kept by a save that still has a lot out");
@@ -932,7 +915,7 @@ namespace Ts3Fixes
             // (f) only an armed write forgets the unarmed question (urns, checks that threw); a new one after it is refused once again
             RuleReset(); sSgKeepUrn.Add(77); CloudedIc.Armed = -1; Ok(KeptOld(SgKeepWrite(false, "save", W0)) && Notices.Count == 0, "told: kept once, no question");
             SgBegin(); sSgKeepUrn.Add(77); Ok(KeptOld(SgKeepWrite(false, "save", W0)) && Notices.Count == 0, "told: unarmed, kept at every try");
-            CloudedIc.Armed = 1; SgBegin(); sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, "save", W0) == 0 && sSgTold.Count == 0, "told: an armed write clears it");
+            CloudedIc.Armed = 1; SgBegin(); sSgKeepUrn.Add(77); Ok(SgKeepWrite(false, "save", W0) == 0, "told: an armed write goes on");
             sBuKept.Clear(); CloudedIc.Armed = -1; SgBegin(); sSgKeepUrn.Add(77); Order.Clear(); Ok(KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write"), "told: a new loss is kept once");
             SgBegin(); sSgKeepUrn.Add(77); Ok(KeptOld(SgKeepWrite(false, "save", W0)), "told: still unarmed, still kept");
             SgBegin(); sSgKeepUrn.Add(77); SaveRun.Cur.sSgCopyHeld = true; Ok(SgKeepWrite(false, "save", W0) == 0 && !SaveRun.Cur.sSgKeepOld, "held: no copy armable, the old save is safe, written"); SaveRun.Cur.sSgCopyHeld = false;

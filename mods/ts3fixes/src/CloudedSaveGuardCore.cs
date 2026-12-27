@@ -113,16 +113,16 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, SaveRun> sMoves = new Dictionary<ulong, SaveRun>();
         public void MoveBegin(ulong task) { MoveCancel = true; sMoves[task] = this; }
         public static bool MoveTake(ulong task) { SaveRun r; if (!sMoves.TryGetValue(task, out r)) return false; sMoves.Remove(task); return r.MoveCancel; }
-        // The separate save (docs/1061), found by its task like a town move: sSgSepNow = this write is it, sSgSepAsk = refused, a separate save is due,
+        // The separate save (docs/1061), found by its task like a town move: 
         // sSgKeepOld = Save As over a save EA was kept from deleting (SaveExistsHook): this write is always refused
-        public bool sSgSepNow, sSgSepAsk, sSgKeepOld;
+        public bool sSgKeepOld;
         // copy-first (CloudedSeparateSave.cs): sSgCopyHeld = no further full copy for this write; sSgNewName = written under a new name, never refused for a lot
         public bool sSgCopyHeld, sSgNewName;
         // sSgWrite = the checks are judging a save's write: they refuse nothing, every damaged lot goes to SgKeepWrite's copy lists
         public bool sSgWrite;
         static readonly Dictionary<ulong, SaveRun> sSeps = new Dictionary<ulong, SaveRun>();
-        public static void SepBegin(ulong task, bool now) { SaveRun r = new SaveRun(); r.sSgSepNow = now; sSeps[task] = r; }
-        public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgSepNow = r.sSgSepNow; sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSeps[task] = this; } }
+        public static void SepBegin(ulong task) { sSeps[task] = new SaveRun(); }
+        public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSeps[task] = this; } }
         public static bool SepKeepOld(ulong task) { SaveRun r; return sSeps.TryGetValue(task, out r) && (r.sSgKeepOld = true); }
         public static void SepCopy(ulong task, bool held, bool newName) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { r.sSgCopyHeld = held; r.sSgNewName = newName; } }
         public static SaveRun SepTake(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) sSeps.Remove(task); return r; }
@@ -249,14 +249,10 @@ namespace Ts3Fixes
         public static string ForKind(string kind, string text) { return kind == kForced ? text.Replace(kUnchanged, kForcedText) : text; }
         // docs/1061: set once the hook of the separate save is in (CloudedSeparateSave.cs)
         public static bool Separate;
-        // true once the separate save can hold a lot's older copy or the shipped lot (docs/1061 sec. 5). Nothing sets it yet: until
-        // then the third save is refused like the first two, never written with an empty lot
-        public static bool SepFilled;
-        public const int kSepRefusals = 2;
         // not HasTravelData: it is sTravelData != null, true all the time on a travel world (as CbSaveHook)
         public static bool WorldChange(bool travelling, string moving) { return travelling || moving != null; }
         // kGoneLots is true only for a write that goes ahead, and the separate save has its own message
-        public static bool GoneTold(bool sepNow, bool ignored, bool refused) { return TargetGone && !sepNow && ignored && !refused; }
+        public static bool GoneTold(bool ignored, bool refused) { return TargetGone && ignored && !refused; }
         // one ".sims3" off: EA adds it only when missing, so this is the name of the file a typed name is written to, also for a doubled one
         public static string Bare(string save) { return save != null && save.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? save.Substring(0, save.Length - 6) : save; }
         // what a separate name is built from: a long name is cut, so the earlier save is found by the same rule
@@ -288,11 +284,9 @@ namespace Ts3Fixes
         public static string CopyNotice(string lots) { return "These lots could not be loaded back completely: " + lots + ". A full copy of your save was made first."; }
         public static string CopyNewNameNotice(string lots, string name) { return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ") + "Your earlier save could not be copied, so it was not changed. The game was saved as \"" + name + "\" and you are now playing that save."; }
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
-        public const string kSepQuestion = "Some lots still cannot be loaded back. The game can be saved as a separate save under a new name. Those lots are then older copies in it: their latest changes are missing. Your own save is not changed. Save separately?";
         public static string SepKeptNotice(string name, string lots) { return "The save \"" + name + "\" was not replaced: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ". It was not deleted."; }
         public static string SepDoneNotice(string name) { return "Saved as a separate save: \"" + name + "\". Lots that could not be loaded back are older copies in it, without their latest changes. Your earlier save was not changed. You are now playing the separate save."; }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
-        public const string kSepTrip = "Not saved: a separate save is not possible while the game changes worlds. Your earlier save was not changed.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
         public static string MoveNotice(string lots) { return "The trip or move is held: these lots could not be loaded back: " + lots + ". A trip home tries again by itself; otherwise try again to go anyway. A safety copy of your save is made first where possible, and their content may be lost."; }
         public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4;   // what OutWritten says about the copy
@@ -304,7 +298,6 @@ namespace Ts3Fixes
         public const string kEarlierNoCopy = "The last save of this name was written without a safety copy, so the file being copied may already miss content; keep any older copy.";
         public const string kCopiedLate = "A safety copy of the save file was made first. " + kEarlierNoCopy;
         // only for a copy that cannot be armed or would not run: disk space is kKeepRefused's case
-        public const string kOutNoCopy = "Not saved: some lots could not be loaded back and no safety copy of your save can be made here (the copy step is not running). Your last save is untouched. Save As with a new name to keep your progress.";
         public const string kGoneLots = "Some lots could not be loaded and are saved empty. There was no old file of this save name to keep, so the save was written instead of refused. Your other saves are not changed.";
         public static string GoneSims(string names) { return "Saved without a Sim for " + names + ". There was no old file of this save name to keep, so the save was written instead of refused. Your other saves are not changed."; }
 
@@ -366,11 +359,6 @@ namespace Ts3Fixes
 
         // Review F1 (Rodney: warn, make a full copy of the save, then save). What the player reads, in plain words. lots = how many.
         static string Lots(int n) { return n == 1 ? "1 lot" : n + " lots"; }
-        // the first refusal of a player's save for lots that would be written as they are
-        public static string AskNotice(int shortLots, int noScriptLots, int urns = 0, int checks = 0)
-        {
-            return "Not saved yet: " + Damage(shortLots, noScriptLots, urns, checks) + " The game keeps your last save. Save again to save the town as it is now; a full copy of your save is made first.";
-        }
         const string kCheckUnknown = "One of the mod's save checks failed, so it is not known whether this town saves completely.";
         public const string kCheckThrewAgain = "One of the mod's save checks failed again: this save was not checked. Keep the earlier copy of your save if one was made (its name ends in .keep- and the time).";
         public const string kTripCheckThrew = "The trip or move is held: one of the mod's save checks failed. A trip home goes on by itself; otherwise try again to go anyway. The save is copied first where possible, unless that was done before.";
@@ -382,21 +370,9 @@ namespace Ts3Fixes
             if (checks > 0) s += (s.Length > 0 ? " " : "") + kCheckUnknown;
             return s;
         }
-        // the arm itself failed (save hooks off, carry throws): no copy can be made, so the save is refused once. Trips and town moves never.
+        // the arm itself failed (save hooks off, carry throws): no copy can be made, so SaveHook writes under a new name. Trips and town moves never.
         // A refusal changes no save data: no household exemption needed.
-        public static bool UnarmedRefuses(bool strict, int armed, string kind, bool asked) { return strict && armed != 1 && kind != kMove && !asked; }
-        public static string UnarmedNotice(int shortLots, int noScriptLots, int urns, int checks = 0)
-        {
-            return "Not saved yet: " + Damage(shortLots, noScriptLots, urns, checks) + " No safety copy of your save could be made, so nothing was written and the save you loaded is untouched. Save again to write it without a copy.";
-        }
-        // out, short and scriptless lots are never written without a copy: a new name is (nothing to copy, Written)
-        public static string NoCopyNotice(bool outLots, int shortLots, int noScriptLots, int urns = 0, int checks = 0)
-        {
-            string d = Damage(shortLots, noScriptLots, urns, checks);
-            if (d.Length == 0) return kOutNoCopy;
-            return "Not saved: " + (outLots ? "some lots could not be loaded back. " : "") + d + " No safety copy of your save can be made here (the copy step is not running). Your last save is untouched. Save As with a new name to keep your progress.";
-        }
-        // right before a save that writes such lots: copy = native took the order to copy the old save first
+        public static bool UnarmedRefuses(bool strict, int armed, string kind) { return strict && armed != 1 && kind != kMove; }
         public static string KeepNotice(int shortLots, int noScriptLots, bool copy, int urns = 0, int checks = 0)
         {
             return "Saving the town as it is: " + Damage(shortLots, noScriptLots, urns, checks) + (copy
