@@ -62,3 +62,10 @@ Step 2 (running instance): no verdict yet, no code change.
 
 Left: step 2 verdict; step 3 (alarm delegates, Task subclasses); step 4 (anchors on `return write();`, SaveOwnCore selftest
 and mutants, not written); step 5 (design doc, index, PLAN.md, fix ledger, builds.json, live queue, dry run).
+
+## Step 2 verdict (2026-12-28): known limit, no code change
+Running or in-transition entry of our type stays in the save; `save-own: ... running-left=M` logs it.
+[verified, EA 1.69 IL] Without the mod the unknown object reads as null, the load goes on, only the task holding it is
+dropped (Sim flagged for reset), and `OnLoadFixup` removes the null queue entries.
+[inferred, not run] The save loads; that Sim loses the running trip and the rest of its queue, and is not left stuck.
+Live queue must cover: running wait at the save, loaded without the mod; expect a successful load and a Sim not stuck.

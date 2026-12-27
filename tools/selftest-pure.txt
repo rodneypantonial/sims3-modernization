@@ -83,6 +83,7 @@ tools/rtdata-decode.ts
 tools/selftest/ageupabort/run.ts
 tools/selftest/ageupswap/run.ts
 tools/selftest/algosweep/run.ts
+tools/selftest/saveown/run.ts
 tools/selftest/alibiwalk/run.ts
 tools/selftest/aptjobtargets/run.ts
 tools/selftest/asyncjigsync/run.ts
