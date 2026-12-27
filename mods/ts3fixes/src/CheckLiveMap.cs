@@ -820,6 +820,8 @@ namespace Ts3Fixes
                 case "phonelistfast": return EpLive(typeof(PhoneListFastHook), 0);
                 case "photoboothfunds": return EpLive(typeof(PbHook), 2);
                 case "photofunds": return EpLive(typeof(BPhHook), 2);
+                case "photogroup": return EpJoin(EpLive(typeof(PgrPetHook), 0), EpLive(typeof(PgrPhotoHook), 0));
+                case "photopets": return EpJoin(EpLive(typeof(PgrPetHook), 0), EpLive(typeof(PgrPhotoHook), 0));
                 case "photosession": return EpLive(typeof(PhotoSessionHook), 2);
                 case "photosubjectstars": return EpLive(typeof(BPsHook), 1);
                 case "physedsports": return EpLive(typeof(PesHook), 1);
