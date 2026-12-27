@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12342",
+      "kind": "doc",
+      "from": 12342,
+      "to": 12342,
+      "by": "foodstore1223",
+      "what": "plasmadishtrip, storegrillinuse, storeplatterleak, dryerreset",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117711",
+      "kind": "fixes",
+      "from": 117711,
+      "to": 117750,
+      "by": "foodstore1223",
+      "what": "plasmadishtrip 117711-117713, storegrillinuse 117714-117716, storeplatterleak 117717-117719, dryerreset 117720-117722, the rest spare",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
