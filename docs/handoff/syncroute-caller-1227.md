@@ -17,3 +17,10 @@ Next (from the worktree, no game running):
    Mutant runs waived by Rodney; nothing else.
 2. PASS: `TS3_PROPAGATE=0 node tools/harness/chain.ts start syncroute-caller-1227 C:/ts3wt/syncroute-caller-1227/tools/harness/queues/syncroute-caller-1227.json`
 3. Read: `sync burst first:` / `sync burst frame:`, `stall watch`, `hitch:` lines, `kdWouldCut`, whether the agent answered.
+
+## First gate run failed, fixed in data (2026-12-28)
+
+- 21 queue dry-runs: the failure was `V superseded`, not the `P pending-ledger` lines the gate prints last (those are proposals, exit 0).
+  This build was registered with `lineage: v037into`, so it superseded the set those queues pin. Lineage removed from its row, like
+  the other v037into variants. The farsim-life-1222 ledger row stays as it is.
+- Missing row for the lane: the build's note now names the branch. Hash, version, commit and pins unchanged.
