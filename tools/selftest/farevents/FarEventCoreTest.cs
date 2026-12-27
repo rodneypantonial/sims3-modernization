@@ -1,0 +1,66 @@
+using System;
+using Ts3Fixes;
+
+static class FarEventCoreTest
+{
+    static int sFails;
+    static void Is(bool ok, string what) { if (!ok) { sFails++; Console.WriteLine("FAIL " + what); } }
+
+    static FevRec Rec(ulong seed)
+    {
+        ulong[] g = new ulong[20];
+        for (int i = 0; i < g.Length; i++) g[i] = 1000UL + (ulong)i;
+        return new FevRec { Seed = seed, Guests = g, Start = 100000, End = 100000 + 240 * 100, Phase = FevPhase.Held };
+    }
+
+    static string Text(FevState s)
+    {
+        string t = s.Phase + " " + s.Present;
+        foreach (FevGuest g in s.Guests) t += " " + g.Id + ":" + g.Here + ":" + g.Activity + ":" + g.Spot;
+        return t;
+    }
+
+    static int Main()
+    {
+        FevTable t = new FevTable { Minute = 100, ArriveMin = 60, LeaveMin = 30, Activity = new[] { 7, 8, 9 }, Weight = new[] { 1, 0, 3 } };
+        FevRec r = Rec(FevCore.Seed(1, FevKind.Wedding, 2, 3, 100000));
+        ulong s0 = FevCore.Seed(1, FevKind.Wedding, 2, 3, 100000);
+        Is(r.Seed == s0, "seed: same inputs, same seed");
+        Is(s0 != FevCore.Seed(9, FevKind.Wedding, 2, 3, 100000) && s0 != FevCore.Seed(1, FevKind.Prom, 2, 3, 100000)
+            && s0 != FevCore.Seed(1, FevKind.Wedding, 9, 3, 100000) && s0 != FevCore.Seed(1, FevKind.Wedding, 2, 9, 100000)
+            && s0 != FevCore.Seed(1, FevKind.Wedding, 2, 3, 100001), "seed: every input counts");
+
+        long mid = r.Start + 120 * 100;
+        Is(Text(FevCore.StateAt(r, t, mid)) == Text(FevCore.StateAt(Rec(r.Seed), t, mid)), "state: same inputs, same answer");
+        Is(Text(FevCore.StateAt(r, t, mid)) != Text(FevCore.StateAt(Rec(r.Seed + 1), t, mid)), "state: the seed counts");
+        Is(FevCore.StateAt(r, t, r.Start - 1).Present == 0, "nobody before the start");
+        Is(FevCore.StateAt(r, t, mid).Present == 20, "all there between the windows");
+        int early = FevCore.StateAt(r, t, r.Start + 30 * 100).Present, late = FevCore.StateAt(r, t, r.End - 15 * 100).Present;
+        Is(early > 0 && early < 20, "arrivals are spread: " + early);
+        Is(late > 0 && late < 20, "leaving is spread: " + late);
+        FevState end = FevCore.StateAt(r, t, r.End);
+        Is(end.Phase == FevPhase.Ended && end.Present == 0, "ended at End");
+        Is(FevCore.StateAt(r, t, mid).Phase == FevPhase.Held, "phase is the record's");
+
+        // activities: stable inside a 30 minute slot, changing across slots, zero weight never drawn
+        FevState a = FevCore.StateAt(r, t, r.Start + 120 * 100), b = FevCore.StateAt(r, t, r.Start + 149 * 100), c = FevCore.StateAt(r, t, r.Start + 150 * 100);
+        Is(Text(a) == Text(b), "one answer per slot");
+        Is(Text(a) != Text(c), "slots differ");
+        int n9 = 0;
+        foreach (FevGuest g in a.Guests) { Is(g.Activity == 7 || g.Activity == 9, "weighted draw " + g.Activity); Is(g.Spot >= 0, "spot"); if (g.Activity == 9) n9++; }
+        Is(n9 > 10, "weights count: " + n9);
+        Is(FevCore.StateAt(r, t, r.Start - 1).Guests[0].Activity == -1, "no activity when not here");
+        r.Guests = null;
+        Is(FevCore.StateAt(r, t, mid).Guests.Length == 0, "no guest list");
+
+        Is(FevCore.MayHold(r, mid, 500), "an NPC event may be held");
+        r.Flags = FevFlags.Hh;
+        Is(FevCore.MayHold(r, r.Start - 501, 500), "live only: clouded before the lead window");
+        Is(!FevCore.MayHold(r, r.Start - 500, 500) && !FevCore.MayHold(r, mid, 500), "live only: not from the lead window on");
+        r.Flags = FevFlags.None; r.Phase = FevPhase.Ended;
+        Is(!FevCore.MayHold(r, mid, 500), "ended holds nothing");
+
+        if (sFails == 0) Console.WriteLine("farevents core ok");
+        return sFails == 0 ? 0 : 1;
+    }
+}

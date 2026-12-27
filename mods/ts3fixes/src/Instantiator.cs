@@ -1225,6 +1225,16 @@ namespace Ts3Fixes
         [Tunable] public static bool kNpcPartyHostWake = true;  // ON in the clouding release (far-Sim set, Rodney 2026-12-12; tools/setup/far-on.json); npcpartyhost (docs/1002 G3): a far NPC party host is rebuilt at home before EA reads its Sim
         [Tunable] public static bool kClubKeep = true;  // ON in the clouding release (far-Sim set, Rodney 2026-12-12; tools/setup/far-on.json); clubkeep (docs/1002 G5): PJSims Social Clubs owners, members and performers never go T4 / far take
         [Tunable] public static bool kEventCrowd = true;        // ON by default since 2026-12-13 (three-arm festival run: vanilla 8.9, without 4.8, with 6.4). eventcrowd (EventCrowd.cs): a festival in view gets EA's own number of Sims, brought back from far, removed and parked Sims
+        [Tunable] public static bool kFarEvents = false;  // farevents: far events (docs/1064): the master switch; every farev* switch needs it; off until its repro passes
+        [Tunable] public static bool kFarEvWedding = false;  // farevwedding: FarEventWedding.cs: weddings, bachelor party; off until its repro passes
+        [Tunable] public static bool kFarEvFestival = false;  // farevfestival: FarEventFestival.cs; off until its repro passes
+        [Tunable] public static bool kFarEvNpcParty = false;  // farevnpcparty: FarEventNpcParty.cs; off until its repro passes
+        [Tunable] public static bool kFarEvPlayerParty = false;  // farevplayerparty: FarEventPlayerParty.cs: player party, funeral; off until its repro passes
+        [Tunable] public static bool kFarEvShow = false;  // farevshow: FarEventShow.cs: NPC show, SimFest; off until its repro passes
+        [Tunable] public static bool kFarEvCrowd = false;  // farevcrowd: FarEventCrowdJobs.cs: gig, DJ, career sessions; off until its repro passes
+        [Tunable] public static bool kFarEvSchool = false;  // farevschool: FarEventSchool.cs: prom, graduation; off until its repro passes
+        [Tunable] public static bool kFarEvMisc = false;  // farevmisc: FarEventMisc.cs: sports, protest, school trips, NPC birthday; off until its repro passes
+        [Tunable] public static bool kFarEvRecloud = false;  // farevrecloud: FarEventRecloud.cs: leave again; off until its repro passes
         [Tunable] public static bool kLiveCensus = false;  // livecensus (docs/1002 §4): world-liveness census, test-only diagnostic, logs only
         [Tunable] public static bool kCloudedCensus = true;  // cloudedcensus (docs/370): one log line per lot with its clouded-load must-load reason at world load; changes nothing
         [Tunable] public static bool kCarTrip = false;  // cartrip (docs/693, CarTrip.cs): an NPC's car drive nobody sees (camsafe CsDecideRider) is ended mid-trip: the car is set at the leg's planned end and EA's get-out and last walk follow; never household Sims, carpools, service cars

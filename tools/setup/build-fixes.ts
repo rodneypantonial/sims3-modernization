@@ -1836,6 +1836,16 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kNpcPartyHostWake value="True" />
     <kClubKeep value="True" />
     <kEventCrowd value="True" />
+    <kFarEvents value="False" />
+    <kFarEvWedding value="False" />
+    <kFarEvFestival value="False" />
+    <kFarEvNpcParty value="False" />
+    <kFarEvPlayerParty value="False" />
+    <kFarEvShow value="False" />
+    <kFarEvCrowd value="False" />
+    <kFarEvSchool value="False" />
+    <kFarEvMisc value="False" />
+    <kFarEvRecloud value="False" />
     <kLiveCensus value="False" />
     <kCompatStoryProgressionShim value="False" />
   </Current_Tuning>

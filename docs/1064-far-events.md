@@ -268,6 +268,14 @@ Switches, all default off: `farevents` (master, `kFarEvents`), `farevwedding`, `
 Slots: reserve one block of 100 with `node tools/registry.ts reserve fixes 100` in F0a and split it: F0 20, each other lane 10. Each lane
 builds under its branch name as version, with its own `builds.json` row; only the merger changes the master build set.
 
+**F0a built (branch feature/far-events-core-1227).** Differences from the text above, for lane agents:
+- Slots: F0 9420-9439 (F9 included), then F1 9440, F2 9450, F3 9460, F4 9470, F5 9480, F6 9490, F7 9500, F8 9510, ten each.
+- Each stub holds `Fev<Lane>Register(List<FevAdapter>)`: add one `FevAdapter` subclass per `FevKind`. `ApplyFarEvents` calls `Hooks()` only
+  when `farevents` and the lane switch are on at load; hooks must still ask `FevOn(kind)` at run time.
+- `FevTable.Minute` (ticks in one sim minute) is new; the adapter's `Table()` sets it.
+- `FevCore.Seed`, `StateAt` and `MayHold` are implemented (selftest `tools/selftest/farevents`); everything in `FarEvent.cs` is a stub until F0b.
+- D1-D6 are the constants `kD1...` to `kD6...` in `FarEventCore.cs`, marked OPEN.
+
 ### 5.2 Lanes
 
 | Lane | Event | Own file | Shared files, one entry each | Slots | Repro | Depends on | Build / game |

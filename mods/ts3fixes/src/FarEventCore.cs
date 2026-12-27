@@ -1,0 +1,103 @@
+using System;
+
+namespace Ts3Fixes
+{
+    // Far events (docs/1064): the shared record and the pure state(t). No game types, so it is tested offline
+    // (tools/selftest/farevents). IDs are ulong, times are sim ticks.
+    enum FevKind { Festival, NpcParty, PlayerParty, Wedding, NpcShow, SimFest, Dj, Gig, Prom, Graduation, Sports, Misc }
+    enum FevPhase { Planned, Held, Staging, Live, Ended }
+    [Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4 }  // Hh = live only (a household, selected or unknown-scope Sim)
+    struct FevGuest { public ulong Id; public bool Here; public int Activity; public int Spot; }  // Activity -1 = not here
+    struct FevState { public FevPhase Phase; public int Present; public FevGuest[] Guests; }      // Guests: one per FevRec.Guests, same order
+
+    class FevRec
+    {
+        public ulong Key, Lot, Host, Seed;
+        public ulong[] Guests;  // without the host; null = none yet
+        public long Start, End;
+        public FevKind Kind;
+        public FevPhase Phase;
+        public FevFlags Flags;
+    }
+
+    // One per kind. ArriveMin / LeaveMin: sim-minute windows after Start / before End. Activity[i] drawn with Weight[i].
+    class FevTable
+    {
+        public long Minute;     // ticks in one sim minute (the game side sets it)
+        public int ArriveMin, LeaveMin;
+        public int[] Activity, Weight;
+    }
+
+    static class FevCore
+    {
+        // OPEN decisions for Rodney (docs/1064 §4): the doc's pick. His answer changes one line.
+        internal const bool kD1NpcPartyGuestsForCamera = true;    // OPEN D1: an NPC party viewed by the camera only shows guests
+        internal const bool kD2HhVenuePartyMayCloud = false;      // OPEN D2: household venue party, all household Sims left: stays live
+        internal const bool kD3NpcWeddingHhRelativeUnseen = true; // OPEN D3: compute an unseen NPC wedding with a household relative
+        internal const bool kD4SimFestSeededWinner = true;        // OPEN D4: SimFest without a household contestant: seeded winner
+        internal const bool kD5PromOnlyTiedTeens = true;          // OPEN D5: prom builds only teens visible or tied to the household
+        internal const int kD6MaxViewGuests = 20;                 // OPEN D6: most guests on view, all events together
+
+        const int kSlotMin = 30;  // activity changes every 30 sim minutes
+
+        static ulong Mix(ulong h, ulong v)  // splitmix64
+        {
+            unchecked
+            {
+                h = (h ^ v) + 0x9E3779B97F4A7C15UL;
+                h = (h ^ (h >> 30)) * 0xBF58476D1CE4E5B9UL;
+                h = (h ^ (h >> 27)) * 0x94D049BB133111EBUL;
+                return h ^ (h >> 31);
+            }
+        }
+
+        internal static ulong Seed(ulong world, FevKind k, ulong lot, ulong host, long start)
+        {
+            return Mix(Mix(Mix(Mix(Mix(0, world), (ulong)k), lot), host), unchecked((ulong)start));
+        }
+
+        // Pure: reads only the record, the table and now; nothing accumulates.
+        internal static FevState StateAt(FevRec r, FevTable t, long now)
+        {
+            FevState s = new FevState();
+            s.Phase = now >= r.End ? FevPhase.Ended : r.Phase;
+            ulong[] ids = r.Guests;
+            s.Guests = new FevGuest[ids == null ? 0 : ids.Length];
+            long slot = now < r.Start || t.Minute <= 0 ? 0 : (now - r.Start) / (kSlotMin * t.Minute);
+            for (int i = 0; i < s.Guests.Length; i++)
+            {
+                ulong h = Mix(r.Seed, ids[i]);
+                long arrive = r.Start + (long)(h % (ulong)(t.ArriveMin * t.Minute + 1));
+                long leave = r.End - (long)(Mix(h, 1) % (ulong)(t.LeaveMin * t.Minute + 1));
+                FevGuest g = new FevGuest();
+                g.Id = ids[i];
+                g.Here = s.Phase != FevPhase.Ended && now >= arrive && now < leave;
+                ulong d = Mix(h, unchecked((ulong)slot) + 2);
+                g.Activity = g.Here ? Draw(t, d) : -1;
+                g.Spot = (int)(Mix(d, 3) >> 33);
+                if (g.Here) s.Present++;
+                s.Guests[i] = g;
+            }
+            return s;
+        }
+
+        static int Draw(FevTable t, ulong d)
+        {
+            int total = 0;
+            for (int i = 0; t.Weight != null && i < t.Weight.Length; i++) total += t.Weight[i];
+            if (total <= 0) return -1;
+            int x = (int)(d % (ulong)total);
+            int k = 0;
+            while (x >= t.Weight[k]) x -= t.Weight[k++];
+            return t.Activity[k];
+        }
+
+        // docs/1064 §4 rules 2 and 3: may the lot be clouded at now?
+        internal static bool MayHold(FevRec r, long now, long leadTicks)
+        {
+            if (r.Phase == FevPhase.Ended) return false;
+            if ((r.Flags & FevFlags.Hh) != 0) return now < r.Start - leadTicks;
+            return true;
+        }
+    }
+}

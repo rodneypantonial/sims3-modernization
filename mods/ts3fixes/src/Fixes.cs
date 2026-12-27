@@ -682,6 +682,7 @@ namespace Ts3Fixes
             ApplyBlockedUse();         // docs/686 §10 (BlockedUse.cs): blockeduse ON, blockedusehh off by default (counts either way)
             ApplyMakeBedBoth();        // docs/686 §13 (MakeBedBoth.cs): makebedboth ON, makebedbothhh off by default (counts either way)
             ApplyBunkMakeBed();        // docs/723 (BunkMakeBed.cs): bunkmakebed / bunkmakebedhh, off by default; swaps BedMakeBed.Route only when one of them is on at load
+            ApplyFarEvents();          // docs/1064 (FarEvent.cs): farevents + farev*, off by default; F0a stubs
             ApplyBarCloseOrphan();     // docs/661 §3.1 (BarCloseOrphan.cs), off by default
             ApplySprinklerBasement();  // docs/745 (SprinklerBasement.cs): sprinklerbasement, off by default (counts either way); swaps Sprinkler.PlacePuddleIfSprayable
             ApplyVenueIntensity();     // docs/661 §3.2 (VenueIntensity.cs), off by default
@@ -2516,6 +2517,16 @@ namespace Ts3Fixes
                 case "spotwaitattr": return false;  // log only (docs/641): slow lot-edge check waits split frame-bound vs job-bound (SpotWaitAttr.cs)
                 case "actdelay": return Instantiator.kActDelay;  // ActDelay.cs (docs/684): read-only probe of the time from queued to acting, off
                 case "ufplansplit": return false;  // log only: where a slow unseen-fallback plan's wall time goes (UnseenFallback.cs)
+                case "farevents": return Instantiator.kFarEvents;  // FarEvent.cs (docs/1064), off
+                case "farevwedding": return Instantiator.kFarEvWedding;  // FarEvent.cs (docs/1064), off
+                case "farevfestival": return Instantiator.kFarEvFestival;  // FarEvent.cs (docs/1064), off
+                case "farevnpcparty": return Instantiator.kFarEvNpcParty;  // FarEvent.cs (docs/1064), off
+                case "farevplayerparty": return Instantiator.kFarEvPlayerParty;  // FarEvent.cs (docs/1064), off
+                case "farevshow": return Instantiator.kFarEvShow;  // FarEvent.cs (docs/1064), off
+                case "farevcrowd": return Instantiator.kFarEvCrowd;  // FarEvent.cs (docs/1064), off
+                case "farevschool": return Instantiator.kFarEvSchool;  // FarEvent.cs (docs/1064), off
+                case "farevmisc": return Instantiator.kFarEvMisc;  // FarEvent.cs (docs/1064), off
+                case "farevrecloud": return Instantiator.kFarEvRecloud;  // FarEvent.cs (docs/1064), off
                 case "balloondepth": return Instantiator.kBalloonDepth;  // BalloonDepth.cs (docs/970 �6): a depth error in an idle's thought-balloon pick gives no balloon instead of a Sim reset, every Sim, off
                 case "followveh": return Instantiator.kFollowVeh;  // FollowVeh.cs (docs/886): deleted Sims dropped from a trip's follower list (ea-follower-vehicle-nre)
                 case "followvehhh": return Instantiator.kFollowVehHh;
