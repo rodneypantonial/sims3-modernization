@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/913-free-delay.md` (2026-12-03, s1180-s1183 + s1204 measured): `[FreeDelay]` (freedelay.cpp, default off), the production form of `[UafCheck]`: main-heap frees (EA Free `0x4E5920`, heap `[0x11CB864]`, user 64-65536 bytes) held 500 ms in per-thread rings (FLS hand-back, 16 MB cap, drained at world quit / load and on low address space), no poison; churn 60k-185k frees/s, 25-100 MB/s; off/on storm soaks SV / BP: no attributable crash, hitches unchanged, +30 MB RSS; proof status safe, gain not shown
