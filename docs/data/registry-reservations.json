@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12375",
+      "kind": "doc",
+      "from": 12375,
+      "to": 12375,
+      "by": "fix/everyday1223",
+      "what": "mealchatorder, dishwasherabsolve",
+      "at": "2026-12-23T14:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-118761",
+      "kind": "fixes",
+      "from": 118761,
+      "to": 118790,
+      "by": "fix/everyday1223",
+      "what": "mealchatorder 118761-118763, dishwasherabsolve 118764-118766, the rest spare",
+      "at": "2026-12-23T14:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
