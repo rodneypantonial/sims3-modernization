@@ -51,9 +51,10 @@ static class FarEventCoreTest
         fb.HoldLot(9, 90, 1); fb.Claim(8, 90, 1);
         Is(fb.Holds(9, 89) && fb.Claimed(8, 89), "same event extends");
         fb.HoldLot(9, 50, 2); fb.Claim(8, 50, 2);
-        Is(!fb.Holds(9, 50) && !fb.Claimed(8, 50), "another event overwrites");
+        Is(fb.Holds(9, 89) && fb.Claimed(8, 89), "another event cuts nothing");
+        fb.HoldLot(9, 0, 1); fb.Claim(8, 0, 1); fb.HoldLot(9, 0, 2); fb.Claim(8, 0, 2);
         fb.HoldLot(9, 80); fb.Claim(8, 80); fb.HoldLot(9, 50); fb.Claim(8, 50);
-        Is(!fb.Holds(9, 50) && !fb.Claimed(8, 50), "no event overwrites");
+        Is(!fb.Holds(9, 50) && !fb.Claimed(8, 50), "no key overwrites its own");
         fb.HoldLot(9, 80, 1); fb.Claim(8, 80, 1); fb.HoldLot(9, 0, 2); fb.Claim(8, 0); Is(fb.LotHolds == 1 && fb.Claims == 1, "release needs the key"); Is(fb.ClaimedByOther(8, 0, 2) && !fb.ClaimedByOther(8, 0, 1), "claimed by another"); fb.HoldLot(9, 0, 1); fb.Claim(8, 0, 1);
         Is(fb.LotHolds == 0 && fb.Claims == 0, "release frees a longer claim");
     }
@@ -133,6 +134,7 @@ static class FarEventCoreTest
             fa.Phase = FevPhase.Held; Is(fb.Participant(5) && fb.Participant(6) && !fb.Participant(8), "participant");
             fa.Phase = FevPhase.Live; Is(!fb.Participant(6), "a running event takes nobody");
             fa.Built = 3; Is(fb.Room(1500) == 17 && fb.Room(2000) == 20, "room");
+            Is(fb.Room(1500, 4) == 13 && fb.Room(2000, 25) == 0, "room: hidden bodies waiting for a take count");
             fa.Flags = FevFlags.Hh; Is(fb.Holds(9, 900, 100) && !fb.Holds(9, 899, 100) && !fb.Holds(9, 2000, 100), "live only holds from the lead window");
         }
         {
@@ -146,6 +148,21 @@ static class FarEventCoreTest
         }
 Is(FevCore.OnBack(false, false) == FevCore.kBackDrop && FevCore.OnBack(true, false) == FevCore.kBackTake, "give back: ours only");
         Is(FevCore.OnBack(true, true) == FevCore.kBackDrop, "give back: claimed dropped");
+        Is(FevCore.OnBack(true, true, true) == FevCore.kBackWait && FevCore.OnBack(true, false, true) == FevCore.kBackWait && FevCore.OnBack(false, false, true) == FevCore.kBackDrop, "give back: wanted by a running build waits hidden");
+        {
+            FevBook k = new FevBook();
+            k.Claim(1, 100, 7); k.Claim(1, 200, 8);                         // short then long
+            Is(!k.ClaimedByOther(1, 50, 7) && k.ClaimedByOther(1, 50, 8) && k.Claimed(1, 150), "two keys: later end wins, first one owns");
+            k.Claim(2, 200, 7); k.Claim(2, 100, 8);                         // long then short
+            Is(k.Claimed(2, 150) && !k.Claimed(2, 200), "two keys: a short claim cuts nothing, and unreleased claims run out");
+            k.HoldLot(9, 200, 7); k.HoldLot(9, 100, 8);
+            Is(k.Holds(9, 150) && !k.Holds(9, 200), "two keys hold a lot to the later end");
+            k.Claim(3, 200, 7); k.Claim(3, 200, 8); k.Claim(3, 0, 7); k.Claim(3, 0, 9);
+            Is(k.Claimed(3, 150) && k.ClaimedByOther(3, 150, 7), "release of one key leaves the other's");
+            k.HoldLot(8, 200, 7); k.HoldLot(8, 200, 8); k.HoldLot(8, 0, 8); Is(k.Holds(8, 150), "lot: release of one key leaves the other's");
+            k.Claim(3, 0, 8); k.HoldLot(8, 0, 7); Is(!k.Claimed(3, 150) && !k.Holds(8, 150), "all released");
+            k.Claim(4, 200); k.Claim(4, 100); Is(!k.Claimed(4, 150), "no key: overwrites its own");
+        }
         Book();
         if (sFails == 0) Console.WriteLine("farevents core ok");
         return sFails == 0 ? 0 : 1;

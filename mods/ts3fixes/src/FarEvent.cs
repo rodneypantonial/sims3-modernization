@@ -311,6 +311,9 @@ namespace Ts3Fixes
             bool shown = CbIndex(r.Lot) < 0;
             Lot lot = shown && sFevAtLoad && now >= r.Start ? LotManager.GetLot(r.Lot) : null;
             bool load = lot != null, near = load && HlCamNear(lot), held = false;
+            // without ts3native nothing steps a stage or unholds: EA's event is never parked
+            // mutant: ["parked without the native", "if (!CbLive()) { FevUnpark(a, r); return; }", ""]
+            if (!CbLive()) { FevUnpark(a, r); return; }
             if (FevHh(r) || (shown && !load)) { FevUnpark(a, r); return; }
             try { held = a.Hold(r); }
             catch (Exception e) { FevFail(a.GetType().Name + " hold", e); }
@@ -360,6 +363,7 @@ namespace Ts3Fixes
             public int Next, Tries;
             public long LastUs, SpentUs;
             public bool Done, Away, Shown;          // Shown = the lot is visible: no page-in ends this stage, we do
+            public bool Left;                       // nobody looked for a while: a body may have walked off since
             public List<EventCrowdCore.Cand> Fill;  // the eventcrowd picker's list, read at the first failed place
             public int FillAt;
             public readonly List<ObjectGuid> Ids = new List<ObjectGuid>();
@@ -401,8 +405,12 @@ namespace Ts3Fixes
             return false;
         }
 
+        // One stage a lot: a second event stays Held and FevHeldSweep / FevFinishShown take it when the first stage ends.
+        // mutant: ["second event takes the lot's stage", "if (sFevStages.ContainsKey(r.Lot)) return;", ""]
+        // mutant: ["waiting bodies not counted", "sFevBook.Room(now, waiting)", "sFevBook.Room(now)"]
         static void FevStart(FevRec r, bool shown)
         {
+            if (sFevStages.ContainsKey(r.Lot)) return;
             long now = SimClock.CurrentTicks;
             FevStage st = new FevStage();
             st.R = r;
@@ -413,7 +421,10 @@ namespace Ts3Fixes
             r.Far = false;                                      // a new view tries a withdrawn event again
             r.Flags &= ~FevFlags.Withdrawn;
             if (shown) r.Flags |= FevFlags.Viewed;
-            st.Want = FevCore.StageList(r, FevCore.StateAt(r, FevFor(r).Table(r), now), sFevBook.Room(now), st.Partner);
+            int waiting = 0;                                    // this record's own are taken over, not added
+            foreach (ulong id in sFevBack.Keys)
+                if (id != r.Host && (r.Guests == null || Array.IndexOf(r.Guests, id) < 0)) waiting++;
+            st.Want = FevCore.StageList(r, FevCore.StateAt(r, FevFor(r).Table(r), now), sFevBook.Room(now, waiting), st.Partner);
             st.LastUs = CbNowUs();
             r.Phase = FevPhase.Staging;
             r.Built = st.Want.Count;                            // reserved until withdrawn, looked away or not
@@ -425,14 +436,8 @@ namespace Ts3Fixes
 
         static void FevClaimAll(FevRec r, long until)
         {
-            if (r.Host != 0) FevClaimOne(r.Host, until, r.Key);
-            if (r.Guests != null) foreach (ulong id in r.Guests) FevClaimOne(id, until, r.Key);
-        }
-
-        // Another event's live claim is not taken over.
-        static void FevClaimOne(ulong sim, long until, ulong key)
-        {
-            if (!sFevBook.ClaimedByOther(sim, SimClock.CurrentTicks, key)) sFevBook.Claim(sim, until, key);
+            if (r.Host != 0) sFevBook.Claim(r.Host, until, r.Key);
+            if (r.Guests != null) foreach (ulong id in r.Guests) sFevBook.Claim(id, until, r.Key);
         }
 
         // Not shown this view: the far record stays (EA's stage stays parked), its Sims are free again. It ends far at due.
@@ -519,11 +524,17 @@ namespace Ts3Fixes
             if ((now & (uint)HiddenFlags.Model) == 0) World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);
         }
 
+        // Never throws: a body leaves our tracking only after this call, and one bad body does not keep the next hidden.
+        // mutant: ["one failed unhide stops the rest", "catch (Exception e) { sFevErrors++; FevFail(\"unhide\", e); }", "finally { }"]
         static void FevUnhide(ObjectGuid g, uint was)
         {
-            if (!Sims3.SimIFace.Objects.IsValid(g)) return;
-            uint m = (uint)HiddenFlags.Model;
-            World.ObjectSetHiddenFlags(g, (World.ObjectGetHiddenFlags(g) & ~m) | (was & m));
+            try
+            {
+                if (!Sims3.SimIFace.Objects.IsValid(g)) return;
+                uint m = (uint)HiddenFlags.Model;
+                World.ObjectSetHiddenFlags(g, (World.ObjectGetHiddenFlags(g) & ~m) | (was & m));
+            }
+            catch (Exception e) { sFevErrors++; FevFail("unhide", e); }
         }
 
         // SbRunOnce, before EA writes: a save never holds our hidden bit (it would stay after a load). Hidden again after.
@@ -584,12 +595,15 @@ namespace Ts3Fixes
 
         // Guests are made at the lot centre (no footprints while staging); EA's safe spot once the lot is whole. That call
         // sends a Sim home when it finds none: back to the centre, counted.
+        // stay = the camera was away from a shown lot: a Sim that walked off is left where it is, never pulled back.
         // mutant: ["guest left off the lot", "if (s.LotCurrent != lot) { s.SetPosition(lot.GetCenterPosition()); sFevOffLot++;", "if (false) {"]
-        static void FevPlace(ulong lotId, ObjectGuid g)
+        // mutant: ["a Sim that left is pulled back", "if (stay && s.LotCurrent != lot) return;", ""]
+        static void FevPlace(ulong lotId, ObjectGuid g, bool stay)
         {
             Lot lot = LotManager.GetLot(lotId);
             Sim s = GameObject.GetObject<Sim>(g);
             if (lot == null || s == null || s.HasBeenDestroyed || IsPlayerSim(s)) return;
+            if (stay && s.LotCurrent != lot) return;
             sNoYield++;
             try
             {
@@ -605,7 +619,7 @@ namespace Ts3Fixes
         static void FevLookAway(FevStage st)
         {
             if (st.Away) return;
-            st.Away = true;
+            st.Away = st.Left = true;
             FevClaimAll(st.R, 0);
             sFevAway++;
         }
@@ -643,7 +657,7 @@ namespace Ts3Fixes
                     if (s != null && s.LotCurrent == lot)
                     {
                         FevBack b;                          // ours from a cut-off build, not given back yet: ours again
-                        if (sFevBack.TryGetValue(id, out b) && b.G == s.ObjectId) { sFevBack.Remove(id); FevSetHidden(b.G); st.Own(b.G, b.Flags, id); }
+                        if (sFevBack.TryGetValue(id, out b) && b.G == s.ObjectId) { st.Own(b.G, b.Flags, id); sFevBack.Remove(id); FevSetHidden(b.G); }
                         st.Next++; st.Tries = 0; return;
                     }
                     why = "elsewhere";
@@ -691,6 +705,7 @@ namespace Ts3Fixes
         // Live, unpaused frames only (FevStageStep), at most one far take a frame. After kBackTries refusals, with far takes
         // off, or a take that did not finish, the Sim is unhidden and stays an ordinary Sim.
         // mutant: ["household body given back", " && !IsPlayerSim(s);", ";"]
+        // mutant: ["failed give back left hidden", "FevUnhide(b.G, b.Flags); sFevBack.Remove(p.Key); FevFail", "sFevBack.Remove(p.Key); FevFail"]
         static void FevBackStep()
         {
             if (sFevBack.Count == 0) return;
@@ -702,7 +717,11 @@ namespace Ts3Fixes
                 {
                     Sim s = Sims3.SimIFace.Objects.IsValid(b.G) ? GameObject.GetObject<Sim>(b.G) : null;
                     bool mine = s != null && !s.HasBeenDestroyed && !IsPlayerSim(s);
-                    if (FevCore.OnBack(mine, mine && FevClaimed(p.Key)) == FevCore.kBackDrop) { FevUnhide(b.G, b.Flags); sFevBack.Remove(p.Key); continue; }
+                    bool wanted = false;
+                    foreach (FevStage st in sFevStages.Values) wanted |= !st.Done && st.Want.Contains(p.Key);
+                    int back = FevCore.OnBack(mine, mine && FevClaimed(p.Key), wanted);
+                    if (back == FevCore.kBackDrop) { FevUnhide(b.G, b.Flags); sFevBack.Remove(p.Key); continue; }
+                    if (back == FevCore.kBackWait) continue;
                     if (b.Until != 0)
                     {
                         if (SimClock.CurrentTicks >= b.Until) FevKeep(p.Key, b, "take not finished");
@@ -717,14 +736,14 @@ namespace Ts3Fixes
                     else FevKeep(p.Key, b, "take=" + t + " why=" + refuse);
                     return;
                 }
-                catch (Exception e) { sFevErrors++; sFevBack.Remove(p.Key); FevFail("give back", e); }
+                catch (Exception e) { sFevErrors++; FevUnhide(b.G, b.Flags); sFevBack.Remove(p.Key); FevFail("give back", e); }
             }
         }
 
         static void FevKeep(ulong sim, FevBack b, string why)
         {
-            sFevBack.Remove(sim);
             FevUnhide(b.G, b.Flags);
+            sFevBack.Remove(sim);
             Sim s = GameObject.GetObject<Sim>(b.G);
             if (s != null && !s.HasBeenDestroyed && !IsPlayerSim(s)) s.AttemptToPutInSafeLocation(false);   // where it is now
             sFevKept++;
@@ -779,6 +798,7 @@ namespace Ts3Fixes
         // this is a forced load (save, travel, edge wait, mode change): nothing waits, the build goes on in slices with our
         // bodies hidden, and they show together when complete. A save gets them unhidden for its write (FevRehide after).
         // A stage that is not shown (withdrawn, ended) hands its bodies to FevBackStep, still hidden.
+        // mutant: ["placement throw leaves the body hidden", "finally { FevUnhide(st.Ids[i], st.Flags[i]); }", "FevUnhide(st.Ids[i], st.Flags[i]);"]
         // mutant: ["half-built crowd shown", "if (st.Next < st.Want.Count && !FevHh(st.R))", "if (false)"]
         static void FevReveal(ulong lotId)
         {
@@ -811,8 +831,9 @@ namespace Ts3Fixes
                             if (save) FevUnhide(b.G, b.Flags); else FevSetHidden(b.G);
                             continue;
                         }
-                        FevPlace(lotId, st.Ids[i]);                 // footprints are back (SpiRestore ran); may clear the bit, restored next
-                        FevUnhide(st.Ids[i], st.Flags[i]);
+                        // footprints are back (SpiRestore ran); the placement may clear the bit, restored next
+                        try { FevPlace(lotId, st.Ids[i], st.Shown && st.Left); }
+                        finally { FevUnhide(st.Ids[i], st.Flags[i]); }
                     }
                     catch (Exception e) { sFevErrors++; FevFail("reveal", e); }
                 }
@@ -842,7 +863,7 @@ namespace Ts3Fixes
                 if (r.Phase != FevPhase.Held && r.Phase != FevPhase.Staging) continue;
                 if (!FevAlive(r)) { FevClaimAll(r, 0); sFevBook.Drop(r.Key); continue; }
                 // shown without a page-in we could stage under (floor, unit, sliced off): build on the shown lot, then Resume
-                if (r.Phase == FevPhase.Held && FevViewable(r) && !FevHh(r) && FevNear(lotId)) { FevStart(r, true); break; }
+                if (r.Phase == FevPhase.Held && FevViewable(r) && !FevHh(r) && FevNear(lotId)) { FevStart(r, true); continue; }   // go on: a Staging record still needs its Resume
                 if (!FevCore.MayResume(r, SimClock.CurrentTicks, FevHh(r)))   // withdrawn or over: ends far at due
                 {
                     if (r.Phase == FevPhase.Staging) { r.Phase = FevPhase.Held; r.Built = 0; }

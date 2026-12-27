@@ -39,7 +39,8 @@ namespace Ts3Fixes
     {
         readonly Dictionary<ulong, FevRec> mRecs = new Dictionary<ulong, FevRec>();
         struct Till { public long Until; public ulong Ev; }  // Ev = key of the event that set it, 0 = none
-        readonly Dictionary<ulong, Till> mClaims = new Dictionary<ulong, Till>(), mLots = new Dictionary<ulong, Till>();
+        // one entry per event key, oldest first: the first live one owns the Sim (ClaimedByOther)
+        readonly Dictionary<ulong, List<Till>> mClaims = new Dictionary<ulong, List<Till>>(), mLots = new Dictionary<ulong, List<Till>>();
 
         public int Count { get { return mRecs.Count; } }
         public int Claims { get { return mClaims.Count; } }
@@ -63,23 +64,30 @@ namespace Ts3Fixes
         public bool Claimed(ulong sim, long now) { return Live(mClaims, sim, now); }
         public void HoldLot(ulong lot, long until, ulong ev = 0) { Set(mLots, lot, until, ev); }
 
-        // A renewal by the same event keeps the later end; any other call overwrites; until 0 releases only the same key's.
-        static void Set(Dictionary<ulong, Till> d, ulong id, long until, ulong ev)
+        // Each key has its own end, so the later end of any key wins. A renewal keeps the later end (key 0 overwrites
+        // its own). until 0 releases only that key's entry.
+        static void Set(Dictionary<ulong, List<Till>> d, ulong id, long until, ulong ev)
         {
-            Till old;
-            if (until <= 0) { if (d.TryGetValue(id, out old) && old.Ev == ev) d.Remove(id); return; }
-            if (ev != 0 && d.TryGetValue(id, out old) && old.Ev == ev && old.Until > until) return;
+            List<Till> l;
+            if (!d.TryGetValue(id, out l)) l = new List<Till>();
+            int i = l.Count - 1;
+            while (i >= 0 && l[i].Ev != ev) i--;
             Till t; t.Until = until; t.Ev = ev;
-            d[id] = t;
+            if (until <= 0) { if (i >= 0) l.RemoveAt(i); }
+            else if (i < 0) l.Add(t);
+            else if (ev == 0 || until > l[i].Until) l[i] = t;
+            if (l.Count == 0) d.Remove(id); else d[id] = l;
         }
 
-        public bool ClaimedByOther(ulong sim, long now, ulong ev) { return Live(mClaims, sim, now) && mClaims[sim].Ev != ev; }
+        // another event got there first: it builds the Sim, not this one
+        public bool ClaimedByOther(ulong sim, long now, ulong ev) { return Live(mClaims, sim, now) && mClaims[sim][0].Ev != ev; }
 
-        static bool Live(Dictionary<ulong, Till> d, ulong id, long now)
+        static bool Live(Dictionary<ulong, List<Till>> d, ulong id, long now)
         {
-            Till t;
-            if (!d.TryGetValue(id, out t)) return false;
-            if (now < t.Until) return true;
+            List<Till> l;
+            if (!d.TryGetValue(id, out l)) return false;
+            l.RemoveAll(delegate(Till t) { return now >= t.Until; });
+            if (l.Count != 0) return true;
             d.Remove(id);
             return false;
         }
@@ -114,10 +122,10 @@ namespace Ts3Fixes
             return false;
         }
 
-        // D6: bodies still free for a new view, over all events.
-        public int Room(long now)
+        // D6: bodies still free for a new view, over all events. waiting = hidden bodies not yet taken by far-Sim.
+        public int Room(long now, int waiting = 0)
         {
-            int n = FevCore.kD6MaxViewGuests;
+            int n = FevCore.kD6MaxViewGuests - waiting;
             foreach (FevRec r in mRecs.Values)
                 if (r.Phase == FevPhase.Staging || (r.Phase == FevPhase.Live && now < r.End)) n -= r.Built;
             return Math.Max(0, n);
@@ -210,12 +218,14 @@ namespace Ts3Fixes
             return lead ? kWithdraw : kFill;
         }
 
-        internal const int kBackTries = 10, kBackDrop = 0, kBackTake = 2;
+        internal const int kBackTries = 10, kBackDrop = 0, kBackWait = 1, kBackTake = 2;
 
-        // A hidden body of a build that was not shown. Not ours any more (gone, household, selected) or claimed by an event:
-        // unhidden and dropped. Else taken, camera or not (nobody sees it).
-        // mutant: ["claimed body taken", "!mine || claimed", "!mine"]
-        internal static int OnBack(bool mine, bool claimed) { return !mine || claimed ? kBackDrop : kBackTake; }
+        // A hidden body of a build that was not shown. Not ours any more (gone, household, selected): unhidden and dropped.
+        // Wanted by a build still running: stays hidden until that build takes it over. Claimed by an event: dropped.
+        // Else taken, camera or not (nobody sees it).
+        // mutant: ["claimed body taken", "claimed ? kBackDrop : kBackTake", "kBackTake"]
+        // mutant: ["wanted body shown early", "wanted ? kBackWait : ", ""]
+        internal static int OnBack(bool mine, bool claimed, bool wanted = false) { return !mine ? kBackDrop : wanted ? kBackWait : claimed ? kBackDrop : kBackTake; }
 
         // May EA run a parked event on? A household event always; else only one not withdrawn and not over.
         // mutant: ["withdrawn event resumed", "!r.Far && now < r.End", "now < r.End"]
