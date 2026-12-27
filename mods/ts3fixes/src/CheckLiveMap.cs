@@ -1042,6 +1042,7 @@ namespace Ts3Fixes
                 case "skipworkstale": return EpLive(typeof(SkwHook), 1);
                 case "skivviestest": return EpLive(typeof(SkvHook), 0, "sSkvTrick", sSkvTrick, null);
                 case "slavewakereason": return EpLive(typeof(SbSyncHook), 1, "sSbMaster", sSbMaster, null);
+                case "slideloungerwait": return EpJoin(EpJoin(EpLive(typeof(SlwqBoardHook), 1), EpLive(typeof(SlwqQueryHook), 1)), EpLive(typeof(SlwqSlideHook), 1));
                 case "snackbowlfunds": return EpLive(typeof(SbfHook), 1);
                 case "sneakoutlistener": return EpLive(typeof(SneakOutHook), 0, "sSoOwner", sSoOwner, null, "sSoGoing", sSoGoing, 0, "sSoFrom", sSoFrom, null, "sSoOn", sSoOn, null);
                 case "snoopleak": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BDb2BowlHook), 1), EpLive(typeof(BDb2FvRegisterHook), 1)), EpLive(typeof(BDb2PedestalHook), 1)), EpLive(typeof(BDb2RepellentHook), 1)), EpLive(typeof(OsGrabCleanupHook), 0)), EpLive(typeof(OsGrabRunHook), 0)), EpLive(typeof(OsSnoopCleanupHook), 0)), EpLive(typeof(OsSnoopRunHook), 0, "sOsSnoopStyle", sOsSnoopStyle, null, "sOsSnoopStyle", sOsSnoopStyle, "static"));

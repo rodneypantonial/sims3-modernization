@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2147-slide-lounger-wait.md` (2026-12-22, code, built, NOT RUN): `slideloungerwait` (ON, 28640-28644): a water slide or diving board entry waits at the top for as long as any pool lounger intersects it, used or not, with no timeout; the wait now ends about 1 s after no Sim is on the lounger (60 s hard cap). Forced repro `slideloungerwait-force`.
