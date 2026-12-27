@@ -428120,7 +428120,7 @@
     "fix": "separate save guard (CloudedSeparateSave.cs SaveExistsHook / SeparateSaveHook, docs/1061)",
     "save": "menu",
     "note": "New Sunset Valley game, own save names only. Needs the second pass and kCloudedRecloud on. HOLLOW when no lot was clouded or the fault did not hit. NOT RUN (2026-12-27).",
-    "expect": "five refusals, each naming the lot; the old file byte-equal throughout; no new file; the game can still quit",
+    "expect": "seven refusals, each naming the lot; the old file byte-equal throughout; no new file; the game can still quit",
     "regexCases": {
       "\"moved\":[1-9]\\d*[,}]": {
         "match": [
@@ -428885,7 +428885,7 @@
           "args": []
         },
         "waitS": 5,
-        "note": "EA's background save: the save guard knows it by this method name"
+        "note": "EA's forced save (first save in a new town, Passport), known by this method name: refused, the player is told"
       },
       {
         "cmd": "game_state",
@@ -428912,7 +428912,7 @@
           "name": "Repro-SepSaveOld",
           "same": "good"
         },
-        "note": "the autosave wrote nothing"
+        "note": "the forced save wrote nothing"
       },
       {
         "cmd": "reflect_call",
