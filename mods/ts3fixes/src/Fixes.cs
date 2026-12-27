@@ -153,6 +153,7 @@ namespace Ts3Fixes
             ApplyVipRoomRefresh();  // docs/555 §3, off by default (EA throw; exact for every Sim)
             ApplyCourseListener();    // docs/555 §4 (CourseListener.cs)
             ApplyObservatoryMsg();    // docs/555 §6 (ObservatoryMsg.cs)
+            ApplyConventionCooldown();  // docs/2155 (ConventionCooldown.cs): conventioncooldown / conventioncooldownhh, off by default
             ApplyBubblePipeGuard();   // docs/555 §7 (BubblePipeGuard.cs)
             ApplyBuffState();  // docs/557, off by default (per-Sim state on shared Buff objects; exact for one Sim, every Sim)
             ApplyBirthRoute();  // docs/558 §1, off by default (NPC moms only)
@@ -1170,6 +1171,7 @@ namespace Ts3Fixes
         // [4078-4079] unseenrelax (RouteBackoff.cs UrxBegin, contributor range): unseen townie plans run without ReplanToFindObstacleWhenPathPlanFails / BlockedByPeople / BlockedByDynamicFootprints / of them still failed.
         // [6840-6849] penwait / penwaithh (PenWait.cs, docs/939 §2): waits ended with the owner gone / per site playpen pick-up, outside play, social, walker pick-up / walker take-out loops capped / stale walker flags cleared at the Test / waits ended as in EA / out of scope / errors
         // [6850-6859] flagwait / flagwaithh (FlagWait.cs, docs/939 §5): ended with the owner gone / by the cap / per site toy oven, baby basket, ping pong, shower, tattoo, dj / out of scope / errors; [6865] interactions watched, [6866] watcher passes
+        // [10950-10952] conventioncooldown / conventioncooldownhh (ConventionCooldown.cs, docs/2155): stale convention cooldowns cleared / left (off or out of scope) / errors. 10950-10999 reserved (fixes-10950).
         // [9520-9527] bunkmakebed (BunkMakeBed.cs, docs/723; 9528-9529 spare): Make Bed runs whose parts route through another object / walked to its slots and in the part /
         // walk failed / part taken / would (off, or household without bunkmakebedhh) / EA's walk (mixed targets or gone) / errors / lifted reads.
         // [9400-9407] inventorybuffsweep / inventorybuffsweephh (InvBuffSweep.cs, docs/793; 9408-9419 spare): unpaused / dropped / kept (item still there) / out of scope / errors / passes / lines / running buff removed (Seeing Aces)
@@ -3085,6 +3087,8 @@ namespace Ts3Fixes
                 case "viproomrefresh": return Instantiator.kVipRoomRefresh;
                 case "courselistener": return Instantiator.kCourseListener;
                 case "observatorymsg": return Instantiator.kObservatoryMsg;
+                case "conventioncooldown": return Instantiator.kConventionCooldown;  // docs/2155 (ConventionCooldown.cs), EA bug fix, ON (EA intent, 2026-12-21)
+                case "conventioncooldownhh": return Instantiator.kConventionCooldownHh;  // household Sims too, off (docs/2155)
                 case "bubblepipeguard": return Instantiator.kBubblePipeGuard;
                 case "buffstate": return Instantiator.kBuffState;
                 case "storeworldevents": return Instantiator.kStoreWorldEvents;
@@ -5851,6 +5855,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
