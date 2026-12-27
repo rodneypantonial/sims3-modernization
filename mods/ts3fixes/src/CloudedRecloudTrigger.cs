@@ -657,7 +657,7 @@ namespace Ts3Fixes
                 stage = Math.Max(stage, st);
                 if (why != null) { why += " segs=" + r.Seg.Length / 4 + " len=" + (int)r.Len; break; }
             }
-            PatchCounters()[CloudedLimits.kCtrRtDist + stage]++;
+            if (!sRvQuiet) PatchCounters()[CloudedLimits.kCtrRtDist + stage]++;
             return why != null && RtHeld(why);
         }
 

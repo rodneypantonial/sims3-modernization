@@ -100,7 +100,7 @@ namespace Ts3Fixes
                 else if (CbIndex(id) >= 0 || RcIsOut(id)) outs.Add(sSpLinkSeen.TryGetValue(id, out b) ? b : -1);
             }
             int r = CloudedSpecialCore.Links(linked, kind, outs);
-            if (r == CloudedCore.kUnknown) sSpLinkAsked |= kind;
+            if (r == CloudedCore.kUnknown && !sRvQuiet) sSpLinkAsked |= kind;
             return r;
         }
         // a loaded lot about to leave (save = the save-load list, else a re-cloud): null = no named target on it. Unreadable = hold.
@@ -115,7 +115,7 @@ namespace Ts3Fixes
                 foreach (IUnderwaterCaveDestination d in lot.GetObjects<IUnderwaterCaveDestination>()) if (d is GameObject && !(d is UnderwaterCave)) objs.Add((GameObject)d);
                 int own = 0;
                 foreach (GameObject g in objs) own |= CbLinkOf(g);
-                sSpLinkSeen[lot.LotId] = own;
+                if (!sRvQuiet) sSpLinkSeen[lot.LotId] = own;
                 bool narrow = CbWarpNarrowOn(), exempt = CbWarpExempt(lot);
                 foreach (GameObject g in objs)
                 {
@@ -126,7 +126,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { why = "named warp (links not read yet: " + x.GetType().Name + ")"; }
-            if (why == null) return null;
+            if (why == null || sRvQuiet) return why;
             int[] n = PatchCounters();
             n[save ? kCbWarp + 1 : kCbWarp]++;
             if (why != "named warp") n[kCbWarp + 2]++;

@@ -4,6 +4,8 @@
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.ActorSystems;
+using Sims3.Gameplay.PetSystems;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Socializing;
@@ -22,6 +24,7 @@ namespace Ts3Fixes
         }
         static RvRound sRvRound;
         static long sRvNext;
+        static bool sRvQuiet;   // set while the counter runs: the shared checks it reuses note, count and log nothing
         static CloudedVisitorCountCore.Sum sRvSum = new CloudedVisitorCountCore.Sum();
 
         static void RvReset() { sRvRound = null; sRvNext = 0; sRvSum = new CloudedVisitorCountCore.Sum(); }
@@ -31,10 +34,11 @@ namespace Ts3Fixes
             if (!ShortcutOn("cloudedvisitorcount")) return;
             long t0 = CbNowUs(), walk = sRtWalkUs, scan = sRtScanUs;
             RvRound r = sRvRound;
-            try { RvBody(t0); }
+            try { sRvQuiet = true; RvBody(t0); }
             catch (Exception x) { sRvRound = null; DiagLine("visitor-count: round threw " + x.GetType().Name); }
             finally
             {
+                sRvQuiet = false;
                 sRtWalkUs = walk; sRtScanUs = scan;   // the trigger's step-max line keeps only its own time
                 if (r != null) r.MaxUs = Math.Max(r.MaxUs, CbNowUs() - t0);
             }
