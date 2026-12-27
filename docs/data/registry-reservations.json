@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2195",
+      "kind": "doc",
+      "from": 2195,
+      "to": 2195,
+      "by": "saveload-1222",
+      "what": "plumbotclaimload: Plumbot face and unique-object claim listeners after a load",
+      "at": "2026-12-22T02:25:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-29400",
+      "kind": "fixes",
+      "from": 29400,
+      "to": 29409,
+      "by": "saveload-1222",
+      "what": "plumbotclaimload 29400-29403 (plumbot / claims / would / errors), 29404-29409 spare",
+      "at": "2026-12-22T02:25:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
