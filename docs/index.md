@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2691-ocean-play-quiet.md` (2026-12-22, decompiled + extracted tuning, built, NOT RUN): `oceanplayquiet` (ON, 28960-28964): an NPC's autonomous Play in Ocean (GoAndPlayInOcean -> PlayInOcean, mAutonomyCall) whose jig or plan fails skips EA's route-fail animation (EA's own PlayRouteFailFrequency) and the lot is not offered again for 4 sim-hours; player orders and household Sims keep EA's path; forced repro `oceanplayquiet-force`, queue `force-oceanplayquiet-1222.json`
