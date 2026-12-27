@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2690",
+      "kind": "doc",
+      "from": 2690,
+      "to": 2690,
+      "by": "water-boats-1222",
+      "what": "oceanswimtired: autonomous ocean swim refuses tired Sims (fix/oceanswimtired)",
+      "at": "2026-12-22T03:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-28950",
+      "kind": "fixes",
+      "from": 28950,
+      "to": 28959,
+      "by": "water-boats-1222",
+      "what": "oceanswimtired (fix/oceanswimtired): refused npc, refused hh, would, errors, spare",
+      "at": "2026-12-22T03:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
