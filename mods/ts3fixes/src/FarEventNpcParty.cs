@@ -117,7 +117,7 @@ namespace Ts3Fixes
                 return true;
             }
 
-            public override void Reset() { sFevNpcHeld = null; }
+            public override void Reset() { sFevNpcHeld = null; sFevNpcTicked = false; }
 
             // mutant: ["a resumed party stays held", "sFevNpcHeld = null;   // released", ""]
             public override bool Resume(FevRec r, FevState s)
@@ -156,14 +156,18 @@ namespace Ts3Fixes
         static MethodInfo sFnBring, sFnDisplay, sFnSoon, sFnCall;
         static Type sFnStarting, sFnWait;
         static FevRec sFevNpcHeld;
+        static bool sFevNpcTicked;
 
         // True = this EA party is held now (FevNpcRules). The switch off lets EA run.
         // mutant: ["another party stopped", "|| r.Ea != (object)p", ""]
         static bool FevNpcStopped(NpcParty p)
         {
             FevRec r = sFevNpcHeld;
-            return r != null && p != null && r.Ea == (object)p && FevOn(r.Kind)
+            bool stopped = r != null && p != null && r.Ea == (object)p && FevOn(r.Kind)
                 && FevNpcRules.Stopped(r.Phase, FevHh(r), CbIndex(r.Lot) < 0, r.Far, SimClock.CurrentTicks, r.End + SimClock.ConvertToTicks(1f, TimeUnit.Hours));
+            // once per world: only EA's party callbacks get here, so this is EA's first tick on the party (the smoke reads it after a load)
+            if (!sFevNpcTicked) { sFevNpcTicked = true; FevOrder("ea-tick stopped=" + stopped); }
+            return stopped;
         }
 
         // True = EA's stage alarm was re-armed and the callback must not run. Any failure lets EA run.
@@ -340,7 +344,7 @@ namespace Ts3Fixes
                 int[] c = PatchCounters();
                 string names = "added,brought,ended,refused,left,errors,fetched,deferred";
                 string s = "npcparty state party=" + (p != null && p.Child != null ? "1" : "0") + " child=" + (p == null || p.Child == null ? "none" : p.Child.GetType().Name)
-                    + " phase=" + sFevNpcTest.Phase + " shown=" + (CbIndex(sFevNpcTest.Lot) < 0 ? "1" : "0") + " onlot=" + on + " guests=" + all;
+                    + " started=" + (SimClock.CurrentTicks >= sFevNpcTest.Start ? "1" : "0") + " phase=" + sFevNpcTest.Phase + " shown=" + (CbIndex(sFevNpcTest.Lot) < 0 ? "1" : "0") + " onlot=" + on + " guests=" + all;
                 string[] n = names.Split(',');
                 for (int i = 0; i < n.Length; i++) s += " " + n[i] + "=" + c[kFevNpcPartySlot + i];
                 return s + " | " + FevStatus();
