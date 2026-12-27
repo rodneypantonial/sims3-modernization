@@ -192,6 +192,7 @@ namespace Ts3Fixes
                 case "ceremonyspot": return EpJoin(EpLive(typeof(CeremonySpotHook), 1), EpLive(typeof(EventCrowdRingHook), 1));
                 case "ceventstale": return EpJoin(EpLive(typeof(CesRunHook), 1), EpLive(typeof(CesSureHook), 1));
                 case "chasevoxname": return EpLive(typeof(CvnHook), 2);
+                case "chatcallnews": return EpJoin(EpJoin(EpLive(typeof(TgoCallHook), 1), EpLive(typeof(TgoTalkHook), 1)), EpLive(typeof(TgoWeddingHook), 1));
                 case "chessdefeated": return EpLive(typeof(B12CdHook), 1, "sCdRank", sCdRank, typeof(int), "sCdBest", sCdBest, typeof(int), "sCdWho", sCdWho, null, "sCdBest", sCdBest, null);
                 case "chestuselist": return EpLive(typeof(ChestUseListHook), 0);
                 case "childleavestalk": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmLeaveHook), 0)), EpLive(typeof(TkmPlayHook), 0));
@@ -463,7 +464,9 @@ namespace Ts3Fixes
                 case "goalhhexempt": return EpLive(typeof(RouteBackoffHook), 4);
                 case "gohereboatlist": return EpLive(typeof(B12GbHook), 2, "sGbBoat", sGbBoat, null, "sGbTrain", sGbTrain, null);
                 case "goodbyepure": return EpLive(typeof(BGbHook), 1);
+                case "gossipface": return EpJoin(EpJoin(EpLive(typeof(TgoCallHook), 1), EpLive(typeof(TgoTalkHook), 1)), EpLive(typeof(TgoWeddingHook), 1));
                 case "gossippets": return EpLive(typeof(GopHook), 1);
+                case "gossipwedding": return EpJoin(EpJoin(EpLive(typeof(TgoCallHook), 1), EpLive(typeof(TgoTalkHook), 1)), EpLive(typeof(TgoWeddingHook), 1));
                 case "gotoworkstale": return EpLive(typeof(GoToWorkStaleHook), 1);
                 case "graaiinsdummy": return EpJoin(EpLive(typeof(ZgCleanHook), 0), EpLive(typeof(ZgSweepHook), 0));
                 case "graaiinssweep": return EpJoin(EpLive(typeof(ZgCleanHook), 0), EpLive(typeof(ZgSweepHook), 0));
@@ -731,6 +734,7 @@ namespace Ts3Fixes
                 case "npcanimalbigpark": return EpLive(typeof(SpnParkHook), 1);
                 case "npccarexit": return EpLive(typeof(NpcExitHook), 1);
                 case "npcdriverpool": return EpLive(typeof(NpcDriverPoolHook), 1);
+                case "npcgossip": return EpJoin(EpJoin(EpLive(typeof(TgoCallHook), 1), EpLive(typeof(TgoTalkHook), 1)), EpLive(typeof(TgoWeddingHook), 1));
                 case "npcloopexit": return EpLive(typeof(NleLoopHook), 0);
                 case "npcpartystatic": return EpLive(typeof(NpsCleanHook), 1, "sNpsParty", sNpsParty, null, "sNpsParty", sNpsParty, "static", "sNpsPending", sNpsPending, null, "sNpsPending", sNpsPending, "static", "sNpsHighest", sNpsHighest, null, "sNpsHighest", sNpsHighest, "static");
                 case "npcpopcensus": return EpJoin(EpJoin(EpLive(typeof(NpcPopInstHook), 0), EpLive(typeof(NpcPopRoleHook), 0)), EpLive(typeof(NpcPopTaskHook), 0));

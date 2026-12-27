@@ -27,6 +27,7 @@ namespace Ts3Agent
             RegisterForceSeashellFade(); // ForceSeashellFadeHandlers.cs, repro seashellfade-force (docs/2154)
             RegisterForceSnorkelShellCount(); // ForceSnorkelShellCountHandlers.cs, repro snorkelshellcount-force (docs/2151)
             RegisterAutCensus(); // AutCensusHandlers.cs, docs/546 row 2
+            RegisterForceTownGossip(); // ForceTownGossipHandlers.cs, docs/12381
             RegisterHitchWatch(); RegisterRoutine(); // HitchWatchHandlers.cs, docs/546 §6
             RegisterSaveCensus(); // SaveCensusHandlers.cs, docs/1016
             RegisterPreSaveDump(); // PreSaveDump.cs, srm3 save-fail series
