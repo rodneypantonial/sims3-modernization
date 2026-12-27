@@ -107,6 +107,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kCombouselist = true;  // ON by default (EA bug fix); combouselist (docs/11602): a part of a combined building (hospital, stadium, grocery ...) knows which Sims are inside for it
+        [Tunable] public static bool kSellscienceguard = true;  // ON by default (EA bug fix); sellscienceguard (docs/11602): selling insects, samples, spirits or film scripts skips what is no longer in the Sim's pocket
+        [Tunable] public static bool kDivingworknone = true;  // ON by default (EA bug fix); divingworknone (docs/11602): "Check for diving work" says so when there is no work
+        [Tunable] public static bool kGhostrestorepay = true;  // ON by default (EA bug fix); ghostrestorepay (docs/11602): a pet's ghost can be restored when only the places for pets are free
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
