@@ -54,7 +54,7 @@ const TARGET_VARS: Record<string, string> = {
   'RefTable.cs:t': 'ScriptCore.ReferenceHashtable', 'CachedReflection.cs:pc': 'ScriptCore.PersistedClass',
   'CachedReflection.cs:db': 'ScriptCore.PersistedClassDB', 'FewerPlans.cs:helper': 'LotManager+RunStuckCheckHelper',
   'RouteSources.cs:watch': 'VelvetRopes+WatchDoor', 'PlayTrace.cs:flow': 'Sims3.UI.GameEntry.PlayFlowInWorldFlow',
-  'UiCaches.cs:bar': 'MotivesPanel+MotiveBar', 'MapViewKeep.cs:mvc': 'Sims3.UI.Hud.MapViewController', 'UiCaches.cs:panel': 'MotivesPanel', 'EaVacation.cs:sVacBack': 'ParentsLeavingTownSituation+ParentsAreBack',
+  'UiCaches.cs:bar': 'MotivesPanel+MotiveBar', 'MapViewKeep.cs:mvc': 'Sims3.UI.Hud.MapViewController', 'UiCaches.cs:panel': 'MotivesPanel', 'RelGlowStale.cs:panel': 'Sims3.UI.Hud.RelationshipsPanel', 'EaVacation.cs:sVacBack': 'ParentsLeavingTownSituation+ParentsAreBack',
   'BarBrawlExit.cs:sBbxStart': 'Sims3.Gameplay.Situations.BarBrawlSituation+StartBrawl',
   'SnorkelShellCount.cs:sSscType': 'Sims3.Gameplay.Pools.Snorkeling',
   'Fixes.cs:t': 'mod-subclass:VisitCommunityLot', 'typeof:AutonomyT': 'Sims3.Gameplay.Autonomy.Autonomy',

@@ -152,6 +152,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kMoodLerpGate = true;  // ON by default (performance; HUD and plumbbob state at most 1 sim minute stale for values that do not move the mood or a motive bar); moodlerpgate (docs/5201)
         [Tunable] public static bool kPlumbbobFade = true;  // ON by default (restores EA's tuned 0.5 s plumbbob colour fade); plumbbobfade (docs/5201)
         [Tunable] public static bool kBuffGridReuse = true;        // ON again 1219 (docs/1040; was OFF since 1218 (with buffgridtick; was ON, #1079 harness A/B: rebuild 4.6-7.3 ms to 1.7-2.4 ms, 0 bad cells): a moodlet grid rebuild keeps the cells of moodlets that stay (BuffGridReuse.cs)
+        [Tunable] public static bool kRelGlowStale = true;    // relglowstale (docs/2134): the Relationships panel clears its "relationship changed" list after a rebuild drew the glows, so later rebuilds do not flash them again
         [Tunable] public static bool kSimNameCache = true;         // on since v0.1.2 (BP A/B PASS, UI only): Sim first/last/full names cached by their stored strings (NameCache.cs)
         [Tunable] public static bool kDetailPriorityCache = false; // opt-in until measured: lots learn whether an active-household Sim stands on them from one lot set per sim tick (ScriptHotSpots.cs, docs/74)
         [Tunable] public static bool kCaneEarlyOut = false;        // opt-in until measured: route walk styles skip the inventory search for a cane when the style can never need one (same answer; ScriptHotSpots.cs, docs/74)

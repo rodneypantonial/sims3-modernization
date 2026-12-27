@@ -932,6 +932,7 @@ namespace Ts3Fixes
             ApplyPregReveal();  // PregReveal.cs (docs/5003): pregreveal, ON; swaps Pregnancy.HourlyCallback and ShowPregnancy.Definition.Test only when on at load
             ApplyTreehouseTrait();  // TreehouseTrait.cs (docs/5004): treehousetrait, ON; swaps Treehouse.TryForBaby.OnWooHooFinished only when on at load
             ApplyGroupieClear();  // GroupieClear.cs (docs/5006): groupieclear, ON; swaps GroupingSituation.OnParticipantRemoved only when on at load
+            ApplyRelGlowStale();       // docs/2134 (RelGlowStale.cs): relglowstale, on by default; swaps RelationshipsPanel.Repopulate only when it is on at load
             try { Alloc87Sync(); } catch (Exception) { }  // docs/625: before any save loads, when the tuning turns them on
         }
 
@@ -2528,6 +2529,9 @@ namespace Ts3Fixes
         // [10200-10204] outfitidxsync / outfitidxsynchh (OutfitIdxSync.cs, docs/2110; 10200-10249 reserved by hand 2026-12-19): post-CAS
         // outfit info re-read changed it (NPC / household) / household left to EA / re-read unchanged / errors.
         // [16116] outfitidxsync / outfitidxsynchh (OutfitIdxSync.cs): would-fix (off): Sim left with an outfit index at or past its category count that the switches would re-read (repro-1221)
+        // [16160] relglowstale (RelGlowStale.cs): would-fix (off) rebuilds that left the spent "relationship changed" list (repro-1221 block, fixes-16000).
+        // [10600-10602] relglowstale (RelGlowStale.cs, docs/2134; 10600-10649 reserved by hand 2026-12-19): Relationships panel
+        // rebuilds after which the spent "relationship changed" list was cleared / ids dropped / errors.
         static int[] sCountersCache;
         static int[] PatchCounters()
         {
@@ -2758,6 +2762,7 @@ namespace Ts3Fixes
                 case "moodlerpgate": return Instantiator.kMoodLerpGate;  // MoodLerpGate.cs (docs/5201): the active Sim's per-frame MoodChanged / World.UpdateMoodState only when mood, UI axes or a motive bar moved (or once a sim minute), ON
                 case "plumbbobfade": return Instantiator.kPlumbbobFade;  // MoodLerpGate.cs (docs/5201): no 0 s plumbbob tint re-send on same-band frames, so EA's 0.5 s colour fade plays, ON
                 case "buffgridtick": return Instantiator.kBuffGridTick;
+                case "relglowstale": return Instantiator.kRelGlowStale;  // on (RelGlowStale.cs, docs/2134)
                 case "buffgridreuse": return Instantiator.kBuffGridReuse;
                 case "namecache": return Instantiator.kSimNameCache;
                 case "detailprio": return Instantiator.kDetailPriorityCache;
@@ -5851,6 +5856,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives

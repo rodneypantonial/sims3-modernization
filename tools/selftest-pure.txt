@@ -623,6 +623,7 @@ tools/selftest/socialavail/run.ts
 tools/selftest/socialrel/run.ts
 tools/selftest/socialrules/run.ts
 tools/selftest/spawnpop/run.ts
+tools/selftest/relglowstale/run.ts
 tools/selftest/stalelevel/run.ts
 tools/selftest/outfitidxsync/run.ts
 tools/selftest/straycap/run.ts

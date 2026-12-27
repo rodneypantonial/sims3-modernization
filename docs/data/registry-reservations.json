@@ -17513,6 +17513,42 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2134",
+      "kind": "doc",
+      "from": 2134,
+      "to": 2134,
+      "by": "ui-1219",
+      "what": "ui-1219 live-mode UI bug hunt doc, assigned by brief, reserved by hand",
+      "at": "2026-12-19T12:00:00.000Z"
+    },
+    {
+      "id": "doc-2135",
+      "kind": "doc",
+      "from": 2135,
+      "to": 2135,
+      "by": "ui-1219",
+      "what": "ui-1219 live-mode UI bug hunt doc, assigned by brief, reserved by hand",
+      "at": "2026-12-19T12:00:00.000Z"
+    },
+    {
+      "id": "doc-2136",
+      "kind": "doc",
+      "from": 2136,
+      "to": 2136,
+      "by": "ui-1219",
+      "what": "ui-1219 live-mode UI bug hunt doc, assigned by brief, reserved by hand",
+      "at": "2026-12-19T12:00:00.000Z"
+    },
+    {
+      "id": "fixes-10600",
+      "kind": "fixes",
+      "from": 10600,
+      "to": 10649,
+      "by": "ui-1219",
+      "what": "ui-1219 counter block (10600-10602 relglowstale), assigned by brief, reserved by hand",
+      "at": "2026-12-19T12:00:00.000Z"
     }
   ]
 }
