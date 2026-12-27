@@ -85,3 +85,25 @@ Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not a
 | Previous save's lot records | nothing in the code; docs/1060 (another branch) has no GO for the record merge | the whole merge |
 
 Smallest way [inferred]: in the separate save's manifest, point the lot's row to an older readable page, else make it a born row. Limit: the lot is then filled by the mod at load; without the mod the save file itself still has an empty lot. That needs a decision before `SepFilled` is set, because the rule says never an empty lot. Not built.
+
+## 6. Second save while one writes (2026-12-27, offline only, NOT RUN in game)
+
+- [verified, 1.69 IL] `OptionsModel::SaveGame(bool synchronous, ..)` has no second-save guard of its own. It sets
+  `mSaveInProgress`; synchronous returns `SaveGameSynchronous`'s result, asynchronous starts `SaveGameTask` and returns true.
+  The 1.67 IL has the same `mSaveInProgress` getter and `SaveGame` calls [body not compared line by line].
+- [verified, 1.69 IL] Synchronous callers are UI flows: save, save as, quit, exit to main menu, world move. They act on the
+  result, so a save that only got queued must not answer true to them.
+- [verified, 1.69 IL] `SaveGameSynchronous` calls `Simulator.Sleep(0)` before the write, so a caller outside a task could
+  not finish a save in plain EA either [inferred: `Sleep` throws there]. The two remaining refusals outside a task are
+  therefore [inferred] unreachable from EA code; they answer 11 (not saved), so quit stays in the game and nothing is lost.
+  No pending save is kept for synchronous callers for that reason.
+- A second save in a task waits its turn. One gone over again while it waits is queued again, up to 10 minutes
+  (`kSbOverMs`), then "another save is still running" is shown.
+- A menu save outside a task over a running one (`SbLater`): one pending save, the newest request wins, also one made while
+  the queued one writes.
+- Notices are kept per save (`SaveRun.sSgSaid`), no longer in a process-wide string.
+- Native: after the first full copy of a session the log says how many MB all `<name>.sims3.keep-*` copies take. No rotation.
+
+Static review: `SbOver` leaves the gate before each wait and re-enters after it; `Covered` still ends a save that the newer
+one already wrote. Pre-mortem: a stale gate (60 s) lets a save go over a slow one, the loop then writes again (one extra
+write, no loss); world quit during the wait throws `ResetException` as before.

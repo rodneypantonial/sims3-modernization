@@ -189,3 +189,19 @@ Not done (next agent):
 - Results at 122e70b77 plus this commit (test stubs only): saveguard 420/420, sepsave 388, source shape 38,
   savebarrier PASS, householdexempt PASS (136/136), clearnpc PASS (96/96, 70/70), saveaudit PASS (259 lines).
   savebarrier: `sSgSaid` added to PROCESS_WIDE.
+
+## Second-save pass (2026-12-27, supersedes the lines above where they differ)
+Done (docs/1061 section 6):
+- Gone over twice now writes (loop in `SbOver`, ceiling 10 min); `SbLater` keeps the newest request; notices per save
+  (`SaveRun.sSgSaid`); `.keep-*` size log once per session.
+- Removed leftover conflict sections in PLAN.md line 1 and docs/370 §247 (each was an exact duplicate).
+Results (offline): savebarrier PASS, 25 shape, 8/8 and 33/33 mutants; the new ceiling loop mutant applied by hand: FAIL as
+wanted. saveguard 420/420, sepsave 389, shape 39. saveaudit exit 0. ts3fixes builds 1.67 and 1.69. native build.cmd and
+selftest ok.
+Real fault found: a save gone over a second time was refused.
+Left:
+- Refusals outside a task stay (unreachable from EA code [inferred], docs/1061 section 6); town move `ThTry`, `DsRefuse` x3,
+  world-change writes as before.
+- Not run: game, selftest-all, gate-check, whole-file mutants, `--clouded` native run; builds not registered, no queue.
+- `SbLater` has a source-shape check only. saveguard main count is 420 here, 429 in an earlier entry (not traced).
+- Untracked `.scratch_edit*.py` in the worktree root.

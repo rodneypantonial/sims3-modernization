@@ -525,6 +525,26 @@ static bool SwSame(const wchar_t* a, const wchar_t* b) {
     if (fb != INVALID_HANDLE_VALUE) CloseHandle(fb);
     return ok;
 }
+// bytes of every file that matches pat, folders included
+static unsigned long long SwBytes(const wchar_t* pat) {
+    wchar_t dir[MAX_PATH], sub[MAX_PATH];
+    WCpy(dir, pat);
+    wchar_t* cut = wcsrchr(dir, L'\\');
+    if (!cut) return 0;
+    *cut = 0;
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h == INVALID_HANDLE_VALUE) return 0;
+    unsigned long long n = 0;
+    do {
+        if (!wcscmp(d.cFileName, L".") || !wcscmp(d.cFileName, L"..")) continue;
+        if (!(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) n += ((unsigned long long)d.nFileSizeHigh << 32) | d.nFileSizeLow;
+        else if (PathFmt(sub, L"%s\\%s\\*", dir, d.cFileName)) n += SwBytes(sub);
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+    return n;
+}
+
 static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = false) {
     wchar_t src[MAX_PATH], dst[MAX_PATH];
     if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;
@@ -556,6 +576,12 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
     if (!ok && dir) RemoveTree(part);  // a half copy is no copy
     else if (!ok) DeleteFileW(part);
     Log("save keep: full copy of the old save %s %ls -> %ls (err %lu)", ok ? "made" : "FAILED", Tail(src), Tail(dst), ok ? 0 : GetLastError());
+    static bool sized = false;  // once per session: old copies are never removed, the log says what they take
+    wchar_t pat[MAX_PATH];
+    if (ok && !sized && PathFmt(pat, L"%s.keep-*", src)) {
+        sized = true;
+        Log("save keep: all copies of %ls take %llu MB", Tail(src), SwBytes(pat) >> 20);
+    }
     return ok ? 1 : -1;
 }
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
