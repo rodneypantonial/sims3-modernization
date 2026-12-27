@@ -669,3 +669,5 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# dooradj (docs/914), default off, not proven yet (forced repro s1540 pending at commit):
+#   dooradjport dooradjporthh dooradjslot dooradjslothh dooradjsnap dooradjsnaphh dooradjjig dooradjjighh
