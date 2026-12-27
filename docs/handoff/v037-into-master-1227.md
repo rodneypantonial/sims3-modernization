@@ -144,3 +144,8 @@ Left:
 - Dry runs: 23 of 23 pass (variant rows carry no lineage, else they supersede the set).
 - Left: mutation decision, review (ts3-rule-reviewer on the final sha),
   full selftest with TIMING on a quiet PC, game smoke, then land.
+
+## Mutation waiver (2026-12-27)
+
+- `gate-check.ts` has a second, separate entry `V037_BRANCH`/`V037_FILES` (52 files); the note on refs/notes/waivers names one head, so write it again after any new commit.
+- Not covered (conflict resolution or gate-row fixes only): `mods/ts3fixes/src/BurntTileFloorCore.cs`, `mods/ts3fixes/src/FarSceneCore.cs`, `tools/apply-tuning-gate.ts`, `tools/harness/clock-hour-core.ts`. The row FAILs until their mutants run (`--run-mutants <file>`).
