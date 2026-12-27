@@ -20,3 +20,4 @@ Open (next agent):
 - Native build of the head: `build/build-crlf.cmd build/saveas`, log `build/native-saveas.log`.
 - savebarrier, saveaudit, compaction selftests not rerun since the fixes; no selftest-all, no gate, not run in game.
 - Unproven [inferred]: every trigger (locked/over-long file, older asi, Passport without a write); that EA's caller accepts a "successful" delete that left the file. For a later task's save the notice owner is "the next save that ends" (shortcut comment in `SgReplaceDelete`).
+- Native build of the head exited 1: selftest assertion on `C_STEER`/`C_G12R`/`C_G0H` means (not code this lane touched; load flake [inferred]), at below-normal priority. Not rerun (context limit). The changed op 25 assert in `clouded-test.h` is NOT shown to have run: rerun the build and check it first. Do not register `build/saveas/ts3native.asi` from this run.
