@@ -428566,7 +428566,7 @@
    "save": "menu",
    "note": "NOT RUN (2026-12-27). Sunset Valley born game; Goth home re-clouded, then Play on Goth in the picker.",
    "expect": "no dialog, Goth active, house in with the same object count",
-   "regexCases": {
+   "regexCases": {"cloudedborn: play pick lot={{b}} born=[01] paged=1 ": {"match": ["cloudedborn: play pick lot={{b}} born=0 paged=1 made=2 left=0"], "noMatch": ["cloudedborn: play pick lot=0x0000000000000001 born=0 paged=1 made=2 left=0"]},
     "\"home_id_hex\":\"0x[0-9A-F]{16}\"": {
      "match": [
       "\"home_id_hex\":\"0x6C11001AFEEEF710\""
@@ -428904,6 +428904,7 @@
       "name": "Goth"
      }
     },
+    {"cmd": "log_match", "args": {"match": "cloudedborn: play pick lot={{b}} born=[01] paged=1 "}, "until": {"cmd": "log_match", "args": {"match": "cloudedborn: play pick lot={{b}} born=[01] paged=1 "}, "all": [{"path": "", "matches": "^log_match: .*play pick lot={{b}} "}], "everyS": 5, "maxS": 60}, "note": "the pick of Goth's own lot, not an earlier new-game Play"},
     {
      "cmd": "picker_state",
      "until": {
