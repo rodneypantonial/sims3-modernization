@@ -193,8 +193,13 @@ namespace Ts3Fixes
         }
 
         // world quit and load: the owed save stays through a trip and our own reload, it never reaches another town
-        // mutant: ["an owed save reaches the next town", "sSbOwed = false; sSbLost = true;", ""]
-        static void SbOweDrop() { if (sSbOwed && !sSbOwnLoad && !GameStates.IsTravelling) { sSbOwed = false; sSbLost = true; } }   // told in the next world: a closed one shows nothing
+        // mutant: ["an owed save reaches the next town", "sSbLost = true;   // told", "// told"]
+        static void SbOweDrop()
+        {
+            if (!sSbOwed && Simulator.GetTask(sSbOweTask) == null || sSbOwnLoad || GameStates.IsTravelling) return;
+            sSbOwed = false; sSbOweTask = ObjectGuid.InvalidObjectGuid;
+            sSbLost = true;   // told in the next world: a closed one shows nothing
+        }
 
         // from CbStep. A field, not a waiting task: a trip destroys tasks. After a trip it is written in the destination world:
         // EA's own save there writes SaveName with the travel data, and the trip's save writes only the working copy
@@ -205,7 +210,9 @@ namespace Ts3Fixes
             // mutant: ["the owed save is asked while EA would refuse it", "if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;", ""]
             if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;
             sSbOwed = false;
-            Simulator.AddObject(new LoopTask(delegate
+            // "owed running" = this task: a quit is held for it (SbHold), a world quit tells it as lost (SbOweDrop)
+            // mutant: ["a quit drops the owed save that is about to run", "sSbOweTask = Simulator.AddObject", "Simulator.AddObject"]
+            sSbOweTask = Simulator.AddObject(new LoopTask(delegate
             {
                 bool ok = false;
                 try
@@ -219,6 +226,12 @@ namespace Ts3Fixes
                     finally { m.SaveName = now; }
                 }
                 finally { if (!ok && !sSbOwed) SgNotice(kSbLaterLost); }   // owed again: it is still coming
+                sSbOweTask = ObjectGuid.InvalidObjectGuid;
+                if (Simulator.GetTask(sSbLater) != null) return;   // the queued save's task makes the held request
+                Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
+                if (!ok && !sSbOwed && then != null) { if (sSbStays != null) sSbStays(); return; }   // EA stays
+                // mutant: ["the quit held for the owed save is never made", "if (then != null) then();   // the owed save's", "// the owed save's"]
+                if (then != null) then();   // the owed save's
             }));
         }
 
@@ -254,6 +267,13 @@ namespace Ts3Fixes
         // rule 12-27: a second save queues behind the running one, no ceiling but the gate's own staleness; never two writes, never a refusal
         // mutant: ["a queued save gives up after the travel ceiling", "SbWait(kind, System.Environment.TickCount, true);", "SbWait(kind, System.Environment.TickCount, false);"]
         static void SbQueue(string kind) { SbWait(kind, System.Environment.TickCount, true); }
+        // a waiting Save As has no name yet: destroyed by a trip, it must not owe the current one
+        // mutant: ["a destroyed waiting Save As owes the current name", "sSbUnnamed = saveAs;", ""]
+        static void SbQueueSave(string kind, bool saveAs)
+        {
+            sSbUnnamed = saveAs;
+            try { SbQueue(kind); } finally { sSbUnnamed = false; }
+        }
         static void SbWait(string kind, int t0) { SbWait(kind, t0, false); }
         static void SbWait(string kind, int t0, bool queued)
         {
@@ -274,11 +294,11 @@ namespace Ts3Fixes
 
         // the options menu's save, before its pre-work: a refused save must do none, else its tail would undo the running save's (BuSaveDetach)
         // No gone-target exception: EA's OptionsModel deletes the file only after its name dialog, inside SaveOrig, so nothing is deleted yet.
-        static bool SbOptionsRefused()
+        static bool SbOptionsRefused(bool forceSaveAs)
         {
             string kind = SgSaveKind();
             if (!SbBusy() || CloudedSaveGuardCore.Ignored(false, kind)) return false;
-            SbQueue(kind);
+            SbQueueSave(kind, forceSaveAs);
             if (!SbBusy()) return false;   // still busy = not in a task, the other save cannot go on from here
             ShortcutLog("save-barrier: refused before its pre-work, another save is still running");
             if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));

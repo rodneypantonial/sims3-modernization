@@ -114,7 +114,7 @@ namespace Ts3Fixes
         // cover the worlds that reload differently, IsTravelling the transition itself.
         // The first gate that refuses, for the native log (the 2026-11-02 harness saves were refused without a trace), or null.
         // compaction's own reload is not held by the quit hooks: it would destroy a queued save
-        static bool CpSaveWaiting() { return SbBusy() || Simulator.GetTask(sSbLater) != null; }
+        static bool CpSaveWaiting() { return SbBusy() || SbPending(); }
 
         // asked for and not started yet: the reload would drop the trip (the van sets the first, a town move the second)
         // mutant: ["compaction reloads over an asked trip", "return TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested;", "return false;"]

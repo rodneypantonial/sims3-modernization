@@ -75,7 +75,7 @@ namespace Ts3Fixes
         static bool SbSaveOff() { return false; }
         static void SbOwe(string kind) { }
         static string SbAsked() { return null; }
-        static void SbDestroyed(string kind, string want) { }
+        static void SbDestroyed(string kind, string want) { } static bool sSbUnnamed;
         static void CarryRedoRefuse(uint r, int c, int b) { }
         static int CslDeferCount() { return 0; }
         static long CbNowUs() { return 0; }
@@ -249,10 +249,10 @@ namespace Ts3Fixes
             World("options save, the first ends in its wait");
             a = Start("A", false, g);
             Simulator.OnSleep = delegate { Simulator.OnSleep = delegate { throw new InvalidOperationException(); }; Resume(a); };
-            Check("goes on", !SbOptionsRefused()); Check("A written", sWritten.Contains("A")); Check("no notice", sNotices.Count == 0);
+            Check("goes on", !SbOptionsRefused(false)); Check("A written", sWritten.Contains("A")); Check("no notice", sNotices.Count == 0);
             World("options save, the first still runs");
             a = Start("A", false, g);
-            Check("refused", SbOptionsRefused()); Check("told", sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
+            Check("refused", SbOptionsRefused(false)); Check("told", sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
             Resume(a);
 
             // name, gone target, town move, wait start, paged-in list: each save keeps its own, whoever resumes first, B throwing too
