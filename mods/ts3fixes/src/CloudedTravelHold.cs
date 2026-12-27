@@ -69,7 +69,7 @@ namespace Ts3Fixes
         }
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
-        static void ThReset() { sThBusy = sThOk = sThOut = sThBack = false; sThFares.Clear(); sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static void ThReset() { sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThFares.Clear(); sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
 
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
@@ -185,8 +185,9 @@ namespace Ts3Fixes
             for (int round = 1; ; round++)
             {
                 bool ok;
+                sThLast = !CloudedTravelHoldCore.HomeAgain(round);
                 sThOut = sThBack = true;
-                try { ok = ThTry("travel home"); } finally { sThOut = sThBack = false; }
+                try { ok = ThTry("travel home"); } finally { sThLast = sThOut = sThBack = false; }
                 if (GameStates.IsGameShuttingDown) return false;
                 if (ok) return true;
                 if (!SbBusy()) SaveThaw();   // the town plays on (audit F4: not out of another save)
