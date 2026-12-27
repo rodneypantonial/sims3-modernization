@@ -110,7 +110,7 @@ namespace Ts3Fixes
                     continue;
                 }
                 foreach (Vector3 p in pos)
-                    if (VhomeFadeWalkCore.GoalOk((p - start).Length(), ask)) { spot = p; return true; }
+                    if (VhomeFadeWalkCore.GoalOk((p - start).Length(), ask)) { spot = p; FarRoadTook(); return true; }
                 sVfwNoSpot = (sVfwNoSpot != null ? sVfwNoSpot + ", " : "") + ask.ToString("0") + " m: " + pos.Length + " refused (first " + (pos[0] - start).Length().ToString("0.0") + " m)";
             }
             return false;

@@ -104,3 +104,34 @@ lines in FarWalkCore.cs has a FarWalkTest assertion that fails under it. FarView
 FarViewTest; new-world reset and EcSpot order by source pins. Merger: run them at the fold.
 Done: PLAN.md, docs/index.md, fix ledger, docs/51 §883. Left: rule review and queue audit findings, selftest-all on the
 final head, gate.
+
+## State 6 (2026-12-28, part 2 stopped on context)
+**One call can block for seconds.** Old `FvcRoad` (aa14266d64) made exactly one FindPlaceOnRoadOffScreen call, no loop (17 probes
+were never in it) [verified, code]; log of chain syncroute-caller-1227 job 1 has 29 plans / 12127 ms from that caller in one sim
+frame, and 15+ / 8054 ms in the next [verified, log]; so one call ran them all. The "about 1.5 s per frame" worst case above is
+wrong: the hold cannot cut a call short, it only spaces them. That other callers' options and radii can be as slow is [inferred].
+Fixed in source, NOT built: only a spot the caller takes (`FarRoadTook`) resets the hold length; FsbAim asks through FarRoadAsk.
+farwalk, eventcrowd, farschoolbus selftests pass; new mutant lines not run.
+
+Minors, fix only if seen in logs (rule review of fe6f862808: PASS): one caller's slow points block all callers for up to 8 min
+(they fall back, no stall, no save change); six fast asks of about 100 ms add up to a hold; the cursor is not reset when the view
+moves, so "nearest lot first" holds only for the first ask (not zeroed: that would ask the same slow point again).
+
+## Left (in order)
+1. Rebuild ts3fixes.package (Steam) from this head, update builds.json rows, register, repin. New head needs a short review.
+2. Queue audit, "change first" (queue / repros.json / test-case files only):
+   a. logForbid: replace in every job by `^sync burst first: t=\d+, plan \d+ ms, frame \d+ plans ([2-9]\d{3}|\d{5,}) ms` (the old one
+      wants `frame NNNN ms`, native prints `frame <n> plans <ms> ms`, plandeadline.cpp:716); regexCases from real lines.
+   b. add `^sync burst frame: t=\d+, \d+ plans ([2-9]\d{3}|\d{5,}) ms`. Both must match the failing log
+      (C:/ts3wt/syncroute-caller-1227/probe-out/queue/*fireblastbake-steam-1725-ts3native.log) and not the passing
+      bornoff-1728 one; report the line counts.
+   c. logRequire in fireblastbake and both smoke jobs: `farviewcars: road=[01] hits=\d+/129 us=`.
+   d. repros.json farviewcars-road-sv, both wait steps (until, mustMatch): `cars-seen [0-9]+ trigger [1-9][0-9]*` becomes
+      `cars-seen ([1-9][0-9]* trigger [0-9]+|0 trigger [1-9][0-9]*)`; job note: trigger 0 in both visits proves the road test
+      only, not that our cars still trigger; the verdict must say so.
+   e. Cut ageupabort, bornoff and BP car jobs. Order: sv-farviewcars-road, fireblastbake, sv smoke, bp smoke, farwalk,
+      farschoolbus. (FsbAim note not needed: it is now held like the rest; "no road point" right after a `farroad:` line is the hold.)
+   f. This file: farschoolbus does not turn farviewcars off, only farwalk does.
+   g. Nice: farwalk-street-sv wait maxS 90 to 180.
+3. Dry-run, commit, selftest-all last (fail, timeout, unlisted, pureViolations all 0), then gate (not this agent).
+The selftest-all started on 374f4a1d85 was stopped; no runs alive.

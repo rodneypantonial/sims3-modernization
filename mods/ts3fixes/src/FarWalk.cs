@@ -172,6 +172,7 @@ namespace Ts3Fixes
                 if (FarRoadAsk(new Vector3(px, c.y, pz), FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos))
                     foreach (Vector3 x in pos)
                         if (FarWalkCore.SpotOk(x.x, x.z, c.x, c.z, e.x, e.z) && UfPosUnseen(x, kUfSimRadiusM)) { best = lot; spot = x; found = true; break; }
+                if (found) FarRoadTook();
                 sFwkCursor = FarWalkCore.NextCursor(k, found, FarRoadHeld());
                 if (found) return true;
             }
@@ -275,23 +276,24 @@ namespace Ts3Fixes
         // FarWalkCore.kRoadHoldUs, counted from the END of that call, and the caller gets "no spot" (its existing fallback).
         static long sRoadHoldUs, sRoadLenUs, sRoadWinUs, sRoadSpentUs;   // spent: search time of the last second, so several under-slow asks hold too
         static bool FarRoadHeld() { return FarWalkCore.RoadHeld(sRoadHoldUs, CbNowUs()); }
+        // the caller of the last FarRoadAsk took one of its spots
+        static void FarRoadTook() { sRoadLenUs = FarWalkCore.RoadTook(sRoadSpentUs, sRoadLenUs); }
         static bool FarRoadAsk(Vector3 p, FindPlaceOnRoadOption option, float m, out Vector3[] pos)
         {
             pos = null;
             long start = CbNowUs();
             if (FarWalkCore.RoadHeld(sRoadHoldUs, start)) return false;
-            bool found = false;
             try
             {
                 Quaternion[] rot;
-                return found = World.FindPlaceOnRoadOffScreen(null, p, option, m, out pos, out rot) && pos != null;
+                return World.FindPlaceOnRoadOffScreen(null, p, option, m, out pos, out rot) && pos != null;
             }
             finally
             {
                 long end = CbNowUs();
                 if (start - sRoadWinUs >= 1000000 || start < sRoadWinUs) { sRoadWinUs = start; sRoadSpentUs = 0; }
                 sRoadSpentUs += end - start;
-                sRoadHoldUs = FarWalkCore.RoadHold(end - sRoadSpentUs, end, found, ref sRoadLenUs, sRoadHoldUs);
+                sRoadHoldUs = FarWalkCore.RoadHold(end - sRoadSpentUs, end, ref sRoadLenUs, sRoadHoldUs);
                 if (sRoadSpentUs >= FarWalkCore.kRoadSlowUs) DiagLine("farroad: road searches took " + (sRoadSpentUs / 1000) + " ms, none for " + (sRoadLenUs / 1000000) + " s");
             }
         }

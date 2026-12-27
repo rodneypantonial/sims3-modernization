@@ -266,7 +266,7 @@ namespace Ts3Fixes
                 }
                 Vector3[] pos;
                 if (!FarRoadAsk(p, FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos)) continue;
-                foreach (Vector3 x in pos) if (UfPosUnseen(x, kUfSimRadiusM)) { spot = x; e.Probe = FarWalkCore.NextCursor(n, true, FarRoadHeld()) % kEcProbes; return true; }
+                foreach (Vector3 x in pos) if (UfPosUnseen(x, kUfSimRadiusM)) { spot = x; FarRoadTook(); e.Probe = FarWalkCore.NextCursor(n, true, FarRoadHeld()) % kEcProbes; return true; }
             }
             spot = Vector3.Invalid;
             return false;

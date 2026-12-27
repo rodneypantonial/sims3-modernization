@@ -145,9 +145,9 @@ static class FarWalkTest
 
         // road search hold: counted from the END of a slow call
         long S1 = FarWalkCore.kRoadSlowUs, len = 0;
-        Eq("fast call holds nothing", 0L, FarWalkCore.RoadHold(10 * S, 10 * S + S1 - 1, false, ref len, 0));
-        Eq("fast call keeps a hold", 99L, FarWalkCore.RoadHold(10 * S, 10 * S, false, ref len, 99));
-        long hold = FarWalkCore.RoadHold(10 * S, 22 * S, false, ref len, 0);
+        Eq("fast call holds nothing", 0L, FarWalkCore.RoadHold(10 * S, 10 * S + S1 - 1, ref len, 0));
+        Eq("fast call keeps a hold", 99L, FarWalkCore.RoadHold(10 * S, 10 * S, ref len, 99));
+        long hold = FarWalkCore.RoadHold(10 * S, 22 * S, ref len, 0);
         Eq("slow call holds from its end", 22 * S + FarWalkCore.kRoadHoldUs, hold);
         Eq("held right after", true, FarWalkCore.RoadHeld(hold, 22 * S));
         Eq("held to the last us", true, FarWalkCore.RoadHeld(hold, hold - 1));
@@ -156,15 +156,17 @@ static class FarWalkTest
         Eq("clock back does not hold for ever", false, FarWalkCore.RoadHeld(hold, -500 * S));
         foreach (long want in new long[] { 120, 240, 480, 480 })
         {
-            hold = FarWalkCore.RoadHold(0, S1, true, ref len, 0);   // a slow find doubles too
+            FarWalkCore.RoadHold(0, 1, ref len, 0);   // a fast answer the caller refused comes first (VfwRoadSpot: 30 m, then 200 m)
+            hold = FarWalkCore.RoadHold(0, S1, ref len, 0);
+            len = FarWalkCore.RoadTook(S1, len);      // a slow spot taken does not reset either
             Eq("hold doubles to the ceiling", want * S, len);
             Eq("the long hold is held", true, FarWalkCore.RoadHeld(hold, S1));
         }
-        FarWalkCore.RoadHold(0, 1, false, ref len, 0);
-        Eq("a fast miss keeps the length", 480 * S, len);
-        FarWalkCore.RoadHold(0, 1, true, ref len, 0);
-        Eq("a fast find resets", 0L, len);
-        FarWalkCore.RoadHold(0, S1, false, ref len, 0);
+        FarWalkCore.RoadHold(0, 1, ref len, 0);
+        Eq("a fast ask with no spot taken keeps the length", 480 * S, len);
+        len = FarWalkCore.RoadTook(S1 - 1, len);
+        Eq("a fast taken spot resets", 0L, len);
+        FarWalkCore.RoadHold(0, S1, ref len, 0);
         Eq("back to the first hold", FarWalkCore.kRoadHoldUs, len);
         Eq("cursor goes on after a miss", 4, FarWalkCore.NextCursor(3, false, false));
         Eq("cursor goes on after a slow find", 4, FarWalkCore.NextCursor(3, true, true));
@@ -177,7 +179,8 @@ static class FarWalkTest
             if (FarWalkCore.RoadHeld(until, now)) continue;
             int k = cur++, p = k % 2;
             if (p == 0) asked0++;
-            until = FarWalkCore.RoadHold(now, now + (p == 0 ? 2 * S1 : 1), p == 1, ref len, until);
+            until = FarWalkCore.RoadHold(now, now + (p == 0 ? 2 * S1 : 1), ref len, until);
+            if (p == 1) len = FarWalkCore.RoadTook(1, len);
             cur = FarWalkCore.NextCursor(k, p == 1, FarWalkCore.RoadHeld(until, now + 1));
         }
         Eq("slow point 0 asked once", 1, asked0);
