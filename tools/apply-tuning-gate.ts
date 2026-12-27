@@ -23,6 +23,8 @@ const SWITCH_READERS = ['ShortcutOn', 'ShortcutOnSlow', 'SwDefault'];
 const LOG_ONLY = 'a log line only: the hook goes in unconditionally and reads its switch per call; the line names the switches for tools/static/check-live-map.ts';
 const ALLOW: Record<string, string> = {
   'Fixes.ApplyCleanDefer switch': LOG_ONLY,
+  'Fixes.ApplyBcastOrder switch': 'the hook goes in unconditionally; the first and every 64th call re-read the switch',
+  'Fixes.Fy15Repair switch': 'no-op in Apply, on or off: the pristine arrays are cloned from the live ones just before',
   'Fixes.ApplySeatClash switch': LOG_ONLY,
   'Fixes.ApplyMopClaim switch': LOG_ONLY,
   'Fixes.ApplyFamilyBath switch': LOG_ONLY,
