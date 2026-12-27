@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/9201-clinics.md` (2026-12-22, decompiled, built, NOT RUN): clinics, house calls, lectures and autograph sessions, all ON: `clinicclosing` (79060-79062), `clinicagain` (79063-79065), `clinicend` (79066-79068), `clinicquit` (79069-79071), `housecallstale` (79072-79074), `housecallpatient` (79075-79077), `housecallhold` (79078-79080), `lecturecount` (79081-79083), `lecturehour` (79084-79086), `autographclosing` (79090-79092). Repros `<switch>-force`, queues `force-<switch>-1222`.
