@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/8602-venue-machines.md` (2026-12-22, decompiled, built, NOT RUN): karaoke machine, photo booth and DJ booth, all ON: `karaokepending` (73060-73062), `karaokeother` (73063-73065), `photoboothlock` (73066-73068), `photoboothother` (73069-73071), `djgrooveodds` (73072-73074), `djlastgenre` (73075-73077), `djboothdance` (73078-73080). Repros `<switch>-force`, queues `force-<switch>-1222`.

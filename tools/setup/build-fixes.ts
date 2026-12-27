@@ -131,6 +131,13 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kKaraokepending value="True" />
+    <kKaraokeother value="True" />
+    <kPhotoboothlock value="True" />
+    <kPhotoboothother value="True" />
+    <kDjgrooveodds value="True" />
+    <kDjlastgenre value="True" />
+    <kDjboothdance value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
