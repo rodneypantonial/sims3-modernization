@@ -186,3 +186,70 @@ Options:
 Left: fresh ts3-rule-reviewer on `git diff 8b65e83460..HEAD`, then selftest-all + gate-check. Neither run on this head.
 The registered package `.far-events-core-live-1227-b` and the save-matrix queue's pin predate these source changes:
 rebuild, register, repin before the run. No game run. No runs of this lane are alive.
+
+## Handoff 2026-12-27: option E and steps 2-5, design read and written down, NO source edit yet (context cap)
+
+Task list (from the coordinator; Rodney's rules): 1 option E (C:/ts3wt/early-reveal-options-1227.md), 2 household on the
+lot, 2b far events have priority over features that add Sims where the player looks, 3 minor findings, 4 selftests with
+mutants + package + repin save-matrix queue + smoke queue (dry-run both, read the text), 5 one ts3-rule-reviewer pass on
+the diff from a121566a73, then selftest-all + gate-check in the background. Commit after each step, push to `dev` only.
+Never edit RecloudCore.cs or CloudedPreload.cs. A Hold that writes nothing returns false. No EA alarm removed from a save,
+no far take inside a save, no whole guest build in a forced load, no Start check in MayResume, never stop run-mutants
+midway. No game chain. Commit last line `Assisted with AI`. Sources: mods/ts3fixes/src.
+
+### Step 1 design (checked against the code at a121566a73)
+- `CloudedSliced.cs`: `SpiFrozen` (:34) gets `bool Foot`. New `SpiFootprints(ulong id)` by `SpiRestore`: no-op unless the
+  id is in `sSpiLoading` and `!Foot`; set `Foot`; for flags `== Flags[i] | Model | Footprint` write `Flags[i] | Model`.
+  `SpiRestore` accepts that too: `now == (old|hide) || (f.Foot && now == (old|Model))`.
+- `SpiRunHook` (:532): `if (kActRefuse && FevArriving(a, lot)) { SpiFootprints(lot.LotId); return true; }`; delete `FevGuestWait`.
+- `VgRun` (`CloudedVenueGate.cs:149`): `if (FevArriving(a, vl)) { SpiFootprints(vl.LotId); return; }`.
+- `CloudedArrive.cs` `CaArrive`, after `if (st == kLoaded) return;` (:49): `if (!IsPlayerSim(sim) && FevWalkIn(sim, lot)) return;`.
+  `CaStep`, first thing in the try (before `w.Far` and `CbFirst`): same test when `w.S` alive and `w.S.LotCurrent == w.L`,
+  then `sCaWaits.RemoveAt(i); continue;`.
+- `FarEvent.cs`: `FevStage` gets `Dictionary<ObjectGuid,uint> Walk` (not Ids/Sims: walkers must never reach `FevPlace`,
+  `sFevBack` or a give-back). `FevWalkIn(s, lot)`: true only when `FevStaging(id) && SpiLoading(id)`; `SpiFootprints(id)`;
+  skip tracking when the guid is in `st.Ids`, in a `sFevBack` value, or its Model bit is already set (EA hid it: restoring
+  would fight EA), unless `sFevStuck` has it (use that `was`); else `Walk[g] = now; FevSetHidden(g)`.
+- TRAP: `FevBuild`'s `EcMake` puts the new Sim on the lot, so `CaArrive` may track it as a walker BEFORE `st.Own`; then
+  `FevHide` returns "already hidden" and the reveal leaves it invisible. `FevStage.Own` must take `was` from `Walk` and
+  remove the entry. (Also check: today that `CaArrive` call may itself far-take or `CbFirst` the built guest.)
+- `FevRehide`: also walkers; a walker gone from the lot, destroyed or now `IsPlayerSim` is unhidden and dropped (a held
+  stage that looks away has no time limit). `FevBeforeSave` and the stage-removal path of `FevReveal` unhide `Walk`.
+- `FevArriving` (:372 area): `return !st.Sims.Contains(id) && (id == st.R.Host || guests contains id);` (drop
+  `a.LotCurrent != lot`). Walkers are not in `Ids`, so the reveal does not reposition them.
+- `tools/selftest/farevents/run.ts`: update the rules that expect `CbFirst(vl, "fev guest")`, `FevGuestWait` and
+  `return a.LotCurrent != lot && (id == st.R.Host`.
+
+### Step 2 (verified in code: confirmed; small, about 8 lines)
+With a household Sim on the lot, `FevPark` never parks, `FevOnView` never stages (`FevHh`), `FevView` returns on `FevHh`
+before both `FevStart` and `a.View`, and a running live stage ends by `FevComing` (`FevShowNow` releases the unbuilt).
+So a StageLive event's bodiless guests are never built. Change:
+- `FevView`: `bool hh = FevHh(r); bool live = Planned && FevLiveOf(a, r) == true; if (hh && !(live &&
+  Household.ActiveHousehold != null)) return; if (live && FevStart(r, true)) return; if (!hh) a.View(r)` (keeps HlCamNear).
+  The `!FevComing(r)` term goes.
+- Live stage with `FevComing`: no `FevShowNow`; set new `st.Hh` and keep building. `FevStaging` = `!Done && !Hh`, so a
+  parked lot shows at once and nothing is re-clouded. Bodies stay hidden until complete or 10 s (shown-lot stage).
+- `FevReveal` keep-building condition: `st.Next < st.Want.Count && (st.Live || !FevHh(st.R))`.
+- `FevBuild` already skips household (`IsPlayerDesc`); `FevPlace` skips `IsPlayerSim`.
+- run.ts mutants/rules to update: "a household Sim waits for a live build", "half-built crowd shown".
+- Held (holdable) events with household on the lot are not parked, EA runs them: nothing to do.
+
+### Step 2b (not verified yet)
+Rule: while a far event is staging or live on a lot (StageLive too), features that add Sims where the player looks skip
+that lot (new and already picked Sims), and start again at the end; Sims on the lot stay; no household effect. One shared
+`FevOwnsLot(lot)` in the core, near-free with no records (`sFevBook.Count == 0`); a counter in `FevStatus`; a selftest
+check with a mutant per skipped feature; a line in docs/1064. Candidates: liveness floor (`Liveness.cs` `LgFloor` :371,
+`LivenessCore.Short`; same pick rule in `FarScene.cs:234`), `eventcrowd` (`EventCrowd.cs`, already asks `FevHolds` at
+`EcScan`: covers holds, not Live/Own records or Sims already picked), `eventcrowdring`; also look at `FarSceneYard.cs`
+(:210), `FarSimRing.cs`, `FarSimVisit.cs`, `FarSimT4.cs`, `FarView.cs`, `FarWalk.cs`. A file that belongs to another lane
+or a larger change goes back to the coordinator. Leave the core filler (`FevPick`) as it is; report how many it can add:
+from the code it only replaces a failed non-lead place one for one, so at most the planned non-lead places (< 20);
+confirm `FevCore.OnFail` / `kFill` before reporting (no "less than half" limit seen in `FevPlaceFailed`).
+
+### Step 3
+`FarEvent.cs` `FevPlaceFailed` live branch (`if (st.Live) { st.Next++; ...`): add `FevRelease(id, st.R.Key)` (this is the
+":922" finding). `run.ts:97` (`linkOk` / "mutant survived" lines ~97-102) and `run.ts:102` as in the coordinator's text;
+PLAN.md row near :2484; docs/1064.
+
+### State
+Head before this note a121566a73. No build, test or queue change in this pass. No runs alive.
