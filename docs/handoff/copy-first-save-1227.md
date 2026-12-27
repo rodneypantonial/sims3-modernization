@@ -117,3 +117,25 @@ Left:
 - Step 6: compile 1.67 / 1.69 (not done since these changes).
 - Step 7: dead code (`SgAskTell` and its tests, `SgSepRule`/`sSgSepAsk` if unreachable, `SepKeptNotice`), `.keep` size log.
 - Step 8: PLAN.md, docs/1061, fix ledger.
+
+## Review-prep run (2026-12-27, supersedes the lines above where they differ)
+Done (offline only, nothing game-tested):
+- ts3fixes compiles for 1.67 and 1.69 (refs `game-copy/assemblies` and `assemblies-ea169`, absolute TS3_REF_DIR / TS3_BUILD_DIR).
+- A long save name is recognised after the 40-character cut (`SepBase` / `SepFrom`, `CnAny` over the save list). New and
+  `SgOurName` mutants killed.
+- Cherry-picked 1ad24c114 (saveaudit SwKeepCopy rule). The `SgCopyDeferred` stub of 55412deb2 is still missing here.
+
+Three surviving mutants (saveguard run), all need work:
+- "a held write is strict": hidden by `sSgTold` (asked = true in the test); should die once `asked` is removed.
+- "a made copy hides that it is already damaged": add a test: `sSgCopyHeld` true and `kOutCopiedLate` still tells.
+- "a kept file refuses the save" (`sSgKeepOld` to `sSgSepAsk`): sepsave never drives `sSgKeepOld`; needs a sepsave case.
+
+Dead code, traced, not removed:
+- `SgAskTell` (no caller), `sSgTold`, `sSgAskShort/NoScript/Urn/Threw` (read only by `SgAskTell`; written in
+  CloudedSaveGuard.cs, CloudedBornUrn.cs 340-358, CloudedSaveBarrier.cs 494), `AskNotice`, `UnarmedNotice`,
+  `NoCopyNotice`, the `asked` argument of `UnarmedRefuses`. saveaudit "bu-told" reads `SgAskTell`: goes with it.
+- `SgSepRule`, `sSgSepRefused`, `sSgSepLots`, `sSgSepNow` (SepBegin is only called with false), `sSgSepAsk`, `SepFilled`,
+  `kSepRefusals`, `kSepQuestion`, `kSepTrip`. SaveGuardTest ~370-392 and SepSaveTest `SepAsk` / `AskSep` use them.
+- Still used: `SepKeptNotice`, `SepOutNotice`, `kBusyNotice`.
+
+Also left: saveaudit (compile fails / anchor sSbIdleAt, see below), `.keep` size log, PLAN.md, docs/1061, fix ledger.
