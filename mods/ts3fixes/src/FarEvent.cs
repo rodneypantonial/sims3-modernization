@@ -8,7 +8,7 @@ namespace Ts3Fixes
     // Far events (docs/1064): the game side of the shared core. F0a = interface and stubs; the bodies are F0b.
     // Every stub answers "nothing held, not staged, household": with any switch on the game behaves as before.
     // Lanes edit only their own FarEvent<Lane>.cs (and the shared entry their docs/1064 §5.2 row names).
-    // Slots: F0 9420-9439 (F9 included), F1-F8 ten each from 9440.
+    // Slots: F0 9711-9730 (F9 included), F1-F8 ten each from 9731.
     public static partial class Fixes
     {
         // One per FevKind a lane handles.

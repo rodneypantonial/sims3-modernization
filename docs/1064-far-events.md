@@ -269,7 +269,7 @@ Slots: reserve one block of 100 with `node tools/registry.ts reserve fixes 100` 
 builds under its branch name as version, with its own `builds.json` row; only the merger changes the master build set.
 
 **F0a built (branch feature/far-events-core-1227).** Differences from the text above, for lane agents:
-- Slots: F0 9420-9439 (F9 included), then F1 9440, F2 9450, F3 9460, F4 9470, F5 9480, F6 9490, F7 9500, F8 9510, ten each.
+- Slots: F0 9711-9730 (F9 included), then F1 9731, F2 9741, F3 9751, F4 9761, F5 9771, F6 9781, F7 9791, F8 9801, ten each.
 - Each stub holds `Fev<Lane>Register(List<FevAdapter>)`: add one `FevAdapter` subclass per `FevKind`. `ApplyFarEvents` calls `Hooks()` only
   when `farevents` and the lane switch are on at load; hooks must still ask `FevOn(kind)` at run time.
 - `FevTable.Minute` (ticks in one sim minute) is new; the adapter's `Table()` sets it.
