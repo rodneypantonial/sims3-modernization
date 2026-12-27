@@ -352,6 +352,21 @@ namespace Ts3Fixes
                 Ok(i == 2 ? got == 0 && !How.Exists(h => h.StartsWith("last")) : got == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && Rows.Count == 4 && sSgLastTry == 0, "last try " + i + ": " + string.Join(",", How.ToArray()));
                 sCbHhBorn.Clear(); LotManager.None = 0; sSgMove = false;
             }
+            // docs/1061: two refused saves, then a separate save; a background save does not count
+            Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; PageInAfter = 1000; Rows.Add(10); Def.Add(10);
+            CloudedSaveGuardCore.Separate = true; SgTarget("a.sims3", true);
+            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !sSgSepAsk, "separate: first save refused");
+            BeginTry(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && !sSgSepAsk && sSgSepRefused[10] == 1, "separate: a background save is refused and not counted");
+            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !sSgSepAsk, "separate: second save refused");
+            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && sSgSepAsk, "separate: third save refused under its name, separate save asked");
+            sSgSepNow = true; BeginTry(); Ok(SgOutRefuse(SgOut(), true, "save") && sSgSepLots.Count == 0, "separate: a name that is there is never written");
+            SgTarget("a - separate.sims3", false); BeginTry(); Ok(!SgOutRefuse(SgOut(), true, "save"), "separate: a new name is written"); sSgSepNow = false;
+            SgTarget("a - separate.sims3", true); BeginTry(); Ok(!SgOutRefuse(SgOut(), false, "save"), "separate: the separate save can be saved again");
+            SgTarget("a.sims3", true); BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save"), "separate: the first save stays refused");
+            CloudedSaveGuardCore.Separate = false; sSgSepAsk = false;
+            Ok(CloudedSaveGuardCore.SepName("Town.sims3", n => false) == "Town - separate", "separate: new name");
+            Ok(CloudedSaveGuardCore.SepName("Town", n => n == "Town - separate") == "Town - separate 2", "separate: a name that exists is skipped");
+            Ok(CloudedSaveGuardCore.SepName("Town", n => true) == null && CloudedSaveGuardCore.SepName("", n => false) == null, "separate: no free name, no save");
             // sec. 233: a deferred lot that can never be read: every save tries it and is refused; written empty never
             Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; PageInAfter = 1000; Rows.Add(10); Def.Add(10); paged.Clear();
             SgBegin(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && sSgOutAsked.Count == 0, "out: a background save asks nobody");

@@ -186,6 +186,28 @@ namespace Ts3Fixes
         // write has nothing left to protect, so no refusal (an unreadable list counts as listed); other saves are not touched
         public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }
         public const string kBusyNotice = "Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment.";
+        // docs/1061: set once the hook of the separate save is in (CloudedSeparateSave.cs)
+        public static bool Separate;
+        public const int kSepRefusals = 2;
+        // the first free name; null = none, then nothing is written
+        public static string SepName(string save, Predicate<string> exists)
+        {
+            string b = save ?? "";
+            if (b.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase)) b = b.Substring(0, b.Length - 6);
+            if (b.Length > 40) b = b.Substring(0, 40);
+            b = b.Trim();
+            if (b.Length == 0) return null;
+            for (int i = 1; i < 100; i++)
+            {
+                string n = b + " - separate" + (i == 1 ? "" : " " + i);
+                if (!exists(n)) return n;
+            }
+            return null;
+        }
+        public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry. After two refused saves, the next one is written as a separate save and your own save is left alone."; }
+        public static string SepDoneNotice(string name) { return "Saved as a separate save: \"" + name + "\". Lots that could not be loaded back are EMPTY in it. Your earlier save was not changed and still has them. You are now playing the separate save."; }
+        public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
+        public const string kSepTrip = "Not saved: a separate save is not possible during a trip. Your earlier save was not changed.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
         public static string MoveNotice(string lots) { return "The trip or move is held: these lots could not be loaded back: " + lots + ". A trip home tries again by itself; otherwise try again to go anyway. A safety copy of your save is made first where possible, and their content may be lost."; }
         public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4;   // what OutWritten says about the copy

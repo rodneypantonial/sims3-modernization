@@ -754,6 +754,7 @@ namespace Ts3Fixes
             ApplyCloudedNativeEventTuned();  // kCloudedNativeEventDefer (CloudedVenues.cs, docs/405): LotManager.OnWorldEvent depth counter
             ApplyCloudedVenueRouteTuned();   // kCloudedVenueRouteHook (CloudedVenues.cs): Lot.PlanToLot(Ex), GetFarthestLot over FarthestLotHook
             ApplyCloudedMapTagsTuned();      // kCloudedMapTags (CloudedMapTag.cs): SaveGameSynchronous over CtKeepSaveHook, map tag getters
+            ApplySeparateSave();             // kCloudedSeparateSave (CloudedSeparateSave.cs): SaveGameSynchronous, outermost
             ApplyCloudedRhAwayTuned();       // kCloudedRhAway (CloudedRhAway.cs): its 4 query sites (no key shared with ApplyCloudedRhQuery's), FindClosestCareerLocation
             ApplyCloudedRhqLengthTuned();    // kCloudedRhqLength (CloudedRhQuery.cs): 3 Length-only sites (no key shared with the other sites)
             ApplyCloudedSaveLoadTuned();     // kCloudedSaveLoad (CloudedSaveLoad.cs): arms the native save-load deferral with the tuned switches (was armed in Apply with the C# defaults)

@@ -285,7 +285,7 @@ namespace Ts3Fixes
             return refuse;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgTold.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgTold.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgSepRefused.Clear(); sSgSepLots.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -378,15 +378,37 @@ namespace Ts3Fixes
             bool trip = kind != CloudedSaveGuardCore.kGame && kind != CloudedSaveGuardCore.kBackground;
             Dictionary<ulong, int> asked = trip ? sSgOutHeld : sSgOutAsked;
             List<ulong> outOnly = ids.FindAll(o => !sSgNoScript.ContainsKey(o));
-            bool r = CloudedCore.SaveRefuse(outOnly.FindAll(o => !SgOutLetGo(o, asked)).Count, ignored);
+            bool sep = CloudedSaveGuardCore.Separate && !trip;   // Rodney 2026-12-26: the player's save is never written with a lot empty (CloudedSeparateSave.cs)
+            string own;
+            bool r = CloudedCore.SaveRefuse(outOnly.FindAll(o => sep ? !(sSgSepLots.TryGetValue(o, out own) && own == sSgName) : !SgOutLetGo(o, asked)).Count, ignored);
             if (!r && kind != CloudedSaveGuardCore.kHold) sSgKeepOut.AddRange(outOnly.FindAll(o => o != 0));
             foreach (ulong id in sSgNoScript.Keys) r |= SgNoScriptRefuse(id, ignored, kind);
             List<ulong> known = new List<ulong>(sSgOutAsked.Keys); known.AddRange(sSgOutHeld.Keys); known.AddRange(sSgOutKept.Keys); known.AddRange(sSgWaited.Keys);
             foreach (ulong id in known) if (!ids.Contains(id)) SgOutForget(id);   // in again
+            if (sep) r |= SgSepRule(outOnly, r, kind);
             if (r && CloudedSaveGuardCore.kBackground != kind) foreach (ulong id in ids) if (!asked.ContainsKey(id) && SgTried(id)) asked[id] = sSgSave;
             return r;
         }
-        static void SgOutForget(ulong id) { sSgOutAsked.Remove(id); sSgOutHeld.Remove(id); sSgOutKept.Remove(id); sSgWaited.Remove(id); }
+        // The separate save (docs/1061). sSgSepNow = this write is it: only under a name that is not there yet. Else only refused saves
+        // the player started count; the one after kSepRefusals of them asks the hook for a separate save.
+        static readonly Dictionary<ulong, int> sSgSepRefused = new Dictionary<ulong, int>();      // lot -> refused saves of the player
+        static readonly Dictionary<ulong, string> sSgSepLots = new Dictionary<ulong, string>();   // lot -> the separate save that already lacks it
+        static bool sSgSepNow, sSgSepAsk;
+        static bool SgSepRule(List<ulong> outOnly, bool refused, string kind)
+        {
+            if (sSgSepNow)
+            {
+                if (!CloudedSaveGuardCore.TargetGone) return true;
+                if (!refused) foreach (ulong id in outOnly) sSgSepLots[id] = sSgName;
+                return false;
+            }
+            if (!refused || kind != CloudedSaveGuardCore.kGame || outOnly.Count == 0) return false;
+            int n;
+            sSgSepAsk = outOnly.TrueForAll(o => SgTried(o) && sSgSepRefused.TryGetValue(o, out n) && n >= CloudedSaveGuardCore.kSepRefusals);
+            foreach (ulong id in outOnly) if (SgTried(id)) { sSgSepRefused.TryGetValue(id, out n); sSgSepRefused[id] = n + 1; }
+            return false;
+        }
+        static void SgOutForget(ulong id) { sSgSepRefused.Remove(id); sSgSepLots.Remove(id); sSgOutAsked.Remove(id); sSgOutHeld.Remove(id); sSgOutKept.Remove(id); sSgWaited.Remove(id); }
         // a lot whose page-in only waited (flush settle, household not known) has not failed: it counts as tried after kShortLoads saves
         // of waiting, so it cannot refuse saves for ever either
         static readonly Dictionary<ulong, Dictionary<int, bool>> sSgWaited = new Dictionary<ulong, Dictionary<int, bool>>();   // lot -> saves it waited in
