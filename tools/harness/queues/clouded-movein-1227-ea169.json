@@ -30,17 +30,17 @@
     "repro": "clouded-movein-refused-sv"
    },
    "expectFail": true,
-   "expectFailSeen": "page-in refused by keepout lot=0x6C11001AFEEEF710",
+   "expectFailSeen": "page-in refused by keepout lot=0x6C11001AFEEEF710 why=move-in",
    "logRequire": {
-    "page-in refused by keepout lot=0x6C11001AFEEEF710": 1
+    "page-in refused by keepout lot=0x6C11001AFEEEF710 why=move-in": 1
    },
    "regexCases": {
-    "page-in refused by keepout lot=0x6C11001AFEEEF710": {
+    "page-in refused by keepout lot=0x6C11001AFEEEF710 why=move-in": {
      "match": [
-      "ts3fixes: cloudedborn: save-guard: page-in refused by keepout lot=0x6C11001AFEEEF710 why=move"
+      "ts3fixes: save-guard: page-in refused by keepout lot=0x6C11001AFEEEF710 why=move-in"
      ],
      "noMatch": [
-      "page-in refused by keepout lot=0x0000000000000001"
+      "ts3fixes: save-guard: page-in refused by keepout lot=0x6C11001AFEEEF710 why=move dialog accept"
      ]
     }
    }
@@ -70,7 +70,8 @@
    "logRequire": {
     "move refused lot=0x6C11001AFEEEF710": 1,
     "page-in refused by keepout lot=0x6C11001AFEEEF710": 1,
-    "move notice shown": 1
+    "move notice shown": 1,
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1
    },
    "logForbid": {
     "move notice threw": 0,
@@ -80,7 +81,7 @@
    "regexCases": {
     "page-in refused by keepout lot=0x6C11001AFEEEF710": {
      "match": [
-      "ts3fixes: cloudedborn: save-guard: page-in refused by keepout lot=0x6C11001AFEEEF710 why=move"
+      "ts3fixes: save-guard: page-in refused by keepout lot=0x6C11001AFEEEF710 why=move dialog accept"
      ],
      "noMatch": [
       "page-in refused by keepout lot=0x0000000000000001"
@@ -124,6 +125,14 @@
      ],
      "noMatch": [
       "cloudedrecloud: check lot=0x1 census=same"
+     ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
+     "match": [
+      "ts3fixes: settings on: kCloudedA, kCloudedRecloud, kCloudedZ"
+     ],
+     "noMatch": [
+      "ts3fixes: settings on: kCloudedRecloudNpcCancel"
      ]
     }
    }

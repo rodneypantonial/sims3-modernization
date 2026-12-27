@@ -154,20 +154,5 @@ pre-mortem, gate, game run. Selftest: 27/27 mutants, both controls fail without 
 - Saves: the repro saves nothing. queue.ts hashes the guarded saves before and after each job and fails the job on a change.
 - Gap: Edit Town merge and split has no agent step, so only the selftest covers it.
 
-## Static review (2026-12-27)
-Diff against the design above (`CloudedMoveIn.cs`, the `MovingShowHook` change, the keepout switch). [verified, read]
-- Refusal happens before EA's first change in both hooks; the only EA call before it is `OnCanceled`.
-- The wait is bounded (20 s ceiling, two counted refusals, world teardown). A throwing page-in is caught and counts as not in.
-- `sCmiRefused` is cleared by the next `MovingDialog.Show` return and matched by model, so it cannot fail a later move.
-- `ProgressDialog.Close` is not in a `finally`: only a teardown of the dialog task can skip it, and then the world is going away. [inferred]
-- Household scope: this is a refusal, not a teleport, faked result or save change, so it applies to all households.
-- The keepout switch defaults to off and only refuses a page-in (test only).
-
-## Pre-mortem (2026-12-27)
-- The lot never loads (half loaded, script-less, backoff over 20 s): the player cannot move there until a reload. The notice says so.
-- The lot loads but slowly (over 20 s): same refusal; a second try usually succeeds [inferred].
-- EA's `Apply` path differs in a game from the IL reading (the dialog does not close, `Sleep` not allowed): the queue's `modal` check catches it.
-- A caller of `MovingDialog.Show` relies on the result: all six discard it [verified].
-- The houseboat hull swap picks another target lot after the wait: not covered [inferred].
-- The control could fail for another reason and count as expected: the `expectFailSeen` line shows only that the move reached the page-in.
-  Read the control's failing step (`home_is_target`) after the first run.
+## Static review and pre-mortem
+Moved to `docs/1065-clouded-movein.md`.
