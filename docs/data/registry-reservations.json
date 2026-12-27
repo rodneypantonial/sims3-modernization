@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-4300",
+      "kind": "doc",
+      "from": 4300,
+      "to": 4300,
+      "by": "offlot-1222",
+      "what": "rolewander: RoleHangAround wander count never written",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-39400",
+      "kind": "fixes",
+      "from": 39400,
+      "to": 39409,
+      "by": "offlot-1222",
+      "what": "rolewander 39400-39403 (counted / reset / would / errors), 39404-39409 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
