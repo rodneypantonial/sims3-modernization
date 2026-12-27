@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2692",
+      "kind": "doc",
+      "from": 2692,
+      "to": 2692,
+      "by": "water-boats-1222",
+      "what": "swimherewide: Swim Here into a pool retries once wider inside the clicked pool (fix/swimherewide); registry.ts refuses (contributor doc ranges full), entered by hand",
+      "at": "2026-12-22T02:40:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-29170",
+      "kind": "fixes",
+      "from": 29170,
+      "to": 29179,
+      "by": "water-boats-1222",
+      "what": "swimherewide (fix/swimherewide): fixed, would, no spot, errors, 29174-29179 spare (moved from 28760, held by other branches); registry.ts refuses (no contributor block free), entered by hand",
+      "at": "2026-12-22T02:40:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

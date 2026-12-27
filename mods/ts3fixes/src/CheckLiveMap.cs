@@ -1134,6 +1134,7 @@ namespace Ts3Fixes
                 case "svcadultpet": return EpJoin(EpLive(typeof(SapFireHook), 1), EpLive(typeof(SapPoliceHook), 1));
                 case "swapdelegates": return EpJoin(EpLive(typeof(SnManyHook), 2), EpLive(typeof(SnOneHook), 2));
                 case "swapinvokediag": return EpLive(typeof(SidHook), 1);
+                case "swimherewide": return EpLive(typeof(SwhHook), 1, "sSwhDelta", sSwhDelta, "get");
                 case "swiperestore": return EpLive(typeof(SwrRunHook), 1, "sSwrObj", sSwrObj, null, "sSwrFinal", sSwrFinal, null, "sSwrParent", sSwrParent, null, "sSwrSlot", sSwrSlot, null);
                 case "synctime": return EpLive(typeof(SfHook), 1);
                 case "tagjigleak": return EpJoin(EpLive(typeof(TjlHook), 0), EpLive(typeof(TusRunHook), 0, "sTutorFirst", sTutorFirst, null));

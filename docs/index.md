@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2692-swim-here-wide.md` (2026-12-22, decompiled, built, NOT RUN): `swimherewide` (ON, 29170-29173): SwimHere into a pool whose 1 m ring is blocked plans once more 1-4 m around the click and takes it only inside the clicked pool, else EA's edge walk and route failure; lead B6 (GetInPool / Pool.RouteToEdge plan reuse) skipped, not provably equivalent; repro swimherewide-force, queue force-swimherewide-1222
