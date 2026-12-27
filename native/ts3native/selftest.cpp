@@ -13475,6 +13475,7 @@ static void TestP5() {
 #include "crashreport-test.h"  // TestCrashReport ([CrashReport], docs/135)
 #include "watchpt-test.h"  // TestWatchpoint ([Watchpoint], docs/157 §8)
 #include "crashfx-test.h"  // TestCrashForensics ([CrashForensics], docs/157 §11.7)
+#include "nataudit-test.h"  // TestNatAudit (docs/942: WToA, CrModOf threads, memory sample lock)
 #include "apex-test.h"  // TestApex ([Compat] ApexStandDown, docs/148 §7)
 #include "retired-test.h"  // TestRetired ([Cleanup] RetiredModules, docs/1025)
 #include "saveframes-test.h"  // TestSavedFrames ([EaCrashFixes] SavedFrameGuard, docs/293)
@@ -15065,6 +15066,7 @@ int main(int argc, char** argv) {
     TestThreadStack();
     TestCrashReport();
     TestUserDiag();
+    TestNatAudit();  // docs/942
     TestSwarmGuardCore();   // docs/678
     TestSwarmGuardStub();
     TestDirWatchGuard();    // docs/890
