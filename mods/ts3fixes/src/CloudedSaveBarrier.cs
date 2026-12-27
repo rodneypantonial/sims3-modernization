@@ -173,6 +173,8 @@ namespace Ts3Fixes
         static void SbOwe(string kind)
         {
             sSbOwed = true;
+            // the file it was asked for: SaveName may be another one by the time saving is allowed (trip, another Save As)
+            try { sSbOwedName = Sims3.UI.Responder.Instance.OptionsModel.SaveName; } catch (Exception) { sSbOwedName = null; }
             string l = "save-barrier: saving turned off during the wait, owed kind=" + kind;
             ShortcutLog(l); DiagLine(l);
             SgNotice(kSbOwedNotice);
@@ -186,8 +188,17 @@ namespace Ts3Fixes
             Simulator.AddObject(new LoopTask(delegate
             {
                 bool ok = false;
-                try { ok = Sims3.UI.Responder.Instance.OptionsModel.SaveGame(false, true, false); }
-                finally { if (!ok) SgNotice(kSbLaterLost); }
+                try
+                {
+                    Sims3.UI.IOptionsModel m = Sims3.UI.Responder.Instance.OptionsModel;
+                    string now = m.SaveName;
+                    // mutant: ["the owed save takes the current name", "m.SaveName = sSbOwedName;", "{ }"]
+                    if (!string.IsNullOrEmpty(sSbOwedName)) m.SaveName = sSbOwedName;
+                    // synchronous, so a failure is seen; no Save As dialog: the name was chosen when it was asked
+                    try { ok = m.SaveGame(true, true, false); }
+                    finally { m.SaveName = now; }
+                }
+                finally { if (!ok && !sSbOwed) SgNotice(kSbLaterLost); }   // owed again: it is still coming
             }));
         }
 

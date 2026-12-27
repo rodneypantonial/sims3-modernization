@@ -188,10 +188,11 @@ namespace Ts3Fixes
         // rule 12-27: a save asked outside a task (a menu click) over a running one is asked again from one task, which waits its turn
         static ObjectGuid sSbLater;
         static bool sSbLaterAgain, sSbLaterName, sSbLaterAs;   // one pending save, the newest request wins
+        static string sSbLaterWant;   // the file it was asked for: the running save can change SaveName (null: Save As picks it)
         static bool SbLater(DisposeSaveHook save, bool synchronous, bool forceUseSaveName, bool forceSaveAs)
         {
             if (!Instantiator.kCloudedSaveQueue || synchronous || !SbBusy() || Simulator.CheckYieldingContext(false)) return false;
-            sSbLaterName = forceUseSaveName; sSbLaterAs = forceSaveAs; sSbLaterAgain = true;
+            sSbLaterName = forceUseSaveName; sSbLaterAs = forceSaveAs; sSbLaterAgain = true; sSbLaterWant = forceSaveAs ? null : ((Sims3.Gameplay.UI.OptionsModel)(object)save).SaveName;
             if (Simulator.GetTask(sSbLater) == null)
             {
                 sSbThen = null;   // a destroyed task's held quit is not the next one's
@@ -201,7 +202,7 @@ namespace Ts3Fixes
                     while (sSbLaterAgain)
                     {
                         sSbLaterAgain = false;
-                        if (SbQueued(save, sSbLaterName, sSbLaterAs)) continue;
+                        if (SbNamed(save, sSbLaterWant, sSbLaterName, sSbLaterAs)) continue;
                         // a quit or load is held: once more under a new name. Failing that, stay in the game, as EA's save-and-quit does
                         if (sSbThen != null && SbRetry(save)) continue;
                         SgNotice(kSbLaterLost);
@@ -223,9 +224,21 @@ namespace Ts3Fixes
         static bool SbQueued(DisposeSaveHook save, bool useSaveName, bool saveAs)
         {
             sSbCancelledBy = 0;
-            try { return save.SaveHook(false, useSaveName, saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value; }
+            // synchronous: EA's async form only starts a task and says true, so the held quit would not wait and a failure is never seen
+            try { return save.SaveHook(true, useSaveName, saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value; }
             catch (ResetException) { throw; }
             catch (Exception x) { ShortcutLog("save-barrier: queued save threw " + x.GetType().Name); return false; }
+        }
+
+        static bool SbNamed(DisposeSaveHook save, string want, bool useSaveName, bool saveAs)
+        {
+            if (string.IsNullOrEmpty(want)) return SbQueued(save, useSaveName, saveAs);
+            Sims3.Gameplay.UI.OptionsModel m = (Sims3.Gameplay.UI.OptionsModel)(object)save;
+            string now = m.SaveName;
+            // mutant: ["a queued save lands under whatever name the running one left", "m.SaveName = want;", ""]
+            m.SaveName = want;
+            try { return SbQueued(save, useSaveName, saveAs); }
+            finally { m.SaveName = now; }
         }
 
         static bool SbRetry(DisposeSaveHook save)
@@ -246,6 +259,7 @@ namespace Ts3Fixes
 
         // EA's quits without saving do not wait, so the queued save would die with the world. No hook here may sleep: a save writes task
         // stacks, and a frame of ours must not be in it. So the request is held, and the queued save's task makes it again when it is done.
+        static string sSbOwedName;
         static bool sSbOwed;   // a save held back because a trip came in during our wait (SbRun); written when saving is allowed again
         static bool SbHold(Sims3.Gameplay.Function quit)
         {   // these quits end this game: an owed save cannot be written into another one, so it is told
