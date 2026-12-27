@@ -277,6 +277,17 @@ Pre-mortem:
 - `FevRelease(sim, key)` needs the key the claim was made with (`r.Key`). A claimed Sim also keeps its body through a lot unload (`UdOdd`) until the claim ends.
 - Known limit: a lane switched off before the load has no adapter registered, so an object its `Hold` parked stays parked. No adapter on this branch parks anything; the first one that does must add the switched-off cleanup (`Scan`, `Parked`, `Resume`).
 
+### Not-held live events: staged on view (2026-12-27)
+
+For an event EA must run itself (NPC party F3, prom F7, orientation F11). Behind `farevents` and the lane switch, default off. Not game tested.
+
+- **Interface:** one member, `bool? FevAdapter.StageLive(FevRec r)`. null (default) = holdable, the Hold contract above applies. true or false = EA runs it: the core never calls `Hold`, `Resume` or `End` and logs no `HOLD-FAILED`. true = the guests may be built now.
+- **View:** with the camera at a started event, the clouded lot stays parked while `r.Guests` (those `StateAt` says are there) are built hidden, one a frame, under the D6 20 cap, claimed with `r.Key`; the lot is held. Then all show, and `View(r)` and `Pose` run in that frame. A lot already loaded is staged the same way, but it is visible while building.
+- **Show anyway** (`farevents: shown early why=`, counter `early=`): 10 s unpaused deadline, error, household or selected Sim on the lot or with its current interaction there. Also end of event, switch off and look-away, which free claims and places too.
+- **Failed guest:** retried once, then left out. No filler, no withdraw. A guest with a body elsewhere is left to EA.
+- **Release:** claims end at the event end; claims and places are freed when EA dropped the event, the lot is clouded again, the switch goes off and at world quit. After a load the book is empty; a Sim that already has a body is not built again. Nothing new is saved.
+- Unproven: EA 1.69, EA's event behaviour while the lot is parked (NPC routes are refused for up to 10 s), how early the camera counts as near at page-in (if only after the page-in starts, the lot shows first and is then staged visible).
+
 ### Third review (part 10, 2026-12-27)
 
 - `FevBook.Drop` releases the record's host and guest claims (every drop site).

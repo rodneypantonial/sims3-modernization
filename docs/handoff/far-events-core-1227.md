@@ -137,3 +137,12 @@ Open: not game tested; the new game-side mutant markers in FarEvent.cs are not y
 Done: claim ranking (started or staging over future), `Drop` releases claims, household sweep under a stage, safe `Table()` and one try per lot, failed hide/unhide kept tracked (no load cleanup, docs/1064 "Third review"). farevents (47 core mutants), unloaddesim, check-docs-code, check-live-map ok. Package far-events-core-1227-h, sha256 a22cc8d7966c8c6bf0e5eb6d6711ad7174bc6e9eaa864c6cdacc58d6006f928f.
 Adapter contract: `FevClaim(sim, until, ev, from)` (future event: `from` = `r.Start`); `Drop`/`FevDrop` releases host and guest claims; a throwing `Table()` means no table.
 Open: not game tested; game-side mutant markers in FarEvent.cs not run; no full selftest set, lane gate or staging queue; a view can stage a held event before its start. No background runs alive.
+
+## Live (not held) staging (branch feature/far-events-core-live-1227, not pushed)
+Done: docs/1064 "Not-held live events"; farevents selftest ok (52 mutants); package compiles (`build-fixes.ts --tag far-events-core-live-1227`, sha256 717e2cd82c3410a29689c1beb984ea4a456c13afd186335b63f0e478ef357e27, this worktree's build/).
+Open: ts3-rule-reviewer pass not run; game-side `// mutant:` markers only checked for unique search strings, run-mutants not run; no builds.json row; check-docs-code, check-live-map, selftest-all, lane gate not run; not game tested.
+Lanes:
+- F3 `FarEventNpcParty.cs`: override `StageLive(r)` = true when the `FevNpcBring` preconditions hold (party static is r.Ea, child Wait or Starting, nothing pending), else false. `Hold` stays. In `FevNpcBring` the core's guests are already in `r.Built`: use `room = sFevBook.Room(now) + r.Built` and `r.Built = Math.Max(r.Built, bring.Count)` instead of `+= extra`. The core supplies no fillers for it.
+- F7 `FarEventSchool.cs`: adds no record today. `Scan` (and the push-time watch) must add one (Kind Prom, Lot school, Guests = NPC teens EA would push, Start, End); override `Alive` (EaObject is null, so the default drops the record), `StageLive` = prom owed, `View` = run EA's push.
+- F11 orientation: no adapter code in its worktree yet. Same shape: record with Guests, `Alive`, `StageLive`, `View`.
+- Wedding lane, if the NPC resort wedding returns false from Hold: override `StageLive`.
