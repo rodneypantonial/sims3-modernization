@@ -154,3 +154,8 @@ Lanes:
 - F3 NPC party: as above under F3. F7 prom and F11 orientation: `Scan` adds the record, `StageLive` = the push is owed, `View` = the push.
 - Trick-or-treat: one record per visited lot, Guests = the NPC children EA sends there, End = end of the night. `StageLive` = true only if they should already be on that lot; guests still walking with a body are left alone.
 - Claims on the guests last until `r.End` (or unstage / drop); while claimed, the body is kept by every unload path.
+
+## State at finish pass (2026-12-27, stopped at the context limit)
+Done: rule review PASS on a2cc911aea (6 minors fixed; the later edits are not reviewed), UdTied honours claims, `FevArriving`, `FevSeen` camera ring, farevents selftest ok (52 mutants), package compiled with TS3_REF_DIR = main checkout game-copy/assemblies and registered (ts3fixes.package.far-events-core-live-1227, sha256 6a9b9ff85a35...), check-docs-code and check-live-map ok.
+Next: selftest-all, gate-check --branch feature/far-events-core-live-1227, run-mutants on FarEvent.cs (never stop midway; new marker lines in the stage step), review of the post-a2cc911aea diff, report to Lenovo (docs/1064 "Camera").
+No background runs alive.
