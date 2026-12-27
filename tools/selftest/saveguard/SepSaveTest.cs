@@ -7,10 +7,12 @@ using Sims3.Gameplay.UI;
 using Sims3.SimIFace;
 using Ts3Fixes;
 
-namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator { public static ObjectGuid CurrentTask; } }
+namespace Sims3.SimIFace { public class ResetException : Exception { } public class Gameflow { public static Gameflow Singleton = new Gameflow(); public static bool Disabled; public bool IsSaveDisabled(out string why) { why = null; return Disabled; } } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator { public static ObjectGuid CurrentTask; } }
 namespace Sims3.UI
 {
     public static class TwoButtonDialog { public static bool Yes; public static bool Show(string a, string b, string c) { return Yes; } }
+    public static class UIManager { public static object Modal; public static object GetModalWindow() { return Modal; } }
+    public static class ScreenGrabController { public static bool InProgress; }
     public class Responder { public static Responder Instance = new Responder(); public OptionsModel OptionsModel = new OptionsModel(); }
 }
 namespace Sims3.Gameplay { public class LiveModeState { } public static class GameStates { public static bool IsTravelling, WorldMoveRequested, IsEditTownState; public static string MovingWorldName, LoadFileName; } }
@@ -42,6 +44,8 @@ namespace Ts3Fixes
         public static bool Sync(bool force, bool saveAs)
         {
             OptionsModel m = Sims3.UI.Responder.Instance.OptionsModel;
+            if (Gameflow.Disabled || Sims3.UI.UIManager.Modal != null || Sims3.UI.ScreenGrabController.InProgress) return false;   // EA's refusals: no dialog
+            if ((saveAs || m.SaveName == "") && Typed == null) return false;   // the name dialog, cancelled
             if (saveAs || m.SaveName == "") { string n = Typed; if (n.ToLower().EndsWith(".sims3")) n = n.Substring(0, n.Length - 6); Ask(Fixes.SaveExistsHook.ExistsHook(n), n); m.SaveName = n; }
             m.SaveName = Ext(m.SaveName);
             if (PreThrow) throw new InvalidOperationException();
@@ -137,6 +141,16 @@ namespace Ts3Fixes
             Ok(SepWorld.Save(false) && SepWorld.Files["old - separate"] == "other" && SepWorld.Files["old - separate 2"] == "new", "copy fails, name taken: the next free name");
             load(""); Sims3.Gameplay.GameStates.LoadFileName = null; M.SaveName = ""; SepWorld.Typed = "Brand";
             Ok(SepWorld.Save(false) && CloudedIc.Copies == 0 && Kept && SepWorld.Files.ContainsKey("brand"), "never saved: nothing to copy, EA's name dialog");
+            // the name dialog cancelled is no failure; EA refusing before it opens is one
+            load(""); SepWorld.Typed = null; sSbCancelled = false;
+            Ok(!SepWorld.Save(true) && sSbCancelled, "cancelled name dialog: a cancel");
+            for (int r = 0; r < 3; r++)
+            {
+                load(""); SepWorld.Typed = "Brand"; sSbCancelled = false;
+                Gameflow.Disabled = r == 0; Sims3.UI.UIManager.Modal = r == 1 ? new object() : null; Sims3.UI.ScreenGrabController.InProgress = r == 2;
+                Ok(!SepWorld.Save(true) && !sSbCancelled, "EA refuses before the dialog, not a cancel: " + r);
+                Gameflow.Disabled = false; Sims3.UI.UIManager.Modal = null; Sims3.UI.ScreenGrabController.InProgress = false;
+            }
             load(""); sBusy = sQueueEnds = true;
             Ok(SepWorld.Save(false) && sQueued == 1, "second save during a save: queued, then written");
             // after a trip home or Edit Town of another world EA's name is "<name>.sims3:<world>" (GameStates.SetLoadFileName)

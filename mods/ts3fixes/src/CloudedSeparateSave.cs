@@ -159,6 +159,12 @@ namespace Ts3Fixes
         }
         static bool SgSameName(string a, string b) { return a != null && b != null && string.Equals(CloudedSaveGuardCore.Bare(a), CloudedSaveGuardCore.Bare(b), StringComparison.OrdinalIgnoreCase); }
 
+        static bool SgSaveRefused()
+        {
+            string why;
+            return Gameflow.Singleton.IsSaveDisabled(out why) || UIManager.GetModalWindow() != null || ScreenGrabController.InProgress;
+        }
+
         public class SeparateSaveHook
         {
             public bool SaveHook(bool forceUseSaveName, bool forceSaveAs)
@@ -189,11 +195,13 @@ namespace Ts3Fixes
                         if (fresh != null) { m.SaveName = fresh + ".sims3"; forceUseSaveName = true; }
                     }
                     string before = m.SaveName;
+                    // EA's own test at its entry, no yield in between: it refuses before the name dialog could open
+                    // mutant: ["a refusal before the dialog reads as a cancel", "bool refused = SgSaveRefused();", "bool refused = false;"]
+                    bool refused = SgSaveRefused();
                     saved = SaveOrig(forceUseSaveName, forceSaveAs); pre = false;
                     // EA sets SaveName once its name dialog is accepted: untouched = the player cancelled
-                    // shortcut: EA's own refusal before that dialog reads as a cancel too (it shows its own message); hook the dialog if that matters
                     // mutant: ["a cancel is not seen", "object.ReferenceEquals(before, m.SaveName)) sSbCancelled", "false) sSbCancelled"]
-                    if (!saved && (forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName)) && object.ReferenceEquals(before, m.SaveName)) sSbCancelled = true;
+                    if (!saved && !refused && (forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName)) && object.ReferenceEquals(before, m.SaveName)) sSbCancelled = true;
                 }
                 finally
                 {
