@@ -171,6 +171,8 @@ for (const [name, where, from, to] of over) {
   if (overlap(u.sb, '-mut', u.acc, u.core)) console.log('FAIL mutant survived: ' + name); else okOver++;
 }
 console.log(`save overlap mutations killed ${okOver}/${over.length}`);
+const compaction = readFileSync(join(SRC, 'Compaction.cs'), 'utf8');
+if (!/sSbOwnLoad = true;\s+try\s+\{[\s\S]{0,300}TransitionToLeaveInWorld\(\);[\s\S]{0,200}TransitionToGameStateReloadWorld\([^\n]*\s+\}\s+finally \{ sSbOwnLoad = false; \}/.test(compaction)) { console.log('FAIL compaction reloads outside sSbOwnLoad'); process.exit(1); }
 // the queued save and EA's quits (DisposeSpread.cs, the real text): a save that throws is told and the next one runs; a quit waits for it
 const later = readFileSync(join(SRC, 'DisposeSpread.cs'), 'utf8').replace(/\r\n/g, '\n').split('// rule 12-27: a save asked outside a task')[1].split('        public class DisposeSaveHook')[0].replace(/^[^\n]*\n/, '');
 function laterRun(code: string, tag: string): boolean {
@@ -217,6 +219,7 @@ static partial class Fixes {
       order = ""; ok &= SbLater(s, false, false, false); quit(); quit();
       ok &= order == "";                                                        // held: the hook returns, neither saves nor quits
       Simulator.Run(); ok &= order == "s" + "LQNXR"[Array.IndexOf(quits, quit)] && said.Count == 0;   // written, then quit once
+      order = ""; SbLater(s, false, false, false); sSbOwnLoad = true; quit(); sSbOwnLoad = false; ok &= order.Length == 1; Simulator.Run();   // compaction's own load is not held
     }
     System.Action<int, bool> go = delegate(int fails, bool quit) { said.Clear(); order = ""; s.Fails = fails; s.SaveName = "old.sims3"; SbLater(s, false, false, false); if (quit) GameStates.TransitionToGameStateQuit(); Simulator.Run(); };
     go(1, false); ok &= order == "s" && said.Count == 1 && s.SaveName == "old.sims3";   // no quit held: told, no second try
@@ -244,7 +247,7 @@ const laterMut: [string, string][] = [['(!SbHold(GameStates.TransitionToLeaveInW
   ['(!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) ', ''], ['(!SbHold(InWorldState.ExplorerExitToLauncher)) ', ''],
   ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['if (sSbThen != null && SbRetry(save)) continue;', ''], ['sSbThen = null;   // EA stays', ''],
   ['if (then != null) then();', ''], ['sSbLater = ObjectGuid.InvalidObjectGuid;', ''], ['SgNotice(kSbLaterLost);\n', '\n'],
-  ['saveAs) || sSbCancelled;', 'saveAs);'], ['m.SaveName = old; return false;', 'return false;'], ['sSbCancelled = false;\n', '\n']];
+  ['saveAs) || sSbCancelled;', 'saveAs);'], ['sSbOwnLoad || ', ''], ['m.SaveName = old; return false;', 'return false;'], ['sSbCancelled = false;\n', '\n']];
 for (const [from, to] of laterMut) {
   const at = from.startsWith('(!') ? 'if ' + from : from;
   if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);

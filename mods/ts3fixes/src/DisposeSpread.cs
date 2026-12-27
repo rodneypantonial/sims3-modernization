@@ -238,12 +238,13 @@ namespace Ts3Fixes
         }
 
         static Sims3.Gameplay.Function sSbThen;   // the quit held back until the queued save is written
+        static bool sSbOwnLoad;   // compaction is reloading: its own load is not the player's, never held
 
         // EA's quits without saving do not wait, so the queued save would die with the world. No hook here may sleep: a save writes task
         // stacks, and a frame of ours must not be in it. So the request is held, and the queued save's task makes it again when it is done.
         static bool SbHold(Sims3.Gameplay.Function quit)
         {
-            if (Simulator.GetTask(sSbLater) == null) return false;
+            if (sSbOwnLoad || Simulator.GetTask(sSbLater) == null) return false;
             sSbThen = quit;   // the newest wins
             return true;
         }

@@ -218,12 +218,17 @@ namespace Ts3Fixes
                 screen = true;
                 Simulator.Sleep(0);
                 if (ShortcutOn("compactionfail")) throw new InvalidOperationException("compactionfail test switch");  // repro compaction-abort
-                if (menu)
+                sSbOwnLoad = true;
+                try
                 {
-                    sCpMenuMeta = meta;
-                    GameStates.TransitionToLeaveInWorld();
+                    if (menu)
+                    {
+                        sCpMenuMeta = meta;
+                        GameStates.TransitionToLeaveInWorld();
+                    }
+                    else GameStates.TransitionToGameStateReloadWorld(file, meta, InWorldState.SubState.LiveMode, true);
                 }
-                else GameStates.TransitionToGameStateReloadWorld(file, meta, InWorldState.SubState.LiveMode, true);
+                finally { sSbOwnLoad = false; }
             }
             catch (Exception)
             {
