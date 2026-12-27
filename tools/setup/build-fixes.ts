@@ -1002,6 +1002,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDjCleanup value="True" />
     <kVampireHuntGlow value="True" />
     <kHotTubWoohooFx value="True" />
+    <kSprayTanResult value="True" />
     <kBribeGuard value="True" />
     <kOppphotocount value="True" />
     <kOppstaylateagain value="True" />
