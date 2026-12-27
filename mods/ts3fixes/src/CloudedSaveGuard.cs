@@ -974,22 +974,24 @@ namespace Ts3Fixes
                 return r;
             }
             int armed = -1, res = 0;
-            bool strict = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
+            bool refusable = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
+            // no SaveHook (Separate false): nothing can write under a new name, so nothing is refused and native must not fail the write. A
+            // save with damaged or left-out content still loads; only one that could not be loaded would be refused, and none of these is one
+            bool strict = refusable && CloudedSaveGuardCore.Separate;
             // a travel save: its info step holds the working folder, not the save. Native copies Saves\<the name given here>; an older native
             // has no such call and would copy the working folder, so it is not armed.
             try { if (!travel || CloudedIc.KeepFrom(SgTripSave()) == 1) armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
-            bool damaged = (ouNew.Count > 0 || sh.Count > 0 || ns.Count > t) && strict && (armed != 1 || sSgNoRun || !SgStrictNative());
-            // Separate false (no SaveHook): no write under a new name can follow a refusal, so a full copy made here and now lets the save go on
+            bool damaged = (ouNew.Count > 0 || sh.Count > 0 || ns.Count > t) && refusable && (armed != 1 || sSgNoRun || !SgStrictNative());
+            // Separate false: a full copy made here and now where the armed one cannot be relied on; without one the save is still written
             bool now = false;
             // mutant: ["no separate save: a possible copy is not tried", "if (!CloudedSaveGuardCore.Separate && (damaged", "if (false && (damaged"]
-            if (!CloudedSaveGuardCore.Separate && (damaged || CloudedSaveGuardCore.UnarmedRefuses(strict, armed, kind)))
+            if (!CloudedSaveGuardCore.Separate && (damaged || CloudedSaveGuardCore.UnarmedRefuses(refusable, armed, kind)))
             {
                 int c = -1;
-                // mutant: ["a failed copy lets the write go on", "if (c == 1 || c == 2)", "if (c != 0)"]
+                // mutant: ["a failed copy counts as made", "if (c == 1 || c == 2)", "if (c != 0)"]
                 try { if (sSgName.Length > 0 && CloudedIc.KeepFrom(sSgName + ".sims3") == 1) c = CloudedIc.Carry(19, 0, 0); } catch (Exception x) { SgThrew(0, "copy now", x); }
-                if (c == 1 || c == 2) { SgDisarm(); now = true; armed = 1; res = c; strict = damaged = false; }
-                // mutant: ["no separate save: refused without a word", "else SgSay(CloudedSaveGuardCore.kNoCopyNoSave);", ""]
-                else SgSay(CloudedSaveGuardCore.kNoCopyNoSave);
+                if (c == 1 || c == 2) { SgDisarm(); now = true; armed = 1; res = c; }
+                damaged = false;   // written either way; KeepNotice, OutWritten and kKeepFailed below warn
             }
             // lots out, short or without scripts: no copy, no save, at every try (Rodney 2026-12-24); what EA cannot stop is written and warned.
             // Urns and checks that threw (us, t) are refused once only, below
@@ -1031,9 +1033,6 @@ namespace Ts3Fixes
             {
                 PatchCounters()[9581]++;
                 SaveRun.Cur.sSgKeepOld = true;
-                // no SaveHook (an EA method missing): nothing writes under a new name after this, and KeepNotice promised a copy
-                // mutant: ["no separate save: a failed copy at the write is not told", "if (!CloudedSaveGuardCore.Separate) SgSay(CloudedSaveGuardCore.kNoCopyNoSave);", ""]
-                if (!CloudedSaveGuardCore.Separate) SgSay(CloudedSaveGuardCore.kNoCopyNoSave);
                 return w;   // native failed the info step: the game wrote nothing
             }
             // no copy could be armed and no KeepNotice either: a failed copy is told at every such save all the same

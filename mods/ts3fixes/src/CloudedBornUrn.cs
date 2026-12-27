@@ -371,16 +371,16 @@ namespace Ts3Fixes
             return refuse;
         }
 
-        // the trip holds (sThOut): would every parked urn go into a save now? Attach, count, detach. Not Edit Town. A broken urn that may
-        // be destroyed does not hold a trip; the trip home's last round gives way for every urn
+        // the trip holds (sThOut): would every parked urn go into a save now? Attach, count, detach. Not Edit Town. It never holds the trip
+        // (Rodney 2026-12-27): the travel save leaves an unattached urn out after it armed a full copy (BuSaveRefuse, SgKeepWrite), and warns
         static bool BuTripRefuse()
         {
             if (!sThOut || sBuParked.Count == 0) return false;
             foreach (BuPark p in sBuParked.Values) p.Doomed = false;
             BuSaveAttach();
-            if (!sThBack || sThLast) try { BuLastTry(); }   // outbound, and the trip home's last round
+            try { BuLastTry(); }   // the trip goes after this round
                 catch (Exception x) { DiagLine("bornurn: last try threw " + x.GetType().Name); }   // the trip home goes whatever happens to an urn
-            int left = 0, held = 0, all = sBuParked.Count;
+            int left = 0, all = sBuParked.Count;
             int doomed = 0, own = 0;
             foreach (BuPark p in sBuParked.Values)
             {
@@ -389,18 +389,14 @@ namespace Ts3Fixes
                 left++;
                 if (p.Doomed) doomed++;
                 else if (BuStaysBroken(p, f)) own++;
-                else held++;
             }
             BuSaveDetach();
             string l = "bornurn: trip check, parked " + all + " not attached " + left + " to destroy " + doomed + " kept " + own;
             ShortcutLog(l); DiagLine(l);
-            if (left > 0 && sThBack && sThLast) { PatchCounters()[9692]++; ShortcutLog("bornurn: trip home goes without " + left + " parked urns"); return false; }
-            if (held > 0) sThWhy = sThBack ? CloudedSaveGuardCore.UrnHomeNotice(held) : CloudedSaveGuardCore.UrnTripNotice(held);
-            return held > 0;
+            if (left > 0 && sThBack) { PatchCounters()[9692]++; ShortcutLog("bornurn: trip home goes without " + left + " parked urns"); }
+            return false;
         }
 
-        // ---- an urn a trip cannot take (Rodney 2026-12-23): repaired if it can be, else destroyed after the save's full copy ----
-        // SimDescription.Dispose's mark: Fixup() would set the record valid again
         static bool BuDisposed(SimDescription d) { return d.Household == null && !d.IsValidDescription && sBuGenealogy.GetValue(d) == null; }
 
         // the repair. An urn still out that may be destroyed is marked; one that may not keeps the old rule (blocks out, left broken home)

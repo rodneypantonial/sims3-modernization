@@ -1,17 +1,14 @@
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedTravelHold.cs --check "node tools/selftest/travelhold/run.ts"
-// mutant: ["a stuck lot holds the trip", "return step == CloudedTravelHoldCore.kGo || sThWhy == null;", "return step == CloudedTravelHoldCore.kGo;"]
 // mutant: ["the switch is not read", "sThIn && Instantiator.kCloudedTravelHold", "sThIn"]
 // mutant: ["a trip leaves with a lot out", "if (!held)", "if (false)"]
 // mutant: ["a refusal for another reason counts as ok", "== kThDry;", "!= 11;"]
 // mutant: ["a throwing attempt ends the hold", "ThLog(\"attempt threw \" + x.GetType().Name + \": \" + x.Message); return false;", "throw;"]
 // mutant: ["a hold that threw stops the trip", "return true; }", "return false; }"]
-// mutant: ["a caller that cannot wait is held for a lot", "return ok || sThWhy == null;", "return ok;"]
 // mutant: ["a throw lets the trip home go", "ThLog(\"STUCK travel home threw \"", "HomeOrig(); ThLog(\"STUCK travel home threw \""]
 // mutant: ["edit town leaves with a lot out", "{ ThEditStays(); return; }", "{ ThEditStays(); }"]
 // mutant: ["edit town stays without its exit button", "m.Invoke(puck, new object[] { false });", ""]
 // mutant: ["edit town stays without its height map", "if (h != null) h.SetValue(null, true);", ""]
 // mutant: ["a stuck trip home leaves re-clouding frozen", "if (!SbBusy()) SaveThaw();   // the town plays on", ""]
-// mutant: ["the last round does not load beside", "sThLast = !CloudedTravelHoldCore.HomeAgain(round);", ""]
 // mutant: ["a cancelled trip leaves re-clouding frozen", "if (!go && !SbBusy()) SaveThaw();", ""]
 // mutant: ["a refused town move goes on", "if (!cancel || saved)", "if (true)"]
 // mutant: ["the town move stays requested", "GameStates.WorldMoveRequested = false;", ""]
@@ -51,11 +48,10 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         const uint kThDry = 0xFFFFFFFE;   // the dry run's result: not 0, so nothing is committed
-        static bool sThIn, sThBusy, sThOk, sThOut, sThBack;   // sThOut: the running hold checks the parked urns; sThBack: for the trip home
+        static bool sThIn, sThBusy, sThOk, sThOut, sThBack;   // sThOut: the running hold tries the parked urns; sThBack: for the trip home
         sealed class ThDay { public VisaManager Visa; public WorldName World; public int Days; }
         static List<ThDay> sThDays = new List<ThDay>(), sThHeld = new List<ThDay>();   // counted by EA just now; held back for the trip home
         static List<ThDay> sThNow;   // taken off by the running HomeHook; a field, not its local: its frame may be saved
-        static string sThWhy;   // the player's text when our own check refused the hold
         static ObjectGuid sThTask = ObjectGuid.InvalidObjectGuid, sThHome = ObjectGuid.InvalidObjectGuid;
 
         static bool ThOn() { return sThIn && Instantiator.kCloudedTravelHold && !sSgOff && CbLive(); }
@@ -73,7 +69,7 @@ namespace Ts3Fixes
         }
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
-        static void ThReset() { sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThWhy = null; sThFares.Clear(); sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static void ThReset() { sThBusy = sThOk = sThOut = sThBack = false; sThFares.Clear(); sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
 
         // nothing out, short, unchecked or half done: the trip starts as in vanilla
         static bool ThWork()
@@ -87,7 +83,6 @@ namespace Ts3Fixes
         static bool ThAttempt()
         {
             int token = SaveGate.Enter(System.Environment.TickCount), carried;
-            sThWhy = null;
             sCarryRedo = true;   // nothing carried, and the whole hold is one save for "asked before"
             try { return SbRunOnce(false, CloudedSaveGuardCore.kHold, delegate { return kThDry; }, out carried) == kThDry; }   // any other result: the write was not reached
             catch (Exception x) { ThLog("attempt threw " + x.GetType().Name + ": " + x.Message); return false; }   // a try without progress
@@ -118,8 +113,8 @@ namespace Ts3Fixes
             } while (step == CloudedTravelHoldCore.kAgain);
             }
             ThLog((step == CloudedTravelHoldCore.kGo ? "go " : "STUCK ") + why + " tries=" + n + " ms=" + unchecked(System.Environment.TickCount - t0));
-            if (step != CloudedTravelHoldCore.kGo) { BuUnmark(); if (sThWhy == null) ThLotNotice(); }   // no urn goes; names the lots
-            return step == CloudedTravelHoldCore.kGo || sThWhy == null;   // lots never hold the player (Rodney 2026-12-27)
+            if (step != CloudedTravelHoldCore.kGo) { BuUnmark(); ThLotNotice(); }   // no urn goes; names the lots
+            return true;   // neither lots nor urns hold the player (Rodney 2026-12-27)
         }
 
         static void ThLotNotice()
@@ -152,7 +147,7 @@ namespace Ts3Fixes
                 ok = !SbBusy() && ThAttempt();
             }
             ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
-            return ok || sThWhy == null;
+            return true;
         }
 
         // The hold runs in a task of its own: a reset Sim must not end it half way. The Sim waits in frames, the game runs on.
@@ -190,9 +185,8 @@ namespace Ts3Fixes
             for (int round = 1; ; round++)
             {
                 bool ok;
-                sThLast = !CloudedTravelHoldCore.HomeAgain(round);
                 sThOut = sThBack = true;
-                try { ok = ThTry("travel home"); } finally { sThLast = sThOut = sThBack = false; }
+                try { ok = ThTry("travel home"); } finally { sThOut = sThBack = false; }
                 if (GameStates.IsGameShuttingDown) return false;
                 if (ok) return true;
                 if (!SbBusy()) SaveThaw();   // the town plays on (audit F4: not out of another save)
@@ -332,9 +326,8 @@ namespace Ts3Fixes
             if (Simulator.GetTask(sThHome) == null) TravelUtil.PlayerMadeTravelRequest = false;
         }
 
-        static void ThNotice()   // our reason when we have one, else EA's own "the trip is off" text; a closed world has no Sim to ask
+        static void ThNotice()   // EA's own "the trip is off" text; a closed world has no Sim to ask
         {
-            if (sThWhy != null) { SgNotice(sThWhy); sThWhy = null; return; }
             try { StyledNotification.Show(new StyledNotification.Format(Sims3.Gameplay.Utilities.Localization.LocalizeString("Gameplay/Visa/TravelUtil:ForceMoveCancel"), StyledNotification.NotificationStyle.kSystemMessage)); }
             catch (Exception x) { ThLog("notice threw " + x.GetType().Name); }
         }
@@ -370,7 +363,7 @@ namespace Ts3Fixes
                 bool asked = TravelUtil.PlayerMadeTravelRequest;
                 bool paid = false;
                 bool was = sThOut;   // a second board that cannot wait must not clear the sleeping hold's flag
-                sThOut = true; sThWhy = null;
+                sThOut = true;
                 try
                 {
                     if (ThWork() && Simulator.CheckYieldingContext(false))
@@ -381,7 +374,7 @@ namespace Ts3Fixes
                     if (!held)
                     {
                         ThLog("board refused by the hold " + BoardState(household, sims));
-                        if (sThWhy != null) { PatchCounters()[9688]++; ThNotice(); }   // else EA's caller says it
+                        // EA's caller says it
                     }
                     else
                     {

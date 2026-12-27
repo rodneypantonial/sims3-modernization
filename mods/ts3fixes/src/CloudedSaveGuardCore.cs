@@ -290,7 +290,6 @@ namespace Ts3Fixes
         public static string CopyNewNameNotice(string lots, string name) { return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ") + "Your earlier save could not be copied, so it was not changed. The game was saved as \"" + name + "\" and you are now playing that save."; }
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
         public static string SepKeptNotice(string name, string lots) { return "The save \"" + name + "\" was not replaced: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ". It was not deleted."; }
-        public static string SepDoneNotice(string name) { return "Saved as a separate save: \"" + name + "\". Lots that could not be loaded back are older copies in it, without their latest changes. Your earlier save was not changed. You are now playing the separate save."; }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
         public static string MoveNotice(string lots) { return "These lots could not be loaded back: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost."; }
@@ -302,7 +301,6 @@ namespace Ts3Fixes
         }
         public const string kEarlierNoCopy = "The last save of this name was written without a safety copy, so the file being copied may already miss content; keep any older copy.";
         public const string kCopiedLate = "A safety copy of the save file was made first. " + kEarlierNoCopy;
-        // only for a copy that cannot be armed or would not run: disk space is kKeepRefused's case
         public const string kGoneLots = "Some lots could not be loaded and are saved empty. There was no old file of this save name to keep, so the save was written instead of refused. Your other saves are not changed.";
         public static string GoneSims(string names) { return "Saved without a Sim for " + names + ". There was no old file of this save name to keep, so the save was written instead of refused. Your other saves are not changed."; }
 
@@ -385,13 +383,9 @@ namespace Ts3Fixes
                 : " No copy of your save could be made; the game's own .backup of your save holds the save before this one until you save again.");
         }
         public static string UrnGoneNotice(int urns) { return (urns == 1 ? "1 urn or grave that could not be saved was" : urns + " urns or graves that could not be saved were") + " removed from the town."; }
-        public const string kNoCopyNoSave = "Not saved: no full copy of your old save could be made, and writing over it could lose objects for good. Your game and your last save are unchanged. Use Save As with a new name.";
         public const string kKeepFailed = "The full copy of your save could not be made. Your save was written; the game's own .backup of your save holds the save before this one until you save again.";
         // on a trip only the working copy was written: the save file changes at the first save after the trip
         public const string kKeepFailedTrip = "The full copy of your save could not be made. The trip goes on and your save file is not changed yet, but your next save writes over it: copy your save folder yourself before you save again.";
-        // the outbound trip hold: a parked urn or grave that does not go into a save
-        public static string UrnTripNotice(int urns) { return "The trip is off: " + (urns == 1 ? "1 urn or grave" : urns + " urns or graves") + " could not be put into the save, so travelling now could lose " + (urns == 1 ? "it and its dead Sim." : "them and their dead Sims."); }
-        public static string UrnHomeNotice(int urns) { return "The trip home waits: " + (urns == 1 ? "1 urn or grave" : urns + " urns or graves") + " could not be put into the save. It is tried again for a few minutes; if that fails, you travel home and the old save is kept as a full copy."; }
         // A save that needs the full copy is refused when the copy fails (Rodney 2026-12-20 for RecordSkip, docs/370 sec. 57.10; every save since
         // 2026-12-22). strict = native was told to fail the info step itself after a failed copy (res -1). Not a save EA cannot refuse (Written),
         // and not an unarmed copy (the old save may be deleted already: Save As over a name, Passport): those are written and warned (KeepWarned).
@@ -399,7 +393,6 @@ namespace Ts3Fixes
         // A refusal changes no save data: no household exemption needed.
         public static bool KeepRefused(bool strict, int armed, int res, uint write) { return strict && armed == 1 && res == -1 && write != 0; }
         public static bool KeepWarned(int armed, int res, uint write) { return write == 0 && (armed != 1 || res == -1 || res == 0); }
-        public const string kKeepRefused = "The full copy of your save could not be made, so the save was not written. Your last save is untouched. Free some disk space and save again, or use Save As with a new name.";
         // EA's name of a save is "<name>.sims3", or "<name>.sims3:<world>" for a world inside it (GameStates.SetLoadFileName).
         // Native checks the name again before it builds a path from it.
         public static string TripSave(string loaded, string travelData)

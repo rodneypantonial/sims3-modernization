@@ -107,3 +107,12 @@ Open:
 - mods/ts3fixes/src/CheckLiveMap.cs is modified in the worktree and uncommitted; not from this builder, left alone.
 
 Still open, in order: kNoCopyNoSave (CloudedSaveGuard.cs, the two SgSay sites: only when Separate is false; make it save and warn unless the save would be unloadable); world-transition table (TransitionToEditTown, PlayFlow, GameStateToInWorld, LoadMovingSave, StartupApp, QuitTask, ReturnState); own saves against IsSaveDisabled while a trip is held; unused notices and stale comments (list above), .scratch_* files; compaction and saveaudit selftests, mutants of b59cb6cfe and 06aae43a2; both builds.
+
+## Sixth builder (2026-12-28, stopped at context cap)
+- Done, compiles 1.67 and EA 1.69 (exit 0), tests NOT run: the urn check no longer holds a trip (`BuTripRefuse` returns false after `BuLastTry`; the travel write arms the copy, `SgKeepWrite` `Carry(12)`, and warns with `KeepNotice` when it cannot). `sThWhy`, `sThLast`, `UrnTripNotice`, `UrnHomeNotice`, `kNoCopyNoSave`, `kKeepRefused`, `SepDoneNotice` removed. With `Separate` false `SgKeepWrite` never arms strict and never returns 11: copy now if possible, else write and warn.
+- "Cannot be loaded": none of the guard's damage cases (lot out, short, no scripts, urn) gives an unloadable save, so there is no refusal left in that path [inferred].
+- OPEN 1: with `Separate` false `SgRefuse` still refuses earlier (lot out once, lot without scripts, urn in a game save), because `Written` is false. Proposed: `Written` also true for `!Separate && kind != kHold` (check `GoneTold` wording and SaveGuardTest defaults).
+- OPEN 2: fix tests for the new behaviour: saveaudit run.ts (lines ~319-325, 361-364, 414, 420-460 urn hold cases, 486-520 board, 586 mutant `failed-copy-silent`), travelhold/run.ts 33-40, SaveGuardTest.cs 929-940. Add cases for both points. Then travelhold, saveguard+sepsave, savebarrier, compaction, waitinglocals, saveaudit, mutants of b59cb6cfe, 06aae43a2 and this change.
+- OPEN 3: stale comments CloudedSeparateSave.cs:36, Instantiator.cs:1107, CloudedSaveGuard.cs:363 and the log text CloudedSaveLoad.cs ~887. Counter 9688 is now unused.
+- OPEN 4: no in-game repair of a left-out urn: the `.keep-` copy and the logged ids are what there is.
+- `CheckLiveMap.cs` is no longer modified (tracked tree clean at start of this run).
