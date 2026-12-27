@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2745-group-ride-leave.md` (2026-12-22, code, built, NOT RUN): `grouprideleave` (ON, 29950-29955, wait `kGroupRideLeaveMinutes` 15): a group leader ready to drive off (car, boat, hover train) waits up to EA's 60 sim-minute trip timeout for a follower whose meet-up interaction never runs; an NPC follower in that state is taken out with EA's own failure calls after our wait, household followers never. Forced repro `grouprideleave-force`.
