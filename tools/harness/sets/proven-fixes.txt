@@ -669,3 +669,5 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# EA script errors (PR #844): boatexitbusy, snowcatchnosm, default off, built, not proven in game yet (sitonsimseat is ON by default since 2026-12-26):
+#   boatexitbusy snowcatchnosm

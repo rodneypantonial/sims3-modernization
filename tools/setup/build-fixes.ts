@@ -1266,6 +1266,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRepoArriveSettleHh value="True" />
     <kCarpoolReset value="False" />
     <kMaidBonehildaQuit value="False" />
+    <kBoatExitBusy value="False" />
+    <kSitOnSimSeat value="True" />
+    <kSnowCatchNoSm value="False" />
     <kPetHarvestVfx value="True" />
     <kSuatGradeBonus value="True" />
     <kCatToyPickerRel value="True" />
