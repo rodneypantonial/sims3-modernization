@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12221-last-sim-urns.md` (2026-12-22, decompiled, built, NOT RUN): what is lost when a family ends (last Sim, social worker): `lasturnkeep` (112700-112702, ON), `swurnkeep` (112703-112705, ON), `lastsimhomelot` (112706-112708, ON), `swabsentkids` (112709-112711, ON), `swkin` (112712-112714, OFF). Repros `<switch>-force`, queues `force-<switch>-1222`.

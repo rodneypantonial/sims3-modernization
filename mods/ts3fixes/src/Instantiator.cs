@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kLasturnkeep = true;  // ON by default (EA bug fix); lasturnkeep (docs/12221): when a family ends, the urns in the last Sim's pocket and in the family inventory go to the graveyard
+        [Tunable] public static bool kSwurnkeep = true;  // ON by default (EA bug fix); swurnkeep (docs/12221): urns in the pocket of a child whom the social worker takes are kept
+        [Tunable] public static bool kLastsimhomelot = true;  // ON by default (EA bug fix); lastsimhomelot (docs/12221): when the last Sim dies away from home, his home is tidied and not the place of death
+        [Tunable] public static bool kSwabsentkids = true;  // ON by default (EA bug fix); swabsentkids (docs/12221): when the social worker ends a family, children who are not in the world get a new family too
+        [Tunable] public static bool kSwkin = false;  // off by default; swkin (docs/12221): brothers and sisters whom the social worker takes come into one family
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)
