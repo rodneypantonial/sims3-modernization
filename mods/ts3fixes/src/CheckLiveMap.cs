@@ -339,6 +339,7 @@ namespace Ts3Fixes
                 case "fairygiftweights": return EpJoin(EpLive(typeof(Fy15GiftHook), 2), EpLive(typeof(Fy15PartyHook), 1, "sFy15Mood", sFy15Mood, null));
                 case "fairypartymood": return EpJoin(EpLive(typeof(Fy15GiftHook), 2), EpLive(typeof(Fy15PartyHook), 1, "sFy15Mood", sFy15Mood, null));
                 case "fairytaglink": return EpJoin(EpLive(typeof(FtlHook), 0, "sTagOther", sTagOther, null), EpLive(typeof(TusRunHook), 0, "sTutorFirst", sTutorFirst, null));
+                case "fairywingsnull": return EpJoin(EpJoin(EpLive(typeof(OgGhostHook), 0), EpLive(typeof(OgRewardHook), 0)), EpLive(typeof(OgWingsHook), 0));
                 case "fakemetabackoff": return EpLive(typeof(FakeMetaFindHook), 1);
                 case "fakemetaseen": return EpLive(typeof(FakeMetaFindHook), 1);
                 case "famappreciate": return EpLive(typeof(FapHook), 1);
@@ -444,6 +445,7 @@ namespace Ts3Fixes
                 case "ghosthunterscan": return EpLive(typeof(Ghh15Hook), 0, "sGhhCount", sGhhCount, typeof(int), "sGhhCount", sGhhCount, "static", "sGhhCount", sGhhCount, null);
                 case "ghosthunterscanhh": return EpLive(typeof(Ghh15Hook), 0, "sGhhCount", sGhhCount, typeof(int), "sGhhCount", sGhhCount, "static", "sGhhCount", sGhhCount, null);
                 case "ghostjobload": return EpLive(typeof(GjlHook), 0);
+                case "ghostreturnalarm": return EpJoin(EpJoin(EpLive(typeof(OgGhostHook), 0), EpLive(typeof(OgRewardHook), 0)), EpLive(typeof(OgWingsHook), 0));
                 case "ghostspawnargs": return EpLive(typeof(GsHook), 1);
                 case "ghostspawncaptest": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GlChessHook), 0), EpLive(typeof(GlCountHook), 0, "sGlCapField", sGlCapField, typeof(int), "sGlCapField", sGlCapField, "static")), EpLive(typeof(GlGenieHook), 0)), EpLive(typeof(GlReaperRunHook), 0)), EpLive(typeof(GlSpawnHook), 0));
                 case "ghostspawnresurrect": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GlChessHook), 0), EpLive(typeof(GlCountHook), 0, "sGlCapField", sGlCapField, typeof(int), "sGlCapField", sGlCapField, "static")), EpLive(typeof(GlGenieHook), 0)), EpLive(typeof(GlReaperRunHook), 0)), EpLive(typeof(GlSpawnHook), 0));
@@ -936,6 +938,7 @@ namespace Ts3Fixes
                 case "retryscope": return EpLive(typeof(RouteBackoffHook), 4);
                 case "revivedmemories": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtkDeathHook), 0), EpLive(typeof(FtkMarryHook), 0)), EpLive(typeof(FtkPurgeHook), 0)), EpLive(typeof(FtkSpouseHook), 0)), EpLive(typeof(FtkTreeHook), 0));
                 case "rewardgiver": return EpLive(typeof(RewardGiverHook), 1, "sObjComponents", sObjComponents, null);
+                case "rewardoccultswap": return EpJoin(EpJoin(EpLive(typeof(OgGhostHook), 0), EpLive(typeof(OgRewardHook), 0)), EpLive(typeof(OgWingsHook), 0));
                 case "rhentryrelax": return EpLive(typeof(RheEnterHook), 1);
                 case "rhentryrelaxnear": return EpLive(typeof(RheEnterHook), 1);
                 case "rhexitunseen": return EpLive(typeof(RhxSkipHook), 1);

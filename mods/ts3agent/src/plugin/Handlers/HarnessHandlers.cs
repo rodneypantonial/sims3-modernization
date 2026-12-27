@@ -31,6 +31,7 @@ namespace Ts3Agent
             RegisterReproPetSaveChess(); // ReproPetSaveChessHandlers.cs, repro-1221 petsavechess
             RegisterReproBeeAttack(); // ReproBeeAttackHandlers.cs, repro-1221 beeattackstale
             RegisterReproReady();
+            RegisterReproOccultGuards(); // ReproOccultGuardsHandlers.cs, repros fairywingsnull/ghostreturnalarm/rewardoccultswap-forced (docs/2095)
             RegisterRare();
             RegisterReproTraitWeights(); // ReproTraitWeightsHandlers.cs, repro traitweights-forced (docs/2092)
             RegisterRareVehicles();
