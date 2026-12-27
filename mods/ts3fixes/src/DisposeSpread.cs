@@ -178,11 +178,25 @@ namespace Ts3Fixes
             public void ReleaseOrig() { } // receives CarNpcWithNoDriver.DriveOffscreenAndRelease's original header
         }
 
+        // rule 12-27: a save asked outside a task (a menu click) over a running one is asked again from one task, which waits its turn
+        static ObjectGuid sSbLater;
+        static bool SbLater(DisposeSaveHook save, bool synchronous, bool forceUseSaveName, bool forceSaveAs)
+        {
+            if (synchronous || !SbBusy() || Simulator.CheckYieldingContext(false)) return false;
+            if (Simulator.GetTask(sSbLater) == null)
+            {
+                sSbLater = Simulator.AddObject(new LoopTask(delegate { save.SaveHook(false, forceUseSaveName, forceSaveAs); }));
+                ShortcutLog("save-barrier: queued behind the running save");
+            }
+            return true;
+        }
+
         public class DisposeSaveHook
         {
             public bool SaveHook(bool synchronous, bool forceUseSaveName, bool forceSaveAs)
             {
                 // save guard R6.1: waits or refuses before any pre-work (CloudedSaveBarrier.cs)
+                if (SbLater(this, synchronous, forceUseSaveName, forceSaveAs)) return true;
                 if (SbOptionsRefused()) return false;
                 try { PatchCounters(); DisposeSpreadFlush(); } catch (Exception) { } // never block a save
                 try { SeasonImposterFlush(); } catch (Exception) { } // seasonimposter: the save holds fresh imposters (SeasonImposter.cs)
