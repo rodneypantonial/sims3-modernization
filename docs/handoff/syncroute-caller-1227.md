@@ -1,7 +1,7 @@
 # Handoff: sync-plan burst caller diagnostic (2026-12-27)
 
 State: built, registered, queue dry-run green, selftest-all green (269 PASS, 0 FAIL, 80 TIMING deferred), pushed to dev.
-Gate NOT finished, chain NOT started. Newest state: last section.
+Gate NOT finished, chain NOT started. Newest state: last sections.
 
 - Build `ts3native.asi.syncroute-1227-steam167` (sha256 d2f06d21b00a, commit bfd9e9c19f, `--no-repin`). `game-copy` junction made in the worktree.
 - Queue `tools/harness/queues/syncroute-caller-1227.json`: fireblastbake with default switches, then the same with `[Clouded] Born=0`
@@ -29,3 +29,15 @@ Next (from the worktree, no game running):
   `sync burst frame:`; the caller text is cut at 119 characters, so outer callers can be missing (use the `stall watch` stack then).
 - Left, in this order, on the head that holds this text: ts3-rule-reviewer PASS (51614e386f passed; only the lineage and this file changed
   since), `node tools/selftest-all.ts` (268 PASS, 1 FAIL on 51614e386f: the lineage rule, fixed here), then the gate and the chain above.
+
+## Caller text and line budget (2026-12-28)
+
+- Build `ts3native.asi.syncroute-1228-steam167` (sha256 42ba824b61d2, commit 93cd5af6a7, lineage `syncroute`). The queue pins it; the
+  1227 build named above is superseded.
+- `sync burst first:` now carries up to 16 script frames (was 6 frames cut at 119 characters). It no longer counts against the 20
+  lines per minute of `sync burst frame:`; the 2 s spacing bounds it at 30 per minute. The "Known limits" bullet above is fixed.
+- `sync burst frame:` lists up to 3 callers, each cut at 480 characters; read outer frames from the `first` line.
+- Limits: a caller deeper than 16 frames is still cut; a name part is cut at 80 characters. No live run yet, so whether 16 frames
+  reach our placement code or EA's caller is not measured.
+- Checked on this tree: native build selftest ok, `builds.ts --self-check` ok, the 22 dry-runs of `probe-out/dryfail.txt` 0 failures,
+  `selftest-all` 269 PASS 0 FAIL. Left: the gate and the chain above (the rule review is recorded outside this file).

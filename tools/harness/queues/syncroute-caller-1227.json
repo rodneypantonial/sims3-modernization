@@ -4294,7 +4294,7 @@
   {
    "id": "v037-plain-fireblastbake-steam",
    "note": "[est 8 min] plain package: both CastSpell.Cleanup hooks installed, then fireblastbake off (BROKEN, would 52046) and on (FIXED, fixed 52047) through the game's hooked CastFireBlast preparation.",
-   "asi": "game-copy/ts3native.asi.syncroute-1227-steam167",
+   "asi": "game-copy/ts3native.asi.syncroute-1228-steam167",
    "iniBase": "game-copy/ts3native.ini.v037into-1227-steam167",
    "fixesPackage": "game-copy/ts3fixes.package.v037into-1227-steam167",
    "pinReason": "Diagnostic asi of bugfix/syncroute-caller-1227 (docs/handoff/syncroute-caller-1227.md); ts3fixes package unchanged.",
@@ -4454,7 +4454,7 @@
   {
    "id": "v037-plain-fireblastbake-steam-bornoff",
    "note": "Same job, one change: [Clouded] Born=0. Without the \"born version 1 Born=0 ... off (Born=0)\" startup line the job is VOID.",
-   "asi": "game-copy/ts3native.asi.syncroute-1227-steam167",
+   "asi": "game-copy/ts3native.asi.syncroute-1228-steam167",
    "iniBase": "game-copy/ts3native.ini.v037into-1227-steam167",
    "fixesPackage": "game-copy/ts3fixes.package.v037into-1227-steam167",
    "pinReason": "Diagnostic asi of bugfix/syncroute-caller-1227 (docs/handoff/syncroute-caller-1227.md); ts3fixes package unchanged.",
