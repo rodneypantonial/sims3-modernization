@@ -1989,6 +1989,9 @@ namespace Ts3Fixes
         [Tunable] public static bool kRaidback = true;  // ON by default (EA bug fix); raidback (docs/12330): an International Super Spy who is promoted to level 10 again may raid the hideout again
         [Tunable] public static bool kNewsstoryagent = true;  // ON by default (EA bug fix); newsstoryagent (docs/12330): the Special Agent (levels 8 to 10) gets "Tell Intriguing News Story"; the range is our choice
         [Tunable] public static bool kNewsstorykeep = true;  // ON by default (EA bug fix); newsstorykeep (docs/12330): that social comes back when newer topics pushed it out, and after a new promotion
+        [Tunable] public static bool kMoveWedding = true;  // ON by default; movewedding (docs/12365): a couple married in play keeps its wedding and its anniversary in a new town and out of the library
+        [Tunable] public static bool kMoveFirsts = true;  // ON by default; movefirsts (docs/12365): first kiss, romance, WooHoo and the Charisma journal come along to a new town and out of the library
+        [Tunable] public static bool kMoveFamilyTraits = true;  // ON by default; movefamilytraits (docs/12365): the members of a household still know each other's traits in a new town and out of the library
 
         public const string Version = "0.1.1";
 
