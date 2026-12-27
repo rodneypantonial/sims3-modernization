@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-2714",
+      "kind": "fixes",
+      "from": 2714,
+      "to": 2717,
+      "by": "alexvixell35-stack",
+      "what": "busyflagreset (BusyFlagReset.cs, docs/575 §8); contributor ranges full past 4089, unused gap",
+      "at": "2026-11-20T15:25:47.000Z",
+      "worktree": "<contributor>"
+    },
+    {
+      "id": "fixes-23140",
+      "kind": "fixes",
+      "from": 23140,
+      "to": 23141,
+      "by": "repro-1221",
+      "what": "`fixes-23140` (repro-1221 block of PR #614): 23140 = busyflagreset would (BusyFlagReset.cs), 23141 = dollhouseslots would (DollHouseSlots.cs); stale flag / duplicate free seen with the runtime switch off, left to EA",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<contributor>"
     }
   ]
 }
