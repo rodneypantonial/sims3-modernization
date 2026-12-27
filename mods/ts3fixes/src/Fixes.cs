@@ -885,6 +885,7 @@ namespace Ts3Fixes
             ApplyStairNear();          // docs/876 (StairNear.cs): stairadj / stairobjpass / stairreset off, hh variants imported off (act only with the base switch); swaps PortalComponent.IsFullyBlocked (stairreset rides StairDup82's OnPortalStart hook, stairadj RouteBackoff's plan hooks)
             ApplySib1205();       // docs/982 (Sib1205.cs): portalbeamgone (swaps AncientPortal.CatchABeam.Cleanup), waterjumpgone (WaterJump.Drink / MountedDrink.Cleanup), watchfirefail (FireSource.WatchFire.Run), household gate sibstalehh, all off by default
             ApplyVhomeFadeWalk();      // docs/783 (VhomeFadeWalk.cs): vhomefadewalk, off by default; swaps RoutingComponent.RouteToLot, ShellWithDoor.RouteInsideShell and GameObject.FadeOut(bool, bool) only when on at load
+            ApplyMoonZombie();      // docs/2087 (MoonZombie.cs): moonzombie, off by default; swaps LunarCycleManager.IsZombifiable and Sim+BeReanimatedSolo.Run only when on at load
             ApplyServiceFadeWalk();    // docs/783 §3 (VhomeFadeWalk.cs): servicefadewalk, off by default; swaps ServiceSituation.CleanUp (over serviceshowalarm's swap) only when on at load
             ApplySpellChance();        // docs/2229 (SpellChance.cs): spellchance / spellchancehh, off by default; swaps both MagicWand.SuccessChance overloads only when on at load
             ApplyBotCopyRules();       // BotCopyRules.cs (docs/2203): botcopyrules, on; swaps SaunaClassic.StartSaunaSeatedCuddleA.Definition.CanCuddle and Computer.LeaveUniversity.Definition.PopulatePieMenuPicker only when on at load
@@ -1491,6 +1492,8 @@ namespace Ts3Fixes
         // [2181-2183] aptgasleak (AptJobTargets.cs, docs/863): earthquake gas leaks in hidden apartment units dropped / seen with the switch off / errors.
         // [2184-2186] aptpossess (AptJobTargets.cs, docs/863): ghost-hunter spirit hops into hidden apartment units re-picked / seen with the switch off / errors.
         // [2187-2190] firedoorkeep (FireDoorKeep.cs, docs/864): door locks given back after a large-fire cleanup / job door locks undone after another job type / doors seen with the switch off / errors.
+        // [9985-9990] moonzombie (MoonZombie.cs, docs/2087; reservation fixes-9985, 2026-12-18, fix/moonzombie-1218; 9990 spare): already-zombie
+        //   picks refused / already-zombie rises skipped / Sims made visible again after a rise with no reveal / would (switch off) / errors.
         // [6340-6355] inusesweep (InUseSweep.cs, docs/961; 6356-6379 spare): passes / stopped / holds checked / marked orphaned / use-list holds released /
         // part holds released / would (off) / exempt (household without inusesweephh, toddlers) / errors / lines / marks high-water / mark overflows /
         // objects in the last pass / longest slice us / check errors / released holds of household Sims.
@@ -3295,6 +3298,7 @@ namespace Ts3Fixes
                 case "firebravepanic": return Instantiator.kFirebravepanic;  // FamilyFire.cs (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first, ON (EA bug fix)
                 case "firesafe": return Instantiator.kFiresafe;  // FamilyFire.cs (docs/12150): children and pets leave a burning house, ON (EA bug fix)
                 case "orphanroommate": return Instantiator.kOrphanroommate;  // FamilyFire.cs (docs/12150): a roommate does not count as the adult who looks after the children, off
+                case "moonzombie": return Instantiator.kMoonZombie;  // off (MoonZombie.cs, docs/2087): a full-moon zombie rise never leaves the Sim invisible or stuck: an already-zombie Sim is not picked or risen again, and a Sim whose reveal never ran is made visible
                 case "standwaitfix": return Instantiator.kStandWaitFix;  // StandWait.cs (docs/686): a blocked obstacle stand-and-wait yields to pushes, pushes its blockers, passes when only people block, ON (2026-11-29 decision)
                 case "standwaitlocked": return Instantiator.kStandWaitLocked;  // StandWaitLocked.cs (docs/686 §7): a stand-and-wait at a privacy-locked room ends after kStandWaitLockedCycles cycles, ON (2026-11-28 import)
                 case "standwaitlockedhh": return Instantiator.kStandWaitLockedHousehold;  // StandWaitLocked.cs (docs/686 §7): standwaitlocked for household and selected Sims too, ON (2026-11-28 import)
@@ -5851,6 +5855,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
