@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-21120",
+      "kind": "fixes",
+      "from": 21120,
+      "to": 21159,
+      "by": "svc-build-1221",
+      "what": "unseenlotobj 21120 would (a case seen with the runtime switch off: EA fallback kept); 21121-21159 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
