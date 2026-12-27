@@ -639,7 +639,7 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
     ...inOrder('SwInfoHookLive', method(s, 'static bool SwInfoHookLive('), ['return Readable(p, 5) && p[0] == 0xE8 && g_swInfoSite + 5 + *(const DWORD*)(p + 1) == (DWORD)(uintptr_t)SaveInfoHook;']),
     // op 19: the copy outside a save: our folder gives the user folder, none = failed; the name is used once
     ...inOrder('SwKeepNow', method(s, 'static int SwKeepNow('), [String.raw`const wchar_t* const end = wcsstr(root, L"\\ts3native\\");`, 'if (!end) return -1;',
-      'SwKeepCopy(nhd, t, true) : -1;', 'g_swKeepName[0] = 0;', 'return r;']),
+      'SwKeepCopy(nhd, t, true, move) : -1;', 'g_swKeepName[0] = 0;', 'return r;']),
     ...inOrder('SwKeepThere', method(s, 'static int SwKeepThere('), ['return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;']),
     // the .part rename is retried while a file is held, 20 times at most
     ...inOrder('SwRename', method(s, 'static bool SwRename('), ['if (MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH)) return true;',
@@ -651,7 +651,8 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
       'if (travel) {', 'if (!SwTripSource(nhd, src)) return -1;', '} else {', 'WCpy(src, nhd);', 'CutLast(src);', 'if (!EndsWithI(src, L".sims3")) return -1;',
       'const DWORD a = GetFileAttributesW(src);', 'if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;',
       'if (a == INVALID_FILE_ATTRIBUTES) return 2;', 'for (int i = 1;; i++) {', 'return -1;', 'WCpy(g_swKeepDst, dst);',
-      'if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;', 'if (SwSame(src, dst)) return 1;',
+      'if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;', 'if (!move) if (SwSame(src, dst)) return 1;',
+      'if (move) {', 'const bool moved = SwRename(src, dst);', 'return moved ? 1 : -1;',
       'if (!PathFmt(part, L"%s.part", dst)) return -1;', 'if (dir) RemoveTree(part); else DeleteFileW(part);',
       'const bool ok = (dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part)) && SwRename(part, dst);',
       'if (!ok && dir) RemoveTree(part);', 'else if (!ok) DeleteFileW(part);', 'return ok ? 1 : -1;']),
