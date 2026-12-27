@@ -12,6 +12,8 @@ import { type Build, type Env, envFor, finding, folderPin, jobsOf, PIN_KEYS, pin
 // mutant: ["stale version ignored", "v !== asi.version", "false"]
 // mutant: ["tuning variant counted as a newer set", "&& !sameSet(x, b))", ")"]
 // mutant: ["a sibling variant counted as newer", "!siblings(x, b, e.builds) && ", ""]
+// mutant: ["proof variants counted as newer", "!proofOf(x, b, e.builds) && ", ""]
+// mutant: ["a lone later variant taken for a proof set", "&& y.tuningDigest !== x.tuningDigest", ""]
 // mutant: ["variant with other source exempt", "!!a.srcDigest && a.srcDigest === b.srcDigest &&", ""]
 // mutant: ["newer must be strictly newer", "(x.created ?? '') > (b.created ?? '')", "true"]
 
@@ -29,6 +31,8 @@ const VER = /^\^?ts3native ((?:\\?[\w.+-])+) /; // `^ts3native 0.36.343-cc1208z 
 // Two variants of one registered set (<set>-<v1>, <set>-<v2>, one proof package per fix) are siblings: neither supersedes the other.
 const stem = (b: Build) => setTag(b.name).replace(/-[^-]+$/, '');
 const siblings = (a: Build, b: Build, all: Build[]) => !!a.srcDigest && a.srcDigest === b.srcDigest && stem(a) === stem(b) && all.some(x => setTag(x.name) === stem(a));
+// Proof variants: two or more tunings <set>-<v> from one later source do not supersede <set> itself. One lone <set>-fix build still does.
+const proofOf = (x: Build, b: Build, all: Build[]) => !!x.srcDigest && stem(x) === setTag(b.name) && all.some(y => y.srcDigest === x.srcDigest && stem(y) === stem(x) && y.tuningDigest !== x.tuningDigest);
 const sameSet = (a: Build, b: Build) => !!a.srcDigest && a.srcDigest === b.srcDigest && (setTag(a.name).startsWith(`${setTag(b.name)}-`) || setTag(b.name).startsWith(`${setTag(a.name)}-`));
 const unesc = (s: string) => s.replace(/\\(.)/g, '$1');
 
@@ -52,7 +56,7 @@ export function check(ctx: AuditCtx, e: Env): Finding[] {
         if (!b) { once(`6 ${p}`, () => finding('unregistered-pin', 'violation', q.name, `${p} is not in docs/data/builds.json | fix: node tools/builds.ts add game-copy/${p} --name ${p} (or repin to a registered set)`, e, false)); continue; }
         if (inBase && !inBase.has(p) && !gate) once(`16 ${p}`, () => finding('lane-gate', 'violation', q.name, `${p} is registered on this branch only (not at ${ctx.base}) and the queue names no gateBranch | fix: add "gateBranch": "<lane branch>" (or "gateWaived": "<reason>")`, e));
         if (b.lineage && !j.pinReason && q.json?.repin !== false) {
-          const newer = e.builds.filter(x => x.lineage === b.lineage && x.name.replace(setTag(x.name), '') === p.replace(setTag(p), '') && (x.created ?? '') > (b.created ?? '') && !siblings(x, b, e.builds) && !sameSet(x, b)).sort((a, c) => (c.created ?? '').localeCompare(a.created ?? ''))[0];
+          const newer = e.builds.filter(x => x.lineage === b.lineage && x.name.replace(setTag(x.name), '') === p.replace(setTag(p), '') && (x.created ?? '') > (b.created ?? '') && !siblings(x, b, e.builds) && !proofOf(x, b, e.builds) && !sameSet(x, b)).sort((a, c) => (c.created ?? '').localeCompare(a.created ?? ''))[0];
           if (newer) once(`7 ${p}`, () => finding('superseded', 'violation', q.name, `pins ${setTag(p)}, lineage ${b.lineage} has ${setTag(newer.name)} | fix: node tools/harness/repin.ts ${setTag(newer.name)} --queues ${q.name}`, e));
         }
       }
