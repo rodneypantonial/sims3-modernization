@@ -1626,6 +1626,8 @@ namespace Ts3Fixes
             Lot lot = LotManager.GetLot(id);
             if (lot == null) { ans[0] = "recloud: REFUSED lot 0x" + id.ToString("X16") + " not found"; yield break; }
             if (CbIndex(id) >= 0) { ans[0] = "recloud: REFUSED lot 0x" + id.ToString("X16") + " is clouded already"; yield break; }
+            // lot-source-keep-1227: every re-cloud op ends here, so a marked lot is asked before any route cancel or job detach
+            if (CloudedIc.Carry(22, Lo(id), Hi(id)) == 1) { ans[0] = "recloud: REFUSED lot 0x" + id.ToString("X16") + " is marked: its older page is the last good copy"; yield break; }
             // docs/370 §172: never page out a lot whose page-in check is still queued (parked or not): the check would judge an
             // empty lot (alarmcarry fix2 1209: objects=0/45). Every re-cloud op (harness, pick, list, unit, save-all) ends here.
             if (CbEnsureHeld(id)) { c[kRcRefused]++; string el = "recloud refused lot=0x" + id.ToString("X16") + ": objects not started (ensure held)"; DiagLine(el); ans[0] = "recloud: " + el; yield break; }   // docs/370 sec. 233: stays loaded
