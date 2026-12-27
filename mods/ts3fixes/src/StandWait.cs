@@ -70,6 +70,9 @@ namespace Ts3Fixes
             public string LockText = "";
             public bool ClwCounted;  // ClipWait.cs: this wait is in its counters
             public bool PrxCounted;  // PetRelax.cs: this wait is in its kept / would counters
+            public bool SdtHeld;  // SimDetour.cs: the people-free route is kept instead of the game's detour
+            public float SdtDirect, SdtDetour;
+            public string SdtWho = "";
             public readonly ulong[] Named = new ulong[kSwfMaxBlockers];
             public int NamedN;
             public string Plan = "", Mutual = "";
@@ -113,6 +116,21 @@ namespace Ts3Fixes
         {
             public bool CycleHook(object controller, object userData)
             {
+                sSbmForced = null;  // the cycles' replans are not the forced first one
+                bool failedBefore = SwfPlanFailed(mInterruptedPath);
+                // simdetour (SimDetour.cs, docs/977 §3), off by default: a held wait runs without the game's body and its replans
+                bool held;
+                if (SdtHeldCycle(this, mRoutingSim, mInterruptedPath, out held)) return held;
+                float d0 = failedBefore ? float.NaN : SdtRemaining(mInterruptedPath);
+                bool keep = SdtAfter(this, mRoutingSim, mInterruptedPath, d0, CycleOrig(controller, userData));
+                // simpass (ShareLanes.cs, docs/686 §8.8) and clipwait (ClipWait.cs, §9), off by default: a wait that goes on past the grace with only Sims in the way ends
+                return SwfCycle(this, mRoutingSim, mInterruptedPath, failedBefore, keep) && SpsObstacleCycle(this, mRoutingSim, mInterruptedPath)
+                    && ClwObstacleCycle(this, mRoutingSim, mInterruptedPath);
+            }
+
+            // CycleHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public bool CycleHook_v036(object controller, object userData)
+            {
                 bool failedBefore = SwfPlanFailed(mInterruptedPath);
                 // simpass (ShareLanes.cs, docs/686 §8.8) and clipwait (ClipWait.cs, §9), off by default: a wait that goes on past the grace with only Sims in the way ends
                 return SwfCycle(this, mRoutingSim, mInterruptedPath, failedBefore, CycleOrig(controller, userData)) && SpsObstacleCycle(this, mRoutingSim, mInterruptedPath)
@@ -121,6 +139,17 @@ namespace Ts3Fixes
             public bool CycleOrig(object controller, object userData) { return true; } // receives StandAndWaitCycleHandler's original body
 
             public RouteAction.ActionResult PerformHook()
+            {
+                // simpass (ShareLanes.cs, docs/686 §8) and petrelax (PetRelax.cs, §11), off by default: only Sims or pets in the way near a portal = walk on, no wait
+                if (SpsAction(mRoutingSim, mInterruptedPath)) return RouteAction.ActionResult.ContinueAndFollowPath;
+                SwfBegin(this, mRoutingSim);
+                sSbmForced = mInterruptedPath;  // replanmemo (SimBlockMemo.cs, docs/977 §7): counts the forced first replan's answers apart
+                try { return PerformOrig(); }
+                finally { sSbmForced = null; SwfEnd(this, mRoutingSim, mInterruptedPath); }
+            }
+
+            // PerformHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public RouteAction.ActionResult PerformHook_v036()
             {
                 // simpass (ShareLanes.cs, docs/686 §8) and petrelax (PetRelax.cs, §11), off by default: only Sims or pets in the way near a portal = walk on, no wait
                 if (SpsAction(mRoutingSim, mInterruptedPath)) return RouteAction.ActionResult.ContinueAndFollowPath;
