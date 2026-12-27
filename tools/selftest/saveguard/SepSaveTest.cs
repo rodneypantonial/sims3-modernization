@@ -69,7 +69,7 @@ namespace Ts3Fixes
         static bool SbBusy() { return sBusy; }
         static bool sSbUnnamed;
         static void SbWait(string k, int t) { }
-        static void SbQueue(string k) { sQueued++; if (sQueueEnds) sBusy = false; }
+        static void SbQueue(string k) { sQueued++; if (sQueueEnds) sBusy = false; } static void SbQueueSave(string k, bool saveAs) { SbQueue(k); }
         static bool sQueueEnds;
         sealed class SgEntry { public ulong Id; public string Kept; }
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();
