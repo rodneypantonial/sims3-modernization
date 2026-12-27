@@ -75,7 +75,7 @@ namespace Ts3Fixes
         static bool SbSaveOff() { return false; }
         static void SbOwe(string kind) { }
         static string SbAsked() { return null; }
-        static void SbDestroyed(string kind, string want) { } static bool sSbUnnamed;
+        static void SbDestroyed(string kind, string want, bool unnamed) { }
         static void CarryRedoRefuse(uint r, int c, int b) { }
         static int CslDeferCount() { return 0; }
         static long CbNowUs() { return 0; }

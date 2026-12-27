@@ -192,7 +192,7 @@ namespace Ts3Fixes
         static bool SbLater(DisposeSaveHook save, bool synchronous, bool forceUseSaveName, bool forceSaveAs)
         {
             if (!Instantiator.kCloudedSaveQueue || synchronous || !SbBusy() || Simulator.CheckYieldingContext(false)) return false;
-            sSbLaterName = forceUseSaveName; sSbLaterAs = forceSaveAs; sSbLaterAgain = true; sSbLaterWant = forceSaveAs ? null : ((Sims3.Gameplay.UI.OptionsModel)(object)save).SaveName;
+            sSbLaterName = forceUseSaveName; sSbLaterAs = forceSaveAs; sSbLaterAgain = true; sSbLaterWant = forceSaveAs ? null : ((Sims3.Gameplay.UI.OptionsModel)(object)save).SaveName; if (Simulator.GetTask(sSbOweTask) == null) sSbOweTask = ObjectGuid.InvalidObjectGuid;   // one that threw or was destroyed: not this request's
             if (Simulator.GetTask(sSbLater) == null)
             {
                 if (!SbPending()) sSbThen = null;   // a destroyed task's held quit is not the next one's
@@ -229,7 +229,8 @@ namespace Ts3Fixes
             if (sSbThen == null || SbPending() && unchecked(now - sSbHeldAt) < kSbHeldMs) return;
             Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
             // the save it was for: the owed one, the queued one, or else the running save's current name
-            string name = !sSbOweTask.Equals(ObjectGuid.InvalidObjectGuid) ? sSbOwedName : sSbLaterWant ?? SbAsked();
+            // a waiting Save As has no name: "" is told as "a new game"
+            string name = !sSbOweTask.Equals(ObjectGuid.InvalidObjectGuid) ? sSbOwedName : sSbLaterAs ? "" : sSbLaterWant ?? SbAsked();
             sSbLater = sSbOweTask = ObjectGuid.InvalidObjectGuid;
             SbNoteWrite(name);   // the warning below is drawn over a closing world
             SgNotice(kSbLaterLost);
@@ -279,7 +280,7 @@ namespace Ts3Fixes
         // stacks, and a frame of ours must not be in it. So the request is held, and the queued save's task makes it again when it is done.
         static string sSbOwedName;
         static bool sSbOwed;   // a save held back because a trip came in during our wait (SbRun); written when saving is allowed again
-        static bool sSbLost, sSbUnnamed;   // lost notice still to show; the waiting save is a Save As with no name yet
+        static bool sSbLost;   // lost notice still to show
         static ObjectGuid sSbOweTask;   // the owed save while it runs
         static bool SbPending() { return Simulator.GetTask(sSbLater) != null || Simulator.GetTask(sSbOweTask) != null; }
         static bool SbHold(Sims3.Gameplay.Function quit)

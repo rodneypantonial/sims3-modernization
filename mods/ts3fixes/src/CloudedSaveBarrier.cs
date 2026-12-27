@@ -142,11 +142,11 @@ namespace Ts3Fixes
         static int sSbPassN;
 
         // the save guard's words to the player (CloudedSaveGuard.cs: why a save is refused, what a save writes as it is); a closed world shows none
-        static void SgNotice(string text)
+        static bool SgNotice(string text)
         {
             DiagLine("save-guard: notice: " + text);
-            try { Sims3.UI.StyledNotification.Show(new Sims3.UI.StyledNotification.Format(text, Sims3.UI.StyledNotification.NotificationStyle.kSystemMessage)); }
-            catch (Exception x) { ShortcutLog("save-guard: notice threw " + x.GetType().Name); }
+            try { Sims3.UI.StyledNotification.Show(new Sims3.UI.StyledNotification.Format(text, Sims3.UI.StyledNotification.NotificationStyle.kSystemMessage)); return true; }
+            catch (Exception x) { ShortcutLog("save-guard: notice threw " + x.GetType().Name); return false; }
         }
 
         // docs/1001 §9, report only: lots paged in by this save (id -> why) and the Sim count before > after the settle
@@ -184,9 +184,8 @@ namespace Ts3Fixes
 
         // a trip destroyed a save that was waiting its turn: the request is kept under the name it had when the wait began
         // mutant: ["a trip that destroys a waiting save loses it", "SbOwe(kind); sSbOwedName = want;", ""]
-        static void SbDestroyed(string kind, string want)
+        static void SbDestroyed(string kind, string want, bool unnamed)
         {
-            bool unnamed = sSbUnnamed; sSbUnnamed = false;
             if (!(TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested || GameStates.IsTravelling) || CloudedSaveGuardCore.Ignored(false, kind)) return;
             if (unnamed) { sSbLost = true; return; }   // a Save As with no name yet: writing the current file was not asked
             SbOwe(kind); sSbOwedName = want;
@@ -219,7 +218,7 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
-        // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0);", ""]
+        // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0);", ";"]
         // mutant: ["the note does not name the save", "told += (told.Length == 0 ? \"\" : \", \") + one;", "told = \"a game\";"]
         static void SbNoteShow()
         {
@@ -235,8 +234,8 @@ namespace Ts3Fixes
                 if (told.Contains(one) || line.Length == 0) continue;
                 told += (told.Length == 0 ? "" : ", ") + one;
             }
-            SgNotice(kSbNoted + (told.Length == 0 ? "a new game" : told) + ". What you did since the save before is not in it.");
-            CloudedIc.Carry(kSbNoteOp, 3, 0);
+            if (SgNotice(kSbNoted + (told.Length == 0 ? "a new game" : told) + ". What you did since the save before is not in it."))
+                CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown: kept for the next world
         }
 
         // from CbStep. A field, not a waiting task: a trip destroys tasks. After a trip it is written in the destination world:
@@ -305,17 +304,14 @@ namespace Ts3Fixes
 
         // waits up to 30 s for the running save to end; throws when this save's task is destroyed
         // rule 12-27: a second save queues behind the running one, no ceiling but the gate's own staleness; never two writes, never a refusal
-        // mutant: ["a queued save gives up after the travel ceiling", "SbWait(kind, System.Environment.TickCount, true);", "SbWait(kind, System.Environment.TickCount, false);"]
-        static void SbQueue(string kind) { SbWait(kind, System.Environment.TickCount, true); }
+        // mutant: ["a queued save gives up after the travel ceiling", "SbWait(kind, System.Environment.TickCount, true, saveAs);", "SbWait(kind, System.Environment.TickCount, false, saveAs);"]
+        static void SbQueue(string kind) { SbQueueSave(kind, false); }
         // a waiting Save As has no name yet: destroyed by a trip, it must not owe the current one
-        // mutant: ["a destroyed waiting Save As owes the current name", "sSbUnnamed = saveAs;", ""]
-        static void SbQueueSave(string kind, bool saveAs)
-        {
-            sSbUnnamed = saveAs;
-            try { SbQueue(kind); } finally { sSbUnnamed = false; }
-        }
-        static void SbWait(string kind, int t0) { SbWait(kind, t0, false); }
-        static void SbWait(string kind, int t0, bool queued)
+        // never a static: other waiters run while this one yields
+        // mutant: ["a destroyed waiting Save As owes the current name", "SbWait(kind, System.Environment.TickCount, true, saveAs);", "SbWait(kind, System.Environment.TickCount, true, false);"]
+        static void SbQueueSave(string kind, bool saveAs) { SbWait(kind, System.Environment.TickCount, true, saveAs); }
+        static void SbWait(string kind, int t0) { SbWait(kind, t0, false, false); }
+        static void SbWait(string kind, int t0, bool queued, bool unnamed)
         {
             string want = SbAsked();
             while (queued ? SbBusy() : SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
@@ -323,7 +319,7 @@ namespace Ts3Fixes
                 {   // audit J3b-1: this task was destroyed, do not write
                     sSbDead = true;
                     string d = "save-barrier: a waiting save was destroyed, nothing written kind=" + kind;
-                    SbDestroyed(kind, want);
+                    SbDestroyed(kind, want, unnamed);
                     ShortcutLog(d); DiagLine(d); throw;
                 }
                 catch (Exception) { break; }   // not in a task: the other save cannot go on

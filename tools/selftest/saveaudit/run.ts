@@ -105,9 +105,9 @@ static class T {
   static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
-  static bool SbSaveOff() { return false; } static void SbOwe(string kind) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {} static bool sSbUnnamed;
+  static bool SbSaveOff() { return false; } static void SbOwe(string kind) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w, bool u) {}
   static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { return w(); }
-  static void SbWait(string kind, int t0) {} static void SbQueue(string kind) {}
+  static void SbWait(string kind, int t0) {} static void SbQueue(string kind) {} static void SbQueueSave(string kind, bool saveAs) {}
   ${body}
   ${method(sbs, 'static uint SbOver(')}
   static int Main() {
@@ -244,7 +244,7 @@ wiring('f4-thaw', (s: string) => s.split('\n').filter((l) => !/^\s*\/\//.test(l)
   [['edit-stays', swap(thc, '{\n            if (!SbBusy()) SaveThaw();', '{\n            SaveThaw();')]]);
 
 // ---- F2 travel + J3b-1: an unwound travel save thaws; a destroyed waiting save does not go on to write ----
-const sbRun = ['static void SbQueue(string kind)', 'static void SbWait(string kind, int t0, bool queued)'].map((n) => method(sbs, n)).join('\n') + '\n' + method(sbs, 'static void SbWait(string kind, int t0)') + '\n' + method(sbs, 'static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)') + '\n' + method(sbs, 'static uint SbOver(');
+const sbRun = ['static void SbQueue(string kind)', 'static void SbQueueSave(string kind, bool saveAs)', 'static void SbWait(string kind, int t0, bool queued, bool unnamed)'].map((n) => method(sbs, n)).join('\n') + '\n' + method(sbs, 'static void SbWait(string kind, int t0)') + '\n' + method(sbs, 'static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)') + '\n' + method(sbs, 'static uint SbOver(');
 behaviour('f2-travel', (body) => `using System;
 namespace Sims3.SimIFace { public class ResetException : Exception {} }
 ${simStub('public static Exception Boom; public static void Sleep(int n) { if (Boom != null) throw Boom; SaveGate.Reset(); }')}
@@ -258,7 +258,7 @@ static class T {
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   ${method(sbs, 'static void SaveThaw()')}
   static bool drop;
-  static bool SbSaveOff() { return false; } static void SbOwe(string kind) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {} static bool sSbUnnamed;
+  static bool SbSaveOff() { return false; } static void SbOwe(string kind) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w, bool u) {}
   static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { sSaveBarrier = true; if (travel) sSbTravel = true; if (drop) sSbTravel = false; if (boom) throw new Exception(); wrote++; return 0; }
   ${body}
   static bool Threw(bool travel) { try { SbRun(travel, "travel", null); return false; } catch (Exception) { return true; } }
@@ -655,6 +655,8 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
       'if (!PathFmt(part, L"%s.part", dst)) return -1;', 'if (dir) RemoveTree(part); else DeleteFileW(part);',
       'const bool ok = (dir ? CopyTree(src, part) : CopyFileW(src, part, TRUE) && FlushPath(part)) && SwRename(part, dst);',
       'if (!ok && dir) RemoveTree(part);', 'else if (!ok) DeleteFileW(part);', 'return ok ? 1 : -1;']),
+    ...inOrder('SwLost', method(s, 'static int SwLost('), ['if (what == 3) return DeleteFileW(path) ? 1 : 0;', 'if (add) CreateDirectoryW(dir, NULL);',
+      'add ? FILE_APPEND_DATA : GENERIC_READ', 'DWORD done = 0; outN = 0;', "in[n] = L'\\n';"]),
   ];
   const MARK = /^\s*\/\/ mutant: /, marks: string[] = [];
   const masked = sw.split('\n').map(l => MARK.test(l) ? `\u0000M${marks.push(l) - 1}\u0000` : l).join('\n');
