@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12311-egg-hunt.md` (2026-12-23, built, NOT RUN): a cancelled walk to an Easter egg destroys the egg; a lot that became a spring festival after the season began never gets its egg hunt: `eggcancelkeep` (116663-116665, ON), `egghuntlate` (116666-116668, ON). Repros `<switch>-force`, queues `force-<switch>-1223`, save test `egghuntlate-saveload` (queue `egghunt-save-1223`).
