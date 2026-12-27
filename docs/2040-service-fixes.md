@@ -184,3 +184,62 @@ new wait; fewer visits, bounded. (3) The clock jumps back after a load: the wait
 reused by another save of the same world: the cap only comes sooner. (5) The tunable read as 0 or negative: 72 hours,
 never a wait without a maximum. (6) A lot of unknown scope (no household, or no active household, e.g. right after a load or
 in Edit Town) never waits, `maidactiveonlyhh` on or off (`MaidApplies`): EA's method, as vanilla.
+
+## Three more fixes and the counters (PR 1115)
+
+Kept beside the six above: `policeprankcurfew` (on, hh on), `butlerweeklyactive` (on), `firefightercharge1` (on). With them
+`ServiceFixCheck status` reads `hooks=9/9`. The section and slot numbers below are this PR's.
+
+### `policeprankcurfew`: at curfew hours the prankster goes free [verified]
+
+- `RoundUpTeens.Init` takes the prankster branch only when `!IsTimeBetweenTimes(TeenBreakCurfewHour, TeenEndCurfewHour)`
+  (23:30 to 6:00, C# defaults). At curfew hours it adds only unsupervised teens of the active household on the lot
+  (`IsSupervised` is true for young adults and up). An NPC prankster, a young adult or adult prankster, or a
+  supervised teen goes free and the officer leaves.
+- Fix: `B13RuHook` (roundupgone / roundupreturn, Batch593Logic.cs) already swaps `RoundUpTeens.Init`; it now calls
+  `SvfNightPrank` before EA's Init. At curfew hours, for a prank request (section 1) whose requester EA's curfew loop
+  would not take, EA's day branch and the end of `Init` run as EA has them: `AddTeen(requester)`,
+  `mPickingUpPrankster = true`, `CallOverTeens` with `OnCalledOver` (reflection: a private nested class and method).
+  Every other case runs EA's Init (and roundupgone / roundupreturn) unchanged.
+- "Would not take": not (a teen of the active household who is not supervised). A teen of the active household who
+  is unsupervised but off the lot is left to EA as well.
+- Not merged with `policeprank`: the two hooks are different methods either way, so a merge would save only the
+  switch rows. Kept apart, the night pick-up (the larger behaviour change: it also picks up young adult pranksters,
+  through EA's teen-made `GetRoundedUp`, as EA's day branch already does) can be turned off alone. Both use the same
+  prank test.
+- Scope: the prankster.
+
+### `butlerweeklyactive`: the butler's weekly notice for any household [verified]
+
+- `ButlerSituation.OnArriveOnLot` adds a persisted weekly `PayButler` alarm. `ChargeForServiceWhileActive` charges
+  `Lot.Household` and always shows "WeeklyPayment:Butler"; with too little money the butler quits (`SetToFire`).
+  The base `ChargeForService` and `NPCLeavingMessage` test for the active household; this method does not.
+- Effect: a household the player switched away from pays its butler, and the active player sees that notice.
+- Fix: `ChargeForServiceWhileActive` is replaced by EA's body with the notice left out when the butler's household is
+  not the player's (as defined above). The charge and the quit are EA's.
+- **Design call, not built**: gating the charge too (an unplayed household would then keep its butler for free).
+- Scope: the notice only; no `hh` switch.
+
+### `firefightercharge1`: a false alarm runs the firefighter's callback twice [verified]
+
+- `FirefighterSituation.ChargeForService`: for the last firefighter on a lot with no valid request (a false alarm) it
+  calls `base.ChargeForService(callback)`, which runs the callback (or keeps it for after the steal when funds are
+  short), and then falls through to its own `callbackOnCompletion?.Invoke`.
+- The caller is `LeaveLot.Init`: `OnServiceDone` runs twice and the leave is pushed twice; with short funds it runs
+  before the steal, then again after it.
+- Fix: `ChargeForService` is replaced by EA's body with its last line skipped when the base charge had the callback.
+  The hook class derives from `LimitedAutonomyServiceSituation` (never instantiated) so `base.ChargeForService` is
+  EA's base charge called directly, as in EA's body. The private `SetStateExtinguishSim` and the internal
+  `Lot.RemoveAllFires` go through reflection.
+- Scope: the firefighter, a service NPC.
+
+### Counters and forced repros
+
+- Slots 23000-23031 (`fixes-23000`): per fix would (case seen, switch off, EA's code ran), fixed (npc / hh for the five hh
+  fixes) and errors. `ServiceFixCheck "result <switch>"` writes one line per fix to ts3native.log. A maid wait that reaches
+  `kMaidActiveOnlyCapHours` is counted in the status line only (`maidactiveonlycap`); slot 23014 (maid, hh) stays 0,
+  because the played household's maid never waits.
+- Queue `force-pr1115-1221` (agent steps in `ForceServiceFixHandlers.cs`), run 2026-12-21, off BROKEN, on FIXED, errors 0:
+  `burglarcriminal-force`, `maidactiveonly-force`, `butlerweeklyactive-force`, `carpoolreset-force`,
+  `firefightercharge1-force`. The maid's wait limit came with v0.3.6 after that run.
+- Not forced: `policeprank`, `policeprankcurfew`, `repoarrivesettle`, `maidbonehildaquit`.

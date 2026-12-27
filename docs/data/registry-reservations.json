@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-23000",
+      "kind": "fixes",
+      "from": 23000,
+      "to": 23039,
+      "by": "svc-build-1221",
+      "what": "servicefix: 9 fixes would / fixed (npc, hh) / errors 23000-23031, 23032-23039 spare (docs/2040)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
