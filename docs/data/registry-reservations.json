@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-7903",
+      "kind": "doc",
+      "from": 7903,
+      "to": 7903,
+      "by": "ln2-build-1222",
+      "what": "pinballreset, panicswimyield",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-67150",
+      "kind": "fixes",
+      "from": 67150,
+      "to": 67169,
+      "by": "ln2-build-1222",
+      "what": "pinballreset 67150-67152, panicswimyield 67153-67155, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

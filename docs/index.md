@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/7903-pinball-and-swim-loop.md` (2026-12-22, decompiled, built, NOT RUN), both ON: `pinballreset` (67150-67152, a reset at a pinball machine leaves no music and no old player), `panicswimyield` (67153-67155, the lifeguard survey's swimmer lets time pass while it searches). Repros `<switch>-force`, queues `force-<switch>-1222`.
