@@ -2464,6 +2464,7 @@ static int ClOutBeginImpl(ClU64 id) {
     if (ClLotObjects(lot) <= 0) return -5;
     wchar_t dir[MAX_PATH], name[40];
     if (!ClDir(dir)) return -6;
+    if (ClBad(dir, id)) return -7;  // lot-source-keep-1227: it stays loaded, so its loss never goes into a new page
     if (g_clReq || ClFind(g_clSet, g_clSetN, id) >= 0 || g_clSetN >= CL_MAX) return -7;  // a page-in in flight, already clouded, or the set is full
     // docs/395: a prune runs on the live rows of its post; a page written after it must not meet it
     if (g_coPruneLeft > 0 && !CoDrain("page-out", true) && g_coPruneLeft > 0) return -8;
