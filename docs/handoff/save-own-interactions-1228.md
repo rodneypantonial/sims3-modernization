@@ -89,3 +89,8 @@ Car constructors `GoToSchoolInRabbitHole.Definition` and `ProSports.PlayGame.Def
 
 Left: design doc, index, PLAN.md, fix ledger, builds.json, live queue (incl. the step 2 case above), saveown mutants.
 No runs left alive.
+
+## Review fix (2026-12-28, third pass, stopped on context budget)
+Review of 4e93abecc FAILED: SoOut sat before our write(), which waits frames (SgKeepWrite, BuDestroyAtWrite). Fixed: the swap wraps `raw` in CloudedSaveBarrier.cs (barrier writes, safety copy and redo go through it); SoBack leaves a moved, gone or started stand-in alone and logs `save-own: not put back=N`; the log line is now `save-own: out=N lot-out=K running-left=M`; hh-allow and docs/1024 "Own interaction swap". saveown, directsave, savecomplete, savebarrier, saveguard, clearnpc, householdexempt pass; EA 1.69 build checked. Mutants of the new SaveOwnCore markers are for the fold. [inferred] EA's native SaveGame and the lines after it inside the wrapped delegate (SaveNamesLog, PlayedSeal, HmSave, LsWrite) do not give up the frame (LostSim.cs has one such call in it, not read).
+
+Not done: design doc (next free number after 1069), index line, fix ledger row, docs/51 lines, builds.json (new name, never register 4e93abecc), live queue, inicheck. Queue notes: `"ourMods": false` (queue.ts:577) loads without ts3native/ts3fixes and keeps ts3agent, so the without-mod job can be judged by agent commands (`sim_details` queue) and scriptErrorsMax, with no logRequire there. Queue entries show localized names, not class names. No existing command reads a class name out of a save: a small script over tools/save-objs.ts `openObjs().classes` is the missing tool. A queued wait comes from the `clouded-rhhh-bp` repro steps (own_vehicle, do_interaction Work on @vehicle).
