@@ -17513,6 +17513,15 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-108009",
+      "kind": "fixes",
+      "from": 108009,
+      "to": 108010,
+      "by": "alexvixell35-stack",
+      "what": "careerbeeper (CareerBeeper.cs), contributor range, reserved by hand: free in source, registry and open PRs",
+      "at": "2026-12-03T23:30:00.000Z"
     }
   ]
 }

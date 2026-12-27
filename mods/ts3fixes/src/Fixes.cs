@@ -148,6 +148,7 @@ namespace Ts3Fixes
             ApplyPetFirePlan();  // docs/546 §10, off by default
             ApplySplashRoof();  // docs/546 §16, off by default (NPCs only)
             ApplyBurntTileFloor();  // docs/277 §4.1, ON by default since 2026-12-03 (EA bug fix, all Sims: outcome as vanilla)
+            ApplyCareerBeeper();  // CareerBeeper.cs (default off)
             ApplyShuffleboardBcast();  // docs/546 §17, off by default (leak; exact for every Sim)
             ApplyCookClickListener();  // docs/546 §17, off by default (leak; exact for every Sim)
             ApplyVipRoomRefresh();  // docs/555 §3, off by default (EA throw; exact for every Sim)
@@ -2001,6 +2002,7 @@ namespace Ts3Fixes
         // [1073-1084] hhsearchprobe (HhSearchProbe.cs, HhSearchRec in AutLocalProbeCore.cs, docs/276 §2.3 A): household searches,
         // local, pushed, no pick, not pushed under a user / autonomous head, same pick again, short gap, no-push runs, Sims, max per Sim, exceptions
         // [1135-1138] burnttilefloor (BurntTileFloor.cs, docs/277 §4.1): burnt tiles left out (no floor), lists that lost one, lists left empty, errors
+        // [108009-108010] careerbeeper (CareerBeeper.cs): lost Law Enforcement / Medical pages ended / seen with the switch off.
         // [1115-1134] hhsearchprobe docs/277 §5: scope, why enqueued (immediate ok/fail, empty <5/5-10/10-60/>60 sim-min, none), gap ms bins, no pick after >60, L0 pairs, active lot, pets
         // [1158-1181] autt2local (AutShadowLocal.cs, docs/276 rank 5 piece 3): post gate codes, posts refused by the session, reference /
         // worker runs done, worker results dropped, pairs walked / dup / lpcap / skip / pass / fail / abort / exc, H8 local no-op / abort, sim-thread exc, reference pairs
@@ -3080,6 +3082,7 @@ namespace Ts3Fixes
                 case "petfireplan": return Instantiator.kPetFirePlan;
                 case "splashroof": return Instantiator.kSplashRoof;
                 case "burnttilefloor": return Instantiator.kBurntTileFloor;
+                case "careerbeeper": return Instantiator.kCareerBeeper;
                 case "shuffleboardbcast": return Instantiator.kShuffleboardBcast;
                 case "cookclicklistener": return Instantiator.kCookClickListener;
                 case "viproomrefresh": return Instantiator.kVipRoomRefresh;
@@ -5851,6 +5854,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives

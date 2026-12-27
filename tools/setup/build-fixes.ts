@@ -968,6 +968,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kSocialReceiveFail value="True" />
     <kPetFirePlan value="True" />
     <kBurntTileFloor value="True" />
+    <kCareerBeeper value="True" />
     <kSplashRoof value="False" />
     <kShuffleboardBcast value="True" />
     <kCookClickListener value="True" />
