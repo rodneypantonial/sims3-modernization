@@ -123,6 +123,11 @@ namespace Ts3Fixes
         public static void Leave(int token) { for (int i = sIn.Count - 1; i >= 0; i--) if (sIn[i].Token == token) sIn.RemoveAt(i); }
         public static bool Shared() { return sIn.Count > 1; }   // two or more saves are in: none thaws or drops shared state under another
         public static void Reset() { sIn.Clear(); }
+        static int sOkToken; static string sOkName;   // the newest save that went through, and its file
+        public static void Saved(int token, string name) { if (token > sOkToken) { sOkToken = token; sOkName = name; } }
+        // mutant: ["an older save covers a newer one", "sOkToken > token &&", ""]
+        // mutant: ["a save of another file covers this one", "&& string.Equals(sOkName, name, System.StringComparison.OrdinalIgnoreCase)", ""]
+        public static bool Covered(int token, string name) { return sOkToken > token && name != null && string.Equals(sOkName, name, System.StringComparison.OrdinalIgnoreCase); }
         public static bool Held() { return sIn.Count > 0; }   // entered and never left, stale or not
         // EA ignores a travel save's result, so it waits for the running save and then goes ahead
         public static bool Wait(int now, int since) { return Busy(now) && unchecked(now - since) < kTravelWaitMs; }
@@ -261,16 +266,12 @@ namespace Ts3Fixes
             CloudedSaveGuardCore.MoveCancels = move;
             if (name != null) { gone = !CnThere(name); if (CnOn() || HhbOn() || ShortcutOn("repairlostsim")) sCnAttempt++; }   // asked again after the wait
             int token = SaveGate.Enter(System.Environment.TickCount, name ?? last, gone); CnApply(SaveGate.Name, SaveGate.Gone); sSbDead = false;
-            // another save may come in over this one while it waits for frames: a save that can be refused is not written once gone over
+            // another save may come in over this one while it waits for frames: a save that can be refused is not written over it (SbOver)
+            bool over = false;
             SbOwnFn own = delegate
             {
                 if (SaveGate.Last == token) return true;
-                if (!mustWrite)
-                {
-                    string l = "save-barrier: refused, another save went over this one kind=" + kind;
-                    ShortcutLog(l); DiagLine(l);
-                    if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
-                }
+                over = !mustWrite;
                 return mustWrite;
             };
             bool done = false;
@@ -278,6 +279,8 @@ namespace Ts3Fixes
             {
                 uint r = SbRunRedo(travel, kind, write, own); if (move) run.MoveCancel = r != 0;
                 done = true;
+                if (over && r == 11) r = SbOver(travel, kind, write, own, ref over, ref token, name ?? last);
+                if (r == 0 && !travel) SaveGate.Saved(token, name ?? last);
                 if (travel && sSaveBarrier) sSbTravel = true;   // a save under this one that failed meanwhile cleared it
                 return r;
             }
@@ -291,6 +294,28 @@ namespace Ts3Fixes
 
         // docs/1001 §5: a save that failed with carried lots before EA's backup and copy steps is written again at once with every
         // lot paged in; the player sees EA's error only if that fails too
+        // rule 12-27: the newer save is done first. It wrote this file: this one is done too. Else this one is written, once more.
+        // mutant: ["a covered save is written again", "if (SaveGate.Covered(token, name)) return 0;", ""]
+        // mutant: ["a save gone over is given up", "over = false; SaveGate.Leave", "return 11; SaveGate.Leave"]
+        static uint SbOver(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own, ref bool over, ref int token, string name)
+        {
+            SaveGate.Leave(token);   // else the wait below is for ourselves
+            SbQueue(kind);
+            if (SaveGate.Covered(token, name)) return 0;
+            uint r = 11;
+            if (!SbBusy())
+            {
+                over = false; SaveGate.Leave(token);
+                token = SaveGate.Enter(System.Environment.TickCount, name, name != null && !CnThere(name)); CnApply(SaveGate.Name, SaveGate.Gone); sSbDead = false;
+                r = SbRunRedo(travel, kind, write, own);
+                if (r != 11 || !over) return r;
+            }
+            string l = "save-barrier: refused, another save went over this one kind=" + kind;
+            ShortcutLog(l); DiagLine(l);
+            if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
+            return r;
+        }
+
         static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write write, SbOwnFn own)
         {
             try { return SbRunTwice(travel, kind, write, own); }

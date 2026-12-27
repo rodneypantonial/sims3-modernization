@@ -269,17 +269,24 @@ namespace Ts3Fixes
                 if (sThrowAt == null) Own("B", "B carried=0");
             }
 
-            // a save that can be refused is not written once gone over
+            // a save gone over is never written over the newer one while that runs; after it: covered, or written once more
             foreach (bool aFirst in new[] { true, false })
             {
                 World("gone over, " + (aFirst ? "A" : "B") + " first"); sFiles.Remove("B"); sLotOut = true;
                 a = Start("A", false, g); b = Start("B", false, g);
-                if (aFirst) { Resume(a); Resume(b); } else { Resume(b); Resume(a); }
-                Check("A refused and not written", a.Result == 11 && !sWritten.Contains("A"));
-                Check("A's refusal is told", sNotices.Count > 0);
+                if (aFirst) { Resume(a); Resume(b); } else { Resume(b); a.GoOn.Set(); a.Parked.WaitOne(10000); Resume(a); }   // A settles twice
                 Check("B written", b.Result == 0 && sWritten.Contains("B"));
-                if (!aFirst) Check("A's refusal keeps the keep data of B's good save", sRcSaved.ContainsKey(1) && sRcSaved[1][0] == "B");
+                if (aFirst) { Check("B still running: A not written, told", a.Result == 11 && !sWritten.Contains("A") && sNotices.Count > 0); continue; }
+                Check("another file: A written after B, no failure told", a.Result == 0 && sWritten.Contains("A") && !sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
             }
+            World("gone over, B first, C still running"); sFiles.Remove("B"); sLotOut = true;
+            a = Start("A", false, g); b = Start("B", false, g); sFiles.Remove("C"); Task c2 = Start("C", false, g); Resume(b); Resume(a);
+            Check("A not written over C, told", a.Result == 11 && !sWritten.Contains("A") && sNotices.Count > 0);
+            Check("A keeps the keep data of B's good save", sRcSaved.ContainsKey(1) && sRcSaved[1][0] == "B");
+            Resume(c2);
+            World("gone over by a save of the same file");
+            a = Start("A", false, g); sFiles.Remove("A"); b = Start("A", false, g); Resume(b); Resume(a);   // B: target gone, so it goes over A
+            Check("covered: done, written once, nothing told", a.Result == 0 && b.Result == 0 && sWritten.Count == 1 && sNotices.Count == 0);
             World("travel B over a game save with a lot out, B throws"); sLotOut = true; sThrowAt = "B";
             a = Start("A", false, g); b = Start("B", true, t); Resume(a); Resume(b);
             Check("A refused, nothing written", a.Result == 11 && sWritten.Count == 0);
