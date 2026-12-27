@@ -135,5 +135,8 @@
  "PcCheck": ["pccheck.cpp"],
  "AdaptDiag": ["adaptdiag.cpp"],
  "ImageGuard": ["imgguard.cpp"],
- "DirWatchGuard": ["dirwatch.cpp"]
+ "DirWatchGuard": ["dirwatch.cpp"],
+ "ObstructAtRO": ["gvro.cpp"],
+ "Blocker2dRO": ["rtoro.cpp"],
+ "LandCheckRO": ["landro.cpp"]
 }
