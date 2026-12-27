@@ -222,6 +222,7 @@ event lane. **F0b, 60-80 min:** the bodies, selftest `tools/selftest/farevents`,
 F0a adds all switches, registrations and stubs at once. So event lanes do not touch `Fixes.cs`, `Instantiator.cs`, `build-fixes.ts`,
 `PatchHandlers.cs` or `CheckLiveMap.cs` at all.
 
+<!-- docs-code: ok -->
 ```csharp
 // FarEventCore.cs
 enum FevKind  { Festival, NpcParty, PlayerParty, Wedding, NpcShow, SimFest, Dj, Gig, Prom, Graduation, Sports, Misc }
@@ -298,7 +299,7 @@ camera there halfway; first frame has host + 4), **unseen** (never look; compare
 ### 5.4 Overlap
 - `farroadpause` (docs/1063, branch `bugfix/farroad-bus-rerun1-1227`) changes the road-spot search that `EcSpot` and 1.4 step 4 use. Reuse, do not add a search.
 - `farparty-spot` (branch `bugfix/farparty-spot-repro-1227`) is a repro, no mod code: it is the crowd-in-view test F2 must keep green.
-- Lenovo's files: the list is not in this checkout's docs that I read. The coordinator checks F2 (`EventCrowd.cs`, `CloudedFestivalLots.cs`), F3
+- Lenovo's files: STATUS names its far-Sim fix `ba7dbaf63`; that commit is not in this repository copy, so its file list is unknown here. The coordinator checks F2 (`EventCrowd.cs`, `CloudedFestivalLots.cs`), F3
   (`CloudedSpawnerSweep.cs`) and F9 (`RecloudCore.cs`) against it before those lanes start.
 - PRs #1706 and #1751 are named in the task; I found no description of them in the docs searched. #1706 appears only in a commit about
   renamed celebrity checks (docs/9201), so F5 and F6 check both first.
