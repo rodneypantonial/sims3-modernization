@@ -46,7 +46,8 @@ namespace Ts3Fixes
         public static int Armed = 1, KeepRes = 1;   // native's answers to the full copy: op 12 (armed), op 13 (result)
         public static int Disarmed;   // op 13 id 1
         public static uint Strict;   // lo of the last arm (1 = a failed copy refuses)
-        public static int Carry(int op, uint lo, uint hi) { if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
+        public static List<string> Marks = new List<string>(); public static int Copies, CopyNow = -1;   // ops 19-21
+        public static int Carry(int op, uint lo, uint hi) { if (op == 20 || op == 21) { Marks.Add((op == 20 ? "+" : "-") + lo); return 1; } if (op == 19) { Copies++; return CopyNow; } if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
         public static int ListArmed = 1, ListRes = 1; public static uint ListStrict;   // the list of clouded lots: op 15 (armed), op 16 (result)
         static int ListArm(uint lo) { ListStrict = lo; return ListArmed; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
@@ -287,6 +288,12 @@ namespace Ts3Fixes
             Reset(); Rows.AddRange(Us(10, 11, 12)); Def.Add(10); sCarry[11] = true;
             Ok(SgOut().Count == 2 && !SgOut().Contains(11), "SgOut: all but the carried one");
             sSgOff = true; Ok(SgOut().Count == 1 && SgOut()[0] == 10, "SgOut: guard off = deferred only");
+            // lot-source-keep-1227: the earlier save of a deferred lot is copied once per name; a failed copy is reported and tried again
+            Reset(); Rows.Add(10); Def.Add(10); sSgOutKept.Clear(); CloudedIc.Copies = 0; CloudedIc.CopyNow = -1;
+            Ok(SgCopyDeferred(false) == -1 && SgCopyDeferred(false) == -1 && CloudedIc.Copies == 2 && CloudedIc.From == "town.sims3", "deferred copy: a failure is reported, not remembered");
+            CloudedIc.CopyNow = 1; Ok(SgCopyDeferred(false) == 1 && SgCopyDeferred(false) == 0 && CloudedIc.Copies == 3, "deferred copy: one copy per save name");
+            Def.Clear(); sSgOutKept.Clear(); Ok(SgCopyDeferred(false) == 0 && CloudedIc.Copies == 3, "deferred copy: no deferred lot, no copy"); CloudedIc.CopyNow = -1;
+            CloudedIc.Marks.Clear(); SgMarkBad(10, true); SgMarkBad(10, false); Ok(string.Join(",", CloudedIc.Marks.ToArray()) == "+10,-10", "bad mark: ops 20 and 21");
             // SgRetry: both ways in, until the lot is in
             Reset(); Rows.Add(10); sRcLots[10] = new RcLot { Census = src }; PageInAfter = 2;
             List<ulong> paged = new List<ulong>();

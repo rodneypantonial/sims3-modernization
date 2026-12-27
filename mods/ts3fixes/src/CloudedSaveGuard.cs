@@ -294,8 +294,31 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, string> sSgNoScript = new Dictionary<ulong, string>();
         static readonly Dictionary<ulong, int> sSgNoScriptAsked = new Dictionary<ulong, int>();   // the player's save that was refused for it
         static readonly Dictionary<ulong, string> sSgNoScriptKept = new Dictionary<ulong, string>();   // as sSgOutKept
+        // lot-source-keep-1227: native's mark of a lot whose older pages are its last good source (kept in our files over a reload); a whole
+        // load clears it
+        static void SgMarkBad(ulong id, bool bad) { try { CloudedIc.Carry(bad ? 20 : 21, Lo(id), Hi(id)); } catch (Exception x) { ShortcutLog("save-guard: bad mark lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); } }
+
+        // A deferred lot's content is only in the earlier save: a whole copy of it (op 19) before that is written over. 0 = nothing to
+        // copy, 1 = copied, 2 = no save of this name yet, -1 = failed: the caller's to report, never a refusal here
+        static int SgCopyDeferred(bool travel)
+        {
+            try
+            {
+                string save = travel ? SgTripSave() : sSgName.Length == 0 ? "" : sSgName + ".sims3", name = "|" + (travel ? save.ToLowerInvariant() : sSgName) + "|", m = null;
+                List<ulong> d = SgOut().FindAll(o => CslDeferred(o) && !(sSgOutKept.TryGetValue(o, out m) && m.Contains(name)));
+                if (d.Count == 0) return 0;
+                int r = CloudedIc.KeepFrom(save) == 1 ? CloudedIc.Carry(19, 0, 0) : -1;
+                if (r == 1) foreach (ulong o in d) sSgOutKept[o] = (sSgOutKept.TryGetValue(o, out m) ? m : "") + name;
+                string l = "save-guard: " + (r < 0 ? "ERROR " : "") + "copy of the earlier save for " + d.Count + " deferred lot(s) result=" + r;
+                ShortcutLog(l); DiagLine(l);
+                return r < 0 ? -1 : r;
+            }
+            catch (Exception x) { SgThrew(0, "deferred copy", x); return -1; }
+        }
+
         static void SgNoScript(ulong id, string why)
         {
+            if (!IsThrowKey(id)) SgMarkBad(id, true);
             if (sSgNoScript.ContainsKey(id)) return;
             sSgNoScript[id] = why;
             string l = "save-guard: ERROR " + (IsThrowKey(id) ? "a save check failed (" : "lot=0x" + id.ToString("X16") + " has objects without their saved scripts (") + why + "): the next save is refused once, then saves go on after a full copy of the save";
@@ -761,11 +784,12 @@ namespace Ts3Fixes
             {
                 e.Source = recloud ?? SgSource(k);
                 if (sSaveBarrier && sSgBeside.TryGetValue(k.Id, out e.Beside)) SgDoubled(e);
-                if (!SgIsShort(e, st, paired)) { SgHealthy(k.Id); return; }
+                if (!SgIsShort(e, st, paired)) { if (!sSgNoScript.ContainsKey(k.Id)) SgMarkBad(k.Id, false); SgHealthy(k.Id); return; }
                 sSgShort.RemoveAll(o => o.Id == k.Id);   // the newest verdict; an unreadable lot is none, its entry comes beside the old one
             }
             catch (Exception x) { ShortcutLog("save-guard: judge lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
             sSgShort.Add(e);
+            SgMarkBad(e.Id, true);
             if (sSaveBarrier) return;
             PatchCounters()[9335]++;
             string l = "save-guard: lot=0x" + k.Id.ToString("X16") + " " + e.What + " kind=play (the next save asks)";

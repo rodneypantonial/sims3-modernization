@@ -759,6 +759,12 @@ static void ClPrunePages(const wchar_t* dir) {
     if (!CoPrunePost(dir, g_clSet, g_clSetN)) ClPruneRun(dir, g_clSet, g_clSetN, true, &h);  // docs/395: on the worker with [Clouded] Offload
 }
 
+static void ClBadSet(ClU64 id, bool bad) {
+    wchar_t dir[MAX_PATH];
+    if (ClDir(dir)) ClBadWrite(dir, id, bad);
+    else if (bad) g_clBadLost = true;
+}
+
 // ---- lots ----
 
 static DWORD ClWorld() { return Readable((const void*)(uintptr_t)CL_WM_PP, 4) ? CL_RD(CL_WM_PP) : 0; }
@@ -2312,6 +2318,8 @@ static int ClDoneImpl(ClU64 id, int rc, int censusOk) {
         g_clSet[k].flags |= CL_FOREIGN;
         return now;
     }
+    // lot-source-keep-1227: -2 / -8 = busy or not ready, asked again; -21 with objects is in (ts3fixes' short check decides)
+    if (rc != 0 && rc != -2 && rc != -8 && !(rc == -21 && now > 0)) ClBadSet(id, true);
     const bool refill = (g_clSet[k].flags & CL_REFILL) != 0;
     const bool ends = ClRowEnds(rc, now);
     if (ends && (g_clSet[k].defer & CL_SLDEF)) g_clDefN--, ClDeferUnreserve(id);

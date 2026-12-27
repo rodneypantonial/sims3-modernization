@@ -405,6 +405,16 @@ static void TestClPend() {
     wipe(), lots(1), g_clSet[0].flags = CL_PAGED, g_clSet[0].gen = 3;
     assert(ClWriteAll(p1, "p", 1) && ClWriteAll(p2, "p", 1) && ClManifestPrepare() == 1 && rows(pend) == 1 && (fl & CL_PAGED)), g_clPend = 0;
     DWORD hash = 0;
+    // a marked lot keeps every page, the older one too; an unreadable mark file keeps every lot's; only a clear lets them go
+    wchar_t bad[MAX_PATH];
+    _snwprintf_s(bad, MAX_PATH, _TRUNCATE, L"%s\\bad.txt", dir);
+    ClBadSet(L1, true), ClBadSet(L1, true), assert(ClBad(dir, L1) && !ClBad(dir, L2));
+    ClQuitImpl(), g_clLive = true, wcscpy_s(g_clSrc, L"C:\\none\\Pend Test.world");  // a quit keeps it
+    lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p1) && there(p2));
+    assert(ClWriteAll(bad, "junk\n", 5) && ClBad(dir, L2) && ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p2));
+    ClBadSet(L1, false), assert(ClBad(dir, L1));  // unreadable: left as it is
+    DeleteFileW(bad), ClBadSet(L1, true), ClBadSet(L2, true), ClBadSet(L1, false), assert(!ClBad(dir, L1) && ClBad(dir, L2));
+    ClBadSet(L2, false), assert(!ClBad(dir, L2));
     lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && there(p1) && !there(p2));
     DeleteFileW(pend), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && !there(p1));
     // a page that equals the world file: the file says born from the start, the live row only after a good save
