@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-8795",
+      "kind": "fixes",
+      "from": 8795,
+      "to": 8796,
+      "by": "repro-1221",
+      "what": "safespotdefer would (8795) / errors (8796), spare slots of the 8790-8799 block (Fixes.cs SafeSpotDefer, docs/657)",
+      "at": "2026-12-21T11:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
