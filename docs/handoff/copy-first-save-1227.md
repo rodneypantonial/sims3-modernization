@@ -140,3 +140,8 @@ Still open, in order: kNoCopyNoSave (CloudedSaveGuard.cs, the two SgSay sites: o
 - Not run: saveguard, travelhold, sepsave, savebarrier, compaction, waitinglocals, builds 1.67 and EA 1.69.
 - Finding 1: since the link now comes first, any loaded urn gets its Sim, so the destroy of broken NPC urns (Rodney 12-24) is practically unreachable (link is a plain assignment) [inferred]. saveaudit fakes a throwing link to keep covering it.
 - Finding 2: `BuTripRefuse` runs `BuLastTry` on every round of the trip home (the `sThLast` gate is gone), so 9694/9695 can count once per round [inferred].
+
+## Compile and audit agent (2026-12-28, stopped at context cap)
+- Done: 1.67 and EA 1.69 compile (no code fix needed; EA 1.69 needs an absolute TS3_REF_DIR). saveaudit re-anchored and green (0 FAIL). Point 3: 9692/9694/9695 and their log lines once per trip home (`sThCounted`, cleared in ThHomeHold); no per-round player notice for urns was found. travelhold 17/17.
+- Open (point 4): SaveGuardTest case for SgGraves (lot in, `Graves`+`Stuck`, then SgRefuse + SgKeepWrite: copy and warning; `Rows` empty = lot in) and a `// mutant:` line in CloudedSaveGuard.cs header for `if (left && isIn && ...) sSgShort.Add(...)`; three cases: trip with parked urn (`sSgKeepUrn.Add(77)`, `SgKeepWrite(true, ...)`), copy impossible (`CloudedIc.Armed = 0`, `Went` + `Warned`), save with a lot out (`OutLot()`, `WriteTried`, `SgKeepWrite`). Put them at the end of `RuleCases()`.
+- Not run (point 5): saveguard, sepsave, savebarrier, compaction, waitinglocals. Point 3 mutants are in saveaudit (both killed).
