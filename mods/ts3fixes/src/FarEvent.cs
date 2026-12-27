@@ -404,6 +404,7 @@ namespace Ts3Fixes
             public long LastUs, SpentUs;
             public bool Done, Away, Shown;          // Shown = the lot is visible: no page-in ends this stage, we do
             public bool Live;                       // EA runs the event: deadline, no withdraw, show on any doubt
+            public bool Hh;                         // live, household involved: the lot shows, the build goes on hidden
             public bool Left;                       // nobody looked for a while: a body may have walked off since
             public List<EventCrowdCore.Cand> Fill;  // the eventcrowd picker's list, read at the first failed place
             public int FillAt;
@@ -460,6 +461,7 @@ namespace Ts3Fixes
             st.R = r;
             st.Live = r.Phase == FevPhase.Planned;
             st.Shown = shown;
+            st.Hh = st.Live && FevComing(r);
             SimDescription h = r.Host == 0 ? null : SimDescription.Find(r.Host);
             if (h != null && h.Partner != null && r.Guests != null && Array.IndexOf(r.Guests, h.Partner.SimDescriptionId) >= 0)
                 st.Partner = h.Partner.SimDescriptionId;
@@ -536,7 +538,7 @@ namespace Ts3Fixes
             return l != null && l.LotId == lot;
         }
 
-        static bool FevStaging(ulong lot) { FevStage st; return sFevStages.TryGetValue(lot, out st) && !st.Done; }
+        static bool FevStaging(ulong lot) { FevStage st; return sFevStages.TryGetValue(lot, out st) && !st.Done && !st.Hh; }
 
         // CbStep, every frame: nothing while paused, saving, travelling or outside live mode.
         static void FevStageStep()
@@ -595,8 +597,8 @@ namespace Ts3Fixes
                                 if (FevAlive(st.R)) sFevBook.Unstage(st.R); else sFevBook.Drop(st.R.Key);   // a dead one is not staged again
                                 continue;
                             }
-                            // mutant: ["a household Sim waits for a live build", "if (FevComing(st.R)) { FevShowNow", "if (false) { FevShowNow"]
-                            if (FevComing(st.R)) { FevShowNow(st, "household"); continue; }
+                            // mutant: ["a household Sim waits for a live build", "if (!st.Hh && FevComing(st.R)) st.Hh = true;", ""]
+                            if (!st.Hh && FevComing(st.R)) st.Hh = true;
                         }
                         else
                         {
@@ -718,10 +720,14 @@ namespace Ts3Fixes
                 || CbIndex(r.Lot) >= 0 || sFevStages.ContainsKey(r.Lot)) return;
             Lot lot = LotManager.GetLot(r.Lot);
             FevAdapter a = FevFor(r);
-            if (a == null || lot == null || !HlCamNear(lot) || FevHh(r)) return;
+            if (a == null || lot == null || !HlCamNear(lot)) return;
+            // household on the lot: a live event still gets its guests (FevStage.Hh), nothing else is done for it
+            bool hh = FevHh(r), live = r.Phase == FevPhase.Planned && FevLiveOf(a, r) == true;
+            if (hh && !(live && Household.ActiveHousehold != null)) return;
             r.Flags |= FevFlags.Viewed;
             // shown without a page-in we could stage under: build on the shown lot first
-            if (r.Phase == FevPhase.Planned && FevLiveOf(a, r) == true && !FevComing(r) && FevStart(r, true)) return;
+            if (live && FevStart(r, true)) return;
+            if (hh) return;
             try { a.View(r); }
             catch (Exception e) { FevFail(a.GetType().Name + " view", e); }
         }
@@ -963,7 +969,7 @@ namespace Ts3Fixes
         // bodies hidden, and they show together when complete. A save gets them unhidden for its write (FevRehide after).
         // A stage that is not shown (withdrawn, ended) hands its bodies to FevBackStep, still hidden.
         // mutant: ["placement throw leaves the body hidden", "finally { FevUnhide(st.Ids[i], st.Flags[i]); }", "FevUnhide(st.Ids[i], st.Flags[i]);"]
-        // mutant: ["half-built crowd shown", "if (st.Next < st.Want.Count && !(st.Live ? FevComing(st.R) : FevHh(st.R)))", "if (false)"]
+        // mutant: ["half-built crowd shown", "if (st.Next < st.Want.Count && (st.Live || !FevHh(st.R)))", "if (false)"]
         static void FevReveal(ulong lotId)
         {
             FevStage st;
@@ -973,7 +979,7 @@ namespace Ts3Fixes
                 if (!st.Done)
                 {
                     if (st.Away) st.Next = 0;
-                    if (st.Next < st.Want.Count && !(st.Live ? FevComing(st.R) : FevHh(st.R)))
+                    if (st.Next < st.Want.Count && (st.Live || !FevHh(st.R)))
                     {
                         if (!st.Shown) { st.Shown = true; sFevAborted++; }   // counts builds a forced load interrupted
                         if (save) FevBeforeSave();
