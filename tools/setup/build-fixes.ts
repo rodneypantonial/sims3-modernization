@@ -133,6 +133,11 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kOrphanroommate value="False" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
+    <kCaravancancel value="True" />
+    <kCavecancel value="True" />
+    <kCavebusy value="True" />
+    <kTrailersting value="True" />
+    <kCaravanfxreset value="True" />
     <kGoHomeShortcut value="True" />
     <kRaidback value="True" />
     <kNewsstoryagent value="True" />
