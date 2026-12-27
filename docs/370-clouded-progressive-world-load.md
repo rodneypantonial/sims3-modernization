@@ -10435,3 +10435,76 @@ What survives for a later repair of a kept urn:
 - [verified] the log names them: `bornurn: left out urn=0x.. sim=0x.. home=0x..` (added now); the native log names the copy (`save keep: full copy of the old save made`).
 
 Rule (Rodney, 2026-12-25 fold): broken NPC urns are destroyed, also with no relatives or when the Sim died after the last save. A household urn is kept, the trip goes on, repair later. No copy available: the trip goes on with a warning and no repair.
+||||||| parent of 413762d58 (📝 lot-source-keep: docs/370 §248, PLAN, fix ledger, index, handoff)
+
+## 247. Clouding implies save-complete (2026-12-27, `bugfix/clouding-no-empty-lot-1227`, PROPOSED section number, ts3fixes, NOT RUN in game)
+
+Cause [verified in source]: clouding (`kCloudedBorn`) and the page-in before a save (`kCloudedSaveComplete`, §67) were independent switches. With the first on and the second off, `ScPageInAll` returned at once and EA wrote every clouded lot without its objects. The save guard did not see plain born lots either, because `CloudedSaveGuardCore.Out` counts them only in complete mode.
+
+Fix [verified in source and selftest `savecomplete`]: `ScOn` is true when clouding is on and `kCloudedSaveComplete` or `kCloudedNoEmptyLot` is on (`SaveAllCore.On`). Every reader asks `ScOn`: page-in, out list and retry of the save guard, re-cloud after the save, house units.
+
+- [verified] Switch `kCloudedNoEmptyLot`, default ON in code and tuning: it stops data loss, and an old tuning file without the key gets the code default. Off = `kCloudedSaveComplete` alone decides, as before.
+- [verified] Manifest mode (docs/412, `kCloudedSaveComplete` off) now needs both switches off.
+- [verified] Readback: the world-load line `save-guard: kCloudedSaveRefuseShort=...` ends in `kCloudedNoEmptyLot=<0|1> complete=<0|1>`.
+- [verified] With the default tuning nothing changes: `kCloudedSaveComplete` was already on. With clouding off the switches are never read.
+- [verified] Not covered: a lot that fails to page in (a trip, or the second normal save, still writes it empty). [inferred] NRaas Traveler is not covered either. The trip hold and `SgOutRefuse` are unchanged, waiting for a decision. v0.3.7 itself is not fixed.
+- Autosave gap [verified, `CloudedSaveGuardCore.Ignored`, `SgOutRefuse`, `SgOutLetGo`, selftest `saveguard`]: EA ignores the result of a background save, but our refusal still stops its write. `SaveRefuse(n, ignored)` gets `ignored=false` for it, so an autosave with a lot that cannot page in is refused, without a message, until a save the player started was refused for that lot. From then on an autosave, like the player's next save, writes the lot empty, after a full copy of the old save. So it is not written empty on the first try, except when no old file of that name exists (`TargetGone`).
+- `bugfix/clouding-separate-save-1227` @6008d9e9e is meant to refuse such autosaves every time (its docs/1061) [read in its doc, not tested here].
+
+[inferred, read from the two branches, not merged] Fold with the save without page-in (`d9be7b783`, test op `saveguard-nopagein`): that op skips the `ScPageInAll` call for one save and does not read `kCloudedSaveComplete`, so `ScOn` cannot bring the page-in back. Keep its `noPageIn` branch around the call, and this section's `ScOn`. The two sides conflict in `CloudedSaveBarrier.cs` and `CloudedSaveGuard.cs` from earlier dev/master work, not in `ScOn`. A later release feature that saves without page-in must take its lots out through `sCarry` or its own gate, never by turning save-complete off.
+
+Pre-mortem [inferred unless marked]:
+1. A profile with `kCloudedSaveComplete=False` now pages many lots in at one save, and a 32-bit game can run out of memory. Same load as the default tuning; record the peak in the game test.
+2. A lot cannot page in: the save guard now sees it and refuses the first normal save, where the save was silent before. Intended.
+3. A test that sets `kCloudedSaveComplete=False` to get manifest mode no longer gets it: it must set both switches off. The `complete=` readback shows it.
+4. The tuning lacks the key: the code default is on.
+
+Static review [verified by own read, no reviewer agent]: all `ScOn` readers checked; none needs save-complete off while clouding is on. `RcUnitsOn` turns house units on in such a profile, which is safe because its reason for the gate was a save that keeps the unit out. Sims, households and hook bodies are not touched. Selftests: `savecomplete` (rule, shape, 2 new mutants) and `saveguard` (readback).
+
+Game test still needed: new Sunset Valley game, `[Clouded] Born=1`, `kCloudedBorn=True`, `kCloudedSaveComplete=False`; born lots > 0; save; load without the mod and its sidecar folder; object counts per lot equal a run with clouding off. Zero born lots = HOLLOW.
+
+## 247. Clouding implies save-complete (2026-12-27, `bugfix/clouding-no-empty-lot-1227`, PROPOSED section number, ts3fixes, NOT RUN in game)
+
+Cause [verified in source]: clouding (`kCloudedBorn`) and the page-in before a save (`kCloudedSaveComplete`, §67) were independent switches. With the first on and the second off, `ScPageInAll` returned at once and EA wrote every clouded lot without its objects. The save guard did not see plain born lots either, because `CloudedSaveGuardCore.Out` counts them only in complete mode.
+
+Fix [verified in source and selftest `savecomplete`]: `ScOn` is true when clouding is on and `kCloudedSaveComplete` or `kCloudedNoEmptyLot` is on (`SaveAllCore.On`). Every reader asks `ScOn`: page-in, out list and retry of the save guard, re-cloud after the save, house units.
+
+- [verified] Switch `kCloudedNoEmptyLot`, default ON in code and tuning: it stops data loss, and an old tuning file without the key gets the code default. Off = `kCloudedSaveComplete` alone decides, as before.
+- [verified] Manifest mode (docs/412, `kCloudedSaveComplete` off) now needs both switches off.
+- [verified] Readback: the world-load line `save-guard: kCloudedSaveRefuseShort=...` ends in `kCloudedNoEmptyLot=<0|1> complete=<0|1>`.
+- [verified] With the default tuning nothing changes: `kCloudedSaveComplete` was already on. With clouding off the switches are never read.
+- [verified] Not covered: a lot that fails to page in (a trip, or the second normal save, still writes it empty). [inferred] NRaas Traveler is not covered either. The trip hold and `SgOutRefuse` are unchanged, waiting for a decision. v0.3.7 itself is not fixed.
+- Autosave gap [verified, `CloudedSaveGuardCore.Ignored`, `SgOutRefuse`, `SgOutLetGo`, selftest `saveguard`]: EA ignores the result of a background save, but our refusal still stops its write. `SaveRefuse(n, ignored)` gets `ignored=false` for it, so an autosave with a lot that cannot page in is refused, without a message, until a save the player started was refused for that lot. From then on an autosave, like the player's next save, writes the lot empty, after a full copy of the old save. So it is not written empty on the first try, except when no old file of that name exists (`TargetGone`).
+- `bugfix/clouding-separate-save-1227` @6008d9e9e is meant to refuse such autosaves every time (its docs/1061) [read in its doc, not tested here].
+
+[inferred, read from the two branches, not merged] Fold with the save without page-in (`d9be7b783`, test op `saveguard-nopagein`): that op skips the `ScPageInAll` call for one save and does not read `kCloudedSaveComplete`, so `ScOn` cannot bring the page-in back. Keep its `noPageIn` branch around the call, and this section's `ScOn`. The two sides conflict in `CloudedSaveBarrier.cs` and `CloudedSaveGuard.cs` from earlier dev/master work, not in `ScOn`. A later release feature that saves without page-in must take its lots out through `sCarry` or its own gate, never by turning save-complete off.
+
+Pre-mortem [inferred unless marked]:
+1. A profile with `kCloudedSaveComplete=False` now pages many lots in at one save, and a 32-bit game can run out of memory. Same load as the default tuning; record the peak in the game test.
+2. A lot cannot page in: the save guard now sees it and refuses the first normal save, where the save was silent before. Intended.
+3. A test that sets `kCloudedSaveComplete=False` to get manifest mode no longer gets it: it must set both switches off. The `complete=` readback shows it.
+4. The tuning lacks the key: the code default is on.
+
+Static review [verified by own read, no reviewer agent]: all `ScOn` readers checked; none needs save-complete off while clouding is on. `RcUnitsOn` turns house units on in such a profile, which is safe because its reason for the gate was a save that keeps the unit out. Sims, households and hook bodies are not touched. Selftests: `savecomplete` (rule, shape, 2 new mutants) and `saveguard` (readback).
+
+Game test still needed: new Sunset Valley game, `[Clouded] Born=1`, `kCloudedBorn=True`, `kCloudedSaveComplete=False`; born lots > 0; save; load without the mod and its sidecar folder; object counts per lot equal a run with clouding off. Zero born lots = HOLLOW.
+
+## 248. A clouded lot keeps its last good source (2026-12-27, `bugfix/lot-source-keep-1227`, PROPOSED section number, NOT RUN in game)
+
+[verified in source] A lot whose page-in failed, came in short or lost scripts is marked in `<guid dir>\bad.txt`. A marked lot keeps every page and is not re-clouded (the trigger asks with Carry op 22 before de-sim or route cancel; native `ClOutBegin` still refuses with -7). Before a deferred lot's source save is written over, a whole copy of it is made (op 19).
+
+A mark is cleared only by a whole verdict (count and classes both equal) on a mark made in this world load, or on a lot loaded from its own page in this load. After save and reload the lot reads whole against the lossy save, so that is no proof. Cost of a mark that stays for good: that lot never clouds again and its pages are never pruned; logged once per load. Unreadable `bad.txt` or a failed mark write blocks every prune and re-cloud (logged once). No notice, no refusal. All of it sits under the `[Clouded]` master switch.
+
+### Static review
+
+- Sites that set a mark: `ClDoneImpl` rc, `SgJudge`, `SgNoScript`. Sites that clear: `SgJudge` only, gated in `ClBadWrite`.
+- Deletes of pages: `ClPruneRun` only; it reads the marks at the start and again right before each delete.
+- Household: no exemption needed, nothing here teleports, fakes or changes save data.
+
+### Pre-mortem
+
+- A lot kept forever: more disk and address space used by that lot, never data loss.
+- The session list is full (`CL_MAX`): further marks cannot be cleared, they stay.
+- A mark written between the second read and the delete (microseconds, worker only) can still lose that page.
+- A lot short while the guard is off is never judged, so never marked unless its page-in also failed.
+- A marked lot saved while loaded keeps the loss in the save; only the older page and `.keep` copies hold the rest (no repair path yet).
