@@ -621,7 +621,7 @@ const TIMEOUT_S: Record<string, number> = {
   'tools/selftest/cloudinggates/run.ts': 240, // ~25 s alone: one csc compile + run per mutant (53 with S4), slower under load
   'tools/selftest/farsimshells/run.ts': 600, // csc per core mutant: 204 mutants over 8 areas, ~4 min alone (docs/393 gap 9), slower under load
   'tools/selftest/alarmcarryshell/run.ts': 180, // csc per batch of mutants: 241 mutants, each in its own process, 42 s under the core cap
-  'tools/selftest-all.ts': 240, // its self-check runs 8 child runs of itself end to end (~70 s alone)
+  'tools/selftest-all.ts': 420, // its self-check runs 8 child runs of itself end to end (~70 s alone, 221 s with the CPU at 84-100%, 2026-12-27)
   'tools/harness/queue-wiring-selftest.ts': 420, // two queue.ts --dry-run passes: ~140 s alone on master 12-12 (TIMEOUT at 180 s under load), 3x headroom
   'tools/harness/machine-load.ts': 180, // 33 s of samples, then up to 90 s more for the first row on a loaded machine
   'tools/harness/rewind-smoke.ts': 300, // two cl builds + ~25 toy processes (its own build.cmd spawn stops at 280 s)
@@ -644,6 +644,8 @@ const TIMEOUT_S: Record<string, number> = {
   // in the 3 light workers beside a game job and 2 more selftest-all runs (2026-12-07): heavy lane, one at a time
   'tools/harness/repro-gif.ts': 180,
   'tools/model/p5-lock-model.ts': 180,
+  'tools/pr-preflight.ts': 180, // temp git repo, one git process per step: 24-47 s, 60.5 s (TIMEOUT, retry alone included) with the CPU at 85-100% (2026-12-27)
+  'tools/selftest/cloudedhouseboats/run.ts': 180, // csc per mutant, 61 mutants: 25-55 s, 62.6 s (TIMEOUT, retry alone included) with the CPU at 85-100% (2026-12-27)
   'tools/worktree-clean.ts': 120, // ~5 s alone: temp repo + junctions
   'tools/harness/propagate.ts': 240, // temp git repos: 73 s alone with chains running
   'tools/selftest/recloud/run.ts': 900, // csc per mutant: 102 mutants + 28 wiring, ~9 min beside a game job (2026-12-08, test audit C2)

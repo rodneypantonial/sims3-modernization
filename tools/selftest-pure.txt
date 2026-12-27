@@ -111,7 +111,7 @@ tools/selftest/caspropagateextra/run.ts
 tools/selftest/caspropagateoutfits/run.ts
 tools/selftest/castintreset/run.ts
 tools/selftest/cleandefer/run.ts
-tools/selftest/cloudedhouseboats/run.ts
+tools/selftest/cloudedhouseboats/run.ts SLOW
 tools/selftest/cloudedidentity/run.ts SLOW
 tools/selftest/cloudedtimestatue/run.ts
 tools/selftest/cloudedworldtypes/run.ts
@@ -538,7 +538,7 @@ tools/port-fingerprints.ts PURE-TRAP
 tools/port-report.ts PURE-TRAP
 tools/port-run.ts PURE
 tools/port-sigs.ts PURE
-tools/pr-preflight.ts PURE-TRAP
+tools/pr-preflight.ts SLOW-TRAP
 tools/pr-evidence.ts PURE
 tools/probe/vcache-check.mjs PURE-TRAP
 tools/release-check.ts PURE
