@@ -1,4 +1,5 @@
 using System;
+using System.Text.RegularExpressions;
 using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay;
@@ -146,6 +147,19 @@ namespace Ts3Fixes
         }
         static bool SgSameName(string a, string b) { return a != null && b != null && string.Equals(CloudedSaveGuardCore.Bare(a), b, StringComparison.OrdinalIgnoreCase); }
 
+        // After a reload sSgOurs is gone and no mod data is in the save: the name says it. Ours only for the loaded save,
+        // and only while the file it was split from is still there.
+        // shortcut: a name cut at 40 characters has no such file, so it gets one more copy a session; a sidecar list if that matters.
+        // mutant: ["a reloaded new name is not ours", "return SgSameName(name, loaded)", "return false && SgSameName(name, loaded)"]
+        // mutant: ["any save with our suffix is ours", "return SgSameName(name, loaded) &&", "return"]
+        // mutant: ["ours without the earlier save", "&& CnThere(m.Groups[1].Value)", ""]
+        static bool SgOurName(string name)
+        {
+            string loaded = CloudedSaveGuardCore.Bare(GameStates.LoadFileName);
+            Match m = Regex.Match(CloudedSaveGuardCore.Bare(name) ?? "", @"^(.+) - separate( [0-9]+)?$", RegexOptions.IgnoreCase);
+            return SgSameName(name, loaded) && m.Success && CnThere(m.Groups[1].Value);
+        }
+
         public class SeparateSaveHook
         {
             public bool SaveHook(bool forceUseSaveName, bool forceSaveAs)
@@ -158,7 +172,7 @@ namespace Ts3Fixes
                 bool saved = false, pre = true;
                 SaveRun run = null;
                 List<ulong> lots = null;
-                string over = null, fresh = null;
+                string over = null, fresh = null, typed = null;
                 try
                 {
                     // Save As names its file later, and over an existing one SgBeforeDelete guards it
@@ -170,7 +184,7 @@ namespace Ts3Fixes
                         lots = SgCopyFirst(ours ? sSgOurs : over, out copy);
                         if (ours) fresh = sSgOurs;   // a failed copy of our own file: written all the same, the player's save is the untouched one
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
-                        else if (copy < 0) fresh = CloudedSaveGuardCore.SepName(over, CnThere);
+                        else if (copy < 0) fresh = SgOurName(over) ? CloudedSaveGuardCore.Bare(over) : CloudedSaveGuardCore.SepName(over, CnThere);
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
                         if (fresh != null) { m.SaveName = fresh + ".sims3"; forceUseSaveName = true; }
                     }
@@ -179,6 +193,7 @@ namespace Ts3Fixes
                 finally
                 {
                     run = SaveRun.SepTake(task);
+                    if (forceSaveAs) typed = m.SaveName;   // the name the player typed, before it is put back
                     if (!saved && (forceSaveAs || fresh != null || run != null && run.sSgKeepOld)) m.SaveName = old;   // EA has set the name of a save that was kept or not written
                     m.SaveName = SepKept.Restore(m.SaveName);   // the player never agreed to replace that file
                     if (pre || sSbWhy == "save as" || sSbWhy == "copy first" || sSgPrePaged.Count > 0) SgPreEnd(saved);
@@ -188,8 +203,11 @@ namespace Ts3Fixes
                 // mutant: ["a kept file refuses the save", "run.sSgKeepOld", "run.sSgSepAsk"]
                 if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
                 // EA writes the loaded save's name unless told to use SaveName
-                string from = forceUseSaveName || forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
-                try { name = SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs) ? sSgOurs : CloudedSaveGuardCore.SepName(from, CnThere); }   // ours again, else a free name (not EA's test: hooked)
+                // mutant: ["save as names the new file after the old one", "forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :", ""]
+                string from = forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :
+                    forceUseSaveName || forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
+                try { name = SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs) ? sSgOurs :
+                    !forceSaveAs && SgOurName(from) ? CloudedSaveGuardCore.Bare(from) : CloudedSaveGuardCore.SepName(from, CnThere); }   // ours again, else a free name (not EA's test: hooked)
                 catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
                 if (name == null) { SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 try

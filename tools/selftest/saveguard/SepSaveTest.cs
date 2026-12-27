@@ -134,6 +134,23 @@ namespace Ts3Fixes
             Sims3.Gameplay.GameStates.LoadFileName = null; sOut.Clear();
         }
 
+        static void TenAutosaves()
+        {
+            New(""); sOut.Add(9); CloudedIc.Fail = true; SepWorld.AnyWay = true; Sims3.Gameplay.GameStates.LoadFileName = "Old"; M.SaveName = "Old.sims3";
+            int files = SepWorld.Files.Count;
+            bool all = true; for (int i = 0; i < 10; i++) all &= SepWorld.Save(false);
+            Ok(all && SepWorld.Files.Count == files + 1 && Kept, "ten autosaves, no copy: one new file, the old one untouched");
+            // reload of the new file: nothing in memory is left
+            SgSepReset(); Sims3.Gameplay.GameStates.LoadFileName = "Old - separate"; M.SaveName = "Old - separate.sims3"; SepWorld.Files["old - separate"] = "old";
+            for (int i = 0; i < 10; i++) all &= SepWorld.Save(false);
+            Ok(all && SepWorld.Files.Count == files + 1 && SepWorld.Files["old - separate"] == "new" && Kept, "reloaded new file: still ours, no second new file");
+            SgSepReset(); SepWorld.Files.Remove("old"); SepWorld.Files["old - separate"] = "old";
+            Ok(SepWorld.Save(false) && SepWorld.Files["old - separate"] == "old", "our suffix without the earlier save: not ours, kept");
+            SgSepReset(); SepWorld.Files["old"] = "old"; SepWorld.Files["b - separate"] = "old"; SepWorld.Files["b"] = "old"; M.SaveName = "b - separate.sims3"; Sims3.Gameplay.GameStates.LoadFileName = "Old";
+            Ok(!SgOurName("b - separate") && !SgOurName("Old"), "not the loaded save: not ours");
+            Sims3.Gameplay.GameStates.LoadFileName = null; sOut.Clear();
+        }
+
         static bool Kept { get { return SepWorld.Files.ContainsKey("old") && SepWorld.Files["old"] == "old"; } }
 
         static int Main()
@@ -148,7 +165,7 @@ namespace Ts3Fixes
                     New(why); SepWorld.Typed = typed; if (route == "save as") M.SaveName = "mine.sims3";
                     if (route == "save as") SepWorld.Save(true); else if (route == "new town") SepWorld.Live(); else { new PassportEndHook().EndHook(); Ok(Kept, n + "kept after the wizard"); SepWorld.Later(); }
                     Ok(Kept, n + "the existing file is not written over");
-                    Ok(string.Equals(M.SaveName, (route == "save as" ? "mine" : "Old") + " - separate.sims3", StringComparison.OrdinalIgnoreCase), n + "the player is on the new name");
+                    Ok(string.Equals(M.SaveName, "Old - separate.sims3", StringComparison.OrdinalIgnoreCase), n + "the player is on the new name");
                     Ok(sNotice != null && sNotice.Contains("Lot9") == why.StartsWith("lot"), n + "the lot is named");
                     Ok(!sSaveBarrier && sSgPrePaged.Count == 0, n + "no freeze left");
                     // the next plain save: EA asks for a name when it has none
@@ -210,6 +227,7 @@ namespace Ts3Fixes
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); SbSweep(0); SbSweep(120000); Ok(sSaveBarrier, "sweep: an upload after a failed one counts again");
             New("lot"); SepWorld.Live(); sSgPrePaged.Add(5); SgSepReset(); Ok(sSgPrePaged.Count == 0 && SbHead("Old") == 0, "world quit clears the lots and the kept names");
             CopyFirst();
+            TenAutosaves();
             if (sFails == 0) Console.WriteLine("sepsave ok (" + sN + " checks)");
             return sFails;
         }

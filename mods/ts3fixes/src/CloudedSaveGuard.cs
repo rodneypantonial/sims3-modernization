@@ -192,6 +192,7 @@ using Sims3.SimIFace;
 // mutant: ["the travel hold arms a copy", "|| kind == CloudedSaveGuardCore.kHold || !CbLive()", "|| !CbLive()"]
 // mutant: ["a refused save is not told", "if (CloudedSaveGuardCore.KeepRefused(strict, armed, res, w))", "if (false)"]
 // mutant: ["a travel save or a town move is refused for its copy", "bool strict = !CloudedSaveGuardCore.Written(travel, kind);", "bool strict = true;"]
+// mutant: ["a held write is strict", "kind) && !held;", "kind);"]
 // mutant: ["a write without its copy is not counted", "PatchCounters()[9582]++;", ""]
 // mutant: ["the native copy is not told to refuse", "CloudedIc.Carry(12, strict ? 1u : 0u, 0)", "CloudedIc.Carry(12, 0, 0)"]
 // mutant: ["no old file of the name counts as a copy", "if (res == 1 && name", "if ((res == 1 || res == 2) && name"]
