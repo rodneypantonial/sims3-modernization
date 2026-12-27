@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2137",
+      "kind": "doc",
+      "from": 2137,
+      "to": 2137,
+      "by": "entities-1222",
+      "what": "hoopfatigued: hoop contest picks a Fatigued partner",
+      "at": "2026-12-22T02:05:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-28604",
+      "kind": "fixes",
+      "from": 28604,
+      "to": 28607,
+      "by": "entities-1222",
+      "what": "hoopfatigued 28604-28607 (would (fatigued partner listed, runtime switch off) / fixed / errors / spare); part of the entities-1222 block 28600-28619, written by hand under the registry lock",
+      "at": "2026-12-22T02:05:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
