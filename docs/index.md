@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/9600-baby-nights.md` (2026-12-22, decompiled, built, NOT RUN): nights with a baby, all ON: `babyneedfirst` (83000-83002), `babyoneclaim` (83003-83005), `babywalkone` (83006-83008), `backtobed` (83009-83011). Repros `<switch>-force`, queues `force-<switch>-1222`; soak queue `babynight-soak-1222` (one night, family of six, off and on).
