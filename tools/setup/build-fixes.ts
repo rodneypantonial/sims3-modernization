@@ -1817,6 +1817,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kReactImmediate value="True" />
     <kPhysEdSports value="True" />
     <kOppCallTime value="True" />
+    <kVoodooSleepWait value="True" />
+    <kVoodooSleepWaitMinutes value="5" />
     <kHudSelectKeep value="True" />
     <kStaleLevel value="False" />
     <kStaleLevelHh value="False" />
