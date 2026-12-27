@@ -266,7 +266,7 @@ Pre-mortem:
 
 ### Cut-off builds, claims and the Hold contract (items A, B; 2026-12-27)
 
-- **Claims (B):** `FevClaim` / `FevHoldLot` take an optional event key. A renewal with the same non-zero key keeps the later end; `until` 0 releases; another or no key overwrites.
+- **Claims (B):** `FevClaim` / `FevHoldLot` take an optional event key (signatures unchanged). Each key keeps its own end per Sim and per lot: held while any key's end is ahead, so the later end wins. A renewal keeps the later end (key 0 overwrites only its own). `until` 0 releases only that key's entry; an unreleased one runs out by time. The first live claim owns the Sim: another event does not build it (`claimed`).
 - **Forced load, mode change, save, withdraw during a build (A):** the event is unseen and held at once. Bodies this build created are unhidden; inside a save nothing else is done to them (they save as ordinary Sims). In later live, unpaused frames they are given back with `FxTakeForUnload`, one a frame, 5 s apart per Sim. They wait while the camera is at the lot or an event claims them; after 10 refusals, or with far takes off (`unloaddesimfar`, [Far] Surface=1), they stay ordinary Sims. A new view takes back the ones still queued, so no Sim is built twice. Household, selected and Sims that were already there are never queued or taken. The queue is memory only: after a reload saved bodies stay ordinary Sims.
 - **After a load:** records are rebuilt in the world-load-finished handler and `Hold` is called there [inferred: no EA alarm ticks before that handler returns]. A started event on a loaded lot away from the camera is held too, never resumed live; its lot stays loaded, so it is built again only after a re-cloud and page-in, else it ends far. Not held: an event the camera is at during the load (EA runs it with whatever Sims the save has).
 - **Hold contract for adapters:** return true only when EA can no longer run the event by itself (no EA alarm, situation or party tick starts, advances or ends it), also in a save made now and loaded again, until `Resume` or `End`. Return false when EA was not stopped, and write nothing then. Idempotent: it is called again after every load. The core counts a false once per record (`not-held`, log `farevents: HOLD-FAILED`). The core cannot check a true: an adapter that writes nothing (NPC party today) must return false.
@@ -274,6 +274,16 @@ Pre-mortem:
 - A held EA object may end on its own (`Alive` false: record dropped, claims released) or advance when a selectable Sim enters; `Resume` must accept a stage EA already advanced.
 - `FevRelease(sim, key)` needs the key the claim was made with (`r.Key`). A claimed Sim also keeps its body through a lot unload (`UdOdd`) until the claim ends.
 - Known limit: a lane switched off before the load has no adapter registered, so an object its `Hold` parked stays parked. No adapter on this branch parks anything; the first one that does must add the switched-off cleanup (`Scan`, `Parked`, `Resume`).
+
+### Second review (part 9, 2026-12-27)
+
+- One stage a lot: a second event stays Held and is taken when the first stage ends (held sweep, or `FevFinishShown`).
+- `FevUnhide` never throws and runs before a body leaves our tracking (reveal, give-back, keep, error path, before save).
+- No `Hold` while ts3native is not live (`CbLive`); a parked EA object is resumed. Gated at park time, not at load: the native may register later than the hooks.
+- The 20 cap counts hidden bodies of other events still waiting for a take. A body a running build wants stays hidden and is taken over, not unhidden by its claim.
+- Look-away on a shown lot: a Sim that walked off is not pulled back at the reveal. Still so: hidden bodies act on autonomy meanwhile, a filler may take the place of one that left (one more visible than planned), far-Sim may take a released one.
+- Unit tests cover the book and `OnBack`; the game-side rules are source rules in `tools/selftest/farevents/run.ts` with `// mutant:` markers, not run in game.
+- Package variants -f and -g were built with `--tag`, which adds a `<!-- build <tag> -->` line to the tuning XML: their `tuningDigest` differs from -b to -e with no tunable change (all 1824 values equal between -e and -f).
 
 ## 5. Build order: lanes for several agents
 
