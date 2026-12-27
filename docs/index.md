@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4602-hidden-door-find.md` (2026-12-22, decompiled, built, NOT RUN): `hiddendoorfind` (ON): a successful RotatingWallDoor Inspect sent kFoundHiddenDoor for the finder and again (UnHide -> OnUnhideBehavior(null)) for the selected Sim when it stood in a connected room; with no selected Sim that line threw. Counters 41250-41259; repro hiddendoorfind-force (Al Simhara via profile.travel egypt), queue force-hiddendoorfind-1222.

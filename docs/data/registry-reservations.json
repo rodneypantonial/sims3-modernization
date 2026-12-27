@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-4602",
+      "kind": "doc",
+      "from": 4602,
+      "to": 4602,
+      "by": "roomhiders-1222",
+      "what": "hiddendoorfind: one kFoundHiddenDoor per found rotating wall, for the finder",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-41250",
+      "kind": "fixes",
+      "from": 41250,
+      "to": 41259,
+      "by": "roomhiders-1222",
+      "what": "hiddendoorfind (HiddenDoorFind.cs, docs/4602): 41250 second event dropped / 41251 would / 41252 no selected Sim, uncovered without the event / 41253 would / 41254 errors; 41255-41259 spare",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
