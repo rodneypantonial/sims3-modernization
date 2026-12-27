@@ -2958,6 +2958,7 @@ namespace Ts3Fixes
                 case "jobyieldspawn": return Instantiator.kJobYieldSpawn;
                 case "jobyieldready": return Instantiator.kJobYieldReady;
                 case "readyowndone": return Instantiator.kReadyOwnDone;  // docs/664 (RouteBackoff.cs AsyncWait), needs jobyieldready, ON in v0.3.5
+                case "readyownguard": return Instantiator.kReadyOwnGuard;  // docs/2237 (RouteBackoff.cs ReadyOwnBusy), needs readyowndone, ON
                 case "jobyieldfp": return Instantiator.kJobYieldFp;
                 case "drivertaskasync": return Instantiator.kDriverTaskAsync;
                 case "stuckcheckown": return Instantiator.kStuckCheckOwn;
@@ -5851,6 +5852,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives

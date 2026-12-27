@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2237-readyownguard.md` (2026-12-20, routing; A/B 12-20 on a native without op 3): `readyownguard` (default on): readyowndone's JOBBUSY op 3 on a ts3native without op 3 kept async route waits at the 1000-poll cap (12-19 runs); op 3 busy while op 0 is idle polls READY and, after 3, the session goes back to op 0; counters 12360-12361.
