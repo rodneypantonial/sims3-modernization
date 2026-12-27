@@ -263,6 +263,7 @@ namespace Ts3Fixes
                 case "decaymemo": return EpJoin(EpLive(typeof(BuffAddHook), 0), EpLive(typeof(DecayMultHook), 0));
                 case "decaymemoverify": return EpJoin(EpLive(typeof(BuffAddHook), 0), EpLive(typeof(DecayMultHook), 0));
                 case "decorroomsize": return EpLive(typeof(DrsHook), 1);
+                case "degreeage": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrmAgeHook), 0), EpLive(typeof(TrmCleanHook), 0)), EpLive(typeof(TrmExamHook), 0, "sTrmTimed", sTrmTimed, null)), EpLive(typeof(TrmGradeHook), 0)), EpLive(typeof(TrmTermsHook), 0));
                 case "designercookmetric": return EpLive(typeof(DcmHook), 1, "sDcmPrep", sDcmPrep, typeof(float), "sDcmPrep", sDcmPrep, "static", "sDcmCook", sDcmCook, typeof(float), "sDcmCook", sDcmCook, "static", "sDcmCalc", sDcmCalc, 2);
                 case "designerfunds": return EpLive(typeof(MnyRenoHook), 3, "sMnyOver", sMnyOver, typeof(bool), "sMnyOver", sMnyOver, "static", "sMnyBalance", sMnyBalance, typeof(int), "sMnyDebit", sMnyDebit, typeof(int));
                 case "desireslope": return EpLive(typeof(DsHook), 1);
@@ -467,6 +468,9 @@ namespace Ts3Fixes
                 case "gotoworkstale": return EpLive(typeof(GoToWorkStaleHook), 1);
                 case "graaiinsdummy": return EpJoin(EpLive(typeof(ZgCleanHook), 0), EpLive(typeof(ZgSweepHook), 0));
                 case "graaiinssweep": return EpJoin(EpLive(typeof(ZgCleanHook), 0), EpLive(typeof(ZgSweepHook), 0));
+                case "gradcleanup": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrmAgeHook), 0), EpLive(typeof(TrmCleanHook), 0)), EpLive(typeof(TrmExamHook), 0, "sTrmTimed", sTrmTimed, null)), EpLive(typeof(TrmGradeHook), 0)), EpLive(typeof(TrmTermsHook), 0));
+                case "gradestuck": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrmAgeHook), 0), EpLive(typeof(TrmCleanHook), 0)), EpLive(typeof(TrmExamHook), 0, "sTrmTimed", sTrmTimed, null)), EpLive(typeof(TrmGradeHook), 0)), EpLive(typeof(TrmTermsHook), 0));
+                case "gradfinale": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrmAgeHook), 0), EpLive(typeof(TrmCleanHook), 0)), EpLive(typeof(TrmExamHook), 0, "sTrmTimed", sTrmTimed, null)), EpLive(typeof(TrmFinaleHook), 0, "sTrmFinale", sTrmFinale, null)), EpLive(typeof(TrmGradeHook), 0)), EpLive(typeof(TrmTermsHook), 0));
                 case "gradvisitors": return EpLive(typeof(GradVisitorHook), 0);
                 case "groupchatpriority": return EpJoin(EpJoin(EpLive(typeof(GcpChatHook), 0), EpLive(typeof(GcpMountedHook), 0)), EpLive(typeof(GcpSeatedHook), 0));
                 case "groupieclear": return EpLive(typeof(GcHook), 1, "sGcGroupie", sGcGroupie, typeof(ulong), "sGcGroupie", sGcGroupie, null);
@@ -579,6 +583,7 @@ namespace Ts3Fixes
                 case "laddershare": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 1));
                 case "lanewaitlog": return EpJoin(EpLive(typeof(ShlAcquireHook), 0), EpLive(typeof(ShlLaneHook), 1));
                 case "lasttriptime": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrvCarHook), 2), EpLive(typeof(TrvCountHook), 2)), EpLive(typeof(TrvDayHook), 1)), EpLive(typeof(TrvDeedsHook), 1)), EpLive(typeof(TrvMergeHook), 1)), EpLive(typeof(TrvPortalHook), 1)), EpLive(typeof(TrvVanHook), 2));
+                case "latestgown": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrmAgeHook), 0), EpLive(typeof(TrmCleanHook), 0)), EpLive(typeof(TrmExamHook), 0, "sTrmTimed", sTrmTimed, null)), EpLive(typeof(TrmGownHook), 0)), EpLive(typeof(TrmGradeHook), 0)), EpLive(typeof(TrmTermsHook), 0));
                 case "lazyracing": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "lazyracinghh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(PfGreetHook), 1), EpLive(typeof(PfLazyHook), 1)), EpLive(typeof(PfNauseaHook), 1)), EpLive(typeof(PfShooHook), 0)), EpLive(typeof(PfSniffHook), 1)), EpLive(typeof(PfSpotHook), 1)), EpLive(typeof(PfThrowHook), 0)), EpLive(typeof(PfTreatHook), 1));
                 case "leafburnfail": return EpLive(typeof(B12LbHook), 1, "sLbFlag", sLbFlag, typeof(bool), "sLbFlag", sLbFlag, null);
@@ -1141,6 +1146,7 @@ namespace Ts3Fixes
                 case "takeallrefused": return EpLive(typeof(TarHook), 1, "sTarSim", sTarSim, null);
                 case "takeariskguard": return EpLive(typeof(TakeARiskHook), 1);
                 case "talkoccupationchance": return EpLive(typeof(BTaoHook), 1);
+                case "techgown": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TrmAgeHook), 0), EpLive(typeof(TrmCleanHook), 0)), EpLive(typeof(TrmExamHook), 0, "sTrmTimed", sTrmTimed, null)), EpLive(typeof(TrmGownHook), 0)), EpLive(typeof(TrmGradeHook), 0)), EpLive(typeof(TrmTermsHook), 0));
                 case "technophobegame": return EpJoin(EpJoin(EpLive(typeof(TpgGamesHook), 1), EpLive(typeof(TpgPokerHook), 1)), EpLive(typeof(TpgTabletHook), 1));
                 case "teenjobcarpool": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CprHorseHook), 0), EpLive(typeof(CprSchoolHook), 0)), EpLive(typeof(CprSkipHook), 0)), EpLive(typeof(CprTeenHook), 0, "sCprPickUp", sCprPickUp, null)), EpLive(typeof(CprWorkHook), 0));
                 case "teleportcommunitylot": return EpLive(typeof(BTcHook), 1);

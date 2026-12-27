@@ -1,0 +1,81 @@
+{
+  "note": "Forced repro classtoolate-force (2026-12-23): classtoolate off then on (runtime switch, default on): A Sim who has not got to the class when it ends goes on to an empty building, and the class counts as attended (docs/8500); off = BROKEN (would 116630), on = FIXED (fixed 116631). SIMULATED: a test Sim of our own joins the first family and gets EA's own enrolment, made in the home world. In one command EA's own order for a class, then for an exam, is put into his queue by hand (nobody walks) and EA's own end of the course is called; the day of the exams is set for each case and put back. The switch examskipped stays at its default (on) in both arms: in the off arm the exam is booked as attended by examskipped, because EA alone books it as missed; the class is EA's own behaviour. Not covered: a Sim who is walking there at the end hour (same line of the fix, read in the code). Needs University Life. A new Sunset Valley game; the test Sim leaves afterwards. In r24-sv01 (2026-12-24) the earlier version gave no result: EA's queue refused the order.",
+  "stopQueueOnFail": false,
+  "rewind": "auto",
+  "jobs": [
+    {
+      "id": "force-classtoolate",
+      "note": "[est 8 min] classtoolate off then on (runtime switch, default on): A Sim who has not got to the class when it ends goes on to an empty building, and the class counts as attended (docs/8500); off = BROKEN (would 116630), on = FIXED (fixed 116631). SIMULATED: a test Sim of our own joins the first family and gets EA's own enrolment, made in the home world. In one command EA's own order for a class, then for an exam, is put into his queue by hand (nobody walks) and EA's own end of the course is called; the day of the exams is set for each case and put back. The switch examskipped stays at its default (on) in both arms: in the off arm the exam is booked as attended by examskipped, because EA alone books it as missed; the class is EA's own behaviour. Not covered: a Sim who is walking there at the end hour (same line of the fix, read in the code). Needs University Life. A new Sunset Valley game; the test Sim leaves afterwards. In r24-sv01 (2026-12-24) the earlier version gave no result: EA's queue refused the order.",
+      "asi": "tested",
+      "noiseCheck": false,
+      "scriptErrorsMax": 0,
+      "run": {
+        "repro": "classtoolate-force"
+      },
+      "timeoutMin": 60,
+      "logRequire": {
+        "^ts3fixes: settings on: (.*, )?kClasstoolate(, |$)": 1,
+        "^ts3fixes: classtoolate result \\(switch off\\): would \\d+=[1-9]": 1,
+        "^ts3fixes: classtoolate result \\(switch on\\): .*fixed \\d+=[1-9]": 1
+      },
+      "logForbid": {
+        "^ts3fixes: classtoolate result .*errors \\d+=[1-9]": 0,
+        "^FAIL\\b": 0
+      },
+      "regexCases": {
+        "^ts3fixes: settings on: (.*, )?kClasstoolate(, |$)": {
+          "match": [
+            "ts3fixes: settings on: kAaa, kClasstoolate, kZzz",
+            "ts3fixes: settings on: kClasstoolate"
+          ],
+          "noMatch": [
+            "ts3fixes: settings on: kAaa, kClasstoolateX, kZzz",
+            "ts3fixes: settings on: kAaa, kZzz"
+          ]
+        },
+        "^ts3fixes: classtoolate result \\(switch off\\): would \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: classtoolate result (switch off): would 116630=1, fixed 116631=0, errors 116632=0"
+          ],
+          "noMatch": [
+            "ts3fixes: classtoolate result (switch off): would 116630=0, fixed 116631=0, errors 116632=0",
+            "ts3fixes: classtoolate result (switch on): would 116630=1, fixed 116631=1, errors 116632=0",
+            "classtoolate result (switch off): would 116630=1, fixed 116631=0, errors 116632=0"
+          ]
+        },
+        "^ts3fixes: classtoolate result \\(switch on\\): .*fixed \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: classtoolate result (switch on): would 116630=1, fixed 116631=1, errors 116632=0"
+          ],
+          "noMatch": [
+            "ts3fixes: classtoolate result (switch on): would 116630=1, fixed 116631=0, errors 116632=0",
+            "ts3fixes: classtoolate result (switch off): would 116630=1, fixed 116631=0, errors 116632=0",
+            "classtoolate result (switch on): would 116630=1, fixed 116631=1, errors 116632=0"
+          ]
+        },
+        "^ts3fixes: classtoolate result .*errors \\d+=[1-9]": {
+          "match": [
+            "ts3fixes: classtoolate result (switch on): would 116630=1, fixed 116631=1, errors 116632=2"
+          ],
+          "noMatch": [
+            "ts3fixes: classtoolate result (switch on): would 116630=1, fixed 116631=1, errors 116632=0",
+            "ts3fixes: classtoolate result (switch off): would 116630=1, fixed 116631=0, errors 116632=0"
+          ]
+        },
+        "^FAIL\\b": {
+          "match": [
+            "FAIL uaf check: ring (err 8)"
+          ],
+          "noMatch": [
+            "FAILED to open x",
+            "SKIP uaf check: x"
+          ]
+        }
+      },
+      "save": "menu",
+      "gameArgs": [
+        "-disablestoryprogression"
+      ]
+    }
+  ]
+}
