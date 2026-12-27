@@ -1315,6 +1315,8 @@ namespace Ts3Fixes
                 case "wildherdmother": return EpLive(typeof(WildHerdMotherHook), 0, "sWhMother", sWhMother, typeof(ulong), "sWhMother", sWhMother, null);
                 case "wildhorsegender": return EpLive(typeof(WildHorseGenderHook), 0);
                 case "wildlotskip": return EpJoin(EpLive(typeof(WlsAnimalHook), 2), EpLive(typeof(WlsHerdHook), 1));
+                case "wildstuck": return EpLive(typeof(StuckCheckBusyHook), 1);
+                case "wildstucklog": return EpLive(typeof(StuckCheckBusyHook), 1);
                 case "windowreachmemo": return EpLive(typeof(WrmHook), 0);
                 case "wingshapeinherit": return EpLive(typeof(WsiHook), 0, "sWsiMutate", sWsiMutate, typeof(float), "sWsiMutate", sWsiMutate, "static");
                 case "wingswhilehidden": return EpLive(typeof(WwhHook), 0);
