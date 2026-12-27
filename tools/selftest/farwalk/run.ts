@@ -33,4 +33,17 @@ assert.ok(fw.includes('return FarWalkCore.CityWorld(GameUtils.IsInstalled(Produc
 assert.ok(fw.includes('string act = city ? FvcNoSteer() : FvcTransit(sFvrCentre);'), 'city: no steer; other worlds: transit');
 assert.ok(!/\bnew (Car|Vehicle|LightweightTaxi)|CreateObject\(/.test(fw), 'no car is ever made');
 assert.ok(fw.includes('UfPosUnseen(x, kUfSimRadiusM)') && fw.includes('EcMake(d, true, spot)'), 'walkers are made only at an unseen spot');
+// EA's road search plans routes on the sim thread (12 s in one call, 2026-12-28): the road view asks none, every other
+// mod-timer ask goes through FarRoadAsk, which holds after a slow call
+const code = (f: string) => readFileSync(src(f), 'utf8').replace(/^\s*\/\/.*$/gm, '').replace(/\/\/[^\n"]*$/gm, '').replace(/\s+/g, ' ');
+const method = (f: string, head: string) => { const s = code(f), i = s.indexOf(head); assert.ok(i >= 0, head); return s.slice(i, s.indexOf(' static ', i + head.length)); };
+for (const [f, head] of [['FarWalk.cs', 'static bool FvcRoad('], ['FarSchoolBus.cs', 'static bool FsbRoadInView(']])
+  assert.ok(!/FindPlaceOnRoad|FarRoadAsk/.test(method(f, head)), head + ' asks no road search');
+assert.ok(method('FarWalk.cs', 'static bool FvcRoad(').includes('if (!FsbRoadInView(c)) return false;'), 'FvcRoad = the shared road view');
+const direct = (f: string) => code(f).split('FindPlaceOnRoadOffScreen(').length - 1;
+assert.equal(direct('FarWalk.cs'), 1, 'FarWalk: the one direct call is in FarRoadAsk');
+assert.ok(method('FarWalk.cs', 'static bool FarRoadAsk(').includes('FindPlaceOnRoadOffScreen(') && method('FarWalk.cs', 'static bool FarRoadAsk(').includes('finally { long end = CbNowUs(); sRoadHoldUs = FarWalkCore.RoadHold(start, end, sRoadHoldUs);'), 'hold set from the end of the call, also after a throw');
+assert.equal(direct('FarSchoolBus.cs'), 1, 'FarSchoolBus: only the test-only FsbAim asks directly');
+assert.equal(direct('VhomeFadeWalk.cs'), 0, 'VfwRoadSpot asks through FarRoadAsk');
+assert.ok(code('FarWalk.cs').includes('if (FarRoadHeld()) return; Lot lot;') && code('FarSchoolBus.cs').includes('if (FarRoadHeld()) return; sFsb.Tried(us);'), 'a held search uses up no try and counts no missing spot');
 console.log('farwalk: source pins ok');
