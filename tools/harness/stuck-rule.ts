@@ -22,6 +22,29 @@ export const stillByDesign = (interaction: string, routing: boolean): boolean =>
 export const mayBeStuck = (interaction: string | null | undefined, routing: boolean, inTransit = false): boolean =>
   !inTransit && !!interaction && !endlessJob(interaction) && !stillByDesign(interaction, routing);
 
+// The trigger action that recreates what the Sim was doing (extend with every new repro action).
+export function trigger(s: { interaction?: string | null; name: string }): object | null {
+  const i = String(s.interaction ?? '');
+  if (/^Go Home$/i.test(i)) return { cmd: 'sim_go_home', args: { sim: s.name } };
+  const visit = /^Visit (?:the )?(.+?)(?: household)?$/i.exec(i);
+  if (visit) return { cmd: 'sim_visit_lot', args: { sim: s.name, lot: visit[1] }, optional: true };
+  return null;
+}
+
+// A draft repro entry for a stuck Sim (stuck-scan.ts candidates, invariants.ts stuck rows): place_sim at its spot plus the
+// trigger that matches what it was doing.
+export function draftRepro(s: { name: string; interaction?: string | null; lot?: string | null; x: number; z: number; routing?: boolean },
+  world: string, moved?: string, tag = ''): object {
+  const t = trigger(s);
+  return {
+    id: `cand-${s.name.toLowerCase().replace(/\W+/g, '-')}${tag ? '-' + tag : ''}`,
+    bug: `${s.name} stuck on "${s.interaction}" at ${s.lot ?? 'street'}${s.routing ? ' (routing)' : ''}${moved ? `; moved by a shortcut: ${moved}` : ''}`,
+    fix: 'to investigate', save: world.replace(/\.sims3$/, '') || 'Baseline-BP', area: [s.x, s.z],
+    steps: [{ cmd: 'place_sim', args: { sim: s.name, x: s.x, z: s.z } }, ...(t ? [t] : [])],
+    watch: { kind: 'stuck', sims: [s.name], minutes: 5 }, expect: 'the Sim finishes or gives up (not stuck)',
+  };
+}
+
 // self-check: node tools/harness/stuck-rule.ts
 if (process.argv[1]?.endsWith('stuck-rule.ts')) {
   const ok = !mayBeStuck('Freeze Solid', false) && mayBeStuck('Freeze Solid', true) && !mayBeStuck('Watch Door', true) &&
@@ -32,7 +55,8 @@ if (process.argv[1]?.endsWith('stuck-rule.ts')) {
     !mayBeStuck('Sleep Until Fully Rested (11:30 AM)', false) && mayBeStuck('Sleep Until Fully Rested (6:30 AM)', true) && mayBeStuck('Visit Banzai Lounge', true) && mayBeStuck('Ready', false) &&
     !mayBeStuck('Go Home', false, true) && mayBeStuck('Go Home', false, false) &&
     !mayBeStuck('Sleep Until Fully Rested (4:30 AM)', false) && !mayBeStuck('Work out until fatigued (4:30 PM)', false) &&
-    mayBeStuck('Sleep Until Fully Rested', true) && mayBeStuck('Work Late', false);
+    mayBeStuck('Sleep Until Fully Rested', true) && mayBeStuck('Work Late', false) &&
+    JSON.stringify((draftRepro({ name: 'Al Bo', interaction: 'Go Home', x: 1, z: 2 }, 'Baseline-BP.sims3') as any).steps[1]) === '{"cmd":"sim_go_home","args":{"sim":"Al Bo"}}';
   console.log(ok ? 'stuck-rule ok' : 'stuck-rule FAIL');
   if (!ok) process.exit(1);
 }

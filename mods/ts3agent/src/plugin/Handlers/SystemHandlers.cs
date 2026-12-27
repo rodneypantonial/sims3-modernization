@@ -150,6 +150,7 @@ namespace Ts3Agent
             RegisterWindowReach(); // WindowReachHandlers.cs, docs/714 §6
             RegisterSchoolCensus(); // SchoolCensusHandlers.cs, docs/574 §9
             RegisterSimHealth(); // SimHealthHandlers.cs: soak health census
+            RegisterInvariants(); // InvariantsHandlers.cs: run-end invariants (docs/918)
             RegisterInteractionSweep(); // InteractionSweepHandlers.cs, docs/268
             RegisterFightOrphan(); // FightOrphanHandlers.cs, repro ip-fight-orphan
             RegisterForceWeddingStateCleanup(); // ForceWeddingStateCleanupHandlers.cs, docs/2544
