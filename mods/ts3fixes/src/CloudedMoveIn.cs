@@ -25,14 +25,17 @@ namespace Ts3Fixes
             if (!HlBorn(id)) return true;
             int t0 = System.Environment.TickCount, last = t0, f0 = CmiFails(id);
             ProgressDialog.Show(Sims3.Gameplay.Utilities.Localization.LocalizeString("Ui/Caption/Global:Processing"), false);
-            while (!GameStates.IsWorldShuttingDown && HlBorn(id) && CmiFails(id) - f0 < 2 && unchecked(System.Environment.TickCount - t0) < kCmiCeilingMs)
+            try
             {
-                using (SaveRun.Yield()) Simulator.Sleep(0);
-                if (unchecked(System.Environment.TickCount - last) < kCmiStepMs) continue;
-                last = System.Environment.TickCount;
-                CmiPage(id, "move dialog accept wait");
+                while (!GameStates.IsWorldShuttingDown && HlBorn(id) && CmiFails(id) - f0 < 2 && unchecked(System.Environment.TickCount - t0) < kCmiCeilingMs)
+                {
+                    using (SaveRun.Yield()) Simulator.Sleep(0);
+                    if (unchecked(System.Environment.TickCount - last) < kCmiStepMs) continue;
+                    last = System.Environment.TickCount;
+                    CmiPage(id, "move dialog accept wait");
+                }
             }
-            ProgressDialog.Close();   // before the notice; EA's Apply opens its own
+            finally { ProgressDialog.Close(); }   // before the notice; EA's Apply opens its own
             return !GameStates.IsWorldShuttingDown && !HlBorn(id);
         }
 

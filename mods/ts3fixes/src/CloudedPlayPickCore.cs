@@ -39,11 +39,21 @@ namespace Ts3Fixes
         public static bool RestoreNav(bool picker, int after) { return picker && after == kStay; }
         public static string Question(string name)
         {
-            return name + " could not be loaded, so the family would arrive on an empty lot. Until the house loads, saving is refused once, and saving again may write the new save without the house (the old save is copied first). Switch anyway?";
+            return name + " could not be loaded, so the family would arrive on an empty lot. Loading the house keeps being retried. Saves made before it has loaded may have it empty; a full copy of your save is made first. Switch anyway?";
         }
         public static string SwitchLine(ulong lot, bool picker, int after)
         {
             return "cloudedborn: family switch lot=0x" + lot.ToString("X16") + " picker=" + (picker ? 1 : 0) + " result=" + (after == kGo ? "switch" : after == kStay ? "stay" : "drop");
+        }
+
+        // the question was put: only an answer of kGo plays. A throw before it keeps the old rule (Play is never lost)
+        public static bool MayPlay(bool asked, int after) { return !asked || after == kGo; }
+        // Yes with the lot still out: rebuild as if it were in
+        public static bool HomeOut(bool inIndex, bool asIfIn) { return inIndex && !asIfIn; }
+        public static bool CanBody(bool hasSim, bool farHeld, bool eligible) { return hasSim || Action(false, farHeld, eligible) != kNone; }
+        public static string NoBody(string name)
+        {
+            return name + " could not be loaded, and nobody in that family can be brought in without it, so the switch was not made. Loading the house keeps being retried; try again later.";
         }
 
         // Runs at all: switch, native live, a known lot.

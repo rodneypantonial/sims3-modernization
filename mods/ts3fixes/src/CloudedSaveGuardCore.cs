@@ -185,6 +185,7 @@ namespace Ts3Fixes
         // EA deletes the target before save on Save As over a name, a first save over a name and the Passport: a name not listed at the
         // write has nothing left to protect, so no refusal (an unreadable list counts as listed); other saves are not touched
         public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }
+        public const string kLoadedNotCopied = "No extra copy of the save you loaded could be made. Do not delete or overwrite that save: it may be the only one with the house in it.";
         public const string kBusyNotice = "Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
         public static string MoveNotice(string lots) { return "The trip or move is held: these lots could not be loaded back: " + lots + ". A trip home tries again by itself; otherwise try again to go anyway. A safety copy of your save is made first where possible, and their content may be lost."; }

@@ -25,14 +25,14 @@ if (!shell.includes('UnloadDesimCore.Reinstate(d.CreatedSim != null, false, CbIn
 if (!shell.includes('CloudedPlayPickCore.WaitMore(HlBorn(lotId)') || !shell.includes('HlPage(lotId, "play pick wait")')) fail('deferred page-in wait loop');
 // the wait must yield to the game (CbPageIn defers clear only on ScriptTick / CbStep): a task with Simulator.Sleep(0), never a CbNowUs spin
 if (!shell.includes('Simulator.AddObject(new LoopTask(delegate { PpWaitThenPlay(') || !/while \([^)]*WaitMore[\s\S]{0,120}\{\s*(?:using \(SaveRun\.Yield\(\)\) )?Simulator\.Sleep\(0\);/.test(shell) || shell.includes('CbNowUs')) fail('wait must run in a yielding task');
-if (!shell.includes('finally { if (!queued) play(); }') || !shell.includes('if (gen == sPpGen && !GameStates.IsWorldShuttingDown) play();')) fail('play runs exactly once (inline or after the wait), not after a newer press');
+if (!shell.includes('finally { if (!queued) play(); }') || !shell.includes('if (gen != sPpGen || GameStates.IsWorldShuttingDown) return;')) fail('play runs exactly once (inline or after the wait), not after a newer press');
 if (!shell.includes('CloudedPlayPickCore.Line(')) fail('queue line');
 const rx = /^cloudedborn: play pick lot=0x[0-9A-F]{16} born=[01] paged=[01] made=\d+ left=\d+$/;
 if (!rx.test('cloudedborn: play pick lot=0x00000000000000AB born=1 paged=1 made=4 left=0') || rx.test('cloudedborn: play pick lot=0x1 born=1')) fail('regex cases');
 
 const fsw = rd('CloudedFamilySwitch.cs');
-if (!shell.includes('CloudedPlayPickCore.Ask(HlBorn(lotId), false) && FsAsk(lot)') || !shell.includes('if (after != CloudedPlayPickCore.kGo) return;')) fail('picker asks before play');
-if (!fsw.includes('Simulator.CheckYieldingContext(false)') || !fsw.includes('CmiLotIn(lot)') || !fsw.includes('SaveGameInProgress') || !fsw.includes('finally { sFsHousehold = 0; }')) fail('edit town switch wiring');
+if (!shell.includes('CloudedPlayPickCore.Ask(HlBorn(lotId), false) && FsAsk(lot)') || !shell.includes('if (CloudedPlayPickCore.MayPlay(asked, after)) play();')) fail('picker asks before play');
+if (!fsw.includes('Simulator.CheckYieldingContext(false)') || !fsw.includes('CmiLotIn(lot)') || !fsw.includes('PpMake(id, lot, true)') || !fsw.includes('if (!FsCanBody(lot))') || !rd('CloudedMoveIn.cs').includes('finally { ProgressDialog.Close(); }') || !rd('CloudedSaveGuard.cs').includes('if (sFsAccepted.Contains(id)') || !fsw.includes('SaveGameInProgress') || !fsw.includes('finally { sFsHousehold = 0; }')) fail('edit town switch wiring');
 const srx = /^cloudedborn: family switch lot=0x[0-9A-F]{16} picker=[01] result=(switch|stay|drop)$/;
 if (!srx.test('cloudedborn: family switch lot=0x00000000000000AB picker=0 result=switch') || srx.test('cloudedborn: family switch lot=0x1 picker=0 result=switch')) fail('switch regex cases');
 

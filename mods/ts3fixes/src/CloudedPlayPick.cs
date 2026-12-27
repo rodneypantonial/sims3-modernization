@@ -45,6 +45,8 @@ namespace Ts3Fixes
 
         static void PpWaitThenPlay(ulong lotId, Lot lot, bool born, int gen, Sims3.Gameplay.Function play)
         {
+            bool asked = false;
+            int after = CloudedPlayPickCore.kStay;
             try
             {
                 int t0 = System.Environment.TickCount, last = t0;
@@ -56,37 +58,45 @@ namespace Ts3Fixes
                     HlPage(lotId, "play pick wait");
                 }
                 if (gen != sPpGen || GameStates.IsWorldShuttingDown) { DiagLine("cloudedborn: play pick wait dropped lot=0x" + lotId.ToString("X16") + " (newer Play or world gone)"); return; }
-                bool yes = CloudedPlayPickCore.Ask(HlBorn(lotId), false) && FsAsk(lot);
+                asked = CloudedPlayPickCore.Ask(HlBorn(lotId), false);
+                bool yes = asked && FsAsk(lot);
                 if (gen != sPpGen) return;
-                int after = CloudedPlayPickCore.After(HlBorn(lotId), yes, GameStates.IsWorldShuttingDown);
+                after = CloudedPlayPickCore.After(HlBorn(lotId), yes, GameStates.IsWorldShuttingDown);
                 FsNote(lotId, true, after);
-                if (CloudedPlayPickCore.RestoreNav(true, after) && Sims3.UI.GameEntry.PlayFlowInstructions.Singleton != null) Sims3.UI.GameEntry.PlayFlowInstructions.Singleton.EnableNavButtons(true);
-                if (after != CloudedPlayPickCore.kGo) return;
-                PpMake(lotId, lot, born);
+                if (after == CloudedPlayPickCore.kGo)
+                {
+                    PpMake(lotId, lot, born);
+                    if (asked && !FsBodyThere(lot)) after = CloudedPlayPickCore.kStay;
+                }
             }
+            catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception x) { DiagLine("cloudedborn: play pick threw " + x.GetType().Name + ": " + x.Message); }
-            if (gen == sPpGen && !GameStates.IsWorldShuttingDown) play();
+            if (gen != sPpGen || GameStates.IsWorldShuttingDown) return;
+            if (CloudedPlayPickCore.MayPlay(asked, after)) play();
+            else if (CloudedPlayPickCore.RestoreNav(true, after) && Sims3.UI.GameEntry.PlayFlowInstructions.Singleton != null) Sims3.UI.GameEntry.PlayFlowInstructions.Singleton.EnableNavButtons(true);
         }
 
+        // lot still out here = the player said Yes (or nobody asked): eligibility takes it as in
         // every resident without a Sim rebuilt (Ft4Wake / UdRsMake), then the queue line
         static void PpMake(ulong lotId, Lot lot, bool born)
         {
             bool paged = !HlBorn(lotId);
+            bool out_ = !paged;
             int made = 0, left = 0;
             Household hh = lot.Household;
             if (hh != null)
                 foreach (SimDescription d in new List<SimDescription>(hh.AllSimDescriptions))
                 {
                     bool far = d.CreatedSim == null && sFt4.Has(d.SimDescriptionId);
-                    int a = CloudedPlayPickCore.Action(d.CreatedSim != null, far || (d.CreatedSim == null && ClwHas(d)), PpEligible(d, lot));
+                    int a = CloudedPlayPickCore.Action(d.CreatedSim != null, far || (d.CreatedSim == null && ClwHas(d)), PpEligible(d, lot, out_));
                     if (a == CloudedPlayPickCore.kWake) Ft4Wake(d, FarSimT4Core.KScope);
                     if (a == CloudedPlayPickCore.kWake || a == CloudedPlayPickCore.kMake)
                     {
                         sUdRsLater.RemoveAll(e => e.Key == d);
-                        if (d.CreatedSim == null && CloudedPlayPickCore.MakeAfterWake(false, PpEligible(d, lot))) UdRsMake(d, lot, 1);
+                        if (d.CreatedSim == null && CloudedPlayPickCore.MakeAfterWake(false, PpEligible(d, lot, out_))) UdRsMake(d, lot, 1);
                         if (d.CreatedSim != null) made++;
                     }
-                    if (CloudedPlayPickCore.Owed(d.CreatedSim != null, PpEligible(d, lot))) left++;
+                    if (CloudedPlayPickCore.Owed(d.CreatedSim != null, PpEligible(d, lot, out_))) left++;
                 }
             string l = CloudedPlayPickCore.Line(lotId, born, paged, made, left);
             ShortcutLog(l); DiagLine(l);
@@ -94,11 +104,11 @@ namespace Ts3Fixes
 
         // UnloadDesimCore.Reinstate with the picked household taken as the played one (player=false: with no active household
         // IsPlayerDesc answers household for everyone, the G2 case in UnloadDesimCore.SaveScope) and the lot taken as paged in.
-        static bool PpEligible(SimDescription d, Lot lot)
+        static bool PpEligible(SimDescription d, Lot lot, bool asIfIn)
         {
             try
             {
-                return UnloadDesimCore.Reinstate(d.CreatedSim != null, false, CbIndex(lot.LotId) >= 0, UdAway(d, lot),
+                return UnloadDesimCore.Reinstate(d.CreatedSim != null, false, CloudedPlayPickCore.HomeOut(CbIndex(lot.LotId) >= 0, asIfIn), UdAway(d, lot),
                     !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost), d.AssignedRole != null || d.IsGenie || d.IsImaginaryFriend) == UnloadDesimCore.kRsYes;
             }
             catch (Exception) { return false; }

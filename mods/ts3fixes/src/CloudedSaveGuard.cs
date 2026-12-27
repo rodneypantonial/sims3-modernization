@@ -286,7 +286,7 @@ namespace Ts3Fixes
             return refuse;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgTold.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgTold.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sFsAccepted.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -382,12 +382,12 @@ namespace Ts3Fixes
             bool r = CloudedCore.SaveRefuse(outOnly.FindAll(o => !SgOutLetGo(o, asked)).Count, ignored);
             if (!r && kind != CloudedSaveGuardCore.kHold) sSgKeepOut.AddRange(outOnly.FindAll(o => o != 0));
             foreach (ulong id in sSgNoScript.Keys) r |= SgNoScriptRefuse(id, ignored, kind);
-            List<ulong> known = new List<ulong>(sSgOutAsked.Keys); known.AddRange(sSgOutHeld.Keys); known.AddRange(sSgOutKept.Keys); known.AddRange(sSgWaited.Keys);
+            List<ulong> known = new List<ulong>(sSgOutAsked.Keys); known.AddRange(sSgOutHeld.Keys); known.AddRange(sSgOutKept.Keys); known.AddRange(sSgWaited.Keys); known.AddRange(sFsAccepted);
             foreach (ulong id in known) if (!ids.Contains(id)) SgOutForget(id);   // in again
             if (r && CloudedSaveGuardCore.kBackground != kind) foreach (ulong id in ids) if (!asked.ContainsKey(id) && SgTried(id)) asked[id] = sSgSave;
             return r;
         }
-        static void SgOutForget(ulong id) { sSgOutAsked.Remove(id); sSgOutHeld.Remove(id); sSgOutKept.Remove(id); sSgWaited.Remove(id); }
+        static void SgOutForget(ulong id) { sSgOutAsked.Remove(id); sSgOutHeld.Remove(id); sSgOutKept.Remove(id); sSgWaited.Remove(id); sFsAccepted.Remove(id); }
         // a lot whose page-in only waited (flush settle, household not known) has not failed: it counts as tried after kShortLoads saves
         // of waiting, so it cannot refuse saves for ever either
         static readonly Dictionary<ulong, Dictionary<int, bool>> sSgWaited = new Dictionary<ulong, Dictionary<int, bool>>();   // lot -> saves it waited in
@@ -408,6 +408,8 @@ namespace Ts3Fixes
         static bool SgOutLetGo(ulong id, Dictionary<ulong, int> asked)
         {
             int a;
+            // the player accepted this lot being out (family switch, Rodney 2026-12-27): warn, full copy, write. Never a lot half in
+            if (sFsAccepted.Contains(id) && id != sSpiFlight && id != sCbNow && (sRcSlice == null || id != sRcSlice.Id)) return true;
             return SgTried(id) && asked.TryGetValue(id, out a) && a < sSgSave;
         }
         // every write with a lot still out says so
@@ -975,6 +977,8 @@ namespace Ts3Fixes
                 if (kind != CloudedSaveGuardCore.kBackground) { sSgTold[sSgName] = sSgSave; SgNotice(CloudedSaveGuardCore.UnarmedNotice(sh.Count, ns.Count - t, us.Count, t)); }
                 return 11;   // eLoadSaveErrorCode.kPreSaveCallbackFailure: nothing written
             }
+            // Save As / first save under a name with no file yet: copy the loaded save too. Never refused here: it is not written over
+            if (!travel && CloudedSaveGuardCore.TargetGone && ouNew.Count > 0) SgCopyLoaded(kind);
             if (sh.Count + ns.Count + us.Count > 0) SgNotice(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count - t, armed == 1, us.Count, t) + (armed == 1 && sSgNoCopy.ContainsKey(name) ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));
             uint w = ea();
             if (w == 0 && !travel && armed == 1) sSgTold.Clear();   // no copy possible: asked once, then warned at every write
@@ -1024,6 +1028,21 @@ namespace Ts3Fixes
 
         // The player's save on a trip. LoadFileName is it at departure; in a vacation world it can be the plain world file (first visit),
         // then EA's travel data holds the home save's name (GameStates.sTravelData.mSaveName, set after the departure save). "" = not known.
+        static void SgCopyLoaded(string kind)
+        {
+            int res = -1;
+            try
+            {
+                string loaded = CloudedSaveGuardCore.TripSave(Sims3.Gameplay.GameStates.LoadFileName, null);
+                if (loaded.Length == 0) return;   // never saved yet: nothing to copy
+                if (CloudedIc.KeepFrom(loaded) == 1) res = CloudedIc.Carry(19, 0, 0);
+            }
+            catch (Exception x) { SgThrew(0, "copy of the loaded save", x); }
+            string l = "save-guard: copy of the loaded save kind=" + kind + " result=" + res;
+            ShortcutLog(l); DiagLine(l);
+            if (res == -1) SgNotice(CloudedSaveGuardCore.kLoadedNotCopied);
+        }
+
         static string SgTripSave()
         {
             string away = null;

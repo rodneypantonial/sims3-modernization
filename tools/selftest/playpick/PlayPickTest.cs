@@ -44,6 +44,14 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.After(true, true, true) == CloudedPlayPickCore.kDrop, true, "quitting during the dialog: no switch");
         Eq(CloudedPlayPickCore.Question("Home").EndsWith("Switch anyway?"), true, "question");
         Eq(CloudedPlayPickCore.SwitchLine(0xAB, true, CloudedPlayPickCore.kStay) == "cloudedborn: family switch lot=0x00000000000000AB picker=1 result=stay", true, "line");
+        Eq(CloudedPlayPickCore.MayPlay(true, CloudedPlayPickCore.kStay), false, "asked, No: no play even after a throw");
+        Eq(CloudedPlayPickCore.MayPlay(true, CloudedPlayPickCore.kGo), true, "asked, Yes: play");
+        Eq(CloudedPlayPickCore.MayPlay(false, CloudedPlayPickCore.kStay), true, "throw before the question: play");
+        Eq(CloudedPlayPickCore.HomeOut(true, true), false, "Yes: lot taken as in");
+        Eq(CloudedPlayPickCore.HomeOut(true, false), true, "lot out otherwise");
+        Eq(CloudedPlayPickCore.CanBody(false, false, false), false, "nobody: no Yes");
+        Eq(CloudedPlayPickCore.CanBody(false, false, true), true, "can be made");
+        Eq(CloudedPlayPickCore.CanBody(false, true, false), true, "can be woken");
         Console.WriteLine(bad == 0 ? "playpick: all cases passed" : "playpick: " + bad + " FAILED");
         return bad == 0 ? 0 : 1;
     }
