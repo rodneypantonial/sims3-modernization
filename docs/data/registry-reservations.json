@@ -17513,6 +17513,36 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2585",
+      "kind": "doc",
+      "from": 2585,
+      "to": 2585,
+      "what": "trickoreggs: child trick-or-treat egg roll",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-13650",
+      "kind": "fixes",
+      "from": 13650,
+      "to": 13652,
+      "what": "trickoreggs 13650-13652",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-14540",
+      "kind": "fixes",
+      "from": 14540,
+      "to": 14540,
+      "what": "trickoreggs would 14540",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
     }
   ]
 }
