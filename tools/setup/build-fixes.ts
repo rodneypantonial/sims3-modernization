@@ -586,6 +586,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFireworksWatchLate value="True" />
     <kRoleNullPurge value="True" />
     <kRegRoleNull value="True" />
+    <kFootprintEscape value="False" />
+    <kFootprintEscapeHousehold value="False" />
+    <kGhostFootprint value="False" />
+    <kGhostFootprintHousehold value="False" />
     <kErrorTrapLoop value="True" />
     <kFightStayCap value="True" />
     <kLoopIdleBridge value="True" />
