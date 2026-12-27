@@ -117,7 +117,14 @@ namespace Ts3Fixes
                 SepKept.Keep(name, Sims3.UI.Responder.Instance.OptionsModel.SaveName);   // another task
             return true;   // the old save stays
         }
-        static int SgKeepOld(string name, int op) { return CloudedIc.KeepFrom(CloudedSaveGuardCore.Bare(name) + ".sims3") == 1 ? CloudedIc.Carry(op, 0, 0) : -1; }
+        static int SgKeepOld(string name, int op)
+        {
+            // an older asi has no KeepFrom or op: counts as no copy
+            // mutant: ["a missing native call aborts the save", "catch (Exception) { return -1; }   // older asi", "catch (ResetException) { throw; }"]
+            try { return CloudedIc.KeepFrom(CloudedSaveGuardCore.Bare(name) + ".sims3") == 1 ? CloudedIc.Carry(op, 0, 0) : -1; }
+            catch (ResetException) { throw; }
+            catch (Exception) { return -1; }   // older asi
+        }
         // the write after a replace: it failed = say where the old save is. Told or done once.
         // mutant: ["a failed replace is silent", "if (!saved) SgNotice", "if (false) SgNotice"]
         static uint SgReplaced(uint r) { SgReplacedDone(r == 0); return r; }
