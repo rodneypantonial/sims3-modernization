@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-3607",
+      "kind": "doc",
+      "from": 3607,
+      "to": 3607,
+      "by": "phone-1222",
+      "what": "singagrampick / singagramrefund: phone sing-a-gram candidate list and refund",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-35270",
+      "kind": "fixes",
+      "from": 35270,
+      "to": 35279,
+      "by": "phone-1222",
+      "what": "singagrampick 35270-35272, singagramrefund 35273-35276, 35277-35279 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

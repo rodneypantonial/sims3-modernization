@@ -1026,6 +1026,8 @@ namespace Ts3Fixes
                 case "simresetalarmprobe": return EpLive(typeof(SraHook), 1, "sSraType", sSraType, "get", "sSraIndex", sSraIndex, null);
                 case "simresetalarms": return EpLive(typeof(SraHook), 1, "sSraType", sSraType, "get", "sSraIndex", sSraIndex, null);
                 case "simulonvload": return EpLive(typeof(SvlHook), 1);
+                case "singagrampick": return EpLive(typeof(SingAGramPickHook), 0, "sSgDefGram", sSgDefGram, null);
+                case "singagramrefund": return EpLive(typeof(SingAGramRefundHook), 0, "sSgOrdering", sSgOrdering, null, "sSgGram", sSgGram, null);
                 case "singedreact": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
                 case "singedreacthh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BfxLoadHook), 1), EpLive(typeof(BfxMentalHook), 1)), EpLive(typeof(BfxNapHook), 1)), EpLive(typeof(BfxPlantHook), 1)), EpLive(typeof(BfxSingedHook), 1)), EpLive(typeof(BfxStoreHook), 1));
                 case "singedtwin": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(M4dFightHook), 0), EpLive(typeof(M4dMirrorHook), 0)), EpLive(typeof(M4dRoutineHook), 0)), EpLive(typeof(M4dSonicHook), 0)), EpLive(typeof(M4dSwagHook), 0, "sM4dSwagSoh", sM4dSwagSoh, null)), EpLive(typeof(M4dWolfHook), 0));
