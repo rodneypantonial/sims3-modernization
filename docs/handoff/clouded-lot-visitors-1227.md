@@ -70,3 +70,5 @@ Left: fix compile errors; run tools/selftest/recloudtrigger/run.ts (source-shape
 tools/selftest/visitorcount/run.ts with mutants (copy recloudtrigger/run.ts shape; add to tools/selftest-all.ts ~:350);
 docs/12387 (design corrections above) + docs/index.md; queue (2x30 min, recloudAuto, profile.fixesOn cloudedvisitorcount,
 read-back, dry-run, pick saves); builds.json row; ts3-rule-reviewer; gate.
+
+Only compile error left at 096d30c0d8: CloudedVisitorCount.cs(130) CS0103 "WildHorses" not found: add the using for its namespace (grep the local decompile for "class WildHorses"), then rebuild.
