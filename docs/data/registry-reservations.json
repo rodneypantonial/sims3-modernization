@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12307",
+      "kind": "doc",
+      "from": 12307,
+      "to": 12307,
+      "by": "uniend-1223",
+      "what": "uniend",
+      "at": "2026-12-23T19:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-116603",
+      "kind": "fixes",
+      "from": 116603,
+      "to": 116629,
+      "by": "uniend-1223",
+      "what": "uniend 116603-116611 (examcheatfreeze, termdonefee, dropoutfail: would, fixed, errors each), 116612-116629 spare, 116630-116632 classtoolate (docs/8500, PR #1735)",
+      "at": "2026-12-23T19:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
