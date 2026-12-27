@@ -6059,3 +6059,5 @@ Agent command that ends or polls the visits on an NPC lot is built and selfteste
 - 2026-12-20 gapb2-rerun4 (bugfix/gapb2-rerun4-1220, docs/402 sec. 11, docs/handoff/gapb2-rerun4-1220.md): gapb2-generic-decay was OUR bug (ModGuard E3 flushed on our own drop's Dispose cascade); MgObjects own-cascade skip (counter 9579), ts3fixes gapb2-rerun4-1220-ea169, proven by log lines (no why=guard-E3 cancel, no noted-kid guard obj E3 line), no agent export. gapb2-homeskeep: recloud-npc steps retry (retry) refusals 60 s, stop at the first recloud out. lot-limit 15029/15000 ms left strict (other-CPU 18-23%, clock drops). Queue clouding-gap-b2-rerun4-1220 (dry run exit 0) chained on the EA laptop.
 
 - 2026-12-23 claims-tied (`bugfix/claims-tied-fix-1223`, NOT RUN): home wake waits for the page-in, load and placeholder holds wake (docs/405 §33). Queues `far-claims-tied-rerun17-1223`, then `save-matrix-claims-tied-1223`.
+
+- 2026-12-27 selftest-limits (`bugfix/selftest-limits-1227`, tooling only, no game run): pr-preflight and cloudedhouseboats self-checks get 180 s (class SLOW), selftest-all's own self-check 420 s (docs/1015 §13).
