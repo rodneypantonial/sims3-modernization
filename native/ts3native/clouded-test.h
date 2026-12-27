@@ -408,6 +408,7 @@ static void TestClPend() {
     // a marked lot keeps every page, the older one too; an unreadable mark file keeps every lot's; only a clear lets them go
     wchar_t bad[MAX_PATH];
     _snwprintf_s(bad, MAX_PATH, _TRUNCATE, L"%s\\bad.txt", dir);
+    g_clBadLost = false, DeleteFileW(bad);  // earlier blocks fail page-ins without a world folder
     ClBadSet(L1, true), ClBadSet(L1, true), assert(ClBad(dir, L1) && !ClBad(dir, L2));
     ClQuitImpl(), g_clLive = true, wcscpy_s(g_clSrc, L"C:\\none\\Pend Test.world");  // a quit keeps it
     lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p1) && there(p2));
@@ -1377,8 +1378,9 @@ static void TestClouded() {
                     }
                     SYSTEMTIME t0 = {2026, 12, 1, 14, 20, 15, 7, 0};
                     assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && SwKeepCopy(kn, t0) == 1 && ClWriteAll(kn, "new save", 8));
-                    assert(SwKeepCopy(kn, t0) == 1 && copies() == 2);  // the same second's copy holds the old save: kept, the new one gets its own
-                    assert(SwKeepCopy(kn, t0) == 1 && copies() == 2);  // a whole copy of this second is used as it is
+                    assert(SwKeepCopy(kn, t0) == 1 && EndsWithI(g_swKeepDst, L"-2"));  // the same second's copy holds the old save: the new one gets its own
+                    assert(SwKeepCopy(kn, t0) == 1 && EndsWithI(g_swKeepDst, L"-2"));  // a whole copy of this second is used as it is
+                    assert(copies() == 1);  // the first copy still holds the old save
                     assert(SwKeepCopy(NULL, t0) == -1 && SwKeepCopy(nsrc, t0) == -1);  // not <name>.sims3\<world>.nhd
                     wchar_t half[MAX_PATH];
                     _snwprintf_s(half, MAX_PATH, _TRUNCATE, L"%s.keep-20261214-201508", sv), t0.wSecond = 8;
