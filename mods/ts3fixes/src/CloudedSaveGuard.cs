@@ -596,6 +596,8 @@ namespace Ts3Fixes
                 ShortcutLog(l); DiagLine(l);
                 return;
             }
+            // shortcut: a lot whose ids read whole is not judged by the count (merged trees read short), so a bad-lot mark on it stays: it never
+            // clouds and keeps its pages (docs/370 sec. 248). Clear it here once the ids can prove it
             CbCheck k = new CbCheck();
             k.Id = id; k.Defer = true; k.Why = "load-now"; k.RowLost = SgRowLost(id); k.RowExtra = SgRowExtra(id, -1);
             k.N = CloudedIc.DeferRow(Lo(id), Hi(id), 0); k.C = CloudedIc.DeferRow(Lo(id), Hi(id), 1);
