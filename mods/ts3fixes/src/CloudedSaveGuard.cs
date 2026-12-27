@@ -5,6 +5,7 @@ using Sims3.Gameplay.Core;
 using Sims3.SimIFace;
 
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveGuard.cs --check "node tools/selftest/saveguard/run.ts"
+// mutant: ["stuck graves of a lot that is in are not short", "if (left && isIn && !sSgShort", "if (false && !sSgShort"]
 // mutant: ["guard off lists plain rows", "if (sSgOff ? def : ", "if ("]
 // mutant: ["carried lot listed as out", "sCarry.ContainsKey(id), def", "false, def"]
 // mutant: ["no retry", "while (CloudedCore.SaveRetry(left,", "while (false && CloudedCore.SaveRetry(left,"]

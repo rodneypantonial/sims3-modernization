@@ -940,6 +940,15 @@ namespace Ts3Fixes
                 Ok(SgKeepWrite(false, "save", W0) == 0 && Did().Contains("write") && !SaveRun.Cur.sSgKeepOld && Told("No copy of your save could be made"), "no separate save, no copy possible: written, warned (arm " + armed + ")");
             }
             CloudedIc.CopyNow = -1; sSgName = file;
+
+            // a lot that is in with a dead Sim no live urn takes is short: copied first, warned, written
+            RuleReset(); Graves.Add(10); Stuck.Add(10); SgTarget("town", true); Order.Clear(); SaveRun.Cur.sSgWrite = true; bool said = Short("save"); SaveRun.Cur.sSgWrite = false; Ok(!said && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13" && Notices.Count > 0, "graves stuck, lot in: copied, warned, written"); Graves.Clear(); Stuck.Clear();
+            // a trip with a parked urn goes, with the copy and a warning
+            RuleReset(); SgTarget("town", true); sSgKeepUrn.Add(77); Order.Clear(); Ok(SgKeepWrite(true, "travel save", W0) == 0 && Did() == "carry12,notice,write,carry13", "parked urn: the trip goes with copy and warning");
+            // no copy possible: it goes all the same, warned
+            RuleReset(); CloudedIc.Armed = 0; sSgKeepUrn.Add(77); Order.Clear(); Ok(Went(SgKeepWrite(true, "travel save", W0)) && Warned(), "no copy possible: the trip goes, warned");
+            // a save with a lot out is written, with the copy
+            OutLot(); SgTarget("town", true); Order.Clear(); SaveRun.Cur.sSgWrite = true; bool no = WriteTried("save"); SaveRun.Cur.sSgWrite = false; uint rr = SgKeepWrite(false, "save", W0); Ok(!no && rr == 0 && Did() == "carry12,write,carry13,notice", "out lot: written with the copy");
             RuleReset(); SgShortReset(); Reset();
         }
 
