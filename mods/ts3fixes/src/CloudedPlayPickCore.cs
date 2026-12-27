@@ -52,11 +52,11 @@ namespace Ts3Fixes
         public static bool HomeOut(bool inIndex, bool asIfIn) { return inIndex && !asIfIn; }
         // a throw after the question was put never plays
         public static int AfterThrow(bool asked, int after) { return asked ? kStay : after; }
-        // with the lot in, EA's own switch: no body check
-        public static bool BodyOk(bool stillOut, bool hasSim) { return !stillOut || hasSim; }
+        // EA needs one active Sim whether or not the lot is in: only a member who can be it counts
+        public static bool BodyOk(bool hasSim) { return hasSim; }
         public static string NoBody(string name)
         {
-            return name + " could not be loaded, and nobody in that family can be brought in without it, so the switch was not made. Loading the house keeps being retried; try again later.";
+            return "Nobody in the family of " + name + " could be brought in, so the switch was not made. Try again later.";
         }
 
         // Runs at all: switch, native live, a known lot.

@@ -38,6 +38,11 @@ namespace Ts3Fixes
                     return;
                 }
                 PpMake(lotId, lot, born);
+                if (born && !FsBodyThere(lot))
+                {
+                    queued = true;   // no play: the old family stays
+                    FsRestoreNav();
+                }
             }
             catch (Exception x) { DiagLine("cloudedborn: play pick threw " + x.GetType().Name + ": " + x.Message); }
             finally { if (!queued) play(); }
@@ -65,7 +70,7 @@ namespace Ts3Fixes
                 if (after == CloudedPlayPickCore.kGo)
                 {
                     PpMake(lotId, lot, born);
-                    if (!FsBodyThere(lot)) after = CloudedPlayPickCore.kStay;
+                    if (!FsBodyThere(lot)) { after = CloudedPlayPickCore.kStay; asked = true; }   // never play without a Sim
                 }
                 FsNote(lotId, true, after);
             }
@@ -73,7 +78,12 @@ namespace Ts3Fixes
             catch (Exception x) { after = CloudedPlayPickCore.AfterThrow(asked, after); DiagLine("cloudedborn: play pick threw " + x.GetType().Name + ": " + x.Message); }
             if (gen != sPpGen || GameStates.IsWorldShuttingDown) return;
             if (CloudedPlayPickCore.MayPlay(asked, after)) play();
-            else if (CloudedPlayPickCore.RestoreNav(true, after) && Sims3.UI.GameEntry.PlayFlowInstructions.Singleton != null) Sims3.UI.GameEntry.PlayFlowInstructions.Singleton.EnableNavButtons(true);
+            else if (CloudedPlayPickCore.RestoreNav(true, after)) FsRestoreNav();
+        }
+
+        static void FsRestoreNav()
+        {
+            if (Sims3.UI.GameEntry.PlayFlowInstructions.Singleton != null) Sims3.UI.GameEntry.PlayFlowInstructions.Singleton.EnableNavButtons(true);
         }
 
         // lot still out here = the player said Yes (or nobody asked): eligibility takes it as in

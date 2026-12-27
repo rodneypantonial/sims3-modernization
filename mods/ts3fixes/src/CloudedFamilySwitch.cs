@@ -71,8 +71,8 @@ namespace Ts3Fixes
             bool has = false;
             if (lot.Household != null)
                 foreach (SimDescription d in lot.Household.AllSimDescriptions)
-                    if (d.CreatedSim != null) has = true;
-            if (CloudedPlayPickCore.BodyOk(HlBorn(lot.LotId), has) || FsPlaceOne(lot)) return true;
+                    if (d.CreatedSim != null && !d.Baby) has = true;
+            if (CloudedPlayPickCore.BodyOk(has) || FsPlaceOne(lot)) return true;
             FsNoBody(lot);
             return false;
         }
