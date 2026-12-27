@@ -1930,7 +1930,7 @@ namespace Ts3Fixes
                 bool travel = bIsTravelling;
                 try { travel = CloudedCore.TransitionSave(bIsTravelling, GameStates.IsTravelling, GameStates.MovingWorldName != null); } catch (Exception) { }
                 CnSave(info);
-                return SbRun(travel, travel ? "travel save" : SgSaveKind(), delegate
+                return SgReplaced(SbRun(travel, travel ? "travel save" : SgSaveKind(), delegate
                 {
                     uint r = SaveGameOrig(info, bIsTravelling);
                     SaveNamesLog("save");   // docs/1016 save names (v0.3.5)
@@ -1939,7 +1939,7 @@ namespace Ts3Fixes
                     if (r == 0 && !travel) try { PlayedSyncKey(); PlayedSeal(); HmSave(); } catch (Exception) { }
                     if (r == 0 && !travel) try { LsWrite(); } catch (Exception) { }
                     return r;
-                });
+                }));
             }
             // v0.3.5 body of SaveGameHook, kept for saves with a Sim asleep in it (SsRemap lands the frame here by IL checksum; docs/1021 §5)
             public static uint SaveGameHook_v035(LoadSaveFileInfo info, bool bIsTravelling)

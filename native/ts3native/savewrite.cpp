@@ -545,7 +545,7 @@ static unsigned long long SwBytes(const wchar_t* pat) {
     return n;
 }
 
-static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = false) {
+static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = false, bool move = false) {
     wchar_t src[MAX_PATH], dst[MAX_PATH];
     if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;
     if (travel) {
@@ -565,7 +565,12 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
         if (i > 9 || !PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u%s", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, n)) return -1;
         WCpy(g_swKeepDst, dst);
         if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;
-        if (SwSame(src, dst)) return 1;
+        if (!move) if (SwSame(src, dst)) return 1;  // a move needs a free name
+    }
+    if (move) {
+        const bool moved = SwRename(src, dst);
+        Log("save keep: the replaced save %s %ls -> %ls (err %lu)", moved ? "renamed" : "NOT renamed", Tail(src), Tail(dst), moved ? 0 : GetLastError());
+        return moved ? 1 : -1;
     }
     const bool dir = (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
     // copied under another name and renamed when whole: a crash mid-copy leaves no folder that looks like a copy
@@ -587,14 +592,17 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
 // Op 19: the full copy of Saves\<the name KeepFrom gave> at once, outside a save (root = our folder under the game's user folder).
 // 1 = copied, 2 = no such save, -1 = no name or the copy failed.
+// Op 25: the same, but the save is renamed to the copy's name (Save As over an existing name, docs/1071): no second copy on disk.
+// mutant: ["a replaced save is copied, not renamed", "if (move) {", "if (false) {"]
+// mutant: ["a rename takes an earlier copy for itself", "if (!move) if (SwSame", "if (SwSame"]
 // mutant: ["a copy now without a user folder counts", "if (!end) return -1;", "if (!end) return 1;"]
-static int SwKeepNow(const wchar_t* root) {
+static int SwKeepNow(const wchar_t* root, bool move = false) {
     const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
     wchar_t nhd[MAX_PATH];
     SYSTEMTIME t;
     GetSystemTime(&t);
     if (!end) return -1;
-    const int r = PathFmt(nhd, L"%.*s\\now.nhd", (int)(end - root), root) ? SwKeepCopy(nhd, t, true) : -1;
+    const int r = PathFmt(nhd, L"%.*s\\now.nhd", (int)(end - root), root) ? SwKeepCopy(nhd, t, true, move) : -1;
     g_swKeepName[0] = 0;
     return r;
 }

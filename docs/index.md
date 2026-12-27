@@ -1106,3 +1106,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/fn-names-lots-1224.md` (2026-12-24, static): naming lane E, lots / LOD / save 0xAAB320-0xB08938: `ts3w-1.67.lots.csv`, 110 names, working files and next batch.
 - `docs/handoff/clouding-separate-save-1227.md` (2026-12-27): separate save branch, what is done and left (mutants at fold, build pin).
 - `docs/1061-separate-save.md` (2026-12-28, selftest only, NOT RUN): a lot that cannot load: copy first then save, nothing refused; urns; second or postponed save keeps its name, owed after a trip; quit, load, Edit Town held, 600 s ceiling (`kCloudedSeparateSave`, `kCloudedSaveQueue` ON); pre-mortem, static review.
+- [1071-saveas-keep-old.md](1071-saveas-keep-old.md): Save As over an existing name renames the old save to .keep instead of EA deleting it; DeleteHook, carry op 25, backup step 0xAAFAC0, gate 0xAAFE6B

@@ -435,6 +435,7 @@ static int ClCarryImpl(int op, ClU64 id) {
     // answer under the [Clouded] master switch alone, whatever CarrySave says
     if (op == 20 || op == 21) return ClBadSet(id, op == 20), 1;
     if (op == 22) return ClBadAsk(id);
+    if (op == 25) return SwKeepNow(ClRoot() ? g_clRoot : L"", true);  // the replaced save kept under a .keep name, docs/1071
     if (op == 19) return SwKeepNow(ClRoot() ? g_clRoot : L"");  // the named save's full copy now, before a trip destroys an urn
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {

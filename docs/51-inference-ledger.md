@@ -10857,3 +10857,7 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - [inferred] The synchronous queued and owed saves run only inside our own LoopTasks, which may yield.
 - [inferred] A trip's save writes only the working copy, so writing the owed save in the destination world is what EA's own save there does.
 - [inferred] A write refused during `WorldChange` or outside a task is not reachable from EA code.
+
+- 2026-12-28 [inferred] 1.67 save backup step (0xAB134E, 0xAB0F80) behaves like EA 1.69 0xAAFAC0: runs only when the target .nhd exists, replaces .backup (docs/1071).
+- 2026-12-28 [inferred] A failed commit (0xAB12C1 result ignored by its caller, verified) may leave a partial save that the next save copies to .backup.
+- 2026-12-28 [inferred] EA DeleteSaveFile does nothing beyond removing the folder, so renaming it instead is equivalent for the game.

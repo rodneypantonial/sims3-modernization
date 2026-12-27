@@ -64,7 +64,7 @@ namespace Ts3Fixes
         static bool sSgUploadFailed;   // our own flag: a later EA Notify still reads the field, so it is not cleared
         static bool SgUploading() { return sSgUpload != null && !sSgUploadFailed && sSgUpload.GetValue(null) != null; }
         static bool sSgPassport;   // a Passport replace was allowed, its save is still to come
-        static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); sSgOursFrom = sSgOurs = null; sSgOursLots = null; }   // world quit: those lots are gone
+        static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); sSgOursFrom = sSgOurs = null; sSgOursLots = null; sSgReplaceName = sSgReplacedOld = null; }   // world quit: those lots are gone
 
         // EA is about to delete the save of this name: copy it first when a lot would be missing from the next one. True = the copy
         // failed, keep the file (the write then goes to a new name).
@@ -91,7 +91,37 @@ namespace Ts3Fixes
             }
             ShortcutLog("separatesave: before the delete of an existing save: " + (keep ? "no copy, the file is kept" : "goes on"));
             if (keep) SgNotice(CloudedSaveGuardCore.SepKeptNotice(name, SgLotNames(SgOutChecked())));
+            else { sSgReplaceName = name; sSgReplaceTask = Simulator.CurrentTask.Value; }
             return keep;
+        }
+        // docs/1071: EA deletes the replaced save before it writes the new one. That delete, and only that one (same task and name as
+        // the question above; the menu's delete stays a delete), renames the save to a .keep name instead.
+        static string sSgReplaceName, sSgReplacedOld;
+        static ulong sSgReplaceTask;
+        // true = renamed, EA's delete is not run
+        // mutant: ["the menu delete is turned into a rename", "|| sSgReplaceTask != Simulator.CurrentTask.Value ", ""]
+        // mutant: ["a failed rename takes no copy", "r = SgKeepOld(name, 19);", ""]
+        static bool SgReplaceDelete(string name)
+        {
+            if (sSgReplaceName == null || sSgReplaceTask != Simulator.CurrentTask.Value || !SgSameName(name, sSgReplaceName)) return false;
+            sSgReplaceName = null;
+            int r = SgKeepOld(name, 25);
+            if (r == 1) { sSgReplacedOld = CloudedSaveGuardCore.Bare(name); return true; }
+            if (r == 2) return false;   // no such save
+            r = SgKeepOld(name, 19);
+            if (r == 1) sSgReplacedOld = CloudedSaveGuardCore.Bare(name);
+            else SgNotice(CloudedSaveGuardCore.kReplaceNoCopy);
+            return false;
+        }
+        static int SgKeepOld(string name, int op) { return CloudedIc.KeepFrom(CloudedSaveGuardCore.Bare(name) + ".sims3") == 1 ? CloudedIc.Carry(op, 0, 0) : -1; }
+        // the write after a replace: it failed = say where the old save is. Told or done once.
+        // mutant: ["a failed replace is silent", "if (!saved) SgNotice", "if (false) SgNotice"]
+        static uint SgReplaced(uint r) { SgReplacedDone(r == 0); return r; }
+        static void SgReplacedDone(bool saved)
+        {
+            if (sSgReplacedOld == null) return;
+            if (!saved) SgNotice(CloudedSaveGuardCore.ReplaceFailedNotice(sSgReplacedOld));
+            sSgReplacedOld = null;
         }
         static void SgPreEnd(bool saved)
         {
@@ -222,6 +252,7 @@ namespace Ts3Fixes
                 finally
                 {
                     run = SaveRun.SepTake(task);
+                    SgReplacedDone(saved);
                     if (forceSaveAs) typed = m.SaveName;   // the name the player typed, before it is put back
                     if (!saved && (forceSaveAs || fresh != null || run != null && run.sSgKeepOld)) m.SaveName = old;   // EA has set the name of a save that was kept or not written
                     m.SaveName = SepKept.Restore(m.SaveName);   // the player never agreed to replace that file
@@ -295,7 +326,7 @@ namespace Ts3Fixes
         // EA deletes a save only after the player's yes: from here on that name may be written, also when the file is still there
         public static class DeleteHook
         {
-            public static bool Hook(string name) { SepKept.Agreed(name); if (SgSameName(name, sSgOurs)) sSgOursLots = null; if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null; return Orig(name); }   // agreed: no redirect
+            public static bool Hook(string name) { SepKept.Agreed(name); if (SgSameName(name, sSgOurs)) sSgOursLots = null; if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null; return SgReplaceDelete(name) || Orig(name); }   // agreed: no redirect
             public static bool Orig(string name) { return false; } // GameUtils.DeleteSaveFile(string)
         }
 

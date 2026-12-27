@@ -77,11 +77,17 @@ namespace Ts3Fixes
         static List<ulong> SgOut() { return new List<ulong>(sOut); }
         static class CloudedIc   // the native copy: Saves\<name> to <name>.keep-*
         {
-            public static int Copies; public static bool Fail; public static string From, Bytes;
+            public static int Copies; public static bool Fail, RenameFail; public static string From, Bytes;
             public static int KeepFrom(string n) { From = n; return 1; }
             public static int Carry(int op, uint a, uint b)
             {
-                string k = From.ToLower().Replace(".sims3", "");
+                string k = From.ToLower(); if (k.EndsWith(".sims3")) k = k.Substring(0, k.Length - 6);
+                if (op == 25)   // the rename: no second file
+                {
+                    if (RenameFail) return -1;
+                    if (!SepWorld.Files.ContainsKey(k)) return 2;
+                    SepWorld.Files[k + ".keep"] = SepWorld.Files[k]; SepWorld.Files.Remove(k); return 1;
+                }
                 if (Fail) return -1;
                 if (!SepWorld.Files.ContainsKey(k)) return 2;
                 Bytes = SepWorld.Files[k]; Copies++; return 1;
@@ -110,6 +116,17 @@ namespace Ts3Fixes
         }
         static void Ok(bool ok, string n) { sN++; if (!ok) { sFails++; Console.WriteLine("FAIL sepsave: " + n); } }
         static OptionsModel M { get { return Sims3.UI.Responder.Instance.OptionsModel; } }
+        static void ReplaceKeepsOld()
+        {
+            Func<bool> saveAs = delegate { bool ok = SepWorld.Save(true); SepWorld.WriteFails = CloudedIc.RenameFail = false; return ok; };
+            New(""); CloudedIc.Copies = 0; Ok(saveAs() && SepWorld.Files["old.keep"] == "old" && SepWorld.Files["old"] == "new" && CloudedIc.Copies == 0 && sNotice == null, "replace: the old save is renamed, not deleted");
+            New(""); SepWorld.WriteFails = true; Ok(!saveAs() && SepWorld.Files["old.keep"] == "old" && sNotice.Contains("Old.sims3.keep-"), "replace, write fails: the notice says where the old save is");
+            New(""); CloudedIc.RenameFail = true; CloudedIc.Fail = false; CloudedIc.Copies = 0; Ok(saveAs() && CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && sNotice == null, "replace, rename fails: a full copy");
+            New(""); CloudedIc.RenameFail = true; Ok(saveAs() && SepWorld.Files["old"] == "new" && sNotice.Contains(CloudedSaveGuardCore.kReplaceNoCopy), "replace, no copy either: it goes on with a warning");
+            New(""); SgBeforeDelete("Old"); Simulator.CurrentTask.Value++; DeleteHook.Hook("Old"); Ok(!SepWorld.Files.ContainsKey("old.keep") && !SepWorld.Files.ContainsKey("old"), "the menu's delete stays a delete");
+            New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Mine"); Ok(!SepWorld.Files.ContainsKey("mine.keep") && !SepWorld.Files.ContainsKey("mine"), "another name is deleted");
+            New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); Ok(SgReplaced(11) == 11 && sNotice.Contains("keep-"), "a later task's refused write says it too");
+        }
         static void New(string why)
         {
             SgSepReset(); SaveRun.MoveReset(); CloudedIc.Fail = true; sSgOutKept.Clear(); sSgCopyTold.Clear(); sOut.Clear(); sBusy = sThrow = sSaveBarrier = false; sReclouded = 0; sNotice = null; sSbWhy = null;
@@ -269,6 +286,7 @@ namespace Ts3Fixes
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); PassportErrorHook.ErrorHook(1); SgBeforeDelete("Old"); SbSweep(0); SbSweep(60001); Ok(!sSaveBarrier, "sweep: after a failed upload, EA's field still set, a dead freeze thaws in a minute");
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); SbSweep(0); SbSweep(120000); Ok(sSaveBarrier, "sweep: an upload after a failed one counts again");
             New("lot"); SepWorld.Live(); sSgPrePaged.Add(5); SgSepReset(); Ok(sSgPrePaged.Count == 0 && SbHead("Old") == 0, "world quit clears the lots and the kept names");
+            ReplaceKeepsOld();
             CopyFirst();
             Instantiator.kCloudedSeparateSave = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave();
             Ok(CloudedSaveGuardCore.Separate, "switch off, save guard armed: a new name is still possible");
