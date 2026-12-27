@@ -11,6 +11,10 @@ namespace Ts3Fixes
     {
         [Tunable] public static bool kBabymachineleft = true;  // ON by default (EA bug fix); babymachineleft (docs/12285): a partner who no longer takes part in the baby machine is not taken home
         [Tunable] public static bool kMealguestleft = true;  // ON by default (EA bug fix); mealguestleft (docs/12285): a guest whose order at the restaurant has ended is not fed from afar
+        [Tunable] public static bool kSneakcaughtlate = true;  // ON by default (EA bug fix); sneakcaughtlate (docs/12270): a teen who gave up sneaking out is not caught hours later at home, and no order is cancelled for it
+        [Tunable] public static bool kSneakwalkstuck = true;  // ON by default (EA bug fix); sneakwalkstuck (docs/12270): the sneaking walk ends when the household is switched, and is asked for once per sneak-out
+        [Tunable] public static bool kCurfewparentwork = true;  // ON by default (better choice); curfewparentwork (docs/12270): at curfew a child goes home instead of to the building where a parent works
+        [Tunable] public static bool kPoliceparentwait = true;  // ON by default (EA bug fix); policeparentwait (docs/12270): the parent stops waiting for the police car when the police visit ends without it
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
         [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
