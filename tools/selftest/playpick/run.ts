@@ -30,6 +30,12 @@ if (!shell.includes('CloudedPlayPickCore.Line(')) fail('queue line');
 const rx = /^cloudedborn: play pick lot=0x[0-9A-F]{16} born=[01] paged=[01] made=\d+ left=\d+$/;
 if (!rx.test('cloudedborn: play pick lot=0x00000000000000AB born=1 paged=1 made=4 left=0') || rx.test('cloudedborn: play pick lot=0x1 born=1')) fail('regex cases');
 
+const fsw = rd('CloudedFamilySwitch.cs');
+if (!shell.includes('CloudedPlayPickCore.Ask(HlBorn(lotId), false) && FsAsk(lot)') || !shell.includes('if (after != CloudedPlayPickCore.kGo) return;')) fail('picker asks before play');
+if (!fsw.includes('Simulator.CheckYieldingContext(false)') || !fsw.includes('CmiLotIn(lot)') || !fsw.includes('SaveGameInProgress') || !fsw.includes('finally { sFsHousehold = 0; }')) fail('edit town switch wiring');
+const srx = /^cloudedborn: family switch lot=0x[0-9A-F]{16} picker=[01] result=(switch|stay|drop)$/;
+if (!srx.test('cloudedborn: family switch lot=0x00000000000000AB picker=0 result=switch') || srx.test('cloudedborn: family switch lot=0x1 picker=0 result=switch')) fail('switch regex cases');
+
 const core = rd('CloudedPlayPickCore.cs');
 const mutants: [string, string, string][] = [
   ['has Sim still acted on', 'if (hasSim) return kNone;', ''],
@@ -45,6 +51,12 @@ const mutants: [string, string, string][] = [
   ['wait ignores born', 'return born && elapsedMs < kCeilingMs;', 'return elapsedMs < kCeilingMs;'],
   ['wait no ceiling', 'return born && elapsedMs < kCeilingMs;', 'return born;'],
   ['ceiling off by one', 'elapsedMs < kCeilingMs;', 'elapsedMs <= kCeilingMs;'],
+  ['quitting asks', 'return stillOut && !quitting;', 'return stillOut;'],
+  ['loaded asks', 'return stillOut && !quitting;', 'return !quitting;'],
+  ['no means go', '!stillOut || yes ? kGo : kStay', 'true ? kGo : kStay'],
+  ['yes ignored', '!stillOut || yes ?', '!stillOut ?'],
+  ['quit switches', 'return quitting ? kDrop :', 'return false ? kDrop :'],
+  ['arrows always', 'return picker && after == kStay;', 'return after == kStay;'],
   ['left dropped', '" left=" + left', '" left=0"'],
 ];
 let killed = 0;

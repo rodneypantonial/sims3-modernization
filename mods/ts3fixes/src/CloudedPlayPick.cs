@@ -56,6 +56,12 @@ namespace Ts3Fixes
                     HlPage(lotId, "play pick wait");
                 }
                 if (gen != sPpGen || GameStates.IsWorldShuttingDown) { DiagLine("cloudedborn: play pick wait dropped lot=0x" + lotId.ToString("X16") + " (newer Play or world gone)"); return; }
+                bool yes = CloudedPlayPickCore.Ask(HlBorn(lotId), false) && FsAsk(lot);
+                if (gen != sPpGen) return;
+                int after = CloudedPlayPickCore.After(HlBorn(lotId), yes, GameStates.IsWorldShuttingDown);
+                FsNote(lotId, true, after);
+                if (CloudedPlayPickCore.RestoreNav(true, after) && Sims3.UI.GameEntry.PlayFlowInstructions.Singleton != null) Sims3.UI.GameEntry.PlayFlowInstructions.Singleton.EnableNavButtons(true);
+                if (after != CloudedPlayPickCore.kGo) return;
                 PpMake(lotId, lot, born);
             }
             catch (Exception x) { DiagLine("cloudedborn: play pick threw " + x.GetType().Name + ": " + x.Message); }

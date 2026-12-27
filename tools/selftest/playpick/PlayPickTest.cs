@@ -29,7 +29,21 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.WaitMore(false, 0), false, "in: no wait");
         Eq(CloudedPlayPickCore.WaitMore(true, CloudedPlayPickCore.kCeilingMs - 1), true, "born below ceiling: wait");
         Eq(CloudedPlayPickCore.WaitMore(true, CloudedPlayPickCore.kCeilingMs), false, "ceiling: stop");
-        Eq(CloudedPlayPickCore.kCeilingMs >= 30000, true, "ceiling is long");
+        Eq(CloudedPlayPickCore.kCeilingMs == 20000, true, "ceiling 20 s");
+
+        // family switch: loaded / loads in time (not out: no question), timeout yes, timeout no, picker, world quitting
+        Eq(CloudedPlayPickCore.Ask(false, false), false, "loaded or in time: no question");
+        Eq(CloudedPlayPickCore.After(false, false, false) == CloudedPlayPickCore.kGo, true, "loaded or in time: switch");
+        Eq(CloudedPlayPickCore.Ask(true, false), true, "timeout: ask");
+        Eq(CloudedPlayPickCore.After(true, true, false) == CloudedPlayPickCore.kGo, true, "timeout yes: switch");
+        Eq(CloudedPlayPickCore.After(true, false, false) == CloudedPlayPickCore.kStay, true, "timeout no: stay");
+        Eq(CloudedPlayPickCore.RestoreNav(true, CloudedPlayPickCore.kStay), true, "picker no: arrows back");
+        Eq(CloudedPlayPickCore.RestoreNav(true, CloudedPlayPickCore.kGo), false, "picker yes: arrows stay grey");
+        Eq(CloudedPlayPickCore.RestoreNav(false, CloudedPlayPickCore.kStay), false, "edit town: no arrows");
+        Eq(CloudedPlayPickCore.Ask(true, true), false, "quitting: no dialog");
+        Eq(CloudedPlayPickCore.After(true, true, true) == CloudedPlayPickCore.kDrop, true, "quitting during the dialog: no switch");
+        Eq(CloudedPlayPickCore.Question("Home").EndsWith("Switch anyway?"), true, "question");
+        Eq(CloudedPlayPickCore.SwitchLine(0xAB, true, CloudedPlayPickCore.kStay) == "cloudedborn: family switch lot=0x00000000000000AB picker=1 result=stay", true, "line");
         Console.WriteLine(bad == 0 ? "playpick: all cases passed" : "playpick: " + bad + " FAILED");
         return bad == 0 ? 0 : 1;
     }

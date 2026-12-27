@@ -25,10 +25,26 @@ namespace Ts3Fixes
         // Sims we owed (eligible, no Sim) and still have none for. Away / dead / odd residents are not owed.
         public static bool Owed(bool hasSim, bool eligible) { return !hasSim && eligible; }
 
-        // The page-in may defer (flush settle, nested load): the pick waits and retries until the lot is in, hard ceiling 60 s.
-        // A late landing past the ceiling is left>0 in the queue line (FAIL); a player never gets Play with a deferred page-in pending.
-        public const long kCeilingMs = 60000, kStepMs = 20;
+        // The page-in may defer (flush settle, nested load): the pick waits and retries until the lot is in, ceiling 20 s,
+        // then the player is asked (family switch, Rodney 2026-12-27). Yes with the lot still out is left>0 in the queue line.
+        public const long kCeilingMs = 20000, kStepMs = 20;
         public static bool WaitMore(bool born, long elapsedMs) { return born && elapsedMs < kCeilingMs; }
+
+        // Family switch onto a home that did not load (docs/handoff/family-switch-1227.md): ask only when the lot is still out.
+        // A quitting world gets no dialog and no switch.
+        public const int kGo = 0, kStay = 1, kDrop = 2;
+        public static bool Ask(bool stillOut, bool quitting) { return stillOut && !quitting; }
+        public static int After(bool stillOut, bool yes, bool quitting) { return quitting ? kDrop : !stillOut || yes ? kGo : kStay; }
+        // the picker greyed its arrows on Play: on No they come back
+        public static bool RestoreNav(bool picker, int after) { return picker && after == kStay; }
+        public static string Question(string name)
+        {
+            return name + " could not be loaded, so the family would arrive on an empty lot. Until the house loads, saving is refused once, and saving again may write the new save without the house (the old save is copied first). Switch anyway?";
+        }
+        public static string SwitchLine(ulong lot, bool picker, int after)
+        {
+            return "cloudedborn: family switch lot=0x" + lot.ToString("X16") + " picker=" + (picker ? 1 : 0) + " result=" + (after == kGo ? "switch" : after == kStay ? "stay" : "drop");
+        }
 
         // Runs at all: switch, native live, a known lot.
         public static bool On(bool sw, bool cloudedBorn, bool live, bool lot) { return sw && cloudedBorn && live && lot; }
