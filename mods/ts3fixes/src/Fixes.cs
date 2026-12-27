@@ -922,6 +922,7 @@ namespace Ts3Fixes
             ApplyAcLotHome();  // AcLotHome.cs (docs/4815): aclothome, ON (logic improvement and crash guard); hooks go in only when on at load
             ApplyGhostJobLoad();  // GhostJobLoad.cs (docs/4801): ghostjobload, ON (restores EA intent); hooks go in only when on at load
             ApplyRenoPurchaseFlush();  // RenoPurchaseFlush.cs (docs/4902): renopurchaseflush, ON; LotManager.ExitingBuildBuyMode subscriber, added only when on at load
+            ApplyInviteMeetAll(); // docs/2128 (InviteMeetAll.cs): invitemeetall / invitemeetallhh, off by default; swaps InviteToLotSituation.BothGoToLot.OnRouteToLotSucceeded only when on at load
             ApplyActDelay();      // ActDelay.cs (docs/684): actdelay probe, pass-through (off)
             ApplySimbotWater();   // docs/2025 (SimbotWater.cs): forcedtraitroom, simbotwatergate, hydrophobicwaterplay, mermaidhydrophobic (+ hh)
             ApplyPregMoodUnsub();  // PregMoodUnsub.cs (docs/5007): pregmoodunsub, ON; swaps Pregnancy.ClearPregnancyData only when on at load
@@ -1228,6 +1229,7 @@ namespace Ts3Fixes
         // [2483-2485] bonfirespice (BonfireSpice.cs, docs/561 §6): herbs returned or destroyed / overlapping spice events fixed / errors.
         // [2486-2488] djcleanup (DjBoothCleanup.cs, docs/561 §7): other Sims' DJ sets kept / other patrons' requests kept / errors.
         // [2489-2490] vampirehuntglow (VampireHuntGlow.cs, docs/561 §7): heat-vision glows cleared on hunt candidates that left the lot / errors.
+        // [10500-10503] invitemeetall(hh) (InviteMeetAll.cs, docs/2128; 10504-10549 spare): "Meet at" siblings moved to MeetUp / would (off) / errors / of those with a player Sim.
         // [2491-2492] hottubwoohoofx (HotTubWoohooFx.cs, docs/561 §7): woohoo effects stopped after a cut-off woohoo / errors.
         // [2493-2494] bribeguard (BouncerBribeGuard.cs, docs/561 §7): bouncer bribe charges guarded after the nightly rope cleanup / errors.
         // [8280-8288] celebwaitreact / autographfan (CelebrityFans.cs, docs/701): stale waits cleared / exempt / would / errors; asks queued by the fixed test / exempt / would / individual asks ended / errors.
@@ -3103,6 +3105,8 @@ namespace Ts3Fixes
                 case "djcleanup": return Instantiator.kDjCleanup;
                 case "vampirehuntglow": return Instantiator.kVampireHuntGlow;
                 case "hottubwoohoofx": return Instantiator.kHotTubWoohooFx;
+                case "invitemeetall": return Instantiator.kInviteMeetAll;  // EA bug fix, off (InviteMeetAll.cs, docs/2128)
+                case "invitemeetallhh": return Instantiator.kInviteMeetAllHh;
                 case "bribeguard": return Instantiator.kBribeGuard;
                 case "oppdeadlisteners": return Instantiator.kOppDeadListeners;
                 case "daycarequit": return Instantiator.kDaycareQuit;
@@ -5851,6 +5855,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
