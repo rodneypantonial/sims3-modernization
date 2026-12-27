@@ -77,3 +77,10 @@ Open, in order:
    `gateBranch` this branch, `fixesPackage` the `-c` file; `queue.ts --dry-run`, read the text.
 2. Registry 9503-9510, docs/index.md, docs/1064 line 274 wording ("NPC party today" now returns false), PLAN.md, fix ledger.
 3. ts3-rule-reviewer, selftest-all, gate-check. None run.
+
+## Part 9 (12-27): smoke queue ready, stopped at the context cap
+- 278ce122cc: repros `far-events-npcparty-sv` and `-unseen-sv`, queue `tools/harness/queues/far-events-npcparty-smoke-1227.json`, builds `ts3fixes.package` and `ts3agent.package` `.far-events-npcparty-1227-d` (lineage farevnpc, in main `game-copy/`). `queue.ts --dry-run` preflight ok, both jobs.
+- farevents selftest PASS before the last test-op edit (`first=`); the package build after it succeeded.
+- Docs, registry rows, PLAN, ledger done. No background runs alive.
+- Open: ts3-rule-reviewer, `selftest-all`, `gate-check.ts --branch feature/far-events-npcparty-1227`.
+- Unproven: all game behaviour (EA finds an NPC host on a clouded lot; the record returns after a load; a look unclouds the lot and brings guests; EA ends within 900 s of ultra).

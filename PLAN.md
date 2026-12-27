@@ -2480,6 +2480,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 - Triage every crash against the change ledger; never enter credentials; never commit EA files, decompiled code, saves or captures (the repo is published on GitHub).
 
 ## Where things stand
+- 2026-12-27 far events F3 NPC party (`feature/far-events-npcparty-1227`, NOT RUN in game, not merged): `farevnpcparty` default OFF; EA runs the unseen party, guests are brought when viewed. Smoke queue `far-events-npcparty-smoke-1227.json` dry run ok. Rule review, selftest-all and gate-check not done. Handoff `docs/handoff/far-events-npcparty-1227.md` part 9.
 
 - 2026-12-27 far events core F0a + F0c interface (`feature/far-events-core-1227`, needs F0b and fold; docs/1064, 1067): shared interface and stubs only, `farevents` + `farev*` default OFF, no behaviour yet. Review findings fixed; lanes edit only their `FarEvent<Lane>.cs`.
 - 2026-12-24 household leftovers (`feature/household-leftovers-1224`, needs fold): only household-owned things hold a lot; `cloudedleftovers` (default ON) returns them and deletes its trash (docs/2016 part 3). Built; targeted selftests only, last `selftest-all` not green, gate not run; **not run in game**; queue `household-leftovers-1224` not armed.
