@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Sims3.Gameplay;
 using Sims3.Gameplay.Abstracts;
 using Sims3.Gameplay.Actors;
@@ -186,37 +187,69 @@ namespace Ts3Fixes
         }
 
         // rule 12-27: a save asked outside a task (a menu click) over a running one is asked again from one task, which waits its turn
-        static ObjectGuid sSbLater;
-        static bool sSbLaterAgain, sSbLaterName, sSbLaterAs;   // one pending save, the newest request wins
-        static string sSbLaterWant;   // the file it was asked for: the running save can change SaveName (null: Save As picks it)
+        // one record per file asked for, the newest request wins; it leaves the list only when written or told, so a destroyed task loses none
+        class SbReq
+        {
+            public string Name;   // the file (CloudedSaveGuardCore.File), null = none yet: EA's dialog asks
+            public bool SaveAs;
+            public bool Owed;     // held back by a trip: waits until saving is allowed
+        }
+        static readonly List<SbReq> sSbList = new List<SbReq>();
+        static ObjectGuid sSbTask;   // the one worker that writes the list
+        static SbReq sSbNow;         // the worker's record; another one or null = the worker was given up
+        static string sSbReal;       // the player's own SaveName ("" = none) while the worker has another in it
+
+        // mutant: ["a file asked for twice is written twice", "sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));", ""]
+        static void SbAdd(string name, bool saveAs, bool owed)
+        {
+            sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
+            sSbList.Add(new SbReq { Name = name, SaveAs = saveAs, Owed = owed });
+        }
+
         static bool SbLater(DisposeSaveHook save, bool synchronous, bool forceUseSaveName, bool forceSaveAs)
         {
-            if (!Instantiator.kCloudedSaveQueue || synchronous || !SbBusy() || Simulator.CheckYieldingContext(false)) return false;
-            sSbLaterName = forceUseSaveName; sSbLaterAs = forceSaveAs; sSbLaterAgain = true; sSbLaterWant = forceSaveAs ? null : ((Sims3.Gameplay.UI.OptionsModel)(object)save).SaveName; if (Simulator.GetTask(sSbOweTask) == null) sSbOweTask = ObjectGuid.InvalidObjectGuid;   // one that threw or was destroyed: not this request's
-            if (Simulator.GetTask(sSbLater) == null)
+            // sSbReal: the worker's save may not have reached the gate yet, and SaveName is not the player's
+            if (!Instantiator.kCloudedSaveQueue || synchronous || !SbBusy() && sSbReal == null || Simulator.CheckYieldingContext(false)) return false;
+            SbAdd(forceSaveAs ? null : SbTarget(forceUseSaveName), forceSaveAs, false);
+            if (!SbPending())
             {
-                if (!SbPending()) sSbThen = null;   // a destroyed task's held quit is not the next one's
-                // a request made while the queued one writes runs after it
-                sSbLater = Simulator.AddObject(new LoopTask(delegate
-                {
-                    while (sSbLaterAgain)
-                    {
-                        sSbLaterAgain = false;
-                        if (SbNamed(save, sSbLaterWant, sSbLaterName, sSbLaterAs)) continue;
-                        // a quit or load is held: once more under a new name. Failing that, stay in the game, as EA's save-and-quit does
-                        if (sSbThen != null && SbRetry(save)) continue;
-                        SgNotice(kSbLaterLost);
-                        if (sSbThen != null && sSbStays != null) sSbStays();
-                        sSbThen = null;   // EA stays
-                    }
-                    Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
-                    sSbLater = ObjectGuid.InvalidObjectGuid;   // the quit's own hook must let it through
-                    sSbLaterWant = null;
-                    if (then != null) then();
-                }));
+                SbStart();
                 ShortcutLog("save-barrier: queued behind the running save");
             }
             return true;
+        }
+
+        static void SbStart()
+        {
+            sSbThen = null;   // a destroyed task's held quit is not the next one's
+            sSbNow = null;
+            sSbTask = Simulator.AddObject(new LoopTask(SbWork));
+        }
+
+        static void SbWork()
+        {
+            SbReq r;
+            // a request made while one is written runs after it
+            while ((r = sSbList.Find(x => !x.Owed || !SbSaveOff() && !SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel))) != null)
+            {
+                sSbNow = r;
+                // before SaveName changes: the running save and the other waiters still read it
+                while (SbBusy() || sSbReal != null) Simulator.Sleep(0);
+                if (sSbNow != r) return;
+                if (!sSbList.Contains(r)) continue;   // asked again meanwhile
+                bool ok = SbWrite(r.Name, r.SaveAs);
+                // a quit or load is held: once more under a new name. Failing that, stay in the game, as EA's save-and-quit does
+                if (!ok && sSbThen != null && sSbList.Contains(r)) ok = SbRetry(r);
+                if (sSbNow != r) return;   // the ceiling or a world quit gave this one up and told it
+                sSbNow = null;
+                if (!sSbList.Remove(r) || ok) continue;   // not listed: asked or owed again, still coming
+                SgNotice(kSbLaterLost);
+                if (sSbThen != null && sSbStays != null) sSbStays();
+                sSbThen = null;   // EA stays
+            }
+            Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
+            sSbTask = ObjectGuid.InvalidObjectGuid;   // the quit's own hook must let it through
+            if (then != null) then();
         }
 
         // the held quit or load has a ceiling (that of a save gone over, kSbOverMs): a hung save or a destroyed task lets it go, with a warning
@@ -228,47 +261,45 @@ namespace Ts3Fixes
         {
             if (sSbThen == null || SbPending() && unchecked(now - sSbHeldAt) < kSbHeldMs) return;
             Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
-            // the save it was for: the owed one, the queued one, or else the running save's current name
-            // a waiting Save As has no name: "" is told as "a new game"
-            string name = !sSbOweTask.Equals(ObjectGuid.InvalidObjectGuid) ? sSbOwedName : sSbLaterAs ? "" : sSbLaterWant ?? SbAsked();
-            sSbLater = sSbOweTask = ObjectGuid.InvalidObjectGuid;
-            SbNoteWrite(name);   // the warning below is drawn over a closing world
-            SgNotice(kSbLaterLost);
+            // the save it waits for; the others stay listed: a quit tells them (SbHold), edit town writes them later
+            SbReq r = sSbNow ?? (sSbList.Count > 0 ? sSbList[0] : null);
+            sSbNow = null; sSbTask = ObjectGuid.InvalidObjectGuid;
+            if (r != null)
+            {
+                sSbList.Remove(r);
+                SbNoteWrite(r.Name);   // the warning below is drawn over a closing world
+                SgNotice(kSbLaterLost);
+            }
             Simulator.AddObject(new LoopTask(then));
         }
 
         const string kSbLaterLost = "Your last save did not happen. Please save again.";
         const string kSbQuitHeld = "Your game is still saving. It quits or loads as soon as the save is done.";
 
-        static bool SbQueued(DisposeSaveHook save, bool useSaveName, bool saveAs)
+        static bool SbWrite(string name, bool saveAs)
         {
+            Sims3.UI.IOptionsModel m = Sims3.UI.Responder.Instance.OptionsModel;
+            string now = m.SaveName;
             sSbCancelledBy = 0;
-            // synchronous: EA's async form only starts a task and says true, so the held quit would not wait and a failure is never seen
-            try { return save.SaveHook(true, useSaveName, saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value; }
+            try
+            {
+                // mutant: ["a queued save lands under whatever name the running one left", "m.SaveName = name;", ""]
+                if (name != null) { sSbReal = now ?? ""; m.SaveName = name; }
+                // synchronous: EA's async form only starts a task and says true, so the held quit would not wait and a failure is never seen
+                return m.SaveGame(true, name != null, saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;
+            }
             catch (ResetException) { throw; }
             catch (Exception x) { ShortcutLog("save-barrier: queued save threw " + x.GetType().Name); return false; }
+            finally { if (name != null) { m.SaveName = now; sSbReal = null; } }
         }
 
-        static bool SbNamed(DisposeSaveHook save, string want, bool useSaveName, bool saveAs)
+        static bool SbRetry(SbReq r)
         {
-            if (string.IsNullOrEmpty(want)) return SbQueued(save, useSaveName, saveAs);
-            Sims3.Gameplay.UI.OptionsModel m = (Sims3.Gameplay.UI.OptionsModel)(object)save;
-            string now = m.SaveName;
-            // mutant: ["a queued save lands under whatever name the running one left", "m.SaveName = want;", ""]
-            m.SaveName = want;
-            try { return SbQueued(save, useSaveName, saveAs); }
-            finally { m.SaveName = now; }
-        }
-
-        static bool SbRetry(DisposeSaveHook save)
-        {
-            Sims3.Gameplay.UI.OptionsModel m = (Sims3.Gameplay.UI.OptionsModel)(object)save;
-            string old = m.SaveName, name = null;
-            try { name = CloudedSaveGuardCore.SepName(string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName, CnThere); }
+            string name = null;
+            try { name = CloudedSaveGuardCore.SepName(r.Name ?? SbTarget(false), CnThere); }
             catch (Exception x) { ShortcutLog("save-barrier: name test threw " + x.GetType().Name); }
-            if (name == null) return false;
-            m.SaveName = name + ".sims3";
-            if (!SbQueued(save, true, false)) { m.SaveName = old; return false; }
+            if (name == null || !SbWrite(name + ".sims3", false)) return false;
+            Sims3.UI.Responder.Instance.OptionsModel.SaveName = name + ".sims3";
             SgNotice("Your save did not work, so your game was saved as \"" + name + "\" instead.");
             return true;
         }
@@ -278,14 +309,11 @@ namespace Ts3Fixes
 
         // EA's quits without saving do not wait, so the queued save would die with the world. No hook here may sleep: a save writes task
         // stacks, and a frame of ours must not be in it. So the request is held, and the queued save's task makes it again when it is done.
-        static string sSbOwedName;
-        static bool sSbOwed;   // a save held back because a trip came in during our wait (SbRun); written when saving is allowed again
         static bool sSbLost;   // lost notice still to show
-        static ObjectGuid sSbOweTask;   // the owed save while it runs
-        static bool SbPending() { return Simulator.GetTask(sSbLater) != null || Simulator.GetTask(sSbOweTask) != null; }
+        static bool SbPending() { return Simulator.GetTask(sSbTask) != null; }
         static bool SbHold(Sims3.Gameplay.Function quit)
         {   // these quits end this game: an owed save cannot be written into another one, so it is told
-            if (sSbOwed && !sSbOwnLoad) { sSbOwed = false; SgNotice(kSbLaterLost); SbNoteWrite(sSbOwedName); }
+            if (sSbList.Count > 0 && !sSbOwnLoad && !SbPending()) { SgNotice(kSbLaterLost); SbDropAll(); }
             return SbHold(quit, null);
         }
         static Sims3.Gameplay.Function sSbStays;   // undo for a held caller's UI, when the queued save fails and EA stays
@@ -321,7 +349,7 @@ namespace Ts3Fixes
             {
                 // save guard R6.1: waits or refuses before any pre-work (CloudedSaveBarrier.cs)
                 if (SbLater(this, synchronous, forceUseSaveName, forceSaveAs)) return true;
-                if (SbOptionsRefused(forceSaveAs)) return false;
+                if (SbOptionsRefused(forceUseSaveName, forceSaveAs)) return false;
                 try { PatchCounters(); DisposeSpreadFlush(); } catch (Exception) { } // never block a save
                 try { SeasonImposterFlush(); } catch (Exception) { } // seasonimposter: the save holds fresh imposters (SeasonImposter.cs)
                 try { PreferredServiceSweep(); } catch (Exception) { } // preferredservice (EaFixes.cs)

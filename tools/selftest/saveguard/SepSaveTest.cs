@@ -67,8 +67,8 @@ namespace Ts3Fixes
         static List<ulong> sOut = new List<ulong>();
         static bool CbLive() { return true; }
         static bool SbBusy() { return sBusy; }
-        static void SbWait(string k, int t) { } static void SbWait(string k, int t, bool q, bool unnamed) { } static string SbAsked() { return null; }
-        static void SbQueue(string k) { sQueued++; if (sQueueEnds) sBusy = false; } static void SbQueueSave(string k, bool saveAs) { SbQueue(k); }
+        static void SbWait(string k, int t, bool q, string asked) { } static string SbTarget(bool useSaveName) { return null; } static string SbAsked() { return null; }
+        static void SbQueue(string k, string asked) { sQueued++; if (sQueueEnds) sBusy = false; }
         static bool sQueueEnds;
         sealed class SgEntry { public ulong Id; public string Kept; }
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();

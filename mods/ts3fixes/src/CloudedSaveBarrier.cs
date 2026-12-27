@@ -164,40 +164,55 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; sSbDead = false; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { SbOweDrop(); sSbNoteSeen = false; sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
+        static void SbReset() { SbOweDrop(); sSbReal = null; sSbNoteSeen = false; sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
         static bool SbSaveOff() { try { string why; return Sims3.Gameplay.Gameflow.Singleton.IsSaveDisabled(out why); } catch (Exception) { return false; } }
 
         const string kSbOwedNotice = "A trip started before your game could be saved. It is saved as soon as saving is possible again.";
-        static void SbOwe(string kind)
+        // name = the file the request was made for, null = not known: never written, told
+        static void SbOwe(string kind, string name)
         {
-            sSbOwed = true;
-            // the file it was asked for: SaveName may be another one by the time saving is allowed (trip, another Save As)
-            try { sSbOwedName = Sims3.UI.Responder.Instance.OptionsModel.SaveName; } catch (Exception) { sSbOwedName = null; }
-            string l = "save-barrier: saving turned off during the wait, owed kind=" + kind;
+            string l = "save-barrier: held back by a trip, " + (name == null ? "no name, lost" : "owed") + " kind=" + kind;
             ShortcutLog(l); DiagLine(l);
+            // mutant: ["a save with no known file is owed", "if (name == null) { sSbLost = true; return; }", ""]
+            if (name == null) { sSbLost = true; return; }
+            SbAdd(name, false, true);
             SgNotice(kSbOwedNotice);
         }
 
-        static string SbAsked() { try { return Sims3.UI.Responder.Instance.OptionsModel.SaveName; } catch (Exception) { return null; } }
+        // the player's own save name, also while the worker has a queued one in SaveName
+        // mutant: ["a request takes the worker's temporary name", "sSbReal ?? Sims3", "Sims3"]
+        static string SbAsked() { try { return CloudedSaveGuardCore.File(sSbReal ?? Sims3.UI.Responder.Instance.OptionsModel.SaveName); } catch (Exception) { return null; } }
 
-        // a trip destroyed a save that was waiting its turn: the request is kept under the name it had when the wait began
-        // mutant: ["a trip that destroys a waiting save loses it", "SbOwe(kind); sSbOwedName = want;", ""]
-        static void SbDestroyed(string kind, string want, bool unnamed)
+        // the file EA's SaveGameSynchronous would write now; asked once, before the request's first yield
+        // mutant: ["a plain save goes to SaveName, not to the loaded save", "if (!useSaveName)", "if (false)"]
+        static string SbTarget(bool useSaveName)
         {
-            if (!(TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested || GameStates.IsTravelling) || CloudedSaveGuardCore.Ignored(false, kind)) return;
-            if (unnamed) { sSbLost = true; return; }   // a Save As with no name yet: writing the current file was not asked
-            SbOwe(kind); sSbOwedName = want;
+            string id = null;
+            if (!useSaveName) try { using (LoadSaveFileInfo info = LoadSaveManager.GetCurrentSaveGameInfo()) id = info != null ? info.ID : null; } catch (Exception) { }
+            return CloudedSaveGuardCore.File(id) ?? SbAsked();
         }
 
-        // world quit and load: the owed save stays through a trip and our own reload, it never reaches another town
-        // mutant: ["an owed save reaches the next town", "if (!SbNoteWrite(sSbOwedName)) sSbLost = true;", ""]
+        // a trip destroyed a save that was waiting its turn: the request is kept under the name it had when the wait began
+        // mutant: ["a trip that destroys a waiting save loses it", "SbOwe(kind, want);", ""]
+        static void SbDestroyed(string kind, string want)
+        {
+            if (!(TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested || GameStates.IsTravelling) || CloudedSaveGuardCore.Ignored(false, kind)) return;
+            SbOwe(kind, want);
+        }
+
+        // world quit and load: the open requests stay through a trip and our own reload, they never reach another town
         static void SbOweDrop()
         {
-            if (!sSbOwed && Simulator.GetTask(sSbOweTask) == null || sSbOwnLoad || GameStates.IsTravelling) return;
-            sSbOwed = false; sSbOweTask = ObjectGuid.InvalidObjectGuid;
-            if (!SbNoteWrite(sSbOwedName)) sSbLost = true;   // told in the next world: a closed one shows nothing
+            if (sSbList.Count == 0 || sSbOwnLoad || GameStates.IsTravelling) return;
+            SbDropAll();
+        }
+        // mutant: ["an owed save reaches the next town", "if (!SbNoteWrite(r.Name)) sSbLost = true;", ""]
+        static void SbDropAll()
+        {
+            foreach (SbReq r in sSbList) if (!SbNoteWrite(r.Name)) sSbLost = true;   // told in the next world: a closed one shows nothing
+            sSbList.Clear(); sSbNow = null; sSbTask = ObjectGuid.InvalidObjectGuid;
         }
 
         // a warning drawn over a closing world is not seen: the save's name waits in ts3native\save-lost.txt (native Carry op 24:
@@ -232,14 +247,15 @@ namespace Ts3Fixes
             bool cut = n >= kSbNoteRead;
             string read = all.ToString(), told = "";
             if (cut) read = read.Substring(0, read.LastIndexOf('\n') + 1);   // no half name
+            if (read.EndsWith("\n")) read = read.Substring(0, read.Length - 1);   // an empty line left is a save with no name
             foreach (string line in read.Split('\n'))
             {
                 string name = line.EndsWith(".sims3") ? line.Substring(0, line.Length - 6) : line;
                 string one = name.Length == 0 ? "a new game" : "\"" + name + "\"";
-                if (told.Contains(one) || line.Length == 0) continue;
+                if (told.Contains(one)) continue;
                 told += (told.Length == 0 ? "" : ", ") + one;
             }
-            if (SgNotice(kSbNoted + (told.Length == 0 ? "a new game" : told) + (cut ? " and more, listed in ts3native\\save-lost.txt" : "") + ". What you did since the save before is not in it.") && !cut)
+            if (SgNotice(kSbNoted + told + (cut ? " and more, listed in ts3native\\save-lost.txt" : "") + ". What you did since the save before is not in it.") && !cut)
                 CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown, or not all of it: kept for the next world
         }
 
@@ -250,33 +266,15 @@ namespace Ts3Fixes
             if (sSbLost && !GameStates.IsTravelling) { sSbLost = false; SgNotice(kSbLaterLost); }
             // mutant: ["the next world never looks for a note", "SbNoteShow();   /* once per world */", ""]
             if (!sSbNoteSeen && !GameStates.IsTravelling) { sSbNoteSeen = true; SbNoteShow();   /* once per world */ }
-            if (!sSbOwed || SbBusy() || GameStates.IsTravelling || SbSaveOff()) return;
+            if (sSbList.Count == 0 || SbBusy() || GameStates.IsTravelling || SbSaveOff()) return;
             // mutant: ["the owed save is asked while EA would refuse it", "if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;", ""]
             if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;
-            sSbOwed = false;
-            // "owed running" = this task: a quit is held for it (SbHold), a world quit tells it as lost (SbOweDrop)
-            // mutant: ["a quit drops the owed save that is about to run", "sSbOweTask = Simulator.AddObject", "Simulator.AddObject"]
-            sSbOweTask = Simulator.AddObject(new LoopTask(delegate
-            {
-                bool ok = false;
-                try
-                {
-                    Sims3.UI.IOptionsModel m = Sims3.UI.Responder.Instance.OptionsModel;
-                    string now = m.SaveName;
-                    // mutant: ["the owed save takes the current name", "m.SaveName = sSbOwedName;", "{ }"]
-                    if (!string.IsNullOrEmpty(sSbOwedName)) m.SaveName = sSbOwedName;
-                    // synchronous, so a failure is seen; no Save As dialog: the name was chosen when it was asked
-                    try { ok = m.SaveGame(true, true, false); }
-                    finally { m.SaveName = now; }
-                }
-                finally { if (!ok && !sSbOwed) SgNotice(kSbLaterLost); }   // owed again: it is still coming
-                sSbOweTask = ObjectGuid.InvalidObjectGuid;
-                if (Simulator.GetTask(sSbLater) != null) return;   // the queued save's task makes the held request
-                Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
-                if (!ok && !sSbOwed && then != null) { if (sSbStays != null) sSbStays(); return; }   // EA stays
-                // mutant: ["the quit held for the owed save is never made", "if (then != null) then();   // the owed save's", "// the owed save's"]
-                if (then != null) then();   // the owed save's
-            }));
+            foreach (SbReq r in sSbList) r.Owed = false;
+            if (SbPending()) return;
+            // its task is gone: the player is not asked for a name out of nowhere
+            // mutant: ["a Save As left by a trip opens its dialog later", "if (sSbList.RemoveAll(r => r.Name == null) > 0) SgNotice(kSbLaterLost);", ""]
+            if (sSbList.RemoveAll(r => r.Name == null) > 0) SgNotice(kSbLaterLost);
+            if (sSbList.Count > 0) SbStart();
         }
 
 
@@ -309,24 +307,18 @@ namespace Ts3Fixes
 
         // waits up to 30 s for the running save to end; throws when this save's task is destroyed
         // rule 12-27: a second save queues behind the running one, no ceiling but the gate's own staleness; never two writes, never a refusal
-        // mutant: ["a queued save gives up after the travel ceiling", "SbWait(kind, System.Environment.TickCount, true, saveAs);", "SbWait(kind, System.Environment.TickCount, false, saveAs);"]
-        static void SbQueue(string kind, string asked) { SbWait(kind, System.Environment.TickCount, true, false, asked); }
-        // a waiting Save As has no name yet: destroyed by a trip, it must not owe the current one
-        // never a static: other waiters run while this one yields
-        // mutant: ["a destroyed waiting Save As owes the current name", "SbWait(kind, System.Environment.TickCount, true, saveAs);", "SbWait(kind, System.Environment.TickCount, true, false);"]
-        static void SbQueueSave(string kind, bool saveAs) { SbWait(kind, System.Environment.TickCount, true, saveAs); }
-        static void SbWait(string kind, int t0) { SbWait(kind, t0, false, false); }
-        // mutant: ["a wait after a newer save owes its name", "string want = asked ?? SbAsked();", "string want = SbAsked();"]
-        // asked = the name at SbRun entry: a wait begun after a newer save ran would read that save's name
-        static void SbWait(string kind, int t0, bool queued, bool unnamed, string asked = null)
+        // asked = the request's file, read before any wait: a newer save renames SaveName. null = a Save As with no name yet, or not known:
+        // destroyed by a trip, it must not owe the current one
+        // mutant: ["a queued save gives up after the travel ceiling", "SbWait(kind, System.Environment.TickCount, true, asked);", "SbWait(kind, System.Environment.TickCount, false, asked);"]
+        static void SbQueue(string kind, string asked) { SbWait(kind, System.Environment.TickCount, true, asked); }
+        static void SbWait(string kind, int t0, bool queued, string asked)
         {
-            string want = asked ?? SbAsked();
             while (queued ? SbBusy() : SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write
                     sSbDead = true;
                     string d = "save-barrier: a waiting save was destroyed, nothing written kind=" + kind;
-                    SbDestroyed(kind, want, unnamed);
+                    SbDestroyed(kind, asked);
                     ShortcutLog(d); DiagLine(d); throw;
                 }
                 catch (Exception) { break; }   // not in a task: the other save cannot go on
@@ -337,11 +329,11 @@ namespace Ts3Fixes
 
         // the options menu's save, before its pre-work: a refused save must do none, else its tail would undo the running save's (BuSaveDetach)
         // No gone-target exception: EA's OptionsModel deletes the file only after its name dialog, inside SaveOrig, so nothing is deleted yet.
-        static bool SbOptionsRefused(bool forceSaveAs)
+        static bool SbOptionsRefused(bool useSaveName, bool forceSaveAs)
         {
             string kind = SgSaveKind();
             if (!SbBusy() || CloudedSaveGuardCore.Ignored(false, kind)) return false;
-            SbQueueSave(kind, forceSaveAs);
+            SbQueue(kind, forceSaveAs ? null : SbTarget(useSaveName));
             if (!SbBusy()) return false;   // still busy = not in a task, the other save cannot go on from here
             ShortcutLog("save-barrier: refused before its pre-work, another save is still running");
             if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
@@ -356,7 +348,7 @@ namespace Ts3Fixes
             bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
             string last = sCnName;
             SaveRun run = SaveRun.Cur = new SaveRun();   // this save's own, until it returns; a yield of any other hands it back
-            string asked = SbAsked();   // ours: no yield yet, a newer save renames it later
+            string asked = name != null ? CloudedSaveGuardCore.File(name) : SbAsked();   // ours: no yield yet, a newer save renames SaveName later
             run.SepJoin(Simulator.CurrentTask.Value);
             // mutant: ["a kept name is written over", "if (SepKept.Refuses(name, CnThere) || run.sSgKeepOld)", "if (run.sSgKeepOld)"]
             // mutant: ["a town move goes on after a kept name refused its save", "if (kind == CloudedSaveGuardCore.kMove) run.MoveBegin(Simulator.CurrentTask.Value);", ""]
@@ -374,7 +366,7 @@ namespace Ts3Fixes
             bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || gone;
             if (SbBusy())
             {
-                if (mustWrite) SbWait(kind, t0, false, false, asked); else SbQueue(kind, asked);
+                if (mustWrite) SbWait(kind, t0, false, asked); else SbQueue(kind, asked);
             }
             if (SbBusy() && !mustWrite)
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
@@ -401,7 +393,7 @@ namespace Ts3Fixes
             if (!mustWrite && !off0 && kind != CloudedSaveGuardCore.kMove)
             {
                 SaveBarrierCore.Write ea = write;
-                write = delegate { if (!SbSaveOff()) return ea(); SbOwe(kind); sSbOwedName = asked; return 11; };
+                write = delegate { if (!SbSaveOff()) return ea(); SbOwe(kind, asked); return 11; };
             }
             bool done = false;
             try

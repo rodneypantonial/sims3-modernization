@@ -52,7 +52,7 @@ class SaveRun { public static SaveRun Cur = new SaveRun(), Move; public bool Mov
 const runMembers = `static string sCnAsked, sCnName; static int sCnAttempt;
   static bool CnThere(string n) { return true; } static void CnApply(string n, bool gone) {} static bool CnOn() { return false; } static bool HhbOn() { return false; } static bool ShortcutOn(string s) { return false; }
   static void SgNotice(string s) {}`;
-const guardStub = (ignored: string) => `static class CloudedSaveGuardCore { public const string kMove = "move", kGame = "game", kBusyNotice = "busy"; public static string ForKind(string kind, string text) { return text; } public static bool Told(string kind) { return kind == kGame; } public static bool MoveCancels, TargetGone; public static bool Ignored(bool travel, string k) { return ${ignored}; } }`;
+const guardStub = (ignored: string) => `static class CloudedSaveGuardCore { public static string File(string s) { return s; } public const string kMove = "move", kGame = "game", kBusyNotice = "busy"; public static string ForKind(string kind, string text) { return text; } public static bool Told(string kind) { return kind == kGame; } public static bool MoveCancels, TargetGone; public static bool Ignored(bool travel, string k) { return ${ignored}; } }`;
 const simStub = (body: string) => `static class Simulator { public struct Task { public ulong Value; } public static Task CurrentTask { get { return new Task(); } } ${body} }`;
 
 // ---- G2-2: a failed save is written again only when native says backup and copy were never entered ----
@@ -105,9 +105,9 @@ static class T {
   static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
-  static bool SbSaveOff() { return false; } static void SbOwe(string kind) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w, bool u) {}
+  static bool SbSaveOff() { return false; } static void SbOwe(string kind, string n) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {}
   static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { return w(); }
-  static void SbWait(string kind, int t0) {} static void SbQueue(string kind) {} static void SbQueueSave(string kind, bool saveAs) {}
+  static void SbWait(string kind, int t0, bool queued, string asked) {} static void SbQueue(string kind, string asked) {}
   ${body}
   ${method(sbs, 'static uint SbOver(')}
   static int Main() {
@@ -244,7 +244,7 @@ wiring('f4-thaw', (s: string) => s.split('\n').filter((l) => !/^\s*\/\//.test(l)
   [['edit-stays', swap(thc, '{\n            if (!SbBusy()) SaveThaw();', '{\n            SaveThaw();')]]);
 
 // ---- F2 travel + J3b-1: an unwound travel save thaws; a destroyed waiting save does not go on to write ----
-const sbRun = ['static void SbQueue(string kind)', 'static void SbQueueSave(string kind, bool saveAs)', 'static void SbWait(string kind, int t0, bool queued, bool unnamed)'].map((n) => method(sbs, n)).join('\n') + '\n' + method(sbs, 'static void SbWait(string kind, int t0)') + '\n' + method(sbs, 'static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)') + '\n' + method(sbs, 'static uint SbOver(');
+const sbRun = ['static void SbQueue(string kind, string asked)', 'static void SbWait(string kind, int t0, bool queued, string asked)'].map((n) => method(sbs, n)).join('\n') + '\n' + method(sbs, 'static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)') + '\n' + method(sbs, 'static uint SbOver(');
 behaviour('f2-travel', (body) => `using System;
 namespace Sims3.SimIFace { public class ResetException : Exception {} }
 ${simStub('public static Exception Boom; public static void Sleep(int n) { if (Boom != null) throw Boom; SaveGate.Reset(); }')}
@@ -258,7 +258,7 @@ static class T {
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   ${method(sbs, 'static void SaveThaw()')}
   static bool drop;
-  static bool SbSaveOff() { return false; } static void SbOwe(string kind) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w, bool u) {}
+  static bool SbSaveOff() { return false; } static void SbOwe(string kind, string n) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {}
   static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { sSaveBarrier = true; if (travel) sSbTravel = true; if (drop) sSbTravel = false; if (boom) throw new Exception(); wrote++; return 0; }
   ${body}
   static bool Threw(bool travel) { try { SbRun(travel, "travel", null); return false; } catch (Exception) { return true; } }

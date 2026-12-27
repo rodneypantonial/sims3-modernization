@@ -74,7 +74,7 @@ namespace Ts3Fixes
             if (!sCbSaveHooked || !CbLive()) return false;
             bool keep = true;   // a throw or a save still running keeps the file
             // EA deletes before it sets SaveName: destroyed here by a trip, it must not owe the current name
-            if (SbBusy()) SbWait("save as", System.Environment.TickCount, false, true);
+            if (SbBusy()) SbWait("save as", System.Environment.TickCount, false, null);
             if (!SbBusy())
             {
                 try
@@ -181,8 +181,9 @@ namespace Ts3Fixes
             {
                 ulong task = Simulator.CurrentTask.Value;
                 OptionsModel m = (OptionsModel)(object)this;
+                if (SbBusy()) SbQueue("save", forceSaveAs ? null : SbTarget(forceUseSaveName));
+                // after the wait: before it SaveName can be the worker's temporary name, and EA reads it now
                 string old = m.SaveName, name = null;
-                if (SbBusy()) SbQueueSave("save", forceSaveAs);
                 SaveRun.SepBegin(task);
                 bool saved = false, pre = true, failed = false;
                 SaveRun run = null;

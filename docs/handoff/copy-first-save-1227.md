@@ -251,3 +251,13 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
   - `SbOweDrop` and `SbHold` (no worker) must note and clear EVERY entry, else one is written into the next town. Ceiling (`SbHeldStep`) removes and notes only `sSbNow ?? first`.
   - laterRun's `SbWait` stub passes the fixed "cur.sims3": give it `string asked = null` and pass `asked ?? SbAsked()`. The harness Simulator needs a Sleep that clears `busy`.
 - Unproven: `.sims3` on `LoadSaveFileInfo.ID` (CloudedSaveGuardCore.TripSave and a ClearNpc.cs comment say it has it [inferred]); the section 7 items.
+
+## One request record, step b (2026-12-28)
+- Done: `SbReq` list (`sSbList`), one worker (`SbWork`), `sSbNow`, `sSbReal`; names go through `CloudedSaveGuardCore.File`, captured by `SbTarget` / `SbAsked`. `sSbOwedName`, `sSbLaterWant`, `sSbLaterAs`, `sSbLater`, `sSbLaterAgain`, `sSbLaterName`, `sSbOwed`, `sSbOweTask` are gone. `SbQueueSave` is merged into `SbQueue(kind, asked)`; null name = unknown, told, never written.
+- `SeparateSaveHook` reads `old` after its wait: before it, SaveName could be the worker's temporary name.
+- Every open entry is noted at a quit or world quit; an unnamed one is told as "a new game" also next to named ones.
+- Compiles for 1.67 and EA 1.69 (TS3_BUILD_DIR in the temp dir). Not run in game.
+- Open: `waitinglocals` not rerun after the compile fix (it runs build-fixes.ts into the worktree's `build/`).
+- Open: a save asked inside a task between the worker's SaveName write and the gate still reads the temporary name in EA's own code (`SbLater` covers only saves asked outside a task).
+- Open: an in-task save that waited behind a Save As still lets EA write the new SaveName; its record is used only when a trip stops it.
+- Open: a waiter destroyed with no trip (quit, load) still returns silently (`SbDestroyed`), docs/1061 section 7 wants a note.
