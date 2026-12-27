@@ -7,7 +7,7 @@ using Sims3.Gameplay.UI;
 using Sims3.SimIFace;
 using Ts3Fixes;
 
-namespace Sims3.SimIFace { public class ResetException : Exception { } public class Gameflow { public static Gameflow Singleton = new Gameflow(); public static bool Disabled; public bool IsSaveDisabled(out string why) { why = null; return Disabled; } } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator { public static ObjectGuid CurrentTask; } }
+namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator { public static ObjectGuid CurrentTask; } }
 namespace Sims3.UI
 {
     public static class TwoButtonDialog { public static bool Yes; public static bool Show(string a, string b, string c) { return Yes; } }
@@ -15,7 +15,7 @@ namespace Sims3.UI
     public static class ScreenGrabController { public static bool InProgress; }
     public class Responder { public static Responder Instance = new Responder(); public OptionsModel OptionsModel = new OptionsModel(); }
 }
-namespace Sims3.Gameplay { public class LiveModeState { } public static class GameStates { public static bool IsTravelling, WorldMoveRequested, IsEditTownState; public static string MovingWorldName, LoadFileName; } }
+namespace Sims3.Gameplay { public class Gameflow { public static Gameflow Singleton = new Gameflow(); public static bool Disabled; public bool IsSaveDisabled(out string why) { why = null; return Disabled; } } public class LiveModeState { } public static class GameStates { public static bool IsTravelling, WorldMoveRequested, IsEditTownState; public static string MovingWorldName, LoadFileName; } }
 namespace Sims3.Gameplay.UI { public class OptionsModel { public string SaveName = ""; public static bool SaveFileNameExists(string n) { return false; } } }
 namespace Sims3.Gameplay.Passport { public class PassportWizardModel { } public class Passport { static object mUploadSim; public static void Set(object o) { mUploadSim = o; } } }
 
@@ -44,7 +44,7 @@ namespace Ts3Fixes
         public static bool Sync(bool force, bool saveAs)
         {
             OptionsModel m = Sims3.UI.Responder.Instance.OptionsModel;
-            if (Gameflow.Disabled || Sims3.UI.UIManager.Modal != null || Sims3.UI.ScreenGrabController.InProgress) return false;   // EA's refusals: no dialog
+            if (Sims3.Gameplay.Gameflow.Disabled || Sims3.UI.UIManager.Modal != null || Sims3.UI.ScreenGrabController.InProgress) return false;   // EA's refusals: no dialog
             if ((saveAs || m.SaveName == "") && Typed == null) return false;   // the name dialog, cancelled
             if (saveAs || m.SaveName == "") { string n = Typed; if (n.ToLower().EndsWith(".sims3")) n = n.Substring(0, n.Length - 6); Ask(Fixes.SaveExistsHook.ExistsHook(n), n); m.SaveName = n; }
             m.SaveName = Ext(m.SaveName);
@@ -147,16 +147,16 @@ namespace Ts3Fixes
             for (int r = 0; r < 3; r++)
             {
                 load(""); SepWorld.Typed = "Brand"; sSbCancelled = false;
-                Gameflow.Disabled = r == 0; Sims3.UI.UIManager.Modal = r == 1 ? new object() : null; Sims3.UI.ScreenGrabController.InProgress = r == 2;
+                Sims3.Gameplay.Gameflow.Disabled = r == 0; Sims3.UI.UIManager.Modal = r == 1 ? new object() : null; Sims3.UI.ScreenGrabController.InProgress = r == 2;
                 Ok(!SepWorld.Save(true) && !sSbCancelled, "EA refuses before the dialog, not a cancel: " + r);
-                Gameflow.Disabled = false; Sims3.UI.UIManager.Modal = null; Sims3.UI.ScreenGrabController.InProgress = false;
+                Sims3.Gameplay.Gameflow.Disabled = false; Sims3.UI.UIManager.Modal = null; Sims3.UI.ScreenGrabController.InProgress = false;
             }
-            load(""); CloudedIc.Fail = true; Gameflow.Disabled = true; sNotice = null;   // nothing written after a failed copy
+            load(""); CloudedIc.Fail = true; Sims3.Gameplay.Gameflow.Disabled = true; sNotice = null;   // nothing written after a failed copy
             Ok(!SepWorld.Save(false) && sNotice == CloudedSaveGuardCore.kSepFailed && Kept, "copy and write both fail: told");
-            Gameflow.Disabled = false;
-            load(""); Gameflow.Disabled = true; sNotice = null;
+            Sims3.Gameplay.Gameflow.Disabled = false;
+            load(""); Sims3.Gameplay.Gameflow.Disabled = true; sNotice = null;
             Ok(!SepWorld.Save(false) && sNotice == null, "a refusal after a good copy stays EA's");
-            Gameflow.Disabled = false;
+            Sims3.Gameplay.Gameflow.Disabled = false;
             load(""); sBusy = sQueueEnds = true;
             Ok(SepWorld.Save(false) && sQueued == 1, "second save during a save: queued, then written");
             // after a trip home or Edit Town of another world EA's name is "<name>.sims3:<world>" (GameStates.SetLoadFileName)

@@ -162,7 +162,7 @@ namespace Ts3Fixes
         static bool SgSaveRefused()
         {
             string why;
-            return Gameflow.Singleton.IsSaveDisabled(out why) || UIManager.GetModalWindow() != null || ScreenGrabController.InProgress;
+            return Sims3.Gameplay.Gameflow.Singleton.IsSaveDisabled(out why) || UIManager.GetModalWindow() != null || ScreenGrabController.InProgress;
         }
 
         public class SeparateSaveHook
