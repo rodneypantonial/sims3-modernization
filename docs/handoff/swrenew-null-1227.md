@@ -231,3 +231,17 @@ Left before the gate: fresh agent runs `selftest-all.ts` (incremental) and `gate
 - Both queues now pin `ts3native.ini.rc1219b-fold-1218-ea169-eacrash` / `rc1219d-fold-1219-ea169-eacrash`: the old inis had all of [EaCrashFixes] at 0 (ea-ini bug, fixed by 7143569fa). Same ini source, 17 keys on, DeviceListLock=0.
 - Start gate refuses swrenew-boot-1227-ea until a new gate pass: the new ini bytes are not in builds.json at 087a67350.
 - Next: gate-check the branch at its new head (base 087a67350), then one chain with both queues, `--after v037into-ea-smoke-1227`, TS3_PROPAGATE=0, new chain name (swrenew-boot-1227-ea is used).
+
+## Chain swrenew-boot-pair-1228-ea, job snb-on FAIL (triage 2026-12-28): wrong-edition asi
+
+- Verified: `ts3native.asi.swrenew-null-1227-ea169` (b8ddeb05088d) is not an EA edition build. The EA game
+  (host `Sims3Launcher.exe`) skipped all of it, so the fixed pair was never tested. Not a product fault shown, not a harness
+  time/path fault; the build check was right to refuse.
+- `Bin/ts3native.launcher.log`, written at the snb-on start (the next start overwrites it):
+  `ts3native 0.36.376-followfold1224b 2026-12-28 03:50:56` / `host Sims3Launcher.exe ... pe 6707155C` /
+  `SKIP all: host is not TS3W.exe at 0x400000`. A working EA asi says `release: ... EA` and `host build: EA app 1.69.47`.
+- Offline LoadLibrary in 32-bit PowerShell: same `not TS3W.exe` line; rc1219b-fold-1218-ea169 says `host is not EA app 1.69.47`.
+- Next: build the EA edition asi of this branch, register it under a new tag with lineage, pin it in snb-on of a
+  `swrenew-boot-1227-rerun1-ea` queue (keep snb-off first; snb-prefix already reproduced, rerun not needed unless the
+  comparison requires the same session), update the `logRequire` version, dry-run. Add a check that an `-ea169` asi holds
+  the EA host string (builds.ts add or queue.ts --dry-run); the preflight passed this file.
