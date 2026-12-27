@@ -189,7 +189,7 @@ namespace Ts3Fixes
                 if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
                 // EA writes the loaded save's name unless told to use SaveName
                 string from = forceUseSaveName || forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
-                try { name = CloudedSaveGuardCore.SepName(from, CnThere); }   // not EA's test: that one is hooked
+                try { name = SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs) ? sSgOurs : CloudedSaveGuardCore.SepName(from, CnThere); }   // ours again, else a free name (not EA's test: hooked)
                 catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
                 if (name == null) { SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 try

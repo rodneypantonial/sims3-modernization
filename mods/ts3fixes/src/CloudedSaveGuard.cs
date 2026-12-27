@@ -1028,7 +1028,7 @@ namespace Ts3Fixes
                 return r;
             }
             int armed = -1, res = 0, told;
-            bool strict = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
+            bool strict = !CloudedSaveGuardCore.Written(travel, kind) && !held;   // held: copied, or a new file of ours: nothing to protect   // EA ignores the result of a trip and of the town move and goes on (docs/51)
             // a travel save: its info step holds the working folder, not the save. Native copies Saves\<the name given here>; an older native
             // has no such call and would copy the working folder, so it is not armed.
             try { if (!travel || CloudedIc.KeepFrom(SgTripSave()) == 1) armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
