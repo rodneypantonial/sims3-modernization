@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12257-pet-food-bowls-tips.md` (2026-12-23, decompiled, built, NOT RUN): food and tips that go wrong when an order ends early: `catstealshare` (115400-115402, ON), `gourmetused` (115403-115405, ON), `babybowlagain` (115406-115408, ON), `tipgone` (115409-115411, ON). Repros `<switch>-force`, queues `force-<switch>-1223` (none for `tipgone`: read in EA's code, not forced in game).
