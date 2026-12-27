@@ -183,6 +183,8 @@ const owed = sbText.slice(sbText.indexOf('        const string kSbOwedNotice'), 
   + sbText.match(/ {8}static void SbQueueSave\([^\n]*\n/)![0] + sbText.match(/ {8}static bool SbOptionsRefused\([^]*?\n {8}\}\n/)![0]
   + `static void SbWait(string kind, int t0, bool queued, bool unnamed) { if (during != null) { Action d = during; during = null; d(); } SbDestroyed(kind, "cur.sims3", unnamed); throw new ResetException(); } static Action during; static void SbQueue(string kind) { SbQueueSave(kind, false); } static string SgSaveKind() { return "save"; }
   static W Wrap(W ea, string kind) { W write; ${oweWrap} return write; }`;
+// the Save As wait before EA's delete: SaveName is still the current file there, so it owes no name
+if (!/SbWait\("save as", System\.Environment\.TickCount, false, true\);/.test(readFileSync(join(SRC, 'CloudedSeparateSave.cs'), 'utf8'))) { console.log('FAIL the Save As wait before the delete owes the current name'); process.exit(1); }
 function laterRun(code: string, tag: string, owe = owed): boolean {
   const f = join(out, `sblater${tag}.cs`), exe = join(out, `sblater${tag}.exe`);
   writeFileSync(f, `using System; using System.Collections.Generic;

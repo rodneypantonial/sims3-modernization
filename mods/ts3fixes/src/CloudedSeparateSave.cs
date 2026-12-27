@@ -73,7 +73,8 @@ namespace Ts3Fixes
         {
             if (!sCbSaveHooked || !CbLive()) return false;
             bool keep = true;   // a throw or a save still running keeps the file
-            if (SbBusy()) SbWait("save as", System.Environment.TickCount);
+            // EA deletes before it sets SaveName: destroyed here by a trip, it must not owe the current name
+            if (SbBusy()) SbWait("save as", System.Environment.TickCount, false, true);
             if (!SbBusy())
             {
                 try

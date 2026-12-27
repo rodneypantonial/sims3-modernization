@@ -221,3 +221,9 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
 - Open (not in the review): `SgBeforeDelete`'s `SbWait("save as")` (CloudedSeparateSave.cs:76) is also a Save As wait and passes unnamed=false; which name `SaveName` holds there was not checked.
 - Open: no builds.json row and no version bump for op 24 (managed code treats an older native as "nothing happens").
 - Open: live repros (none built), PLAN.md / ledger row for 415d2dbca.
+
+## Step 4 close-out, part 1 (2026-12-28, stopped at context cap)
+- Done: `SbWait("save as")` (CloudedSeparateSave.cs `SgBeforeDelete`) had the current-name fault. EA 1.69 `SaveGameSynchronous` asks `SaveFileNameExists` (IL_028e) and deletes (IL_02b4) before `set_SaveName` (IL_02e8) [verified]. Now `unnamed = true`: lost notice, nothing owed. Source-shape check in savebarrier/run.ts; savebarrier exit 0, 43/43.
+- Other callers: `SbOptionsRefused` and `SeparateSaveHook` pass `forceSaveAs`; the `SbRun` waits run inside the write, after `set_SaveName` [verified order; no yield in between inferred].
+- OPEN, same fault class [inferred, not fixed]: `SbOver` calls `SbQueue(kind)` while the newer save runs, so `SbAsked()` there is the newer save's name; a trip then owes that name, not ours. Fix: read the name once at `SbRun` entry and hand it through `SbOver` to the wait.
+- OPEN: brief steps 2 (lost-save note over 2048 bytes), 3 (native op 24: `.scratch_nat.txt` did not end with `built` when last read; check whether that build is still alive before another), 4 (builds 1.67 and EA 1.69, six suites; only savebarrier rerun), 5 (papers).
