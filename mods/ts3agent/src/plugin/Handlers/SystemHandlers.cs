@@ -41,6 +41,7 @@ namespace Ts3Agent
             RegisterForceBartenderCount(); // ForceBartenderCountHandlers.cs, repro bartendercount-force (docs/2581)
             RegisterForceBoatSkiReboard(); // ForceBoatSkiReboardHandlers.cs, repro boatskireboard-force (docs/2643)
             RegisterForceStageChatCooldown(); // ForceStageChatCooldownHandlers.cs, repro stagechatcooldown-force (docs/2136)
+            RegisterReadLane(); // ReadLaneHandlers.cs, readlane-force (docs/686 §22.8)
             RegisterHoldSims(); // HoldSimsHandlers.cs
             RegisterForcePunisherBot(); // ForcePunisherBotHandlers.cs, repro punisherbot-force (docs/2145)
             RegisterForceLeftoverSoonest(); // ForceLeftoverSoonestHandlers.cs, repro leftoversoonest-force (docs/2186)
@@ -149,6 +150,9 @@ namespace Ts3Agent
             RegisterRouteStorm(); // RouteStormHandlers.cs, docs/668
             RegisterWindowReach(); // WindowReachHandlers.cs, docs/714 §6
             RegisterSchoolCensus(); // SchoolCensusHandlers.cs, docs/574 §9
+            RegisterStairTrial(); // StairTrialHandlers.cs
+            RegisterStairForce(); // StairForceHandlers.cs, forced stair layouts
+            RegisterPortalReplan(); // PortalReplanHandlers.cs, forces the ladderkeep / stairkeep replan request (docs/992, docs/696)
             RegisterSimHealth(); // SimHealthHandlers.cs: soak health census
             RegisterInteractionSweep(); // InteractionSweepHandlers.cs, docs/268
             RegisterFightOrphan(); // FightOrphanHandlers.cs, repro ip-fight-orphan
