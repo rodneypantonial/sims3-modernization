@@ -43,6 +43,7 @@ namespace Ts3Fixes
                 & Patch(typeof(GameStates), "TransitionToGameStateQuit", Type.EmptyTypes, typeof(QuitSaveHook), "QuitHook", "QuitOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateQuitNoCheck", Type.EmptyTypes, typeof(QuitSaveHook), "QuitNowHook", "QuitNowOrig")
                 & Patch(typeof(InWorldState), "ExplorerExitToLauncher", Type.EmptyTypes, typeof(QuitSaveHook), "LauncherHook", "LauncherOrig")
+                & Patch(typeof(GameStates), "TransitionToLoadMovingSave", Type.EmptyTypes, typeof(QuitSaveHook), "MovingHook", "MovingOrig")
                 & Patch(typeof(GameStates), "TransitionToGameStateReloadWorld", new Type[] { typeof(string), typeof(Sims3.UI.GameEntry.SaveGameMetadata), typeof(InWorldState.SubState), typeof(bool) }, typeof(QuitSaveHook), "ReloadHook", "ReloadOrig");
             ShortcutLog("save-barrier: kCloudedSaveQueue=" + (Instantiator.kCloudedSaveQueue ? 1 : 0) + (held ? " quit hooks applied" : " ERROR quit hooks NOT applied: a quit can drop a queued save"));
         }
@@ -204,6 +205,7 @@ namespace Ts3Fixes
                         // a quit or load is held: once more under a new name. Failing that, stay in the game, as EA's save-and-quit does
                         if (sSbThen != null && SbRetry(save)) continue;
                         SgNotice(kSbLaterLost);
+                        if (sSbThen != null && sSbStays != null) sSbStays();
                         sSbThen = null;   // EA stays
                     }
                     Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
@@ -244,11 +246,18 @@ namespace Ts3Fixes
 
         // EA's quits without saving do not wait, so the queued save would die with the world. No hook here may sleep: a save writes task
         // stacks, and a frame of ours must not be in it. So the request is held, and the queued save's task makes it again when it is done.
+        static bool sSbOwed;   // a save held back because a trip came in during our wait (SbRun); written when saving is allowed again
         static bool SbHold(Sims3.Gameplay.Function quit)
+        {   // these quits end this game: an owed save cannot be written into another one, so it is told
+            if (sSbOwed && !sSbOwnLoad) { sSbOwed = false; SgNotice(kSbLaterLost); }
+            return SbHold(quit, null);
+        }
+        static Sims3.Gameplay.Function sSbStays;   // undo for a held caller's UI, when the queued save fails and EA stays
+        static bool SbHold(Sims3.Gameplay.Function quit, Sims3.Gameplay.Function stays)
         {
             if (sSbOwnLoad || Simulator.GetTask(sSbLater) == null) return false;
             if (sSbThen == null) SgNotice(kSbQuitHeld);
-            sSbThen = quit;   // the newest wins
+            sSbThen = quit; sSbStays = stays;   // the newest wins
             return true;
         }
 
@@ -262,6 +271,9 @@ namespace Ts3Fixes
             public static void QuitNowOrig() { } // receives GameStates.TransitionToGameStateQuitNoCheck's original header
             public static void LauncherHook() { if (!SbHold(InWorldState.ExplorerExitToLauncher)) LauncherOrig(); }
             public static void LauncherOrig() { } // receives InWorldState.ExplorerExitToLauncher's original header
+            // back to the old town after a move: EA allows saves here (PlayFlowState.OnModelInitComplete cleared WorldMoveRequested)
+            public static void MovingHook() { if (!SbHold(GameStates.TransitionToLoadMovingSave)) MovingOrig(); }
+            public static void MovingOrig() { } // receives GameStates.TransitionToLoadMovingSave's original header
             // Load of another save from inside the game: the world goes too
             public static void ReloadHook(string file, Sims3.UI.GameEntry.SaveGameMetadata meta, InWorldState.SubState state, bool flag) { if (!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ReloadOrig(file, meta, state, flag); }
             public static void ReloadOrig(string file, Sims3.UI.GameEntry.SaveGameMetadata meta, InWorldState.SubState state, bool flag) { } // receives GameStates.TransitionToGameStateReloadWorld's original header

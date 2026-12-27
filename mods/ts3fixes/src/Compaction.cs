@@ -1,4 +1,5 @@
 using System;
+using Sims3.Gameplay.Visa;
 using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay;
@@ -115,6 +116,10 @@ namespace Ts3Fixes
         // compaction's own reload is not held by the quit hooks: it would destroy a queued save
         static bool CpSaveWaiting() { return SbBusy() || Simulator.GetTask(sSbLater) != null; }
 
+        // asked for and not started yet: the reload would drop the trip (the van sets the first, a town move the second)
+        // mutant: ["compaction reloads over an asked trip", "return TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested;", "return false;"]
+        static bool CpTripAsked() { return TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested; }
+
         static string CpStateWhy()
         {
             if (!GameStates.IsInWorld()) return "not in a world";
@@ -125,6 +130,7 @@ namespace Ts3Fixes
             if (GameStates.MovingWorldName != null) return "moving to " + GameStates.MovingWorldName;
             if (Sims3.SimIFace.GameUtils.IsUniversityWorld()) return "a university world";
             if (Sims3.SimIFace.GameUtils.IsFutureWorld()) return "a future world";
+            if (CpTripAsked()) return "a trip asked for";
             if (CpSaveWaiting()) return "a save running or queued";
             WindowBase modal = UIManager.GetModalWindow();
             if (modal != null) return "a modal window (" + modal.GetType().Name + ")";
@@ -222,6 +228,7 @@ namespace Ts3Fixes
                 screen = true;
                 Simulator.Sleep(0);
                 if (ShortcutOn("compactionfail")) throw new InvalidOperationException("compactionfail test switch");  // repro compaction-abort
+                if (CpTripAsked()) throw new InvalidOperationException("a trip was asked behind the loading screen");
                 if (CpSaveWaiting()) throw new InvalidOperationException("a save was asked behind the loading screen");   // no yield until the reload
                 sSbOwnLoad = true;
                 try

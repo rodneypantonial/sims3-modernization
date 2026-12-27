@@ -339,6 +339,11 @@ namespace Ts3Fixes
         {
             if (!SbBusy()) SaveThaw();
             ThNotice();
+            ThEditRestore();
+        }
+
+        static void ThEditRestore()
+        {
             try
             {
                 const System.Reflection.BindingFlags any = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
@@ -478,6 +483,9 @@ namespace Ts3Fixes
 
             public static void EditHook(WorldName world, bool back)
             {
+                // a queued save dies with this world: written first, then EditWorld is asked again. Not written from here: another save is
+                // running (that is why it is queued), and a sleeping frame of ours would be saved into it
+                if (SbHold(delegate { GameStates.EditWorld(world, back); }, ThEditRestore)) return;
                 bool froze = ThOn();
                 if (froze)
                 {

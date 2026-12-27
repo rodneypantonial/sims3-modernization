@@ -167,6 +167,30 @@ namespace Ts3Fixes
         static void SbReset() { sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
+        static bool SbSaveOff() { try { string why; return Sims3.Gameplay.Gameflow.Singleton.IsSaveDisabled(out why); } catch (Exception) { return false; } }
+
+        const string kSbOwedNotice = "A trip started before your game could be saved. It is saved as soon as saving is possible again.";
+        static void SbOwe(string kind)
+        {
+            sSbOwed = true;
+            string l = "save-barrier: saving turned off during the wait, owed kind=" + kind;
+            ShortcutLog(l); DiagLine(l);
+            SgNotice(kSbOwedNotice);
+        }
+
+        // from CbStep. A field, not a waiting task: a trip destroys tasks
+        static void SbOweStep()
+        {
+            if (!sSbOwed || SbBusy() || SbSaveOff()) return;
+            sSbOwed = false;
+            Simulator.AddObject(new LoopTask(delegate
+            {
+                bool ok = false;
+                try { ok = Sims3.UI.Responder.Instance.OptionsModel.SaveGame(false, true, false); }
+                finally { if (!ok) SgNotice(kSbLaterLost); }
+            }));
+        }
+
 
         // audit F2: a killed save or trip task never thaws, and then no lot pages in. Thaw once nothing has owned the freeze for kStaleMs.
         // SaveGameInProgress stays true after a killed save: our gate, entered and gone stale, shows that one is dead
@@ -231,6 +255,7 @@ namespace Ts3Fixes
         static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)
         {
             int t0 = System.Environment.TickCount;
+            bool off0 = SbSaveOff();   // our own saves under a held trip start this way and are not stopped
             string name = sCnAsked; sCnAsked = null;   // CnSave, the line before: this request's own, kept across every wait below
             bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
             string last = sCnName;
@@ -274,6 +299,13 @@ namespace Ts3Fixes
                 over = !mustWrite;
                 return mustWrite;
             };
+            // EA checked IsSaveDisabled before our waits: asked again at the write itself, the redo and SbOver included
+            // mutant: ["a save is written into a trip that came during its wait", "if (!SbSaveOff()) return ea();", "return ea();"]
+            if (!mustWrite && !off0 && kind != CloudedSaveGuardCore.kMove)
+            {
+                SaveBarrierCore.Write ea = write;
+                write = delegate { if (!SbSaveOff()) return ea(); SbOwe(kind); return 11; };
+            }
             bool done = false;
             try
             {

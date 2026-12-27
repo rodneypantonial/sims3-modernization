@@ -72,6 +72,8 @@ namespace Ts3Fixes
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }
         static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
         static void SgManifestTell() { }
+        static bool SbSaveOff() { return false; }
+        static void SbOwe(string kind) { }
         static void CarryRedoRefuse(uint r, int c, int b) { }
         static int CslDeferCount() { return 0; }
         static long CbNowUs() { return 0; }

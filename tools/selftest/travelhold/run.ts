@@ -22,6 +22,7 @@ const shape: [string, boolean][] = [
   ['a trip home goes only after a good hold', /go = ThHomeHold\(\); \}\n[^\n]*\n\s*if \(!go\) return;\n\s*SaveFreeze\("travel home"\);\n\s*bool ok = false;\n\s*ThDaysApply\(sThHeld, 1\);\n\s*try \{ ThHooks\.HomeOrig\(\);/.test(th) && /if \(ok\) return true;\n\s*if \(!SbBusy\(\)\) SaveThaw\(\);/.test(th)],
   ['the last round of the trip home loads beside, and only that round', /sThLast = !CloudedTravelHoldCore\.HomeAgain\(round\);\n[^\n]*\n[^\n]*finally \{ sThLast = sThOut = sThBack = false; \}/.test(th) && /\(travel \|\| sSgMove \|\| sThLast\)\) left = SgLastTry/.test(rd('CloudedSaveGuard.cs'))],
   ['edit town is held before its state is set and stays open when stuck', /"EditWorld", new Type\[\]/.test(th) && /if \(!ThWaitTry\("edit other town", 0\)\) \{ ThEditStays\(\); return; \}/.test(th) && /h\.SetValue\(null, true\)/.test(th) && /m\.Invoke\(puck, new object\[\] \{ false \}\)/.test(th)],
+  ['edit town waits for a queued save', /if \(SbHold\(delegate \{ GameStates\.EditWorld\(world, back\); \}, ThEditRestore\)\) return;\s*bool froze/.test(th)],
   ['the dry run never commits', /const uint kThDry = 0xFFFFFFFE;/.test(th) && /delegate \{ return kThDry; \}/.test(th)],
   ['one hold is one save for "asked before", nothing carried', /sCarryRedo = true;[^]*?finally \{ sCarryRedo = false; SaveGate\.Leave\(token\); \}/.test(th)],
   ['the switch is read at the call', /static bool ThOn\(\) \{ return sThIn && Instantiator\.kCloudedTravelHold && /.test(th)],

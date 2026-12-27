@@ -197,6 +197,7 @@ static class GameStates {
   public static void TransitionToLeaveInWorld() { Fixes.QuitSaveHook.LeaveHook(); }
   public static void TransitionToGameStateQuit() { Fixes.QuitSaveHook.QuitHook(); }
   public static void TransitionToGameStateQuitNoCheck() { Fixes.QuitSaveHook.QuitNowHook(); }
+  public static void TransitionToLoadMovingSave() { Fixes.QuitSaveHook.MovingHook(); }
   public static void TransitionToGameStateReloadWorld(string f, Sims3.UI.GameEntry.SaveGameMetadata m, InWorldState.SubState s, bool b) { Fixes.QuitSaveHook.ReloadHook(f, m, s, b); }
 }
 namespace Sims3 { namespace UI { namespace GameEntry { public class SaveGameMetadata { } } } }
@@ -214,14 +215,14 @@ static partial class Fixes {
   ${code}
   static int Main() {
     var s = new DisposeSaveHook(); bool ok = true;
-    Sims3.Gameplay.Function[] quits = { GameStates.TransitionToLeaveInWorld, GameStates.TransitionToGameStateQuit, GameStates.TransitionToGameStateQuitNoCheck, InWorldState.ExplorerExitToLauncher,
+    Sims3.Gameplay.Function[] quits = { GameStates.TransitionToLeaveInWorld, GameStates.TransitionToGameStateQuit, GameStates.TransitionToGameStateQuitNoCheck, InWorldState.ExplorerExitToLauncher, GameStates.TransitionToLoadMovingSave,
       delegate { GameStates.TransitionToGameStateReloadWorld("a", null, InWorldState.SubState.LiveMode, true); } };
     foreach (var quit in quits) {
       order = ""; quit(); ok &= order.Length == 1;                              // nothing queued: EA's at once
       order = ""; ok &= SbLater(s, false, false, false); quit(); quit();
       ok &= order == "";                                                        // held: the hook returns, neither saves nor quits
       ok &= said.Count == 1 && said[0].Contains("still saving"); said.Clear();   // the held quit is told once
-      Simulator.Run(); ok &= order == "s" + "LQNXR"[Array.IndexOf(quits, quit)] && said.Count == 0;   // written, then quit once
+      Simulator.Run(); ok &= order == "s" + "LQNXMR"[Array.IndexOf(quits, quit)] && said.Count == 0;   // written, then quit once
       order = ""; SbLater(s, false, false, false); sSbOwnLoad = true; quit(); sSbOwnLoad = false; ok &= order.Length == 1; Simulator.Run();   // compaction's own load is not held
     }
     System.Action<int, bool> go = delegate(int fails, bool quit) { said.Clear(); order = ""; s.Fails = fails; s.SaveName = "old.sims3"; SbLater(s, false, false, false); if (quit) GameStates.TransitionToGameStateQuit(); ok &= said.Count == (quit ? 1 : 0); said.Clear(); Simulator.Run(); };
@@ -243,18 +244,25 @@ static partial class Fixes {
   try { execFileSync(CSC, ['/nologo', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' }); execFileSync(exe, [], { stdio: 'ignore' }); return true; }
   catch { return false; }
 }
-const stubs: [string, string][] = [['LeaveOrig', 'L'], ['QuitOrig', 'Q'], ['QuitNowOrig', 'N'], ['LauncherOrig', 'X'], ['ReloadOrig', 'R']];
+const stubs: [string, string][] = [['LeaveOrig', 'L'], ['QuitOrig', 'Q'], ['QuitNowOrig', 'N'], ['LauncherOrig', 'X'], ['ReloadOrig', 'R'], ['MovingOrig', 'M']];
 const counted = stubs.reduce((c, [n, l]) => c.replace(new RegExp(`(public static void ${n}\\([^)]*\\) \\{) \\}`), `$1 order += "${l}"; }`), later);
 // compaction: it asks in its state test and again right before its own reload, with no yield in between
 const cpSrc = compaction.replace(/\r\n/g, '\n');
 const cpShape = (s: string) => s.includes('if (CpSaveWaiting()) return "') && /if \(CpSaveWaiting\(\)\) throw [^\n]*\n *sSbOwnLoad = true;/.test(s);
-const cpOk = cpShape(cpSrc) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) return "', 'return "')) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) throw', 'throw'));
+const tripShape = (s: string) => s.includes('return TravelUtil.PlayerMadeTravelRequest || GameStates.WorldMoveRequested;') && s.includes('if (CpTripAsked()) return "') && s.includes('if (CpTripAsked()) throw');
+const cpOk = tripShape(cpSrc) && !tripShape(cpSrc.replace('if (CpTripAsked()) throw', 'throw')) && cpShape(cpSrc) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) return "', 'return "')) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) throw', 'throw'));
 if (!cpOk) console.log('FAIL compaction: a queued save is not waited for');
+const sbSrc = readFileSync('mods/ts3fixes/src/CloudedSaveBarrier.cs', 'utf8');
+const oweShape = (s: string) => /!mustWrite && !off0 && kind != CloudedSaveGuardCore\.kMove[\s\S]{0,200}if \(!SbSaveOff\(\)\) return ea\(\); SbOwe\(kind\); return 11;/.test(s)
+  && /if \(!sSbOwed \|\| SbBusy\(\) \|\| SbSaveOff\(\)\) return;/.test(s);
+const oweOk = oweShape(sbSrc) && !oweShape(sbSrc.replaceAll('if (!SbSaveOff()) return ea();', 'return ea();'));
+if (!oweOk) console.log('FAIL a trip during the wait: not written, owed, written later');
 const laterOk = laterRun(counted, '');
 if (!laterOk) console.log('FAIL queued save: a throw is told, a quit waits for it');
 let laterKilled = 0;
 const laterMut: [string, string][] = [['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
   ['(!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) ', ''], ['(!SbHold(InWorldState.ExplorerExitToLauncher)) ', ''],
+  ['(!SbHold(GameStates.TransitionToLoadMovingSave)) ', ''],
   ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['if (sSbThen != null && SbRetry(save)) continue;', ''], ['sSbThen = null;   // EA stays', ''],
   ['if (then != null) then();', ''], ['sSbLater = ObjectGuid.InvalidObjectGuid;', ''], ['SgNotice(kSbLaterLost);\n', '\n'],
   ['saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;', 'saveAs);'], ['== Simulator.CurrentTask.Value;', '!= 0;'], ['sSbOwnLoad || ', ''], ['m.SaveName = old; return false;', 'return false;'], ['sSbCancelledBy = 0;\n', '\n'],
@@ -265,4 +273,4 @@ for (const [from, to] of laterMut) {
   else if (laterRun(counted.replace(at, to), '-mut')) console.log('FAIL mutant survived: ' + from); else laterKilled++;
 }
 console.log(`queued save: ${laterOk ? 'ok' : 'FAIL'}, mutations killed ${laterKilled}/${laterMut.length}`);
-process.exit(killed === mutants.length && okOver === over.length && laterOk && laterKilled === laterMut.length && cpOk ? 0 : 1);
+process.exit(killed === mutants.length && okOver === over.length && laterOk && laterKilled === laterMut.length && cpOk && oweOk ? 0 : 1);
