@@ -59,7 +59,7 @@ for (const [name, from, to] of mutants) {
 }
 
 const src = (f: string) => read('mods', 'ts3fixes', 'src', f);
-const fx = src('Fixes.cs'), fe = src('FarEvent.cs'), inst = src('Instantiator.cs');
+const fx = src('Fixes.cs'), fe = src('FarEvent.cs').replace(/^.*\/\/ mutant:.*$/gm, ''), inst = src('Instantiator.cs');
 const bf = read('tools', 'setup', 'build-fixes.ts'), ph = read('mods', 'ts3agent', 'src', 'plugin', 'Handlers', 'PatchHandlers.cs');
 for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', 'Crowd', 'School', 'Misc', 'Trouble', 'Gather', 'Guests', 'Night', 'Future', 'Hold', 'Recloud']) {
   const k = s ? 'kFarEv' + s : 'kFarEvents', n = s ? 'farev' + s.toLowerCase() : 'farevents';
@@ -70,8 +70,11 @@ for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', '
 }
 if (!/\n\s+ApplyFarEvents\(\);/.test(fx.slice(fx.indexOf('internal static void ApplyTuned(')))) fail('ApplyFarEvents is not called from ApplyTuned');
 // hand mutants of the staging list and the holds are in the list above; these are the game-side source rules
-for (const a of ['|| CbIndex(r.Lot) < 0 || FevHh(r)) return;', 'if (d == null || lot == null || IsPlayerDesc(d)) return;',
+for (const a of ['|| CbIndex(r.Lot) < 0 || FevHh(r)) return;', 'if (IsPlayerDesc(d)) { st.Next++; return; }', 'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;',
   'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'was | (uint)HiddenFlags.Model',
+  'if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, "forced-load", st.Want[st.Next]); }',
+  'else if (r.Far && !hh)',
+  'if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, "forced-load", st.Want[st.Next]); }',
   'catch (Exception) { return true; }                  // unknown counts as household'])
   if (!fe.includes(a)) fail('rule gone: ' + a);
 for (const [f, a] of [['CloudedSliced.cs', 'FevHolds(id) ? "far-event"'], ['CloudedSliced.cs', 'FevOnView(id);'], ['CloudedSliced.cs', 'FevReveal(id);'],

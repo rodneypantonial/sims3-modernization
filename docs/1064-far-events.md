@@ -174,7 +174,7 @@ EA's result is always `kGoodParty` (`NpcParty.GetPartyOutcome`) V, and the likin
 ### 3.4 SimFest and NPC show
 - Schedule: `SimFestManager` static and persisted V; `NPCShowManager` alarms are `NeverPersisted` and set again at startup V.
 - `NPCShowManager` can pick a description without a body (:250) and build it on the target lot (:269) V. A held show keeps only the
-  description. `performerjobs` and `simfestcrowd` (docs/8605, other branch) must merge first: they fix who is picked and who watches.
+  description. F5 builds without `performerjobs` and `simfestcrowd`; without them it keeps two EA behaviours: a small SimFest audience number, and a townie with a job may be drawn as performer.
 - SimFest unseen, no household contestant: winner = draw from a fixed seed (1.2, D4) weighted by performer level, the inputs of
   `Proprietor.DetermineSimFestWinner` (:833) [weights I]. Clear with `ClearSimFestData` V. Viewed midway: earlier acts are done, act n runs.
 - `showstagerelease` (docs/973) must run on every exit, or the stage stays "in progress".
@@ -247,7 +247,20 @@ their lot is not clouded while they run, as today.
 
 **D6 reading (2026-12-27):** the stricter one holds: 20 guests over all events together, as `eventcrowd` does now (`FevBook.Room`); this wins over any per-event reading above.
 
-**Built in F0b (FarEvent.cs):** staging under the sliced page-in, 30 s unpaused ceiling; at the ceiling a built host means the event shows with the guests that exist, a missing host logs `farevents: EMPTY` and EA runs it. A forced load (save, travel, edge wait, mode change) shows the lot at once: built Sims stay as ordinary NPCs, EA keeps its parked stage in the save and `Resume` runs on the next live unpaused frame. Not yet built: retry of a failed guest, fill from the `eventcrowd` picker below half, release on look-away and on end during the build, leave again (F9).
+**Built in F0b (FarEvent.cs), Rodney 12-27: the lot stays clouded until the event is complete; an event that does not hold up is fixed, not kept live.**
+- A failed place is tried twice. A guest's place then goes to the next Sim of the eventcrowd picker (never household, selected, unknown or claimed; parked Sims are skipped).
+- Leads are the host and the host's partner when listed as a guest (a lane whose honoree is someone else makes it `Host`). A lead is never replaced.
+- Withdrawn (`farevents: WITHDRAWN lot= kind= why= sim=`): a lead that cannot be built (`lead-not-built`, `lead-elsewhere`, `lead-no-sim`, `lead-threw`), a guest with no filler (`no-filler-*`), no D6 room for a lead, the 30 s crash guard (`ceiling`), a forced load with places open (`forced-load`). The event is not shown and not resumed; the far record stays, a new view tries again, and it ends far at its end. A household Sim getting involved gives it to EA (rule 2).
+- Look-away (camera not near the lot): claims released, build paused, lot stays clouded, bodies stay hidden. End during the build: `End` once, lot shows without the event.
+- `Hold` is retried for Planned records every 2 s of unpaused play (after load, after a view ends, after a household Sim leaves).
+- Not built: leave again for running events (F9). Views without the sliced page-in still only `Resume`.
+
+Pre-mortem:
+- An NPC host often has a body elsewhere at view time: the event is withdrawn (`lead-elsewhere`). Watch `withdrawn=` in the smoke.
+- Far-Sim may never take a released, hidden body: it stays hidden until the lot shows, then is unhidden.
+- A save or travel during a build withdraws it for this session; after a load EA's parked stage runs on by itself (nothing of ours is saved).
+- A withdrawn event whose `End` refuses is dropped as ended with a MISSING line; EA's parked object stays.
+- A filler has its own arrival time, so it may stand without a pose.
 
 ## 5. Build order: lanes for several agents
 
@@ -333,7 +346,7 @@ builds under its branch name as version, with its own `builds.json` row; only th
 | F2 | Festival | `FarEventFestival.cs` | `repros.json`; `CloudedFestivalLots.cs` (`FlRefusal`), `EventCrowd.cs` (`EcTick`) | 10 | `farev-festival-midway`, `-close-unseen` | **F0a**; farparty and farroadpause merged | 45 / 40 |
 | F3 | NPC party | `FarEventNpcParty.cs` | `repros.json`; `CloudedSpawnerSweep.cs` (`SwPartyPage`) | 10 | `farev-npcparty-midway`, `-unseen` | **F0a** | 45 / 30 |
 | F4 | Player party, funeral | `FarEventPlayerParty.cs` | `repros.json` | 10 | `farev-party-hh`, `farev-funeral` | **F0a** | 30 / 25 |
-| F5 | NPC show, SimFest | `FarEventShow.cs` | `repros.json` | 10 | `farev-show-midway`, `farev-simfest-unseen` | **F0a**; docs/8605 branch merged | 85 / 55 |
+| F5 | NPC show, SimFest | `FarEventShow.cs` | `repros.json` | 10 | `farev-show-midway`, `farev-simfest-unseen` | **F0a** | 85 / 55 |
 | F6 | Gig, DJ, career sessions | `FarEventCrowdJobs.cs` | `repros.json` | 10 | `farev-gig-audience`, `farev-dj` | **F0a**; F2 merged first (demand in `EventCrowd.cs`) | 45 / 40 |
 | F7 | Prom, graduation | `FarEventSchool.cs` | `repros.json` | 10 | `farev-prom`, `farev-graduation` | **F0a** | 80 / 55 |
 | F8 | Sports, protest, field trip, trick-or-treat, lecture, NPC birthday; read the unread classes | `FarEventMisc.cs` | `repros.json` | 10 | `farev-protest`, `farev-sports` | **F0a** | 75 / 55 |
