@@ -134,6 +134,8 @@ namespace Ts3Fixes
             New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); SbSweep(0); SbSweep(120000); Ok(sNotice != null && sNotice.Contains("keep-"), "replaced and never written: the sweep tells");
             New(""); SgBeforeDelete("Old"); Simulator.CurrentTask.Value++; DeleteHook.Hook("Old"); Ok(!SepWorld.Files.ContainsKey("old.keep") && !SepWorld.Files.ContainsKey("old"), "the menu's delete stays a delete");
             New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Mine"); Ok(!SepWorld.Files.ContainsKey("mine.keep") && !SepWorld.Files.ContainsKey("mine"), "another name is deleted");
+            New(""); t = Simulator.CurrentTask.Value; SaveRun.SepBegin(t); SgBeforeDelete("Old"); DeleteHook.Hook("Old");
+            Ok(SgReplaced(11) == 11 && sNotice == null, "under SaveHook the inner result is not told"); SaveRun.SepTake(t); SgReplacedDone(true);
             New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); Ok(SgReplaced(11) == 11 && sNotice.Contains("keep-"), "a later task's refused write says it too");
         }
         static void New(string why)

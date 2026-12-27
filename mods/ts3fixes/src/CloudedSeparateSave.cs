@@ -133,7 +133,9 @@ namespace Ts3Fixes
         }
         // the write after a replace: it failed = say where the old save is. Told or done once.
         // mutant: ["a failed replace is silent", "if (!saved) SgNotice", "if (false) SgNotice"]
-        static uint SgReplaced(uint r) { SgReplacedDone(r == 0); return r; }
+        // Under SaveHook this result is not final (a refused write is retried): SaveHook tells it
+        // mutant: ["a refused inner write is told before the retry", "if (!SaveRun.SepIn(Simulator.CurrentTask.Value)) ", ""]
+        static uint SgReplaced(uint r) { if (!SaveRun.SepIn(Simulator.CurrentTask.Value)) SgReplacedDone(r == 0); return r; }
         static void SgReplacedDone(bool saved)
         {
             // mutant: ["another save takes the notice", "|| sSgReplacedTask != 0 && sSgReplacedTask != Simulator.CurrentTask.Value", ""]
@@ -270,7 +272,8 @@ namespace Ts3Fixes
                 finally
                 {
                     run = SaveRun.SepTake(task);
-                    SgReplacedDone(saved);
+                    // final here, unless the retry below follows
+                    if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SgReplacedDone(saved);
                     if (forceSaveAs) typed = m.SaveName;   // the name the player typed, before it is put back
                     if (!saved && (forceSaveAs || fresh != null || run != null && run.sSgKeepOld)) m.SaveName = old;   // EA has set the name of a save that was kept or not written
                     m.SaveName = SepKept.Restore(m.SaveName);   // the player never agreed to replace that file
@@ -293,7 +296,7 @@ namespace Ts3Fixes
                 try { missing = SgMissing();   // ours again if nothing is lost by it, else a free name (not EA's test: hooked)
                     name = (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepName(from, CnThere); }
                 catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
-                if (name == null) { SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
+                if (name == null) { SgReplacedDone(false); SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 try
                 {
                     SaveRun.SepBegin(task);
@@ -302,7 +305,7 @@ namespace Ts3Fixes
                     m.SaveName = name + ".sims3";   // as EA's own Save As sets it
                     saved = SaveOrig(true, false);
                 }
-                finally { SaveRun.SepTake(task); if (!saved) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
+                finally { SaveRun.SepTake(task); SgReplacedDone(saved); if (!saved) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
                 SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);
