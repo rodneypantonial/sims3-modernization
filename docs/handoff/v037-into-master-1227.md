@@ -126,3 +126,20 @@ Left:
   (farscene 119131, farwalk 119153, farschoolbus 119177), not 9838-9883 / 9962-9988. Not posted.
 - The main checkout's uncommitted registry-reservations.json still has `fixes-9838`, `fixes-9860`, `fixes-9962`: drop them
   when merging that file, or they come back.
+
+## Gate preparation (2026-12-27)
+
+- `side` WARN (12 lines of f0ff730176), checked against both parents, nothing lost, nothing restored: orchestrator-guard.ts
+  (release lines present), docs/270 (master's newer wording of the same bullet), dirwatch.cpp (release side has master's
+  change too), ts3addr-ea169.h (only the generated header count differs), 8 symbol CSVs (release files are the public
+  export of master's: same addresses and names, master's comments are equal or richer).
+- ForceFamilyFireHandlers.cs:162 `household` WARN: ts3agent test setup (`firesafe` repro moves a child, household child
+  preferred, inside its home and back in FffqUndo). Not a mod fix path; no change.
+- build+queues: release queues pinned release or old builds without master's f66817f54f; force-toweloutdoors used
+  build/ts3fixes.package (absent in this worktree). All 23 repinned to v037into-1227-steam167 (+ new variants
+  -famappreciate, -onaging), gateBranch set to this branch. Steam set not rebuilt: only a comment changed since 074d2c7e3f.
+- build-steam167/ is untracked scratch output (copies are in game-copy/); left in place, delete by hand.
+- mutation NOT changed: gate-check.ts `WAIVER_BRANCH` names one fold and `WAIVER_FILES` limits the waiver to three gate
+  tools, so adding this merge means widening the check. Needs Rodney: e.g. a per-branch file list for this branch.
+- Left: dry-run result of the 23 queues (below if added), mutation decision, review (ts3-rule-reviewer on the final sha),
+  full selftest with TIMING on a quiet PC, game smoke, then land.
