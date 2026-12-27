@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2170",
+      "kind": "doc",
+      "from": 2170,
+      "to": 2170,
+      "by": "inv2-1222",
+      "what": "invusereturn: items an interaction took out of the inventory come back after a reset or early exit (fix/invusereturn)",
+      "at": "2026-12-22T02:15:53.459Z",
+      "worktree": "/home/<user>/dev/s3m-invusereturn"
+    },
+    {
+      "id": "fixes-28768",
+      "kind": "fixes",
+      "from": 28768,
+      "to": 28783,
+      "by": "inv2-1222",
+      "what": "invusereturn (fix/invusereturn, docs/2170): 16 slots; written by hand under the registry lock (no free contributor block; 28800-28807 left to fix/meteortimer)",
+      "at": "2026-12-22T02:18:28.891Z",
+      "worktree": "<worktree>"
     }
   ]
 }
