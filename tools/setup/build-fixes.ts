@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kRenonoclient value="True" />
+    <kRenojobs value="True" />
+    <kRenoreserve value="True" />
+    <kBenchmodel value="True" />
+    <kWidgetwish value="True" />
+    <kTimeexit value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

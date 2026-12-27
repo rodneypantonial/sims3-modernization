@@ -107,6 +107,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kRenonoclient = true;  // ON by default (EA bug fix: no jobs any more); renonoclient (docs/8803): a birthday in a home without parents no longer ends all architect jobs
+        [Tunable] public static bool kRenojobs = true;  // ON by default (restores EA's intent); renojobs (docs/8803): nurseries and rooms for new housemates are offered to architects
+        [Tunable] public static bool kRenoreserve = true;  // ON by default (EA bug fix); renoreserve (docs/8803): things in the family inventory are free again after a renovation
+        [Tunable] public static bool kBenchmodel = true;  // ON by default (EA bug fix); benchmodel (docs/8803): an unfinished invention can be continued after the workbench was moved
+        [Tunable] public static bool kWidgetwish = true;  // ON by default (restores EA's intent); widgetwish (docs/8803): a masterful widget counts for the wish for an improved one
+        [Tunable] public static bool kTimeexit = true;  // ON by default (EA bug fix); timeexit (docs/8803): a child of the time machine steps out with one sound, not two
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

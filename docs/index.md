@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/8803-architect-workbench.md` (2026-12-22, decompiled, built, NOT RUN): architect jobs, workbench, time machine, all ON: `renonoclient` (75090-75092), `renojobs` (75093-75095), `renoreserve` (75096-75098), `benchmodel` (75099-75101), `widgetwish` (75102-75104), `timeexit` (75105-75107). Repros `<switch>-force`, queues `force-<switch>-1222`.
