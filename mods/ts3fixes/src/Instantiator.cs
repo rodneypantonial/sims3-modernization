@@ -2162,9 +2162,15 @@ namespace Ts3Fixes
             // no matching ts3native.asi: nothing is patched or subscribed, only the notice (NativeGate.cs)
             try
             {
-                if (Fixes.NativeGateOff()) { World.OnWorldLoadFinishedEventHandler += delegate { try { Fixes.NativeGateNotice(); } catch (Exception) { } }; return; }
+                Fixes.NativeGateOff();
             }
             catch (Exception e) { Fixes.CctorNote("native gate stopped: " + e.ToString()); }
+            if (Fixes.sNgOff)
+            {
+                World.OnWorldLoadFinishedEventHandler += delegate { try { Fixes.NativeGateNotice(); } catch (Exception) { } };
+                try { Fixes.CctorNotesFlush(); } catch (Exception) { }
+                return;
+            }
             try { SaveHold.Log = Fixes.SaveHoldLog; }
             catch (Exception e) { Fixes.CctorNote("SaveHold.Log stopped: " + e.ToString()); }
             try { Fixes.Apply(); } // never take the game down at startup

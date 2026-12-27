@@ -55,9 +55,10 @@ const shape: [string, boolean][] = [
   ['gate before Fixes.Apply', ctor.indexOf('Fixes.NativeGateOff()') > 0 && ctor.indexOf('Fixes.NativeGateOff()') < ctor.indexOf('Fixes.Apply()')],
   ['gate before any other subscription', !ctor.slice(0, ctor.indexOf('Fixes.NativeGateOff()')).includes('+=')],
   ['no applied list read before Apply', !gate.includes('AppliedLog()') && !ctor.slice(0, ctor.indexOf('Fixes.Apply()')).includes('AppliedLog()')],
-  ['notes flushed after Apply', ctor.indexOf('Fixes.CctorNotesFlush()') > ctor.indexOf('Fixes.Apply()')],
-  ['gate off flushes', /NativeGateCore\.Off\(s\)\) return false;\s+CctorNotesFlush\(\);/.test(gate)],
-  ['gate off returns', /if \(Fixes\.NativeGateOff\(\)\) \{[^\n]*return; \}/.test(ctor)],
+  ['notes flushed after Apply', ctor.lastIndexOf('Fixes.CctorNotesFlush()') > ctor.indexOf('Fixes.Apply()')],
+  ['gate off flushes', /if \(!sNgOff\) return false;\s+CctorNotesFlush\(\);/.test(gate)],
+  ['off flag set before anything can throw', /sNgOff = NativeGateCore\.Off\(s\);\s+CctorNote\(/.test(gate)],
+  ['gate off returns', /if \(Fixes\.sNgOff\)\s*\{[\s\S]{0,300}?CctorNotesFlush\(\);[^\n]*\n\s*return;/.test(ctor) && ctor.indexOf('if (Fixes.sNgOff)') < ctor.indexOf('Fixes.Apply()')],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log('FAIL shape: ' + n); bad++; }

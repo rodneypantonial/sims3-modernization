@@ -38,6 +38,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static bool sNgTold;
+        internal static bool sNgOff; // set before anything below can throw: the constructor returns on it
         static readonly List<string> sNgPending = new List<string>();
 
         // A line from the constructor of Instantiator: there is no applied list before Apply, so it waits for the flush.
@@ -55,10 +56,11 @@ namespace Ts3Fixes
         {
             int s = NativeGateCore.Decide(delegate(uint v) { return ViewerSend(40, v); });
             if (s == NativeGateCore.kReady) return false;
+            sNgOff = NativeGateCore.Off(s);
             CctorNote("native gate: " + (s == NativeGateCore.kNotReady ? "ts3native could not be asked, mod left on"
                 : (s == NativeGateCore.kMissing ? "ts3native gave no answer (missing, not loaded or older)" : "ts3native does not match package pair " + NativeGateCore.kPair)
                     + ", MOD OFF for this session"));
-            if (!NativeGateCore.Off(s)) return false;
+            if (!sNgOff) return false;
             CctorNotesFlush();  // Apply never runs
             return true;
         }
