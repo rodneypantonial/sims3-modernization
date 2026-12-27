@@ -300,12 +300,16 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
 
 - Cherry-picked 108165433, 1d6aa5b11, 98769d19f, c3c9e7fc5, 105106c1e, 318fbff58, f29f7f5d0; only docs conflicts.
   farview (after a stale save pin fix) and farwalk exit 0. No package build, gate-check or game run.
-- Open: selftest householdexempt exits 1, unlisted scope site in CloudedSaveBarrier.cs
-  (`tools/selftest/householdexempt/sites.json`). The gate's green selftest row needs it.
+- householdexempt exited 1 here (unlisted scope site in CloudedSaveBarrier.cs); listed since, see the next section.
 
 ## Late owner after the ceiling (2026-12-28, not run in game)
 
 - One rule, `SbLate()` (DisposeSpread.cs), replaces `SbMine()`: nested and outer owners, the write, the separate save.
 - Awake-time cap in `SbWait`; householdexempt site listed; docs/1061 7.1 updated.
-- Open: EA's dialog `set_SaveName` after a drop; `FarSaveDone`, `StoneSidecarSave`, `PlayedSyncKey` still run for a late
-  options save. The write refusal (result 11) is checked by source shape only, no behaviour row.
+- A late task drops nobody (`SbHung`): else its nested call could drop the newer save's claim after 10 more minutes.
+- Late options save: `FarSaveDone` now skipped (it keys by the loaded save, so it could mislabel the newer save's far block);
+  `StoneSidecarSave` only logs a line, `PlayedSyncKey` only rereads the loaded save's key: both left.
+- The write refusal (result 11) has a source-shape check only: the delegate is anonymous inside `SaveHook`, which the suite
+  does not compile (it stubs `SaveHook`).
+- Open: EA's dialog `set_SaveName` after a drop.
+- 2026-12-28 on the final tree: compile 1.67 and EA 1.69, savebarrier, saveguard, savekept, saveaudit, householdexempt exit 0.

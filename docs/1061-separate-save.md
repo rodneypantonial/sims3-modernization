@@ -154,7 +154,8 @@ Ceiling (10 minutes on a live owner, `SbHung`): every waiter that is not queued 
 counts (each loop turn adds at most 1 s), so a sleeping laptop does not trip it. `SbDrop` marks the dropped owner's task
 and `SbLate()` is the one rule until that task's outermost `SbRelease`, nested calls included: no claim, no `SaveName`
 write, the write itself returns 11, and `SgPreEnd` is left to a newer save if one runs. Not covered: EA's own
-`set_SaveName` from a name dialog answered after the drop, and the options save's sidecar calls after `SaveOrig`.
+`set_SaveName` from a name dialog answered after the drop. A late task also drops no claim itself (`SbHung`). Of the
+options save's calls after `SaveOrig`, the far sidecar block is skipped when late; the other two write no save data.
 
 Claim sites:
 - `DisposeSaveHook.SaveHook` (options save): `SbLend` .. `SbGiveBack`, after the sidecar writes and `PlayedSyncKey`.
