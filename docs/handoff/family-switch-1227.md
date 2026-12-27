@@ -200,3 +200,8 @@ Replaces the "No Yes when nobody can get a body" rule and the second dialog abov
 - A caller that cannot sleep still gets EA's switch, with no page-in and no body check.
 - A throw on the inline picker path (no question asked) still plays.
 - A held notice is lost if the player leaves the game before reaching live mode.
+
+**Left (context cap, 2026-12-27): item 10, builds.** Queue family-switch-1227-ea169 still pins old asi/fixes/agent, so a run
+proves nothing. Build the EA 1.69 asi (native/ts3native/build.cmd scratch-fs/native; savewrite.cpp changed, native selftest not
+run since), ts3fixes and ts3agent against game-copy/assemblies-ea169 from this head, register each with its real commit and a
+new name, repin the queue (6 asi, 6 fixes, 1 agent; ini stays unless the build writes a new one), dry run.
