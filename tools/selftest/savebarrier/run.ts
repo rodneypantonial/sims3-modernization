@@ -187,7 +187,10 @@ static class Simulator {
   public static bool CheckYieldingContext(bool b) { return false; }
   public static void Run() { for (int i = 0; i < Q.Count; i++) if (Q[i] != null) { Q[i].F(); Q[i] = null; } }
 }
+namespace Sims3 { namespace Gameplay { namespace UI { public class OptionsModel { public string SaveName = "old.sims3"; } } } }
+static class CloudedSaveGuardCore { public static bool Full; public static string SepName(string from, System.Func<string, bool> there) { return Full ? null : "new"; } }
 static class GameStates {
+  public static string LoadFileName = "loaded.sims3";
   public static void TransitionToLeaveInWorld() { Fixes.QuitSaveHook.LeaveHook(); }
   public static void TransitionToGameStateQuit() { Fixes.QuitSaveHook.QuitHook(); }
   public static void TransitionToGameStateQuitNoCheck() { Fixes.QuitSaveHook.QuitNowHook(); }
@@ -200,7 +203,10 @@ static partial class Fixes {
   static List<string> said = new List<string>(); static string order = "";
   static void ShortcutLog(string s) { }
   static void SgNotice(string s) { said.Add(s); }
-  public class DisposeSaveHook { public bool Throw, Fail; public bool SaveHook(bool a, bool b, bool c) { order += "s"; if (Throw) throw new InvalidOperationException(); return !Fail; } }
+  static bool CnThere(string n) { return false; }
+  public class DisposeSaveHook : Sims3.Gameplay.UI.OptionsModel { public bool Throw, Cancel; public int Fails;
+    public bool SaveHook(bool a, bool b, bool c) { order += "s"; if (Cancel) { sSbCancelled = true; return false; } if (Fails == 0) return true; Fails--; if (Throw) throw new InvalidOperationException(); return false; } }
+  static bool sSbCancelled;
   ${code}
   static int Main() {
     var s = new DisposeSaveHook(); bool ok = true;
@@ -212,9 +218,17 @@ static partial class Fixes {
       ok &= order == "";                                                        // held: the hook returns, neither saves nor quits
       Simulator.Run(); ok &= order == "s" + "LQNXR"[Array.IndexOf(quits, quit)] && said.Count == 0;   // written, then quit once
     }
-    order = ""; s.Throw = true; SbLater(s, false, false, false); GameStates.TransitionToLeaveInWorld(); Simulator.Run(); ok &= order == "sL" && said.Count == 1;
-    order = ""; s.Throw = false; SbLater(s, false, false, false); Simulator.Run(); ok &= order == "s";   // no quit left over
-    said.Clear(); order = ""; s.Fail = true; SbLater(s, false, false, false); GameStates.TransitionToGameStateQuit(); Simulator.Run(); ok &= order == "sQ" && said.Count == 1;   // not written: told, and the quit still goes
+    System.Action<int, bool> go = delegate(int fails, bool quit) { said.Clear(); order = ""; s.Fails = fails; s.SaveName = "old.sims3"; SbLater(s, false, false, false); if (quit) GameStates.TransitionToGameStateQuit(); Simulator.Run(); };
+    go(1, false); ok &= order == "s" && said.Count == 1 && s.SaveName == "old.sims3";   // no quit held: told, no second try
+    go(1, true); ok &= order == "ssQ" && said.Count == 1 && said[0].Contains("new") && s.SaveName == "new.sims3";   // second try under a new name, then the quit
+    s.Throw = true; go(1, true); ok &= order == "ssQ";
+    go(9, true); ok &= order == "ss" && said.Count == 1 && s.SaveName == "old.sims3";   // both fail: told, stays in the game
+    s.Throw = false; go(9, true); ok &= order == "ss" && said.Count == 1;
+    order = ""; GameStates.TransitionToGameStateQuit(); ok &= order == "Q";   // the next quit goes straight through
+    CloudedSaveGuardCore.Full = true; go(1, true); ok &= order == "s" && said.Count == 1; CloudedSaveGuardCore.Full = false;
+    s.Cancel = true; go(0, true); ok &= order == "sQ" && said.Count == 0; s.Cancel = false;   // a cancelled name dialog is no failure
+    go(9, true); ok &= order == "ss";   // and the cancel does not stick
+    order = ""; SbLater(s, false, false, false); Simulator.Run(); ok &= order == "s";   // no quit left over
     return ok ? 0 : 1;
   }
 }`);
@@ -228,8 +242,9 @@ if (!laterOk) console.log('FAIL queued save: a throw is told, a quit waits for i
 let laterKilled = 0;
 const laterMut: [string, string][] = [['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
   ['(!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) ', ''], ['(!SbHold(InWorldState.ExplorerExitToLauncher)) ', ''],
-  ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['if (!save.SaveHook(false, sSbLaterName, sSbLaterAs)) SgNotice(kSbLaterLost);', 'save.SaveHook(false, sSbLaterName, sSbLaterAs);'],
-  ['if (then != null) then();', ''], ['sSbLater = ObjectGuid.InvalidObjectGuid;', ''], ['SgNotice(kSbLaterLost); }\n                    }', '}\n                    }']];
+  ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['if (sSbThen != null && SbRetry(save)) continue;', ''], ['sSbThen = null;   // EA stays', ''],
+  ['if (then != null) then();', ''], ['sSbLater = ObjectGuid.InvalidObjectGuid;', ''], ['SgNotice(kSbLaterLost);\n', '\n'],
+  ['saveAs) || sSbCancelled;', 'saveAs);'], ['m.SaveName = old; return false;', 'return false;'], ['sSbCancelled = false;\n', '\n']];
 for (const [from, to] of laterMut) {
   const at = from.startsWith('(!') ? 'if ' + from : from;
   if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);

@@ -107,6 +107,7 @@ namespace Ts3Fixes
         // The copy fails: the old save is left alone and the game goes to a new name, which stays ours so each autosave reuses it.
         static string sSgOursFrom, sSgOurs;
         static List<ulong> sSgOursLots;   // the lots already missing in sSgOurs as this session last wrote it
+        static bool sSbCancelled;   // the queued save's name dialog was cancelled: nothing failed
         static List<ulong> SgMissing()
         {
             List<ulong> lots = new List<ulong>(SgOut());
@@ -187,7 +188,12 @@ namespace Ts3Fixes
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
                         if (fresh != null) { m.SaveName = fresh + ".sims3"; forceUseSaveName = true; }
                     }
+                    string before = m.SaveName;
                     saved = SaveOrig(forceUseSaveName, forceSaveAs); pre = false;
+                    // EA sets SaveName once its name dialog is accepted: untouched = the player cancelled
+                    // shortcut: EA's own refusal before that dialog reads as a cancel too (it shows its own message); hook the dialog if that matters
+                    // mutant: ["a cancel is not seen", "object.ReferenceEquals(before, m.SaveName)) sSbCancelled", "false) sSbCancelled"]
+                    if (!saved && (forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName)) && object.ReferenceEquals(before, m.SaveName)) sSbCancelled = true;
                 }
                 finally
                 {

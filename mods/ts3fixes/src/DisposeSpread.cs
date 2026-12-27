@@ -199,9 +199,11 @@ namespace Ts3Fixes
                     while (sSbLaterAgain)
                     {
                         sSbLaterAgain = false;
-                        try { if (!save.SaveHook(false, sSbLaterName, sSbLaterAs)) SgNotice(kSbLaterLost); }   // not written: the old file stays, and a held quit still goes
-                        catch (ResetException) { throw; }
-                        catch (Exception x) { ShortcutLog("save-barrier: queued save threw " + x.GetType().Name); SgNotice(kSbLaterLost); }
+                        if (SbQueued(save, sSbLaterName, sSbLaterAs)) continue;
+                        // a quit or load is held: once more under a new name. Failing that, stay in the game, as EA's save-and-quit does
+                        if (sSbThen != null && SbRetry(save)) continue;
+                        SgNotice(kSbLaterLost);
+                        sSbThen = null;   // EA stays
                     }
                     Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
                     sSbLater = ObjectGuid.InvalidObjectGuid;   // the quit's own hook must let it through
@@ -213,6 +215,27 @@ namespace Ts3Fixes
         }
 
         const string kSbLaterLost = "Your last save did not happen. Please save again.";
+
+        static bool SbQueued(DisposeSaveHook save, bool useSaveName, bool saveAs)
+        {
+            sSbCancelled = false;
+            try { return save.SaveHook(false, useSaveName, saveAs) || sSbCancelled; }
+            catch (ResetException) { throw; }
+            catch (Exception x) { ShortcutLog("save-barrier: queued save threw " + x.GetType().Name); return false; }
+        }
+
+        static bool SbRetry(DisposeSaveHook save)
+        {
+            Sims3.Gameplay.UI.OptionsModel m = (Sims3.Gameplay.UI.OptionsModel)(object)save;
+            string old = m.SaveName, name = null;
+            try { name = CloudedSaveGuardCore.SepName(string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName, CnThere); }
+            catch (Exception x) { ShortcutLog("save-barrier: name test threw " + x.GetType().Name); }
+            if (name == null) return false;
+            m.SaveName = name + ".sims3";
+            if (!SbQueued(save, true, false)) { m.SaveName = old; return false; }
+            SgNotice("Your save did not work, so your game was saved as \"" + name + "\" instead.");
+            return true;
+        }
 
         static Sims3.Gameplay.Function sSbThen;   // the quit held back until the queued save is written
 
