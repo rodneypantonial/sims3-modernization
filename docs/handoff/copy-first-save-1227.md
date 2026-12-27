@@ -138,4 +138,7 @@ Dead code, traced, not removed:
   `kSepRefusals`, `kSepQuestion`, `kSepTrip`. SaveGuardTest ~370-392 and SepSaveTest `SepAsk` / `AskSep` use them.
 - Still used: `SepKeptNotice`, `SepOutNotice`, `kBusyNotice`.
 
-Also left: saveaudit (compile fails / anchor sSbIdleAt, see below), `.keep` size log, PLAN.md, docs/1061, fix ledger.
+Selftests at this head: saveguard 430, sepsave 384, shape 38, savebarrier, householdexempt, clearnpc PASS. saveaudit FAIL:
+extracted f1-gate.cs lacks `SbOver` (CS0103, stub or extract it in saveaudit/run.ts); the sSbIdleAt anchor is not reached yet.
+
+Also left: saveaudit, `.keep` size log, PLAN.md, docs/1061, fix ledger.
