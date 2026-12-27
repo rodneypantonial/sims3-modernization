@@ -131,6 +131,14 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kCrowdsong value="True" />
+    <kCrowdmime value="True" />
+    <kLevitatemeter value="True" />
+    <kHeckleonce value="True" />
+    <kSingerguitar value="True" />
+    <kSingagramkids value="True" />
+    <kTipsjig value="True" />
+    <kShowidle value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
