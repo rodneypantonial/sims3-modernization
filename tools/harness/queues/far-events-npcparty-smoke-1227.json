@@ -2,7 +2,6 @@
   "gateBranch": "feature/far-events-npcparty-1227",
   "note": "far events F3 NPC party smoke (docs/1064 3.3): follow-up-fold-1224 asi/ini, this branch ts3fixes + agent; correctness only, NOT ARMED",
   "rewind": "off",
-  "gateBranch": "feature/far-events-npcparty-1227",
   "independentJobs": true,
   "stopQueueOnFail": false,
   "agentPackage": "game-copy/ts3agent.package.far-events-npcparty-1227-d",
