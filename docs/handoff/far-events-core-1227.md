@@ -66,3 +66,13 @@ path that gives a body back (moodlets); floor, unit and `kCloudedSlicedPageIn`-o
 ## F0b part 3 (2026-12-27, fifth pass)
 Done: retry, eventcrowd filler, lead withdraw, look-away pause, end mid-build, 2 s Hold retry, UTF-8 section signs, F5 no longer needs docs/8605. Details and pre-mortem in docs/1064 §4. 5.1 interface unchanged (added field FevRec.Far, optional StageList argument). farevents selftest ok; run-mutants --dry: FarEvent.cs 10/10, FarEventCore.cs 3/3.
 Left: staging smoke queue (needs a lane adapter: no adapter is registered on this branch, so require adapters>=1, held>=1, built>=1 from farevents-status; fail on "farevents: WITHDRAWN" and MISSING); check-docs-code, refs-resolve, check-live-map; lane gate. Older "Left" lists above are superseded.
+
+## F0b part 4 (2026-12-27, sixth pass)
+Done: static-staging fixes 1-3, F3 needs (FevAdapter.View, Viewed only near camera, Resume same frame), item 4 not needed. See docs/1064 §4.
+Open: forced load shows a partial crowd (docs/1064 §4 OPEN, needs a design choice). Unchecked: EA 1.69, native use of the hidden bit, AttemptToPutInSafeLocation answering in the reveal tick (live).
+Note: run-mutants --dry takes over 3 min; stopping it mid-run leaves FarEvent.cs mutated (check the markers, then restore).
+Next: builds.json row if missing, lane gate, staging smoke queue once a lane adapter exists.
+
+Item 7 (from lane F13d), OPEN: confirmed in code. `FevBook.Claim` / `HoldLot` (FarEventCore.cs:61, 63) overwrite the end time, so a
+shorter renewal cuts a longer claim. They carry no owner, so "same event keeps the later end" needs an owner (event key) on claim and
+hold, or a separate extend-only call; `until` 0 must still release at once. Add a FarEventCoreTest case and a run.ts mutant row.
