@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2492-daycare-social-worker-null.md` (2026-12-21, decompiled, built, NOT RUN): `daycaresocialnull` (ON, restores EA's intent; 13140-13142): Household.TriggerSocialWorkerForChildAbuse throws on a daycare child id with no description or Sim and leaves mbHouseholdUnderSocialServiceWatch true (no more warnings or social worker); the check uses EA's DaycareWorkdaySituation.ChildSims and clears the flag in a finally

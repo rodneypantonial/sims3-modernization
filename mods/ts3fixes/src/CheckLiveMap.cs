@@ -249,6 +249,7 @@ namespace Ts3Fixes
                 case "daycareliking": return EpLive(typeof(B12DlHook), 1);
                 case "daycarequit": return EpLive(typeof(DqHook), 1, "sDqSituation", sDqSituation, null, "sDqManagers", sDqManagers, null);
                 case "daycaresitnull": return EpLive(typeof(DaycareSitNullHook), 0);
+                case "daycaresocialnull": return EpLive(typeof(DsnHook), 1);
                 case "daylecture": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmLectureHook), 0)), EpLive(typeof(TkmPlayHook), 0));
                 case "deadrefcadence": return EpJoin(EpLive(typeof(DrPlDestroyHook), 0), EpLive(typeof(DrPlLotHook), 1));
                 case "deadrefcooking": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(DrBirdRelHook), 1), EpLive(typeof(DrCarRelHook), 1)), EpLive(typeof(DrCookAddHook), 1)), EpLive(typeof(DrOwnerImportHook), 1)), EpLive(typeof(DrRefAddHook), 1)), EpLive(typeof(DrRelDecayHook), 1, "sRelDesc", sRelDesc, null)), EpLive(typeof(DrRouteRefAddHook), 1)), EpLive(typeof(DrServeUseAddHook), 1)), EpLive(typeof(DrStealHook), 1)), EpLive(typeof(DrUseAddHook), 1));
