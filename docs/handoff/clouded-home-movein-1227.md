@@ -1,6 +1,6 @@
 # Handoff: family moved onto a clouded home lot (2026-12-27)
 
-Status: WIP. The Move dialog refusal is written and compiles for EA 1.69; it has NO selftest of its own and no game run. Base 955fc05bd.
+Status: WIP. The Move dialog refusal is written and compiles for EA 1.69; it has a selftest (below) and no game run. Base 955fc05bd.
 
 ## Built: Move dialog onto a clouded lot
 - `CloudedMoveIn.cs`: `CmiModelHook.ApplyHook` runs before `GameplayMovingModel.Apply`, outside MoveFix's hook. It pages the target lot in
@@ -10,16 +10,31 @@ Status: WIP. The Move dialog refusal is written and compiles for EA 1.69; it has
 - No new switch: without clouded lots both hooks only call EA.
 - `OnCanceled` (IL 1621463) only clears and destroys `mTempHousehold`. All six callers of `MovingDialog.Show` discard its result, so a
   refused move acts like a cancelled one there. [verified]
-- The page-in can clear while the dialog is open (the native defers need ScriptTick / CbStep). [inferred]
 - `ChangeHouseboatSize` can swap the target lot inside EA's Apply, after our wait; the new hull lot is not clouded. [inferred]
 
-## Next step: selftest, then `selftest-all.ts`
-Add `tools/selftest/cloudedmovein/run.ts` (list it in `tools/selftest-pure.txt` and in the CSC map of `selftest-all.ts`, as `playpick`).
-Compile the shipped `CloudedMoveIn.cs` with stubs for the Sims3 types, `HlBorn`, `HlPage`, `SaveRun` and the logs, and a fake Apply that packs,
-pays and moves. Cases: lot in at once, in after some steps, never in (no pack, no pay, temp household dropped, Show false, name in the
-notice), world shutting down, no target lot, next move after a refused one. Control: the fake Apply without the hook must fail the
-"never in" case. Mutants on the wait, the limit, the refusal and `CmiShown`; source check that the patch sits after `ApplyMoveFix`.
-Later: family switch, Edit Town merge and split, Bin.PlaceHousehold, repro queue, package, registry and ledger rows, docs entry.
+## Selftest (2026-12-27): done
+`tools/selftest/cloudedmovein/run.ts`, listed in `selftest-pure.txt` and `selftest-all.ts`. Shipped `CloudedMoveIn.cs` and `MovingShowHook`
+against stubs with a fake clock. Exit 0: cases pass, the control without the hook fails, mutants 20/20 caught. [verified]
+Also exit 0: `waitinglocals` (its earlier exit 1 was only the missing `game-copy`), `playpick` 14/14, `movefix` 44/44, `hookbodies`,
+`refs-resolve-check.ts build/selftest-waitinglocals/real/Ts3Fixes.dll` (0 unresolved; without the path it skips).
+**`game-copy` in this worktree is a junction to the main checkout's** (made 2026-12-27, the same link queue.ts preflight makes). Remove the
+worktree only with `tools/worktree-clean.ts`; a forced removal can wipe the real `game-copy` through it.
+
+## Can the lot load while "Processing" is open?
+Yes, by reading; not seen in a game.
+- The wait drives the page-in itself: `HlPage` > `CbFirst` > `CbPageIn` > `CloudedIc.PageIn`, a synchronous call on the dialog's own task.
+  It needs neither the game clock nor `CbStep`. [verified in our source]
+- What can answer "not yet": the 1 s flush settle (real time, fits in 20 s), another load or a sliced one in flight (our next call finishes
+  or retries it), the native-event gate (only inside `LotManager.OnWorldEvent`). [verified in our source]
+- `CbStep` (the deferred queue) is its own `Simulator.Sleep(0)` task, and EA's `Apply` sleeps in this dialog, so tasks keep running. [inferred]
+- Refused however long we wait: target is the active lot or the active household's lot and has a household, with objects on it (-7); a half
+  loaded or script-less lot the save guard holds. A half loaded lot in a backoff over 20 s is refused too. A normal vacant target is none of these.
+  [verified in our source] No design change.
+
+## Left
+Family switch, Edit Town merge and split, Bin.PlaceHousehold, repro queue (needs a test switch that refuses one lot outside a save), package,
+builds.json / registry / ledger rows, docs entry with pre-mortem, index line, the gate (`selftest-all.ts`), a game run.
+
 The lists below are the original analysis; its step 1 and the Apply part of step 2 are done.
 Marks: [verified] = read in our source or in the EA 1.69 IL. [inferred] = not checked.
 Our files are in `mods/ts3fixes/src/`. IL line numbers are for the local EA 1.69 disassembly of Sims3GameplaySystems and UI.
