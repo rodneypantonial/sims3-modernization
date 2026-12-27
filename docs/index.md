@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2188-drown-board-boat.md` (2026-12-22, decompiled, built, NOT RUN): `drownboardboat` (ON, 28880-28887): a Sim that starts drowning in the ocean gets EA's Board Boat on its own boat (reserved / last boat) when that boat is nearer than EA's shore point and EA's test passes; EA's GetOutOfPool shore swim stays queued right after as the fallback; hook BuffDrowning.OnAddition; household Sims included
