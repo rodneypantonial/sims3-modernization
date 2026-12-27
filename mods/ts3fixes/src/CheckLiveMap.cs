@@ -724,6 +724,7 @@ namespace Ts3Fixes
                 case "newcartest": return EpJoin(EpLive(typeof(NcCarHook), 0), EpLive(typeof(NcTestHook), 2));
                 case "newspaperdef": return EpLive(typeof(B12NdHook), 1);
                 case "newsstoryagent": return EpJoin(EpJoin(EpLive(typeof(CrbkLawHook), 3), EpLive(typeof(CrbkPressHook), 3)), EpLive(typeof(CrbkTopicHook), 1));
+                case "nightlifestay": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(NtnBedHook), 0), EpLive(typeof(NtnFarHook), 0)), EpLive(typeof(NtnGroupHook), 0)), EpLive(typeof(NtnVhomeHook), 0)), EpLive(typeof(NtnWantHook), 0));
                 case "nocommercialcar": return EpLive(typeof(BNcHook), 1, "sNcCar", sNcCar, null);
                 case "notraittips": return EpLive(typeof(NttHook), 1);
                 case "npcageoccult": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LsfCloseHook), 1), EpLive(typeof(LsfFruitHook), 1)), EpLive(typeof(LsfGenderHook), 1)), EpLive(typeof(LsfGhostHook), 1)), EpLive(typeof(LsfLifespanHook), 1)), EpLive(typeof(LsfPetAgingHook), 1));
@@ -731,6 +732,7 @@ namespace Ts3Fixes
                 case "npcanimalbigpark": return EpLive(typeof(SpnParkHook), 1);
                 case "npccarexit": return EpLive(typeof(NpcExitHook), 1);
                 case "npcdriverpool": return EpLive(typeof(NpcDriverPoolHook), 1);
+                case "npcgrouphome": return EpJoin(EpJoin(EpLive(typeof(NtnGroupHook), 0), EpLive(typeof(NtnVhomeHook), 0)), EpLive(typeof(NtnWantHook), 0));
                 case "npcloopexit": return EpLive(typeof(NleLoopHook), 0);
                 case "npcpartystatic": return EpLive(typeof(NpsCleanHook), 1, "sNpsParty", sNpsParty, null, "sNpsParty", sNpsParty, "static", "sNpsPending", sNpsPending, null, "sNpsPending", sNpsPending, "static", "sNpsHighest", sNpsHighest, null, "sNpsHighest", sNpsHighest, "static");
                 case "npcpopcensus": return EpJoin(EpJoin(EpLive(typeof(NpcPopInstHook), 0), EpLive(typeof(NpcPopRoleHook), 0)), EpLive(typeof(NpcPopTaskHook), 0));
