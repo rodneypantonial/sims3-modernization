@@ -1,43 +1,51 @@
-# Far events F3 (NPC party) handoff 12-27 (3)
+# Far events F3 (NPC party) handoff 12-27 (4)
 
-Branch `feature/far-events-npcparty-1227`, core part 4 (4a9c07ccf8) merged (528abd0d0a). Compiles, farevents selftest ok.
+Branch `feature/far-events-npcparty-1227`, core part 4 merged. Compiles, farevents selftest ok.
 Switches off. Nothing run in game. selftest-all not run. No background runs alive.
 
 ## Done this round
-- Guests are in the party at the reveal: `BringNpcGuests` is invoked directly. Its only sleep found is `ForcePlaceSim`
-  (`Sleep(0)` in a yielding context), skipped by `FevNpcHook.PlaceHook` while bringing. If that patch is refused (inlining
-  shape), the adapter does not register and logs MISSING: the smoke job must assert adapters.
-- Over 20 guests: the list EA sees during the call is the guests already on the lot plus D6 room; restored after, with
-  core fillers added to the guest list.
-- Host or partner with a body elsewhere: moved home, hidden, from `HhInvolved` while staging (core has no adapter call;
-  a core `virtual` in `FevBuild` would be cleaner). How often the host is away was not measured [inferred: common enough
-  for NPCs out at work or in town].
-- `View(r)` override (loaded lot). farevents lane source rules were on a commented-out line; fixed.
+- Hold now stops EA (`FarEventNpcParty.cs`): `Hold` marks the party, `FevNpcDefer` (hooks on `DisplayInvitation.DoDisplayInvitation`,
+  `PartyStartingSoon.DoPartyStartingSoon` / `DoNpcInvitationPhoneCall`) re-arms EA's own alarm 10 sim minutes later.
+  Runtime only: the save holds EA's callback, name and owner, so removing the mod leaves a normal party. After a load the
+  core's scan and 2 s sweep hold again. Not held: started parties, guests pending, a household / selected / unknown-scope
+  Sim invited. The pulse alarm still ends a party at its end time (verified in decompiled NpcParty.Pulse).
+- Test op `Ts3Fixes.Fixes.FevNpcPartyTest("start <hours>"|"state"|"look"|"away")`, counter 9510 = +7 stage put off.
 
-## Build (not yet registered)
+## Build (not registered)
 `TS3_REF_DIR=<main>/game-copy/assemblies node tools/setup/build-fixes.ts --on kFarEvents,kFarEvNpcParty --tag farevents-npcparty`
-`build/ts3fixes-on-kFarEvents-kFarEvNpcParty.package` sha256 923845c2c4f9aa62cd011605962b15d4cf391f4829f47d7fd35bdf050a312aa7
-(built with View added).
-
-## Mutants (for Duet)
-`node tools/harness/run-mutants.ts mods/ts3fixes/src/FarEventNpcParty.cs --check "node tools/selftest/farevents/run.ts"`
-(needs TS3_SELFTEST_FULL=1 without --dry). `--dry` run: 5 killed, 0 survived. The "0 scripts selected" was the default check.
+`build/ts3fixes-on-kFarEvents-kFarEvNpcParty.package` sha256 002cba569e7e1be2a36c811b2297bb011f76f7f5f14d0eecab94ec7d32fee42a
 
 ## Next
-1. Test op `FevNpcPartyTest("start"|"state"|"look"|"away")`, called by `reflect_call`: start =
-   `NpcParty.StartNpcParty(SimClock.Add(SimClock.CurrentTime(), TimeUnit.Hours, h), OutfitCategories.Everyday,
-   PartyType.NpcParty)`, repeat after `Exit()` until `CbIndex >= 0`; refuse when `!FevOn`. state: phase, `FevStatus()`,
-   guests on the lot, `sNpcParty` child type, counters 9503-9509.
-2. Queue from repro `far-eventcrowd-sv`: smoke first (adapters, switch read-back), then unseen to end, viewed before
-   start, viewed midway. `"gateBranch"`, `regexCases`, dry-run. 40-50 min [inferred].
-3. Register `ts3fixes.far-events-npcparty-1227` in builds.json (`tools/builds.ts`), docs/1064 F3 status, registry counters
-   (9509 = +6 fetched is inside the reserved ten), PLAN.md, gate-check.
-4. `node tools/static/refs-resolve-check.ts` skipped here (no `build/Ts3Fixes.dll` / game-copy in worktree).
-   check-docs-code and check-live-map passed.
-5. Open: no repro step that saves mid-build until core part 5 (being written) is merged.
+1. Queue (none written). Repro in tools/harness/repros.json: prefix of `far-eventcrowd-sv` steps 0-6 and 12-13 (menu, new
+   Sunset Valley, household autonomy off, clock). Then `patches` / switch read-back, `reflect_call`
+   `Ts3Fixes.Fixes.FevNpcPartyTest`:
+   - smoke: `start 3`, `away`, `state` must match `party=1 .*phase=Held .*errors=0 .*adapters=1 held=[1-9]`.
+   - unseen vs live: `start 3`, `away`, ultra past start: unseen `deferred=[1-9].*brought=0`, then past end `party=0 .*ended=[1-9]`;
+     live arm = `look` before start.
+   - viewed midway: `away` past start, `look`, `state` `brought=[1-9] .*onlot=[1-9]`.
+   Missing party must FAIL (`start` returns FAIL text; use mustMatch `^npcparty `). `"gateBranch"`, `regexCases`, dry-run.
+   No mid-build save step. Estimated 40-50 min [inferred].
+2. Register `ts3fixes.far-events-npcparty-1227` (`tools/builds.ts register --lineage far-events-npcparty-1227`), registry
+   counters 9503-9510, docs/index.md line, PLAN.md, fix ledger. docs/1064 F3 status belongs to the core lane for now.
+3. Mutants dry run: `node tools/harness/run-mutants.ts mods/ts3fixes/src/FarEventNpcParty.cs --check "node tools/selftest/farevents/run.ts" --dry`
+   (new lines for Hold / defer were not run through it; FarEventNpcParty.cs has no unit test of behaviour).
+4. `node tools/static/refs-resolve-check.ts`: needs game files by path (`<main>/game-copy`), check its options.
+5. gate-check, selftest-all.
 
 ## Notes
-- EA's `GetRoutableIndoorPositions(Host, 10u)` may place fewer guests than built; the rest stand on the lot [inferred].
-- run-mutants reports a stale inflight journal: far-events-core-1227 `FarEvent.cs` differs from a killed mutant run
-  (`probe-out/mutation/inflight/b4d312e5...json` in the main checkout). Core lane should check that file by hand.
+- Household parties: core `FevHh` + the guest check in `Hold`.
+- Resume releases the mark; EA goes on within 10 sim minutes.
 - Stray `C:/ts3wt/f3-build.log`, `C:/ts3wt/f3-edit.py` left (delete blocked by hook).
+
+## Open: core part 6 (NOT merged)
+`feature/far-events-core-1227` @56bd5f58f0 (review running). Merge, recompile, repin. Then:
+- Hold contract (docs/1064): true only if EA cannot start, advance or END the event, also after save/load, until Resume or End;
+  false writes nothing; repeat-safe. F3 gap: the pulse alarm can still end a held party at its end time (`NpcParty.Pulse`,
+  nobody arrived), and in `WaitForSelectableGuestToArrive` a selectable Sim entering the lot advances it. Fix: hook Pulse
+  while held, or agree the exception with the core lane.
+- Pass `r.Key` as the optional third argument of `FevClaim` / `FevHoldLot`. Smoke job forbids `HOLD-FAILED`.
+
+## Mutant dry run (this head)
+5 killed, 5 survived: `held stage runs`, `a shown lot stays held` and the other new Hold / Resume lines. The farevents
+selftest has no rule for them yet: add source rules in `tools/selftest/farevents/run.ts`.
+`check-live-map` not run (no `tools/check-live-map.ts`; find its path). check-docs-code ok.

@@ -12,12 +12,15 @@ using Sims3.SimIFace;
 namespace Ts3Fixes
 {
     // Far events lane F3 (docs/1064 3.3): NPC party. Switch farevnpcparty (default off, needs farevents).
-    // EA's party is only alarms and a lot-change listener until BringNpcGuests, so Hold writes nothing: what EA saves runs on
-    // by itself after a load. A viewed party that has started gets EA's own BringNpcGuests (EA only calls it for a selectable
-    // Sim on the lot). Unseen to the end: EA had no guests, so there is no outcome, only Exit.
+    // EA's party is only alarms and a lot-change listener until BringNpcGuests. Hold is runtime only: while it is set, EA's
+    // stage alarm re-arms itself (EA's own callback, name and owner) instead of advancing, so a save holds nothing but EA's
+    // party, which runs on without this mod. After a load the core scans and holds again. The pulse alarm is left alone: it
+    // only ends a party nobody came to. A viewed party that has started gets EA's own BringNpcGuests (EA only calls it for a
+    // selectable Sim on the lot). Unseen to the end: EA had no guests, so there is no outcome, only Exit.
     public static partial class Fixes
     {
-        const int kFevNpcPartySlot = 9503;                       // +0 added at creation, +1 guests brought, +2 ended, +3 refused (household), +4 left out (room), +5 errors, +6 host or partner fetched
+        const int kFevNpcPartySlot = 9503;                       // +0 added at creation, +1 guests brought, +2 ended, +3 refused (household), +4 left out (room), +5 errors, +6 host or partner fetched, +7 EA stage put off
+        const float kFevNpcDeferHours = 1f / 6f;                 // so EA goes on within 10 sim minutes of a release
         static void FevNpcPartyRegister(List<FevAdapter> into) { into.Add(new FevNpcParty()); }
 
         class FevNpcParty : FevAdapter
@@ -39,6 +42,15 @@ namespace Ts3Fixes
                 // the daily scan alone would miss a party made at 4:00 and started the same day
                 if (!Patch(typeof(NpcParty).GetNestedType("DisplayInvitation", kF), "Init", new Type[] { typeof(NpcParty) }, typeof(FevNpcHook), "InitHook", "InitOrig"))
                     throw new MissingMethodException("DisplayInvitation.Init");
+                Type soon = typeof(NpcParty).GetNestedType("PartyStartingSoon", kF);
+                sFnDisplay = inv.GetMethod("DoDisplayInvitation", kF, null, Type.EmptyTypes, null);
+                sFnSoon = soon == null ? null : soon.GetMethod("DoPartyStartingSoon", kF, null, Type.EmptyTypes, null);
+                sFnCall = soon == null ? null : soon.GetMethod("DoNpcInvitationPhoneCall", kF, null, Type.EmptyTypes, null);
+                if (sFnDisplay == null || sFnSoon == null || sFnCall == null
+                    || !Patch(inv, "DoDisplayInvitation", Type.EmptyTypes, typeof(FevNpcHook), "DisplayHook", "DisplayOrig")
+                    || !Patch(soon, "DoPartyStartingSoon", Type.EmptyTypes, typeof(FevNpcHook), "SoonHook", "SoonOrig")
+                    || !Patch(soon, "DoNpcInvitationPhoneCall", Type.EmptyTypes, typeof(FevNpcHook), "CallHook", "CallOrig"))
+                    throw new MissingMethodException("NpcParty stage alarms");
                 Type[] place = new Type[] { typeof(Sim), typeof(Vector3), typeof(Vector3), typeof(Lot) };
                 MethodInfo m = typeof(NpcParty).GetMethod("ForcePlaceSim", kF | BindingFlags.FlattenHierarchy, null, place, null);
                 if (m == null || !Patch(m.DeclaringType, "ForcePlaceSim", place, typeof(FevNpcHook), "PlaceHook", "PlaceOrig"))
@@ -83,10 +95,29 @@ namespace Ts3Fixes
                 return t;
             }
 
-            public override bool Hold(FevRec r) { return EaObject(r) != null; }
+            // false = EA's party stays live: started, guests on the way, or a household, selected or unknown-scope Sim invited
+            // mutant: ["household invitation held", "if (d == null || IsPlayerDesc(d)) return false;", ""]
+            // mutant: ["a started party held", "|| sFnPending.GetValue(p) != null", ""]
+            public override bool Hold(FevRec r)
+            {
+                NpcParty p = r.Ea as NpcParty;
+                if (p == null || EaObject(r) == null) return false;
+                object child = p.Child;
+                if (child == null || sFnPending.GetValue(p) != null) return false;
+                Type c = child.GetType();
+                if (c != sFnDisplay.DeclaringType && c != sFnSoon.DeclaringType && c != sFnWait) return false;
+                foreach (SimDescription d in FevNpcGuests(p))
+                    if (d == null || IsPlayerDesc(d)) return false;
+                sFevNpcHeld = r;
+                return true;
+            }
 
+            public override void Reset() { sFevNpcHeld = null; }
+
+            // mutant: ["a resumed party stays held", "sFevNpcHeld = null;   // released", ""]
             public override bool Resume(FevRec r, FevState s)
             {
+                sFevNpcHeld = null;   // released
                 NpcParty p = r.Ea as NpcParty;
                 if (p == null || EaObject(r) == null) return false;
                 if ((r.Flags & FevFlags.Viewed) == 0) return true;    // no view (household involved, scan): EA goes on
@@ -109,6 +140,7 @@ namespace Ts3Fixes
             {
                 NpcParty p = r.Ea as NpcParty;
                 if (p == null || EaObject(r) == null) return false;
+                sFevNpcHeld = null;
                 p.Exit();
                 PatchCounters()[kFevNpcPartySlot + 2]++;
                 return true;
@@ -116,8 +148,31 @@ namespace Ts3Fixes
         }
 
         static FieldInfo sFnParty, sFnGuests, sFnPending;
-        static MethodInfo sFnBring;
+        static MethodInfo sFnBring, sFnDisplay, sFnSoon, sFnCall;
         static Type sFnStarting, sFnWait;
+        static FevRec sFevNpcHeld;
+
+        // True = EA's stage alarm was re-armed and the callback must not run. A shown lot, a household Sim or the switch off
+        // lets it run even before the core has resumed the event. Any failure lets EA run.
+        // mutant: ["held stage runs", "return true;   // put off", "return false;"]
+        // mutant: ["a shown lot stays held", "|| CbIndex(r.Lot) < 0", ""]
+        static bool FevNpcDefer(object child, MethodInfo stage, string name)
+        {
+            try
+            {
+                FevRec r = sFevNpcHeld;
+                NpcParty p = sFnParty.GetValue(null) as NpcParty;
+                if (r == null || p == null || r.Ea != (object)p || (object)p.Child != child) return false;
+                if (!FevOn(r.Kind) || CbIndex(r.Lot) < 0 || FevHh(r)) return false;
+                FieldInfo f = stage.DeclaringType.GetField("mAlarmHandle", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (f == null) return false;
+                f.SetValue(child, AlarmManager.Global.AddAlarm(kFevNpcDeferHours, TimeUnit.Hours,
+                    (AlarmTimerCallback)Bind(typeof(AlarmTimerCallback), child, stage), name, AlarmType.AlwaysPersisted, p.Host));
+                PatchCounters()[kFevNpcPartySlot + 7]++;
+                return true;   // put off
+            }
+            catch (Exception e) { PatchCounters()[kFevNpcPartySlot + 5]++; FevFail("npc party hold", e); return false; }
+        }
 
         static List<SimDescription> FevNpcGuests(NpcParty p)
         {
@@ -220,6 +275,73 @@ namespace Ts3Fixes
             catch (Exception e) { PatchCounters()[kFevNpcPartySlot + 5]++; FevFail("npc party bring", e); }
         }
 
+        static FevRec sFevNpcTest;
+
+        // Test op for the queue (reflect_call): "start <hours>" | "state" | "look" | "away". Only harness test saves. It never
+        // ends or starts a party that has a household, selected or unknown-scope guest; "start" retries until EA picked an NPC
+        // host on a clouded lot with no such guest.
+        public static string FevNpcPartyTest(string op)
+        {
+            try
+            {
+                if (!FevOn(FevKind.NpcParty) || sFnParty == null) return "FAIL npcparty: switch or adapter off";
+                string[] a = op.Split(' ');
+                NpcParty p = sFnParty.GetValue(null) as NpcParty;
+                if (a[0] == "start")
+                {
+                    float hours = a.Length > 1 ? float.Parse(a[1]) : 3f;
+                    for (int tries = 1; tries <= 20; tries++)
+                    {
+                        if (p != null && p.Lot != null)
+                        {
+                            if (FevNpcHhGuest(p)) return "FAIL npcparty: a household party is on";
+                            p.Exit();
+                        }
+                        if (!NpcParty.StartNpcParty(SimClock.Add(SimClock.CurrentTime(), TimeUnit.Hours, hours), Sims3.SimIFace.CAS.OutfitCategories.Everyday, Party.PartyType.NpcParty))
+                            return "FAIL npcparty: EA found no host";
+                        p = sFnParty.GetValue(null) as NpcParty;
+                        if (p == null || p.Lot == null || FevNpcHhGuest(p) || CbIndex(p.Lot.LotId) < 0) continue;
+                        FevScanAll();                       // drops the exited ones and parks this one
+                        sFevNpcTest = null;
+                        foreach (FevRec r in sFevBook.All()) if (r.Ea == (object)p) sFevNpcTest = r;
+                        if (sFevNpcTest == null) return "FAIL npcparty: no record";
+                        return "npcparty start lot=0x" + p.Lot.LotId.ToString("X16") + " guests=" + sFevNpcTest.Guests.Length + " tries=" + tries;
+                    }
+                    return "FAIL npcparty: no party on a clouded lot in 20 tries";
+                }
+                if (sFevNpcTest == null) return "FAIL npcparty: not started";
+                if (a[0] == "look" || a[0] == "away")
+                {
+                    Household h = Household.ActiveHousehold;
+                    ulong lot = a[0] == "look" ? sFevNpcTest.Lot : h == null || h.LotHome == null ? 0 : h.LotHome.LotId;
+                    if (lot == 0) return "FAIL npcparty: no home lot";
+                    CameraController.FocusOnLot(lot, 20f, 45f, 0f);
+                    return "npcparty " + a[0];
+                }
+                if (p != sFevNpcTest.Ea) p = null;          // exited: EA keeps or nulls the static
+                int on = 0, all = 0;
+                if (p != null) foreach (SimDescription d in FevNpcGuests(p))
+                {
+                    all++;
+                    if (d != null && d.CreatedSim != null && d.CreatedSim.LotCurrent == p.Lot) on++;
+                }
+                int[] c = PatchCounters();
+                string names = "added,brought,ended,refused,left,errors,fetched,deferred";
+                string s = "npcparty state party=" + (p != null && p.Child != null ? "1" : "0") + " child=" + (p == null || p.Child == null ? "none" : p.Child.GetType().Name)
+                    + " phase=" + sFevNpcTest.Phase + " shown=" + (CbIndex(sFevNpcTest.Lot) < 0 ? "1" : "0") + " onlot=" + on + " guests=" + all;
+                string[] n = names.Split(',');
+                for (int i = 0; i < n.Length; i++) s += " " + n[i] + "=" + c[kFevNpcPartySlot + i];
+                return s + " | " + FevStatus();
+            }
+            catch (Exception e) { return "FAIL npcparty: " + e.GetType().Name + " " + e.Message; }
+        }
+
+        static bool FevNpcHhGuest(NpcParty p)
+        {
+            foreach (SimDescription d in FevNpcGuests(p)) if (d == null || IsPlayerDesc(d)) return true;
+            return IsPlayerDesc(p.Host == null ? null : p.Host.SimDescription);
+        }
+
         public class FevNpcHook
         {
             public void InitHook(NpcParty parent)
@@ -233,6 +355,14 @@ namespace Ts3Fixes
                 catch (Exception e) { PatchCounters()[kFevNpcPartySlot + 5]++; FevFail("npc party add", e); }
             }
             public void InitOrig(NpcParty parent) { } // receives NpcParty+DisplayInvitation.Init
+
+            // `this` is EA's child situation in all three
+            public void DisplayHook() { if (!FevNpcDefer(this, sFnDisplay, "NPC Party - Display Invitation")) DisplayOrig(); }
+            public void DisplayOrig() { }
+            public void SoonHook() { if (!FevNpcDefer(this, sFnSoon, "NPC Party - Party Starting Soon")) SoonOrig(); }
+            public void SoonOrig() { }
+            public void CallHook() { if (!FevNpcDefer(this, sFnCall, "NPC Party - Party Starting Soon")) CallOrig(); }
+            public void CallOrig() { }
 
             public static void PlaceHook(Sim sim, Vector3 position, Vector3 forward, Lot greetSimOnLot)
             {
