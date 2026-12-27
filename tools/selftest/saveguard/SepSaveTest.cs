@@ -272,6 +272,9 @@ namespace Ts3Fixes
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); PassportErrorHook.ErrorHook(1); SgBeforeDelete("Old"); SbSweep(0); SbSweep(60001); Ok(!sSaveBarrier, "sweep: after a failed upload, EA's field still set, a dead freeze thaws in a minute");
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); SbSweep(0); SbSweep(120000); Ok(sSaveBarrier, "sweep: an upload after a failed one counts again");
             New("lot"); SepWorld.Live(); sSgPrePaged.Add(5); SgSepReset(); Ok(sSgPrePaged.Count == 0 && SbHead("Old") == 0, "world quit clears the lots and the kept names");
+            // the kept name remembers the player's SaveName, not the temporary one another task has in it
+            New("lot"); M.SaveName = "mine.sims3"; Simulator.CurrentTask.Value = 5; bool theirs = SbClaim(); SbSet(M, "temp.sims3"); Simulator.CurrentTask.Value = 6;
+            Ok(theirs && SgKeepName("Old") && SepKept.Restore("Old") == "mine.sims3", "kept under an owned SaveName: the player's own is remembered, got " + SepKept.Restore("Old")); SbRestore();
             CopyFirst();
             Instantiator.kCloudedSeparateSave = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave();
             Ok(CloudedSaveGuardCore.Separate, "switch off, save guard armed: a new name is still possible");

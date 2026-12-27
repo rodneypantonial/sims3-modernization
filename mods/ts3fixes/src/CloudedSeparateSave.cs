@@ -311,7 +311,7 @@ namespace Ts3Fixes
         static bool SgKeepName(string name)
         {
             if (!SgBeforeDelete(name)) return false;
-            SepKept.Keep(name, Sims3.UI.Responder.Instance.OptionsModel.SaveName);
+            SepKept.Keep(name, (SbLent() ? sSbReal : null) ?? Sims3.UI.Responder.Instance.OptionsModel.SaveName);
             return true;
         }
         public class LiveExistsHook
