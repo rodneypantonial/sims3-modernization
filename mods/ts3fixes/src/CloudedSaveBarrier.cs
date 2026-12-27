@@ -240,7 +240,25 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
-        // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0);", ";"]
+        // docs/1071: a replaced save is the line "*name" until its new save is written ("/name" = written; no file name has either
+        // character). The write went through: its line goes. Beside other notes it is cancelled, not rewritten, so none can be lost
+        // mutant: ["a written save keeps its note", "if (only) CloudedIc.Carry(kSbNoteOp, 3, 0); else", "if (only) { } else"]
+        // mutant: ["a written save deletes an earlier note", "bool only = n == mine.Length;", "bool only = true;"]
+        static void SbNoteUnmark(string name)
+        {
+            try
+            {
+                int n = CloudedIc.Carry(kSbNoteOp, 1, 0);
+                if (n <= 0) return;
+                string mine = "*" + name + "\n";
+                bool only = n == mine.Length;
+                for (int i = 0; only && i < n; i++) only = (char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i) == mine[i];
+                if (only) CloudedIc.Carry(kSbNoteOp, 3, 0); else SbNoteWrite("/" + name);
+            }
+            catch (Exception) { }   // older asi
+        }
+
+        // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown", ";   // not shown"]
         // mutant: ["the note does not name the save", "told += (told.Length == 0 ? \"\" : \", \") + one;", "told = \"a game\";"]
         // mutant: ["a note read in part is deleted", "&& !cut", ""]
         static void SbNoteShow()
@@ -254,14 +272,19 @@ namespace Ts3Fixes
             string read = all.ToString(), told = "";
             if (cut) read = read.Substring(0, read.LastIndexOf('\n') + 1);   // no half name
             if (read.EndsWith("\n")) read = read.Substring(0, read.Length - 1);   // an empty line left is a save with no name
+            List<string> replaced = new List<string>();
             foreach (string line in read.Split('\n'))
             {
+                if (line.StartsWith("*")) { replaced.Add(line.Substring(1)); continue; }
+                if (line.StartsWith("/")) { replaced.Remove(line.Substring(1)); continue; }
                 string name = line.EndsWith(".sims3") ? line.Substring(0, line.Length - 6) : line;
                 string one = name.Length == 0 ? "a new game" : "\"" + name + "\"";
                 if (told.Contains(one)) continue;
                 told += (told.Length == 0 ? "" : ", ") + one;
             }
-            if (SgNotice(kSbNoted + told + (cut ? " and more, listed in ts3native\\save-lost.txt" : "") + ". What you did since the save before is not in it.") && !cut)
+            bool shown = told.Length == 0 || SgNotice(kSbNoted + told + (cut ? " and more, listed in ts3native\\save-lost.txt" : "") + ". What you did since the save before is not in it.");
+            foreach (string old in replaced) shown &= SgNotice(CloudedSaveGuardCore.ReplaceFailedNotice(old));
+            if (shown && !cut)
                 CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown, or not all of it: kept for the next world
         }
 

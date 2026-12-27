@@ -82,11 +82,18 @@ namespace Ts3Fixes
         static List<ulong> SgOut() { return new List<ulong>(sOut); }
         static class CloudedIc   // the native copy: Saves\<name> to <name>.keep-*
         {
-            public static int Copies; public static bool Fail, RenameFail, Missing; public static string From, Bytes; public static Action OnCarry;
+            public static int Copies; public static bool Fail, RenameFail, Missing; public static string From, Bytes, Note = "", Line = ""; public static Action OnCarry;
             public static int KeepFrom(string n) { From = n; return 1; }
             public static int Carry(int op, uint a, uint b)
             {
                 if (Missing) throw new MissingMethodException();
+                if (op == 24)   // save-lost.txt
+                {
+                    if (a == 0) { Line += (char)b; if (b == '\n') { Note += Line; Line = ""; } return 1; }
+                    if (a == 1) return Note.Length;
+                    if (a == 2) return Note[(int)b];
+                    Note = ""; return 1;
+                }
                 string k = From.ToLower(); if (k.EndsWith(".sims3")) k = k.Substring(0, k.Length - 6);
                 if (OnCarry != null) OnCarry();
                 if (op == 25)   // the rename: no second file
@@ -128,6 +135,10 @@ namespace Ts3Fixes
             ulong t0 = Simulator.CurrentTask.Value;
             Func<bool> saveAs = delegate { bool ok = SepWorld.Save(true); SepWorld.WriteFails = CloudedIc.RenameFail = false; return ok; };
             New(""); CloudedIc.Copies = 0; Ok(saveAs() && SepWorld.Files["old.keep"] == "old" && SepWorld.Files["old"] == "new" && CloudedIc.Copies == 0 && sNotice == null, "replace: the old save is renamed, not deleted");
+            string atWrite = null; New(""); SepWorld.InSync = delegate { }; SepWorld.AfterWrite = delegate { atWrite = CloudedIc.Note; };
+            Ok(saveAs() && atWrite == "*Old\n" && CloudedIc.Note == "", "replace: the note is there until the write has succeeded"); SepWorld.AfterWrite = null;
+            New(""); CloudedIc.Note = "Town\n"; Ok(saveAs() && CloudedIc.Note == "Town\n*Old\n/Old\n", "replace: an earlier lost save keeps its note");
+            New(""); SepWorld.WriteFails = true; saveAs(); Ok(CloudedIc.Note == "*Old\n", "replace, not written: the note stays");
             New(""); SepWorld.WriteFails = true; Ok(!saveAs() && SepWorld.Files["old.keep"] == "old" && sNotice.Contains("Old.sims3.keep-"), "replace, write fails: the notice says where the old save is");
             New(""); CloudedIc.RenameFail = true; CloudedIc.Fail = false; CloudedIc.Copies = 0; Ok(saveAs() && CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && sNotice == null, "replace, rename fails: a full copy");
             New(""); CloudedIc.RenameFail = true; Ok(saveAs() && SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new" && sNotice.Contains("Old - separate"), "replace, no copy either: no delete, written under a new name");
@@ -149,7 +160,7 @@ namespace Ts3Fixes
         }
         static void New(string why)
         {
-            SgSepReset(); SaveRun.MoveReset(); CloudedIc.Fail = true; sSgOutKept.Clear(); sSgCopyTold.Clear(); sOut.Clear(); sBusy = sThrow = sSaveBarrier = false; sReclouded = 0; sNotice = null; sSbWhy = null;
+            CloudedIc.Note = ""; SgSepReset(); SaveRun.MoveReset(); CloudedIc.Fail = true; sSgOutKept.Clear(); sSgCopyTold.Clear(); sOut.Clear(); sBusy = sThrow = sSaveBarrier = false; sReclouded = 0; sNotice = null; sSbWhy = null;
             SepWorld.Asked = 0; SepWorld.Files.Clear(); SepWorld.Files["old"] = "old"; SepWorld.Files["mine"] = "old"; SepWorld.Typed = "Old"; SepWorld.Upload = true; SepWorld.PreThrow = false; SepWorld.AnyWay = true; M.SaveName = "";
             SepWorld.AfterAsk = delegate { sBusy = sThrow = false; sOut.Clear(); };   // the reason is gone at the write: the lot loads on retry
             if (why == "lot" || why == "lot stays") sOut.Add(9);

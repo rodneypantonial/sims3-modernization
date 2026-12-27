@@ -116,6 +116,7 @@ namespace Ts3Fixes
             if (r == 1)
             {
                 sSgReplacedOld = CloudedSaveGuardCore.Bare(name);
+                SbNoteWrite("*" + sSgReplacedOld);   // a quit or crash before the write: the next world says where the old save is
                 // shortcut: with another task's save to come, whichever save ends first takes the notice; match by name if that happens
                 sSgReplacedTask = SaveRun.SepIn(Simulator.CurrentTask.Value) ? Simulator.CurrentTask.Value : 0;
                 return renamed;
@@ -145,6 +146,7 @@ namespace Ts3Fixes
             // mutant: ["another save takes the notice", "|| sSgReplacedTask != 0 && sSgReplacedTask != Simulator.CurrentTask.Value", ""]
             if (sSgReplacedOld == null || sSgReplacedTask != 0 && sSgReplacedTask != Simulator.CurrentTask.Value) return;
             if (!saved) SgNotice(CloudedSaveGuardCore.ReplaceFailedNotice(sSgReplacedOld));
+            else SbNoteUnmark(sSgReplacedOld);   // a failed write keeps it: a closing world shows no warning
             sSgReplacedOld = null;
         }
         // mutant: ["a late owner takes the newer save's paged lots", "if (SbLate() && (SbBusy() || SbLent())) return;", ""]
