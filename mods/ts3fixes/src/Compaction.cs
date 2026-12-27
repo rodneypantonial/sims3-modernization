@@ -112,6 +112,9 @@ namespace Ts3Fixes
         // harness baselines have it, every save of theirs was refused on 2026-11-02); IsOnVacation / university / future
         // cover the worlds that reload differently, IsTravelling the transition itself.
         // The first gate that refuses, for the native log (the 2026-11-02 harness saves were refused without a trace), or null.
+        // compaction's own reload is not held by the quit hooks: it would destroy a queued save
+        static bool CpSaveWaiting() { return SbBusy() || Simulator.GetTask(sSbLater) != null; }
+
         static string CpStateWhy()
         {
             if (!GameStates.IsInWorld()) return "not in a world";
@@ -122,6 +125,7 @@ namespace Ts3Fixes
             if (GameStates.MovingWorldName != null) return "moving to " + GameStates.MovingWorldName;
             if (Sims3.SimIFace.GameUtils.IsUniversityWorld()) return "a university world";
             if (Sims3.SimIFace.GameUtils.IsFutureWorld()) return "a future world";
+            if (CpSaveWaiting()) return "a save running or queued";
             WindowBase modal = UIManager.GetModalWindow();
             if (modal != null) return "a modal window (" + modal.GetType().Name + ")";
             string emergency = null;
@@ -218,6 +222,7 @@ namespace Ts3Fixes
                 screen = true;
                 Simulator.Sleep(0);
                 if (ShortcutOn("compactionfail")) throw new InvalidOperationException("compactionfail test switch");  // repro compaction-abort
+                if (CpSaveWaiting()) throw new InvalidOperationException("a save was asked behind the loading screen");   // no yield until the reload
                 sSbOwnLoad = true;
                 try
                 {

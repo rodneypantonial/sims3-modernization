@@ -243,6 +243,11 @@ static partial class Fixes {
 }
 const stubs: [string, string][] = [['LeaveOrig', 'L'], ['QuitOrig', 'Q'], ['QuitNowOrig', 'N'], ['LauncherOrig', 'X'], ['ReloadOrig', 'R']];
 const counted = stubs.reduce((c, [n, l]) => c.replace(new RegExp(`(public static void ${n}\\([^)]*\\) \\{) \\}`), `$1 order += "${l}"; }`), later);
+// compaction: it asks in its state test and again right before its own reload, with no yield in between
+const cpSrc = compaction.replace(/\r\n/g, '\n');
+const cpShape = (s: string) => s.includes('if (CpSaveWaiting()) return "') && /if \(CpSaveWaiting\(\)\) throw [^\n]*\n *sSbOwnLoad = true;/.test(s);
+const cpOk = cpShape(cpSrc) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) return "', 'return "')) && !cpShape(cpSrc.replace('if (CpSaveWaiting()) throw', 'throw'));
+if (!cpOk) console.log('FAIL compaction: a queued save is not waited for');
 const laterOk = laterRun(counted, '');
 if (!laterOk) console.log('FAIL queued save: a throw is told, a quit waits for it');
 let laterKilled = 0;
@@ -258,4 +263,4 @@ for (const [from, to] of laterMut) {
   else if (laterRun(counted.replace(at, to), '-mut')) console.log('FAIL mutant survived: ' + from); else laterKilled++;
 }
 console.log(`queued save: ${laterOk ? 'ok' : 'FAIL'}, mutations killed ${laterKilled}/${laterMut.length}`);
-process.exit(killed === mutants.length && okOver === over.length && laterOk && laterKilled === laterMut.length ? 0 : 1);
+process.exit(killed === mutants.length && okOver === over.length && laterOk && laterKilled === laterMut.length && cpOk ? 0 : 1);
