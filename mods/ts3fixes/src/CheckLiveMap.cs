@@ -630,6 +630,7 @@ namespace Ts3Fixes
                 case "ltwretesthh": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(LtwBsHook), 3), EpLive(typeof(LtwCashHook), 1)), EpLive(typeof(LtwCountHook), 2)), EpLive(typeof(LtwRecurseHook), 1)), EpLive(typeof(LtwRetestHook), 0, "sLtwRetestFlag", sLtwRetestFlag, typeof(bool)));
                 case "lunacysocials": return EpLive(typeof(LunacyHook), 0);
                 case "magicideal": return EpLive(typeof(MgiHook), 0);
+                case "magicvolunteerwait": return EpLive(typeof(StlTrickHook), 0, "sStlVolunteer", sStlVolunteer, null);
                 case "magnetroof": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(M4dBoltHook), 0), EpLive(typeof(M4dFightHook), 0)), EpLive(typeof(M4dMirrorHook), 0)), EpLive(typeof(M4dRoutineHook), 0)), EpLive(typeof(M4dSonicHook), 0)), EpLive(typeof(M4dSwagHook), 0, "sM4dSwagSoh", sM4dSwagSoh, null)), EpLive(typeof(M4dWolfHook), 0));
                 case "maidactiveonly": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SvfBurglarHook), 0), EpLive(typeof(SvfCleanHook), 0)), EpLive(typeof(SvfLectureHook), 1)), EpLive(typeof(SvfMaidHook), 1)), EpLive(typeof(SvfQuitHook), 1)), EpLive(typeof(SvfRepoHook), 0));
                 case "maidbonehildaquit": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SvfBurglarHook), 0), EpLive(typeof(SvfCleanHook), 0)), EpLive(typeof(SvfLectureHook), 1)), EpLive(typeof(SvfMaidHook), 1)), EpLive(typeof(SvfQuitHook), 1)), EpLive(typeof(SvfRepoHook), 0));
@@ -1108,6 +1109,8 @@ namespace Ts3Fixes
                 case "sproommatecap": return EpLive(typeof(RcpHook), 1);
                 case "sproommatejob": return EpLive(typeof(BSpRoommateHook), 1, "sRjSd", sRjSd, null);
                 case "stagechatcooldown": return EpLive(typeof(ScdHook), 1);
+                case "stagefootprintfail": return EpLive(typeof(StlStageHook), 0, "sStlFootprint", sStlFootprint, 1);
+                case "stagelightstuck": return EpLive(typeof(StlLightHook), 0, "sStlTrans", sStlTrans, typeof(bool), "sStlTrans", sStlTrans, null);
                 case "stairwaitend": return EpLive(typeof(SwePortalHook), 1);
                 case "starlightreset": return EpJoin(EpLive(typeof(BSlHook), 1), EpLive(typeof(BSlUseHook), 1));
                 case "startdup": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(SdChocoHook), 0), EpLive(typeof(SdFireHook), 0)), EpLive(typeof(SdFridgeHook), 0)), EpLive(typeof(SdPlaypenHook), 0)), EpLive(typeof(SdPoolHook), 0)), EpLive(typeof(SdSolarHook), 0)), EpLive(typeof(SdStadiumHook), 0));
