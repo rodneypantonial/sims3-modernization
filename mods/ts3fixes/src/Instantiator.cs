@@ -107,6 +107,11 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kPaintlevel10 = true;  // ON by default (restores EA's own odds, wanted by the user); paintlevel10 (docs/8202): EA's own odds for brilliant and masterpiece hold at level 10 too; the rest are normal paintings
+        [Tunable] public static bool kPaintingartist = true;  // ON by default (EA bug fix); paintingartist (docs/8202): the painter of an imported painting may name it, and it gets its bonus when he dies
+        [Tunable] public static bool kGalleryswap = true;  // ON by default (EA bug fix); galleryswap (docs/8202): a sold painting that goes to the art gallery can be looked at there, and replaces only a picture that hangs there
+        [Tunable] public static bool kStilllifelater = true;  // ON by default (EA bug fix); stilllifelater (docs/8202): a still life that was interrupted counts when it is finished with Continue
+        [Tunable] public static bool kTakepaintingkeep = true;  // ON by default (EA bug fix); takepaintingkeep (docs/8202): a finished painting or draft stays where it is when the inventory refuses it
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

@@ -438,6 +438,7 @@ namespace Ts3Fixes
                 case "fundsnochange": return EpLive(typeof(FncHook), 1);
                 case "funexittest": return EpJoin(EpJoin(EpJoin(EpLive(typeof(AfxDecayHook), 3), EpLive(typeof(AfxDesireHook), 1)), EpLive(typeof(AfxFunHook), 3)), EpLive(typeof(AfxPickHook), 1));
                 case "funexittesthh": return EpJoin(EpJoin(EpLive(typeof(AfxDecayHook), 3), EpLive(typeof(AfxDesireHook), 1)), EpLive(typeof(AfxPickHook), 1));
+                case "galleryswap": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(HpaArtistHook), 0), EpLive(typeof(HpaGalleryHook), 0, "sHpaSold", sHpaSold, null)), EpLive(typeof(HpaStillHook), 0)), EpLive(typeof(HpaStopHook), 0)), EpLive(typeof(HpaTakeHook), 0)), EpLive(typeof(HpaTenHook), 0));
                 case "genealogycycle": return EpLive(typeof(GgHook), 4, "sGgAnc", sGgAnc, null);
                 case "geniebanish": return EpLive(typeof(GbHook), 0);
                 case "ghostageupgrave": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GlAgeUpHook), 0, "sGlStandardExit", sGlStandardExit, 2), EpLive(typeof(GlChessHook), 0)), EpLive(typeof(GlGenieHook), 0)), EpLive(typeof(GlReaperRunHook), 0)), EpLive(typeof(GlSpawnHook), 0));
@@ -773,6 +774,8 @@ namespace Ts3Fixes
                 case "overtimetone": return EpLive(typeof(OtHook), 1);
                 case "overwatchresetgone": return EpLive(typeof(OverwatchResetGoneHook), 1);
                 case "owresettime": return EpJoin(EpLive(typeof(HcInstHook), 0), EpLive(typeof(HcTailHook), 0));
+                case "paintingartist": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(HpaArtistHook), 0), EpLive(typeof(HpaStillHook), 0)), EpLive(typeof(HpaStopHook), 0)), EpLive(typeof(HpaTakeHook), 0)), EpLive(typeof(HpaTenHook), 0));
+                case "paintlevel10": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(HpaArtistHook), 0), EpLive(typeof(HpaStillHook), 0)), EpLive(typeof(HpaStopHook), 0)), EpLive(typeof(HpaTakeHook), 0)), EpLive(typeof(HpaTenHook), 0));
                 case "panicdrowntimer": return EpLive(typeof(PdtHook), 1);
                 case "paparazzicooldown": return EpLive(typeof(PpcHook), 2);
                 case "paparazziradius": return EpLive(typeof(PrHook), 1, "sPrJig", sPrJig, null);
@@ -1120,6 +1123,7 @@ namespace Ts3Fixes
                 case "steadygigmiss": return EpLive(typeof(SteadyGigHook), 1, "sFtcSpec", sFtcSpec, null);
                 case "steadygignull": return EpLive(typeof(SgnHook), 1, "sSgnGigs", sSgnGigs, null);
                 case "stereoupgrade": return EpJoin(EpJoin(EpLive(typeof(BSuDanceHook), 1), EpLive(typeof(BSuSpeakerHook), 1)), EpLive(typeof(BSuUpHook), 1));
+                case "stilllifelater": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(HpaArtistHook), 0), EpLive(typeof(HpaStillHook), 0)), EpLive(typeof(HpaStopHook), 0)), EpLive(typeof(HpaTakeHook), 0)), EpLive(typeof(HpaTenHook), 0));
                 case "straycap": return EpLive(typeof(ScGateHook), 4);
                 case "strayleave": return EpLive(typeof(StrayLeaveHook), 1);
                 case "streetparkinglisten": return EpLive(typeof(SplDelHook), 1);
@@ -1140,6 +1144,7 @@ namespace Ts3Fixes
                 case "tagunseen": return EpLive(typeof(TagLoopHook), 2);
                 case "takeallrefused": return EpLive(typeof(TarHook), 1, "sTarSim", sTarSim, null);
                 case "takeariskguard": return EpLive(typeof(TakeARiskHook), 1);
+                case "takepaintingkeep": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(HpaArtistHook), 0), EpLive(typeof(HpaStillHook), 0)), EpLive(typeof(HpaStopHook), 0)), EpLive(typeof(HpaTakeHook), 0)), EpLive(typeof(HpaTenHook), 0));
                 case "talkoccupationchance": return EpLive(typeof(BTaoHook), 1);
                 case "technophobegame": return EpJoin(EpJoin(EpLive(typeof(TpgGamesHook), 1), EpLive(typeof(TpgPokerHook), 1)), EpLive(typeof(TpgTabletHook), 1));
                 case "teenjobcarpool": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CprHorseHook), 0), EpLive(typeof(CprSchoolHook), 0)), EpLive(typeof(CprSkipHook), 0)), EpLive(typeof(CprTeenHook), 0, "sCprPickUp", sCprPickUp, null)), EpLive(typeof(CprWorkHook), 0));
