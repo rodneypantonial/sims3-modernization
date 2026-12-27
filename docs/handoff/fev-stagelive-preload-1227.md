@@ -34,3 +34,8 @@ wiring (the queue drop and slot release have source rules only, the `FevAlive` r
 
 `farevents/run.ts` ok and the package compiles. Untested in game: the queue drop and ring member removal, the hold ending on a
 cancelled or throwing event, the route-end read. All have source rules only.
+
+## Gate papers (2026-12-28)
+
+- Added: design section in docs/1064, builds.json row `ts3fixes.package.fev-stagelive-preload-1227-ea169` (from e3e9cba21).
+- No game run: the package holds the FvcRoad code; wait for the coordinator.

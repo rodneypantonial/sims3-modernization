@@ -424,6 +424,24 @@ camera there halfway; first frame has host + 4), **unseen** (never look; compare
 - PRs #1706 and #1751 are named in the task; I found no description of them in the docs searched. #1706 appears only in a commit about
   renamed celebrity checks (docs/9201), so F5 and F6 check both first.
 
+## Lane: StageLive lots held out of the page sets (`fev-stagelive-preload-1227`, 2026-12-28)
+
+Changes (no new switch, acts only with the far-events kind on): `FevPageHold` keeps a lot with a due, Planned StageLive event out of
+the preload ring (`PlScan`), the background fill, the page-in seam's request pick and a queued preload in `SpiStep`, until the camera
+is in the ring or a household or selected Sim is there or routing there. Must-loads, save and Edit Town page-ins do not ask it.
+Details: `docs/handoff/fev-stagelive-preload-1227.md`.
+
+Pre-mortem:
+- The lot stays clouded for the whole event while nobody looks: bounded by the record's end.
+- A cancelled event or a throwing `Alive` must not hold a lot: the hold asks `FevAlive(x, false)`; unreadable state lets the lot page in.
+- A dropped queued entry could pin a ring cap slot: `PlDropRequested` removes the ring member too.
+- The harness op `recloud-fill` on a held lot: its queued entry is dropped and `sRcFillLot` stays set, so the poll answers
+  `fill waiting` until the camera comes or the world resets. Harness only; a smoke must not use that op on an event lot.
+- The `FevAlive` read and the queue drop have no behaviour test.
+
+Static review (2026-12-28, diff `ca75e091f...e3e9cba21` under `mods/` read, with the `SpiWant` queue writers, `FevComing`, `FevHh`,
+`FevSeen` and `Stageable`): no player-facing fault found. The one side effect is the harness op above. Not run here: selftests, game.
+
 ## 6. Open for F0
 - Far moodlet with a start time (1.6), and whether a `Held` `HouseParty` stage survives save and load with its alarm (1.7).
 - Reveal delay: whether the page-in path can hold a lot hidden for up to 3 s.
