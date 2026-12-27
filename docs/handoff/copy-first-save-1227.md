@@ -29,3 +29,29 @@ On the copy-ok path these still run after the helper; on the new-name path the f
 - CloudedSaveGuard.cs 1025, 1036 (`SgKeepWrite`, no copy armed; skipped whenever the helper holds the copy)
 - Not through the helper: CloudedSaveBarrier.cs 239 (kept name), 244 (town move), 367/450/456 (`DsRefuse`),
   385 (copy-only write), CloudedSaveGuard.cs 445 (`SgKeepsOld`, save-as over a file), travel and move routes.
+
+## Step 4 (WIP, commit 6c7b95410)
+
+Done:
+- `SgWriteJudge` (CloudedSaveBarrier.cs): the save checks refuse nothing at a write (`SaveRun.sSgWrite`), every damaged
+  lot goes to `SgKeepWrite`'s copy lists. The travel hold keeps its answer.
+- Kept name, no copy armable, copy failed inside EA's write: `sSgKeepOld`, and `SaveHook` writes under a new name.
+  The separate-save question is no longer asked.
+- `SgBeforeDelete` copies the file (`SgCopyFirst`) and lets EA delete; only a failed copy keeps it.
+- Short lot first judged inside the write: marked as copied, no second copy. `SgOutWarn` once per lot and session.
+
+Refusals left:
+- CloudedSaveBarrier.cs: another save still running and the caller is not in a task (two writes at once could give an
+  unloadable save); town move `ThTry` hold (step 5); `DsRefuse` ×3 (Sims without a body, separate).
+- `SaveHook` does not retry while the world changes (step 5). A refusal on a write that does not go through `SaveHook`
+  stays a refusal (Passport / new-town save onto a kept name: see item 5).
+
+Not done:
+- Selftests: savebarrier, householdexempt, clearnpc pass. saveguard: 14 FAILs that expect the old refusals (rewrite).
+  saveaudit: stops on a missing mutant anchor `if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;`
+  (probably from step 3, not checked). Not re-run after the step 2 cherry-picks.
+- Dead code to remove with the saveguard rewrite: `SgAskTell`, `SgSepRule`, `sSgSepAsk`, the refusal notices.
+- Item 3 (`.keep` total size log), item 4 (Switch anyway: covered generically by the checks, not traced),
+  item 5 (IL proof that autosave, pause menu, save-as, save-and-quit reach `SaveGameSynchronous`), 1.67 / 1.69 compile.
+- Step 2 picked: a496af7c7, 413762d58, 475eb259c. Its 11 selftest commits are not picked; third review pending.
+- Untracked `.scratch_edit*.py` in the worktree root: delete (a hook blocked it).
