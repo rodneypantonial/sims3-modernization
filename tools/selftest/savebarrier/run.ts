@@ -75,7 +75,7 @@ const shape: [string, boolean][] = [
   ['freeze read: SpiStep', /if \(!SpiAny\(\) \|\| sSaveBarrier\) return false;/.test(spi)],
   ['freeze read: catch-up scheduling', /static bool CxSyncNow\(\) \{ return !sCbSaveHooked \|\| sSaveBarrier \|\|/.test(cx)],
   ['freeze read: far parking', /excl != FM\.XNone \|\| sSaveBarrier \|\| SaveInProgress\(\) \? kGf1 : 0;/.test(fp)],
-  ['options prefix: freeze only, no clouding calls', ds.includes('SaveFreeze("options");') && !/RecloudSavePageIn|ScPageInAll|CbSaveFlush|CslPageInDeferred/.test(ds) && /finally \{ if \(!SbBusy\(\)\) SaveThaw\(\); \}/.test(ds)],
+  ['options prefix: freeze only, no clouding calls', ds.includes('SaveFreeze("options");') && !/RecloudSavePageIn|ScPageInAll|CbSaveFlush|CslPageInDeferred/.test(ds) && /finally \{ SbGiveBack\([^;]*, back\); if \(!SbBusy\(\)\) SaveThaw\(\); \}/.test(ds)],
   ['gate: inner normal save 11, inner travel waits, left in finally', /bool mustWrite = CloudedSaveGuardCore\.Ignored\(travel, kind\) \|\| gone;\s*if \(SbBusy\(\)\)\s*\{\s*if \(mustWrite\) SbWait\(kind, t0, false, asked\); else SbQueue\(kind, asked\);\s*\}\s*if \(SbBusy\(\) && !mustWrite\)[^]{0,600}return 11;[^]{0,1400}int token = SaveGate\.Enter\([^\n]*\n[^]{0,1200}?\n\s*bool done = false;\s*try\s*\{\s*uint r = SbRunRedo\(travel, kind, write, own\); if \(move\) run\.MoveCancel = r != 0;\s*done = true;[^}]*return r;\s*\}\s*finally\s*\{\s*SaveGate\.Leave\(token\);[^}]*if \(travel && !done\) \{ if \(!keepTravel\) sSbTravel = false; if \(!SbBusy\(\)\) SaveThaw\(\); \}\s*\}/.test(sb)],
   ['options save: waits, then refused and told, before any pre-work', /static bool SbOptionsRefused\(bool useSaveName, bool forceSaveAs\)[^]{0,200}if \(!SbBusy\(\) && !SbLent\(\) \|\| CloudedSaveGuardCore\.Ignored\(false, kind\)\) return false;\s*SbQueue\(kind, forceSaveAs \? null : SbTarget\(useSaveName\)\);/.test(sb) && /if \(SbOptionsRefused\(forceUseSaveName, forceSaveAs\)\) return false;\s*try \{ PatchCounters/.test(ds)],
   ['gate: refreshed by every pass and page-in, freed at world quit', /static bool SbPass\([^]{0,90}sSbPassN\+\+; SbAlive\(\);/.test(sb) && /static void SbPagedNote\([^\n]*\n\s*\{\s*SbAlive\(\);/.test(sb) && /static void SbReset\(\) \{[^\n]*SaveGate\.Reset\(\);/.test(sb)],
@@ -392,6 +392,10 @@ static partial class Fixes {
     // the worker has lent SaveName and is not at the gate yet
     s.SaveName = "temp.sims3"; sSbReal = "mine.sims3"; sSbBy = 1; Simulator.OnSleep = delegate { s.SaveName = "mine.sims3"; }; SbOptionsRefused(true, false);
     if (s.SaveName != "mine.sims3") { ok = false; Console.WriteLine("FAIL row in-task save during a lent name: writes " + s.SaveName); } sSbReal = null; Simulator.OnSleep = null;
+    // waited behind a Save As
+    s.SaveName = "mine.sims3"; busy = true; s.All.Clear(); Simulator.OnSleep = delegate { s.SaveName = "new.sims3"; }; string askd = SbTarget(true); SbOptionsRefused(true, false); bool sy = false, u = false; string back = SbLend(s, askd, ref sy, ref u); s.SaveHook(sy, u, false); SbGiveBack(s, back);
+    if (s.SaveName != "new.sims3" || sSbReal != null) { ok = false; Console.WriteLine("FAIL row the Save As name is not given back: " + s.SaveName); }
+    if (s.Wrote != "mine.sims3") { ok = false; Console.WriteLine("FAIL row in-task save behind a Save As: wrote " + s.Wrote); } s.SaveName = "mine.sims3"; busy = false;
     // destroyed with no trip: quit or load
     said.Clear(); CloudedIc.File = ""; SbDestroyed("save", "a.sims3");
     if (CloudedIc.File != "a.sims3\\n" || !said.Contains(kSbLaterLost)) { ok = false; Console.WriteLine("FAIL row destroyed without a trip: note=" + CloudedIc.File + " said=" + said.Count); }
@@ -418,7 +422,7 @@ if (!oweOk) console.log('FAIL a trip during the wait: not written, owed, written
 const laterOk = laterRun(counted, '');
 if (!laterOk) console.log('FAIL queued save: a throw is told, a quit waits for it');
 let laterKilled = 0;
-const laterMut: [string, string][] = [['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
+const laterMut: [string, string][] = [['m.SaveName = want;', ''], ['{ m.SaveName = now; sSbReal = null; } }', '{ sSbReal = null; } }'], ['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
   ['(!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) ', ''], ['(!SbHold(InWorldState.ExplorerExitToLauncher)) ', ''],
   ['(!SbHold(GameStates.TransitionToLoadMovingSave)) ', ''],
   ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['ok = SbRetry(r);', '{ }'], ['sSbThen = null;   // EA stays', ''],

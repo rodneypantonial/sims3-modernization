@@ -209,6 +209,22 @@ namespace Ts3Fixes
             sSbList.Add(new SbReq { Name = name, SaveAs = saveAs, Owed = owed });
         }
 
+        // a save asked inside a task is written under the name it was asked for, whatever SaveName became while it waited
+        // returns the name to put back, null = SaveName left alone
+        // mutant: ["a save behind a Save As is written to the new name", "m.SaveName = want;", ""]
+        static string SbLend(Sims3.UI.IOptionsModel m, string want, ref bool synchronous, ref bool useSaveName)
+        {
+            string kind = SgSaveKind();
+            if (want == null || CloudedSaveGuardCore.Ignored(false, kind)) return null;
+            if (SbBusy() || SbLent()) SbQueue(kind, want);   // the pre-work yields too
+            if (SbBusy() || SbLent() || string.Equals(want, SbTarget(useSaveName), StringComparison.OrdinalIgnoreCase)) return null;
+            string now = m.SaveName ?? "";
+            sSbReal = now; sSbBy = Simulator.CurrentTask.Value; m.SaveName = want;
+            synchronous = useSaveName = true;   // EA's async form would read SaveName after it is put back
+            return now;
+        }
+        static void SbGiveBack(Sims3.UI.IOptionsModel m, string now) { if (now != null) { m.SaveName = now; sSbReal = null; } }
+
         static bool SbLater(DisposeSaveHook save, bool synchronous, bool forceUseSaveName, bool forceSaveAs)
         {
             // sSbReal: the worker's save may not have reached the gate yet, and SaveName is not the player's
@@ -352,6 +368,7 @@ namespace Ts3Fixes
             {
                 // save guard R6.1: waits or refuses before any pre-work (CloudedSaveBarrier.cs)
                 if (SbLater(this, synchronous, forceUseSaveName, forceSaveAs)) return true;
+                string want = forceSaveAs ? null : SbTarget(forceUseSaveName);   // as asked, before any wait
                 if (SbOptionsRefused(forceUseSaveName, forceSaveAs)) return false;
                 try { PatchCounters(); DisposeSpreadFlush(); } catch (Exception) { } // never block a save
                 try { SeasonImposterFlush(); } catch (Exception) { } // seasonimposter: the save holds fresh imposters (SeasonImposter.cs)
@@ -365,8 +382,13 @@ namespace Ts3Fixes
                 try { FarSaveFlush(); } catch (Exception) { } // farobjlot: no lot is parked while EA writes (FarSidecar.cs, docs/358 §10)
                 try { BuSaveAttach(); } catch (Exception) { } // born cemeteries: parked urn logics ride in the write as vanilla's (CloudedBornUrn.cs)
                 bool saved;
-                try { saved = SaveOrig(synchronous, forceUseSaveName, forceSaveAs); }
-                finally { if (!SbBusy()) SaveThaw(); } // not for a save refused inside a running one; a save cancelled before EA's write (G3 gate) thaws too; a travel save stays frozen
+                string back = null;
+                try
+                {
+                    back = SbLend(Sims3.UI.Responder.Instance.OptionsModel, want, ref synchronous, ref forceUseSaveName);
+                    saved = SaveOrig(synchronous, forceUseSaveName, forceSaveAs);
+                }
+                finally { SbGiveBack(Sims3.UI.Responder.Instance.OptionsModel, back); if (!SbBusy()) SaveThaw(); } // not for a save refused inside a running one; a save cancelled before EA's write (G3 gate) thaws too; a travel save stays frozen
                 try { FarSaveDone(saved); } catch (Exception) { } // far sidecar block of this save (FarSidecar.cs)
                 try { BuSaveDetach(); } catch (Exception) { } // no-op while EA's save is still in progress (CbStep detaches later)
                 try { PlayedSyncKey(); } catch (Exception) { } // Save As: the played-household sidecar follows the new name (PlayedHouseholds.cs)

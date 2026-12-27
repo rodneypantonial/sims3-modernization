@@ -66,7 +66,7 @@ namespace Ts3Fixes
         static int sSbPassN, sScLots, sReclouded, sFails, sN;
         static List<ulong> sOut = new List<ulong>();
         static bool CbLive() { return true; }
-        static bool SbBusy() { return sBusy; }
+        static bool SbBusy() { return sBusy; } static bool SbLent() { return false; }
         static void SbWait(string k, int t, bool q, string asked) { } static string SbTarget(bool useSaveName) { return null; } static string SbAsked() { return null; }
         static void SbQueue(string k, string asked) { sQueued++; if (sQueueEnds) sBusy = false; }
         static bool sQueueEnds;
