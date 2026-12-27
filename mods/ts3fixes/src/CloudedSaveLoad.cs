@@ -875,7 +875,7 @@ namespace Ts3Fixes
             if (refuse && CloudedSaveGuardCore.Told(why) && ids != null)
             {   // lots that are out only: a lot without its scripts has its own question (SgAskTell)
                 List<ulong> outOnly = ids.FindAll(o => !sSgNoScript.ContainsKey(o));
-                if (outOnly.Count > 0) SgNotice(CloudedSaveGuardCore.Separate ? CloudedSaveGuardCore.SepOutNotice(SgLotNames(outOnly)) : CloudedSaveGuardCore.OutNotice(SgLotNames(outOnly)));
+                if (outOnly.Count > 0) SgNotice(CloudedSaveGuardCore.ForKind(why, CloudedSaveGuardCore.Separate ? CloudedSaveGuardCore.SepOutNotice(SgLotNames(outOnly)) : CloudedSaveGuardCore.OutNotice(SgLotNames(outOnly))));
             }
             if (left != 0)
             {

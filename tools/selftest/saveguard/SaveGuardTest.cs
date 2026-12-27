@@ -376,6 +376,12 @@ namespace Ts3Fixes
             SgTarget("a - separate.sims3", true); BeginTry(); Ok(!SgOutRefuse(SgOut(), false, "save"), "separate: the separate save can be saved again");
             SgTarget("a.sims3", true); BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save"), "separate: the first save stays refused");
             CloudedSaveGuardCore.Separate = CloudedSaveGuardCore.SepFilled = false; sSgSepAsk = false; Rows.Clear(); Ok(!SgKeepsOld(), "save as: no lot out, EA goes on");
+            foreach (string text in new string[] { CloudedSaveGuardCore.kBusyNotice, CloudedSaveGuardCore.SepOutNotice("Lot"), CloudedSaveGuardCore.OutNotice("Lot") })
+            {
+                Ok(CloudedSaveGuardCore.ForKind(CloudedSaveGuardCore.kGame, text) == text, "a normal save keeps its text");
+                string forced = CloudedSaveGuardCore.ForKind(CloudedSaveGuardCore.kForced, text);
+                Ok(!forced.Contains("last save") && forced.Contains("may already be deleted"), "a forced save does not say the last save is unchanged");
+            }
             Ok(CloudedSaveGuardCore.SepName("Town.sims3", n => false) == "Town - separate", "separate: new name");
             Ok(CloudedSaveGuardCore.SepName("Town", n => n == "Town - separate") == "Town - separate 2", "separate: a name that exists is skipped");
             Ok(CloudedSaveGuardCore.SepName("Town", n => true) == null && CloudedSaveGuardCore.SepName("", n => false) == null, "separate: no free name, no save");

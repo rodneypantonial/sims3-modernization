@@ -153,7 +153,7 @@ const over: [string, string, string, string][] = [
   ['a gone-over save is written', 'sb', 'return mustWrite;\n', 'return true;\n'],
   ['rollback over the newer save', 'sb', 'if (sSbWrote != wrote) return;', ''],
   ['the options save does not wait', 'sb', 'if (Instantiator.kCloudedSavePageInFirst) SbWait(kind, System.Environment.TickCount);', ''],
-  ['the options refusal is not told', 'sb', 'if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.kBusyNotice);\n            return true;', 'return true;'],
+  ['the options refusal is not told', 'sb', 'if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));\n            return true;', 'return true;'],
   ['a save on top clears the running save\'s alarms', 'sb', 'try { if (!SaveGate.Shared()) DvClear(); }', 'try { DvClear(); }'],
   ['a refused save on top clears the running save\'s alarms', 'sb', ' && !SaveGate.Shared()) DvClear(); SaveThaw();', ') DvClear(); SaveThaw();'],
   ['the gate forgets the third save down', 'sb', 'sAt = now; In i = new In();', 'if (sIn.Count > 1) sIn.RemoveAt(0); sAt = now; In i = new In();'],

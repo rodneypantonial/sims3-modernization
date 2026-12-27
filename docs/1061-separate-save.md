@@ -30,12 +30,12 @@ So setting `SaveName` and calling with `(true, false)` takes the same steps as E
 
 Build (`mods/ts3fixes/src/CloudedSeparateSave.cs`):
 
-- `SeparateSaveHook` wraps the function. With `SepFilled`, the third save is tried under its own name, then the player is asked, then the first free name (`<name> - separate`, `2` to `99`) is written. `SgSepRule` refuses that write when the target is there or `SepFilled` is false.
+- `SeparateSaveHook` wraps the function. With `SepFilled`, the third save is tried under its own name, then the player is asked, then the first free name (`<name> - separate`, `2` to `99`; tested with `CnThere`, not with EA's hooked test) is written. `SgSepRule` refuses that write when the target is there or `SepFilled` is false.
 - `SaveExistsHook` wraps `SaveFileNameExists`, which EA calls at 028e, before the question and `DeleteSaveFile` (02b4) [verified in IL; its only caller]. If the name exists, `SgBeforeDelete` pages every lot in with the save's own settle pass (waits and retries up to 30 s) and asks the save guard. A lot still out, a throw or another save still running: the answer is "not there", so EA skips the delete, `SbRun` refuses this save and `SaveName` is put back. All lots in: page-outs stay frozen until the save returns, then those lots are clouded again.
 - Waiting is safe at that point: EA's own name dialog (025f) and question (02ab) yield in the same task just before and after it [verified in IL].
-- `LiveExistsHook` (first save in a new town, `LiveModeState` 03b0, delete at 03dc) and `PassportExistsHook` (`PassportWizardModel.SaveAndEnd` 0085 and 0334) do the same, but EA saves later in another task, and neither route has a refusal of its own after "not there" [verified in IL]. So `SepKept` remembers the name and the `SaveName` from before. The head of `SbRun` refuses every write to a kept name while its file exists, before the rules that write anyway (town move, target gone). If the file is gone, EA deleted it after the player agreed: the name is free again. `SeparateSaveHook` puts the earlier `SaveName` back, also on a throw; a kept name is never put back, then EA asks for a name.
-- Passport: `PassportEndHook` (no upload started) and `PassportErrorHook` (`OnPassportErrorNotify`, every failed upload) end the freeze and cloud the lots again. An upload that never answers is ended by the sweep. A world quit clears the lots and the kept names.
-- Passport and first-town saves are `kForced`: the refusal names the lot, but it does not count as one of the two refusals.
+- `LiveExistsHook` (first save in a new town, `LiveModeState` 03b0, delete at 03dc) and `PassportExistsHook` (`PassportWizardModel.SaveAndEnd` 0085 and 0334) do the same, but EA saves later in another task, and neither route has a refusal of its own after "not there" [verified in IL]. So `SepKept` remembers the name and the `SaveName` from before. The head of `SbRun` refuses every write to a kept name while its file exists, before the rules that write anyway (town move, target gone). Two checks free the name again: the player agreed to replace it (`DeleteHook` on `GameUtils.DeleteSaveFile`, which EA calls only after the yes, also when that delete leaves the file), or the file is gone. Asked but not agreed, the name stays kept. A town move refused here is marked first, so `MoveHook` stops the move. `SeparateSaveHook` puts the earlier `SaveName` back, also on a throw; a kept name is never put back, then EA asks for a name.
+- Passport: `PassportEndHook` (no upload started) and `PassportErrorHook` (`OnPassportErrorNotify`, every failed upload) end the freeze and cloud the lots again. An upload that never answers is ended by the sweep, which also clouds the lots again. A world quit clears the lots and the kept names.
+- Passport and first-town saves are `kForced`: the refusal names the lot, but it does not count as one of the two refusals. Its text does not say that the last save is unchanged, because EA may have deleted the replaced file already.
 - A save under a new name is refused like any other and names the lot; it is never written with the lot empty. `kGoneLots` now only shows for a write that goes ahead (old rule, town move) and no longer says that the game removed a file.
 - The marks are in `SaveRun`, found by the task of the save.
 - A real world change is `IsTravelling` or `MovingWorldName`. `HasTravelData` is only `sTravelData != null`, which `IsOnVacation` also needs, so it is true on a vacation world [verified in IL].
@@ -46,7 +46,7 @@ Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not a
 
 | Failure | Effect | Guard |
 |---|---|---|
-| New name already exists | a save is lost | two checks above |
+| New name already exists | a save is lost | all three hooks and the head of `SbRun` above |
 | Separate save fails (disk full, name too long) | game points at a missing save | `SaveName` is put back, player told |
 | Player thinks the separate save is complete | old lot found later | the question before the write and the message after it |
 | Lot never counts as tried (unknown list) | refused at every save | as before; the earlier save stays whole |
@@ -69,7 +69,8 @@ Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not a
 - Keep data written by a page-in before `RcSaveBegin` is cleared by the save itself; thought harmless because those lots are in [inferred].
 - **Waits for Rodney's decision:** a travel save and a town-move save still write such a lot empty, after a copy of the save. EA ignores a refusal there. Not changed here.
 - New town saved under the old town's name after "Continue without saving": this is `LiveModeState` 03b0, so `LiveExistsHook` sees it. A lot that is still out keeps the old town's file, before the delete. All lots in and the player agrees: EA's normal replace, and we make no copy.
-- That question can be missed: EA compares the typed name with the names without `.sims3`. On the new-town and Passport routes the typed name is not stripped, so "Old.sims3" is "not there" by EA's own test [verified in IL for Passport; whether the dialog allows a dot is unknown]. Not changed.
+- EA's own test misses a typed extension: it compares the name with the names without `.sims3`. New town and Passport do not strip the typed name, so "Old.sims3" was "not there"; Save As strips it once, so "Old.sims3.sims3" was "not there" too. Each time EA then wrote `Old.sims3` without asking [verified in IL; whether the dialogs allow a dot is unknown]. All three hooks now take one `.sims3` off (any case) before EA's test. That is the file EA writes on every route, because it adds the extension only when it is missing. Typed on a forced route, "Old.sims3.sims3" is another file, and that one is checked.
+- `<name>.sims3.sims3` typed in Save As over an existing save: EA asks, then calls `DeleteSaveFile` with "Old.sims3". Whether the engine deletes that file is unknown; the save replaces it either way.
 - The Steam 1.67 IL was not compared.
 
 ## 5. Filling the lot

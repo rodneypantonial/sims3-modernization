@@ -238,6 +238,10 @@ namespace Ts3Fixes
         // write has nothing left to protect, so no refusal (an unreadable list counts as listed); other saves are not touched
         public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }
         public const string kBusyNotice = "Not saved: another save is still running. Your game and your last save are unchanged. Save again in a moment.";
+        // mutant: ["a forced save says the last save is unchanged", "kind == kForced ? text.Replace(kUnchanged, kForcedText) : text", "text"]
+        // EA has deleted a file the player agreed to replace before a forced save starts: that text may not say the last save is unchanged
+        const string kUnchanged = "Your game and your last save are unchanged.", kForcedText = "Your game is unchanged but not saved yet. If you replaced a save, that file may already be deleted.";
+        public static string ForKind(string kind, string text) { return kind == kForced ? text.Replace(kUnchanged, kForcedText) : text; }
         // docs/1061: set once the hook of the separate save is in (CloudedSeparateSave.cs)
         public static bool Separate;
         // true once the separate save can hold a lot's older copy or the shipped lot (docs/1061 sec. 5). Nothing sets it yet: until
