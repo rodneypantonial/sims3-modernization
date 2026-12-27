@@ -182,10 +182,10 @@ const later = readFileSync(join(SRC, 'DisposeSpread.cs'), 'utf8').replace(/\r\n/
 // the owed save (CloudedSaveBarrier.cs, the real text): the recheck at the write, and the write once saving is allowed
 const sbText = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '');
 const oweWrap = sbText.match(/write = delegate \{ if \(!SbSaveOff\(\)\)[^\n]*\};/)![0];
-const waitCond = sbText.match(/while \(queued \? ([^:]*?) : SaveGate\.Wait/)![1];
+const waitCond = sbText.match(/while \((queued \? [^\n]*?)\) \{ try \{ using/)![1];
 const owed = sbText.slice(sbText.indexOf('        const string kSbOwedNotice'), sbText.indexOf('        // audit F2:'))
   + sbText.match(/ {8}static void SbQueue\([^\n]*\n/)![0] + sbText.match(/ {8}static bool SbOptionsRefused\([^]*?\n {8}\}\n/)![0]
-  + `static bool live; static void SbWait(string kind, int t0, bool queued, string asked) { if (live) { while (${waitCond}) { try { Simulator.Sleep(0); } catch (InvalidOperationException) { break; } } return; } if (during != null) { Action d = during; during = null; d(); } SbDestroyed(kind, asked); throw new ResetException(); } static Action during; static string SgSaveKind() { return "save"; }
+  + `static bool live; static void SbWait(string kind, int t0, bool queued, string asked) { if (live) { while (${waitCond}) { try { Simulator.Sleep(0); } catch (InvalidOperationException) { break; } } return; } if (during != null) { Action d = during; during = null; d(); } SbDestroyed(kind, asked); throw new ResetException(); } static Action during; static string sKind = "save"; static string SgSaveKind() { return sKind; }
   static W Wrap(W ea, string kind) { string asked = SbAsked(); W write; ${oweWrap} return write; }`;
 // the Save As wait before EA's delete: SaveName is still the current file there, so it owes no name
 if (!/SbWait\("save as", System\.Environment\.TickCount, false, null\);/.test(readFileSync(join(SRC, 'CloudedSeparateSave.cs'), 'utf8'))) { console.log('FAIL the Save As wait before the delete owes the current name'); process.exit(1); }
@@ -230,6 +230,7 @@ namespace Sims3 { namespace Gameplay { namespace UI { public class OptionsModel 
 class LoadSaveFileInfo : IDisposable { public string ID; public void Dispose() { } }
 static class LoadSaveManager { public static string ID = "loaded.sims3:World"; public static LoadSaveFileInfo GetCurrentSaveGameInfo() { return ID == null ? null : new LoadSaveFileInfo { ID = ID }; } }
 static class CloudedSaveGuardCore { ${fileRule} public static bool Full; public static bool Ignored(bool travel, string kind) { return kind == "move"; } public const string kBusyNotice = "busy"; public static bool Told(string kind) { return false; } public static string ForKind(string kind, string s) { return s; } public static string SepName(string from, System.Func<string, bool> there) { return Full ? null : "new"; } }
+static class SaveGate { public static bool Wait(int now, int since) { return false; } }   // the 30 s ceiling is over
 static class TravelUtil { public static bool PlayerMadeTravelRequest; }
 static class GameStates {
   public static bool IsTravelling, WorldMoveRequested;
@@ -429,6 +430,16 @@ static partial class Fixes {
     Simulator.OnSleep = delegate { throw new InvalidOperationException(); }; sy = true; u = false; back = SbLend(s, "asked.sims3", ref sy, ref u, out mine);
     need(!mine && u && s.SaveName == "asked.sims3", "outside a task: its own name"); SbGiveBack(s, back, mine);
     need(s.SaveName == "fresh.sims3" && sSbHeld, "outside a task: the owner's name is back"); Simulator.CurrentTask = me; SbRestore(); Simulator.OnSleep = null;
+    // a town move behind another owner, the gate busy past its ceiling: it waits for the owner and never touches its SaveName
+    sKind = "move"; s.SaveName = "mine.sims3"; Simulator.CurrentTask = other; mineB = SbClaim(); SbSet(s, "temp.sims3"); Simulator.CurrentTask = me; busy = true; s.All.Clear();
+    Simulator.OnSleep = delegate { busy = true; need(s.SaveName == "temp.sims3", "move: the owner's name is untouched while it waits"); Simulator.CurrentTask = other; s.SaveName = "mine.sims3"; SbRelease(mineB); Simulator.CurrentTask = me; };
+    sy = true; u = false; back = SbLend(s, "asked.sims3", ref sy, ref u, out mine); need(mine && s.SaveName == "asked.sims3", "move behind an owner: its own name"); s.SaveHook(sy, u, false); SbGiveBack(s, back, mine);
+    need(s.Wrote == "asked.sims3" && s.SaveName == "mine.sims3" && !sSbHeld, "move behind an owner: written and given back");
+    // the wait cannot go on inside a task: the claim fails and SaveName stays the owner's
+    Simulator.CurrentTask = other; mineB = SbClaim(); SbSet(s, "temp.sims3"); Simulator.CurrentTask = me; busy = true;
+    Simulator.OnSleep = delegate { busy = true; throw new InvalidOperationException(); };
+    sy = true; u = false; back = SbLend(s, "asked.sims3", ref sy, ref u, out mine); need(!mine && back == null && s.SaveName == "temp.sims3", "in a task no name is written under a live owner"); SbGiveBack(s, back, mine);
+    Simulator.OnSleep = null; SbRestore(); sKind = "save"; busy = false;
     // waited behind a Save As
     s.SaveName = "mine.sims3"; busy = true; s.All.Clear(); Simulator.OnSleep = delegate { s.SaveName = "new.sims3"; }; string askd = SbTarget(true); SbOptionsRefused(true, false); sy = false; u = false; back = SbLend(s, askd, ref sy, ref u, out mine); s.SaveHook(sy, u, false); SbGiveBack(s, back, mine);
     if (s.SaveName != "new.sims3" || sSbHeld) { ok = false; Console.WriteLine("FAIL row the Save As name is not given back: " + s.SaveName); }
@@ -440,7 +451,7 @@ static partial class Fixes {
     return ok ? 0 : 1;
   }
 }`);
-  try { execFileSync(CSC, ['/nologo', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' }); execFileSync(exe, [], { stdio: 'ignore' }); return true; }
+  try { execFileSync(CSC, ['/nologo', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' }); execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; }
   catch { return false; }
 }
 const stubs: [string, string][] = [['LeaveOrig', 'L'], ['QuitOrig', 'Q'], ['QuitNowOrig', 'N'], ['LauncherOrig', 'X'], ['ReloadOrig', 'R'], ['MovingOrig', 'M']];
@@ -472,6 +483,7 @@ for (const [from, to] of [['SbSet(m, name);', ''], ['m.SaveGame(true,', 'm.SaveG
   ['if (!sSbList.Remove(r) || ok) continue;', 'sSbList.Remove(r); if (ok) continue;'], ['bool mine = SbClaim();   // SbWork', 'bool mine = false;   // SbWork'], ['if (name != null) m.SaveName = now; SbRelease(mine);', 'if (name != null) m.SaveName = now;'], ['sSbNow ?? (', '(false ? null : '],
   ['sSbList.Remove(r);\n', '\n'], ['&& !sSbOwnLoad && !SbPending())', '&& !sSbOwnLoad)'], ['SgNotice(kSbLaterLost); SbDropAll();', 'SgNotice(kSbLaterLost);']]) laterMut.push([from, to]);
 laterMut.push(['sSbTask = Simulator.AddObject', 'Simulator.AddObject']);
+laterMut.push(['Simulator.CurrentTask.Value == 0 && SbLent()', 'SbLent()']);
 for (const [from, to] of laterMut) {
   const at = from.startsWith('(!') ? 'if ' + from : from;
   if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);
@@ -480,7 +492,7 @@ for (const [from, to] of laterMut) {
 const oweMut: [string, string][] = [['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
   ['if (!SbSaveOff()) return ea(); SbOwe', 'return ea(); SbOwe'], ['|| SbSaveOff()) return;', ') return;'], ['foreach (SbReq r in sSbList) r.Owed = false;', ''], ['if (SbPending()) return;', ''], ['if (sSbList.RemoveAll(r => r.Name == null) > 0) SgNotice(kSbLaterLost);', ''], ['if (read.EndsWith("\\n"))', 'if (false)'],
   ['forceSaveAs ? null : SbTarget', 'SbTarget'],
-  ['SbOwe(kind, want);', ''], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0);', ';'], ['if (SgNotice(kSbNoted', 'if (true | SgNotice(kSbNoted'],
+  ['SbOwe(kind, want);', ''], ['|| SbLent())', '|| !SbBusy() && SbLent())'], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0);', ';'], ['if (SgNotice(kSbNoted', 'if (true | SgNotice(kSbNoted'],
   ['told += (told.Length == 0 ? "" : ", ") + one;', 'told = "a game";'], ['SbNoteShow();   /* once per world */', ''], ['if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;', '']];
 for (const [from, to] of oweMut) {
   if (!owed.includes(from)) console.log('FAIL mutant anchor missing: ' + from);

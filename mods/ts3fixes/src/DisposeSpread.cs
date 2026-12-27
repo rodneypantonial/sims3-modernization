@@ -245,8 +245,10 @@ namespace Ts3Fixes
             {
                 if (ignored) SbWait(kind, System.Environment.TickCount, false, want); else SbQueue(kind, want);
             }
-            if (SbLent())
-            {   // still owned = outside a task: the owner is stopped, so this call gets its name and the owner's is put back after it
+            // outside a task the owner is stopped, so this call gets its name and the owner's is put back after it. In a task never:
+            // the owner is live, and its restore would leave this name for the next save (the claim below fails instead)
+            if (Simulator.CurrentTask.Value == 0 && SbLent())
+            {
                 string held = m.SaveName ?? "";
                 m.SaveName = want ?? sSbReal ?? held;
                 synchronous = useSaveName = true;
