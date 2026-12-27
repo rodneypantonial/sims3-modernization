@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12404-friends-talk.md` (2026-12-25, decompiled, built, NOT RUN): `friendstalk` (hh twin off), `talklonger`, `divaask`, and `dislikeschildrenvisit` of docs/2026 now ON (119681-119704): friends on one community lot get EA's party weight for a talk; a talk of friends gets one more round; Divas ask for compliments by themselves; guests who dislike children leave them alone; queue `friendstalk-1225`
