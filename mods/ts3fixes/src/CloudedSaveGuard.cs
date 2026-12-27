@@ -966,6 +966,7 @@ namespace Ts3Fixes
         // again. Every save EA can refuse, whatever RecordSkip is; a travel save and a town move that EA cannot stop are written and warned.
         static uint SgKeepWrite(bool travel, string kind, SgWriteFn ea)
         {
+            if (kind != CloudedSaveGuardCore.kHold && CbLive()) SgCopyDeferred(travel);   // copied lots are not "new" below
             // copied = a copy of the save of this name was made for it; a copy of another name saves nothing of this one
             string name = "|" + (travel ? SgTripSave().ToLowerInvariant() : sSgName) + "|", m = null;
             List<SgEntry> sh = sSgKeepShort.FindAll(e => e.Kept == null || !e.Kept.Contains(name));

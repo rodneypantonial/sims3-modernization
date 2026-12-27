@@ -1377,7 +1377,8 @@ static void TestClouded() {
                     }
                     SYSTEMTIME t0 = {2026, 12, 1, 14, 20, 15, 7, 0};
                     assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && SwKeepCopy(kn, t0) == 1 && ClWriteAll(kn, "new save", 8));
-                    assert(SwKeepCopy(kn, t0) == 1 && copies() == 1);  // a copy of the same second is kept as it is, never written over or removed
+                    assert(SwKeepCopy(kn, t0) == 1 && copies() == 2);  // the same second's copy holds the old save: kept, the new one gets its own
+                    assert(SwKeepCopy(kn, t0) == 1 && copies() == 2);  // a whole copy of this second is used as it is
                     assert(SwKeepCopy(NULL, t0) == -1 && SwKeepCopy(nsrc, t0) == -1);  // not <name>.sims3\<world>.nhd
                     wchar_t half[MAX_PATH];
                     _snwprintf_s(half, MAX_PATH, _TRUNCATE, L"%s.keep-20261214-201508", sv), t0.wSecond = 8;

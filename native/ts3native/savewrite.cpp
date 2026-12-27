@@ -494,6 +494,36 @@ static bool SwTripSource(const wchar_t* nhd, wchar_t (&src)[MAX_PATH]) {
     }
     return false;
 }
+// Is b a whole copy of a (file or folder)? Every file of a with the same bytes in b; anything unreadable is "no"
+static bool SwSame(const wchar_t* a, const wchar_t* b) {
+    const DWORD at = GetFileAttributesW(a), bt = GetFileAttributesW(b);
+    if (at == INVALID_FILE_ATTRIBUTES || bt == INVALID_FILE_ATTRIBUTES || (at & FILE_ATTRIBUTE_DIRECTORY) != (bt & FILE_ATTRIBUTE_DIRECTORY)) return false;
+    if (at & FILE_ATTRIBUTE_DIRECTORY) {
+        wchar_t p[MAX_PATH], x[MAX_PATH], y[MAX_PATH];
+        WIN32_FIND_DATAW d;
+        if (!PathFmt(p, L"%s\\*", a)) return false;
+        HANDLE h = FindFirstFileW(p, &d);
+        if (h == INVALID_HANDLE_VALUE) return false;
+        bool ok = true;
+        do {
+            if (!wcscmp(d.cFileName, L".") || !wcscmp(d.cFileName, L"..")) continue;
+            ok = PathFmt(x, L"%s\\%s", a, d.cFileName) && PathFmt(y, L"%s\\%s", b, d.cFileName) && SwSame(x, y);
+        } while (ok && FindNextFileW(h, &d));
+        ok = ok && GetLastError() == ERROR_NO_MORE_FILES;
+        FindClose(h);
+        return ok;
+    }
+    HANDLE fa = CreateFileW(a, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    HANDLE fb = CreateFileW(b, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    u8* m = (u8*)malloc(0x20000);
+    bool ok = fa != INVALID_HANDLE_VALUE && fb != INVALID_HANDLE_VALUE && m;
+    for (DWORD na = 1, nb = 0; ok && na;)
+        ok = ReadFile(fa, m, 0x10000, &na, NULL) && ReadFile(fb, m + 0x10000, 0x10000, &nb, NULL) && na == nb && !memcmp(m, m + 0x10000, na);
+    free(m);
+    if (fa != INVALID_HANDLE_VALUE) CloseHandle(fa);
+    if (fb != INVALID_HANDLE_VALUE) CloseHandle(fb);
+    return ok;
+}
 static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = false) {
     wchar_t src[MAX_PATH], dst[MAX_PATH];
     if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;
@@ -507,9 +537,15 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
     const DWORD a = GetFileAttributesW(src);
     if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;
     if (a == INVALID_FILE_ATTRIBUTES) return 2;
-    if (!PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)) return -1;
-    WCpy(g_swKeepDst, dst);
-    if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) return 1;  // a copy of this second: never written over, never removed
+    // a copy of this second is never written over or removed; it counts only when it holds what the save holds now
+    for (int i = 1;; i++) {
+        wchar_t n[4] = L"";
+        if (i > 1) _snwprintf_s(n, 4, _TRUNCATE, L"-%d", i);
+        if (i > 9 || !PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u%s", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, n)) return -1;
+        WCpy(g_swKeepDst, dst);
+        if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;
+        if (SwSame(src, dst)) return 1;
+    }
     const bool dir = (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
     // copied under another name and renamed when whole: a crash mid-copy leaves no folder that looks like a copy
     wchar_t part[MAX_PATH];
