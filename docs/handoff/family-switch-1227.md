@@ -1,5 +1,7 @@
 # Family switch onto a clouded home (2026-12-27)
 
+**Ships only with copy-first-save-1227** (see "Open review findings").
+
 Rodney: when the picked family's house does not load, wait up to 20 s, then ask "Switch anyway?". Base: `bugfix/clouded-home-movein-1227`.
 State: code, offline test and EA 1.69 package (not registered). No game run, gate, full selftest, mutant run record or push.
 
@@ -181,3 +183,20 @@ Replaces the "No Yes when nobody can get a body" rule and the second dialog abov
 - `realism.ts --self-check` failed on the two `et` repros: the `et_switch` CSV row said `Map` (the family picker), but the command runs only in Edit Town (`StartPathHandlers.cs`, EtSwitch).
 - Row is now `EditTown`. The mode model: `et_switch` ends in live mode; No to "Switch anyway?" returns to Edit Town (picker: to the map view). Self-check covers both. No repro or other command row changed.
 - Self-check rc 0; `queue.ts ... family-switch-1227-ea169.json --dry-run` rc 0. No game run.
+
+## Third review (at 0820700ff; fixed 2026-12-27, no game run)
+- No switch without a Sim: the body check no longer skips a loaded lot, and the inline picker path has it too (born lots only).
+  A baby never counts and is never placed; order: teen or older human, child, toddler or pet [inferred: not run].
+- A throw once the switch is going ahead keeps the old family and says so. Every family switch notice waits for live mode
+  (whether StyledNotification shows in the picker or Edit Town is unknown).
+- The question no longer promises a save copy. Save keep logs a size mismatch as such.
+- Waits, unchanged (Rodney's "up to 20 s"): Edit Town `CmiLotIn` (CloudedMoveIn.cs, `kCmiCeilingMs`) yields under a "Processing"
+  dialog; the picker (`kCeilingMs`, CloudedPlayPickCore.cs) yields with the arrows greyed and no progress text. No frozen frame
+  is expected [inferred].
+
+## Open review findings
+- A save after "Switch anyway?" can still write the house empty on trips, town moves, Save As and Passport until the copy-first
+  save work (C:\ts3wt\copy-first-save-1227) is in.
+- A caller that cannot sleep still gets EA's switch, with no page-in and no body check.
+- A throw on the inline picker path (no question asked) still plays.
+- A held notice is lost if the player leaves the game before reaching live mode.
