@@ -107,6 +107,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kPlantWooHooNull = true;  // ON by default (EA bug fix); plantwoohoonull (docs/7102): Try for Baby with a PlantSim gives the forbidden fruit without a script error in showers, hot tubs, tree houses, leaf piles and saunas
+        [Tunable] public static bool kPoisonKissTurn = true;  // ON by default (EA bug fix); poisonkissturn (docs/7102): a poison kiss starts the change into a PlantSim only for a Sim that can turn
+        [Tunable] public static bool kOccultCanBecome = true;  // ON by default (EA bug fix); occultcanbecome (docs/7102): EA's four can-become tests say no for PlantSims, mermaids and every other Sim that EA then refuses to turn
+        [Tunable] public static bool kPlantHairColor = true;  // ON by default (EA bug fix); planthaircolor (docs/7102): a PlantSim keeps its green hair colour after a trip instead of getting a new one each time
+        [Tunable] public static bool kPlantOutfitWait = true;  // ON by default (EA bug fix); plantoutfitwait (docs/7102): turning into a PlantSim and the cure no longer wait for hours when another outfit change is still open
+        [Tunable] public static bool kPlantSprinkler = true;  // ON by default (improvement); plantsprinkler (docs/7102): playing in the sprinkler waters a PlantSim at the rate EA gives mermaids
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kPlantWooHooNull value="True" />
+    <kPoisonKissTurn value="True" />
+    <kOccultCanBecome value="True" />
+    <kPlantHairColor value="True" />
+    <kPlantOutfitWait value="True" />
+    <kPlantSprinkler value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />

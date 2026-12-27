@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-7102",
+      "kind": "doc",
+      "from": 7102,
+      "to": 7102,
+      "by": "plantsim-build-1222",
+      "what": "plantwoohoonull, poisonkissturn, occultcanbecome, planthaircolor, plantoutfitwait, plantsprinkler",
+      "at": "2026-12-22T13:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-60040",
+      "kind": "fixes",
+      "from": 60040,
+      "to": 60059,
+      "by": "mermaid-build-1222",
+      "what": "plantwoohoonull 60040-60042, poisonkissturn 60043-60045, occultcanbecome 60046-60048, planthaircolor 60049-60051, plantoutfitwait 60052-60054, plantsprinkler 60055-60057, the rest spare",
+      "at": "2026-12-22T13:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
