@@ -645,7 +645,7 @@ namespace Ts3Fixes
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             SgWriteFn no = delegate { Order.Add("refused"); return 11; };
             CloudedIc.KeepRes = -1; Notices.Clear(); Order.Clear(); int rf0 = sC[9581], w0 = sC[9582];
-            Ok(KeptOld(SgKeepWrite(false, "save", no)) && CloudedIc.Strict == 1 && sC[9581] == rf0 + 1 && sC[9582] == w0 && Notices.Count == 1 && Logged(": copy failed write=11"), "copy failed: the old save is kept for a new name, counted, no refusal notice");
+            CloudedSaveGuardCore.Separate = true; Ok(KeptOld(SgKeepWrite(false, "save", no)) && CloudedIc.Strict == 1 && sC[9581] == rf0 + 1 && sC[9582] == w0 && Notices.Count == 1 && Logged(": copy failed write=11"), "copy failed: the old save is kept for a new name, counted, no refusal notice");
             Order.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(KeptOld(SgKeepWrite(false, "save", no)) && sC[9581] == rf0 + 2 && Did() == "carry12,notice,refused,carry13", "copy failed again: kept again");
             CloudedSaveGuardCore.Separate = true; CloudedIc.KeepRes = 1; Order.Clear(); Notices.Clear(); SgBegin(); SgRefuse(false, "save"); Ok(SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13" && Notices[0].Contains("A full copy of your save is made first"), "copy refused before: the old save is whole, the next save copies it");
             // written although the copy failed (an older native ignores strict; result 0: our hook is displaced): the old save is gone, never announced as a full copy again

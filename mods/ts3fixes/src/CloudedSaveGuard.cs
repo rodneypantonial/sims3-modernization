@@ -1031,6 +1031,9 @@ namespace Ts3Fixes
             {
                 PatchCounters()[9581]++;
                 SaveRun.Cur.sSgKeepOld = true;
+                // no SaveHook (an EA method missing): nothing writes under a new name after this, and KeepNotice promised a copy
+                // mutant: ["no separate save: a failed copy at the write is not told", "if (!CloudedSaveGuardCore.Separate) SgSay(CloudedSaveGuardCore.kNoCopyNoSave);", ""]
+                if (!CloudedSaveGuardCore.Separate) SgSay(CloudedSaveGuardCore.kNoCopyNoSave);
                 return w;   // native failed the info step: the game wrote nothing
             }
             // no copy could be armed and no KeepNotice either: a failed copy is told at every such save all the same

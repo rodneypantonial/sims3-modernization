@@ -38,7 +38,9 @@ namespace Ts3Fixes
     {
         static void ApplySeparateSave()
         {
-            if (!Instantiator.kCloudedSeparateSave) { ShortcutLog("separatesave: off (kCloudedSeparateSave)"); return; }
+            // also without the switch while the save guard is armed: a refused write must have a new name to go to (SeparateSaveHook)
+            // mutant: ["no new name while the guard can refuse", "!Instantiator.kCloudedSeparateSave && !sCbSaveHooked", "!Instantiator.kCloudedSeparateSave"]
+            if (!Instantiator.kCloudedSeparateSave && !sCbSaveHooked) { ShortcutLog("separatesave: off (kCloudedSeparateSave, no save guard)"); return; }
             MethodInfo nameExists = typeof(OptionsModel).GetMethod("SaveFileNameExists", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic, null, new Type[] { typeof(string) }, null);
             CloudedSaveGuardCore.Separate = nameExists != null
                 && Patch(typeof(OptionsModel), "SaveGameSynchronous", new Type[] { typeof(bool), typeof(bool) }, typeof(SeparateSaveHook), "SaveHook", "SaveOrig");

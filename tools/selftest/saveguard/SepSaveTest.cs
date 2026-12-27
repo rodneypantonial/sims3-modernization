@@ -14,7 +14,7 @@ namespace Sims3.UI
     public class Responder { public static Responder Instance = new Responder(); public OptionsModel OptionsModel = new OptionsModel(); }
 }
 namespace Sims3.Gameplay { public class LiveModeState { } public static class GameStates { public static bool IsTravelling, WorldMoveRequested, IsEditTownState; public static string MovingWorldName, LoadFileName; } }
-namespace Sims3.Gameplay.UI { public class OptionsModel { public string SaveName = ""; } }
+namespace Sims3.Gameplay.UI { public class OptionsModel { public string SaveName = ""; public static bool SaveFileNameExists(string n) { return false; } } }
 namespace Sims3.Gameplay.Passport { public class PassportWizardModel { } public class Passport { static object mUploadSim; public static void Set(object o) { mUploadSim = o; } } }
 
 namespace Ts3Fixes
@@ -241,6 +241,10 @@ namespace Ts3Fixes
             New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); SbSweep(0); SbSweep(120000); Ok(sSaveBarrier, "sweep: an upload after a failed one counts again");
             New("lot"); SepWorld.Live(); sSgPrePaged.Add(5); SgSepReset(); Ok(sSgPrePaged.Count == 0 && SbHead("Old") == 0, "world quit clears the lots and the kept names");
             CopyFirst();
+            Instantiator.kCloudedSeparateSave = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave();
+            Ok(CloudedSaveGuardCore.Separate, "switch off, save guard armed: a new name is still possible");
+            sCbSaveHooked = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave(); Ok(!CloudedSaveGuardCore.Separate, "switch off, no save guard: not installed");
+            sCbSaveHooked = true; Instantiator.kCloudedSeparateSave = true; CloudedSaveGuardCore.Separate = false;
             TenAutosaves();
             if (sFails == 0) Console.WriteLine("sepsave ok (" + sN + " checks)");
             return sFails;
