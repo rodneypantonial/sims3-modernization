@@ -102,14 +102,13 @@ namespace Ts3Fixes
             else if (sVw.K[FarViewCore.Samples] % kVwTickS == 0) VwLog(sVw.Line("tick"));
         }
 
-        // Road probe i around t: a point on the world lot and in view (street or open ground). No route is planned.
+        // Road probe i around t: a road tile (terrain WorldRoad, as EA reads it) in view. No route is planned.
         static bool VwRoadAt(Vector3 t, int i, out Vector3 q)
         {
             int dx, dz;
             FarViewCore.Probe(i, out dx, out dz);
             q = new Vector3(t.x + dx / 100f, t.y, t.z + dz / 100f);
-            Lot at = LotManager.GetLotAtPoint(q);
-            return at != null && at.IsWorldLot && VwInView(q, kUfSimRadiusM);
+            return (TerrainType)World.GetTerrainType(q.x, q.z, 0) == TerrainType.WorldRoad && VwInView(q, kUfSimRadiusM);
         }
 
         // a live NPC Sim the player can see now: human, not household scope, not parked (hidden by FS-7), not a hidden scene Sim, on screen
