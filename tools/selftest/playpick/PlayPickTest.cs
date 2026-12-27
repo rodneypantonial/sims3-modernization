@@ -43,6 +43,7 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.Ask(true, true), false, "quitting: no dialog");
         Eq(CloudedPlayPickCore.After(true, true, true) == CloudedPlayPickCore.kDrop, true, "quitting during the dialog: no switch");
         Eq(CloudedPlayPickCore.Question("Home").EndsWith("Switch anyway?"), true, "question");
+        Eq(CloudedPlayPickCore.Question("Home").Contains("copy"), false, "no copy promised: not sure on every path");
         Eq(CloudedPlayPickCore.SwitchLine(0xAB, true, CloudedPlayPickCore.kStay) == "cloudedborn: family switch lot=0x00000000000000AB picker=1 result=stay", true, "line");
         Eq(CloudedPlayPickCore.MayPlay(true, CloudedPlayPickCore.kStay), false, "asked, No: no play even after a throw");
         Eq(CloudedPlayPickCore.MayPlay(true, CloudedPlayPickCore.kGo), true, "asked, Yes: play");

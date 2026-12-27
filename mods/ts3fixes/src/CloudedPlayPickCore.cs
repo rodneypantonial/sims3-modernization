@@ -39,7 +39,7 @@ namespace Ts3Fixes
         public static bool RestoreNav(bool picker, int after) { return picker && after == kStay; }
         public static string Question(string name)
         {
-            return name + " could not be loaded, so the family would arrive on an empty lot. Loading the house keeps being retried. Saves made before it has loaded may have it empty; a full copy of your save is made first. Switch anyway?";
+            return name + " could not be loaded, so the family would arrive on an empty lot. Loading the house keeps being retried. Saves made before it has loaded may have it empty. Switch anyway?";
         }
         public static string Failed(string name)
         {
