@@ -182,6 +182,7 @@ namespace Ts3Fixes
         // the town plays on between the rounds
         static bool ThHomeHold()
         {
+            sThCounted.Clear();
             for (int round = 1; ; round++)
             {
                 bool ok;

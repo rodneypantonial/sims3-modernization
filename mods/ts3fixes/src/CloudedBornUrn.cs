@@ -388,7 +388,7 @@ namespace Ts3Fixes
             BuSaveDetach();
             string l = "bornurn: trip check, parked " + all + " not attached " + left + " to destroy " + doomed + " kept " + own;
             ShortcutLog(l); DiagLine(l);
-            if (left > 0 && sThBack) { PatchCounters()[9692]++; ShortcutLog("bornurn: trip home goes without " + left + " parked urns"); }
+            if (left > 0 && sThBack && !sThCounted.ContainsKey(0)) { sThCounted[0] = 9692; PatchCounters()[9692]++; ShortcutLog("bornurn: trip home goes without " + left + " parked urns"); }
             return false;
         }
 
@@ -518,8 +518,13 @@ namespace Ts3Fixes
             return gone > 0;
         }
 
+        static readonly Dictionary<ulong, int> sThCounted = new Dictionary<ulong, int>();   // once per trip home, not per round; key 0 = gone without
+
         static void BuOutcome(BuPark p, int slot, string what)
         {
+            int was;
+            if (sThCounted.TryGetValue(p.Guid, out was) && was == slot) return;
+            sThCounted[p.Guid] = slot;
             PatchCounters()[slot]++;
             string l = "bornurn: trip home urn " + what + " sim=0x" + (p.Desc == null ? 0 : p.Desc.SimDescriptionId).ToString("X16") + " urn=0x" + p.Guid.ToString("X16");
             ShortcutLog(l); DiagLine(l);
