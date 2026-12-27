@@ -1046,6 +1046,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kRepairTimeCache value="True" />
     <kStatueArrowQuit value="True" />
     <kBurglarIdle value="True" />
+    <kCheckInNobody value="True" />
     <kWwagonExit value="False" />
     <kBurglarReact value="False" />
     <kCopBreakLeave value="False" />
