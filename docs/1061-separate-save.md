@@ -60,6 +60,20 @@ Found by review of 5f3cd8be5, fix in the following commits:
 
 Second review: fixed up to 8640e065e. Third review: FAIL on ed96ca119; fixes 52a2b54e8..35b52f442, head 8e0ec7f33 (selftests savebarrier, saveguard, saveaudit, compaction, travelhold, waitinglocals exit 0; 1.67 and EA 1.69 compile). Fourth review: FAIL, four points: (1) a destroyed waiting Save As in the options menu and (2) a quit while the owed save runs lost the save, fixed (`SbQueueSave(kind, saveAs)`, `sSbOweTask` / `SbPending`, behaviour cases); (3) Save As replace drops the old save, moved to lane `bugfix/saveas-keep-old-1228`, not fixed here; (4) the held quit's warning was never seen, fixed by the note file (section 1). Fifth review: pending.
 
+### 3.1 Open minors, accepted for now (2026-12-28)
+
+Nothing of this branch has run in game: every claim above comes from code, IL reading and offline selftests.
+
+- `CloudedSeparateSave.cs:74`: with the save hooks on and `CbLive()` false it returns before the `SbLate` check, so a dropped Save As still deletes the old file [inferred, needs a save hung for 10 min].
+- `CloudedSaveBarrier.cs:335`: the same task id releasing and claiming again keeps `waited`.
+- `DisposeSpread.cs:313-317`: with a quit held the player can read "did not happen" and then "saved as X".
+- A drop between EA's delete and the write (`CloudedSaveBarrier.cs:593`) loses the file; narrow window, not new.
+- No behaviour test for review findings M2 and M4; M1 has a source-text check only.
+
+### 3.2 Builds and queue for the gate (2026-12-28)
+
+`ts3fixes.package.copy-first-save-1227` (Steam 1.67) and `-ea169` (refs `game-copy/assemblies-ea169`) from 90815ba2d; native `ts3native.asi.copyfirst1227[-ea169]` unchanged since 8a9b840d6. Queue `save-matrix-separate-save-1227-ea`: dry run green, not run; about 3 game jobs, up to 90 min each.
+
 ## 4. Open
 
 - Not checked: whether EA's native save writes a temporary file first (a quit at the 600 s ceiling during a hung write); Save As postponed by a trip on vacation; the owed save in game.
