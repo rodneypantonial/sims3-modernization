@@ -1,7 +1,7 @@
 # Handoff: fvcroad-stall-1228 (EA road search stalls the sim thread)
 
 Branch `bugfix/fvcroad-stall-1228`, from 2889e88e80, fast-forwarded to bugfix/syncroute-caller-1227 @aa14266d64 (caller diagnostic).
-State: WIP. Source fix and selftest committed; NOT compiled as ts3fixes, not built, not queued, not reviewed, no selftest-all.
+State: WIP, see State 3 at the end.
 
 ## Fix
 - `FvcRoad` calls `FsbRoadInView`; neither asks EA's road search. With a settled farview view: `sVwRoads` (probe points on the
@@ -40,3 +40,35 @@ build-ea.log / build-steam.log in native/ts3native are untracked scratch (a hook
 4. PLAN.md, docs/index.md, fix ledger, docs/51 ([inferred]: GetTerrainType gives WorldRoad on every road point; 8 m rings hit a
    road). ts3-rule-reviewer on the head, then `node tools/selftest-all.ts`.
 5. Lenovo's open branches also touch EventCrowd.cs / FarWalk.cs: the second to fold rebases (the diff here is small there).
+
+## State 3 (2026-12-28, third agent; stopped on context)
+Review of 98769d19fd (FAIL): fixed in source, farwalk + farschoolbus selftests pass. NOT compiled as ts3fixes, NOT rebuilt.
+- MAJOR repeat of one slow point: sFwkCursor / sFsbCursor + FarWalkCore.NextCursor (next point after every ask; back to the
+  nearest after a fast find). No back-off added: the rotation is the fix. EcSpot already rotated (e.Probe).
+- Road log line has its own cap (sFvcRoadLines), keeps us=. A held search counts no NoSpot; bus try given back (Tried(-1)).
+  Road hold reset on a new world (FwkFrame). Mutants for NextCursor written in FarWalkCore.cs, not run.
+- Wide camera (120 m+ above target): road view false, so no cars/buses. Consistent: UfPosUnseen answers "seen" there, so
+  nothing could be made anyway [from the unseenfb.cpp comment]. No change. farviewcars-road-bp visits 2/4 (150 m) will log road=0.
+
+## Left (in order)
+1. Rebuild: ts3fixes.package Steam (the asi/ini/agent did not change: native/ts3native/out-steam167, out-ea169,
+   build/ts3agent.package). EA ts3fixes/ts3agent not possible here: no assemblies-ea169 anywhere (Lenovo builds EA).
+2. Register: builds.ts add <file> --name <kind>.fvcroad-stall-1228-steam167 --lineage fvcroad --commit <head>, then
+   register <set> --lineage fvcroad; EA asi: ts3native.asi.fvcroad-stall-1228-ea169, lineage fvcroad-ea169, --no-repin.
+   Unregistered copies of the OLD build lie in game-copy/*.fvcroad-stall-1228-* (overwrite them; the ts3fixes one is stale).
+   builds.ts add took over 3 min for the four files: run it in the background.
+3. Queue fvcroad-stall-1228 (edition steam, gateBranch, dry-run, do not start):
+   - both jobs of syncroute-caller-1227.json; v037into-steam-smoke-1227.json bp, sv, ageupabort jobs: swap asi/ini/fixes,
+     add logRequire "settings on: ... kFarViewCars" (kFarViewCars ships ON).
+   - farsim-live-cars-1218-bp-steam167.json bp-farviewcars-road; farsim-live-walk-/bus-1218-sv-ea169.json jobs moved to the
+     Steam set. These repros set farviewcars off in walk/bus and BP is a city (no steer): add a repro farviewcars-road-sv
+     (farviewcars-road-bp in Sunset Valley, camera of farwalk-street-sv) so our own cars are checked.
+   - All jobs: logForbid "^(ts3fixes: )?farroad: road searches took ([2-9]\\d{3}|\\d{5,}) ms" and
+     "^sync burst first: t=\\d+, plan \\d+ ms, frame \\d{4,} ms" (with regexCases; copy the syncroute job ini keys
+     StallWatch.*, HitchAttr.HitchMs, RouteAsync.LogFallbackCaller and their armed lines). Silent agent already fails.
+   - Road probes: logRequire "farviewcars: road=1 us=" in the car jobs. The log does not count probe hits; if Lenovo needs
+     the number, add it to that line (farview off path asks until the first hit only).
+4. Mutants (FarWalkCore hold, cursor; FarViewCore road probes; summed hold in FarWalk.cs is pinned by source only).
+5. PLAN.md, docs/index.md, fix ledger, docs/51 ([inferred]: GetTerrainType gives WorldRoad on every road point, also on
+   slopes and bridges; 8 m rings hit a road).
+6. Fresh ts3-rule-reviewer on the new head (base aa14266d64, give it the findings above), then selftest-all last.

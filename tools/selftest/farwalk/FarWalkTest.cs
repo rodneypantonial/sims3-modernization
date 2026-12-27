@@ -153,6 +153,9 @@ static class FarWalkTest
         Eq("free at the end", false, FarWalkCore.RoadHeld(hold, hold));
         Eq("free with no hold", false, FarWalkCore.RoadHeld(0, 1));
         Eq("clock back does not hold for ever", false, FarWalkCore.RoadHeld(hold, 0));
+        Eq("cursor goes on after a miss", 4, FarWalkCore.NextCursor(3, false, false));
+        Eq("cursor goes on after a slow find", 4, FarWalkCore.NextCursor(3, true, true));
+        Eq("cursor back to the nearest after a fast find", 0, FarWalkCore.NextCursor(3, true, false));
 
         Console.WriteLine(sFail == 0 ? "farwalk: all checks passed" : "farwalk: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;
