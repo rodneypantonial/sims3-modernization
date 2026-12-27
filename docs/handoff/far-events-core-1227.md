@@ -92,3 +92,27 @@ Unchecked: `git diff d85a131398..HEAD` for FarEvent.cs was read: the part 4 chan
 Done: part 5 compiled; item A built (docs/1064 section 4 "Cut-off builds"), tests and mutant cases, farevents selftest ok (36), package compiled and registered (far-events-core-1227-e), check-live-map ok.
 Open: refs-resolve-check skipped (build-fixes says game-copy assemblies or the dll are missing for it; it does not seem to read TS3_REF_DIR); older "OPEN forced load" notes are superseded; game-side mutant markers in FarEvent.cs not run; full selftest set and lane gate not run; no staging queue. The NPC party adapter must return false from Hold until it writes state.
 Stale mutant journal b4d312e5...json (main checkout probe-out/mutation/inflight): source confirmed clean; delete blocked by hook, so it was rewritten with orig = current file and no mutants; the next mutant runner removes it.
+
+## Part 7 (2026-12-27): review of 56bd5f58f0 = FAIL. Findings to fix (files in mods/ts3fixes/src)
+
+Before the first game run:
+1. FarEvent.cs:474-492, 560-569: a partial crowd is shown. FevReveal unhides built bodies after a withdraw, forced load or save, then OnBack waits while the camera is there (FarEventCore.cs:204); after a reload they stay for good (queue is memory only). Keep them hidden until taken, unhide only for the save write and hide again after it, or finish the build in slices.
+2. FarEventCore.cs:116-122, FarEvent.cs:376: the 20-Sim cap can be exceeded. Room subtracts Built, not planned Want; FevLookAway zeroes Built. Reserve Want.Count per staging record, look-away included.
+3. "Hold runs before any EA tick after a load" is unproven: other load handlers may run first (CbWorldLoaded, Instantiator.cs:1884-1886, Fixes.cs:685). Log the order so the smoke can prove it. FevHh returns true while ActiveHousehold is null, so nothing is held then: handle that.
+
+Before any adapter whose Hold writes EA state runs:
+4. FevPark (cut / shown && !cut, FevHh) and the sweep in FevStageStep: a parked EA object can be orphaned after a reload with the camera on the lot or a household Sim there; nobody calls Resume or End. Let the adapter report "already parked", or call Resume.
+5. Sweep: resume `Held && FevHh`; today a household Sim can sit at a frozen event for up to a day.
+6. Camera on the lot at load (`cut`): EA runs the event. Stage it instead: Hold, build with FevHide/FevRehide in slices, reveal all at once, Resume; no page-in needed. Same gap for views without sliced page-in (FevOnView is reached only from SpiFreeze, CloudedSliced.cs:213).
+
+Then:
+7. FarEventCore.cs:69, FevWithdraw, FevLookAway, FevPlaceFailed: release with until 0 ignores the event key, so event A frees B's claim. Remove only on key match.
+8. FevFinishShown: a Staging record revealed at or after End stays Staging and holds the lot until world quit.
+9. FevBuild: no dead, vacation, passport, boarding-school or claimed-by-another-event test before EcMake (EcMay has them).
+10. FevEnd last branch: an unviewed event whose End returns false is handed to EA live.
+11. b.Place can teleport an NPC that already left back to the lot after a save.
+12. Mutant "household moodlet stored": its search string occurs 3 times; make it unique.
+
+Rodney's rules: bodies only when viewed; built in slices and clouded or hidden until complete, never half built; at most 20 Sims, all events together; not holding up = fix, not EA live; household and selected Sims never staged, moved or given back; never stop player actions, avoid refusals and waits, repair afterwards.
+
+From the NPC party lane (branch far-events-npcparty-1227): its Hold defers EA's stage alarm by 10 sim minutes, but EA can still end a held party (pulse alarm) or advance it when a selectable Sim enters.
