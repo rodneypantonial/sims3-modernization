@@ -31,7 +31,6 @@ export const EXEMPT: Record<string, string> = {
   watchdogfailcap: 'PR #584: third route-failing reset refused, pure rule H4Core.WdFailCapRefuses with h4core selftest rows; no forced repro yet',
   watchdogocean: 'PR #584: idle-watchdog ocean-loop skip, judged by Isla Paradiso job counts of [46] resets (13/12/18 before, 0-2 after, local build); no forced repro yet',
   modsubclass: 'needs a third-party mod subclass (NRaas Woohooer EnterRelaxingEx, Shooless UseToiletEx) that no test set installs; offline self-check tools/selftest/modsubclass (docs/948 §2)',
-  sandboxtns: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
   travelcarnew: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
   boatexitbusy: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
   sitonsimseat: 'exempt in the v0.3.4 RC: the repro that turns it on is not in the RC (not imported), judged by the in-game check of its PR and default-off state',
