@@ -163,4 +163,4 @@ No background runs alive.
 ## Review and gate pass (2026-12-27)
 Second rule review of a2cc911aea..3b236da5a8: FAIL (1 major, 2 minor), all three fixed in cd4de969a0 (an arriving guest now pages the parked lot in, `CbFirst`; test asserts it; `sFevLiveThrew` resets with the world). `StageLive` unchanged. Build ts3fixes.package.far-events-core-live-1227-b (713c4528d873).
 Game-side `// mutant:` markers on FarEvent.cs NOT run: the selftest scope guard allows mutant runs only to ts3-merger on a fold/merge/master/release branch. Left for the merger.
-Selftest-all and gate-check ran after this commit; results in the lane report.
+Gate: `tools/selftest/farevents/run.ts` listed PURE; save-matrix queue `tools/harness/queues/far-events-core-live-1227-savematrix.json` (needs a game run, not run; package staged in the main checkout game-copy); fix-ledger row added.
