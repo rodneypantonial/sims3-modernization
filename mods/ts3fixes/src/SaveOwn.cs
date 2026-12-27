@@ -12,7 +12,6 @@ using System.Collections.Generic;
 using System.Reflection;
 using Sims3.Gameplay.Actors;
 using Sims3.Gameplay.ActorSystems;
-using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.Interactions;
 using Sims3.Gameplay.Careers;
 using Sims3.Gameplay.Objects.Island;
@@ -41,12 +40,8 @@ namespace Ts3Fixes
             if (d == null || d.Ea == null || a == null) return null;
             Houseboat hull = h.Target as Houseboat;
             Helm helm = hull == null ? null : Helm.GetPreferredHelm(a, hull.GetHouseboatLot());
-            if (helm == null) return null;
-            string want = d.Ea.GetType().FullName;
-            foreach (InteractionObjectPair iop in helm.GetAllInteractionsForActor(a))
-                if (iop != null && iop.InteractionDefinition != null && iop.InteractionDefinition.GetType().FullName == want)
-                    return iop.InteractionDefinition.CreateInstance(helm, a, h.GetPriority(), h.Autonomous, h.CancellableByPlayer);
-            return null;
+            // EA's definition directly: listing the helm's interactions would run every Test on it during a save
+            return helm == null ? null : d.Ea.CreateInstance(helm, a, h.GetPriority(), h.Autonomous, h.CancellableByPlayer);
         }
 
         static void SoOut()
