@@ -59,3 +59,20 @@ Untracked `.scratch_edit*.py` in the worktree root predate this run; a hook bloc
 2. Papers: docs/1061 sections 1 to 5 still describe "refused"; rewrite for copy-first with pre-mortem and static review; fix-ledger rows for the quit/load hold, copy-now, Gameflow and compaction commits; queue notes; builds.json only if packages are pinned.
 3. saveaudit full run and fixes-require / check-docs-code at the final head (results of this run below).
 - Final head: 1.67 and EA 1.69 compile 0; savebarrier 0 (16/16 mutants), saveguard+sepsave 0, check-docs-code 0; tools/harness/fixes-require.ts: see report. saveaudit NOT rerun after 1c6042cad / fb4e7df4f.
+
+## Papers agent (2026-12-28)
+Done: fixes-require 0 (its failure was the lane's own: base has no separate-save repros), check-docs-code 0; docs/1061, PLAN.md, index, seven ledger rows (the review-fix commits need their own). No builds.json row (no queue pins a copy-first package), no new agent command. Not run: saveaudit, waitinglocals (stopped, mods/ under edit).
+
+Stale code texts and notices, not edited (CGC = CloudedSaveGuardCore.cs):
+- Comments: CloudedSeparateSave.cs:36 and Instantiator.cs:1107 (refused, `SepFilled`, which no longer exists). CloudedSaveGuard.cs:363 (24 December rule wording).
+- Log: CloudedSaveLoad.cs ~890 "(save refused: EA keeps the old file; ...)".
+- Notices: `SepOutNotice`, `OutNotice` ("Not saved ... Save again") unreachable for a lot that is out [inferred], `OutNotice` also promises the old flow; `SepDoneNotice` and `kKeepRefused` have no caller; `kNoCopyNoSave` still refuses (EA method missing); `MoveNotice` still holds a trip or move once, against "warn, don't interrupt".
+- Still true: `kBusyNotice`, `SepKeptNotice`, `CopyNotice`, `CopyNewNameNotice`, `kSepFailed`, `kKeepFailed`, `OutWritten`.
+
+Live tests. Exists: queue `ea-separate-save-1227` (repros `separate-save-armed-sv`, `-disarmed-sv`: stale, old refusals, package of the old branch) and repro `clouded-save-refused-sv` (not checked against copy-first). Missing, proposed, not built (test-only agent fault switches, New Sunset Valley, own save names):
+1. `copy-first-lot-out-sv`: one lot out, save; a `.keep-` copy exists byte-equal to the old file, the save is written, lot retried.
+2. `queued-save-fail-quit-sv`: two saves, fail the queued write once, quit and save; new-name file exists, game quits.
+3. `queued-save-fail-both-sv`: fail both writes, quit; game stays in world, old file byte-equal, notice logged.
+4. `save-refused-ea-sv`: quit held, `IsSaveDisabled` on; same outcome as 3.
+5. `save-cancel-dialog-sv`: queued Save As, cancel; no failure notice, no retry.
+6. `disk-full-sv`: copy and write both fail; `kSepFailed`, old file byte-equal.
