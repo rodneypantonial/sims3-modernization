@@ -220,6 +220,7 @@ namespace Ts3Fixes
             ApplyUniversityLogic();  // docs/572 §4-5 (UniversityLogic.cs)
             ApplyIslandParadiseLogic(); // docs/572 §6-7 (IslandParadiseLogic.cs)
             ApplyFutureLogic();      // docs/572 §9-12 (FutureLogic.cs)
+            ApplyDescWealthNotice();  // docs/2140 (DescWealthNotice.cs): descwealthnotice + descwealthnoticehh, off
             ApplyPetsLogic();        // docs/572 §13-15 (PetsLogic.cs)
             ApplyPhoneLogic();       // docs/573 §1-6 (PhoneLogic.cs)
             ApplyUniTravelLogic();   // docs/573 §7-9 (UniTravelLogic.cs)
@@ -1522,6 +1523,8 @@ namespace Ts3Fixes
         // [2624-2625] efficientchip (FutureLogic.cs, docs/572 §10): modifiers corrected / errors.
         // [2626-2627] sentiencename (FutureLogic.cs, docs/572 §11): names repaired / errors.
         // [2628-2629] jetpackflyingbuff (FutureLogic.cs, docs/572 §12): buffs unpaused / errors.
+        // [10700-10702] descwealthnotice / descwealthnoticehh (DescWealthNotice.cs, docs/2140; 10703-10709 spare): notice decisions changed / notices shown / errors (EA ran).
+        // [16180] descwealthnotice (DescWealthNotice.cs): would-fix (off) notice decisions that would change (repro-1221 block 16000-16499).
         // [2630-2631] horsetraitscore (PetsLogic.cs, docs/572 §13): scores computed on the horse / errors.
         // [2632-2633] wildhorsegender (PetsLogic.cs, docs/572 §14): genders swapped / errors.
         // [2634-2635] littercap (PetsLogic.cs, docs/572 §15): caps lowered / errors.
@@ -4541,6 +4544,8 @@ namespace Ts3Fixes
                 case "giganorphan": return Instantiator.kGigOrphan;  // EA bug fix, ON (ShowFix1215.cs, docs/2063): a gig dropped when its booking failed no longer sends a missed-job event at its end
                 case "giganorphanhh": return Instantiator.kGigOrphanHh;  // household performers too, ON (ShowFix1215.cs, docs/2063)
                 case "fakemetaseen": return Instantiator.kFakeMetaSeen;
+                case "descwealthnotice": return Instantiator.kDescWealthNotice;  // EA bug fix, off (DescWealthNotice.cs, docs/2140): the descendants-changed money notice scores the worth the descendants use
+                case "descwealthnoticehh": return Instantiator.kDescWealthNoticeHh;  // household Sims (every progenitor), off (DescWealthNotice.cs, docs/2140)
                 case "fakemetabackoff": return Instantiator.kFakeMetaBackoff;
                 case "placeholderunseen": return Instantiator.kPlaceholderUnseen;
                 case "pregmoodunsub": return Instantiator.kPregMoodUnsub;  // PregMoodUnsub.cs (docs/5007): a pregnancy cleared without a birth removes its MoodManager_MoodChanged handler from the mom (EA removes it only at the birth), ON (leak cleanup, no gameplay change)
@@ -5851,6 +5856,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
