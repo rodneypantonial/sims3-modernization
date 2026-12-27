@@ -164,7 +164,7 @@ namespace Ts3Fixes
 
         static void SaveFreeze(string why) { if (!sSaveBarrier) sSbWhy = why; sSaveBarrier = true; sSbDead = false; }
         static void SaveThaw() { if (!sSbTravel && !SaveGate.Shared()) sSaveBarrier = false; }   // DisposeSaveHook tail: a cancelled save (G3 gate) thaws too
-        static void SbReset() { SbOweDrop(); sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
+        static void SbReset() { SbOweDrop(); sSbNoteSeen = false; sSaveBarrier = false; sSbTravel = false; sSbDead = false; sSbWhy = null; SaveGate.Reset(); ThReset(); }
         static void SbAlive() { SaveGate.Alive(System.Environment.TickCount); }
         static bool SbBusy() { return SaveGate.Busy(System.Environment.TickCount); }
         static bool SbSaveOff() { try { string why; return Sims3.Gameplay.Gameflow.Singleton.IsSaveDisabled(out why); } catch (Exception) { return false; } }
@@ -193,12 +193,50 @@ namespace Ts3Fixes
         }
 
         // world quit and load: the owed save stays through a trip and our own reload, it never reaches another town
-        // mutant: ["an owed save reaches the next town", "sSbLost = true;   // told", "// told"]
+        // mutant: ["an owed save reaches the next town", "if (!SbNoteWrite(sSbOwedName)) sSbLost = true;", ""]
         static void SbOweDrop()
         {
             if (!sSbOwed && Simulator.GetTask(sSbOweTask) == null || sSbOwnLoad || GameStates.IsTravelling) return;
             sSbOwed = false; sSbOweTask = ObjectGuid.InvalidObjectGuid;
-            sSbLost = true;   // told in the next world: a closed one shows nothing
+            if (!SbNoteWrite(sSbOwedName)) sSbLost = true;   // told in the next world: a closed one shows nothing
+        }
+
+        // a warning drawn over a closing world is not seen: the save's name waits in ts3native\save-lost.txt (native Carry op 24:
+        // lo 0 = one char, a newline adds the line; 1 = load, its length; 2 = char hi; 3 = delete) and is told once in the next world
+        const int kSbNoteOp = 24;
+        const string kSbNoted = "A save did not happen before the game closed: ";
+        static bool sSbNoteSeen;   // looked in this world, or written by it: a closing world never takes its own note
+
+        // mutant: ["the closing world takes its own note", "sSbNoteSeen = true;   // ours", ""]
+        static bool SbNoteWrite(string name)
+        {
+            try
+            {
+                foreach (char c in (name ?? "") + "\n") if (CloudedIc.Carry(kSbNoteOp, 0, c) < 1) return false;
+                sSbNoteSeen = true;   // ours
+                return true;
+            }
+            catch (Exception) { return false; }
+        }
+
+        // mutant: ["a note is told again in every world", "CloudedIc.Carry(kSbNoteOp, 3, 0);", ""]
+        // mutant: ["the note does not name the save", "told += (told.Length == 0 ? \"\" : \", \") + one;", "told = \"a game\";"]
+        static void SbNoteShow()
+        {
+            int n = CloudedIc.Carry(kSbNoteOp, 1, 0);
+            if (n <= 0) return;   // none, unreadable, or an older native
+            System.Text.StringBuilder all = new System.Text.StringBuilder();
+            for (int i = 0; i < n; i++) all.Append((char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i));
+            string told = "";
+            foreach (string line in all.ToString().Split('\n'))
+            {
+                string name = line.EndsWith(".sims3") ? line.Substring(0, line.Length - 6) : line;
+                string one = name.Length == 0 ? "a new game" : "\"" + name + "\"";
+                if (told.Contains(one) || line.Length == 0) continue;
+                told += (told.Length == 0 ? "" : ", ") + one;
+            }
+            SgNotice(kSbNoted + (told.Length == 0 ? "a new game" : told) + ". What you did since the save before is not in it.");
+            CloudedIc.Carry(kSbNoteOp, 3, 0);
         }
 
         // from CbStep. A field, not a waiting task: a trip destroys tasks. After a trip it is written in the destination world:
@@ -206,6 +244,8 @@ namespace Ts3Fixes
         static void SbOweStep()
         {
             if (sSbLost && !GameStates.IsTravelling) { sSbLost = false; SgNotice(kSbLaterLost); }
+            // mutant: ["the next world never looks for a note", "SbNoteShow();   /* once per world */", ""]
+            if (!sSbNoteSeen && !GameStates.IsTravelling) { sSbNoteSeen = true; SbNoteShow();   /* once per world */ }
             if (!sSbOwed || SbBusy() || GameStates.IsTravelling || SbSaveOff()) return;
             // mutant: ["the owed save is asked while EA would refuse it", "if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;", ""]
             if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;

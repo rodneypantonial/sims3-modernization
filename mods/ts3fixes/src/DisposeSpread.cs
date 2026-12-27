@@ -211,6 +211,7 @@ namespace Ts3Fixes
                     }
                     Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
                     sSbLater = ObjectGuid.InvalidObjectGuid;   // the quit's own hook must let it through
+                    sSbLaterWant = null;
                     if (then != null) then();
                 }));
                 ShortcutLog("save-barrier: queued behind the running save");
@@ -227,7 +228,10 @@ namespace Ts3Fixes
         {
             if (sSbThen == null || SbPending() && unchecked(now - sSbHeldAt) < kSbHeldMs) return;
             Sims3.Gameplay.Function then = sSbThen; sSbThen = null;
+            // the save it was for: the owed one, the queued one, or else the running save's current name
+            string name = !sSbOweTask.Equals(ObjectGuid.InvalidObjectGuid) ? sSbOwedName : sSbLaterWant ?? SbAsked();
             sSbLater = sSbOweTask = ObjectGuid.InvalidObjectGuid;
+            SbNoteWrite(name);   // the warning below is drawn over a closing world
             SgNotice(kSbLaterLost);
             Simulator.AddObject(new LoopTask(then));
         }
@@ -280,7 +284,7 @@ namespace Ts3Fixes
         static bool SbPending() { return Simulator.GetTask(sSbLater) != null || Simulator.GetTask(sSbOweTask) != null; }
         static bool SbHold(Sims3.Gameplay.Function quit)
         {   // these quits end this game: an owed save cannot be written into another one, so it is told
-            if (sSbOwed && !sSbOwnLoad) { sSbOwed = false; SgNotice(kSbLaterLost); }
+            if (sSbOwed && !sSbOwnLoad) { sSbOwed = false; SgNotice(kSbLaterLost); SbNoteWrite(sSbOwedName); }
             return SbHold(quit, null);
         }
         static Sims3.Gameplay.Function sSbStays;   // undo for a held caller's UI, when the queued save fails and EA stays

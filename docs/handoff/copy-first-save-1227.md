@@ -205,3 +205,8 @@ Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfi
 - EA leaves `.backup` alone when the target is gone: the native backup step (0xAB134E) runs only if the target's `<world>.nhd` exists (comment in `native/ts3native/savewrite.cpp`, not re-disassembled here) [inferred for a renamed-away target].
 - Risk for the plan: if the new write fails after it wrote its `.nhd`, the next save deletes `.backup` (then the player's old save) and copies the partial one. So `.backup` alone is not a safe last source: keep the `KeepFrom` copy made before the rename, and name that copy in the failure notice.
 - Point 3 code not started (plan in the section above). No `.scratch_*` or `build/` file is committed.
+
+## Lost-save note, point 4 (2026-12-28)
+- Done: a held quit or load that goes ahead without its save (600 s ceiling, task gone, owed save dropped by a quit or load) writes the save's name to `ts3native\save-lost.txt` (UTF-16, one name per line); `SbOweStep` reads it once per world, names all saves in one notice, deletes it. Native `Carry` op 24 (`SwLost`, savewrite.cpp); no new internal call. Missing, unreadable or older native: nothing happens. Op 23 is left for the Save As lane.
+- Point 3 (Save As replace keeps the old save) moved to lane `bugfix/saveas-keep-old-1228`; the plan above is its starting point. Not built here.
+- Not tested: the native file read and write (only the managed side has behaviour cases, over a stub), the notice in game. Fifth review pending.

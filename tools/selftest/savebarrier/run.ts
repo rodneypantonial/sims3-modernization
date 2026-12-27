@@ -96,7 +96,8 @@ shape.push(['every wait of a save file is in SaveRun.Yield()', waits.length > 0 
 // another task, where SaveRun.Cur can be another save's: a lost sThOut would skip the parked-urn check.
 // sThNow: HomeHook sets it before it reads it, nothing yields in between, ThReset clears it. sThFareNo: only counts up, never reset,
 // so a sleeping or loaded Sim frame's number never meets a later trip's fare.
-const PROCESS_WIDE = 'sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbDead sSbWrote sSgOff sSgFailIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
+// sSbNoteSeen: per world, not per save; SbReset clears it (the note file is read once in each world).
+const PROCESS_WIDE = 'sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbDead sSbWrote sSgOff sSgFailIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
 const statics = [...(saveText + '\n' + rd('LostSim.cs')).matchAll(/^\s*(?:(?:internal|public|private) )?static (?!readonly|const)[^=(\n{]*?\bs(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z][^(\n{]*;/gm)]
   .flatMap(m => [...m[0].replace(/=[^,;]*/g, '').matchAll(/\b(s(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z]\w*)\s*[,;]/g)].map(x => x[1]));
 const fresh = statics.filter(n => !PROCESS_WIDE.includes(n));
@@ -216,6 +217,16 @@ static class GameStates {
 namespace Sims3 { namespace UI { namespace GameEntry { public class SaveGameMetadata { } } } }
 static class InWorldState { public enum SubState { LiveMode } public static void ExplorerExitToLauncher() { Fixes.QuitSaveHook.LauncherHook(); } }
 static class Instantiator { public static bool kCloudedSaveQueue = true; }
+static class CloudedIc {   // native op 24, the file in memory
+  public static string File = "", In = ""; public static bool Bad;
+  public static int Carry(int op, uint lo, uint hi) {
+    if (Bad) return -1;
+    if (lo == 0) { In += (char)hi; if ((char)hi == '\\n') { File += In; In = ""; } return 1; }
+    if (lo == 1) return File.Length;
+    if (lo == 2) return File[(int)hi];
+    File = ""; return 1;
+  }
+}
 static partial class Fixes {
   static bool busy = true, off; static bool SbBusy() { return busy; }
   static bool SbSaveOff() { return off; }
@@ -275,14 +286,21 @@ static partial class Fixes {
     GameStates.IsTravelling = false; refused = true; SbOweStep(); Simulator.Run(); ok &= order == "" && sSbOwed; refused = false;
     SbOweStep(); Simulator.Run(); ok &= order == "s" && s.Wrote == "asked.sims3";
     sSbOwed = true; sSbOwnLoad = true; SbOweDrop(); ok &= sSbOwed; sSbOwnLoad = false;
-    said.Clear(); SbOweDrop(); ok &= !sSbOwed && said.Count == 0; SbOweStep(); ok &= said.Count == 1;   // told in the next world
+    said.Clear(); CloudedIc.File = ""; sSbNoteSeen = false; SbOweDrop(); ok &= !sSbOwed && said.Count == 0 && !sSbLost && CloudedIc.File == "asked.sims3\\n";
+    SbOweStep(); ok &= said.Count == 0;   // the closing world does not take its own note
+    sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 1 && said[0].Contains("\\"asked\\"") && CloudedIc.File == "";   // told in the next world
+    sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 1;   // once
+    said.Clear(); CloudedIc.File = "Town A.sims3\\nTown B.sims3\\nTown A.sims3\\n"; sSbNoteSeen = false; SbOweStep();   // two warnings, another town's
+    ok &= said.Count == 1 && said[0].Contains("\\"Town A\\", \\"Town B\\".");
+    said.Clear(); CloudedIc.Bad = true; sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 0;   // unreadable: nothing
+    sSbOwed = true; SbOweDrop(); ok &= sSbLost; CloudedIc.Bad = false; sSbLost = false;   // not written: told from memory
     // the held quit: waits for a running save, goes with a warning at the ceiling or when the save's task is gone
     busy = true;
     order = ""; SbLater(s, false, false, false); GameStates.TransitionToGameStateQuit(); said.Clear();
     SbHeldStep(sSbHeldAt + kSbHeldMs - 1); ok &= sSbThen != null && said.Count == 0;
     SbHeldStep(sSbHeldAt + kSbHeldMs); ok &= sSbThen == null && said.Count == 1; Simulator.Q[Simulator.Q.Count - 1].F(); ok &= order == "Q"; Simulator.Q.Clear(); sSbLater = ObjectGuid.InvalidObjectGuid;
     order = ""; SbLater(s, false, false, false); GameStates.TransitionToGameStateQuit(); Simulator.Q[0] = null; said.Clear();
-    SbHeldStep(sSbHeldAt); ok &= sSbThen == null && said.Count == 1; Simulator.Run(); ok &= order == "Q"; Simulator.Q.Clear();
+    CloudedIc.File = ""; s.SaveName = "mine.sims3"; SbHeldStep(sSbHeldAt); ok &= sSbThen == null && said.Count == 1 && CloudedIc.File.EndsWith(".sims3\\n"); Simulator.Run(); ok &= order == "Q"; Simulator.Q.Clear();
     // a trip destroys a Save As still waiting in the options menu: it has no name yet, so the current one is not owed
     GameStates.IsTravelling = true; sSbOwed = sSbLost = false; busy = true;
     try { SbOptionsRefused(true); ok = false; } catch (ResetException) { }
@@ -319,7 +337,7 @@ const laterMut: [string, string][] = [['(!SbHold(GameStates.TransitionToLeaveInW
   ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['if (sSbThen != null && SbRetry(save)) continue;', ''], ['sSbThen = null;   // EA stays', ''],
   ['if (then != null) then();', ''], ['sSbLater = ObjectGuid.InvalidObjectGuid;', ''], ['SgNotice(kSbLaterLost);\n', '\n'],
   ['saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;', 'saveAs);'], ['== Simulator.CurrentTask.Value;', '!= 0;'], ['sSbOwnLoad || ', ''], ['m.SaveName = old; return false;', 'return false;'], ['sSbCancelledBy = 0;\n', '\n'],
-  ['!Instantiator.kCloudedSaveQueue || ', ''], ['&& unchecked(now - sSbHeldAt) < kSbHeldMs', ''], ['SbPending() && ', ''], ['SgNotice(kSbQuitHeld); ', '']];
+  ['!Instantiator.kCloudedSaveQueue || ', ''], ['&& unchecked(now - sSbHeldAt) < kSbHeldMs', ''], ['SbPending() && ', ''], ['SgNotice(kSbQuitHeld); ', ''], ['SbNoteWrite(name);', '']];
 for (const [from, to] of [['m.SaveName = want;', ''], ['save.SaveHook(true,', 'save.SaveHook(false,'], ['forceSaveAs ? null : ', '']]) laterMut.push([from, to]);
 for (const [from, to] of laterMut) {
   const at = from.startsWith('(!') ? 'if ' + from : from;
@@ -329,7 +347,8 @@ for (const [from, to] of laterMut) {
 const oweMut: [string, string][] = [['m.SaveName = sSbOwedName;', '{ }'], ['finally { m.SaveName = now; }', 'finally { }'], ['ok = m.SaveGame(true, true, false)', 'ok = m.SaveGame(false, true, false)'],
   ['if (!SbSaveOff()) return ea(); SbOwe', 'return ea(); SbOwe'], ['|| SbSaveOff()) return;', ') return;'], ['!ok && !sSbOwed', 'false'],
   ['sSbUnnamed = saveAs;', ''], ['SbQueueSave(kind, forceSaveAs);', 'SbQueueSave(kind, false);'], ['sSbOweTask = Simulator.AddObject', 'Simulator.AddObject'],
-  ['SbOwe(kind); sSbOwedName = want;', ''], ['sSbLost = true;   // told', '// told'], ['if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;', '']];
+  ['SbOwe(kind); sSbOwedName = want;', ''], ['if (!SbNoteWrite(sSbOwedName)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0);', ''],
+  ['told += (told.Length == 0 ? "" : ", ") + one;', 'told = "a game";'], ['SbNoteShow();   /* once per world */', ''], ['if (SgSaveRefused((Sims3.Gameplay.UI.OptionsModel)(object)Sims3.UI.Responder.Instance.OptionsModel)) return;', '']];
 for (const [from, to] of oweMut) {
   if (!owed.includes(from)) console.log('FAIL mutant anchor missing: ' + from);
   else if (laterRun(counted, '-mut', owed.replace(from, to))) console.log('FAIL mutant survived: ' + from); else laterKilled++;

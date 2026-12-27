@@ -20,7 +20,7 @@ Rule (Rodney 2026-12-27): never stop the player. Warn, copy, repair after. This 
 | A trip destroys the waiting save, or saving is off at the write | the save is owed and written after the trip, in the destination world, under the asked name; a Save As with no name yet only gets the "did not happen" notice; a town change drops it and says so [verified in code, not run in game] |
 | Edit another town, or return to the old town, with a waiting save | both wait for it (hooks on the Edit Town button and `TransitionToLoadMovingSave`) [verified in code; that EA allows a save there is partly inferred] |
 | Second save while one writes | queued, section 6 (`kCloudedSaveQueue`, default ON) |
-| Quit or load while a save is queued or running | held until it ends; one notice. After 600 s (`kSbOverMs`), or when the queued task is gone, the held quit goes with a warning [verified in code] |
+| Quit or load while a save is queued or running | held until it ends; one notice. After 600 s (`kSbOverMs`), or when the queued task is gone, the held quit goes with a warning; that warning is drawn over a closing world, so the save's name also goes to `ts3native\save-lost.txt` (native Carry op 24) and is told once in the next world, after a quit to Windows too, then the file is deleted; no dialog, no wait, nothing in the save [verified in code; showing it in game not run] |
 | Queued save fails with a quit or load held | one more try under a new name, notice, then the quit goes. Both fail: notice, the held quit is dropped and the game stays open, as EA does after a failed save-and-quit (`SaveGame` false, no transition) [EA part verified in 1.67 and 1.69 IL] |
 | EA refuses before its name dialog (`IsSaveDisabled`, modal window, screen grab) | takes the failed-save path, not read as a cancel [verified in code and 1.69 IL] |
 | Player cancels the name dialog | no failure, no notice [verified in code] |
@@ -58,7 +58,7 @@ Found by review of 5f3cd8be5, fix in the following commits:
 3. Compaction's own reload can destroy a queued save (`Compaction.cs:221-229`).
 4. No read-back log line for `kCloudedSaveQueue`.
 
-Second review: fixed up to 8640e065e. Third review: FAIL on ed96ca119; fixes 52a2b54e8..35b52f442, head 8e0ec7f33 (selftests savebarrier, saveguard, saveaudit, compaction, travelhold, waitinglocals exit 0; 1.67 and EA 1.69 compile). Fourth review: pending.
+Second review: fixed up to 8640e065e. Third review: FAIL on ed96ca119; fixes 52a2b54e8..35b52f442, head 8e0ec7f33 (selftests savebarrier, saveguard, saveaudit, compaction, travelhold, waitinglocals exit 0; 1.67 and EA 1.69 compile). Fourth review: FAIL, four points: (1) a destroyed waiting Save As in the options menu and (2) a quit while the owed save runs lost the save, fixed (`SbQueueSave(kind, saveAs)`, `sSbOweTask` / `SbPending`, behaviour cases); (3) Save As replace drops the old save, moved to lane `bugfix/saveas-keep-old-1228`, not fixed here; (4) the held quit's warning was never seen, fixed by the note file (section 1). Fifth review: pending.
 
 ## 4. Open
 
