@@ -1043,6 +1043,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPortraitPose value="True" />
     <kPicnicCamera value="True" />
     <kUpgradeFailAlarm value="True" />
+    <kUpgradecancel value="True" />
+    <kRilecrowd value="True" />
+    <kUrinalprefer value="False" />
     <kRepairTimeCache value="True" />
     <kStatueArrowQuit value="True" />
     <kBurglarIdle value="True" />
