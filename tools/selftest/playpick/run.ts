@@ -61,6 +61,8 @@ const mutants: [string, string, string][] = [
   ['wait ignores born', 'return born && elapsedMs < kCeilingMs;', 'return elapsedMs < kCeilingMs;'],
   ['wait no ceiling', 'return born && elapsedMs < kCeilingMs;', 'return born;'],
   ['ceiling off by one', 'elapsedMs < kCeilingMs;', 'elapsedMs <= kCeilingMs;'],
+  ['click never deferred', 'pending ? kClickDrop : kClickDefer', 'kClickRun'],
+  ['click queued twice', 'pending ? kClickDrop : kClickDefer', 'kClickDefer'],
   ['notice no ceiling', '&& elapsedMs < kNoticeCeilingMs;', ';'],
   ['quitting asks', 'return stillOut && !quitting;', 'return stillOut;'],
   ['loaded asks', 'return stillOut && !quitting;', 'return !quitting;'],

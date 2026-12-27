@@ -17,4 +17,9 @@ const guard = agent.indexOf('dialog is not the expected one, nothing clicked');
 assert.ok(guard > 0 && guard < agent.indexOf('AnswerLifetimeWish(modal, r)) return r'), 'expect guard must run before every answer path');
 // the only dialog of the family switch is the question
 assert.ok(!/SimpleMessageDialog|Switch not made/.test(read('mods/ts3fixes/src/CloudedFamilySwitch.cs')), 'second dialog');
+// a caller that cannot sleep: queued as a task on EA's own method, before EA's switch, and never re-queued from a task
+const fsw = read('mods/ts3fixes/src/CloudedFamilySwitch.cs');
+assert.ok(fsw.includes('if (canSleep) sFsDeferred = false;') && fsw.includes('GetMethod("SwitchToClick"') && fsw.includes('new Sims3.Gameplay.OneShotFunctionTask(click)'));
+const hook = fsw.indexOf('FsDefer((object)this))) return;');
+assert.ok(hook > 0 && hook < fsw.indexOf('try { ClickOrig(); }'), 'deferred click must return before EA\'s switch');
 console.log('switchdialog: OK');

@@ -30,6 +30,10 @@ namespace Ts3Fixes
         public const long kCeilingMs = 20000, kStepMs = 20;
         public static bool WaitMore(bool born, long elapsedMs) { return born && elapsedMs < kCeilingMs; }
 
+        // Switch click: a caller that cannot sleep on a clouded home is moved into its own task, once; a second one while that waits is dropped
+        public const int kClickRun = 0, kClickDefer = 1, kClickDrop = 2;
+        public static int Click(bool clouded, bool canSleep, bool pending) { return !clouded || canSleep ? kClickRun : pending ? kClickDrop : kClickDefer; }
+
         // the held family-switch notice: live mode never coming back must not leave the task polling for ever
         public const long kNoticeCeilingMs = 600000;
         public static bool NoticeWait(bool live, bool quitting, long elapsedMs) { return !live && !quitting && elapsedMs < kNoticeCeilingMs; }

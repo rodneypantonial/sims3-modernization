@@ -38,12 +38,37 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("cloudedborn: family switch target threw " + x.GetType().Name); return 0; }
         }
 
-        // False = stay. No delegate here: this frame sleeps (waitinglocals). A caller that cannot sleep gets EA's switch unasked.
+        static bool sFsDeferred;
+
+        static bool FsClouded(ulong household)
+        {
+            Household hh = Household.Find(household);
+            Lot lot = hh == null ? null : hh.LotHome;
+            return lot != null && ShortcutOn("cloudedborn") && HlBorn(lot.LotId);
+        }
+
+        // EA's button runs SwitchToClick in a OneShotFunctionTask; do the same for a caller that cannot sleep. The delegate
+        // is made from EA's method (now holding our hook body), not from ClickHook, whose own body was swapped away.
+        // False = could not start: EA's switch runs as before. [inferred: not run in game]
+        static bool FsDefer(object panel)
+        {
+            try
+            {
+                MethodInfo m = typeof(Sims3.UI.GameEntry.EditTownInfoPanel).GetMethod("SwitchToClick", BindingFlags.Instance | BindingFlags.NonPublic);
+                Sims3.Gameplay.Function click = (Sims3.Gameplay.Function)Delegate.CreateDelegate(typeof(Sims3.Gameplay.Function), panel, m);
+                Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(click));
+                sFsDeferred = true;
+                return true;
+            }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch task threw " + x.GetType().Name); return false; }
+        }
+
+        // False = stay. No delegate here: this frame sleeps (waitinglocals). A caller that cannot sleep was moved to a task by ClickHook.
         static bool FsMayLeave(ulong household)
         {
             Household hh = Household.Find(household);
             Lot lot = hh == null ? null : hh.LotHome;
-            // only SwitchToClick reaches here with a household, and it runs in a OneShotFunctionTask: the yield check never fails for a player
+            // the yield check fails only if FsDefer could not start: then EA's switch, unasked
             if (lot == null || !ShortcutOn("cloudedborn") || !HlBorn(lot.LotId) || !Simulator.CheckYieldingContext(false)) return true;
             // EA has hidden the panel and set IsSwitchingHouseholds: a throw must end as "did not leave"
             try
@@ -167,7 +192,12 @@ namespace Ts3Fixes
         {
             public void ClickHook()
             {
-                sFsHousehold = FsTarget((object)this);
+                ulong household = FsTarget((object)this);
+                bool canSleep = Simulator.CheckYieldingContext(false);
+                if (canSleep) sFsDeferred = false;
+                int how = CloudedPlayPickCore.Click(!canSleep && FsClouded(household), canSleep, sFsDeferred);
+                if (how == CloudedPlayPickCore.kClickDrop || (how == CloudedPlayPickCore.kClickDefer && FsDefer((object)this))) return;
+                sFsHousehold = household;
                 try { ClickOrig(); }
                 finally { sFsHousehold = 0; }
             }

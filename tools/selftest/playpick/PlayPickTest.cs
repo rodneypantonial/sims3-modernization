@@ -48,6 +48,10 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.MayPlay(true, CloudedPlayPickCore.kStay), false, "asked, No: no play");
         Eq(CloudedPlayPickCore.MayPlay(false, CloudedPlayPickCore.kStay), true, "nobody asked: play");
         Eq(CloudedPlayPickCore.MayPlay(true, CloudedPlayPickCore.kGo), true, "asked, Yes: play");
+        Eq(CloudedPlayPickCore.Click(true, true, false), CloudedPlayPickCore.kClickRun, "click: can sleep, run");
+        Eq(CloudedPlayPickCore.Click(false, false, false), CloudedPlayPickCore.kClickRun, "click: home in, EA");
+        Eq(CloudedPlayPickCore.Click(true, false, false), CloudedPlayPickCore.kClickDefer, "click: cannot sleep, own task");
+        Eq(CloudedPlayPickCore.Click(true, false, true), CloudedPlayPickCore.kClickDrop, "click: already queued, not twice");
         Eq(CloudedPlayPickCore.NoticeWait(false, false, 0), true, "notice: not live, wait");
         Eq(CloudedPlayPickCore.NoticeWait(true, false, 0), false, "notice: live, stop");
         Eq(CloudedPlayPickCore.NoticeWait(false, true, 0), false, "notice: quitting, stop");
