@@ -39,7 +39,7 @@ static G5E* __cdecl TMarkFrom(G5E* top, G5E* base, G5E* limit) {
     if (helper) InterlockedCompareExchange(&g_tShare, 0, 1);
     else if (g_tShare)
         for (const DWORD s = GetTickCount(); g_tShare && g_g5.active && g_g5.poolN && G5ModeOn();) {
-            if (GetTickCount() - s > 60000) g_tShare = 0;
+            if (GetTickCount() - s > 60000) printf("gc mark helpers: 60 s share wait expired (share %ld, pool %ld)\n", g_tShare, g_g5.poolN), g_tShare = 0;
             Sleep(0);
         }
     if (helper && g_tPoison) InterlockedIncrement(&g_tViol);  // started after G5WindowLeave
@@ -499,6 +499,12 @@ static void TestGcMarkHelpers() {
     TestG5Stubs();
     TestG5DropLatch();
     const LONG sizes[] = {100000, 200000, 1000000};
+    DWORD tLap = GetTickCount();
+    auto lap = [&](int n, unsigned seed, const char* phase) {  // tells a slow run from a hung one
+        const DWORD now = GetTickCount();
+        printf("gc mark helpers: n=%d seed=%u %s done, %lu ms\n", n, seed, phase, now - tLap);
+        tLap = now;
+    };
     for (int n = 1; n <= 4; n++) {
         assert(G5Init(n, TMarkFrom, &g_tState, &g_tTooSmall) == n && k.g5Ready == 1 && k.g5Mode == 1);
         for (unsigned seed = 1; seed <= 3; seed++) {
@@ -509,11 +515,13 @@ static void TestGcMarkHelpers() {
             g_tShare = 1;
             const int rescans = TDrive(plain, seed);
             TCheck(ref, rescans == 0, "plain");
+            lap(n, seed, "plain");
             assert(k.g5Windows > w0 && k.g5Donated > d0 && k.g5Taken > t0n);  // helpers really shared the work
             const TOpt reset = {8, 150 + (int)seed * 40, 0};  // G5Clear mid-mark, then a full re-mark
             const LONG r0 = k.g5Resets;
             TCheck(ref, TDrive(reset, seed + 5) == 0, "reset");
             assert(k.g5Resets == r0 + g_td.resets);  // the mark may end before resetAt calls when helpers take most of it
+            lap(n, seed, "reset");
 
             if (seed == 1) {  // mode flips mid-mark from another thread
                 volatile LONG run = 1;
@@ -522,6 +530,7 @@ static void TestGcMarkHelpers() {
                 TCheck(ref, TDrive(flip, seed) == 0, "mode flip");
                 InterlockedExchange(&run, 0);
                 WaitForSingleObject(th, INFINITE), CloseHandle(th);
+                lap(n, seed, "mode flip");
             }
             if (seed == 2) {  // a helper faults: contained, counted, state 5 written by the coordinator, the rescan makes it exact
                 const LONG av0 = k.g5HelperAv, sa0 = k.g5StateApply;
@@ -534,6 +543,7 @@ static void TestGcMarkHelpers() {
                 k.g5HelperAv = av0 + 1;
                 const TOpt poison = {4, 0, 1};  // window Leave joins: helpers stay off the heap while parked
                 TCheck(ref, TDrive(poison, seed) == 0, "poison");
+                lap(n, seed, "fault + poison");
             }
             free(ref);
         }
@@ -550,6 +560,7 @@ static void TestGcMarkHelpers() {
         g_tShare = 2;
         const int rescans = TDrive(plain, 9);
         TCheck(ref, 0, "tiny private stacks");
+        lap(3, 0, "tiny private stacks");
         assert(rescans > 0 && k.g5PrivOverflow > ov0 && k.g5StateApply > sa0);
         // three faults latch g5Mode 0; the marker stays exact
         k.g5HelperAv = 2;
@@ -567,6 +578,7 @@ static void TestGcMarkHelpers() {
         g_tAvArm = 0;
         TDrive(plain, 9);
         TCheck(ref, 0, "latched");
+        lap(3, 0, "fault latch");
         free(ref);
         G5Shutdown();
     }
@@ -581,6 +593,7 @@ static void TestGcMarkHelpers() {
         assert(G5Init(2, TMarkFrom, &g_tState, &g_tTooSmall) == 2);
         TDrive(plain, 1);
         TCheck(ref, 0, "after a second G5Init");
+        lap(2, 0, "no helpers + second init");
         free(ref);
         G5Shutdown();
     }
