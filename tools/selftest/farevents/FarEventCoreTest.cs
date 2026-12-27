@@ -178,6 +178,7 @@ Is(FevCore.OnBack(false, false) == FevCore.kBackDrop && FevCore.OnBack(true, fal
             k.Claim(pa.Host, 200, pa.Key); k.Claim(11, 200, pa.Key); k.Claim(pa.Host, 400, pb.Key);
             Is(k.Stageable(4, 160, x => true) == pa && k.Stageable(4, 200, x => true) == pb, "stage: earliest held that is not over");
             Is(k.Stageable(4, 160, x => x != pa) == pb && k.Stageable(5, 160, x => true) == null, "stage: the game side decides");
+            Is(k.Stageable(4, 99, x => true) == null && k.Stageable(4, 100, x => true) == pa && k.Stageable(4, 400, x => true) == null, "stage: from start to end only");
             pa.Phase = FevPhase.Live; Is(k.Stageable(4, 160, x => true) == pb, "stage: held only");
             k.Drop(pa.Key); k.Drop(12345);
             Is(!k.Claimed(11, 150) && k.Claimed(pa.Host, 150) && !k.ClaimedByOther(pa.Host, 150, pb.Key), "drop releases its own claims only");

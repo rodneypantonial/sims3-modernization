@@ -904,6 +904,9 @@ namespace Ts3Fixes
                 }
                 if (r.Phase != FevPhase.Held && r.Phase != FevPhase.Staging) continue;
                 if (!FevAlive(r)) { sFevBook.Drop(r.Key); continue; }
+                // not started: stays Held, FevHeldSweep stages it once Start passes
+                // mutant: ["resumed before its start at a reveal", "if (r.Phase == FevPhase.Held && !FevHh(r) && SimClock.CurrentTicks < r.Start) continue;", ""]
+                if (r.Phase == FevPhase.Held && !FevHh(r) && SimClock.CurrentTicks < r.Start) continue;
                 // shown without a page-in we could stage under (floor, unit, sliced off): build on the shown lot, then Resume
                 if (r.Phase == FevPhase.Held && FevViewable(r) && !FevHh(r) && FevNear(lotId)) { FevStart(r, true); continue; }   // go on: a Staging record still needs its Resume
                 if (!FevCore.MayResume(r, SimClock.CurrentTicks, FevHh(r)))   // withdrawn or over: ends far at due
