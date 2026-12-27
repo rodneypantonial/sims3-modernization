@@ -30,19 +30,24 @@ namespace Ts3Fixes
         public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
         public static Action AfterAsk;
         static string Bare(string n) { n = n.ToLower(); return n.EndsWith(".sims3") ? n.Substring(0, n.Length - 6) : n; }
-        public static bool Exists(string n) { return Files.ContainsKey(Bare(n)); }
+        public static bool There(string n) { return Files.ContainsKey(Bare(n)); }
+        // EA's SaveFileNameExists: the listed names lose their extension, the asked name does not
+        public static bool Exists(string n) { return Files.ContainsKey(n.ToLower()); }
+        public static int Asked;
         // EA: exists, "replace?" (yes), DeleteSaveFile
-        static void Ask(bool there) { if (there) Files.Remove(Bare(Typed)); if (AfterAsk != null) AfterAsk(); }
+        static void Ask(bool there, string n) { if (there) { Asked++; Files.Remove(Bare(n)); } if (AfterAsk != null) AfterAsk(); }
+        static string Ext(string n) { return n.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? n : n + ".sims3"; }
         public static bool Sync(bool force, bool saveAs)
         {
             OptionsModel m = Sims3.UI.Responder.Instance.OptionsModel;
-            if (saveAs || m.SaveName == "") { Ask(Fixes.SaveExistsHook.ExistsHook(Typed)); m.SaveName = Typed + ".sims3"; }
+            if (saveAs || m.SaveName == "") { string n = Typed; if (n.ToLower().EndsWith(".sims3")) n = n.Substring(0, n.Length - 6); Ask(Fixes.SaveExistsHook.ExistsHook(n), n); m.SaveName = n; }
+            m.SaveName = Ext(m.SaveName);
             if (PreThrow) throw new InvalidOperationException();
             if (Fixes.Write(m.SaveName) != 0) return false;
             Files[Bare(m.SaveName)] = "new"; return true;
         }
-        public static void Wizard() { Sims3.Gameplay.Passport.Passport.Set(null); Ask(Fixes.PassportExistsHook.ExistsHook(Typed)); Forced = Typed; if (Upload) Sims3.Gameplay.Passport.Passport.Set("sim"); }
-        public static void Live() { Ask(new Fixes.LiveExistsHook().ExistsHook(Typed)); Forced = Typed; Later(); }
+        public static void Wizard() { Sims3.Gameplay.Passport.Passport.Set(null); Ask(Fixes.PassportExistsHook.ExistsHook(Typed), Typed); Forced = Typed; if (Upload) Sims3.Gameplay.Passport.Passport.Set("sim"); }
+        public static void Live() { Ask(new Fixes.LiveExistsHook().ExistsHook(Typed), Typed); Forced = Typed; Later(); }
         public static bool Later() { Simulator.CurrentTask.Value++; Sims3.UI.Responder.Instance.OptionsModel.SaveName = Forced; return Save(false); }   // SaveWhenModalExits
         public static bool Save(bool saveAs) { return new Fixes.SeparateSaveHook().SaveHook(false, saveAs); }
     }
@@ -67,7 +72,7 @@ namespace Ts3Fixes
         static void ShortcutLog(string s) { }
         static void ScAfterSave(List<ulong> l, bool t, uint rc, int n) { sReclouded += l.Count; }
         static bool Patch(Type t, string n, Type[] a, Type h, string x, string y) { return true; }
-        static bool CnThere(string n) { return SepWorld.Exists(n); }
+        static bool CnThere(string n) { return SepWorld.There(n); }
         public static uint Write(string name)
         {
             uint r = SbHead(name);
@@ -80,7 +85,7 @@ namespace Ts3Fixes
         static void New(string why)
         {
             SgSepReset(); SaveRun.MoveReset(); sOut.Clear(); sBusy = sThrow = sSaveBarrier = false; sReclouded = 0; sNotice = null; sSbWhy = null;
-            SepWorld.Files.Clear(); SepWorld.Files["old"] = "old"; SepWorld.Files["mine"] = "old"; SepWorld.Typed = "Old"; SepWorld.Upload = true; SepWorld.PreThrow = false; SepWorld.AnyWay = true; M.SaveName = "";
+            SepWorld.Asked = 0; SepWorld.Files.Clear(); SepWorld.Files["old"] = "old"; SepWorld.Files["mine"] = "old"; SepWorld.Typed = "Old"; SepWorld.Upload = true; SepWorld.PreThrow = false; SepWorld.AnyWay = true; M.SaveName = "";
             SepWorld.AfterAsk = delegate { sBusy = sThrow = false; sOut.Clear(); };   // the reason is gone at the write: the lot loads on retry
             if (why == "lot" || why == "lot stays") sOut.Add(9);
             if (why == "lot stays") { SepWorld.AfterAsk = null; SepWorld.AnyWay = false; }
@@ -94,9 +99,11 @@ namespace Ts3Fixes
             sSgUpload = typeof(Sims3.Gameplay.Passport.Passport).GetField("mUploadSim", BindingFlags.Static | BindingFlags.NonPublic);
             foreach (string why in new string[] { "lot", "lot stays", "busy", "throw" })
                 foreach (string route in new string[] { "save as", "new town", "passport" })
+                foreach (string typed in new string[] { "Old", "Old.sims3", "OLD.SIMS3", "Old.sims3.sims3", "OLD.SIMS3.SIMS3" })
                 {
-                    string n = route + ", " + why + ": ";
-                    New(why); if (route == "save as") M.SaveName = "mine.sims3";
+                    if (route != "save as" && typed.Length > 9) continue;   // there a doubled extension is another file, tested below
+                    string n = route + ", " + why + ", " + typed + ": ";
+                    New(why); SepWorld.Typed = typed; if (route == "save as") M.SaveName = "mine.sims3";
                     if (route == "save as") SepWorld.Save(true); else if (route == "new town") SepWorld.Live(); else { new PassportEndHook().EndHook(); Ok(Kept, n + "kept after the wizard"); SepWorld.Later(); }
                     Ok(Kept, n + "the existing file is not written over");
                     Ok(M.SaveName == (route == "save as" ? "mine.sims3" : ""), n + "the earlier name is back");
@@ -107,6 +114,20 @@ namespace Ts3Fixes
                     Ok(SepWorld.Save(false) && Kept, n + "the next plain save leaves the file alone");
                     // asked again with every lot in, and the player agrees: EA's normal replace
                     SepWorld.Typed = "Old"; Ok(SepWorld.Save(true) && SepWorld.Files["old"] == "new" && SepWorld.Save(false), n + "an agreed replace works, and saves after it");
+                }
+            // every lot in: EA asks before it replaces, whatever extension was typed
+            foreach (string route in new string[] { "save as", "new town", "passport" })
+                foreach (string typed in new string[] { "Old", "Old.sims3", "OLD.SIMS3", "Old.sims3.sims3", "OLD.SIMS3.SIMS3" })
+                {
+                    bool other = route != "save as" && typed.Length > 9;   // EA writes the forced name as typed: Old.sims3.sims3
+                    foreach (bool doubled in new bool[] { false, true })
+                    {
+                        New(""); SepWorld.Typed = typed; if (doubled) SepWorld.Files["old.sims3"] = "old";
+                        if (route == "save as") SepWorld.Save(true); else if (route == "new town") SepWorld.Live(); else { new PassportEndHook().EndHook(); SepWorld.Later(); }
+                        string n = route + ", all in, " + typed + (doubled ? ", doubled file there: " : ": ");
+                        Ok(SepWorld.Asked == (other && !doubled ? 0 : 1), n + "asked only for the file that is written");
+                        Ok(Kept == other && (!doubled || (SepWorld.Files["old.sims3"] == "new") == other), n + "only that file is written");
+                    }
                 }
             // the old town's name is still the save's name after "Continue without saving"
             New("lot"); M.SaveName = "OLD.sims3"; SepWorld.Live(); Ok(Kept && M.SaveName == "", "new town under the old town's name: kept, and the name is not put back");
