@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-20960",
+      "kind": "fixes",
+      "from": 20960,
+      "to": 20999,
+      "by": "svc-build-1221",
+      "what": "fireplacesim 20960 would (place task would throw, runtime switch off), 20961-20999 spare (FireLeads.cs, docs/2001)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

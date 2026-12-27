@@ -378,12 +378,17 @@ namespace Ts3Fixes
                 case "firedoorkeep": return EpLive(typeof(FdkJobHook), 2);
                 case "firefightercount": return EpLive(typeof(B13FcHook), 1, "sFcMax", sFcMax, 0);
                 case "fireinsurecar": return EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
+                case "firejobgoal": return EpJoin(EpJoin(EpLive(typeof(FjgHook), 0), EpLive(typeof(FjgLotHook), 0)), EpLive(typeof(FrrHook), 0));
                 case "firenre": return EpJoin(EpJoin(EpLive(typeof(FnJobHook), 1, "sFnChance", sFnChance, typeof(int), "sFnChance", sFnChance, "static", "sFnChance", sFnChance, null), EpLive(typeof(FnSitHook), 1, "sFnSpread", sFnSpread, 0, "sFnWindowSpread", sFnWindowSpread, 0)), EpLive(typeof(FnTnsHook), 1, "sFnSituation", sFnSituation, null, "sFnChance", sFnChance, null));
                 case "fireownedlot": return EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "firepitchair": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BoatParkGoneHook), 1), EpLive(typeof(BookHandPutDownHook), 1)), EpLive(typeof(BookHandQueueHook), 1, "sBhActor", sBhActor, null)), EpLive(typeof(BribeHook), 1, "sBribeTable", sBribeTable, null)), EpLive(typeof(CarryHook), 1)), EpLive(typeof(ConvTurnHook), 1)), EpLive(typeof(FireworksFizzleHook), 0)), EpLive(typeof(GraduationAttendHook), 1)), EpLive(typeof(GraduationCityHallHook), 1)), EpLive(typeof(OutfitClearHook), 2)), EpLive(typeof(ThrowHook), 3)), EpLive(typeof(TopicHook), 4));
                 case "firepitjoin": return EpJoin(EpJoin(EpLive(typeof(BnfFireHook), 0), EpLive(typeof(BnfPitHook), 0)), EpLive(typeof(BnfStoryHook), 0));
                 case "fireplaceherb": return EpLive(typeof(FphAddHook), 1);
+                case "fireplacesim": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FjgHook), 0), EpLive(typeof(FjgLotHook), 0)), EpLive(typeof(FpsHook), 0)), EpLive(typeof(FrrHook), 0));
+                case "fireplacesimhh": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FjgHook), 0), EpLive(typeof(FjgLotHook), 0)), EpLive(typeof(FpsHook), 0)), EpLive(typeof(FrrHook), 0));
                 case "fireplacewand": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BnlLuckyHook), 0), EpLive(typeof(BnlUnluckyHook), 0)), EpLive(typeof(DutHook), 0)), EpLive(typeof(FpwLightHook), 0)), EpLive(typeof(FpwOutHook), 0)), EpLive(typeof(FwkSkillHook), 0));
+                case "firerescuecount": return EpJoin(EpLive(typeof(FrcJobHook), 2, "sFtcPositions", sFtcPositions, null, "sFloSituation", sFloSituation, null), EpLive(typeof(FrcSitHook), 1));
+                case "firerubblereuse": return EpJoin(EpJoin(EpLive(typeof(FjgHook), 0), EpLive(typeof(FjgLotHook), 0)), EpLive(typeof(FrrHook), 0));
                 case "firesafe": return EpJoin(EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0), EpLive(typeof(FfrFleeHook), 0)), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "firetrapcount": return EpJoin(EpLive(typeof(FtcJobHook), 1, "sFtcSpec", sFtcSpec, null, "sFtcPositions", sFtcPositions, null), EpLive(typeof(FtcSitHook), 2));
                 case "firewalkskill": return EpLive(typeof(FwsHook), 1);
