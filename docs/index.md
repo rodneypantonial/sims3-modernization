@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/12295-broken-off-orders.md` (2026-12-23, decompiled, built, NOT RUN): two orders that are broken off and take something with them: a Sim who gives up in line makes the owner leave his anatomy skeleton on the lot, a called-off analysis uses up its sample: `skeletonkeep` (116383-116385, ON), `samplekept` (116386-116388, ON). Repros `<switch>-force`, queues `force-<switch>-1223`.
