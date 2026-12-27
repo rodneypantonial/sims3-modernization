@@ -70,8 +70,10 @@ Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not a
 - **Waits for Rodney's decision:** a travel save and a town-move save still write such a lot empty, after a copy of the save. EA ignores a refusal there. Not changed here.
 - New town saved under the old town's name after "Continue without saving": this is `LiveModeState` 03b0, so `LiveExistsHook` sees it. A lot that is still out keeps the old town's file, before the delete. All lots in and the player agrees: EA's normal replace, and we make no copy.
 - EA's own test misses a typed extension: it compares the name with the names without `.sims3`. New town and Passport do not strip the typed name, so "Old.sims3" was "not there"; Save As strips it once, so "Old.sims3.sims3" was "not there" too. Each time EA then wrote `Old.sims3` without asking [verified in IL; whether the dialogs allow a dot is unknown]. All three hooks now take one `.sims3` off (any case) before EA's test. That is the file EA writes on every route, because it adds the extension only when it is missing. Typed on a forced route, "Old.sims3.sims3" is another file, and that one is checked.
-- `<name>.sims3.sims3` typed in Save As over an existing save: EA asks, then calls `DeleteSaveFile` with "Old.sims3". Whether the engine deletes that file is unknown; the save replaces it either way.
+- `<name>.sims3.sims3` typed in Save As over an existing save: EA asks, then calls `DeleteSaveFile` with "Old.sims3". That is the same call as in a normal replace: EA's `SimIFace.GameUtils.DeleteSaveFile` adds `.sims3` only when it is missing [verified in IL, EA 1.69].
 - The Steam 1.67 IL was not compared.
+- **Waits for Rodney's decision:** nothing sets `SepFilled`, so the separate save is never offered (section 5).
+- A Passport replace whose upload takes long: while `Passport.mUploadSim` is set the freeze sweep waits 10 min, not 60 s, and the 60 s start again when the upload ends (selftest `saveguard`). Not run in the game; an upload over 10 min is still swept.
 
 ## 5. Filling the lot
 
