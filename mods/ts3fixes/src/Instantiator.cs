@@ -11,6 +11,12 @@ namespace Ts3Fixes
     {
         [Tunable] public static bool kBabymachineleft = true;  // ON by default (EA bug fix); babymachineleft (docs/12285): a partner who no longer takes part in the baby machine is not taken home
         [Tunable] public static bool kMealguestleft = true;  // ON by default (EA bug fix); mealguestleft (docs/12285): a guest whose order at the restaurant has ended is not fed from afar
+        [Tunable] public static bool kSkipwishsplit = true;  // ON by default (EA bug fix); skipwishsplit (docs/12292): a skipped school day does not grant the wish Skip work, a skipped work day not Skip school
+        [Tunable] public static bool kRepairsmoke = true;  // ON by default (EA bug fix); repairsmoke (docs/12292): karaoke machine and dance sphere keep smoking after a repair that was broken off
+        [Tunable] public static bool kNectarshock = true;  // ON by default (EA bug fix); nectarshock (docs/12292): no electric shock is shown when a repair of the nectar maker is broken off
+        [Tunable] public static bool kChewcancel = true;  // ON by default (EA bug fix); chewcancel (docs/12292): a pet that stops chewing early does not swallow the toy
+        [Tunable] public static bool kDigsitelast = false;  // OFF by default (takes a small gain from the player, EA's intent is open); digsitelast (docs/12292): two Sims at one dig site do not both get the last find
+        [Tunable] public static bool kRaccoonwish = true;  // ON by default (EA bug fix); raccoonwish (docs/12292): Play with a Raccoon also counts when the raccoon began the chase
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
         [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
