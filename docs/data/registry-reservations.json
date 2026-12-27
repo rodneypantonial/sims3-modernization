@@ -17513,6 +17513,36 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-9020",
+      "kind": "fixes",
+      "from": 9020,
+      "to": 9029,
+      "by": "post/routebusyidle-1210",
+      "what": "idlebusydefer / carpoolbusydefer (RouteBusyIdle.cs, docs/657 §6)",
+      "at": "2026-12-10T20:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-routebusyidle"
+    },
+    {
+      "id": "fixes-9080",
+      "kind": "fixes",
+      "from": 9080,
+      "to": 9089,
+      "by": "post/routebusyidle-1210",
+      "what": "carpoolactornull (RouteBusyIdle.cs, docs/657)",
+      "at": "2026-12-10T22:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-routebusyidle"
+    },
+    {
+      "id": "fixes-8795",
+      "kind": "fixes",
+      "from": 8795,
+      "to": 8796,
+      "by": "repro-1221",
+      "what": "safespotdefer would (8795) / errors (8796), spare slots of the 8790-8799 block (Fixes.cs SafeSpotDefer, docs/657)",
+      "at": "2026-12-21T11:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

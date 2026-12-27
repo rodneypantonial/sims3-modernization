@@ -534,6 +534,10 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kShowStageThrowables value="False" />
     <kFirePitChair value="False" />
     <kAgeUpKeepOutfits value="True" />
+    <kIdleBusyDefer value="False" />
+    <kIdleBusyDeferHousehold value="False" />
+    <kCarpoolBusyDefer value="False" />
+    <kCarpoolBusyDeferHousehold value="False" />
     <kAgeUpSwap value="False" />
     <kOutfitWaitPoll value="True" />
     <kUniformBackup value="True" />
@@ -1595,6 +1599,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kNearestLotLazyShadow value="False" />
     <kStuckTaskFlag value="True" />
     <kWatchdogBusyDefer value="False" />
+    <kSafeSpotDefer value="False" />
     <kSafeSpotNoSpot value="False" />
     <kFglInBoundHousehold value="False" />
     <kFglInBoundShadow value="False" />
@@ -1969,6 +1974,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
     <kGroupieClear value="True" />
+    <kCarpoolActorNull value="True" />
   </Current_Tuning>
 </base>
 `;

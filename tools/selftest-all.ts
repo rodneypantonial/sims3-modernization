@@ -113,6 +113,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/resortworkermotive/run.ts': CSC,
   'tools/offload3-closure.ts': { why: 'managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
   'tools/uselist-writers.ts': { why: 'managed call graph index', needs: 'game-copy/analysis/callgraph/index.json' },
+  'tools/selftest/routebusyidle/run.ts': CSC,
   'tools/selftest/autlive/run.ts': CSC,
   'tools/selftest/career2/run.ts': CSC,
   'tools/selftest/gotoworkstale/run.ts': CSC,
