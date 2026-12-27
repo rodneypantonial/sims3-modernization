@@ -66,6 +66,8 @@ const NEXT: Record<string, (a: any) => string> = {
   load_world: a => (a?.state === 'PlayFlow' ? 'Map' : a?.state === 'EditTown' ? 'EditTown' : 'Live'), enter_play_flow: () => 'Map',
   picker_play: () => 'Live', picker_nav: a => ((a?.nav ?? 'Play') === 'Play' ? 'Live' : 'Map'), picker_cas: () => 'CAS',
   et_move_lot: () => 'EditTown',
+  // No to "Switch anyway?" (auto_dialog with expect, not accept) leaves the player in the picker; any other keeps the mode
+  auto_dialog: a => (a?.expect && !a.accept ? 'Map' : undefined) as any,
 };
 export function modeViolations(steps: { cmd: string; args?: any }[], t = table(), start = 'Live'): string[] {
   const out: string[] = [];
@@ -76,7 +78,7 @@ export function modeViolations(steps: { cmd: string; args?: any }[], t = table()
     if (!ok) out.push(`step ${i} ${s.cmd} in ${mode} (valid: ${r!.states.join('/')})`);
     if (s.cmd === 'picker_cas' || s.cmd === 'cas_open') casBack = s.cmd === 'picker_cas' ? 'Map' : 'Live';
     if (s.cmd === 'cas_close' || s.cmd === 'cas_accept') mode = casBack;
-    else if (NEXT[s.cmd]) mode = NEXT[s.cmd](s.args);
+    else if (NEXT[s.cmd]) mode = NEXT[s.cmd](s.args) ?? mode;
   }
   return out;
 }

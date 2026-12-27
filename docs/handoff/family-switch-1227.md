@@ -169,5 +169,10 @@ Replaces the "No Yes when nobody can get a body" rule and the second dialog abov
 
 ## Resumed run, end state
 - Native change committed (fd3916cca); native build and native selftest ok, rc=0, ts3native.asi sha256 3eff8cdfbd6cc1ac98191b7948e2dcb1830a5b44113f2916e76a4be6657e7ff0 (scratch-fs/native, not registered in builds.json).
-- Left: cherry-pick d42c81e40 (realism.ts --self-check case (b), No on "Switch anyway?" counts as staying in the picker). It conflicted in this handoff file only (realism.ts applied cleanly) and was aborted; self-check not rerun.
-- Left: selftest-all not run on this head; gate not run.
+- d42c81e40 is picked: case (b), No on "Switch anyway?" counts as staying in the picker.
+- `node tools/harness/realism.ts --self-check` still fails on this branch (rc=1): steps of `family-switch-et-no-sv` and
+  `family-switch-et-yes-sv` run in `EditTown`, which the mode model does not allow (`et_switch`, `set_speed`, `buy_object`,
+  `save_game`). Not fixed.
+- An earlier `selftest-all` (incremental) hit `--max-hours 1` with exit 3: not green. Its one FAIL seen was the realism mode
+  model after No.
+- Left: a full `selftest-all` run on this head is still missing; gate not run.
