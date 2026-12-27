@@ -146,7 +146,12 @@ namespace Ts3Fixes
             if (FpoFrozen(vl.LotId)) PatchCounters()[kVgBase + kVgRunFrozen]++;
             FpoDirtyRun(vl, a);
             RcSliceFlushLot(vl, "run");   // ends a freeze (FpoFCancel) or a re-cloud slice of that lot: the vanilla path
-            if (FevArriving(a, vl)) CbFirst(vl, "fev guest");   // a parked lot has no footprints; VnDestOf skips a Loading lot
+            if (FevArriving(a, vl))
+            {
+                // an NPC guest of a staging lot: footprints only, the lot stays hidden (VnDestOf skips a Loading lot)
+                if (!IsPlayerSim(a) && FevStaging(vl.LotId)) { SpiFootprints(vl.LotId); return; }
+                CbFirst(vl, "fev guest");   // a parked lot has no footprints
+            }
             VnDestOf(vl, "run ", ii, a);
         }
 

@@ -31,7 +31,7 @@ namespace Ts3Fixes
         static bool SpiEtaOn() { return Instantiator.kCloudedPageInEta && SpiOn(); }
 
         class SpiWant { public long AskedUs; public bool LateTold, Lagged; public ulong Id; public int Prio; public long DeadlineUs; public float Dist; public bool Preload; public string Why, Floor; }   // Floor: "fill" / "preload" = a floor start (docs/370 §154), null = not
-        class SpiFrozen { public ulong Id; public List<ObjectGuid> Ids = new List<ObjectGuid>(); public List<uint> Flags = new List<uint>(); public long StartUs; public int Ticks, Prio = CloudedSlicedCore.kPrioFill; public double MaxTickMs, NativeMs, LiveMs; public bool Preload, PausedLoad; public string Path; }
+        class SpiFrozen { public ulong Id; public List<ObjectGuid> Ids = new List<ObjectGuid>(); public List<uint> Flags = new List<uint>(); public long StartUs; public int Ticks, Prio = CloudedSlicedCore.kPrioFill; public double MaxTickMs, NativeMs, LiveMs; public bool Preload, PausedLoad, Foot; public string Path; }
 
         static readonly List<SpiWant> sSpiQueue = new List<SpiWant>();
         static readonly Dictionary<ulong, SpiFrozen> sSpiLoading = new Dictionary<ulong, SpiFrozen>();
@@ -213,6 +213,25 @@ namespace Ts3Fixes
             FevOnView(id);   // far events: a held event on this lot is staged while it is hidden
         }
 
+        // far events (FevWalkIn, an arriving guest): a staging lot gets its footprints back, the models stay hidden
+        static void SpiFootprints(ulong id)
+        {
+            SpiFrozen f;
+            if (!sSpiLoading.TryGetValue(id, out f) || f.Foot) return;
+            f.Foot = true;
+            uint model = (uint)HiddenFlags.Model, hide = model | (uint)HiddenFlags.Footprint;
+            for (int i = 0; i < f.Ids.Count; i++)
+            {
+                try
+                {
+                    ObjectGuid g = f.Ids[i];
+                    if (!Sims3.SimIFace.Objects.IsValid(g)) continue;
+                    if (World.ObjectGetHiddenFlags(g) == (f.Flags[i] | hide)) World.ObjectSetHiddenFlags(g, f.Flags[i] | model);
+                }
+                catch (Exception) { }
+            }
+        }
+
         // activation: each object's flags back, unless something set them while frozen (its own OnStartup): that value stays
         static int SpiRestore(SpiFrozen f)
         {
@@ -224,7 +243,8 @@ namespace Ts3Fixes
                 {
                     ObjectGuid g = f.Ids[i];
                     if (!Sims3.SimIFace.Objects.IsValid(g)) continue;
-                    if (World.ObjectGetHiddenFlags(g) == (f.Flags[i] | hide)) { World.ObjectSetHiddenFlags(g, f.Flags[i]); r++; }
+                    uint now = World.ObjectGetHiddenFlags(g);
+                    if (now == (f.Flags[i] | hide) || (f.Foot && now == (f.Flags[i] | (uint)HiddenFlags.Model))) { World.ObjectSetHiddenFlags(g, f.Flags[i]); r++; }
                 }
                 catch (Exception) { }
             }
@@ -529,18 +549,10 @@ namespace Ts3Fixes
             if (lot == null || !SpiOn() || !SpiPipeline(lot.LotId)) return true;
             Sim a = ii.InstanceActor as Sim;
             int act = CloudedSlicedCore.RunAct(IsPlayerSim(a), SpiLoading(lot.LotId), SpiEtaOn());
-            if (act == CloudedSlicedCore.kActRefuse && FevArriving(a, lot)) { FevGuestWait(a, lot); return true; }
+            if (act == CloudedSlicedCore.kActRefuse && FevArriving(a, lot)) { SpiFootprints(lot.LotId); return true; }
             if (act == CloudedSlicedCore.kActRefuse) { PatchCounters()[6024]++; DiagLine(CloudedSlicedCore.RefuseLine(lot.LotId, "run")); return false; }
             if (act == CloudedSlicedCore.kActWait) SpiWaitLoaded(a, lot.LotId, "run", -1);
             return true;
-        }
-
-        // An arriving event guest (NPC only, FevArriving) waits until the lot is whole: FevStageStep ends the staging by its
-        // deadline. Not SpiWaitLoaded: a waiter there counts as household and would show the lot at once.
-        static void FevGuestWait(Sim a, Lot lot)
-        {
-            while ((FevStaging(lot.LotId) || SpiLoading(lot.LotId)) && !a.HasExitReason(ExitReason.Canceled) && !a.HasExitReason(ExitReason.CanceledByScript))
-                using (SaveRun.Yield()) Simulator.Sleep(0);
         }
 
         // BuRouteHook.RouteHook (a successful plan, before the walk): a household Sim's route that ends on a clouded / loading lot

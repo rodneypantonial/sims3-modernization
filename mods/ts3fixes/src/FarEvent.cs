@@ -367,14 +367,40 @@ namespace Ts3Fixes
             return CldDist(CameraController.GetTarget(), l) < ring || CldDist(CameraController.GetPosition(), l) < ring;
         }
 
-        // A guest of a StageLive build on its way to the parked lot is not refused (the lot shows then). One already on the
-        // lot still is: its autonomy would page the lot in and end the staging.
+        // A guest of a StageLive build, on its way or walked in, is not refused: it gets footprints (SpiFootprints). A built
+        // one still is: its autonomy would page the lot in and end the staging.
         static bool FevArriving(Sim a, Lot lot)
         {
             FevStage st;
             if (a == null || a.SimDescription == null || lot == null || !sFevStages.TryGetValue(lot.LotId, out st) || !st.Live || st.Done) return false;
             ulong id = a.SimDescription.SimDescriptionId;
-            return a.LotCurrent != lot && (id == st.R.Host || (st.R.Guests != null && Array.IndexOf(st.R.Guests, id) >= 0));
+            return !st.Sims.Contains(id) && (id == st.R.Host || (st.R.Guests != null && Array.IndexOf(st.R.Guests, id) >= 0));
+        }
+
+        // CaArrive / CaStep, an NPC on a parked staging lot: footprints back so it walks at once, its model hidden until the
+        // reveal. false = not such a lot, the caller pages it in as always.
+        // mutant: ["a walker is not hidden", "st.Walk[g] = was; FevSetHidden(g);", ""]
+        // mutant: ["a game hidden walker is taken over", "if ((was & (uint)HiddenFlags.Model) != 0) return true;", ""]
+        static bool FevWalkIn(Sim s, Lot lot)
+        {
+            FevStage st;
+            if (s == null || lot == null || !FevStaging(lot.LotId) || !SpiLoading(lot.LotId) || !sFevStages.TryGetValue(lot.LotId, out st)) return false;
+            SpiFootprints(lot.LotId);
+            try
+            {
+                ObjectGuid g = s.ObjectId;
+                if (st.Ids.Contains(g) || st.Walk.ContainsKey(g)) return true;
+                foreach (FevBack b in sFevBack.Values) if (b.G == g) return true;
+                uint was;
+                if (!sFevStuck.TryGetValue(g, out was))
+                {
+                    was = World.ObjectGetHiddenFlags(g);
+                    if ((was & (uint)HiddenFlags.Model) != 0) return true;   // the game hid it: restoring would fight that
+                }
+                st.Walk[g] = was; FevSetHidden(g);
+            }
+            catch (Exception e) { sFevErrors++; FevFail("walk in", e); }
+            return true;
         }
 
         // An adapter's Table() never throws into the core: no table = guests stay the whole time (StateAt).
@@ -411,7 +437,14 @@ namespace Ts3Fixes
             public readonly List<ObjectGuid> Ids = new List<ObjectGuid>();
             public readonly List<uint> Flags = new List<uint>();
             public readonly List<ulong> Sims = new List<ulong>();   // Ids, Flags, Sims: only bodies this build created
-            public void Own(ObjectGuid g, uint was, ulong sim) { Ids.Add(g); Flags.Add(was); Sims.Add(sim); }
+            // NPCs that walked onto the parked lot: hidden until the reveal, never placed or given back. Flags before.
+            public readonly Dictionary<ObjectGuid, uint> Walk = new Dictionary<ObjectGuid, uint>();
+            public void Own(ObjectGuid g, uint was, ulong sim)
+            {
+                uint w;                                 // EcMake put it on the lot: tracked as a walker, hidden, before we own it
+                if (Walk.TryGetValue(g, out w)) { was = w; Walk.Remove(g); }
+                Ids.Add(g); Flags.Add(was); Sims.Add(sim);
+            }
         }
 
         // Bodies of a build that is not shown (withdrawn, ended): hidden until far-Sim has taken them. Until = sim-time
@@ -629,6 +662,19 @@ namespace Ts3Fixes
         static void FevRehide(FevStage st)
         {
             foreach (ObjectGuid g in st.Ids) FevSetHidden(g);
+            if (st.Walk.Count == 0) return;
+            // a held stage that looks away has no time limit: a walker that left (or is household now) shows again
+            foreach (KeyValuePair<ObjectGuid, uint> p in new List<KeyValuePair<ObjectGuid, uint>>(st.Walk))
+            {
+                bool keep = false;
+                try
+                {
+                    Sim s = GameObject.GetObject<Sim>(p.Key);
+                    keep = s != null && !s.HasBeenDestroyed && s.LotCurrent != null && s.LotCurrent.LotId == st.R.Lot && !IsPlayerSim(s);
+                }
+                catch (Exception) { }                   // unknown counts as household
+                if (keep) FevSetHidden(p.Key); else { st.Walk.Remove(p.Key); FevUnhide(p.Key, p.Value); }
+            }
         }
 
         // Never throws: the body stays tracked by its stage or give-back entry and FevRehide tries again next frame.
@@ -677,7 +723,10 @@ namespace Ts3Fixes
             try
             {
                 foreach (FevStage st in sFevStages.Values)
+                {
                     for (int i = 0; i < st.Ids.Count; i++) FevUnhide(st.Ids[i], st.Flags[i]);
+                    foreach (KeyValuePair<ObjectGuid, uint> p in st.Walk) FevUnhide(p.Key, p.Value);
+                }
                 foreach (FevBack b in sFevBack.Values) FevUnhide(b.G, b.Flags);
                 FevRetryUnhide();
             }
@@ -987,6 +1036,7 @@ namespace Ts3Fixes
                     }
                 }
                 sFevStages.Remove(lotId);
+                foreach (KeyValuePair<ObjectGuid, uint> p in st.Walk) FevUnhide(p.Key, p.Value);
                 // mutant: ["unshown bodies not given back", "bool back = st.R.Far && !FevHh(st.R);", "bool back = false;"]
                 bool back = st.R.Far && !FevHh(st.R);
                 for (int i = 0; i < st.Ids.Count; i++)
