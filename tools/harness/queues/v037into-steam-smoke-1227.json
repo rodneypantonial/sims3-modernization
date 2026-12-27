@@ -1,5 +1,5 @@
 {
-  "note": "v0.3.7-into-master Steam smoke (2026-12-27, merge/v037-into-master-1227, set v037into-1227-steam167): the v037-steam-plain-smoke-1225.json jobs on the merged build. Differs: master ships clouding on, so kClouded is not forbidden. NOT RUN.",
+  "note": "v0.3.7-into-master Steam smoke (2026-12-27, merge/v037-into-master-1227, set v037into-1227-steam167): the v037-steam-plain-smoke-1225.json jobs on the merged build. Differs: master ships clouding on, so kClouded is not forbidden. Every shipped-ON kCloud* setting and native Born / RecordSkip is read back in every job. NOT RUN.",
   "independentJobs": true,
   "gateBranch": "merge/v037-into-master-1227",
   "agentPackage": "game-copy/ts3agent.package.v037into-1227-steam167",
@@ -3110,6 +3110,1182 @@
         "ts3fixes: settings on: kAgeUpKeepOutfitsX",
         "ts3fixes: settings off: kAgeUpKeepOutfits"
       ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedUrnTripDestroy(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedUrnTripDestroy",
+        "ts3fixes: settings on: kA, kCloudedUrnTripDestroy, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedUrnTripDestroyHh",
+        "ts3fixes: settings off: kCloudedUrnTripDestroy"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBorn",
+        "ts3fixes: settings on: kA, kCloudedBorn, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedBornHh",
+        "ts3fixes: settings off: kCloudedBorn"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedDesimStub",
+        "ts3fixes: settings on: kA, kCloudedDesimStub, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedDesimStubHh",
+        "ts3fixes: settings off: kCloudedDesimStub"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedDesimReturn",
+        "ts3fixes: settings on: kA, kCloudedDesimReturn, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedDesimReturnHh",
+        "ts3fixes: settings off: kCloudedDesimReturn"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedDesimWake(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedDesimWake",
+        "ts3fixes: settings on: kA, kCloudedDesimWake, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedDesimWakeHh",
+        "ts3fixes: settings off: kCloudedDesimWake"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteWait(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloudRouteWait",
+        "ts3fixes: settings on: kA, kCloudedRecloudRouteWait, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRecloudRouteWaitHh",
+        "ts3fixes: settings off: kCloudedRecloudRouteWait"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedDesimTied(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedDesimTied",
+        "ts3fixes: settings on: kA, kCloudedDesimTied, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedDesimTiedHh",
+        "ts3fixes: settings off: kCloudedDesimTied"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSaveLoadNpc(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSaveLoadNpc",
+        "ts3fixes: settings on: kA, kCloudedSaveLoadNpc, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSaveLoadNpcHh",
+        "ts3fixes: settings off: kCloudedSaveLoadNpc"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedHouseboats",
+        "ts3fixes: settings on: kA, kCloudedHouseboats, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedHouseboatsHh",
+        "ts3fixes: settings off: kCloudedHouseboats"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedHbSailLive(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedHbSailLive",
+        "ts3fixes: settings on: kA, kCloudedHbSailLive, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedHbSailLiveHh",
+        "ts3fixes: settings off: kCloudedHbSailLive"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedHbSail",
+        "ts3fixes: settings on: kA, kCloudedHbSail, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedHbSailHh",
+        "ts3fixes: settings off: kCloudedHbSail"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedKeepObjects",
+        "ts3fixes: settings on: kA, kCloudedKeepObjects, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedKeepObjectsHh",
+        "ts3fixes: settings off: kCloudedKeepObjects"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedKeepVehicles(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedKeepVehicles",
+        "ts3fixes: settings on: kA, kCloudedKeepVehicles, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedKeepVehiclesHh",
+        "ts3fixes: settings off: kCloudedKeepVehicles"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedKeepUrns",
+        "ts3fixes: settings on: kA, kCloudedKeepUrns, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedKeepUrnsHh",
+        "ts3fixes: settings off: kCloudedKeepUrns"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedKeepRoleSets(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedKeepRoleSets",
+        "ts3fixes: settings on: kA, kCloudedKeepRoleSets, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedKeepRoleSetsHh",
+        "ts3fixes: settings off: kCloudedKeepRoleSets"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloudKeep",
+        "ts3fixes: settings on: kA, kCloudedRecloudKeep, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRecloudKeepHh",
+        "ts3fixes: settings off: kCloudedRecloudKeep"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRetryRefs(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRetryRefs",
+        "ts3fixes: settings on: kA, kCloudedRetryRefs, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRetryRefsHh",
+        "ts3fixes: settings off: kCloudedRetryRefs"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedKeepGangways(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedKeepGangways",
+        "ts3fixes: settings on: kA, kCloudedKeepGangways, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedKeepGangwaysHh",
+        "ts3fixes: settings off: kCloudedKeepGangways"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedKeepWeatherStone(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedKeepWeatherStone",
+        "ts3fixes: settings on: kA, kCloudedKeepWeatherStone, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedKeepWeatherStoneHh",
+        "ts3fixes: settings off: kCloudedKeepWeatherStone"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedNamedWarpTargets(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedNamedWarpTargets",
+        "ts3fixes: settings on: kA, kCloudedNamedWarpTargets, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedNamedWarpTargetsHh",
+        "ts3fixes: settings off: kCloudedNamedWarpTargets"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedReslotFx(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedReslotFx",
+        "ts3fixes: settings on: kA, kCloudedReslotFx, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedReslotFxHh",
+        "ts3fixes: settings off: kCloudedReslotFx"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCreateDetect",
+        "ts3fixes: settings on: kA, kCloudedCreateDetect, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCreateDetectHh",
+        "ts3fixes: settings off: kCloudedCreateDetect"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecordSkip",
+        "ts3fixes: settings on: kA, kCloudedRecordSkip, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRecordSkipHh",
+        "ts3fixes: settings off: kCloudedRecordSkip"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedVacant",
+        "ts3fixes: settings on: kA, kCloudedVacant, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedVacantHh",
+        "ts3fixes: settings off: kCloudedVacant"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedVenues",
+        "ts3fixes: settings on: kA, kCloudedVenues, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedVenuesHh",
+        "ts3fixes: settings off: kCloudedVenues"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedWorldTypes(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedWorldTypes",
+        "ts3fixes: settings on: kA, kCloudedWorldTypes, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedWorldTypesHh",
+        "ts3fixes: settings off: kCloudedWorldTypes"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedTravelHold(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedTravelHold",
+        "ts3fixes: settings on: kA, kCloudedTravelHold, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedTravelHoldHh",
+        "ts3fixes: settings off: kCloudedTravelHold"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSavePageInFirst(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSavePageInFirst",
+        "ts3fixes: settings on: kA, kCloudedSavePageInFirst, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSavePageInFirstHh",
+        "ts3fixes: settings off: kCloudedSavePageInFirst"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSaveComplete",
+        "ts3fixes: settings on: kA, kCloudedSaveComplete, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSaveCompleteHh",
+        "ts3fixes: settings off: kCloudedSaveComplete"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSliceSaveComplete",
+        "ts3fixes: settings on: kA, kCloudedSliceSaveComplete, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSliceSaveCompleteHh",
+        "ts3fixes: settings off: kCloudedSliceSaveComplete"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedTimeStatue(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedTimeStatue",
+        "ts3fixes: settings on: kA, kCloudedTimeStatue, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedTimeStatueHh",
+        "ts3fixes: settings off: kCloudedTimeStatue"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedOwnables(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedOwnables",
+        "ts3fixes: settings on: kA, kCloudedOwnables, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedOwnablesHh",
+        "ts3fixes: settings off: kCloudedOwnables"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedReaderProxy(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedReaderProxy",
+        "ts3fixes: settings on: kA, kCloudedReaderProxy, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedReaderProxyHh",
+        "ts3fixes: settings off: kCloudedReaderProxy"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRabbitHoleHold",
+        "ts3fixes: settings on: kA, kCloudedRabbitHoleHold, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRabbitHoleHoldHh",
+        "ts3fixes: settings off: kCloudedRabbitHoleHold"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedFutureReplays(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedFutureReplays",
+        "ts3fixes: settings on: kA, kCloudedFutureReplays, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedFutureReplaysHh",
+        "ts3fixes: settings off: kCloudedFutureReplays"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedGenericClass",
+        "ts3fixes: settings on: kA, kCloudedGenericClass, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedGenericClassHh",
+        "ts3fixes: settings off: kCloudedGenericClass"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedHorseJump(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedHorseJump",
+        "ts3fixes: settings on: kA, kCloudedHorseJump, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedHorseJumpHh",
+        "ts3fixes: settings off: kCloudedHorseJump"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSpawners(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSpawners",
+        "ts3fixes: settings on: kA, kCloudedSpawners, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSpawnersHh",
+        "ts3fixes: settings off: kCloudedSpawners"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSeasonReplay(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSeasonReplay",
+        "ts3fixes: settings on: kA, kCloudedSeasonReplay, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSeasonReplayHh",
+        "ts3fixes: settings off: kCloudedSeasonReplay"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedWeatherStone(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedWeatherStone",
+        "ts3fixes: settings on: kA, kCloudedWeatherStone, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedWeatherStoneHh",
+        "ts3fixes: settings off: kCloudedWeatherStone"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedShellRecord(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedShellRecord",
+        "ts3fixes: settings on: kA, kCloudedShellRecord, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedShellRecordHh",
+        "ts3fixes: settings off: kCloudedShellRecord"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedTimePortal(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedTimePortal",
+        "ts3fixes: settings on: kA, kCloudedTimePortal, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedTimePortalHh",
+        "ts3fixes: settings off: kCloudedTimePortal"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSmallReplays(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSmallReplays",
+        "ts3fixes: settings on: kA, kCloudedSmallReplays, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSmallReplaysHh",
+        "ts3fixes: settings off: kCloudedSmallReplays"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCeCatchUp",
+        "ts3fixes: settings on: kA, kCloudedCeCatchUp, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCeCatchUpHh",
+        "ts3fixes: settings off: kCloudedCeCatchUp"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedMeteorSkip",
+        "ts3fixes: settings on: kA, kCloudedMeteorSkip, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedMeteorSkipHh",
+        "ts3fixes: settings off: kCloudedMeteorSkip"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedWildflowerSkip(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedWildflowerSkip",
+        "ts3fixes: settings on: kA, kCloudedWildflowerSkip, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedWildflowerSkipHh",
+        "ts3fixes: settings off: kCloudedWildflowerSkip"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedShopStock(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedShopStock",
+        "ts3fixes: settings on: kA, kCloudedShopStock, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedShopStockHh",
+        "ts3fixes: settings off: kCloudedShopStock"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedNpcParty(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedNpcParty",
+        "ts3fixes: settings on: kA, kCloudedNpcParty, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedNpcPartyHh",
+        "ts3fixes: settings off: kCloudedNpcParty"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSpawnerCatchUp(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSpawnerCatchUp",
+        "ts3fixes: settings on: kA, kCloudedSpawnerCatchUp, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSpawnerCatchUpHh",
+        "ts3fixes: settings off: kCloudedSpawnerCatchUp"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishTankDirt(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCatchUpFishTankDirt",
+        "ts3fixes: settings on: kA, kCloudedCatchUpFishTankDirt, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCatchUpFishTankDirtHh",
+        "ts3fixes: settings off: kCloudedCatchUpFishTankDirt"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCoopEggs(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCatchUpCoopEggs",
+        "ts3fixes: settings on: kA, kCloudedCatchUpCoopEggs, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCatchUpCoopEggsHh",
+        "ts3fixes: settings off: kCloudedCatchUpCoopEggs"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishingSpots(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCatchUpFishingSpots",
+        "ts3fixes: settings on: kA, kCloudedCatchUpFishingSpots, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCatchUpFishingSpotsHh",
+        "ts3fixes: settings off: kCloudedCatchUpFishingSpots"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCatchUpPlausible(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCatchUpPlausible",
+        "ts3fixes: settings on: kA, kCloudedCatchUpPlausible, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCatchUpPlausibleHh",
+        "ts3fixes: settings off: kCloudedCatchUpPlausible"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFireDamp(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCatchUpFireDamp",
+        "ts3fixes: settings on: kA, kCloudedCatchUpFireDamp, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCatchUpFireDampHh",
+        "ts3fixes: settings off: kCloudedCatchUpFireDamp"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCatchUpSeasonJump(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCatchUpSeasonJump",
+        "ts3fixes: settings on: kA, kCloudedCatchUpSeasonJump, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCatchUpSeasonJumpHh",
+        "ts3fixes: settings off: kCloudedCatchUpSeasonJump"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedProtestPage(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedProtestPage",
+        "ts3fixes: settings on: kA, kCloudedProtestPage, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedProtestPageHh",
+        "ts3fixes: settings off: kCloudedProtestPage"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedHolidayLights(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedHolidayLights",
+        "ts3fixes: settings on: kA, kCloudedHolidayLights, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedHolidayLightsHh",
+        "ts3fixes: settings off: kCloudedHolidayLights"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCost(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCatchUpCost",
+        "ts3fixes: settings on: kA, kCloudedCatchUpCost, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCatchUpCostHh",
+        "ts3fixes: settings off: kCloudedCatchUpCost"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedGenericCatchUp(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedGenericCatchUp",
+        "ts3fixes: settings on: kA, kCloudedGenericCatchUp, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedGenericCatchUpHh",
+        "ts3fixes: settings off: kCloudedGenericCatchUp"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCatchUpStaleOnce(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCatchUpStaleOnce",
+        "ts3fixes: settings on: kA, kCloudedCatchUpStaleOnce, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCatchUpStaleOnceHh",
+        "ts3fixes: settings off: kCloudedCatchUpStaleOnce"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedErrorTrap(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedErrorTrap",
+        "ts3fixes: settings on: kA, kCloudedErrorTrap, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedErrorTrapHh",
+        "ts3fixes: settings off: kCloudedErrorTrap"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedGraveLookup(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedGraveLookup",
+        "ts3fixes: settings on: kA, kCloudedGraveLookup, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedGraveLookupHh",
+        "ts3fixes: settings off: kCloudedGraveLookup"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedStoneCleanup",
+        "ts3fixes: settings on: kA, kCloudedStoneCleanup, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedStoneCleanupHh",
+        "ts3fixes: settings off: kCloudedStoneCleanup"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedAlarmPark(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedAlarmPark",
+        "ts3fixes: settings on: kA, kCloudedAlarmPark, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedAlarmParkHh",
+        "ts3fixes: settings off: kCloudedAlarmPark"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedAlarmCarry",
+        "ts3fixes: settings on: kA, kCloudedAlarmCarry, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedAlarmCarryHh",
+        "ts3fixes: settings off: kCloudedAlarmCarry"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarryAll(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedAlarmCarryAll",
+        "ts3fixes: settings on: kA, kCloudedAlarmCarryAll, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedAlarmCarryAllHh",
+        "ts3fixes: settings off: kCloudedAlarmCarryAll"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedMasterPush(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedMasterPush",
+        "ts3fixes: settings on: kA, kCloudedMasterPush, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedMasterPushHh",
+        "ts3fixes: settings off: kCloudedMasterPush"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCatchUp",
+        "ts3fixes: settings on: kA, kCloudedCatchUp, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCatchUpHh",
+        "ts3fixes: settings off: kCloudedCatchUp"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedStableIds",
+        "ts3fixes: settings on: kA, kCloudedStableIds, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedStableIdsHh",
+        "ts3fixes: settings off: kCloudedStableIds"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedBornScriptState(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBornScriptState",
+        "ts3fixes: settings on: kA, kCloudedBornScriptState, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedBornScriptStateHh",
+        "ts3fixes: settings off: kCloudedBornScriptState"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedLeftovers(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedLeftovers",
+        "ts3fixes: settings on: kA, kCloudedLeftovers, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedLeftoversHh",
+        "ts3fixes: settings off: kCloudedLeftovers"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedOwnedHold(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedOwnedHold",
+        "ts3fixes: settings on: kA, kCloudedOwnedHold, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedOwnedHoldHh",
+        "ts3fixes: settings off: kCloudedOwnedHold"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedModPlaced(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedModPlaced",
+        "ts3fixes: settings on: kA, kCloudedModPlaced, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedModPlacedHh",
+        "ts3fixes: settings off: kCloudedModPlaced"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedPreload",
+        "ts3fixes: settings on: kA, kCloudedPreload, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedPreloadHh",
+        "ts3fixes: settings off: kCloudedPreload"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedPlayPick(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedPlayPick",
+        "ts3fixes: settings on: kA, kCloudedPlayPick, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedPlayPickHh",
+        "ts3fixes: settings off: kCloudedPlayPick"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSecondMark(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSecondMark",
+        "ts3fixes: settings on: kA, kCloudedSecondMark, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSecondMarkHh",
+        "ts3fixes: settings off: kCloudedSecondMark"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSpawnGate",
+        "ts3fixes: settings on: kA, kCloudedSpawnGate, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSpawnGateHh",
+        "ts3fixes: settings off: kCloudedSpawnGate"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSlicedPageIn",
+        "ts3fixes: settings on: kA, kCloudedSlicedPageIn, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSlicedPageInHh",
+        "ts3fixes: settings off: kCloudedSlicedPageIn"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedPageInEta",
+        "ts3fixes: settings on: kA, kCloudedPageInEta, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedPageInEtaHh",
+        "ts3fixes: settings off: kCloudedPageInEta"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBornIdentity",
+        "ts3fixes: settings on: kA, kCloudedBornIdentity, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedBornIdentityHh",
+        "ts3fixes: settings off: kCloudedBornIdentity"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBornUrns",
+        "ts3fixes: settings on: kA, kCloudedBornUrns, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedBornUrnsHh",
+        "ts3fixes: settings off: kCloudedBornUrns"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloud",
+        "ts3fixes: settings on: kA, kCloudedRecloud, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRecloudHh",
+        "ts3fixes: settings off: kCloudedRecloud"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudState(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloudState",
+        "ts3fixes: settings on: kA, kCloudedRecloudState, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRecloudStateHh",
+        "ts3fixes: settings off: kCloudedRecloudState"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloudUnits",
+        "ts3fixes: settings on: kA, kCloudedRecloudUnits, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRecloudUnitsHh",
+        "ts3fixes: settings off: kCloudedRecloudUnits"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedMapTags",
+        "ts3fixes: settings on: kA, kCloudedMapTags, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedMapTagsHh",
+        "ts3fixes: settings off: kCloudedMapTags"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRabbitHoleDeferredQuery",
+        "ts3fixes: settings on: kA, kCloudedRabbitHoleDeferredQuery, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRabbitHoleDeferredQueryHh",
+        "ts3fixes: settings off: kCloudedRabbitHoleDeferredQuery"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRhAway",
+        "ts3fixes: settings on: kA, kCloudedRhAway, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRhAwayHh",
+        "ts3fixes: settings off: kCloudedRhAway"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRabbitHoleLive",
+        "ts3fixes: settings on: kA, kCloudedRabbitHoleLive, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRabbitHoleLiveHh",
+        "ts3fixes: settings off: kCloudedRabbitHoleLive"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRabbitHoleHousehold",
+        "ts3fixes: settings on: kA, kCloudedRabbitHoleHousehold, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRabbitHoleHouseholdHh",
+        "ts3fixes: settings off: kCloudedRabbitHoleHousehold"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRhHhProSports(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRhHhProSports",
+        "ts3fixes: settings on: kA, kCloudedRhHhProSports, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRhHhProSportsHh",
+        "ts3fixes: settings off: kCloudedRhHhProSports"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedArrivalDefer",
+        "ts3fixes: settings on: kA, kCloudedArrivalDefer, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedArrivalDeferHh",
+        "ts3fixes: settings off: kCloudedArrivalDefer"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedNativeEventDefer(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedNativeEventDefer",
+        "ts3fixes: settings on: kA, kCloudedNativeEventDefer, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedNativeEventDeferHh",
+        "ts3fixes: settings off: kCloudedNativeEventDefer"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedDestroyGate(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedDestroyGate",
+        "ts3fixes: settings on: kA, kCloudedDestroyGate, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedDestroyGateHh",
+        "ts3fixes: settings off: kCloudedDestroyGate"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedEpVenueRecloud(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedEpVenueRecloud",
+        "ts3fixes: settings on: kA, kCloudedEpVenueRecloud, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedEpVenueRecloudHh",
+        "ts3fixes: settings off: kCloudedEpVenueRecloud"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedVenueRouteHook(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedVenueRouteHook",
+        "ts3fixes: settings on: kA, kCloudedVenueRouteHook, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedVenueRouteHookHh",
+        "ts3fixes: settings off: kCloudedVenueRouteHook"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRhqLength",
+        "ts3fixes: settings on: kA, kCloudedRhqLength, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRhqLengthHh",
+        "ts3fixes: settings off: kCloudedRhqLength"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedTombs(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedTombs",
+        "ts3fixes: settings on: kA, kCloudedTombs, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedTombsHh",
+        "ts3fixes: settings off: kCloudedTombs"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedTombKeys(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedTombKeys",
+        "ts3fixes: settings on: kA, kCloudedTombKeys, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedTombKeysHh",
+        "ts3fixes: settings off: kCloudedTombKeys"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedTombTreasure(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedTombTreasure",
+        "ts3fixes: settings on: kA, kCloudedTombTreasure, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedTombTreasureHh",
+        "ts3fixes: settings off: kCloudedTombTreasure"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedFestivals(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedFestivals",
+        "ts3fixes: settings on: kA, kCloudedFestivals, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedFestivalsHh",
+        "ts3fixes: settings off: kCloudedFestivals"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedFestivalLots(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedFestivalLots",
+        "ts3fixes: settings on: kA, kCloudedFestivalLots, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedFestivalLotsHh",
+        "ts3fixes: settings off: kCloudedFestivalLots"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedDiveSites(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedDiveSites",
+        "ts3fixes: settings on: kA, kCloudedDiveSites, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedDiveSitesHh",
+        "ts3fixes: settings off: kCloudedDiveSites"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedBeaches",
+        "ts3fixes: settings on: kA, kCloudedBeaches, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedBeachesHh",
+        "ts3fixes: settings off: kCloudedBeaches"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedResorts(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedResorts",
+        "ts3fixes: settings on: kA, kCloudedResorts, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedResortsHh",
+        "ts3fixes: settings off: kCloudedResorts"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedHouseholdPlan",
+        "ts3fixes: settings on: kA, kCloudedHouseholdPlan, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedHouseholdPlanHh",
+        "ts3fixes: settings off: kCloudedHouseholdPlan"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCarrySave(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCarrySave",
+        "ts3fixes: settings on: kA, kCloudedCarrySave, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCarrySaveHh",
+        "ts3fixes: settings off: kCloudedCarrySave"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedSaveLoad",
+        "ts3fixes: settings on: kA, kCloudedSaveLoad, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedSaveLoadHh",
+        "ts3fixes: settings off: kCloudedSaveLoad"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedFrozenPageOut(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedFrozenPageOut",
+        "ts3fixes: settings on: kA, kCloudedFrozenPageOut, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedFrozenPageOutHh",
+        "ts3fixes: settings off: kCloudedFrozenPageOut"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloudAuto",
+        "ts3fixes: settings on: kA, kCloudedRecloudAuto, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRecloudAutoHh",
+        "ts3fixes: settings off: kCloudedRecloudAuto"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloudHomes",
+        "ts3fixes: settings on: kA, kCloudedRecloudHomes, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRecloudHomesHh",
+        "ts3fixes: settings off: kCloudedRecloudHomes"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteCross(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloudRouteCross",
+        "ts3fixes: settings on: kA, kCloudedRecloudRouteCross, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRecloudRouteCrossHh",
+        "ts3fixes: settings off: kCloudedRecloudRouteCross"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedRecloudNpcCancel(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedRecloudNpcCancel",
+        "ts3fixes: settings on: kA, kCloudedRecloudNpcCancel, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedRecloudNpcCancelHh",
+        "ts3fixes: settings off: kCloudedRecloudNpcCancel"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedModGuardLog(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedModGuardLog",
+        "ts3fixes: settings on: kA, kCloudedModGuardLog, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedModGuardLogHh",
+        "ts3fixes: settings off: kCloudedModGuardLog"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedModGuardG1(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedModGuardG1",
+        "ts3fixes: settings on: kA, kCloudedModGuardG1, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedModGuardG1Hh",
+        "ts3fixes: settings off: kCloudedModGuardG1"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedModGuardG2(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedModGuardG2",
+        "ts3fixes: settings on: kA, kCloudedModGuardG2, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedModGuardG2Hh",
+        "ts3fixes: settings off: kCloudedModGuardG2"
+      ]
+    },
+    "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": {
+      "match": [
+        "ts3fixes: settings on: kCloudedCensus",
+        "ts3fixes: settings on: kA, kCloudedCensus, kB"
+      ],
+      "noMatch": [
+        "ts3fixes: settings on: kA, kCloudedCensusHh",
+        "ts3fixes: settings off: kCloudedCensus"
+      ]
+    },
+    "^OK   clouded: born version 1 Born=1 ": {
+      "match": [
+        "OK   clouded: born version 1 Born=1 SaveLoad=1 Verbose=0 KeepObjects=1 RabbitHoleCloud=0: x"
+      ],
+      "noMatch": [
+        "SKIP clouded: born version 1 Born=0 SaveLoad=0 Verbose=0"
+      ]
+    },
+    "^OK   clouded: record skip RecordSkip=1 version \\d+ ": {
+      "match": [
+        "OK   clouded: record skip RecordSkip=1 version 1 (world-file loads only; index lw/clouded/record-index-*.bin)"
+      ],
+      "noMatch": [
+        "OK   clouded: record skip RecordSkip=0 version 1 "
+      ]
     }
   },
   "jobs": [
@@ -3424,7 +4600,125 @@
         "^ts3fixes: settings on: (.*, )?kTownMatch(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kContainerGiveBack(, |$)": 1,
-        "^OK   ea fix: SimNoTexture \\(docs/67 .{1,3}34\\): a Sim request ": 1
+        "^OK   ea fix: SimNoTexture \\(docs/67 .{1,3}34\\): a Sim request ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedUrnTripDestroy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimWake(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteWait(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimTied(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoadNpc(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSailLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepVehicles(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepRoleSets(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRetryRefs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepGangways(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNamedWarpTargets(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReslotFx(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWorldTypes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTravelHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSavePageInFirst(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimeStatue(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnables(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReaderProxy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFutureReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHorseJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawners(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSeasonReplay(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShellRecord(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimePortal(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSmallReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWildflowerSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShopStock(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNpcParty(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnerCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishTankDirt(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCoopEggs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishingSpots(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpPlausible(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFireDamp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpSeasonJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedProtestPage(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHolidayLights(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCost(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpStaleOnce(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedErrorTrap(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGraveLookup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmPark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarryAll(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMasterPush(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornScriptState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedLeftovers(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnedHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModPlaced(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPlayPick(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSecondMark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhHhProSports(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNativeEventDefer(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDestroyGate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedEpVenueRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenueRouteHook(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombKeys(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombTreasure(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivals(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivalLots(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDiveSites(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedResorts(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCarrySave(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFrozenPageOut(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteCross(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudNpcCancel(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardLog(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardG1(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardG2(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": 1,
+        "^OK   clouded: born version 1 Born=1 ": 1,
+        "^OK   clouded: record skip RecordSkip=1 version \\d+ ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -3464,7 +4758,125 @@
         "^ts3native 0[.]36[.]377-v037into ": 1,
         "^ts3fixes: settings on: (.*, )?kFireBlastBake(, |$)": 1,
         "^ts3fixes: fireblastbake result \\(switch off\\): would \\d+=[1-9]": 1,
-        "^ts3fixes: fireblastbake result \\(switch on\\): .*fixed \\d+=[1-9]": 1
+        "^ts3fixes: fireblastbake result \\(switch on\\): .*fixed \\d+=[1-9]": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedUrnTripDestroy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimWake(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteWait(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimTied(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoadNpc(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSailLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepVehicles(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepRoleSets(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRetryRefs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepGangways(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNamedWarpTargets(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReslotFx(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWorldTypes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTravelHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSavePageInFirst(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimeStatue(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnables(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReaderProxy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFutureReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHorseJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawners(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSeasonReplay(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShellRecord(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimePortal(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSmallReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWildflowerSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShopStock(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNpcParty(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnerCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishTankDirt(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCoopEggs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishingSpots(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpPlausible(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFireDamp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpSeasonJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedProtestPage(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHolidayLights(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCost(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpStaleOnce(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedErrorTrap(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGraveLookup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmPark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarryAll(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMasterPush(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornScriptState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedLeftovers(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnedHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModPlaced(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPlayPick(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSecondMark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhHhProSports(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNativeEventDefer(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDestroyGate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedEpVenueRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenueRouteHook(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombKeys(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombTreasure(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivals(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivalLots(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDiveSites(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedResorts(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCarrySave(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFrozenPageOut(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteCross(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudNpcCancel(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardLog(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardG1(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardG2(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": 1,
+        "^OK   clouded: born version 1 Born=1 ": 1,
+        "^OK   clouded: record skip RecordSkip=1 version \\d+ ": 1
       },
       "logForbid": {
         "^ts3fixes: fireblastbake result .*errors \\d+=[1-9]": 0,
@@ -3497,7 +4909,125 @@
       "logRequire": {
         "^ts3native 0[.]36[.]377-v037into ": 1,
         "^ts3fixes: settings on: (.*, )?kAgeUpAbort(, |$)": 1,
-        "^ts3fixes: settings on: (.*, )?kAgeUpKeepOutfits(, |$)": 1
+        "^ts3fixes: settings on: (.*, )?kAgeUpKeepOutfits(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedUrnTripDestroy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimWake(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteWait(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimTied(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoadNpc(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSailLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepVehicles(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepRoleSets(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRetryRefs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepGangways(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNamedWarpTargets(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReslotFx(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWorldTypes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTravelHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSavePageInFirst(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimeStatue(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnables(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReaderProxy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFutureReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHorseJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawners(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSeasonReplay(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShellRecord(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimePortal(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSmallReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWildflowerSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShopStock(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNpcParty(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnerCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishTankDirt(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCoopEggs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishingSpots(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpPlausible(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFireDamp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpSeasonJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedProtestPage(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHolidayLights(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCost(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpStaleOnce(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedErrorTrap(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGraveLookup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmPark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarryAll(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMasterPush(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornScriptState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedLeftovers(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnedHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModPlaced(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPlayPick(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSecondMark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhHhProSports(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNativeEventDefer(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDestroyGate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedEpVenueRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenueRouteHook(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombKeys(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombTreasure(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivals(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivalLots(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDiveSites(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedResorts(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCarrySave(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFrozenPageOut(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteCross(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudNpcCancel(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardLog(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardG1(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardG2(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": 1,
+        "^OK   clouded: born version 1 Born=1 ": 1,
+        "^OK   clouded: record skip RecordSkip=1 version \\d+ ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0
@@ -3814,7 +5344,125 @@
         "^ts3fixes: settings on: (.*, )?kTownMatch(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kContainerGiveBack(, |$)": 1,
-        "^OK   ea fix: SimNoTexture \\(docs/67 .{1,3}34\\): a Sim request ": 1
+        "^OK   ea fix: SimNoTexture \\(docs/67 .{1,3}34\\): a Sim request ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedUrnTripDestroy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimWake(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteWait(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimTied(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoadNpc(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSailLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepVehicles(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepRoleSets(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRetryRefs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepGangways(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNamedWarpTargets(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReslotFx(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWorldTypes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTravelHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSavePageInFirst(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimeStatue(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnables(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReaderProxy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFutureReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHorseJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawners(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSeasonReplay(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShellRecord(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimePortal(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSmallReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWildflowerSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShopStock(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNpcParty(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnerCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishTankDirt(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCoopEggs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishingSpots(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpPlausible(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFireDamp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpSeasonJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedProtestPage(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHolidayLights(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCost(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpStaleOnce(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedErrorTrap(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGraveLookup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmPark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarryAll(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMasterPush(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornScriptState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedLeftovers(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnedHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModPlaced(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPlayPick(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSecondMark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhHhProSports(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNativeEventDefer(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDestroyGate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedEpVenueRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenueRouteHook(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombKeys(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombTreasure(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivals(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivalLots(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDiveSites(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedResorts(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCarrySave(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFrozenPageOut(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteCross(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudNpcCancel(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardLog(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardG1(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardG2(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": 1,
+        "^OK   clouded: born version 1 Born=1 ": 1,
+        "^OK   clouded: record skip RecordSkip=1 version \\d+ ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
@@ -4143,7 +5791,125 @@
         "^ts3fixes: settings on: (.*, )?kTownMatch(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kTownJobs(, |$)": 1,
         "^ts3fixes: settings on: (.*, )?kContainerGiveBack(, |$)": 1,
-        "^OK   ea fix: SimNoTexture \\(docs/67 .{1,3}34\\): a Sim request ": 1
+        "^OK   ea fix: SimNoTexture \\(docs/67 .{1,3}34\\): a Sim request ": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedUrnTripDestroy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBorn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimStub(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimReturn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimWake(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteWait(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDesimTied(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoadNpc(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseboats(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSailLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHbSail(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepObjects(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepVehicles(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepRoleSets(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudKeep(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRetryRefs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepGangways(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedKeepWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNamedWarpTargets(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReslotFx(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCreateDetect(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecordSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVacant(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenues(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWorldTypes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTravelHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSavePageInFirst(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSliceSaveComplete(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimeStatue(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnables(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedReaderProxy(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFutureReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericClass(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHorseJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawners(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSeasonReplay(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWeatherStone(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShellRecord(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTimePortal(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSmallReplays(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCeCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMeteorSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedWildflowerSkip(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedShopStock(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNpcParty(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnerCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishTankDirt(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCoopEggs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFishingSpots(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpPlausible(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpFireDamp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpSeasonJump(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedProtestPage(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHolidayLights(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpCost(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGenericCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUpStaleOnce(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedErrorTrap(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedGraveLookup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStoneCleanup(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmPark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarry(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedAlarmCarryAll(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMasterPush(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCatchUp(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedStableIds(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornScriptState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedLeftovers(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedOwnedHold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModPlaced(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPreload(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPlayPick(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSecondMark(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSpawnGate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSlicedPageIn(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedPageInEta(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornIdentity(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBornUrns(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudState(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudUnits(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedMapTags(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleDeferredQuery(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhAway(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleLive(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRabbitHoleHousehold(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhHhProSports(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedArrivalDefer(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedNativeEventDefer(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDestroyGate(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedEpVenueRecloud(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedVenueRouteHook(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRhqLength(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombs(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombKeys(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedTombTreasure(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivals(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFestivalLots(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedDiveSites(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedBeaches(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedResorts(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedHouseholdPlan(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCarrySave(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedSaveLoad(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedFrozenPageOut(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudAuto(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudHomes(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudRouteCross(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedRecloudNpcCancel(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardLog(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardG1(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedModGuardG2(, |$)": 1,
+        "^ts3fixes: settings on: (.*, )?kCloudedCensus(, |$)": 1,
+        "^OK   clouded: born version 1 Born=1 ": 1,
+        "^OK   clouded: record skip RecordSkip=1 version \\d+ ": 1
       },
       "logForbid": {
         "^FAIL\\b": 0,
