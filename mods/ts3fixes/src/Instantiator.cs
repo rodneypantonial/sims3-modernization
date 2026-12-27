@@ -11,6 +11,11 @@ namespace Ts3Fixes
     {
         [Tunable] public static bool kBabymachineleft = true;  // ON by default (EA bug fix); babymachineleft (docs/12285): a partner who no longer takes part in the baby machine is not taken home
         [Tunable] public static bool kMealguestleft = true;  // ON by default (EA bug fix); mealguestleft (docs/12285): a guest whose order at the restaurant has ended is not fed from afar
+        [Tunable] public static bool kWoohoobathboth = true;  // ON by default (EA bug fix); woohoobathboth (docs/12250): WooHoo in the all-in-one bathroom counts for the partner too
+        [Tunable] public static bool kPhotoboothboth = true;  // ON by default (EA bug fix); photoboothboth (docs/12250): a photo for two and Try for Baby in the photo booth count for the partner too
+        [Tunable] public static bool kFireworkcancel = true;  // ON by default (EA bug fix); fireworkcancel (docs/12250): a firework show whose order is cancelled is not booked and not paid
+        [Tunable] public static bool kRoutinegnome = true;  // ON by default (EA bug fix); routinegnome (docs/12250): the Egyptian gnome from the routine machine is really made
+        [Tunable] public static bool kBoothrefund = true;  // ON by default (EA bug fix); boothrefund (docs/12250): the fee comes back when the partner does not join in (photo booth, love tester)
         [Tunable] protected static bool kInstantiator = false;
         [Tunable] public static bool kMagicIdeal = true;  // ON by default (EA bug fix); magicideal (docs/6201): filling all needs gives a witch full magic instead of none: the ideal value of MagicFatigue is its minimum, as EA does for Juiced and UniversityStudy
         [Tunable] public static bool kWitchSpellGate = true;  // ON by default (same result, less work); witchspellgate (docs/6203): a Sim without any occult is refused by EA's own occult filter before the shared tests of the witch spells; same result, less work
