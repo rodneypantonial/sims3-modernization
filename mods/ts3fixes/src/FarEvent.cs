@@ -531,16 +531,23 @@ namespace Ts3Fixes
             if (sFevBook.Count == 0 || sFevStages.ContainsKey(lot)) return false;
             try
             {
-                return sFevBook.Stageable(lot, SimClock.CurrentTicks, delegate(FevRec x)
-                {
-                    FevAdapter a = FevFor(x);
-                    if (a == null || !FevOn(x.Kind) || x.Phase != FevPhase.Planned) return false;
-                    bool? live = FevLiveOf(a, x);
-                    return live == true && FevCore.HoldsPageIn(x.Phase, live, FevHh(x), FevSeen(lot), FevComing(x));
-                }) != null;
+                long now = SimClock.CurrentTicks;
+                return sFevBook.HasDue(lot, now) && FevPageHoldDue(lot, now);
             }
             catch (Exception e) { FevFail("page hold", e); }
             return false;                                       // unreadable: the lot pages in as before
+        }
+
+        // Apart from FevPageHold: the closure over lot is allocated at method entry, and that one runs per clouded row per tick.
+        static bool FevPageHoldDue(ulong lot, long now)
+        {
+            return sFevBook.Stageable(lot, now, delegate(FevRec x)
+            {
+                FevAdapter a = FevFor(x);
+                if (a == null || !FevOn(x.Kind) || x.Phase != FevPhase.Planned) return false;
+                bool? live = FevLiveOf(a, x);
+                return live == true && FevCore.HoldsPageIn(x.Phase, live, FevHh(x), FevSeen(lot), FevComing(x));
+            }) != null;
         }
 
         static bool FevHeads(Sim s, ulong lot)

@@ -121,6 +121,14 @@ namespace Ts3Fixes
             return null;
         }
 
+        // Allocation-free pre-check of Stageable for the page hold: does the lot have a Planned record that is due?
+        // mutant: ["an ended event costs a list", "r.Phase == FevPhase.Planned && now", "now"]
+        public bool HasDue(ulong lot, long now)
+        {
+            foreach (FevRec r in mRecs.Values) if (r.Lot == lot && r.Phase == FevPhase.Planned && now >= r.Start && now < r.End) return true;
+            return false;
+        }
+
         static bool Live(Dictionary<ulong, List<Till>> d, ulong id, long now)
         {
             List<Till> l;

@@ -90,6 +90,8 @@ static class FarEventCoreTest
         Is(!FevCore.HoldsPageIn(FevPhase.Planned, true, true, false, false) && !FevCore.HoldsPageIn(FevPhase.Planned, true, false, false, true), "household there or on the way pages in");
         Is(!FevCore.HoldsPageIn(FevPhase.Planned, false, false, false, false) && !FevCore.HoldsPageIn(FevPhase.Planned, null, false, false, false) && !FevCore.HoldsPageIn(FevPhase.Held, true, false, false, false), "nothing owed, nothing held back");
         Is(k.Stageable(9, r.Start - 1, x => true) == null && k.Stageable(9, r.End, x => true) == null, "an event not due holds nothing back");
+        Is(k.HasDue(9, r.Start) && !k.HasDue(8, r.Start) && !k.HasDue(9, r.Start - 1) && !k.HasDue(9, r.End), "only a due record of the lot");
+        r.Phase = FevPhase.Ended; Is(!k.HasDue(9, 150), "an ended record holds nothing");
         r.Phase = FevPhase.Staging; r.Built = 2; k.Claim(1, 200, r.Key); k.Claim(2, 200, r.Key);
         Is(k.Room(150) == FevCore.kD6MaxViewGuests - 2 && k.Holds(9, 150), "live build counted and lot held");
         r.Phase = FevPhase.Live; r.Flags = FevFlags.Viewed | FevFlags.Own;
