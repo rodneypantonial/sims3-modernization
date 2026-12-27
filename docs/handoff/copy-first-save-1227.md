@@ -169,3 +169,24 @@ Still open, in order: kNoCopyNoSave (CloudedSaveGuard.cs, the two SgSay sites: o
 - 6: the synchronous saves run only inside our own LoopTasks (`SbNamed`, `SbRetry`, `SbOweStep`), which may yield [inferred from the call sites].
 - 7: behaviour cases and `// mutant:` lines for 1, 2, 4, 5 in savebarrier.
 - Run: savebarrier, saveguard, saveaudit, compaction, travelhold exit 0; 1.67 and EA 1.69 compile. waitinglocals exit 0 (TS3_REF_DIR = 1.67 assemblies).
+
+## Last tests and papers (2026-12-28)
+- Done: four SaveGuardTest cases plus one `// mutant:` line (killed by hand); saveguard and saveaudit exit 0 (4f73d8dd6). Papers (f1041a2dd). Fourth review pending.
+
+### Live repros needed (list only, none built, NOT RUN)
+Agent pieces that exist [read in mods/ts3agent]: `save_game`, `save_watch` (`SaveGame(true,true,save_as)`), `travel_vacation`, `travel_home`, `et_move_lot`, `main_menu` (`TransitionToLeaveInWorld`, hooked), `quit_game` (`TransitionToGameStateQuitNoCheck`, hooked), `dialog_expect`, `save_hash`, `save_check`, and the mod ops `saveguard-fail` / `saveguard-half`.
+
+| Repro | Reuse | Missing |
+|---|---|---|
+| `copy-first-lot-out-sv` | steps of `clouded-save-refused-sv` (expect written, not refused) | check that `.keep-` equals the old file |
+| `queued-save-fail-quit-sv` | `quit_game`, `save_game` | two saves without waiting for the first; test-only write fault for the queued save |
+| `queued-save-fail-both-sv` | same | fault failing both writes |
+| `save-refused-ea-sv` | `quit_game` | test-only `IsSaveDisabled` switch |
+| `save-cancel-dialog-sv` | `dialog_expect` | queued Save As that opens the dialog; cancel answer not checked |
+| `disk-full-sv` | none | copy and write fault |
+| save asked, trip at once | `travel-hold-roundtrip-bp` steps, `save_watch` | a save that returns before it ends, then `travel_vacation` (whether `save_watch` blocks: not checked) |
+| Save As postponed by a trip | `save_watch` with a name, `travel_vacation` | same, plus file name check after arrival |
+| Edit another town with a waiting save | `lothook-edit-town` (enter/exit only) | step that presses Edit another town, and return to old town (`TransitionToLoadMovingSave`) |
+| Quit with a waiting save | `quit_game`, `main_menu` | the two-saves step above |
+
+Queue `ea-separate-save-1227` must change before any run: `gateBranch` to `bugfix/copy-first-save-1227`; package, asi and ini to a registered build of this head; repros `separate-save-armed-sv`/`-disarmed-sv` expect "written with copy" or a new name, not refusal; drop the `Not saved:` regexCases and add the copy-first notice lines; remove the DO NOT RUN note.
