@@ -394,7 +394,10 @@ namespace Ts3Fixes
                         if (own != null && (over = !own())) return 11;
                         sSgMove = ownMove;
                         SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
-                        return write();
+                        // our queued interactions out for the write only (SaveOwn.cs); here, not in SbSnapshot: DvRecheck may wait frames
+                        // mutant: ["our interactions written", "SoOut();", ""]
+                        SoOut();
+                        try { return write(); } finally { SoBack(); }
                     },
                     delegate
                     {
