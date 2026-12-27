@@ -1,0 +1,27 @@
+{
+  "note": "PR #1269, needs EA's own script core (load WITHOUT the gameplay core mod): killroommatebot off = every draw a Plumbot, on = nobody drawn; errors 0",
+  "rewind": "auto",
+  "jobs": [
+    {
+      "id": "repro-killroommatebot-1221",
+      "asi": "tested",
+      "releaseDefaults": true,
+      "noiseCheck": false,
+      "gameArgs": [
+        "-disablestoryprogression"
+      ],
+      "save": "Baseline-BP",
+      "scriptErrorsMax": 0,
+      "timeoutMin": 20,
+      "run": {
+        "profile": {
+          "minutes": 1,
+          "seed": 12345,
+          "noSamplers": true,
+          "noProf": true,
+          "repro": "killroommatebot-forced"
+        }
+      }
+    }
+  ]
+}
