@@ -302,8 +302,9 @@ namespace Ts3Fixes
             int t0 = System.Environment.TickCount;
             uint r = 11;
             const int kSbOverMs = 600000;
-            // gone over again while it waited: queued again, up to the wall clock ceiling
-            // mutant: ["gone over twice is given up", "while (over && r == 11 && unchecked", "while (false && unchecked"]
+            // gone over again while it waited: queued again, up to the wall clock ceiling; once more after it (the Busy break below: only when the other save stopped)
+            int extra = 1;
+            // mutant: ["gone over twice is given up", "while (over && r == 11 && (unchecked", "while (false && (unchecked"]
             do
             {
                 SaveGate.Leave(token);   // else the wait below is for ourselves
@@ -314,11 +315,11 @@ namespace Ts3Fixes
                 token = SaveGate.Enter(System.Environment.TickCount, name, name != null && !CnThere(name)); CnApply(SaveGate.Name, SaveGate.Gone); sSbDead = false;
                 r = SbRunRedo(travel, kind, write, own);
             }
-            while (over && r == 11 && unchecked(System.Environment.TickCount - t0) < kSbOverMs);
+            while (over && r == 11 && (unchecked(System.Environment.TickCount - t0) < kSbOverMs || extra-- > 0));
             if (r != 11 || !over) return r;
             string l = "save-barrier: refused, another save went over this one kind=" + kind;
             ShortcutLog(l); DiagLine(l);
-            if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
+            SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
             return r;
         }
 

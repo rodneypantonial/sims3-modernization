@@ -54,6 +54,10 @@ function overlap(src: string, tag: string, acc = real, rules = core): boolean {
   } catch { return false; }
 }
 if (!overlap(sb, '')) process.exit(1);
+// past the ceiling a save whose newer save stopped is still written once more, and only once
+const ceil = sb.replace('kSbOverMs = 600000', 'kSbOverMs = 0');
+if (ceil === sb || !overlap(ceil, '-ceil')) { console.log('FAIL no write after the ceiling'); process.exit(1); }
+if (overlap(ceil.replace('int extra = 1;', 'int extra = 0;'), '-ceil0')) { console.log('FAIL mutant survived: no write after the ceiling'); process.exit(1); }
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8');
 const born = rd('CloudedBorn.cs'), rc = rd('CloudedRecloud.cs'), sa = rd('CloudedSaveAll.cs'), csl = rd('CloudedSaveLoad.cs'),

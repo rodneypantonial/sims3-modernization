@@ -279,6 +279,9 @@ namespace Ts3Fixes
                 if (aFirst) { Check("B still running: A not written, told", a.Result == 11 && !sWritten.Contains("A") && sNotices.Count > 0); continue; }
                 Check("another file: A written after B, no failure told", a.Result == 0 && sWritten.Contains("A") && !sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
             }
+            World("background save gone over, the newer one still running"); sFiles.Remove("B"); sLotOut = true;
+            a = Start("A", false, CloudedSaveGuardCore.kBackground); b = Start("B", false, g); Resume(a); Resume(b);
+            Check("background A not written: told too", a.Result == 11 && !sWritten.Contains("A") && sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
             World("gone over, B first, C still running"); sFiles.Remove("B"); sLotOut = true;
             a = Start("A", false, g); b = Start("B", false, g); sFiles.Remove("C"); Task c2 = Start("C", false, g); Resume(b); Resume(a);
             Check("A not written over C, told", a.Result == 11 && !sWritten.Contains("A") && sNotices.Count > 0);

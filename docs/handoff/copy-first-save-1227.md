@@ -217,3 +217,14 @@ Left:
 5. Commit 1e3c188d7 lacks the `Assisted with AI` line; local, left as is.
 
 The untracked `.scratch_edit*.py` files at the worktree root were there before this pass.
+
+## Review fixes, second pass (2026-12-27, supersedes the lines above where they differ)
+- Finding 2 done (8a405aa16). `DisposeSpread.cs`: catch in the `SbLater` loop plus notice; `QuitSaveHook` on
+  `GameStates.TransitionToLeaveInWorld` and `TransitionToGameStateQuitTask` (quit to desktop, not in the old plan) waits.
+  Test: savebarrier/run.ts "queued save" (3 mutants killed). 1.67 and 1.69 compiled. Not game-tested.
+  [inferred] `QuitToLauncher` needs no hook (its quit path not traced).
+- Finding 3 done: `CloudedSaveBarrier.cs` `SbOver` tells every save kind and writes once more after the ceiling. savebarrier PASS (8/8, 33/33, two ceiling checks). saveguard not rerun.
+- Finding 4 NOT done: `CloudedSaveGuard.cs` `UnarmedRefuses` branch (returns 11, `sSgKeepOld`), `SgSay` a notice when
+  `CloudedSaveGuardCore.Separate` is false, offline test in saveguard/run.ts.
+- Not run after these fixes: saveaudit, sepsave, final 1.67 / 1.69 compile (finding 3 compiled only by the selftests).
+- Another agent is fixing gate FAILs of the base lane (last good lot source, 5e58dd389): not merged here.

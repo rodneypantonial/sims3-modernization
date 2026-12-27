@@ -111,3 +111,5 @@ write, no loss); world quit during the wait throws `ResetException` as before.
 **2026-12-27 review fix:** our own `- separate` file is written over without a copy only when this session wrote it and no further lot is missing; else the next free name is taken and told. Open review findings: docs/handoff/copy-first-save-1227.md.
 
 **2026-12-27 review fix 2:** a queued save that throws is told ("did not happen") and the queue goes on. EA quits without saving (`TransitionToLeaveInWorld`, `TransitionToGameStateQuitTask`) now wait for the queued save, ceiling 10 min. Not game-tested. [inferred] both run in a yielding task, and the queued save may write with the waiting quit frame on a task stack.
+
+**2026-12-27 review fix 3:** a save gone over and given up is told for every kind; past the 10 min ceiling it is still written once more when the other save has stopped.
