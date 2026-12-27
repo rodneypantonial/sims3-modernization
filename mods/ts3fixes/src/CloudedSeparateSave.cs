@@ -159,10 +159,19 @@ namespace Ts3Fixes
         }
         static bool SgSameName(string a, string b) { return a != null && b != null && string.Equals(CloudedSaveGuardCore.Bare(a), CloudedSaveGuardCore.Bare(b), StringComparison.OrdinalIgnoreCase); }
 
-        static bool SgSaveRefused()
+        static FieldInfo sSgUiOff;   // OptionsModel.mUIDisableSave, private
+        static bool sSgUiOffAsked;
+        static bool SgSaveRefused(OptionsModel m)
         {
+            if (!sSgUiOffAsked)
+            {
+                sSgUiOffAsked = true;
+                sSgUiOff = typeof(OptionsModel).GetField("mUIDisableSave", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (sSgUiOff == null) ShortcutLog("separatesave: ERROR no OptionsModel.mUIDisableSave, read as not refused");
+            }
             string why;
-            return Sims3.Gameplay.Gameflow.Singleton.IsSaveDisabled(out why) || UIManager.GetModalWindow() != null || ScreenGrabController.InProgress;
+            return Sims3.Gameplay.Gameflow.Singleton.IsSaveDisabled(out why) || UIManager.GetModalWindow() != null || ScreenGrabController.InProgress
+                || sSgUiOff != null && (bool)sSgUiOff.GetValue(m);
         }
 
         public class SeparateSaveHook
@@ -196,8 +205,9 @@ namespace Ts3Fixes
                     }
                     string before = m.SaveName;
                     // EA's own test at its entry, no yield in between: it refuses before the name dialog could open
-                    // mutant: ["a refusal before the dialog reads as a cancel", "bool refused = SgSaveRefused();", "bool refused = false;"]
-                    bool refused = SgSaveRefused();
+                    // mutant: ["a refusal before the dialog reads as a cancel", "bool refused = SgSaveRefused(m);", "bool refused = false;"]
+                    // mutant: ["the UI-disabled save reads as a cancel", "|| sSgUiOff != null && (bool)sSgUiOff.GetValue(m)", ""]
+                    bool refused = SgSaveRefused(m);
                     saved = SaveOrig(forceUseSaveName, forceSaveAs); pre = false;
                     // EA's SaveGameSynchronous (IL the same in 1.67 and 1.69) opens the name dialog only if SaveName is empty or forceSaveAs:
                     //   SaveName set, not forceSaveAs     no dialog, set_SaveName(the same string)  not saved = failure
