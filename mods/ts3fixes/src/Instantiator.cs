@@ -1428,6 +1428,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kDishBcastEnd = true;    // ON (EA intent, 2026-12-21): dishbcastend (docs/2450): a dirty dish that is destroyed also ends its two dirty-dish reaction broadcasters, as EA does for its other food broadcasters (all households, an object)
         [Tunable] public static bool kContemplateRoom = true;    // contemplateroom (docs/2430): autonomous Contemplate needs one of its candidates in the Sim's room (NPCs)
         [Tunable] public static bool kContemplateRoomHh = true;  // contemplateroomhh (docs/2430): the same for household and selected Sims, only with contemplateroom on
+        [Tunable] public static bool kCelebLimoWorld = true;    // celeblimoworld (docs/2740): a household Sim of limo level gets the world's taxi bicycle / scooter in China, Egypt, France and at University, as every other Sim there (ON: EA intent)
         [Tunable] public static bool kPhotoSubjectStars = true;    // photosubjectstars (docs/582 B5 §7): photography journal subject stars use float division (UI)
         [Tunable] public static bool kResidentSpawnSlot = true;    // residentspawnslot (docs/582 B5 §8): apartment resident spawn slot judged with the resident's door permissions, not the selected Sim's
         [Tunable] public static bool kTalkOccupationChance = true;    // talkoccupationchance (docs/582 B5 §9): talk-about-occupation Unemployment chance 1/(count+1) as a float, not integer division

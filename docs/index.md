@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2740-celeb-limo-world.md` (2026-12-22, code, built, NOT RUN): `celeblimoworld` (ON, 29900-29903): the player path of `Sim.GetVehicle` gives a household Sim of limo level a limo with a driver in China, Egypt, France and at University, where `Vehicle.CreateTaxi` gives everyone else a taxi bicycle or scooter; the limo request is held back there and the world's taxi built. Forced repro `celeblimoworld-force`.

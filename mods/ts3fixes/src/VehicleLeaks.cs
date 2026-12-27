@@ -359,6 +359,29 @@ namespace Ts3Fixes
             public Vehicle GetHook(Lot lot, bool allowUFO)
             {
                 uint t0 = sCtAny ? SrcNowUs() : 0u;  // cartrip(log) spawn timing (CarTrip.cs, docs/693)
+                // celeblimoworld (CelebLimoWorld.cs, docs/2740): a limo request made from this call in a special-rules world
+                // is held back and the world's taxi built instead
+                bool lmw = LmwEnter((Sim)(object)this), lmwDone = false;
+                Vehicle v = null;
+                try { v = GetOrig(lot, allowUFO); lmwDone = true; }
+                finally { if (lmw) v = LmwLeave(v, lmwDone); }
+                try
+                {
+                    if (t0 != 0u && ((Sim)(object)this).IsNPC) CtSpawnTimed(unchecked(SrcNowUs() - t0));
+                    if (sVlGiActive.Count > 0)
+                    {
+                        Sim s = (Sim)(object)this;
+                        if (sVlGiActive.ContainsKey(s)) { sVlGiGot[s] = v; VlGiArmedGot(s, v); }
+                    }
+                }
+                catch (Exception) { }
+                return v;
+            }
+
+            // GetHook as released in v0.3.7, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public Vehicle GetHook_v037(Lot lot, bool allowUFO)
+            {
+                uint t0 = sCtAny ? SrcNowUs() : 0u;  // cartrip(log) spawn timing (CarTrip.cs, docs/693)
                 Vehicle v = GetOrig(lot, allowUFO);
                 try
                 {
