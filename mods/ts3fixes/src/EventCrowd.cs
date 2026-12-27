@@ -262,8 +262,7 @@ namespace Ts3Fixes
                     p = new Vector3(entry.x + (float)(Math.Cos(a) * r), entry.y, entry.z + (float)(Math.Sin(a) * r));
                 }
                 Vector3[] pos;
-                Quaternion[] rot;
-                if (!World.FindPlaceOnRoadOffScreen(null, p, FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos, out rot) || pos == null) continue;
+                if (!FarRoadAsk(p, FindPlaceOnRoadOption.FootpathOrSidewalk, 30f, out pos)) continue;   // held after a slow search: no spot
                 foreach (Vector3 x in pos) if (UfPosUnseen(x, kUfSimRadiusM)) { spot = x; return true; }
             }
             spot = Vector3.Invalid;

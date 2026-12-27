@@ -137,7 +137,7 @@ namespace Ts3Fixes
 
         // ---- F6 cars on the viewed road
         public const long kEmptyUs = 30000000, kRoadRecheckUs = 10000000;
-        public const float kRoadM = 80f, kTransitCrossM = 60f;
+        public const float kTransitCrossM = 60f;
         long mEmptySinceUs = -1, mRoadAtUs = -1;
         bool mRoad;
 

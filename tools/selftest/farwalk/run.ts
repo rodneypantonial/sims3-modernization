@@ -44,6 +44,8 @@ const direct = (f: string) => code(f).split('FindPlaceOnRoadOffScreen(').length 
 assert.equal(direct('FarWalk.cs'), 1, 'FarWalk: the one direct call is in FarRoadAsk');
 assert.ok(method('FarWalk.cs', 'static bool FarRoadAsk(').includes('FindPlaceOnRoadOffScreen(') && method('FarWalk.cs', 'static bool FarRoadAsk(').includes('finally { long end = CbNowUs(); sRoadHoldUs = FarWalkCore.RoadHold(start, end, sRoadHoldUs);'), 'hold set from the end of the call, also after a throw');
 assert.equal(direct('FarSchoolBus.cs'), 1, 'FarSchoolBus: only the test-only FsbAim asks directly');
+assert.equal(direct('EventCrowd.cs'), 0, 'EcSpot asks through FarRoadAsk');
+assert.ok(method('FarView.cs', 'static bool VwRoadAt(').includes('== TerrainType.WorldRoad && VwInView('), 'a road probe is a road tile in view');
 assert.equal(direct('VhomeFadeWalk.cs'), 0, 'VfwRoadSpot asks through FarRoadAsk');
 assert.ok(code('FarWalk.cs').includes('if (FarRoadHeld()) return; Lot lot;') && code('FarSchoolBus.cs').includes('if (FarRoadHeld()) return; sFsb.Tried(us);'), 'a held search uses up no try and counts no missing spot');
 console.log('farwalk: source pins ok');
