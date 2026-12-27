@@ -246,11 +246,12 @@ namespace Ts3Fixes
                 if (p.In || p.Stuck) { BuUnattach(p); if (p.Stuck) continue; }
                 try   // the park goes only once the restore worked: tried again every frame until then, logged once
                 {
+                    // linked before the copy: a later throw leaves the urn holding its Sim
+                    if (f.DeadSimsDescription != null && f.DeadSimsDescription != p.Desc) { BuRestoreFailed(p, "the urn holds another description"); continue; }
+                    f.DeadSimsDescription = p.Desc;
                     foreach (FieldInfo fi in typeof(Urnstone).GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
                         if (CloudedIdentityCore.BornFieldCopies(false, fi.DeclaringType == typeof(Urnstone), fi.FieldType.IsValueType, fi.FieldType == typeof(string), fi.FieldType.Name))
                             fi.SetValue(f, fi.GetValue(p.Logic));
-                    if (f.DeadSimsDescription != null && f.DeadSimsDescription != p.Desc) { BuRestoreFailed(p, "the urn holds another description"); continue; }
-                    f.DeadSimsDescription = p.Desc;
                     if (p.Desc != null && p.Desc.CreatedSim == null && !BuDisposed(p.Desc)) p.Desc.Fixup();   // Urnstone.OnLoad
                     AlarmHandle a = (AlarmHandle)sCiGhostAlarm.GetValue(f);
                     if (p.HadAlarm && p.Desc != null) f.CreateAlarmSpawnGhost();      // removes a creation alarm first
