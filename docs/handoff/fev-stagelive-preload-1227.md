@@ -24,3 +24,13 @@ Not tested: the game-side wiring and the route-end read.
 
 `farevents/run.ts` ok and the package compiles (`TS3_REF_DIR` = main checkout `game-copy/assemblies`). Untested: the game-side
 wiring (the queue drop and slot release have source rules only, the `FevAlive` read none) and the new `// mutant:` lines.
+
+## Second review follow-up (2026-12-27)
+
+- A queued entry dropped at start now also takes its Requested ring member out (`PlDropRequested`), so a hold that ends before
+  the next `PlScan` leaves no unqueued member pinning a cap slot; the next scan asks again. Must-loads untouched.
+- A throwing adapter `Alive` now ends the page hold (the lot shows) and logs once per record. Everywhere else it still counts
+  as alive, so a parked EA event is not dropped on an adapter bug.
+
+`farevents/run.ts` ok and the package compiles. Untested in game: the queue drop and ring member removal, the hold ending on a
+cancelled or throwing event, the route-end read. All have source rules only.

@@ -79,6 +79,13 @@ namespace Ts3Fixes
             return PsStep(tickMs);
         }
 
+        // its queued load was dropped: out of the ring, so the next scan may ask again even if the hold is over by then
+        static void PlDropRequested(ulong id)
+        {
+            PlLot p;
+            if (sPlLots.TryGetValue(id, out p) && p.State == PreloadCore.kRequested) { PsCancel(id); sPlLots.Remove(id); }
+        }
+
         // requested lots that are in (no row, no pending check)
         static void PlDone(long now)
         {

@@ -178,7 +178,7 @@ namespace Ts3Fixes
         static void FevClear()                                  // world quit: drop every record
         {
             sFevBook.Clear();
-            sFevStages.Clear(); sFevShownLots.Clear(); sFevMood.Clear(); sFevBack.Clear(); sFevStuck.Clear(); sFevHideLogged = false;
+            sFevStages.Clear(); sFevShownLots.Clear(); sFevMood.Clear(); sFevBack.Clear(); sFevStuck.Clear(); sFevAliveThrew.Clear(); sFevHideLogged = false;
             sFevNotHeld = sFevGivenBack = sFevKept = 0;
             sFevLoadPending = sFevFrameLogged = false;
             sFevEnded = sFevLiveOnly = sFevHeld = sFevStaged = sFevAborted = sFevErrors = 0;
@@ -236,12 +236,19 @@ namespace Ts3Fixes
             FevArm();
         }
 
-        static bool FevAlive(FevRec r)
+        static readonly Dictionary<ulong, bool> sFevAliveThrew = new Dictionary<ulong, bool>();   // by record key: logged once
+
+        // ifThrows: true keeps the record (a parked EA event is not dropped on an adapter bug); the page hold passes false
+        static bool FevAlive(FevRec r, bool ifThrows = true)
         {
             FevAdapter a = FevFor(r);
             if (a == null) return false;
             try { return a.Alive(r); }
-            catch (Exception e) { FevFail(a.GetType().Name + " alive", e); return true; }
+            catch (Exception e)
+            {
+                if (!sFevAliveThrew.ContainsKey(r.Key)) { sFevAliveThrew[r.Key] = true; FevFail(a.GetType().Name + " alive", e); }
+                return ifThrows;
+            }
         }
 
         // One alarm for the earliest end of a held event.
@@ -546,7 +553,7 @@ namespace Ts3Fixes
                 FevAdapter a = FevFor(x);
                 if (a == null || !FevOn(x.Kind) || x.Phase != FevPhase.Planned) return false;
                 bool? live = FevLiveOf(a, x);
-                return live == true && FevCore.HoldsPageIn(x.Phase, live, FevAlive(x), FevHh(x), FevSeen(lot), FevComing(x));
+                return live == true && FevCore.HoldsPageIn(x.Phase, live, FevAlive(x, false), FevHh(x), FevSeen(lot), FevComing(x));
             }) != null;
         }
 
