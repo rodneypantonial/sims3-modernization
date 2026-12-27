@@ -160,3 +160,17 @@ Not done (next agent):
   player on a new-name save: `SaveHook` (`CopyNewNameNotice`); exactly-once not re-checked.
 - Step 4: savebarrier, householdexempt, clearnpc not rerun after the removal; no mutants run. Check stubs in
   `cloudedretryrefs` and `savebarrier/SaveOverlapTest.cs` (`sSgAsk*`).
+
+## saveaudit pass (2026-12-27, supersedes the lines above where they differ)
+- saveaudit PASS (259 lines PASS, exit 0; c10d0c08e, 4fbcc39e6). No real fault found by it. Changes follow the code: SbOver/SbQueue
+  compiled in, upload-grace anchor, SgWriteJudge replaces the refusing write delegates in the `bu-write` / `bu-destroy` rules
+  (the old "refused write never destroys urns" rule no longer applies: nothing refuses at the write), keep-travel stubs,
+  `sBuAsked` replaces `sSgAskUrn`, two savewrite.cpp mutant markers. `bu-told` removed (tested `SgAskTell` only).
+- Notification after `sSgTold` removal (code reading [inferred], partial): `sSgTold` only fed `SgAskTell`, which had no
+  production caller, so its removal changes no notice. Copy failed: one `CopyNewNameNotice` (`SgKeepWrite` returns 11 before
+  `KeepNotice`). Copy held: `CopyNotice` only for lots not yet told (`sSgCopyTold`), so a repeat save with the same lots shows
+  none: once per lot per session, not once per save. Not changed; decide whether that is wanted. Retry/redo double notice after
+  a failed `KeepNotice` path not traced. No test added.
+- Deleted tests in 99bc7ca19..cc36665ec (diff of tools read, first 6 KB of removed lines): the ones seen go through `SgAskTell`
+  or assert its texts; live assertions reappear without the asked/told parts. None restored. Rest of the removed lines not read.
+- `build/fix.cjs`, `build/fix2.cjs` scratch files left (delete blocked by hook).
