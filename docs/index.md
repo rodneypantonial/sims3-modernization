@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2190-age-up-recheck.md` (2026-12-19, static, built, NOT RUN): `ageuprecheck` / `ageuprecheckhh` (off, 11600-11604): the no-cake age-up / old-age alarm armed at 00:06 never re-checks the age, so Ambrosia, gourmet food, mud bath or Fountain of Youth on the birthday is lost (the Sim still ages, an elder still dies); the hook cancels the alarms like EA's life fruit when the Sim is no longer old enough.
