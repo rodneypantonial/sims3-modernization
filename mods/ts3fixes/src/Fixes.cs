@@ -199,6 +199,7 @@ namespace Ts3Fixes
             ApplyUpgradeFailAlarm();    // docs/567 §1 (UpgradeFailAlarm.cs)
             ApplyRepairTimeCache();    // docs/567 §2 (RepairTimeCache.cs)
             ApplyStatueArrowQuit();    // docs/2103 (StatueArrowQuit.cs)
+            ApplyAlarmClockRm();    // docs/2100 (AlarmClockRm.cs)
             ApplyBurglarIdle();    // docs/568 §1 (BurglarIdle.cs)
             ApplySituWatch();      // docs/964 (SituWatch.cs): wwagonexit, burglarreact, copbreakleave, off by default
             ApplyBurglarApt();     // docs/866 (BurglarApt.cs)
@@ -1258,6 +1259,8 @@ namespace Ts3Fixes
         // [2550-2552] upgradefailalarm (UpgradeFailAlarm.cs, docs/567 §1): pending failed-upgrade cancel alarms removed at booking / at restart / errors.
         // [10104-10106] statuearrowquit (StatueArrowQuit.cs, docs/2103): stale pushable-statue arrow handles reset at world quit / nothing to reset / errors.
         // [2553-2555] repairtimecache (RepairTimeCache.cs, docs/567 §2): stale repair times dropped / own time while another Sim repairs / errors.
+        // [10051-10054] alarmclockrm / alarmclockrmhh (AlarmClockRm.cs, docs/2100): orphan wake alarms removed when the last clock goes (NPC / household) / household left to EA / errors.
+        // [16100] alarmclockrm (AlarmClockRm.cs): would-fix (off): both switches off, orphan wake alarm EA leaves pending in AlarmManager.Global (read-only count, repro-1221 block).
         // [6380-6391] situwatch (SituWatch.cs, docs/964; 6392 key Sim household/selected/unknown (acting dropped), 6393-6419 spare): wagons exited / burglar alarm left / burglar pet back to
         // stealing / cop left (teen) / cop left (kegger) / watches armed / armed at world load / idle ticks / errors / time traveler teleported away;
         // [6390-6391] of the wagons exited: no wagoner left (EA empty-Wagon rule) / holding a destroyed mFrontDoor.
@@ -3141,6 +3144,8 @@ namespace Ts3Fixes
                 case "upgradefailalarm": return Instantiator.kUpgradeFailAlarm;
                 case "repairtimecache": return Instantiator.kRepairTimeCache;
                 case "statuearrowquit": return Instantiator.kStatueArrowQuit;  // StatueArrowQuit.cs, ON (EA intent, 2026-12-21)
+                case "alarmclockrm": return Instantiator.kAlarmClockRm;  // AlarmClockRm.cs, ON (EA intent, 2026-12-21)
+                case "alarmclockrmhh": return Instantiator.kAlarmClockRmHousehold;  // AlarmClockRm.cs, ON (EA intent, proven in game 2026-12-21)
                 case "burglaridle": return Instantiator.kBurglarIdle;
                 case "wwagonexit": return Instantiator.kWwagonExit;  // off (SituWatch.cs, docs/964 s3.1)
                 case "burglarreact": return Instantiator.kBurglarReact;  // off (SituWatch.cs, docs/964 s3.2)
@@ -5851,6 +5856,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
