@@ -30,6 +30,7 @@ namespace Ts3Agent
             Dispatcher.Register("picker_confirm", PickerConfirm);
             Dispatcher.Register("picker_nav", PickerNav);
             Dispatcher.Register("et_move_lot", EtMoveLot);
+            Dispatcher.Register("et_switch", EtSwitch);
         }
 
 
@@ -301,6 +302,31 @@ namespace Ts3Agent
         static int sEtSeenAt;
 
         static object PlaceDialog() { return kPlaceDialog.GetField("mDialog", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null); }
+
+        // et_switch {name} (in Edit Town): the info panel's "Switch to" button for that household's home (SwitchToClick as the
+        // panel's own click runs it). EA's confirm dialogs stay up for auto_dialog. A delegate, not Invoke: the click sleeps,
+        // and a reflection frame cannot. Poll picker_state (modal_title, then live and target_active).
+        static object EtSwitch(Args a)
+        {
+            if (SubState() != "EditTownState") throw new McpException("not in Edit Town (" + SubState() + "): et_move_lot {action: enter} first");
+            string name = a.Str("name", null);
+            Household h = null;
+            foreach (Household x in Household.sHouseholdList) if (x != null && x.Name == name) { h = x; break; }
+            if (h == null || h.LotHome == null) throw new McpException("no household with a home lot named " + name);
+            Type type = typeof(Sims3.UI.GameEntry.EditTownInfoPanel);
+            object panel = type.GetField("sInstance", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            if (panel == null) throw new McpException("the Edit Town info panel is not up");
+            UIBinInfo info = Sims3.UI.Responder.Instance.EditTownModel.FindLotBinInfo(h.LotHome.LotId);
+            if (info == null || info.HouseholdId != h.HouseholdId) throw new McpException("the lot's bin info does not name " + name);
+            type.GetField("mInfo", kAny).SetValue(panel, info);
+            Work click = (Work)Delegate.CreateDelegate(typeof(Work), panel, type.GetMethod("SwitchToClick", kAny));
+            sPickerTarget = name;
+            RunAsync("et_switch", click);
+            Dictionary<string, object> r = Util.Obj();
+            r["target"] = name;
+            r["queued"] = true;
+            return r;
+        }
 
         // et_move_lot {action?: enter | move (default) | result, from?, to?}
         //   enter: live mode -> Edit Town (GameStates.TransitionToEditTown, the Options menu path).
