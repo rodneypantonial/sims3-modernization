@@ -467,6 +467,8 @@ namespace Ts3Fixes
                 case "gotoworkstale": return EpLive(typeof(GoToWorkStaleHook), 1);
                 case "graaiinsdummy": return EpJoin(EpLive(typeof(ZgCleanHook), 0), EpLive(typeof(ZgSweepHook), 0));
                 case "graaiinssweep": return EpJoin(EpLive(typeof(ZgCleanHook), 0), EpLive(typeof(ZgSweepHook), 0));
+                case "gradguestgone": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GrbComputerHook), 0), EpLive(typeof(GrbGuestHook), 0, "sGrbGuests", sGrbGuests, null)), EpLive(typeof(GrbKickHook), 0)), EpLive(typeof(GrbModelHook), 0)), EpLive(typeof(GrbPaperHook), 0)), EpLive(typeof(GrbPhoneHook), 0)), EpLive(typeof(GrbRelaxHook), 0)), EpLive(typeof(GrbShowHook), 0)), EpLive(typeof(GrbSleepHook), 0));
+                case "gradsoundonce": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GrbComputerHook), 0), EpLive(typeof(GrbKickHook), 0)), EpLive(typeof(GrbModelHook), 0)), EpLive(typeof(GrbPaperHook), 0)), EpLive(typeof(GrbPhoneHook), 0)), EpLive(typeof(GrbRelaxHook), 0)), EpLive(typeof(GrbShowHook), 0)), EpLive(typeof(GrbSleepHook), 0)), EpLive(typeof(GrbSoundHook), 0));
                 case "gradvisitors": return EpLive(typeof(GradVisitorHook), 0);
                 case "groupchatpriority": return EpJoin(EpJoin(EpLive(typeof(GcpChatHook), 0), EpLive(typeof(GcpMountedHook), 0)), EpLive(typeof(GcpSeatedHook), 0));
                 case "groupieclear": return EpLive(typeof(GcHook), 1, "sGcGroupie", sGcGroupie, typeof(ulong), "sGcGroupie", sGcGroupie, null);
@@ -476,6 +478,7 @@ namespace Ts3Fixes
                 case "guitargnomeboost": return EpLive(typeof(BGgHook), 1);
                 case "gypsyfishpick": return EpJoin(EpJoin(EpLive(typeof(S3CrowdHook), 0), EpLive(typeof(S3FishHook), 0, "sS3Fish", sS3Fish, null, "sS3Fish", sS3Fish, "static")), EpLive(typeof(S3RelicHook), 0));
                 case "handsetreset": return EpLive(typeof(HandsetResetHook), 1, "sOuSetState", sOuSetState, 1);
+                case "harpcolouralarm": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GrbComputerHook), 0), EpLive(typeof(GrbHarpHook), 0, "sGrbAlarm", sGrbAlarm, null)), EpLive(typeof(GrbKickHook), 0)), EpLive(typeof(GrbModelHook), 0)), EpLive(typeof(GrbPaperHook), 0)), EpLive(typeof(GrbPhoneHook), 0)), EpLive(typeof(GrbRelaxHook), 0)), EpLive(typeof(GrbShowHook), 0)), EpLive(typeof(GrbSleepHook), 0));
                 case "harpcomp": return EpLive(typeof(HcHook1493), 1);
                 case "harvestextras": return EpLive(typeof(B13HeHook), 2, "sHeHarvest", sHeHarvest, 3, "sHeManip", sHeManip, 2);
                 case "harvestregion": return EpLive(typeof(B13HrHook), 1);
@@ -702,10 +705,12 @@ namespace Ts3Fixes
                 case "movefinishhh": return EpJoin(EpLive(typeof(MvhReachHook), 6), EpLive(typeof(MvhSitHook), 2));
                 case "moveflagkeep": return EpJoin(EpLive(typeof(MvhReachHook), 6), EpLive(typeof(MvhSitHook), 2));
                 case "moveinpartner": return EpLive(typeof(MipHook), 1, "sMipSim", sMipSim, typeof(ulong), "sMipCanRemove", sMipCanRemove, 1, "sMipSim", sMipSim, null);
+                case "movekeeproommates": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GrbComputerHook), 0), EpLive(typeof(GrbKickHook), 0)), EpLive(typeof(GrbModelHook), 0)), EpLive(typeof(GrbPaperHook), 0)), EpLive(typeof(GrbPhoneHook), 0)), EpLive(typeof(GrbRelaxHook), 0)), EpLive(typeof(GrbShowHook), 0)), EpLive(typeof(GrbSleepHook), 0));
                 case "movereachguard": return EpJoin(EpLive(typeof(MvhReachHook), 6), EpLive(typeof(MvhSitHook), 2));
                 case "movereachguardhh": return EpJoin(EpLive(typeof(MvhReachHook), 6), EpLive(typeof(MvhSitHook), 2));
                 case "movesharegiver": return EpJoin(EpJoin(EpLive(typeof(FfmBirthHook), 1), EpLive(typeof(FfmFundsHook), 0)), EpLive(typeof(FfmGenealogyHook), 2));
                 case "movesharegiverhh": return EpJoin(EpJoin(EpLive(typeof(FfmBirthHook), 1), EpLive(typeof(FfmFundsHook), 0)), EpLive(typeof(FfmGenealogyHook), 2));
+                case "murphyhalffree": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GrbComputerHook), 0), EpLive(typeof(GrbKickHook), 0)), EpLive(typeof(GrbModelHook), 0)), EpLive(typeof(GrbPaperHook), 0)), EpLive(typeof(GrbPhoneHook), 0)), EpLive(typeof(GrbRelaxHook), 0)), EpLive(typeof(GrbShowHook), 0)), EpLive(typeof(GrbSleepHook), 0));
                 case "musicboxreset": return EpLive(typeof(MbrHook), 1, "sMbrLot", sMbrLot, typeof(ulong));
                 case "namecache": return EpLive(typeof(NameCacheHook), 0);
                 case "napseat": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(NapSeatHook), 0), EpLive(typeof(TgCreateHook), 0)), EpLive(typeof(TgMedHook), 0)), EpLive(typeof(TgNauseaHook), 0, "sTgNauseaJig", sTgNauseaJig, null)), EpLive(typeof(TgRainbowHook), 0)), EpLive(typeof(TgVisitHook), 0, "sTgGuest", sTgGuest, null));
@@ -985,6 +990,7 @@ namespace Ts3Fixes
                 case "seatclashhh": return EpJoin(EpJoin(EpJoin(EpLive(typeof(ScChairHook), 2), EpLive(typeof(ScPickHook), 1)), EpLive(typeof(ScPushHook), 1)), EpLive(typeof(ScStoolHook), 1));
                 case "seatclashlog": return EpJoin(EpJoin(EpJoin(EpLive(typeof(ScChairHook), 2), EpLive(typeof(ScPickHook), 1)), EpLive(typeof(ScPushHook), 1)), EpLive(typeof(ScStoolHook), 1));
                 case "seedidrestack": return EpLive(typeof(SirHook), 1);
+                case "selfregcancel": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GrbComputerHook), 0), EpLive(typeof(GrbKickHook), 0)), EpLive(typeof(GrbModelHook), 0)), EpLive(typeof(GrbPaperHook), 0)), EpLive(typeof(GrbPhoneHook), 0)), EpLive(typeof(GrbRelaxHook), 0)), EpLive(typeof(GrbShowHook), 0)), EpLive(typeof(GrbSleepHook), 0));
                 case "sellcursorleak": return EpLive(typeof(SclHook), 2, "sBilDict", sBilDict, null, "sBilDict", sBilDict, "static", "sBilHandle", sBilHandle, "get");
                 case "sendhomenull": return EpLive(typeof(NpcPopSendHook), 0);
                 case "sendhomenullhh": return EpLive(typeof(NpcPopSendHook), 0);
