@@ -428122,6 +428122,14 @@
     "note": "NOT RUN (2026-12-27). Sunset Valley born game, vacant residential lot 0x6C11001AFEEEF710 (world file: no household points at it). Funds set to 500000 so EA allows the purchase. Lot re-clouded, then kept out (test switch): the move is refused, nothing changes. Then the switch off: the same move works. Nothing is saved. Edit Town merge/split has no agent step (gap).",
     "expect": "refused leg: home_is_target false, home id and funds unchanged, lot still out; allowed leg: home_is_target true, lot in",
     "regexCases": {
+    "^log_match: .*play pick lot={{b}} ": {
+     "match": [
+      "log_match: 1 cloudedborn: play pick lot={{b}} born=1 paged=1 made=2 left=0"
+     ],
+     "noMatch": [
+      "log_match: 0"
+     ]
+    },
       "\"home_is_target\":false": {
         "match": [
           "{\"home_is_target\":false,\"modal\":false}"
