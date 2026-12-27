@@ -556,6 +556,7 @@ namespace Ts3Fixes
             ApplyOccultFix();  // docs/2036: vampcuretrait, curebite, zombieflagswap, werewolfvoice, mermaidtimer (+ hh), zombiegohomehh, brainfreezechance, EA occult bugs
             ApplyAutonomyFix();  // docs/2034: funexittest, bedtimeenergydesire, resortpoolhygiene, decayfreezerestore (+ hh), EA autonomy and motive bugs
             ApplyStoreBatch1();   // docs/587 store §13
+            ApplyFryerFritter();  // docs/2169 (FryerFritter.cs): fryerfritter / fryerfritterhh, off
             ApplyEaBugs500();   // docs/500, default ON since the 2026-12-10 import (playpenflags, voodoobindwait, saunawoohoopreg, lotentrypet, horselotentry)
             ApplySocialRules();  // docs/2023: socialruleties (reply rule ties in a defined order), socialdesiretarget (desired social commodity per target) (+ hh)
             ApplyLeftovers();  // docs/2033: traitlearnempty (+ hh), EA bug: an empty target-trait list blocks trait learning
@@ -4031,6 +4032,8 @@ namespace Ts3Fixes
                 case "spellbooksummonload": return Instantiator.kSpellBookSummonLoad;
                 case "chocfountaingeyser": return Instantiator.kChocFountainGeyser;
                 case "hypnotrickrelease": return Instantiator.kHypnoTrickRelease;
+                case "fryerfritter": return Instantiator.kFryerFritter;  // EA bug fix, off (FryerFritter.cs, docs/2169): one ice cream fritter no longer rewrites every other deep fryer's last plate
+                case "fryerfritterhh": return Instantiator.kFryerFritterHh;  // the same for a deep fryer on the active household's lot, ON (EA intent, 2026-12-21)
                 case "voodoofairyfadein": return Instantiator.kVoodooFairyFadeIn;
                 case "saunatubclear": return Instantiator.kSaunaTubClear;
                 case "slotmachinedefs": return Instantiator.kSlotMachineDefs;
@@ -5851,6 +5854,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives

@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2169",
+      "kind": "doc",
+      "from": 2169,
+      "to": 2171,
+      "by": "fix/fryerfritter",
+      "what": "Store error-logic fixes 12-19 (2169 fryerfritter, 2170-2171 spare)",
+      "at": "2026-12-19T12:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-store1219"
+    },
+    {
+      "id": "fixes-11250",
+      "kind": "fixes",
+      "from": 11250,
+      "to": 11299,
+      "by": "fix/fryerfritter",
+      "what": "Store error-logic fixes 12-19: fryerfritter 11250-11253 (past the contributor range, reserved by hand)",
+      "at": "2026-12-19T12:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-store1219"
     }
   ]
 }
