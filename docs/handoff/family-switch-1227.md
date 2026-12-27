@@ -15,7 +15,7 @@ State: code, offline test and EA 1.69 package (not registered). No game run, gat
 | Still out, No, picker | Play not run, arrows back on |
 | World quitting | no dialog, no switch |
 | Save started during the wait (Edit Town) | stay |
-| Caller that cannot sleep | EA's switch, unasked |
+| Caller that cannot sleep | EA's switch, unasked; no player action gets there (proof under "For the fourth review") |
 
 Paths: Edit Town `SwitchToClick` + `EditTownModel.ExitEditTown` (CloudedFamilySwitch.cs); picker `PlayExisting` (CloudedPlayPick.cs,
 ceiling was 60 s then play, now 20 s then ask). Decisions: CloudedPlayPickCore.cs, test `tools/selftest/playpick/run.ts`.
@@ -172,9 +172,7 @@ Replaces the "No Yes when nobody can get a body" rule and the second dialog abov
 ## Resumed run, end state
 - Native change committed (fd3916cca); native build and native selftest ok, rc=0, ts3native.asi sha256 3eff8cdfbd6cc1ac98191b7948e2dcb1830a5b44113f2916e76a4be6657e7ff0 (scratch-fs/native, not registered in builds.json).
 - d42c81e40 is picked: case (b), No on "Switch anyway?" counts as staying in the picker.
-- `node tools/harness/realism.ts --self-check` still fails on this branch (rc=1): steps of `family-switch-et-no-sv` and
-  `family-switch-et-yes-sv` run in `EditTown`, which the mode model does not allow (`et_switch`, `set_speed`, `buy_object`,
-  `save_game`). Not fixed.
+- `realism.ts --self-check` failed here; fixed at 6ead0d9e44 (next section). It passes.
 - An earlier `selftest-all` (incremental) hit `--max-hours 1` with exit 3: not green. Its one FAIL seen was the realism mode
   model after No.
 - Left: a full `selftest-all` run on this head is still missing; gate not run.
@@ -197,11 +195,27 @@ Replaces the "No Yes when nobody can get a body" rule and the second dialog abov
 ## Open review findings
 - A save after "Switch anyway?" can still write the house empty on trips, town moves, Save As and Passport until the copy-first
   save work (C:\ts3wt\copy-first-save-1227) is in.
-- A caller that cannot sleep still gets EA's switch, with no page-in and no body check.
-- A throw on the inline picker path (no question asked) still plays.
+- (closed) A caller that cannot sleep: no player action gets there, see "For the fourth review".
+- (fixed) A throw on a clouded picker play keeps the old family.
 - A held notice is lost if the player leaves the game before reaching live mode.
 
 **Left (context cap, 2026-12-27): item 10, builds.** Queue family-switch-1227-ea169 still pins old asi/fixes/agent, so a run
 proves nothing. Build the EA 1.69 asi (native/ts3native/build.cmd scratch-fs/native; savewrite.cpp changed, native selftest not
 run since), ts3fixes and ts3agent against game-copy/assemblies-ea169 from this head, register each with its real commit and a
 new name, repin the queue (6 asi, 6 fixes, 1 agent; ini stays unless the build writes a new one), dry run.
+
+## For the fourth review (2026-12-27, no game run)
+- Picker: a throw on a clouded pick (inline, or in the wait task before or after the question) keeps the old family, gives the
+  arrows back and says so. A lot not clouded keeps EA's Play on a throw (nothing to check there).
+- Compiled: ts3fixes and ts3agent against 1.67 and 1.69, native asi.
+
+### A caller that cannot sleep: no player action gets there
+`FsMayLeave` falls back to EA's switch when `Simulator.CheckYieldingContext(false)` is false. Proof that a player never does:
+- [verified, IL of UI.dll 1.67 and 1.69] `ExitHook` acts only with `sFsHousehold != 0`, which only `ClickHook` sets (around
+  `EditTownInfoPanel::SwitchToClick`).
+- [verified, IL both] `SwitchToClick` is referenced once: `OnSwitchToClick` (the button click) passes it to
+  `new OneShotFunctionTask` and `Simulator.AddObject`. So it always runs inside a `Sims3.SimIFace.Task`.
+- [verified, IL both] the two other `ExitEditTown` callers do not go through `SwitchToClick`.
+- [inferred] a `Task` is a yielding context (EA shows modal `AcceptCancelDialog`s in that same method, which need it).
+The test step `et_switch` runs it through `RunAsync`. A third-party mod calling `SwitchToClick` directly from a non-yielding
+caller would get EA's switch; no body check is added for that.
