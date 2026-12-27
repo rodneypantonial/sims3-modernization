@@ -1726,6 +1726,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDigSiteCleanup value="True" />
     <kJoinBoatLot value="True" />
     <kResVehDead value="True" />
+    <kOldEnemies value="True" />
+    <kNpcSkills value="True" />
+    <kNpcBirthSkill value="True" />
     <kBunkMakeBed value="True" />
     <kLeftoverSoonest value="True" />
     <kHomeCountMemo value="True" />

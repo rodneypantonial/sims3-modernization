@@ -586,3 +586,6 @@ townmatch_force,ForceTownMatchHandlers,Live,"none (forced repro): draws the seco
 townjobs_force,ForceTownMatchHandlers,Live,"none (forced repro): GetJob.ChooseRandomCareer called 200 times per person; no job is assigned",stress,,handler,live
 containergiveback_force,ForceContainerGiveBackHandlers,Live,"none: creates a catalogue treasure chest owned by the home lot (kept out of the world), stores two toy boats in it and destroys it with the buy-mode flag set for that one call, as a Buy mode delete does; undo removes the toys (test set-up, docs/2185)",cheat,"an active household with a home lot; World Adventures (TreasureChest)",handler,live
 aging_alarm,AgingAlarmHandlers,Live,"none (read: one Sim's aging alarm; docs/512 §6)",harness,,handler,none
+oldenemies_force,ForceNpcPersonHandlers,Live,"none (forced repro, test set-up): an inhabited lot with an outdoor trash can and a neighbour who knows its owner; the relationship is put back in the same call",stress,,handler,none
+npcskills_force,ForceNpcPersonHandlers,Live,"none (forced repro, test set-up): none; makes eight Sims without a body",stress,,handler,none
+npcbirthskill_force,ForceNpcPersonHandlers,Live,"none (forced repro, test set-up): none; makes sixteen Sims without a body and runs EA's birthday step for skills",stress,,handler,none
