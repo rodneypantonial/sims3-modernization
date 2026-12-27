@@ -98,6 +98,12 @@ gained no logic. BirthRoute :221 is a trailing comment word (gate false positive
 - A stale ini sets a dead switch and expects an effect: listed above for retirement; harmless until retired.
 - Counter slots left unused read 0 in dumps; registry cleanup at the fold.
 
+## `burnttilefloor` (Rodney 2026-12-17 rule, applied 2026-12-27 at the v0.3.7 merge)
+
+| Site (file) | Before | Now |
+|---|---|---|
+| `BtPlanFailed` / `BtWithhold` (`BurntTileFloor.cs`, `BtMemo` in `BurntTileFloorCore.cs`) | household plans never teach; household Sims always get EA's answer (design 3) | all Sims, as v0.3.7 shipped: a skip, nothing moved, faked or saved (docs/277 §8.5) |
+
 ## 3. `npcstallend`: 12 sim-hours for household Sims (the owner, 2026-12-19)
 
 Branch `bugfix/npcstallend-household-12h-1219`, NOT RUN in game. The deadline still applies to all Sims. NPC: 3 sim-hours as before.

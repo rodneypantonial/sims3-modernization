@@ -72435,7 +72435,7 @@
     "fix": "ts3fixes BurntTileFloor.cs: burnttilefloor (default off, design 2, docs/277 §8): EA's own planner decides. When the last plan of an autonomous Terrain.MopBurnt (EA's fallback, footprint check off) ends FailedBecauseNoDestinationSpecified, its goal tile is learned as unreachable (24 sim-hours, forgotten on build/buy on that lot and at world quit) and left out of MopBurntTiles' GetMoppableLocations, so Test no longer offers it and Run goes to the next tile. Player-ordered MopBurnt is never learned from or filtered; unknown scope learns nothing; outcome as vanilla (the tile is never mopped either way). Check: BurntTileCheck (list, push, result)",
     "save": "Baseline-SV-Spring",
     "note": "On arm. Needs the Keatons (active household) on their lot. 'push' queues EA's MopBurntTiles (autonomous, as EA pushes it) for every household human on the active lot and says why a Sim was not queued (forces the try; the Sims also try on their own every few sim-minutes). 'list' runs before and after the tries: burnt tiles, levels, solid floor, learned unreachable, first 12 with room and world position. The routefail line (routefaillog, on in release) names MopBurnt and the goal.",
-    "expect": "on (design 3, docs/277 §8.5): the Keatons are household, so their failures never teach: MopBurnt NoDestination routefail lines for goal 1064.7,52.8,1243.2 continue as vanilla; burnttile_learned 0, burnttile_pending 0, burnttile_dropped 0, burnttile_err 0; the second 'list' shows learned unreachable 0 and the tile still burnt (save unchanged)",
+    "expect": "on (design 3, docs/277 §8.5; household Sims included, docs/1024): after two NoDestination failures >= 1 sim-hour apart the goal tile 1064.7,52.8,1243.2 is learned (burnttile_learned >= 1) and withheld (burnttile_dropped >= 1), burnttile_err 0; the tile stays burnt (save unchanged)",
     "steps": [
       {
         "cmd": "patches",
@@ -72525,10 +72525,10 @@
   {
     "id": "burnttile-blocker-hh",
     "bug": "burnttilefloor design 2 (PR #837): one FailedBecauseNoDestinationSpecified MopBurnt plan hid the goal tile from every Sim on the lot for 168 sim-hours, household included; a temporary blocker (a Sim standing there, an object briefly in the way) can give that result, so a household Sim never mopped a reachable tile for 7 sim-days (review docs/data/dalexlol-review-wave2-1203.md Q5)",
-    "fix": "ts3fixes BurntTileFloor.cs + BurntTileFloorCore.cs (design 3, docs/277 §8.5): only non-household failures teach, a tile hides only after 2 of them >= 1 sim-hour apart, for 6 sim-hours, and only from non-household Sims (MopFloor.IsLocationMoppableBySim, via MopUnreachable's hook); household Sims always get EA's answer",
+    "fix": "ts3fixes BurntTileFloor.cs + BurntTileFloorCore.cs (design 3, docs/277 §8.5): a tile hides only after 2 NoDestination failures >= 1 sim-hour apart, for 6 sim-hours, from every Sim (MopFloor.IsLocationMoppableBySim, via MopUnreachable's hook)",
     "save": "Baseline-SV-Spring",
-    "note": "Forced, no waiting for a natural fire. 'burnhere' burns the floor tile 1.5 m in front of the active Sim (reachable). 'teach' records two synthetic non-household NoDestination failures on it 1.5 sim-hours apart (the result a temporary blocker would give twice) and asks MopFloor.IsLocationMoppableBySim for the active (household) Sim through the live hook: the core must say hidden for an NPC and not for household, and the live answer must stay true. 'push' queues EA's MopBurntTiles on the household; after 90 s 'unburn' reports whether the tile was still burnt (False = mopped) and clears it and the memo. NPC case: offline selftest tools/selftest/burnttilefloor plus the 'hidden npc True' read-back here; a live NPC mop on the tile is not forced (no NPC push step).",
-    "expect": "burnhere 'burnt now True'; teach 'fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True (switch on)'; result household kept 1136 >= 1, errors 1138 = 0; unburn 'was burnt False' (a household Sim mopped the tile the memo hides from NPCs)",
+    "note": "Forced, no waiting for a natural fire. 'burnhere' burns the floor tile 1.5 m in front of the active Sim (reachable). 'teach' records two synthetic NoDestination failures on it 0.5 sim-hours apart (the result one temporary blocker would give) and asks MopFloor.IsLocationMoppableBySim for the active Sim through the live hook: the tile must not be hidden and the answer must stay true. 'push' queues EA's MopBurntTiles on the household; after 90 s 'unburn' reports whether the tile was still burnt (False = mopped).",
+    "expect": "burnhere 'burnt now True'; teach 'fail1 0 fail2 0, hidden False, active Sim moppable True (switch on)'; result errors 1138 = 0; unburn 'was burnt False' (a Sim mopped the tile)",
     "regexCases": {
       "^burnttilefloor burnhere: burnt \\d+,\\d+ L\\d+ burnt now True$": {
         "match": [
@@ -72539,22 +72539,21 @@
           "burnttilefloor burnhere: tile in front is not on the lot"
         ]
       },
-      "^burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True \\(switch on\\)$": {
+      "^burnttilefloor teach: fail1 0 fail2 0, hidden False, active Sim moppable True \\(switch on\\)$": {
         "match": [
-          "burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True (switch on)"
+          "burnttilefloor teach: fail1 0 fail2 0, hidden False, active Sim moppable True (switch on)"
         ],
         "noMatch": [
-          "burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable False (switch on)",
-          "burnttilefloor teach: fail1 0 fail2 0, hidden npc False, hidden household False, active Sim household True moppable True (switch on)"
+          "burnttilefloor teach: fail1 0 fail2 0, hidden False, active Sim moppable False (switch on)",
+          "burnttilefloor teach: fail1 0 fail2 1, hidden True, active Sim moppable False (switch on)"
         ]
       },
-      "^burnttilefloor: withheld npc 1135=\\d+, household kept 1136=[1-9]\\d*, pending 1137=\\d+, errors 1138=0, ": {
+      "^burnttilefloor: withheld 1135=\\d+, pending 1137=\\d+, errors 1138=0, ": {
         "match": [
-          "burnttilefloor: withheld npc 1135=0, household kept 1136=4, pending 1137=0, errors 1138=0, learned 1139=0, repeat 1140=0"
+          "burnttilefloor: withheld 1135=0, pending 1137=0, errors 1138=0, learned 1139=0, repeat 1140=0"
         ],
         "noMatch": [
-          "burnttilefloor: withheld npc 1135=0, household kept 1136=0, pending 1137=0, errors 1138=0, learned 1139=0, repeat 1140=0",
-          "burnttilefloor: withheld npc 1135=0, household kept 1136=3, pending 1137=0, errors 1138=1, learned 1139=0, repeat 1140=0"
+          "burnttilefloor: withheld 1135=0, pending 1137=0, errors 1138=1, learned 1139=0, repeat 1140=0"
         ]
       },
       "^burnttilefloor unburn: was burnt False$": {
@@ -72595,8 +72594,8 @@
             "teach"
           ]
         },
-        "note": "two synthetic non-household failures, live household answer",
-        "mustMatch": "^burnttilefloor teach: fail1 0 fail2 1, hidden npc True, hidden household False, active Sim household True moppable True \\(switch on\\)$"
+        "note": "two same-moment failures, live answer",
+        "mustMatch": "^burnttilefloor teach: fail1 0 fail2 0, hidden False, active Sim moppable True \\(switch on\\)$"
       },
       {
         "cmd": "reflect_call",
@@ -72618,7 +72617,7 @@
           ]
         },
         "note": "counters 1135-1140",
-        "mustMatch": "^burnttilefloor: withheld npc 1135=\\d+, household kept 1136=[1-9]\\d*, pending 1137=\\d+, errors 1138=0, ",
+        "mustMatch": "^burnttilefloor: withheld 1135=\\d+, pending 1137=\\d+, errors 1138=0, ",
         "hollow": "no household answer on the hidden tile"
       },
       {
