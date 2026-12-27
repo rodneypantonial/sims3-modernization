@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/8200-sculpture.md` (2026-12-22, decompiled, built, NOT RUN): sculptures, all ON: `sculptopppay` (69000-69002, opportunities pay for every piece handed in), `sculptfinishedkeep` (69003-69005), `icemeltkeep` (69006-69008), `sculptstuckdone` (69009-69011), `sculptclockreset` (69012-69014), `npcsculptsell` (69015-69017). Repros `<switch>-force`, queues `force-<switch>-1222`.
