@@ -995,6 +995,7 @@ namespace Ts3Agent
             if (c.Length > 109808) { r["firebravepanic_would"] = c[109806]; r["firebravepanic_fixed"] = c[109807]; r["firebravepanic_errors"] = c[109808]; } // FamilyFire.cs
             if (c.Length > 109811) { r["firesafe_would"] = c[109809]; r["firesafe_fixed"] = c[109810]; r["firesafe_errors"] = c[109811]; } // FamilyFire.cs
             if (c.Length > 109814) { r["orphanroommate_would"] = c[109812]; r["orphanroommate_fixed"] = c[109813]; r["orphanroommate_errors"] = c[109814]; } // FamilyFire.cs
+            if (c.Length > 22611) { r["saaallgroups_would"] = c[22600]; r["saaallgroups_fixed"] = c[22601]; r["saaallgroups_errors"] = c[22602]; r["akttfix_would"] = c[22603]; r["akttfix_fixed"] = c[22604]; r["akttfix_errors"] = c[22605]; r["juicedromance_would"] = c[22606]; r["juicedromance_fixed"] = c[22607]; r["juicedromance_errors"] = c[22608]; r["frankentopicbot_would"] = c[22609]; r["frankentopicbot_fixed"] = c[22610]; r["frankentopicbot_errors"] = c[22611]; } // SocialAvail.cs
             if (c.Length > 302) r["owstuck_max_select_us"] = c[302]; // overwatchstuckslice: longest stretch at the IsSelectable hook (OverwatchStuck.cs, docs/145 §12)
             if (c.Length > 14420) { r["barbrawlexit_would"] = c[14420]; r["barbrawlexit_fixed"] = c[13560]; r["barbrawlexit_fixed_cop"] = c[13561]; r["barbrawlexit_errors"] = c[13562]; } // BarBrawlExit.cs
             if (c.Length > 28618) { r["gossippets_would"] = c[28616]; r["gossippets_fixed"] = c[28617]; r["gossippets_errors"] = c[28618]; } // GossipPets.cs
