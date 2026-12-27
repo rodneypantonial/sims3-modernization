@@ -26,7 +26,7 @@ const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRu
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
 const sepCs = join(out, 'sepsave-src.cs'), headCs = join(out, 'sepsave-head.cs'), sepExe = join(out, 'sepsave-test.exe');
 writeFileSync(sepCs, sep);
-writeFileSync(headCs, `using Sims3.SimIFace; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name) { ${head[1]} return 0; } } }`);
+writeFileSync(headCs, `using Sims3.SimIFace; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name, string kind = "save") { ${head[1]} return 0; } } }`);
 execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${sepExe}`, join(import.meta.dirname, 'SepSaveTest.cs'), sepCs, headCs, ...files.slice(2).map(f => join(SRC, f))], { stdio: 'inherit' });
 execFileSync(sepExe, [], { stdio: 'inherit', timeout: 60000 });
 

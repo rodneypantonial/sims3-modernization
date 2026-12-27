@@ -221,9 +221,13 @@ namespace Ts3Fixes
             string last = sCnName;
             SaveRun run = SaveRun.Cur = new SaveRun();   // this save's own, until it returns; a yield of any other hands it back
             run.SepJoin(Simulator.CurrentTask.Value);
-            // mutant: ["a kept name is written over", "if (SepKept.Refuses(name, CnThere)) return 11;", ""]
-            if (SepKept.Refuses(name, CnThere)) return 11;   // before every rule that writes anyway (docs/1061)
-            if (run.sSgKeepOld) return 11;   // kPreSaveCallbackFailure: nothing written, the save of this name stays (docs/1061)
+            // mutant: ["a kept name is written over", "if (SepKept.Refuses(name, CnThere) || run.sSgKeepOld)", "if (run.sSgKeepOld)"]
+            // mutant: ["a town move goes on after a kept name refused its save", "if (kind == CloudedSaveGuardCore.kMove) run.MoveBegin(Simulator.CurrentTask.Value);", ""]
+            if (SepKept.Refuses(name, CnThere) || run.sSgKeepOld)   // before every rule that writes anyway (docs/1061)
+            {
+                if (kind == CloudedSaveGuardCore.kMove) run.MoveBegin(Simulator.CurrentTask.Value);   // else MoveHook finds no refusal and the unsaved town is lost
+                return 11;   // kPreSaveCallbackFailure: nothing written, the save of this name stays
+            }
             CnApply(name ?? last, gone);   // the town move's dry run reads it
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
             if (move) run.MoveBegin(Simulator.CurrentTask.Value);   // stays refused when the save is refused or throws

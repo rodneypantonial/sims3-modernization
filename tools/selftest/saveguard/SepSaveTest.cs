@@ -136,6 +136,11 @@ namespace Ts3Fixes
             New("lot"); SepWorld.Live(); Ok(SbHead("") == 11 && SbHead(null) == 0, "an unreadable name is refused, a travel save is not touched");
             New("lot"); M.SaveName = "mine.sims3"; SepWorld.PreThrow = true; try { SepWorld.Save(true); } catch (InvalidOperationException) { } Ok(Kept && M.SaveName == "mine.sims3", "a save that throws puts the name back");
             New("lot"); SepWorld.PreThrow = true; try { SepWorld.Live(); } catch (InvalidOperationException) { } Ok(Kept && M.SaveName == "", "a new-town save that throws puts the name back");
+            // a town move whose save is refused at the head of SbRun: MoveHook must find the refusal by the task
+            New("lot"); SepWorld.Live(); Ok(SbHead("Old", CloudedSaveGuardCore.kMove) == 11 && SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move: a kept name stops the move");
+            New(""); SaveRun.SepBegin(Simulator.CurrentTask.Value, false); SaveRun.SepKeepOld(Simulator.CurrentTask.Value);
+            Ok(SbHead("Old", CloudedSaveGuardCore.kMove) == 11 && SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move: a kept file stops the move");
+            New("lot"); SepWorld.Live(); Ok(SbHead("Old") == 11 && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "a refused plain save leaves no move mark");
             foreach (string why in new string[] { "lot", "throw", "busy" }) { New(why); Ok(SgBeforeDelete("Old"), why + ": the file is kept"); sBusy = false; Ok(!sSaveBarrier, why + ": no freeze after a kept file"); }
             // SgBeforeDelete, all lots in: the freeze holds until the save, then the lots are clouded again
             New(""); Ok(!SgBeforeDelete("Old") && sSaveBarrier && sSgPrePaged.Count == 1 && sNotice == null, "all in: EA may delete, the freeze holds");
