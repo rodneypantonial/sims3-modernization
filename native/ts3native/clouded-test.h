@@ -421,7 +421,7 @@ static void TestClPend() {
     ClBadSet(L1, false), lots(0), assert(ClBadAsk(L1) == 1 && ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p2));
     ClBadProve(L1), ClBadSet(L1, false), assert(!ClBadAsk(L1));  // a load from the older page clears it
     // a result from before the source was read says nothing about it
-    for (int rc : {-1, -2, -3, -8}) lots(1), ClDoneImpl(L1, rc, 0), assert(!ClBad(dir, L1));
+    for (int rc : {-1, -2, -3, -5, -8, -13}) lots(1), ClDoneImpl(L1, rc, 0), assert(!ClBad(dir, L1));
     lots(1), ClDoneImpl(L1, -4, 0), assert(ClBad(dir, L1));
     ClBadProve(L1), ClBadSet(L1, false), assert(!ClBad(dir, L1));
     const ClU64 guid = g_clGuid;  // no folder to write the mark to: everything is kept until quit
