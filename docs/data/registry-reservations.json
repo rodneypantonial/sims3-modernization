@@ -17513,6 +17513,36 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2541",
+      "kind": "doc",
+      "from": 2541,
+      "to": 2541,
+      "by": "parties-1221",
+      "what": "slumberbedtime: slumber party bedtime after midnight",
+      "at": "2026-12-21T23:50:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-13410",
+      "kind": "fixes",
+      "from": 13410,
+      "to": 13411,
+      "by": "parties-1221",
+      "what": "slumberbedtime 13410-13411 (moved to now / errors)",
+      "at": "2026-12-21T23:50:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-14160",
+      "kind": "fixes",
+      "from": 14160,
+      "to": 14169,
+      "by": "svc-build-1221",
+      "what": "slumberbedtime 14160-14169 (would / spare)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2541-slumber-bedtime.md` (2026-12-21, decompiled, built, NOT RUN): `slumberbedtime` (ON, restores EA intent, 13410-13411): SlumberParty.OnHappening after midnight scheduled bedtime for 23:00 the next day (rare: the latest start is 22:00) (no wrap in EA's clamp); now the same alarm fires at once, as for arrivals after 23:00
