@@ -71,3 +71,16 @@ and EA builds, game smoke. (This replaces the open mutant question under "Left t
 - Left: the two checks above, native version 0.36.377-v037into against docs/data/builds.json, line endings of merge-changed
   files, kCBt labels (PatchHandlers hhkept removed; lists/empty labels already gone), release-side lines not in the merge
   (step 4 list), rerun sw.js, selftests (repro.ts, parse of tools). Then land.
+
+## Phase 4 (2026-12-27)
+
+- registry.ts check: 14 problems, now 4; all left are not merge-caused (9688/9691/9694 doubled rows are on master; 12200-12203,
+  14530, 27290-27292 are reserved in this branch's JSON and resolve once it is on master). Fixed: farscene, farwalk,
+  farschoolbus, houseboatnodest counters collided with ageup, traitweights, far census and recloud slots; moved to
+  119131-119211, kCounterSlots 119212. Duplicate rows 1135, 1139, 8810, 9040, 9549 removed.
+- ts3addr-ea169.h is byte-identical to master (header says 1498, count 1868: stale on master, not touched); every release
+  address is present. Native 0.36.377-v037into is not in builds.json (highest 376). Five CRLF files renormalized.
+- Release lines brought in: 3 swap-stack-audit rows, orchestrator-guard test clock. Rest: master is newer.
+- sw.js rerun: no master ON value lost (kCounterSlots and version differ).
+- Steam ts3fixes rebuilt ok (build-steam167, untracked). Native and ts3agent sources unchanged since phase 3.
+- Selftests: runner C:/ts3wt/tmp-v037m/st.js (log st.log, failures st-*.log).
