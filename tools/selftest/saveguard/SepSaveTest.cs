@@ -95,6 +95,7 @@ namespace Ts3Fixes
         static void ScAfterSave(List<ulong> l, bool t, uint rc, int n) { sReclouded += l.Count; }
         static bool Patch(Type t, string n, Type[] a, Type h, string x, string y) { return true; }
         static bool CnThere(string n) { return SepWorld.There(n); }
+        static bool CnAny(Predicate<string> m) { foreach (string f in SepWorld.Files.Keys) if (m(f)) return true; return false; }
         public static uint Write(string name)
         {
             uint r = SbHead(name);
@@ -148,6 +149,14 @@ namespace Ts3Fixes
             Ok(SepWorld.Save(false) && SepWorld.Files["old - separate"] == "old", "our suffix without the earlier save: not ours, kept");
             SgSepReset(); SepWorld.Files["old"] = "old"; SepWorld.Files["b - separate"] = "old"; SepWorld.Files["b"] = "old"; M.SaveName = "b - separate.sims3"; Sims3.Gameplay.GameStates.LoadFileName = "Old";
             Ok(!SgOurName("b - separate") && !SgOurName("Old"), "not the loaded save: not ours");
+            // a name longer than 40: the separate name is cut, the earlier save is found by the same cut
+            string whole = new string('n', 45), cutName = CloudedSaveGuardCore.SepName(whole, n => false);
+            SgSepReset(); SepWorld.Files[whole] = "old"; SepWorld.Files[cutName] = "old"; Sims3.Gameplay.GameStates.LoadFileName = cutName; M.SaveName = cutName + ".sims3";
+            files = SepWorld.Files.Count; all = true;
+            for (int i = 0; i < 10; i++) all &= SepWorld.Save(false);
+            Ok(cutName == new string('n', 40) + " - separate" && all && SepWorld.Files.Count == files && SepWorld.Files[cutName] == "new" && SepWorld.Files[whole] == "old", "reloaded cut name: still ours, no second new file");
+            SepWorld.Files.Remove(whole); SepWorld.Files[cutName + " 2"] = "old";
+            Ok(!SgOurName(cutName), "only a sibling of the cut name left: not ours");
             Sims3.Gameplay.GameStates.LoadFileName = null; sOut.Clear();
         }
 

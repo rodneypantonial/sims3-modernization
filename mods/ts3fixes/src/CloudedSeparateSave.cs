@@ -149,15 +149,22 @@ namespace Ts3Fixes
 
         // After a reload sSgOurs is gone and no mod data is in the save: the name says it. Ours only for the loaded save,
         // and only while the file it was split from is still there.
-        // shortcut: a name cut at 40 characters has no such file, so it gets one more copy a session; a sidecar list if that matters.
         // mutant: ["a reloaded new name is not ours", "return SgSameName(name, loaded)", "return false && SgSameName(name, loaded)"]
         // mutant: ["any save with our suffix is ours", "return SgSameName(name, loaded) &&", "return"]
-        // mutant: ["ours without the earlier save", "&& CnThere(m.Groups[1].Value)", ""]
+        // mutant: ["ours without the earlier save", "&& SgEarlierThere(m.Groups[1].Value)", ""]
+        // mutant: ["the earlier save of a cut name is looked up whole", "&& SgEarlierThere(m.Groups[1].Value)", "&& CnThere(m.Groups[1].Value)"]
         static bool SgOurName(string name)
         {
             string loaded = CloudedSaveGuardCore.Bare(GameStates.LoadFileName);
             Match m = Regex.Match(CloudedSaveGuardCore.Bare(name) ?? "", @"^(.+) - separate( [0-9]+)?$", RegexOptions.IgnoreCase);
-            return SgSameName(name, loaded) && m.Success && CnThere(m.Groups[1].Value);
+            return SgSameName(name, loaded) && m.Success && SgEarlierThere(m.Groups[1].Value);
+        }
+
+        static bool SgEarlierThere(string b)
+        {
+            try { return CnAny(f => CloudedSaveGuardCore.SepFrom(f, b)); }
+            // unreadable list: as CnThere, the file may be there
+            catch (Exception) { return true; }
         }
 
         public class SeparateSaveHook

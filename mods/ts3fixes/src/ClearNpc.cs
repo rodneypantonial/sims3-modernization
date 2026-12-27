@@ -68,11 +68,16 @@ namespace Ts3Fixes
             string want = name.ToLower();
             if (want.IndexOf(':') >= 0) want = want.Substring(0, want.IndexOf(':'));
             if (want.EndsWith(".sims3")) want = want.Substring(0, want.Length - 6);
+            return CnAny(f => f == want);
+        }
+        // the listed saves, lower case and bare
+        static bool CnAny(Predicate<string> match)
+        {
             foreach (string f in new WorldFileSearch(1u))
             {
                 string s = f.ToLower();
                 if (s.EndsWith(".sims3")) s = s.Substring(0, s.Length - 6);
-                if (s == want) return true;
+                if (match(s)) return true;
             }
             return false;
         }
