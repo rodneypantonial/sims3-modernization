@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-37000",
+      "kind": "fixes",
+      "from": 37000,
+      "to": 37007,
+      "by": "perf-1222",
+      "what": "motivelerpnocopy (fix/motivelerpnocopy); contributor blocks full, entered by hand",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "doc-3900",
+      "kind": "doc",
+      "from": 3900,
+      "to": 3900,
+      "by": "perf-1222",
+      "what": "the active Sim's per-frame Motives.UpdateMotiveLerp walks the live motive table instead of copying it into a new list every frame (same UI values, no allocation) (fix/motivelerpnocopy)",
+      "at": "2026-12-22T09:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
