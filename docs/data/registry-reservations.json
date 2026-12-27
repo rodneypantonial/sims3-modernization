@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-23200",
+      "kind": "fixes",
+      "from": 23200,
+      "to": 23239,
+      "by": "svc-build-1221",
+      "what": "food fixes (FoodFix.cs, docs/2044): 23200 errors; would/fixed pairs foodenhancekeep 23201-23202, menumavenbuff 23203-23204, naturalcooklearn 23205-23206, vegretchtest 23207-23210 (retch, meat topic), foodstandveg 23211-23212, culinarydiscount 23213-23214, nectarmealstack 23215-23216, restaurantcompanionmeal 23217-23218, favfoodrange 23219-23220, butlerfridge 23221-23222; 23223-23239 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
