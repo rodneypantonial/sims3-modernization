@@ -60,36 +60,33 @@ namespace Ts3Fixes
         static bool sSgUploadFailed;   // our own flag: a later EA Notify still reads the field, so it is not cleared
         static bool SgUploading() { return sSgUpload != null && !sSgUploadFailed && sSgUpload.GetValue(null) != null; }
         static bool sSgPassport;   // a Passport replace was allowed, its save is still to come
-        static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); sSgOursFrom = sSgOurs = null; sSgCopyTold.Clear(); }   // world quit: those lots are gone
+        static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); sSgOursFrom = sSgOurs = null; }   // world quit: those lots are gone
 
-        // EA is about to delete the save of this name: page every lot in now, as a save does. True = one is still out, keep the file.
-        // The freeze stays on when all are in, so none goes out again before the write; SgPreEnd ends it.
+        // EA is about to delete the save of this name: copy it first when a lot would be missing from the next one. True = the copy
+        // failed, keep the file (the write then goes to a new name).
+        // The freeze stays on when the file goes, so no lot goes out again before the write; SgPreEnd ends it.
         static bool SgBeforeDelete(string name)
         {
             if (!sCbSaveHooked || !CbLive()) return false;
-            string lots = null;
             bool keep = true;   // a throw or a save still running keeps the file
             if (SbBusy()) SbWait("save as", System.Environment.TickCount);
             if (!SbBusy())
             {
-                int token = SaveGate.Enter(System.Environment.TickCount);
                 try
                 {
-                    using (SaveRun.Hold())
+                    int copy;
+                    List<ulong> lots = SgCopyFirst(name, out copy);
+                    keep = copy < 0;
+                    if (!keep && lots.Count > 0)
                     {
-                        SaveFreeze("save as"); sSbPassN = 0; SgBegin();
-                        bool settled;
-                        SaveBarrierCore.Settle(delegate { return SbPass(false, sSgPrePaged); }, out settled);
-                        keep = SgKeepsOld();
-                        if (keep) lots = SgLotNames(SgOutChecked());
+                        SgCopyTell(lots, name, null);
+                        SaveRun.SepCopy(Simulator.CurrentTask.Value, true, false);
                     }
                 }
-                catch (ResetException) { throw; }
-                catch (Exception x) { ShortcutLog("separatesave: ERROR page-in before the delete threw " + x.GetType().Name); }
-                finally { SaveGate.Leave(token); if (keep) SgPreEnd(false); }
+                finally { if (keep) SgPreEnd(false); }
             }
-            ShortcutLog("separatesave: before the delete of an existing save: " + (keep ? "a lot is still out, the file is kept" : "all lots in"));
-            if (keep) SgNotice(CloudedSaveGuardCore.SepKeptNotice(name, lots));
+            ShortcutLog("separatesave: before the delete of an existing save: " + (keep ? "no copy, the file is kept" : "goes on"));
+            if (keep) SgNotice(CloudedSaveGuardCore.SepKeptNotice(name, SgLotNames(SgOutChecked())));
             return keep;
         }
         static void SgPreEnd(bool saved)
@@ -105,7 +102,6 @@ namespace Ts3Fixes
         // Rule 12-27 (never stop the player): before EA writes over a save, lots out, short or without scripts get a full copy of it.
         // The copy fails: the old save is left alone and the game goes to a new name, which stays ours so each autosave reuses it.
         static string sSgOursFrom, sSgOurs;
-        static readonly Dictionary<ulong, bool> sSgCopyTold = new Dictionary<ulong, bool>();   // one notice per lot and session
         // the damaged lots after one settle pass; copy: 0 = nothing to copy or no file, 1 = copied now, -1 = failed
         static List<ulong> SgCopyFirst(string file, out int copy)
         {
@@ -147,13 +143,6 @@ namespace Ts3Fixes
             if (sSgOutKept.TryGetValue(id, out m) && m.Contains(name) || sSgNoScriptKept.TryGetValue(id, out m) && m.Contains(name)) return true;
             return sSgShort.Exists(e => e.Id == id && e.Kept != null && e.Kept.Contains(name));
         }
-        static void SgMarkCopied(ulong id, string name)
-        {
-            string m;
-            sSgOutKept[id] = (sSgOutKept.TryGetValue(id, out m) ? m : "") + name;
-            if (sSgNoScript.ContainsKey(id)) sSgNoScriptKept[id] = (sSgNoScriptKept.TryGetValue(id, out m) ? m : "") + name;
-            foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
-        }
         static bool SgSameName(string a, string b) { return a != null && b != null && string.Equals(CloudedSaveGuardCore.Bare(a), b, StringComparison.OrdinalIgnoreCase); }
 
         public class SeparateSaveHook
@@ -194,23 +183,25 @@ namespace Ts3Fixes
                     if (pre || sSbWhy == "save as" || sSbWhy == "copy first" || sSgPrePaged.Count > 0) SgPreEnd(saved);
                 }
                 if (saved && lots != null) SgCopyTell(lots, over, fresh);
-                if (saved || run == null || !run.sSgSepAsk) return saved;
-                if (CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) { SgNotice(CloudedSaveGuardCore.kSepTrip); return false; }
-                using (SaveRun.Yield()) if (!TwoButtonDialog.Show(CloudedSaveGuardCore.kSepQuestion, "Save separately", "Cancel")) return false;
+                // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
+                // mutant: ["a kept file refuses the save", "run.sSgKeepOld", "run.sSgSepAsk"]
+                if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
                 // EA writes the loaded save's name unless told to use SaveName
                 string from = forceUseSaveName || forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
-                try { name = CloudedSaveGuardCore.SepName(from, CnThere); }   // not EA's test: that one is hooked, a taken name looks free while a lot is out
+                try { name = CloudedSaveGuardCore.SepName(from, CnThere); }   // not EA's test: that one is hooked
                 catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
                 if (name == null) { SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 try
                 {
-                    SaveRun.SepBegin(task, true);
+                    SaveRun.SepBegin(task, false);
+                    SaveRun.SepCopy(task, true, true);
                     m.SaveName = name + ".sims3";   // as EA's own Save As sets it
                     saved = SaveOrig(true, false);
                 }
-                finally { SaveRun.SepTake(task); if (!saved) m.SaveName = SepKept.Restore(old); }
-                ShortcutLog("separatesave: " + (saved ? "written" : "ERROR not written"));
-                SgNotice(saved ? CloudedSaveGuardCore.SepDoneNotice(name) : CloudedSaveGuardCore.kSepFailed);
+                finally { SaveRun.SepTake(task); if (!saved) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
+                ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
+                if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; }
+                SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);
                 return saved;
             }
             public bool SaveOrig(bool forceUseSaveName, bool forceSaveAs) { return false; } // OptionsModel.SaveGameSynchronous(bool, bool)

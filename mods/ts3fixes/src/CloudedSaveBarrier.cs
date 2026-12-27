@@ -236,6 +236,7 @@ namespace Ts3Fixes
             if (SepKept.Refuses(name, CnThere) || run.sSgKeepOld)   // before every rule that writes anyway (docs/1061)
             {
                 if (kind == CloudedSaveGuardCore.kMove) run.MoveBegin(Simulator.CurrentTask.Value);   // else MoveHook finds no refusal and the unsaved town is lost
+                run.sSgKeepOld = true;   // SaveHook writes under a new name
                 return 11;   // kPreSaveCallbackFailure: nothing written, the save of this name stays
             }
             CnApply(name ?? last, gone);   // the town move's dry run reads it
@@ -379,10 +380,10 @@ namespace Ts3Fixes
             // warned before: written, behind a safety copy of the old save (armed right at EA's call, so no refusal leaves it armed)
             SaveBarrierCore.Write linked = ea;
             if (go) ea = delegate { int res = 0; try { return sCn.GoRun(sCnLostNow, sCnName, CnCarry(), delegate { return linked(); }, out res); } finally { sCnGoRes = res; } };
-            // hh-allow: docs/1024 "Save write gate": refuses or writes the whole save, exempts no Sim
-            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive() && SgRefusedUnlessNew(CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind))) return 11; return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
+            // hh-allow: docs/1024 "Save write gate": writes the whole save, exempts no Sim
+            write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };
             // never SgKeepWrite: it would write the save without the Sim
-            if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); return SgAskTell(CslSaveRefuse(travel, kind, notSettled) | SgRefuse(travel, kind) | BuSaveRefuse(travel, kind)) ? 11 : CnCopy(ea); };
+            if (copy) write = delegate { asked = true; if (!CbLive()) return 11; RsSaveCheck(); SgWriteJudge(travel, kind, notSettled); return CnCopy(ea); };
             uint r = 1;
             sSbPagedIn.Clear();
             try { if (CloudedIc.Version() >= 14) CloudedIc.Carry(10, 0, 0); } catch (Exception) { }   // [UserDiag] SaveMemPeakMs
@@ -456,6 +457,16 @@ namespace Ts3Fixes
                 if (r != 0 && asked) DsRefuse(false, noSim);   // not asked: DvRecheck refused and told the player
             }
             return r;
+        }
+
+        // Rule 12-27: a save is never refused for a lot. The checks only fill the copy lists; a throw inside them is ignored here too.
+        // The travel hold writes nothing, so it keeps its answer (BuSaveRefuse, ThHold).
+        // mutant: ["a lot refuses the save again", "SaveRun.Cur.sSgWrite = true;", ""]
+        static void SgWriteJudge(bool travel, string kind, bool notSettled)
+        {
+            SaveRun.Cur.sSgWrite = true;
+            try { CslSaveRefuse(travel, kind, notSettled); SgRefuse(travel, kind); BuSaveRefuse(travel, kind); }
+            finally { SaveRun.Cur.sSgWrite = false; sSgAskShort = sSgAskNoScript = sSgAskUrn = sSgAskThrew = 0; }
         }
 
         // one settle pass (docs/412 §3.2.2); true when it did any work

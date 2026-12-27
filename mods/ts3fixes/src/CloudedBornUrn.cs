@@ -354,7 +354,7 @@ namespace Ts3Fixes
                 if (p.Doomed) continue;
                 left++;
                 int a;
-                bool r = CloudedSaveGuardCore.NoScriptRefuses(written, kind, sBuAsked.TryGetValue(p.Guid, out a) && a < sSgSave);
+                bool r = !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.NoScriptRefuses(written, kind, sBuAsked.TryGetValue(p.Guid, out a) && a < sSgSave);
                 if (r && kind == CloudedSaveGuardCore.kGame && !sBuAsked.ContainsKey(p.Guid)) { sBuAsked[p.Guid] = sSgSave; sSgAskUrn++; }
                 if (!r) sSgKeepUrn.Add(p.Guid);
                 refuse |= r; sSgRefused |= r;

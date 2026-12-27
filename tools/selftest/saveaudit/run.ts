@@ -106,7 +106,7 @@ static class T {
   static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); }
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { return w(); }
-  static void SbWait(string kind, int t0) {}
+  static void SbWait(string kind, int t0) {} static void SbQueue(string kind) {}
   ${body}
   static int Main() {
     bool ran = false;

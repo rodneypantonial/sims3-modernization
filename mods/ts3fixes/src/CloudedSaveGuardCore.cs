@@ -118,6 +118,8 @@ namespace Ts3Fixes
         public bool sSgSepNow, sSgSepAsk, sSgKeepOld;
         // copy-first (CloudedSeparateSave.cs): sSgCopyHeld = no further full copy for this write; sSgNewName = written under a new name, never refused for a lot
         public bool sSgCopyHeld, sSgNewName;
+        // sSgWrite = the checks are judging a save's write: they refuse nothing, every damaged lot goes to SgKeepWrite's copy lists
+        public bool sSgWrite;
         static readonly Dictionary<ulong, SaveRun> sSeps = new Dictionary<ulong, SaveRun>();
         public static void SepBegin(ulong task, bool now) { SaveRun r = new SaveRun(); r.sSgSepNow = now; sSeps[task] = r; }
         public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgSepNow = r.sSgSepNow; sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSeps[task] = this; } }
@@ -275,7 +277,7 @@ namespace Ts3Fixes
         public static string CopyNewNameNotice(string lots, string name) { return "These lots could not be loaded back completely: " + lots + ". Your earlier save could not be copied, so it was not changed. The game was saved as \"" + name + "\" and you are now playing that save."; }
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
         public const string kSepQuestion = "Some lots still cannot be loaded back. The game can be saved as a separate save under a new name. Those lots are then older copies in it: their latest changes are missing. Your own save is not changed. Save separately?";
-        public static string SepKeptNotice(string name, string lots) { return "Not saved: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ", so the existing save \"" + name + "\" was not deleted or replaced."; }
+        public static string SepKeptNotice(string name, string lots) { return "The save \"" + name + "\" was not replaced: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ". It was not deleted."; }
         public static string SepDoneNotice(string name) { return "Saved as a separate save: \"" + name + "\". Lots that could not be loaded back are older copies in it, without their latest changes. Your earlier save was not changed. You are now playing the separate save."; }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
         public const string kSepTrip = "Not saved: a separate save is not possible while the game changes worlds. Your earlier save was not changed.";
