@@ -110,3 +110,34 @@ Smoke of 2 boots first. Needs: asi build from this branch, pins, builds.json row
    static review.
 4. Open flag window (old brief step 4): not designed. The ilpatch fix stays; it would not have stopped this crash (a
    failed class init fails the second transform too) [inferred].
+
+## Fifth pass (2026-12-27): picks and builds done, queue not written
+- Cherry-picked the 12 selftest / gcmark commits (limits54 93824743e was already in). Two selftest.cpp conflicts resolved
+  to the picked version, keeping the `--nullip` / `--ilpatch` lines.
+- Built from this head (not registered): `native/ts3native/out/ts3native.asi` (+ selftest.exe; `--ilpatch`, `--nullip` pass,
+  `--clouded` passed only on the older selftest.exe) with `probe-out/swrenew-scratch/nb.cmd` (CRLF cl lines; build.cmd is LF
+  here); `build/ea169/ts3fixes.package` with `TS3_REF_DIR=<main>/game-copy/assemblies-ea169 TS3_BUILD_DIR=build/ea169
+  node tools/setup/build-fixes.ts`.
+- Next: copy both into the main checkout's game-copy as `*.swrenew-null-1227-ea169`, `tools/builds.ts add` (asi and
+  ts3fixes) + `register --lineage`, then the queue.
+
+### Queue design (checked in code, not written)
+- Old asi: `ts3native.asi.rc1219b-fold-1218-ea169` (cca7e04d, same bytes as rc1219d; version string rc1219n). Pre-fix
+  package: `ts3fixes.package.far-recover-body-1226-ea169` (commit 9daea0fc: has d357412d3, not 9b02ccdb8). Its builds.json
+  row and the base job frb-claims-tied-recskip are on branch far-recover-recskip-1227 (b57da53dc); agent
+  `ts3agent.package.claims-tied-fix-1223b-ea169`.
+- New repro `nativegate-boot` (save "menu", main menu only): accept the dialog, then `patches`.
+- A log-only crash arm is NOT possible: queue.ts itself calls `patches` before every scenario (~line 5019, recloudAuto),
+  which calls ShortcutOn by reflection and crashes the pre-fix pair. So: arm a with `crashHunt: true` (queue goes on), put
+  last; its row reads CRASH = reproduced, PASS = not reproduced. queue.ts has no expected-crash PASS.
+- Arm b (old asi + new package): step mustMatch `ts3native gave no answer \(missing, not loaded or older\), MOD OFF`.
+- Arm d (new asi + new package): step mustMatch `GoHome\.Run: ok` in `patches` result.applied.
+- Every arm: logRequire on the `ts3native <version> ` line (else HOLLOW). The notice has no log line and shows on world load
+  only: visual not checked.
+- Arm c (no asi) is not possible: the harness allows asi "none" only with ourMods false, which refuses ts3fixes. It takes the
+  same kMissing branch as arm b.
+- Game time about 4 boots of 3-5 min [estimate].
+
+### Still open
+Register, queue + dry run, PLAN.md, fix-ledger, docs/index.md, pre-mortem, static review; design note for the flag window
+(a second thread reading 0x100 at 0xE56370 before we clear it).
