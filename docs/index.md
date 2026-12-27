@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/9202-job-clients.md` (2026-12-22, decompiled, built, NOT RUN): clients of stylists and architects, self-employment, all ON: `stylistoffer` (79120-79122), `stylistnoparent` (79123-79125), `stylistsolicit` (79126-79128), `makeoveragain` (79129-79131), `clienthold` (79132-79134), `renotraits` (79135-79137), `renodark` (79138-79140), `renoreview` (79141-79143), `selfemployedwish` (79144-79146). Repros `<switch>-force`, queues `force-<switch>-1222`.
