@@ -96,3 +96,9 @@ Open, in order:
 - This note changes the tree: rerun `selftest-all.ts` before the next gate.
 - Smoke not started (gate not PASS). Start when no chain runs:
   `node C:/ts3wt/far-events-npcparty-1227/tools/harness/queue.ts C:/ts3wt/far-events-npcparty-1227/tools/harness/queues/far-events-npcparty-smoke-1227.json`
+
+## Part 11 (12-27): on the gated core (ca75e091f6)
+- Merged clean. F3 now overrides `StageLive` (true = started, EA still owes guests): the core builds them behind the clouded lot, then `View` runs EA's bring. `Hold` is never called, so no HOLD-FAILED line.
+- `FevNpcBring`: on-lot guests first; cap = `Room` + own `Built` (staged/live), every brought guest counts. This differs from the core handoff's extra-only formula, which could pass 20.
+- Queue and repro: after `look` the record is `phase=Live`. Part 10's "Gate" lines are about the old head.
+- Open: rule review of this delta, selftest-all, gate-check, smoke. Nothing run in game.

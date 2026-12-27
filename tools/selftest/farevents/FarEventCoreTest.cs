@@ -36,6 +36,10 @@ static class FarEventCoreTest
         Is(fb.NextEnd() == long.MaxValue, "nothing held");
 
         Is(!fb.Holds(3, 50), "unviewed live event holds nothing");
+        Is(fb.Running(3, 50) && !fb.Running(3, 100) && !fb.Running(4, 50), "a live event runs on its lot to the end");
+        live.Far = true;
+        Is(!fb.Running(3, 50), "a withdrawn event is not on the lot");
+        live.Far = false;
         live.Flags = FevFlags.Viewed;
         Is(fb.Holds(3, 50) && !fb.Holds(3, 100) && !fb.Holds(4, 50), "viewed live event holds its lot to the end");
         live.Flags = FevFlags.None; live.Phase = FevPhase.Staging;
@@ -71,6 +75,30 @@ static class FarEventCoreTest
         string t = s.Phase + " " + s.Present;
         foreach (FevGuest g in s.Guests) t += " " + g.Id + ":" + g.Here + ":" + g.Activity + ":" + g.Spot;
         return t;
+    }
+
+    // EA's own (not held) events: deadline, stage rule, count and claim release, a record rebuilt after a load
+    static void Live()
+    {
+        Is(!FevCore.Over(FevCore.kLiveCapUs - 1, true) && FevCore.Over(FevCore.kLiveCapUs, true), "live deadline");
+        Is(!FevCore.Over(FevCore.kLiveCapUs, false) && FevCore.Over(FevCore.kStageCapUs, false), "held ceiling");
+        Is(FevCore.Stages(FevPhase.Held, null) && FevCore.Stages(FevPhase.Planned, true), "stages");
+        Is(!FevCore.Stages(FevPhase.Planned, null) && !FevCore.Stages(FevPhase.Planned, false) && !FevCore.Stages(FevPhase.Live, true), "stages not");
+        FevBook k = new FevBook();
+        FevRec r = new FevRec(); r.Lot = 9; r.Host = 1; r.Guests = new ulong[] { 2 }; r.Start = 100; r.End = 200;
+        k.Add(r, 1);
+        Is(k.Stageable(9, 150, x => true) == r, "a planned record may take the stage");
+        r.Phase = FevPhase.Staging; r.Built = 2; k.Claim(1, 200, r.Key); k.Claim(2, 200, r.Key);
+        Is(k.Room(150) == FevCore.kD6MaxViewGuests - 2 && k.Holds(9, 150), "live build counted and lot held");
+        r.Phase = FevPhase.Live; r.Flags = FevFlags.Viewed | FevFlags.Own;
+        Is(k.Room(150) == FevCore.kD6MaxViewGuests - 2 && k.Holds(9, 150), "shown live event counted and held");
+        k.Unstage(r);
+        Is(r.Phase == FevPhase.Planned && r.Built == 0 && !k.Claimed(1, 150) && !k.Claimed(2, 150) && !k.Holds(9, 150)
+            && k.Room(150) == FevCore.kD6MaxViewGuests && k.Count == 1, "unstage frees all, record stays");
+        FevBook after = new FevBook();   // a load: the book is memory only
+        FevRec again = new FevRec(); again.Lot = 9; again.Host = 1; again.Guests = r.Guests; again.Start = 100; again.End = 200;
+        after.Add(again, 1);
+        Is(again.Key == r.Key && again.Phase == FevPhase.Planned && after.Claims == 0 && after.LotHolds == 0 && !after.Holds(9, 150), "nothing leaks over a load");
     }
 
     static int Main()
@@ -184,6 +212,7 @@ Is(FevCore.OnBack(false, false) == FevCore.kBackDrop && FevCore.OnBack(true, fal
             Is(!k.Claimed(11, 150) && k.Claimed(pa.Host, 150) && !k.ClaimedByOther(pa.Host, 150, pb.Key), "drop releases its own claims only");
         }
         Book();
+        Live();
         if (sFails == 0) Console.WriteLine("farevents core ok");
         return sFails == 0 ? 0 : 1;
     }

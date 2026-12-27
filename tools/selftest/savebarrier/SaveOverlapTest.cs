@@ -90,6 +90,7 @@ namespace Ts3Fixes
         static bool DsRefuse(bool travel, string names) { return true; }
         static readonly List<string> sDvList = new List<string>(), sWantDv = new List<string>(), sWantRefuse = new List<string>();   // the shared direct-save list
         static void DvClear() { sDvList.Clear(); }
+        static void FevBeforeSave() { }
         // not under test here: urn destroy at the write, the scene/bus/parked flushes, and the cleanup after a throwing DsBeforeSave
         static bool BuDestroyDoomed() { return false; }
         static void BuSaveAttach() { }

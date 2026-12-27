@@ -8,7 +8,7 @@ namespace Ts3Fixes
     enum FevKind { Festival, NpcParty, PlayerParty, Wedding, NpcShow, SimFest, Dj, Gig, Prom, Graduation, Sports, Misc,
                    Brawl, Invasion, Orientation, Science, Jam, Visit, Alien }   // append only: the number is part of the seed
     enum FevPhase { Planned, Held, Staging, Live, Ended }
-    [Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4, NotHeld = 8, Withdrawn = 16 }  // Hh = live only (a household, selected or unknown-scope Sim)
+    [Flags] enum FevFlags { None = 0, Hh = 1, Viewed = 2, PublicCrowd = 4, NotHeld = 8, Withdrawn = 16, Own = 32 }  // Hh = live only (a household, selected or unknown-scope Sim); Own = EA runs it, we staged its guests
     struct FevGuest { public ulong Id; public bool Here; public int Activity; public int Spot; }  // Activity -1 = not here
     struct FevState { public FevPhase Phase; public int Present; public FevGuest[] Guests; }      // Guests: one per FevRec.Guests, same order
 
@@ -64,9 +64,23 @@ namespace Ts3Fixes
         {
             FevRec r;
             if (!mRecs.TryGetValue(key, out r)) return;
+            Release(r, key);
+            mRecs.Remove(key);
+        }
+
+        void Release(FevRec r, ulong key)
+        {
             if (r.Host != 0) Claim(r.Host, 0, key);
             if (r.Guests != null) foreach (ulong id in r.Guests) Claim(id, 0, key);
-            mRecs.Remove(key);
+        }
+
+        // EA's own event, staged by us, that nobody shows any more: its Sims and places are free, a new view builds again.
+        // mutant: ["an unstaged event keeps its claims", "Release(r, r.Key);", ";"]
+        // mutant: ["an unstaged event keeps its places", "r.Built = 0; r.Phase", "r.Phase"]
+        public void Unstage(FevRec r)
+        {
+            Release(r, r.Key);
+            r.Built = 0; r.Phase = FevPhase.Planned;
         }
 
         public void Claim(ulong sim, long until, ulong ev = 0, long from = 0) { Set(mClaims, sim, until, ev, from); }
@@ -103,7 +117,7 @@ namespace Ts3Fixes
         // mutant: ["staged before its start", "now >= r.Start && now < r.End && may(r)", "now < r.End && may(r)"]
         public FevRec Stageable(ulong lot, long now, Predicate<FevRec> may)
         {
-            foreach (FevRec r in At(lot)) if (r.Phase == FevPhase.Held && now >= r.Start && now < r.End && may(r)) return r;
+            foreach (FevRec r in At(lot)) if (r.Phase <= FevPhase.Held && now >= r.Start && now < r.End && may(r)) return r;
             return null;
         }
 
@@ -127,6 +141,15 @@ namespace Ts3Fixes
                 if (r.Lot == lot && (r.Phase == FevPhase.Staging
                     || (r.Phase != FevPhase.Ended && (r.Flags & FevFlags.Hh) != 0 && now >= r.Start - leadTicks && now < r.End)
                     || (r.Phase == FevPhase.Live && (r.Flags & FevFlags.Viewed) != 0 && now < r.End))) return true;
+            return false;
+        }
+
+        // an event on this lot right now, held or not; a withdrawn (far) one is not there
+        // mutant: ["a withdrawn event owns the lot", "!r.Far && r.Phase", "r.Phase"]
+        public bool Running(ulong lot, long now)
+        {
+            foreach (FevRec r in mRecs.Values)
+                if (r.Lot == lot && !r.Far && r.Phase != FevPhase.Ended && now >= r.Start && now < r.End) return true;
             return false;
         }
 
@@ -231,6 +254,15 @@ namespace Ts3Fixes
         static readonly FevTable kNoTable = new FevTable();
 
         internal const long kStageCapUs = 30000000;   // crash guard, unpaused real time: the event is withdrawn then
+        internal const long kLiveCapUs = 10000000;    // EA runs the event: the lot shows with what is built by then
+
+        // mutant: ["no deadline for a live event", "live ? kLiveCapUs : kStageCapUs", "kStageCapUs"]
+        internal static bool Over(long spentUs, bool live) { return spentUs >= (live ? kLiveCapUs : kStageCapUs); }
+
+        // Which records may take a lot's stage: a held one, or a not-held one whose adapter wants its guests built now.
+        // live = FevAdapter.StageLive.
+        // mutant: ["a failed hold is staged", "live == true", "live != false"]
+        internal static bool Stages(FevPhase p, bool? live) { return p == FevPhase.Held || (p == FevPhase.Planned && live == true); }
 
         internal const int kTries = 2, kRetry = 0, kFill = 1, kWithdraw = 2;
 

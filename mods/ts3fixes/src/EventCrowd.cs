@@ -91,7 +91,7 @@ namespace Ts3Fixes
                 Lot l = o as Lot;
                 if (l == null || !l.IsCommunityLot || l.IsWorldLot || l.Household != null) continue;
                 MetaAutonomyVenueType v = l.GetMetaAutonomyVenueType();
-                if (!EcFestival(v) || (CbCount() > 0 && CbIndex(l.LotId) >= 0) || FevHolds(l.LotId)) continue;   // a far event has this lot   // out: never page a lot in for a crowd
+                if (!EcFestival(v) || (CbCount() > 0 && CbIndex(l.LotId) >= 0) || FevOwnsLot(l.LotId)) continue;   // a far event has this lot   // out: never page a lot in for a crowd
                 MetaAutonomyTuning t = MetaAutonomyManager.GetTuning(v);
                 if (t == null) continue;
                 if (residents < 0) residents = EcResidents();

@@ -393,3 +393,6 @@ reachmemofirehh
 # by 10aa36bc4f (Rodney 12-24: all clouding and far-Sim switches are ON for the preview), so no longer listed; none has run in game, so none is in the set.
 # recreatelostsim (DesimSave.cs DsRecreate: a failed repair builds the Sim again), default off, NOT RUN in game:
 #   recreatelostsim
+# far events (FarEvent.cs, docs/1064), default off, not proven: no lane adapter yet
+#   farevents farevcrowd farevfestival farevfuture farevgather farevguests farevhold farevmisc
+#   farevnight farevnpcparty farevplayerparty farevrecloud farevschool farevshow farevtrouble farevwedding

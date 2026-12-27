@@ -12,10 +12,10 @@ using Sims3.SimIFace;
 namespace Ts3Fixes
 {
     // Far events lane F3 (docs/1064 3.3): NPC party. Switch farevnpcparty (default off, needs farevents).
-    // Nothing of EA's is stopped: Hold returns false (docs/1064 §4 contract), so EA runs the party live, also while unseen,
-    // and ends it with its own result. The record stays Planned; the core asks View while the camera is at the started
-    // party's loaded lot, and a party whose guests EA has not brought gets EA's own BringNpcGuests (EA only calls it for a
-    // selectable Sim on the lot).
+    // Nothing of EA's is stopped (docs/1064 "Not-held live events"): StageLive is never null, so EA runs the party, also
+    // while unseen, and ends it with its own result. While guests are owed (started, EA has not brought them) a view builds
+    // them hidden behind the clouded lot, then View calls EA's own BringNpcGuests (EA only calls it for a selectable Sim
+    // on the lot).
     public static partial class Fixes
     {
         const int kFevNpcPartySlot = 9503;                       // +0 added at creation, +1 guests brought, +3 refused (household), +4 left out (room), +5 errors (+2, +6, +7 unused)
@@ -83,10 +83,14 @@ namespace Ts3Fixes
                 return t;
             }
 
-            // never held (nothing written), so the core never resumes or ends this party
-            // mutant: ["party claimed held", "return false;   // EA runs it", "return true;"]
-            public override bool Hold(FevRec r) { return false;   // EA runs it
-            }
+            // EA runs the party: never held, resumed or ended. true = a started party whose guests View would bring now.
+            // mutant: ["party left holdable", "return FevNpcOwes(r);", "return null;"]
+            // mutant: ["guests built before the start", "SimClock.CurrentTicks >= r.Start && ", ""]
+            public override bool? StageLive(FevRec r) { return FevNpcOwes(r); }
+
+            static bool FevNpcOwes(FevRec r) { return SimClock.CurrentTicks >= r.Start && FevNpcOwed(r) != null; }
+
+            public override bool Hold(FevRec r) { return false; }   // never called: StageLive is not null
 
             public override bool Resume(FevRec r, FevState s) { return true; }
 
@@ -126,42 +130,48 @@ namespace Ts3Fixes
             return r;
         }
 
+        // the party whose guests EA has still to bring, else null. Cheap, no side effects: StageLive is asked every 2 s.
+        // mutant: ["brought on an ended party", "|| sFnParty.GetValue(null) != (object)p", ""]
+        static NpcParty FevNpcOwed(FevRec r)
+        {
+            NpcParty p = r.Ea as NpcParty;
+            if (p == null || sFnParty.GetValue(null) != (object)p || SimClock.CurrentTicks >= r.End || !FevOn(r.Kind)) return null;
+            object child = p.Child;
+            if (child == null || (child.GetType() != sFnWait && child.GetType() != sFnStarting) || sFnPending.GetValue(p) != null) return null;
+            if (p.Host == null || p.Host.LotHome == null) return null;
+            return p;
+        }
+
         static bool sFevNpcPlacing;
 
         // EA's own BringNpcGuests, for a viewed, started party whose guests EA has not brought. Called directly, so the
         // guests are in the party in the same frame: ForcePlaceSim is the only sleep in it and our hook skips that.
         // It instantiates and teleports every guest description it finds, so for the call the list holds only: guests
-        // (r.Guests, with the core's fillers) already on the lot, plus others up to the D6 room. A household, selected or
+        // (r.Guests) already on the lot, plus others up to the D6 room (the core's builds for this party are in r.Built). A household, selected or
         // unknown-scope guest is never in it (no teleport).
         // mutant: ["household guest teleported", "if (IsPlayerDesc(d)) { PatchCounters", "if (false) { PatchCounters"]
-        // mutant: ["brought over the cap", "if (extra >= room)", "if (false)"]
-        // mutant: ["brought on an ended party", "|| sFnParty.GetValue(null) != (object)p", ""]
+        // mutant: ["brought over the cap", "if (pass == 1 && bring.Count >= room)", "if (false)"]
         // mutant: ["guests a sim step late", "sFnBring.Invoke(p, null);", "Simulator.AddObject(new OneShotFunction((Function)Bind(typeof(Function), p, sFnBring)));"]
         static void FevNpcBring(FevRec r)
         {
             try
             {
-                NpcParty p = r.Ea as NpcParty;
-                if (p == null || sFnParty.GetValue(null) != (object)p || SimClock.CurrentTicks >= r.End || !FevOn(r.Kind)) return;
-                object child = p.Child;
-                if (child == null || (child.GetType() != sFnWait && child.GetType() != sFnStarting) || sFnPending.GetValue(p) != null) return;
-                if (p.Host == null || p.Host.LotHome == null) return;    // callers are a view (Viewed) only; the lot may still be hidden
+                NpcParty p = FevNpcOwed(r);    // callers are a view (Viewed) only; the lot may still be hidden
+                if (p == null) return;
                 List<SimDescription> all = FevNpcGuests(p), bring = new List<SimDescription>(), added = new List<SimDescription>();
-                int room = sFevBook.Room(SimClock.CurrentTicks), extra = 0;
-                if (r.Guests != null) foreach (ulong id in r.Guests)
+                // Room already took off a staged or live record's own builds: give them back, then count every guest brought
+                int room = sFevBook.Room(SimClock.CurrentTicks) + (r.Phase == FevPhase.Planned ? 0 : r.Built);
+                if (r.Guests != null) for (int pass = 0; pass < 2; pass++) foreach (ulong id in r.Guests)    // those on the lot first
                 {
                     SimDescription d = SimDescription.Find(id);
                     if (d == null) continue;
-                    if (IsPlayerDesc(d)) { PatchCounters()[kFevNpcPartySlot + 3]++; continue; }
-                    if (d.CreatedSim == null || d.CreatedSim.LotCurrent != p.Host.LotHome)
-                    {
-                        if (extra >= room) { PatchCounters()[kFevNpcPartySlot + 4]++; continue; }
-                        extra++;
-                    }
+                    if (IsPlayerDesc(d)) { PatchCounters()[kFevNpcPartySlot + 3] += 1 - pass; continue; }
+                    if ((d.CreatedSim != null && d.CreatedSim.LotCurrent == p.Host.LotHome) != (pass == 0)) continue;
+                    if (pass == 1 && bring.Count >= room) { PatchCounters()[kFevNpcPartySlot + 4]++; continue; }
                     bring.Add(d);
                     if (!all.Contains(d)) added.Add(d);                  // a filler is invited, not a gatecrasher
                 }
-                r.Built += extra;
+                r.Built = Math.Max(r.Built, bring.Count);
                 if (bring.Count == 0) return;    // an empty EA bring could still move the party on, without its guests
                 try
                 {

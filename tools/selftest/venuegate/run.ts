@@ -50,7 +50,7 @@ export function shape(g: string): string[] {
   const dec = body(g, 'static int VgDecide(');
   if (!dec.includes('f.Player = IsPlayerSim(a);')) f.push('VgDecide: scope must be IsPlayerSim (household, selected, unknown)');
   if (/\bHouseholdExempt\(|\bHouseholdLift\(/.test(g)) f.push('a refusal is a cut: HouseholdExempt / HouseholdToo must not decide it');
-  if (!dec.includes('f.Linked = !f.Player && HhLinkedNpc(a, ii);')) f.push('VgDecide: an NPC in a household plan counts as household');
+  if (!dec.includes('f.Linked = !f.Player && (HhLinkedNpc(a, ii) || FevArriving(a, vl));')) f.push('VgDecide: an NPC in a household plan counts as household');
   if (!dec.includes('f.TargetPlayer = ts != null && IsPlayerSim(ts);')) f.push('VgDecide: a household target counts as household');
   if (!dec.includes('f.UserDirected = ii.GetPriority().Level >= InteractionPriorityLevel.UserDirected;')) f.push('VgDecide: a player click counts as household');
   if (!dec.includes('VenueGateCore.Decide(f, out why)')) f.push('VgDecide must decide through the core');
@@ -182,7 +182,8 @@ if (process.argv.includes('--mutate')) {
   }
   const srcMut: [string, string, string][] = [
     ['scope by HouseholdExempt', 'f.Player = IsPlayerSim(a);', 'f.Player = HouseholdExempt(a);'],
-    ['linked NPC dropped', 'f.Linked = !f.Player && HhLinkedNpc(a, ii);', 'f.Linked = false;'],
+    ['linked NPC dropped', 'f.Linked = !f.Player && (HhLinkedNpc(a, ii) || FevArriving(a, vl));', 'f.Linked = false;'],
+    ['household-plan NPC not asked', 'HhLinkedNpc(a, ii) || ', ''],
     ['household target dropped', 'f.TargetPlayer = ts != null && IsPlayerSim(ts);', 'f.TargetPlayer = false;'],
     ['player click dropped', 'f.UserDirected = ii.GetPriority().Level >= InteractionPriorityLevel.UserDirected;', 'f.UserDirected = false;'],
     ['work after EA\'s body', 'return TestOrig(ii);   // last statement', 'bool r = TestOrig(ii); VgRun(ii); return r;   // last statement'],
