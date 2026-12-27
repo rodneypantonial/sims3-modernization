@@ -32,6 +32,9 @@ const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRu
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
 const sweep = src('CloudedSaveBarrier.cs').match(/^ *static bool sSbIdle;[^]*?static void SbSweep\(int now\)[^]*?^ {8}\}$/m);
 if (!sweep) throw new Error('SepSaveTest: SbSweep not found');
+const claim = src('DisposeSpread.cs').match(/^ *static bool sSbHeld;[^]*?(?=^ *static void SbAdd\()|^ *static string SbLend\([^]*?static void SbGiveBack\([^\n]*$/gm);
+if (claim?.length !== 2) throw new Error('SepSaveTest: claim region not found');
+sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${claim.join('').replaceAll('Sims3.UI.IOptionsModel', 'Sims3.Gameplay.UI.OptionsModel')}\n} }\n`;
 const sepCs = join(out, 'sepsave-src.cs'), headCs = join(out, 'sepsave-head.cs'), sepExe = join(out, 'sepsave-test.exe');
 writeFileSync(sepCs, sep);
 writeFileSync(headCs, `using Sims3.SimIFace; using Sims3.Gameplay; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name, string kind = "save") { ${head[1]} return 0; } static bool sSbTravel, sThBusy; static void DiagLine(string s) { } static bool SaveInProgress() { return false; } static class TravelUtil { public static bool PlayerMadeTravelRequest = false; } ${sweep[0]} } }`);

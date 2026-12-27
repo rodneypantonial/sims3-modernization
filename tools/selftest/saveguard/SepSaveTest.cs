@@ -7,7 +7,7 @@ using Sims3.Gameplay.UI;
 using Sims3.SimIFace;
 using Ts3Fixes;
 
-namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator { public static ObjectGuid CurrentTask; } }
+namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator { public static ObjectGuid CurrentTask; public static object GetTask(ObjectGuid g) { return g.Value != 0 ? new object() : null; } } }
 namespace Sims3.UI
 {
     public static class TwoButtonDialog { public static bool Yes; public static bool Show(string a, string b, string c) { return Yes; } }
@@ -43,6 +43,7 @@ namespace Ts3Fixes
         static string Ext(string n) { return n.EndsWith(".sims3", StringComparison.OrdinalIgnoreCase) ? n : n + ".sims3"; }
         public static bool Sync(bool force, bool saveAs)
         {
+            Fixes.AtSaveOrig();
             OptionsModel m = Sims3.UI.Responder.Instance.OptionsModel;
             if (Sims3.Gameplay.Gameflow.Disabled || Sims3.UI.UIManager.Modal != null || Sims3.UI.ScreenGrabController.InProgress || m.UiOff) return false;   // EA's refusals: no dialog
             if ((saveAs || m.SaveName == "") && Typed == null) return false;   // the name dialog, cancelled
@@ -56,7 +57,7 @@ namespace Ts3Fixes
         public static void Wizard() { Sims3.Gameplay.Passport.Passport.Set(null); Ask(Fixes.PassportExistsHook.ExistsHook(Typed), Typed); Forced = Typed; if (Upload) Sims3.Gameplay.Passport.Passport.Set("sim"); }
         public static void Live() { Ask(new Fixes.LiveExistsHook().ExistsHook(Typed), Typed); Forced = Typed; Later(); }
         public static bool Later() { Simulator.CurrentTask.Value++; Sims3.UI.Responder.Instance.OptionsModel.SaveName = Forced; return Save(false); }   // SaveWhenModalExits
-        public static bool Save(bool saveAs) { return new Fixes.SeparateSaveHook().SaveHook(false, saveAs); }
+        public static bool Save(bool saveAs) { try { return new Fixes.SeparateSaveHook().SaveHook(false, saveAs); } finally { Fixes.AtReturn(); } }
     }
 
     public static partial class Fixes
@@ -66,15 +67,13 @@ namespace Ts3Fixes
         static int sSbPassN, sScLots, sReclouded, sFails, sN;
         static List<ulong> sOut = new List<ulong>();
         static bool CbLive() { return true; }
-        static bool SbBusy() { return sBusy; } static bool SbLent() { return false; }
+        static bool SbBusy() { return sBusy; } static string SgSaveKind() { return "save"; }
+        // the claim region itself is DisposeSpread.cs's (run.ts): owned at every SaveOrig as the worker sees it, given back on every exit
+        public static void AtSaveOrig() { ObjectGuid me = Simulator.CurrentTask; Simulator.CurrentTask = new ObjectGuid { Value = 999 }; Ok(SbLent(), "SaveName is owned while EA saves"); Simulator.CurrentTask = me; }
+        public static void AtReturn() { Ok(!sSbHeld && sSbReal == null, "the separate save gives SaveName back"); }
         static void SbWait(string k, int t, bool q, string asked) { } static string SbTarget(bool useSaveName) { return null; } static string SbAsked() { return null; }
         static void SbQueue(string k, string asked) { sQueued++; if (sQueueEnds) sBusy = false; }
         static bool sQueueEnds;
-        // the claim itself is savebarrier's; here: every exit of the real hook gives it back
-        static int sOwned;
-        static string SbLend(OptionsModel m, string want, ref bool synchronous, ref bool useSaveName, out bool mine) { if (SbBusy() || SbLent()) SbQueue("save", want); mine = true; sOwned++; return null; }
-        static void SbGiveBack(OptionsModel m, string back, bool mine) { sOwned--; }
-        static void SbSet(OptionsModel m, string name) { m.SaveName = name; }
         sealed class SgEntry { public ulong Id; public string Kept; }
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();
         static readonly Dictionary<ulong, string> sSgOutKept = new Dictionary<ulong, string>(), sSgNoScript = new Dictionary<ulong, string>(), sSgNoScriptKept = new Dictionary<ulong, string>();
@@ -279,7 +278,6 @@ namespace Ts3Fixes
             sCbSaveHooked = false; CloudedSaveGuardCore.Separate = false; ApplySeparateSave(); Ok(!CloudedSaveGuardCore.Separate, "switch off, no save guard: not installed");
             sCbSaveHooked = true; Instantiator.kCloudedSeparateSave = true; CloudedSaveGuardCore.Separate = false;
             TenAutosaves();
-            Ok(sOwned == 0, "every exit of the separate save gives SaveName back");
             if (sFails == 0) Console.WriteLine("sepsave ok (" + sN + " checks)");
             return sFails;
         }
