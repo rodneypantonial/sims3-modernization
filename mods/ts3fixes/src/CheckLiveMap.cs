@@ -368,6 +368,7 @@ namespace Ts3Fixes
                 case "fglropfloorhh": return EpLive(typeof(FgpPoolHook), 1);
                 case "fieldtripadult": return EpLive(typeof(FtaHook), 2, "sFtaSchoolLot", sFtaSchoolLot, null, "sFtaFailed", sFtaFailed, null, "sFtaCarpool", sFtaCarpool, typeof(bool), "sFtaCarpool", sFtaCarpool, null);
                 case "fightbroadcastend": return EpLive(typeof(BFbHook), 1);
+                case "fightlockleft": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(GxFightHook), 0), EpLive(typeof(GxFirePitHook), 1)), EpLive(typeof(GxGigHook), 0, "sGxJammers", sGxJammers, null, "sGxGigOver", sGxGigOver, typeof(bool))), EpLive(typeof(GxJobHook), 0)), EpLive(typeof(GxTagLeaveHook), 0, "sGxReported", sGxReported, null)), EpLive(typeof(GxTagReportHook), 0));
                 case "fightstaycap": return EpLive(typeof(FightStayCapHook), 1);
                 case "filtergridleak": return EpLive(typeof(FglHook), 0);
                 case "fireblastbake": return EpJoin(EpJoin(EpLive(typeof(WlgEndHook), 0), EpLive(typeof(WlgFireHook), 0, "sWlgGood", sWlgGood, typeof(bool), "sWlgEpic", sWlgEpic, typeof(bool))), EpLive(typeof(WlgJigHook), 0, "sWlgPreSync", sWlgPreSync, typeof(int), "sWlgPreSync", sWlgPreSync, "static"));

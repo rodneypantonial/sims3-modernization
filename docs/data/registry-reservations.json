@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12334",
+      "kind": "doc",
+      "from": 12334,
+      "to": 12334,
+      "by": "groupexit1223",
+      "what": "tagfriendsleft, designerfriends, tagwaitall, firepitexit, fightlockleft, gigleaderreset",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-117381",
+      "kind": "fixes",
+      "from": 117381,
+      "to": 117430,
+      "by": "groupexit1223",
+      "what": "tagfriendsleft 117381-117383; designerfriends 117384-117386; tagwaitall 117387-117389; firepitexit 117390-117392; fightlockleft 117393-117395; gigleaderreset 117396-117398; the rest spare",
+      "at": "2026-12-23T18:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
