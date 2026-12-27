@@ -1126,6 +1126,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kDishBcastEnd value="True" />
     <kContemplateRoom value="True" />
     <kContemplateRoomHh value="True" />
+    <kGetInRelax value="True" />
+    <kGetInRelaxHh value="True" />
     <kPhotoSubjectStars value="True" />
     <kResidentSpawnSlot value="True" />
     <kTalkOccupationChance value="True" />
