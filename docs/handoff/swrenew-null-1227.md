@@ -245,3 +245,14 @@ Left before the gate: fresh agent runs `selftest-all.ts` (incremental) and `gate
   `swrenew-boot-1227-rerun1-ea` queue (keep snb-off first; snb-prefix already reproduced, rerun not needed unless the
   comparison requires the same session), update the `logRequire` version, dry-run. Add a check that an `-ea169` asi holds
   the EA host string (builds.ts add or queue.ts --dry-run); the preflight passed this file.
+
+## Ninth pass (2026-12-28): real EA asi, rerun queue, edition check
+- `ts3native.asi.swrenew-null-1228-ea169` (7dc2d59e81f2, source ce2bdf42c, the CI `/DTS3A_TABLE` cl line run locally).
+  Edition [verified]: holds `EA app 1.69.47`; offline load says `host is not EA app 1.69.47`. No EA native selftest
+  (CI builds none either). Version unchanged, 0.36.376-followfold1224b, so snb-on's `logRequire` needed no edit.
+- The `-1227-ea169` row stays, noted WRONG EDITION.
+- Queue `swrenew-boot-1227-rerun1-ea`: `snb-off` then `snb-on`, dry run exit 0, NOT RUN. No `snb-prefix`: it reproduced on
+  12-27 with pins this rerun does not change, and the comparison is pass/fail lines, not timing. `snb-on` removed from the
+  old queue.
+- Check: docs/1014 "Wrong-edition asi check" (static review and pre-mortem there).
+- Left: gate (base 33bf6bf41), then run the rerun queue, then fold. The fix is still unproven in game.
