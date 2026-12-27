@@ -119,6 +119,7 @@ namespace Ts3Agent
             RegisterForceBoobyTrapSnitch(); // ForceBoobyTrapSnitchHandlers.cs, repro boobytrapsnitch-force (docs/2149)
             RegisterForceBuffLoadListen(); // ForceBuffLoadListenHandlers.cs, repro buffloadlisten-force (docs/2171)
             RegisterForceHiddenRoomAmbience(); // ForceHiddenRoomAmbienceHandlers.cs, repro hiddenroomambience-force (docs/4603)
+            RegisterForceDating1214(); // ForceDating1214Handlers.cs, repros datenpcask-force, groupmotiveraise-force, nemesispartner-force, ceremonylisten-force (docs/2050)
             RegisterTombMummy(); // TombMummyHandlers.cs, docs/607 §3 in-game repro
             RegisterForceUnicornAlarm(); // ForceUnicornAlarmHandlers.cs, docs/2624 forced repro
             RegisterForceSvcAdultPet(); // ForceSvcAdultPetHandlers.cs, repro svcadultpet-force (docs/2139)
