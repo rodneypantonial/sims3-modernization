@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2749",
+      "kind": "doc",
+      "from": 2749,
+      "to": 2749,
+      "by": "save-transit-1222",
+      "what": "futuremail (fix/futuremail)",
+      "at": "2026-12-22T02:16:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-28736",
+      "kind": "fixes",
+      "from": 28736,
+      "to": 28743,
+      "by": "save-transit-1222",
+      "what": "futuremail (fix/futuremail, docs/2749): 28736 would (switch off: home mailbox left unsubscribed after a Future-world load, or a return with no active Sim), 28737 fixed (re-subscribed, or the return handled without an active Sim), 28738 errors; 28739-28743 spare; written by hand under the registry lock",
+      "at": "2026-12-22T02:16:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
