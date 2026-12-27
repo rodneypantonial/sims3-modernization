@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2583-base-camp-repush.md` (2026-12-21, decompiled, built, proven in game 2026-12-22): `basecamprepush` (ON, 13630-13632): FutureHobo / TimeTravelerRole / RoleExplorer .SimulateRole cancel everything and re-push the base-camp VisitCommunityLot every ~30 sim-minutes between 22 and 6, so a long trip never arrives; the fix keeps a trip under way (EA's UpdateFulfillingLot still runs)

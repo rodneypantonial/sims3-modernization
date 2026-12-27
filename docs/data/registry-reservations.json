@@ -17513,6 +17513,36 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2583",
+      "kind": "doc",
+      "from": 2583,
+      "to": 2583,
+      "what": "basecamprepush: night base-camp trip re-push",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-13630",
+      "kind": "fixes",
+      "from": 13630,
+      "to": 13632,
+      "what": "basecamprepush 13630-13632",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
+    },
+    {
+      "id": "fixes-14520",
+      "kind": "fixes",
+      "from": 14520,
+      "to": 14529,
+      "what": "basecamprepush 14520-14521 (would counters; 14522-14529 spare)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>",
+      "by": "svc-build-1221"
     }
   ]
 }

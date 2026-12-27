@@ -15,6 +15,7 @@ namespace Ts3Agent
             RegisterForceCareerBack(); // ForceCareerBackHandlers.cs, repros raidback-force, newsstoryagent-force, newsstorykeep-force, careerback-saveload (docs/12330)
             RegisterSims();
             RegisterControl();
+            RegisterForceBaseCampRepush();  // ForceBaseCampRepushHandlers.cs: basecamprepush_force (repro basecamprepush-force)
             RegisterBuild();
             RegisterSaver();
             RegisterForceResortWorkerMotive();
