@@ -45,6 +45,8 @@
 
 static int g_ufIni;  // docs/202 [UnseenFallback] Enabled as read (unseenfb.cpp, included after this file)
 static void ReadUnseenFallback(const wchar_t* ini);
+static void __cdecl PdBurstFrameEnd();
+static bool g_pdBurstOn;  // the sync burst diagnostic's frame-end callback is in place
 static void UfInstalled();
 static void* g_pdOrig[2];          // trampolines: [0] cell A*, [1] water ([RouteJobPhases] puts its stubs here, RjpOwner)
 static volatile DWORD g_pdTid;     // the sim's id while its session has a deadline (the entry stubs' thread compare), else 0
@@ -604,6 +606,8 @@ static void KdLogCounters() {
 }
 
 static void ReadPlanDeadline(const wchar_t* ini) {
+    if (!g_pdBurstOn && GetPrivateProfileIntW(L"RouteAsync", L"LogFallbackCaller", 0, ini) > 0)
+        g_pdBurstOn = SimLoopAdd(PdBurstFrameEnd, "sync burst diagnostic: frame end");
     Ts3nCounters& k = ts3native_counters;
     const int ms = GetPrivateProfileIntW(L"RouteAsync", L"PlanDeadlineMs", 0, ini);
     const int own = GetPrivateProfileIntW(L"RouteAsync", L"PlanDeadlineOwnMs", 0, ini);
@@ -674,6 +678,62 @@ static void KdCeilClose(const PdSess& s, LONGLONG now, bool ok) {
         KdFollower(s.handle), us / 1000, res, k.kdCeilUs / 1000, s.ent, scope, s.capped, s.skip[0], s.skip[1]);
 }
 
+// Burst diagnostic, on with [RouteAsync] LogFallbackCaller > 0: many sync plans back to back in one Simulate iteration read as a
+// hang (agent-silent-cross-1227). The first plan over its old cap logs at once (a frame that never ends still names one caller),
+// the rest of the iteration goes into one summary line at its end. Sim thread only: fixed slots, no lock, no allocation.
+static const LONG kPdBurstUs = 1000000;
+static const int kPdBurstSlots = 8;
+struct PdBurstWho { char who[120]; LONG n, us; };
+struct PdBurst { LONG n, us, over, other; bool first; PdBurstWho w[kPdBurstSlots]; };
+static PdBurst g_pdBurst;
+static DWORD g_pdBurstMinute;
+static LONG g_pdBurstLines;
+static bool PdBurstLineOk() {
+    const DWORD tick = GetTickCount();
+    if (tick - g_pdBurstMinute >= 60000) g_pdBurstMinute = tick, g_pdBurstLines = 0;
+    return g_pdBurstLines++ < 20;
+}
+static void PdBurstNote(LONG us, bool over) {
+    PdBurst& b = g_pdBurst;
+    b.n++, b.us += us;
+    if (over) b.over++;
+    else if (b.us <= kPdBurstUs) return;
+    char who[120];
+    if (FbStackText(who, sizeof(who), 6) <= 0) SCpy(who, "unreadable");  // script frame records, innermost first
+    int i = 0;
+    while (i < kPdBurstSlots && b.w[i].n && strcmp(b.w[i].who, who)) i++;
+    if (i == kPdBurstSlots) b.other++;
+    else {
+        if (!b.w[i].n) SCpy(b.w[i].who, who);
+        b.w[i].n++, b.w[i].us += us;
+    }
+    if (over && !b.first) {
+        b.first = true;
+        if (PdBurstLineOk()) Log("sync burst first: t=%lu, plan %ld ms, frame %ld plans %ld ms, caller %s", GetTickCount(), us / 1000, b.n, b.us / 1000, who);
+    }
+}
+static void __cdecl PdBurstFrameEnd() {  // SimLoopAdd: the end of every Simulate iteration
+    PdBurst& b = g_pdBurst;
+    if (!b.n) return;
+    if ((b.over > 1 || b.us > kPdBurstUs) && PdBurstLineOk()) {
+        char top[360];
+        int len = 0;
+        top[0] = 0;
+        bool used[kPdBurstSlots] = {};
+        for (int k = 0; k < 3; k++) {
+            int best = -1;
+            for (int i = 0; i < kPdBurstSlots; i++)
+                if (!used[i] && b.w[i].n && (best < 0 || b.w[i].us > b.w[best].us)) best = i;
+            if (best < 0 || len >= (int)sizeof(top) - 24) break;
+            used[best] = true;
+            _snprintf_s(top + len, sizeof(top) - len, _TRUNCATE, " | %ldx %ld ms %s", b.w[best].n, b.w[best].us / 1000, b.w[best].who);
+            len = (int)strlen(top);
+        }
+        Log("sync burst frame: t=%lu, %ld plans %ld ms, %ld over cap, %ld unlisted, top callers%s", GetTickCount(), b.n, b.us / 1000, b.over, b.other, top);
+    }
+    memset(&b, 0, sizeof(b));
+}
+
 // ok = the plan's own result: succeeded
 static void PdClose(bool ok) {
     Ts3nCounters& k = ts3native_counters;
@@ -687,6 +747,10 @@ static void PdClose(bool ok) {
     if (s.ceil) KdCeilClose(s, now, ok);
     if (s.scLast && (s.capped || s.skip[0] || s.skip[1])) InterlockedIncrement(&k.pdCutSc);
     t_pdHitLast = now >= s.dl;  // docs/202 (UfSyncEnd)
+    if (g_pdBurstOn) {
+        const LONG planUs = (LONG)((now - s.t0) * 1000000 / g_qpf.QuadPart);
+        PdBurstNote(planUs, s.ceil ? s.wouldUs > 0 && planUs >= s.wouldUs : now >= s.dl);
+    }
     if (now < s.dl) return;
     const LONGLONG lateUs = (now - s.dl) * 1000000 / g_qpf.QuadPart;  // a test sets dl = 1 ("already past")
     const LONG us = (LONG)((now - s.t0) * 1000000 / g_qpf.QuadPart), late = lateUs > 0x7FFFFFFF ? 0x7FFFFFFF : (LONG)lateUs;

@@ -282,7 +282,19 @@ static void TestUncutCeil() {
     printf("KdUncutCeilMs (docs/264): counters v198; ini range 0 / 5-300 s, ceiling only for a job with no deadline, switch and 0 off, "
            "hit counter + max only for a capped ceiling job ok\n");
 }
+// sync burst diagnostic: three over-cap plans make one caller row and one frame reset; a short plan under 1 s total is not listed
+static void TestSyncBurst() {
+    PdBurstNote(400000, true), PdBurstNote(400000, true), PdBurstNote(400000, true);
+    assert(g_pdBurst.n == 3 && g_pdBurst.over == 3 && g_pdBurst.us == 1200000 && g_pdBurst.first && g_pdBurst.w[0].n == 3 && !g_pdBurst.w[1].n);
+    PdBurstFrameEnd();
+    assert(!g_pdBurst.n && !g_pdBurst.first);
+    PdBurstNote(1000, false);
+    assert(g_pdBurst.n == 1 && !g_pdBurst.w[0].n);
+    PdBurstFrameEnd();
+}
+
 static void TestPlanDeadline() {
+    TestSyncBurst();
     static_assert(offsetof(Ts3nCounters, fbjdMode) == 0x440C && offsetof(Ts3nCounters, fbjdCapped) == 0x441C &&
                       offsetof(Ts3nCounters, fbjdLines) == 0x4438 && offsetof(Ts3nCounters, owReady) == 0x443C &&
                       offsetof(Ts3nCounters, owWaitHist) == 0x444C && offsetof(Ts3nCounters, gsReady) == 0x4468 &&
