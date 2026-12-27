@@ -38,7 +38,8 @@ namespace Ts3Fixes
     class FevBook
     {
         readonly Dictionary<ulong, FevRec> mRecs = new Dictionary<ulong, FevRec>();
-        readonly Dictionary<ulong, long> mClaims = new Dictionary<ulong, long>(), mLots = new Dictionary<ulong, long>();
+        struct Till { public long Until; public ulong Ev; }  // Ev = key of the event that set it, 0 = none
+        readonly Dictionary<ulong, Till> mClaims = new Dictionary<ulong, Till>(), mLots = new Dictionary<ulong, Till>();
 
         public int Count { get { return mRecs.Count; } }
         public int Claims { get { return mClaims.Count; } }
@@ -58,15 +59,25 @@ namespace Ts3Fixes
 
         public void Drop(ulong key) { mRecs.Remove(key); }
 
-        public void Claim(ulong sim, long until) { if (until > 0) mClaims[sim] = until; else mClaims.Remove(sim); }
+        public void Claim(ulong sim, long until, ulong ev = 0) { Set(mClaims, sim, until, ev); }
         public bool Claimed(ulong sim, long now) { return Live(mClaims, sim, now); }
-        public void HoldLot(ulong lot, long until) { if (until > 0) mLots[lot] = until; else mLots.Remove(lot); }
+        public void HoldLot(ulong lot, long until, ulong ev = 0) { Set(mLots, lot, until, ev); }
 
-        static bool Live(Dictionary<ulong, long> d, ulong id, long now)
+        // A renewal by the same event keeps the later end; any other call overwrites; until 0 releases.
+        static void Set(Dictionary<ulong, Till> d, ulong id, long until, ulong ev)
         {
-            long until;
-            if (!d.TryGetValue(id, out until)) return false;
-            if (now < until) return true;
+            Till old;
+            if (until <= 0) { d.Remove(id); return; }
+            if (ev != 0 && d.TryGetValue(id, out old) && old.Ev == ev && old.Until > until) return;
+            Till t; t.Until = until; t.Ev = ev;
+            d[id] = t;
+        }
+
+        static bool Live(Dictionary<ulong, Till> d, ulong id, long now)
+        {
+            Till t;
+            if (!d.TryGetValue(id, out t)) return false;
+            if (now < t.Until) return true;
             d.Remove(id);
             return false;
         }

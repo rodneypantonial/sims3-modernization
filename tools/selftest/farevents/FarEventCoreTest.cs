@@ -46,6 +46,16 @@ static class FarEventCoreTest
         Is(!fb.Holds(9, 50) && !fb.Claimed(8, 50) && fb.LotHolds == 0 && fb.Claims == 0, "expired entries are removed");
         fb.HoldLot(9, 50); fb.Claim(8, 50); fb.HoldLot(9, 0); fb.Claim(8, 0);
         Is(fb.LotHolds == 0 && fb.Claims == 0, "until 0 releases");
+        fb.HoldLot(9, 80, 1); fb.Claim(8, 80, 1); fb.HoldLot(9, 50, 1); fb.Claim(8, 50, 1);
+        Is(fb.Holds(9, 79) && fb.Claimed(8, 79), "same event keeps the later end");
+        fb.HoldLot(9, 90, 1); fb.Claim(8, 90, 1);
+        Is(fb.Holds(9, 89) && fb.Claimed(8, 89), "same event extends");
+        fb.HoldLot(9, 50, 2); fb.Claim(8, 50, 2);
+        Is(!fb.Holds(9, 50) && !fb.Claimed(8, 50), "another event overwrites");
+        fb.HoldLot(9, 80); fb.Claim(8, 80); fb.HoldLot(9, 50); fb.Claim(8, 50);
+        Is(!fb.Holds(9, 50) && !fb.Claimed(8, 50), "no event overwrites");
+        fb.HoldLot(9, 80, 1); fb.Claim(8, 80, 1); fb.HoldLot(9, 0, 1); fb.Claim(8, 0);
+        Is(fb.LotHolds == 0 && fb.Claims == 0, "release frees a longer claim");
     }
 
     static FevRec Rec(ulong seed)

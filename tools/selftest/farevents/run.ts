@@ -43,13 +43,16 @@ const mutants: [string, string, string][] = [
   ['unheld events are due', 'r.Phase == FevPhase.Held && now >= r.End', 'now >= r.End'],
   ['due late', 'now >= r.End) l.Add(r);', 'now > r.End) l.Add(r);'],
   ['unviewed holds', '(r.Flags & FevFlags.Viewed) != 0 && ', ''],
-  ['holds never expire', 'if (now < until) return true;', 'return true;'],
+  ['holds never expire', 'if (now < t.Until) return true;', 'return true;'],
   ['list ignores room', 'l.RemoveRange(', 'l.GetRange('],
   ['list builds absent guests', 'g.Here && g.Id != r.Host', 'g.Id != r.Host'],
   ['room ignores built', 'n -= r.Built;', 'n -= 0;'],
   ['live-only never holds', '(r.Flags & FevFlags.Hh) != 0 && now >= r.Start - leadTicks', 'false'],
   ['participant ignores phase', '(r.Phase == FevPhase.Held || r.Phase == FevPhase.Staging)', 'true'],
-  ['until 0 keeps the claim', 'mClaims[sim] = until; else mClaims.Remove(sim);', 'mClaims[sim] = until;'],
+  ['until 0 keeps the claim', 'if (until <= 0) { d.Remove(id); return; }', 'if (until <= 0) return;'],
+  ['renewal cuts the claim', '&& old.Until > until) return;', '&& false) return;'],
+  ['any event keeps the claim', 'old.Ev == ev && ', ''],
+  ['no event keeps the claim', 'ev != 0 && ', ''],
 ];
 for (const [name, from, to] of mutants) {
   if (!core.includes(from)) fail('mutant text gone: ' + name);

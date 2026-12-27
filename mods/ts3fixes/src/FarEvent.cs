@@ -294,8 +294,8 @@ namespace Ts3Fixes
             catch (Exception e) { FevFail(a.GetType().Name + " hold", e); return; }
             r.Phase = FevPhase.Held;
             sFevHeld++;
-            if (r.Host != 0) FevClaim(r.Host, r.End);
-            if (r.Guests != null) foreach (ulong id in r.Guests) FevClaim(id, r.End);
+            if (r.Host != 0) FevClaim(r.Host, r.End, r.Key);
+            if (r.Guests != null) foreach (ulong id in r.Guests) FevClaim(id, r.End, r.Key);
         }
 
         static void FevGo(FevRec r)                             // EA runs on from its parked stage
@@ -362,8 +362,8 @@ namespace Ts3Fixes
 
         static void FevClaimAll(FevRec r, long until)
         {
-            if (r.Host != 0) sFevBook.Claim(r.Host, until);
-            if (r.Guests != null) foreach (ulong id in r.Guests) sFevBook.Claim(id, until);
+            if (r.Host != 0) sFevBook.Claim(r.Host, until, r.Key);
+            if (r.Guests != null) foreach (ulong id in r.Guests) sFevBook.Claim(id, until, r.Key);
         }
 
         // Not shown this view: the far record stays (EA's stage stays parked), its Sims are free again. It ends far at due.
@@ -555,7 +555,7 @@ namespace Ts3Fixes
             int i = st.R.Guests == null ? -1 : Array.IndexOf(st.R.Guests, id);
             if (i >= 0) st.R.Guests[i] = other;
             sFevBook.Claim(id, 0);
-            sFevBook.Claim(other, st.R.End);
+            sFevBook.Claim(other, st.R.End, st.R.Key);
             sFevFilled++;
             FevLog("farevents: place filled lot=0x" + st.R.Lot.ToString("X16") + " failed=" + id + " why=" + why + " with=" + other);
         }
@@ -729,10 +729,10 @@ namespace Ts3Fixes
         }
 
         // For events with nothing to cloud: keep a Sim out of far takes, or a lot loaded, until a sim time.
-        static void FevClaim(ulong simId, long until) { sFevBook.Claim(simId, until); }
+        static void FevClaim(ulong simId, long until, ulong ev = 0) { sFevBook.Claim(simId, until, ev); }  // ev = FevRec.Key: a shorter renewal does not cut
         static void FevRelease(ulong simId) { sFevBook.Claim(simId, 0); }
         static bool FevClaimed(ulong simId) { return sFevBook.Claimed(simId, SimClock.CurrentTicks); }
-        static void FevHoldLot(ulong lot, long until) { sFevBook.HoldLot(lot, until); }  // FevHolds answers for it; until 0 = release
+        static void FevHoldLot(ulong lot, long until, ulong ev = 0) { sFevBook.HoldLot(lot, until, ev); }  // FevHolds answers for it; until 0 = release
 
         static string FevStatus()                               // op farevents-status
         {

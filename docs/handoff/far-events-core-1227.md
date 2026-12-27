@@ -76,3 +76,14 @@ Next: builds.json row if missing, lane gate, staging smoke queue once a lane ada
 Item 7 (from lane F13d), OPEN: confirmed in code. `FevBook.Claim` / `HoldLot` (FarEventCore.cs:61, 63) overwrite the end time, so a
 shorter renewal cuts a longer claim. They carry no owner, so "same event keeps the later end" needs an owner (event key) on claim and
 hold, or a separate extend-only call; `until` 0 must still release at once. Add a FarEventCoreTest case and a run.ts mutant row.
+
+## Part 5 (2026-12-27, seventh pass; stopped at the context cap)
+Item B done: claims and lot holds carry the event key (`FevBook.Claim/HoldLot(id, until, ev = 0)`, `FevClaim`/`FevHoldLot` optional `ev`). Same non-zero key keeps the later end; `until` 0 releases; another key or no key overwrites as before. Lane F13d must pass `r.Key` to get the protection. New test cases and four run.ts mutant rows. Package NOT compiled, no builds row, docs/1064 not updated.
+
+Item A NOT started (undo on forced load). Notes from reading:
+- `FevReveal` (FarEvent.cs) is the single point: forced load = places open and `st.Away` or `st.Next < st.Want.Count`. `st.Ids` holds only bodies this build created (already-there ones are only counted), so it is the give-back set.
+- Save: `sSaveBarrier` is true when `SpiFlushAll("save")` runs (`SbPass`, CloudedSaveBarrier.cs). Keep the bodies as ordinary Sims there; no take inside the save (`FxTakeForUnload` is a fade plus a one sim-minute AlwaysPersisted alarm, finished by `UhTick`; DsBeforeSave also rebuilds FS-16 placeholders).
+- Mode change / travel: `SpiModeGate` calls `SpiFlushAll("mode")`. Candidate give-back: keep the bodies hidden-bit off the reveal path and queue the guids, then call `FarSurface`/`FxTakeForUnload(s, lotId, reason, out refuse)` on a later live unpaused frame (not in the forced load). Async, needs `unloaddesimfar` on, may refuse (then the Sim stays ordinary). `lotId` 0 as FarChildBeeper.cs does, so no lot waits. Check its `TownieUnseen` / `UhHoldStays` rules: a lot in view may refuse, then the design fails for that path; report with file:line.
+- Records are memory only. After a reload the adapter `Scan` makes the record again and `FevPark` calls `Hold`. The only real adapter found (branch far-events-npcparty, FarEventNpcParty.cs `Hold`) returns `EaObject(r) != null` and writes nothing, so EA's party runs on after reload. The core cannot stop EA's alarms; "require Hold" means an adapter contract: return true only after writing EA state that survives a load without showing the event. That needs a change in the npcparty lane, or a decision.
+
+Unchecked: `git diff d85a131398..HEAD` for FarEvent.cs was read: the part 4 changes only, no mutated line seen. refs-resolve-check not run.
