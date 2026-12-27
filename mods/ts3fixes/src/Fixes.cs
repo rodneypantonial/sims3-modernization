@@ -849,6 +849,7 @@ namespace Ts3Fixes
             ApplyCalledOff();    // CalledOff.cs (docs/12285): babymachineleft, mealguestleft; hooks only when on at load
             ApplyOppItems();           // OppItems.cs (docs/12297): oppphotocount, oppstaylateagain, oppdoubleall, oppcheapest; hooks only when on at load
             ApplyFamilyFire();         // FamilyFire.cs (docs/12150): fireinsurecar, fireownedlot, firebravepanic, firesafe, orphanroommate; hooks only when on at load
+            ApplyDeathCarKeep();    // DeathCarKeep.cs (docs/2660): deathcarkeep / npccarsale, ON; swaps CarOwnable / BoatOwnable / Bicycle.OnReservingSimDisposed only when one is on at load
             ApplySmcSetActor();        // SmcSetActor.cs: StateMachineClient.SetActor for servingshare (docs/686 §14), a one-int test while nothing is armed
             ApplyElevSkip();           // docs/686 §33 (ElevSkip.cs): elevskip / elevskiphh / elevskiphhunseen, elevtriplog; elevskip ON by default since the 2026-11-27 import, the rest off (counts either way); swaps ElevatorDoorsPortalComponent.TryTeleportSkip and ElevatorPortalComponent.OnPortalStart, the line step is in CrowdPort.cs CpLineHook
             ApplyElevParked();         // docs/686 §34 (ElevParked.cs): elevparked / elevparkedhh; elevparked ON by default since the 2026-11-27 import, elevparkedhh off (counts either way); swaps ElevatorDoorsPortalComponent.OnApproachingPortalObject
@@ -1258,6 +1259,7 @@ namespace Ts3Fixes
         // [2550-2552] upgradefailalarm (UpgradeFailAlarm.cs, docs/567 §1): pending failed-upgrade cancel alarms removed at booking / at restart / errors.
         // [10104-10106] statuearrowquit (StatueArrowQuit.cs, docs/2103): stale pushable-statue arrow handles reset at world quit / nothing to reset / errors.
         // [2553-2555] repairtimecache (RepairTimeCache.cs, docs/567 §2): stale repair times dropped / own time while another Sim repairs / errors.
+        // [29500-29509] deathcarkeep / npccarsale (DeathCarKeep.cs, docs/2660): 29500 vehicles left with the Sim holding them, 29501 parked or sold through the owner lot, 29502 deathcarkeep would, 29503 npccarsale sales not paid to the active household, 29504 npccarsale would, 29505 errors, 29506-29509 spare.
         // [6380-6391] situwatch (SituWatch.cs, docs/964; 6392 key Sim household/selected/unknown (acting dropped), 6393-6419 spare): wagons exited / burglar alarm left / burglar pet back to
         // stealing / cop left (teen) / cop left (kegger) / watches armed / armed at world load / idle ticks / errors / time traveler teleported away;
         // [6390-6391] of the wagons exited: no wagoner left (EA empty-Wagon rule) / holding a destroyed mFrontDoor.
@@ -3141,6 +3143,8 @@ namespace Ts3Fixes
                 case "upgradefailalarm": return Instantiator.kUpgradeFailAlarm;
                 case "repairtimecache": return Instantiator.kRepairTimeCache;
                 case "statuearrowquit": return Instantiator.kStatueArrowQuit;  // StatueArrowQuit.cs, ON (EA intent, 2026-12-21)
+                case "deathcarkeep": return Instantiator.kDeathCarKeep;  // DeathCarKeep.cs (docs/2660): a dead household Sim's reserved vehicle is not destroyed by EA's homeless-NPC branch: left with the Sim holding it, or parked at its owner lot (EA's park-or-sell); restores EA intent
+                case "npccarsale": return Instantiator.kNpcCarSale;  // DeathCarKeep.cs (docs/2660): an NPC's vehicle with no free space at its home is never sold to the active household: generated ones are destroyed unpaid, real ones pay their owner household; restores EA intent
                 case "burglaridle": return Instantiator.kBurglarIdle;
                 case "wwagonexit": return Instantiator.kWwagonExit;  // off (SituWatch.cs, docs/964 s3.1)
                 case "burglarreact": return Instantiator.kBurglarReact;  // off (SituWatch.cs, docs/964 s3.2)
@@ -5851,6 +5855,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
