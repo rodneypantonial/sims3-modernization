@@ -10848,3 +10848,11 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - [inferred] That wait costs a lot load up to about one main frame plus the job, because the main thread takes such jobs once per frame (docs/36). It is loading-screen time, not in-game stutter. Test: a timer around 0xACF862.
 - [verified, disassembly] The buildable shell refresh 0xACE220 is called only when lot `+0x2E8` is set (0xACF482 in `Lot_FinishLoad`, 0xACE7B5 in the import 0xACE4A0).
 - [verified, disassembly] 0xACD140 does more than fill the tile lists: it also sets the buildable shell object (`+0x2E8`), sends message 0xA80B189 for it, and sets the object at `+0x318` with the greenhouse object `+0x31C`.
+
+## 882. Visitors on clouded lots (2026-12-27; static only, managed code, no REA session, no game run; docs/12387)
+- [verified, source] A lot can be clouded only 330 m or more from every viewer (docs/416 §1c; `Instantiator.cs:1199-1201`), and a clouding far take is allowed past 300 m (`CloudedCensus.cs:28` 250 m + `FarSimT4.cs:50` 50 m gap), so no distance ring is left between the two. Not measured in the game.
+- [verified, source] Far-Sim takes no non-human (`FarSimT4Core.cs:53-61`), no service or situation Sim (`FarSimShadowCore.cs:12-15`), and the unload never fades a role Sim (`UnloadDesim.cs:54-63`).
+- [verified, source] The re-cloud trigger holds a lot for any Sim object on it or heading to it, with no species test (`CloudedRecloudTrigger.cs:426-457`).
+- [inferred] Pool animals (stray, wild horse, unicorn, deer, raccoon) each keep one far lot loaded or page one in; 10-25 bodies in a Pets world. Check: the report line `kCloudedVisitorCensus` of docs/12387 §0.6, 30 min idle in Appaloosa Plains.
+- [inferred, sub-agent read of the decompile, not re-read] `PetPool` counts descriptions, not bodies; a wild horse without a body is made again at the next herd check; strays are picked only without a body. Check: docs/12387 §6 questions 1-3.
+- [inferred] Far visitors of a lot that is paged in get bodies after the lot shows (near wake, one per real second, `FarSimT4Core.cs:66-78`). Check: page-in repro with one far trip record, frame of first body against frame of lot shown.
