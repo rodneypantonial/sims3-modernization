@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/4301-cold-spots.md` (2026-12-22, decompiled + extracted Venues tuning, built, NOT RUN): `coldspotnull` (ON, 39410-39412): EA's SelectTodaysUnpopularLots NRE when no unvisited community lot has venue tuning (type None has no row), which skipped the daily alarm's opportunity-call reset and life-event purge; `coldspotempty` (ON, 39413-39414): with lotprune, a map pruned to null counts as empty so cold spots are still picked
