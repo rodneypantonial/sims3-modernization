@@ -75,6 +75,7 @@ namespace Ts3Fixes
             bool keep = true;   // a throw or a save still running keeps the file
             // EA deletes before it sets SaveName: destroyed here by a trip, it must not owe the current name
             if (SbBusy()) SbWait("save as", System.Environment.TickCount, false, null);
+            if (SbLate()) { SbTellLate(); return true; }   // the write is refused: EA must not delete the file either
             if (!SbBusy())
             {
                 try
@@ -210,6 +211,7 @@ namespace Ts3Fixes
                         else if (copy < 0) fresh = CloudedSaveGuardCore.SepName(over, CnThere);
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
                         // mutant: ["a late owner renames under the newer save", "if (SbLate()) return false;", ""]
+                        if (SbLate()) SbTellLate();
                         if (SbLate()) return false;   // hung past SbWait's ceiling: writes nothing now
                         if (fresh != null) { SbSet(m, fresh + ".sims3"); forceUseSaveName = true; }
                     }

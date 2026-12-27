@@ -307,13 +307,14 @@ namespace Ts3Fixes
                 while (SbBusy() || SbLent()) Simulator.Sleep(0);
                 if (sSbNow != r) return;
                 if (!sSbList.Contains(r)) continue;   // asked again meanwhile
+                sSbToldLate = 0;
                 bool ok = SbWrite(r.Name, r.SaveAs);
                 // a quit or load is held: once more under a new name. Failing that, stay in the game, as EA's save-and-quit does
                 if (!ok && sSbThen != null && sSbList.Contains(r)) ok = SbRetry(r);
                 if (sSbNow != r) return;   // the ceiling or a world quit gave this one up and told it
                 sSbNow = null;
                 if (!sSbList.Remove(r) || ok) continue;   // not listed: asked or owed again, still coming
-                SgNotice(kSbLaterLost);
+                if (sSbToldLate != Simulator.CurrentTask.Value) SgNotice(kSbLaterLost);   // else told inside the write already
                 if (sSbThen != null && sSbStays != null) sSbStays();
                 sSbThen = null;   // EA stays
             }
@@ -344,6 +345,8 @@ namespace Ts3Fixes
         }
 
         const string kSbLaterLost = "Your last save did not happen. Please save again.";
+        static ulong sSbToldLate;   // the task a late save already told, so SbWork does not say it twice
+        static void SbTellLate() { sSbToldLate = Simulator.CurrentTask.Value; SgNotice(kSbLaterLost); }
         const string kSbQuitHeld = "Your game is still saving. It quits or loads as soon as the save is done.";
 
         static bool SbWrite(string name, bool saveAs)
@@ -352,6 +355,7 @@ namespace Ts3Fixes
             string now = m.SaveName;
             sSbCancelledBy = 0;
             bool mine = SbClaim();   // SbWork just waited, SbRetry follows with no yield
+            if (!mine && SbLent()) return false;   // a dropped worker sets no name under the new owner
             try
             {
                 // mutant: ["a queued save lands under whatever name the running one left", "SbSet(m, name);", ""]

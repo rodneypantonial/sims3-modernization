@@ -329,8 +329,10 @@ namespace Ts3Fixes
         static void SbWait(string kind, int t0, bool queued, string asked)
         {
             int last = t0, waited = 0;   // awake time only: TickCount counts a sleeping laptop, so a turn adds 1 s at most
+            ulong by = sSbBy.Value;
             while (queued ? SbBusy() || SbLent() : SaveGate.Wait(System.Environment.TickCount, t0) || SbLent()) {
                 int now = System.Environment.TickCount; waited += Math.Min(unchecked(now - last), 1000); last = now;
+                if (sSbBy.Value != by) { by = sSbBy.Value; waited = 0; }   // the ceiling is each owner's own
                 if (!queued && SbHung(kind, waited)) break;
                 try { using (SaveRun.Yield()) Simulator.Sleep(0); }
                 catch (Sims3.SimIFace.ResetException)

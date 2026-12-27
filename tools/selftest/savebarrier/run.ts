@@ -201,6 +201,7 @@ const sites: [string, string, RegExp][] = [
   ['separate save temporary names are recorded', sepAll, /SbSet\([^\n]*fresh \+ "\.sims3"\)[^]*?SbSet\([^\n]*name \+ "\.sims3"\)/],
   ['travel and move wait for the owner', sbAll, /if \(SbBusy\(\) \|\| SbLent\(\)\)\s*\{\s*if \(mustWrite\) SbWait/],
   ['reset gives the name back', sbAll, /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\);/],
+  ['a late Save As keeps the file it would delete', sepAll, /SbWait\("save as"[^\n]*\n\s*if \(SbLate\(\)\) \{ SbTellLate\(\); return true; \}/],
   ['a late owner is refused at the write', sbAll, /if \(SbLate\(\)\) return 11;[^\n]*\n\s*return write\(\);/],
   ['options save puts no name back once late', dsAll, /finally\s*\{\s*SbBack\(Sims3\.UI\.Responder\.Instance\.OptionsModel, back\);/],
 ];
@@ -461,6 +462,10 @@ static partial class Fixes {
     Simulator.CurrentTask = other; SbGiveBack(s, hung, mineB); need(sSbHeld && s.SaveName == "newer.sims3", "late owner under the save that went on");
     Simulator.CurrentTask = me; SbGiveBack(s, back, mine); s.SaveName = "newer.sims3"; Simulator.CurrentTask = other; sSbGone.Add(other.Value); need(!SbClaim() && !sSbHeld, "a late owner claims no free name"); SbGiveBack(s, hung, mineB); need(s.SaveName == "newer.sims3", "late owner after it"); need(!SbLate(), "the outermost release ends the late mark");
     Simulator.CurrentTask = me; SbRestore(); sKind = "save"; busy = false; s.SaveName = "mine.sims3";
+    // the ceiling is each owner's own: a new owner during the wait is not dropped for the old one's time
+    { ObjectGuid third = new ObjectGuid { Value = 9 }; Simulator.CurrentTask = other; SbClaim(); Simulator.CurrentTask = me; sKind = "move"; naps = 0; broken = sSbBroken;
+    nap = delegate { Clock += 1000; naps++; if (naps == 500) { Simulator.CurrentTask = other; SbRelease(true); Simulator.CurrentTask = third; SbClaim(); } if (naps == 900) { Simulator.CurrentTask = third; SbRelease(true); } Simulator.CurrentTask = me; if (naps > 1000) throw new InvalidOperationException(); Simulator.OnSleep = nap; };
+    Simulator.OnSleep = nap; bool syO = false, uO = false, mineO; string backO = SbLend(s, "asked.sims3", ref syO, ref uO, out mineO); Simulator.OnSleep = null; need(naps == 900 && sSbBroken == broken && mineO, "a new owner gets its own ceiling, naps=" + naps); SbGiveBack(s, backO, mineO); SbRestore(); sKind = "save"; s.SaveName = "mine.sims3"; }
     // waited behind a Save As
     s.SaveName = "mine.sims3"; busy = true; s.All.Clear(); Simulator.OnSleep = delegate { s.SaveName = "new.sims3"; }; string askd = SbTarget(true); SbOptionsRefused(true, false); sy = false; u = false; back = SbLend(s, askd, ref sy, ref u, out mine); s.SaveHook(sy, u, false); SbGiveBack(s, back, mine);
     if (s.SaveName != "new.sims3" || sSbHeld) { ok = false; Console.WriteLine("FAIL row the Save As name is not given back: " + s.SaveName); }
