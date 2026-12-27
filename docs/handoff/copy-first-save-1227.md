@@ -257,3 +257,4 @@ Not done:
   has the same hole without the SaveHook patch.
 - Cherry-pick d01677460, saveguard / saveaudit / sepsave rerun, 1.67 and 1.69 compile (the new hook code is NOT compiled by them yet).
 - Untracked `.scratch_edit*.py` still in the worktree root.
+- d01677460 cherry-pick: conflicts in `native/ts3native/clouded.cpp` (aborted, not applied).
