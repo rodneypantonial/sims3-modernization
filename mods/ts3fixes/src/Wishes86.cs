@@ -227,6 +227,29 @@ namespace Ts3Fixes
         {
             public ListenerAction FeedbackHook(Event e)
             {
+                WdCalled(this, e);  // wishdispatchshadow (WishDispatch.cs): shared hook, one patch per method; off: one switch read
+                bool timed = SwOn(kSwEventCost);  // WishFeedbackCost.cs: time per wish feedback while event_cost runs
+                uint t0 = timed ? SrcNowUs() : 0u;
+                bool shadow = sWssOn;  // WishSharedShadow.cs: docs/924 M7.2 shadow, log only
+                WssSnap ss = shadow ? WssBefore((ActiveDreamNode)(object)this) : new WssSnap();
+                ListenerAction r = ListenerAction.Keep;
+                try { return r = FeedbackOrig(e); }
+                catch (ResetException) { throw; }
+                catch (Exception)
+                {
+                    if (!W86FeedbackThrew(W86FeedbackLive(this))) throw;
+                    return ListenerAction.Keep;
+                }
+                finally
+                {
+                    if (timed) WfcAdd((ActiveDreamNode)(object)this, unchecked(SrcNowUs() - t0), r == ListenerAction.Remove);
+                    if (shadow) WssAfter((ActiveDreamNode)(object)this, e, r == ListenerAction.Remove, ss);
+                }
+            }
+
+            // FeedbackHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public ListenerAction FeedbackHook_v036(Event e)
+            {
                 try { return FeedbackOrig(e); }
                 catch (ResetException) { throw; }
                 catch (Exception)
@@ -630,7 +653,7 @@ namespace Ts3Fixes
             {
                 if (!lost) { if (sW86Chain.Count > 0) sW86Chain.Remove(mgr); return; }
                 List<DreamsAndPromisesManager> list = DreamsAndPromisesManager.sNeedToUpdateList;
-                bool drainRemovesIt = (bool)sW86Draining.GetValue(null) && list.Count > 0 && ReferenceEquals(list[0], mgr);
+                bool drainRemovesIt = WutDrainRunning() && list.Count > 0 && ReferenceEquals(list[0], mgr);
                 if (!drainRemovesIt) return;  // the manager stays listed: nothing lost
                 bool on = ShortcutOn("wishupdatelost");
                 int chain;
@@ -681,7 +704,7 @@ namespace Ts3Fixes
                 finally
                 {
                     sW86TestMgr = null; sW86TestRaise = false;
-                    if (m != null) { while (DreamsAndPromisesManager.sNeedToUpdateList.Remove(m)) { } sW86Chain.Remove(m); }
+                    if (m != null) { while (DreamsAndPromisesManager.sNeedToUpdateList.Remove(m)) { } WutForget(m); sW86Chain.Remove(m); }
                 }
             }
             else controls = false;

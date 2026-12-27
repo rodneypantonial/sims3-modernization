@@ -250,6 +250,7 @@ reachmemofirehh
 
 # raidback, newsstoryagent, newsstorykeep (docs/12330), built 2026-12-23: default ON, so not listed.
 # 2026-12-21, moved to default ON as EA-intent gameplay fixes (EA's own path or outcome; user rule 2026-12-21; so no longer listed): activeactornull startdup.
+# 2026-12-21, moved to default ON as EA-intent gameplay fixes (EA's own path or outcome; user rule 2026-12-21; so no longer listed): wishlifetimehh wishrepeatcounthh wishskillfloorhh wishtraitgatehh.
 
 # ---- excluded (default off, not in the set), by reason
 # boatsamenull / daycaresitnull (docs/2235, EA null Sim script errors from the 12-19 long soak), built 2026-12-20, not yet run in game -- moved to default ON 2026-12-21 (EA intent), so no longer listed: boatsamenull daycaresitnull
@@ -669,3 +670,11 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# wishdispatchshadow (docs/924 §5.13, M1 shadow): diagnostics only (compares and counts, changes nothing), default off:
+#   wishdispatchshadow
+# wishdispatchhh (docs/924 §5.16, M1 live): household (hh), default off; in-load A/B in game (wish-m1live-1212b/c), not yet an accepted verdict:
+#   wishdispatchhh
+# wishupdatetaskhh (docs/924 §5.17, M5): household (hh, timing), default off; rewind A/Bs in game (wish-m5-1212, wish-m15-1212), not yet an accepted verdict:
+#   wishupdatetaskhh
+# docs/924 wish engine switches: household (hh), default off, not proven (their repros have no accepted off/on verdict yet):
+#   wishweightscalehh wishunseencopyhh wishtraitexcludehh wishstalebranchhh wishpanelfillhh wishretirehh
