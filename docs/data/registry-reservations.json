@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-8701",
+      "kind": "doc",
+      "from": 8701,
+      "to": 8701,
+      "by": "island-build-1222",
+      "what": "potionorder, potioncontinuepay, orderowncopy",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-74030",
+      "kind": "fixes",
+      "from": 74030,
+      "to": 74059,
+      "by": "island-build-1222",
+      "what": "potionorder 74030-74032, potioncontinuepay 74033-74035, orderowncopy 74036-74038, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
