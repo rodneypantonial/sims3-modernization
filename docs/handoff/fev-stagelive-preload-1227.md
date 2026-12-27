@@ -14,3 +14,13 @@ due); package compiles with `tools/setup/build-fixes.ts`.
 
 Not done: selftest-all, gate-check, `builds.json` row, run-mutants, rule review, any game run (waits for the party smoke).
 Not tested: the game-side wiring and the route-end read.
+
+## Review fixes (2026-12-27)
+
+- Page hold: closure moved to `FevPageHoldDue`, `FevCore.HasDue` (allocation-free) comes first. [inferred: no ildasm, IL not read]
+- A queued preload or fill entry of a held lot is dropped when it would start (`SpiStep`); a ring member still Requested gives
+  its cap slot back (`PlScan`). Must-loads go through; a flight already started finishes.
+- Cancel: the core has no cancel hook, but the hold now asks `FevAlive`, so it ends at the next check after EA drops the event.
+
+`farevents/run.ts` ok and the package compiles (`TS3_REF_DIR` = main checkout `game-copy/assemblies`). Untested: the game-side
+wiring (the queue drop and slot release have source rules only, the `FevAlive` read none) and the new `// mutant:` lines.

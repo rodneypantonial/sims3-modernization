@@ -546,7 +546,7 @@ namespace Ts3Fixes
                 FevAdapter a = FevFor(x);
                 if (a == null || !FevOn(x.Kind) || x.Phase != FevPhase.Planned) return false;
                 bool? live = FevLiveOf(a, x);
-                return live == true && FevCore.HoldsPageIn(x.Phase, live, FevHh(x), FevSeen(lot), FevComing(x));
+                return live == true && FevCore.HoldsPageIn(x.Phase, live, FevAlive(x), FevHh(x), FevSeen(lot), FevComing(x));
             }) != null;
         }
 
