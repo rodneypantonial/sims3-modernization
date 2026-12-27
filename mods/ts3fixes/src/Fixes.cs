@@ -4277,6 +4277,7 @@ namespace Ts3Fixes
                 case "spellchancehh": return Instantiator.kSpellChanceHh;  // off (SpellChance.cs, docs/2229): the same for a caster of the active household
                 case "weddingstatecleanup": return Instantiator.kWeddingStateCleanup;  // WeddingStateCleanup.cs (docs/2544): EA bug fix, ON (restores EA intent)
                 case "takeariskguard": return Instantiator.kTakeARiskGuard;  // EA bug fix, off (TakeARiskGuard.cs, docs/529 §4)
+                case "afcsticky": return Instantiator.kAfcSticky;  // EA bug fix, off, needs autonomyfailcooldown (AutonomyFailCooldown.cs, docs/2080)
                 case "playpenflags": return Instantiator.kPlaypenFlags;  // EA bug fix, ON (EaBugs500.cs, docs/500)
                 case "cuddledollload": return Instantiator.kCuddleDollLoad;  // EA bug fix, ON (ImaginaryFriendFix1215.cs, docs/2057): the Cuddle Time with imaginary doll moodlet tooltip no longer throws after a load (doll name found again)
                 case "cuddledollloadhh": return Instantiator.kCuddleDollLoadHh;  // household Sims too, ON (ImaginaryFriendFix1215.cs, docs/2057)
@@ -5851,6 +5852,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives
