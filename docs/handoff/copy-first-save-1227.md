@@ -2,6 +2,19 @@
 
 Rule: never stop the player (warn, copy, repair after). No game, selftest-all, gate-check or push by the builder. src = mods/ts3fixes/src.
 
+## Done 2026-12-28, second builder (stopped at context cap)
+- A: 1.67 and EA 1.69 compiled clean at 46d3e0b69 (no change).
+- B (506ce2487): queued save fails or throws with a quit/load held: one more try under a new name, notice, then the quit. Both fail: notice, held quit dropped (EA's failed save-and-quit: `SaveGame` false, so no transition; stays in game; read in il-ea169 and il-steam167, QuitToWindowsAndSave and the two quit-to-menu dialogs). Cancelled name dialog = no failure (`sSbCancelled`, set in SeparateSaveHook when EA left SaveName untouched). savebarrier 0 (13/13), saveguard+sepsave 0 (394).
+- C (c49232784): `sSbOwnLoad` around Compaction.CompactGo's reload. savebarrier 0 (14/14).
+- thwait merge (C:\ts3wt\thwait-save-stack-1228): DisposeSpread.cs changed in the queued task loop inside SbLater, new SbQueued/SbRetry below kSbLaterLost, one condition in SbHold. SbRun and SbOptionsRefused untouched.
+
+## Still open, this order
+- D: in `SbHold`, `SgNotice` "Your game is still saving. It quits or loads as soon as the save is done." New `[Tunable] public static bool kCloudedSaveQueue = true;` (Instantiator.cs ~1108) plus `<kCloudedSaveQueue value="True" />` (build-fixes.ts ~450); gate only `SbLater` (`!Instantiator.kCloudedSaveQueue ||` return false; no task, so no hold). Stub it in savebarrier/run.ts laterRun.
+- E: CloudedSeparateSave.cs, before `if (saved || run == null || !run.sSgKeepOld ...`: `if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);` plus a sepsave case and mutant. The new-name retry path already tells (name null, not written).
+- F: tests/mutants for D, E; real sepsave case for the `// mutant: ["a cancel is not seen"...]` line (no test kills it yet); full saveaudit run (not run); savebarrier, saveguard again; compile 1.67 and EA 1.69.
+- Then the list below: steps 0 and 3 done except as above; `.keep` notice, Save As sleep in IL, compaction "no details" after a trip home (`:World` suffix), stale texts, papers (PLAN.md, fix ledger, docs/1061).
+
+## Earlier handoff
 ## Done
 1. `CloudedSaveGuardCore.Bare` cuts at `:` (`X.sims3:World` after a trip home / Edit Town), `SgSameName` compares both sides bare. Commit 4f8f0017d; mutant killed.
 2. `SeparateSaveHook` (all of `ApplySeparateSave`) is installed whenever `sCbSaveHooked`, also with `kCloudedSeparateSave` off. With `Separate` false (EA method missing) a copy that fails at the write now says `kNoCopyNoSave`. saveguard/sepsave pass (426, 394); switch mutant killed.
