@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-8406",
+      "kind": "doc",
+      "from": 8406,
+      "to": 8406,
+      "by": "future-build-1222",
+      "what": "traveldeathvisible, chipchallengenotice, botbuypay",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-71190",
+      "kind": "fixes",
+      "from": 71190,
+      "to": 71219,
+      "by": "future-build-1222",
+      "what": "traveldeathvisible 71190-71192, chipchallengenotice 71193-71195, botbuypay 71196-71198, the rest spare",
+      "at": "2026-12-22T12:30:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
