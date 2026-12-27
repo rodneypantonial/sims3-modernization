@@ -107,6 +107,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFirebravepanic = true;  // ON by default (EA bug fix); firebravepanic (docs/12150): a brave Sim who goes to put out a burning Sim does not panic first
         [Tunable] public static bool kFiresafe = true;  // ON by default (EA bug fix); firesafe (docs/12150): children and pets leave a burning house
         [Tunable] public static bool kOrphanroommate = false;  // off by default; orphanroommate (docs/12150): a roommate does not count as the adult who looks after the children
+        [Tunable] public static bool kGhostjoblot = true;  // ON by default (EA bug fix: jobs that cannot be finished); ghostjoblot (docs/8800): work at a job lot counts for the job of that lot, also when another job is the current one
+        [Tunable] public static bool kSpiritspeed = true;  // ON by default (EA bug fix); spiritspeed (docs/8800): capturing spirits takes EA's tuned time every time, instead of less with every capture
+        [Tunable] public static bool kGhoststory = true;  // ON by default (EA bug fix); ghoststory (docs/8800): investigations in rabbit holes show the messages EA wrote for them
+        [Tunable] public static bool kGhostlamps = true;  // ON by default (EA bug fix); ghostlamps (docs/8800): lamps get their own colour and brightness back after a ghost hunter job
+        [Tunable] public static bool kGhostgone = true;  // ON by default (EA bug fix); ghostgone (docs/8800): ghosts of a job that ran out leave no relationships behind
+        [Tunable] public static bool kGhostreactlist = true;  // ON by default (small saving, same results); ghostreactlist (docs/8800): the list of Sims who saw an angry ghost drops entries that are too old to matter
         [Tunable] public static bool kGoHomeShortcut = true;       // unseen townies arrive home without the long walk
         [Tunable] public static bool kBuildingTripShortcut = true; // ... at work, school and shops
         [Tunable] public static bool kTraitWeights = true;  // ON (EA intent, 2026-12-21); traitweights (docs/2092): a baby's inherited parent and grandparent traits are drawn with their own RandomWeight (EA builds the weight list positive-first and reads the drawn index negative-first)

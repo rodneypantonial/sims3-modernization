@@ -131,6 +131,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFirebravepanic value="True" />
     <kFiresafe value="True" />
     <kOrphanroommate value="False" />
+    <kGhostjoblot value="True" />
+    <kSpiritspeed value="True" />
+    <kGhoststory value="True" />
+    <kGhostlamps value="True" />
+    <kGhostgone value="True" />
+    <kGhostreactlist value="True" />
     <kInstantiator value="True" />
     <kAutoSkillDesire value="True" />
     <kGoHomeShortcut value="True" />
