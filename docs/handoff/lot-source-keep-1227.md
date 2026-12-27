@@ -13,3 +13,9 @@ Left before a gate row:
 - Design step 4 (refusals to warnings) is not in here; `SgKeepWrite` still refuses on a failed copy.
 
 Remaining ways to lose a last good source: see design (.keep has no repair path; EA .backup after two bad saves; never-saved game has no copy). A marked lot that stays loaded and is saved keeps the loss in the save; only the older page and .keep copies hold the rest. A lot short while no judge runs (guard off) is not marked. A prune already on the worker when the mark is written can still delete.
+
+Tests (targeted only, no selftest-all): native `clouded: PASS`; the full native selftest stopped later at gcmark-test.h:512 (earlier run: rwait-test.h:109), both outside this change, so no clean full run yet. saveguard 397/397, travelhold, householdexempt, cloudinggates, cloudedretryrefs pass. savebarrier and saveaudit hit the 100 s limit while running their mutants; rerun them whole at the gate.
+
+Review fix pass (2026-12-27): review findings 1-5 fixed (a496af7c7, 413762d58). Carry op 22 added; CL_IC_VERSION not changed. limits54 was already in; 11 of 12 native selftest load commits picked, 16feda97c skipped (selftest.cpp conflict).
+Tests: saveguard 399/399, travelhold, cloudinggates, cloudedretryrefs, recloudtrigger, savebarrier (8/8 mutants), saveaudit ran clean; native `--clouded` PASS after the picks. Full native selftest NOT finished (stopped).
+Next: item 7 (repro queue, package builds, register, pin, dry run).
