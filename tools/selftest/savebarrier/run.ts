@@ -191,39 +191,44 @@ static class GameStates {
   public static void TransitionToLeaveInWorld() { Fixes.QuitSaveHook.LeaveHook(); }
   public static void TransitionToGameStateQuit() { Fixes.QuitSaveHook.QuitHook(); }
   public static void TransitionToGameStateQuitNoCheck() { Fixes.QuitSaveHook.QuitNowHook(); }
+  public static void TransitionToGameStateReloadWorld(string f, Sims3.UI.GameEntry.SaveGameMetadata m, InWorldState.SubState s, bool b) { Fixes.QuitSaveHook.ReloadHook(f, m, s, b); }
 }
-static class InWorldState { public static void ExplorerExitToLauncher() { Fixes.QuitSaveHook.LauncherHook(); } }
+namespace Sims3 { namespace UI { namespace GameEntry { public class SaveGameMetadata { } } } }
+static class InWorldState { public enum SubState { LiveMode } public static void ExplorerExitToLauncher() { Fixes.QuitSaveHook.LauncherHook(); } }
 static partial class Fixes {
   static bool SbBusy() { return true; }
   static List<string> said = new List<string>(); static string order = "";
   static void ShortcutLog(string s) { }
   static void SgNotice(string s) { said.Add(s); }
-  public class DisposeSaveHook { public bool Throw; public bool SaveHook(bool a, bool b, bool c) { order += "s"; if (Throw) throw new InvalidOperationException(); return true; } }
+  public class DisposeSaveHook { public bool Throw, Fail; public bool SaveHook(bool a, bool b, bool c) { order += "s"; if (Throw) throw new InvalidOperationException(); return !Fail; } }
   ${code}
   static int Main() {
     var s = new DisposeSaveHook(); bool ok = true;
-    Sims3.Gameplay.Function[] quits = { GameStates.TransitionToLeaveInWorld, GameStates.TransitionToGameStateQuit, GameStates.TransitionToGameStateQuitNoCheck, InWorldState.ExplorerExitToLauncher };
+    Sims3.Gameplay.Function[] quits = { GameStates.TransitionToLeaveInWorld, GameStates.TransitionToGameStateQuit, GameStates.TransitionToGameStateQuitNoCheck, InWorldState.ExplorerExitToLauncher,
+      delegate { GameStates.TransitionToGameStateReloadWorld("a", null, InWorldState.SubState.LiveMode, true); } };
     foreach (var quit in quits) {
       order = ""; quit(); ok &= order.Length == 1;                              // nothing queued: EA's at once
       order = ""; ok &= SbLater(s, false, false, false); quit(); quit();
       ok &= order == "";                                                        // held: the hook returns, neither saves nor quits
-      Simulator.Run(); ok &= order == "s" + "LQNX"[Array.IndexOf(quits, quit)] && said.Count == 0;   // written, then quit once
+      Simulator.Run(); ok &= order == "s" + "LQNXR"[Array.IndexOf(quits, quit)] && said.Count == 0;   // written, then quit once
     }
     order = ""; s.Throw = true; SbLater(s, false, false, false); GameStates.TransitionToLeaveInWorld(); Simulator.Run(); ok &= order == "sL" && said.Count == 1;
     order = ""; s.Throw = false; SbLater(s, false, false, false); Simulator.Run(); ok &= order == "s";   // no quit left over
+    said.Clear(); order = ""; s.Fail = true; SbLater(s, false, false, false); GameStates.TransitionToGameStateQuit(); Simulator.Run(); ok &= order == "sQ" && said.Count == 1;   // not written: told, and the quit still goes
     return ok ? 0 : 1;
   }
 }`);
   try { execFileSync(CSC, ['/nologo', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' }); execFileSync(exe, [], { stdio: 'ignore' }); return true; }
   catch { return false; }
 }
-const stubs: [string, string][] = [['LeaveOrig', 'L'], ['QuitOrig', 'Q'], ['QuitNowOrig', 'N'], ['LauncherOrig', 'X']];
-const counted = stubs.reduce((c, [n, l]) => c.replace(`public static void ${n}() { }`, `public static void ${n}() { order += "${l}"; }`), later);
+const stubs: [string, string][] = [['LeaveOrig', 'L'], ['QuitOrig', 'Q'], ['QuitNowOrig', 'N'], ['LauncherOrig', 'X'], ['ReloadOrig', 'R']];
+const counted = stubs.reduce((c, [n, l]) => c.replace(new RegExp(`(public static void ${n}\\([^)]*\\) \\{) \\}`), `$1 order += "${l}"; }`), later);
 const laterOk = laterRun(counted, '');
 if (!laterOk) console.log('FAIL queued save: a throw is told, a quit waits for it');
 let laterKilled = 0;
 const laterMut: [string, string][] = [['(!SbHold(GameStates.TransitionToLeaveInWorld)) ', ''], ['(!SbHold(GameStates.TransitionToGameStateQuit)) ', ''],
   ['(!SbHold(GameStates.TransitionToGameStateQuitNoCheck)) ', ''], ['(!SbHold(InWorldState.ExplorerExitToLauncher)) ', ''],
+  ['(!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ', ''], ['if (!save.SaveHook(false, sSbLaterName, sSbLaterAs)) SgNotice(kSbLaterLost);', 'save.SaveHook(false, sSbLaterName, sSbLaterAs);'],
   ['if (then != null) then();', ''], ['sSbLater = ObjectGuid.InvalidObjectGuid;', ''], ['SgNotice(kSbLaterLost); }\n                    }', '}\n                    }']];
 for (const [from, to] of laterMut) {
   const at = from.startsWith('(!') ? 'if ' + from : from;

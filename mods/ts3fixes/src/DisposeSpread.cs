@@ -43,6 +43,7 @@ namespace Ts3Fixes
             Patch(typeof(GameStates), "TransitionToGameStateQuit", Type.EmptyTypes, typeof(QuitSaveHook), "QuitHook", "QuitOrig");
             Patch(typeof(GameStates), "TransitionToGameStateQuitNoCheck", Type.EmptyTypes, typeof(QuitSaveHook), "QuitNowHook", "QuitNowOrig");
             Patch(typeof(InWorldState), "ExplorerExitToLauncher", Type.EmptyTypes, typeof(QuitSaveHook), "LauncherHook", "LauncherOrig");
+            Patch(typeof(GameStates), "TransitionToGameStateReloadWorld", new Type[] { typeof(string), typeof(Sims3.UI.GameEntry.SaveGameMetadata), typeof(InWorldState.SubState), typeof(bool) }, typeof(QuitSaveHook), "ReloadHook", "ReloadOrig");
         }
 
         // 0 run, 1 destroy everything now (save, travel, build/buy or any other non-live state), 2 drop (world going away)
@@ -198,7 +199,7 @@ namespace Ts3Fixes
                     while (sSbLaterAgain)
                     {
                         sSbLaterAgain = false;
-                        try { save.SaveHook(false, sSbLaterName, sSbLaterAs); }
+                        try { if (!save.SaveHook(false, sSbLaterName, sSbLaterAs)) SgNotice(kSbLaterLost); }   // not written: the old file stays, and a held quit still goes
                         catch (ResetException) { throw; }
                         catch (Exception x) { ShortcutLog("save-barrier: queued save threw " + x.GetType().Name); SgNotice(kSbLaterLost); }
                     }
@@ -234,6 +235,9 @@ namespace Ts3Fixes
             public static void QuitNowOrig() { } // receives GameStates.TransitionToGameStateQuitNoCheck's original header
             public static void LauncherHook() { if (!SbHold(InWorldState.ExplorerExitToLauncher)) LauncherOrig(); }
             public static void LauncherOrig() { } // receives InWorldState.ExplorerExitToLauncher's original header
+            // Load of another save from inside the game: the world goes too
+            public static void ReloadHook(string file, Sims3.UI.GameEntry.SaveGameMetadata meta, InWorldState.SubState state, bool flag) { if (!SbHold(delegate { GameStates.TransitionToGameStateReloadWorld(file, meta, state, flag); })) ReloadOrig(file, meta, state, flag); }
+            public static void ReloadOrig(string file, Sims3.UI.GameEntry.SaveGameMetadata meta, InWorldState.SubState state, bool flag) { } // receives GameStates.TransitionToGameStateReloadWorld's original header
         }
 
         public class DisposeSaveHook

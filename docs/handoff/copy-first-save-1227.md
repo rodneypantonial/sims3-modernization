@@ -258,3 +258,18 @@ Not done:
 - Cherry-pick d01677460, saveguard / saveaudit / sepsave rerun, 1.67 and 1.69 compile (the new hook code is NOT compiled by them yet).
 - Untracked `.scratch_edit*.py` still in the worktree root.
 - d01677460 cherry-pick: conflicts in `native/ts3native/clouded.cpp` (aborted, not applied).
+
+## 2026-12-28: compile, finding 4, quit hold (supersedes the lines above where they differ)
+Done:
+- ts3fixes compiles for 1.67 and EA 1.69, quit hold and reload hold included.
+- Separate false (switch off or patch missing): the unarmed refusals now try an immediate copy (op 19) and write; only a
+  failed copy keeps the old file and tells the player (`kNoCopyNoSave`). Four mutant lines in `SgKeepWrite`, proven to fail.
+  saveguard 426/426, sepsave 387, saveaudit pass.
+- Queued save that returns false is now told (`kSbLaterLost`); the held quit still goes. In-game load of another save
+  (`TransitionToGameStateReloadWorld`) is held like a quit.
+Open:
+- savebarrier rerun after the hold changes: see the newest commit.
+- Review: a refusal is left when Separate is false and no copy can be made (writing would delete the only good lot data;
+  Save As with a new name is assumed to still work, not traced). The `kSbLaterLost` notice before a quit may not be seen.
+  Compaction calls the reload itself, so it is held too.
+- `.scratch_edit*.py` still untracked (a hook blocks deletes).
