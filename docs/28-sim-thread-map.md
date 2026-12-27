@@ -36,6 +36,7 @@ Route plans left the sim thread (vanilla 105 / 269 / 83 -> 41 / 79 / 19), but pa
 - **The simstack sampler cannot split it** [measured, this refresh]: 73-83% of sim-thread samples hit the 24-frame cap, only 5.0-5.9% carry any timed-stage frame and 2-5% reach `Simulate` at all. sim-budget-report's "other" contributor list (leaf of samples with neither a timed nor a Mono-range frame) is therefore a sample of truncated deep stacks (allocator `0x4E5E40`, height ray `0x67E2B0`, quadtree `0x681CF0`, `Query_GetObjectsOnLot 0x7499B0`, object hash `0x939100`), mostly work from inside the script stages; do not read it as the remainder's content. The few untimed samples that do reach `Simulate` (20 / 29 / 43 in the rel015 runs) sit at `Simulate+0x40A` (the `0x7FD520` chain) and `+0x453` (services: UTFWin visuals, audio), then the per-frame GC chain `0xE49FB0 -> 0xE49F10 -> 0xE49DA0` (no `0xE4A050` frame ever appears: the Frida hook trampoline hides it, so whether GC time leaks into "other" is open [inferred]), publish and the pump.
 - Short-stack OS waits are 11-17% of untimed samples: part under the arena lock wrapper `0x4E69D0` (~2-4 ms/s) and `Semaphore_Wait 0x4E2760` (< 1 ms/s) [measured share, ms inferred]; the rest has no caller frame.
 - **Hitch relevance** [measured frames]: "other" leads 10 of 262 frames >= 300 ms in the natural set (4%). The 6 frames >= 1 s it leads are one SV soak episode (`overnight-1023-...-sv-soak-cand`, 1.2-2.3 s each, script stages <= 15 ms), which the night note attributes to own-START route jobs with the sim in `WaitAsyncDone`/`WaitJobDone` (`docs/data/results/2026-10-23-queue-overnight-1023.md`), i.e. route waits taken at an untimed point, not loop overhead.
+- **Update 2026-11-20 (§0.8):** the 11-19 Frida columns split it: services 51 / 41 / 31, pre-locomotion (`SacsManager_Update`) 39 / 37 / 38, job pump 1-2 ms/s (BP / IP / SV); the rest (~87 / 137 / 218) is the per-tick GC call plus pacing [inferred]. `[OtherSplit]` (built, off) splits services per slot and SACS sweep vs drain; open work in §0.8 "Handoff".
 - **Verdict: LEAVE** as a target (EA loop overhead, pacing, UI services = Apex's UTFWin/publish area). To split it for real, add four `stutter-profile.js` timers (`0x59ED70`, `0x7FD520`, the pump call `0xD81FC3`, `0x7694B0`, ~1 h) next time that script is touched, and run `sim-budget.json` with `[HitchAttr]` so route waits get their own bucket.
 
 ### 0.4 Who leads the hitches (natural set, 286 profiled minutes) [measured frames, cause split per docs/160]
@@ -91,6 +92,66 @@ Owner: **us** = routing, script, Mono; **Apex** = engine, visuals, render, looku
 7. Unseen agent and script throttles (ranks 7-8): steady ms/s, few hitches, ~2 h + nights.
 8. Measurement, before picking beyond this: `sim-budget.json` with `[HitchAttr]` (1 night) + the four "other" timers (~1 h).
 9. Mono fast paths (rank 9), then the second-thread offloads (rank 10): steady throughput, no hitch effect in the data.
+
+### 0.8 Splitting "other" (2026-11-20, offload lane 1120)
+
+**What the Frida timers already show** [measured]: `tools/frida/stutter-profile.js` has carried the four §0.3 timers since
+2026-11-15 (`svcUpdate` 0x59ED70, `preLoco` 0x7FD520, `pump` 0x59A430, `other7694` 0x7694B0, the last CSV columns). Means of
+the unpaused seconds of `unseen-rate-ab-1118` (2026-11-19, Apex + bridge, both arms, ~1580 s per world):
+
+| ms/s | BP | IP | SV |
+|---|---|---|---|
+| services (`svcUpdate`) | 50.9 | 41.1 | 31.3 |
+| pre-locomotion (`preLoco`) | 39.2 | 37.3 | 38.4 |
+| job pump (`pump`) | 1.3 | 0.9 | 2.3 |
+| `0x7694B0` | 0.0 | 0.0 | 0.0 |
+| left after every timed stage (1000 - script - threaded - GC mark - fin - route - anim - loco - publish - the three above) | ~87 | ~137 | ~218 |
+
+- `other7694` is 0 because S3SS SmoothPatchPrecise replaces the `IdleSimulationCycle` call at `0xD81FDE` (inside its window,
+  docs/68) [verified site, inferred cause]; pacing is not visible to an entry hook there.
+- The remainder holds the per-tick GC call (`0xE4A050` at `0xD819AA`: ~85 BP / ~138 SV ms/s `gcgMs`, docs/281 §0; the Frida
+  `gcMark` column times only `GC_mark_some`), pacing and the rest of the loop [inferred: GC size matches the remainder's
+  ordering BP < IP < SV].
+
+**`[OtherSplit]` (built 2026-11-20, `othersplit.cpp`, default off, counters v221 `os*` at 0x6A38)** splits the rest natively
+by call site inside Simulate, all `call rel32` retargets whose callees have no other direct caller [verified, capstone on the
+Steam 1.67 exe; none in the S3SS window]: services per slot function (a copy of `ServiceList_SimUpdate`'s 0x44-byte loop at
+the four call sites `0xD81AA2` / `0xD81C8E` / `0xD81E73` / `0xD81F55`, keyed by `[svc vtable +0x20]`: `0x869000` audio,
+`0x7F1530` UI, `0xD4D6D0` thumbnails, `0x96C2F0` camera, `0xC7E300` World, `0x733D30`, `0x740A70`, `0x9E52C0`, `0xA23B50`,
+`0xEC5340`, `0x76B1A0` script messages), pre-locomotion `0xD81C45`, `0x76C5E0` (`0xD81BB5`, `0xD81E5A`), `0x769420` lock
+step (`0xD81A41`, takes host+0xA78), `0xD7FE80` (`0xD81D14`, `0xD81EFD`), the publish wrapper `0x76C8A0` (`0xD81DF5`,
+`0xD81E9E`, incl. the inner `0x593590`), the paused-branch sleeps (`0xD81AF7`, `0xD81B16`), and the iteration wall time (a
+`SimLoopAdd` callback, simloop.cpp). Pacing = `osIterMs` - every timed part (Frida stages, `os*`, `pumpUs`, `gcgMs` with
+`[GC] IdleGate=2`). The Frida `svcUpdate` column reads 0 while it is on. Queue `othersplit-diag-1120` (RUN FIRST, BP / IP /
+SV 10 min with `--camera-pan` + a BP thumbnail job) gives ms/s per part; results go in §0.9.
+
+**Why each part moves or stays** (decided per part once §0.9 has numbers):
+- UI service slot `0x7F1530` and UTFWin visuals: stay; the window tree has no lock and is ticked on the sim thread (docs/43 §8 #6).
+- Audio `0x869000`: candidate only if it is pure mixing state (not traced).
+- Pacing / sleeps: idle time, not work; nothing to move.
+- Job pump: 1-2 ms/s, and its shared jobs already have a switch (`[JobQueue] SimSkipShared`, offload inventory #1).
+- GC per tick: covered by `[GC] IdleGate` / G5 (docs/281, docs/287).
+- Pre-locomotion `0x7FD520` (~38 ms/s, the largest named part) is `SacsManager_Update` on `[0x11D8D40]` [verified, docs/51 §553]: (a) a round-robin sweep of one SACS component per call (`0x94E9C0` at `0x7FD543`, a backstop for the SACS pass `0x571AD0` [inferred]) and (b) the deferred-driver drain: each driver re-requested through `0x7FD3E0` gets up to 10 pumps of `0x804580` (`0x7FD460` at `0x7FD57B`), which raises C# events synchronously (`0x742710`). No offload: C# on the sim thread, non-atomic refcounts, results read by locomotion and the pose pass in the same step. `[OtherSplit]` times (a) and (b) apart (`osSacsSweepUs`, `osSacsDrainUs` / `osSacsDrainN`). If (b) dominates, the only lever is deferring drivers whose every bound actor is an unseen NPC (household, selected or unknown scope pumped as vanilla), which moves work later rather than removing it [inferred], so it needs a timing A/B before any claim.
+
+**Handoff (stopped 2026-11-20 on Rodney's call; no new builds or jobs queued):**
+- Built, merged default off: `[OtherSplit]` 0.36.296-othsplit1 (builds.json `ts3native.asi.offload-other-1120`). NOT RUN.
+- Next run: `tools/harness/queues/othersplit-diag-1120.json` (RUN FIRST, ~60 min, BP / IP / SV 10 min + camera pan, BP
+  thumbnail job; smoke first). Reads per world: ms/s per service slot, SACS sweep vs drain, publish wrapper, lock step,
+  iteration wall; `pumpUs`, `thumb*`, `gcgMs` beside it. Pacing = `osIterMs` - every timed part.
+- Movable after numbers (none built): (1) SACS deferred-driver drain `0x7FD57B`: defer drivers whose every bound actor is an
+  unseen NPC (household / selected / unknown scope pumped as vanilla); a throttle, not an offload; only if `osSacsDrainUs`
+  dominates `osPreLocoUs`. (2) Service slots `0x733D30` (ResourceChangeMonitor) and `0x9E52C0` (InGameAd): every-2nd-step
+  rate limit if either is >= ~2 ms/s. Stay: UI `0x7F1530`, camera `0x96C2F0`, script messages `0x76B1A0`, state machine
+  `0xEC5340`, `0xA23B50` (routing-linked), audio `0x869000` (~2 ms/s, mixing already off-thread), World `0xC7E300` (job
+  posts, routing snapshot: read it only if large), pacing / sleeps (idle), job pump (1-2 ms/s; `[JobQueue] SimSkipShared`
+  covers its shared jobs), GC per tick (`[GC] IdleGate` / G5).
+- Lot streaming + thumbnail (offload inventory #5, the planned Apex-fork lane): no fork branch, no PR draft. Lot adds on the
+  pump measured ~1.0 / 0.3 ms/s BP / IP with max pass 12 / 10 ms (`offload-a-diag-1118`, no pan); `0xD5D910` makes no D3D
+  call (docs/51 §553), its 38 sim-thread calls in the 10-15 [Verify] runs are cache / queue lookups under lock `0x1088330`.
+  Reopen only if the diag's pan shows `pumpMaxUs` >= ~50 ms or `thumbMaxUs` >= 50 ms (then: time-budgeted pump or a shorter
+  main-side hold in `0xD5CBD0`, both ours in ts3native, not Apex's D3D area).
+- Timing: none run. Per built switch: ABBA 10-min arms per world (`--ab`, needs quiet machine, smoke first, external-load
+  check), per-arm sim ms/s + hitch p99 / p99.9 / max / counts >= 50/100/250/500 ms, gain against the bundle.
 
 ## Sources and units
 
@@ -259,7 +320,7 @@ Goal: ms of sim-thread time per lot activation, how many activations land in one
 | `lotSetActive` | `0xAC20E0` | `53 8A 5C 24 08` (5) | On/off changes per second (`[lot+0xC1] != arg` and `[lot+0xC9] == 0`): shows whether the throttle limits activations per update |
 | `syncPostWait` (optional) | `0x7D98C0` | `51 53 56 57 8B F1` (6) | Count and wait ms when the second stack argument is 0 (synchronous) and the caller is the sim thread: covers 5.3 item 2 |
 | `objScene` (optional, off by default) | `0xABFAC0` | `83 EC 0C 83 B9 64 03 00 00 00` (10) | Per-object ms histogram, to find heavy objects (store content). High call rate during an add: short runs only |
-| `thumb` (optional `Thumb=1`, off by default; 2026-11-18, counters v212) | `0xD5D910` `ThumbnailManager_CreateThumbnailTexture` (thiscall, 5 args, `ret 0x14` [verified asm]) | `55 8B EC 83 E4 F8` (6) | `thumbCalls` / `thumbUs` / `thumbMaxUs` on the sim thread, `thumbOffSim` = calls on any other thread (not timed). D3D CreateTexture + per-level lock/fill/unlock on the calling thread (docs/43 §1). Offload inventory 1118 candidate 5: decides whether the fill is worth moving; no offload built because the texture is created on the device and handed to the request queue under lock `0x1088330` in the same call, so a deferral changes when the texture exists for the IC's caller [inferred, docs/43 §4]; diag first (queue `offload-a-diag-1118`) |
+| `thumb` (optional `Thumb=1`, off by default; 2026-11-18, counters v212) | `0xD5D910` `ThumbnailManager_CreateThumbnailTexture` (thiscall, 5 args, `ret 0x14` [verified asm]) | `55 8B EC 83 E4 F8` (6) | `thumbCalls` / `thumbUs` / `thumbMaxUs` on the sim thread, `thumbOffSim` = calls on any other thread (not timed). **Correction 2026-11-20 (docs/51 §553):** the texture branch (`Texture_Create2D`, MANAGED pool, `Texture_FillLevels` with colour 0, no source pixels) runs only when the out-pointer arg2 is non-NULL, and all 12 call sites pass 0 [verified asm], so the call does no D3D work: its sim-thread time is key building and cache / queue lookups under lock `0x1088330` (the main thread's drain `0xD5CBD0` holds the same lock). The 2026-10-15 [Verify] runs saw 38 sim-thread calls vs 1710 on the main thread. No texture offload to build; `thumbUs` / `thumbMaxUs` from queue `othersplit-diag-1120` decide whether the lock wait is worth a look |
 
 Per-second CSV columns (like `stutter-profile.js`): `lotAdds`, `lotAddMs`, `lotAddMaxMs`, `lotAddObjs`, `lotRemoves`, `lotRemoveMs`, `pumpMaxMs`, `lotScoreMs`, `lotSetActive`. Per event (JSONL): `{t, kind, lot, lotId, objs, ms, passMs}`. Reserve the counter slots in `docs/registry.md` before building.
 
