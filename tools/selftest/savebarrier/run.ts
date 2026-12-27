@@ -323,9 +323,10 @@ static partial class Fixes {
     said.Clear(); noShow = true; CloudedIc.File = "Town.sims3\\n"; sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 1 && CloudedIc.File == "Town.sims3\\n";
     noShow = false; sSbNoteSeen = false; SbOweStep(); ok &= said.Count == 2 && CloudedIc.File == "";
     // a note longer than one native read: nothing unshown is deleted, no half name, the file is named
-    said.Clear(); CloudedIc.File = ""; for (int i = 0; i < 100; i++) CloudedIc.File += "Long town " + i + ".sims3\\n";
+    said.Clear(); CloudedIc.File = ""; for (int i = 0; i < 100; i++) CloudedIc.File += i + " Long town.sims3\\n";
     string whole = CloudedIc.File; sSbNoteSeen = false; SbOweStep();
-    ok &= said.Count == 1 && CloudedIc.File == whole && said[0].Contains("save-lost.txt") && said[0].Contains("\\"Long town 0\\"") && !said[0].Contains("\\"Long town 56");
+    ok &= said.Count == 1 && CloudedIc.File == whole && said[0].Contains("save-lost.txt") && said[0].Contains("\\"0 Long town\\"")
+      && said[0].Split('"').Length - 1 == 2 * (whole.Substring(0, 1024).Split('\\n').Length - 1);   // whole lines only
     return ok ? 0 : 1;
   }
 }`);
