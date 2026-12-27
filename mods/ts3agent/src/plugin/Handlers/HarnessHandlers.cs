@@ -591,6 +591,8 @@ namespace Ts3Agent
             // answer is fine, so take the first enabled button ("" matches every caption) instead of one rule per question.
             new[] { new[] { "at the coffee machine, your coworker" }, new[] { "" } },
             new[] { new[] { "mod scripts found" }, new[] { "accept", "ok", "continue" } },
+            // ts3fixes "Switch anyway?" (CloudedPlayPickCore.Question): Yes would play the family without its house
+            new[] { new[] { "could not be loaded, so the family would arrive on an empty lot" }, new[] { "no" } },
         };
 
         // A World Adventures trip asks to name its travel save, and cancelling that dialog drops the trip (2026-11-04 #208 save
@@ -665,6 +667,17 @@ namespace Ts3Agent
             Dictionary<string, object> r = Util.Obj();
             if (modal == null) { r["open"] = false; return r; }
             r["open"] = true;
+            // expect (substring) / key (localization key): press only the dialog with that text, before every other answer path
+            string expect = a.Str("expect", null), key = a.Str("key", null);
+            if (key != null) expect = Sims3.Gameplay.Utilities.Localization.LocalizeString(key);
+            if (expect != null)
+            {
+                List<string> seenText = new List<string>();
+                CollectTexts(modal, seenText, 0);
+                string have = string.Join(" ", seenText.ToArray());
+                if (expect.Length == 0 || have.IndexOf(expect, StringComparison.OrdinalIgnoreCase) < 0)
+                    throw new McpException("dialog is not the expected one, nothing clicked: '" + have + "' expected: '" + expect + "'");
+            }
             // a start-path step answers this dialog itself (StartPathHandlers: purchase confirm, Edit Town place dialog)
             if (HarnessOwnsDialog()) { r["title"] = null; r["clicked"] = "(left to a harness step)"; return r; }
             if (AnswerLifetimeWish(modal, r)) return r;

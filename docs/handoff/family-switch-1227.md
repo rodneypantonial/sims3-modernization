@@ -37,7 +37,7 @@ Log line: `cloudedborn: family switch lot=0x<16 hex> picker=0|1 result=switch|st
 Needs `saveguard-keepout:<lot>` (refuses every page-in of one lot) on a test save copy, `backup-docs.ts` first.
 1. Keep out family B's home, Edit Town, switch to B: dialog after at most 20 s; No: still family A, panel back.
 2. Same, Yes: B is active, `result=switch`; lot empty, page-in retries logged.
-3. Save: refused once, lot named. Save again: full copy made, old file intact. Reload the old copy: house there.
+3. Save: goes through; full copy of the old save made first, one warning naming the lot. Reload the old copy: house there.
 4. `saveguard-on`: the lot loads with B on it (empty plot, no objects placed).
 5. Picker: same with Play; No leaves the arrows usable and Play works again.
 6. Control: lot not kept out: no dialog on either path.
@@ -82,3 +82,20 @@ Open:
   `waitinglocals/run.ts` timed out at 115 s: not passed. selftest-all not run.
 - `game-copy` in this worktree is a junction: remove the worktree only with `tools/worktree-clean.ts`.
 
+
+## Repro: picker path written, not run (2026-12-27)
+- Agent: `auto_dialog {expect|key}` presses only that dialog; kDialogRules answers ours with No; self-check
+  `tools/selftest/switchdialog/run.ts`. `list_households {name}` answers `home_id` (decimal) and `home_id_hex`.
+- Repros `family-switch-picker-{loads,no,yes,yes-save}-sv` (household Goth); queue
+  `tools/harness/queues/family-switch-1227-ea169.json`, dry run preflight ok. Packages `*.family-switch-1227-ea169` registered.
+- The picker path logs `picker=1` (`picker=0` is Edit Town). Case loads logs no `family switch` line: proof is RcIsOut true
+  then `play pick ... paged=1`.
+- No EA confirm dialog is accepted on the picker path: none expected from the existing picker repros [inferred]. If one shows,
+  the wait for our dialog fails and nothing is pressed.
+- yes-save (case d), changed for the warn-do-not-refuse rule: one save before the keepout makes the old file, then one save that must go through (`full copy first` warning exactly once, no refusal). Not run.
+- Not done: `et_switch` (Edit Town, cases No and Yes), its gameplay-preconditions.csv row. Design: command takes
+  `{action: switch, name}` in Edit Town (`et_move_lot {action:"enter"}`), sets `EditTownInfoPanel.sInstance.mInfo` =
+  `BinModel.GetLotInfo(lot)`, calls `SwitchToClick` via RunAsync; accept EA's two dialogs with `auto_dialog {key, accept:true,
+  rules:false}`: `Ui/Caption/GameEntry/EditTown:ChangeActiveHousehold`, then `...:LoseDescendantWarning` or `...:LoseWPWarning`.
+- Before a gate row: et_switch cases, a game run, mutation record, PLAN.md and fix ledger, push.
+- Unknown until run: recloud on an occupied NPC home; Play pressed again after No (picker flow state); object count stable.
