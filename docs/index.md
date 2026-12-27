@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/5902-travel-small-fixes.md` (2026-12-22, decompiled, built, NOT RUN): `relicsetbonus` (ON, 49020-49022): a room's complete relic collection bonus ends once a Sim takes a piece away; `vachomelots` (ON, 49023-49025): RealEstateManager.GetPurchaseableLots reads the owned vacation homes once, not once per lot; same lots. Forced repro queue `force-travelsmall1222-1222`.
