@@ -142,7 +142,15 @@ Open: not game tested; game-side mutant markers in FarEvent.cs not run; no full 
 Done: docs/1064 "Not-held live events"; farevents selftest ok (52 mutants); package compiles (`build-fixes.ts --tag far-events-core-live-1227`, sha256 717e2cd82c3410a29689c1beb984ea4a456c13afd186335b63f0e478ef357e27, this worktree's build/).
 Open: ts3-rule-reviewer pass not run; game-side `// mutant:` markers only checked for unique search strings, run-mutants not run; no builds.json row; check-docs-code, check-live-map, selftest-all, lane gate not run; not game tested.
 Lanes:
-- F3 `FarEventNpcParty.cs`: override `StageLive(r)` = true when the `FevNpcBring` preconditions hold (party static is r.Ea, child Wait or Starting, nothing pending), else false. `Hold` stays. In `FevNpcBring` the core's guests are already in `r.Built`: use `room = sFevBook.Room(now) + r.Built` and `r.Built = Math.Max(r.Built, bring.Count)` instead of `+= extra`. The core supplies no fillers for it.
+- F3 `FarEventNpcParty.cs`: override `StageLive(r)` = true when the `FevNpcBring` preconditions hold (party static is r.Ea, child Wait or Starting, nothing pending), else false. `false` also means no `Hold`; return null for a record that should still be held. In `FevNpcBring` the core's guests are already in `r.Built`: use `room = sFevBook.Room(now) + r.Built` and `r.Built = Math.Max(r.Built, bring.Count)` instead of `+= extra`. The core supplies no fillers for it.
 - F7 `FarEventSchool.cs`: adds no record today. `Scan` (and the push-time watch) must add one (Kind Prom, Lot school, Guests = NPC teens EA would push, Start, End); override `Alive` (EaObject is null, so the default drops the record), `StageLive` = prom owed, `View` = run EA's push.
 - F11 orientation: no adapter code in its worktree yet. Same shape: record with Guests, `Alive`, `StageLive`, `View`.
 - Wedding lane, if the NPC resort wedding returns false from Hold: override `StageLive`.
+
+## How a lane uses StageLive (live branch, finish pass)
+- Keep a normal record (Host, Guests = the NPC Sims EA brings, Lot, Start, End, Key). Override `Alive` if `Ea` is null or can end early.
+- `StageLive(r)`: null = holdable (`Hold` / `Resume` / `End` as before). true = EA runs it and owes these guests now: the core builds them behind the clouded lot, then calls `View(r)` and `Pose`. false = EA runs it, nothing to build. It is asked every 2 s: cheap, no side effects, no yield.
+- `View(r)`: idempotent, run or repeat EA's own push. `Pose`: one interaction per guest on the lot. `Hold`, `Resume`, `End` are never called while `StageLive` is not null.
+- F3 NPC party: as above under F3. F7 prom and F11 orientation: `Scan` adds the record, `StageLive` = the push is owed, `View` = the push.
+- Trick-or-treat: one record per visited lot, Guests = the NPC children EA sends there, End = end of the night. `StageLive` = true only if they should already be on that lot; guests still walking with a body are left alone.
+- Claims on the guests last until `r.End` (or unstage / drop); while claimed, the body is kept by every unload path.

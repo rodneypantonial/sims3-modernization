@@ -529,6 +529,7 @@ namespace Ts3Fixes
             if (lot == null || !SpiOn() || !SpiPipeline(lot.LotId)) return true;
             Sim a = ii.InstanceActor as Sim;
             int act = CloudedSlicedCore.RunAct(IsPlayerSim(a), SpiLoading(lot.LotId), SpiEtaOn());
+            if (act == CloudedSlicedCore.kActRefuse && FevArriving(a, lot)) return true;
             if (act == CloudedSlicedCore.kActRefuse) { PatchCounters()[6024]++; DiagLine(CloudedSlicedCore.RefuseLine(lot.LotId, "run")); return false; }
             if (act == CloudedSlicedCore.kActWait) SpiWaitLoaded(a, lot.LotId, "run", -1);
             return true;

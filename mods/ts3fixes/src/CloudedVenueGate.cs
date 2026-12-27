@@ -80,7 +80,7 @@ namespace Ts3Fixes
             Sim ts = ii.Target as Sim;
             f.TargetPlayer = ts != null && IsPlayerSim(ts);
             f.UserDirected = ii.GetPriority().Level >= InteractionPriorityLevel.UserDirected;   // [inferred] F5: the read Batch589Logic.cs makes
-            f.Linked = !f.Player && HhLinkedNpc(a, ii);
+            f.Linked = !f.Player && (HhLinkedNpc(a, ii) || FevArriving(a, vl));   // never refused: see FevArriving
             f.RefusedBefore = f.Player ? 0 : sVgMemo.Count(a.SimDescription.SimDescriptionId, vl.LotId, VgNowMin());
             return VenueGateCore.Decide(f, out why);
         }

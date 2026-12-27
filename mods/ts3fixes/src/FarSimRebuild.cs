@@ -138,7 +138,8 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sTieLots = new Dictionary<ulong, int>();   // lot -> the reasons counted for it (bits)
         static readonly int[] sTieN = new int[UD.kTies];   // lots kept, per reason, this world
 
-        static bool UdTied(Sim s) { return UdTieWhy(s) != 0; }
+        // a far-event claim too (FarEvent.cs FevClaim): the re-cloud route fade, the frozen page-out user fade and the walk-off end ask only here
+        static bool UdTied(Sim s) { return UdTieWhy(s) != 0 || (s.SimDescription != null && FevClaimed(s.SimDescription.SimDescriptionId)); }
 
         // the one predicate for "must not lose its body"
         static int UdTieWhy(Sim s)

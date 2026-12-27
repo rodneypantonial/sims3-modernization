@@ -2481,6 +2481,7 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 
+- 2026-12-27 far events not-held live events (`feature/far-events-core-live-1227`, needs fold; docs/1064): `StageLive` builds guests behind the clouded lot for events EA runs; claimed guests keep their body (`UdTied`); arriving guests are not refused. Default off, not game tested.
 - 2026-12-27 far events core F0a + F0c interface (`feature/far-events-core-1227`, needs F0b and fold; docs/1064, 1067): shared interface and stubs only, `farevents` + `farev*` default OFF, no behaviour yet. Review findings fixed; lanes edit only their `FarEvent<Lane>.cs`.
 - 2026-12-24 household leftovers (`feature/household-leftovers-1224`, needs fold): only household-owned things hold a lot; `cloudedleftovers` (default ON) returns them and deletes its trash (docs/2016 part 3). Built; targeted selftests only, last `selftest-all` not green, gate not run; **not run in game**; queue `household-leftovers-1224` not armed.
 **NPC homes re-cloud by default 2026-12-24 (feature/recloud-homes-1224, compiled, not run, needs fold):** `kCloudedRecloudHomes` ON; build `ts3fixes.package.recloud-homes-1224b`, queue `recloud-homes-1224` (2 correctness jobs, not armed; household-leftovers-1224 object count to be added first). Open: two homes out at one save, urn placement for a resident who dies elsewhere.

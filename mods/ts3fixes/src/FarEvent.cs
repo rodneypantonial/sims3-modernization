@@ -348,14 +348,34 @@ namespace Ts3Fixes
             if (SimClock.CurrentTicks < r.End) FevGo(r); else FevArm();
         }
 
-        // A throwing StageLive = EA runs it, nothing built.
+        // A throwing StageLive = EA runs it, nothing built. Logged once: the sweep asks every 2 s.
+        static bool sFevLiveThrew;
         static bool? FevLiveOf(FevAdapter a, FevRec r)
         {
             try { return a.StageLive(r); }
-            catch (Exception e) { sFevErrors++; FevFail(a.GetType().Name + " live", e); return false; }
+            catch (Exception e) { sFevErrors++; if (!sFevLiveThrew) { sFevLiveThrew = true; FevFail(a.GetType().Name + " live", e); } return false; }
         }
 
         static bool FevNear(ulong lotId) { Lot l = LotManager.GetLot(lotId); return l != null && HlCamNear(l); }
+
+        // StageLive builds: the camera's own page-in ring (wider than 250 m with raised lot detail), else the lot shows first
+        static bool FevSeen(ulong lotId)
+        {
+            Lot l = LotManager.GetLot(lotId);
+            if (l == null) return false;
+            float ring = CldCamNearM();
+            return CldDist(CameraController.GetTarget(), l) < ring || CldDist(CameraController.GetPosition(), l) < ring;
+        }
+
+        // A guest of a StageLive build on its way to the parked lot is not refused (the lot shows then). One already on the
+        // lot still is: its autonomy would page the lot in and end the staging.
+        static bool FevArriving(Sim a, Lot lot)
+        {
+            FevStage st;
+            if (a == null || a.SimDescription == null || lot == null || !sFevStages.TryGetValue(lot.LotId, out st) || !st.Live || st.Done) return false;
+            ulong id = a.SimDescription.SimDescriptionId;
+            return a.LotCurrent != lot && (id == st.R.Host || (st.R.Guests != null && Array.IndexOf(st.R.Guests, id) >= 0));
+        }
 
         // An adapter's Table() never throws into the core: no table = guests stay the whole time (StateAt).
         // mutant: ["a throwing table aborts the caller", "try { return a.Table(r); }", "return a.Table(r); try { }"]
@@ -420,7 +440,7 @@ namespace Ts3Fixes
                 {
                     FevAdapter a = FevFor(x);
                     if (a == null || !FevOn(x.Kind) || FevHh(x) || !FevCore.Stages(x.Phase, FevLiveOf(a, x))) return false;
-                    return x.Phase == FevPhase.Held || (FevNear(lot) && !FevComing(x));
+                    return x.Phase == FevPhase.Held || (FevSeen(lot) && !FevComing(x));
                 });
                 return r != null && FevStart(r, false);         // one event a lot; the others resume when it shows
             }
@@ -496,7 +516,7 @@ namespace Ts3Fixes
         // A household or selected Sim on the lot (FevHh) or with its current interaction there.
         static bool FevComing(FevRec r)
         {
-            if (FevHh(r)) return true;
+            if (FevHh(r) || SpiWaitState(r.Lot) > 0) return true;   // a household Sim waits at the lot (Go Here has no lot target)
             try
             {
                 foreach (Sim s in Household.ActiveHousehold.Sims) if (FevHeads(s, r.Lot)) return true;
@@ -566,10 +586,14 @@ namespace Ts3Fixes
                         if (st.Live)
                         {
                             // over, switched off or nobody looks: shown, everything free again
-                            // mutant: ["an unwatched live build stays clouded", "|| !FevNear(p.Key))", ")"]
-                            // mutant: ["a switched off build keeps its claims", "sFevBook.Unstage(st.R); continue;", "continue;"]
-                            if (!FevAlive(st.R) || !FevOn(st.R.Kind) || SimClock.CurrentTicks >= st.R.End || !FevNear(p.Key))
-                            { FevShowNow(st, "gone"); sFevBook.Unstage(st.R); continue; }
+                            // mutant: ["an unwatched live build stays clouded", "|| !FevSeen(p.Key))", ")"]
+                            // mutant: ["a switched off build keeps its claims", "if (FevAlive(st.R)) sFevBook.Unstage(st.R); else", "if (!FevAlive(st.R))"]
+                            if (!FevAlive(st.R) || !FevOn(st.R.Kind) || SimClock.CurrentTicks >= st.R.End || !FevSeen(p.Key))
+                            {
+                                FevShowNow(st, "gone");
+                                if (FevAlive(st.R)) sFevBook.Unstage(st.R); else sFevBook.Drop(st.R.Key);   // a dead one is not staged again
+                                continue;
+                            }
                             // mutant: ["a household Sim waits for a live build", "if (FevComing(st.R)) { FevShowNow", "if (false) { FevShowNow"]
                             if (FevComing(st.R)) { FevShowNow(st, "household"); continue; }
                         }
@@ -1000,7 +1024,7 @@ namespace Ts3Fixes
                 if ((r.Flags & FevFlags.Own) != 0 && r.Phase == FevPhase.Staging)    // EA runs it: no Resume
                 {
                     r.Phase = FevPhase.Live;
-                    if (!HlCamNear(LotManager.GetLot(lotId))) continue;
+                    if (!FevViewable(r) || FevHh(r) || !HlCamNear(LotManager.GetLot(lotId))) continue;
                     FevAdapter o = FevFor(r);
                     try { o.View(r); }
                     catch (Exception x) { FevFail(o.GetType().Name + " view", x); }

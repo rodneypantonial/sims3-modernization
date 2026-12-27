@@ -286,7 +286,10 @@ For an event EA must run itself (NPC party F3, prom F7, orientation F11). Behind
 - **Show anyway** (`farevents: shown early why=`, counter `early=`): 10 s unpaused deadline, error, household or selected Sim on the lot or with its current interaction there. Also end of event, switch off and look-away, which free claims and places too.
 - **Failed guest:** retried once, then left out. No filler, no withdraw. A guest with a body elsewhere is left to EA.
 - **Release:** claims end at the event end; claims and places are freed when EA dropped the event, the lot is clouded again, the switch goes off and at world quit. After a load the book is empty; a Sim that already has a body is not built again. Nothing new is saved.
-- Unproven: EA 1.69, EA's event behaviour while the lot is parked (NPC routes are refused for up to 10 s), how early the camera counts as near at page-in (if only after the page-in starts, the lot shows first and is then staged visible).
+- **Guests on the way:** while the lot is parked, an interaction of the event's host or a guest who is not yet on the lot is never refused (`FevArriving`, both refusal sites); it pages the lot in, so the lot shows early and the rest of the crowd follows hidden. Sims already on the lot are still refused, else their autonomy would end the staging.
+- **Failed guest (decided):** retried once, then left out with one log line. It never blocks the reveal.
+- **Camera:** at the end of the page-in the camera counts as near inside the camera's own page-in ring (`CldCamNearM`, 250 m or more with raised lot detail). A lot paged in for another reason (preload ring at 310 m, fill, floor, household) shows first and is staged visible when the camera comes. Hiding that needs the page-set part (`RecloudCore.cs`, `CloudedPreload.cs`): keep a lot with a due `StageLive` event out of those sets until the camera is in the ring. Not done.
+- Unproven: EA 1.69, how EA's event code reacts to a parked lot (not read).
 
 ### Third review (part 10, 2026-12-27)
 
