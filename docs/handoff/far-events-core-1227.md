@@ -128,3 +128,7 @@ Open, next agent:
 ## Part 8 (2026-12-27, finish pass)
 Done: item 1 save paths checked in code (docs/1064 section 4; far events now off when the save hooks fail); item 13 fixed (UdOdd honours claims); switched-off orphan documented as a known limit (all adapters here are stubs); docs/1064 forced load, adapter contract, 3.7 inferred. farevents and unloaddesim selftests ok, check-docs-code and check-live-map ok, package far-events-core-1227-f built.
 Open: not game tested; hold/load order unproven until a smoke; the dry run of the mutation runner not done this pass; refs check skipped; full selftest set and lane gate not run; no staging queue.
+
+## Part 9 (2026-12-27): second review fixes
+Done: findings 1-7 and 9 fixed, 8 explained (`--tag` adds a build comment to the tuning XML); docs/1064 "Second review". farevents (40 core mutants) and unloaddesim selftests, check-docs-code, check-live-map ok. Package far-events-core-1227-g, sha256 931da49925bf9332103c7da60f07c4d5d488e2e5f6171f5004ad2ada202b57ae (builds.json).
+Open: not game tested; the new game-side mutant markers in FarEvent.cs are not yet run (merger/Duet); refs-resolve skipped by build-fixes (needs build/Ts3Fixes.dll); no full selftest set, lane gate or staging queue. No background runs alive.
