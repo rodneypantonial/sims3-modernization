@@ -79,6 +79,7 @@ namespace Ts3Fixes
                 case "beeperend": return EpJoin(EpLive(typeof(BeLawHook), 1), EpLive(typeof(BeMedHook), 1));
                 case "beeperendhh": return EpJoin(EpLive(typeof(BeLawHook), 1), EpLive(typeof(BeMedHook), 1));
                 case "betrayednullsim": return EpLive(typeof(BBtHook), 1);
+                case "bikefadegone": return EpJoin(EpLive(typeof(WsmBikeHook), 0), EpLive(typeof(WsmSnakeHook), 0));
                 case "birdtvnull": return EpLive(typeof(BirdHook), 0);
                 case "birthdayagerecord": return EpLive(typeof(BapAgeHook), 1);
                 case "birthdayagers": return EpJoin(EpLive(typeof(BirthdayAgeHook), 0), EpLive(typeof(BirthdayCleanHook), 0, "sBaListeners", sBaListeners, null));
@@ -408,6 +409,7 @@ namespace Ts3Fixes
                 case "forcedtraitroomhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(FtrBotHook), 1), EpLive(typeof(FtrCursedHook), 1)), EpLive(typeof(FtrDeathHook), 1)), EpLive(typeof(FtrGhostHook), 1)), EpLive(typeof(FtrMaidHook), 0, "sFtrMaidRude", sFtrMaidRude, typeof(bool))), EpLive(typeof(FtrTrashHook), 1)), EpLive(typeof(FtrUnicornHook), 1)), EpLive(typeof(XwgPoolHook), 0));
                 case "forecastjump": return EpLive(typeof(FjHook), 1, "sFjFuture", sFjFuture, null);
                 case "foreigndead": return EpLive(typeof(ForeignDeadHook), 1);
+                case "foreignelderdeath": return EpJoin(EpJoin(EpLive(typeof(WsmDeathHook), 0, "sWsmWho", sWsmWho, null), EpLive(typeof(WsmElderHook), 0)), EpLive(typeof(WsmSnakeHook), 0));
                 case "frankentopicbot": return EpJoin(EpLive(typeof(SavGetHook), 1), EpLive(typeof(SavJuicedHook), 2));
                 case "frankentopicbothh": return EpJoin(EpLive(typeof(SavGetHook), 1), EpLive(typeof(SavJuicedHook), 2));
                 case "freshclothingresume": return EpLive(typeof(BFcHook), 1, "sFcMap", sFcMap, null);
@@ -569,6 +571,7 @@ namespace Ts3Fixes
                 case "joyridecostume": return EpJoin(EpJoin(EpLive(typeof(JcHelperHook), 1), EpLive(typeof(JcJoyrideHook), 1)), EpLive(typeof(JcRouteHook), 1));
                 case "juicedromance": return EpJoin(EpLive(typeof(SavGetHook), 1), EpLive(typeof(SavJuicedHook), 2));
                 case "juicedromancehh": return EpJoin(EpLive(typeof(SavGetHook), 1), EpLive(typeof(SavJuicedHook), 2));
+                case "karaokewatch": return EpJoin(EpLive(typeof(WsmSnakeHook), 0), EpLive(typeof(WsmSongHook), 0, "sWsmWatch", sWsmWatch, null));
                 case "kegbreakage": return EpLive(typeof(B12KbHook), 1, "sKbChance", sKbChance, 0, "sKbDorm", sKbDorm, typeof(float), "sKbDorm", sKbDorm, "static");
                 case "kickoutofflot": return EpJoin(EpJoin(EpLive(typeof(MvfModelHook), 0), EpLive(typeof(MvfObjHook), 3)), EpLive(typeof(MvfStaticHook), 2));
                 case "kickoutofflothh": return EpJoin(EpJoin(EpLive(typeof(MvfModelHook), 0), EpLive(typeof(MvfObjHook), 3)), EpLive(typeof(MvfStaticHook), 2));
@@ -908,6 +911,7 @@ namespace Ts3Fixes
                 case "registeradultonly": return EpJoin(EpJoin(EpLive(typeof(FddBuyHook), 1), EpLive(typeof(FddFridgeHook), 1)), EpLive(typeof(FddStoreHook), 1));
                 case "registeradultonlyhh": return EpJoin(EpJoin(EpLive(typeof(FddBuyHook), 1), EpLive(typeof(FddFridgeHook), 1)), EpLive(typeof(FddStoreHook), 1));
                 case "regrolenull": return EpLive(typeof(RegRoleNullHook), 0);
+                case "relicradius": return EpJoin(EpLive(typeof(WsmRelicHook), 0, "sWsmRelicTuning", sWsmRelicTuning, null, "sWsmRelicTuning", sWsmRelicTuning, "static"), EpLive(typeof(WsmSnakeHook), 0));
                 case "relremovesafe": return EpLive(typeof(RrsHook), 1);
                 case "reltablesapart": return EpLive(typeof(RelTablesApartHook), 1);
                 case "repairmanskill": return EpLive(typeof(B13RsHook), 1, "sRsMin", sRsMin, typeof(int), "sRsMin", sRsMin, "static", "sRsMax", sRsMax, typeof(int), "sRsMax", sRsMax, "static");
@@ -954,6 +958,7 @@ namespace Ts3Fixes
                 case "routefaillog": return EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BRsHook), 1), EpLive(typeof(SafeSpotCapHook), 1)), EpLive(typeof(VfwFadeHook), 0)), EpLive(typeof(VfwLotHook), 1)), EpLive(typeof(VfwShellHook), 1));
                 case "routesrc": return EpJoin(EpJoin(EpLive(typeof(BoatLegHook), 1), EpLive(typeof(BouncerHook), 1)), EpLive(typeof(VehicleLegHook), 1));
                 case "royaltyorphan": return EpLive(typeof(RoyaltyOrphanHook), 0, "sRoAlarm", sRoAlarm, null);
+                case "rubblecountonce": return EpJoin(EpLive(typeof(WsmRubbleHook), 0), EpLive(typeof(WsmSnakeHook), 0));
                 case "rummagebcast": return EpJoin(EpLive(typeof(RmbCleanupHook), 1), EpLive(typeof(RmbCreateHook), 1));
                 case "saaallgroups": return EpJoin(EpLive(typeof(SavGetHook), 1), EpLive(typeof(SavJuicedHook), 2));
                 case "saaallgroupshh": return EpJoin(EpLive(typeof(SavGetHook), 1), EpLive(typeof(SavJuicedHook), 2));
@@ -1043,6 +1048,7 @@ namespace Ts3Fixes
                 case "skivviestest": return EpLive(typeof(SkvHook), 0, "sSkvTrick", sSkvTrick, null);
                 case "slavewakereason": return EpLive(typeof(SbSyncHook), 1, "sSbMaster", sSbMaster, null);
                 case "snackbowlfunds": return EpLive(typeof(SbfHook), 1);
+                case "snakepanicend": return EpLive(typeof(WsmSnakeHook), 0);
                 case "sneakoutlistener": return EpLive(typeof(SneakOutHook), 0, "sSoOwner", sSoOwner, null, "sSoGoing", sSoGoing, 0, "sSoFrom", sSoFrom, null, "sSoOn", sSoOn, null);
                 case "snoopleak": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(BDb2BowlHook), 1), EpLive(typeof(BDb2FvRegisterHook), 1)), EpLive(typeof(BDb2PedestalHook), 1)), EpLive(typeof(BDb2RepellentHook), 1)), EpLive(typeof(OsGrabCleanupHook), 0)), EpLive(typeof(OsGrabRunHook), 0)), EpLive(typeof(OsSnoopCleanupHook), 0)), EpLive(typeof(OsSnoopRunHook), 0, "sOsSnoopStyle", sOsSnoopStyle, null, "sOsSnoopStyle", sOsSnoopStyle, "static"));
                 case "snorkelshellcount": return EpLive(typeof(SscHook), 0);
