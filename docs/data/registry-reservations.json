@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-40600",
+      "kind": "fixes",
+      "from": 40600,
+      "to": 40609,
+      "by": "fix/skillcbclone",
+      "what": "skillcbclone: 40600 clone fixed, 40601 clone would, 40602 load fixed (registrations of another Sim's copy dropped), 40603 load would, 40604 errors, 40605 loaded skills given their own list, 40606 live registrations kept; 40607-40609 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
