@@ -25,9 +25,11 @@ sep = cut(sep, '{ return false; } // GameUtils.DeleteSaveFile', '{ return SepWor
 sep = cut(sep, '{ } // PassportWizardModel.SaveAndEnd', '{ SepWorld.Wizard(); } //');
 const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRun run = SaveRun\.Cur = new SaveRun\(\);[^]*?)CnApply\(name \?\? last, gone\);/);
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
+const sweep = src('CloudedSaveBarrier.cs').match(/^ *static bool sSbIdle;[^]*?static void SbSweep\(int now\)[^]*?^ {8}\}$/m);
+if (!sweep) throw new Error('SepSaveTest: SbSweep not found');
 const sepCs = join(out, 'sepsave-src.cs'), headCs = join(out, 'sepsave-head.cs'), sepExe = join(out, 'sepsave-test.exe');
 writeFileSync(sepCs, sep);
-writeFileSync(headCs, `using Sims3.SimIFace; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name, string kind = "save") { ${head[1]} return 0; } } }`);
+writeFileSync(headCs, `using Sims3.SimIFace; using Sims3.Gameplay; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name, string kind = "save") { ${head[1]} return 0; } static bool sSbTravel, sThBusy; static void DiagLine(string s) { } static bool SaveInProgress() { return false; } static class TravelUtil { public static bool PlayerMadeTravelRequest = false; } ${sweep[0]} } }`);
 execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${sepExe}`, join(import.meta.dirname, 'SepSaveTest.cs'), sepCs, headCs, ...files.slice(2).map(f => join(SRC, f))], { stdio: 'inherit' });
 execFileSync(sepExe, [], { stdio: 'inherit', timeout: 60000 });
 

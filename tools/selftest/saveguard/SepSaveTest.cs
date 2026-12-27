@@ -13,14 +13,14 @@ namespace Sims3.UI
     public static class TwoButtonDialog { public static bool Yes; public static bool Show(string a, string b, string c) { return Yes; } }
     public class Responder { public static Responder Instance = new Responder(); public OptionsModel OptionsModel = new OptionsModel(); }
 }
-namespace Sims3.Gameplay { public class LiveModeState { } public static class GameStates { public static bool IsTravelling; public static string MovingWorldName, LoadFileName; } }
+namespace Sims3.Gameplay { public class LiveModeState { } public static class GameStates { public static bool IsTravelling, WorldMoveRequested, IsEditTownState; public static string MovingWorldName, LoadFileName; } }
 namespace Sims3.Gameplay.UI { public class OptionsModel { public string SaveName = ""; } }
 namespace Sims3.Gameplay.Passport { public class PassportWizardModel { } public class Passport { static object mUploadSim; public static void Set(object o) { mUploadSim = o; } } }
 
 namespace Ts3Fixes
 {
     static class Instantiator { public static bool kCloudedSeparateSave = true; }
-    static class SaveGate { public static int Enter(int t) { return 1; } public static void Leave(int t) { } }
+    static class SaveGate { public const int kStaleMs = 60000, kUploadMs = 600000; public static int Enter(int t) { return 1; } public static void Leave(int t) { } public static bool Busy(int t) { return false; } public static bool Held() { return false; } public static void Reset() { } }
     static class SaveBarrierCore { public delegate bool Pass(); public static void Settle(Pass p, out bool settled) { p(); settled = true; } }
 
     public static class SepWorld
@@ -167,6 +167,10 @@ namespace Ts3Fixes
             PassportErrorHook.ErrorHook(1); Ok(!sSaveBarrier && sReclouded == 1, "passport: a failed upload ends it");
             New(""); SepWorld.Upload = false; new PassportEndHook().EndHook(); Ok(!sSaveBarrier && sReclouded == 1, "passport: an upload that did not start ends it");
             New(""); SgBeforeDelete("Old"); PassportErrorHook.ErrorHook(1); Ok(sSaveBarrier, "passport: another route's freeze is not ended");
+            New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); SbSweep(0); SbSweep(120000); Ok(sSaveBarrier && sReclouded == 0, "sweep: a slow upload keeps the freeze");
+            Sims3.Gameplay.Passport.Passport.Set(null); SbSweep(121000); SbSweep(150000); Ok(sSaveBarrier, "sweep: the save after the upload has its own minute");
+            SbSweep(182000); Ok(!sSaveBarrier && sReclouded == 1, "sweep: no save came");
+            New(""); SepWorld.Upload = true; new PassportEndHook().EndHook(); SbSweep(0); SbSweep(600001); Ok(!sSaveBarrier && sReclouded == 1, "sweep: an upload that never ends has a ceiling");
             New("lot"); SepWorld.Live(); sSgPrePaged.Add(5); SgSepReset(); Ok(sSgPrePaged.Count == 0 && SbHead("Old") == 0, "world quit clears the lots and the kept names");
             if (sFails == 0) Console.WriteLine("sepsave ok (" + sN + " checks)");
             return sFails;

@@ -103,7 +103,7 @@ namespace Ts3Fixes
     // a stamp older than kStaleMs is free, a destroyed task may never run its finally.
     public static class SaveGate
     {
-        public const int kStaleMs = 60000, kTravelWaitMs = 30000;
+        public const int kStaleMs = 60000, kTravelWaitMs = 30000, kUploadMs = 600000;
         sealed class In { public int Token; public string Name; public bool Gone; }
         static readonly System.Collections.Generic.List<In> sIn = new System.Collections.Generic.List<In>();   // every save entered and not left, newest last (full name: tests cut this class out)
         static int sAt, sSeq;
@@ -165,13 +165,16 @@ namespace Ts3Fixes
         // SaveGameInProgress stays true after a killed save: our gate, entered and gone stale, shows that one is dead
         static bool sSbIdle;
         static int sSbIdleAt, sSbSwept;
+        static bool sSbUpload;   // a Passport upload ran at the last sweep
         static bool sSbDead;   // a waiting save was destroyed: EA's SaveGameInProgress may stay true with no save behind it
         static void SbSweep(int now)
         {
             if (!sSaveBarrier || sSbTravel || SaveGate.Busy(now) || (!SaveGate.Held() && !sSbDead && SaveInProgress()) || sThBusy || TravelUtil.PlayerMadeTravelRequest
                 || GameStates.WorldMoveRequested || GameStates.IsTravelling || GameStates.IsEditTownState) { sSbIdle = false; return; }
-            if (!sSbIdle) { sSbIdle = true; sSbIdleAt = now; return; }
-            if (unchecked(now - sSbIdleAt) <= SaveGate.kStaleMs) return;
+            // a Passport replace saves after its upload, and EA has deleted the file: a slow upload is not a dead owner. The count starts again when it ends.
+            bool up = SgUploading();
+            if (!sSbIdle || up != sSbUpload) { sSbIdle = true; sSbUpload = up; sSbIdleAt = now; return; }
+            if (unchecked(now - sSbIdleAt) <= (up ? SaveGate.kUploadMs : SaveGate.kStaleMs)) return;
             // Reset first: nobody stamped the gate all this time (a live save under it would), so a save left under it is dead too
             sSbIdle = false; sSbDead = false; SaveGate.Reset(); SaveThaw(); sSbSwept++;
             if (sSgPassport || sSgPrePaged.Count > 0) SgPreEnd(false);   // a replace whose save never came: its lots may go out again

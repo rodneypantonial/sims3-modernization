@@ -19,6 +19,7 @@ namespace Ts3Fixes
     // mutant: ["the kept name stays the save's name", "m.SaveName = SepKept.Restore(m.SaveName);", ""]
     // mutant: ["Save As leaves the refused name", "if (!saved && (forceSaveAs || run != null && run.sSgKeepOld)) m.SaveName = old;", ""]
     // mutant: ["a Passport upload that did not start leaves the freeze", "if (sSgUpload.GetValue(null) == null) SgPassportEnd();", ""]
+    // mutant: ["a slow Passport upload is swept like a dead save", "sSgUpload.GetValue(null) != null; }", "false; }"]
     // mutant: ["a running Passport upload loses the freeze", "if (sSgUpload.GetValue(null) == null) SgPassportEnd();", "SgPassportEnd();"]
     // mutant: ["a failed Passport upload leaves the freeze", "finally { SgPassportEnd(); }", "finally { }"]
     // mutant: ["a second separate save writes over the first", "SepName(from, CnThere);", "SepName(from, n => SaveExistsHook.ExistsHook(n));"]
@@ -54,6 +55,7 @@ namespace Ts3Fixes
 
         static readonly List<ulong> sSgPrePaged = new List<ulong>();   // paged in before the delete: clouded again after the save
         static FieldInfo sSgUpload;   // Passport.mUploadSim: null = no upload is running
+        static bool SgUploading() { return sSgUpload != null && sSgUpload.GetValue(null) != null; }
         static bool sSgPassport;   // a Passport replace was allowed, its save is still to come
         static void SgSepReset() { sSgPrePaged.Clear(); sSgPassport = false; SepKept.Reset(); }   // world quit: those lots are gone
 
