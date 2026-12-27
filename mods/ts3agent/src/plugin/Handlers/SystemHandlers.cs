@@ -125,6 +125,7 @@ namespace Ts3Agent
             RegisterForceStrayEmptyPick(); // ForceStrayEmptyPickHandlers.cs, docs/5600 forced repro
             RegisterForceChaseVoxName(); // ForceChaseVoxNameHandlers.cs, docs/5603 forced repro
             RegisterForcePregLeaveRefill(); // ForcePregLeaveRefillHandlers.cs, docs/2621 forced repro
+            RegisterForceCakeAgeUp(); // ForceCakeAgeUpHandlers.cs, cakeageup-force (docs/2547)
             RegisterOutfitStress(); // OutfitStressHandlers.cs
             RegisterForceSnackBowlFunds(); // ForceSnackBowlFundsHandlers.cs, repro snackbowlfunds-force (docs/2141)
             RegisterThumbCensus(); // ThumbCensusHandlers.cs
