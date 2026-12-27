@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2325-fountain-clean-stale-flag.md` (2026-12-21, static, built, NOT RUN): `fountainclean` / `fountaincleanhh` (ON, 12640-12644): ChocolateFountain CleanOut.Run sets its "being cleaned" flag and clears it only at the normal end; a Sim reset or exception during the clean keeps it (saved) and the fountain can never be cleaned again. Cleared when Run ends.
