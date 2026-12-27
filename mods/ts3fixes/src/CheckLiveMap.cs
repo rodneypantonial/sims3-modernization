@@ -156,6 +156,7 @@ namespace Ts3Fixes
                 case "canmakefacts": return EpLive(typeof(CmkHook), 1);
                 case "careerclonefresh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CrxCloneHook), 2), EpLive(typeof(CrxEmbezzleHook), 0)), EpLive(typeof(CrxGoalHook), 1)), EpLive(typeof(CrxJnAlarmHook), 0)), EpLive(typeof(CrxLeAlarmHook), 0)), EpLive(typeof(CrxLeaveHook), 0)), EpLive(typeof(CrxLoadHook), 0)), EpLive(typeof(CrxSelectHook), 0)), EpLive(typeof(CrxXpHook), 0));
                 case "careerclonefreshhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CrxCloneHook), 2), EpLive(typeof(CrxEmbezzleHook), 0)), EpLive(typeof(CrxGoalHook), 1)), EpLive(typeof(CrxJnAlarmHook), 0)), EpLive(typeof(CrxLeAlarmHook), 0)), EpLive(typeof(CrxLeaveHook), 0)), EpLive(typeof(CrxLoadHook), 0)), EpLive(typeof(CrxSelectHook), 0)), EpLive(typeof(CrxXpHook), 0));
+                case "careerdialogowner": return EpJoin(EpJoin(EpLive(typeof(CdoHook), 0), EpLive(typeof(CnhFryerHook), 0, "sCnhBonus", sCnhBonus, typeof(float), "sCnhBonus", sCnhBonus, "static")), EpLive(typeof(CnhIceHook), 0, "sCnhIceBonus", sCnhIceBonus, typeof(float), "sCnhIceBonus", sCnhIceBonus, "static"));
                 case "careerskillnull": return EpLive(typeof(CareerSkillNullHook), 1);
                 case "careertransfergate": return EpLive(typeof(CtgHook), 10);
                 case "caregivermonitorlazy": return EpLive(typeof(CgmHook), 1);
@@ -192,6 +193,7 @@ namespace Ts3Fixes
                 case "ceremonyspot": return EpJoin(EpLive(typeof(CeremonySpotHook), 1), EpLive(typeof(EventCrowdRingHook), 1));
                 case "ceventstale": return EpJoin(EpLive(typeof(CesRunHook), 1), EpLive(typeof(CesSureHook), 1));
                 case "chasevoxname": return EpLive(typeof(CvnHook), 2);
+                case "chefnoticenohh": return EpJoin(EpLive(typeof(CnhFryerHook), 0, "sCnhBonus", sCnhBonus, typeof(float), "sCnhBonus", sCnhBonus, "static"), EpLive(typeof(CnhIceHook), 0, "sCnhIceBonus", sCnhIceBonus, typeof(float), "sCnhIceBonus", sCnhIceBonus, "static"));
                 case "chessdefeated": return EpLive(typeof(B12CdHook), 1, "sCdRank", sCdRank, typeof(int), "sCdBest", sCdBest, typeof(int), "sCdWho", sCdWho, null, "sCdBest", sCdBest, null);
                 case "chestuselist": return EpLive(typeof(ChestUseListHook), 0);
                 case "childleavestalk": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(TkmByeHook), 0, "sTkmSim", sTkmSim, null), EpLive(typeof(TkmCleanHook), 0)), EpLive(typeof(TkmEndHook), 0)), EpLive(typeof(TkmIconHook), 0)), EpLive(typeof(TkmLeaveHook), 0)), EpLive(typeof(TkmPlayHook), 0));
@@ -377,6 +379,7 @@ namespace Ts3Fixes
                 case "firecount": return EpLive(typeof(FcHook), 3, "sFcSituation", sFcSituation, null);
                 case "firedoorkeep": return EpLive(typeof(FdkJobHook), 2);
                 case "firefightercount": return EpLive(typeof(B13FcHook), 1, "sFcMax", sFcMax, 0);
+                case "firefighterownjob": return EpJoin(EpJoin(EpLive(typeof(CnhFryerHook), 0, "sCnhBonus", sCnhBonus, typeof(float), "sCnhBonus", sCnhBonus, "static"), EpLive(typeof(CnhIceHook), 0, "sCnhIceBonus", sCnhIceBonus, typeof(float), "sCnhIceBonus", sCnhIceBonus, "static")), EpLive(typeof(FfoHook), 0));
                 case "fireinsurecar": return EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
                 case "firenre": return EpJoin(EpJoin(EpLive(typeof(FnJobHook), 1, "sFnChance", sFnChance, typeof(int), "sFnChance", sFnChance, "static", "sFnChance", sFnChance, null), EpLive(typeof(FnSitHook), 1, "sFnSpread", sFnSpread, 0, "sFnWindowSpread", sFnWindowSpread, 0)), EpLive(typeof(FnTnsHook), 1, "sFnSituation", sFnSituation, null, "sFnChance", sFnChance, null));
                 case "fireownedlot": return EpJoin(EpJoin(EpLive(typeof(FfrFireHook), 0), EpLive(typeof(FfrReactHook), 0)), EpLive(typeof(FfrStartHook), 0));
