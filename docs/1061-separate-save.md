@@ -62,7 +62,7 @@ Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not a
 
 ## 4. Open
 
-- Compiled against the EA 1.69 assemblies (`ts3fixes.package.separate-save-1227-ea169-r3`, sha256 `6c5c1626ce8fea6e`, from 096965315). Not run in the game. Test: arm `saveguard-fail`, save three times (all refused), then Save As over the old name: the file must be byte-identical.
+- Compiled against the EA 1.69 assemblies (`ts3fixes.package.separate-save-1227-ea169-r5`, sha256 `629dae4ddcb060f4`, from 4670ab8ec). Not run in the game. Test: arm `saveguard-fail`, save three times (all refused), then Save As over the old name: the file must be byte-identical.
 - Same test with the fault armed only before the first Save As over an old name: that first one must keep the file too. Then Save As to a new name: refused, no new file. Then disarm: Save As over the old name works and lots cloud again.
 - Left: all lots load before the delete, but one fails in the write right after it (for example the freeze was dropped while the question stayed open). The save is then refused, but the old file, which the player agreed to replace, is already gone.
 - Save As over an existing name now loads all clouded lots first, also with carry-save; the cost is not measured.
@@ -73,7 +73,7 @@ Switch: `kCloudedSeparateSave` (Instantiator.cs), default on. Off, or hook not a
 - `<name>.sims3.sims3` typed in Save As over an existing save: EA asks, then calls `DeleteSaveFile` with "Old.sims3". That is the same call as in a normal replace: EA's `SimIFace.GameUtils.DeleteSaveFile` adds `.sims3` only when it is missing [verified in IL, EA 1.69].
 - The Steam 1.67 IL was not compared.
 - **Waits for Rodney's decision:** nothing sets `SepFilled`, so the separate save is never offered (section 5).
-- A Passport replace whose upload takes long: while `Passport.mUploadSim` is set the freeze sweep waits 10 min, not 60 s, and the 60 s start again when the upload ends (selftest `saveguard`). Not run in the game; an upload over 10 min is still swept.
+- A Passport replace whose upload takes long: while `Passport.mUploadSim` is set the freeze sweep waits 10 min, not 60 s, and the 60 s start again when the upload ends. EA never clears the field after a failed send (EA 1.69 IL), and a later `Passport.Notify` reads it, so the mod keeps its own "upload failed" flag instead, set by `OnPassportErrorNotify` and reset at the next `SaveAndEnd` (selftest `saveguard`). Not run in the game; an upload over 10 min is still swept.
 
 ## 5. Filling the lot
 
