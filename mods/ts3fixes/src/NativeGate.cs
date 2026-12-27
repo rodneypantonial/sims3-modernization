@@ -38,6 +38,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         static bool sNgTold;
+        static int sNgTries;
         internal static bool sNgOff; // set before anything below can throw: the constructor returns on it
         static readonly List<string> sNgPending = new List<string>();
 
@@ -68,9 +69,13 @@ namespace Ts3Fixes
         // the first moment a notification can be shown: the first world of the session
         internal static void NativeGateNotice()
         {
-            if (sNgTold) return;
-            sNgTold = true;
+            // a throw must not lose the notice: retried on the next world load, 3 tries in all
+            if (sNgTold || sNgTries >= 3) return;
+            sNgTries++;
             Sims3.UI.StyledNotification.Show(new Sims3.UI.StyledNotification.Format(NativeGateCore.kNotice, Sims3.UI.StyledNotification.NotificationStyle.kSystemMessage));
+            sNgTold = true;
+            CctorNote("native gate: notice shown");
+            CctorNotesFlush();
         }
     }
 }

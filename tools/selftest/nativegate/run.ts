@@ -58,6 +58,7 @@ const shape: [string, boolean][] = [
   ['notes flushed after Apply', ctor.lastIndexOf('Fixes.CctorNotesFlush()') > ctor.indexOf('Fixes.Apply()')],
   ['gate off flushes', /if \(!sNgOff\) return false;\s+CctorNotesFlush\(\);/.test(gate)],
   ['off flag set before anything can throw', /sNgOff = NativeGateCore\.Off\(s\);\s+CctorNote\(/.test(gate)],
+  ['notice marked told only after Show, then logged', /sNgTries >= 3\) return;\s+sNgTries\+\+;\s+Sims3\.UI\.StyledNotification\.Show\([^\n]*\);\s+sNgTold = true;\s+CctorNote\("native gate: notice shown"\);\s+CctorNotesFlush\(\);/.test(gate)],
   ['gate off returns', /if \(Fixes\.sNgOff\)\s*\{[\s\S]{0,300}?CctorNotesFlush\(\);[^\n]*\n\s*return;/.test(ctor) && ctor.indexOf('if (Fixes.sNgOff)') < ctor.indexOf('Fixes.Apply()')],
 ];
 let bad = 0;
