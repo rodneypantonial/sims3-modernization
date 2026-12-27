@@ -48,7 +48,7 @@ static void TestGoalHitsRO() {
                       offsetof(GoalHitsRoCounters, gvhShadowMismatch) == 0x4C && sizeof(GoalHitsRoCounters) == 0x60,
                   "ts3native_goalhitsro layout (docs/registry.md)");
     assert(kGvThunkSite.site == TS3A(0x0075A647) && kGvThunkSite.target == TS3A(0x0082EDB0) && GVH_RET == TS3A(0x0075A64C) && GVH_LEAVE_AT == TS3A(0x0075AAC4) &&
-           kGvhObservers[0].site == TS3A(0x0075A950) && kGvhObservers[0].target == TS3A(0x00AAC090) && kGvhObservers[1].site == 0x0075AACB &&
+           kGvhObservers[0].site == TS3A(0x0075A950) && kGvhObservers[0].target == TS3A(0x00AAC090) && kGvhObservers[1].site == TS3A(0x0075AAC4) + 7 &&
            kGvhObservers[1].target == TS3A(0x00652470));
     memset(&k.gvReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, gvReady));
     memset(&h, 0, sizeof(h));

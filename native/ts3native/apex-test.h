@@ -64,7 +64,7 @@ static void TestApex() {
     assert(!ApplySaveCompress(ini));
     assert(!ApplyFootprintIndex(ini));
     assert(!ApplyAlloc(ini) && !ts3native_counters.allocReady);  // FastMemory owns the EA allocator (docs/148 §6 #9)
-    assert(g_apexStood == st1 + 4 && ts3native_counters.apStood == g_apexStood);
+    assert(g_apexStood == st1 + TS3A_PICK(4, 3, 3) && ts3native_counters.apStood == g_apexStood);  // [Alloc] yields to FastMemory, Steam only
     DeleteFileW(ini);
     // [Verify] probe sites by owner
     assert(ApexVerifySite(TS3A(0x939100)) == AXF_OBJECT_INDEX && ApexVerifySite(TS3A(0x939170)) == AXF_OBJECT_INDEX && ApexVerifySite(TS3A(0xC60D30)) == AXF_OBJECT_INDEX);
@@ -87,8 +87,13 @@ static void TestApex() {
     ts3native_counters.saveReady = 0;
     assert(!SaveWriteYieldToApex(site));  // [SaveWrite] not installed
     ts3native_counters.saveReady = 1;
+#ifdef TS3A_TABLE
+    // EA: Apex never takes 0xAB12AF there, so nothing is given back and our call stays (savewrite.cpp)
+    assert(!SaveWriteYieldToApex(site) && site + 5 + *(LONG*)(code + 4) == (DWORD)(uintptr_t)SaveWriteHook);
+#else
     assert(SaveWriteYieldToApex(site) && site + 5 + *(LONG*)(code + 4) == SAVE_WRITE);
     assert(!SaveWriteYieldToApex(site) && site + 5 + *(LONG*)(code + 4) == SAVE_WRITE);
+#endif
     ts3native_counters.saveReady = ready0;
     VirtualFree(code, 0, MEM_RELEASE);
 

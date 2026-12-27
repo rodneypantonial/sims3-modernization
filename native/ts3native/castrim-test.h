@@ -715,7 +715,7 @@ static void TestCasTrimMb() {
     fr[0] = TS3A(0x007287EC), fr[1] = CT_F5, fr[3] = (DWORD)(uintptr_t)(recs + 3 * 0x74), fr[4] = (DWORD)(uintptr_t)(recs + 0x74), fr[5] = TS3A(0x00728DD4);
     fr[6] = (DWORD)(uintptr_t)(recs + 0x74 + 8), fr[10] = TS3A(0x005D8377), fr[14] = (DWORD)(uintptr_t)mb, fr[17] = CT_MB_RET_DTOR;
     CONTEXT c = {};
-    c.Eip = 0x00D4B154, c.Esp = (DWORD)(uintptr_t)fr;
+    c.Eip = TS3A(0x00D4B150) + 4, c.Esp = (DWORD)(uintptr_t)fr;
     char t[3072];
     assert(CtMbFaultText(&c, t, sizeof(t)) && strstr(t, "0x5D82A0 part records") && strstr(t, "(float 5.0)") && strstr(t, "(rec+0x8, cell 1)") && strstr(t, "(1 of 3,") &&
            strstr(t, "ModelBuilder dtor 0x5D83B4") && strstr(t, "never erased by CasTrim") && strstr(t, "record bytes: 01 00 00 00"));
@@ -729,7 +729,7 @@ static void TestCasTrimMb() {
     assert(!CtMbFaultText(&c, t, sizeof(t)) && CtRelFaultText(&c, t, sizeof(t)));
     fr[10] = TS3A(0x005D8377), c.Eip = TS3A(0x005AF67E);
     assert(!CtMbFaultText(&c, t, sizeof(t)));
-    c.Eip = 0x00D4B154, c.Esp = 0x10;
+    c.Eip = TS3A(0x00D4B150) + 4, c.Esp = 0x10;
     assert(!CtMbFaultText(&c, t, sizeof(t)));
     g_ctRelFaults = 0, c.Esp = (DWORD)(uintptr_t)fr;
     CtRelFault(&c), CtRelFault(&c), CtRelFault(&c);  // 2 lines, then the cap
@@ -815,8 +815,10 @@ static void TestCasTrimOs() {
     CONTEXT c = {};
     c.Eip = 0x700973D0, c.Esp = (DWORD)(uintptr_t)st;
     char t[3072];
+    char wantStr[96];
+    sprintf_s(wantStr, "string begin 0x40A00000 (float 5.0), end 0x%08lX (EA's empty string)", CT_STR_EMPTY);
     assert(CtOsFaultText(&c, t, sizeof(t)) && strstr(t, "outside TS3W") && strstr(t, "0x408C3A memcpy return below it") &&
-           strstr(t, "string begin 0x40A00000 (float 5.0), end 0x011C7E54 (EA's empty string)") && strstr(t, " = 0xFE2A80, +0x28 00001234") &&
+           strstr(t, wantStr) && strstr(t, " = 0xFE2A80, +0x28 00001234") &&
            strstr(t, "never erased by CasTrim") && !strstr(t, "(not the object)"));
     st[a - 0x16] = (DWORD)(uintptr_t)recs[1];
     assert(CtOsFaultText(&c, t, sizeof(t)) && strstr(t, "(not the object)"));

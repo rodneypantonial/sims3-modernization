@@ -29,3 +29,7 @@ Result (same hand compile; `probe-out/scratch/build.cmd ea|st`, ignored by git):
 Shipped finding, not changed [verified by reading]: `allocsites.cpp:993-998` stands the Steam owner ranges
 (`allocsites-owners.h`) down only under `TS3A_RETAIL`, so on EA 1.69 `[MemDiag] AllocSitesOwners=1` labels owners from
 Steam ranges. Default 0; diagnostic labels only, patches nothing.
+
+## Third pass (2026-12-28)
+
+EA and Steam selftests run to the end (`selftest ok`). All stops were test faults; see docs/232, last section.
