@@ -50,3 +50,8 @@ rows master's lack?), selftest-inputs.json (retrace).
 
 Not started: moneyfix1214-check duplicate, version vs builds.json, step 3 checks (registry, raw-addr, deleted queues,
 reservations diff), CRLF check of the files f0ff730176 committed, step 4 builds and selftests. Then land.
+
+## Waiver: mutant runs (Rodney 2026-12-27)
+
+Skip the mutant runs for merge/v037-into-master-1227, this merge only. Everything else still applies: selftests, gate, Steam
+and EA builds, game smoke. (This replaces the open mutant question under "Left to do" item 6.)
