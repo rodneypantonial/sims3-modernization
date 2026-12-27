@@ -637,8 +637,8 @@ reachmemofirehh
 #   simbotwatergate simbotwatergatehh hydrophobicwaterplay hydrophobicwaterplayhh mermaidhydrophobic firecliphh dyingtripend portalboarding
 #   ltrgainloss ltrgainlosshh kissmakeupliking kissmakeuplikinghh petbffactor petbffactorhh stcdecayoffender stcdecayoffenderhh
 #   contextswitchfun contextswitchfunhh petbonushuman petbonushumanhh consignfeedbackscale consignfeedbackscalehh hecklefailscale hecklefailscalehh
-#   ufogemweights ufogemweightshh horsethoughtballoon horsethoughtballoonhh evilfirelaugh evilfirelaughhh dancetargetexit dancetargetexithh
-#   interviewanims interviewanimshh mournguard mournguardhh heartbrokentravel heartbrokentravelhh saaallgroups saaallgroupshh
+#   ufogemweights ufogemweightshh horsethoughtballoon horsethoughtballoonhh dancetargetexit dancetargetexithh
+#   interviewanims interviewanimshh mournguard mournguardhh saaallgroups saaallgroupshh
 #   akttfix akttfixhh juicedromance juicedromancehh frankentopicbot frankentopicbothh ltwcashcount bsltwguard
 #   bsltwguardhh ltwretest ltwretesthh ltwrecurse ltwcountnull ltwcareerhighest ltwcareerhighesthh resurrectmarryable
 #   resurrectmarryablehh twingenderdraw twingenderdrawhh lifefruitextend lifefruitextendhh supervampelder supervampelderhh petaginground
@@ -669,3 +669,4 @@ reachmemofirehh
 # agingscan / startdup / activeactornull (docs/746), default off, built 2026-12-09 from code, NOT RUN in game:
 #   agingscan
 # townmatch, townjobs (docs/12385), built 2026-12-23: default ON (better choice for NPCs), so not listed.
+# reaction fixes (docs/2029), default off, EA intent unclear; forced repros vampiredangeronenter-force, shycountfilter-force (queue force-pr1104-1221), built from code, not yet run in game:

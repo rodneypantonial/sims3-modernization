@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-22560",
+      "kind": "fixes",
+      "from": 22560,
+      "to": 22599,
+      "by": "svc-build-1221",
+      "what": "reactions (docs/2029) would/fixed/errors per fix: 22560 vampiredangeronenter, 22563 shycountfilter, 22566 evilfirelaugh, 22569 dancetargetexit, 22572 interviewanims, 22575 mournguard, 22578-22581 heartbrokentravel (would / on the ex / none / errors); 22582-22599 spare",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
