@@ -1,5 +1,5 @@
 {
- "note": "EA 1.69 save matrix for the separate-save-1227-ea169-r2 build (CloudedSaveGuard.cs, CloudedSeparateSave.cs changed; docs/1061). Run ONLY after ea-separate-save-1227 has passed. Baseline saves are loaded, never written: save-matrix.ts writes new Matrix-<world>-<label>-<n> names only. BP (with travel), SV, IP.",
+ "note": "EA 1.69 save matrix for the separate-save-1227-ea169-r3 build (CloudedSaveGuard.cs, CloudedSeparateSave.cs changed; docs/1061). Run ONLY after ea-separate-save-1227 has passed. Baseline saves are loaded, never written: save-matrix.ts writes new Matrix-<world>-<label>-<n> names only. BP (with travel), SV, IP.",
  "gateBranch": "bugfix/clouding-separate-save-1227",
  "rewind": "off",
  "rewindReason": "each job runs save-matrix.ts from a fresh load of its own baseline save",
@@ -11,8 +11,8 @@
    "id": "bp-savematrix-sepsave-1227",
    "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
    "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.separate-save-1227-ea169-r2",
-   "pinReason": "ts3fixes separate-save-1227-ea169-r2, the fix build of this branch; asi, ini and agent as in ea-separate-save-1227",
+   "fixesPackage": "game-copy/ts3fixes.package.separate-save-1227-ea169-r3",
+   "pinReason": "ts3fixes separate-save-1227-ea169-r3, the fix build of this branch; asi, ini and agent as in ea-separate-save-1227",
    "releaseDefaults": true,
    "save": "Baseline-BP-Spring",
    "gameArgs": [
@@ -38,8 +38,8 @@
    "id": "sv-savematrix-sepsave-1227",
    "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
    "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.separate-save-1227-ea169-r2",
-   "pinReason": "ts3fixes separate-save-1227-ea169-r2, the fix build of this branch; asi, ini and agent as in ea-separate-save-1227",
+   "fixesPackage": "game-copy/ts3fixes.package.separate-save-1227-ea169-r3",
+   "pinReason": "ts3fixes separate-save-1227-ea169-r3, the fix build of this branch; asi, ini and agent as in ea-separate-save-1227",
    "releaseDefaults": true,
    "save": "Baseline-SV-Spring",
    "gameArgs": [
@@ -63,8 +63,8 @@
    "id": "ip-savematrix-sepsave-1227",
    "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
    "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169",
-   "fixesPackage": "game-copy/ts3fixes.package.separate-save-1227-ea169-r2",
-   "pinReason": "ts3fixes separate-save-1227-ea169-r2, the fix build of this branch; asi, ini and agent as in ea-separate-save-1227",
+   "fixesPackage": "game-copy/ts3fixes.package.separate-save-1227-ea169-r3",
+   "pinReason": "ts3fixes separate-save-1227-ea169-r3, the fix build of this branch; asi, ini and agent as in ea-separate-save-1227",
    "releaseDefaults": true,
    "save": "Baseline-IP-Spring",
    "gameArgs": [
