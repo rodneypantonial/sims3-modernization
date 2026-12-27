@@ -4172,6 +4172,7 @@ namespace Ts3Fixes
                 case "unseenrelax": return Instantiator.kUnseenRelax;
                 case "iafailmemo": return Instantiator.kIaFailMemo;
                 case "boattrip": return Instantiator.kBoatTrip;
+                case "boattripskip": return Instantiator.kBoatTripSkip;  // docs/2238 (BoatTrip.cs BtSkipWalk)
                 case "boatplace": return Instantiator.kBoatPlace;
                 case "retryscope": return Instantiator.kRetryScope;
                 case "boatlandstuck": return Instantiator.kBoatLandStuck;
@@ -5851,6 +5852,7 @@ namespace Ts3Fixes
                 }
                 finally { VisitTripEnd(actor, trip); }
             }
+
             public bool RunHook()
             {
                 // visitonlot (default ON, townies only; nothing is moved): a townie already standing on the lot it visits arrives

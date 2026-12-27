@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-12362",
+      "kind": "fixes",
+      "from": 12362,
+      "to": 12364,
+      "by": "fix/boattripskip-1220",
+      "what": "boattripskip: unseen boat-trip start skip-walk, doomed-goal skip (docs/2238)",
+      "at": "2026-12-20T10:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-syncplan1220"
+    },
+    {
+      "id": "doc-2238",
+      "kind": "doc",
+      "from": 2238,
+      "to": 2238,
+      "by": "fix/boattripskip-1220",
+      "what": "boattripskip: unseen boat-trip start skip-walk",
+      "at": "2026-12-20T10:00:00.000Z",
+      "worktree": "/home/<user>/dev/s3m-syncplan1220"
     }
   ]
 }
