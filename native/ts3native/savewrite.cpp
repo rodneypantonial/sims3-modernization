@@ -595,6 +595,7 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
 // Op 25: the same, but the save is renamed to the copy's name (Save As over an existing name, docs/1071): no second copy on disk.
 // mutant: ["a replaced save is copied, not renamed", "if (move) {", "if (false) {"]
 // mutant: ["a rename takes an earlier copy for itself", "if (!move) if (SwSame", "if (SwSame"]
+// mutant: ["a failed rename counts as kept", "return moved ? 1 : -1;", "return 1;"]
 // mutant: ["a copy now without a user folder counts", "if (!end) return -1;", "if (!end) return 1;"]
 static int SwKeepNow(const wchar_t* root, bool move = false) {
     const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
