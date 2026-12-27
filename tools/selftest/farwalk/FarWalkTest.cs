@@ -144,18 +144,43 @@ static class FarWalkTest
         Eq("no-steer name", "no-steer", FarWalkCore.kName[FarWalkCore.CNoSteer]);
 
         // road search hold: counted from the END of a slow call
-        Eq("fast call holds nothing", 0L, FarWalkCore.RoadHold(10 * S, 10 * S + FarWalkCore.kRoadSlowUs - 1, 0));
-        Eq("fast call keeps a hold", 99L, FarWalkCore.RoadHold(10 * S, 10 * S, 99));
-        long hold = FarWalkCore.RoadHold(10 * S, 22 * S, 0);
+        long S1 = FarWalkCore.kRoadSlowUs, len = 0;
+        Eq("fast call holds nothing", 0L, FarWalkCore.RoadHold(10 * S, 10 * S + S1 - 1, false, ref len, 0));
+        Eq("fast call keeps a hold", 99L, FarWalkCore.RoadHold(10 * S, 10 * S, false, ref len, 99));
+        long hold = FarWalkCore.RoadHold(10 * S, 22 * S, false, ref len, 0);
         Eq("slow call holds from its end", 22 * S + FarWalkCore.kRoadHoldUs, hold);
         Eq("held right after", true, FarWalkCore.RoadHeld(hold, 22 * S));
         Eq("held to the last us", true, FarWalkCore.RoadHeld(hold, hold - 1));
         Eq("free at the end", false, FarWalkCore.RoadHeld(hold, hold));
         Eq("free with no hold", false, FarWalkCore.RoadHeld(0, 1));
-        Eq("clock back does not hold for ever", false, FarWalkCore.RoadHeld(hold, 0));
+        Eq("clock back does not hold for ever", false, FarWalkCore.RoadHeld(hold, -500 * S));
+        foreach (long want in new long[] { 120, 240, 480, 480 })
+        {
+            hold = FarWalkCore.RoadHold(0, S1, true, ref len, 0);   // a slow find doubles too
+            Eq("hold doubles to the ceiling", want * S, len);
+            Eq("the long hold is held", true, FarWalkCore.RoadHeld(hold, S1));
+        }
+        FarWalkCore.RoadHold(0, 1, false, ref len, 0);
+        Eq("a fast miss keeps the length", 480 * S, len);
+        FarWalkCore.RoadHold(0, 1, true, ref len, 0);
+        Eq("a fast find resets", 0L, len);
+        FarWalkCore.RoadHold(0, S1, false, ref len, 0);
+        Eq("back to the first hold", FarWalkCore.kRoadHoldUs, len);
         Eq("cursor goes on after a miss", 4, FarWalkCore.NextCursor(3, false, false));
         Eq("cursor goes on after a slow find", 4, FarWalkCore.NextCursor(3, true, true));
-        Eq("cursor back to the nearest after a fast find", 0, FarWalkCore.NextCursor(3, true, false));
+        Eq("cursor stays on a fast find", 3, FarWalkCore.NextCursor(3, true, false));
+        // point 0 always slow, point 1 good: point 0 is asked once while point 1 stays good
+        int cur = 0, asked0 = 0;
+        long until = 0, now = 0; len = 0;
+        for (int check = 0; check < 1000; check++, now += S)
+        {
+            if (FarWalkCore.RoadHeld(until, now)) continue;
+            int k = cur++, p = k % 2;
+            if (p == 0) asked0++;
+            until = FarWalkCore.RoadHold(now, now + (p == 0 ? 2 * S1 : 1), p == 1, ref len, until);
+            cur = FarWalkCore.NextCursor(k, p == 1, FarWalkCore.RoadHeld(until, now + 1));
+        }
+        Eq("slow point 0 asked once", 1, asked0);
 
         Console.WriteLine(sFail == 0 ? "farwalk: all checks passed" : "farwalk: " + sFail + " FAILED");
         return sFail == 0 ? 0 : 1;

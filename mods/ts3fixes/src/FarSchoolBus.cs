@@ -324,12 +324,14 @@ namespace Ts3Fixes
 
         // The road view of farschoolbus and farviewcars: F1's road points when farview has a settled view, else the same probes
         // asked here. Never EA's road search: it plans routes on the sim thread (one call took 12 s, 2026-12-28).
-        static bool FsbRoadInView(Vector3 c)
+        static bool FsbRoadInView(Vector3 c) { return FsbRoadHits(c) > 0; }
+        static int FsbRoadHits(Vector3 c)   // probes on a road tile in view
         {
-            if (VwOn() && sVw.Settled) return sVwRoads.Count > 0;
+            if (VwOn() && sVw.Settled) return sVwRoads.Count;
             Vector3 q;
-            for (int i = 0; i < FarViewCore.kRoadProbes; i++) if (VwRoadAt(c, i, out q)) return true;
-            return false;
+            int hits = 0;
+            for (int i = 0; i < FarViewCore.kRoadProbes; i++) if (VwRoadAt(c, i, out q)) hits++;
+            return hits;
         }
 
         static int sFsbCursor;
