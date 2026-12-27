@@ -75,7 +75,7 @@ namespace Ts3Fixes
         static bool sOff; static bool SbSaveOff() { return sOff; }
         static string sLate; static string sSaveName, sSbOwedName;   // OptionsModel.SaveName: the save asked for last
         static void SbOwe(string kind, string name) { sSbOwedName = name; }
-        static string SbAsked() { return CloudedSaveGuardCore.File(sSaveName); } static string SbTarget(bool useSaveName) { return SbAsked(); }
+        static bool SbLent() { return false; } static string SbAsked() { return CloudedSaveGuardCore.File(sSaveName); } static string SbTarget(bool useSaveName) { return SbAsked(); }
         static void SbDestroyed(string kind, string want) { sSaw["owed"] = want ?? "?"; }
         static void CarryRedoRefuse(uint r, int c, int b) { }
         static int CslDeferCount() { return 0; }

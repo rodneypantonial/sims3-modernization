@@ -198,6 +198,9 @@ namespace Ts3Fixes
         static ObjectGuid sSbTask;   // the one worker that writes the list
         static SbReq sSbNow;         // the worker's record; another one or null = the worker was given up
         static string sSbReal;       // the player's own SaveName ("" = none) while the worker has another in it
+        static ulong sSbBy;          // the task that put it there
+        // SaveName is another task's for now: a save that reads it waits
+        static bool SbLent() { return sSbReal != null && sSbBy != Simulator.CurrentTask.Value; }
 
         // mutant: ["a file asked for twice is written twice", "sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));", ""]
         static void SbAdd(string name, bool saveAs, bool owed)
@@ -284,7 +287,7 @@ namespace Ts3Fixes
             try
             {
                 // mutant: ["a queued save lands under whatever name the running one left", "m.SaveName = name;", ""]
-                if (name != null) { sSbReal = now ?? ""; m.SaveName = name; }
+                if (name != null) { sSbReal = now ?? ""; sSbBy = Simulator.CurrentTask.Value; m.SaveName = name; }
                 // synchronous: EA's async form only starts a task and says true, so the held quit would not wait and a failure is never seen
                 return m.SaveGame(true, name != null, saveAs) || sSbCancelledBy == Simulator.CurrentTask.Value;
             }

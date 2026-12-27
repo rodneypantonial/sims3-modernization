@@ -181,7 +181,7 @@ namespace Ts3Fixes
             {
                 ulong task = Simulator.CurrentTask.Value;
                 OptionsModel m = (OptionsModel)(object)this;
-                if (SbBusy()) SbQueue("save", forceSaveAs ? null : SbTarget(forceUseSaveName));
+                if (SbBusy() || SbLent()) SbQueue("save", forceSaveAs ? null : SbTarget(forceUseSaveName));
                 // after the wait: before it SaveName can be the worker's temporary name, and EA reads it now
                 string old = m.SaveName, name = null;
                 SaveRun.SepBegin(task);

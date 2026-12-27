@@ -319,7 +319,7 @@ namespace Ts3Fixes
         static void SbQueue(string kind, string asked) { SbWait(kind, System.Environment.TickCount, true, asked); }
         static void SbWait(string kind, int t0, bool queued, string asked)
         {
-            while (queued ? SbBusy() : SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
+            while (queued ? SbBusy() || SbLent() : SaveGate.Wait(System.Environment.TickCount, t0)) { try { using (SaveRun.Yield()) Simulator.Sleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write
                     sSbDead = true;
@@ -338,7 +338,7 @@ namespace Ts3Fixes
         static bool SbOptionsRefused(bool useSaveName, bool forceSaveAs)
         {
             string kind = SgSaveKind();
-            if (!SbBusy() || CloudedSaveGuardCore.Ignored(false, kind)) return false;
+            if (!SbBusy() && !SbLent() || CloudedSaveGuardCore.Ignored(false, kind)) return false;
             SbQueue(kind, forceSaveAs ? null : SbTarget(useSaveName));
             if (!SbBusy()) return false;   // still busy = not in a task, the other save cannot go on from here
             ShortcutLog("save-barrier: refused before its pre-work, another save is still running");
