@@ -1969,6 +1969,9 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kPregReveal value="True" />
     <kTreehouseTrait value="True" />
     <kGroupieClear value="True" />
+    <kVehPick value="True" />
+    <kVehPickHh value="True" />
+    <kLimoLeak value="False" />
   </Current_Tuning>
 </base>
 `;

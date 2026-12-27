@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-13380",
+      "kind": "fixes",
+      "from": 13380,
+      "to": 13389,
+      "by": "vehdel-1221",
+      "what": "vehpick learn-to-drive part 13380-13389",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-26220",
+      "kind": "fixes",
+      "from": 26220,
+      "to": 26229,
+      "by": "repro-1221",
+      "what": "#922 forced repros: landmemo would 26220, islandmemo would 26221 (26222-26229 spare)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
