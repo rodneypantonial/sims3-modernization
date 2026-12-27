@@ -268,3 +268,21 @@ docs/1064 and the PLAN.md row.
 
 Left as designed, for the review: a walker or built body stays hidden on a lot that shows for a household Sim, until the
 stage is complete or 10 s. `FevClear` (world quit) drops the walker list with the world, as it does the built bodies.
+
+## Handoff 2026-12-27: steps 2b, 3, 4 and review done (context cap)
+
+Done at 27d41d6f37 (pushed to dev): step 2b (`FevOwnsLot`, `ownskips=`), step 3, package
+`ts3fixes.package.far-events-core-live-1227-c` (22736b14df25, `builds.ts add`, lineage far-events-core), save-matrix
+queue repinned to it (dry run preflight ok, NOT run), docs/1064 and the PLAN.md row. ts3fixes builds (refs-resolve 0
+unresolved); farevents, cloudedmodplaced, cloudedsliced, savedlanding, cloudedarrive, liveness, eventcrowd, farsceneyard,
+farwalk selftests and check-docs-code pass. ts3-rule-reviewer PASS on a121566a73..27d41d6f37.
+
+Open:
+1. `node tools/selftest-all.ts` (was started, then stopped before finishing: no stamp), then
+   `node <main checkout>/tools/harness/gate-check.ts --branch feature/far-events-core-live-1227`.
+2. Smoke queue not written: every adapter on this branch is a stub, so nothing can stage. Needs a lane adapter (F3) merged.
+3. Mutant run of the `// mutant:` markers is the merger's. An earlier `run-mutants --dry` of FarEvent.cs printed nothing
+   (cause not looked at); search strings of the five touched files were checked unique by script.
+4. Review minors, not fixed: FarEvent.cs:408 a walker moving between two staging lots is not tracked on the second
+   [inferred]; :654 an NPC companion of a household Sim stays hidden up to 10 s on the shown lot; :297 `Running` ignores
+   the lane switch after a mid-session switch-off [inferred].
