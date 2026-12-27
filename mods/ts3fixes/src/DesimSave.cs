@@ -56,6 +56,7 @@ namespace Ts3Fixes
         static void DsBuilt(SimDescription d)
         {
             if (sDsStrict.Holds(d)) return;   // judged first: DsBuild calls again for a body that passed
+            FevMoodBack(d);   // FarEvent.cs: every body path ends here
             DsRec r;
             if (d != null && sDvHold.Contains(d)) sDvBuilt++;
             if (d != null && sDsMaking == 0 && !DsFades(d)) sCn.Good(d.SimDescriptionId);   // inside an Instantiate the hook tells it, once the Sim stayed

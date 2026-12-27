@@ -71,14 +71,14 @@ for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', '
 if (!/\n\s+ApplyFarEvents\(\);/.test(fx.slice(fx.indexOf('internal static void ApplyTuned(')))) fail('ApplyFarEvents is not called from ApplyTuned');
 // hand mutants of the staging list and the holds are in the list above; these are the game-side source rules
 for (const a of ['|| CbIndex(r.Lot) < 0 || FevHh(r)) return;', 'if (IsPlayerDesc(d)) { st.Next++; return; }', 'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;',
-  'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'was | (uint)HiddenFlags.Model',
+  'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'was | (uint)HiddenFlags.Model', 'World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);', 'sFevOffLot++;', 'foreach (FevStage h in sFevStages.Values) FevRehide(h);', 'FevPlace(lotId, st.Ids[i]);', 'if (HlCamNear(LotManager.GetLot(lotId))) r.Flags |= FevFlags.Viewed;',
   'if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, "forced-load", st.Want[st.Next]); }',
   'else if (r.Far && !hh)',
   'if (st.Next < st.Want.Count) { sFevAborted++; FevWithdraw(st, "forced-load", st.Want[st.Next]); }',
   'catch (Exception) { return true; }                  // unknown counts as household'])
   if (!fe.includes(a)) fail('rule gone: ' + a);
 for (const [f, a] of [['CloudedSliced.cs', 'FevHolds(id) ? "far-event"'], ['CloudedSliced.cs', 'FevOnView(id);'], ['CloudedSliced.cs', 'FevReveal(id);'],
-  ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['EventCrowd.cs', '|| FevHolds(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))']])
+  ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['CloudedBorn.cs', 'FevShownStep();'], ['DesimSave.cs', 'FevMoodBack(d);'], ['FarSimT4.cs', 'sFt4AsPlaced != id && FrbAt(d, p.Position,'], ['EventCrowd.cs', '|| FevHolds(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))']])
   if (!src(f).includes(a)) fail('consumer gone in ' + f + ': ' + a);
 for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister(all);", "if (ShortcutOn(\"farevfuture\"))", "if (ShortcutOn(\"farevhold\"))"])
   if (!fe.includes(a)) fail("lane wiring changed: " + a);

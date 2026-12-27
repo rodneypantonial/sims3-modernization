@@ -2823,6 +2823,7 @@ namespace Ts3Fixes
             FevStageStep();   // FarEvent.cs: one guest body a frame while a lot is staged
             SpiRevealAtUnpause();   // docs/384 §13.2: lots loaded in a pause come back in the first unpaused frame
             if (sCbChecks.Count > 0 && !sCbFreezeChecks) { sCdOwn++; try { CbRunChecks(); } finally { sCdOwn--; } }   // also after the last born lot is in; replays are our own ops (§49)
+            FevShownStep();   // FarEvent.cs: Resume in the frame of the reveal
             if (sCbEnsureHeld.Count > 0) { sCdOwn++; try { CbEnsureLate("step", false); } finally { sCdOwn--; } }   // sec. 233: held lots asked again (objects it makes are ours)
             long mt0 = CbNowUs();
             CxTick(mt0);   // docs/389 R2 summary lines
