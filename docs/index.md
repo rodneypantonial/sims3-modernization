@@ -903,3 +903,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [rakepickhh-static-1224](handoff/rakepickhh-static-1224.md): static review behind `rakepickhh` ON (kRakePickHh).
 - [v037-hook-waits-1224](handoff/v037-hook-waits-1224.md): family-fire loss moved off the start hook's frame (FamilyFire.cs, waitinglocals).
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
+- `docs/2525-motive-mobile-refill.md` (2026-12-21, decompiled + shipped tuning, built, NOT RUN): `motivemobilerefill` (ON, 13320-13322): the Motive Mobile van no longer maxes the listed motives on entry (EA's DisableMotive sets them to ideal and blocks the refill alarm); riders keep their motives and gain EA's tuned +5 per sim-minute up to EA's caps (Fun 60, Energy 70, Social 30, others 100). Weaker than live play, as EA tuned it
