@@ -106,12 +106,16 @@ namespace Ts3Fixes
             if (sSgReplaceName == null || sSgReplaceTask != Simulator.CurrentTask.Value || !SgSameName(name, sSgReplaceName)) return false;
             sSgReplaceName = null;
             int r = SgKeepOld(name, 25);
-            if (r == 1) { sSgReplacedOld = CloudedSaveGuardCore.Bare(name); return true; }
+            bool renamed = r == 1;
+            if (!renamed && r != 2) r = SgKeepOld(name, 19);
             if (r == 2) return false;   // no such save
-            r = SgKeepOld(name, 19);
-            if (r == 1) sSgReplacedOld = CloudedSaveGuardCore.Bare(name);
-            else SgNotice(CloudedSaveGuardCore.kReplaceNoCopy);
-            return false;
+            if (r == 1) { sSgReplacedOld = CloudedSaveGuardCore.Bare(name); return renamed; }
+            // no copy, no delete: the write goes under a new name, which SaveHook tells. A save from another task is refused by its name
+            // mutant: ["no copy still deletes", "return true;   // the old save stays", "return false;"]
+            // mutant: ["a later save writes over the file that has no copy", "SepKept.Keep(name, Sims3.UI.Responder.Instance.OptionsModel.SaveName);   // another task", ";"]
+            if (!SaveRun.SepKeepOld(Simulator.CurrentTask.Value))
+                SepKept.Keep(name, Sims3.UI.Responder.Instance.OptionsModel.SaveName);   // another task
+            return true;   // the old save stays
         }
         static int SgKeepOld(string name, int op) { return CloudedIc.KeepFrom(CloudedSaveGuardCore.Bare(name) + ".sims3") == 1 ? CloudedIc.Carry(op, 0, 0) : -1; }
         // the write after a replace: it failed = say where the old save is. Told or done once.

@@ -122,7 +122,8 @@ namespace Ts3Fixes
             New(""); CloudedIc.Copies = 0; Ok(saveAs() && SepWorld.Files["old.keep"] == "old" && SepWorld.Files["old"] == "new" && CloudedIc.Copies == 0 && sNotice == null, "replace: the old save is renamed, not deleted");
             New(""); SepWorld.WriteFails = true; Ok(!saveAs() && SepWorld.Files["old.keep"] == "old" && sNotice.Contains("Old.sims3.keep-"), "replace, write fails: the notice says where the old save is");
             New(""); CloudedIc.RenameFail = true; CloudedIc.Fail = false; CloudedIc.Copies = 0; Ok(saveAs() && CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && sNotice == null, "replace, rename fails: a full copy");
-            New(""); CloudedIc.RenameFail = true; Ok(saveAs() && SepWorld.Files["old"] == "new" && sNotice.Contains(CloudedSaveGuardCore.kReplaceNoCopy), "replace, no copy either: it goes on with a warning");
+            New(""); CloudedIc.RenameFail = true; Ok(saveAs() && SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new" && sNotice.Contains("Old - separate"), "replace, no copy either: no delete, written under a new name");
+            New(""); CloudedIc.RenameFail = true; SepWorld.Live(); CloudedIc.RenameFail = false; Ok(SepWorld.Files["old"] == "old" && SepWorld.Files["old - separate"] == "new" && sNotice.Contains("Old - separate"), "new town, no copy: the same");
             New(""); SgBeforeDelete("Old"); Simulator.CurrentTask.Value++; DeleteHook.Hook("Old"); Ok(!SepWorld.Files.ContainsKey("old.keep") && !SepWorld.Files.ContainsKey("old"), "the menu's delete stays a delete");
             New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Mine"); Ok(!SepWorld.Files.ContainsKey("mine.keep") && !SepWorld.Files.ContainsKey("mine"), "another name is deleted");
             New(""); SgBeforeDelete("Old"); DeleteHook.Hook("Old"); Ok(SgReplaced(11) == 11 && sNotice.Contains("keep-"), "a later task's refused write says it too");
