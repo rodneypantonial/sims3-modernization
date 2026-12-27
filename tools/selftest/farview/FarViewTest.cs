@@ -72,14 +72,14 @@ static partial class FarViewTest
         Eq("not near diagonal", false, FarViewCore.Near(5700, 5700));
         Eq("near large values no overflow", false, FarViewCore.Near(int.MaxValue / 2, int.MaxValue / 2));
 
-        // road probes: centre, 8 at 30 m, 8 at 60 m
+        // road probes: centre, then 16 directions on rings 8 m apart to 64 m
         int dx, dz;
         FarViewCore.Probe(0, out dx, out dz); Eq("probe 0", "0,0", dx + "," + dz);
-        FarViewCore.Probe(1, out dx, out dz); Eq("probe 1", "3000,0", dx + "," + dz);
-        FarViewCore.Probe(3, out dx, out dz); Eq("probe 3", "0,3000", dx + "," + dz);
-        FarViewCore.Probe(9, out dx, out dz); Eq("probe 9", "6000,0", dx + "," + dz);
-        FarViewCore.Probe(16, out dx, out dz); Eq("probe 16 within 80 m", true, FarViewCore.Near(dx, dz) && Math.Abs(dx * dx + dz * dz - 36000000) < 20000);
-        Eq("17 probes", 17, FarViewCore.kRoadProbes);
+        FarViewCore.Probe(1, out dx, out dz); Eq("probe 1", "800,0", dx + "," + dz);
+        FarViewCore.Probe(5, out dx, out dz); Eq("probe 5", "0,800", dx + "," + dz);
+        FarViewCore.Probe(17, out dx, out dz); Eq("probe 17", "1600,0", dx + "," + dz);
+        FarViewCore.Probe(128, out dx, out dz); Eq("probe 128 on the 64 m ring", true, FarViewCore.Near(dx, dz) && Math.Abs(dx * dx + dz * dz - 40960000) < 20000);
+        Eq("129 probes", 129, FarViewCore.kRoadProbes);
 
         // empty seconds: settled, close, an open place, nobody on screen
         v = new FarViewCore();
