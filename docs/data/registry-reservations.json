@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2752",
+      "kind": "doc",
+      "from": 2752,
+      "to": 2752,
+      "by": "save-transit-1222",
+      "what": "petlittermove (fix/petlittermove)",
+      "at": "2026-12-22T02:16:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-28760",
+      "kind": "fixes",
+      "from": 28760,
+      "to": 28767,
+      "by": "save-transit-1222",
+      "what": "petlittermove (fix/petlittermove, docs/2752): 28760 would (switch off: pets that already knew each other marked litter mates by an add), 28761 fixed (the mark taken off), 28762 errors; 28763-28767 spare; written by hand under the registry lock",
+      "at": "2026-12-22T02:16:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
