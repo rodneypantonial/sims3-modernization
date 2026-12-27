@@ -174,7 +174,7 @@ namespace Ts3Fixes
         static void FevClear()                                  // world quit: drop every record
         {
             sFevBook.Clear();
-            sFevStages.Clear(); sFevShownLots.Clear(); sFevMood.Clear(); sFevBack.Clear();
+            sFevStages.Clear(); sFevShownLots.Clear(); sFevMood.Clear(); sFevBack.Clear(); sFevStuck.Clear(); sFevHideLogged = false;
             sFevNotHeld = sFevGivenBack = sFevKept = 0;
             sFevLoadPending = sFevFrameLogged = false;
             sFevEnded = sFevLiveOnly = sFevHeld = sFevStaged = sFevAborted = sFevErrors = 0;
@@ -345,11 +345,19 @@ namespace Ts3Fixes
 
         static bool FevNear(ulong lotId) { Lot l = LotManager.GetLot(lotId); return l != null && HlCamNear(l); }
 
+        // An adapter's Table() never throws into the core: no table = guests stay the whole time (StateAt).
+        // mutant: ["a throwing table aborts the caller", "try { return a.Table(r); }", "return a.Table(r); try { }"]
+        static FevTable FevTableOf(FevAdapter a, FevRec r)
+        {
+            try { return a.Table(r); }
+            catch (Exception e) { sFevErrors++; FevFail(a.GetType().Name + " table", e); return null; }
+        }
+
         static void FevGo(FevRec r)                             // EA runs on from its parked stage
         {
             FevAdapter a = FevFor(r);
             r.Phase = FevPhase.Live;
-            try { if (!a.Resume(r, FevCore.StateAt(r, a.Table(r), SimClock.CurrentTicks))) AppliedLog().Add("tuned: farevents: " + a.GetType().Name + " resume refused MISSING"); }
+            try { if (!a.Resume(r, FevCore.StateAt(r, FevTableOf(a, r), SimClock.CurrentTicks))) AppliedLog().Add("tuned: farevents: " + a.GetType().Name + " resume refused MISSING"); }
             catch (Exception e) { FevFail(a.GetType().Name + " resume", e); }
         }
 
@@ -394,12 +402,10 @@ namespace Ts3Fixes
             try
             {
                 long now = SimClock.CurrentTicks;
-                foreach (FevRec r in sFevBook.At(lot))
-                {
-                    if (r.Phase != FevPhase.Held || now >= r.End || !FevOn(r.Kind) || FevHh(r)) continue;
-                    FevStart(r, false);
-                    return true;                                // one event a lot; the others resume when it shows
-                }
+                FevRec r = sFevBook.Stageable(lot, now, delegate(FevRec x) { return FevOn(x.Kind) && !FevHh(x); });
+                if (r == null) return false;
+                FevStart(r, false);
+                return true;                                    // one event a lot; the others resume when it shows
             }
             catch (Exception e) { FevFail("view", e); }
             return false;
@@ -424,7 +430,7 @@ namespace Ts3Fixes
             int waiting = 0;                                    // this record's own are taken over, not added
             foreach (ulong id in sFevBack.Keys)
                 if (id != r.Host && (r.Guests == null || Array.IndexOf(r.Guests, id) < 0)) waiting++;
-            st.Want = FevCore.StageList(r, FevCore.StateAt(r, FevFor(r).Table(r), now), sFevBook.Room(now, waiting), st.Partner);
+            st.Want = FevCore.StageList(r, FevCore.StateAt(r, FevTableOf(FevFor(r), r), now), sFevBook.Room(now, waiting), st.Partner);
             st.LastUs = CbNowUs();
             r.Phase = FevPhase.Staging;
             r.Built = st.Want.Count;                            // reserved until withdrawn, looked away or not
@@ -436,8 +442,9 @@ namespace Ts3Fixes
 
         static void FevClaimAll(FevRec r, long until)
         {
-            if (r.Host != 0) sFevBook.Claim(r.Host, until, r.Key);
-            if (r.Guests != null) foreach (ulong id in r.Guests) sFevBook.Claim(id, until, r.Key);
+            long from = r.Phase == FevPhase.Staging ? 0 : r.Start;   // a future event's claim yields to a running one
+            if (r.Host != 0) sFevBook.Claim(r.Host, until, r.Key, from);
+            if (r.Guests != null) foreach (ulong id in r.Guests) sFevBook.Claim(id, until, r.Key, from);
         }
 
         // Not shown this view: the far record stays (EA's stage stays parked), its Sims are free again. It ends far at due.
@@ -460,13 +467,14 @@ namespace Ts3Fixes
         static void FevStageStep()
         {
             if (!sFevFrameLogged) { sFevFrameLogged = true; FevOrder("first-frame"); }
-            if (sFevBook.Count == 0 && sFevStages.Count == 0 && sFevShownLots.Count == 0 && sFevBack.Count == 0) return;
+            if (sFevBook.Count == 0 && sFevStages.Count == 0 && sFevShownLots.Count == 0 && sFevBack.Count == 0 && sFevStuck.Count == 0) return;
             if (sSaveBarrier || SaveInProgress() || GameStates.IsTravelling) return;
             try
             {
                 // a flag, not sim state: also while paused or in another mode, so nothing shows after a save
                 foreach (FevStage h in sFevStages.Values) FevRehide(h);
                 foreach (FevBack b in sFevBack.Values) FevSetHidden(b.G);
+                FevRetryUnhide();
                 if (SpiPaused() || !GameStates.IsLiveState) return;
                 if (sFevLoadPending && Household.ActiveHousehold != null)
                 {
@@ -485,7 +493,9 @@ namespace Ts3Fixes
                     foreach (FevRec r in sFevBook.All())
                     {
                         if (r.Phase == FevPhase.Planned) FevPark(r);
-                        else if (r.Phase == FevPhase.Held && !sFevStages.ContainsKey(r.Lot)) FevHeldSweep(r);
+                        // staged lot too: a household Sim known only to the adapter (HhInvolved) must not wait for that stage
+                        // mutant: ["a second event waits behind the stage", "else if (r.Phase == FevPhase.Held) FevHeldSweep(r);", "else if (r.Phase == FevPhase.Held && !sFevStages.ContainsKey(r.Lot)) FevHeldSweep(r);"]
+                        else if (r.Phase == FevPhase.Held) FevHeldSweep(r);
                         FevView(r);
                     }
                 }
@@ -517,24 +527,44 @@ namespace Ts3Fixes
             foreach (ObjectGuid g in st.Ids) FevSetHidden(g);
         }
 
+        // Never throws: the body stays tracked by its stage or give-back entry and FevRehide tries again next frame.
         static void FevSetHidden(ObjectGuid g)
         {
-            if (!Sims3.SimIFace.Objects.IsValid(g)) return;
-            uint now = World.ObjectGetHiddenFlags(g);
-            if ((now & (uint)HiddenFlags.Model) == 0) World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);
+            sFevStuck.Remove(g);                                // wanted hidden again
+            try
+            {
+                if (!Sims3.SimIFace.Objects.IsValid(g)) return;
+                uint now = World.ObjectGetHiddenFlags(g);
+                if ((now & (uint)HiddenFlags.Model) == 0) World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);
+            }
+            catch (Exception e) { sFevErrors++; if (!sFevHideLogged) { sFevHideLogged = true; FevFail("hide", e); } }
         }
 
-        // Never throws: a body leaves our tracking only after this call, and one bad body does not keep the next hidden.
-        // mutant: ["one failed unhide stops the rest", "catch (Exception e) { sFevErrors++; FevFail(\"unhide\", e); }", "finally { }"]
+        // Bodies whose unhide threw: still ours until it works (every frame, and before a save). Memory only.
+        static readonly Dictionary<ObjectGuid, uint> sFevStuck = new Dictionary<ObjectGuid, uint>();   // flags before
+        static bool sFevHideLogged;
+
+        static void FevRetryUnhide()
+        {
+            if (sFevStuck.Count == 0) return;
+            foreach (KeyValuePair<ObjectGuid, uint> p in new List<KeyValuePair<ObjectGuid, uint>>(sFevStuck)) FevUnhide(p.Key, p.Value);
+        }
+
+        // Never throws: a failed unhide moves the body to sFevStuck, and one bad body does not keep the next hidden.
+        // mutant: ["one failed unhide stops the rest", "catch (Exception e) { sFevErrors++; if (!sFevStuck.ContainsKey(g))", "finally { if (false)"]
+        // mutant: ["a failed unhide is forgotten", "sFevStuck[g] = was;", ";"]
         static void FevUnhide(ObjectGuid g, uint was)
         {
             try
             {
-                if (!Sims3.SimIFace.Objects.IsValid(g)) return;
-                uint m = (uint)HiddenFlags.Model;
-                World.ObjectSetHiddenFlags(g, (World.ObjectGetHiddenFlags(g) & ~m) | (was & m));
+                if (Sims3.SimIFace.Objects.IsValid(g))
+                {
+                    uint m = (uint)HiddenFlags.Model;
+                    World.ObjectSetHiddenFlags(g, (World.ObjectGetHiddenFlags(g) & ~m) | (was & m));
+                }
+                sFevStuck.Remove(g);
             }
-            catch (Exception e) { sFevErrors++; FevFail("unhide", e); }
+            catch (Exception e) { sFevErrors++; if (!sFevStuck.ContainsKey(g)) FevFail("unhide", e); sFevStuck[g] = was; }
         }
 
         // SbRunOnce, before EA writes: a save never holds our hidden bit (it would stay after a load). Hidden again after.
@@ -545,6 +575,7 @@ namespace Ts3Fixes
                 foreach (FevStage st in sFevStages.Values)
                     for (int i = 0; i < st.Ids.Count; i++) FevUnhide(st.Ids[i], st.Flags[i]);
                 foreach (FevBack b in sFevBack.Values) FevUnhide(b.G, b.Flags);
+                FevRetryUnhide();
             }
             catch (Exception e) { sFevErrors++; FevFail("before save", e); }
         }
@@ -552,7 +583,7 @@ namespace Ts3Fixes
         static void FevHeldSweep(FevRec r)
         {
             if (Household.ActiveHousehold == null) return;
-            if (!FevAlive(r)) { FevClaimAll(r, 0); sFevBook.Drop(r.Key); return; }
+            if (!FevAlive(r)) { sFevBook.Drop(r.Key); return; }
             if (FevHh(r)) { FevGo(r); return; }                  // a household Sim got involved: never frozen
             if (CbIndex(r.Lot) >= 0 || !FevNear(r.Lot)) { r.Flags &= ~FevFlags.Withdrawn; return; }
             if (FevViewable(r)) FevStart(r, true);
@@ -589,8 +620,19 @@ namespace Ts3Fixes
             if (sFevShownLots.Count == 0 || SpiPaused() || sSaveBarrier || SaveInProgress() || !GameStates.IsLiveState || GameStates.IsTravelling) return;
             List<ulong> shown = new List<ulong>(sFevShownLots);
             sFevShownLots.Clear();
-            try { foreach (ulong id in shown) FevFinishShown(id); }
-            catch (Exception e) { sFevErrors++; FevFail("shown step", e); }
+            // mutant: ["one lot's failure stops the others", "try { FevFinishShown(id); }", "FevFinishShown(id); try { }"]
+            // mutant: ["a failed record stays staging", "if (r.Phase == FevPhase.Staging && !sFevStages.ContainsKey(id))", "if (false)"]
+            foreach (ulong id in shown)
+            {
+                try { FevFinishShown(id); }
+                catch (Exception e)
+                {
+                    sFevErrors++; FevFail("shown step", e);
+                    // the list is cleared: a record left Staging with no stage would never be looked at again
+                    foreach (FevRec r in sFevBook.At(id))
+                        if (r.Phase == FevPhase.Staging && !sFevStages.ContainsKey(id)) { r.Phase = FevPhase.Held; r.Built = 0; }
+                }
+            }
         }
 
         // Guests are made at the lot centre (no footprints while staging); EA's safe spot once the lot is whole. That call
@@ -640,7 +682,7 @@ namespace Ts3Fixes
         // One place, hidden until the reveal. Household, selected and unknown-scope Sims are not built or moved, and a
         // body that already stands elsewhere is not teleported: that place counts as failed.
         // mutant: ["household guest built", "if (IsPlayerDesc(d)) { st.Next++; return; }", ""]
-        // mutant: ["built body shown at once", "was | (uint)HiddenFlags.Model", "was"]
+        // mutant: ["built body shown at once", "FevSetHidden(g);                                     // owned even if the write fails", ""]
         static void FevBuild(ulong lotId, FevStage st)
         {
             ulong id = st.Want[st.Next];
@@ -698,7 +740,7 @@ namespace Ts3Fixes
         static uint FevHide(ObjectGuid g)                        // returns the flags before
         {
             uint was = World.ObjectGetHiddenFlags(g);
-            World.ObjectSetHiddenFlags(g, was | (uint)HiddenFlags.Model);
+            FevSetHidden(g);                                     // owned even if the write fails
             return was;
         }
 
@@ -861,7 +903,7 @@ namespace Ts3Fixes
                     continue;
                 }
                 if (r.Phase != FevPhase.Held && r.Phase != FevPhase.Staging) continue;
-                if (!FevAlive(r)) { FevClaimAll(r, 0); sFevBook.Drop(r.Key); continue; }
+                if (!FevAlive(r)) { sFevBook.Drop(r.Key); continue; }
                 // shown without a page-in we could stage under (floor, unit, sliced off): build on the shown lot, then Resume
                 if (r.Phase == FevPhase.Held && FevViewable(r) && !FevHh(r) && FevNear(lotId)) { FevStart(r, true); continue; }   // go on: a Staging record still needs its Resume
                 if (!FevCore.MayResume(r, SimClock.CurrentTicks, FevHh(r)))   // withdrawn or over: ends far at due
@@ -873,7 +915,7 @@ namespace Ts3Fixes
                 FevGo(r);
                 FevAdapter a = FevFor(r);
                 Lot lot = LotManager.GetLot(lotId);
-                foreach (FevGuest g in FevCore.StateAt(r, a.Table(r), SimClock.CurrentTicks).Guests)
+                foreach (FevGuest g in FevCore.StateAt(r, FevTableOf(a, r), SimClock.CurrentTicks).Guests)
                 {
                     try
                     {
@@ -960,7 +1002,7 @@ namespace Ts3Fixes
         }
 
         // For events with nothing to cloud: keep a Sim out of far takes, or a lot loaded, until a sim time.
-        static void FevClaim(ulong simId, long until, ulong ev = 0) { sFevBook.Claim(simId, until, ev); }  // ev = FevRec.Key: a shorter renewal does not cut
+        static void FevClaim(ulong simId, long until, ulong ev = 0, long from = 0) { sFevBook.Claim(simId, until, ev, from); }  // ev = FevRec.Key: a shorter renewal does not cut; from = r.Start for a future event
         static void FevRelease(ulong simId, ulong ev = 0) { sFevBook.Claim(simId, 0, ev); }   // same key as the claim
         static bool FevClaimed(ulong simId) { return sFevBook.Claimed(simId, SimClock.CurrentTicks); }
         static void FevHoldLot(ulong lot, long until, ulong ev = 0) { sFevBook.HoldLot(lot, until, ev); }  // FevHolds answers for it; until 0 = release
@@ -971,7 +1013,7 @@ namespace Ts3Fixes
                 + " ended=" + sFevEnded + " live-only=" + sFevLiveOnly + " adapters=" + sFevAdapters.Count
                 + " held=" + sFevHeld + " staging=" + sFevStages.Count + " built=" + sFevStaged + " aborted=" + sFevAborted
                 + " retried=" + sFevRetried + " filled=" + sFevFilled + " withdrawn=" + sFevWithdrawn + " away=" + sFevAway
-                + " ended-mid=" + sFevEndedMid + " off-lot=" + sFevOffLot + " moods=" + sFevMood.Count + " not-held=" + sFevNotHeld + " back=" + sFevBack.Count + " given-back=" + sFevGivenBack + " kept=" + sFevKept + " errors=" + sFevErrors;
+                + " ended-mid=" + sFevEndedMid + " off-lot=" + sFevOffLot + " moods=" + sFevMood.Count + " not-held=" + sFevNotHeld + " back=" + sFevBack.Count + " stuck=" + sFevStuck.Count + " given-back=" + sFevGivenBack + " kept=" + sFevKept + " errors=" + sFevErrors;
         }
     }
 }

@@ -38,8 +38,8 @@ namespace Ts3Fixes
     class FevBook
     {
         readonly Dictionary<ulong, FevRec> mRecs = new Dictionary<ulong, FevRec>();
-        struct Till { public long Until; public ulong Ev; }  // Ev = key of the event that set it, 0 = none
-        // one entry per event key, oldest first: the first live one owns the Sim (ClaimedByOther)
+        struct Till { public long Until, From; public ulong Ev; }  // Ev = key of the event that set it, 0 = none; From = when it starts, 0 = now
+        // one entry per event key, oldest first (who owns a Sim: ClaimedByOther)
         readonly Dictionary<ulong, List<Till>> mClaims = new Dictionary<ulong, List<Till>>(), mLots = new Dictionary<ulong, List<Till>>();
 
         public int Count { get { return mRecs.Count; } }
@@ -58,29 +58,53 @@ namespace Ts3Fixes
             return true;
         }
 
-        public void Drop(ulong key) { mRecs.Remove(key); }
+        // A record that goes releases its own claims (dead, cancelled, refused): no Sim stays taken until its End.
+        // mutant: ["a dropped event keeps its claims", "Claim(r.Host, 0, key);", ";"]
+        public void Drop(ulong key)
+        {
+            FevRec r;
+            if (!mRecs.TryGetValue(key, out r)) return;
+            if (r.Host != 0) Claim(r.Host, 0, key);
+            if (r.Guests != null) foreach (ulong id in r.Guests) Claim(id, 0, key);
+            mRecs.Remove(key);
+        }
 
-        public void Claim(ulong sim, long until, ulong ev = 0) { Set(mClaims, sim, until, ev); }
+        public void Claim(ulong sim, long until, ulong ev = 0, long from = 0) { Set(mClaims, sim, until, ev, from); }
         public bool Claimed(ulong sim, long now) { return Live(mClaims, sim, now); }
-        public void HoldLot(ulong lot, long until, ulong ev = 0) { Set(mLots, lot, until, ev); }
+        public void HoldLot(ulong lot, long until, ulong ev = 0) { Set(mLots, lot, until, ev, 0); }
 
         // Each key has its own end, so the later end of any key wins. A renewal keeps the later end (key 0 overwrites
         // its own). until 0 releases only that key's entry.
-        static void Set(Dictionary<ulong, List<Till>> d, ulong id, long until, ulong ev)
+        static void Set(Dictionary<ulong, List<Till>> d, ulong id, long until, ulong ev, long from)
         {
             List<Till> l;
             if (!d.TryGetValue(id, out l)) l = new List<Till>();
             int i = l.Count - 1;
             while (i >= 0 && l[i].Ev != ev) i--;
-            Till t; t.Until = until; t.Ev = ev;
+            Till t; t.Until = until; t.Ev = ev; t.From = from;
             if (until <= 0) { if (i >= 0) l.RemoveAt(i); }
             else if (i < 0) l.Add(t);
-            else if (ev == 0 || until > l[i].Until) l[i] = t;
+            else { if (!(ev == 0 || until > l[i].Until)) t.Until = l[i].Until; l[i] = t; }
             if (l.Count == 0) d.Remove(id); else d[id] = l;
         }
 
-        // another event got there first: it builds the Sim, not this one
-        public bool ClaimedByOther(ulong sim, long now, ulong ev) { return Live(mClaims, sim, now) && mClaims[sim][0].Ev != ev; }
+        // Does another event own the Sim? The first live claim of a started or staging event owns it, else the first live
+        // claim: a future event never blocks one that runs now, and gets the Sim back when that one releases.
+        // mutant: ["a future event blocks a running one", "t.From <= now", "true"]
+        public bool ClaimedByOther(ulong sim, long now, ulong ev)
+        {
+            if (!Live(mClaims, sim, now)) return false;
+            List<Till> l = mClaims[sim];
+            int i = l.FindIndex(delegate(Till t) { return t.From <= now; });
+            return l[Math.Max(0, i)].Ev != ev;
+        }
+
+        // Which event of a clouded lot takes its one stage on a view: the earliest held one that is not over.
+        public FevRec Stageable(ulong lot, long now, Predicate<FevRec> may)
+        {
+            foreach (FevRec r in At(lot)) if (r.Phase == FevPhase.Held && now < r.End && may(r)) return r;
+            return null;
+        }
 
         static bool Live(Dictionary<ulong, List<Till>> d, ulong id, long now)
         {

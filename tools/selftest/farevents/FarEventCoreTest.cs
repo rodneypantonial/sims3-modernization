@@ -163,6 +163,25 @@ Is(FevCore.OnBack(false, false) == FevCore.kBackDrop && FevCore.OnBack(true, fal
             k.Claim(3, 0, 8); k.HoldLot(8, 0, 7); Is(!k.Claimed(3, 150) && !k.Holds(8, 150), "all released");
             k.Claim(4, 200); k.Claim(4, 100); Is(!k.Claimed(4, 150), "no key: overwrites its own");
         }
+        {
+            FevBook k = new FevBook();
+            k.Claim(1, 900, 7, 500); k.Claim(1, 300, 8, 100);               // tomorrow's wedding first, then today's party
+            Is(!k.ClaimedByOther(1, 150, 8) && k.ClaimedByOther(1, 150, 7), "a started event outranks a future one");
+            Is(!k.ClaimedByOther(1, 50, 7) && k.ClaimedByOther(1, 50, 8), "both future: the first claim owns");
+            Is(!k.ClaimedByOther(1, 300, 7), "ownership goes back when the running one ends");
+            k.Claim(2, 900, 7, 500); k.Claim(2, 800, 8, 600); k.Claim(2, 900, 8, 0);
+            Is(!k.ClaimedByOther(2, 150, 8), "a renewal that stages outranks a future one");
+
+            FevRec pa = Ev(4, 100, 200); pa.Guests = new ulong[] { 11 }; pa.Phase = FevPhase.Held;
+            FevRec pb = Ev(4, 150, 400); pb.Phase = FevPhase.Held;
+            k.Add(pb, 1); k.Add(pa, 1);
+            k.Claim(pa.Host, 200, pa.Key); k.Claim(11, 200, pa.Key); k.Claim(pa.Host, 400, pb.Key);
+            Is(k.Stageable(4, 160, x => true) == pa && k.Stageable(4, 200, x => true) == pb, "stage: earliest held that is not over");
+            Is(k.Stageable(4, 160, x => x != pa) == pb && k.Stageable(5, 160, x => true) == null, "stage: the game side decides");
+            pa.Phase = FevPhase.Live; Is(k.Stageable(4, 160, x => true) == pb, "stage: held only");
+            k.Drop(pa.Key); k.Drop(12345);
+            Is(!k.Claimed(11, 150) && k.Claimed(pa.Host, 150) && !k.ClaimedByOther(pa.Host, 150, pb.Key), "drop releases its own claims only");
+        }
         Book();
         if (sFails == 0) Console.WriteLine("farevents core ok");
         return sFails == 0 ? 0 : 1;

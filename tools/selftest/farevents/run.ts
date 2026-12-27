@@ -51,9 +51,16 @@ const mutants: [string, string, string][] = [
   ['until 0 keeps the claim', 'if (i >= 0) l.RemoveAt(i);', ';'],
   ['another event releases the claim', 'if (i >= 0) l.RemoveAt(i);', 'l.Clear();'],
   ['another event overwrites the claim', 'while (i >= 0 && l[i].Ev != ev) i--;', ';'],
-  ['own claim counts as another', '&& mClaims[sim][0].Ev != ev', ''],
-  ['the later claim owns the Sim', 'mClaims[sim][0].Ev', 'mClaims[sim][mClaims[sim].Count - 1].Ev'],
-  ['renewal cuts the claim', 'ev == 0 || until > l[i].Until', 'true'],
+  ['own claim counts as another', 'l[Math.Max(0, i)].Ev != ev', 'true'],
+  ['the later claim owns the Sim', 'l[Math.Max(0, i)].Ev', 'l[l.Count - 1].Ev'],
+  ['a future event blocks a running one', 't.From <= now', 'true'],
+  ['start time forgotten', 't.From = from;', 't.From = 0;'],
+  ['a dropped event keeps the host', 'Claim(r.Host, 0, key);', ';'],
+  ['a dropped event keeps the guests', 'Claim(id, 0, key);', ';'],
+  ['an over event takes the stage', 'now < r.End && may(r)', 'may(r)'],
+  ['an unparked event takes the stage', 'r.Phase == FevPhase.Held && now < r.End && may', 'now < r.End && may'],
+  ['the stage ignores the game test', '&& may(r)) return r;', ') return r;'],
+  ['renewal cuts the claim', '!(ev == 0 || until > l[i].Until)', 'false'],
   ['no event keeps the claim', 'ev == 0 || ', ''],
   ['claim never runs out', 'return now >= t.Until;', 'return false;'],
   ['waiting bodies not counted', 'kD6MaxViewGuests - waiting', 'kD6MaxViewGuests'],
@@ -80,13 +87,14 @@ for (const s of ['', 'Wedding', 'Festival', 'NpcParty', 'PlayerParty', 'Show', '
 }
 if (!/\n\s+ApplyFarEvents\(\);/.test(fx.slice(fx.indexOf('internal static void ApplyTuned(')))) fail('ApplyFarEvents is not called from ApplyTuned');
 // hand mutants of the staging list and the holds are in the list above; these are the game-side source rules
-for (const a of ['if (FevHh(r) || (shown && !load)) { FevUnpark(a, r); return; }', 'r.Far = load && !near;', 'if (near) FevStart(r, true);', 'bool back = st.R.Far && !FevHh(st.R);', 'if (st.Next < st.Want.Count && !FevHh(st.R))', 'if (st.Done) { if (st.Shown) FevReveal(p.Key); continue; }', '&& !IsPlayerSim(s);', 'if (sFevStages.ContainsKey(r.Lot)) return;', 'sFevBook.Room(now, waiting)', 'if (!CbLive()) { FevUnpark(a, r); return; }', 'finally { FevUnhide(st.Ids[i], st.Flags[i]); }', 'FevUnhide(b.G, b.Flags); sFevBack.Remove(p.Key); FevFail', 'catch (Exception e) { sFevErrors++; FevFail("unhide", e); }', 'if (stay && s.LotCurrent != lot) return;', 'try { FevPlace(lotId, st.Ids[i], st.Shown && st.Left); }', 'FevStart(r, true); continue; }', 'sFevAtLoad = true;', 'sFevNotHeld++;', 'if (IsPlayerDesc(d)) { st.Next++; return; }', 'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;',
-  'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'was | (uint)HiddenFlags.Model', 'World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);', 'sFevOffLot++;', 'foreach (FevStage h in sFevStages.Values) FevRehide(h);', 'FevBackStep();', 'if (HlCamNear(LotManager.GetLot(lotId))) r.Flags |= FevFlags.Viewed;',
+for (const a of ['if (FevHh(r) || (shown && !load)) { FevUnpark(a, r); return; }', 'r.Far = load && !near;', 'if (near) FevStart(r, true);', 'bool back = st.R.Far && !FevHh(st.R);', 'if (st.Next < st.Want.Count && !FevHh(st.R))', 'if (st.Done) { if (st.Shown) FevReveal(p.Key); continue; }', '&& !IsPlayerSim(s);', 'if (sFevStages.ContainsKey(r.Lot)) return;', 'sFevBook.Room(now, waiting)', 'if (!CbLive()) { FevUnpark(a, r); return; }', 'finally { FevUnhide(st.Ids[i], st.Flags[i]); }', 'FevUnhide(b.G, b.Flags); sFevBack.Remove(p.Key); FevFail', 'catch (Exception e) { sFevErrors++; if (!sFevStuck.ContainsKey(g)) FevFail("unhide", e); sFevStuck[g] = was; }', 'else if (r.Phase == FevPhase.Held) FevHeldSweep(r);', 'try { return a.Table(r); }', 'try { FevFinishShown(id); }', 'if (r.Phase == FevPhase.Staging && !sFevStages.ContainsKey(id))', 'long from = r.Phase == FevPhase.Staging ? 0 : r.Start;', 'sFevBook.Stageable(lot, now,', 'FevRetryUnhide();\n', 'if (stay && s.LotCurrent != lot) return;', 'try { FevPlace(lotId, st.Ids[i], st.Shown && st.Left); }', 'FevStart(r, true); continue; }', 'sFevAtLoad = true;', 'sFevNotHeld++;', 'if (IsPlayerDesc(d)) { st.Next++; return; }', 'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) continue;',
+  'if (d == null || d.CreatedSim != null || IsPlayerDesc(d)) return false;', 'FevSetHidden(g);                                     // owned even if the write fails', 'World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);', 'sFevOffLot++;', 'foreach (FevStage h in sFevStages.Values) FevRehide(h);', 'FevBackStep();', 'if (HlCamNear(LotManager.GetLot(lotId))) r.Flags |= FevFlags.Viewed;',
   'else if (!hh) { r.Phase = FevPhase.Ended;', 'if (FevHh(r)) { FevGo(r); return; }', 'foreach (FevBack b in sFevBack.Values) FevSetHidden(b.G);', 'r.Built = st.Want.Count;', '(why = FevNoBody(d, st.R)) == null',
   'if (Household.ActiveHousehold == null) { sFevLoadPending |= sFevAtLoad; return; }',
   'catch (Exception) { return true; }                  // unknown counts as household',
   'if (!sCbSaveHooked) {'])
-  if (!fe.includes(a)) fail('rule gone: ' + a);
+  if (!fe.replace(/\r/g, '').includes(a)) fail('rule gone: ' + a);
+if (fe.split('.Table(r)').length !== 2) fail('Table() called outside FevTableOf');
 for (const [f, a] of [['CloudedSliced.cs', 'FevHolds(id) ? "far-event"'], ['CloudedSliced.cs', 'FevOnView(id);'], ['CloudedSliced.cs', 'FevReveal(id);'],
   ['CloudedBorn.cs', 'FevStageStep();'], ['CloudedSaveBarrier.cs', 'FevBeforeSave();'], ['CloudedBorn.cs', 'FevShown(k.Id);'], ['CloudedBorn.cs', 'FevShownStep();'], ['DesimSave.cs', 'FevMoodBack(d);'], ['FarSimT4.cs', 'sFt4AsPlaced != id && FrbAt(d, p.Position,'], ['EventCrowd.cs', '|| FevHolds(l.LotId)) continue;'], ['EventCrowd.cs', 'if (FevClaimed(s.SimDescription.SimDescriptionId))']])
   if (!src(f).includes(a)) fail('consumer gone in ' + f + ': ' + a);
