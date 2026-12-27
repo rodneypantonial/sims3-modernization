@@ -1,0 +1,60 @@
+# Handoff: clouded-lot visitor counter (2026-12-27, agent 1 stopped at the context limit)
+
+Branch `docs/clouded-lot-visitors-1227`, base 529e7bb0c7 (checked: head matched, tree clean). Design: docs/12387.
+No code written yet. No build, queue, selftest or gate run. No run of mine is alive.
+
+## Task (from the launching brief)
+Counter only, no behaviour: how many lots are kept loaded ONLY by visitors (stray, wild animals, service, role Sims);
+count per category, average and peak. A lot with several reasons counts only if every holder is in those categories;
+household / selected / unknown-scope holders and Sims with a household relationship are reported separately. New switch
+default OFF, slots + version via registry tooling, selftest with mutants, docs/12387 + docs/index.md line, queue with
+2 game jobs of 30 min (HOLLOW without clouded lots or samples; switch read back), dry-run (read the text: exit 0 even on
+FAIL), build + builds.json row, ts3-rule-reviewer, gate. Do not start a game chain. Do not edit RecloudCore.cs or
+CloudedPreload.cs. Main checkout's uncommitted registry.md / registry-reservations.json / fix-ledger.jsonl are live.
+Commit: `<gitmoji> <summary>`, body, last line `Assisted with AI`, no other trailer.
+
+## Static check (done for the counter; no REA needed)
+The counter uses no native address, only managed getters and our own methods, so no ts3-static-re agent is needed.
+Read in the local decompile (Sims3GameplaySystems):
+- `SimDescription.IsDeer`, `IsRaccoon`, `IsHorse`, `IsUnicorn` (occult), `IsStray` (cat/dog, pet household),
+  `IsServicePerson` (Service != null or service NPC household), `AssignedRole`; `WildHorses.IsWildHorse(SimDescription)`.
+  Classify in this order: deer, raccoon, unicorn, wild horse, stray, role, service, other (deer/raccoon are roles).
+- `Relationship.Get(SimDescription, SimDescription, false)` creates nothing (household tie test, read only).
+- docs/12387 section 6 items concern designs A/B (behaviour), not the counter; they stay open.
+
+## Design corrections found in code (write them into docs/12387)
+1. Do not count from `RtNpcHold` as section 0.6 says: it calls `RtNcFree` (marks a sent NPC cancel timed out) and can
+   collect cancels. The counter needs its own read-only pass.
+2. The trigger pre-checks one lot per step and ends the round at the first ready lot, so its round does not visit every
+   lot. The pass must be its own.
+3. `CldScriptRefs` marks a lot with a Situation / service request as must-load, so a service Sim's lot usually has that
+   second reason. Report those separately (`scripted=`), not in the total.
+4. The harness sets the re-cloud trigger off unless the job has `"recloudAuto": true`; the queue needs it.
+
+## Planned shape (not written)
+- `CloudedVisitorCount.cs` + pure core (class order, lot verdict, sum/peak). Call next to `RtStep()`
+  (CloudedBorn.cs:2819). Gate with `RtGate(now,false)`, one pass per real minute, sliced (`RecloudTriggerCore.kSliceUs`);
+  clear state in the world reset (`RtReset`). Read-only.
+- Candidate lot: loaded (`CbIndex < 0 && !RcIsOut`), not world, not `FarLotExempt`, `RecloudTriggerCore.Far` from
+  `RtAnchors()`/camera with `RtOutM()/RtCamM()`, not `RtSeen`, not `PlHeld`.
+- Holders per Sim (from `RtScan`, `m.Cancel` false): `s.LotCurrent == lot`, `RcSimUses`, `RtRouteTo`, `RtCrosses`
+  (count passing-only lots too, print them as `passing=`); skip `CloudedRhCloudCore.StaysInside(...)` as RtNpcHold does
+  (CloudedRecloudTrigger.cs:437-447). `IsPlayerSim` = household; group `x.Hh` or relationship = tied.
+- Other reasons: same facts as `RtLotRefusal` (CloudedRecloudTrigger.cs:331-399) with holders taken out of the refs
+  (`CldSimRefs(sims, out known, holders)` keeps homes), SimsOn/OpenInteractions/PendingRoutes = no; household walks
+  (`RcReacher`, :277-295) for SimRefers; home lots also `Cb2HomeGate` / `CloudedCore.Decide`.
+- One DiagLine per sample: `visitor-count: sample=N clouded=C held=H stray= horse= unicorn= deer= raccoon= service=
+  role= onlot= passing= hh= tied= other= scripted= avg= peak= us=`. Also the number of clouded lots (HOLLOW test).
+- Switch `cloudedvisitorcount`, `[Tunable] kCloudedVisitorCensus = false` (Instantiator.cs next to :1229), case in
+  Fixes.cs (next to :2637), XML line in tools/setup/build-fixes.ts (~:488), check the switch list at
+  mods/ts3agent/src/plugin/Handlers/PatchHandlers.cs:153. Turn on in the job with `profile.fixesOn` (read back by
+  profile-world) or a repro step; queue model: tools/harness/queues/recloud-homes-1224.json (agentPackage, asi, iniBase,
+  `releaseDefaults`, `Clouded.Born=1`, `recloudAuto`). Repro waits use `waitS` / `minutes` in tools/harness/repro.ts.
+  Saves for Appaloosa Plains / Bridgeport still to be picked.
+- Counters: `node tools/registry.ts reserve fixes <n> --by clouded-lot-visitors-1227 --what ...` (kCounterSlots 10000,
+  Fixes.cs:2099).
+
+## Machine state at the stop
+Game chain `chain-lot-retry-refs-rerun10c-1227.ts` running (main session's). Other lanes were running
+`selftest-all.ts --full` and gate-checks for feature/no-refusals-a-1227 and feature/far-events-core-live-1227: check
+before running heavy work.
