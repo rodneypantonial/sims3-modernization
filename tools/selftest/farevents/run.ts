@@ -103,6 +103,7 @@ for (const a of ["case FevKind.Alien: return \"farevnight\";", "FevNightRegister
 // lane F3 source rules (game types: not run offline)
 const np = src('FarEventNpcParty.cs').replace(/^.*\/\/ mutant:.*$/gm, '');
 for (const a of ['if (IsPlayerDesc(d) && (d.CreatedSim == null || !d.CreatedSim.IsSelectable))', 'if (extra >= room)', '|| sFnParty.GetValue(null) != (object)p',
-  'sFnBring.Invoke(p, null);', 'public override void View(FevRec r) { FevNpcBring(r); }', 's.LotCurrent == lot || IsPlayerDesc(d)', 'if ((r.Flags & FevFlags.Viewed) == 0) return true;', 'if (p == null) return true;'])
+  'sFnBring.Invoke(p, null);', 'if (d == null || IsPlayerDesc(d)) return false;', 'if (child == null || sFnPending.GetValue(p) != null) return false;',
+  'sFevNpcHeld = null;   // released', 'return true;   // put off', '|| CbIndex(r.Lot) < 0', 'if (c != sFnDisplay.DeclaringType && c != sFnSoon.DeclaringType) return false;', 'public override void View(FevRec r) { FevNpcBring(r); }', 's.LotCurrent == lot || IsPlayerDesc(d)', 'if ((r.Flags & FevFlags.Viewed) == 0) return true;', 'if (p == null) return true;'])
   if (!np.includes(a)) fail('npc party rule gone: ' + a);
 console.log(`farevents ok (${mutants.length} mutants killed, switches default off)`);

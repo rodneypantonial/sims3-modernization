@@ -97,6 +97,7 @@ namespace Ts3Fixes
 
             // false = EA's party stays live: started, guests on the way, or a household, selected or unknown-scope Sim invited
             // mutant: ["household invitation held", "if (d == null || IsPlayerDesc(d)) return false;", ""]
+            // mutant: ["a waiting party held", "&& c != sFnSoon.DeclaringType) return false;", "&& c != sFnSoon.DeclaringType && c != sFnWait) return false;"]
             // mutant: ["a started party held", "|| sFnPending.GetValue(p) != null", ""]
             public override bool Hold(FevRec r)
             {
@@ -105,7 +106,8 @@ namespace Ts3Fixes
                 object child = p.Child;
                 if (child == null || sFnPending.GetValue(p) != null) return false;
                 Type c = child.GetType();
-                if (c != sFnDisplay.DeclaringType && c != sFnSoon.DeclaringType && c != sFnWait) return false;
+                // WaitForSelectableGuestToArrive has no alarm to put off: its lot-change listener would advance a held party
+                if (c != sFnDisplay.DeclaringType && c != sFnSoon.DeclaringType) return false;
                 foreach (SimDescription d in FevNpcGuests(p))
                     if (d == null || IsPlayerDesc(d)) return false;
                 sFevNpcHeld = r;
