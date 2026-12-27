@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-2117",
+      "kind": "doc",
+      "from": 2117,
+      "to": 2117,
+      "by": "food-1222",
+      "what": "feastlateguest (fix/feastlateguest); 2113 and 2116 are taken by files on other branches, kept reserved as blockers",
+      "at": "2026-12-22T01:48:29.954Z",
+      "worktree": "s3m-feastlateguest"
+    },
+    {
+      "id": "fixes-27400",
+      "kind": "fixes",
+      "from": 27400,
+      "to": 27415,
+      "by": "food-1222",
+      "what": "food-1222 block: storecalltomeal 27400-27403, feastlateguest 27404-27407, crystalrearm 27408-27411, omnifedleak 27412-27415 (each: would / fixed / fixed hh or spare / errors)",
+      "at": "2026-12-22T01:51:52.801Z",
+      "worktree": "s3m-storecalltomeal"
     }
   ]
 }
