@@ -839,6 +839,12 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kFairyGiftWeightsHh value="True" />
     <kFairyPartyMood value="True" />
     <kFairyPartyMoodHh value="True" />
+    <kSculptSimCost value="True" />
+    <kSculptSimCostHh value="True" />
+    <kTimeMachinePast value="True" />
+    <kTimeMachinePastHh value="True" />
+    <kSculptScrapOrphan value="True" />
+    <kSculptScrapOrphanHh value="True" />
     <kSaunaWooHooPreg value="True" />
     <kTubBoomBox value="True" />
     <kWoohooPartnerNext value="True" />

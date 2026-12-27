@@ -644,6 +644,12 @@ namespace Ts3Fixes
         [Tunable] public static bool kFairyGiftWeightsHh = true;  // fairygiftweightshh (docs/2059): the same for household Sims
         [Tunable] public static bool kFairyPartyMood = true;  // fairypartymood (docs/2059): the fairy house party mood average counts guests only, and the last guest too
         [Tunable] public static bool kFairyPartyMoodHh = true;  // fairypartymoodhh (docs/2059): the same for household Sims
+        [Tunable] public static bool kSculptSimCost = true;  // sculptsimcost (docs/2061): Sculpt Sim charges the material cost the menu shows
+        [Tunable] public static bool kSculptSimCostHh = true;  // sculptsimcosthh (docs/2061): the same for household Sims
+        [Tunable] public static bool kTimeMachinePast = true;  // timemachinepast (docs/2061): a failed time-altering past event no longer counts as one
+        [Tunable] public static bool kTimeMachinePastHh = true;  // timemachinepasthh (docs/2061): the same for household Sims
+        [Tunable] public static bool kSculptScrapOrphan = true;  // sculptscraporphan (docs/2061): the metal scrap a sculpture used up is destroyed, not left in the scene
+        [Tunable] public static bool kSculptScrapOrphanHh = true;  // sculptscraporphanhh (docs/2061): the same for household Sims
         [Tunable] public static bool kSaunaWooHooPreg = true;     // ON by default (2026-12-10 import, docs/500): sauna WooHoo is not offered on a visibly pregnant target (EA tested the actor twice) (EaBugs500.cs)
         [Tunable] public static bool kTubBoomBox = true;  // ON by default; tubboombox (docs/12306): the last Sim out of a hot tub only takes a boom box of his own household
         [Tunable] public static bool kWoohooPartnerNext = true;  // ON by default; woohoopartnernext (docs/12306): the partner's half of a WooHoo in the all-in-one bathroom, leaf pile, hay stack and pet house comes next in the queue, not last
