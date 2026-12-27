@@ -520,7 +520,7 @@ namespace Ts3Agent
             string day = a.Str("day", "");   // optional weekday name, e.g. "Monday": at most one week forward
             bool kept = day.Length == 0 && !a.Bool("exact", false) && want >= 9 && want <= 12 && SimClock.Hours24 > want && SimClock.Hours24 <= 16;
             while (!kept && (SimClock.Hours24 != want || (day.Length > 0 && SimClock.CurrentDayOfWeek.ToString() != day)) && n < (day.Length > 0 ? 168 : Math.Min(24, step))) { SimClock.AddOneHour(); n++; }
-            if (SimClock.Hours24 != want || (day.Length > 0 && SimClock.CurrentDayOfWeek.ToString() != day)) throw new Exception("clock_hour: " + day + " " + want + " not reached");
+            if (!kept && (day.Length > 0 || step >= 24) && (SimClock.Hours24 != want || (day.Length > 0 && SimClock.CurrentDayOfWeek.ToString() != day))) throw new Exception("clock_hour: " + day + " " + want + " not reached");
             Dictionary<string, object> r = Util.Obj();
             r["hour"] = SimClock.Hours24;
             r["day"] = SimClock.CurrentDayOfWeek.ToString();

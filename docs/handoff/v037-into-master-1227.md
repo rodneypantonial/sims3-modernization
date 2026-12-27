@@ -90,3 +90,20 @@ and EA builds, game smoke. (This replaces the open mutant question under "Left t
   --self-check; repro.ts's own checks are repro-loop.ts, reprostep/run.ts, repro-wiring-selftest.ts).
 - Left: land (not armed or synced). The 30 first-pass selftests ran without TS3_MUTATE_QUICK. Stale ea169 header count.
   Household Sims and burnt tiles: done in a6cb2ae0a7.
+
+## Review fixes (2026-12-27), stopped at the context limit
+
+Done:
+- clock_hour throws only when not `kept`, and (`day` set or `step` >= 24) and the target is not reached: step=1 returns `left`, a full walk that misses still fails.
+- houseboatnodest reader moved to 119204-119211 (kSlot 119204, registry row). Grep of mods/native/tools for the old farscene, farwalk, farschoolbus, houseboatnodest ranges: no other reader (hits are other owners' slots).
+- Five contributor switches and Hh twins stay ON: Rodney 2026-12-22 (PLAN.md line 110, verified-switches.json, v036-keep-return-1220.json KEEP-REPRO). Open for Rodney: v0.3.7 brief kept them out as save-data fixes (v037-candidate-1224.md lines 736-737, 1613: lifting is his call), so the release has them OFF. Hh twins have no household-case proof.
+- Merge review (files changed on both sides): ts3addr-ea169.h and ts3w symbol CSVs equal master; no release-new symbol key missing; gameplay-preconditions.csv and swap-stack-audit.csv have nothing lost or doubled. gate-check.ts release lines absent = the dropped second waiver block; repro.ts combines both sides.
+
+Left:
+- NOTHING built or tested after these edits: rebuild Steam ts3agent (and check ts3fixes unchanged), selftests with TS3_MUTATE_QUICK=1.
+- clock_hour selftest (step, kept, real failure) not written.
+- tools/harness/repro-loop.ts: the progressSignal and progressStuck self-check blocks (about lines 809-854) are there twice (both sides kept); drop one.
+- tools/waiting-hook-locals.ts: master's inline union at the `put` helper is replaced by `joinType`; check joinType cannot append the same type again (master's comment: V8 died).
+- Not checked: docs/data JSON merge by key (registry-reservations.json, verified-switches.json, builds.json had only a line-level pass), queue.ts missing import line, other auto-merged harness files changed on one side only.
+- builds.json row: not added (files not final).
+- Runs alive: none.
