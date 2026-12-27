@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-12363",
+      "kind": "doc",
+      "from": 12363,
+      "to": 12363,
+      "by": "leftovers1223",
+      "what": "cowplantvictim, dancerchild",
+      "at": "2026-12-23T22:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-118411",
+      "kind": "fixes",
+      "from": 118411,
+      "to": 118440,
+      "by": "leftovers1223",
+      "what": "cowplantvictim 118411-118413, dancerchild 118414-118416, the rest spare",
+      "at": "2026-12-23T22:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
