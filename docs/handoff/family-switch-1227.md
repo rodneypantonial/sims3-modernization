@@ -68,7 +68,12 @@ For the separate-save rework (writes without a sure copy, or that still refuse):
 - Short lots and lots without saved scripts still refuse once. Travel hold, `BuSaveRefuse` and the clear-NPC copy run unchecked.
 
 Open:
-- Closing the dialog without an answer counts as No: NOT proven (no ildasm on PATH; check `TwoButtonDialog` in the IL).
+- Closing the dialog without a button returns No [verified in IL, ildasm, UI.dll of 1.67 and 1.69]:
+  `Sims3.UI.TwoButtonDialog::Show` returns `mResult`, false unless `OnButtonClick` (button id 2) or `OnTriggerOk` sets it
+  true; the constructor does not. `OnTriggerCancel` (Escape) sets false. A dialog disposed any other way, or with
+  `ModalDialog::EnableModalDialogs` off, returns false. These method bodies are identical in both versions.
+  `FsAsk` returns that bool (a throw: false), and both callers treat false as No. Note: the dialog starts with OK selected,
+  so the OK trigger (controller accept) answers Yes: that is a press, not a close.
 - Objects placed on the empty lot (not fixed). The count hint is safe (`KeptHint` voids on any extra object; one-shot). But
   `CbClearEnsure` on a retry accepts `objects >= seen` (`KeepBeside`), so the house loads beside player-placed objects
   [verified in source]. Smallest fix: on a retry refuse script-visible objects outside placeholders, ponds, spawns and kept
