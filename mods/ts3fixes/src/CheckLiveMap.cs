@@ -154,6 +154,7 @@ namespace Ts3Fixes
                 case "cancelposturedef": return EpLive(typeof(BCpHook), 1);
                 case "caneearly": return EpLive(typeof(CaneEarlyOutHook), 0);
                 case "canmakefacts": return EpLive(typeof(CmkHook), 1);
+                case "canopicjars": return EpLive(typeof(Tb15DisarmHook), 0);
                 case "careerclonefresh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CrxCloneHook), 2), EpLive(typeof(CrxEmbezzleHook), 0)), EpLive(typeof(CrxGoalHook), 1)), EpLive(typeof(CrxJnAlarmHook), 0)), EpLive(typeof(CrxLeAlarmHook), 0)), EpLive(typeof(CrxLeaveHook), 0)), EpLive(typeof(CrxLoadHook), 0)), EpLive(typeof(CrxSelectHook), 0)), EpLive(typeof(CrxXpHook), 0));
                 case "careerclonefreshhh": return EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpJoin(EpLive(typeof(CrxCloneHook), 2), EpLive(typeof(CrxEmbezzleHook), 0)), EpLive(typeof(CrxGoalHook), 1)), EpLive(typeof(CrxJnAlarmHook), 0)), EpLive(typeof(CrxLeAlarmHook), 0)), EpLive(typeof(CrxLeaveHook), 0)), EpLive(typeof(CrxLoadHook), 0)), EpLive(typeof(CrxSelectHook), 0)), EpLive(typeof(CrxXpHook), 0));
                 case "careerskillnull": return EpLive(typeof(CareerSkillNullHook), 1);
@@ -270,6 +271,7 @@ namespace Ts3Fixes
                 case "detailprioexact": return EpLive(typeof(DetailPriorityHook), 0);
                 case "digsitecleanup": return EpLive(typeof(DscHook), 0);
                 case "digsiteemptypick": return EpLive(typeof(BDsHook), 1, "sDsLeft", sDsLeft, null, "sDsLeft", sDsLeft, typeof(int));
+                case "disarmskill": return EpJoin(EpLive(typeof(Tb15DisarmHook), 0), EpLive(typeof(Tb15SkillHook), 0, "sTb15F0", sTb15F0, null));
                 case "discouragetrait": return EpLive(typeof(DtsHook), 1);
                 case "discskillthrow": return EpLive(typeof(DstHook), 1);
                 case "dishbcastend": return EpLive(typeof(DbeHook), 1);

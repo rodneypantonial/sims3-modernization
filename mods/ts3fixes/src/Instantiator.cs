@@ -679,6 +679,10 @@ namespace Ts3Fixes
         [Tunable] public static bool kPerformerNoShow = true;  // performernoshow (docs/2073): a performer whose StartShow failed neither bills nor shows "all done"
         [Tunable] public static bool kPerformerNoShowHh = true;  // performernoshowhh (docs/2073): the active household's bill too, ON
         [Tunable] public static bool kSaveStaleFlag = true;  // savestaleflag (docs/2074): the stale OptionsModel save-in-progress flag of a save cut off by travel is cleared once at world start
+        [Tunable] public static bool kDisarmSkill = true;  // disarmskill (docs/2062): the trap disarm failure chance uses the Sim's Handiness level, not a constant 2
+        [Tunable] public static bool kDisarmSkillHh = true;  // disarmskillhh (docs/2062): the same for household Sims
+        [Tunable] public static bool kCanopicJars = true;  // canopicjars (docs/2062): the summon takes exactly 5 canopic jars, a 6th no longer strands 5 in use
+        [Tunable] public static bool kCanopicJarsHh = true;  // canopicjarshh (docs/2062): the same for household Sims
         [Tunable] public static bool kLotEntryPet = false;        // off by default (v0.3.4 RC 2026-12-10: fired in natural play only, no off/on check), docs/500: a horse's or pet's failed door plan does not validate Lot.PlanRouteIntoLot's cache for everyone (EaBugs500.cs)
         [Tunable] public static bool kHorseLotEntry = false;      // off by default (v0.3.4 RC 2026-12-10: fired in natural play only, no off/on check), docs/500 §6: a non-player horse on the ground skips Lot.PlanRouteIntoLot's door plan to an off-ground door spot no portal lets horses reach, and runs EA's mailbox fallback at once (EaBugs500b.cs)
         [Tunable] public static bool kSocialRuleTies = false;  // socialruleties (docs/2023): social reply rules of equal priority are read in a defined order (more conditions first, then data order), not in the order EA's unstable sort left; never when the actor or target is a household, selected or unknown-scope Sim
