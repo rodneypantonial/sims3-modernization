@@ -196,7 +196,7 @@ namespace Ts3Fixes
             bool held = DrHeld();
             for (int i = 0; i < sVwLots.Count && lot == null; i++)
             {   // one lot's throw passes only that lot
-                try { if (FarSceneCore.Trigger(sVw.Settled, sVw.Close, held, VwOpenAt(sVwLots[i], h), sVwLots[i] == home, sVwLotOn[i])) lot = sVwLots[i]; }
+                try { if (FarSceneCore.Trigger(sVw.Settled, sVw.Close, held, VwOpenAt(sVwLots[i], h), sVwLots[i] == home, sVwLotOn[i]) && !FevOwnsLot(sVwLots[i].LotId)) lot = sVwLots[i]; }
                 catch (ResetException) { throw; }
                 catch (Exception) { sScn.K[FarSceneCore.Errors]++; }
             }

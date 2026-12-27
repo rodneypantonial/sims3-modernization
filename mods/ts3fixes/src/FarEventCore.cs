@@ -144,6 +144,15 @@ namespace Ts3Fixes
             return false;
         }
 
+        // an event on this lot right now, held or not; a withdrawn (far) one is not there
+        // mutant: ["a withdrawn event owns the lot", "!r.Far && r.Phase", "r.Phase"]
+        public bool Running(ulong lot, long now)
+        {
+            foreach (FevRec r in mRecs.Values)
+                if (r.Lot == lot && !r.Far && r.Phase != FevPhase.Ended && now >= r.Start && now < r.End) return true;
+            return false;
+        }
+
         public List<FevRec> At(ulong lot)
         {
             List<FevRec> l = new List<FevRec>();

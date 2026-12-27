@@ -149,7 +149,7 @@ namespace Ts3Fixes
             foreach (object o in LotManager.AllLots)
             {
                 Lot l = o as Lot;
-                if (!FwkLotOk(l)) continue;
+                if (!FwkLotOk(l) || FevOwnsLot(l.LotId)) continue;
                 Vector3 e = l.EntryPoint();
                 if (FarWalkCore.LotInReach(c.x, c.z, e.x, e.z)) lots.Add(new KeyValuePair<float, Lot>(FarWalkCore.Dist(c.x, c.z, e.x, e.z), l));
             }

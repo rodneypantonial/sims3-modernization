@@ -182,7 +182,7 @@ namespace Ts3Fixes
             sFevNotHeld = sFevGivenBack = sFevKept = 0;
             sFevLoadPending = sFevFrameLogged = sFevLiveThrew = false;
             sFevEnded = sFevLiveOnly = sFevHeld = sFevStaged = sFevAborted = sFevErrors = 0;
-            sFevRetried = sFevFilled = sFevWithdrawn = sFevAway = sFevEndedMid = sFevOffLot = 0;
+            sFevOwnSkips = sFevRetried = sFevFilled = sFevWithdrawn = sFevAway = sFevEndedMid = sFevOffLot = 0;
             sFevSweepUs = 0;
             FevRemoveAlarm(ref sFevDue);
             FevRemoveAlarm(ref sFevDaily);
@@ -289,6 +289,16 @@ namespace Ts3Fixes
             FevArm();
         }
 
+        // Events have priority over features that add Sims where the player looks (LgVenue, EcScan, ScnTry, YrdTry, FwkLotOk):
+        // they skip this lot while it is staged, held or running. Sims already on it stay.
+        static int sFevOwnSkips;
+        static bool FevOwnsLot(ulong lot)
+        {
+            if (sFevBook.Count == 0 && sFevBook.LotHolds == 0 && sFevStages.Count == 0) return false;
+            if (!sFevStages.ContainsKey(lot) && !FevHolds(lot) && !sFevBook.Running(lot, SimClock.CurrentTicks)) return false;
+            sFevOwnSkips++;
+            return true;
+        }
         static void FevDrop(ulong key) { sFevBook.Drop(key); FevArm(); }
         // asked by re-cloud (SpiRecloudRefusal) and eventcrowd (EcScan)
         static bool FevHolds(ulong lot)
@@ -660,7 +670,7 @@ namespace Ts3Fixes
 
         // A reset, a fade-in or AddToWorld clears our hidden bit: set it again every frame.
         // mutant: ["hidden bit not set again", "World.ObjectSetHiddenFlags(g, now | (uint)HiddenFlags.Model);", ";"]
-        // mutant: ["a household walker stays hidden"," && !IsPlayerSim(s);",";"]
+        // mutant: ["a household walker stays hidden","LotId == st.R.Lot && !IsPlayerSim(s);","LotId == st.R.Lot;"]
         static void FevRehide(FevStage st)
         {
             foreach (ObjectGuid g in st.Ids) FevSetHidden(g);
@@ -720,7 +730,7 @@ namespace Ts3Fixes
         }
 
         // SbRunOnce, before EA writes: a save never holds our hidden bit (it would stay after a load). Hidden again after.
-        // mutant: ["a save keeps a walker hidden","foreach (KeyValuePair<ObjectGuid, uint> p in st.Walk) FevUnhide(p.Key, p.Value);",";"]
+        // mutant: ["a save keeps a walker hidden","                    foreach (KeyValuePair<ObjectGuid, uint> p in st.Walk) FevUnhide(p.Key, p.Value);","                    ;"]
         static void FevBeforeSave()
         {
             try
@@ -923,7 +933,7 @@ namespace Ts3Fixes
 
         // Live, unpaused frames only (FevStageStep), at most one far take a frame. After kBackTries refusals, with far takes
         // off, or a take that did not finish, the Sim is unhidden and stays an ordinary Sim.
-        // mutant: ["household body given back", " && !IsPlayerSim(s);", ";"]
+        // mutant: ["household body given back", "bool mine = s != null && !s.HasBeenDestroyed && !IsPlayerSim(s);", "bool mine = s != null && !s.HasBeenDestroyed;"]
         // mutant: ["failed give back left hidden", "FevUnhide(b.G, b.Flags); sFevBack.Remove(p.Key); FevFail", "sFevBack.Remove(p.Key); FevFail"]
         static void FevBackStep()
         {
@@ -977,7 +987,7 @@ namespace Ts3Fixes
             if (act == FevCore.kRetry) { sFevRetried++; return; }
             // EA's guest list: no filler, no withdraw; the others are built and the lot shows
             // mutant: ["a live event gets a filler", "if (st.Live) { st.Next++; st.Tries = 0;", "if (false) { st.Next++; st.Tries = 0;"]
-            if (st.Live) { st.Next++; st.Tries = 0; FevLog("farevents: guest not built lot=0x" + st.R.Lot.ToString("X16") + " sim=" + id + " why=" + why); return; }
+            if (st.Live) { st.Next++; st.Tries = 0; FevRelease(id, st.R.Key); FevLog("farevents: guest not built lot=0x" + st.R.Lot.ToString("X16") + " sim=" + id + " why=" + why); return; }
             ulong other = act == FevCore.kFill ? FevPick(st) : 0;
             if (other == 0) { FevWithdraw(st, (lead ? "lead-" : "no-filler-") + why, id); return; }
             st.Want[st.Next] = other;
@@ -1213,7 +1223,7 @@ namespace Ts3Fixes
                 + " ended=" + sFevEnded + " live-only=" + sFevLiveOnly + " adapters=" + sFevAdapters.Count
                 + " held=" + sFevHeld + " early=" + sFevEarly + " staging=" + sFevStages.Count + " built=" + sFevStaged + " aborted=" + sFevAborted
                 + " retried=" + sFevRetried + " filled=" + sFevFilled + " withdrawn=" + sFevWithdrawn + " away=" + sFevAway
-                + " ended-mid=" + sFevEndedMid + " off-lot=" + sFevOffLot + " moods=" + sFevMood.Count + " not-held=" + sFevNotHeld + " back=" + sFevBack.Count + " stuck=" + sFevStuck.Count + " given-back=" + sFevGivenBack + " kept=" + sFevKept + " errors=" + sFevErrors;
+                + " ended-mid=" + sFevEndedMid + " off-lot=" + sFevOffLot + " moods=" + sFevMood.Count + " not-held=" + sFevNotHeld + " back=" + sFevBack.Count + " stuck=" + sFevStuck.Count + " given-back=" + sFevGivenBack + " kept=" + sFevKept + " errors=" + sFevErrors + " ownskips=" + sFevOwnSkips;
         }
     }
 }
