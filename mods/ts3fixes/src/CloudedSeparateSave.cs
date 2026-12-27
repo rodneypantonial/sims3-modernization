@@ -214,6 +214,9 @@ namespace Ts3Fixes
                 if (saved && lots != null) SgCopyTell(lots, over, fresh, failed, run);
                 // mutant: ["a lot the write brought back still counts as missing", "lots.FindAll(SgMissing().Contains)", "lots"]
                 if (saved && fresh != null) sSgOursLots = lots.FindAll(SgMissing().Contains);
+                // the copy and then the write both failed (disk full): the retry below is not reached, so told here
+                // mutant: ["a failed copy and write say nothing", "if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);", ""]
+                if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(CloudedSaveGuardCore.kSepFailed);
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "!run.sSgKeepOld", "true"]
                 if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;

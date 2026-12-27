@@ -151,6 +151,12 @@ namespace Ts3Fixes
                 Ok(!SepWorld.Save(true) && !sSbCancelled, "EA refuses before the dialog, not a cancel: " + r);
                 Gameflow.Disabled = false; Sims3.UI.UIManager.Modal = null; Sims3.UI.ScreenGrabController.InProgress = false;
             }
+            load(""); CloudedIc.Fail = true; Gameflow.Disabled = true; sNotice = null;   // nothing written after a failed copy
+            Ok(!SepWorld.Save(false) && sNotice == CloudedSaveGuardCore.kSepFailed && Kept, "copy and write both fail: told");
+            Gameflow.Disabled = false;
+            load(""); Gameflow.Disabled = true; sNotice = null;
+            Ok(!SepWorld.Save(false) && sNotice == null, "a refusal after a good copy stays EA's");
+            Gameflow.Disabled = false;
             load(""); sBusy = sQueueEnds = true;
             Ok(SepWorld.Save(false) && sQueued == 1, "second save during a save: queued, then written");
             // after a trip home or Edit Town of another world EA's name is "<name>.sims3:<world>" (GameStates.SetLoadFileName)
