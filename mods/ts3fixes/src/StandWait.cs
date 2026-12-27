@@ -44,6 +44,23 @@ namespace Ts3Fixes
     // docs/686 §7): a privacy lock ends the wait after kStandWaitLockedCycles cycles.
     public static partial class Fixes
     {
+        // SwfBegin of v0.3.6, used only by the kept released bodies
+        static void SwfBegin(object action, Sim sim)
+        {
+            try
+            {
+                if (sim == null) return;
+                if (sSwf.Count > 64) sSwf.Clear();  // entries leave in SwfEnd; this only bounds a table left behind by errors
+                SwfState st = new SwfState();
+                st.Action = action;
+                st.Start = SimClock.CurrentTime();
+                st.NextPass = Instantiator.kStandWaitPassCycle;
+                sSwf[sim.ObjectId.Value] = st;
+                PatchCounters()[kSwfWaits]++;
+            }
+            catch (ResetException) { throw; }
+            catch (Exception) { PatchCounters()[kSwfErrors]++; }
+        }
         const int kSwfWaits = 4300, kSwfBlockedCycles = 4301, kSwfBlockedWaits = 4302, kSwfTimeouts = 4303, kSwfYields = 4304, kSwfWouldYield = 4305,
             kSwfPushCycles = 4306, kSwfPushed = 4307, kSwfWouldPush = 4308, kSwfMutual = 4309, kSwfWithheld = 4310, kSwfProbes = 4311, kSwfPasses = 4312,
             kSwfWouldPass = 4313, kSwfExempt = 4314, kSwfResolved = 4315, kSwfCyclesLeft = 4316, kSwfErrors = 4317, kSwfLongest = 4318, kSwfLines = 4319;
@@ -70,6 +87,8 @@ namespace Ts3Fixes
             public string LockText = "";
             public bool ClwCounted;  // ClipWait.cs: this wait is in its counters
             public bool PrxCounted;  // PetRelax.cs: this wait is in its kept / would counters
+            public Vector3 End; public bool HasEnd, SlwSeen;  // SlotWait.cs (docs/2008): the end of the plan being followed when the wait began
+            public string SlwText = "";
             public readonly ulong[] Named = new ulong[kSwfMaxBlockers];
             public int NamedN;
             public string Plan = "", Mutual = "";
@@ -124,6 +143,16 @@ namespace Ts3Fixes
             {
                 // simpass (ShareLanes.cs, docs/686 §8) and petrelax (PetRelax.cs, §11), off by default: only Sims or pets in the way near a portal = walk on, no wait
                 if (SpsAction(mRoutingSim, mInterruptedPath)) return RouteAction.ActionResult.ContinueAndFollowPath;
+                SwfBegin(this, mRoutingSim, mInterruptedPath);
+                try { return PerformOrig(); }
+                finally { SwfEnd(this, mRoutingSim, mInterruptedPath); }
+            }
+
+            // PerformHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released.
+            public RouteAction.ActionResult PerformHook_v036()
+            {
+                // simpass (ShareLanes.cs, docs/686 §8) and petrelax (PetRelax.cs, §11), off by default: only Sims or pets in the way near a portal = walk on, no wait
+                if (SpsAction(mRoutingSim, mInterruptedPath)) return RouteAction.ActionResult.ContinueAndFollowPath;
                 SwfBegin(this, mRoutingSim);
                 try { return PerformOrig(); }
                 finally { SwfEnd(this, mRoutingSim, mInterruptedPath); }
@@ -138,7 +167,7 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
-        static void SwfBegin(object action, Sim sim)
+        static void SwfBegin(object action, Sim sim, Route path)
         {
             try
             {
@@ -149,6 +178,7 @@ namespace Ts3Fixes
                 st.Start = SimClock.CurrentTime();
                 st.NextPass = Instantiator.kStandWaitPassCycle;
                 sSwf[sim.ObjectId.Value] = st;
+                SlwBegin(st, path);  // slotwait (SlotWait.cs, docs/2008)
                 PatchCounters()[kSwfWaits]++;
             }
             catch (ResetException) { throw; }
@@ -195,13 +225,14 @@ namespace Ts3Fixes
 
         // The Sims that can be what keeps the plan failing: the plan's own blocker, Sims at the destination point, Sims
         // standing in the waiter.
-        static int SwfBlockers(Sim sim, Route path, RoutePlanResult res, bool hhOn)
+        static int SwfBlockers(SwfState st, Sim sim, Route path, RoutePlanResult res, bool hhOn)
         {
             int n = 0;
             if (res.mBlockerObjectId != 0) n = SwfAdd(sim, GameObject.GetObject(new ObjectGuid(res.mBlockerObjectId)) as Sim, false, n);
             Vector3 dest = path.GetApproximateOriginalDestination();
             if (dest != Vector3.Invalid && dest != Vector3.Origin)
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>(dest, kSwfDestRadius)) n = SwfAdd(sim, s, true, n);
+            n = SlwBlockers(st, sim, path, dest, n);  // slotwait (SlotWait.cs, docs/2008), off by default: Sims on a slot route's end, ~1 m from the object's centre
             foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>(sim.Position, kSwfSelfRadius)) n = SwfAdd(sim, s, false, n);
             ulong me = sim.ObjectId.Value;
             for (int i = 0; i < n; i++)
@@ -254,7 +285,7 @@ namespace Ts3Fixes
                 else if (SwlCycle(st, sim, path, on && sim.HasExitReason(ExitReason.CancelExternal | ExitReason.MidRoutePushRequested), c))
                     return false;  // not "elected to exit": the game's own end of a wait that ran out (route failed)
 
-                int n = SwfBlockers(sim, path, res, hhOn || !fixOn);  // compare mode counts what both switches would do
+                int n = SwfBlockers(st, sim, path, res, hhOn || !fixOn);  // compare mode counts what both switches would do
                 st.NamedN = n;
                 for (int i = 0; i < n && st.Who.Length < 160; i++)
                 {
@@ -380,7 +411,7 @@ namespace Ts3Fixes
                     + ", fix " + (st.On ? "on" : st.Exempt ? "exempt" : "off")
                     + (st.On ? ": yield cycle " + st.YieldCycle + ", pushed " + st.Pushed + " in " + st.PushCycles + " cycles, pass cycle " + st.PassCycle + " (" + st.Probes + " plans)"
                              : ": would yield cycle " + st.WouldYield + ", push " + st.WouldPush + ", pass cycle " + st.WouldPass)
-                    + ", timeout cycles left " + left + SwsEnd(st) + SwnEnd(st) + SwlEnd(st, kind, left, c)
+                    + ", timeout cycles left " + left + SwsEnd(st) + SwnEnd(st) + SwlEnd(st, kind, left, c) + SlwLine(st)
                     + ", near: " + (st.Who.Length > 0 ? st.Who : "nobody");
                 if (ShortcutOn("standwaitlog") && c[kSwfLines] < Instantiator.kStandWaitLogLines && DiagLine(sSwfLast)) c[kSwfLines]++;
             }
