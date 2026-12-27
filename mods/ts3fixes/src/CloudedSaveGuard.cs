@@ -978,10 +978,12 @@ namespace Ts3Fixes
         // again. Every save EA can refuse, whatever RecordSkip is; a travel save and a town move that EA cannot stop are written and warned.
         static uint SgKeepWrite(bool travel, string kind, SgWriteFn ea)
         {
-            bool held = SaveRun.Cur.sSgCopyHeld;   // copy-first made the copy, or the write goes to a new name: one copy per save
-            if (!held && kind != CloudedSaveGuardCore.kHold && CbLive()) SgCopyDeferred(travel);   // copied lots are not "new" below
             // copied = a copy of the save of this name was made for it; a copy of another name saves nothing of this one
             string name = "|" + (travel ? SgTripSave().ToLowerInvariant() : sSgName) + "|", m = null;
+            // the deferred lots' early copy, so they are not "new" below; of a file written without its copy it is a late one, said as such
+            bool held = SaveRun.Cur.sSgCopyHeld;   // copy-first made the copy, or the write goes to a new name: one copy per save
+            bool lateEarly = !held && kind != CloudedSaveGuardCore.kHold && CbLive() && SgCopyDeferred(travel) == 1 && sSgNoCopy.ContainsKey(name);
+            int earlier = lateEarly ? CloudedSaveGuardCore.kOutCopiedLate : CloudedSaveGuardCore.kOutEarlier;
             List<SgEntry> sh = sSgKeepShort.FindAll(e => e.Kept == null || !e.Kept.Contains(name));
             List<ulong> ns = sSgKeepNoScript.FindAll(o => !(sSgNoScriptKept.TryGetValue(o, out m) && m.Contains(name)));
             List<ulong> us = sSgKeepUrn.FindAll(o => !(sBuKept.TryGetValue(o, out m) && m.Contains(name)));
@@ -1012,7 +1014,7 @@ namespace Ts3Fixes
             if (sh.Count + ns.Count + us.Count + ouNew.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive())   // not live: SgRefuse did not run, the lists are a refused write's
             {
                 uint r = ea();
-                if (r == 0 && kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn(ou, CloudedSaveGuardCore.kOutEarlier);
+                if (r == 0 && kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn(ou, earlier);
                 if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold) sSgTold.Clear();
                 bool here;   // a whole save over the name in the same world: its file misses nothing again
                 if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold && CbLive() && whole && sSgNoCopy.TryGetValue(name, out here) && here) sSgNoCopy.Remove(name);
@@ -1070,7 +1072,7 @@ namespace Ts3Fixes
             // mutant: ["Save As keeps the displaced note", "if (res == 1 || res == 2) sSgNoRun", "if (res == 1) sSgNoRun"]
             if (res == 1 || res == 2) sSgNoRun = false;   // copied, or no old file to copy: our hook ran
             if (w == 0 && res != 1 && name != "||") sSgNoCopy[name] = true;
-            if (w == 0) SgOutWarn(ou, ouNew.Count == 0 ? CloudedSaveGuardCore.kOutEarlier : late ? CloudedSaveGuardCore.kOutCopiedLate : res == 1 ? CloudedSaveGuardCore.kOutCopied : res == 2 ? CloudedSaveGuardCore.kOutNoOld : CloudedSaveGuardCore.kOutNone);
+            if (w == 0) SgOutWarn(ou, ouNew.Count == 0 ? earlier : late ? CloudedSaveGuardCore.kOutCopiedLate : res == 1 ? CloudedSaveGuardCore.kOutCopied : res == 2 ? CloudedSaveGuardCore.kOutNoOld : CloudedSaveGuardCore.kOutNone);
             // only a real copy counts (res 1): none made, or no old file of this name (2), and the next save of the name copies
             if (res == 1 && name != "||")
             {
@@ -1152,6 +1154,7 @@ namespace Ts3Fixes
 // mutant: ["a failed save clears the mark", "if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold && CbLive() && whole", "if (!travel && kind != CloudedSaveGuardCore.kHold && CbLive() && whole"]
 // mutant: ["a displaced hook is not remembered", "sSgNoRun = true;   // armed", "sSgNoRun = false;   // armed"]
 // mutant: ["a copy of a damaged file is called the old save", "bool late = res == 1 && sSgNoCopy.ContainsKey(name);", "bool late = false;"]
+// mutant: ["the early copy of a damaged file is called the earlier one", "SgCopyDeferred(travel) == 1 && sSgNoCopy.ContainsKey(name);", "SgCopyDeferred(travel) == 1 && false;"]
 // mutant: ["a short lot's copy of a damaged file is not named", "armed == 1 && sSgNoCopy.ContainsKey(name) ?", "false ?"]
 // mutant: ["a short lot is written without a copy", "|| sh.Count > 0 ||", "||"]
 // mutant: ["a scriptless lot is written without a copy", "|| ns.Count > t)", ")"]

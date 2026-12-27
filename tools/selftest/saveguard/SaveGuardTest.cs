@@ -293,6 +293,9 @@ namespace Ts3Fixes
             Ok(SgCopyDeferred(false) == -1 && SgCopyDeferred(false) == -1 && CloudedIc.Copies == 2 && CloudedIc.From == "town.sims3", "deferred copy: a failure is reported, not remembered");
             CloudedIc.CopyNow = 1; Ok(SgCopyDeferred(false) == 1 && SgCopyDeferred(false) == 0 && CloudedIc.Copies == 3, "deferred copy: one copy per save name");
             Def.Clear(); sSgOutKept.Clear(); Ok(SgCopyDeferred(false) == 0 && CloudedIc.Copies == 3, "deferred copy: no deferred lot, no copy"); CloudedIc.CopyNow = -1;
+            // the early copy of a file written without its copy is said as late at the write, never as an earlier safety copy
+            RuleReset(); SgShortReset(); sSgName = "town"; Rows.Add(10); Def.Add(10); sSgKeepOut.Add(10); sSgNoCopy["|town|"] = true; CloudedIc.CopyNow = 1; Notices.Clear(); SgKeepWrite(false, "save", W0);
+            Ok(Logged("full copy first, of a file written without one"), "early copy of a file written without one: late"); CloudedIc.CopyNow = -1; Reset(); SgShortReset(); sSgNoCopy.Clear(); sSgOutKept.Clear(); Def.Clear();
             CloudedIc.Marks.Clear(); SgMarkBad(10, true); SgMarkBad(10, false); Ok(string.Join(",", CloudedIc.Marks.ToArray()) == "+10,-10", "bad mark: ops 20 and 21");
             // only count and classes both equal clear the mark: one extra is no refusal, but no proof either
             Reset(); CbCheck m = K(10, 3); m.Defer = true; Count = 4; CloudedIc.Marks.Clear(); SgJudge(m, null, null, 0); Ok(sSgShort.Count == 0 && CloudedIc.Marks.Count == 0, "bad mark: not judged keeps it");
