@@ -283,17 +283,32 @@ static void TestUncutCeil() {
            "hit counter + max only for a capped ceiling job ok\n");
 }
 // sync burst diagnostic: three over-cap plans make one caller row and one frame reset; a short plan under 1 s total is not listed
+static int g_burstFirst, g_burstFrame;
+static void BurstTap(const char* l) {
+    g_burstFirst += !strncmp(l, "sync burst first:", 17), g_burstFrame += !strncmp(l, "sync burst frame:", 17);
+}
 static void TestSyncBurst() {
+    void (*tap)(const char*) = g_logTap;
+    g_logTap = BurstTap, g_pdBurstOneTick = GetTickCount() - 2000, g_pdBurstLines = 0;
     PdBurstNote(400000, true), PdBurstNote(400000, true), PdBurstNote(400000, true);
-    assert(g_pdBurst.n == 3 && g_pdBurst.over == 3 && g_pdBurst.us == 1200000 && g_pdBurst.first && g_pdBurst.w[0].n == 3 && !g_pdBurst.w[1].n);
+    assert(g_pdBurst.n == 3 && g_pdBurst.over == 3 && g_pdBurst.us == 1200000 && g_burstFirst == 1 && g_pdBurst.w[0].n == 3 && !g_pdBurst.w[1].n);
     PdBurstFrameEnd();
-    assert(!g_pdBurst.n && !g_pdBurst.first);
+    assert(!g_pdBurst.n && g_burstFrame == 1);
+    g_pdBurstOneTick = GetTickCount() - 2000;
     PdBurstNote(400000, false);  // one long search alone is named
-    assert(g_pdBurst.n == 1 && g_pdBurst.w[0].n == 1 && g_pdBurst.first);
+    assert(g_pdBurst.n == 1 && g_pdBurst.w[0].n == 1 && g_burstFirst == 2);
     PdBurstFrameEnd();
     PdBurstNote(1000, false);
     assert(g_pdBurst.n == 1 && !g_pdBurst.w[0].n);
     PdBurstFrameEnd();
+    // 40 first lines (2 s apart) do not take from the 20 frame lines
+    for (int i = 0; i < 40; i++) {
+        g_pdBurstOneTick = GetTickCount() - 2000;
+        PdBurstNote(400000, true), PdBurstNote(400000, true);
+        PdBurstFrameEnd();
+    }
+    assert(g_burstFirst == 42 && g_burstFrame == 20);
+    g_logTap = tap, g_pdBurstLines = 0;
 }
 
 static void TestPlanDeadline() {

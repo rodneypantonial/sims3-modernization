@@ -681,11 +681,13 @@ static void KdCeilClose(const PdSess& s, LONGLONG now, bool ok) {
 // Burst diagnostic, on with [RouteAsync] LogFallbackCaller > 0: many sync plans back to back in one Simulate iteration read as a
 // hang (agent-silent-cross-1227). A plan over its old cap or >= 300 ms logs at once, at most one per 2 s (a frame that never ends still names one caller),
 // the rest of the iteration goes into one summary line at its end. Sim thread only: fixed slots, no lock, no allocation.
+// The first line has up to 16 script frames (the routing frames alone fill 6); the summary cuts each caller at 480 chars. Summary
+// lines have their own 20 per minute; the 2 s spacing bounds the first lines at 30 per minute.
 static const LONG kPdBurstUs = 1000000;
 static const LONG kPdBurstOneUs = 300000;  // one search this long names its caller, at most one such line per 2 s
 static const int kPdBurstSlots = 8;
-struct PdBurstWho { char who[120]; LONG n, us; };
-struct PdBurst { LONG n, us, over, other; bool first; PdBurstWho w[kPdBurstSlots]; };
+struct PdBurstWho { char who[1280]; LONG n, us; };
+struct PdBurst { LONG n, us, over, other; PdBurstWho w[kPdBurstSlots]; };
 static PdBurst g_pdBurst;
 static DWORD g_pdBurstMinute;
 static LONG g_pdBurstLines;
@@ -700,8 +702,8 @@ static void PdBurstNote(LONG us, bool over) {
     b.n++, b.us += us;
     if (over) b.over++;
     else if (us < kPdBurstOneUs && b.us <= kPdBurstUs) return;
-    char who[120];
-    if (FbStackText(who, sizeof(who), 6) <= 0) SCpy(who, "unreadable");  // script frame records, innermost first
+    char who[sizeof(b.w[0].who)];
+    if (FbStackText(who, sizeof(who), 16) <= 0) SCpy(who, "unreadable");  // script frame records, innermost first
     int i = 0;
     while (i < kPdBurstSlots && b.w[i].n && strcmp(b.w[i].who, who)) i++;
     if (i == kPdBurstSlots) b.other++;
@@ -709,16 +711,16 @@ static void PdBurstNote(LONG us, bool over) {
         if (!b.w[i].n) SCpy(b.w[i].who, who);
         b.w[i].n++, b.w[i].us += us;
     }
-    if ((over || us >= kPdBurstOneUs) && (!b.first || GetTickCount() - g_pdBurstOneTick >= 2000)) {
-        b.first = true, g_pdBurstOneTick = GetTickCount();
-        if (PdBurstLineOk()) Log("sync burst first: t=%lu, plan %ld ms, frame %ld plans %ld ms, caller %s", GetTickCount(), us / 1000, b.n, b.us / 1000, who);
+    if ((over || us >= kPdBurstOneUs) && GetTickCount() - g_pdBurstOneTick >= 2000) {
+        g_pdBurstOneTick = GetTickCount();
+        Log("sync burst first: t=%lu, plan %ld ms, frame %ld plans %ld ms, caller %s", GetTickCount(), us / 1000, b.n, b.us / 1000, who);
     }
 }
 static void __cdecl PdBurstFrameEnd() {  // SimLoopAdd: the end of every Simulate iteration
     PdBurst& b = g_pdBurst;
     if (!b.n) return;
     if ((b.over > 1 || b.us > kPdBurstUs) && PdBurstLineOk()) {
-        char top[360];
+        char top[1536];  // 3 x (480 + counts); Log takes 2048
         int len = 0;
         top[0] = 0;
         bool used[kPdBurstSlots] = {};
@@ -728,7 +730,7 @@ static void __cdecl PdBurstFrameEnd() {  // SimLoopAdd: the end of every Simulat
                 if (!used[i] && b.w[i].n && (best < 0 || b.w[i].us > b.w[best].us)) best = i;
             if (best < 0 || len >= (int)sizeof(top) - 24) break;
             used[best] = true;
-            _snprintf_s(top + len, sizeof(top) - len, _TRUNCATE, " | %ldx %ld ms %s", b.w[best].n, b.w[best].us / 1000, b.w[best].who);
+            _snprintf_s(top + len, sizeof(top) - len, _TRUNCATE, " | %ldx %ld ms %.480s", b.w[best].n, b.w[best].us / 1000, b.w[best].who);
             len = (int)strlen(top);
         }
         Log("sync burst frame: t=%lu, %ld plans %ld ms, %ld over cap, %ld unlisted, top callers%s", GetTickCount(), b.n, b.us / 1000, b.over, b.other, top);
