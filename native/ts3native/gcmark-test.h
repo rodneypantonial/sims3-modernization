@@ -477,6 +477,19 @@ static void TestG5Verify() {
     G5Shutdown();
 }
 
+// a cycle restart between a helper's third fault and G5ApplyLk takes avPending: it has to latch g5Mode 0 itself
+static void TestG5DropLatch() {
+    Ts3nCounters& k = ts3native_counters;
+    const LONG av0 = k.g5HelperAv;
+    assert(G5Init(1, TMarkFrom, &g_tState, &g_tTooSmall) == 1 && k.g5Mode == 1);
+    k.g5HelperAv = 3;  // what the helper leaves behind: count, then flag
+    InterlockedExchange(&g_g5.avPending, 1);
+    G5Reset();
+    assert(!g_g5.avPending && k.g5Mode == 0);
+    k.g5HelperAv = av0;
+    G5Shutdown();
+}
+
 static void TestGcMarkHelpers() {
     Ts3nCounters& k = ts3native_counters;
     LARGE_INTEGER t0;
@@ -484,6 +497,7 @@ static void TestGcMarkHelpers() {
     g_tCoord = GetCurrentThreadId();
     TestG5Sites();
     TestG5Stubs();
+    TestG5DropLatch();
     const LONG sizes[] = {100000, 200000, 1000000};
     for (int n = 1; n <= 4; n++) {
         assert(G5Init(n, TMarkFrom, &g_tState, &g_tTooSmall) == n && k.g5Ready == 1 && k.g5Mode == 1);
