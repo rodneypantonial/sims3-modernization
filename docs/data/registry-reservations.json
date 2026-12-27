@@ -17513,6 +17513,26 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "doc-4303",
+      "kind": "doc",
+      "from": 4303,
+      "to": 4303,
+      "by": "offlot-1222",
+      "what": "merchantgolot: duplicate GoToLotThatSatisfiesMyRole from RoleLocationMerchant",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
+    },
+    {
+      "id": "fixes-39430",
+      "kind": "fixes",
+      "from": 39430,
+      "to": 39439,
+      "by": "offlot-1222",
+      "what": "merchantgolot 39430-39432, 39433-39439 spare",
+      "at": "2026-12-22T08:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }
