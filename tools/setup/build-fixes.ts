@@ -834,6 +834,8 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCuddleDollLoadHh value="True" />
     <kOppSharedItems value="True" />
     <kOppSharedItemsHh value="True" />
+    <kCozyFireRestore value="True" />
+    <kCozyFireRestoreHh value="True" />
     <kVoodooBindWait value="True" />
     <kFairyGiftWeights value="True" />
     <kFairyGiftWeightsHh value="True" />

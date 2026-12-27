@@ -299,6 +299,8 @@ BfxSingedHook.AddHook,BuffSinged,OnAddition,BuffFix.cs,AddOrig,?,not recomputed 
 BfxStoreHook.StoreHook,BuffManager,StoreBuffsForTravel,BuffFix.cs,StoreOrig,?,not recomputed (no call graph here),BuffFix,"keep, stub remap (SavedStacks.cs)"
 BfxNapHook.RemHook,BuffPowerNap,OnRemoval,BuffFix.cs,RemOrig,?,not recomputed (no call graph here),BuffFix,"keep, stub remap (SavedStacks.cs)"
 BfxPlantHook.RemHook,BuffBotinitusMinorous,OnRemoval,BuffFix.cs,RemOrig,?,not recomputed (no call graph here),BuffFix,"keep, stub remap (SavedStacks.cs)"
+BfxWarmedHook.AddHook,BuffWarmed,OnAddition,BuffFix.cs,AddOrig,yes,BuffWarmed::OnAddition > BuffManager::RemoveElement > .. 7 .. > StateMachineClient::RequestState,BuffFix,"keep, stub remap (SavedStacks.cs)"
+BfxWarmedHook.RemHook,BuffWarmed,OnRemoval,BuffFix.cs,RemOrig,yes,BuffWarmed::OnRemoval > BuffManager::AddElementFromList > .. 5 .. > Simulator::Sleep,BuffFix,"keep, stub remap (SavedStacks.cs)"
 BuffGridTickHook.ChangedHook,SimDisplay,OnBuffsChanged,BuffGridTick.cs,ChangedOrig,yes,SimDisplay::OnBuffsChanged > SimDisplay::PopulateBuffGrid > .. 10 .. > Simulator::Sleep,BuffGridTick,"keep, stub remap (SavedStacks.cs)"
 BsDownHook.AddHook,BuffDowntrodden,OnAddition,BuffSharedState.cs,AddOrig,no,no path to a yield in 1 overload(s),per-Sim state on a shared Buff (docs/557),keep
 BsDownHook.RemoveHook,BuffDowntrodden,OnRemoval,BuffSharedState.cs,RemoveOrig,yes,BuffDowntrodden::OnRemoval > GameObject::RemoveAlarm > .. 5 .. > StateMachineClient::RequestState,per-Sim state on a shared Buff (docs/557),"keep, stub remap (SavedStacks.cs)"

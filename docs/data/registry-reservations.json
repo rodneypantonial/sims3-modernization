@@ -17513,6 +17513,16 @@
       "what": "ageup fixes: ran / acted household / acted NPC per fault (ageupabort, ageupkeepoutfits), docs/205 1.5",
       "at": "2026-12-23T11:07:44.627Z",
       "worktree": "C:\\Users\\<user>\\IdeaProjects\\sims-3-modernization"
+    },
+    {
+      "id": "fixes-23040",
+      "kind": "fixes",
+      "from": 23040,
+      "to": 23079,
+      "by": "svc-build-1221",
+      "what": "BuffFix.cs fulfilledaxis / zeromoodbuffs / meditatementalcat / cozyfirerestore / singedreact / travelbuffsideeffects (+hh) would / fixed / errors (docs/2041, branch fix/buffs-1214)",
+      "at": "2026-12-21T12:00:00.000Z",
+      "worktree": "<worktree>"
     }
   ]
 }

@@ -1,5 +1,5 @@
 // Offline self-check of the buff and moodlet fixes (mods/ts3fixes/src/BuffFixCore.cs, docs/2041): the household gate
-// and the pure rule of each of the five fixes, with EA's own paths as mutants.
+// and the pure rule of each of the six fixes, with EA's own paths as mutants.
 // Windows (.NET Framework csc), or Linux with TS3_CSC (csc-shim).
 //   node tools/selftest/bufffix/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
@@ -16,4 +16,4 @@ execFileSync(exe, [], { stdio: 'inherit' });
 // Depleted Magic's removal stays EA's when a Sim travels (docs/2041 §6): travelbuffsideeffects must not hook it.
 const src = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'BuffFix.cs'), 'utf8');
 const hooked = [...src.matchAll(/Patch\(typeof\((Buff\w+)\), "OnRemoval"/g)].map(m => m[1]).sort().join(',');
-if (hooked !== 'BuffBotinitusMinorous,BuffPowerNap') throw new Error(`bufffix: OnRemoval hooks are ${hooked}, want BuffBotinitusMinorous,BuffPowerNap`);
+if (hooked !== 'BuffBotinitusMinorous,BuffPowerNap,BuffWarmed') throw new Error(`bufffix: OnRemoval hooks are ${hooked}, want BuffBotinitusMinorous,BuffPowerNap,BuffWarmed`);
