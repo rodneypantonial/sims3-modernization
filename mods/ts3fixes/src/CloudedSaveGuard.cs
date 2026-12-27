@@ -803,6 +803,8 @@ namespace Ts3Fixes
 
         static bool SgIsShort(SgEntry e, CbLotState st, int paired)
         {
+            if (CbIndex(e.Id) < 0 && CiUrnsHeld(e.Id)) { e.What = "a dead Sim's urn did not come back"; return true; }
+            if (e.K == null) return false;   // an urn-only entry, the urn is back
             bool bad = SgPageShort(e, st, paired);
             if (e.Beside == null) return bad;
             List<ulong> ids = new List<ulong>();
@@ -876,6 +878,8 @@ namespace Ts3Fixes
                 try { CiUrnsBack(id, isIn); }
                 catch (Exception x) { SgThrew(id, "graves", x); }
                 bool left = CiUrnsHeld(id);
+                // a lot that is in and still holds an urn's Sim is short: full copy and warning (SgIsShort)
+                if (left && isIn && !sSgShort.Exists(e => e.Id == id)) sSgShort.Add(new SgEntry { Id = id });
                 string l = "save-guard: " + (left ? "ERROR graves" : "graves given back before the write") + " lot=0x" + id.ToString("X16") + " out=" + (isIn ? 0 : 1) + (left ? ": a dead Sim has no live urn and is in no save" : "");
                 ShortcutLog(l); DiagLine(l);
             }
