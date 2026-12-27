@@ -153,3 +153,16 @@ in saves), read it at load into `sFsAccepted`, drop an id when its lot loads. A 
 - `node tools/selftest/playpick/run.ts`, then
   `node tools/harness/gate-check.ts --record-mutation mods/ts3fixes/src/CloudedPlayPickCore.cs --killed N [--survived N --equivalent a,b]`.
 - Missing for a gate row: that record, selftest-all, push, a game run.
+
+## Second review fixes (2026-12-27)
+Replaces the "No Yes when nobody can get a body" rule and the second dialog above. No game run.
+- A throw after the question never plays; the wait pages through `CmiPage`.
+- The switch goes through. Lot in: no body check. Lot out and nobody at home: one eligible member is placed at the lot front or a
+  loaded community lot [inferred: not run]. Only if that fails too the old family stays, with a notification.
+- The lot is accepted for the save guard (`FsNote`) only after the body check.
+- Full copy: each file's size is compared with its source before the rename (`SameSize`, native `0.36.376-famswitch1227`).
+- Loads repro: `log_match` requires Goth's own `play pick ... paged=1` line (the queue regex alone is met by the new-game Play).
+- [verified, IL] `SwitchToClick`: a false `ExitEditTown` shows the panel again, `UpdateBackButton(false)`, clears `IsSwitchingHouseholds`.
+- [verified, source] the pinned asi's commit 55455d714c has `ClIcCarry` op 19 (`clouded-carry.inl`).
+- To do before a queue run: register new asi, fixes and agent packages with their real commit and repin the queue (the
+  `ts3agent.package.family-switch2-1227-ea169` row has no `commit` and cannot be edited).
