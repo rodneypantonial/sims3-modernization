@@ -14,6 +14,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSyn
 import { dirname, join, resolve } from 'node:path';
 import { mayBeStuck } from './stuck-rule.ts';
 import { logTail, stallGuard, watchGame } from './game-alive.ts';
+import { cloudCensus, hangText, lotTypes, type Io } from './lot-census.ts';
 import { BIN, GAME_EXE } from './game-exe.ts';
 import { cloudedSweep, type Deps as SweepDeps } from './clouded-sweep.ts';
 import { venueGated } from './sweep-venues.ts';
@@ -52,9 +53,15 @@ let logStart = 0; try { logStart = statSync(join(BIN, 'ts3native.log')).size; } 
 // lot (a world-wide counter cannot). Answers "log_match: <last matched line>" or "log_match: none"; also as an until command.
 // mutant: ["log_match reads lines from before the run", "logTail(1 << 24, logStart)", "logTail(1 << 24, 0)"]
 const logMatch = (match: string) => ({ ok: true, result: logMatchAnswer(logTail(1 << 24, logStart), match) });
+// lot-census.ts; also "diag": true on an until: a stopped wait says hang or lag, with the frame counter and the last log line
+const censusIo: Io = { ag: (c, a, t) => ag(c, a, t), log: l => console.log(`${stamp()} ${l}`), sleep: ms => sleep(ms), now: Date.now,
+  logSize: () => { try { return statSync(join(BIN, 'ts3native.log')).size; } catch { return 0; } }, logFrom: start => logTail(1 << 24, Math.max(start, logStart)),
+  beat: async () => { try { return (await (await fetch('http://127.0.0.1:47891/agentstatus', { signal: AbortSignal.timeout(10000) })).json()).heartbeat ?? null; } catch { return null; } },
+  typesFile: join(import.meta.dirname, '../../probe-out/lot-census/types.json') };
 const valueMarks = new Map<string, number>(); // value_mark / value_check windows (fixes-require.ts valueWindowStep)
 const ag = async (c: string, args?: object, timeoutS = 8): Promise<any> => { // timeoutS: a step's own reply timeout, as profile-world.ts
   if (c === 'log_match') return logMatch((args as { match: string }).match);
+  if (c === 'lot_types' || c === 'cloud_census') try { return { ok: true, result: await (c === 'lot_types' ? lotTypes(censusIo) : cloudCensus(censusIo, args ?? {})) }; } catch (e) { return { ok: false, error: String(e) }; }
   const q = new URLSearchParams({ cmd: c, timeout: String(timeoutS * 1000) });
   if (args) q.set('args', JSON.stringify(args));
   try { return await (await fetch(`http://127.0.0.1:47891/agent?${q}`, { signal: AbortSignal.timeout(Math.max(20000, timeoutS * 1000 + 5000)) })).json(); } catch (e) { return { ok: false, error: String(e) }; }
@@ -383,7 +390,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       if (stuck && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} until: ${stuck}`)) { met = false; break; }
       // "progress": neither the polled values nor the signal moved for progress.maxS (repro-loop.ts progressStuck)
       const still = pr ? progressStuck(seenPr, { ok: last?.ok, value: u.all.map((x: any) => get(last?.result, x.path)) }, await signal!(), Date.now(), pr) : '';
-      if (still && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${still}`)) { met = false; break; }
+      if (still && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)}: ${still}${u.diag ? `; ${await hangText(censusIo)}` : ''}`)) { met = false; break; }
       if (!last?.ok) seenSame.since = undefined; // a silent game (load, blocked sim thread) is stallGuard's, as for progress
       // "sameMaxS": the polled value (all[0].path) unchanged that long fails the wait (docs/370 §210), not after maxS; a hollow until says so here too (hollowTag)
       const same = u.sameMaxS && last?.ok ? sameStuck(seenSame, get(last.result, u.all[0]?.path ?? ''), Date.now(), u.sameMaxS) : '';
@@ -401,7 +408,7 @@ for (const s0 of (r.steps ?? []).slice(stepFrom, stepTo)) {
       }
       if (u.failOn && get(last?.result, u.failOn) && await bad(s, stepNo, `${stamp()} FAIL: ${s.cmd} ${u.failOn}: ${JSON.stringify(last.result).slice(0, 400)}`)) { met = false; break; }
       // mutant: ["maxS stop drops the hollow text", "* 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}", "* 1000 && await bad(s, stepNo, `${stamp()} FAIL: "]
-      if (Date.now() - t0 > (u.maxS ?? 300) * 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s${mv ? ` (moves: ${mv.line || 'no move seen'})` : ''}: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 2000)}`)) { met = false; break; } // 2000: a timed-out poll keeps the whole state (travel_state travel_phase / inworld_post_init were cut at 200)
+      if (Date.now() - t0 > (u.maxS ?? 300) * 1000 && await bad(s, stepNo, `${stamp()} FAIL: ${hollowTag(u)}${s.cmd} until ${JSON.stringify(u.all)} not met in ${u.maxS ?? 300} s${u.diag ? `; ${await hangText(censusIo)};` : ''}${mv ? ` (moves: ${mv.line || 'no move seen'})` : ''}: ${JSON.stringify(show(last?.result, u.show) ?? last?.error).slice(0, u.show ? 1200 : 2000)}`)) { met = false; break; } // 2000: a timed-out poll keeps the whole state (travel_state travel_phase / inworld_post_init were cut at 200)
       await sleep((u.everyS ?? 5) * 1000);
     }
     if (met) console.log(`${stamp()}   until met after ${((Date.now() - t0) / 1000).toFixed(0)} s: ${JSON.stringify(show(last.result, u.show)).slice(0, u.show ? 1200 : 160)}`);

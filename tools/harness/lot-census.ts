@@ -1,0 +1,152 @@
+// "Do most lots cloud now?" (queue clouded-census-1229). Repro commands of repro.ts:
+//   lot_types  : first new game (every lot loaded): home / community / empty per lot id, written for the census job.
+//   cloud_census : second job, born-clouded game: "visitorclear census" once settled and again after playMin of unpaused play.
+// Test only, read only (set_speed normal is the one change).   node tools/harness/lot-census.ts --self-check
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+
+export type Ag = (cmd: string, args?: object, timeoutS?: number) => Promise<any>;
+export type Io = { ag: Ag; log: (l: string) => void; sleep: (ms: number) => Promise<unknown>; now: () => number;
+  logSize: () => number; logFrom: (start: number) => string; beat: () => Promise<number | null>; typesFile: string };
+
+const PENDING = /previous request still pending/i;
+const lastLine = (t: string) => t.trimEnd().split(/\r?\n/).at(-1)?.slice(0, 200) ?? '';
+
+/** Hang or lag, said with the frame counter (agent heartbeat) and the last ts3native.log line. */
+export async function hangText(io: Pick<Io, 'beat' | 'sleep' | 'logFrom'>): Promise<string> {
+  const a = await io.beat(); await io.sleep(10000); const b = await io.beat();
+  const what = a === null || b === null ? 'agent status unreadable' : a === b ? 'game HANGS (frame counter frozen)' : 'game runs but LAGS (frame counter moves)';
+  return `${what}: frame counter ${a} -> ${b} in 10 s; last log line: ${lastLine(io.logFrom(0)) || 'none'}`;
+}
+
+// One request at a time: a refused one was not sent, so it is asked again, with a limit.
+async function ask(io: Io, cmd: string, args: object = {}, maxS = 600): Promise<any> {
+  const t0 = io.now();
+  for (let said = t0; ;) {
+    const r = await io.ag(cmd, args, 120);
+    if (r?.ok) return r.result;
+    const error = String(r?.error);
+    if (!PENDING.test(error) && !/no reply/i.test(error)) throw new Error(`${cmd}: ${error}`);
+    if (io.now() - t0 > maxS * 1000) throw new Error(`${cmd}: not answered in ${maxS} s; ${await hangText(io)}`);
+    if (io.now() - said >= 60000) { said = io.now(); io.log(`waiting ${Math.round((said - t0) / 1000)} s: ${cmd} ${JSON.stringify(args)} is pending (${error})`); }
+    await io.sleep(5000);
+  }
+}
+
+export async function lotTypes(io: Io): Promise<string> {
+  const lots: any[] = await ask(io, 'list_lots');
+  const types: Record<string, string> = {};
+  for (const l of lots) {
+    const empty = await ask(io, 'reflect_call', { path: 'Sims3.SimIFace.World.LotIsEmpty', args: [l.id] });
+    types[BigInt(l.id).toString()] = empty === true ? 'empty' : String(l.type).startsWith('community') ? 'community' : 'home';
+  }
+  if (!lots.length) throw new Error('lot_types: no lots');
+  mkdirSync(dirname(io.typesFile), { recursive: true });
+  writeFileSync(io.typesFile, JSON.stringify(types));
+  const n = (t: string) => Object.values(types).filter(v => v === t).length;
+  return `lot_types: ${lots.length} lots, home ${n('home')}, community ${n('community')}, empty ${n('empty')}`;
+}
+
+export type Lot = { id: string; name: string; clouded: boolean; reason: string };
+export type Census = { eligible: number; clouded: number; born: number; kept: number; noReason: number; lots: Lot[] };
+
+/** The total line of the answer plus this call's per-lot lines; throws on a missing number. */
+export function parseCensus(total: string, logText: string): Census {
+  const m = /^visitor-census: (?:OK|FAIL) lots=(\d+) clouded=(\d+) born=(\d+) kept=(\d+) no-reason=(\d+)$/.exec(total.trim());
+  if (!m) throw new Error(`census total line not readable: ${total.slice(0, 200)}`);
+  const [eligible, clouded, born, kept, noReason] = m.slice(1).map(Number);
+  const lots = [...logText.matchAll(/visitor-census: lot=0x([0-9A-F]{16}) name="(.*)" state=(clouded|kept reason=(.*?))\r?$/gm)]
+    .map(x => ({ id: BigInt('0x' + x[1]).toString(), name: x[2], clouded: x[3] === 'clouded', reason: x[4] ?? '' }));
+  return { eligible, clouded, born, kept, noReason, lots };
+}
+
+export function report(label: string, c: Census, total: number, types: Record<string, string>): { lines: string[]; fail: string[] } {
+  const fail: string[] = [], kept = c.lots.filter(l => !l.clouded), out = c.lots.length - kept.length;
+  if (out !== c.clouded || kept.length !== c.kept) fail.push(`per-lot lines say clouded ${out} kept ${kept.length}, total line ${c.clouded}/${c.kept}`);
+  if (c.clouded + c.kept !== c.eligible) fail.push(`clouded ${c.clouded} + kept ${c.kept} != eligible ${c.eligible}`);
+  if (c.noReason || kept.some(l => !l.reason || l.reason === 'none')) fail.push(`${c.noReason} kept lot(s) without a reason`);
+  const untyped = c.lots.filter(l => !types[l.id]).length;
+  if (untyped) fail.push(`${untyped} lot(s) without a type`);
+  // "refused:<x>" and "occupied:<x>" are summed with their detail: the detail is the reason
+  const by = new Map<string, string[]>();
+  for (const l of kept) by.set(l.reason, [...(by.get(l.reason) ?? []), l.name || l.id]);
+  const sums = [...by].sort((a, b) => b[1].length - a[1].length);
+  const perType = ['home', 'community', 'empty'].map(t => {
+    const of = c.lots.filter(l => types[l.id] === t);
+    return `${t} ${of.filter(l => l.clouded).length}/${of.length} clouded`;
+  }).join(', ');
+  const pct = c.eligible ? Math.round(100 * c.clouded / c.eligible) : 0;
+  return {
+    fail,
+    lines: [
+      `census ${label}: total ${total}, eligible ${c.eligible}, clouded ${c.clouded}, born clouded ${c.born}, kept ${c.kept}; ${perType}`,
+      `census ${label}: clouded (${out}): ${c.lots.filter(l => l.clouded).map(l => l.name || l.id).join('; ')}`,
+      ...sums.map(([r, names]) => `census ${label}: kept reason=${r} (${names.length}): ${names.join('; ')}`),
+      `SUMMARY ${label}: ${c.clouded} of ${c.eligible} lots clouded (${pct}%), kept because of ${sums.map(([r, n]) => `${r} ${n.length}`).join(', ') || 'nothing'}`,
+    ],
+  };
+}
+
+async function census(io: Io): Promise<Census> {
+  const start = io.logSize();
+  const total = String(await ask(io, 'reflect_call', { path: 'Ts3Fixes.Fixes.CloudedBornCheck', args: ['visitorclear census'] }));
+  let c = parseCensus(total, io.logFrom(start));
+  for (let i = 0; i < 6 && c.lots.length < c.eligible; i++) { await io.sleep(5000); c = parseCensus(total, io.logFrom(start)); }
+  return c;
+}
+
+async function play(io: Io): Promise<number> {
+  const t = await ask(io, 'time');
+  if (/^pause/i.test(String(t.speed))) await ask(io, 'set_speed', { speed: 'normal' });
+  return Number(t.minutes_total);
+}
+
+/** Settled = the four counts equal in 3 reads 60 s apart while unpaused (born lots stopped paging in), at most settleMaxMin. */
+export async function cloudCensus(io: Io, a: { playMin?: number; settleMaxMin?: number }): Promise<string> {
+  const types: Record<string, string> = JSON.parse(readFileSync(io.typesFile, 'utf8'));
+  const total = (await ask(io, 'list_lots')).length;
+  const t0 = io.now(), max = (a.settleMaxMin ?? 20) * 60000;
+  let prev = '', same = 0, c: Census;
+  for (;;) {
+    await play(io);
+    c = await census(io);
+    const key = `${c.eligible}/${c.clouded}/${c.born}/${c.kept}`;
+    same = key === prev ? same + 1 : 1; prev = key;
+    io.log(`settling ${Math.round((io.now() - t0) / 1000)} s: eligible/clouded/born/kept ${key}, same ${same}/3`);
+    if (same >= 3 && c.noReason === 0 || io.now() - t0 >= max) break;
+    await io.sleep(60000);
+  }
+  const first = report(same >= 3 ? 'settled' : 'NOT settled (cap)', c, total, types);
+  first.lines.forEach(io.log);
+  const simStart = await play(io);
+  let sim = simStart;
+  for (let m = 1; m <= (a.playMin ?? 10); m++) { await io.sleep(60000); sim = await play(io); io.log(`playing minute ${m}: sim minutes +${sim - simStart}`); }
+  const end = report('after play', await census(io), total, types);
+  end.lines.forEach(io.log);
+  const fail = [...first.fail, ...end.fail, ...(sim > simStart ? [] : ['sim clock did not move during the play'])];
+  if (c.born === 0) fail.push('born 0: the skip list of the first job was not used');
+  if (fail.length) throw new Error(`cloud_census: ${fail.join('; ')}`);
+  return end.lines.at(-1)!;
+}
+
+if (process.argv[1]?.endsWith('lot-census.ts') && process.argv.includes('--self-check')) {
+  const assert = (await import('node:assert/strict')).default;
+  const line = (n: number, s: string) => `x visitor-census: lot=0x${n.toString(16).toUpperCase().padStart(16, '0')} name="L${n}" state=${s}\r\n`;
+  const c = parseCensus('visitor-census: OK lots=3 clouded=1 born=1 kept=2 no-reason=0', line(1, 'clouded') + line(2, 'kept reason=near') + line(3, 'kept reason=near'));
+  const r = report('t', c, 3, { 1: 'home', 2: 'community', 3: 'empty' });
+  assert.deepEqual(r.fail, []);
+  assert.equal(r.lines[1], 'census t: clouded (1): L1');
+  assert.equal(r.lines.at(-1), 'SUMMARY t: 1 of 3 lots clouded (33%), kept because of near 2');
+  assert.ok(r.lines[0].includes('home 1/1 clouded, community 0/1 clouded, empty 0/1 clouded'));
+  assert.equal(report('t', { ...c, eligible: 4 }, 4, { 1: 'home', 2: 'home', 3: 'home' }).fail.length, 1);
+  assert.equal(report('t', { ...c, lots: c.lots.slice(1) }, 3, {}).fail.length, 2);
+  assert.throws(() => parseCensus('visitor-census: threw X', ''));
+  let beats = 0;
+  assert.match(await hangText({ beat: async () => 7, sleep: async () => {}, logFrom: () => 'a\nlast\n' }), /HANGS.*7 -> 7.*last log line: last/);
+  assert.match(await hangText({ beat: async () => ++beats, sleep: async () => {}, logFrom: () => '' }), /LAGS/);
+  // a pending request is asked again, not failed
+  let n = 0;
+  const io = { ag: async () => ++n < 3 ? { ok: false, error: 'RPCException: previous request still pending' } : { ok: true, result: [] }, now: () => n, sleep: async () => {}, log: () => {} } as unknown as Io;
+  assert.deepEqual(await ask(io, 'list_lots'), []);
+  console.log('lot-census self-check OK');
+}
