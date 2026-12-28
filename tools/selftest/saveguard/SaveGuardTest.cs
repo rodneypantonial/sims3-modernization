@@ -115,7 +115,7 @@ namespace Ts3Fixes
         static List<ulong> CiUrnLots() { return new List<ulong>(Graves); }
         static bool HhLot, Saving;   // docs/1074 repair stubs
         static bool RkHouseholdLot(Lot lot, Household hh) { return HhLot; }
-        static bool SimOn; static bool RkExemptSimOn(Lot lot) { return SimOn; }
+        static bool SimOn, SimHome; static bool RkExemptSimOn(Lot lot, bool homeOnly = false) { return SimHome || !homeOnly && SimOn; }
         static bool SaveInProgress() { return Saving; }
         static bool CiUrnsHeld(ulong id) { return Graves.Contains(id); }
         static void CiUrnsBack(ulong id, bool isIn) { if (GraveThrows) { GraveThrows = false; throw new InvalidOperationException(); } Back.Add(isIn ? id : id + 1000); if (!Stuck.Contains(id)) Graves.Remove(id); }
@@ -1040,6 +1040,9 @@ namespace Ts3Fixes
                 Household.ActiveHousehold = new Household(); HhLot = false; SimOn = false; sSgRepairHeld.Clear(); SgRepairScan();
                 Ok(waited && How.Count == 1, "repair: a passing state does not use up the try, " + (noHh ? "no household" : "Sim on the lot"));
             }
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); Notices.Clear(); How.Clear(); sCbBackoff.Clear();
+            SimHome = true; SgRepairScan(); SimHome = false;
+            Ok(How.Count == 0 && sSgRepair[10] && Told("not restored automatically"), "repair: an exempt resident keeps the lot, with the notice");
             // the older page lists more than loaded (native -21, the row ends): the next save warns and copies, never refuses
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10);
             CbCheck part = K(10, 30); Count = 3; CloudedIc.Marks.Clear(); SgPageInEnd(part, -21); sCbChecks.Add(part); SgJudge(part, null, null, 0);

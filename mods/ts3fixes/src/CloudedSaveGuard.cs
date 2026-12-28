@@ -523,7 +523,9 @@ namespace Ts3Fixes
             try
             {
                 Lot lot = LotManager.GetLot(id);
-                return CloudedSaveGuardCore.RepairGate(Instantiator.kCloudedLotRepair, lot != null && Household.ActiveHousehold != null, lot == null || RkHouseholdLot(lot, Household.ActiveHousehold), lot == null || RkExemptSimOn(lot), CiUrnsHeld(id));
+                // an exempt resident is kept with the notice, an exempt passer-by is waited for
+                // mutant: ["an exempt resident is waited for in silence", "|| RkExemptSimOn(lot, true)", ""]
+                return CloudedSaveGuardCore.RepairGate(Instantiator.kCloudedLotRepair, lot != null && Household.ActiveHousehold != null, lot == null || RkHouseholdLot(lot, Household.ActiveHousehold) || RkExemptSimOn(lot, true), lot == null || RkExemptSimOn(lot), CiUrnsHeld(id));
             }
             catch (Exception x) { SgThrew(id, "repair gate", x); return CloudedSaveGuardCore.kRepairKeep; }
         }

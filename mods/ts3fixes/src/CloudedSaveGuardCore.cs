@@ -374,7 +374,7 @@ namespace Ts3Fixes
         {
             if (!on) return kRepairOff;
             // wait = the try is not used up. lotKnown: the lot and the active household are both there; an exempt Sim may only be passing
-            // shortcut: an exempt Sim who lives on a lot that is not the household's waits silently, say it if that is ever seen
+            // household: also a lot an exempt Sim lives on
             if (!lotKnown) return kRepairWait;
             return household || urnsHeld ? kRepairKeep : exemptSim ? kRepairWait : kRepairGo;
         }
