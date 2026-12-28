@@ -2,7 +2,7 @@
 // The mutants are the `// mutant:` lines of both files (gate-check.ts --run-mutants). Windows (.NET Framework csc).
 //   node tools/selftest/travelhold/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
@@ -10,7 +10,12 @@ const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'travelhold-test.exe');
-execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'TravelHoldTest.cs'), join(SRC, 'CloudedTravelHoldCore.cs')], { stdio: 'inherit' });
+// CloudedCore.cs does not compile alone: its save-retry block only
+const block = /public const int kSaveRetryMs = [^]*?public static bool TripMore[^]*?\n        }/.exec(readFileSync(join(SRC, 'CloudedCore.cs'), 'utf8'));
+if (!block) throw new Error('CloudedCore.cs: save-retry block not found');
+const trip = join(out, 'travelhold-trip.cs');
+writeFileSync(trip, `using System; namespace Ts3Fixes { public static class CloudedCore { ${block[0]} } }`);
+execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'TravelHoldTest.cs'), join(SRC, 'CloudedTravelHoldCore.cs'), trip], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n').replace(/^\/\/ mutant:.*\n/gm, '');
@@ -19,8 +24,9 @@ const shape: [string, boolean][] = [
   ['a stuck trip is EA\'s own cancel, before its boarding check', /try \{ held = ThWaitTry\("travel", fare\); \} finally \{ if \(!was\) sThOut = false; \}\n\s*if \(!held\)\n\s*\{[^]*?\}\n\s*else\n\s*\{\n\s*SaveFreeze\("travel"\);[^]*?go = BoardOrig\(/.test(th)],
   ['a trip EA cancels thaws re-clouding', /finally \{ if \(!go && !SbBusy\(\)\) SaveThaw\(\); \}/.test(th)],
   ['a refused town move stops and is no longer requested', /if \(!cancel \|\| saved\) \{ MoveOrig\(sim, info, saved\); return; \}\n\s*GameStates\.WorldMoveRequested = false;/.test(th)],
-  ['a trip home goes only after a good hold', /go = ThHomeHold\(\); \}\n[^\n]*\n\s*if \(!go\) return;\n\s*SaveFreeze\("travel home"\);\n\s*bool ok = false;\n\s*ThDaysApply\(sThHeld, 1\);\n\s*try \{ ThHooks\.HomeOrig\(\);/.test(th) && /if \(ok\) return true;\n\s*if \(!SbBusy\(\)\) SaveThaw\(\);/.test(th)],
-  ['the last round of the trip home loads beside, and only that round', /sThLast = !CloudedTravelHoldCore\.HomeAgain\(round\);\n[^\n]*\n[^\n]*finally \{ sThLast = sThOut = sThBack = false; \}/.test(th) && /\(travel \|\| sSgMove \|\| sThLast\)\) left = SgLastTry/.test(rd('CloudedSaveGuard.cs'))],
+  ['a trip home goes only after a good hold', /go = ThHomeHold\(\); \}\n[^\n]*\n\s*if \(!go\) return;\n\s*SaveFreeze\("travel home"\);\n\s*bool ok = false;\n\s*ThDaysApply\(sThHeld, 1\);\n\s*try \{ ThHooks\.HomeOrig\(\);/.test(th) && !/HomeWaitMs|HomeAgain|round/.test(th.slice(th.indexOf('static bool ThHomeHold'), th.indexOf('static void ThHomeTask')).replace('further rounds', ''))],
+  ['the one hold of the trip home loads beside, and only that hold', /sThLast = sThOut = sThBack = true;\n\s*try \{ ThTry\("travel home"\); \} finally \{ sThLast = sThOut = sThBack = false; \}/.test(th) && /\(travel \|\| sSgMove \|\| sThLast\)\) left = SgLastTry/.test(rd('CloudedSaveGuard.cs'))],
+  ['the short wait is on for the hold, stays after a stuck one, ends with the trip', /CloudedCore\.TripStart\(\);[^]*?if \(step == CloudedTravelHoldCore\.kGo\) CloudedCore\.TripWait = false;/.test(th) && /if \(!go\) \{ BuUnmark\(\); CloudedCore\.TripWait = false; \}/.test(th) && /sThFares\.Clear\(\); CloudedCore\.TripWait = false;/.test(th)],
   ['edit town is held before its state is set and stays open when stuck', /"EditWorld", new Type\[\]/.test(th) && /if \(!ThWaitTry\("edit other town", 0\)\) \{ ThEditStays\(\); return; \}/.test(th) && /h\.SetValue\(null, true\)/.test(th) && /m\.Invoke\(puck, new object\[\] \{ false \}\)/.test(th)],
   ['edit town waits for a queued save', /if \(SbHold\(delegate \{ GameStates\.EditWorld\(world, back\); \}, ThEditRestore\)\) return;\s*bool froze/.test(th)],
   ['the dry run never commits', /const uint kThDry = 0xFFFFFFFE;/.test(th) && /delegate \{ return kThDry; \}/.test(th)],
@@ -31,9 +37,8 @@ const shape: [string, boolean][] = [
   ['a refused town move save stops the move', /run\.MoveBegin\(Simulator\.CurrentTask\.Value\);/.test(sb) && /if \(move\) run\.MoveCancel = r != 0;/.test(sb) && /if \(move && !ThTry\(kind\) && !gone\)/.test(sb) && /SaveRun\.MoveTake\(Simulator\.CurrentTask\.Value\)/.test(rd('CloudedTravelHold.cs'))],
   ['only the dry write counts as a good attempt, a throw as one without progress', /delegate \{ return kThDry; \}, out carried\) == kThDry; \}[^\n]*\n\s*catch \(Exception x\) \{ ThLog\([^\n]*return false; \}/.test(th)],
   ['a hold that throws never holds the trip', (th.match(/catch \(Exception x\) \{ ThLog\("STUCK "[^\n]*return true; \}/g) ?? []).length === 2 && /sThOk = ThTry\("travel"\);/.test(th)],
-  ['a caller that cannot wait gets one attempt', /using \(SaveRun\.Hold\(\)\)\s*\{[^{}]*SgTripCheck\(\);\s*ok = !SbBusy\(\) && ThAttempt\(\);\s*\}[^]{0,120}return true;/.test(th)],
+  ['a caller that cannot wait gets one attempt', /using \(SaveRun\.Hold\(\)\)\s*\{[^{}]*SgTripCheck\(\);\s*CloudedCore\.TripStart\(\);\s*ok = !SbBusy\(\) && ThAttempt\(\);\s*CloudedCore\.TripWait = !ok;\s*\}[^]{0,120}return true;/.test(th)],
   ['a refused trip home can be asked for again', /static void ThHomeOff\(\) \{ TravelUtil\.PlayerMadeTravelRequest = false; \}/.test(th) && /finally \{ if \(!go\) ThHomeOff\(\); \}/.test(th)],
-  ['the player is told when it waits and when it is given up', /if \(round == 1 \|\| wait < 0\) ThNotice\(\);/.test(th)],
   ['a throw never lets the trip home go with a lot out', /catch \(Exception x\) \{ ThHomeOff\(\); ThLog\("STUCK travel home threw "[^\n]*return; \}[^\n]*\n\s*HomeOrig\(\);/.test(th)],
   ['reset at world quit', /static void SbReset\(\) \{[^\n]*ThReset\(\);/.test(sb)],
   ['a lot without its saved scripts runs the hold (SgOutRefuse never refuses the hold for it) and is counted as left', /static bool ThWork\(\)\s*\{\s*return SgOutCount\(\) != 0 \|\| sSgNoScript\.Count > 0 \|\|/.test(th) && /static int ThLeft\(\) \{ try \{ return [^\n]*\+ sSgNoScript\.Count \+/.test(th)],

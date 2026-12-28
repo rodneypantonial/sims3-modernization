@@ -370,7 +370,23 @@ namespace Ts3Fixes
         // Rodney 12-11 "retry, then refuse": past the flush settle (RecloudCore.kFlushSettleUs, 1 s) a page-in that answered "not yet" goes in
         public const int kSaveRetryMs = 10000, kSaveRetryTravelMs = 30000;
         // retry while a save has lots out (a known count) and its ceiling is not reached; travel waits longer, it has no refusal after it
-        public static bool SaveRetry(int leftDeferred, bool travel, long waitedMs) { return leftDeferred > 0 && waitedMs < (travel ? kSaveRetryTravelMs : kSaveRetryMs); }
+        public static bool SaveRetry(int leftDeferred, bool travel, long waitedMs)
+        {
+            if (TripWait && leftDeferred > 0 && !TripMore(leftDeferred, Environment.TickCount)) return false;
+            return leftDeferred > 0 && waitedMs < (travel ? kSaveRetryTravelMs : kSaveRetryMs);
+        }
+        // trip-short-wait-1228: a trip never stops for a stuck lot. TripWait is set by the travel hold (CloudedTravelHold.cs): inside its
+        // attempts, and after a stuck hold until the trip is off or the world quits. The page-in wait then ends once no lot has come in for
+        // kTripStuckMs (over the 1 s flush settle); every lot that does come in starts the time again.
+        public const int kTripStuckMs = 1100;
+        public static bool TripWait;
+        static bool sTripArmed; static int sTripBest, sTripAt;
+        public static void TripStart() { TripWait = true; sTripArmed = false; }
+        public static bool TripMore(int left, int nowMs)
+        {
+            if (!sTripArmed || left < sTripBest) { sTripArmed = true; sTripBest = left; sTripAt = nowMs; }
+            return unchecked(nowMs - sTripAt) < kTripStuckMs;
+        }
 
         // §167 read-back of the mark (queues read it): lots kept loaded by the household rule, lots refused by the hard check
         public static string MarkHomeLine(int deferred, int held, bool hhKnown)
