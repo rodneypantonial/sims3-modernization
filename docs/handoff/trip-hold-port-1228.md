@@ -13,6 +13,7 @@ do NOT contain the review fixes: rebuild and register before any queue or fold.
 - docs/index.md line.
 - Town moves that can still be cancelled: traced by someone else, not here.
 - ThHomeAsk without a hold calls the trip home directly: a throw there leaves the request set (not changed).
+- The C# after the review fixes was compiled only against model types; no real build (build-fixes.ts). Rebuild first.
 - Rebuild, register, gate-check, selftest-all, push.
 
 ---
