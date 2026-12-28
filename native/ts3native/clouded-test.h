@@ -671,6 +671,21 @@ static void TestClPageFile() {
         free(rows);
         DeleteFileW(junk), _snwprintf_s(junk, MAX_PATH, _TRUNCATE, L"%s\\born.0000000000000001.txt", dir), DeleteFileW(junk);
     }
+    {  // the parse is kept while the born.* listing is the same: a changed or removed manifest is seen, a locked one is not kept
+        row.gen = 80;
+        const int len2 = ClFormat(text, sizeof text, g_clGuid, 0x77, 0, 0, L"C:\\none\\Page Test.world", &row, 1);
+        put(man, text, (DWORD)len2 - 1);  // another size, so the listing differs however coarse the file time is
+        assert(ClNextGenIn(dir, 0xA) == 81 && g_clNamedSig);
+        g_clNamed[0].gen = 90;
+        assert(ClNextGenIn(dir, 0xA) == 91);  // same listing: no second parse
+        DeleteFileW(man);
+        assert(ClNextGenIn(dir, 0xA) == 1);
+        put(man, text, (DWORD)len2);
+        HANDLE ml = CreateFileW(man, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        assert(ml != INVALID_HANDLE_VALUE && ClNextGenIn(dir, 0xA) == 1 && !g_clNamedSig);
+        CloseHandle(ml);
+        assert(ClNextGenIn(dir, 0xA) == 81);
+    }
     // a locked page or header is busy, not damaged or missing; the worker keeps no verdict of it
     DeleteFileW(man), put(page, pa, sizeof pa), put(hdr, &a, sizeof a);
     auto busy = [&](const wchar_t* f, bool ranged) {

@@ -815,8 +815,8 @@ static void ClCopyOrphans(const wchar_t* dir, const ClLot* rows, int n, const Cl
     FindClose(h);
 }
 // the live rows and every born.* manifest's (.pending too: its save may be the one a load finds); -1 = one cannot be read,
-// unless skipBad leaves that one out. The caller frees *out in both cases.
-static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot** out, bool skipBad = false) {
+// unless `unread` is given: that one is left out, and counted there when its read failed. The caller frees *out in both cases.
+static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot** out, int* unread = NULL) {
     int cap = CL_MAX * (CL_KEEP + 1), n = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
     ClLot* rows = *out = (ClLot*)malloc(cap * sizeof(ClLot));
     if (!rows) return -1;
@@ -839,8 +839,9 @@ static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot**
                 else rows = *out = q;
             }
             const int k = p ? ClParse((const char*)p, len, &gid, &tk, &sz, &tm, src, rows + n, CL_MAX) : -1;
+            if (!p && unread) ++*unread;
             free(p);
-            if (k < 0 && !skipBad) {
+            if (k < 0 && !unread) {
                 FindClose(h);
                 return -1;
             }
@@ -2535,6 +2536,54 @@ static struct {
     DWORD pad[4];  // size 0x800: no tail padding (C4324 is an error under /WX)
 } g_clOut;
 static bool ClOutOpen() { return g_clOut.pkg != 0; }
+// the paged generations the manifests name, parsed again only when the born.* listing changes: a parse per OutBegin cost
+// 5 ms (20 manifests) to 250 ms (500) on the sim thread. Sim thread only
+struct ClNamed {
+    ClU64 id;
+    DWORD gen;
+};
+static ClNamed* g_clNamed;
+static int g_clNamedN;
+static DWORD g_clNamedSig;  // 0 = parse again
+static DWORD ClBornSig(const wchar_t* dir) {
+    wchar_t pat[MAX_PATH], line[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    DWORD sig = CoNameHash(2166136261u, dir);
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\born.*", dir);
+    HANDLE h = FindFirstFileW(pat, &d);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            ClU64 t = 0;
+            if (!ClNameTicks(d.cFileName, &t, true)) continue;
+            _snwprintf_s(line, MAX_PATH, _TRUNCATE, L"%s %lu %lu %lu", d.cFileName, d.nFileSizeLow, d.ftLastWriteTime.dwHighDateTime, d.ftLastWriteTime.dwLowDateTime);
+            sig = CoNameHash(sig, line);
+        } while (FindNextFileW(h, &d));
+        FindClose(h);
+    }
+    return sig ? sig : 1;
+}
+static DWORD ClNamedNext(const wchar_t* dir, ClU64 id, DWORD gen) {  // gen raised past every one a manifest names for the lot
+    const DWORD sig = ClBornSig(dir);
+    if (sig != g_clNamedSig) {
+        ClLot* rows = NULL;
+        int unread = 0;
+        const int rn = ClNamedRows(dir, NULL, 0, &rows, &unread);  // an unreadable manifest hides only its own rows
+        free(g_clNamed), g_clNamedN = 0;
+        g_clNamed = rn > 0 ? (ClNamed*)malloc(rn * sizeof(ClNamed)) : NULL;
+        for (int i = 0; i < rn && g_clNamed; i++) {
+            if (!(rows[i].flags & CL_PAGED)) continue;
+            int k = 0;
+            while (k < g_clNamedN && g_clNamed[k].id != rows[i].id) k++;
+            if (k == g_clNamedN) g_clNamed[g_clNamedN].id = rows[i].id, g_clNamed[g_clNamedN++].gen = rows[i].gen;
+            else if (rows[i].gen > g_clNamed[k].gen) g_clNamed[k].gen = rows[i].gen;
+        }
+        free(rows);
+        g_clNamedSig = rn < 0 || (rn > 0 && !g_clNamed) || unread ? 0 : sig;  // a partial answer is not kept
+    }
+    for (int k = 0; k < g_clNamedN && gen; k++)
+        if (g_clNamed[k].id == id && g_clNamed[k].gen >= gen) gen = g_clNamed[k].gen + 1;
+    return gen;
+}
 static DWORD ClNextGenIn(const wchar_t* dir, ClU64 id) {
     static wchar_t names[512][40];
     static const wchar_t* ptrs[512];
@@ -2550,12 +2599,7 @@ static DWORD ClNextGenIn(const wchar_t* dir, ClU64 id) {
         } while (FindNextFileW(h, &d));
         FindClose(h);
     }
-    DWORD gen = ClNextGen(id, ptrs, n);
-    ClLot* rows = NULL;  // a manifest can name a page that is gone: that generation stays its own
-    const int rn = ClNamedRows(dir, NULL, 0, &rows, true);  // an unreadable manifest hides only its own rows
-    for (int i = 0; i < rn && gen; i++)
-        if (rows[i].id == id && (rows[i].flags & CL_PAGED) && rows[i].gen >= gen) gen = rows[i].gen + 1;
-    free(rows);
+    DWORD gen = ClNamedNext(dir, id, ClNextGen(id, ptrs, n));  // a manifest can name a page that is gone: that generation stays its own
     for (; gen; gen++) {  // PageCopy: a copy can outlive its page, and that generation is taken
         wchar_t name[40], copy[MAX_PATH];
         ClPageName(name, 40, id, gen);
