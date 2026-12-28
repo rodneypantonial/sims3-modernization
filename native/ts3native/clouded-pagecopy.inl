@@ -215,7 +215,12 @@ static ClCopyDone* ClCopySeen(const ClCopyJob& j, bool* fresh) {
     *fresh = false;
     for (ClCopyDone& d : g_clCopyDone)
         if (d.id == j.id && d.guid == j.guid && d.gen == j.gen && d.world == j.world && d.stamp == j.stamp && d.seal == j.seal) return &d;
-    ClCopyDone* d = &g_clCopyDone[g_clCopyDoneAt++ % 64];
+    // a slot counting locked reads is not taken: its count is what ends the asking
+    // shortcut: with all 64 slots counting, the ring takes one anyway; keep the count per row if that shows up
+    ClCopyDone* d;
+    int tries = 0;
+    do d = &g_clCopyDone[g_clCopyDoneAt++ % 64];
+    while (d->busy && ++tries < 64);
     const ClCopyDone n = {j.id, j.guid, j.gen, j.world, j.stamp, j.seal, 0};
     *d = n, *fresh = true;
     return d;
@@ -239,6 +244,7 @@ static void ClCopyNewPage(const ClCopyJob& j) {  // a page just written: whateve
 // mutant: ["no retry window", "d->retryAt = locked || missing ? GetTickCount64() + CL_COPY_RETRY_MS : 0;", "d->retryAt = 0;"]
 // mutant: ["a copy that fails is loaded", "        if (bad) {\n            Log(", "        if (false) {\n            Log("]
 // mutant: ["a locked copy is asked for without end", "d->busy && d->busy < CL_COPY_BUSY_MAX) ? CL_COPY_BUSY", "d->busy >= 0) ? CL_COPY_BUSY"]
+// mutant: ["a slot counting locked reads is taken for another lot", "while (d->busy && ++tries < 64);", "while (d->busy && ++tries < 0);"]
 // the page check's verdict `why` -> the file to load: a good page gets its copy queued (pages written earlier too); a bad one is
 // read from the copy when that passes and carries the page's header, `page` then names the copy. CL_COPY_BUSY = ask again
 static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* page) {
@@ -247,7 +253,7 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
     ClCopyDone* d = ClCopySeen(j, &fresh);
     const bool pending = g_clCopyPending != 0;  // sampled before the reads: a job may be half-way through a rewrite
     if (!why) {
-        d->copy = 0;  // the page is good: an earlier verdict on its copy is dropped
+        d->copy = d->busy = 0;  // the page is good: an earlier verdict on its copy and the locked reads are dropped
         if (InterlockedExchange(&d->again, 0) || fresh) ClCopyPost(j);
         return why;
     }

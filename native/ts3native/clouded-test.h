@@ -1332,7 +1332,13 @@ static void TestClPageCopyMore() {
     put(a.page, pkg, 10), forget();
     HANDLE cl = CreateFileW(a.copy, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
     assert(cl != INVALID_HANDLE_VALUE);
-    for (int i = 1; i < CL_COPY_BUSY_MAX; i++) rearm(), assert(use(a, "bad") == CL_COPY_BUSY);
+    // the count is the lot's own: 64 other lots checked between two tries do not start it again
+    ClU64 other = 0x1000;
+    for (int i = 1; i < CL_COPY_BUSY_MAX; i++) {
+        rearm(), assert(use(a, "bad") == CL_COPY_BUSY);
+        bool fresh;
+        for (int k = 0; k < 64; k++) ClCopySeen(ClCopyOf(a.page, other++, 1, 0x77, 0xAB, 5), &fresh);
+    }
     rearm(), w = use(a, "bad"), assert(w && w != CL_COPY_BUSY && !wcscmp(out, a.page));
     CloseHandle(cl), put(a.page, pkg, sizeof pkg);
     // orphan sweep: a bad lot's copy stays though its page is gone; once the mark is cleared, copy and header both go
