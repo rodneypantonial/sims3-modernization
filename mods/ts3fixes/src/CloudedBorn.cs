@@ -512,6 +512,7 @@ namespace Ts3Fixes
                 bool trip = GameStates.IsTravelling;
                 CloudedIc.Mark(26, 0, 0, 5, trip ? 1u : 0u, 0, 0);
                 DiagLine("cloudedborn: world load travelling=" + (trip ? "yes" : "no"));
+                SgStaleTell();
                 CiResWorld(n > 0);   // docs/370 §65.8: native id reserve starts empty, born lots' mark ids go in
                 if (n > 0 && !GameStates.IsNewGame) PatchCounters()[6008]++;
                 if (n > 0 && GameStates.IsNewGame) sCbBornT0 = t;
@@ -1659,7 +1660,7 @@ namespace Ts3Fixes
         // same call found no mailbox / trash can and created a second pair (objects=4 vanilla=2).
         static bool sCbWorldStarted;   // docs/370 §146: EA's WorldBuilderData.StartupComplete ran in this world load
         static bool sCbWbHooked;       // §146: the StartupComplete hook went in (else sCbWorldStarted never turns true)
-        class CbCheck { public bool Defer; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
+        class CbCheck { public bool Defer, Older; public int RowLost, RowExtra; public ulong Id; public int Rc, Passes, WbdLeft, Held, LateLooks; public long HeldT0; public uint N, C, W, Flags; public string Why; public double Ms; public bool Replayed, Replaying, PreStart, Parked; public int ReplayFail; public List<ObjectGuid> Dropped; public PcRec Pc; public Dictionary<ObjectGuid, bool> WbdPre; public Dictionary<ulong, bool> SitPre; }
         static readonly List<CbCheck> sCbChecks = new List<CbCheck>();
         // docs/370 §41.11: world-builder data objects first seen while a page-in waits for its replay (ours: vanilla destroyed them at
         // world start) and ones already in the world when a page-in starts with none pending (foreign: never swept)

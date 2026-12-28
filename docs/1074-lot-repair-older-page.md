@@ -9,13 +9,16 @@ Branch `feature/lot-repair-page-1228`. Selftests only, NOT RUN in game. Switch `
    counts as damaged. On a first vacation arrival the trip's page history is carried (`IsTravelling` alone).
    An older page that is locked or unreadable at the switch or at the load is retried on the page-in backoff, at most 6
    times; a bad one is passed over for the next older page.
-2. Household lot, selected Sim on it, unknown lot, held urns: notice only, pages kept (`RepairGate`; judged in the scan and again
-   before the switch).
+2. Household lot, a lot an exempt Sim (household, selected, unknown scope) lives on, held urns: notice only, pages kept
+   (`RepairGate`; judged in the scan and again before the switch). An exempt Sim only passing, or the lot or active household
+   not there: wait, the try is not used up.
 3. Otherwise native op 26 is asked about the current page. Only "read whole and damaged" (-3) is passed over; unreadable or
    missing is not.
 4. Op 26 then switches that one page-in to the newest good page below the row's generation. The row is never changed; any
    page-in or a world quit drops the switch.
 5. Loaded: counter 9998, notice "restored from an older copy", not judged against the newest census. No older page: notice.
+   The only judge of an older page (repair or stale restore) is native's count against that page's own count (-21);
+   a short one warns and copies, never refuses. Not judged by id: a same-count swap would pass [inferred].
    A load from an older page never clears the bad mark, so the damaged page is never pruned [verified: ClBadProve guard].
 
 ## Which older pages may be used (page history)
@@ -58,6 +61,18 @@ An older page can hold objects that left the lot after it was written; loading t
   Risk: copying or restoring the sidecar folder without keeping write times breaks the order, so a moved object can load
   twice or one that came back can be skipped [inferred]. Pages written earlier do not count. No list, a damaged list or a
   missing page: one log line names the lot and the repair goes on.
+
+## Stale scan after a load without its list (2026-12-28)
+A load whose lot list may be old reads the page files (`clouded-stale.inl`) [verified: read and `selftest --clouded`; NOT
+run in game].
+- It restores a lot from `page.*`, or from its second copy `copy.*` when the page is damaged or gone.
+- With the newest page and its copy damaged, an older good page is restored (or the list's older one is kept). The player
+  gets a notice of its own ("restored from an older saved page"), and `<page>.older` (the row's stamp) makes every
+  page-in of that row run the older-page duplicate filter above. Without it, objects moved since that page could load
+  twice [inferred]. The same limits apply (no skip where the create site is not ours).
+- "Damaged" comes from reading the page and the copy, never from another lot's queued copy job. A locked file gets 250 ms
+  per scan; then the files are kept, the player is told the lot may miss contents, and `<page>.retry` (the list's write
+  time) makes a later load take the page.
 
 ## Limits
 - An older page exists only when the lot was re-clouded at least twice with a save after an earlier re-cloud [verified: read
@@ -103,6 +118,27 @@ Fourth review (2026-12-28, four minors), fixed in cccac4591, eff0a76e4, 66b382c7
 will not open is waited for, the readable older one is taken after the retries (op 26 census 2; pages of another game or
 build never cause a wait); a refusal inside the backoff is no retry; a current page locked at a retry is tried again;
 a -7/-6 that stays is told once and still retried.
+
+## Save between repair and check (follow-up 2, 2026-12-28)
+Queues `lot-repair-save-mid-1228-{steam167,ea169}.json`, repro `clouded-lot-repair-save-mid-sv`, NOT RUN.
+- Forcing, with existing switches only: `kCloudedLotRepair` is false during the save that writes the damaged page (the
+  repair stays queued, no try used) [verified: `RepairGate` returns off before anything]. After that save the page-in
+  checks are frozen (`SlicedPageInCheck freeze`), the lot is read as still out, then the switch is set true.
+- Proof of placement: `recloud-instate` shows the lot's own `check=passes=` with `frozen-checks=1` right before
+  `save_game` (else the job is hollow, not PASS), and the log has `save-flush game pending>=1 ... left=0`.
+- A normal save does not write around a waiting check: `CbSaveFlush` thaws and finishes it before the write
+  [verified: read]. So the in-game case is "save requested while the check waits"; the guard judging a still unfinished
+  check (travel, or the 180-frame ceiling) stays covered by the unit test only.
+- Checked: save finishes, no `save-guard: lot=.. kind=` line for the lot, lot on `bad.txt` (new `page_files bad` op),
+  damaged page unchanged, object count equal after the reload.
+
+Pre-mortem: the check finishes before the freeze (switch held off until frozen, lot read as out after the freeze);
+another lot's check satisfies the status (the pattern reads this lot's `check=`); an older save satisfies the flush line
+(the line alone is not the proof, the frozen check seen just before is); the mark is read from another world's list
+(`bad.txt` of the folder `page_files mark` found in this run).
+
+Static review of the test diff: no product code changed; `page_files bad` only reads; the job writes only
+`Repro-RepairMid-1` and stops if it exists before.
 
 ## Tests
 saveguard 461/461, sepsave 1001, shape checks, `selftest.exe --clouded`. Mutants of the id list: see the handoff; others run at the

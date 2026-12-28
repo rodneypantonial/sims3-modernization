@@ -329,3 +329,15 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
 - Known gaps, not to fix here: resort staff has no householdexempt result on its lane (timeout at 80 s), no proof job,
   no game run (docs/handoff/resort-staff-1228.md).
 - Not run: push, gate, selftest-all, mutants, builds.ts, game run, native selftest.
+
+## Part 21 (2026-12-28): lot repair + lot copy (d46c610b3) and resort staff (f7a9ddb73) merged (not pushed, NOT compiled)
+
+- Fallback head if the joined build goes red: `376c6fdfe` (before both merges).
+- d46c610b3: union in PLAN.md, docs/index.md, docs/51 (I-1074-3/4 rows before the release sections); `SgShortReset` clears both sides' sets;
+  Save As copy of the loaded save and the restored-whole notice both kept; worker page read keeps the full-read rule and the locked-file rule;
+  `ClPruneRun` is the lot repair form (`ClNamedRows`) plus the release's kept-marked log; repros.json = release + 4 new ids.
+- `TS3NATIVE_VERSION` stays `0.36.378-clrel1228` (queue read-backs): the source differs from the 376c6fdfe build under the same string.
+- The save join is merged later: its `CloudedSaveGuard.cs` lines 1183-1218 (`SgNewNameFollows(kind)` over `RefuseAllowed(kind)`, native
+  set-aside after the write) win over the lines here (docs/handoff/lot-repair-followup4-merge-1228.md).
+- After r3: build ts3native + selftest.exe, `selftest.exe --clouded` then full native (p5b-test.h:455 is a timing assert), build ts3fixes,
+  saveaudit + saveguard selftests, `selftest-all --full` with TIMING, mutants (3 orphan sweep ones never run), gate-check.

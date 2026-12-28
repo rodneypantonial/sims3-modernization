@@ -45,14 +45,14 @@ const shape: [string, boolean][] = [
   ['IcV8 caches only after CbLive said yes', /sIcV8 = Fixes\.CbLive\(\) \? \(CloudedNative\.Version\(\) >= 8 \? 1 : -1\) : 0;/.test(born)],
   ['native: CL_IC_VERSION >= 9', /CL_IC_VERSION = (9|[1-9][0-9]),/.test(cpp)],
   ['native: IndexOf = ClFind over g_clSet (the first row, as ClIcId + the loop)', /static int __cdecl ClIcIndexOf\(DWORD lo, DWORD hi\) \{\n\s*if \(!g_clLive\) return -1;[\s\S]{0,80}const int k = ClFind\(g_clSet, g_clSetN, ClU\(lo, hi\)\);/.test(cpp)],
-  ['native: every g_clSet add / remove / reset bumps g_clGen', (cpp.match(/g_clSet\[g_clSetN\+\+\][^\n]*g_clGen\+\+|g_clSet\[g_clSetN\+\+\];\n[^\n]*\bg_clGen\+\+|g_clSet\[--g_clSetN\], g_clGen\+\+|g_clSetN = 0,[^\n]*g_clGen\+\+/g) || []).length === 6
-    && (cpp.match(/g_clSet\[g_clSetN\+\+\]|--g_clSetN|g_clSetN = 0,/g) || []).length === 6],
+  ['native: every g_clSet add / remove / reset bumps g_clGen', (cpp.match(/g_clSet\[g_clSetN\+\+\][^\n]*g_clGen\+\+|g_clSet\[g_clSetN\+\+\];\n[^\n]*\bg_clGen\+\+|g_clSetN\+\+, g_clGen\+\+|g_clSet\[--g_clSetN\], g_clGen\+\+|g_clSetN = 0,[^\n]*g_clGen\+\+/g) || []).length === 6
+    && (cpp.match(/g_clSet\[g_clSetN\+\+\]|g_clSetN\+\+,|--g_clSetN|g_clSetN = 0,/g) || []).length === 6],
   ['native: the three icalls registered', /"Ts3Fixes\.CloudedNative::IndexOf", \(const void\*\)ClIcIndexOf\}, \{"Ts3Fixes\.CloudedNative::Gen", \(const void\*\)ClIcGen\}/.test(cpp)
     && /"Ts3Fixes\.CloudedNative::LotObjects", \(const void\*\)ClIcLotObjects\}/.test(cpp)],
   ['stubs: IndexOf -1, Gen 0, LotObjects -1', /CL_STUB\(IndexOf, -1\),\s+CL_STUB\(Gen, 0\),\s+CL_STUB\(LotObjects, -1\)/.test(stubs)],
   ['native: OutWrite\'s "left the tree" check walks (never the memo)', /if \(ClFindLotWalk\(id\) != lot\) return ClOutAbortImpl\(\), -25;/.test(cpp)],
   ['native: lot memo gated by clouding live', /if \(!g_clLive \|\| !id\) return ClFindIn\(b, e, id\);/.test(cpp)],
-  ['native: quit drops the memo and logs the cost summary', /ClCostLog\(true\);[^\n]*\n\s*g_clSetN = 0,[^\n]*g_clGen\+\+;\n(?:[^\n]*\n){0,6}?\s*ClLmDrop\(\);/.test(cpp)],
+  ['native: quit drops the memo and logs the cost summary', /ClCostLog\(true\);[^\n]*\n(?:\s*g_clSwap = [^\n]*\n)?\s*g_clSetN = 0,[^\n]*g_clGen\+\+;\n(?:[^\n]*\n){0,6}?\s*ClLmDrop\(\);/.test(cpp)],
 ];
 
 let bad = 0;

@@ -131,6 +131,7 @@ static void CoRunCheck(CoJob* j) {
     // a failed read (locked, short) is no verdict: the sim thread reads again. Over ClReadAll's 16 MB is not one: it never reads.
     const bool read = (!he || hs0 >= 0x1000000) && (!pe || ps0 >= 0x1000000);
     j->r[5] = read && st0 && st1 && hs0 == hs1 && ht0 == ht1 && ps0 == ps1 && pt0 == pt1;  // and nothing rewrote them meanwhile
+    if (ClLocked(he) || ClLocked(pe)) j->r[5] = 0;  // a locked file proves nothing: the verdict is not cached
     j->ok = 1;
 }
 static void CoRunFlush(CoJob* j) {
@@ -559,6 +560,8 @@ static bool CoStart() {
 }
 // [Clouded] Offload=1 (default 0) turns the worker on; each part has its own key (default 1 under Offload=1); OffloadVerify default 0
 static void CoApplyIni(const wchar_t* ini) {
+    g_clCopyOn = GetPrivateProfileIntW(L"Clouded", L"PageCopy", 1, ini) == 1;  // clouded-pagecopy.inl, own pool thread
+    Log("OK   clouded: page copy PageCopy=%d cap=%I64uMB", g_clCopyOn, g_clCopyCap >> 20);
     if (GetPrivateProfileIntW(L"Clouded", L"Offload", 0, ini) != 1) return;
     g_coOn = 1;
     g_coFlush = GetPrivateProfileIntW(L"Clouded", L"OffloadFlush", 1, ini) == 1;

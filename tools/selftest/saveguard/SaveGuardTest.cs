@@ -31,7 +31,7 @@ namespace Sims3.Gameplay.CAS { }
 namespace Sims3.Gameplay.Core
 {
     public class Lot { public ulong LotId; }
-    public static class LotManager { public static ulong None; public static Lot GetLot(ulong id) { return id == None ? null : new Lot { LotId = id }; } }
+    public static class LotManager { public static List<Lot> AllLots = new List<Lot>(); public static ulong Restored, Kept; public static ulong None; public static Lot GetLot(ulong id) { return id == None ? null : new Lot { LotId = id }; } }
 }
 
 namespace Ts3Fixes
@@ -51,7 +51,7 @@ namespace Ts3Fixes
         public static int Disarmed;   // op 13 id 1
         public static uint Strict;   // lo of the last arm (1 = a failed copy refuses)
         public static List<string> Marks = new List<string>(); public static int Copies, CopyNow = -1;   // ops 19-21
-        public static int Carry(int op, uint lo, uint hi) { if (op == 20 || op == 21) { Marks.Add((op == 20 ? "+" : "-") + lo); return 1; } if (op == 19) { Copies++; return CopyNow; } if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
+        public static int Behind, NoFilter; public static int Carry(int op, uint lo, uint hi) { if (op == 31) return Behind; if (op == 30 && NoFilter == 1 && lo == Sims3.Gameplay.Core.LotManager.Restored) return 4; if (op == 30) return lo == Sims3.Gameplay.Core.LotManager.Restored ? 1 : lo == Sims3.Gameplay.Core.LotManager.Kept ? 2 : 0; if (op == 20 || op == 21) { Marks.Add((op == 20 ? "+" : "-") + lo); return 1; } if (op == 19) { Copies++; return CopyNow; } if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
         public static int ListArmed = 1, ListRes = 1; public static uint ListStrict;   // the list of clouded lots: op 15 (armed), op 16 (result)
         static int ListArm(uint lo) { ListStrict = lo; return ListArmed; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
@@ -77,7 +77,7 @@ namespace Ts3Fixes
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
         // ---- stubs ----
-        class CbCheck { public int Rc, RowLost, RowExtra; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
+        class CbCheck { public int Rc, RowLost, RowExtra; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer, Older; }
         static Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();
         static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
         static Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();
@@ -116,7 +116,7 @@ namespace Ts3Fixes
         static List<ulong> CiUrnLots() { return new List<ulong>(Graves); }
         static bool HhLot, Saving;   // docs/1074 repair stubs
         static bool RkHouseholdLot(Lot lot, Household hh) { return HhLot; }
-        static bool RkExemptSimOn(Lot lot) { return false; }
+        static bool SimOn, SimHome; static bool RkExemptSimOn(Lot lot, bool homeOnly = false) { return SimHome || !homeOnly && SimOn; }
         static bool SaveInProgress() { return Saving; }
         static bool CiUrnsHeld(ulong id) { return Graves.Contains(id); }
         static void CiUrnsBack(ulong id, bool isIn) { if (GraveThrows) { GraveThrows = false; throw new InvalidOperationException(); } Back.Add(isIn ? id : id + 1000); if (!Stuck.Contains(id)) Graves.Remove(id); }
@@ -282,7 +282,7 @@ namespace Ts3Fixes
             Ok(SgRefuse(false, "save") && Logged("saved-ids extra=1 source=3"), "one too many: a page-in that doubled an object is refused");
             OnLot = 3; SgBegin(); Ok(SgRefuse(false, "save"), "one too many: judged at the load, not asked again (scripts make objects)");
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 4; Count = 4; k = K(10, 3); k.Defer = true; k.RowExtra = SgRowExtra(10, 0); SgJudge(k, null, null, 0);
-            Ok(SgRefuse(false, "save"), "one too many, release default: the first save is refused"); SgBegin(); Ok(!SgRefuse(false, "save") && Logged("refused before"), "one too many, release default: then written");
+            Ok(SgRefuse(false, "save"), "one too many, release default: the first save is refused"); SgBegin(); Ok(!SgRefuse(false, "save") && Logged("not refused: written as it is"), "one too many, release default: then written");
             Reset(); CloudedIc.All = CloudedIc.OnSaved = 3; OnLot = 4; Count = 4; SgRowShort(10);
             Ok(sSgShort.Count == 1 && SgRefuse(false, "save") && Logged("saved-ids extra=1 source=3"), "load-now: one too many is refused at the next save");
             OnLot = 0;
@@ -348,7 +348,7 @@ namespace Ts3Fixes
             // review F6: a household or unknown-scope lot is checked too: refused once (also with the test setting), then written after a full copy
             Reset(); Exempt.Add(10); SgJudge(K(10, 3), src, null, 0); Notices.Clear(); Order.Clear();
             Ok(SgRefuse(false, "save") && Logged("(save refused: EA keeps the old file) household or unknown scope"), "household / unknown scope: the first save is refused");
-            SgBegin(); Order.Clear(); Ok(!SgRefuse(false, "save") && Logged("(refused before: written as it is) household or unknown scope") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "household / unknown scope: never refused for good, copied first");
+            SgBegin(); Order.Clear(); Ok(!SgRefuse(false, "save") && Logged("(not refused: written as it is) household or unknown scope") && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,notice,write,carry13", "household / unknown scope: never refused for good, copied first");
             Exempt.Clear(); SgBegin(); Ok(SgRefuse(false, "save"), "the test setting: another lot is refused at every save");
             // two lots, the first in the list household, the second not
             Reset(); Exempt.Add(10); SgJudge(K(10, 3), src, null, 0);
@@ -553,7 +553,7 @@ namespace Ts3Fixes
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; SgJudge(K(10, 3), src, null, 0);
             Ok(SgRefuse(false, "save"), "once: refused"); sCarryRedo = true; SgBegin(); Ok(SgRefuse(false, "save"), "once: the redo of the same save too");
             sCarryRedo = false; Log.Clear();
-            for (int i = 0; i < 2; i++) { SgBegin(); int c0 = sC[9333]; Ok(!SgRefuse(false, "save") && sC[9333] == c0 + 1 && Log.Count == i + 1 && Logged("refused before: written as it is"), "once: later save " + i + " writes, logs and counts"); }
+            for (int i = 0; i < 2; i++) { SgBegin(); int c0 = sC[9333]; Ok(!SgRefuse(false, "save") && sC[9333] == c0 + 1 && Log.Count == i + 1 && Logged("not refused: written as it is"), "once: later save " + i + " writes, logs and counts"); }
             // the asked lot pages in whole: entry dropped with a line, a new loss is asked again
             Log.Clear(); Live = src; SgJudge(K(10, 3), src, null, 0); Ok(sSgShort.Count == 0 && Logged("paged in whole"), "once: healthy page-in after the question");
             Live = new List<string>(); SgJudge(K(10, 3), src, null, 0); SgBegin(); Ok(SgRefuse(false, "save"), "once: a new loss is asked again");
@@ -753,6 +753,15 @@ namespace Ts3Fixes
         // EA deleted the target before save: warn and write; one refusal and one message when no copy can be made, per save name
         static void GoneCases()
         {
+            Notices.Clear();
+            Sims3.Gameplay.Core.LotManager.AllLots.Add(new Sims3.Gameplay.Core.Lot { LotId = 1 });
+            Sims3.Gameplay.Core.LotManager.AllLots.Add(new Sims3.Gameplay.Core.Lot { LotId = 2 });
+            SgStaleTell(); Ok(Notices.Count == 0, "a load whose list named every page says nothing");
+            Sims3.Gameplay.Core.LotManager.Restored = 1; Sims3.Gameplay.Core.LotManager.Kept = 2;
+            SgStaleTell(); Ok(Notices.Count == 2 && Notices[0].Contains("restored") && Notices[1].Contains("kept"), "a stale load names the restored and the kept lots");
+            Notices.Clear(); CloudedIc.NoFilter = 1; SgStaleTell(); Ok(Told("appear twice"), "an older page with no duplicate filter says objects may appear twice"); CloudedIc.NoFilter = 0;
+            { CbCheck bh = K(10, 3); CloudedIc.Behind = 1; SgPageInEnd(bh, 0); Ok(bh.Older && sSgShort.Exists(o => o.Id == 10 && o.Older && o.Whole), "a whole behind load: not judged by the newest census, and its save makes the full copy"); CbCheck sh = K(10, 3); SgPageInEnd(sh, -21); Ok(sh.Older, "a short behind load warns like an older page, it is not held against the newest census"); CloudedIc.Behind = 0; }
+            Sims3.Gameplay.Core.LotManager.AllLots.Clear(); Notices.Clear();
             List<string> src = Ls(L(1, "A"), L(2, "A"), L(3, "B"));
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = new List<string>(); CloudedIc.Armed = -1; SgTarget("Town.sims3", false); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
             Ok(!SgRefuse(false, "save") && SgKeepWrite(false, "save", W0) == 0, "gone target: written, not refused");
@@ -770,19 +779,33 @@ namespace Ts3Fixes
             Reset(); Notices.Clear(); Order.Clear(); CloudedIc.ListRes = 1;
             Ok(SgManifestWrite(false, "save", W0) == 0 && Did() == "carry15,write,carry16" && CloudedIc.ListStrict == 1, "list: a normal save is armed to be refused, before the write");
             SgManifestTell(); Ok(Notices.Count == 0, "list: written, nobody told");
-            CloudedIc.ListRes = -1;
-            Ok(SgManifestWrite(false, "save", no) == 11 && Notices.Count == 0 && Logged("could not be written kind=save: save refused, the old file stays write=11"), "list failed: the refusal goes to EA, not told before the second write");
-            Ok(SgManifestWrite(false, "save", no) == 11, "list failed: the second write refused too");
-            SgManifestTell(); SgManifestTell(); Ok(Notices.Count == 1 && Notices[0].StartsWith("Your game was not saved"), "list failed: told once for both writes");
-            Notices.Clear(); SgManifestWrite(false, "save", no); CloudedIc.ListRes = 1; SgManifestWrite(false, "save", W0); SgManifestTell();
-            Ok(Notices.Count == 0, "list failed, the second write went well: never told that nothing was saved");
-            CloudedIc.ListRes = -1; SgManifestWrite(false, "save", no); CloudedIc.ListRes = 0; SgManifestWrite(false, "save", no); SgManifestTell();
-            Ok(Notices.Count == 1 && Notices[0].StartsWith("Your game was not saved"), "list failed, the second write not reached: still told");
-            Notices.Clear(); CloudedIc.ListRes = -2;
-            Ok(SgManifestWrite(true, "travel save", W0) == 0 && CloudedIc.ListStrict == 0, "list failed, travel save: never refused"); SgManifestTell();
+            // the fake native: refuses while armed strict and the list fails; a lock that goes after `locked` tries
+            int locked = 0; CloudedIc.ListRes = -2;
+            SgWriteFn disk = delegate { bool bad = locked-- > 0; CloudedIc.ListRes = !bad ? 1 : CloudedIc.ListStrict == 1 ? -1 : -2; Order.Add(CloudedIc.ListRes == -1 ? "refused" : "write"); return CloudedIc.ListRes == -1 ? 11u : 0u; };
+            Rows.Clear(); Rows.Add(10); Rows.Add(11); sSgName = "town"; CloudedSaveGuardCore.Separate = true;
+            locked = 1; CloudedIc.Copies = 0;
+            Ok(SgManifestWrite(false, "save", disk) == 0 && Did() == "carry15,refused,carry16,carry15,write,carry16" && CloudedIc.Copies == 0, "list a: tried once more, a short lock costs nothing");
+            SgManifestTell(); Ok(Notices.Count == 0, "list a: nobody told");
+            locked = 9; CloudedIc.CopyNow = 1;
+            Ok(SgManifestWrite(false, "save", disk) == 0 && Did() == "carry15,refused,carry16,carry15,refused,carry16,carry15,write,carry16" && CloudedIc.Copies == 1 && CloudedIc.From == "town.sims3" && !SaveRun.Cur.sSgKeepOld, "list b: full copy, then written without the list");
+            SgManifestTell(); SgManifestTell(); Ok(Notices.Count == 1 && Notices[0].Contains("may come up empty when this save is loaded: L2. A full copy"), "list b: told once, the lots named");
+            Notices.Clear(); Order.Clear(); CloudedIc.CopyNow = -1;
+            Ok(SgManifestWrite(false, "save", disk) == 11 && !Order.Contains("write") && SaveRun.Cur.sSgKeepOld, "list c: no copy, the old save is not written over; SaveHook takes a new name");
+            SgManifestTell(); Ok(Notices.Count == 0, "list c: the new-name path speaks, not a refusal notice");
+            SaveRun.Cur.sSgKeepOld = false; SaveRun.Cur.sSgNewName = true; Order.Clear();
+            Ok(SgManifestWrite(false, "save", disk) == 0 && Did() == "carry15,write,carry16", "list c: under the new name it is written");
+            SgManifestTell(); Ok(Notices.Count == 1 && Notices[0].Contains("loaded: L2. Free some"), "list c: warned, lots named");
+            SaveRun.Cur.sSgNewName = false; Notices.Clear(); CloudedSaveGuardCore.Separate = false;
+            Ok(SgManifestWrite(false, "save", disk) == 11, "list d: no SaveHook and no copy, refused"); SgManifestTell();
+            Ok(Notices.Count == 1 && Notices[0].StartsWith("Your game was not saved"), "list d: told");
+            SaveRun.Cur.sSgKeepOld = false; Notices.Clear(); Order.Clear();
+            Ok(SgManifestWrite(true, "travel save", disk) == 0 && Did() == "carry15,write,carry16" && CloudedIc.ListStrict == 0, "list failed, travel save: never refused"); SgManifestTell();
             Ok(Notices.Count == 1 && Notices[0].StartsWith("Your game was saved, but"), "list failed, travel save: warned");
-            Notices.Clear(); SgManifestWrite(false, CloudedSaveGuardCore.kMove, W0); SgManifestTell(); Ok(CloudedIc.ListStrict == 0 && Notices.Count == 1, "list failed, town move: written, warned");
-            CloudedSaveGuardCore.MoveCancels = true; CloudedIc.ListRes = 1; SgManifestWrite(false, CloudedSaveGuardCore.kMove, W0); Ok(CloudedIc.ListStrict == 1, "town move that can be stopped: refused like any save"); CloudedSaveGuardCore.MoveCancels = false;
+            CloudedSaveGuardCore.MoveCancels = true; Notices.Clear(); locked = 99;
+            Ok(SgManifestWrite(false, CloudedSaveGuardCore.kMove, disk) == 0 && !SaveRun.Cur.sSgKeepOld, "list failed, town move, no copy: written all the same"); SgManifestTell(); Ok(Notices.Count == 1, "list failed, town move: warned");
+            CloudedSaveGuardCore.MoveCancels = false; Notices.Clear(); Order.Clear(); locked = 0; SaveRun.Cur.sSgKeepOld = false;
+            Ok(SgManifestWrite(false, "save", disk) == 0 && Did() == "carry15,write,carry16" && CloudedIc.ListStrict == 1, "list: the next save writes it again"); SgManifestTell(); Ok(Notices.Count == 0, "list: nothing left to tell");
+            Rows.Clear(); sSgName = ""; CloudedIc.CopyNow = 0;
             CloudedIc.ListRes = -1; Notices.Clear(); Order.Clear();
             Ok(SgManifestWrite(false, CloudedSaveGuardCore.kHold, W0) == 0 && Did() == "write", "travel hold: writes nothing, not armed");
             LiveCb = false; Ok(SgManifestWrite(false, "save", W0) == 0 && Did() == "write", "not live: not armed"); LiveCb = true;
@@ -887,6 +910,7 @@ namespace Ts3Fixes
             ShortLot(); CloudedIc.Armed = 0; Ok(!Short(move) && SgKeepWrite(false, move, W0) == 0 && Did() == "carry12,notice,write" && Told(noCopy), "no copy, short lot: the move goes, warned");
             CloudedSaveGuardCore.Separate = true; Notices.Clear(); Short("save"); Ok(!Short("save") && KeptOld(SgKeepWrite(false, "save", W0)) && !Did().Contains("write") && !Told("Not saved:"), "no copy, short lot: the save after the move keeps the file"); CloudedSaveGuardCore.Separate = false;
             Order.Clear(); Notices.Clear(); Ok(!Short("save") && Went(SgKeepWrite(false, "save", W0)) && Warned(), "no copy, short lot: written and warned at every try");
+            RuleReset(); CloudedSaveGuardCore.MoveCancels = CloudedSaveGuardCore.Separate = true; ShortLot(); CloudedSaveGuardCore.MoveCancels = CloudedSaveGuardCore.Separate = true; CloudedIc.Armed = 0; Order.Clear(); Notices.Clear(); SaveRun.Cur.sSgWrite = true; bool sh = Short(move); SaveRun.Cur.sSgWrite = false; uint mr = SgKeepWrite(false, move, W0); string md = Did(); Ok(!sh && mr == 0 && md.Contains("write") && Told(noCopy), "a town move EA can stop, hook armed, no copy: goes, warned"); CloudedSaveGuardCore.MoveCancels = CloudedSaveGuardCore.Separate = false;
             RuleReset(); CloudedIc.Armed = 0; SgNoScript(12, "t"); Ok(Write("save") && !Told("without a copy"), "no copy, no scripts: the first refusal promises nothing");
             Order.Clear(); Notices.Clear(); Ok(!Write("save") && Went(SgKeepWrite(false, "save", W0)) && Warned(), "no copy, no scripts: written, warned"); Order.Clear(); Notices.Clear(); Ok(!Write("save") && Went(SgKeepWrite(false, "save", W0)) && Warned(), "no copy, no scripts: and at every try");
             SgTarget("new", false); Ok(!Write("save") && SgKeepWrite(false, "save", W0) == 0, "no copy, no scripts: a new name is written");
@@ -984,13 +1008,13 @@ namespace Ts3Fixes
         // docs/1074: repair from an older page
         static void RepairCases()
         {
-            RuleReset(); SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = false; bool was = sSaveBarrier; sSaveBarrier = false;
+            Household.ActiveHousehold = new Household(); RuleReset(); SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = false; bool was = sSaveBarrier; sSaveBarrier = false;
             SgPageInEnd(K(10, 3), -4); How.Clear(); SgRepairScan(); Ok(How.Count == 1, "repair: a refused page is tried by the scan");
             SgRepairSwitch(10); Ok(CloudedIc.Used == 1, "repair: switched to the older page");
             SgRepairSwitch(10); Ok(CloudedIc.Used == 2, "repair: the second page-in of the same load is switched too");
             SgRepairSwitch(11); Ok(CloudedIc.Used == 2, "repair: a lot with no refused page is not switched");
-            Order.Clear(); Notices.Clear(); CloudedIc.Marks.Clear(); SgPageInEnd(K(10, 3), 0); SgJudge(K(10, 3), null, null, 0);
-            Ok(Told("restored from an older copy") && Told("sold, destroyed or taken") && sSgShort.Count == 0 && !CloudedIc.Marks.Contains("-10"), "repair: the damaged page is kept, the lot not judged by the newest census");
+            Order.Clear(); Notices.Clear(); CloudedIc.Marks.Clear(); CbCheck in1 = K(10, 3); SgPageInEnd(in1, 0); SgJudge(in1, null, null, 0);
+            Ok(Told("restored from an older copy") && Told("sold, destroyed or taken") && sSgShort.Count == 1 && sSgShort[0].Older && !CloudedIc.Marks.Contains("+10") && !CloudedIc.Marks.Contains("-10"), "repair: the damaged page is kept, the lot not judged by the newest census");
             How.Clear(); SgPageInEnd(K(10, 3), -4); SgRepairScan(); Ok(How.Count == 0, "repair: one try per lot and session");
 
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = true; sSaveBarrier = false; CloudedIc.Used = 0; Notices.Clear(); How.Clear();
@@ -1000,12 +1024,14 @@ namespace Ts3Fixes
 
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Older = -2; Notices.Clear();
             SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Ok(Told("no older copy") && !sSgFromOlder.ContainsKey(10), "repair: no older page is said");
+            sSgRepair[10] = false; Notices.Clear(); SgRepairSwitch(10); Ok(!Told("no older copy"), "repair: no older page is said once per lot");
             CloudedIc.Older = 4; SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = true; CloudedIc.Cur = -4; CloudedIc.Used = 0; Notices.Clear(); How.Clear();
             SgPageInEnd(K(10, 3), -4); SgRepairScan(); Ok(How.Count == 0 && CloudedIc.Used == 0 && !Told("damaged lot"), "repair: an unreadable page is not passed over nor called damaged");
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = false; CloudedIc.Used = 0; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Ok(CloudedIc.Used == 0, "repair: a page not read as damaged is not passed over at page-in");
             HhLot = false; CloudedIc.Cur = -3;
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); sSaveBarrier = false; How.Clear(); SgPageInEnd(K(10, 3), -25); SgRepairScan(); Ok(How.Count == 1, "repair: -25 is tried too");
             Notices.Clear(); SgRepairSwitch(10); SgPageInEnd(K(10, 3), -21); Ok(Told("not everything on it") && Told("sold, destroyed or taken"), "repair: a short older load is said");
+            sSgRepair[10] = false; CloudedIc.Older = -2; Notices.Clear(); SgRepairSwitch(10); Ok(!Told("no older copy"), "repair: no 'no older copy' after a part load"); CloudedIc.Older = 4;
             CloudedIc.Doubt = 1; SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); Notices.Clear(); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0); Ok(Told("may appear twice"), "repair: an unknown object list is said"); CloudedIc.Doubt = 0;
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear(); SgPageInEnd(K(10, 3), -20); Ok(Told("could not be restored"), "repair: a failed older load is said");
             foreach (int wait in new int[] { -7, -6 })
@@ -1052,6 +1078,50 @@ namespace Ts3Fixes
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
             for (int i = 0; i < 6; i++) { SgRepairSwitch(10); SgBackoff(10); } CloudedIc.Cur = -4; sCbBackoff.Clear(); SgRepairScan();
             Ok(!sSgRepair[10] && CbBackedOff(10) && !Told("could not be restored"), "repair: separate counts for the two locked pages"); CloudedIc.Older = 4;
+            // no active household, or a household Sim passing by: the only try is kept and the lot is repaired once that is over
+            foreach (bool noHh in new[] { true, false })
+            {
+                SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); Notices.Clear(); How.Clear(); sCbBackoff.Clear();
+                if (noHh) { Household.ActiveHousehold = null; HhLot = true; } else SimOn = true;
+                SgRepairScan(); bool waited = How.Count == 0 && !sSgRepair[10] && !Told("not restored automatically");
+                Household.ActiveHousehold = new Household(); HhLot = false; SimOn = false; sSgRepairHeld.Clear(); SgRepairScan();
+                Ok(waited && How.Count == 1, "repair: a passing state does not use up the try, " + (noHh ? "no household" : "Sim on the lot"));
+            }
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); Notices.Clear(); How.Clear(); sCbBackoff.Clear();
+            SimHome = true; SgRepairScan(); SimHome = false;
+            Ok(How.Count == 0 && sSgRepair[10] && Told("not restored automatically"), "repair: an exempt resident keeps the lot, with the notice");
+            // the older page lists more than loaded (native -21, the row ends): the next save warns and copies, never refuses
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10);
+            CbCheck part = K(10, 30); Count = 3; CloudedIc.Marks.Clear(); SgPageInEnd(part, -21); sCbChecks.Add(part); SgJudge(part, null, null, 0);
+            Ok(!SgRefuse(false, "save") && sSgShort.Count == 1 && CloudedIc.Marks.Contains("+10") && !CloudedIc.Marks.Contains("-10"), "repair: a short older load is warned at the next save, not refused");
+            // the lot was half loaded before the repair: the older load's warning outlives that mark
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); sSgPartial[10] = 1;
+            SgPageInEnd(K(10, 30), -21); Ok(!sSgPartial.ContainsKey(10) && sSgShort.Count == 1, "repair: a half loaded lot keeps the older load's warning");
+            // the older page loads only in part: the retry loads it again, also inside a save, and no save is refused
+            foreach (int half in new int[] { -20, -99 })
+            {
+                SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; OnLot = 3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear();
+                CbCheck h = K(10, 30); SgPageInEnd(h, half); CloudedIc.Used = 0; SgRepairSwitch(10); sSaveBarrier = true; SgRepairSwitch(10); sSaveBarrier = false;
+                Ok(CloudedIc.Used == 2 && Told("not everything on it"), "repair: a partly loaded older page is loaded again, rc " + half);
+                Ok(!SgRefuse(false, "save") && !SgRefuse(false, "save") && sSgShort.Count == 1 && sSgShort[0].Older, "repair: a partly loaded older page never refuses a save, rc " + half);
+            }
+            // the newest page in part, then found damaged; the older load is refused with nothing loaded: the real short entry stays
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; OnLot = 3; SgPageInEnd(K(10, 3), -20); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear(); SgPageInEnd(K(10, 3), -6);
+            Ok(sSgShort.Count == 1 && !sSgShort[0].Older && !Told("not everything on it") && !sSgFromOlder.ContainsKey(10), "repair: a refused older load keeps the newest page's short entry");
+            // the older page then loads in part: said once, and a refused retry of it keeps its entry
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; OnLot = 3; SgPageInEnd(K(10, 3), -20); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear(); SgPageInEnd(K(10, 30), -20);
+            Ok(Told("not everything on it"), "repair: an older half after a newest half is said");
+            SgRepairSwitch(10); Notices.Clear(); SgPageInEnd(K(10, 3), -6);
+            Ok(sSgShort.Count == 1 && sSgShort[0].Older && !Told("not everything on it") && sSgFromOlder.ContainsKey(10), "repair: a refused retry keeps the older half");
+            // a whole repair no save has met: the first save copies first, then writes
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0);
+            Ok(!SgRefuse(false, "save") && sSgKeepShort.Count == 1, "repair: the first save after a whole repair makes a full copy");
+            Notices.Clear(); SgKeepWrite(false, "save", W0);
+            Ok(Told("restored from an older saved version") && Told("A full copy of your save is made first") && !Told("missing or doubled"), "repair: a whole repair is not told as damage at the save");
+            // a save between the repair and its check judges the waiting check first: the check is still not judged by the newest census
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10);
+            CbCheck older = K(10, 30); Count = 3; SgPageInEnd(older, 0); sCbChecks.Add(older); CloudedIc.Marks.Clear(); SgRefuse(false, "save"); SgJudge(older, null, null, 0);
+            Ok(sSgShort.Count == 1 && CloudedIc.Marks.Count == 0, "repair: a save before the check leaves it not judged");
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }
 
