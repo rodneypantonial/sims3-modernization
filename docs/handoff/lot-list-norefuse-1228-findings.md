@@ -91,3 +91,16 @@ world change passes; a native-only backstop arm (`rk`) that ends in -2 has no ma
 
 Next command: `node tools/selftest/saveaudit/run.ts`, then `native/ts3native/selftest-only.cmd out-lnr`, then
 `node tools/selftest/savebarrier/run.ts`.
+
+## Write side tested (2026-12-28)
+
+PASS: saveaudit, native selftest, savebarrier, householdexempt, saveguard (town-move test added).
+Each undone fix fails a test: op 19 rename, native strict-off fallback (native selftest); SgKeepWrite no-write-over,
+direct SaveGame / world change strict off, non-strict copy, result 3 / -2 reads, lot list write (saveguard).
+
+Changed checks: saveaudit extractor skips braces in comments and strings; keep-travel: no SaveHook and no copy is not
+written; wiring rules and one mutant marker follow the `move` argument and the fallback; native backstop with a held
+file is now "not written".
+
+Open: the native-only backstop (`rk`) ending in -2 only logs, the player is not told. The items under "Step 1 and 2
+partial" marked unproven, and the two-notices / second-copy item, are unchanged. No selftest-all, gate or game run.
