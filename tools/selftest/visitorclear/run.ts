@@ -86,6 +86,7 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorCheck.cs', 'DiagLine("visitorclear check: compared id=" + m.Id'],
   ['CloudedVisitorClear.cs', 'sVcLoads++; sVcWhy.Clear();'], ['CloudedRecloud.cs', 'HmWorldQuit(); sVcWhy.Clear();'],
   ['CloudedVisitorCheck.cs', 'if (VcPlayer(s)) return VcSay('],
+  ['CloudedVisitorCheck.cs', 'if (VcPlayer(o) || !Core.BedKeep(DsPlayer(o.SimDescription))) continue;'],
   ['CloudedVisitorCheck.cs', 'if (sVcMarks.Count == 0) return VcSay("visitorclear check: FAIL no marks'],
   ['CloudedVisitorCheck.cs', '" loads-since-mark=" + loads'], ['CloudedVisitorCheck.cs', 'if (why == "none") none++;'],
   ['CloudedRecloudTrigger.cs', 'VcWhyScan(id, cause);'], ['CloudedRecloudTrigger.cs', 'VcWhyAnswer(id, answer);'],

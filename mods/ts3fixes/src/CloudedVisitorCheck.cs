@@ -10,6 +10,7 @@ using Sims3.Gameplay.Objects.Beds;
 using Sims3.Gameplay.Socializing;
 using Sims3.Gameplay.Utilities;
 using Sims3.SimIFace;
+using Core = Ts3Fixes.CloudedVisitorClearCore;
 using VK = Ts3Fixes.CloudedVisitorCheckCore;
 
 namespace Ts3Fixes

@@ -3045,3 +3045,6 @@ Budget per usage window (PLAN.md "Action plan"): lanes G + M 30%, lane H 50%, of
 | 2026-12-23 | 13:44 | 5h -, 7d 1% | G | pet-recreate-dog-off | |
 | 2026-12-23 | 14:12 | 5h -, 7d 1% | G | pet-recreate-dog-on | |
 | 2026-12-23 | 15:05 | 5h -, 7d 2% | G | pet-recreate-dog-on | |
+| 2026-12-28 | 23:13 | 5h -, 7d 73% | G | cvl-townie-1228 | |
+| 2026-12-28 | 23:21 | 5h -, 7d 73% | G | cvl-child-1228 | |
+| 2026-12-28 | 23:21 | 5h -, 7d 73% | G | cvl-census-bp-1228 | |
