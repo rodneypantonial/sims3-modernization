@@ -316926,6 +316926,228 @@
     }
   },
   {
+    "id": "mockdegree-force",
+    "bug": "The insult \"Mock {degree} Degree\" is finished but on no Sim (University Life) (docs/12594)",
+    "fix": "ts3fixes MockDegree.cs: mockdegree (default on), docs/12594",
+    "save": "Baseline-SV-Spring",
+    "note": "Bridgeport, simler90's core installed. Built 2026-12-28 from code, proven in game 2026-12-28 (solo-2243e).",
+    "expect": "another adult of the household has a degree the selected Sim knows of. off: no offer, 'verdict: BROKEN'. on: no offer while the degree is unknown, then 'Mock ... Degree', the other sees 'Be Mocked', 'verdict: FIXED'; the ordered talk runs and is taken as Friendly; with the Good trait on the other Sim it is taken as Insulting and liking goes down. errors 120770 = 0.",
+    "switches": [
+      "mockdegree"
+    ],
+    "steps": [
+      {
+        "cmd": "make_household",
+        "args": {
+          "name": "Vale",
+          "funds": 32000,
+          "sims": [
+            {
+              "key": "a",
+              "first": "Ada",
+              "last": "Vale",
+              "age": "YoungAdult",
+              "gender": "Female",
+              "traits": [
+                "Good",
+                "Virtuoso"
+              ]
+            },
+            {
+              "key": "b",
+              "first": "Ben",
+              "last": "Vale",
+              "age": "YoungAdult",
+              "gender": "Male",
+              "traits": [
+                "Good",
+                "Virtuoso"
+              ]
+            }
+          ]
+        },
+        "setup": true,
+        "timeoutS": 300,
+        "waitS": 8,
+        "note": "a selected Sim; a fresh town has none"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "mockdegree": false
+        },
+        "mustMatch": "\"mockdegree\":false",
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "arm off"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MockdegreeCheck",
+          "args": [
+            "force"
+          ]
+        },
+        "mustMatch": "\\(switch off\\).*verdict: BROKEN",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "off arm"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MockdegreeCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "\\(switch off\\): would \\d+=[1-9]",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "off arm counters"
+      },
+      {
+        "cmd": "patches",
+        "args": {
+          "mockdegree": true
+        },
+        "mustMatch": "\"mockdegree\":true",
+        "waitS": 1,
+        "timeoutS": 60,
+        "note": "arm on"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MockdegreeCheck",
+          "args": [
+            "good"
+          ]
+        },
+        "mustMatch": "good \\(switch on\\).*verdict: FIXED",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "on arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MockdegreeCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "errors \\d+=0, ordered: over.*went down\\), taken as Insulting",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "on arm counters"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MockdegreeCheck",
+          "args": [
+            "force"
+          ]
+        },
+        "mustMatch": "\\(switch on\\).*verdict: FIXED",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "on arm"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 60,
+        "note": "time for it to happen"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.MockdegreeCheck",
+          "args": [
+            "result"
+          ]
+        },
+        "mustMatch": "ordered: over.*taken as Friendly",
+        "max": 900,
+        "timeoutS": 60,
+        "note": "on arm counters"
+      }
+    ],
+    "cleanup": [
+      {
+        "cmd": "patches",
+        "args": {
+          "mockdegree": true
+        },
+        "waitS": 1,
+        "note": "switch back to the default"
+      }
+    ],
+    "regexCases": {
+      "\\(switch off\\).*verdict: BROKEN": {
+        "match": [
+          "mockdegree force (switch off): the other is Good, entries on the Sim 1, offers while the degree is unknown 0, known 0: 'none', the other sees 'Be Mocked'; verdict: BROKEN"
+        ],
+        "noMatch": [
+          "mockdegree force (switch on): the other is not Good, entries on the Sim 1, offers while the degree is unknown 0, known 1: 'Mock Business Degree', the other sees 'Be Mocked'; verdict: FIXED"
+        ]
+      },
+      "\\(switch off\\): would \\d+=[1-9]": {
+        "match": [
+          "mockdegree result (switch off): would 120767=1, Sims 200, offers 120769=0, errors 120770=0"
+        ],
+        "noMatch": [
+          "mockdegree result (switch off): would 120767=0, Sims 200, offers 120769=0, errors 120770=0"
+        ]
+      },
+      "\\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "mockdegree force (switch on): the other is not Good, entries on the Sim 1, offers while the degree is unknown 0, known 1: 'Mock Business Degree', the other sees 'Be Mocked'; verdict: FIXED"
+        ],
+        "noMatch": [
+          "mockdegree force (switch on): the other is not Good, entries on the Sim 1, offers while the degree is unknown 0, known 1: 'Mock Business Degree', the other sees 'Be Mocked'; verdict: WRONG"
+        ]
+      },
+      "good \\(switch on\\).*verdict: FIXED": {
+        "match": [
+          "mockdegree good (switch on): the other is Good, entries on the Sim 1, offers while the degree is unknown 0, known 1: 'Mock Business Degree', the other sees 'Be Mocked'; verdict: FIXED"
+        ],
+        "noMatch": [
+          "mockdegree good (switch on): the other is Good, entries on the Sim 1, offers while the degree is unknown 0, known 1: 'Mock Business Degree', the other sees 'Be Mocked'; verdict: WRONG"
+        ]
+      },
+      "ordered: over.*taken as Friendly": {
+        "match": [
+          "mockdegree result (switch on): would 120767=1, Sims 200, offers 120769=1, errors 120770=0, ordered: over, liking 61 -> 64 (went up), taken as Friendly"
+        ],
+        "noMatch": [
+          "mockdegree result (switch on): would 120767=1, Sims 200, offers 120769=1, errors 120770=0, ordered: over, liking 61 -> 61, taken as nothing"
+        ]
+      },
+      "errors \\d+=0, ordered: over.*went down\\), taken as Insulting": {
+        "match": [
+          "mockdegree result (switch on): would 120767=1, Sims 200, offers 120769=1, errors 120770=0, ordered: over, liking 64 -> 55 (went down), taken as Insulting"
+        ],
+        "noMatch": [
+          "mockdegree result (switch on): would 120767=1, Sims 200, offers 120769=1, errors 120770=0, ordered: over, liking 64 -> 66 (went up), taken as Friendly"
+        ]
+      }
+    }
+  },
+  {
     "id": "partyinviteeset-force",
     "bug": "Phone.Call.GetAllValidInviteesForPartyAlreadyCreated calls party.InvitedGuests() (a new copy of the guest list) once per candidate row, compares every guest, then List.Remove per match (docs/3608)",
     "fix": "ts3fixes PhoneListFast.cs: partyinviteeset (default on, performance, same rows), docs/3608",
