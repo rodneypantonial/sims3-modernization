@@ -233,7 +233,8 @@ namespace Ts3Fixes
             int token = SaveGate.Enter(System.Environment.TickCount);
             try
             {
-                using (SaveRun.Hold())
+                int held = SaveRun.Hold();
+                try
                 {
                     string file = CloudedSaveGuardCore.Bare(from) + ".sims3";
                     // mutant: ["the old save is not copied before the write over it", "int c = SbKeepOld(file, 0);", "int c = -1;"]
@@ -241,6 +242,7 @@ namespace Ts3Fixes
                     // mutant: ["a failed copy does not set the old save aside", "c == -1 ? SbKeepOld(file, 1) : c", "c"]
                     return c == -1 ? SbKeepOld(file, 1) : c;
                 }
+                finally { SaveRun.Back(held); }
             }
             finally { SaveGate.Leave(token); }
         }
