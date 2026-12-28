@@ -130,6 +130,7 @@ namespace Ts3Fixes
             return r;
         }
 
+        // mutant: ["forced past a household guest", "if (FevNpcHhGuest(p)) return null;    // EA", "// EA"]
         // the party whose guests EA has still to bring, else null. Cheap, no side effects: StageLive is asked every 2 s.
         // mutant: ["a failed bring repeats", "|| r.Tried", ""]
         // mutant: ["brought on an ended party", "|| sFnParty.GetValue(null) != (object)p", ""]
@@ -140,6 +141,7 @@ namespace Ts3Fixes
             object child = p.Child;
             if (child == null || (child.GetType() != sFnWait && child.GetType() != sFnStarting) || sFnPending.GetValue(p) != null) return null;
             if (p.Host == null || p.Host.LotHome == null) return null;
+            if (FevNpcHhGuest(p)) return null;    // EA schedules its own bring when that Sim arrives, else ends the party
             return p;
         }
 

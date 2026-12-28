@@ -159,6 +159,7 @@ for (const a of ['FevNpcRoom(sFevBook, r, sFevBack.Keys,', 'if (d == null || !al
   if (!np.includes(a)) fail('npc party rule gone: ' + a);
 const once = np.indexOf('r.Tried = true;');   // one bring per party
 if (!np.includes('|| r.Tried) return null;') || once < 0 || once > np.indexOf('sFnBring.Invoke(p, null);')) fail('npc party bring can repeat');
+if (!np.slice(np.indexOf('static NpcParty FevNpcOwed('), np.indexOf('static bool sFev')).includes('if (FevNpcHhGuest(p)) return null;')) fail('npc party brought while a household guest is invited');
 for (const a of ['DoDisplayInvitation', '"Pulse"', 'AlarmManager', '.Exit();\n                PatchCounters'])
   if (np.includes(a)) fail('npc party writes EA state: ' + a);
 console.log(`farevents ok (${mutants.length} mutants killed, switches default off)`);
