@@ -825,6 +825,7 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         if (ClBad(dir, id)) continue;  // on the worker: the mark may be newer than `bad`
         if (DeleteFileW(f)) Log("clouded: recloud page pruned %S", ClRel(f));
         wcscat_s(f, L".hdr"), DeleteFileW(f);
+        wcscpy_s(f + wcslen(f) - 4, 5, L".ids"), DeleteFileW(f);
     } while (FindNextFileW(h, &d));
     FindClose(h);
     free(rows);
@@ -2234,6 +2235,81 @@ static bool g_clOlderOk;   // the create site is ours: a record of an object liv
 enum { CL_ELSE_ROWS = 1024 };  // shortcut: a record past this stays as a copy, raise it if the log ever shows the cap
 static ClU64 g_clElse[CL_ELSE_ROWS];  // saved ids this older-page load skipped: the object is live off the lot
 static int g_clElseN;
+// docs/1074: a page's object ids, in "<page>.ids" (older builds do not look at it): an object that moved onto a lot re-clouded
+// since the older page is not live, so only that lot's list tells.
+struct ClIdsHdr {
+    DWORD magic, count;  // 'ATLI'
+    ClU64 lotId;
+    DWORD gen, pkgCrc;  // the page it belongs to
+    DWORD idsCrc, headerCrc;  // headerCrc: CRC-32 of the bytes before it
+};
+static const DWORD CL_IDS_MAGIC = 0x494C5441, CL_IDS_MAX = 8192;  // = CL_CLOUD_MAX
+static BYTE g_clIdsBuf[sizeof(ClIdsHdr) + CL_IDS_MAX * sizeof(ClU64)];  // sim thread only
+static ClU64* g_clNewer;  // sorted: ids on the lots re-clouded after the older page this load reads
+static int g_clNewerN;
+// count < 0 or over the cap = no list (unknown)
+static bool ClIdsWrite(const wchar_t* page, ClU64 id, DWORD gen, DWORD pkgCrc, int count) {  // ids already in g_clIdsBuf
+    wchar_t path[MAX_PATH];
+    _snwprintf_s(path, MAX_PATH, _TRUNCATE, L"%s.ids", page);
+    DeleteFileW(path);  // a reused generation must not keep an older list
+    if (count < 0 || count > (int)CL_IDS_MAX) return false;
+    const DWORD n = (DWORD)count * sizeof(ClU64);
+    ClIdsHdr h = {CL_IDS_MAGIC, (DWORD)count, id, gen, pkgCrc, ClCrc32(g_clIdsBuf + sizeof h, n), 0};
+    h.headerCrc = ClCrc32((const u8*)&h, offsetof(ClIdsHdr, headerCrc));
+    memcpy(g_clIdsBuf, &h, sizeof h);
+    return ClWriteAll(path, g_clIdsBuf, sizeof h + n);
+}
+// the ids of one page appended to g_clNewer; false = missing or damaged
+static bool ClIdsAdd(const wchar_t* page, ClU64 id, DWORD gen) {
+    wchar_t path[MAX_PATH];
+    _snwprintf_s(path, MAX_PATH, _TRUNCATE, L"%s.ids", page);
+    DWORD len = 0, hn = 0;
+    u8* p = ClReadAll(path, &len);
+    _snwprintf_s(path, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
+    u8* ph = ClReadAll(path, &hn);
+    const ClIdsHdr* h = (const ClIdsHdr*)p;
+    bool ok = p && ph && hn == sizeof(ClPageHdr) && len >= sizeof *h && h->magic == CL_IDS_MAGIC && h->count <= CL_IDS_MAX &&
+              len == sizeof *h + h->count * sizeof(ClU64) && h->lotId == id && h->gen == gen && h->pkgCrc == ((const ClPageHdr*)ph)->pkgCrc &&
+              h->headerCrc == ClCrc32(p, offsetof(ClIdsHdr, headerCrc)) && h->idsCrc == ClCrc32(p + sizeof *h, len - sizeof *h);
+    ClU64* q = ok ? (ClU64*)realloc(g_clNewer, (g_clNewerN + h->count + 1) * sizeof(ClU64)) : NULL;
+    if (q) memcpy(q + g_clNewerN, p + sizeof *h, h->count * sizeof(ClU64)), g_clNewer = q, g_clNewerN += h->count;
+    free(p), free(ph);
+    return q != NULL;
+}
+static int ClIdCmp(const void* a, const void* b) {
+    const ClU64 x = *(const ClU64*)a, y = *(const ClU64*)b;
+    return x < y ? -1 : x > y;
+}
+static ClU64 ClPageTime(const wchar_t* page) {  // 0 = not there
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!GetFileAttributesExW(page, GetFileExInfoStandard, &a)) return 0;
+    return a.ftLastWriteTime.dwLowDateTime | (ClU64)a.ftLastWriteTime.dwHighDateTime << 32;
+}
+// Order: generations count per lot and the sim clock goes back with an older save, so the page files' last write time (a page
+// is written once) says which page came later. Another lot's ids count only if its page was written after the older one.
+// mutant: ["a list older than the older page counts", "if (t && t <= t0) before++;", "if (!page[0]) before++;"]
+// mutant: ["the object list outlives its page", "wcscpy_s(f + wcslen(f) - 4, 5, L\".ids\"), DeleteFileW(f);", ";"]
+static void ClNewerBuild(ClU64 self, DWORD olderGen) {
+    g_clNewerN = 0;
+    wchar_t dir[MAX_PATH], name[40], page[MAX_PATH];
+    if (!olderGen || !ClDir(dir)) return;
+    ClPageName(name, 40, self, olderGen);
+    _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+    const ClU64 t0 = ClPageTime(page);
+    int before = 0;
+    for (int i = 0; i < g_clSetN; i++) {
+        const ClLot& r = g_clSet[i];
+        if (r.id == self || !(r.flags & CL_PAGED) || (r.defer & CL_SLDEF)) continue;  // deferred: its id line (ClElseSkip)
+        ClPageName(name, 40, r.id, r.gen);
+        _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+        const ClU64 t = ClPageTime(page);
+        if (t && t <= t0) before++;
+        else if (!t || !ClIdsAdd(page, r.id, r.gen))
+            Log("clouded: older page lot=0x%016I64X: object list of lot=0x%016I64X gen=%lu unknown, what moved there may load twice", self, r.id, r.gen);
+    }
+    if (g_clNewerN) qsort(g_clNewer, g_clNewerN, sizeof(ClU64), ClIdCmp);
+    Log("clouded: older page lot=0x%016I64X: %d object ids on lots re-clouded since, %d lot(s) clouded before this page not counted", self, g_clNewerN, before);
+}
 // The first of a lot's saved ids that still has a script handle and no object (destroyed, handle not yet drained); 0 = none.
 // Loaded now, bind would refuse it and the loader destroys the fresh object. A live object with the id never waits.
 static ClU64 ClHandleLeft(const ClU64* ids, int n, const ClBindOps* o) {
@@ -2319,6 +2395,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     p.lot = lot, p.pkg = pkg, p.refill = refill, p.paged = paged, p.keeps = keeps, p.def = def;
     p.swapGen = sw.id ? sw.gen : 0, p.swapCount = sw.count;
     g_clOlderIn = sw.id, g_clElseN = 0;
+    ClNewerBuild(id, p.swapGen);
     ClQtBegin(id);
     g_clReq = id;
     g_clBsN = 0, g_clBsRow = def ? -4 : paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes; -4: save indexes, bound here
@@ -2651,6 +2728,10 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
         DeleteFileW(g_clOut.page);
         return -23;
     }
+    // before the row: a page whose row is valid has its list, or none (unknown). Read off the lot, which is still loaded.
+    const int onLot = ClLotObjectsInto(lot, (ClU64*)(g_clIdsBuf + sizeof(ClIdsHdr)), CL_IDS_MAX);
+    if (!ClIdsWrite(g_clOut.page, id, g_clOut.gen, crc, onLot))
+        Log("clouded: recloud lot=0x%016I64X object list not written (%d objects, %lu)", id, onLot, GetLastError());
     if (CoFlushOn()) g_coPageFor = g_clOut.page, g_coPageId = id, CoPostFlush(g_clOut.page, NULL, 0), g_coPageFor = NULL;  // docs/395: the page's flush
     CoPostCheck(id, g_clOut.gen, false);  // docs/395: its check before its page-in (FIFO: after the flush)
     // docs/370 §75.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
@@ -3799,14 +3880,14 @@ static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair) {
     if (here) g_clBesideN++, InterlockedIncrement(&g_clBesideAll);
     return true;
 }
-// docs/1074: an object moved since the older page onto a lot that is still save-load deferred is not live, so no collision tells:
-// that lot's id line of the defer list does. The record goes, the object comes with its own lot.
-// shortcut: a re-clouded page lists no object ids, so an object that sits in one still loads twice; add an id list to the page.
+// docs/1074: an object moved since the older page onto a lot that is out is not live, so no collision tells: that lot's id
+// line of the defer list does (still save-load deferred), or its page's object list (re-clouded since). The record goes,
+// the object comes with its own lot.
 static bool ClElseSkip(DWORD svc, ClU64 id, DWORD obj) {
-    if (!g_clOlderIn || g_clOlderIn != g_clInPageIn || g_clElseN >= CL_ELSE_ROWS || !g_clDefIdV) return false;
+    if (!g_clOlderIn || g_clOlderIn != g_clInPageIn || g_clElseN >= CL_ELSE_ROWS) return false;
     if ((CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32) != id) return false;  // only the object this record just made
-    bool there = false;
-    for (int i = 0; i < g_clSetN && !there; i++) {
+    bool there = g_clNewerN && bsearch(&id, g_clNewer, g_clNewerN, sizeof(ClU64), ClIdCmp);
+    for (int i = 0; g_clDefIdV && i < g_clSetN && !there; i++) {
         if (g_clSet[i].id == g_clInPageIn || !(g_clSet[i].defer & CL_SLDEF)) continue;
         const int dk = ClFind(g_clDefList, g_clDefListN, g_clSet[i].id);
         for (int j = 0; dk >= 0 && j < g_clDefCnt[dk] && !there; j++) there = g_clDefIdV[g_clDefOff[dk] + j] == id;
@@ -3815,7 +3896,7 @@ static bool ClElseSkip(DWORD svc, ClU64 id, DWORD obj) {
     g_clElse[g_clElseN++] = id;
     ClXctxTakeSet(g_clIo.set);
     g_clBesideOps.destroy(svc, id);
-    Log("clouded: older page lot=0x%016I64X object=0x%016I64X belongs to a lot not loaded yet, its record is skipped", g_clInPageIn, id);
+    Log("clouded: older page lot=0x%016I64X object=0x%016I64X belongs to a lot that is out, its record is skipped", g_clInPageIn, id);
     return true;
 }
 static ClU64 __cdecl ClDrawHook(int a) { return ClRedraw(g_clDraw(a), a); }

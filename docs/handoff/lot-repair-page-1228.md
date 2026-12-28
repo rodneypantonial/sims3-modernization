@@ -92,3 +92,23 @@ repros above the sweep-* block, queues for Steam 1.67 and EA 1.69 (damage step: 
   (written at re-cloud from `ClLotObjectsInto`, read at an older-page load). Not built.
 - Left: queue read-backs, builds.json `commit`, game case, docs/1074 text (both skips), docs/51 entry for the inference
   above, ASI/package rebuild and staging, selftest-all, gate-check, mutants (merger), push.
+
+## Update 2026-12-28: object id list per page (moved onto a re-clouded lot)
+- Sidecar `page.<lot>.<gen>.pkg.ids` beside the page (`ClIdsHdr` 32 bytes + u64 ids; lot, generation, page CRC, two
+  CRCs; at most 8192). Written at re-cloud before the row, pruned with its page. Not in the save; older builds ignore it
+  (their prune leaves the small file behind).
+- Older-page load (`ClNewerBuild`): ids of other clouded lots whose page file was written later than the older page
+  (last write time: generations are per lot and the sim clock goes back with an older save). Records found there are
+  skipped through `ClElseSkip`. Earlier pages do not count (one summary log line). No list, damaged list or missing
+  page: one log line names the lot, repair goes on.
+- [inferred] cost at re-cloud, not measured: 734 ids = 5.9 KB, one small write (flush on the worker with Offload, else
+  one synchronous flush, a few ms).
+- [inferred] A file copy that does not keep write times breaks the order rule.
+- `selftest.exe --clouded` PASS (`probe-out/st-c.cmd`). Two new mutant lines not run (merger).
+- Merger, with `feature/lot-page-copy-1228`: the copy does not need its own id list (same bytes, same CRC). But the list,
+  `.hdr` and write time are read from the primary page only: a lot whose primary is lost or damaged counts as unknown.
+  If that lane adds a page delete or prune path, the `.ids` must go with the primary page, and `ClPruneRun` edits
+  may conflict.
+- Left: queue read-backs, builds.json `commit`, game case, docs/1074 text (both skips and the list), docs/51 entry,
+  ASI/package rebuild and staging, selftest-all, gate-check, mutants, push.
+

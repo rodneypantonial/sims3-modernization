@@ -1841,7 +1841,7 @@ static void TestClouded() {
                 static DWORD& Par() { static DWORD p; return p; }
                 static ClU64& Dead() { static ClU64 d; return d; }
                 static DWORD* Lot() { static DWORD l[16]; return l; }
-                static DWORD Find(DWORD, ClU64 sid) { return sid == 0x6600000055ULL ? (DWORD)(uintptr_t)Obj(0) : 0; }
+                static DWORD Find(DWORD, ClU64 sid) { return sid == 0x6600000055ULL || sid == 0x6600000057ULL ? (DWORD)(uintptr_t)Obj(0) : 0; }
                 static DWORD Parent(DWORD) { return Par(); }
                 static void Destroy(DWORD, ClU64 sid) { Dead() = sid; }
                 static DWORD LotOf(ClU64 sid) { return sid == 0x1234 ? (DWORD)(uintptr_t)Lot() : 0; }
@@ -1938,9 +1938,13 @@ static void TestClouded() {
                 ClReserveRetry(NULL, 0, 0x55, 0x66);
                 assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p) && g_clElseN == 1 && g_clRemapN == p);
                 assert(end() == 86 && kids[0] == 0 && kids[3] == 32);
-                // moved with its contents: the child is live too, its record goes the same way
-                ClReserveRetry(NULL, 0, 0x55, 0x66), B::Dead() = 0;
-                assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p) && B::Dead() == nu && g_clElseN == 2);
+                // moved with its contents: the child (its own saved id) is live too, its record goes the same way, its parent row with it
+                const ClU64 cid = 0x0000006600000057ULL;
+                const int pc = ClRemapCount();
+                ClXctxRestore(), kids[0] = cid, kids[1] = sid, kids[3] = 32, kids[4] = 0x777;
+                ClReserveRetry(NULL, 0, 0x57, 0x66), B::Dead() = 0;
+                assert(cid != sid && ClBesideSkip(0, cid, (DWORD)(uintptr_t)obj, pc) && B::Dead() == nu && g_clElseN == 2 && g_clElse[0] == sid && g_clElse[1] == cid);
+                assert(end() == 86 && kids[0] == 0 && kids[3] == 32);
                 // on a lot that is still deferred: its id line names it
                 static ClLot saveSetRow, saveDefRow;
                 const int sn = g_clSetN, dn = g_clDefListN, off0 = g_clDefOff[0], cnt0 = g_clDefCnt[0];
@@ -1955,6 +1959,49 @@ static void TestClouded() {
                 assert(ClElseSkip(0, nu, (DWORD)(uintptr_t)obj) && B::Dead() == nu && g_clElseN == 1);
                 g_clSet[0].defer = 0, assert(!ClElseSkip(0, nu, (DWORD)(uintptr_t)obj));   // that lot is loaded: the live test decides
                 g_clSet[0].defer = CL_SLDEF, g_clOlderIn = 0, assert(!ClElseSkip(0, nu, (DWORD)(uintptr_t)obj));  // a current page
+                {  // docs/1074: moved onto a lot re-clouded since the older page: its page's id list tells
+                    wchar_t root0[MAX_PATH], tmp[MAX_PATH], dir[MAX_PATH], self[MAX_PATH], other[MAX_PATH], f[MAX_PATH], name[40];
+                    char world0[sizeof g_clWorld];
+                    const ClU64 guid0 = g_clGuid;
+                    memcpy(world0, g_clWorld, sizeof world0), wcscpy_s(root0, g_clRoot);
+                    GetTempPathW(MAX_PATH, tmp), wcscat_s(tmp, L"ts3n-clids-test\\"), RemoveTree(tmp), CreateDirectoryW(tmp, NULL), wcscpy_s(g_clRoot, tmp);
+                    strcpy_s(g_clWorld, "n1"), g_clGuid = 7, assert(ClDir(dir));
+                    const ClU64 me = g_clInPageIn;
+                    ClPageName(name, 40, me, 1), _snwprintf_s(self, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+                    ClPageName(name, 40, 0x4321, 2), _snwprintf_s(other, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+                    auto put = [](const wchar_t* path, DWORD when) {
+                        HANDLE h = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+                        const FILETIME t = {when, 0x01D00000};
+                        assert(h != INVALID_HANDLE_VALUE && SetFileTime(h, NULL, NULL, &t));
+                        CloseHandle(h);
+                    };
+                    ClPageHdr ph = {};
+                    ph.pkgCrc = 0x1234;
+                    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s.hdr", other);
+                    assert(ClWriteAll(f, &ph, sizeof ph));
+                    put(self, 100), put(other, 200);
+                    memcpy(g_clIdsBuf + sizeof(ClIdsHdr), &nu, sizeof nu);
+                    assert(ClIdsWrite(other, 0x4321, 2, 0x1234, 1));
+                    g_clSet[0].flags = CL_PAGED, g_clSet[0].defer = 0, g_clSet[0].gen = 2;
+                    auto skips = [&] {
+                        ClNewerBuild(me, 1), g_clOlderIn = me, g_clElseN = 0, B::Dead() = 0;
+                        return ClElseSkip(0, nu, (DWORD)(uintptr_t)obj);
+                    };
+                    assert(skips() && B::Dead() == nu && g_clElseN == 1);     // moved to a re-clouded lot
+                    put(self, 300), assert(!skips() && !g_clNewerN);          // the other page is older than this one
+                    put(self, 100), ph.pkgCrc = 0x9999, assert(ClWriteAll(f, &ph, sizeof ph) && !skips());  // list of another page
+                    ph.pkgCrc = 0x1234, assert(ClWriteAll(f, &ph, sizeof ph) && skips());
+                    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s.ids", other);
+                    assert(ClWriteAll(f, "junk", 4) && !skips() && !g_clNewerN);  // damaged list: unknown
+                    assert(DeleteFileW(f) && !skips());                           // no list (an older build's page)
+                    assert(!ClIdsWrite(other, 0x4321, 2, 0x1234, -1));
+                    // the list goes with its page
+                    assert(ClIdsWrite(other, 0x4321, 2, 0x1234, 1) && GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES);
+                    DWORD hash = 0;
+                    assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 2 && GetFileAttributesW(f) == INVALID_FILE_ATTRIBUTES);
+                    g_clNewerN = 0, g_clElseN = 0, RemoveTree(tmp);
+                    memcpy(g_clWorld, world0, sizeof world0), wcscpy_s(g_clRoot, root0), g_clGuid = guid0;
+                }
                 g_clSet[0] = saveSetRow, g_clDefList[0] = saveDefRow, g_clSetN = sn, g_clDefListN = dn, g_clDefOff[0] = off0, g_clDefCnt[0] = cnt0, g_clDefIdV = idv;
                 g_clElseN = 0, g_clBesideRows = 0, g_clBesideN = n, vec[1] = (DWORD)(uintptr_t)live, B::Dead() = 0;
                 ClXctxRestore(), xctx[10] = (DWORD)(uintptr_t)rows, xctx[11] = (DWORD)(uintptr_t)(rows + 6);
