@@ -1173,17 +1173,20 @@ namespace Ts3Fixes
             }
             int armed = -1, res = 0;
             bool refusable = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
-            // no SaveHook (Separate false): nothing can write under a new name, so nothing is refused and native must not fail the write. A
+            // no SaveHook (Separate false) or a move: nothing can write under a new name, so nothing is refused and native must not fail the write. A
             // save with damaged or left-out content still loads; only one that could not be loaded would be refused, and none of these is one
-            bool strict = refusable && CloudedSaveGuardCore.Separate;
+            // a town move that EA can stop is never refused either: SaveHook writes no new name during a move (WorldChange)
+            bool allowed = CloudedSaveGuardCore.RefuseAllowed(kind);
+            // mutant: ["a town move is refused without a copy", "bool strict = refusable && allowed;", "bool strict = refusable && CloudedSaveGuardCore.Separate;"]
+            bool strict = refusable && allowed;
             // a travel save: its info step holds the working folder, not the save. Native copies Saves\<the name given here>; an older native
             // has no such call and would copy the working folder, so it is not armed.
             try { if (!travel || CloudedIc.KeepFrom(SgTripSave()) == 1) armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
             bool damaged = (ouNew.Count > 0 || sh.Count > 0 || ns.Count > t) && refusable && (armed != 1 || sSgNoRun || !SgStrictNative());
-            // Separate false: a full copy made here and now where the armed one cannot be relied on; without one the save is still written
+            // no refusal possible: a full copy made here and now where the armed one cannot be relied on; without one the save is still written
             bool now = false;
-            // mutant: ["no separate save: a possible copy is not tried", "if (!CloudedSaveGuardCore.Separate && (damaged", "if (false && (damaged"]
-            if (!CloudedSaveGuardCore.Separate && (damaged || CloudedSaveGuardCore.UnarmedRefuses(refusable, armed, kind)))
+            // mutant: ["no separate save: a possible copy is not tried", "if (!allowed && (damaged", "if (false && (damaged"]
+            if (!allowed && (damaged || CloudedSaveGuardCore.UnarmedRefuses(refusable, armed, kind)))
             {
                 int c = -1;
                 // mutant: ["a failed copy counts as made", "if (c == 1 || c == 2)", "if (c != 0)"]

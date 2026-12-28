@@ -162,7 +162,7 @@ namespace Ts3Fixes
         static bool Logged(string part) { return Log.Exists(l => l.Contains(part)); }
 
         static void Reset()
-        { sSgNoRun = false; sSgNoCopy.Clear(); sCbFails.Clear();
+        { sSgNoRun = false; sSgNoCopy.Clear(); sCbFails.Clear(); CloudedSaveGuardCore.Separate = true;   // the hook armed: a refusal is redone as a copy under a new name
             Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); Diag.Clear(); Classes = 1; How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
             Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
             CloudedIc.All = CloudedIc.OnSaved = uint.MaxValue; CloudedIc.DefN = 3; CloudedIc.V = 19;
@@ -403,7 +403,7 @@ namespace Ts3Fixes
             Ok(CloudedSaveGuardCore.SepName("Town", n => n == "Town - separate") == "Town - separate 2", "separate: a name that exists is skipped");
             Ok(CloudedSaveGuardCore.SepName("Town", n => true) == null && CloudedSaveGuardCore.SepName("", n => false) == null, "separate: no free name, no save");
             // sec. 233: a deferred lot that can never be read: every save tries it and is refused; written empty never
-            Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; PageInAfter = 1000; Rows.Add(10); Def.Add(10); paged.Clear();
+            Reset(); CloudedSaveGuardCore.Separate = false; SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; PageInAfter = 1000; Rows.Add(10); Def.Add(10); paged.Clear();
             SgBegin(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && sSgOutAsked.Count == 0, "out: a background save asks nobody");
             SgBegin(); sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
             Ok(SgRetry(false, paged) == 0 && How.Count == 0 && SgOutRefuse(SgOut(), false, "save"), "out: first save refused, no last try");
@@ -674,7 +674,7 @@ namespace Ts3Fixes
             Ok(CloudedSaveGuardCore.KeepRefused(true, 1, -1, 11) && !CloudedSaveGuardCore.KeepRefused(true, 1, -1, 0) && !CloudedSaveGuardCore.KeepRefused(false, 1, -1, 11) && !CloudedSaveGuardCore.KeepRefused(true, 1, 1, 11) && !CloudedSaveGuardCore.KeepRefused(true, -1, -1, 11)
                 && CloudedSaveGuardCore.KeepWarned(-1, 0, 0) && CloudedSaveGuardCore.KeepWarned(1, -1, 0) && CloudedSaveGuardCore.KeepWarned(1, 0, 0) && !CloudedSaveGuardCore.KeepWarned(1, -1, 11) && !CloudedSaveGuardCore.KeepWarned(1, 1, 0) && !CloudedSaveGuardCore.KeepWarned(1, 2, 0), "copy: the refusal rules");
             // Save As: no old save of that name, the file loaded stays as it was
-            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
+            Reset(); CloudedSaveGuardCore.Separate = false; Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             CloudedIc.KeepRes = 2; Order.Clear(); SgKeepWrite(false, "save", ea); Order.Clear(); SgBegin(); SgRefuse(false, "save");
             Ok(Logged("no old save of that name") && SgKeepWrite(false, "save", ea) == 0 && Did() == "carry12,notice,write,carry13", "Save As: nothing to copy is no mark, the next save over that name copies, not refused"); CloudedIc.KeepRes = 1;
             // no copy can be made (save hooks off, older native): refused once and told, then written with a warning
@@ -736,7 +736,7 @@ namespace Ts3Fixes
         static void GoneCases()
         {
             List<string> src = Ls(L(1, "A"), L(2, "A"), L(3, "B"));
-            Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = new List<string>(); CloudedIc.Armed = -1; SgTarget("Town.sims3", false); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
+            Reset(); CloudedSaveGuardCore.Separate = false; Instantiator.kCloudedSaveRefuseShort = false; Live = new List<string>(); CloudedIc.Armed = -1; SgTarget("Town.sims3", false); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
             Ok(!SgRefuse(false, "save") && SgKeepWrite(false, "save", W0) == 0, "gone target: written, not refused");
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.Armed = -1; SgTarget("Town.sims3", true); SgJudge(K(10, 3), src, null, 0); Notices.Clear();
             Ok(SgRefuse(false, "save") && !Told("without a copy"), "no copy: one refusal, one message");
@@ -780,7 +780,7 @@ namespace Ts3Fixes
         static void Throwing()
         {
             // a save check of ours that throws: refused once with a log line, then allowed
-            Reset(); Rows.Add(10); Def.Add(10); CloudedIc.CountThrows = true;
+            Reset(); CloudedSaveGuardCore.Separate = false; Rows.Add(10); Def.Add(10); CloudedIc.CountThrows = true;
             Ok(Write("save") && Logged("out list threw InvalidOperationException"), "throw: the first save is refused, logged and told");
             Ok(!Write("save") && sSgKeepNoScript.Count == 1, "throw: the next save is written, after a full copy");
             // a lot known to be out is still refused at every save once the check works, and the throw is forgotten
@@ -825,7 +825,7 @@ namespace Ts3Fixes
 
         static uint W3() { Fixes.Order.Add("write"); return 3; }
         static bool Short(string kind) { SgBegin(); return SgRefuse(false, kind); }
-        static void RuleReset() { Reset(); SgShortReset(); sBuKept.Clear(); sSgKeepUrn.Clear(); sSgKeepShort.Clear(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.Armed = CloudedIc.KeepRes = 1; CloudedIc.Refusals = 0; sSgNoRun = false; sSgNoCopy.Clear(); Homes = SimPending = WaitOnly = false; Notices.Clear(); Order.Clear(); PageInAfter = 1000; }
+        static void RuleReset() { Reset(); CloudedSaveGuardCore.Separate = false; SgShortReset(); sBuKept.Clear(); sSgKeepUrn.Clear(); sSgKeepShort.Clear(); Instantiator.kCloudedSaveRefuseShort = false; CloudedIc.Armed = CloudedIc.KeepRes = 1; CloudedIc.Refusals = 0; sSgNoRun = false; sSgNoCopy.Clear(); Homes = SimPending = WaitOnly = false; Notices.Clear(); Order.Clear(); PageInAfter = 1000; }
         static void ShortLot() { RuleReset(); Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), Ls(L(1, "A"), L(2, "B"), L(3, "C")), null, 0); }
         static void OutLot() { RuleReset(); Rows.Add(10); Def.Add(10); }
         static bool KeptOld(uint r) { bool k = SaveRun.Cur.sSgKeepOld; SaveRun.Cur.sSgKeepOld = false; return r == 11 && k; }
