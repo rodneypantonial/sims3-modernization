@@ -76,7 +76,7 @@ namespace Ts3Fixes
         static void SbWait(string k, int t, bool q, string asked) { } static string SbTarget(bool useSaveName) { return null; } static string SbAsked() { return null; }
         static void SbQueue(string k, string asked) { sQueued++; if (sQueueEnds) sBusy = false; }
         static bool sQueueEnds;
-        sealed class SgEntry { public ulong Id; public string Kept; }
+        sealed class SgEntry { public ulong Id; public string Kept; public bool Whole; }
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();
         static readonly Dictionary<ulong, string> sSgOutKept = new Dictionary<ulong, string>(), sSgNoScript = new Dictionary<ulong, string>(), sSgNoScriptKept = new Dictionary<ulong, string>();
         static List<ulong> SgOut() { return new List<ulong>(sOut); }
@@ -184,6 +184,7 @@ namespace Ts3Fixes
             load("");
             Ok(SepWorld.Save(false) && CloudedIc.Copies == 1 && CloudedIc.Bytes == "old" && sNotice.Contains("Lot9"), "copy first: copy holds the old save, then it is written");
             sNotice = null; Ok(SepWorld.Save(false) && CloudedIc.Copies == 1 && sNotice == null, "copy first: one copy and one notice per lot");
+            sSgShort.Add(new SgEntry { Id = 8, Whole = true }); sOut.Clear(); sNotice = null; Ok(SepWorld.Save(false) && sNotice != null && sNotice.Contains("restored from an older saved version: Lot8") && !sNotice.Contains("could not be loaded"), "whole repair at the save: told as restored, got " + sNotice); sSgShort.Clear(); sOut.Add(9);
             load(""); CloudedIc.Fail = true;
             Ok(SepWorld.Save(false) && Kept && SepWorld.Files["old - separate"] == "new" && M.SaveName == "Old - separate.sims3" && sNotice.Contains("Old - separate"), "copy fails: written under a new name, old save untouched, name told");
             sNotice = null; Ok(SepWorld.Save(false) && Kept && SepWorld.Files.Count == 3 && sNotice != null && sNotice.Contains("Old - separate"), "copy fails: the autosave writes the same new file, and says where");

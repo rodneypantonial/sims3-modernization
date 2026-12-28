@@ -29,7 +29,7 @@ if (!run(sb, '')) process.exit(1);
 const lf = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
 const core = lf('CloudedSaveGuardCore.cs');
 const perSave = ['ClearNpc.cs', 'DesimSave.cs', 'PetStock.cs', 'CloudedSaveBarrier.cs', 'CloudedSaveGuard.cs', 'CloudedCarry.cs'].map(lf).join('\n');
-const lines = ['sCnName', 'sCnCopy', 'sCnGo', 'sCnGoRes', 'sCnWarn', 'sCnLostNow', 'sSbPagedIn', 'sSgSaved', 'sSgMove', 'sSgTrip', 'sSgT0', 'sCarryRedo', 'sDsInSave'].map(n => {
+const lines = ['sCnName', 'sCnCopy', 'sCnGo', 'sCnGoRes', 'sCnWarn', 'sCnLostNow', 'sSbPagedIn', 'sSgSaved', 'sSgMove', 'sSgT0', 'sSgName', 'sCarryRedo', 'sDsInSave'].map(n => {
   const m = perSave.match(new RegExp(`^ *static [^=\\n]*\\b${n} \\{ get \\{ return SaveRun\\.Cur\\.${n}; \\}.*$`, 'm'));
   if (!m) { console.log('FAIL overlap test: no SaveRun accessor for ' + n); process.exit(1); }
   return m[0];
@@ -38,9 +38,9 @@ const carryOn = perSave.match(/^ *static bool CarryOn\(\).*$/m);
 if (!carryOn) { console.log('FAIL overlap test: CarryOn not found'); process.exit(1); }
 const cnThere = perSave.match(/^ *static bool CnThere\(string name\)\n[^]*?^ {8}\}$/m);
 if (!cnThere) { console.log('FAIL overlap test: CnThere not found'); process.exit(1); }
-const saveSleep = perSave.match(/^ *static void SaveSleep\(.*$/m);
-if (!saveSleep) { console.log('FAIL overlap test: SaveSleep not found'); process.exit(1); }
-const real = [...lines, carryOn[0], cnThere[0], saveSleep[0]].join('\n');
+const kept = perSave.match(/^ *const string kSgNotSaved = .*$/m), keepOld = perSave.match(/^ *static int SbKeepOld\(string file, uint aside\)\r?\n[^]*?^ {8}\}$/m);
+if (!kept || !keepOld) { console.log('FAIL overlap test: kSgNotSaved / SbKeepOld not found'); process.exit(1); }
+const real = [...lines, carryOn[0], cnThere[0], kept[0], keepOld[0], 'static void SgSay(string t) { }', 'static string SgRenamed(string f) { return f; }'].join('\n');
 function overlap(src: string, tag: string, acc = real, rules = core): boolean {
   const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
   if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }
@@ -165,13 +165,18 @@ const over: [string, string, string, string][] = [
   ['the options save does not wait', 'sb', 'SbQueue(kind, asked);\n            if (!SbBusy()) return false;', 'if (!SbBusy()) return false;'],
   ['the options refusal is not told', 'sb', 'if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));\n            return true;', 'return true;'],
   ['a save on top clears the running save\'s alarms', 'sb', 'try { if (!SaveGate.Shared()) DvClear(); }', 'try { DvClear(); }'],
-  ['a refused save on top clears the running save\'s alarms', 'sb', ' && !SaveGate.Shared()) DvClear(); SaveThaw();', ') DvClear(); SaveThaw();'],
+  ['a refused save underneath clears the other save\'s alarms', 'sb', ' && !SaveGate.Shared()) DvClear(); SaveThaw();', ') DvClear(); SaveThaw();'],
   ['the gate forgets the third save down', 'sb', 'sAt = now; In i = new In();', 'if (sIn.Count > 1) sIn.RemoveAt(0); sAt = now; In i = new In();'],
   ['a request is named late, by SaveName', 'sb', 'name != null ? CloudedSaveGuardCore.File(name) : SbAsked();', 'SbAsked();'],
   ['the owed file name keeps no one form', 'core', 'Bare(save) + ".sims3"', 'save'],
   ['a wait after a newer save owes its name', 'sb', 'SbDestroyed(kind, asked);', 'SbDestroyed(kind, SbAsked());'],
   ['rows of its own over the newer save', 'sb', 'if (!over) SbSnapshot(travel, kind, paged);', 'SbSnapshot(travel, kind, paged);'],
 ];
+over.push(
+  ['a free new name is not used', 'sb', 'return !SaveRun.Cur.sSgNewName && SgNewNameFollows(kind);', 'return false;'],
+  ['a failed copy is told as made', 'sb', 'return c == 1 ? " A safety', 'return c != 2 ? " A safety'],
+  ['no older save is told as a failed copy', 'sb', 'c == 2 ? "" :', 'c == 3 ? "" :'],
+);
 let okOver = 0;
 for (const [name, where, from, to] of over) {
   const t = { sb, acc: real, core }[where as 'sb' | 'acc' | 'core'];

@@ -420,6 +420,7 @@ static int ClCarryImpl(int op, ClU64 id) {
     // A copy-only request stays. An older native answers its last result and drops nothing.
     if (op == 13 && id == 1) {
         if (g_swKeepStrict != 2) g_swKeepArm = g_swKeepStrict = 0, g_swKeepName[0] = 0;
+        g_swRkRes = 0;
         return 0;
     }
     if (op == 12 || op == 13) return SwKeep(op == 12, id == 1 || id == 2 ? (int)id : 0);
@@ -441,6 +442,7 @@ static int ClCarryImpl(int op, ClU64 id) {
     if (op == 26) { const int k = g_swKept; g_swKept = 0; return k; }  // the old save was kept aside: told once
     if (op == 27) return id < MAX_PATH ? (int)g_swKeptName[(size_t)id] : 0;  // the kept folder's name
     if (op == 19) return SwKeepNow(ClRoot() ? g_clRoot : L"");  // the named save's full copy now, before a trip destroys an urn
+    if (op == 28) { const int r = g_swRkRes; g_swRkRes = 0; return r; }  // what the backstop did by itself (3 renamed, -2 not written), once
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {
     case 0: return ClFind(g_clSet, g_clSetN, id) >= 0 ? ClCarryPrepare(id) : 0;

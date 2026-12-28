@@ -22,11 +22,11 @@ public static class Simulator
 namespace Ts3Fixes
 {
     public static class Instantiator { public static bool kCloudedSavePageInFirst = true, kCloudedCarrySave = true; }
-    public static class CloudedIc { public static int Version() { return CloudedCarryCore.kIcVersion; } public static int Carry(int a, int b, int c) { return 0; } public static uint PageInCost(int a) { return 0; } }
+    public static class CloudedIc { public static int Version() { return CloudedCarryCore.kIcVersion; } public static int sCopy = 1, sAside = -1; public static string sFrom = ""; public static int sMoved; public static int KeepFrom(string save) { sFrom = save; return 1; } public static int Carry(int a, uint b, uint c) { if (a != 19) return 0; if (b != 1) return sCopy; if (sAside == 1) sMoved++; return sAside; } public static uint PageInCost(int a) { return 0; } }
     public class ClearNpcCore
     {
         public delegate uint Run();
-        public uint GoRun(System.Collections.Generic.List<ulong> lost, string name, object carry, Run ea, out int res) { res = 1; Fixes.GoLost(lost); return ea(); }
+        public uint GoRun(System.Collections.Generic.List<ulong> lost, string name, object carry, Run ea, out int res) { if (Fixes.sGoFails) { res = -1; return 11; } res = 1; Fixes.GoLost(lost); return ea(); }
         public void Written() { }
         public static string GoText(string n, bool copied) { return n; }
         public static string WroteText(string n) { return n; }
@@ -55,7 +55,7 @@ namespace Ts3Fixes
         static ulong Id(string s) { return (ulong)s[0]; }
         public static void GoLost(List<ulong> lost) { sSaw[sRunning + " lost"] = lost == null ? "none" : ((char)lost[0]).ToString(); }
 
-        static void CnApply(string name, bool gone) { sCnName = name; CloudedSaveGuardCore.TargetGone = gone; }
+        static void CnApply(string name, bool gone) { sCnName = name; sSgName = (name ?? "").ToLowerInvariant(); CloudedSaveGuardCore.TargetGone = gone; }
         static bool sListBroken;
         static bool CnExists(string name) { if (sListBroken) throw new InvalidOperationException("list"); return sFiles.Contains(name); }
         static bool CnOn() { return false; }
@@ -94,7 +94,13 @@ namespace Ts3Fixes
             if (sWantGo.Contains(sRunning)) { sCnGo = true; sCnLostNow = new List<ulong> { Id(sRunning) }; }
             return sCnCopy || sCnGo ? "a Sim" : null;
         }
-        static bool DsRefuse(bool travel, string names) { return true; }
+        static void DsRefuse(string names) { }
+        static string SgTripSave() { return "trip.sims3"; }
+        public static int sTold;
+        static void DsTold() { sTold++; }
+        public static bool sGoFails;
+        static bool sFollows;   // a new name can still follow (a SaveHook save)
+        static bool SgNewNameFollows(string kind) { return sFollows; }
         static readonly List<string> sDvList = new List<string>(), sWantDv = new List<string>(), sWantRefuse = new List<string>();   // the shared direct-save list
         static void DvClear() { sDvList.Clear(); }
         // not under test here: urn destroy at the write, the scene/bus/parked flushes, and the cleanup after a throwing DsBeforeSave
@@ -107,7 +113,8 @@ namespace Ts3Fixes
         static bool DsCheckThrew(string what, Exception x, bool household) { Console.WriteLine("FAIL [" + sRow + "] " + what + " threw " + x); sBad++; return true; }
         static void LsRecordThrown() { }
         static void DsThrowCleanup() { }
-        static bool DvRecheck(bool b) { return true; }
+        static string DvRecheck(bool b) { return sWantUnmade.Contains(sRunning) ? "Ann" : null; }
+        static readonly List<string> sWantUnmade = new List<string>();
         static int SbSims() { return 1; }
         static uint DsWriteLinked(SaveBarrierCore.Write w) { return w(); }
         static object CnCarry() { return null; }
@@ -208,6 +215,7 @@ namespace Ts3Fixes
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
+            sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; SepKept.Agreed("A"); SepKept.Agreed("B");
             sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = null; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
@@ -346,11 +354,17 @@ namespace Ts3Fixes
             // the direct-save alarms: a save on top that returns first leaves the running save's
             foreach (bool refused in new[] { false, true })
             {
-                World("alarms, B " + (refused ? "refused" : "written")); sWantDv.Add("A"); if (refused) sWantRefuse.Add("B");
-                a = Start("A", true, t); b = Start("B", true, t); Resume(b); Resume(a);
+                World("alarms, B " + (refused ? "refused" : "written")); sWantDv.Add("A"); if (refused) { sWantRefuse.Add("B"); sFollows = true; }
+                a = Start("A", true, t); b = Start("B", !refused, refused ? CloudedSaveGuardCore.kGame : t); Resume(b); Resume(a);
+                if (refused) Check("B not written over", b.Result == 11 && !sWritten.Contains("B"));
                 Is("A's alarms at its write", Saw("A alarms"), "1");
                 Check("the last save clears them", sDvList.Count == 0);
             }
+
+            // the guard on a refused save's DvClear. SbLent() is stubbed false here, so this tests the guard, not a real game sequence
+            World("refused A under move B"); sDrain.Add("A"); sWantRefuse.Add("A"); sWantDv.Add("B"); sFollows = true;
+            a = Start("A", false, CloudedSaveGuardCore.kGame); b = Start("B", false, CloudedSaveGuardCore.kMove);
+            Resume(a); Check("A refused", a.Result == 11); Resume(b); Is("B's alarms", Saw("B alarms"), "1");
 
             // three deep: the first is not forgotten when the two above it leave
             World("three stacked, first still in"); sWantCarry.Add("A");
@@ -360,22 +374,68 @@ namespace Ts3Fixes
                 Is("A at its write", Saw("A"), "A carried=1");
             }
 
+            // rule 12-27: a Sim that cannot be put back, or a kept name, never stops a save
+            foreach (string how in new[] { "before", "go without a copy", "alarm", "copy-only", "kept name" })
+                foreach (bool follows in new[] { true, false })
+                    foreach (int copy in new[] { 1, 2, -1 })   // 2 = no older save
+                    {
+                        World(how + (follows ? ", new name" : ", written over") + ", copy " + copy);
+                        sFollows = follows; CloudedIc.sCopy = copy;
+                        if (how == "before") sWantRefuse.Add("A");
+                        else if (how == "alarm") sWantUnmade.Add("A");
+                        else if (how == "kept name") SepKept.Keep("A", "a0");
+                        else if (how == "go without a copy") { sWantGo.Add("A"); sGoFails = true; }
+                        else { sWantCopy.Add("A"); }
+                        Fixes.sTold = 0;
+                        a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a);
+                        sGoFails = false;
+                        // finding 1: a Sim notice counts as told, a kept name names no Sim
+                        Check("told " + Fixes.sTold, how == "kept name" || !follows && copy == -1 ? Fixes.sTold == 0 : Fixes.sTold > 0);
+                        string said = string.Join(" | ", sNotices.ToArray());
+                        if (follows) Check("old save untouched, told: " + a.Result + " " + said, a.Result != 0 && !sWritten.Contains("A") && (how == "kept name" || said.Contains("under a new name")) && !said.Contains("was saved"));
+                        else if (copy == -1)
+                        {
+                            // finding 2: no copy and no setting aside: never written over, the player is told
+                            Check("not written over: " + a.Result + " " + said, a.Result == 11 && !sWritten.Contains("A") && said.Contains("was not changed") && !said.Contains("was saved"));
+                        }
+                        else
+                        {
+                            Check("written: " + a.Result, a.Result == 0 && sWritten.Contains("A"));
+                            Check("told the truth: " + said, said.Contains("was saved") && said.Contains("A safety copy of your previous save is kept") == (copy == 1) && said.Contains("No safety copy") == (copy == -1));
+                        }
+                    }
+
+            // finding 2: no copy, but the old save is set aside: written, told
+            World("kept name, set aside"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1; CloudedIc.sAside = 1;
+            a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a);
+            Check("set aside then written: " + a.Result, a.Result == 0 && CloudedIc.sMoved == 1 && string.Join(" ", sNotices.ToArray()).Contains("A safety copy"));
+            // finding 5: a copy this write already holds counts
+            World("copy held"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1; SaveRun.SepBegin('A'); SaveRun.SepCopy('A', true, false);
+            a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a); SaveRun.SepTake('A');
+            Check("held copy: " + a.Result, a.Result == 0 && !string.Join(" ", sNotices.ToArray()).Contains("No safety copy"));
+            // finding 6: the hold writes nothing, so nothing is called saved; a trip copies the save of the trip
+            World("hold"); sWantRefuse.Add("A"); a = Start("A", false, CloudedSaveGuardCore.kHold); Resume(a);
+            Check("hold, nothing called saved: " + string.Join(" ", sNotices.ToArray()), !string.Join(" ", sNotices.ToArray()).Contains("was saved"));
+            World("trip, kept name"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1;
+            a = Start("A", true, "travel"); Resume(a);
+            Check("trip copies the trip's save, is written, never moved aside: " + CloudedIc.sFrom, CloudedIc.sFrom == "trip.sims3" && a.Result == 0 && CloudedIc.sMoved == 0 && string.Join(" ", sNotices.ToArray()).Contains("No safety copy"));
+
             // go / copy: B's drain answers must not be A's
-            World("copy of B, set during A's drain"); sDrain.Add("A"); sWantCopy.Add("B");
+            World("copy of B, set during A's drain"); sDrain.Add("A"); sWantCopy.Add("B"); sFollows = true;
             a = Start("A", true, t); b = Start("B", true, t); Resume(a); Resume(b);
             Check("A is written, not turned into a copy", sWritten.Contains("A") && !sCopied.Contains("A"));
             Check("B makes its copy", sCopied.Contains("B"));
-            World("go of B, set during A's drain"); sDrain.Add("A"); sWantGo.Add("B");
+            World("go of B, set during A's drain"); sDrain.Add("A"); sWantGo.Add("B"); sFollows = true;
             a = Start("A", true, t); b = Start("B", true, t); Resume(a); Resume(b);
             Is("A goes on without nobody", Saw("A lost"), "nothing");
             Is("B's lost", Saw("B lost"), "B");
-            World("both go on, each without its own"); sWantGo.Add("A"); sWantGo.Add("B");
+            World("both go on, each without its own"); sWantGo.Add("A"); sWantGo.Add("B"); sFollows = true;
             a = Start("A", true, t); b = Start("B", true, t); Resume(a); Resume(b);
             Is("A's lost", Saw("A lost"), "A");
             Is("B's lost", Saw("B lost"), "B");
 
             // native arm: B throws between its arm and EA's write
-            World("stale arm"); sWantCopy.Add("B"); sThrowArmed = "B";
+            World("stale arm"); sFollows = true; sWantCopy.Add("B"); sThrowArmed = "B";
             a = Start("A", true, t); b = Start("B", true, t); Resume(b); Resume(a);
             Is("A at its write", Saw("A"), "A carried=0");
 

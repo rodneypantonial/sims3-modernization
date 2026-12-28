@@ -2430,7 +2430,7 @@ if (values['self-check']) {
     assert.match(neverLogVerdict('save-guard: lot=0x6C11001CBF267060 lost=0 source=3 first  beside-lost=1 first 0000000000000014:Stone kind=play (the next save asks)',
       { 'save-guard: lot=0x\\w+ (lost=|objects=|unreadable)': 'self-check: lost rule exempt' }).join(), /beside-lost=\[1-9\]\/ 1 lines/);
     for (const bad of ['ts3fixes: save-guard: lot=0x6C11001CBF267060 lost=1 source=3 first x kind=play (the next save asks)', 'save-guard: lot=0x6C11001CBF267060 lost=1 source=3 first x kind=save (household or unknown scope: not refused)',
-      'save-guard: lot=0x6C11001CBF267060 objects=2 source=3 kind=save (travel or town move: not refused)', 'save-guard: lot=0x6C11001CBF267060 unreadable (NullReferenceException) kind=save (refused before: written as it is)',
+      'save-guard: lot=0x6C11001CBF267060 objects=2 source=3 kind=save (travel or town move: not refused)', 'save-guard: lot=0x6C11001CBF267060 unreadable (NullReferenceException) kind=save (not refused: written as it is)',
       'save-guard: ERROR lot=0x6C11001CBF267060 loaded only in part rc=-20: its page is kept, the rest is tried again, saves are refused until it is in', 'save-guard: ERROR lot=0x6C11001CBF267060 check threw NullReferenceException: x',
       'recloud: ERROR short page-in not repaired lot=0x08F3005353628460 found=1 stored=22 loads=4: its page is kept, the lot stays short until a save loads the rest',
       'ts3fixes: cloudedsaveload: ERROR 1 deferred lots did not page in before the travel save (travel or town move: EA ignores a refusal; written as their page, which we keep with the manifest) lots 0x6C11001CBF267060 (page-in not started)',

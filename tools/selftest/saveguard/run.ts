@@ -44,8 +44,8 @@ const note = src('CloudedSaveBarrier.cs').match(/^ *const int kSbNoteOp = 24;[^]
 if (!note) throw new Error('SepSaveTest: note region not found');
 sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${note[0]}\n} }\n`;
 writeFileSync(sepCs, sep);
-writeFileSync(headCs, `using Sims3.SimIFace; using Sims3.Gameplay; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name, string kind = "save") { ${head[1]} return 0; } static bool sSbTravel, sThBusy; static void DiagLine(string s) { } static bool SaveInProgress() { return false; } static class TravelUtil { public static bool PlayerMadeTravelRequest = false; } ${sweep[0]} } }`);
-execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${sepExe}`, join(import.meta.dirname, 'SepSaveTest.cs'), sepCs, headCs, ...files.slice(2, -1).map(f => join(SRC, f))], { stdio: 'inherit' });
+writeFileSync(headCs, `using Sims3.SimIFace; using Sims3.Gameplay; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name, string kind = "save") { ${head[1]} return 0; } static bool sSbTravel, sThBusy; static bool SgNewNameFollows(string k) { return true; } static void DiagLine(string s) { } static bool SaveInProgress() { return false; } static class TravelUtil { public static bool PlayerMadeTravelRequest = false; } ${sweep[0]} } }`);
+execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${sepExe}`, join(import.meta.dirname, 'SepSaveTest.cs'), sepCs, headCs, ...files.slice(2).map(f => join(SRC, f))], { stdio: 'inherit' });
 execFileSync(sepExe, [], { stdio: 'inherit', timeout: 60000 });
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r\n/g, '\n');
@@ -60,7 +60,7 @@ const shape: [string, boolean][] = [
   ['born / deferred page-in judged in CbFinish after the set-piece pairing', /int paired = CbPageInMovieSetPaired\(id, st\);[^\n]*\n\s*SgJudge\(k, null, st, paired\);/.test(born)],
   ['re-cloud judged in RcFinish after the boat filter, before the late kills', /static void RcFinish\((?:(?!\n        static )[^])*?HsSkip\(k\.Id\)(?:(?!\n        static )[^])*?SgJudge\(k, r\.Census, null, 0\);(?:(?!\n        static )[^])*?FpoKillAfterPageIn\(/.test(rc)],
   ['retry runs in the settle pass, the judging in the write', /work \+= SgRetry\(travel, paged\);/.test(sb) && /if \(CbLive\(\)\) SgWriteJudge\(travel, kind, notSettled\);/.test(sb)],
-  ['the list of clouded lots: around every write, told once after the second one', /SgWriteJudge\(travel, kind, notSettled\); return SgManifestWrite\(travel, kind, delegate \{ return SgKeepWrite\(travel, kind, /.test(sb) && /static uint SbRunRedo\([^\n]*\n\s*\{\s*try \{ return SbRunTwice\(travel, kind, write, own\); \}\s*finally \{ SgManifestTell\(\); \}/.test(sb) && count(/\bSgManifestTell\(\)/g) === 2],
+  ['the list of clouded lots: around every write, told once after the second one', /SgWriteJudge\(travel, kind, notSettled\); if \(\(warn != null \|\| kept\) && kind != CloudedSaveGuardCore\.kHold\) \{ copied = SbCopyOld\(travel\); if \(blocked = copied == -1 && !travel\) return 11; \} return SgKeepWrite\(travel, kind, delegate \{ return SgManifestWrite\(travel, kind, /.test(sb) && /static uint SbRunRedo\([^\n]*\n\s*\{\s*try \{ return SbRunTwice\(travel, kind, write, own\); \}\s*finally \{ SgManifestTell\(\); \}/.test(sb) && count(/\bSgManifestTell\(\)/g) === 2],
   ['a deferred row is known after its row ended', /k\.Flags = CloudedIc\.Expect\(Lo\(id\), Hi\(id\), 3\); k\.Defer = CslDeferred\(id\);/.test(born)],
   ['every save run starts disarmed', /out int broke\)\n\s*\{\s*carried = 0; broke = -1;\s*SgDisarm\(\);/.test(sb)],
   ['the saved census is kept before RcSaveBegin clears it', sb.indexOf('sSgSaved = rcSaved;') > 0 && sb.indexOf('sSgSaved = rcSaved;') < sb.indexOf('RcSaveBegin();')],

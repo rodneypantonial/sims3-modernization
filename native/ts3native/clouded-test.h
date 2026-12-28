@@ -1541,6 +1541,24 @@ static void TestClouded() {
                             _snwprintf_s(got, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", g_swKeepDst);
                             got_n = 0, q = ClReadAll(got, &got_n);  // read back: the copy holds the old save
                             assert(q && got_n == 8 && !memcmp(q, "old save", 8)), free(q), RemoveTree(g_swKeepDst);
+                            {   // lo = 1: the save is set aside; a taken name is skipped, an open folder stays, no save of the name = 2
+                                auto there = [](const wchar_t* p) { return GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES; };
+                                wcscpy_s(g_swKeepName, L"gone.sims3"), assert(SwKeepNow(root, false) == 2);
+                                wcscpy_s(g_swKeepName, L"gone.sims3"), assert(SwKeepNow(root, true) == 2);
+                                wchar_t tn[MAX_PATH];
+                                _snwprintf_s(tn, MAX_PATH, _TRUNCATE, L"%s\\now.nhd", ts);
+                                HANDLE open_ = CreateFileW(tw, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+                                assert(open_ != INVALID_HANDLE_VALUE && SwKeepCopy(tn, trt, false, true) == -1 && there(tw)), CloseHandle(open_);
+                                wchar_t first[MAX_PATH];
+                                _snwprintf_s(first, MAX_PATH, _TRUNCATE, L"%s.keep-20261222-010203", ts);
+                                assert(CreateDirectoryW(first, NULL) && SwKeepCopy(tn, trt, false, true) == 1 && !there(ts) && wcsstr(g_swKeepDst, L"-010203-2"));
+                                assert(there(first));
+                                assert(MoveFileExW(g_swKeepDst, ts, 0) && RemoveDirectoryW(first));
+                                wcscpy_s(g_swKeepName, L"t\x00e9.sims3"), assert(SwKeepNow(root, true) == 1 && !g_swKeepName[0] && !there(ts));
+                                _snwprintf_s(got, MAX_PATH, _TRUNCATE, L"%s\\w.nhd", g_swKeepDst);
+                                got_n = 0, q = ClReadAll(got, &got_n);
+                                assert(q && got_n == 8 && !memcmp(q, "old save", 8)), free(q), assert(MoveFileExW(g_swKeepDst, ts, 0));
+                            }
                         }
                         {   // op 25 (docs/1071): the replaced save is renamed, not copied; temporary folders only
                             wchar_t root[MAX_PATH], ksrc[MAX_PATH], w[MAX_PATH], kept[MAX_PATH], was[MAX_PATH];
@@ -1639,8 +1657,32 @@ static void TestClouded() {
                         assert(lk2 != INVALID_HANDLE_VALUE);
                         SwKeep(true, true), save(0, 0), assert(SwKeep(false) == -1 && g_swKeepRefused == ref0 + 1 && !g_swKeepStrict && oldIs("old save") && copies() == 0);  // strict: refused, counted, the old save untouched
                         SwKeep(true, true), save(0, 0), assert(g_swKeepRefused == ref0 + 2 && oldIs("old save"));  // the next save tries again, refused again
-                        SwKeep(true, false), save(0, 0), assert(SwKeep(false) == -1 && g_swKeepRefused == ref0 + 2 && oldIs("new save"));  // strict off (travel, town move): not refused, written
+                        SwKeep(true, false), save(0, 0), assert(SwKeep(false) == -2 && g_swKeepRefused == ref0 + 2 && oldIs("old save"));  // strict off (direct SaveGame, world change, town move), no copy and no rename: not written
                         assert(ClWriteAll(kn, "old save", 8)), CloseHandle(lk2);
+                        {   // strict off, only the copy fails (its .part names are taken and held): the old save is set aside, then written
+                            SYSTEMTIME now;
+                            GetSystemTime(&now);
+                            FILETIME ft;
+                            SystemTimeToFileTime(&now, &ft);
+                            HANDLE held[10];
+                            wchar_t part[10][MAX_PATH];
+                            for (int i = 0; i < 10; i++) {
+                                ULARGE_INTEGER u = { { ft.dwLowDateTime, ft.dwHighDateTime } };
+                                u.QuadPart += (ULONGLONG)i * 10000000;
+                                const FILETIME f2 = { u.LowPart, u.HighPart };
+                                SYSTEMTIME st2;
+                                FileTimeToSystemTime(&f2, &st2);
+                                _snwprintf_s(part[i], MAX_PATH, _TRUNCATE, L"%s.keep-%04u%02u%02u-%02u%02u%02u.part", sv, st2.wYear, st2.wMonth, st2.wDay, st2.wHour, st2.wMinute, st2.wSecond);
+                                held[i] = CreateFileW(part[i], GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+                                assert(held[i] != INVALID_HANDLE_VALUE);
+                            }
+                            // EA makes the folder again: here the test does, the set aside took it
+                            put = NULL;
+                            SwKeep(true, false), save(0, 0), assert(SwKeep(false) == 3 && g_swKeepRefused == ref0 + 2 && GetFileAttributesW(kn) == INVALID_FILE_ATTRIBUTES && copies() == 1);
+                            put = "new save";
+                            for (int i = 0; i < 10; i++) CloseHandle(held[i]), DeleteFileW(part[i]);
+                            assert(CreateDirectoryW(sv, NULL) && ClWriteAll(kn, "old save", 8) && ClWriteAll(xd, "x", 1));
+                        }
                         SwKeep(true, true), save(0, 0), assert(SwKeep(false) == 1 && g_swKeepRefused == ref0 + 2 && copies() == 1 && oldIs("new save"));  // the copy works: written, not refused
                         assert(ClWriteAll(kn, "old save", 8));
                         SwKeep(true, true), infoR = 4, save(0, 0), infoR = 0, assert(g_swKeepRefused == ref0 + 2);  // an info step that failed itself is not our refusal
@@ -1694,8 +1736,8 @@ static void TestClouded() {
                         save(0, 0), assert(oldIs("new save") && copies() == 1);  // no managed check: written behind the copy, never refused (a town move looks like this)
                         HANDLE lk = CreateFileW(xd, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
                         assert(lk != INVALID_HANDLE_VALUE && ClWriteAll(kn, "old save", 8)), g_rkOutN = 1;
-                        save(0, 0), assert(oldIs("new save")), CloseHandle(lk);  // the copy fails: written too
-                        assert(ClWriteAll(kn, "old save", 8));
+                        save(0, 0), assert(oldIs("old save") && g_swKeepRes == -2), CloseHandle(lk);  // no copy and no setting aside (a file held): not written
+                        assert(ClCarryImpl(25, 0) == -2 && ClCarryImpl(25, 0) == 0);  // ts3fixes hears of it, once
                         save(1, 0), assert(oldIs("new save"));  // a trip is never refused
                         wcscpy_s(g_rkFor, kn), g_rkUnsafe = true, g_swKeepName[0] = 0;
                         assert(RkSaveBackstop(true) == 1 && wcsstr(g_swKeepName, L".sims3") && !wcschr(g_swKeepName, L'\\'));  // a trip names its own copy source

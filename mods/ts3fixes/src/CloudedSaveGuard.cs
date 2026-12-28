@@ -19,8 +19,10 @@ using Sims3.SimIFace;
 // mutant: ["a throwing short line makes the lot loaded", "catch (Exception x) { SgThrew(k.Id, \"short page-in line\", x); }", "catch (Exception) { return rc; }"]
 // mutant: ["unreadable ids count as loaded", "catch (Exception y) { SgThrew(k.Id, \"page-in ids\", y); }", "catch (Exception) { return rc; }"]
 // mutant: ["a throwing repaired line stops the page-in end", "catch (Exception x) { SgThrew(k.Id, \"repaired line\", x); }", "finally { }"]
-// mutant: ["an older page is judged by the newest census", "if (sSgFromOlder.Remove(k.Id))", "if (false)"]
-// mutant: ["no older page is not said", "SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));", ""]
+// mutant: ["a short older load is accepted as whole", "if (rc == -21) SgMarkBad(id, true);", ""]
+// mutant: ["a short older load refuses the save", "bool r = !e.Older && ", "bool r = "]
+// mutant: ["an older page is judged by the newest census", "if (k.Older)", "if (false)"]
+// mutant: ["no older page is not said", "sSgNoOlderTold[id] = true; SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));", ""]
 // mutant: ["the scan repairs a kept lot", "if (gate == CloudedSaveGuardCore.kRepairGo) { CbPageIn", "if (gate != 0) { CbPageIn"]
 // mutant: ["a readable page is passed over", "0, 0, 0, 0) != -3)", "0, 0, 0, 0) == 99)"]
 // mutant: ["a check that threw is never judged", "SgThrew(k.Id, \"check\", x); SgJudge(k, null, null, 0);", "SgThrew(k.Id, \"check\", x);"]
@@ -57,8 +59,10 @@ using Sims3.SimIFace;
 // mutant: ["a half loaded lot is never tried again", "&& CloudedIc.Reserve(15, 0, 0) != 1", ""]
 // mutant: ["every lot waits without the native skip", "sSgPartial.ContainsKey(id) && CloudedIc.Reserve", "CloudedIc.Reserve"]
 // mutant: ["the mark outlives a whole load", "if (sSgPartial.Remove(k.Id))", "if (sSgPartial.ContainsKey(k.Id))"]
-// mutant: ["the half load's entry outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgAsked.Remove(k.Id);"]
-// mutant: ["the half load's question outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgShort.RemoveAll(e => e.Id == k.Id);"]
+// mutant: ["a whole repair is written with no copy", "sSgShort.Add(new SgEntry { K = k, Id = id, Older = true,", "if (rc == -21) sSgShort.Add(new SgEntry { K = k, Id = id, Older = true,"]
+// mutant: ["the older entry goes with the half load's", "e.Id == k.Id && !e.Older", "e.Id == k.Id"]
+// mutant: ["the half load's entry outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id && !e.Older); sSgAsked.Remove(k.Id);", "sSgAsked.Remove(k.Id);"]
+// mutant: ["the half load's question outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id && !e.Older); sSgAsked.Remove(k.Id);", "sSgShort.RemoveAll(e => e.Id == k.Id);"]
 // mutant: ["every retry is a new loss", "SgLoadedAgain(k, n); return;", "SgLoadedAgain(k, n);"]
 // mutant: ["the lot's own half counts as spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return sp;"]
 // mutant: ["no lot has spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return new List<GameObject>();"]
@@ -229,7 +233,7 @@ namespace Ts3Fixes
         static int sSgT0 { get { return SaveRun.Cur.sSgT0; } set { SaveRun.Cur.sSgT0 = value; } }
         // Source = census lines of the page-in's source, null = only the object count N is known; Lost = what was lost at the first look
         // Beside = what stood on the lot before its page loaded beside it (a page-in of this save), BesideLost as Lost
-        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost, Beside, BesideLost; public string What, Kept; public bool Unproven; }   // Kept: "|name|" per save a full copy was made of before it was written as it is
+        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost, Beside, BesideLost; public string What, Kept; public bool Unproven, Older, Whole; }   // Kept: "|name|" per save a full copy was made of before it was written as it is
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();   // stays over saves, until the lot is whole again or the world quits
         static Dictionary<ulong, List<string>> sSgSaved { get { return SaveRun.Cur.sSgSaved; } set { SaveRun.Cur.sSgSaved = value; } }   // sRcSaved as it was before this save
 
@@ -264,7 +268,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgRepairLocked.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sFsAccepted.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgRepair.Clear(); sSgNoOlderTold.Clear(); sSgRepairHeld.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgRepairLocked.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -435,6 +439,45 @@ namespace Ts3Fixes
 
         // one save, one notice of a kind: the write under a new name (sSgNewName) repeats nothing the refused write of this save said
         // mutant: ["the retry shows the notice twice", "SaveRun.Cur.sSgNewName && SaveRun.Cur.sSgSaid.Contains(t)", "false"]
+        const string kSgNotSaved = "Not saved under this name: no safety copy of your previous save could be made and it could not be moved aside, so it was not changed. Your game goes on. Save under a new name.";
+
+        // native op 19: a full copy of Saves\<file>, or with aside = 1 the save itself renamed to the copy's name
+        static int SbKeepOld(string file, uint aside)
+        {
+            int c = -1;
+            try { if (file.Length > 0 && CloudedIc.KeepFrom(file) == 1) c = CloudedIc.Carry(aside == 1 ? 25 : 19, 0, 0); }
+            catch (Exception x) { ShortcutLog("save: copy threw " + x.GetType().Name); }
+            if (c == 1) SaveRun.Cur.sSgCopied = true;
+            // the write may still fail: the player must know where the old save is
+            if (c == 1 && aside == 1) SgSay(SgRenamed(file));
+            return c;
+        }
+
+        static string SgRenamed(string file) { return "Your previous save could not be copied, so it was renamed instead. It is in your Saves folder as " + file + ".keep- and the date. To load it, give it a name ending in .sims3."; }
+
+        // the native backstop set the old save aside or wrote nothing on its own arm: the player is told here (native opens no dialog)
+        // mutant: ["the backstop is not told", "r = CloudedIc.Carry(28, 0, 0);", ";"]
+        static void SgBackstopTell(string kind)
+        {
+            int r = 0;
+            try { r = CloudedIc.Carry(28, 0, 0); } catch (Exception x) { SgThrew(0, "backstop result", x); }
+            if (r == 3) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; }
+            if (r != -2) return;
+            PatchCounters()[9581]++;
+            string l = "save-guard: not written over, no copy and no setting aside (backstop) kind=" + kind;
+            ShortcutLog(l); DiagLine(l);
+            SgSay(kSgNotSaved);
+        }
+
+        // before a write over Saves\<sSgName>: the copy that stands, else a copy now, else (aside) the old save set aside. -1 = none of these
+        static int SbSafeOld(bool aside)
+        {
+            if (SaveRun.Cur.sSgCopied || SaveRun.Cur.sSgCopyHeld && !SaveRun.Cur.sSgNewName) return 1;
+            string file = sSgName.Length == 0 ? "" : sSgName + ".sims3";
+            int c = SbKeepOld(file, 0);
+            return c == -1 && aside ? SbKeepOld(file, 1) : c;
+        }
+
         static void SgSay(string t)
         {
             if (SaveRun.Cur.sSgNewName && SaveRun.Cur.sSgSaid.Contains(t)) return;
@@ -472,6 +515,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, bool> sSgRepairWait = new Dictionary<ulong, bool>();   // refused for now: the scan keeps to the page-in backoff
         // docs/1074: lots whose page was refused (rc -4): one repair try per lot and session, from an older page, run by the scan
         static readonly Dictionary<ulong, bool> sSgRepair = new Dictionary<ulong, bool>();      // true = tried
+        static readonly Dictionary<ulong, bool> sSgNoOlderTold = new Dictionary<ulong, bool>();   // once per lot
         static readonly Dictionary<ulong, bool> sSgFromOlder = new Dictionary<ulong, bool>();   // loading an older page: the newest census does not judge it
         static readonly Dictionary<ulong, int> sSgRepairTries = new Dictionary<ulong, int>();
         static readonly Dictionary<ulong, int> sSgRepairWaits = new Dictionary<ulong, int>();   // rc -6 / -7 at the load
@@ -517,12 +561,16 @@ namespace Ts3Fixes
         }
         static string SgOne(ulong id) { List<ulong> l = new List<ulong>(); l.Add(id); return SgLotNames(l); }
 
+        static readonly Dictionary<ulong, long> sSgRepairHeld = new Dictionary<ulong, long>();   // gate says wait: asked again after 5 s, others go first
+
         static int SgRepairGate(ulong id)
         {
             try
             {
                 Lot lot = LotManager.GetLot(id);
-                return CloudedSaveGuardCore.RepairGate(Instantiator.kCloudedLotRepair, lot != null, lot == null || RkHouseholdLot(lot, Household.ActiveHousehold), lot == null || RkExemptSimOn(lot), CiUrnsHeld(id));
+                // an exempt resident is kept with the notice, an exempt passer-by is waited for
+                // mutant: ["an exempt resident is waited for in silence", "|| RkExemptSimOn(lot, true)", ""]
+                return CloudedSaveGuardCore.RepairGate(Instantiator.kCloudedLotRepair, lot != null && Household.ActiveHousehold != null, lot == null || RkHouseholdLot(lot, Household.ActiveHousehold) || RkExemptSimOn(lot, true), lot == null || RkExemptSimOn(lot), CiUrnsHeld(id));
             }
             catch (Exception x) { SgThrew(id, "repair gate", x); return CloudedSaveGuardCore.kRepairKeep; }
         }
@@ -530,12 +578,14 @@ namespace Ts3Fixes
         static void SgRepairScan()
         {
             if (sSgRepair.Count == 0 || sSaveBarrier || SaveInProgress()) return;
-            ulong id = 0;
-            foreach (KeyValuePair<ulong, bool> p in sSgRepair) if (!p.Value && !(sSgRepairWait.ContainsKey(p.Key) && CbBackedOff(p.Key))) { id = p.Key; break; }
+            ulong id = 0; long until;
+            foreach (KeyValuePair<ulong, bool> p in sSgRepair) if (!p.Value && !(sSgRepairWait.ContainsKey(p.Key) && CbBackedOff(p.Key)) && !(sSgRepairHeld.TryGetValue(p.Key, out until) && CbNowUs() < until)) { id = p.Key; break; }
             if (id == 0) return;
             int gate = SgRepairGate(id);
             if (gate == CloudedSaveGuardCore.kRepairOff) return;
             if (CbIndex(id) < 0) { sSgRepair[id] = true; return; }   // in already
+            // mutant: ["a passing state uses up the only try", "if (gate == CloudedSaveGuardCore.kRepairWait)", "if (false)"]
+            if (gate == CloudedSaveGuardCore.kRepairWait) { sSgRepairHeld[id] = CbNowUs() + 5000000L; return; }
             // rc -4 is also a missing or locked file and a changed world source: only a page read as damaged is repaired or named
             int cur = CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0);
             // locked at the moment of a retry: a try like the others, with its own wait since nothing is loaded here
@@ -560,8 +610,10 @@ namespace Ts3Fixes
         // in CbPageIn right before the load (any page-in drops native's switch), whatever asked for it
         static void SgRepairSwitch(ulong id)
         {
-            // never inside a save: it has no full copy yet; the save goes through and warns, the scan repairs after it
-            if (sSaveBarrier) return;
+            // never inside a save: it has no full copy yet; the save goes through and warns, the scan repairs after it.
+            // A save's retry of a repair under way is switched too: it must not load the damaged page
+            // mutant: ["a save retries a half repaired lot from the damaged page", "if (sSaveBarrier && !sSgFromOlder.ContainsKey(id)) return;", "if (sSaveBarrier) return;"]
+            if (sSaveBarrier && !sSgFromOlder.ContainsKey(id)) return;
             bool tried;
             // mutant: ["the second page-in of a repair loads the damaged page", "!sSgFromOlder.ContainsKey(id) && ", ""]
             if (!sSgFromOlder.ContainsKey(id) && (!sSgRepair.TryGetValue(id, out tried) || tried)) return;
@@ -578,15 +630,31 @@ namespace Ts3Fixes
             if (older == 4) { sSgFromOlder[id] = true; return; }
             ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " no usable older page, pages kept");
             if (older == -4) { SgRepairFailed(id); return; }
-            SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));
+            if (!sSgNoOlderTold.ContainsKey(id) && !sSgShort.Exists(o => o.Id == id && o.Older)) { sSgNoOlderTold[id] = true; SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id))); }
         }
 
-        static void SgRepairEnd(ulong id, int rc)
+        static void SgRepairEnd(CbCheck k, int rc)
         {
+            ulong id = k.Id;
             if ((rc == -4 || rc == -25) && !sSgRepair.ContainsKey(id)) sSgRepair[id] = false;   // -25: read whole and damaged, no copy loadable
             if (!sSgFromOlder.ContainsKey(id)) return;
             if (rc != 0 && rc != -21)
             {
+                // half loaded from the older page: retries load that page again, and saves copy and warn, never refuse
+                // the Older entry says the older page itself loaded objects; sSgPartial alone may be the newest page's half
+                bool had = sSgShort.Exists(o => o.Id == id && o.Older);
+                // mutant: ["a retry of a partly loaded older page loads the damaged one", "if (had || CloudedSaveGuardCore.Partial(", "if (CloudedSaveGuardCore.Partial("]
+                // mutant: ["the newest page's half counts as the older page's", "if (had ||", "if (sSgPartial.ContainsKey(id) || had ||"]
+                if (had || CloudedSaveGuardCore.Partial(rc, CloudedIc.LotCount(Lo(id), Hi(id))))
+                {
+                    k.Older = true;
+                    sSgShort.RemoveAll(o => o.Id == id);
+                    sSgShort.Add(new SgEntry { K = k, Id = id, Older = true, What = "older copy loaded in part" });
+                    SgMarkBad(id, true);
+                    ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " older page in part rc=" + rc + ", pages kept");
+                    if (!had) SgNotice(CloudedSaveGuardCore.RepairedShortNotice(SgOne(id)));
+                    return;
+                }
                 sSgFromOlder.Remove(id);
                 ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " failed rc=" + rc + ", pages kept");
                 if (CloudedSaveGuardCore.RepairRetry(rc))
@@ -601,6 +669,12 @@ namespace Ts3Fixes
                 else SgRepairFailed(id);
                 return;
             }
+            // on the check, not the id: a save judges a waiting check, then the check's own finish judges it again
+            sSgFromOlder.Remove(id); k.Older = true;
+            // never refused, but the save that first writes the older content makes its full copy and says so
+            sSgShort.RemoveAll(o => o.Id == id);
+            sSgShort.Add(new SgEntry { K = k, Id = id, Older = true, Whole = rc == 0, What = rc == 0 ? "restored from an older copy" : "older copy loaded in part" });
+            if (rc == -21) SgMarkBad(id, true);   // short or doubled against the older page's own count (native)
             PatchCounters()[9998]++;
             string l = "save-guard: repaired lot=0x" + id.ToString("X16") + " from an older page rc=" + rc;
             ShortcutLog(l); DiagLine(l);
@@ -612,7 +686,7 @@ namespace Ts3Fixes
 
         static void SgPageInEnd(CbCheck k, int rc)
         {
-            SgRepairEnd(k.Id, rc);
+            SgRepairEnd(k, rc);
             if (rc == 0 || rc == -21)
             {   SgOutForget(k.Id);   // in: a later failure is asked anew
                 // the rest of a half loaded lot is in: this page-in gets its own verdict
@@ -623,7 +697,7 @@ namespace Ts3Fixes
                     PatchCounters()[9337]++; ShortcutLog(r); DiagLine(r);
                 }
                 catch (Exception x) { SgThrew(k.Id, "repaired line", x); }
-                if (sSgPartial.Remove(k.Id)) { sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id); ShortcutLog("save-guard: lot=0x" + k.Id.ToString("X16") + " the rest of its page is in rc=" + rc); }
+                if (sSgPartial.Remove(k.Id)) { sSgShort.RemoveAll(e => e.Id == k.Id && !e.Older); sSgAsked.Remove(k.Id); ShortcutLog("save-guard: lot=0x" + k.Id.ToString("X16") + " the rest of its page is in rc=" + rc); }
                 return;
             }
             sSgRc[k.Id] = rc; sSgBeside.Remove(k.Id);
@@ -902,7 +976,7 @@ namespace Ts3Fixes
                 catch (Exception x) { ShortcutLog("save-guard: refill lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
                 return;
             }
-            if (sSgFromOlder.Remove(k.Id))
+            if (k.Older)
             {   // docs/1074: never judged, and never SgMarkBad(false): the damaged page stays
                 try { SgNotJudged(k, st != null ? st.Count : CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), "older"); }
                 catch (Exception x) { ShortcutLog("save-guard: older lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
@@ -969,6 +1043,7 @@ namespace Ts3Fixes
         {
             if (CbIndex(e.Id) < 0 && CiUrnsHeld(e.Id)) { e.What = "a dead Sim's urn did not come back"; return true; }
             if (e.K == null) return false;   // an urn-only entry, the urn is back
+            if (e.Older) return true;
             bool bad = SgPageShort(e, st, paired);
             if (e.Beside == null) return bad;
             List<ulong> ids = new List<ulong>();
@@ -1078,14 +1153,14 @@ namespace Ts3Fixes
                 bool hh = CarryExempt(LotManager.GetLot(e.Id));
                 int asked;
                 bool before = sSgAsked.TryGetValue(e.Id, out asked) && asked < sSgSave;
-                bool r = !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, Instantiator.kCloudedSaveRefuseShort);
+                bool r = !e.Older && !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, Instantiator.kCloudedSaveRefuseShort);
                 // EA ignores a background save's result: refused, but the player was not asked yet
                 if (r && !CloudedSaveGuardCore.Quiet(kind) && !sSgAsked.ContainsKey(e.Id)) sSgAsked[e.Id] = sSgSave;
                 refuse |= r; sSgRefused |= r;
                 if (!r) sSgKeepShort.Add(e);   // written as it is, the first time: a full copy first (SgKeepWrite; not for a travel save)
                 PatchCounters()[9333]++;
                 string l = "save-guard: lot=0x" + e.Id.ToString("X16") + " " + e.What + " kind=" + kind
-                    + (ignored ? " (travel or town move: not refused)" : r ? " (save refused: EA keeps the old file)" : " (refused before: written as it is)") + (hh ? " household or unknown scope" : "");
+                    + (ignored ? " (travel or town move: not refused)" : r ? " (save refused: EA keeps the old file)" : " (not refused: written as it is)") + (hh ? " household or unknown scope" : "");
                 ShortcutLog(l); DiagLine(l);
             }
             return refuse;
@@ -1136,6 +1211,7 @@ namespace Ts3Fixes
             if (sh.Count + ns.Count + us.Count + ouNew.Count == 0 || kind == CloudedSaveGuardCore.kHold || !CbLive())   // not live: SgRefuse did not run, the lists are a refused write's
             {
                 uint r = ea();
+                SgBackstopTell(kind);
                 if (r == 0 && kind != CloudedSaveGuardCore.kHold && CbLive()) SgOutWarn(ou, earlier);
                 bool here;   // a whole save over the name in the same world: its file misses nothing again
                 if (r == 0 && !travel && kind != CloudedSaveGuardCore.kHold && CbLive() && whole && sSgNoCopy.TryGetValue(name, out here) && here) sSgNoCopy.Remove(name);
@@ -1143,23 +1219,39 @@ namespace Ts3Fixes
             }
             int armed = -1, res = 0;
             bool refusable = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
-            // no SaveHook (Separate false): nothing can write under a new name, so nothing is refused and native must not fail the write. A
+            // no SaveHook (Separate false) or a move: nothing can write under a new name, so nothing is refused and native must not fail the write. A
             // save with damaged or left-out content still loads; only one that could not be loaded would be refused, and none of these is one
-            bool strict = refusable && CloudedSaveGuardCore.Separate;
+            // allowed = SaveHook writes a new name after the refusal; a direct SaveGame, a world change or a town move has none (rule 12-27)
+            bool allowed = SgNewNameFollows(kind);
+            // mutant: ["a save with no new name to come is refused", "bool allowed = SgNewNameFollows(kind);", "bool allowed = CloudedSaveGuardCore.RefuseAllowed(kind);"]
+            // mutant: ["a town move is refused without a copy", "bool strict = refusable && allowed;", "bool strict = refusable && CloudedSaveGuardCore.Separate;"]
+            bool strict = refusable && allowed;
             // a travel save: its info step holds the working folder, not the save. Native copies Saves\<the name given here>; an older native
             // has no such call and would copy the working folder, so it is not armed.
             try { if (!travel || CloudedIc.KeepFrom(SgTripSave()) == 1) armed = CloudedIc.Carry(12, strict ? 1u : 0u, 0); } catch (Exception x) { SgThrew(0, "keep arm", x); }
             bool damaged = (ouNew.Count > 0 || sh.Count > 0 || ns.Count > t) && refusable && (armed != 1 || sSgNoRun || !SgStrictNative());
-            // Separate false: a full copy made here and now where the armed one cannot be relied on; without one the save is still written
+            // no refusal possible: a full copy made here and now where the armed one cannot be relied on, else the old save set aside
+            // (not on a trip: its write is not that file; not for the hold, which writes nothing). Neither: not written over
             bool now = false;
-            // mutant: ["no separate save: a possible copy is not tried", "if (!CloudedSaveGuardCore.Separate && (damaged", "if (false && (damaged"]
-            if (!CloudedSaveGuardCore.Separate && (damaged || CloudedSaveGuardCore.UnarmedRefuses(refusable, armed, kind)))
+            // mutant: ["no separate save: a possible copy is not tried", "if (!allowed && (damaged", "if (false && (damaged"]
+            if (!allowed && (damaged || CloudedSaveGuardCore.UnarmedRefuses(refusable, armed, kind)))
             {
-                int c = -1;
+                // shortcut: with no name nothing can be copied or set aside and it is written as before; refuse if such a write is ever seen
+                bool over = !travel && kind != CloudedSaveGuardCore.kHold && sSgName.Length > 0;
+                int c = SbSafeOld(over);
                 // mutant: ["a failed copy counts as made", "if (c == 1 || c == 2)", "if (c != 0)"]
-                try { if (sSgName.Length > 0 && CloudedIc.KeepFrom(sSgName + ".sims3") == 1) c = CloudedIc.Carry(19, 0, 0); } catch (Exception x) { SgThrew(0, "copy now", x); }
                 if (c == 1 || c == 2) { SgDisarm(); now = true; armed = 1; res = c; }
-                damaged = false;   // written either way; KeepNotice, OutWritten and kKeepFailed below warn
+                // mutant: ["a save with no copy is written over", "else if (over)", "else if (false)"]
+                else if (over)
+                {
+                    SgDisarm();
+                    PatchCounters()[9581]++;
+                    string bl = "save-guard: not written over, no copy and no setting aside kind=" + kind;
+                    ShortcutLog(bl); DiagLine(bl);
+                    SgSay(kSgNotSaved);
+                    return 11;
+                }
+                damaged = false;   // a trip or the hold goes on; KeepNotice, OutWritten and kKeepFailed below warn
             }
             // lots out, short or without scripts: no copy, no save, at every try (Rodney 2026-12-24); what EA cannot stop is written and warned.
             // Urns and checks that threw (us, t) are refused once only, below
@@ -1185,10 +1277,28 @@ namespace Ts3Fixes
             }
             // Save As / first save under a name with no file yet: copy the loaded save too. Never refused here: it is not written over
             if (!travel && CloudedSaveGuardCore.TargetGone && ouNew.Count > 0) SgCopyLoaded(kind);
-            if (sh.Count + ns.Count + us.Count > 0) SgSay(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count - t, armed == 1, us.Count, t) + (armed == 1 && sSgNoCopy.ContainsKey(name) ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));
-            uint w = ea();
+            int restored = sh.FindAll(e => e.Whole).Count;   // restored whole: said as that, not as damage
+            // mutant: ["a whole repair is told as damage", "int restored = sh.FindAll(e => e.Whole).Count;", "int restored = 0;"]
+            if (sh.Count + ns.Count + us.Count > 0) SgSay(CloudedSaveGuardCore.KeepNotice(sh.Count - restored, ns.Count - t, armed == 1, us.Count, t, restored) + (armed == 1 && sSgNoCopy.ContainsKey(name) ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));
+            // mutant: ["the list write does not see the armed copy", "SaveRun.Cur.sSgArmed = armed == 1 && !now;", ""]
+            SaveRun.Cur.sSgArmed = armed == 1 && !now;
+            uint w;
+            try { w = ea(); } finally { SaveRun.Cur.sSgArmed = false; }
+            SgBackstopTell(kind);
             // mutant: ["a copy made here is read as the hook's", "armed == 1 && !now) try", "armed == 1) try"]
             if (armed == 1 && !now) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
+            // native with strict off and no copy: the old save set aside and then written (3), or neither worked and nothing written (-2)
+            // mutant: ["native's set aside is not told", "if (res == 3) {", "if (res == -9) {"]
+            if (res == 3) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; res = 1; }
+            // mutant: ["native's unwritten save is not told", "if (res == -2) {", "if (res == -9) {"]
+            if (res == -2)
+            {
+                PatchCounters()[9581]++;
+                string nw = "save-guard: not written over, no copy and no setting aside (native) kind=" + kind;
+                ShortcutLog(nw); DiagLine(nw);
+                SgSay(kSgNotSaved);
+                return w;
+            }
             if (armed == 1 && res == 0 && w == 0) sSgNoRun = true;   // armed, written, never reached: the save hook is not ours now
             string l = "save-guard: full copy before the write kind=" + kind + (travel ? " travel" : "") + " short=" + sh.Count + " no-scripts=" + ns.Count + (us.Count > 0 ? " urns=" + us.Count : "") + ": " + CloudedSaveGuardCore.KeepResult(armed, res) + " write=" + w;
             ShortcutLog(l); DiagLine(l);
@@ -1321,3 +1431,6 @@ namespace Ts3Fixes
 // mutant: ["a short or scriptless lot is promised a write without a copy", "if (s + n > 0 && (armed != 1", "if (false && (armed != 1"]
 // mutant: ["the first refusal ignores a native that cannot refuse", "s + n > 0 && (armed != 1 || sSgNoRun || !SgStrictNative())", "s + n > 0 && armed != 1"]
 // mutant: ["only out lots are promised a write without a copy", "(ouNew.Count > 0 || sh.Count", "(sh.Count"]
+
+// mutant: ["no older page is said again for the lot", "!sSgNoOlderTold.ContainsKey(id) && ", ""]
+// mutant: ["no older copy is said after a part load", "&& !sSgShort.Exists(o => o.Id == id && o.Older)", ""]

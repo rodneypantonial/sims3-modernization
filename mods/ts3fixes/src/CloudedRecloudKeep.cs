@@ -23,14 +23,14 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, string> sRcKeepWant = new Dictionary<ulong, string>();
 
         // a household, selected or unknown-scope Sim on the lot or living there (unknown counts as household)
-        static bool RkExemptSimOn(Lot lot)
+        static bool RkExemptSimOn(Lot lot, bool homeOnly = false)
         {
             try
             {
                 foreach (Sim s in Sims3.Gameplay.Queries.GetObjects<Sim>())
                 {
                     if (s == null || s.HasBeenDestroyed) continue;
-                    if (s.LotCurrent != lot && s.LotHome != lot) continue;
+                    if (s.LotHome != lot && (homeOnly || s.LotCurrent != lot)) continue;
                     if (HouseholdExempt(s) || IsPlayerSim(s) || s == Sim.ActiveActor) return true;
                 }
                 return false;

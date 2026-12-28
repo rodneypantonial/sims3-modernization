@@ -4330,6 +4330,21 @@ static void ClSnapDrop() {
     else CoPoll();  // or done and not applied yet
     if (g_clSnap[0]) DeleteFileW(g_clSnap), g_clSnap[0] = 0;
 }
+// docs/12392 §2: the old save was renamed or copied to a .keep folder: a later page-in reads it there (same size and time only)
+static void ClSrcMoved(const wchar_t* old, const wchar_t* now) {
+    if (g_coSnapLeft > 0) CoDrain("save kept aside");  // the worker may still be reading the old path
+    else CoPoll();
+    const size_t n = wcslen(old);
+    for (wchar_t* p : {g_clDefSrc, g_clDefFrom}) {
+        wchar_t to[MAX_PATH];
+        ClU64 s = 0, t = 0;
+        // mutant: ["X.sims3 matches X.sims3.keep", "|| p[n] != L'\\\\') continue;", ") continue;"]
+        if (_wcsnicmp(p, old, n) || p[n] != L'\\') continue;
+        // mutant: ["a changed file is switched to", "&& s == g_clDefSize && t == g_clDefTime) wcscpy_s", ") wcscpy_s"]
+        if (PathFmt(to, L"%s%s", now, p + n) && ClStat(to, &s, &t) && s == g_clDefSize && t == g_clDefTime) wcscpy_s(p, MAX_PATH, to);
+        else Log("clouded: page-in source NOT moved to the kept folder, size or time differs %S", ClRel(p));
+    }
+}
 // docs/395 [Clouded] Offload snap: the sim-thread end of a worker copy (CoRunSnap = the file steps below), same line
 static void ClSnapApply(CoJob* j) {
     if (wcscmp(j->a, g_clDefSrc) || j->size != g_clDefSize || j->time != g_clDefTime) {  // posted by an earlier load: never this load's source
