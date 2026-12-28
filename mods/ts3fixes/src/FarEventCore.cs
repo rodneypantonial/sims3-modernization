@@ -23,6 +23,7 @@ namespace Ts3Fixes
         public int Sub;         // lane-owned variant within Kind (which EA class); picks the adapter
         public object Ea;       // EA's object; null when EA has only tuning, or none yet. Never saved
         public int Built;       // places our staging reserved (D6 counts them, built or not)
+        public bool Tried;      // the one call into EA for this record was made. Never saved
         public bool Far;        // withdrawn: not shown, never handed to EA live, ends far (a new view tries again). Never saved
     }
 

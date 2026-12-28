@@ -131,11 +131,12 @@ namespace Ts3Fixes
         }
 
         // the party whose guests EA has still to bring, else null. Cheap, no side effects: StageLive is asked every 2 s.
+        // mutant: ["a failed bring repeats", "|| r.Tried", ""]
         // mutant: ["brought on an ended party", "|| sFnParty.GetValue(null) != (object)p", ""]
         static NpcParty FevNpcOwed(FevRec r)
         {
             NpcParty p = r.Ea as NpcParty;
-            if (p == null || sFnParty.GetValue(null) != (object)p || SimClock.CurrentTicks >= r.End || !FevOn(r.Kind)) return null;
+            if (p == null || sFnParty.GetValue(null) != (object)p || SimClock.CurrentTicks >= r.End || !FevOn(r.Kind) || r.Tried) return null;    // one try per party
             object child = p.Child;
             if (child == null || (child.GetType() != sFnWait && child.GetType() != sFnStarting) || sFnPending.GetValue(p) != null) return null;
             if (p.Host == null || p.Host.LotHome == null) return null;
@@ -191,6 +192,7 @@ namespace Ts3Fixes
                 {
                     sFevNpcPlacing = true;
                     sFnGuests.SetValue(p, bring);
+                    r.Tried = true;    // a throw or a party left waiting is not retried: EA does not either
                     sFnBring.Invoke(p, null);
                 }
                 finally
@@ -198,6 +200,7 @@ namespace Ts3Fixes
                     sFevNpcPlacing = false;
                     sFnGuests.SetValue(p, all);
                 }
+                if (p.Child != null && p.Child.GetType() == sFnWait) { PatchCounters()[kFevNpcPartySlot + 5]++; return; }
                 PatchCounters()[kFevNpcPartySlot + 1]++;
             }
             catch (Exception e) { PatchCounters()[kFevNpcPartySlot + 5]++; FevFail("npc party bring", e); }

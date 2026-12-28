@@ -157,6 +157,8 @@ const np = src('FarEventNpcParty.cs').replace(/^.*\/\/ mutant:.*$/gm, '');
 for (const a of ['FevNpcRoom(sFevBook, r, sFevBack.Keys,', 'if (d == null || !all.Contains(d)) continue;', 'bring.Count + (r.Host != 0 ? 1 : 0)', 'if (IsPlayerDesc(d)) { PatchCounters', 'if (pass == 1 && bring.Count >= room)', 'return FevNpcOwes(r);', 'SimClock.CurrentTicks >= r.Start && FevNpcOwed(r) != null', '|| sFnParty.GetValue(null) != (object)p', 'sFnBring.Invoke(p, null);',
   'public override bool Hold(FevRec r) { return false;', 'public override void View(FevRec r) { FevNpcBring(r); }', 'if (p == null) return true;'])
   if (!np.includes(a)) fail('npc party rule gone: ' + a);
+const once = np.indexOf('r.Tried = true;');   // one bring per party
+if (!np.includes('|| r.Tried) return null;') || once < 0 || once > np.indexOf('sFnBring.Invoke(p, null);')) fail('npc party bring can repeat');
 for (const a of ['DoDisplayInvitation', '"Pulse"', 'AlarmManager', '.Exit();\n                PatchCounters'])
   if (np.includes(a)) fail('npc party writes EA state: ' + a);
 console.log(`farevents ok (${mutants.length} mutants killed, switches default off)`);
