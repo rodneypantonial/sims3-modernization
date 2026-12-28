@@ -174,3 +174,14 @@ savebarrier, householdexempt, saveaudit; then selftest-all, builds.json, queue, 
   passes and that mutant and both "first save with a lost Sim is refused" mutants are caught; the full run was not repeated.
 - Finding 4: 6 more mutant lines (CloudedSeparateSave.cs, CloudedSaveGuardCore.cs), not run.
 - Next: find why 2398 fails, native selftest to exit 0, full savebarrier, saveguard with its mutants.
+
+## selftest.cpp:2398 (2026-12-28, stopped for a quiet window)
+
+- Cause [verified, reproduced on run 20 of `--savew` in a scratch build]: the test's touch opened `Meta.data` with share mode 0
+  while the backup worker held it, got error 32 and ignored it. The old save never changed, so promoting the copy was right.
+  Test setup bug, no save harm. `savewrite.cpp` and `selftest.cpp` are the same at e50009445^ and 490e8d6cf.
+- Fix (setup only, assert unchanged): retry the open, require the write. Scratch loop: 166 passes, 0 fails.
+- C0000005 at 00AB1030 [verified by address and code]: without `TestSaveWrite`, `g_saveGameOrig` keeps the game address
+  `FUN_00AB1030` and `TestSaveFlush` calls it. Skipped setup, not a second fault.
+- One instrumented full selftest (without the fix, extra DBG print) ended `selftest ok`, exit 0.
+- Not done: `build.cmd` + full selftest on this commit (stopped part way), full savebarrier, selftest-all.
