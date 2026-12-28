@@ -352,25 +352,32 @@ namespace Ts3Fixes
         // native ClSavePre's nets (ClSlFlush / ClOutAbortImpl) count their fires; the barrier reads the count around the write
         static int SbNet() { try { return CloudedIc.Version() >= 3 ? (int)CloudedIc.PageInCost(100) : 0; } catch (Exception) { return 0; } }
 
+        static int sSbWrote;   // saves EA wrote: a save gone over does not roll back a newer good one's keep data
+        delegate bool SbOwnFn();
+
+        static ulong sSbRelisted;   // the task whose unwritten save is already listed again (or owed): nobody lists or writes it twice
+
         // a save that cannot wait for the running one (no task to yield in) is listed and written after it (rule 12-27)
-        // mutant: ["a save that cannot wait is only told", "&& SbQueueLater(name, saveAs))", "&& false)"]
-        static void SbBusyTell(string kind, string name, bool saveAs)
+        // newName: it lost its own file, so the worker picks a free one right before its write and tells it
+        // mutant: ["a save that cannot wait is only told", "&& SbQueueLater(name, saveAs, newName))", "&& false)"]
+        static void SbBusyTell(string kind, string name, bool saveAs, bool newName)
         {
             if (!CloudedSaveGuardCore.Told(kind)) return;
-            if ((name != null || saveAs) && SbQueueLater(name, saveAs))
-                SgNotice("Not saved yet: another save is still running. " + (name == null ? "You are asked for a name" : "It is saved as " + CloudedSaveGuardCore.Bare(name)) + " as soon as that one is done.");
+            if ((name != null || saveAs) && SbQueueLater(name, saveAs, newName))
+            {
+                sSbRelisted = Simulator.CurrentTask.Value;
+                SgNotice("Not saved yet. " + (newName ? "It is saved under a new name" : name == null ? "You are asked for a name" : "It is saved as " + CloudedSaveGuardCore.Bare(name)) + " as soon as that is possible.");
+            }
             else SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
         }
 
-        // the free name a save that lost its own is listed under, null = none to build it from
-        static string SbNewFile(string asked)
+        // a hung save whose claim was dropped writes no file any more: the worker writes the game under a new name.
+        // Not when this task listed it already, nor when the trip recheck owes it
+        static void SbLateRetry(bool travel, string kind, string asked, bool off0)
         {
-            string n = asked == null ? null : CloudedSaveGuardCore.SepName(asked, CnThere);
-            return n == null ? null : n + ".sims3";
+            if (!SbLate() || CloudedSaveGuardCore.Ignored(travel, kind) || sSbRelisted == Simulator.CurrentTask.Value || !off0 && SbSaveOff()) return;
+            SbBusyTell(kind, asked, false, true);   // late
         }
-
-        static int sSbWrote;   // saves EA wrote: a save gone over does not roll back a newer good one's keep data
-        delegate bool SbOwnFn();
 
         // waits up to 30 s for the running save to end; throws when this save's task is destroyed
         // rule 12-27: a second save queues behind the running one, no ceiling but the gate's own staleness; never two writes, never a refusal
@@ -421,13 +428,14 @@ namespace Ts3Fixes
             SbQueue(kind, asked);
             if (!SbBusy()) return false;   // still busy = not in a task, the other save cannot go on from here
             ShortcutLog("save-barrier: refused before its pre-work, another save is still running");
-            SbBusyTell(kind, asked, forceSaveAs);
+            SbBusyTell(kind, asked, forceSaveAs, false);
             return true;
         }
 
         static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)
         {
             int t0 = System.Environment.TickCount;
+            if (sSbRelisted == Simulator.CurrentTask.Value) sSbRelisted = 0;   // an older save of this task
             bool off0 = SbSaveOff();   // our own saves under a held trip start this way and are not stopped
             string name = sCnAsked; sCnAsked = null;   // CnSave, the line before: this request's own, kept across every wait below
             bool gone = name == null ? CloudedSaveGuardCore.TargetGone : !CnThere(name);
@@ -462,7 +470,7 @@ namespace Ts3Fixes
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
                 string l = "save-barrier: refused, another save is still running kind=" + kind;
                 ShortcutLog(l); DiagLine(l);
-                SbBusyTell(kind, asked, false);
+                SbBusyTell(kind, asked, false, false);
                 return 11;
             }
             bool keepTravel = SbBusy() && sSbTravel;   // going ahead over a travel save: its freeze is not ours to drop
@@ -491,10 +499,8 @@ namespace Ts3Fixes
                 uint r = SbRunRedo(travel, kind, write, own); if (move) run.MoveCancel = r != 0;
                 done = true;
                 if (over && r == 11) r = SbOver(travel, kind, write, own, ref over, ref token, name ?? last, asked);
-                // a hung save whose claim was dropped writes no file any more: the worker writes the game under a new name
-                // mutant: ["a late save is not tried again", "SbBusyTell(kind, SbNewFile(asked), false);   // late", ";"]
-                if (r != 0 && !over && SbLate() && !CloudedSaveGuardCore.Ignored(travel, kind))
-                    SbBusyTell(kind, SbNewFile(asked), false);   // late
+                // mutant: ["a late save is not tried again", "SbBusyTell(kind, asked, false, true);   // late", ";"]
+                if (r != 0 && !over) SbLateRetry(travel, kind, asked, off0);
                 if (r == 0 && !travel) SaveGate.Saved(token, name ?? last);
                 if (travel && sSaveBarrier) sSbTravel = true;   // a save under this one that failed meanwhile cleared it
                 return r;
@@ -502,6 +508,8 @@ namespace Ts3Fixes
             finally
             {
                 SaveGate.Leave(token);
+                // mutant: ["a late save that throws is not tried again", "if (!done) SbLateRetry(travel, kind, asked, off0);", ""]
+                if (!done) SbLateRetry(travel, kind, asked, off0);
                 // audit F2: a travel save that threw or was destroyed writes nothing more, and nothing else ever thaws its freeze
                 if (travel && !done) { if (!keepTravel) sSbTravel = false; if (!SbBusy()) SaveThaw(); }
             }
@@ -534,8 +542,8 @@ namespace Ts3Fixes
             if (r != 11 || !over) return r;
             string l = "save-barrier: refused, another save went over this one kind=" + kind;
             ShortcutLog(l); DiagLine(l);
-            // mutant: ["a save refused for good gets no second try", "SbBusyTell(kind, SbNewFile(asked), false);   // gone over", ";"]
-            if (CloudedSaveGuardCore.Told(kind)) SbBusyTell(kind, SbNewFile(asked), false);   // gone over
+            // mutant: ["a save refused for good gets no second try", "SbBusyTell(kind, asked, false, true);   // gone over", ";"]
+            if (CloudedSaveGuardCore.Told(kind)) SbBusyTell(kind, asked, false, true);   // gone over
             else SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
             return r;
         }

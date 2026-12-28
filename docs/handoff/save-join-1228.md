@@ -185,3 +185,13 @@ Open checks, in run order:
 3. clearnpc selftest (copy-only path).
 4. Mutants: the four in CloudedSaveBarrier.cs, the new one at clouded.cpp:1817.
 5. Game: save with a Sim on the lost list, then load from the menu.
+
+## Tenth pass (2026-12-28, review fixes, NOTHING compiled or run)
+- Fixed: SbBusyTell inside the harness cut and in the `owed` harness (SbNewFile removed); relisted queued save not told lost or written
+  twice; lost-own-name saves get their free name at the write (SbReq.NewName); a failed queued save retried once with no quit held;
+  late task (SbTellLate) and late save that throws listed once; busy notice reworded; no second listing with saving off.
+- Also: overlap mutant "the options refusal is not told" had a stale anchor. `owed` stub already had Bare (review wrong there).
+- Open, in order: 1 savebarrier/run.ts (compile; list rows that expected kSbLaterLost after one failed queued save now see a retry).
+  2 saveaudit (cuts the save code; may need SbLateRetry / sSbRelisted stubs). 3 saveguard, clearnpc, directsave, cloudedindex.
+  4 managed build. 5 rows missing: late save that throws (finally path), saving off + late, a name taken between listing and write.
+  6 older open items above.

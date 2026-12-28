@@ -77,7 +77,7 @@ namespace Ts3Fixes
         static string sLate; static string sSaveName, sSbOwedName;   // OptionsModel.SaveName: the save asked for last
         static void SbOwe(string kind, string name) { sSbOwedName = name; }
         static readonly List<string> sLater = new List<string>();
-        static bool SbQueueLater(string name, bool saveAs) { sLater.Add(name ?? "?"); return true; }
+        static bool SbQueueLater(string name, bool saveAs, bool newName) { sLater.Add((newName ? "new:" : "") + (name ?? "?")); return true; }
         static bool SbLent() { return false; } static string SbAsked() { return CloudedSaveGuardCore.File(sSaveName); } static string SbTarget(bool useSaveName) { return SbAsked(); }
         static void SbDestroyed(string kind, string want) { sSaw["owed"] = want ?? "?"; }
         static void CarryRedoRefuse(uint r, int c, int b) { }
@@ -329,7 +329,7 @@ namespace Ts3Fixes
             a = Start("A", false, g); b = Start("B", false, g); sFiles.Remove("C"); Task c2 = Start("C", false, g); Resume(b); Resume(a);
             Check("A not written over C, told", a.Result == 11 && !sWritten.Contains("A") && sNotices.Count > 0);
             Check("A keeps the keep data of B's good save", sRcSaved.ContainsKey(1) && sRcSaved[1][0] == "B");
-            Is("A is tried again under a new name", string.Join(",", sLater.ToArray()), CloudedSaveGuardCore.SepName("A.sims3", n => sFiles.Contains(n)) + ".sims3");
+            Is("A is tried again under a new name", string.Join(",", sLater.ToArray()), "new:A.sims3");
             Resume(c2);
             World("gone over twice"); sFiles.Remove("B"); sLotOut = true;
             a = Start("A", false, g); b = Start("B", false, g); Resume(b); a.GoOn.Set(); a.Parked.WaitOne(10000);
@@ -338,7 +338,7 @@ namespace Ts3Fixes
             World("a hung save whose claim was dropped");
             a = Start("A", false, g); sIsLate = true; Resume(a); sIsLate = false;
             Check("late: nothing written by it", a.Result == 11 && sWritten.Count == 0);
-            Is("late: tried again under a new name", string.Join(",", sLater.ToArray()), CloudedSaveGuardCore.SepName("A.sims3", n => sFiles.Contains(n)) + ".sims3");
+            Is("late: tried again under a new name", string.Join(",", sLater.ToArray()), "new:A.sims3");
 
             World("gone over by a save of the same file");
             a = Start("A", false, g); sFiles.Remove("A"); b = Start("A", false, g); Resume(b); Resume(a);   // B: target gone, so it goes over A
