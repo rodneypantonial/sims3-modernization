@@ -62,10 +62,10 @@ namespace Ts3Fixes
                 bool ow = OwSpawnEnter(sim, pos, out owId, out owTask);  // owprobespawn (docs/2075): a spawn-spot probe, hidden from Overwatch
                 try
                 {
-                    if (RsOwnPlan(sim)) return RsAdjust(sim, RoutableOrig(lot, pos), lot, pos);  // residentspawnslot (docs/582 B5 §8)
+                    if (RsOwnPlan(sim)) return RsAdjust(sim, EaCheck(sim, lot, pos), lot, pos);  // residentspawnslot (docs/582 B5 §8)
                     return RsAdjust(sim, RoutableCheck(lot, pos), lot, pos);  // residentspawnwalk too (docs/582 B8 §8)
                 }
-                finally { sInRoutableCheck = was; RfpLeave(rfpHad, rfpPrev); if (ow) OwProbeExit(owId, owTask); }
+                finally { sRoutableDepth.Exit(task); RfpLeave(rfpHad, rfpPrev); if (ow) OwProbeExit(owId, owTask); }
             }
 
             // RoutableHook as released in v0.3.6, kept unused: a Sim saved asleep in it lands here by its IL checksum (SsRemap, docs/1021-old-hook-bodies.md). Frozen: its code stays as released (tools/selftest/hookbodies checks it; comments and spacing may change).
@@ -78,10 +78,10 @@ namespace Ts3Fixes
                 try
                 {
                     Sim sim = (Sim)(object)this;
-                    if (RsOwnPlan(sim)) return RsAdjust(sim, EaCheck(sim, lot, pos), lot, pos);  // residentspawnslot (docs/582 B5 §8)
+                    if (RsOwnPlan(sim)) return RsAdjust(sim, RoutableOrig(lot, pos), lot, pos);  // residentspawnslot (docs/582 B5 §8)
                     return RsAdjust(sim, RoutableCheck(lot, pos), lot, pos);  // residentspawnwalk too (docs/582 B8 §8)
                 }
-                finally { sRoutableDepth.Exit(task); RfpLeave(rfpHad, rfpPrev); }
+                finally { sInRoutableCheck = was; RfpLeave(rfpHad, rfpPrev); }
             }
             bool RoutableCheck(Lot lot, Vector3 pos)
             {

@@ -36,7 +36,12 @@ namespace Ts3Fixes
         // inside Sim.IsPointInLotSafelyRoutable (RoutableCacheHook): never marked. Per task (docs/584 §3): with routableasync the
         // check's plan sleeps on its job, and another task's plan must not read this task's flag.
         static readonly UrTaskDepth sRoutableDepth = new UrTaskDepth();
-        static bool sInRoutableCheck { get { return sRoutableDepth.Tasks > 0 && sRoutableDepth.Depth(Simulator.CurrentTask.Value) > 0; } }
+        static bool sInRoutableCheck
+        {
+            get { return sRoutableDepth.Tasks > 0 && sRoutableDepth.Depth(Simulator.CurrentTask.Value) > 0; }
+            // only the released body (RoutableHook_v036) writes it: set true, then restore what it read
+            set { ulong t = Simulator.CurrentTask.Value; if (!value) sRoutableDepth.Exit(t); else if (sRoutableDepth.Depth(t) == 0) sRoutableDepth.Enter(t); }
+        }
         static bool sUfInLeg;          // D-leave walks its visible leg (UfLeave): plans inside are left to the game
 
         // docs/202 §5.6 (5): plans of >= kUfSlowPlanMs (wall, the hook's whole call: sync search, or the task's sleep for an async
