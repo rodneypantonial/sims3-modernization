@@ -145,10 +145,10 @@ namespace Ts3Fixes
         // after a page-in's check (when = pagein) or in the round trip: ids against the mark, then the released holders back
         static void CiPageIn(Lot lot, ulong id, List<ulong> ids, List<string> classes, string when)
         {
-            if (!CiOn()) { RsPageIn(id); return; }
+            if (!CiOn()) { RsfPageIn(id); return; }
             if (ids != null && CiCompare(id, ids, classes, when)) sCiChecks++;
             CiResPageIn(id);   // §58.8: our ids leave the native set, collision pairs remap the released refs first
-            RsPageIn(id);
+            RsfPageIn(id);
             CiReattach(id);
         }
 
@@ -156,7 +156,7 @@ namespace Ts3Fixes
         // attached ref leaves its list. rc = the page-in's answer; after a failed one only what is live gets its reference back
         static void CiLotIn(ulong id, int rc)
         {
-            if (CloudedIdentityCore.LotIn(rc)) { CiResPageIn(id); RsPageIn(id); }   // collision pairs remap the released refs first, as CiPageIn
+            if (CloudedIdentityCore.LotIn(rc)) { CiResPageIn(id); RsfPageIn(id); }   // collision pairs remap the released refs first, as CiPageIn
             try { CiReattach(id); }
             catch (Exception x) { DiagLine("clouded-ids: FAIL reattach lot=0x" + id.ToString("X16") + " threw " + x.GetType().Name); }
         }
@@ -187,7 +187,7 @@ namespace Ts3Fixes
         // world load (born = the native born list is open) and quit: the native set starts empty; born lots' mark ids go in
         static void CiResWorld(bool born)
         {
-            RsWorld(born);
+            RsfWorld(born);
             sCiRes.Clear(); sCiTwinDropped.Clear(); sCiResLive = -1; sCiResAdded = sCiResFull = sCiRemaps = 0;
             if (!CiResOn()) return;
             try
@@ -255,7 +255,7 @@ namespace Ts3Fixes
                     ulong o = CloudedIdentityCore.U64(CloudedIc.Reserve(6, (uint)k, 0), CloudedIc.Reserve(7, (uint)k, 0));
                     ulong nu = CloudedIdentityCore.U64(CloudedIc.Reserve(8, (uint)k, 0), CloudedIc.Reserve(9, (uint)k, 0));
                     if (sCiTwinDropped.Remove(nu)) continue;   // §211: the copy was dropped, the holders keep the original
-                    RsMove(o, nu);
+                    RsfMove(o, nu);
                     int h = 0;
                     foreach (List<CloudedIdentityCore.Ref> refs in sCiOut.Values) h += CloudedIdentityCore.Remap(refs, o, nu);
                     foreach (List<CiUrn> urns in sCiUrns.Values) foreach (CiUrn e in urns) if (e.UrnId == o) { e.UrnId = nu; h++; }

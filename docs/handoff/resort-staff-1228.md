@@ -1,6 +1,6 @@
 # resort-staff-1228: hired resort staff lost when the lot clouds
 
-Status 2026-12-28: step 1 (reads) done, steps 2 to 4 not started. No code changed. Nothing compiled, tested or run.
+Status 2026-12-28, second session: fix, selftest and wiring built (see "Built"). Proof job (repro + queue) NOT written. No game run.
 Branch `bugfix/resort-staff-1228` from 26a98e8d4. Applies to every resort, household-owned included.
 
 ## Fault (static reading, not seen in game)
@@ -33,7 +33,26 @@ At page-in `RegisterObject` adds an empty record only if the key is missing. `En
 5. After a successful page-in only: move records by the collision pairs first, then run EA's body for ids of that lot that did not come back. After a failed page-in keep everything. `RzCatchUp` is called from `CbVenueReplay`; check that both page-in paths reach it before using that spot.
 6. Saved stack: `EndService` calls `ServiceSituation.SetToLeave`, not read; if it can yield, our hook frame could be in a save. Settle this before building.
 
+## Built
+- Gate: can `SetToLeave` sleep? Treat as yes. `ResortWorkerSituation.SetToLeave` -> `SetState(LeaveLot)` -> queues an interaction; no sleep in these bodies, but the queue insert sends an event whose listeners can reach `Simulator.Sleep` [verified as a static call path by name in the 1.69 IL; inferred that it ever happens live].
+  So `RsfEndShift` does EA's `EndService` itself, with `SetToLeave` in EA's `OneShotFunctionTask` (delegate on EA's object, none of our methods on that stack). A sale also takes this way: the Sim leaves one task step later than in EA.
+- `ResortStaffCore.cs` (pure), `CloudedResortStaff.cs` (hooks). Replaces design points 2 to 5:
+  - Object overload (only `Dispose` calls it): keep only while our drop of that lot runs and the id is in its list. A sale deletes, whatever lot is out.
+  - Id overload (staffing pass): object not found and any lot out = keep. The lot need not be named, so the content of `sCiMark` does not decide this.
+  - Page-in: `RsfMove` with the collision pairs, then `RsfPageIn` removes records of that lot's ids whose object is missing. Called from `CiPageIn`, `CiLotIn` (only when `LotIn(rc)`) and `CiUrnsBack`. A failed page-in keeps everything.
+  - An orphan of a lot without a mark list stays until no lot is out, then EA's next pass deletes it.
+- EA detail: `FindAssignment` enumerates the records while the id overload removes one, so a removal there breaks off that pass (static reading). `RsfPageIn` removes outside the pass.
+- Switch `cloudedresortstaff` (`kCloudedResortStaff`), default on: it is a Clouding fix; off = EA's delete, the control arm. Session harness op `resort-staff` (next to `resort-own`) lists every record.
+- Selftest `node tools/selftest/resortstaff/run.ts --mutate`: 19 of 19 mutants killed.
+- Compile script, both versions: `_selftest-logs/resort-staff-1228-build.sh` in the worktree root folder. Result: COMPILE_RESULT
+
+## Static review and pre-mortem
+- Not checked: whether EA's pool clean-up (`CheckIfSimsShouldBeRemovedFromPool`, called by `ValidateWorkersInternal`) drops a hired Sim while the lot is out; then EA itself picks another Sim although the record is kept.
+- A save made while a slice is half done: the save flushes the slice first (existing rule), not re-read here.
+- A `CbFinish` that ends in "judge-late" reaches `CiPageIn` or `CiLotIn` later; until then the lot counts as out and records stay.
+- The delete of a lot's record depends on `GameObject.GetObject` right after the page-in; an object that comes in later than the check would lose its record.
+
 ## Left
-- Step 2 fix; step 3 selftest with a mutation per case (drop, not found while out, id moved, sale, object missing after page-in, failed page-in), compile for 1.67 and 1.69; step 4 repro and queue with a fix-off control that must fail, not run.
-- Proof job: Island Paradise. Buy a resort, hire a named Sim who is not first in the list on desk, bar and food stand, set a uniform, make another family active, page out, assert the records, run `FindAssignment` while out, page in, assert; then page out, save, load, `FindAssignment`, page in, assert. Negative: sell a staffed object on a loaded lot, its record must go.
-- PLAN.md, fix ledger, docs/51 and registry: not updated.
+- Step 4: agent step, repro and queue. Proof job: Island Paradise. Buy a resort, hire a named Sim who is not first in the list on desk, bar and food stand, set a uniform, make another family active, page out, assert the records (op `resort-staff`), run `FindAssignment` while out, page in, assert; then page out, save, load, `FindAssignment`, page in, assert. Control: `cloudedresortstaff` off must FAIL. Negative: sell a staffed object on a loaded lot, its record must go.
+  New for it: an op that hires a given Sim and sets a uniform, one that runs `FindAssignment`, one that sells the object. `fix-repro-check.ts` has a placeholder line for the switch: replace it.
+- PLAN.md, fix ledger, docs/51, docs/index.md and registry: not updated. No selftest-all, gate, build registration or push (lane rules).

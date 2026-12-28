@@ -25,18 +25,18 @@ const real: Src = Object.fromEntries(files.map(f => [f, rd(f)]));
 const before = (t: string, a: string, b: string) => { const i = t.indexOf(a), j = t.indexOf(b); return i >= 0 && j > i; };
 const wiring = (s: Src): [string, boolean][] => {
   const rs = s['CloudedResortStaff.cs'], id = s['CloudedIdentity.cs'], rc = s['CloudedRecloud.cs'];
-  const unreg = rs.slice(rs.indexOf('static bool RsUnregister('), rs.indexOf('static List<ResortWorker> RsServices('));
+  const unreg = rs.slice(rs.indexOf('static bool RsfUnregister('), rs.indexOf('static List<ResortWorker> RsfServices('));
   return [
-    ['the shift ends before any answer, so EA\'s body finds none', before(unreg, 'RsEndShift(w, info);', 'if (!RsOn()) return false;')],
+    ['the shift ends before any answer, so EA\'s body finds none', before(unreg, 'RsfEndShift(w, info);', 'if (!RsfOn()) return false;')],
     ['the Sim leaves in EA\'s one-shot task, never in our frame', rs.includes('OneShotFunctionTask(s.SetToLeave)') && !/SetToLeave\(\)|DisposeOrig\(ownerObject\);/.test(rs)],
-    ['ids noted before the drop', before(rc, 'sRs.Out(id, vector);', 'RcSliceIndex(sl);')],
-    ['drop marked around the destroys only', before(rc, 'sRsDropping = s.Id;', 'try { g.Destroy(); s.Destroyed++; }') && rc.includes('finally { sRsDropping = rsWas;')],
-    ['records move with the collision pairs', id.includes('RsMove(o, nu);')],
-    ['failed page-in keeps everything', id.includes('if (CloudedIdentityCore.LotIn(rc)) { CiResPageIn(id); RsPageIn(id); }')],
-    ['checked page-in: pairs first, then the missing', /CiResPageIn\(id\);[^\n]*\n\s*RsPageIn\(id\);\n\s*CiReattach\(id\);/.test(id)],
-    ['identity switch off still checks', id.includes('if (!CiOn()) { RsPageIn(id); return; }')],
-    ['world load and quit', id.includes('static void CiResWorld(bool born)\n        {\n            RsWorld(born);')],
-    ['urn path', s['CloudedIdentityUrn.cs'].includes('if (isIn) { CiResPageIn(lot); RsPageIn(lot); }')],
+    ['ids noted before the drop', before(rc, 'sRsf.Out(id, vector);', 'RcSliceIndex(sl);')],
+    ['drop marked around the destroys only', before(rc, 'sRsfDropping = s.Id;', 'try { g.Destroy(); s.Destroyed++; }') && rc.includes('finally { sRsfDropping = rsWas;')],
+    ['records move with the collision pairs', id.includes('RsfMove(o, nu);')],
+    ['failed page-in keeps everything', id.includes('if (CloudedIdentityCore.LotIn(rc)) { CiResPageIn(id); RsfPageIn(id); }')],
+    ['checked page-in: pairs first, then the missing', /CiResPageIn\(id\);[^\n]*\n\s*RsfPageIn\(id\);\n\s*CiReattach\(id\);/.test(id)],
+    ['identity switch off still checks', id.includes('if (!CiOn()) { RsfPageIn(id); return; }')],
+    ['world load and quit', id.includes('static void CiResWorld(bool born)\n        {\n            RsfWorld(born);')],
+    ['urn path', s['CloudedIdentityUrn.cs'].includes('if (isIn) { CiResPageIn(lot); RsfPageIn(lot); }')],
     ['hooks applied', s['CloudedBorn.cs'].includes('ApplyCloudedResortStaff();')],
   ];
 };
@@ -58,11 +58,11 @@ const MUT: [string, string, string][] = [
 ];
 const WMUT: [string, string, string, string][] = [
   ['EA leave call in our frame', 'CloudedResortStaff.cs', 'Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(s.SetToLeave))', 's.SetToLeave()'],
-  ['shift not ended', 'CloudedResortStaff.cs', '            RsEndShift(w, info);\n            if (!RsOn())', '            if (!RsOn())'],
-  ['ids not noted', 'CloudedRecloud.cs', 'sRs.Out(id, vector);', ''],
-  ['drop never unmarked', 'CloudedRecloud.cs', 'finally { sRsDropping = rsWas;', 'finally {'],
-  ['pairs not followed', 'CloudedIdentity.cs', 'RsMove(o, nu);', ''],
-  ['failed page-in deletes', 'CloudedIdentity.cs', '{ CiResPageIn(id); RsPageIn(id); }', 'CiResPageIn(id); RsPageIn(id);'],
+  ['shift not ended', 'CloudedResortStaff.cs', '            RsfEndShift(w, info);\n            if (!RsfOn())', '            if (!RsfOn())'],
+  ['ids not noted', 'CloudedRecloud.cs', 'sRsf.Out(id, vector);', ''],
+  ['drop never unmarked', 'CloudedRecloud.cs', 'finally { sRsfDropping = rsWas;', 'finally {'],
+  ['pairs not followed', 'CloudedIdentity.cs', 'RsfMove(o, nu);', ''],
+  ['failed page-in deletes', 'CloudedIdentity.cs', '{ CiResPageIn(id); RsfPageIn(id); }', 'CiResPageIn(id); RsfPageIn(id);'],
 ];
 
 let bad = 0;
