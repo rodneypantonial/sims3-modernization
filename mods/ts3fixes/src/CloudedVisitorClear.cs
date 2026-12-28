@@ -200,12 +200,15 @@ namespace Ts3Fixes
         // ---- beds of Sims without their body whose home lot is out at save time: kept in the per-save file (played.cpp) ----
         static bool sDsBedsRead;
 
+        // every switch whose path removes a body (DsBedsOff): unload de-sim and its far take, farsimt4, far scene and group, visitor clear
+        static bool DsBedsOn() { return UdOn() || Ft4On() || ScnOn() || ShortcutOn("cloudedvisitorclear"); }
+
         // after a successful save, before HmSave ("ownend" uses the save mark up)
         static void DsBedSave()
         {
             try
             {
-                if (!ShortcutOn("cloudedvisitorclear")) return;
+                if (!DsBedsOn() && sDsBeds.Count == 0) return;
                 HmLoad();
                 DsBedsRead();   // a save before the first tick must not drop the stored list
                 int n = 0;
@@ -230,7 +233,7 @@ namespace Ts3Fixes
         // once per load, when the household is known: the records go back to sDsBeds; DsBedsGive's rules decide the rest
         static void DsBedsRead()
         {
-            if (sDsBedsRead || Household.ActiveHousehold == null || !ShortcutOn("cloudedvisitorclear")) return;
+            if (sDsBedsRead || Household.ActiveHousehold == null || !DsBedsOn()) return;
             sDsBedsRead = true;
             try
             {

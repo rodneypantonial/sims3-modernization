@@ -121,6 +121,7 @@ static int g_plBedN, g_plBedNewN;
 static u64 g_plBedNhd;  // 0 = not a whole list
 static bool g_plBedOver;
 
+// mutant: ["a row with a missing number is taken", "!PlParseId(s, sp, &row[i])) return false;", "false) return false;"]
 // "<a> <b> <c>"; false when a number is missing, 0 or bad.
 static bool PlBedRow(const char* s, const char* end, u64* row) {
     for (int i = 0; i < 3; i++) {
@@ -131,6 +132,7 @@ static bool PlBedRow(const char* s, const char* end, u64* row) {
     return true;
 }
 
+// mutant: ["more rows than room are stored", "if (n < max && PlBedRow(", "if (PlBedRow("]
 // The "# bed <row>" and "# bednhd <mark>" lines of a file text. Returns the rows stored; *nhd = 0 when the list has no end line.
 static int PlBedOf(const char* txt, size_t len, u64 (*rows)[3], int max, u64* nhd) {
     int n = 0;
@@ -328,6 +330,14 @@ static u8 PlLostLine(const char* s) {
 // mutant: ["a rejected line keeps the last answer", "g_plAnswer = 0;  // unknown", "(void)0;"]
 // mutant: ["the stamp is the clock alone", "g_plSealNhd && PlLoadedMark(kPlForSeal) == g_plSealNhd", "true"]
 // mutant: ["a missing mark matches a missing mark", "g_plSeal == id && g_plSealNhd &&", "g_plSeal == id &&"]
+// mutant: ["bed rows are not written", "for (int i = 0; ok && i < g_plBedN; i++) {", "for (int i = 0; false; i++) {"]
+// mutant: ["a cut bed list counts as whole", "g_plBedNhd = g_plBedOver ? 0 : mark;", "g_plBedNhd = mark;"]
+// mutant: ["a travel save replaces the bed list", "if (mark) {\n            memcpy(g_plBed,", "if (true) {\n            memcpy(g_plBed,"]
+// mutant: ["bedend uses the save mark up", "const u64 mark = ClSavedMarkPeek();  // \"ownend\" comes after this", "const u64 mark = ClSavedMark();  // \"ownend\" comes after this"]
+// mutant: ["bed rows outlive an unsaved game", "g_plBedN = 0; g_plBedNhd = 0; Log(", "Log("]
+// mutant: ["a stale bed list is answered", "g_plBedNhd == mark ? 1 : 0;", "g_plBedNhd != 0 ? 1 : 0;"]
+// mutant: ["a row past the list is answered", "r >= (unsigned long)g_plBedN) return;", "r >= (unsigned long)kPlBedMax) return;"]
+// mutant: ["a word past the row is read", "if (word < 3 && bit < 64)", "if (bit < 64)"]
 static void PlLine(const char* s) {
     u64 id;
     g_plAnswer = 0;  // unknown or rejected: never the answer to the line before

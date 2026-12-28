@@ -63,6 +63,9 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', '&& !FarBuffCore.Refuse(FbClass(s), true)'],
   // bed records in the per-save file; the test op
   ['CloudedBorn.cs', 'try { PlayedSyncKey(); DsBedSave(); }'],
+  ['CloudedVisitorClear.cs', 'static bool DsBedsOn() { return UdOn() || Ft4On() || ScnOn() || ShortcutOn("cloudedvisitorclear"); }'],
+  ['CloudedVisitorClear.cs', 'if (!DsBedsOn() && sDsBeds.Count == 0) return;'],
+  ['CloudedVisitorClear.cs', 'ActiveHousehold == null || !DsBedsOn()) return;'],
   ['CloudedVisitorClear.cs', 'DsBedsRead();   // a save before the first tick'],
   ['CloudedVisitorClear.cs', 'if (!Core.BedKeep(DsPlayer(r.D))) continue;'],
   ['CloudedVisitorClear.cs', '!Core.BedKeep(DsPlayer(d)) || d.Household == null'],
