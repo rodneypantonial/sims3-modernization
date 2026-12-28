@@ -159,3 +159,29 @@ Left, in order:
 2. Run the four new `// mutant:` comments (CloudedSaveBarrier.cs); check each is killed.
 3. Not covered by a row: the `SbQueueLater` move-out of SbLater is covered only by the old SbLater rows.
 4. g_swKeepStrict == 2 and the join of never-refuse (next agent).
+
+## Ninth pass (2026-12-28, git and reading only; nothing compiled or run)
+
+Merged 002994042 (bugfix/lostlist-write-1228) at eaeb4fa07, no conflicts.
+
+Three world-file hashes per game save [verified by reading]: `ClSavedMark` (clouded.cpp:1818) from `seal` (played.cpp:323,
+only if `sPlayedComplete` and the played file is open), `ownend` (played.cpp:339) and `lostsave` (played.cpp:270, only with
+`lostsimkeep`). Order in `CbSaveHook.SaveGameHook` (CloudedBorn.cs:1948-1953), right after `SaveGameOrig` returns 0 and not
+travel: PlayedSeal, HmSave (ownend), LsWrite (lostsave), all synchronous `DiagLine` calls with no sleep, inside the SbRun
+write. Player, forced, background and queued saves (SbLater, SbQueueLater, new-name tries) all write through that hook, so the
+list is written before another save can start. `g_swDone` is emptied only at the next native save start (savewrite.cpp:1001)
+and set on result 0 (:1016). A refused save writes no list and keeps it in memory. Travel saves (`SaveTravelHook`) and the
+kept old bodies `_v035`/`_v034` send no lost line, as before. Cost of the third hash: not measured.
+
+`g_swKeepStrict == 2` traced [verified by reading]: no code change needed. It is the clear-NPC copy-only save
+(`ClearNpcCore.CopyRun`, op 12 id 2). The barrier's copy write (CloudedSaveBarrier.cs:651) calls `CnCopy(ea)` without
+`SgKeepWrite`, so nothing re-arms strict 1 or 0 over it. The info step copies, returns 11 (copy made or failed), and :727
+calls `SbNewName`, so SaveHook writes under a new name; `copy` is only true when a new name can follow (:625). `over`
+clears `copy` before that, and `SbRunOnce` disarms a left-over request (:598). Never-refuse (ab4c41132) is not merged.
+
+Open checks, in run order:
+1. C:\ts3wt\save-join-1228-m.sh (saveaudit, savebarrier, saveguard, directsave, compile 1.67 and 1.69).
+2. Native build, `selftest.exe --played`, `--clouded`, `--savekeep 1..14`, full native selftest.
+3. clearnpc selftest (copy-only path).
+4. Mutants: the four in CloudedSaveBarrier.cs, the new one at clouded.cpp:1817.
+5. Game: save with a Sim on the lost list, then load from the menu.
