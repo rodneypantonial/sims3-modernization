@@ -75,7 +75,7 @@ const SAVE_FIXES = ['fastreftable', 'cachedreflection', 'footprint', 'compress',
 const ROUTE_FIXES = ['routeasync', 'discourage'] as const; // --fixes shipped
 type Fix = typeof SAVE_FIXES[number] | typeof ROUTE_FIXES[number];
 // the --script-on switches that the agent's `patches` answer does not show as on
-export const scriptNotOn = (names: string[], p: any) => names.filter(n => p?.[n] !== true);
+export const scriptNotOn = (names: string[], p: any) => names.filter(n => p?.[n] !== true && p?.unlisted?.[n] !== true);
 // --recloud-first: the verdict line; a lot out with objects>=1 is the only PASS
 export const RECLOUD_ACCEPT = '^recloud: recloud out lot=0x[0-9A-F]{16} objects=[1-9][0-9]* ';
 export async function recloudFirst(io: FreeIO): Promise<string> {
@@ -83,7 +83,8 @@ export async function recloudFirst(io: FreeIO): Promise<string> {
   // mutant: ["a refused re-cloud passes", "r.ok ?", "true ?"]
   return r.ok ? `recloud-first: PASS ${r.result}` : `FAIL: hollow repro: recloud-first: ${String(r.error).replace(/^hollow: /, '')}`;
 }
-// mutant: ["a switch that stayed off passes","names.filter(n => p?.[n] !== true)","names.filter(n => false)"]
+// mutant: ["a switch that stayed off passes","names.filter(n => p?.[n] !== true && p?.unlisted?.[n] !== true)","names.filter(n => false)"]
+// mutant: ["an unlisted switch read as off"," && p?.unlisted?.[n] !== true",""]
 export function fixSet(shipped: boolean): readonly Fix[] { return shipped ? ROUTE_FIXES : SAVE_FIXES; }
 
 // Why a save fix is not in this game, from ts3native.log (rewritten per game start) and ts3fixes.applied. `broken` = it
@@ -401,6 +402,7 @@ if (values['self-check']) {
     const tied = `recloud: recloud refused ${L}: a tied Sim routes to the lot: sim=Ann Bo route=near (retry)`;
     for (const m of [[{ name: 'Ann Bo' }], []]) assert.match(await recloudFirst(io(tied, m)), /^FAIL: hollow repro: .*not cancelled/, 'household or unknown scope: hollow, untouched'); }
   assert.deepEqual(scriptNotOn(['a', 'b', 'c'], { a: true, b: false }), ['b', 'c']); assert.deepEqual(scriptNotOn(['a'], undefined), ['a']); assert.deepEqual(scriptNotOn(['a'], { a: true }), []);
+  assert.deepEqual(scriptNotOn(['a', 'b'], { unlisted: { a: true, b: false } }), ['b'], 'a switch under unlisted');
   { // keepSaves copies the folder where save-diff.ts looks under TS3_USER; a missing save is skipped
     const d = join(tmpdir(), `sm-keep-${process.pid}`), src = join(d, 'src');
     mkdirSync(join(src, 'Matrix-X-off-1.sims3'), { recursive: true }); writeFileSync(join(src, 'Matrix-X-off-1.sims3', 'w.nhd'), 'x');

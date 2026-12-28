@@ -153,6 +153,17 @@ for (const gone of ['HiddenNow(', 'CarriedHidden(', 'HiddenLeft(', 'sCbSaveHidde
     born.replace('if (!kS[j] && CbMovieSetReslot(id, g, p)) kS[j] = true;', ''), born.replace('g.UnParent();\n            bool ok', 'bool ok').replace('g.UnParent();\r\n            bool ok', 'bool ok')];
   if (msMut.some(msOk)) { console.log('FAIL §220.4 wiring mutant survived'); process.exit(1); }
   console.log('§220.4 MovieSet pairing wired, ' + msMut.length + ' mutants killed');
+  // two loads: a save load does not mark again, so the second page-in still needs the parents of the first mark
+  const twoLoadOk = (b: string) => {
+    const quit = b.slice(b.indexOf('static void CbWorldQuit('), b.indexOf('static void CbMark()'));
+    const mark = b.slice(b.indexOf('static void CbMark()'));
+    return quit.length > 0 && !quit.includes('sCbMsPar.Clear()') && !quit.includes('sCbMarkClasses.Clear()')
+      && /sCbMarkClasses\.Clear\(\);.*sCbMsPar\.Clear\(\);/.test(mark);
+  };
+  if (!twoLoadOk(born)) { console.log('FAIL §220.4: movie-set parents do not live with the mark tables across two loads'); process.exit(1); }
+  const tlMut = [born.replace('Cb2Reset(); sTsHeld.Clear();   // docs/405', 'Cb2Reset(); sTsHeld.Clear(); sCbMsPar.Clear();   // docs/405'), born.replace('FpClear(); sCbMsPar.Clear();', 'FpClear();')];
+  if (tlMut.some(twoLoadOk)) { console.log('FAIL §220.4 two-load mutant survived'); process.exit(1); }
+  console.log('§220.4 movie-set parents keep across two loads, ' + tlMut.length + ' mutants killed');
 }
 // docs/408 season settings live: the season log keeps each transition's previous season (EA skips disabled seasons) and the
 // plant catch-up passes it to SeasonAt; mutants with either piece dropped must fail the same check.
@@ -1061,8 +1072,8 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const dir = join(ROOT, 'mods', 'ts3fixes', 'src');
   const rz = readFileSync(join(dir, 'CloudedResort.cs'), 'utf8'), dr = readFileSync(join(dir, 'CloudedDayReplay.cs'), 'utf8'), cb = readFileSync(join(dir, 'CloudedBorn.cs'), 'utf8'), cc = readFileSync(join(dir, 'CloudedCensus.cs'), 'utf8');
   const skipLine = 'return RzOn() && lot != null && hh != null && hh.RealEstateManager != null && hh.RealEstateManager.FindVenueProperty(lot) == null && CbOut(lot);';
-  const factGuard = 'if (hh == null || hh.RealEstateManager == null || hh.RealEstateManager.FindVenueProperty(lot) != null) { sRzMarkKept++; return CloudedCore.kYes; }';
-  const ok = (s: string) => s.includes(skipLine) && s.includes(factGuard) && s.includes('bool born = checkins == 0;') && s.includes('if (c == null) { sRzMarkKept++; return CloudedCore.kYes; }')
+  const factGuard = 'if (hh == null || hh.RealEstateManager == null || hh.RealEstateManager.FindVenueProperty(lot) != null) { if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }';
+  const ok = (s: string) => s.includes(skipLine) && s.includes(factGuard) && s.includes('bool born = checkins == 0;') && s.includes('if (c == null) { if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }')
     && s.includes('try { lot = sRzOwner.GetValue(rm) as Lot; skip = RzSkip(lot); }') && s.includes('catch (Exception) { skip = false; }') && s.includes('if (!skip) { DoUpdateOrig(); return; }')
     && s.includes('if (lot.CommercialLotSubType != CommercialLotSubType.kEP10_Resort) return CloudedCore.kNo;') && s.includes('if (!RzOn()) return CloudedCore.kYes;')
     && s.indexOf('sRzMissed.Remove(id);') > 0 && s.indexOf('sRzMissed.Remove(id);') < s.indexOf('Bind(typeof(RzVoidFn), rm, sRzDoUpdate)');
@@ -1070,7 +1081,7 @@ console.log(`mutations killed ${killed}/${mutants.length}`);
   const muts = [
     rz.replace(' && hh != null', ''), rz.replace(' && hh.RealEstateManager.FindVenueProperty(lot) == null', ''), rz.replace(' && CbOut(lot);', ';'), rz.replace('return RzOn() && ', 'return '),
     rz.replace('hh == null || ', ''), rz.replace(' || hh.RealEstateManager.FindVenueProperty(lot) != null', ''), rz.replace('bool born = checkins == 0;', 'bool born = true;'),
-    rz.replace('if (c == null) { sRzMarkKept++; return CloudedCore.kYes; }', ''), rz.replace('catch (Exception) { skip = false; }', 'catch (Exception) { skip = true; }'),
+    rz.replace('if (c == null) { if (!sRvQuiet) sRzMarkKept++; return CloudedCore.kYes; }', ''), rz.replace('catch (Exception) { skip = false; }', 'catch (Exception) { skip = true; }'),
     rz.replace('if (!RzOn()) return CloudedCore.kYes;', ''), rz.replace('sRzMissed.Remove(id);', ''),
   ];
   const surv = muts.findIndex(ok);

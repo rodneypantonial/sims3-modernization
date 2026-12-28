@@ -66,6 +66,7 @@ namespace Ts3Fixes
             Lot home = s.LotHome;
             bool gone = home != null && VcLotOutNow(home.LotId);
             if (!gone && home != null && home != target && s.SimDescription.IsHuman && VcBedsOf(s).Count == 0) VcClaimBed(s, home);
+            if (!gone && home != target && s.SimDescription.IsHuman && VcBedsOf(s).Count > 0 && VcRelsOf(s.SimDescription).Count == 0) VcMeet(s);
             return VK.PutSkip(home == target, gone, gone ? 0 : VcBedsOf(s).Count, VcRelsOf(s.SimDescription).Count, !s.SimDescription.IsHuman);
         }
 
@@ -76,6 +77,22 @@ namespace Ts3Fixes
             foreach (Bed b in home.GetObjects<Bed>())
                 foreach (BedData p in b.PartComp.PartDataList.Values)
                     if (p.Owner == null) { p.Owner = s; DiagLine("visitorclear put: claimed a bed sim=" + RcSimName(s)); return; }
+        }
+
+        // setup, test only: a freshly loaded NPC may know nobody; make one relationship with another NPC so there is one to compare.
+        // NPC only on both ends: no household, selectable or unknown-scope Sim.
+        static void VcMeet(Sim s)
+        {
+            foreach (Sim o in Sims3.Gameplay.Queries.GetObjects<Sim>())
+            {
+                if (o == null || o == s || o.HasBeenDestroyed || o.SimDescription == null || !o.SimDescription.IsHuman) continue;
+                if (VcPlayer(o) || !Core.BedKeep(DsPlayer(o.SimDescription))) continue;
+                Relationship r = Relationship.Get(s.SimDescription, o.SimDescription, true);
+                if (r == null || r.LTR == null) continue;
+                r.LTR.UpdateLiking(30f);
+                DiagLine("visitorclear put: made a relationship sim=" + RcSimName(s) + " other=" + RcSimName(o));
+                return;
+            }
         }
 
         static string VcSay(string s) { DiagLine(s); return s; }
@@ -96,6 +113,7 @@ namespace Ts3Fixes
                 m.Loads = sVcLoads; m.At = SimClock.ElapsedTime(TimeUnit.Minutes); m.Beds = VcBedsOf(s); m.Rels = VcRelsOf(d);
                 List<FbRec> carried = FbRead(s, true);
                 if (carried != null) foreach (FbRec r in carried) m.Moods[r.B.Guid] = r.Left;
+                if (VK.Hollow(m.Pet, m.Beds.Count, m.Rels.Count, m.Moods.Count)) return VcSay("visitorclear mark: REFUSED nothing to compare sim=" + RcSimName(s) + " beds=" + m.Beds.Count + " relationships=" + m.Rels.Count + " moodlets=" + m.Moods.Count);
                 sVcMarks[m.Id] = m;
                 return VcSay("visitorclear mark: sim=" + RcSimName(s) + " id=" + m.Id + " beds=" + m.Beds.Count + " relationships=" + m.Rels.Count + " moodlets=" + m.Moods.Count + " (memory only)");
             }

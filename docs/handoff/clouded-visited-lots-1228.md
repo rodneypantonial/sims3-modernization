@@ -474,3 +474,16 @@ Selftest-all and the gate were not run (a game chain was running). No runs of th
 - Chain `cvl-a-1228` (queue A) is to be started after this commit, behind `trip-save-hold-1228`. While it waits or runs, change nothing in this worktree:
   its jobs read repros.json from disk.
 - Left: queue B run, selftest-all, gate.
+
+## Handoff 2026-12-29: fixes combined, package NOT rebuilt
+
+Done (source + tests): merged bugfix/visitorclear-bed-1228 and bugfix/cvl-census-1228; `VcMeet` gives a bedded NPC without
+relationships one with another NPC; `visitorclear mark` answers REFUSED when a human has no bed, relationship or moodlet;
+sCbMsPar kept across world quit (two-load check + mutants); save-matrix `--script-on` reads `unlisted`; the on-matrix job
+forbids `visitor-clear: switch-lost` (new line: own switch was on, effective switch now off); docs/415 resort selftest
+strings brought up to cc649b8a2e (it failed on the lane head). Ran OK: cloudedcensus, visitorclear (134 mutants), save-matrix --self-check.
+
+Open, in order:
+1. Build ts3fixes from the commit, register (builds.json), repin queues 1228a, 1228b, clouded-lot-visitors-1227.json. Native unchanged.
+   Until then queue B's switch-lost forbid cannot fire (old package).
+2. Dry-run both queues. 3. selftest-all, rule review, gate. 4. Queue A as cvl-a-1228-r2, then queue B.

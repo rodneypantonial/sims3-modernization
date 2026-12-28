@@ -77,10 +77,13 @@ namespace Ts3Fixes
         static readonly VcOtherType sVcOs = new VcOtherType();
 
         static int sVcSwitch = -1;
+        static bool sVcSet;   // its own switch was on once in this process (never reset): "switch-lost" marks an off that is wrong for a queue
         static bool VcOn()
         {
-            bool on = RtOn() && UhOn() && DrOn() && UdOn() && ShortcutOn("cloudedvisitorclear");
-            if (sVcSwitch != (on ? 1 : 0)) { sVcSwitch = on ? 1 : 0; DiagLine("visitor-clear: switch=" + on); }
+            bool own = ShortcutOn("cloudedvisitorclear"), on = own && RtOn() && UhOn() && DrOn() && UdOn();
+            if (own) sVcSet = true;
+            int state = on ? 1 : sVcSet ? 2 : 0;
+            if (sVcSwitch != state) { sVcSwitch = state; DiagLine("visitor-clear: switch=" + on); if (state == 2) DiagLine("visitor-clear: switch-lost"); }
             return on;
         }
 
