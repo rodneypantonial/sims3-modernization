@@ -1888,7 +1888,18 @@ namespace Ts3Fixes
             // still unseen at H, is held for the rest of the walk and placed at the goal; the real plan from the goal is returned.
             // false = plan normally from where the Sim stands (at the start, or at H after the visible leg: nothing visible lost).
             // Apart from UfLeave: its frame can be saved asleep (UfHold, TgHold) and must hold no struct of ours.
-            static void UfFillAsk(object route, Lot goalLot, Vector3 goal, RouteProfile prof) { sUfFill = new UfFill { Route = route, GoalLot = goalLot, Goal = goal, Prof = prof }; }
+            // true = the goal is routable and its verdict is D; else counted, and an unknown verdict is asked for.
+            static bool UfLeaveAsk(Route route, Sim sim, Lot goalLot, Vector3 goal)
+            {
+                RouteProfile prof = ProfileOf(sim);
+                if (!route.IsPointRoutable(goal) || !prof.Ok) return UfNo(339);
+                bool? gv = UfVerdict(sim, goalLot, prof, goal);
+                if (gv == true) return true;
+                int[] c = PatchCounters();
+                if (gv == false) c[322]++;
+                else { c[326]++; sUfFill = new UfFill { Route = route, GoalLot = goalLot, Goal = goal, Prof = prof }; }
+                return false;
+            }
 
             bool UfLeave(Sim sim, Vector3 dest, out RoutePlanResult r)
             {
@@ -1908,11 +1919,7 @@ namespace Ts3Fixes
                 if (!UfOutdoorGround(dest)) return UfNo(335);
                 if (!UfFollows()) return UfNo(336);
                 if (!MayYield()) return UfNo(337);
-                RouteProfile prof = ProfileOf(sim);
-                if (!IsPointRoutable(dest) || !prof.Ok) return UfNo(339);
-                bool? gv = UfVerdict(sim, goalLot, prof, dest);
-                if (gv == false) { c[322]++; return false; }
-                if (!gv.HasValue) { c[326]++; UfFillAsk(this, goalLot, dest, prof); return false; }
+                if (!UfLeaveAsk(this, sim, goalLot, dest)) return false;
                 Vector3 h;
                 if (!UfColourA(start, sim.LotCurrent) || UfColourB(dest, goalLot) != 1) { c[322]++; return UfNo(338); }
                 if (!UfHandOff(start, dest, dist, out h)) { c[322]++; return false; }
