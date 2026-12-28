@@ -76,6 +76,20 @@ namespace Ts3Fixes
         static readonly RepeatRing sRepeats = new RepeatRing();
 
         // At the IC hook, before the plan. Bucket -1 = routesrc off (End does nothing).
+        // For the hooks that can sleep: the struct above stays out of their frame (route-frames-1228).
+        static void RouteSrcBegin(ScriptCore.Route r, int kind, Vector3 fromPt, out int bucket, out uint t0, out Vector3 goal)
+        {
+            RouteSrcCall call = RouteSrcBegin(r, kind, fromPt);
+            bucket = call.Bucket; t0 = call.T0; goal = call.Goal;
+        }
+
+        static void RouteSrcEnd(ScriptCore.Route r, int bucket, int kind, uint t0, Vector3 goal, bool ok)
+        {
+            RouteSrcCall call = default(RouteSrcCall);
+            call.Bucket = bucket; call.Kind = kind; call.T0 = t0; call.Goal = goal;
+            RouteSrcEnd(r, call, ok);
+        }
+
         static RouteSrcCall RouteSrcBegin(ScriptCore.Route r, int kind, Vector3 fromPt)
         {
             RouteSrcCall call = default(RouteSrcCall);

@@ -494,3 +494,8 @@ FoLotHook.DoorHook#locals@v0.3.7  restart once accepted, Rodney 2026-12-26
 IpCowHook.CowHook#locals@v0.3.7  as IpCowHook.CowHook: the released body cannot sleep, so its locals are never saved (2026-12-25)
 WildflowerTaskHook.GrowHook#locals@v0.3.7  restart once accepted, Rodney 2026-12-26
 UdDescHook.PosHook#locals@v0.3.7  as UdDescHook.PosHook: a released frame resumes in PosHook_v036 (released local [Sim]); the live body has another checksum (167cef97, released 6f25fd2a), so no released frame reads its locals (2026-12-25)
+# route-frames-c-1228 (group C): our types out of sleeping frames
+BPdHook.RunHook  one transient restart at load, accepted by Rodney for all older releases
+RheEnterHook.EnterHook  one transient restart at load, accepted by Rodney for all older releases
+BPdHook.RunHook#locals  one transient restart at load, accepted by Rodney for all older releases
+RheEnterHook.EnterHook#locals  one transient restart at load, accepted by Rodney for all older releases

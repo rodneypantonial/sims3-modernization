@@ -7,8 +7,8 @@
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { loadStandalone } from '../../managed-callgraph.ts';
-import { check, discoverSet, stableType } from '../../waiting-hook-locals.ts';
+import { loadStandalone, methodLocals } from '../../managed-callgraph.ts';
+import { callSites, check, discoverSet, stableType } from '../../waiting-hook-locals.ts';
 import { analyze } from '../../waiting-hook-sleep.ts';
 import type { Index } from '../../managed-callgraph.ts';
 
@@ -136,8 +136,49 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
   if (!/sRoutableForeign = check != null && !L3Ok\(check\) && !OwnSwap\(check\);/.test(src('FewerPlans.cs')) || !/static bool EaCheck\([^)]*\)\s*\{\s*if \(sRoutableForeign\) return [^;]*RoutableOrig\(lot, pos\);/.test(src('SpotEdgeMemo.cs'))) fail("EaCheck: another mod's hook on the routable check must be detected and called");
   if (!/static bool EaGoodStart\([^)]*\)\s*\{\s*if \(lot == null \|\| lot\.Corners == null\) return false;/.test(src('SpotEdgeMemo.cs'))) fail('EaCheck: a null lot or null corners must answer false, as EA does');
 }
+// Route plan frames (docs/handoff/route-frames-1228.md group A): no type of ours at all, plain structs and enums included,
+// as local (compiler temporaries too), argument, `this` or evaluation-stack value. A save with such a name needs our mod.
+{
+  const STRICT = ['RouteBackoffHook::PlanHook', 'RouteBackoffHook::ReplanHook', 'RouteBackoffHook::PlanFromPointHook', 'RouteBackoffHook::ReplanFromPointHook',
+    'RouteBackoffHook::UfPlan', 'RouteBackoffHook::UfPlanBody', 'RouteBackoffHook::PlanBackoffBody', 'RouteBackoffHook::PlanFailRepeat',
+    'RouteBackoffHook::AsyncWait', 'RouteBackoffHook::StepAside'];
+  const bad: string[] = [], canSleep = discoverSet(a);
+  for (const n of STRICT) {
+    const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.Fixes+' + n + '('));
+    if (!ms.length) fail('strict route frame method not found: ' + n);
+    for (const m of ms) {
+      const at = (what: string, t: string) => { if (/Ts3Fixes\./.test(t)) bad.push(`${m.id}: ${what} ${t}`); };
+      methodLocals(m).forEach((t, i) => at('local ' + i, t));
+      at('signature', m.id.slice(m.id.indexOf('(')));
+      // `this` is not listed: a hook runs on the game's Route object, the declared class is only in the method reference
+      // stack values count only below a call that can sleep (as waiting-hook-locals inspect)
+      for (const c of callSites(a, m)) if (/Orig$/.test(c.calleeName) || /Simulator::Sleep\(/.test(c.callee) || canSleep.some((x) => c.callee.startsWith(x.id))) c.stack.slice(0, Math.max(0, c.stack.length - c.consumed)).forEach((t) => at('stack', t));
+    }
+  }
+  if (bad.length) fail('a type of ours in a route plan frame that can sleep:\n' + [...new Set(bad)].join('\n'));
+}
 if (real.violations.length) fail('new save-unsafe hook frame(s) (fix, or allow-list with a proof in waiting-hooks.txt):\n' + real.violations.join('\n'));
 
+// Group C (same rule): the rabbit hole entry, the dance floor steps, the stand-and-wait cycle, the prank run, and their callers.
+{
+  const STRICT = ['Fixes+RheEnterHook::EnterHook', 'Fixes::DfGuard', 'Fixes::DfFind', 'Fixes::SwfCycle', 'Fixes+SwfObstacleHook::CycleHook', 'Fixes+BPdHook::RunHook'];
+  const bad: string[] = [];
+  for (const n of STRICT) {
+    const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.' + n + '('));
+    if (!ms.length) fail('strict group C method not found: ' + n);
+    for (const m of ms) {
+      const at = (what: string, t: string) => { if (/Ts3Fixes\./.test(t)) bad.push(`${m.id}: ${what} ${t}`); };
+      methodLocals(m).forEach((t, i) => at('local ' + i, t));
+      at('signature', m.id.slice(m.id.indexOf('(')));
+      for (const c of callSites(a, m)) {
+        c.stack.slice(0, Math.max(0, c.stack.length - c.consumed)).forEach((t) => at('stack', t));
+        // the invoked delegate is consumed by the call but stays live as the callee's `this`; DfNearFn only returns a list
+        if (/::Invoke\(/.test(c.callee) && !/DfNearFn/.test(c.callee)) at('delegate', c.callee);
+      }
+    }
+  }
+  if (bad.length) fail('a type of ours in a group C frame that can sleep:\n' + [...new Set(bad)].join('\n'));
+}
 // Allow lines "# no-sleep <hash>" are proofs from the sleep triage: recompute from the real DLL and the callgraph index; stale = fail.
 const GC = process.env.TS3_GAME_COPY ?? join(ROOT, 'game-copy');   // a worktree has none: point at the main checkout's
 const IDX = join(GC, 'analysis', 'callgraph', 'index.json');
