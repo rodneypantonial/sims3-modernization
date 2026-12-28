@@ -29,7 +29,8 @@ namespace Ts3Fixes
         }
 
         // Released (v0.3.5 to v0.3.7) sums of methods of ours that now point at ANOTHER method (same IL shape). A dropped frame has
-        // no name left to tell them apart, so none of our methods takes it: the game drops the task and it starts once again.
+        // no name left to tell them apart, so none of our methods takes it: the game drops the whole task and resets its
+        // object; the task itself is gone, not started again.
         // tools/selftest/oldframes reads this list and fails on a new collision or an entry that catches none.
         public static readonly uint[] Refused = {
             0x08d81b80,  // LswFind(Sim, ..), would go on in SituWatchCore.Decide
