@@ -112,7 +112,7 @@ export const EXEMPT: Record<string, string> = {
   rhimportcache: 'load-time cache during the world-file character import (docs/130): measured by new-game load A/B on Sims University, not a forced live-mode repro',
   rhimportcacheverify: DIAG,
   alarmquitremove: 'contributor: default off (docs/909 §7): our global alarms removed at world quit, so a starter does not remove a handle of the manager before; checked on a model of the alarm managers (tools/selftest/alarmquit); forced repro pending (two world loads in one process with one more alarm added before the starters)',
-  outfitwaitsavedcache: 'contributor: default off, cost only (docs/909): the same tasks end as outfitwaitsaved, found without the hourly table walk; queue perf-hourly-1205 (natural play, verify arm); forced repro pending (a saved Magic Mirror makeover wait)',
+  outfitwaitsavedcache: 'contributor: default on since docs/12587, cost only (docs/909): the same tasks end as outfitwaitsaved, found without the hourly table walk; queue perf-hourly-1205 (natural play, verify arm); forced repro pending (a saved Magic Mirror makeover wait)',
   outfitwaitsavedcacheverify: 'diagnostic (docs/909): the cached pass also walks and judges the tasks outside its set (docs/909 §8), queue perf-hourly-1205b; nothing to force',
   hourlyspread: 'contributor: default off, cost only (docs/909): the same hourly passes in the same order, one a tick; queue perf-hourly-1205 (natural play); nothing to force',
   partnerpullidle: 'contributor: default off, cost only (docs/909): partnerpull looks every second fire while no wait is open; queue perf-hourly-1205 (natural play); forced repro pending with partnerpull (docs/686 §21)',
@@ -313,7 +313,6 @@ export const EXEMPT: Record<string, string> = {
   stcsocialscheck: 'Dalexlol #540: log, check or measurement switch, changes no game state; no forced repro',
   routableasync: 'Dalexlol #469: ON 2026-11-19 with [RouteAsync] Kinds=2 (soak only); judged by the in-load --ab asyncreplan queue routableasync-ab-1119, no forced repro',
   stcsocials: 'Dalexlol #540: default off, not proven in game yet (routableasync held, #469); no forced repro',
-  motivebuf: 'Dalexlol #540: default off, not proven in game yet (routableasync held, #469); no forced repro',
   visitcar: 'Dalexlol docs/584 §1 unseen visit trips: judged by his harness evidence, no forced repro',
   visitwalkfinish: 'Dalexlol docs/584 §1 unseen visit trips: judged by his harness evidence, no forced repro',
   // 2026-11-20 merge of Dalexlol #564: switches without a forced repro (his in-game results or never fired yet)
