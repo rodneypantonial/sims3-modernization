@@ -81,18 +81,21 @@ namespace Ts3Fixes
         // quitsimreset (docs/12389): the decision is HhAuditCore.QsrSkip (exact state ids; anything thrown keeps EA's search)
         // SaveGameInProgress covers a running and a queued SaveGame. LiveModeState, Passport and PassportModel
         // .SaveWhenModalExits requeue while a dialog is open with the flag still false, one of them without a forced file
-        // name: each requeue is a OneShotFunctionTask, counted in UIManager.TaskCount. Any pending one keeps EA's reset.
-        static bool QsrSaving()
+        // name: each requeue is a OneShotFunctionTask, counted in UIManager.TaskCount. A Passport upload in flight
+        // (mUploadSim) has none of these yet, but Passport.Notify saves when the server answers. Returns why EA's reset
+        // runs, null = nothing waits; a field that cannot be read throws, which also keeps EA's reset.
+        static string QsrSaving()
         {
-            if (Sims3.Gameplay.UI.Responder.Instance.OptionsModel.SaveGameInProgress) return true;
-            if (Sims3.UI.UIManager.TaskCount > 0) return true;
-            if (!string.IsNullOrEmpty(Sims3.Gameplay.Passport.Passport.mForcedSaveFilename)) return true;
-            FieldInfo f = typeof(GameStates).GetField("sSingleton", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
-            object o = f.GetValue(null);
+            object o = typeof(GameStates).GetField("sSingleton", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public).GetValue(null);
             o = QsrField(o, "mInWorldState");
             Array subs = o == null ? null : QsrField(o, "mSubStates") as Array;
             LiveModeState live = subs == null ? null : subs.GetValue(0) as LiveModeState;
-            return live != null && !string.IsNullOrEmpty(live.mForcedSaveFilename);
+            return HhAuditCore.QsrBlock(
+                Sims3.Gameplay.UI.Responder.Instance.OptionsModel.SaveGameInProgress,
+                Sims3.UI.UIManager.TaskCount,
+                Sims3.Gameplay.Passport.Passport.mForcedSaveFilename,
+                live == null ? null : live.mForcedSaveFilename,
+                typeof(Sims3.Gameplay.Passport.Passport).GetField("mUploadSim", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null) != null);
         }
         static object QsrField(object o, string name)
         {
@@ -110,14 +113,16 @@ namespace Ts3Fixes
         static FieldInfo sQsrGame, sQsrMachine;
         static bool sQsrHooked;
         static int sQsrState = -2, sQsrSims, sQsrSkipped, sQsrMs, sQsrAt;
+        static string sQsrWhy;
 
         // Totals per run of one state; a line at its first call, then at most one a second, and at each power of two.
-        static void QsrLog(int state, bool skipped, int ms)
+        static void QsrLog(int state, bool skipped, string why, int ms)
         {
             int now = System.Environment.TickCount;
             bool first = state != sQsrState;
             if (first) { QsrFlush(); sQsrState = state; sQsrSims = sQsrSkipped = sQsrMs = 0; }
             sQsrSims++;
+            sQsrWhy = why;
             if (skipped) sQsrSkipped++;
             sQsrMs += ms;
             if (!first && now - sQsrAt < 1000 && (sQsrSims & (sQsrSims - 1)) != 0) return;
@@ -134,7 +139,8 @@ namespace Ts3Fixes
         }
         static void QsrLine(string tail)
         {
-            DiagLine("quitsimreset: state=" + sQsrState + " sims=" + sQsrSims + " skipped=" + sQsrSkipped + " ms=" + sQsrMs + tail);
+            DiagLine("quitsimreset: state=" + sQsrState + " sims=" + sQsrSims + " skipped=" + sQsrSkipped + " ms=" + sQsrMs + tail
+                + (sQsrSkipped == 0 ? " why=" + sQsrWhy : ""));  // why the last Sim kept EA's reset
         }
         static void QsrWorldEvent(object sender, EventArgs e)
         {
@@ -153,12 +159,13 @@ namespace Ts3Fixes
                 Sim s = (Sim)(object)this;
                 // quitsimreset (every Sim): the world is discarded and no save runs or waits, so the placement search is wasted
                 int state;
-                bool skip = HhAuditCore.QsrSkip(QsrState, QsrOn, QsrSaving, out state);
+                string why;
+                bool skip = HhAuditCore.QsrSkip(QsrState, QsrOn, QsrSaving, out state, out why);
                 int t0 = System.Environment.TickCount;
                 try { return skip || Place(s, sendHome); }
                 finally
                 {
-                    try { if (HhAuditCore.QsrLogs(state)) QsrLog(state, skip, System.Environment.TickCount - t0); }
+                    try { if (HhAuditCore.QsrLogs(state)) QsrLog(state, skip, why, System.Environment.TickCount - t0); }
                     catch (Exception) { }
                 }
             }

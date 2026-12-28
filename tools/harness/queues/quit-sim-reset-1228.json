@@ -183,8 +183,9 @@
     "ts3fixes: quitsimreset: state=7 sims=12 skipped=3 ms=4 first"
    ]
   },
-  "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final$": {
+  "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": {
    "match": [
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final why=off",
     "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final"
    ],
    "noMatch": [
@@ -193,8 +194,9 @@
     "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 first"
    ]
   },
-  "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ms=\\d+ final$": {
+  "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": {
    "match": [
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final why=off",
     "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final"
    ],
    "noMatch": [
@@ -317,7 +319,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final$": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -420,7 +422,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final$": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -523,7 +525,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final$": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -854,7 +856,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ms=\\d+ final$": 1
+    "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
