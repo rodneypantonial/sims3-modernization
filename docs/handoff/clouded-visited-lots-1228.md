@@ -155,3 +155,9 @@ Part B, notes from this agent's reading (nothing written):
 
 Still left after B and C: test op `visitorclear put`, queues, docs/12387 move, index line, merge of the six clouding fixes,
 selftest-all, gate. No runs of this agent are alive.
+
+Part B built (2026-12-28, f57b5e431a, ts3fixes.package.clouded-visited-lots-1228, switch OFF, not run in game): animal pick
+refusal, fade path (all 8 service classes kept), switch= and back lines, visitorclear mutants. Left: test op `visitorclear put`,
+queues, docs/12387 move, index line, six clouding fixes merge, selftest-all, gate. Open: a townie whom the far rule refuses
+still blocks (the earlier note's fade fallback for it was not in the brief); the scan filter `!x.Hh` (CloudedRecloudTrigger.cs)
+runs before VcPlayer, so the Lenovo's shared predicate goes in at both places; `back` is only looked at when a lot goes out.
