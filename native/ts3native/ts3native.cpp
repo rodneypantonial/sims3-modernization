@@ -6732,6 +6732,7 @@ static void SlimWait();
 #include "gcthreads.cpp"
 #include "memexp.cpp"  // docs/199: [MemDiag] TypeGrowth, [GC] SqrtHeapLimit (off)
 #include "gcgrow.cpp"  // docs/232 Run 8l/8n: [GcGrowLog] + [GC] BlackListCapKB (after memexp.cpp: g_mx; savewrite.cpp: PatchCalls)
+#include "gcwho.cpp"   // docs/12585: [GcWho] who uses up the script heap, log only (after gcgrow.cpp)
 #include "dxdiagcache.cpp"  // docs/284: [Startup] DxDiagCache, cached start-up VRAM answer (default 0)
 #include "cullrace.cpp"  // docs/338: [CrashForensics] CullRaceWatch (default 1, log only) + [EaCrashFixes] CullDrainWait (default 1 since m1124)
 #include "keepopts.cpp"  // docs/37 §12: [EaCrashFixes] KeepOptionsOnGpuChange (default 0: opt-in, keeps player options on a new GPU)
@@ -6763,6 +6764,7 @@ static void SlimWait();
 #include "simloop.cpp"
 #include "interpdepth.h"  // docs/873: [Interp] Depth128 record base (before monothread, mintcall, monojit)
 #include "interpdepth.cpp"
+#include "typehash.cpp"        // docs/12584: [TypeHash] (before any script runs)
 #include "monothread.cpp"
 #include "lotstream.cpp"
 #include "jobqueue.cpp"
@@ -7170,6 +7172,7 @@ static void Run(HMODULE self) {
         InstallCrashReport(ini, log);
         ApplyGc(ini);
         keepLog = ApplyInterpDepth(ini) || keepLog;  // docs/873: before any script runs and before [MonoThread], [MonoFast], [MonoJit]
+        keepLog = ApplyTypeHash(ini) || keepLog;  // docs/12584: before the runtime makes its type table
         bool cache = ApplyRouteCache(ini);
         bool worker = ApplyRouteWorker(ini);
         g_hhToo = Clamp(GetPrivateProfileIntW(L"Experimental", L"HouseholdToo", 0, ini), 0, 1);  // docs/271
@@ -7249,6 +7252,7 @@ static void Run(HMODULE self) {
         ApplyKeepOptions(ini);  // docs/37 §12 (default 0): before DeviceConfig_Init reads Options.ini
         RewindPoolParkInit(ini);  // docs/270 §40 (test-only, default off): before the first pool worker idles
         keepLog = ApplyGcGrowLog(ini) || keepLog;  // docs/232 Run 8l/8n: [GcGrowLog] log + [GC] BlackListCapKB (both off by default)
+        keepLog = ApplyGcWho(ini) || keepLog;  // docs/12585: log only, off by default
         keepLog = ApplyGcRootCheck(ini) || keepLog;  // docs/67 §22.4 (off): after ApplyMemExp, chains its GC_notify_event hook
         keepLog = ApplyThreadStack(ini) || keepLog;  // docs/66 §6: exe IAT CreateThread/_beginthreadex (default off)
         keepLog = ApplyWatchpoint(ini) || keepLog;  // docs/157 §8: vectored handler for WpArm (default off)

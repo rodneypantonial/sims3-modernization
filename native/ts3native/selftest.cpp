@@ -771,6 +771,7 @@ static u8* __cdecl ArFakePt3D(u8* out, DWORD h, float x, float y, float z) { g_a
 #include "h2ic-test.h"  // TestH2Ic (docs/177 §4, H2 IC window)
 #include "rcguard-test.h"  // TestRcGuard (docs/177 §7, refcount guard)
 #include "interpdepth-test.h"  // TestInterpDepth (docs/873, [Interp] Depth128 site table)
+#include "typehash-test.h"  // TestTypeHash (docs/12584, [TypeHash])
 #include "jobyield-test.h"  // TestJobYield (docs/183, JOBBUSY step-aside + sim job waits by site)
 #include "rwait-test.h"  // TestRouteWorkerWait (docs/203 §6, [RouteAsync] WorkerWait)
 static void TestA10() {
@@ -13471,6 +13472,7 @@ static void TestP5() {
 #include "gcgen-toy-test.h"  // TestGenGcToyHeap ([GC] Generational: sticky-mark model of EA's sweep / finalize, docs/290 §8.8)
 #include "memexp-test.h"    // TestMemExp ([MemDiag] TypeGrowth, [GC] SqrtHeapLimit, docs/199)
 #include "gcgrow-test.h"    // TestGcGrowLog ([GcGrowLog], [GC] BlackListCapKB, docs/232 Run 8l/8n)
+#include "gcwho-test.h"     // TestGcWho ([GcWho], docs/12585)
 #include "allocsites-test.h"  // TestAllocSites ([MemDiag] AllocSites, docs/201)
 #include "crashreport-test.h"  // TestCrashReport ([CrashReport], docs/135)
 #include "watchpt-test.h"  // TestWatchpoint ([Watchpoint], docs/157 §8)
@@ -15174,6 +15176,8 @@ int main(int argc, char** argv) {
     TestMovedWaits();
     TestP6Waits();
     TestInterpDepth();
+    TestTypeHash();
+    TestGcWho();
     TestLauncherFix();
     TestHostBuild();
     TestThumbLod();
