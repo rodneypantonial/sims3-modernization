@@ -427,7 +427,7 @@ namespace Ts3Fixes
             CnApply(name ?? last, gone);   // the town move's dry run reads it
             bool move = kind == CloudedSaveGuardCore.kMove && ThOn();
             if (move) run.MoveBegin(Simulator.CurrentTask.Value);   // stays refused when the save is refused or throws
-            if (move && !ThTry(kind) && !gone) return 11;   // EA shows its save error, MoveHook stops the move
+            if (move && !ThTry(kind) && !gone) return 11;   // EA shows its save error; MoveHook tries once under a new name, then the move goes on
             // never refused: EA ignores the result (travel, town move), or the target file is gone and a refusal leaves none
             bool mustWrite = CloudedSaveGuardCore.Ignored(travel, kind) || gone;
             if (SbBusy() || SbLent())
