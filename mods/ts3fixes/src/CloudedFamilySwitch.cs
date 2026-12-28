@@ -50,6 +50,7 @@ namespace Ts3Fixes
         // EA's button runs SwitchToClick in a OneShotFunctionTask; do the same for a caller that cannot sleep. The delegate
         // is made from EA's method (now holding our hook body), not from ClickHook, whose own body was swapped away.
         // False = could not start: EA's switch runs as before. [inferred: not run in game]
+        // The task is never saved: only IScriptProxy tasks are, and OneShotFunctionTask extends Task (1.67 IL).
         static bool FsDefer(object panel)
         {
             try
@@ -88,7 +89,7 @@ namespace Ts3Fixes
                         if (!told && unchecked(System.Environment.TickCount - t0) >= kCmiNoticeMs) { told = true; CmiSay(CloudedPlayPickCore.kSaveWaiting); }
                     }
                     if (GameStates.IsWorldShuttingDown) after = CloudedPlayPickCore.kDrop;
-                    else if (Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress) { after = CloudedPlayPickCore.kStay; FsNotice(CloudedPlayPickCore.SaveStuck(FsName(lot))); }
+                    else if (Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress) { SgCopyLoaded("switch-stuck"); FsNotice(CloudedPlayPickCore.SaveStuck(FsName(lot))); }   // stuck: copy, warn, go on
                 }
                 if (after == CloudedPlayPickCore.kGo)
                 {
@@ -183,7 +184,7 @@ namespace Ts3Fixes
             }));
         }
 
-        // A dialog that fails counts as No.
+        // A dialog that fails is not the player's No: the switch goes on, told.
         static bool FsAsk(Lot lot)
         {
             try
@@ -191,7 +192,7 @@ namespace Ts3Fixes
                 return TwoButtonDialog.Show(CloudedPlayPickCore.Question(FsName(lot)), "Yes", "No");
             }
             catch (Sims3.SimIFace.ResetException) { throw; }
-            catch (Exception x) { ShortcutLog("cloudedborn: family switch question threw " + x.GetType().Name); return false; }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch question threw " + x.GetType().Name); FsNotice(CloudedPlayPickCore.AskFailed(FsName(lot))); return true; }
         }
 
         static void FsNote(ulong lot, bool picker, int after)

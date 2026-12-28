@@ -24,7 +24,7 @@ if (!shell.includes('"play pick"') || !shell.includes('Ft4Wake(d, FarSimT4Core.K
 if (!shell.includes('UnloadDesimCore.Reinstate(d.CreatedSim != null, false, CloudedPlayPickCore.HomeOut(CbIndex(lot.LotId) >= 0, asIfIn)')) fail('eligibility from the shared core');
 if (!shell.includes('CloudedPlayPickCore.WaitMore(HlBorn(lotId)') || !shell.includes('CmiPage(lotId, "play pick wait")')) fail('deferred page-in wait loop');
 // the wait must yield to the game (CbPageIn defers clear only on ScriptTick / CbStep): a task with Simulator.Sleep(0), never a CbNowUs spin
-if (!shell.includes('Simulator.AddObject(new LoopTask(delegate { PpWaitThenPlay(') || !/while \([^)]*WaitMore[\s\S]{0,120}\{\s*(?:using \(SaveRun\.Yield\(\)\) )?Simulator\.Sleep\(0\);/.test(shell) || shell.includes('CbNowUs')) fail('wait must run in a yielding task');
+if (!shell.includes('Simulator.AddObject(new LoopTask(delegate { PpWaitThenPlay(') || !/while \([^)]*WaitMore[\s\S]{0,120}\{\s*(?:SaveSleep|Simulator\.Sleep)\(0\);/.test(shell) || shell.includes('CbNowUs')) fail('wait must run in a yielding task');
 if (!shell.includes('finally { if (!queued) play(); }') || !shell.includes('if (gen != sPpGen || GameStates.IsWorldShuttingDown) return;')) fail('play runs exactly once (inline or after the wait), not after a newer press');
 if (!shell.includes('CloudedPlayPickCore.Line(')) fail('queue line');
 const rx = /^cloudedborn: play pick lot=0x[0-9A-F]{16} born=[01] paged=[01] made=\d+ left=\d+$/;
@@ -43,6 +43,10 @@ if (!shell.includes('catch (Sims3.SimIFace.ResetException) { queued = true; thro
 if (!fsw.includes('CloudedPlayPickCore.SaveWait(') || !fsw.includes('spots.Add(lot.EntryPoint());')) fail('save during a switch is waited out; lot edge is tried');
 if (!shell.includes('CmiSayLoading(lot)') || !shell.includes('CmiFails(lotId) - f0 < 2')) fail('picker: same waiting rule');
 if (!fsw.includes('told = true; CmiSay(CloudedPlayPickCore.kSaveWaiting)') || !fsw.includes('FsNotice(CloudedPlayPickCore.SaveStuck(') || !fsw.includes('keep ? 0 : unchecked(')) fail('hanging save: waiting notice, own end text; a kept notice has no age');
+// Rodney 2026-12-27: a stuck save or a failed dialog never stops the switch
+const goes = (s: string) => s.includes('SaveGameInProgress) { SgCopyLoaded("switch-stuck"); FsNotice(CloudedPlayPickCore.SaveStuck(FsName(lot))); }') && s.includes('FsNotice(CloudedPlayPickCore.AskFailed(FsName(lot))); return true; }');
+if (!goes(fsw)) fail('stuck save and failed dialog go on');
+for (const [from, to] of [['SgCopyLoaded("switch-stuck"); ', 'after = CloudedPlayPickCore.kStay; '], ['return true; }', 'return false; }']]) if (goes(fsw.replaceAll(from, to))) fail('wiring mutant survived: ' + to);
 const srx = /^cloudedborn: family switch lot=0x[0-9A-F]{16} picker=[01] result=(switch|stay|drop)$/;
 if (!srx.test('cloudedborn: family switch lot=0x00000000000000AB picker=0 result=switch') || srx.test('cloudedborn: family switch lot=0x1 picker=0 result=switch')) fail('switch regex cases');
 

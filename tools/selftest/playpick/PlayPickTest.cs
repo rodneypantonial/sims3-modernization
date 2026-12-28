@@ -35,7 +35,7 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.SaveWait(true, true, 0), false, "quitting");
         Eq(CloudedPlayPickCore.SaveWait(true, false, CloudedPlayPickCore.kNoticeCeilingMs), false, "save wait ceiling");
         Eq(CloudedPlayPickCore.kSaveWaiting, "Waiting for the save to finish.", "waiting text");
-        Eq(CloudedPlayPickCore.SaveStuck("X"), "The save did not finish, so the switch to the family of X was not made. Try again after the save.", "stuck text");
+        Eq(CloudedPlayPickCore.SaveStuck("X"), "The save did not finish. The switch to the family of X goes on; save again when you can.", "stuck text");
 
         // family switch: loaded / loads in time (not out: no question), timeout yes, timeout no, picker, world quitting
         Eq(CloudedPlayPickCore.Ask(false, false), false, "loaded or in time: no question");
