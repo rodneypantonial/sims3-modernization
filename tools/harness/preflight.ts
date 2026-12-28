@@ -95,6 +95,9 @@ function candidates(srcs: Src[], manifest: Manifest | null): Cand[] {
   return srcs.flatMap(s => s.strings.map(t => s.kind === 'native' ? { text: t, lineRe: WILD + '*' + printfToRegex(t), managed: false }
     : { text: t, lineRe: isCsFormat(t) ? csFormatToRegex(t) : escapeRe(t), managed: true }));
 }
+// one NFA per build string: every rule whose words it holds asks again (a settings read-back queue has hundreds of rules)
+const lineNfas = new WeakMap<Cand, ReturnType<typeof lineNfa>>();
+const nfaOf = (c: Cand) => lineNfas.get(c) ?? lineNfas.set(c, lineNfa(c.lineRe)).get(c)!;
 const hasWord = (t: string, words: string[]) => !words.length || words.some(w => t.includes(w));
 // value between concatenated managed fragments: a short token (number, name, id); WILD-marked so strict search never lets it
 // stand for a word the fragments spell out
@@ -124,7 +127,7 @@ export function matchRule(re: string, cands: Cand[], relaxed = false, budget?: n
   let best = Infinity;
   try {
     for (const c of pool.filter(c => !c.managed || isCsFormat(c.text))) {
-      const k = minWildLetters(r, lineNfa(c.lineRe), null, budget); if (k < Infinity) best = Math.min(best, Math.max(0, k - tagLetters));
+      const k = minWildLetters(r, nfaOf(c), null, budget); if (k < Infinity) best = Math.min(best, Math.max(0, k - tagLetters));
       if (best === 0) break;
     }
     // managed concatenation: (fragment | value)*, fragments = pool strings plus short glue (", ", ")", " "). Fragments in any
