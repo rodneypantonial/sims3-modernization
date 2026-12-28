@@ -130,7 +130,7 @@ const SHAPES: [string, string][] = [
   ['CloudedSaveBarrier.cs', 'write = delegate { if (CbLive()) RsSaveCheck(); if (CbLive()) SgWriteJudge(travel, kind, notSettled); return SgManifestWrite(travel, kind, delegate { return SgKeepWrite(travel, kind, delegate { return FcL1SaveWrite(ea); }); }); };'],
   ['CloudedSaveGuard.cs', 'while (CloudedCore.SaveRetry(left, travel || sSgMove || Instantiator.kCloudedSavePageInFirst, unchecked(System.Environment.TickCount - sSgT0)))'],
   ['CloudedSaveGuard.cs', 'bool hh = CarryExempt(LotManager.GetLot(e.Id));'],
-  ['CloudedSaveGuard.cs', 'bool r = !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, '],
+  ['CloudedSaveGuard.cs', 'bool r = !e.Older && !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, '],
   ['CloudedSaveLoad.cs', 'bool refuse = SgOutRefuse(ids, ignored, why);'],
   ['CloudedSecondMark.cs', 'if (!Cb2On() || CbTravelHome(lot)) return;'],
   ['CloudedSecondMark.cs', 'r = Cb2HomeGate(lot, r, hh);'],

@@ -22,3 +22,5 @@ the damaged page, which is refused (-4) and loads nothing.
 ## Checks
 `node tools/selftest/saveguard/run.ts` ok at each commit; new mutants run alone, killed.
 Not done: selftest-all, full mutants, mod build, PLAN.md, fix ledger, game run.
+The other selftests that compile the save guard are ok after stub updates (saveaudit, householdexempt), except
+`bornensure` "wiring: the refusal names the lots without scripts", already failing before this branch (fixed in the SaveRun lane).
