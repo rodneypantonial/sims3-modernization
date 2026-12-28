@@ -1,9 +1,17 @@
 {
-  "note": "docs/handoff/resort-staff-1228.md: hired resort staff stay while the lot is out. NOT RUN; pins the clouding release build (set clouding-release-1228). Correctness. Minutes are estimates. The off control asserts through expectFailSeen only (preflight cannot read a line joined from short pieces).",
+  "note": "docs/handoff/resort-staff-1228.md: hired resort staff stay while the lot is out. NOT RUN; pins the clouding release build (set clouding-release-1228). Correctness. Minutes are estimates. The off control proof line is the record count 0 in ts3native.log (the per-post text is only in the call result, never logged).",
   "gateBranch": "merge/clouding-release-1228",
   "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224-ea169",
   "rewind": "off",
   "regexCases": {
+    "resortstaff: on=False records 0 ": {
+      "match": [
+        "resortstaff: on=False records 0 lots-out 1 kept 0 moved 0 gone 0"
+      ],
+      "noMatch": [
+        "resortstaff: on=False records 3 lots-out 1 kept 0 moved 0 gone 0"
+      ]
+    },
     "resortstaff: kept id=0x[0-9A-F]{16} hired=0x[0-9A-F]{16} pass": {
       "match": [
         "resortstaff: kept id=0x0000000000000001 hired=0x0000000000000002 pass"
@@ -72,7 +80,10 @@
       "timeoutMin": 24,
       "scriptErrorsMax": 0,
       "expectFail": true,
-      "expectFailSeen": "post=desk record=False same=False found=False"
+      "expectFailSeen": "resortstaff: on=False records 0 ",
+      "logRequire": {
+        "resortstaff: on=False records 0 ": 1
+      }
     },
     {
       "id": "resortstaff-sell",
