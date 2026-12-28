@@ -2222,9 +2222,9 @@ static void ClImpQuit();
 struct ClPrep {
     DWORD lot, pkg, openUs;
     bool refill, paged, keeps, def;  // def: a save-load deferred row (docs/370 §10.1)
-    DWORD swapGen, swapCount;        // the older page this load reads instead (docs/1062), 0 = the row's own source
+    DWORD swapGen, swapCount;        // the older page this load reads instead (docs/1074), 0 = the row's own source
 };
-// docs/1062: the source switch, one lot and one load. The row is never changed (no save, prune or undo sees it): the next
+// docs/1074: the source switch, one lot and one load. The row is never changed (no save, prune or undo sees it): the next
 // page-in of any lot takes the switch first thing, so every way out of that load finds it gone. World quit drops it too.
 struct ClSrcSwap { ClU64 id; DWORD gen, count; };
 static ClSrcSwap g_clSwap;
@@ -3075,7 +3075,7 @@ static int g_clMarkN;
 static wchar_t g_clMarkFor[MAX_PATH];
 static ClAdvKey g_clMarkKeys[CL_KEYS_MAX];  // §70.5
 static int g_clMarkKeyN;
-// docs/1062: is this lot's source readable, and what kind is it. Reads only. ask = which source (CL_ASK_*).
+// docs/1074: is this lot's source readable, and what kind is it. Reads only. ask = which source (CL_ASK_*).
 // > 0 = readable, the kind (CL_SRC_*); CL_SRC_NOROW / NONE (not there, or not built) / BAD (read whole and damaged) /
 // UNREADABLE (missing, locked, another game or build: proves no damage).
 static const int CL_ASK_CURRENT = 0, CL_ASK_OLDER = 1, CL_ASK_ORIGINAL = 2, CL_ASK_LIBRARY = 3;
@@ -3178,7 +3178,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         g_clPreId = id, g_clPreN = count;
         return 0;
     }
-    if (op == 26) return ClSourceAsk(id, (int)count, census != 0);  // docs/1062: count = CL_ASK_*, census 1 = use it for the next page-in
+    if (op == 26) return ClSourceAsk(id, (int)count, census != 0);  // docs/1074: count = CL_ASK_*, census 1 = use it for the next page-in
     if (op == 12) return ClKept(id, count | (ClU64)census << 32) ? 1 : 0;  // §56.5: object (count = lo, census = hi) is a kept object of lot id
     if (op == 13) return ClKeptOn(ClFindLot(id), id);  // §56.5: kept objects of lot id live on it now
     if (op == 15) return g_clRhCloud ? 1 : 0;  // docs/1003: [Clouded] RabbitHoleCloud read back (1 only with the keep gate patched)

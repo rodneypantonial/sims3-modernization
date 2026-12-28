@@ -366,7 +366,7 @@ namespace Ts3Fixes
         // Review F1 (Rodney: warn, make a full copy of the save, then save). What the player reads, in plain words. lots = how many.
         static string Lots(int n) { return n == 1 ? "1 lot" : n + " lots"; }
         const string kCheckUnknown = "One of the mod's save checks failed, so it is not known whether this town saves completely.";
-        // docs/1062: may a lot with a damaged page load an older page of it on its own. Keep = only a notice (household, selected Sim,
+        // docs/1074: may a lot with a damaged page load an older page of it on its own. Keep = only a notice (household, selected Sim,
         // unknown scope, held urns that may be missing from the older page)
         // mutant: ["a household lot is repaired unasked", "|| household ||", "||"]
         public const int kRepairOff = 0, kRepairKeep = 1, kRepairGo = 2;

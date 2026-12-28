@@ -463,7 +463,7 @@ namespace Ts3Fixes
         }
 
         // CbPageIn, right after native's result
-        // docs/1062: lots whose page was refused (rc -4): one repair try per lot and session, from an older page, run by the scan
+        // docs/1074: lots whose page was refused (rc -4): one repair try per lot and session, from an older page, run by the scan
         static readonly Dictionary<ulong, bool> sSgRepair = new Dictionary<ulong, bool>();      // true = tried
         static readonly Dictionary<ulong, bool> sSgFromOlder = new Dictionary<ulong, bool>();   // loading an older page: the newest census does not judge it
         static string SgOne(ulong id) { List<ulong> l = new List<ulong>(); l.Add(id); return SgLotNames(l); }
@@ -810,7 +810,7 @@ namespace Ts3Fixes
                 return;
             }
             if (sSgFromOlder.Remove(k.Id))
-            {   // docs/1062: never judged, and never SgMarkBad(false): the damaged page stays
+            {   // docs/1074: never judged, and never SgMarkBad(false): the damaged page stays
                 try { SgNotJudged(k, st != null ? st.Count : CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), "older"); }
                 catch (Exception x) { ShortcutLog("save-guard: older lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
                 return;

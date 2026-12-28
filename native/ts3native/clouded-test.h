@@ -441,7 +441,7 @@ static void TestClPend() {
     g_clPendRes = 0, to[0] = 0;
     printf("clouded born manifest before the save ok\n");
 }
-// docs/1062: the source check and the one-load switch. Pages on disk, a fake world without the lot: a page-in that gets
+// docs/1074: the source check and the one-load switch. Pages on disk, a fake world without the lot: a page-in that gets
 // past its page check answers -5, one that does not answers -4
 static void TestClSource() {
     static ClLot set0[CL_MAX];
