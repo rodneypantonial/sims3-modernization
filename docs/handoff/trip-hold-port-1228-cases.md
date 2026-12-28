@@ -79,4 +79,4 @@ new-name try also after our own refusal (no separate-save hook); kMoveBusy / kMo
 (3) a move whose old-save copy failed no longer calls DsRefuse (its move texts claim "written anyway").
 (4) "travel-hold: go travel tries=" is logged by ThHold; "travel home given up" is gone from the code; saveguard-off raises no
 notice itself. "board refused by the hold" needs ThReset (world teardown) under a sleeping waiter; kept.
-Left: results of the five selftests (only travelhold seen passing after the edits), the hand check of the new mutant lines (5).
+All five selftests pass singly (logs in build/). Left: (5), the `// mutant:` lines added in 27fd7cc8f and in this step, not run.
