@@ -254,6 +254,7 @@ static class SaveBarrierCore { public delegate uint Write(); }
 ${method(sbs, 'public static class SaveGate')}
 static class T {
   static bool sSaveBarrier, sSbTravel, sSbDead, boom; static int wrote; ${runMembers}
+  struct Owner { public ulong Value; } static Owner sSbBy;
   static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbHung(string kind, int t0) { return false; }
   ${method(sbs, 'static void SaveThaw()')}

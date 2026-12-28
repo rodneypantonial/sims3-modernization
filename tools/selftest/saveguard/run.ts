@@ -32,8 +32,8 @@ const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRu
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
 const sweep = src('CloudedSaveBarrier.cs').match(/^ *static bool sSbIdle;[^]*?static void SbSweep\(int now\)[^]*?^ {8}\}$/m);
 if (!sweep) throw new Error('SepSaveTest: SbSweep not found');
-const claim = src('DisposeSpread.cs').match(/^ *static bool sSbHeld;[^]*?(?=^ *static void SbAdd\()|^ *static string SbLend\([^]*?static void SbGiveBack\([^\n]*$/gm);
-if (claim?.length !== 2) throw new Error('SepSaveTest: claim region not found');
+const claim = src('DisposeSpread.cs').match(/^ *static bool sSbHeld;[^]*?(?=^ *static void SbAdd\()|^ *static string SbLend\([^]*?static void SbGiveBack\([^\n]*$|^ *const string kSbLaterLost[^]*?static void SbTellLate\(\)[^\n]*$/gm);
+if (claim?.length !== 3) throw new Error('SepSaveTest: claim region not found');
 sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${claim.join('').replaceAll('Sims3.UI.IOptionsModel', 'Sims3.Gameplay.UI.OptionsModel')}\n} }\n`;
 const sepCs = join(out, 'sepsave-src.cs'), headCs = join(out, 'sepsave-head.cs'), sepExe = join(out, 'sepsave-test.exe');
 writeFileSync(sepCs, sep);
