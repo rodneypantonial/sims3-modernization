@@ -28,9 +28,13 @@ const repro = (id, note, expect, steps) => ({ id, memory: true, save: 'menu', bu
   steps, regexCases: Object.fromEntries([...new Set(strings(steps))].map(r => { if (!cases[r]) throw new Error(`no regex cases: ${r}`); return [r, { match: cases[r][0], noMatch: cases[r][1] }]; })) });
 const lotIs = (v, want, maxS, extra, note) => ({ ...call('RcIsOut', [v]), until: { ...call('RcIsOut', [v]), all: [{ path: '', equals: want }], everyS: 10, maxS, ...extra }, note });
 const clock = { progress: { cmd: 'time', path: 'minutes_total', maxS: 120 } };
+cases['"cloudedvisitorclear":true'] = [['{"unlisted":{"cloudedvisitorclear":true}}'], ['{"unlisted":{"cloudedvisitorclear":false}}']];
+const vcOn = { ...call('VcOn'), mustMatch: '^true$', note: 'switch read back: visitor clear' };
 const start = all.find(r => r.id === 'recloud-auto-homes-sv').steps.slice(0, 4);
 const live = [{ cmd: 'set_speed', args: { speed: 'normal' }, waitS: 10 },
-  { ...call('RtOn'), mustMatch: '^true$', note: 'switch read back: re-cloud trigger' }, { ...call('RtHomesOn'), mustMatch: '^true$', note: 'switch read back: NPC homes' }];
+  { ...call('RtOn'), mustMatch: '^true$', note: 'switch read back: re-cloud trigger' }, { ...call('RtHomesOn'), mustMatch: '^true$', note: 'switch read back: NPC homes' },
+  // ships OFF: turned on here (read every round, no load-time read), then read back from the game with the four switches it needs
+  { cmd: 'patches', args: { cloudedvisitorclear: true }, mustMatch: '"cloudedvisitorclear":true', note: 'switch on' }, vcOn];
 const smoke = (k, via) => [...start, ...live,
   { ...op(`visitorclear put ${k}`), mustMatch: put(k), hollow: 'no NPC with a loaded home, a bed and a relationship', note: 'first game of the world: every lot is loaded, so no home needs a page-in before this step' },
   { ...op('visitorclear mark'), mustMatch: '^visitorclear mark: sim=.+ id=[0-9]+ beds=[1-9][0-9]* relationships=[1-9][0-9]* moodlets=[1-9]' },
@@ -89,7 +93,7 @@ const reload = [{ cmd: 'delete_scratch', args: { saves: [SAVE] }, note: 'an old 
   { ...call('RcIsOut', ['{{lot}}']), mustMatch: '^true$', note: 'the lot is out before the save' },
   { ...op('npc-digest-mark'), mustMatch: 'cloudedsaveload: npc-digest marked homes [1-9][0-9]*$', note: 'household data of every NPC home, paused' },
   { cmd: 'save_game', args: { name: SAVE }, waitS: 5, until: { ...saved, all: [{ path: 'state', equals: 'ok' }], everyS: 3, maxS: 600 }, note: 'a refused save also fails the job by its log line' },
-  { ...start[1], note: 'the first 1800 s can be over by now' }, menu, { ...load, args: { file: `${SAVE}.sims3` } }, pause,
+  { ...start[1], note: 'the first 1800 s can be over by now' }, menu, { ...load, args: { file: `${SAVE}.sims3` } }, pause, vcOn,
   { ...op('visitorclear check'), mustMatch: MARKS, note: 'only: the mark outlived one reload. "FAIL no marks" fails here; the items are judged below' },
   { ...op('npc-digest-check'), mustMatch: 'cloudedsaveload: npc-digest homes ([1-9][0-9]*) equal \\1 differs 0$', note: 'paused since the mark' },
   { cmd: 'set_speed', args: { speed: 'normal' }, waitS: 5 },

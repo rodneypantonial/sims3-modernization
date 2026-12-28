@@ -428665,6 +428665,23 @@
     "note": "switch read back: NPC homes"
    },
    {
+    "cmd": "patches",
+    "args": {
+     "cloudedvisitorclear": true
+    },
+    "mustMatch": "\"cloudedvisitorclear\":true",
+    "note": "switch on"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
+   },
+   {
     "cmd": "reflect_call",
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -428898,6 +428915,7 @@
    }
   ],
   "regexCases": {
+   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
    "^true$": {
     "match": [
      "true"
@@ -429079,6 +429097,23 @@
     },
     "mustMatch": "^true$",
     "note": "switch read back: NPC homes"
+   },
+   {
+    "cmd": "patches",
+    "args": {
+     "cloudedvisitorclear": true
+    },
+    "mustMatch": "\"cloudedvisitorclear\":true",
+    "note": "switch on"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
    },
    {
     "cmd": "reflect_call",
@@ -429314,6 +429349,7 @@
    }
   ],
   "regexCases": {
+   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
    "^true$": {
     "match": [
      "true"
@@ -429574,6 +429610,25 @@
     "note": "switch read back: NPC homes"
    },
    {
+    "cmd": "patches",
+    "timeoutS": 120,
+    "args": {
+     "cloudedvisitorclear": true
+    },
+    "mustMatch": "\"cloudedvisitorclear\":true",
+    "note": "switch on"
+   },
+   {
+    "cmd": "reflect_call",
+    "timeoutS": 120,
+    "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
+   },
+   {
     "cmd": "set_speed",
     "args": {
      "speed": "normal"
@@ -429621,6 +429676,7 @@
    }
   ],
   "regexCases": {
+   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
    "^true$": {
     "match": [
      "true"
@@ -429752,6 +429808,23 @@
     },
     "mustMatch": "^true$",
     "note": "switch read back: NPC homes"
+   },
+   {
+    "cmd": "patches",
+    "args": {
+     "cloudedvisitorclear": true
+    },
+    "mustMatch": "\"cloudedvisitorclear\":true",
+    "note": "switch on"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
    },
    {
     "cmd": "autonomy",
@@ -430025,6 +430098,7 @@
    }
   ],
   "regexCases": {
+   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
    "^true$": {
     "match": [
      "true"
@@ -430252,6 +430326,23 @@
     "note": "switch read back: NPC homes"
    },
    {
+    "cmd": "patches",
+    "args": {
+     "cloudedvisitorclear": true
+    },
+    "mustMatch": "\"cloudedvisitorclear\":true",
+    "note": "switch on"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
+   },
+   {
     "cmd": "reflect_call",
     "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
@@ -430475,6 +430566,15 @@
    {
     "cmd": "reflect_call",
     "args": {
+     "path": "Ts3Fixes.Fixes.VcOn",
+     "args": []
+    },
+    "mustMatch": "^true$",
+    "note": "switch read back: visitor clear"
+   },
+   {
+    "cmd": "reflect_call",
+    "args": {
      "path": "Ts3Fixes.Fixes.CloudedBornCheck",
      "args": [
       "visitorclear check"
@@ -430543,6 +430643,7 @@
    }
   ],
   "regexCases": {
+   "\"cloudedvisitorclear\":true": {"match":["{\"unlisted\":{\"cloudedvisitorclear\":true}}"],"noMatch":["{\"unlisted\":{\"cloudedvisitorclear\":false}}"]},
    "^true$": {
     "match": [
      "true"
