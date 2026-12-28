@@ -195,3 +195,26 @@ Open checks, in run order:
   2 saveaudit (cuts the save code; may need SbLateRetry / sSbRelisted stubs). 3 saveguard, clearnpc, directsave, cloudedindex.
   4 managed build. 5 rows missing: late save that throws (finally path), saving off + late, a name taken between listing and write.
   6 older open items above.
+
+## Eleventh pass (2026-12-28, never-refuse merged at 75f5bc1ff; NOTHING compiled or run)
+
+Who takes over a refusal [by reading; rows marked GAP are not fixed]:
+
+| Refusal site | Takes over | Name | Notice |
+|---|---|---|---|
+| Options menu or SbRun while another save runs (SbOptionsRefused, SbRun busy branch) | SbBusyTell queues it (one retry) | the asked name; Save As asks | "Not saved yet. ..." |
+| Kept name, no copy armed, damaged (SbRun kept branch, SgRefuse) | SaveHook | free name, up to 3 tries | CopyNewNameNotice |
+| Sim not put back (SbNewName) | SaveHook | free name | SbNewName text, then CopyNewNameNotice (possibly two: check) |
+| SaveHook: all new names fail | SaveHook writes over the old save behind a copy or set-aside | old name | OverNotice; town move not written: MoveFailedNotice |
+| SaveHook: no copy and no set-aside | nobody | none | kSepFailed / MoveFailedNotice. GAP: no further attempt |
+| SgNotWritten with a SaveHook above | SaveHook | free name | CopyNewNameNotice |
+| SgNotWritten without (direct SaveGame, world change) | nobody (CloudedSaveGuard.cs SgNotWritten else branch) | none | kSgNotSaved. GAP: queue one new-name save here (`SbQueueLater(SbAsked(), false, true)`, set sSbRelisted) |
+| Saving switched off during the wait | SbOwe (trip recheck) | asked | its own |
+| Hung save, dropped after 10 min | SbLateRetry / SbTellLate, listed once | free name | "Not saved yet" / "did not finish". GAP: after SgNotWritten's "not saved" this is a second, contrary notice |
+
+To check: the write over a kept name re-enters SbRun, where SepKept.Refuses may return 11 again [inferred].
+Added: saveaudit stubs and rows "late save that throws", "saving off during a late save".
+Still missing: row for a name taken between listing and write (SbReq.NewName in the worker).
+Town move: SaveHook now writes over the old save after the new names fail (new in this join); rows that expect the move to go ahead unsaved there need a look.
+
+Run in this order: C:\ts3wt\save-join-1228-m.sh (saveaudit, savebarrier, saveguard, directsave, both managed builds), clearnpc, cloudedindex, savekept, householdexempt, native build + selftests, mutants (CloudedSaveBarrier.cs, CloudedSeparateSave.cs, clouded.cpp:1817), then the game check.
