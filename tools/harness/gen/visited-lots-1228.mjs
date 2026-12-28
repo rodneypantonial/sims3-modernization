@@ -1,4 +1,4 @@
-// Writes the visited-lots repros (appended to tools/harness/repros.json, or replaced there) and queue A (docs/12387).
+// Writes the visited-lots repros (appended to tools/harness/repros.json, or replaced there) and queues A and B (docs/12387).
 // Run from the worktree root: node tools/harness/gen/visited-lots-1228.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 const RP = 'tools/harness/repros.json', text = readFileSync(RP, 'utf8'), all = JSON.parse(text);
@@ -51,10 +51,37 @@ const census = [...all.find(r => r.id === 'visitor-count-bp').steps.filter(s => 
   { ...op('recloud-auto:sum'), max: 1500, note: 'answers of the trigger, information only' },
   { ...op('recloud-auto:status'), max: 1500, mustMatch: '^recloud-auto: on=1 scans=[1-9][0-9]* .* outs=[1-9].* hh-out=0 ', note: 'the trigger scanned, took a lot out in play (born lots do not count) and holds no household lot out' },
   { ...op('visitorclear census'), max: 1500, mustMatch: '^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$', note: 'the totals; the table is one visitor-census: line per lot in ts3native.log' }];
+// queue B. HH: Sunset Valley suburban park, 501 m from the Alto home (gen/recloud-auto-visits-1212.mjs)
+const HH = 0x090800218A79BDF0n, HHX = '0x090800218A79BDF0', KEPT = `^ts3fixes: visitor-census: lot=${HHX} name="[^"\\n]*" state=kept reason=household\\s*$`;
+const kept = (l, s) => `ts3fixes: visitor-census: lot=${l} name="Park" state=${s}`;
+cases['"queued":true'] = [['{"queued":true,"lot":"Park"}'], ['{"queued":false,"test":"Def_TestFailed"}']];
+cases['^false$'] = [['false'], ['true']];
+cases['^0$'] = [['0'], ['1', '10']];
+cases[KEPT] = [[kept(HHX, 'kept reason=household')], [kept(HHX, 'kept reason=near'), kept(HHX, 'clouded'), kept(H, 'kept reason=household')]];
+const untilOut = smoke('townie', '[a-z-]+').slice(start.length + live.length, -5);   // put ... the lot is out, by this Sim's leave
+if (untilOut.at(-1).cmd !== 'log_match') throw new Error('smoke changed: untilOut must end at the leave and lot-out line');
+// JSON numbers lose the last digits of a lot id; both sides are parsed to the same double, so equals still holds
+const onH = (maxS, extra) => ({ cmd: 'reflect_get', args: { path: '@sim.LotCurrent.LotId' }, all: [{ path: '', equals: Number(HH) }], everyS: 2, maxS, ...extra });
+const isOnH = note => ({ cmd: 'reflect_get', args: { path: '@sim.LotCurrent.LotId' }, until: onH(6), note });
+const household = [...start, ...live,
+  { cmd: 'autonomy', args: { sim: 'household', enabled: false }, waitS: 1, note: 'the visitor stays where it is sent' },
+  { cmd: 'sim_visit_lot', args: { sim: 'active', lot: `lot:${HH}`, autonomous: false }, mustMatch: '"queued":true', waitS: 5,
+    until: onH(420, { everyS: 5, progress: { cmd: 'sim_where', args: { sim: 'active' }, maxS: 180 } }), note: "the selected Sim travels to the park by the game's own visit, no teleport" },
+  { cmd: 'camera', args: { lot: 'home' }, waitS: 5, note: 'the camera must not be what holds the park' },
+  ...untilOut,
+  { cmd: 'set_speed', args: { speed: 'normal' }, waitS: 30, note: 'a few more scans, so the reason of the park is fresh' },
+  isOnH('the household Sim is on the park when the census starts'),
+  { ...call('RcIsOut', [String(HH)]), mustMatch: '^false$', note: 'the park is loaded' },
+  { ...op('visitorclear census'), max: 1500, waitS: 3, mustMatch: '^visitor-census: OK lots=[1-9][0-9]* clouded=[1-9][0-9]* born=[0-9]+ kept=[0-9]+ no-reason=0$' },
+  { cmd: 'log_match', args: { match: KEPT }, mustMatch: '^log_match: (?!none)', note: 'the park is kept, and the reason is the household' },
+  isOnH('the household Sim is still on the park after the census'),
+  { ...call('RcIsOut', ['{{lot}}']), mustMatch: '^true$', note: 'at the same time the lot of the townie is out' },
+  { ...call('RtHhOut'), mustMatch: '^0$', note: 'no household lot is out' }];
 const made = [
   repro('visited-lots-townie-sv', 'Sunset Valley, first game.', 'the visited lot clouds, both lots return, check OK', smoke('townie', '[a-z-]+')),
   repro('visited-lots-child-sv', 'Sunset Valley, first game. A child must leave by the fade [inferred: the far take refuses the age].', 'via=fade, the visited lot clouds, both lots return, check OK', smoke('child', 'fade')),
-  repro('visited-lots-census-bp', 'Bridgeport, second game (born clouded), 32 min idle.', 'every kept lot has a reason; the numbers are the result, no limit on them', census)];
+  repro('visited-lots-census-bp', 'Bridgeport, second game (born clouded), 32 min idle.', 'every kept lot has a reason; the numbers are the result, no limit on them', census),
+  repro('visited-lots-household-sv', 'Sunset Valley, first game. The selected Sim visits the suburban park, a townie is put on another far lot.', 'the lot of the townie clouds, the park stays loaded with reason=household', household)];
 const NL = text.includes('\r\n') ? '\r\n' : '\n';
 let out = text.replace(/\r\n/g, '\n').trimEnd();
 const at = out.indexOf('\n' + ' '.repeat(1) + JSON.stringify(made[0], null, 1).split('\n').slice(0, 2).join('\n '));
@@ -78,3 +105,10 @@ q.jobs = [job('cvl-townie-1228', 'visited-lots-townie-sv', 60, 'CORRECTNESS: tow
   job('cvl-child-1228', 'visited-lots-child-sv', 60, 'CORRECTNESS: the same with a child, which must leave by the fade (via=fade)'),
   job('cvl-census-bp-1228', 'visited-lots-census-bp', 100, 'MEASUREMENT: every lot of Bridgeport, clouded or kept with its reason, after 32 min idle')];
 writeFileSync('tools/harness/queues/clouded-visited-lots-1228a.json', JSON.stringify(q, null, 1) + '\n');
+
+const b = structuredClone(q), KEPTQ = KEPT.replace('\\n', '');
+b.note = 'docs/12387 queue B, NOT RUN, after queue A: a lot with a household Sim on it stays loaded while a visited lot of the same world clouds. A job without a visitor leave and a lot-out line fails.';
+b.regexCases[KEPTQ] = { match: cases[KEPT][0], noMatch: cases[KEPT][1] };
+const hh = job('cvl-household-1228', 'visited-lots-household-sv', 60, 'CORRECTNESS: a townie lot clouds, the lot the selected Sim visits stays loaded, reason=household');
+b.jobs = [{ ...hh, logRequire: { ...hh.logRequire, [KEPTQ]: 1 } }];
+writeFileSync('tools/harness/queues/clouded-visited-lots-1228b.json', JSON.stringify(b, null, 1) + '\n');
