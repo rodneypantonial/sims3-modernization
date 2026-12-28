@@ -1044,6 +1044,9 @@ namespace Ts3Fixes
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10);
             CbCheck part = K(10, 30); Count = 3; CloudedIc.Marks.Clear(); SgPageInEnd(part, -21); sCbChecks.Add(part); SgJudge(part, null, null, 0);
             Ok(!SgRefuse(false, "save") && sSgShort.Count == 1 && CloudedIc.Marks.Contains("+10") && !CloudedIc.Marks.Contains("-10"), "repair: a short older load is warned at the next save, not refused");
+            // the lot was half loaded before the repair: the older load's warning outlives that mark
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); sSgPartial[10] = 1;
+            SgPageInEnd(K(10, 30), -21); Ok(!sSgPartial.ContainsKey(10) && sSgShort.Count == 1, "repair: a half loaded lot keeps the older load's warning");
             // a save between the repair and its check judges the waiting check first: the check is still not judged by the newest census
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10);
             CbCheck older = K(10, 30); Count = 3; SgPageInEnd(older, 0); sCbChecks.Add(older); CloudedIc.Marks.Clear(); SgRefuse(false, "save"); SgJudge(older, null, null, 0);

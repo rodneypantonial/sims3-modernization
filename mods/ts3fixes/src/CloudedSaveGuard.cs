@@ -59,8 +59,9 @@ using Sims3.SimIFace;
 // mutant: ["a half loaded lot is never tried again", "&& CloudedIc.Reserve(15, 0, 0) != 1", ""]
 // mutant: ["every lot waits without the native skip", "sSgPartial.ContainsKey(id) && CloudedIc.Reserve", "CloudedIc.Reserve"]
 // mutant: ["the mark outlives a whole load", "if (sSgPartial.Remove(k.Id))", "if (sSgPartial.ContainsKey(k.Id))"]
-// mutant: ["the half load's entry outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgAsked.Remove(k.Id);"]
-// mutant: ["the half load's question outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id);", "sSgShort.RemoveAll(e => e.Id == k.Id);"]
+// mutant: ["the older entry goes with the half load's", "e.Id == k.Id && !e.Older", "e.Id == k.Id"]
+// mutant: ["the half load's entry outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id && !e.Older); sSgAsked.Remove(k.Id);", "sSgAsked.Remove(k.Id);"]
+// mutant: ["the half load's question outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id && !e.Older); sSgAsked.Remove(k.Id);", "sSgShort.RemoveAll(e => e.Id == k.Id);"]
 // mutant: ["every retry is a new loss", "SgLoadedAgain(k, n); return;", "SgLoadedAgain(k, n);"]
 // mutant: ["the lot's own half counts as spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return sp;"]
 // mutant: ["no lot has spawns", "return sSgPartial.ContainsKey(id) ? new List<GameObject>() : sp;", "return new List<GameObject>();"]
@@ -633,7 +634,7 @@ namespace Ts3Fixes
                     PatchCounters()[9337]++; ShortcutLog(r); DiagLine(r);
                 }
                 catch (Exception x) { SgThrew(k.Id, "repaired line", x); }
-                if (sSgPartial.Remove(k.Id)) { sSgShort.RemoveAll(e => e.Id == k.Id); sSgAsked.Remove(k.Id); ShortcutLog("save-guard: lot=0x" + k.Id.ToString("X16") + " the rest of its page is in rc=" + rc); }
+                if (sSgPartial.Remove(k.Id)) { sSgShort.RemoveAll(e => e.Id == k.Id && !e.Older); sSgAsked.Remove(k.Id); ShortcutLog("save-guard: lot=0x" + k.Id.ToString("X16") + " the rest of its page is in rc=" + rc); }
                 return;
             }
             sSgRc[k.Id] = rc; sSgBeside.Remove(k.Id);
