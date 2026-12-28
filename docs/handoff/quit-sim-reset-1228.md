@@ -11,3 +11,7 @@ Passport save gaps closed (no skip with a pending one-shot task or `Passport.mUp
 3. Game proof (queue `quit-sim-reset-1228`); check `skipped=` > 0, since the task-count check may keep EA's reset. Default ON only after it.
 
 No background runs of mine are alive.
+
+## Merger pass (2026-12-28, stopped at the context limit)
+Pushed to dev. B1-B3 sent to the main session. ts3-rule-reviewer: PASS (one docs/index build name, fixed). Queue dry run: 12 jobs, 0 fail (6 "not checkable" WARNs on runtime-joined log lines; regexCases cover them).
+Left: selftest-all on this head (log `C:/ts3wt/qsr-st.log`, started detached), then `node <main checkout>/tools/harness/gate-check.ts --branch bugfix/quit-sim-reset-1228`, push branch and `refs/notes/gates`, then check that the gate stamp covers the queue's pins (`queueGate` in `tools/harness/gate-stamp.ts`; asi, ini and agent pins come from `fvcroad-stall-1228b`, so their build commits must be in this head).
