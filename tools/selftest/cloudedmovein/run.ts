@@ -83,6 +83,8 @@ const mutants: [string, string, string][] = [
   ['copy of no save', 'loaded.Length > 0 && ', ''],
   ['not accepted', 'sFsAccepted.Add(id);', ';'],
   ['no notice', 'FsNotice("The house at "', 'if (false) FsNotice("The house at "'],
+  ['notice may expire', 'kLoadedNotCopied), true);', 'kLoadedNotCopied));'],
+  ['copy claimed for a game never saved', 'loaded.Length == 0 ?', 'false ?'],
   ['copy throw escapes', 'catch (Exception x) { ShortcutLog("cloudedborn: move copy threw "', 'catch (ArgumentException x) { ShortcutLog("cloudedborn: move copy threw "'],
   ['refusal not remembered', 'sCmiRefused = this;\n                        return;\n                    }\n                    CmiLetGo', 'return;\n                    }\n                    CmiLetGo'],
   ['refusal not reported', 'return accepted && !refused;', 'return accepted;'],

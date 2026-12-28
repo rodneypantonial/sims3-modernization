@@ -40,6 +40,11 @@ namespace Ts3Fixes
 
         // a save that started while the switch waited is waited out, then the switch goes on
         public static bool SaveWait(bool saving, bool quitting, long elapsedMs) { return saving && !quitting && elapsedMs < kNoticeCeilingMs; }
+        public const string kSaveWaiting = "Waiting for the save to finish.";
+        public static string SaveStuck(string name)
+        {
+            return "The save did not finish, so the switch to the family of " + name + " was not made. Try again after the save.";
+        }
         public static string EdgePlaced(string name) { return "The family of " + name + " could not be placed at the house, so one of them was placed elsewhere."; }
 
         // Family switch onto a home that did not load (docs/handoff/family-switch-1227.md): ask only when the lot is still out.

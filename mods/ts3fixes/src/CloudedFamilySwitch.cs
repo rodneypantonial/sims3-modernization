@@ -81,10 +81,14 @@ namespace Ts3Fixes
                 if (after == CloudedPlayPickCore.kGo)
                 {
                     int t0 = System.Environment.TickCount;
+                    bool told = false;
                     while (CloudedPlayPickCore.SaveWait(Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress, GameStates.IsWorldShuttingDown, unchecked(System.Environment.TickCount - t0)))
+                    {
                         using (SaveRun.Yield()) Simulator.Sleep(0);
+                        if (!told && unchecked(System.Environment.TickCount - t0) >= kCmiNoticeMs) { told = true; CmiSay(CloudedPlayPickCore.kSaveWaiting); }
+                    }
                     if (GameStates.IsWorldShuttingDown) after = CloudedPlayPickCore.kDrop;
-                    else if (Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress) { after = CloudedPlayPickCore.kStay; FsNotice(CloudedPlayPickCore.Failed(FsName(lot))); }
+                    else if (Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress) { after = CloudedPlayPickCore.kStay; FsNotice(CloudedPlayPickCore.SaveStuck(FsName(lot))); }
                 }
                 if (after == CloudedPlayPickCore.kGo)
                 {
@@ -162,12 +166,13 @@ namespace Ts3Fixes
         }
 
         // said from the picker or Edit Town, where a notification may not show [inferred]: held until live mode is back
-        static void FsNotice(string text)
+        // keep: never dropped for age, only a quitting world ends the wait
+        static void FsNotice(string text, bool keep = false)
         {
             Simulator.AddObject(new LoopTask(delegate
             {
                 int t0 = System.Environment.TickCount;
-                while (CloudedPlayPickCore.NoticeWait(GameStates.IsLiveState, GameStates.IsWorldShuttingDown, unchecked(System.Environment.TickCount - t0)))
+                while (CloudedPlayPickCore.NoticeWait(GameStates.IsLiveState, GameStates.IsWorldShuttingDown, keep ? 0 : unchecked(System.Environment.TickCount - t0)))
                     using (SaveRun.Yield()) Simulator.Sleep(0);
                 if (GameStates.IsWorldShuttingDown) return;
                 if (!GameStates.IsLiveState) { ShortcutLog("cloudedborn: family switch notice dropped, no live mode"); return; }

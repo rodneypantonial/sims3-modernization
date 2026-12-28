@@ -51,15 +51,18 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("cloudedborn: " + why + " threw " + x.GetType().Name); }
         }
 
-        static void CmiSayLoading(Lot lot)
+        static void CmiSayLoading(Lot lot) { CmiSay("The house at " + (string.IsNullOrEmpty(lot.Name) ? lot.Address : lot.Name) + " is still loading."); }
+
+        // said at once, while something is still being waited for
+        static void CmiSay(string text)
         {
-            try { StyledNotification.Show(new StyledNotification.Format("The house at " + (string.IsNullOrEmpty(lot.Name) ? lot.Address : lot.Name) + " is still loading.", StyledNotification.NotificationStyle.kSystemMessage)); }
+            try { StyledNotification.Show(new StyledNotification.Format(text, StyledNotification.NotificationStyle.kSystemMessage)); }
             catch (Exception x) { ShortcutLog("cloudedborn: loading notice threw " + x.GetType().Name); }
         }
 
         // The lot is still out: the move goes on. The copy comes first: the loaded save and the page its manifest names (manifests are
         // never pruned, so neither is that page) stay. Accepted like a "Yes" on a switch, so the next save is written, not refused.
-        // shortcut: no older page is tried here (needs native mark op 20, branch bugfix/separate-save-load-1227), add it at the merge.
+        // shortcut: no older page is tried here (needs native mark op 20, branch bugfix/lot-source-keep-1227), add it at the merge.
         static void CmiLetGo(Lot lot)
         {
             ulong id = lot.LotId;
@@ -77,8 +80,9 @@ namespace Ts3Fixes
             ShortcutLog(l); DiagLine(l);
             string name = string.IsNullOrEmpty(lot.Name) ? lot.Address : lot.Name;
             FsNotice("The house at " + name + " could not be loaded, so the family moves onto the lot without it. " +
-                (res == 1 ? "A copy of your save with the house was kept in the Saves folder: " + loaded + ".sims3, with .keep and the date added to the name."
-                          : CloudedSaveGuardCore.kLoadedNotCopied));
+                (loaded.Length == 0 ? "This game has never been saved, so there is no saved copy with the house in it." :
+                 res == 1 ? "A copy of your save with the house was kept in the Saves folder: " + loaded + ".sims3, with .keep and the date added to the name."
+                          : CloudedSaveGuardCore.kLoadedNotCopied), true);
         }
 
         // MoveDialog sets "accepted" after every Apply, so MovingDialog.Show would report a refused move as done.

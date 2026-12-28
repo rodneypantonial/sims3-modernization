@@ -42,6 +42,7 @@ if (!fsw.includes('FsNotice(CloudedPlayPickCore.Failed(') || !fsw.includes('whil
 if (!shell.includes('catch (Sims3.SimIFace.ResetException) { queued = true; throw; }')) fail('a reset on the inline pick is rethrown and never plays');
 if (!fsw.includes('CloudedPlayPickCore.SaveWait(') || !fsw.includes('spots.Add(lot.EntryPoint());')) fail('save during a switch is waited out; lot edge is tried');
 if (!shell.includes('CmiSayLoading(lot)') || !shell.includes('CmiFails(lotId) - f0 < 2')) fail('picker: same waiting rule');
+if (!fsw.includes('told = true; CmiSay(CloudedPlayPickCore.kSaveWaiting)') || !fsw.includes('FsNotice(CloudedPlayPickCore.SaveStuck(') || !fsw.includes('keep ? 0 : unchecked(')) fail('hanging save: waiting notice, own end text; a kept notice has no age');
 const srx = /^cloudedborn: family switch lot=0x[0-9A-F]{16} picker=[01] result=(switch|stay|drop)$/;
 if (!srx.test('cloudedborn: family switch lot=0x00000000000000AB picker=0 result=switch') || srx.test('cloudedborn: family switch lot=0x1 picker=0 result=switch')) fail('switch regex cases');
 

@@ -77,7 +77,7 @@ namespace Ts3Fixes
         static void HlPage(ulong id, string why) { pages.Add(Simulator.Now); if (pageFails) { int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = f + 1; } if (pageThrows) throw new Exception("page"); if (pages.Count == pageIn) born = false; }
         static void ShortcutLog(string s) { log.Add(s); }
         static readonly List<ulong> sFsAccepted = new List<ulong>(); static readonly List<string> notices = new List<string>(); static int copiesAtApply;
-        static void FsNotice(string s) { notices.Add((packed > 0 ? "AFTER-APPLY " : "") + s); }
+        static int kept; static void FsNotice(string s, bool keep = false) { if (keep) kept++; notices.Add((packed > 0 ? "AFTER-APPLY " : "") + s); }
         static void DiagLine(string s) { }
 
         // shipped MovingShowHook, spliced in from CloudedBorn.cs by run.ts
@@ -94,7 +94,7 @@ namespace Ts3Fixes
         static CmiModelHook New(string n, bool clouded, int inOn)
         {
             name = n; born = clouded; pageIn = inOn; pageThrows = false; pageFails = false; sCbFails.Clear(); pages.Clear(); log.Clear(); StyledNotification.Shown.Clear();
-            packed = paid = moved = 0; sFsAccepted.Clear(); notices.Clear(); CloudedIc.Result = 1; CloudedIc.Copies = 0; CloudedIc.Named = null; copiesAtApply = -1; GameStates.LoadFileName = "MySave"; ProgressDialog.Open = false; ProgressDialog.Shows = 0;
+            packed = paid = moved = 0; sFsAccepted.Clear(); notices.Clear(); kept = 0; CloudedIc.Result = 1; CloudedIc.Copies = 0; CloudedIc.Named = null; copiesAtApply = -1; GameStates.LoadFileName = "MySave"; ProgressDialog.Open = false; ProgressDialog.Shows = 0;
             GameStates.IsWorldShuttingDown = false; Simulator.Sleeps = 0; Simulator.OnSleep = null;
             Simulator.Now = int.MaxValue - 100;   // the tick count wraps during the wait
             var m = new CmiModelHook(); m.mTargetLot = new Lot { LotId = 0xAB, Name = "Goth Manor", Address = "1 Road" };
@@ -108,6 +108,7 @@ namespace Ts3Fixes
             Check(shown && packed == 1 && paid == 1 && moved == 1 && !ProgressDialog.Open, "move must go through");
             Check(copiesAtApply == 1 && CloudedIc.Copies == 1 && CloudedIc.Named == "MySave", "copy before Apply");
             Check(notices.Count == 1 && notices[0].StartsWith("The house at Goth Manor could not be loaded") && notices[0].Contains(what), "one notice before Apply");
+            Check(kept == 1, "move notice never expires");
             Check(sFsAccepted.Count == 1 && sFsAccepted[0] == 0xAB, "accepted for the next save");
         }
         static void Dropped(bool shown)
@@ -145,7 +146,7 @@ namespace Ts3Fixes
             m = New("no such save", true, 0); CloudedIc.Result = 2; LetGo(MovingShowHook(m), "NOT-COPIED");
             m = New("copy throws", true, 0); CloudedIc.Result = -9; LetGo(MovingShowHook(m), "NOT-COPIED");
             m = New("never saved", true, 0); GameStates.LoadFileName = ""; MovingShowHook(m);
-            Check(moved == 1 && CloudedIc.Copies == 0 && notices.Count == 1 && notices[0].Contains("NOT-COPIED"), "no save to copy, still goes on");
+            Check(moved == 1 && CloudedIc.Copies == 0 && notices.Count == 1 && notices[0].Contains("never been saved") && !notices[0].Contains("NOT-COPIED") && !notices[0].Contains("you loaded"), "no save to copy, still goes on");
 
             // Edit Town merge / split: same wait, same way on
             m = New("edit town, never in", true, 0); m.EditTownHook(); LetGo(true, "MySave.sims3");
