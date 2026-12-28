@@ -17,5 +17,16 @@ Leftovers of the route-frames fix (groups A and B). Not run in game, not merged;
 
 hookbodies: PASS with no new allow.txt line (LiveMeta is not a compared hook body) [verified].
 Tests (singly): build 1.67 and EA 1.69 refs, waitinglocals, hookbodies, saveaudit, householdexempt, autlive, autshadow, autqueue,
-autonomyfix, savehold PASS. oldframes FAILs 2+2 rows (`CbTask.Simulate@v0.3.6`, `FarthestHook` closure `b__3a4@v0.3.6`): neither is in a file
-this branch touches, so taken as inherited from the base [inferred, base not run]; open. No selftest-all, gate or game run.
+autonomyfix, savehold PASS. oldframes: the `FarthestHook` closure rows (`b__374@v0.3.5`, `b__3a4@v0.3.6`) did come from this branch line (76437a375 moved
+the lambda into `FarthestSorted`). Fixed: a released save CAN hold that frame, so the body of v0.3.5 to v0.3.7 is kept verbatim as
+`FarthestHook_v036` (it replaces `FarthestSorted`), no allow line. Why it can [verified in the managed code, not in a save]: the
+closure is the only compiler class of `FarthestLotHook`, which `PersistedClass.Init` accepts (docs/1016 §18, docs/51 I-873-4), and
+the `Entry` local is still null on a cache miss, so no value refuses the task. It needs the default-off `kFarthestLotSorted` on.
+The kept body is on the waitinglocals ratchet again (known-offenders.txt), as the release had it under its old name.
+The two "restart once" lines of `FarthestHook` left hookbodies/allow.txt.
+Left in oldframes: `CbTask.Simulate@v0.3.5` and `@v0.3.6` (from the base; allow lines are on merge/clouding-release-1228, lines
+31-33) and two unused allow lines, `Fixes.LiveMeta@v0.3.5` (item 1 rewrote that body, so its v0.3.5 frame now drops [inferred]) and
+`RouteBackoffHook.AsyncKindStart@v0.3.5` (source not touched after the base); both open.
+Merge note (review): in tools/selftest/waitinglocals/run.ts near line 151, against D4 and D1, keep this branch's
+`'Ts3Fixes.Fixes' + n` form and prefix the other branches' unprefixed names with `+`; else the names match nothing.
+No selftest-all, gate or game run.
