@@ -967,7 +967,7 @@ namespace Ts3Fixes
             SgPageInEnd(K(10, 3), -4); How.Clear(); SgRepairScan(); Ok(How.Count == 1, "repair: a refused page is tried by the scan");
             SgRepairSwitch(10, "repair"); Ok(CloudedIc.Used == 1, "repair: switched to the older page");
             Order.Clear(); Notices.Clear(); CloudedIc.Marks.Clear(); SgPageInEnd(K(10, 3), 0); SgJudge(K(10, 3), null, null, 0);
-            Ok(Told("restored from an older copy") && sSgShort.Count == 0 && !CloudedIc.Marks.Contains("-10"), "repair: the damaged page is kept, the lot not judged by the newest census");
+            Ok(Told("restored from an older copy") && Told("sold, destroyed or taken") && sSgShort.Count == 0 && !CloudedIc.Marks.Contains("-10"), "repair: the damaged page is kept, the lot not judged by the newest census");
             How.Clear(); SgPageInEnd(K(10, 3), -4); SgRepairScan(); Ok(How.Count == 0, "repair: one try per lot and session");
 
             SgShortReset(); Reset(); Rows.Add(10); HhLot = true; sSaveBarrier = false; CloudedIc.Used = 0; Notices.Clear(); How.Clear();
@@ -981,7 +981,7 @@ namespace Ts3Fixes
             SgPageInEnd(K(10, 3), -4); SgRepairScan(); Ok(How.Count == 0 && CloudedIc.Used == 0 && !Told("damaged lot"), "repair: an unreadable page is not passed over nor called damaged");
             HhLot = false; CloudedIc.Cur = -3;
             SgShortReset(); Reset(); Rows.Add(10); sSaveBarrier = false; How.Clear(); SgPageInEnd(K(10, 3), -25); SgRepairScan(); Ok(How.Count == 1, "repair: -25 is tried too");
-            Notices.Clear(); SgRepairSwitch(10, "repair"); SgPageInEnd(K(10, 3), -21); Ok(Told("not everything on it"), "repair: a short older load is said");
+            Notices.Clear(); SgRepairSwitch(10, "repair"); SgPageInEnd(K(10, 3), -21); Ok(Told("not everything on it") && Told("sold, destroyed or taken"), "repair: a short older load is said");
             CloudedIc.Doubt = 1; SgShortReset(); Reset(); Rows.Add(10); Notices.Clear(); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10, "repair"); SgPageInEnd(K(10, 3), 0); Ok(Told("may appear twice"), "repair: an unknown object list is said"); CloudedIc.Doubt = 0;
             SgShortReset(); Reset(); Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10, "repair"); Notices.Clear(); SgPageInEnd(K(10, 3), -20); Ok(Told("could not be restored"), "repair: a failed older load is said");
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();

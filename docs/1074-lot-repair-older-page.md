@@ -44,6 +44,11 @@ An older page can hold objects that left the lot after it was written; loading t
 ## Limits
 - An older page exists only when the lot was re-clouded at least twice with a save after an earlier re-cloud [verified: read
   in ClPruneRun / ClPageKept]. How often in real saves: not measured.
+- Objects sold or destroyed after the older page was written come back: no list of destroyed objects exists. Objects held
+  only as data (inventory of a de-instantiated or travelling Sim, contents of a fridge or chest on another re-clouded lot
+  that the page id list does not name) can appear twice. No ids for them are cheaply at hand at repair time [inferred:
+  only live objects, deferred id lines and page id lists were found]. Live objects (family inventory included, if live
+  [inferred]) are skipped. Both repair notices say it in plain words.
 - Keep rows have no older page (their kept count belongs to the current page). Original-lot and library sources: not built.
 - With the second page copy (`feature/lot-page-copy-1228`) this is the fallback after the copy. The queues set
   `Clouded.PageCopy=0` so the damaged newest page still reaches rc -4.
