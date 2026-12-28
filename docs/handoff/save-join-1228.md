@@ -218,3 +218,21 @@ Still missing: row for a name taken between listing and write (SbReq.NewName in 
 Town move: SaveHook now writes over the old save after the new names fail (new in this join); rows that expect the move to go ahead unsaved there need a look.
 
 Run in this order: C:\ts3wt\save-join-1228-m.sh (saveaudit, savebarrier, saveguard, directsave, both managed builds), clearnpc, cloudedindex, savekept, householdexempt, native build + selftests, mutants (CloudedSaveBarrier.cs, CloudedSeparateSave.cs, clouded.cpp:1817), then the game check.
+
+## Twelfth pass (2026-12-28, stopped at the context cap; NOTHING compiled or run)
+Refusal table rows that changed (the rest of the Eleventh pass table stands):
+
+| Refusal site | Takes over | Name | Notice |
+|---|---|---|---|
+| SgNotWritten without a SaveHook (direct SaveGame, a trip), late task included | SbListLost: owed, written once by SbOweStep | free name at the write | one "Not saved yet. ..." (4c4d9e646) |
+| SgNotWritten during a town move | nobody: the world's end drops the list | none | kSgNotSaved. OPEN |
+| SaveHook: no new name, no copy, no set-aside | SbListLost, one more new-name try; old save not written over | free name | one "Not saved yet. ..." (d827d48ac); a move: MoveFailedNotice |
+
+Case of the second row: not a "refuse" case. Writing over is out (no copy of the last good save), so it is retried under a free name.
+Open, in order:
+- 4 confirmed by reading: two notices (SbNewName text, then CopyNewNameNotice), and the second wrongly says "could not be copied".
+  Likely fix: in SaveHook say CopyNewNameNotice only if the run has not already told it (SbNewName also serves the worker and SaveHook-less paths).
+- 5 (write over a kept name refused again, barrier ~446), 6 (name recheck in SbRetry and its missing row), 7 (town-move rows): not looked at.
+- Write-over itself fails (OverNotice saved=false): no further attempt either.
+- With kCloudedSaveQueue off a late unwritten save can still give two notices.
+- Then compile and run in the Eleventh pass order (savebarrier and saveguard got new rows).
