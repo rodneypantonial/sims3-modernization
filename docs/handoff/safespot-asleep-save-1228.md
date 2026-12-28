@@ -71,3 +71,6 @@ Build/test: TS3_REF_DIR / TS3_BUILD_DIR with tools/setup/build-fixes.ts.
 - Point 3: the flag was already per task (handoff 4 was wrong); now a `UrTaskDepth` counter, cleared at world quit.
   A dead task's entry stays until quit ([inferred] task ids are not reused). Offline cases in unseenfb.
 - Open: step 4 (Callback args, frames above EA's 25 call sites: unproven), mutants, the two calls above.
+
+## Handoff 6 (2026-12-28)
+Step 1: run.ts green with TS3_GAME_COPY=<main>/game-copy on both ref sets (assemblies-ea169 and assemblies = Steam 1.67): 2639 methods, 94 known, 178 allowed; no-sleep proofs and callee report re-verified. No junction needed.
