@@ -37,6 +37,7 @@ const shape: [string, boolean][] = [
   ['one hold is one save for "asked before", nothing carried', /sCarryRedo = true;[^]*?finally \{ sCarryRedo = false; SaveGate\.Leave\(token\); \}/.test(th)],
   ['the switch is read at the call', /static bool ThOn\(\) \{ return sThIn && Instantiator\.kCloudedTravelHold && /.test(th)],
   ['the trip home task carries whose trip it is', /static void ThHomeTask\(\) \{ ThHomeRun\(false\); \}\s*static void ThHomeTrTask\(\) \{ ThHomeRun\(true\); \}/.test(th) && /traveler \? new Sims3\.Gameplay\.OneShotFunctionTask\(ThHomeTrTask\)/.test(th)],
+  ['a trip with a known loss warns before it goes', /ThLotNotice\(\); \}[^\n]*\n\s*SgTripLoss\(\);[^\n]*\n\s*return true;/.test(th)],
   ['a quit during either hold clears the request', /static void ThReset\(\) \{ if \(sThBusy \|\| sThHomeHolding\) TravelUtil\.PlayerMadeTravelRequest = false;/.test(th) && /sThHomeHolding = true;\n\s*try \{ go = ThHomeHold\(\); \}\n\s*finally \{ sThHomeHolding = false;/.test(th)],
   ['Traveler trips get the page-in and are never refused', /ThTrHold\(Household\.ActiveHousehold, ids\);\n\s*SaveFreeze\("travel"\);\n\s*bool ok = false;\n\s*try \{ GoOrig\(world, ids, length, days\); ok = true; \}\n\s*finally \{ if \(!ok\) \{ CloudedCore\.TripWait = false; if \(!SbBusy\(\)\) SaveThaw\(\); \} \}/.test(tr) && !/ThPay|TravelCost|CanceledByScript|ToggleMapView/.test(tr)],
   ['a household change during a Traveler hold warns and goes', /ThWaitTry\("travel", fare\);\n[^\n]*\n\s*if \(h != null && Household\.ActiveHousehold != h\) ThWarnChanged\(\);/.test(tr)],
@@ -54,7 +55,7 @@ const shape: [string, boolean][] = [
   ['reset at world quit', /static void SbReset\(\) \{[^\n]*ThReset\(\);/.test(sb)],
   ['a lot without its saved scripts runs the hold (SgOutRefuse never refuses the hold for it) and is counted as left', /static bool ThWork\(\)\s*\{\s*return SgOutCount\(\) != 0 \|\| sSgNoScript\.Count > 0 \|\|/.test(th) && /static int ThLeft\(\) \{ try \{ return [^\n]*\+ sSgNoScript\.Count \+/.test(th)],
   ['the trip logs its state after the hold and EA\'s answer, a throw is logged and rethrown', /ThLog\("board after hold " \+ BoardState\(household, sims\)\);[^]*?catch \(Exception x\) \{ ThLog\("board threw "[^\n]*throw; \}\n\s*finally \{ if \(!go && !SbBusy\(\)\) SaveThaw\(\); \}\n\s*ThLog\("board " \+ \(go \? "ok" : "refused " \+ BoardRefusal\(sims, world\)\)/.test(th)],
-  ['a stuck lot or a parked urn warns and goes', /BuUnmark\(\); ThLotNotice\(\); \}[^\n]*\n\s*return true;/.test(th) && /SgTripCheck\(\);/.test(th) && !/sThWhy/.test(th) && /static bool BuTripRefuse\(\)[^]*?\n\s*return false;\s*\}/.test(rd('CloudedBornUrn.cs'))],
+  ['a stuck lot or a parked urn warns and goes', /BuUnmark\(\); ThLotNotice\(\); \}[^\n]*\n\s*SgTripLoss\(\);[^\n]*\n\s*return true;/.test(th) && /SgTripCheck\(\);/.test(th) && !/sThWhy/.test(th) && /static bool BuTripRefuse\(\)[^]*?\n\s*return false;\s*\}/.test(rd('CloudedBornUrn.cs'))],
   ['no wall clock limit in the hold', !/kSaveRetry|>= ?\d{4,}/.test(th)],
 ];
 const bad = shape.filter(s => !s[1]);

@@ -67,3 +67,11 @@ Without refusals a Traveler trip started while the active household changes duri
   check; adapt the f3-trip and vd harnesses in saveaudit and PROCESS_WIDE in savebarrier.
 - Then: build fixes 1.67 and EA 1.69 with refs-resolve on both. Nothing built yet. Then 98a22ce50 and loss texts.
 - saveaudit rerun result: exit 1, 'mutant anchor missing: sThHeld = sThNow;' (run.ts vd harness, the line is now followed by 'sThHomeTr = traveler;'). Fix the anchor, rerun; C changes the same harness.
+
+## State after the third agent (2026-12-28, stopped on the context limit)
+- C done (55b168eaf): ThHomeTask / ThHomeTrTask -> ThHomeRun(bool). travelhold, householdexempt, saveaudit (exit 0, 287 PASS), savebarrier (84/84) passed on it. Anchor `sThHeld = sThNow;` matches again, mutant killed.
+- D committed (the commit holding this note): SgTripLoss() after the hold's attempts shows LostTripNotice (short, proven, not yet copied) and NoScriptTripNotice; log lines `save-guard: notice: <text>`. travelhold and saveguard 439/439 passed before the three mutant lines were added. Rerun of householdexempt, saveaudit, savebarrier, saveguard was running: results in C:\ts3wt\d.log (ALLDONE = finished).
+- Full copy for proven-short at the trip's save: already there (read only): SgRefuseShort does not refuse a travel save and puts the lot in sSgKeepShort, SgKeepWrite arms KeepFrom(SgTripSave()) + Carry(12). No change.
+- 98a22ce50 left out entirely: only refusals. Its one warning-only side effect (kTripCheckThrew at every trip while the check keeps throwing, instead of once) not taken.
+- Limit: a lot whose check is still pending when the hold ends is not named before the trip.
+- Missing: E (builds 1.67 + EA 1.69, refs-resolve, builds.json), F (docs/1001, PLAN.md, fix ledger, queues).

@@ -136,6 +136,7 @@ namespace Ts3Fixes
             if (step == CloudedTravelHoldCore.kGo) CloudedCore.TripWait = false;   // stuck: the trip's own save does not wait again
             ThLog((step == CloudedTravelHoldCore.kGo ? "go " : "STUCK ") + why + " tries=" + n + " ms=" + unchecked(System.Environment.TickCount - t0));
             if (step != CloudedTravelHoldCore.kGo) { BuUnmark(); ThLotNotice(); }   // no urn goes; names the lots
+            SgTripLoss();   // after the attempts: a lot judged short by them is named too
             return true;   // neither lots nor urns hold the player (Rodney 2026-12-27)
         }
 

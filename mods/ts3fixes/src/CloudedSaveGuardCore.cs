@@ -299,6 +299,8 @@ namespace Ts3Fixes
         public static string ReplaceFailedNotice(string name) { return "The new save was not written. The save it was to replace is kept in your Saves folder as \"" + name + ".sims3.keep-...\": rename it to \"" + name + ".sims3\" to get it back."; }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
+        public static string LostTripNotice(string lots) { return "Objects are missing from these lots: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible."; }
+        public static string NoScriptTripNotice(string lots) { return "These lots loaded without their saved scripts: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost."; }
         public static string MoveNotice(string lots) { return "These lots could not be loaded back: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost."; }
         public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4;   // what OutWritten says about the copy
         public static string OutWritten(string lots, int copy)

@@ -5,6 +5,9 @@ using Sims3.Gameplay.Core;
 using Sims3.SimIFace;
 
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveGuard.cs --check "node tools/selftest/saveguard/run.ts"
+// mutant: ["a proven loss is not warned before a trip", "if (lost.Count > 0) SgNotice(", "if (false) SgNotice("]
+// mutant: ["no scripts: not warned before a trip", "if (bare.Count > 0) SgNotice(", "if (false) SgNotice("]
+// mutant: ["an unproven lot is warned as lost", "!e.Unproven && e.Kept == null", "e.Kept == null"]
 // mutant: ["stuck graves of a lot that is in are not short", "if (left && isIn && !sSgShort", "if (false && !sSgShort"]
 // mutant: ["guard off lists plain rows", "if (sSgOff ? def : ", "if ("]
 // mutant: ["carried lot listed as out", "sCarry.ContainsKey(id), def", "false, def"]
@@ -326,6 +329,19 @@ namespace Ts3Fixes
                 if (sSgTripTold) return;
                 sSgTripTold = true; SgNotice(CloudedSaveGuardCore.kTripCheckThrew);
             }
+        }
+        // Before a trip or move: lots already known to lose content are named. A warning only: the trip's own save copies first (SgKeepWrite)
+        static void SgTripLoss()
+        {
+            try
+            {
+                List<ulong> lost = sSgShort.FindAll(e => !e.Unproven && e.Kept == null).ConvertAll(e => e.Id);
+                if (lost.Count > 0) SgNotice(CloudedSaveGuardCore.LostTripNotice(SgLotNames(lost)));
+                List<ulong> bare = new List<ulong>(sSgNoScript.Keys).FindAll(o => !IsThrowKey(o) && !sSgNoScriptKept.ContainsKey(o));
+                if (bare.Count > 0) SgNotice(CloudedSaveGuardCore.NoScriptTripNotice(SgLotNames(bare)));
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { SgThrew(0, "loss notice before a trip", x); }
         }
         static void SgCheckOk(ulong key) { sSgNoScript.Remove(key); sSgNoScriptAsked.Remove(key); sSgNoScriptKept.Remove(key); sSgKeepNoScript.Remove(key); }
         static void SgCheckThrew(ulong key, string what, Exception x)
