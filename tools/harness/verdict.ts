@@ -143,7 +143,7 @@ function proofValue(n: string, row: any): number | undefined {
   }
   return vals.length ? Math.max(...vals) : undefined;
 }
-const BAD_LINE = /^(FAIL|STOP)\b|FAIL:|(?<!\b(?:no|0|without) )ERROR/, NOT_A_FAIL = /^(PASS|SOFT IGNORED |note:|REPORT:|first attempt|\(failed as expected\)|\(hung as expected\))/;
+const BAD_LINE = /^(FAIL|STOP)\b|FAIL:|(?<!\b(?:no|0|without) )ERROR/, NOT_A_FAIL = /^(PASS|SOFT IGNORED |note:|REPORT:|first attempt|\(failed as expected\)|\(hung as expected\)|\(crashed as expected\))/;
 // a hollow line names the case that never happened ("hollow repro: <text>", a "HOLLOW" tool verdict); a bare /hollow/i also hit
 // world names ("Midnight Hollow.world") and switch names (deadsimhollow_sims)
 export const EMPTY_SWEEP = /^summary: clouded-sweep .*: lots 0 PASS /;
@@ -191,6 +191,8 @@ export function judge(queue: string, row: any, job?: any, log?: string): JobVerd
   if (row.killed || row.cancelled) return mk('VOID', `killed or cancelled, not data: ${String(row.killed || row.cancelled).slice(0, 100)}`);
   // expectFail OFF arm (queue.ts expectedFail rewrote the failure into a PASS): it proves the repro separates the arms, never "suggest ON"
   if (job?.expectFail || lines.some(l => /^PASS: failed as expected \(expectFail\)/.test(l))) return mk('PASS', lines.find(l => /^PASS: failed as expected/.test(l)) ?? 'expectFail arm', { suggest: 'none (expectFail arm)' });
+  // expectCrash arm (queue.ts expectedCrash): the wanted crash is its PASS, no switch to suggest
+  if (job?.expectCrash || lines.some(l => /^PASS: REPRODUCED: crashed as expected/.test(l))) return mk('PASS', lines.find(l => /^PASS: REPRODUCED/.test(l)) ?? 'expectCrash arm', { suggest: 'none (expectCrash arm)' });
   // PASS: did the proof fire?
   const nat = [...proofNames(job?.nativeRequire), ...(prof.repros ?? []).flatMap((r: any) => proofNames(r?.nativeRequire))], names = [...proofNames(prof.fixesRequire), ...(prof.repros ?? []).flatMap((r: any) => proofNames(r?.fixesRequire)), ...nat];
   const natChecked = lines.some(l => /^PASS: repro events fired/.test(l)); // queue.ts checkRequire already failed a missing nativeRequire counter (row kept no nativeDelta)
@@ -348,6 +350,8 @@ function selfTest() {
   assert.equal(J({ verdict: ['PASS: profile 10 min', 'ts3fixes activity: x 0->3', 'PASS: repro events fired'] }).kind, 'PASS');
   assert.equal(J({ verdict: ['PASS: profile 10 min'] }).suggest, 'suggest ON');
   assert.equal(J({ pass: false, crashed: true, crash: 'fault at 0x1', verdict: [] }).kind, 'FAIL');
+  const ec = J({ pass: true, crashed: false, verdict: ['PASS: REPRODUCED: crashed as expected (expectCrash): x', '(crashed as expected) FAIL: game died'] });
+  assert.ok(ec.kind === 'PASS' && ec.suggest === 'none (expectCrash arm)', JSON.stringify(ec));
   assert.equal(J({ pass: false, verdict: ['FAIL: 2 new script errors (max 0)'] }).suggest, 'suggest OFF');
   assert.equal(J({ pass: false, verdict: ['VOID: runInvalid: noisy machine (other CPU 14% >= 10%); noise high'] }).kind, 'VOID');
   assert.equal(J({ pass: false, error: 'asi missing: x (refused before touching the game)' }).voidErr, true);

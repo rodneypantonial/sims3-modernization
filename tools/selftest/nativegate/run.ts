@@ -28,13 +28,20 @@ static class T {
     Check("not ready stays on", !NativeGateCore.Off(NativeGateCore.kNotReady));
     Check("missing is off", NativeGateCore.Off(NativeGateCore.kMissing));
     Check("wrong version is off", NativeGateCore.Off(NativeGateCore.kWrongVersion));
+    var p = new List<string> { "native gate: off" };
+    var made = NativeGateCore.Flush(null, p);
+    Check("gate off: list made with the line", made.Count == 1 && (string)made[0] == "native gate: off" && p.Count == 0);
+    var applied = new List<object> { "OK patch" };
+    p.Add("native gate: mod left on");
+    var kept = NativeGateCore.Flush(applied, p);
+    Check("mod on: line added after Apply's", ReferenceEquals(kept, applied) && kept.Count == 2 && (string)kept[0] == "OK patch");
     return bad == 0 ? 0 : 1;
   }
 }`;
 
 function run(src: string, tag: string): boolean {
   const f = join(out, `nativegate${tag}.cs`), exe = join(out, `nativegate-test${tag}.exe`);
-  writeFileSync(f, 'using System;\n' + src + test);
+  writeFileSync(f, 'using System;\nusing System.Collections.Generic;\n' + src + test);
   execFileSync(CSC, ['/nologo', '/platform:x86', `/out:${exe}`, f], { stdio: tag ? 'ignore' : 'inherit' });
   try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
 }
@@ -47,7 +54,12 @@ const shape: [string, boolean][] = [
   ['native answers code 40', native.includes('if (code == 40) return !lo || lo == TS3N_PAIR;')],
   ['gate before Fixes.Apply', ctor.indexOf('Fixes.NativeGateOff()') > 0 && ctor.indexOf('Fixes.NativeGateOff()') < ctor.indexOf('Fixes.Apply()')],
   ['gate before any other subscription', !ctor.slice(0, ctor.indexOf('Fixes.NativeGateOff()')).includes('+=')],
-  ['gate off returns', /if \(Fixes\.NativeGateOff\(\)\) \{[^\n]*return; \}/.test(ctor)],
+  ['no applied list read before Apply', !gate.includes('AppliedLog()') && !ctor.slice(0, ctor.indexOf('Fixes.Apply()')).includes('AppliedLog()')],
+  ['notes flushed after Apply', ctor.lastIndexOf('Fixes.CctorNotesFlush()') > ctor.indexOf('Fixes.Apply()')],
+  ['gate off flushes', /if \(!sNgOff\) return false;\s+CctorNotesFlush\(\);/.test(gate)],
+  ['off flag set before anything can throw', /sNgOff = NativeGateCore\.Off\(s\);\s+CctorNote\(/.test(gate)],
+  ['notice marked told only after Show, then logged', /sNgTries >= 3\) return;\s+sNgTries\+\+;\s+Sims3\.UI\.StyledNotification\.Show\([^\n]*\);\s+sNgTold = true;\s+CctorNote\("native gate: notice shown"\);\s+CctorNotesFlush\(\);/.test(gate)],
+  ['gate off returns', /if \(Fixes\.sNgOff\)\s*\{[\s\S]{0,300}?CctorNotesFlush\(\);[^\n]*\n\s*return;/.test(ctor) && ctor.indexOf('if (Fixes.sNgOff)') < ctor.indexOf('Fixes.Apply()')],
 ];
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log('FAIL shape: ' + n); bad++; }
@@ -58,6 +70,8 @@ const mutants: [string, string, string][] = [
   ['pair not asked', 'ask(kPair) ? kReady', 'ask(0) ? kReady'],
   ['throw turns the mod off', 'return kNotReady; }', 'return kMissing; }'],
   ['wrong version stays on', ' || state == kWrongVersion', ''],
+  ['lines not moved', 'log.Add(line);', ''],
+  ['applied list replaced', 'applied as List<object> ?? new', 'new'],
 ];
 let killed = 0;
 for (const [name, from, to] of mutants) {
