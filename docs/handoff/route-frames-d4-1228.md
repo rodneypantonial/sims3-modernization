@@ -3,7 +3,9 @@
 Goal: no class, struct, closure or delegate of ours in a frame during a route plan. Plans stay asynchronous (not open60.md "fix A").
 Fix forms per method: route1228 scratch notes open60.md and open60-c.md.
 
-Fixed (test results: see the commit messages):
+Fixed. Tests: builds 1.67 and EA 1.69, waitinglocals, saveaudit, householdexempt, woohoosnap, socialjigclip, bunkmakebed, sinkfree, stairnear PASS; hookbodies FAIL only on RouteBackoffHook rows (from the base branch). Not run: strict list against the old bodies.
+
+Fixed:
 - WhsBegin: token overload plus WhsNear; frozen callers keep the 3-argument wrapper.
 - SjcBegin2: both plans; case read again in SjcIgnore / SjcMoreJig / SjcPlanned.
 - SnfTryJoin: SnfJoined / SnfAdd helpers.
