@@ -948,8 +948,30 @@ namespace Ts3Agent
             return r;
         }
 
+        // reset_sim (quit-sim-reset savequit jobs, docs/12389): quit to desktop resets about no Sim by itself, so reset one in
+        // InWorldToQuit (6). A plain Task, not a one-shot: a counted one-shot would read as a waiting save (why=tasks:N).
+        sealed class QuitResetTask : Sims3.SimIFace.Task
+        {
+            public override void Simulate()
+            {
+                try
+                {
+                    BindingFlags f = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
+                    object game = typeof(GameStates).GetField("sSingleton", f).GetValue(null);
+                    Sims3.SimIFace.StateMachine m = (Sims3.SimIFace.StateMachine)typeof(GameStates).GetField("mStateMachine", f).GetValue(game);
+                    for (int i = 0; i < 1000 && m.CurStateId != 6; i++) Simulator.Sleep(0);
+                    Sim[] sims = Sims3.Gameplay.Queries.GetObjects<Sim>();
+                    if (m.CurStateId != 6 || sims.Length == 0) LogAsync("quit_game reset_sim: not done, state " + m.CurStateId + " sims " + sims.Length);
+                    else LogAsync("quit_game reset_sim: state 6 -> " + sims[0].AttemptToPutInSafeLocation(false));
+                }
+                catch (Exception e) { LogAsync("quit_game reset_sim: error: " + DescribeError(e)); }
+                finally { Simulator.DestroyObject(ObjectId); }
+            }
+        }
+
         static object QuitGame(Args a)
         {
+            if (a.Bool("reset_sim", false)) Simulator.AddObject(new QuitResetTask());
             RunAsync("quit_game", delegate { GameStates.TransitionToGameStateQuitNoCheck(); });
             Dictionary<string, object> r = Util.Obj();
             r["quitting"] = true;
