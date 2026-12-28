@@ -22,3 +22,14 @@ Left
 - Finding 2: build + register ts3fixes 1.67 and EA 1.69 (TS3_REF_DIR=game-copy/assemblies-ea169, absolute TS3_BUILD_DIR),
   rebuild and register both ASIs (lotrepairstale1228 rows are stale). Version bump.
 - PLAN.md line; docs/1074 note for items 1, 4, 6.
+
+## Review of ea301ec69..2fd85d6f7 (FIX FIRST), 2026-12-28
+Fixed: older mark with no loaded save clock (0e5b9087c), loaded clock dropped after 16 saves (62028233c), whole behind load
+had no full copy (7d0bbca4f). The "Left" list above is superseded by this:
+- Managed 1.67 and EA 1.69 compile, 0 unresolved, on 7d0bbca4f.
+- On 7d0bbca4f: saveguard (497/497, sepsave 1004, shape 41), saveaudit, cloudinggates, `page-files.ts --self-test` pass.
+- Full native selftest on 7d0bbca4f: started, no result when this was written. It sat in or after "stall watch" for minutes
+  with CPU busy. One earlier `--clouded` run also hung over 6 min; 8 later runs passed (about 20 s). Cause not known.
+- Proof that each test fails without its fix: NOT run for this round. Script ready and untried:
+  `python probe-out/lot-repair-followup4-proof.py` (3 managed, 11 native undos, restores each file; end line PROOFDONE).
+- Finding 2 (ts3fixes and ASI builds) dropped: the merged release build makes its own packages. PLAN.md line open.
