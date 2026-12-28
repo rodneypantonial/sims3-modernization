@@ -141,3 +141,6 @@ Steps 3 to 5, read only, no code changed yet [all verified by reading]:
   savewrite.cpp:1085 is fine: strict is armed only with `SgNewNameFollows`, and `KeepRefused` sets `sSgKeepOld`.
   The `g_swKeepStrict == 2` arm (keep only) was not traced.
 - lot-list-norefuse changes none of these lines (in the barrier only the write delegate line).
+- saveaudit still exits 1 at daca8d7a8: the anchor is past, now `keep-travel.cs` does not compile (no `SaveRun.sSgFresh`,
+  `sSgTaken`, `SgNotWritten`): that stub (saveaudit/run.ts) lacks what the merged SgKeepWrite uses. FIRST next: add them,
+  then run save-join-1228-m.sh again. Compile 1.67 / 1.69 and savebarrier have no result: run stopped.
