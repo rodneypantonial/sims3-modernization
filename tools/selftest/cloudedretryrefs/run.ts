@@ -13,8 +13,10 @@ const src = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '
 
 // the real save-kind rule of a lot without its scripts, lifted out of the guard
 const cut = (f: string, re: RegExp) => { const m = src(f).match(re); if (!m) throw new Error(`${f}: ${re} not found`); return m[0]; };
-const guard = `namespace Ts3Fixes { public static partial class CloudedSaveGuardCore {
-${cut('CloudedSaveGuardCore.cs', /public const string kGame = .*;/)}
+const guard = `namespace Ts3Fixes { public sealed class SaveRun { public static SaveRun Cur = new SaveRun(); public bool sSgWrite; } // only what SgNoScriptRefuse reads
+public static partial class CloudedSaveGuardCore {
+${cut('CloudedSaveGuardCore.cs', /public const string [^;\n]*\bkGame = .*;/)}
+${cut('CloudedSaveGuardCore.cs', /public static bool Quiet\(.*/)}
 ${cut('CloudedSaveGuardCore.cs', /public static bool NoScriptRefuses.*/)}
 } public static partial class Fixes {
 ${cut('CloudedSaveGuard.cs', /const ulong kSgOutThrew = .*;/)}
@@ -50,7 +52,7 @@ wired('CloudedReadSlice.cs', 'RsFinish("end"); LrEnd(); EndOrig();');
 wired('CloudedReadSlice.cs', 'if (!LrDisposeSeeded(index)) DisposeOrig(index);');
 wired('CloudedReadSlice.cs', 'sLrHooked = sRsHooked && ');
 wired('CloudedBorn.cs', 'LrPageInEnd(id, rc, CloudedIc.LotCount(Lo(id), Hi(id)));');
-wired('CloudedBorn.cs', 'SgShortReset(); LrReset();');
+wired('CloudedBorn.cs', 'SgShortReset(); SgSepReset(); LrReset();');
 wired('CloudedReadSlice.cs', 'sLrStacksF != null && sLrLoadStackM != null && sLrRestoreM != null && Patch(');
 wired('Instantiator.cs', '[Tunable] public static bool kCloudedRetryRefs = true;');
 
