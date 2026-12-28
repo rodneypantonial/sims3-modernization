@@ -599,7 +599,7 @@ static void TestClPend() {
                 unlock();
                 assert(!ClStaleHold(L1) && g_clSet[g_clSetN - 1].gen == 3 && ClStaleOf(L1) == 1), idle();
                 age(txt, 30), age(nhd, 32), lots(0), wcscpy_s(g_clOpenNhd, nhd);  // that save: list and save newer than the page
-                assert(ClOpenImpl() == 1 && ClStaleOf(L1) == 1), idle();
+                assert(ClOpenImpl() == 2 && g_clSet[1].id == L1 && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1), idle();  // L2 listed, L1 restored
                 g_clTicks = t0;
             }
             {   // past the ceiling the older page loads, marked older, and the newest stays
