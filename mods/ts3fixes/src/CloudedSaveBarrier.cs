@@ -257,9 +257,12 @@ namespace Ts3Fixes
 
         // A save of this name was written: its marks go. Alone, the file is deleted. Beside other notes it is cancelled by an added
         // line; only a long file is rewritten, so none is lost in normal use
+        // shortcut: the native shows 1024 characters, a line added past them is never read. A longer file is rewritten from the shown
+        // part and the rest is dropped (it was never shown either); a paged native read would keep it
+        // mutant: ["a long file gets its cancel line out of sight", "n >= kSbNoteRead / 2 && ", "n >= kSbNoteRead / 2 && n < kSbNoteRead && "]
         // shortcut: the native has no atomic rewrite, a crash between its delete and appends loses the other notes; a native op would end that
-        // mutant: ["a written save keeps its note", "if (others.Count == 0 && n", "if (others.Count < 0 && n"]
-        // mutant: ["a written save deletes an earlier note", "if (others.Count == 0 && n < kSbNoteRead)", "if (true)"]
+        // mutant: ["a written save keeps its note", "if (others.Count == 0) Cloud", "if (others.Count < 0) Cloud"]
+        // mutant: ["a written save deletes an earlier note", "if (others.Count == 0)", "if (true)"]
         // mutant: ["a long note file is never shortened", "n >= kSbNoteRead / 2 && ", "false && "]
         static void SbNoteUnmark(string name)
         {
@@ -269,10 +272,12 @@ namespace Ts3Fixes
                 if (n <= 0) return;
                 System.Text.StringBuilder all = new System.Text.StringBuilder();
                 for (int i = 0; i < n; i++) all.Append((char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i));
-                List<string> others = SbNoteLive(all.ToString());
+                string read = all.ToString();
+                if (n >= kSbNoteRead) read = read.Substring(0, read.LastIndexOf('\n') + 1);   // no half name
+                List<string> others = SbNoteLive(read);
                 if (others.RemoveAll(delegate(string l) { return SbNoteMarks(l, name); }) == 0) return;
-                if (others.Count == 0 && n < kSbNoteRead) CloudedIc.Carry(kSbNoteOp, 3, 0);
-                else if (n >= kSbNoteRead / 2 && n < kSbNoteRead && CloudedIc.Carry(kSbNoteOp, 3, 0) == 1)   // read whole, so safe to rewrite
+                if (others.Count == 0) CloudedIc.Carry(kSbNoteOp, 3, 0);
+                else if (n >= kSbNoteRead / 2 && CloudedIc.Carry(kSbNoteOp, 3, 0) == 1)
                     foreach (string line in others) SbNoteWrite(line);
                 else SbNoteWrite("/" + name);
             }
@@ -356,7 +361,7 @@ namespace Ts3Fixes
         delegate bool SbOwnFn();
 
         // waits up to 30 s for the running save to end; throws when this save's task is destroyed
-        // rule 12-27: a second save queues behind the running one, no ceiling but the gate's own staleness; never two writes, never a refusal
+        // rule 12-27: a second save queues behind the running one, ceiling SbTurn; never two writes, never a refusal
         // asked = the request's file, read before any wait: a newer save renames SaveName. null = a Save As with no name yet, or not known:
         // destroyed by a trip, it must not owe the current one
         // mutant: ["a queued save gives up after the travel ceiling", "SbWait(kind, System.Environment.TickCount, true, asked);", "SbWait(kind, System.Environment.TickCount, false, asked);"]
@@ -368,16 +373,26 @@ namespace Ts3Fixes
             if (!SbLent() || waited < kSbLentMs || SbLate()) return false;   // a late task drops nobody: it waits the newer save out
             SbDrop();
             string c = "save-barrier: the running save hung for 10 minutes, its name claim is dropped and this save goes on kind=" + kind;
-            ShortcutLog(c); DiagLine(c); return true;
+            ShortcutLog(c); DiagLine(c);
+            SgNotice("The save before this one stopped responding. This one goes on now."); return true;
+        }
+        // one turn of a wait for the running save. true = it hung, its claim is dropped. The ceiling counts turns with no progress:
+        // a save that stamps the gate is alive, and a claim under it starts from 0 again
+        // mutant: ["a queued save waits on a hung owner for ever", "return SbHung(kind, waited);", "return false;"]
+        // mutant: ["a slow save that shows progress is cut off", "if (SbBusy()) waited = 0;", ""]
+        static bool SbTurn(string kind, ref int last, ref int waited, ref ulong by)
+        {
+            int now = System.Environment.TickCount; waited += Math.Min(unchecked(now - last), 1000); last = now;
+            if (sSbBy.Value != by) { by = sSbBy.Value; waited = 0; }   // the ceiling is each owner's own
+            if (SbBusy()) waited = 0;
+            return SbHung(kind, waited);
         }
         static void SbWait(string kind, int t0, bool queued, string asked)
         {
             int last = t0, waited = 0;   // awake time only: TickCount counts a sleeping laptop, so a turn adds 1 s at most
             ulong by = sSbBy.Value;
             while (queued ? SbBusy() || SbLent() : SaveGate.Wait(System.Environment.TickCount, t0) || SbLent()) {
-                int now = System.Environment.TickCount; waited += Math.Min(unchecked(now - last), 1000); last = now;
-                if (sSbBy.Value != by) { by = sSbBy.Value; waited = 0; }   // the ceiling is each owner's own
-                if (!queued && SbHung(kind, waited)) break;
+                if (SbTurn(kind, ref last, ref waited, ref by)) break;
                 try { SaveSleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write

@@ -298,7 +298,7 @@ wiring('f4-thaw', (s: string) => s.split('\n').filter((l) => !/^\s*\/\//.test(l)
   [['edit-stays', swap(thc, '{\n            if (!SbBusy()) SaveThaw();', '{\n            SaveThaw();')]]);
 
 // ---- F2 travel + J3b-1: an unwound travel save thaws; a destroyed waiting save does not go on to write ----
-const sbRun = ['static void SbQueue(string kind, string asked)', 'static void SbWait(string kind, int t0, bool queued, string asked)'].map((n) => method(sbs, n)).join('\n') + '\n' + method(sbs, 'static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)') + '\n' + method(sbs, 'static uint SbOver(');
+const sbRun = ['static void SbQueue(string kind, string asked)', 'static bool SbTurn(string kind, ref int last, ref int waited, ref ulong by)', 'static void SbWait(string kind, int t0, bool queued, string asked)'].map((n) => method(sbs, n)).join('\n') + '\n' + method(sbs, 'static uint SbRun(bool travel, string kind, SaveBarrierCore.Write write)') + '\n' + method(sbs, 'static uint SbOver(');
 behaviour('f2-travel', (body) => `using System;
 namespace Sims3.SimIFace { public class ResetException : Exception {} }
 ${simStub('public static Exception Boom; public static void Sleep(int n) { if (Boom != null) throw Boom; SaveGate.Reset(); }')}

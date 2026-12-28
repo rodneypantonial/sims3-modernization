@@ -304,7 +304,8 @@ namespace Ts3Fixes
             {
                 sSbNow = r;
                 // before SaveName changes: the running save and the other waiters still read it
-                while (SbBusy() || SbLent()) Simulator.Sleep(0);
+                int last = System.Environment.TickCount, waited = 0; ulong by = sSbBy.Value;
+                while ((SbBusy() || SbLent()) && !SbTurn("save", ref last, ref waited, ref by)) Simulator.Sleep(0);
                 if (sSbNow != r) return;
                 if (!sSbList.Contains(r)) continue;   // asked again meanwhile
                 sSbToldLate = 0;
