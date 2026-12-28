@@ -1,0 +1,61 @@
+// MoveHook and its one second save against model game types (run.ts cuts them out of CloudedTravelHold.cs)
+using System;
+using Ts3Fixes;
+namespace Sims3.SimIFace { public struct ObjectGuid { public static ObjectGuid InvalidObjectGuid; } }
+namespace Sims3.UI
+{
+    public class StyledNotification { public enum NotificationStyle { kSystemMessage } }
+    public class Options
+    {
+        public string SaveName = "Town.sims3";
+        public int Saves;
+        public bool Result, Refused;
+        public bool SaveGame(bool a, bool b, bool c) { Saves++; if (Refused) new SaveRun().MoveBegin(1); return Result; }
+    }
+    public class Responder { public static Responder Instance = new Responder(); public Options OptionsModel = new Options(); }
+}
+namespace Sims3.Gameplay.Utilities { public static class Localization { public static string LocalizeString(bool f, string k) { return k; } } }
+namespace Sims3.Gameplay.Actors { public class Sim { public bool IsFemale; public void ShowTNSIfSelectable(string s, Sims3.UI.StyledNotification.NotificationStyle n, Sims3.SimIFace.ObjectGuid g) { } } }
+namespace Ts3Fixes
+{
+    public interface IMovingWorldsModel { }
+    public static class CloudedCore { public const int kFlagPaged = 1; }
+    public static class GameStates { public static bool WorldMoveRequested; public static string LoadFileName; }
+    public static class Simulator { public struct Id { public ulong Value; } public static Id CurrentTask = new Id { Value = 1 }; }
+    public static partial class Fixes
+    {
+        public static bool Busy, sSgMoveRedo, sMoved;
+        static bool SbBusy() { return Busy; }
+        static bool SbLent() { return false; }
+        static bool CnThere(string n) { return n == "Town - separate"; }
+        static void ThLog(string s) { }
+        static void SgNotice(string s) { Said.Add(s); }
+        public static System.Collections.Generic.List<string> Said = new System.Collections.Generic.List<string>();
+    }
+    static class MoveTest
+    {
+        static int sBad;
+        static void Run(string what, bool saved, bool refusedBefore, bool redoOk, bool redoRefused, bool moved, int saves, string name)
+        {
+            Sims3.UI.Options m = Sims3.UI.Responder.Instance.OptionsModel = new Sims3.UI.Options { Result = redoOk, Refused = redoRefused };
+            Fixes.Said.Clear(); Fixes.sMoved = false; GameStates.WorldMoveRequested = true;
+            if (refusedBefore) new SaveRun().MoveBegin(1);
+            Fixes.ThHooks.MoveHook(null, null, saved);
+            bool ok = Fixes.sMoved == moved && m.Saves == saves && m.SaveName == name && GameStates.WorldMoveRequested == moved && !Fixes.sSgMoveRedo
+                && Fixes.Said.Contains(CloudedSaveGuardCore.kMoveNotSaved) == !moved;
+            if (!ok) { Console.WriteLine("FAIL move: " + what + " moved=" + Fixes.sMoved + " saves=" + m.Saves + " name=" + m.SaveName); sBad++; }
+        }
+        static int Main()
+        {
+            Run("saved", true, false, false, false, true, 0, "Town.sims3");
+            Run("EA refused, second try writes a new name", false, false, true, false, true, 1, "Town - separate 2.sims3");
+            Run("EA refused twice", false, false, false, false, false, 1, "Town.sims3");
+            Run("second try refused by us", false, false, true, true, false, 1, "Town.sims3");
+            Run("refused in SbRun: its redo was the one", false, true, true, false, false, 0, "Town.sims3");
+            Fixes.Busy = true;
+            Run("another save runs", false, false, true, false, false, 0, "Town.sims3");
+            if (sBad == 0) Console.WriteLine("travelhold town move ok");
+            return sBad == 0 ? 0 : 1;
+        }
+    }
+}

@@ -44,6 +44,13 @@ writeFileSync(trav, model);
 execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:649,414,169', `/out:${texe}`, join(import.meta.dirname, 'TravelerStubs.cs'), trav, parts], { stdio: 'inherit' });
 execFileSync(texe, [], { stdio: 'inherit', timeout: 20000 });
 
+// the town move: MoveHook and its second save
+const move = join(out, 'travelhold-move.cs'), mexe = join(out, 'travelhold-move.exe');
+writeFileSync(move, `using System; using Sims3.Gameplay.Actors; using Sims3.SimIFace; using Sims3.UI; namespace Ts3Fixes { public static partial class Fixes {
+public static class ThHooks { ${cut('public static void MoveHook(', 'public static void MoveOrig(')} static void MoveOrig(Sim sim, IMovingWorldsModel info, bool saved) { sMoved = true; } } } }`);
+execFileSync(CSC, ['/nologo', '/platform:x86', '/nowarn:649,414,169', `/out:${mexe}`, join(import.meta.dirname, 'MoveStubs.cs'), move, join(SRC, 'CloudedSaveGuardCore.cs')], { stdio: 'inherit' });
+execFileSync(mexe, [], { stdio: 'inherit', timeout: 20000 });
+
 const shape: [string, boolean][] = [
   ['a stuck trip is EA\'s own cancel, before its boarding check', /try \{ held = ThWaitTry\("travel", fare\); \} finally \{ if \(!was\) sThOut = false; \}\n\s*if \(!held\)\n\s*\{[^]*?\}\n\s*else\n\s*\{\n\s*SaveFreeze\("travel"\);[^]*?go = BoardOrig\(/.test(th)],
   ['a trip EA cancels thaws re-clouding', /finally \{ if \(!go && !SbBusy\(\)\) SaveThaw\(\); \}/.test(th)],

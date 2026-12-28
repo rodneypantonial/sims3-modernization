@@ -297,6 +297,8 @@ namespace Ts3Fixes
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
         public static string SepKeptNotice(string name, string lots) { return "The save \"" + name + "\" was not replaced: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ". It was not deleted."; }
         public static string ReplaceFailedNotice(string name) { return "The new save was not written. The save it was to replace is kept in your Saves folder as \"" + name + ".sims3.keep-...\": rename it to \"" + name + ".sims3\" to get it back."; }
+        public const string kMoveNotSaved = "Your move did not start because the game could not be saved. Free some disk space or try again.";
+        public static string MoveNewNameNotice(string name) { return "Your earlier save was not changed, because the first try to save for the move did not work. The game was saved as \"" + name + "\" and you are now playing that save."; }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
         public static string LostTripNotice(string lots) { return "Objects are missing from these lots: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible."; }

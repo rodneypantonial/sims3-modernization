@@ -489,10 +489,41 @@ namespace Ts3Fixes
             public static void MoveHook(Sim sim, IMovingWorldsModel info, bool saved)
             {
                 bool cancel = SaveRun.MoveTake(Simulator.CurrentTask.Value);
+                // no refusal and not saved = the save never reached SbRun (EA refused, late, name dialog): one second try
+                // mutant: ["a move EA refused goes on unsaved", "if (!cancel && !saved) { saved = MoveRedo(); cancel = !saved; }", ""]
+                if (!cancel && !saved) { saved = MoveRedo(); cancel = !saved; }
                 if (!cancel || saved) { MoveOrig(sim, info, saved); return; }
                 GameStates.WorldMoveRequested = false;
                 ThLog("town move cancelled, its save was refused: EA keeps the old file");
+                SgNotice(CloudedSaveGuardCore.kMoveNotSaved);
                 if (sim != null) sim.ShowTNSIfSelectable(Sims3.Gameplay.Utilities.Localization.LocalizeString(sim.IsFemale, "Gameplay/Visa/TravelUtil:ForceMoveCancel"), StyledNotification.NotificationStyle.kSystemMessage, ObjectGuid.InvalidObjectGuid);
+            }
+            // under a new name: no existing file is touched. The only redo of this move: SbRun arms its own only for a move it saw.
+            static bool MoveRedo()
+            {
+                if (SbBusy() || SbLent()) return false;
+                bool moving = GameStates.WorldMoveRequested, saved = false;
+                try
+                {
+                    ulong task = Simulator.CurrentTask.Value;
+                    var m = Sims3.UI.Responder.Instance.OptionsModel;
+                    string old = m.SaveName, from = string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
+                    string name = CloudedSaveGuardCore.SepName(string.IsNullOrEmpty(from) ? "Move" : from, CnThere);
+                    if (name == null) return false;
+                    try
+                    {
+                        sSgMoveRedo = true;
+                        GameStates.WorldMoveRequested = false;   // as at EA's own move save
+                        m.SaveName = name + ".sims3";
+                        bool ok = m.SaveGame(true, true, false);
+                        // mutant: ["a refused second try counts as saved", "saved = !SaveRun.MoveTake(task) && ok;", "saved = ok;"]
+                        saved = !SaveRun.MoveTake(task) && ok;
+                    }
+                    finally { sSgMoveRedo = false; GameStates.WorldMoveRequested = moving && saved; if (!saved) m.SaveName = old; }
+                    if (saved) SgNotice(CloudedSaveGuardCore.MoveNewNameNotice(name));
+                }
+                catch (Exception x) { ThLog("town move second save threw " + x.GetType().Name); }
+                return saved;
             }
             public static void MoveOrig(Sim sim, IMovingWorldsModel info, bool saved) { }   // MovingWorldUtil.TriggerTravelToOtherWorld
 
