@@ -85,8 +85,8 @@ function pins(s: Record<string, string>, xml: string): string[] {
   need(/static void ApplyModGuard\(\)\s*\{\s*if \(!Instantiator\.kCloudedModGuardG1\) return;/.test(mg), 'G1 hooks patched only with the switch');
   need(s['Fixes.cs'].includes('ApplyModGuard();  //') && s['Fixes.cs'].indexOf('ApplyModGuard();  //') > s['Fixes.cs'].indexOf('internal static void ApplyTuned(string when)') && s['Fixes.cs'].indexOf('ApplyModGuard();  //') < s['Fixes.cs'].indexOf('static void TunedLog('), 'ApplyModGuard called from ApplyTuned (after the tuning load)');
   need(/static bool MgLogOn\(\) \{ return Instantiator\.kCloudedModGuardLog && Instantiator\.kCloudedFrozenPageOut; \}/.test(mg), 'M needs both switches');
-  need(/static void MgDirtyWhy\([^)]*\)\s*\{\s*if \(!MgLogOn\(\) \|\| !FpoFrozen\(id\)\) return;/.test(mg), 'M only for a frozen lot, switch read');
-  need(rc.includes('MgDirtyWhy(id, before, born);   // docs/402 M') && rc.indexOf('MgDirtyWhy(id, before, born);') < rc.indexOf('bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));'), 'M line before the path decision');
+  need(/static void MgDirtyLater\([^)]*\)\s*\{\s*MgDirtyFlush\(\);\s*if \(!MgLogOn\(\) \|\| !FpoFrozen\(id\)\) return;/.test(mg), 'M only for a frozen lot, switch read');
+  need(rc.includes('MgDirtyLater(id, before, born);   // docs/402 M') && rc.includes('static void RcStepBegin() { MgDirtyFlush();') && rc.indexOf('MgDirtyLater(id, before, born);') < rc.indexOf('bool same = FpoSame(id, RecloudCore.Unchanged(before, born, kept.Count));'), 'M line before the path decision');
   need(rc.includes('c[kFpo + 14]++; MgMovedNote(id);'), 'census-moved refusal noted');
   need(s['CloudedCreate.cs'].includes('p.Creator = CdCreator(); MgCreatorNote(g, p.Creator);'), 'creator noted from createdetect (no extra walk)');
   need(fp.includes('PatchCounters()[kFpo + counter]++; MgMarkNote(lot.LotId, counter); }'), 'first mark kind noted');
@@ -212,7 +212,7 @@ if (MUTATE) {
     ['ModGuard.cs', 'dispose removal guarded', 'if (sFpoId != 0 && !fromDispose && MgInvOwner(', 'if (sFpoId != 0 && MgInvOwner('],
     ['ModGuard.cs', 'PosHook reads more than one static', 'public void PosHook(ObjectGuid id, Vector3 p) { if (sFpoId != 0) MgPlace(', 'public void PosHook(ObjectGuid id, Vector3 p) { if (true) MgPlace('],
     ['ModGuard.cs', 'UnParent hook missing', 'TunedLog("cloudedmodguard", Patch(typeof(GameObject), "UnParent"', '// TunedLog("cloudedmodguard", Patch(typeof(GameObject), "UnParent"'],
-    ['CloudedRecloud.cs', 'M line not called', 'MgDirtyWhy(id, before, born);   // docs/402 M', '// docs/402 M'],
+    ['CloudedRecloud.cs', 'M line not called', 'MgDirtyLater(id, before, born);   // docs/402 M', '// docs/402 M'],
     ['CloudedRecloud.cs', 'drop not own', 'sMgOwn++;   // docs/402', '// docs/402'],
     ['CloudedRecloud.cs', 'moved refusal not noted', 'c[kFpo + 14]++; MgMovedNote(id);', 'c[kFpo + 14]++;'],
     ['CloudedCreate.cs', 'creator not noted', 'p.Creator = CdCreator(); MgCreatorNote(g, p.Creator);', 'p.Creator = CdCreator();'],
