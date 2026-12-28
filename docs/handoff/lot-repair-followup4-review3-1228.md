@@ -28,8 +28,8 @@ Fixed: older mark with no loaded save clock (0e5b9087c), loaded clock dropped af
 had no full copy (7d0bbca4f). The "Left" list above is superseded by this:
 - Managed 1.67 and EA 1.69 compile, 0 unresolved, on 7d0bbca4f.
 - On 7d0bbca4f: saveguard (497/497, sepsave 1004, shape 41), saveaudit, cloudinggates, `page-files.ts --self-test` pass.
-- Full native selftest on 7d0bbca4f: started, no result when this was written. It sat in or after "stall watch" for minutes
-  with CPU busy. One earlier `--clouded` run also hung over 6 min; 8 later runs passed (about 20 s). Cause not known.
+- Full native selftest on 7d0bbca4f: "selftest ok" (about 20 min, slow with another worktree's selftest running). One earlier
+  `--clouded` run hung over 6 min; 8 later runs passed (about 20 s). Cause not known.
 - Proof that each test fails without its fix: NOT run for this round. Script ready and untried:
   `python probe-out/lot-repair-followup4-proof.py` (3 managed, 11 native undos, restores each file; end line PROOFDONE).
 - Finding 2 (ts3fixes and ASI builds) dropped: the merged release build makes its own packages. PLAN.md line open.
