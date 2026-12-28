@@ -38,7 +38,7 @@
       "note": "[est 12 min] fix: household waiting work trip, saved at normal speed",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.save-own2-1228-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.save-own3-1228-ea169",
       "pinReason": "the registered sets of this A/B: fix and its base",
       "save": "menu",
       "gameArgs": [
@@ -60,7 +60,7 @@
       "note": "[est 6 min] fix: load SvOwnQ with the mod, the Sim goes to work",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.save-own2-1228-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.save-own3-1228-ea169",
       "pinReason": "the registered sets of this A/B: fix and its base",
       "save": "SvOwnQ-1228",
       "gameArgs": [
@@ -94,7 +94,7 @@
       "note": "[est 12 min] fix: save while the wait starts (running-left)",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.save-own2-1228-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.save-own3-1228-ea169",
       "pinReason": "the registered sets of this A/B: fix and its base",
       "save": "menu",
       "gameArgs": [
@@ -132,7 +132,7 @@
       "note": "[est 12 min] control: base package without SaveOwn, the class check must find our class",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.save-own-base-1228-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.save-own-base2-1228-ea169",
       "pinReason": "the registered sets of this A/B: fix and its base",
       "save": "menu",
       "gameArgs": [
@@ -153,7 +153,7 @@
       "note": "[est 12 min] save matrix in release mode with this branch's package (docs/1014 #25)",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.save-own2-1228-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.save-own3-1228-ea169",
       "pinReason": "the fix package this branch registers",
       "save": "Baseline-BP-Spring",
       "gameArgs": [

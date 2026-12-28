@@ -23,6 +23,7 @@
 - A second save starts with leftovers. [verified, code] `SoOut` calls `SoBack` first; selftest covers two saves.
 - The stand-in changes state when made. [verified, EA 1.69 IL] `CreateInstance` sets its own fields and the static `sNextId`; the car definitions only store the car.
 - A loaded stand-in never had `OnAddedToQueue`. [inferred] it runs anyway; only the destroyed-target notice is missing.
+- Without the FvcRoad sync route stall fix the queue's packages run dozens of slow sync road searches per frame (farviewcars is on). Fixed: ported into both arms (below).
 
 ## Static review
 - Second code review of 779c11afe: PASS (static only, no game run).
@@ -30,6 +31,12 @@
 - [verified, code] household and selected Sims are swapped too: the file holds EA's instance or nothing in place of our object, not their exact state (docs/1024 "Own interaction swap", `hh-allow`); Rodney agreed on 2026-12-28: an exception to the household exemption for this fix only, unknown scope included. No teleport, no faked result.
 - [verified, code] the helm stand-in comes from EA's definition directly: no helm interaction listing (and no Test) during a save.
 - [verified, run] `tools/selftest/saveown`, `directsave`, `savecomplete`, `savebarrier`, `saveguard`, `clearnpc`, `householdexempt` pass. SaveOwnCore mutants run at the fold.
+- Port of d7e43c7a6 (FvcRoad sync route stall fix, 76b2247d0): clean cherry-pick, mod and selftest files only; no file of SaveOwn touched. Static only, selftests not rerun.
+
+## Packages (2026-12-28, EA 1.69)
+- Fix arm: `ts3fixes.package.save-own3-1228-ea169` (76b2247d0, sha256 cf98849baa18).
+- Control: `ts3fixes.package.save-own-base2-1228-ea169` (07fb0ada7 on `base/save-own-base-port-1228` = 955fc05bd + the same cherry-pick, sha256 518abfbe93b7). refs-resolve-check did not run for it (worktree without game-copy).
+- The arms differ in source only by the own-interactions change. The `save-own2` and `save-own-base` 1228 packages lack the port and are no longer queued. The Steam 1.67 package was not rebuilt.
 
 ## Live queue (not run)
 `tools/harness/queues/save-own-1228-ea.json`: a household waiting work trip behind a sleep, saved at normal speed; b its load with the mod, the Sim goes to work; c the same load without our mods (`ourMods: false`); d save at once with the trip first (running-left); e its load without our mods; control base package; save matrix (release mode, this branch's package). The class check is a manual step, commands in the queue note.
