@@ -166,7 +166,23 @@ namespace Ts3Fixes
         {
             Route r = SemRoute(sim, centers, radius, mask);
             r.PlanFromPoint(pos);  // can sleep: this frame keeps only the Route
+            if (sCheckHold) CheckHold(sim);
             return r.PlanResult;
+        }
+
+        // Test only (reflect_call Ts3Fixes.Fixes.SafeSpotHold arm): the next check of a non-household Sim stays asleep on these
+        // frames until a save has been written, so a game test saves during a wait for certain. Never armed by the game.
+        static bool sCheckHold;
+        static int sCheckHeld;
+        public static object SafeSpotHold(string what) { sCheckHold = what == "arm"; sCheckHeld = 0; return "safespothold armed " + sCheckHold; }
+        static void CheckHold(Sim sim)
+        {
+            if (sCheckHeld > 0 || IsPlayerSim(sim) || !Simulator.CheckYieldingContext(false)) return;
+            sCheckHeld = 1;
+            DiagLine("safespothold: holding");
+            int t0 = System.Environment.TickCount;
+            while (sCheckHold && unchecked(System.Environment.TickCount - t0) < 120000) Simulator.Sleep(0);
+            DiagLine("safespothold: released");
         }
 
         static Route SemRoute(Sim sim, Vector3[] centers, float radius, int mask)

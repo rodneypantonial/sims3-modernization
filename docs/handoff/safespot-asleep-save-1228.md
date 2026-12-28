@@ -74,3 +74,12 @@ Build/test: TS3_REF_DIR / TS3_BUILD_DIR with tools/setup/build-fixes.ts.
 
 ## Handoff 6 (2026-12-28)
 Step 1: run.ts green with TS3_GAME_COPY=<main>/game-copy on both ref sets (assemblies-ea169 and assemblies = Steam 1.67): 2639 methods, 94 known, 178 allowed; no-sleep proofs and callee report re-verified. No junction needed.
+Step 2: 4/4 mutants killed (unsaveable local in SemPlan; UrTaskDepth keyed globally, unseenfb; hook detection off; null lot true). Source guards added to waitinglocals/run.ts.
+Step 3 [verified, ildasm text diff]: `Sim::IsPointInLotSafelyRoutable` in il-ea169 and il-steam167 Sims3GameplaySystems.il is identical (188 lines each, empty diff).
+Step 1 note: a CHANGED dll makes run.ts resolve virtual targets from the worktree; run it as `run.ts --asm <main>/game-copy/assemblies` with TS3_GAME_COPY and TS3_REF_DIR.
+Added (test only, before step 4): `reflect_call Ts3Fixes.Fixes.SafeSpotHold ["arm"]` keeps the next non-household check asleep (log `safespothold: holding` / `released`, 120 s cap) until a save is written; the savefail line ends in `routable_waiting N`. waitinglocals green on assemblies-ea169 with it (2640 methods); Steam ref set: see the report.
+
+Open:
+- Step 4: rebuild both packages at head (tools/setup/build-fixes.ts, TS3_BUILD_DIR/TS3_REF_DIR), tools/static/refs-resolve-check.ts <dll> --game <ref dir> on both, builds.json rows.
+- Step 5: queue on the pattern of queues/v036-steam-v036final3-1221.json (save/load jobs, regexCases) with asi/iniBase copyfirst1227-ea169(-eacrash), own repro in repros.json: arm, set_speed ultra ~60 s, wait for `safespothold: holding`, save_game <new name>, game_state until not saving, load_save it. logRequire `safespothold: holding` 1 and `savefail: savefail_ours 0 .*routable_waiting [1-9]` (else hollow); logForbid `savefail_ours [1-9]` 0. The hold sits after the plan in SemPlan, so it proves the check's frames, not the AsyncWait job-in-flight state (already covered by the stack audit). Hitch of the check against today's build: needs a second arm; not designed. If no unseen NPC check happens the job is hollow by design.
+- Step 6: docs/1016 section, pre-mortem, static review (unproven: Callback args, frames above EA's 25 callers, HssRun/HssOwReset diagnostics), ledger row with scope, PLAN.md, index line.
