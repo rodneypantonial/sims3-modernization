@@ -117,3 +117,11 @@ Sim reset and regressions on the final package (`saved-stacks-verify.json`, Erro
 | ErrorTrap `CheckHook` | moved to own task | once per load | same slices; ErrorTrap's scan and the slices now share ticks after the load [inferred: no longer hitch] |
 
 Timing is not measured: `final-bundle.json` has the fix in both arms, because nothing here has a switch that a profile can flip (docs/222 §11.9, 2026-11-06). It needs a quiet ABBA only if the bundle regresses: the scan and inventory slices sharing ticks after a load, and the DoRoute saving. Queue `tools/harness/queues/saved-stacks-abba.json` (written, not run: no quiet window was left, ~95 min): BP and IP, ABBA master package vs fix package, same asi and ini pinned in `game-copy/swapfix/`, noise check on; `node tools/harness/arm-ms.ts saved-stacks-abba` gives ms/s per arm.
+
+## Clouding release build 2026-12-28
+
+The release head carries method bodies that older saves may hold on saved stacks; `oldframes` checks every released frame against it.
+
+Pre-mortem: a released frame resolves to the wrong body and a save resumes into different code (guard: checksum match, `oldframes`); a merge drops one side of a protection (guard: per-lane selftests); the sliced re-cloud walks and commit-step timers misbehave in a real town (not game-proven; queues pending). One restart at load is accepted for older saves.
+
+Static review: lanes were reviewed one by one before the merge (`docs/handoff/clouding-merge-1228.md`); the merged head has compile, selftests and refs-resolve for 1.67 and EA 1.69, and a rule review of the head is required by the gate. Nothing here ran in game.
