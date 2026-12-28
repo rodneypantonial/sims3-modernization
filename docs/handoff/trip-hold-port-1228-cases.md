@@ -1,0 +1,52 @@
+# trip-hold-port-1228: move-cancel cases (2026-12-28, analysed, NOT implemented)
+
+Companion to trip-hold-port-1228.md (read this one first for the open work). State: head 196d27ec0 plus this note. No code,
+test, build, builds.json, queue, PLAN.md or docs/1001 change. Nothing run, pushed or merged. Registered builds (51ff79f05)
+still lack the review fixes. Paths: mods/ts3fixes/src. Verified = read in source or game-copy/il-ea169 (static only).
+One commit per case, each with a check that fails without it.
+
+## Facts [verified]
+- EA move save: MovingWorldUtil.SaveGameForWorldMove calls OptionsModel.SaveGame (synchronous) BEFORE
+  WorldMoveRequested = true and before MovingWorldName is set (GameStates.MoveToWorld sets MovingWorldData later),
+  so the SeparateSave redo (CloudedSeparateSave.cs:322) is not blocked by WorldChange for a move.
+- TriggerTravelToOtherWorld passes `saved` on to the car interaction: saved=false with no refusal = move goes on unsaved.
+
+## Cases, all confirmed by reading; planned change
+1. CloudedSaveBarrier.cs:467: after SbRunRedo,
+   `if (kind == CloudedSaveGuardCore.kMove && r != 0 && !run.sSgKeepOld && !sSgMoveRedo) run.sSgKeepOld = run.sSgMoveFailed = true;`
+   The redo's own run joins sSgKeepOld=false and SeparateSave takes its SaveRun once, so never a second redo.
+2. CloudedSaveBarrier.cs:589 (kind == kMove, noSim != null) and DirectSave.cs:122-133 (DvRecheck, caller CloudedSaveBarrier.cs:633).
+   Plain "ignored" would overwrite the old save, so:
+   `bool SbMoveLost(string names, bool there) { SaveRun.Cur.sSgMoveFailed = true; SgSay(MoveSimNotice(names)); if (!there || SaveRun.Cur.sSgNewName || sSgMoveRedo) return false; SaveRun.Cur.sSgKeepOld = true; return true; }`
+   - line 589: `copy = kind != kMove && ...` (never copy-only for a move). Add BEFORE the existing if:
+     `if (kind == kMove && noSim != null && SbMoveLost(noSim, there && !go))` with the same rollback return.
+     Keep the text `if (noSim != null && !copy && !go && DsRefuse(` (clearnpc selftest asserts it) and add `|| kind == kMove` to its argument.
+   - DvRecheck(ignored, move, there): `names.Length == 0 || !(move ? SbMoveLost(names, there && !go) : DsRefuse(ignored, names))`.
+   - line ~673 (go copy failed): `DsRefuse(kind == kMove, noSim)`; r != 0 then takes case 1's redo. Update clearnpc/run.ts:28.
+   - Without the SeparateSave hook the move is cancelled (no dialog, nothing overwritten).
+3. CloudedTravelHold.cs:489 MoveHook: `cancel` false and `saved` false = SbRun never ran (EA refused, SbLate before it, name
+   dialog cancelled). If !SbBusy() && !SbLent(): one redo: m = Responder OptionsModel;
+   name = SepName(LoadFileName or SaveName or "Move", CnThere); set sSgMoveRedo (SgSaveKind, CloudedSaveGuard.cs:466,
+   returns kMove while set), WorldMoveRequested=false, SaveName = name + ".sims3", saved = m.SaveGame(true, true, false);
+   cancel = SaveRun.MoveTake(task) || !saved; restore flag and WorldMoveRequested (true when saved); on failure restore
+   SaveName. No free slot: cancel. SbLate inside the write: unchanged (cancels).
+4. Redo fails: MoveHook cancel branch adds SgNotice(kMoveNotSaved).
+5. CloudedSeparateSave.cs:344: `run.sSgMoveFailed ? MoveNewNameNotice(lots, name) : CopyNewNameNotice(...)`.
+   New field next to sSgKeepOld (CloudedSaveGuardCore.cs:119), texts next to CopyNewNameNotice (:296).
+6. CloudedTravelHold.cs ~514 ThHomeAsk:
+   `{ sThDays.Clear(); bool ok = false; try { ThHomeGo(traveler); ok = true; } finally { if (!ok) { ThHomeOff(); if (!SbBusy()) SaveThaw(); } } return; }`
+   travelhold/run.ts cuts this method against model types: check the stubs.
+
+## Proposed notice texts
+- MoveNewNameNotice: "Your earlier save was not changed, because the first try to save for the move did not work. The game was saved as \"NAME\" and you are now playing that save."
+- MoveSimNotice: "These Sims could not be saved completely: NAMES. Your earlier save was not replaced."
+- kMoveNotSaved: "Your move did not start because the game could not be saved. Free some disk space or try again."
+
+## Tests
+Regex/mutant rows: travelhold/run.ts:72-73 (`if (move) run.MoveCancel = r != 0;` stays), savebarrier/run.ts:79,148,
+clearnpc/run.ts:27-28,154, directsave/run.ts:27,61. Run singly: travelhold, savebarrier, saveguard (incl. sepsave),
+saveaudit, householdexempt, clearnpc, directsave.
+
+## Then
+Build 1.67 and EA 1.69 (absolute refs), refs-resolve-check both, register in builds.json (replace 51ff79f05 rows),
+pin queue trip-hold-port-1228, PLAN.md and docs/1001 section 11.
