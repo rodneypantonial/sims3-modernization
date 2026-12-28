@@ -117,6 +117,7 @@ namespace Ts3Fixes
         // The separate save (docs/1061), found by its task like a town move: 
         // sSgKeepOld = Save As over a save EA was kept from deleting (SaveExistsHook): this write is always refused
         public bool sSgKeepOld;
+        public bool sSgMoveFailed;   // a town move's write did not work: the redo's notice is the move's
         // copy-first (CloudedSeparateSave.cs): sSgCopyHeld = no further full copy for this write; sSgNewName = written under a new name, never refused for a lot
         public bool sSgCopyHeld, sSgNewName;
         public List<string> sSgSaid = new List<string>();   // what this save told the player; one list for its hook, its write and its retry
@@ -280,12 +281,22 @@ namespace Ts3Fixes
             if (b.Length > 40) b = b.Substring(0, 40);
             return b.Trim();
         }
+        public delegate bool SepList(Predicate<string> match);   // ClearNpc.CnAny: true when a listed save matches
+        // the saves are listed once, not once per name; a listing that throws = no name
+        public static string SepNameIn(string save, SepList list)
+        {
+            var have = new System.Collections.Generic.Dictionary<string, bool>();
+            try { list(delegate(string f) { have[f.ToLower()] = true; return false; }); }
+            catch (Exception) { return null; }
+            // mutant: ["a listed save name is given out again", "have.ContainsKey(n.ToLower())", "false"]
+            return SepName(save, n => have.ContainsKey(n.ToLower()));
+        }
         // the first free name; null = none, then nothing is written
         public static string SepName(string save, Predicate<string> exists)
         {
             string b = SepBase(save);
             if (b.Length == 0) return null;
-            for (int i = 1; i < 100; i++)
+            for (int i = 1; i < 10000; i++)
             {
                 string n = b + " - separate" + (i == 1 ? "" : " " + i);
                 if (!exists(n)) return n;
@@ -297,8 +308,13 @@ namespace Ts3Fixes
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
         public static string SepKeptNotice(string name, string lots) { return "The save \"" + name + "\" was not replaced: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ". It was not deleted."; }
         public static string ReplaceFailedNotice(string name) { return "The new save was not written. The save it was to replace is kept in your Saves folder as \"" + name + ".sims3.keep-...\": rename it to \"" + name + ".sims3\" to get it back."; }
+        public const string kMoveUnsaved = "Your move goes ahead, but the game could not be saved first, so your earlier save does not have what you did since. If that save does not load, use its .backup copy in the Saves folder. Save your game after you arrive.";
+        public static string MoveNewNameNotice(string name) { return "For the move, the game was saved as \"" + name + "\" and you are now playing that save. If your earlier save does not load, use its .backup copy in the Saves folder."; }
+        public static string MoveSimNotice(string names) { return (names == "?" ? "Some Sims may not be saved completely." : "These Sims could not be saved completely: " + names + ".") + " Your earlier save was not replaced."; }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }
+        public static string LostTripNotice(string lots) { return "Objects are missing from these lots: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible."; }
+        public static string NoScriptTripNotice(string lots) { return "These lots loaded without their saved scripts: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost."; }
         public static string MoveNotice(string lots) { return "These lots could not be loaded back: " + lots + ". The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost."; }
         public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4;   // what OutWritten says about the copy
         public static string OutWritten(string lots, int copy)

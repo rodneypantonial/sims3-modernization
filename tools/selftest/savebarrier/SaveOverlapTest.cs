@@ -26,7 +26,8 @@ namespace Ts3Fixes
     public class ClearNpcCore
     {
         public delegate uint Run();
-        public uint GoRun(System.Collections.Generic.List<ulong> lost, string name, object carry, Run ea, out int res) { res = 1; Fixes.GoLost(lost); return ea(); }
+        public uint GoRun(System.Collections.Generic.List<ulong> lost, string name, object carry, Run ea, out int res) { res = 1; Fixes.GoLost(lost); if (NoCopy) { res = -1; return 2; } return ea(); }
+        public static bool NoCopy;
         public void Written() { }
         public static string GoText(string n, bool copied) { return n; }
         public static string WroteText(string n) { return n; }
@@ -39,7 +40,7 @@ namespace Ts3Fixes
         static readonly List<string> sWritten = new List<string>(), sNotices = new List<string>(), sFiles = new List<string>(), sCopied = new List<string>();
         static readonly Dictionary<string, string> sSaw = new Dictionary<string, string>(), sReport = new Dictionary<string, string>();
         [ThreadStatic] static string sRunning;                           // the save whose own code runs now (info is its own in EA too)
-        static string sThrowAt, sThrowArmed, sHoldStuck;
+        static string sThrowAt, sThrowArmed, sHoldStuck, sFailAt;
         static readonly List<string> sWantCopy = new List<string>(), sWantGo = new List<string>(), sWantCarry = new List<string>(), sDrain = new List<string>();
         static string sArm;                                              // the native's one-shot order for the next write
         delegate void Act();
@@ -94,7 +95,8 @@ namespace Ts3Fixes
             if (sWantGo.Contains(sRunning)) { sCnGo = true; sCnLostNow = new List<ulong> { Id(sRunning) }; }
             return sCnCopy || sCnGo ? "a Sim" : null;
         }
-        static bool DsRefuse(bool travel, string names) { return true; }
+        static int sRefusedTexts;
+        static bool DsRefuse(bool travel, string names) { sRefusedTexts++; return true; }
         static readonly List<string> sDvList = new List<string>(), sWantDv = new List<string>(), sWantRefuse = new List<string>();   // the shared direct-save list
         static void DvClear() { sDvList.Clear(); }
         // not under test here: urn destroy at the write, the scene/bus/parked flushes, and the cleanup after a throwing DsBeforeSave
@@ -107,7 +109,8 @@ namespace Ts3Fixes
         static bool DsCheckThrew(string what, Exception x, bool household) { Console.WriteLine("FAIL [" + sRow + "] " + what + " threw " + x); sBad++; return true; }
         static void LsRecordThrown() { }
         static void DsThrowCleanup() { }
-        static bool DvRecheck(bool b) { return true; }
+        static bool DvRecheck(bool b, bool move, bool there) { return true; }
+        static void SgSay(string t) { }
         static int SbSims() { return 1; }
         static uint DsWriteLinked(SaveBarrierCore.Write w) { return w(); }
         static object CnCarry() { return null; }
@@ -188,7 +191,7 @@ namespace Ts3Fixes
                         sWritten.Add(name);
                         sSaw[name] = sCnName + (CloudedSaveGuardCore.TargetGone ? " gone" : "") + (CloudedSaveGuardCore.MoveCancels ? " cancels" : "") + (sSgMove ? " move" : "") + (sArm != null ? " ARMED " + sArm : "") + " carried=" + sCarry.Count;
                         sSaw[name + " alarms"] = sDvList.Count.ToString();
-                        return 0;
+                        return name == sFailAt ? 11u : 0u;
                     });
                 }
                 catch (Sims3.SimIFace.ResetException) { k.Result = 1; }
@@ -208,7 +211,7 @@ namespace Ts3Fixes
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
-            sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = null; SaveRun.MoveReset();
+            sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = sFailAt = null; sSgMoveRedo = 0; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
             sSaveBarrier = sSbTravel = false;
@@ -249,6 +252,24 @@ namespace Ts3Fixes
             Check("a normal save has no move answer", !SaveRun.MoveTake('B'));
             Check("the unfinished move reads as refused", SaveRun.MoveTake('A'));
             Resume(a);
+
+            // a move's failed write arms the separate save's redo, once: not after MoveRedo, not for a normal save
+            foreach (string row in new[] { "move fails", "move written", "save fails", "second try fails" })
+            {
+                World(row); sFailAt = row == "move written" ? null : "A"; sSgMoveRedo = row == "second try fails" ? 'A' : 0UL;
+                SaveRun.SepBegin('A'); a = Start("A", false, row == "save fails" ? g : m); Resume(a);
+                SaveRun run = SaveRun.SepTake('A'); SaveRun.MoveTake('A');
+                Is("redo armed", (run.sSgKeepOld && run.sSgMoveFailed).ToString(), (row == "move fails").ToString());
+            }
+
+            // the old-save copy fails on a go-on save: a move gets no refusal text (it goes on under a new name), a game save does
+            foreach (string row in new[] { "move", "save" })
+            {
+                World("go-on copy fails, " + row); sWantGo.Add("A"); ClearNpcCore.NoCopy = true; sRefusedTexts = 0;
+                a = Start("A", false, row == "move" ? m : g); Resume(a); SaveRun.MoveTake('A');
+                Is("refusal texts", sRefusedTexts.ToString(), row == "move" ? "0" : "1");
+                sWantGo.Remove("A"); ClearNpcCore.NoCopy = false;
+            }
 
             // the options menu's second save: waits for the first; still running after the wait it is refused and told
             World("options save, the first ends in its wait");

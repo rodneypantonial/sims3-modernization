@@ -6,6 +6,9 @@ using Sims3.Gameplay.Core;
 using Sims3.SimIFace;
 
 // node tools/harness/gate-check.ts --run-mutants mods/ts3fixes/src/CloudedSaveGuard.cs --check "node tools/selftest/saveguard/run.ts"
+// mutant: ["a proven loss is not warned before a trip", "if (lost.Count > 0) SgNotice(", "if (false) SgNotice("]
+// mutant: ["no scripts: not warned before a trip", "if (bare.Count > 0) SgNotice(", "if (false) SgNotice("]
+// mutant: ["an unproven lot is warned as lost", "!e.Unproven && e.Kept == null", "e.Kept == null"]
 // mutant: ["stuck graves of a lot that is in are not short", "if (left && isIn && !sSgShort", "if (false && !sSgShort"]
 // mutant: ["guard off lists plain rows", "if (sSgOff ? def : ", "if ("]
 // mutant: ["carried lot listed as out", "sCarry.ContainsKey(id), def", "false, def"]
@@ -169,7 +172,7 @@ using Sims3.SimIFace;
 // mutant: ["the half load is forced on every lot", "if (id != sSgHalf) return;", "if (sSgHalf == 0) return;"]
 // mutant: ["the half load is forced again on the retry", "sSgHalf = 0;   // one load", "// one load"]
 // mutant: ["the half load takes every object", "|| i++ % 3 != 0) continue;", ") continue;"]
-// mutant: ["saveguard-on leaves the half load armed", "{ sSgOff = sSgFailIn = false; sSgHalf = sKoLot = 0; }", "sSgOff = sSgFailIn = false;"]
+// mutant: ["saveguard-on leaves the half load armed", "{ sSgOff = sSgFailIn = sSgThrow = false; sSgHalf = sKoLot = 0; }", "sSgOff = sSgFailIn = sSgThrow = false;"]
 // mutant: ["load line always", "if (ScOn()) return;", ""]
 // mutant: ["an older native is asked for saved ids", "if (CloudedIc.Version() < 19) return 0;\n            uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            return", "uint all = CloudedIc.DeferRow(Lo(id), Hi(id), 5), on = CloudedIc.DeferRow(Lo(id), Hi(id), 4);\n            return"]
 // mutant: ["a born row is asked for saved ids", "if (k.Defer && (rc == 0 || rc == -21)) k.RowLost", "if (rc == 0 || rc == -21) k.RowLost"]
@@ -223,7 +226,7 @@ namespace Ts3Fixes
     // write it, log it and count it, unless kCloudedSaveRefuseShort (test builds). Rules: CloudedSaveGuardCore.
     public static partial class Fixes
     {
-        static bool sSgOff, sSgFailIn;   // harness only (saveguard-off / -fail), cleared by saveguard-on; every save logs them
+        static bool sSgOff, sSgFailIn, sSgThrow;   // harness only (saveguard-off / -fail / -throw), cleared by saveguard-on; every save logs them
         static ulong sKoLot;   // harness only (saveguard-keepout:<lot>): every page-in of this lot is refused, in a save or not; 0 = off, cleared by saveguard-on
         static ulong sSgHalf;   // harness only (saveguard-half:<lot>): the next page-in of this re-clouded lot loses every third object
         static int sSgT0 { get { return SaveRun.Cur.sSgT0; } set { SaveRun.Cur.sSgT0 = value; } }
@@ -331,6 +334,19 @@ namespace Ts3Fixes
                 if (sSgTripTold) return;
                 sSgTripTold = true; SgNotice(CloudedSaveGuardCore.kTripCheckThrew);
             }
+        }
+        // Before a trip or move: lots already known to lose content are named. A warning only: the trip's own save copies first (SgKeepWrite)
+        static void SgTripLoss()
+        {
+            try
+            {
+                List<ulong> lost = sSgShort.FindAll(e => !e.Unproven && e.Kept == null).ConvertAll(e => e.Id);
+                if (lost.Count > 0) SgNotice(CloudedSaveGuardCore.LostTripNotice(SgLotNames(lost)));
+                List<ulong> bare = new List<ulong>(sSgNoScript.Keys).FindAll(o => !IsThrowKey(o) && !sSgNoScriptKept.ContainsKey(o));
+                if (bare.Count > 0) SgNotice(CloudedSaveGuardCore.NoScriptTripNotice(SgLotNames(bare)));
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { SgThrew(0, "loss notice before a trip", x); }
         }
         static void SgCheckOk(ulong key) { sSgNoScript.Remove(key); sSgNoScriptAsked.Remove(key); sSgNoScriptKept.Remove(key); sSgKeepNoScript.Remove(key); }
         static void SgCheckThrew(ulong key, string what, Exception x)
@@ -452,8 +468,11 @@ namespace Ts3Fixes
             return r;
         }
 
+        static ulong sSgRedone;   // task whose save already had the separate save's redo: MoveRedo adds none
+        static ulong sSgMoveRedo;   // task of MoveRedo's write (0 = none): not called from EA's move save, yet it is one
         static string SgSaveKind()
         {
+            if (sSgMoveRedo != 0 && sSgMoveRedo == Simulator.CurrentTask.Value) return CloudedSaveGuardCore.kMove;
             List<string> f = new List<string>();
             try
             {
@@ -819,6 +838,7 @@ namespace Ts3Fixes
         // the lots EA would write without their objects (saveguard-off: deferred ones only, the rule before 1212)
         static List<ulong> SgOut()
         {
+            if (sSgThrow) throw new InvalidOperationException("saveguard-throw");   // test only: a save check that throws
             List<ulong> r = new List<ulong>();
             if (!CslNative()) return r;
             for (int i = 0; i < CloudedIc.Count(); i++)
@@ -1268,7 +1288,14 @@ namespace Ts3Fixes
         {
             if (op == "saveguard-off") sSgOff = true;
             else if (op == "saveguard-fail") sSgFailIn = true;
-            else if (op == "saveguard-on") { sSgOff = sSgFailIn = false; sSgHalf = sKoLot = 0; }
+            else if (op == "saveguard-on") { sSgOff = sSgFailIn = sSgThrow = false; sSgHalf = sKoLot = 0; }
+            else if (op == "saveguard-throw")
+            {
+                sSgThrow = true;
+                string t = "save-guard: TEST MODE throw armed";
+                DiagLine(t);
+                return t;
+            }
             else if (op.StartsWith("saveguard-half:") && ulong.TryParse(op.Substring(15).Replace("0x", ""), System.Globalization.NumberStyles.HexNumber, null, out sSgHalf) && sSgHalf != 0)
             {
                 string h = "save-guard: half load armed lot=0x" + sSgHalf.ToString("X16");

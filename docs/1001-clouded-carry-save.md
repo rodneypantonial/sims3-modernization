@@ -278,3 +278,60 @@ were compiled alone with g++ here: base passes, both mutants killed. The write p
 hoisted out of the `__try` so the line can show it; the flag set only on end 1), `clouded-carry-test.h` (+2 lines). No new switch,
 wait, loop or counter; carry stays off by default; household, selected and unknown-scope lots never carried (unchanged); nothing of
 ours in the save.
+
+## 11. Trips with clouded lots: never refuse (2026-12-28, built, NOT RUN)
+
+Branch feature/trip-hold-port-1228, switches kCloudedTravelHold and kCloudedTravelHoldTraveler (both ON). A trip or move pages
+every clouded lot in first and always goes through. NRaas Traveler trips get the same hold; if the player switches
+households during it, a Sim of the travelling household is selected again (on the way out a failed selection warns and goes with
+the active one; on the way home it ends the request, thaws saving, keeps the visa days off and says so). Before a trip, lots known to have lost objects or saved scripts are
+named; the trip's own save takes a whole copy first (SgKeepWrite). No refusal, hold dialog or fare handling.
+
+Warning lines (ts3native.log, <names> = lot names, a line is cut at 470 characters so match the start):
+
+```
+save-guard: notice: Objects are missing from these lots: <names>. The trip or move goes ahead. A safety copy of your save is made first where possible.
+save-guard: notice: These lots loaded without their saved scripts: <names>. The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost.
+save-guard: notice: These lots could not be loaded back: <names>. The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost.
+save-guard: notice: One of the mod's save checks failed. The trip or move goes ahead; the save is copied first where possible, unless that was done before.
+```
+
+Other lines: `travel-hold: STUCK <why> tries=<n> ms=<ms>` (goes anyway), `travel-hold: travel: the active household changed during the hold, goes anyway`
+and `travel-hold: travel: a traveller left the household during the hold, goes anyway`.
+
+Player notices of the Traveler part and the trip home (shown in game, not the `save-guard:` lines):
+
+```
+The trip home did not start because the travelling household could not be selected. Select one of them and go home again.
+The trip home did not start. Please try to go home again.
+The lots could not be checked before the trip home. The trip goes on.
+```
+
+**Static review.** No teleport, faked result or new save-changing path, so no new household exemption (householdexempt ok, 136/136).
+
+**Pre-mortem.** A lot whose check is still pending when the hold ends is not named before the trip. A Traveler trip whose
+household cannot be selected again goes, on the way out, with whoever is active then. A hook that misses on a Traveler version falls back per frame.
+
+### 11.1 A town move is never cancelled (2026-12-28, NOT RUN)
+
+The three "Your move did not start" notices were ours (`MoveHook`, `CloudedTravelHold.cs`). EA's move itself goes on with
+`saved=false`: `SaveGameForWorldMove` returns false for its "continue without saving" button and `SitInCarToTriggerMove` passes
+`mMovingWorldSaved` to `MoveToNewWorld` [verified, EA 1.69 IL]. Going on writes nothing over the old save, so nothing is lost
+from it and nothing unloadable is made. Now: not saved (any reason) = one second try under a new name; it first waits for another
+running save; `SepName` looks up to 9999 names; still not saved = the move goes on with one notice (`kMoveUnsaved`).
+A failed safety copy on a trip was already right: the trip goes on and `kKeepFailedTrip` (or `KeepNotice` / `OutWritten`
+"no copy") says so (`SgKeepWrite`, saveguard and saveaudit cover it).
+
+Town-move notices (`CloudedSaveGuardCore.cs`; the loss notices of section 11 can show before them):
+
+```
+Your move goes ahead, but the game could not be saved first, so your earlier save does not have what you did since. If that save does not load, use its .backup copy in the Saves folder. Save your game after you arrive.
+For the move, the game was saved as "<name>" and you are now playing that save. If your earlier save does not load, use its .backup copy in the Saves folder.
+These Sims could not be saved completely: <names>. Your earlier save was not replaced.
+Some Sims may not be saved completely. Your earlier save was not replaced.
+```
+
+Trip copy failure, by reading `SgKeepWrite` (2026-12-28): a travel write is `Written`, so never refused and `damaged` is false.
+A failed armed copy shows `kKeepFailedTrip`; a copy that could not be armed shows `KeepNotice` "No copy of your save could be
+made" when damage is listed. No page is deleted there. Marked broken urns are still removed before the write (`BuDestroyAtWrite`).
+Static only, NOT RUN.

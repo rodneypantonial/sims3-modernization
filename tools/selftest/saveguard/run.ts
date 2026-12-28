@@ -22,6 +22,7 @@ execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 });
 const src = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '');
 const cut = (s: string, from: string | RegExp, to: string) => { const n = s.replace(from, to); if (n === s) throw new Error('SepSaveTest anchor gone: ' + from); return n; };
 let sep = src('CloudedSeparateSave.cs');
+if (!sep.includes('run.sSgMoveFailed ? CloudedSaveGuardCore.MoveNewNameNotice(name) :')) throw new Error("the move's second try claims a failed copy");
 sep = cut(sep, '(OptionsModel)(object)this', 'Responder.Instance.OptionsModel');
 sep = cut(sep, '{ return false; } // OptionsModel.SaveGameSynchronous', '{ return SepWorld.Sync(forceUseSaveName, forceSaveAs); } //');
 sep = cut(sep, /\(string (\w+)\) \{ return false; \} \/\/ \w+\.SaveFileNameExists/g, '(string $1) { return SepWorld.Exists($1); } //');

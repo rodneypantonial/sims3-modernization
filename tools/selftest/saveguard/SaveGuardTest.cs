@@ -9,7 +9,7 @@ namespace Sims3.SimIFace
 {
     public class ResetException : System.Exception {}
     public struct ObjectGuid { public ulong Value; public ObjectGuid(ulong v) { Value = v; } }
-    public static class Simulator { public static void Sleep(uint n) { } public static void DestroyObject(ObjectGuid g) { Ts3Fixes.Fixes.Gone(g.Value); } }
+    public static class Simulator { public struct Id { public ulong Value; } public static Id CurrentTask = new Id { Value = 1 }; public static void Sleep(uint n) { } public static void DestroyObject(ObjectGuid g) { Ts3Fixes.Fixes.Gone(g.Value); } }
     public static class Objects { public static bool IsValid(ObjectGuid g) { if (Ts3Fixes.Fixes.IdsThrow) throw new InvalidOperationException(); return Ts3Fixes.Fixes.Alive.ContainsKey(g.Value); } }
 }
 namespace Sims3.Gameplay.Abstracts
@@ -818,6 +818,9 @@ namespace Ts3Fixes
             Ok(counted && Notices.Count == 1 && Notices[0] == CloudedSaveGuardCore.kTripCheckThrew, "trip: warned once, not held");
             Ok(Write("save"), "trip: the save still has its own refusal");
             CloudedIc.CountThrows = false; SgTripCheck(); CloudedIc.CountThrows = true; SgTripCheck(); Ok(Notices.FindAll(x => x == CloudedSaveGuardCore.kTripCheckThrew).Count == 2, "trip: a good check arms it again");
+            Reset(); Notices.Clear(); sSgShort.Add(new SgEntry { Id = 1 }); sSgShort.Add(new SgEntry { Id = 2, Unproven = true }); sSgNoScript[3] = "x"; sSgNoScript[kSgShortThrew] = "x";
+            SgTripLoss(); Ok(Notices.Count == 2 && Notices[0] == CloudedSaveGuardCore.LostTripNotice("L1") && Notices[1] == CloudedSaveGuardCore.NoScriptTripNotice("L1"), "trip: proven loss and no scripts are warned");
+            Notices.Clear(); SgMarkCopied(1, "|a|"); SgMarkCopied(3, "|a|"); SgTripLoss(); Ok(Notices.Count == 0, "trip: copied lots are not warned again");
             // a refusal found before the throw stays, also when the thrown key was asked before
             Reset(); SgCheckFn late = delegate { sSgRefused = true; throw new InvalidOperationException("late"); };
             SgChecked(kSgShortThrew, "short check", false, "save", delegate { throw new InvalidOperationException("x"); }); SgBegin();

@@ -25,7 +25,7 @@ namespace Ts3Fixes
     // mutant: ["a failed Passport upload still counts as running", "sSgUploadFailed = true; ", ""]
     // mutant: ["a new Passport upload after a failed one is not seen", "sSgUploadFailed = false; ", ""]
     // mutant: ["a failed Passport upload leaves the freeze", "sSgUploadFailed = true; SgPassportEnd();", "sSgUploadFailed = true;"]
-    // mutant: ["a second separate save writes over the first", "SepName(from, CnThere);", "SepName(from, n => SaveExistsHook.ExistsHook(n));"]
+    // mutant: ["a second separate save writes over the first", "SepNameIn(from, CnAny);", "SepName(from, n => SaveExistsHook.ExistsHook(n));"]
     // mutant: ["a kept name stays refused after the player agreed", "SepKept.Agreed(name);", ""]
     // mutant: ["an agreed replace still goes to our new name", "if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null;", ""]
     // mutant: ["Save As misses a typed extension", "bool there = ExistsOrig(CloudedSaveGuardCore.Bare(saveName));", "bool there = ExistsOrig(saveName);"]
@@ -256,6 +256,7 @@ namespace Ts3Fixes
                 // after the wait: before it SaveName can be the owner's temporary name, and EA reads it now
                 string old = m.SaveName, name = null;
                 SaveRun.SepBegin(task);
+                if (sSgRedone == task) sSgRedone = 0;
                 bool saved = false, pre = true, failed = false;
                 SaveRun run = null;
                 List<ulong> lots = null;
@@ -272,7 +273,7 @@ namespace Ts3Fixes
                         failed = copy < 0;
                         if (ours && (copy >= 0 || SgNothingLost(lots))) fresh = sSgOurs;
                         // mutant: ["a failed copy still writes the old name", "else if (copy < 0) fresh", "else if (false) fresh"]
-                        else if (copy < 0) fresh = CloudedSaveGuardCore.SepName(over, CnThere);
+                        else if (copy < 0) fresh = CloudedSaveGuardCore.SepNameIn(over, CnAny);
                         SaveRun.SepCopy(task, copy == 1 || fresh != null, fresh != null);
                         // mutant: ["a late owner renames under the newer save", "if (SbLate()) return false;", ""]
                         if (SbLate()) SbTellLate();
@@ -321,19 +322,20 @@ namespace Ts3Fixes
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "SbLate() || run == null || !run.sSgKeepOld", "SbLate() || run == null || true"]
                 // mutant: ["a late owner writes again", "saved || SbLate() ||", "saved ||"]
-                if (saved || SbLate() || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
+                if (saved || SbLate() || run == null || !run.sSgKeepOld || (sSgMoveRedo != 0 && sSgMoveRedo == task) || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
                 // EA writes the loaded save's name unless told to use SaveName
                 // mutant: ["save as names the new file after the old one", "forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :", ""]
                 string from = forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :
                     forceUseSaveName || forceSaveAs || string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
                 List<ulong> missing = null;
                 try { missing = SgMissing();   // ours again if nothing is lost by it, else a free name (not EA's test: hooked)
-                    name = (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepName(from, CnThere); }
+                    name = (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepNameIn(from, CnAny); }
                 catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
                 if (name == null) { SgReplacedDone(false, ""); SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 // mutant: ["a failed late retry restores its old name", "!saved && !SbLate()) m", "!saved) m"]
                 try
                 {
+                    sSgRedone = task;
                     SaveRun.SepBegin(task);
                     SaveRun.SepCopy(task, true, true);
                     SaveRun.SepSaid(task, run.sSgSaid);
@@ -343,7 +345,8 @@ namespace Ts3Fixes
                 finally { SaveRun.SepTake(task); SgReplacedDone(saved, ""); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
-                SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);
+                // mutant: ["the move's second try claims a failed copy", "run.sSgMoveFailed ? CloudedSaveGuardCore.MoveNewNameNotice(name) :", ""]
+                SgNotice(!saved ? CloudedSaveGuardCore.kSepFailed : run.sSgMoveFailed ? CloudedSaveGuardCore.MoveNewNameNotice(name) : CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name));
                 return saved;
                 }
                 finally { SbGiveBack(m, back, mine); }
