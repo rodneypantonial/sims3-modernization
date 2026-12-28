@@ -482,6 +482,14 @@ static void TestClSource() {
     // no page at all: the current one is unreadable (proves no damage), no older one
     g_clOlderOk = true;
     assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_UNREADABLE && ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE && !g_clSwap.id);
+    {  // a 0-byte page is damaged
+        wchar_t d[MAX_PATH], n[40], e[MAX_PATH];
+        assert(ClDir(d)), ClPageName(n, 40, 0x61, 3), _snwprintf_s(e, MAX_PATH, _TRUNCATE, L"%s\\%s", d, n);
+        const HANDLE z = CreateFileW(e, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+        assert(z != INVALID_HANDLE_VALUE), CloseHandle(z);
+        assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_BAD);
+        DeleteFileW(e);
+    }
     page(3, 5, true, ClStamp());
     page(1, 12, false, ClStamp());
     page(2, 9, true, ClStamp());

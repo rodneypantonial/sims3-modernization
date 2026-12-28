@@ -3314,6 +3314,8 @@ static int ClPageState(ClU64 id, DWORD gen, DWORD* count) {
     if (why) r = p && (hn != sizeof(ClPageHdr) || !strcmp(why, "header magic or version") || !strcmp(why, "header crc") || !strncmp(why, "page missing", 12)) ? CL_SRC_BAD : CL_SRC_UNREADABLE;
     else if (count) *count = ((const ClPageHdr*)h)->objectCount;
     free(h), free(p);
+    WIN32_FILE_ATTRIBUTE_DATA a;  // a 0-byte page reads as NULL: damaged, not locked or absent
+    if (why && !p && GetFileAttributesExW(page, GetFileExInfoStandard, &a) && !a.nFileSizeHigh && !a.nFileSizeLow) r = CL_SRC_BAD;
     return r;
 }
 // the newest good page below the row's own; BAD only when every older one is damaged
