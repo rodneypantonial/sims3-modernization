@@ -274,3 +274,17 @@ Open, in order:
   Not analysed. Log build/save-join-1228/save-join-1228-saveguard-wired.log.
 - saveaudit: SbBusyTell stubs now 4 args; next error: f2-travel defines SbLate, SbNewFile, SbBusyTell twice (run.ts lines 312 and 316).
 - savebarrier (sSbTask, SbReq, sSbList, kCloudedSaveQueue missing in SaveOverlapTest), clearnpc, unloaddesim: not looked at.
+
+## Seventeenth pass (2026-12-29): lost wiring restored, stopped at the context cap
+
+- d62a5c6e8: DeleteHook.Hook calls SgReplaceDelete again (lost in the join).
+- Searched for more (declarations in CloudedSave*/CloudedSeparateSave used once, call and class counts against bffbb7326 and 4cd0127b5): no other clear merge loss found [inferred from counting and spot reads, not every call path read].
+  Replaced on purpose: DeleteHook's sSgOurs clearing (SgWrittenOver); DsRefuse dialog and DsRefuseText (notices only, a8de15547, 3fad433eb); kRefused/kWarned (CloudedSaveManifestCore.Notice);
+  SbNewFile (SbBusyTell 4 args); SgSay(kSgNotSaved) sites (SgNotWritten / SbListLost); the `if (name == null)` exit of the new-name retry (write over behind a copy).
+  SgKeepsOld has no product caller (bffbb7326 had none either; 4cd0127b5's call replaced by SgCopyFirst, `keep = copy < 0`).
+- saveguard on d62a5c6e8: main part 543/543; SepSaveTest 4 FAILs and a throw, log build/save-join-1228/save-join-1228-sg.log. Nothing changed for them.
+  - "every name taken", "town move, no new name either", "town move, locked old save and a full disk": the save is now written over the old one behind a copy or rename
+    (3fad433eb, 2026-12-28); the rows still expect "not written". Likely stale rows [inferred]; they never ran because ReplaceKeepsOld threw first. Next: rewrite to require the .keep copy and the notice.
+  - "a Sim, a lot out and the new name": got the lots text first, row wants the Sim text first. Cause not read (start at the CopyNewNameNotice block near CloudedSeparateSave.cs:418).
+  - NewNameFails KeyNotFoundException: Files["old.keep-1"] missing, or an earlier key; check how the CloudedIc stub op 19 maps to SbKeepOld(file, 1). Cause not read.
+- Not done: saveaudit duplicate stubs; ts3fixes compile of both editions (only the saveguard harness compiled the changed file).
