@@ -425,7 +425,7 @@ static const wchar_t* SwMarkFile(int travel, const wchar_t* nhd) { return ((trav
 // mutant: ["an empty path counts as a path", "return ((travel & 1) || !nhd || !nhd[0]) ? NULL : nhd;", "return ((travel & 1) || !nhd) ? NULL : nhd;"]
 // mutant: ["the path is read from the caller's struct", "SwMarkFile(g_swTravel, g_swNhd)", "SwMarkFile(g_swTravel, (const wchar_t*)((const u8*)desc + kInfoNhdPath))"]
 static wchar_t g_swNhd[MAX_PATH];
-// docs/2016: the file the last save wrote, for the mark of the household things list (clouded.cpp ClSavedMark empties it). A save that
+// docs/2016: the file the last save wrote, for the mark of the household things list (clouded.cpp ClSavedMark). A save that
 // runs, failed or was a travel save leaves none.
 // mutant: ["a failed save counts as written", "if (r == 0 && done) WCpy(g_swDone, done);", "if (done) WCpy(g_swDone, done);"]
 // mutant: ["the file of an earlier save stays", "g_swDone[0] = 0;  // none yet", ""]

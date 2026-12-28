@@ -95,8 +95,8 @@ static void TestPlayed() {
     PlLine("open unsaved_1 1");
     assert(g_plOpen && !same(b));  // no list yet
     PlLine("ownput 7"), wcscpy_s(g_swDone, a), PlLine("ownend");
-    assert(!g_swDone[0] && has("ownhas 7") && same(b) && !same(L""));  // EA's copy matches; no file noted = no match
-    PlLine("ownput 8"), PlLine("ownend");  // a travel save or a failed one
+    assert(has("ownhas 7") && same(b) && !same(L""));  // EA's copy matches; no file noted = no match
+    PlLine("ownput 8"), g_swDone[0] = 0, PlLine("ownend");  // a travel save or a failed one
     assert(has("ownhas 7") && !has("ownhas 8") && same(b));
     put(b, "world two");
     assert(!same(b));  // another save
@@ -111,7 +111,7 @@ static void TestPlayed() {
     PlLine("open unsaved_1 1"), PlLine("add 1");
     put(a, "town one"), put(b, "town one");
     PlLine("ownput 7"), wcscpy_s(g_swDone, a), PlLine("seal 50");
-    assert(!wcscmp(g_swDone, a)), PlLine("ownend"), assert(!g_swDone[0]);
+    PlLine("ownend"), g_swDone[0] = 0;  // the next save empties it
     assert(g_plSealNhd && g_plSealNhd == g_plOwnNhd);
     note(b), assert(!has("sealis 51") && !wcscmp(g_clLoadNhd, b));                  // a wrong clock leaves the mark
     assert(has("sealis 50") && !has("sealis 51") && has("ownsame"));                // sealis first
@@ -149,6 +149,23 @@ static void TestPlayed() {
     assert(LsRead(base, "K", 5) && LsRead(base, "Other", 5) && g_lsN == 0);
     assert(LsRead(base, "K", 0) && g_lsN == 0);
     assert(LsWrite(base, "K", 7) && LsRead(base, "K", 7) && g_lsN == 0);  // an empty list is a whole list
+#if !defined(TS3A_RETAIL)
+    // the lines of one save in the order ts3fixes sends them: the list with a Sim in it still gets the mark after "seal" and "ownend"
+    wchar_t world[MAX_PATH];
+    GetTempFileNameW(base, L"nhd", 0, world);  // empty file: ClFileMark needs bytes
+    assert(ClWriteAll(world, "town", 4));
+    const bool lostOpen0 = g_plOpen;
+    g_lsN = 0, wcscpy_s(g_swDone, world);
+    PlLine("open unsaved_1 1");
+    assert(LsAdd(77));
+    PlLine("seal 50"), PlLine("ownput 7"), PlLine("ownend");
+    assert(PlLostLine("lostsave S", base) == 1);
+    assert(LsRead(base, "S", ClFileMark(world)) && g_lsN == 1 && g_ls[0] == 77);
+    g_swDone[0] = 0;  // no file written: a list with a Sim in it says so
+    assert(PlLostLine("lostsave S", base) == 0);
+    g_lsN = 0, g_plN = 0, g_plSeal = g_plSealNhd = 0, g_plOwnN = 0, g_plOwnNhd = 0, g_plOpen = lostOpen0, g_plKey[0] = 0;
+    DeleteFileW(world);
+#endif
     u64 got[4];
     char good[96];
     const u64 two[2] = {11, 12};
