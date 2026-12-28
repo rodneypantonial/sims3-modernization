@@ -47,6 +47,13 @@ if (!r.violations.some((v) => /BadArg.*arg/.test(v))) fail('BadArg must be found
 if (!check(pa, 'allow Ts3Fixes.Planted::AllowedLocal Ts3Fixes.OwnC\n').violations.some((v) => /proof is required/.test(v))) fail('an allow line without a proof must fail');
 if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches nothing\n').violations.some((v) => /matches nothing/.test(v))) fail('a stale allow line must fail');
 
+// A baseline entry without a finding fails; one with a finding passes.
+{
+  const stale = (ids: Iterable<string>) => check(pa, ALLOW, new Set(ids)).violations.filter((v) => v.includes('(stale'));
+  if (stale(r.bad).length) fail('a known offender with a finding reported stale');
+  if (!stale([...r.bad, 'Ts3Fixes.Planted::AllowedLocal()']).some((v) => v.includes('AllowedLocal'))) fail('a stale known offender must fail');
+}
+
 // Closure allow lines match by method + closure class, not by the compiler's number (it shifts with unrelated code).
 {
   const cv = r.violations.filter((v) => v.includes('Planted::BadClosure(')).join('\n');
@@ -116,8 +123,10 @@ if (!check(pa, ALLOW + 'allow Ts3Fixes.Nope::X T # a stale entry that matches no
 
 const dir = join(out, 'real');
 mkdirSync(dir, { recursive: true });
-execFileSync('node', [join(ROOT, 'tools', 'setup', 'build-fixes.ts')], { cwd: ROOT, env: { ...process.env, TS3_BUILD_DIR: dir }, stdio: 'pipe', maxBuffer: 1 << 28 });
-const a = loadStandalone(join(dir, 'Ts3Fixes.dll'), 'Ts3Fixes');
+// TS3_FIXES_DLL: check an already built DLL (of this source) instead of compiling one
+const dll = process.env.TS3_FIXES_DLL ?? join(dir, 'Ts3Fixes.dll');
+if (!process.env.TS3_FIXES_DLL) execFileSync('node', [join(ROOT, 'tools', 'setup', 'build-fixes.ts')], { cwd: ROOT, env: { ...process.env, TS3_BUILD_DIR: dir }, stdio: 'pipe', maxBuffer: 1 << 28 });
+const a = loadStandalone(dll, 'Ts3Fixes');
 const base = new Set(readFileSync(join(import.meta.dirname, 'known-offenders.txt'), 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')));
 const real = check(a, readFileSync(join(import.meta.dirname, 'waiting-hooks.txt'), 'utf8'), base);
 // Fixed families (docs/handoff/sleepers-triage-1225.md): checked before the ratchet, so another red method does not hide them.
@@ -172,7 +181,7 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
   }
   if (bad.length) fail('a type of ours in a route plan frame that can sleep, or a doubled call:\n' + [...new Set(bad)].join('\n'));
 }
-if (real.violations.length) fail('new save-unsafe hook frame(s) (fix, or allow-list with a proof in waiting-hooks.txt):\n' + real.violations.join('\n'));
+if (real.violations.length) fail('new save-unsafe hook frame(s) (fix, or allow-list with a proof in waiting-hooks.txt) or stale list line(s):\n' + real.violations.join('\n'));
 
 // Group C (same rule): the rabbit hole entry, the dance floor steps, the stand-and-wait cycle, the prank run, and their callers.
 {
@@ -206,7 +215,7 @@ else if (nsl.length) {
 }
 // Callee report (tools/waiting-hook-callees.ts): needs the callgraph index; closure callees are not in the checked set, no Orig stubs, only methods with findings, class yes carries a witness callee.
 if (existsSync(IDX)) {
-  const co = execFileSync('node', [join(ROOT, 'tools', 'waiting-hook-callees.ts'), join(dir, 'Ts3Fixes.dll')], { cwd: join(GC, '..'), encoding: 'utf8', maxBuffer: 1 << 28 }).split(/\r?\n/);
+  const co = execFileSync('node', [join(ROOT, 'tools', 'waiting-hook-callees.ts'), dll], { cwd: join(GC, '..'), encoding: 'utf8', maxBuffer: 1 << 28 }).split(/\r?\n/);
   const m0 = /^set (\d+) closure-callees (\d+)$/.exec(co[0] ?? '');
   if (!m0 || +m0[1] < 100 || +m0[2] < 100) fail('waiting-hook-callees header: ' + co[0]);
   const rows = co.slice(2).filter((l) => l).map((l) => l.split('\t'));
