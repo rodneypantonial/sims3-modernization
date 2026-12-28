@@ -124,3 +124,6 @@ repros above the sweep-* block, queues for Steam 1.67 and EA 1.69 (damage step: 
   in the lane report; check `git diff -- native` is empty.
 - Left: EA and Steam ASI + package rebuild (the registered ones are older than the id list and version bump), staging,
   builds.json rows with `commit`, queue pins, dry-run and test-audit, selftest-all, gate-check, push.
+- Mutant run result: NO verdict for either line. "a list older than the older page counts" is INVALID (does not compile,
+  C2220 at clouded.cpp:2298: the replacement leaves `t` unused; rewrite the `to` text). "the object list outlives its page"
+  hit the script's 500 s timeout (rc=null), so it is not counted as killed. Source restored, `git status` clean.
