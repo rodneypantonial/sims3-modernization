@@ -259,3 +259,8 @@ Open, in order:
 - Open: SbLate after SbNewName tells only SbTellLate, not the Sim; SgCopyTell may name the new save in a second notice when lots are
   copied during the retry [inferred].
 - Run order: as in the Eleventh pass; saveguard rows changed, new mutants in CloudedSeparateSave.cs (two) and CloudedSaveGuard.cs (one).
+
+## Fifteenth pass: five review findings (not compiled, not run)
+
+- Fixed in 8cd9ba69e, ec7f4cce1, 692f1524c: the worker's failed write over is told; a Sim not put back is told on the write over and the world-change exit, and not again after a retry that warned (`SaveRun.sSgWarned`); `SbNewName`'s `sSgSimOut` has an overlap row and mutant; a listed request under the old name promises no new name.
+- Run after the timing window: `tools/selftest/saveguard/run.ts`, `tools/selftest/savebarrier/run.ts`, then `tools/selftest-all.ts`, then the new and changed mutants.
