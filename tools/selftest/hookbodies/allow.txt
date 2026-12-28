@@ -544,3 +544,27 @@ RouteBackoffHook.PlanBackoffBody#locals@v0.3.5  one transient restart at load, a
 RouteBackoffHook.AsyncWait#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
 RouteBackoffHook.StepAside#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
 RouteBackoffHook.UfPlan#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+LswExitHook.ExitHook@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+MbRunHook.RunHook@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+PeBreakHook.RunHook@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UseStart@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnStart@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnEnd@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+LswExitHook.ExitHook#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+MbRunHook.RunHook#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+PeBreakHook.RunHook#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UseStart#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnStart#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnEnd#locals@v0.3.6  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+LswExitHook.ExitHook@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+MbRunHook.RunHook@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+PeBreakHook.RunHook@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UseStart@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnStart@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnEnd@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+LswExitHook.ExitHook#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+MbRunHook.RunHook#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+PeBreakHook.RunHook#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UseStart#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnStart#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
+BuRouteHook.UnEnd#locals@v0.3.7  released frame is refused at save while it holds a class of ours, else dropped by checksum at load: one restart, accepted by Rodney for all older releases
