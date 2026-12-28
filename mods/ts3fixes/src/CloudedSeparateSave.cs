@@ -400,7 +400,15 @@ namespace Ts3Fixes
                 SgReplacedDone(saved, ""); SgPreEnd(saved);
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
-                if (saved) { SgNotice(CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name)); return true; }
+                // SbNewName told the player already, and its cause is a Sim, not a copy: only the lots still out are added
+                // mutant: ["a second new-name notice after the Sim one", "if (!run.sSgNewNameTold) SgNotice", "SgNotice"]
+                // mutant: ["the lots out are not named after the Sim notice", "else if (SgOutChecked().Count > 0)", "else if (false)"]
+                if (saved)
+                {
+                    if (!run.sSgNewNameTold) SgNotice(CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name));
+                    else if (SgOutChecked().Count > 0) SgNotice(CloudedSaveGuardCore.LotsOutNotice(SgLotNames(SgOutChecked())));
+                    return true;
+                }
                 if (SbLate()) { SbTellLate(); return false; }
                 // no new name could be written either: over the old save, copied or set aside first
                 // mutant: ["the old save is moved though EA refuses to save", "SgSaveRefused(m) || string", "string"]

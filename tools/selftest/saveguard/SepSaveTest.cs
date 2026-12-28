@@ -30,6 +30,7 @@ namespace Ts3Fixes
         public static Dictionary<string, string> Files = new Dictionary<string, string>();
         public static string Typed, Forced;
         public static bool WriteFails, NewFails; public static bool Upload, PreThrow, AnyWay;   // AnyWay: every later rule of SbRun would write
+        public static bool SimTold;
         public static Action AfterAsk, AfterWrite, InSync;
         public static bool Full;   // a write under a free name fails too
         public static bool Disk;   // every write fails on EA's own error; the copy before it was made
@@ -140,6 +141,7 @@ namespace Ts3Fixes
             uint r = SbHead(name);
             if (r != 0) return r;
             if (sKind == CloudedSaveGuardCore.kMove) SaveRun.Cur.MoveBegin(Simulator.CurrentTask.Value);   // as SbRun; the hook has to clear it
+            if (SepWorld.SimTold) SaveRun.Cur.sSgNewNameTold = true;   // as SbNewName
             if (SepWorld.AnyWay) return NewNameWrite(delegate
             {
                 SepWorld.Writes.Add(CloudedSaveGuardCore.Bare(name));
@@ -360,7 +362,13 @@ namespace Ts3Fixes
             Ok(sNotice == kSgNotSaved && !SaveRun.Cur.sSgKeepOld, "direct SaveGame that cannot be listed: told it is not saved");
             load("save"); SaveRun.Cur = new SaveRun(); sCanList = true; sListed = 0; SgNotWritten(); sCanList = false;
             Ok(sListed == 1 && string.IsNullOrEmpty(sNotice) && !SaveRun.Cur.sSgKeepOld, "direct SaveGame: listed for a new name, no 'not saved' beside it, got " + sNotice);
-            Simulator.CurrentTask.Value = task; SepWorld.Locked = SepWorld.Full = SepWorld.Disk = false; SepWorld.Race = 0; sKind = "save"; SaveRun.Cur = new SaveRun(); Sims3.Gameplay.GameStates.LoadFileName = null; New("");
+            Simulator.CurrentTask.Value = task;
+            // SbNewName's notice stands alone: no "could not be copied" beside it
+            load("save"); SepWorld.SimTold = true; SepWorld.Locked = true; SepWorld.AnyWay = true; sNotice = null; bool told = SepWorld.Save(false); SepWorld.SimTold = false;
+            Ok(told && sNotice == null, "a Sim's new name notice: no second one, got " + sNotice);
+            load("save"); SepWorld.SimTold = true; sOut.Add(9); sNotice = null; told = SepWorld.Save(false); SepWorld.SimTold = false; sOut.Clear();
+            Ok(told && sNotice != null && !sNotice.Contains("could not be copied"), "a Sim's notice and a lot out: the lot only, got " + sNotice);
+            SepWorld.Locked = SepWorld.Full = SepWorld.Disk = false; SepWorld.Race = 0; sKind = "save"; SaveRun.Cur = new SaveRun(); Sims3.Gameplay.GameStates.LoadFileName = null; New("");
         }
 
         static bool Kept { get { return SepWorld.Files.ContainsKey("old") && SepWorld.Files["old"] == "old"; } }
