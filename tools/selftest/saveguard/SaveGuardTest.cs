@@ -707,6 +707,12 @@ namespace Ts3Fixes
             SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, CloudedSaveGuardCore.kMove); Order.Clear();
             Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, ea) == 0 && Did() == "carry12,notice,write", "cannot arm, town move: written");
             CloudedIc.Armed = 1;
+            // town move: EA ignores the result, so strict off and native answers at the write: set aside (3), or not written (-2)
+            Reset(); SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, CloudedSaveGuardCore.kMove); CloudedIc.KeepRes = 3; Notices.Clear();
+            Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, ea) == 0 && CloudedIc.Strict == 0 && Told("renamed instead") && SaveRun.Cur.sSgCopied, "town move, copy fails, native set it aside: told");
+            Reset(); SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, CloudedSaveGuardCore.kMove); CloudedIc.KeepRes = -2; Notices.Clear();
+            Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, delegate { return 11u; }) == 11 && CloudedIc.Strict == 0 && Told("was not changed"), "town move, nor set aside: not written, told");
+            CloudedIc.KeepRes = 1;
             // a throw between the arm and EA's save: the next run disarms
             Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save"); Order.Clear();
             bool threw = false; try { SgKeepWrite(false, "save", delegate { throw new InvalidOperationException(); }); } catch (InvalidOperationException) { threw = true; }
