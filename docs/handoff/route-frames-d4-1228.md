@@ -18,5 +18,5 @@ Fixed:
 - Strict list on the 73326d37b bodies fails on types held: WhsBegin (BuRec, BuSlots, WhsCase), SjcBegin2 (SjcCase), SnfTryJoin (SnfPend), SnrAfterPlan (BuRec), PeBreakHook.RunHook (PeLock), FrPlan (FireReachPolicy argument), FrNear, FrSteps, FcpPickTile (FireReachPolicy, sort closure). Script: route1228 scratch `d4-oldcheck/strict-old.ts`.
 
 Left:
-- hookbodies allow.txt lines, reason "one transient restart at load, accepted by Rodney for all older releases", for whatever hookbodies reports.
+- hookbodies allow lines for the RouteBackoffHook rows: group B carries them.
 - Callers one level up: checked only JigStart/JigBegin (clean) and UseStart (still has its BuCase local `k` across no sleep of ours; BuBegin belongs to another lane). Not checked for SnfTryJoin, SnrAfterPlan, WhsBegin beyond UseStart.
