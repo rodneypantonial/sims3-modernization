@@ -2885,6 +2885,15 @@ namespace Ts3Fixes
         static void RcSaveFinish(RcSaveIn s)
         {
             ulong id = s.Id; CbCheck k = s.K; Lot lot = s.Lot; RcLot r = s.R;
+            // §231: a lot paged in for a save still owes EA's world-start steps; CbFinish's lost-reference check needs them (refs-lost mViewIop)
+            if (k != null && !k.Replayed && !k.PreStart && lot != null && sCbChecks.Contains(k))
+            {
+                k.Replayed = k.Replaying = true; sCdOwn++;   // as CbRunChecks: once, not re-entered on a yield, its objects ours
+                try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot); }
+                catch (Sims3.SimIFace.ResetException) { throw; }
+                catch (Exception x) { k.ReplayFail++; DiagLine("recloud save replay threw " + x.GetType().Name + " lot=0x" + id.ToString("X16")); }   // the check still runs
+                finally { k.Replaying = false; sCdOwn--; }
+            }
             if (k != null && sCbChecks.Remove(k)) { try { CbFinish(k, lot); } catch (Exception x) { SgFinishThrew(k, x); } if (s.Ends) MpQueue(k.Id, lot); SmLateRun(k.Id, "finish"); }   // the task may have finished this check in the yield
             int n = CloudedIc.LotCount(Lo(id), Hi(id));
             sRcSaved[id] = RcCensus(id, null);

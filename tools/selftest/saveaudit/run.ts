@@ -181,6 +181,36 @@ behaviour('g1-list', (body) => g1stubs(body, g1main), flush, [
 wiring('g1-run', (s: string) => method(s, 'static void CbRunChecks()').includes('if (k.Parked || k.Replaying) continue;') ? [] : ['CbRunChecks must skip a check in replay'], fix('CloudedBorn.cs'),
   [['no-skip', swap(fix('CloudedBorn.cs'), 'k.Parked || k.Replaying', 'k.Parked')]]);
 
+// ---- a lot paged in for a save gets its world-start replay once, before the check (refs-lost UberBoxPedestal.mViewIop) ----
+const finish = method(rc, 'static void RcSaveFinish(');
+behaviour('save-replay', (body) => `using System; using System.Collections.Generic;
+namespace Sims3.SimIFace { public class ResetException : Exception {} }
+class Lot { public T[] GetObjects<T>() { return new T[0]; } } class RcLot { public List<string> Census; public object Pose; } class ObjectGuid { public ulong Value; } class GameObject { public ObjectGuid ObjectId; }
+class CbCheck { public ulong Id; public bool Replayed, Replaying, PreStart; public uint Flags; public int ReplayFail; public object Dropped; }
+class RcSaveIn { public ulong Id; public CbCheck K; public Lot Lot; public RcLot R; public bool Ends; public long T0; }
+static class CloudedIc { public static int LotCount(uint a, uint b) { return 0; } public static uint PagedState(uint a, uint b) { return 0; } }
+static class RecloudCore { public static bool SavePageIn(uint s) { return false; } public static List<string> PagedSaveCensus(List<string> a, List<string> b, List<ulong> l) { return a; } }
+static class T {
+  static readonly List<CbCheck> sCbChecks = new List<CbCheck>(); static Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>(); static Dictionary<ulong, object> sRcSavedPose = new Dictionary<ulong, object>(); static int sCdOwn;
+  static string log = ""; static bool boom;
+  static uint Lo(ulong i) { return 0; } static uint Hi(ulong i) { return 0; } static List<string> RcCensus(ulong i, object o) { return new List<string>(); } static object RcPose(ulong i) { return null; }
+  static object CbDropArchTwins(Lot l, ulong i) { return null; }
+  static int CbWorldStartReplay(Lot l, uint f) { log += "R"; if (boom) throw new Exception(); return 0; } static void CwtReplay(Lot l) { log += "W"; }
+  static void CbFinish(CbCheck k, Lot l) { log += k.Replaying ? "!" : "F" + k.ReplayFail; }
+  static void SgFinishThrew(CbCheck k, Exception x) {} static void MpQueue(ulong i, Lot l) {} static void SmLateRun(ulong i, string s) {} static void DiagLine(string s) {}
+  static long CbNowUs() { return 0; }
+  ${body}
+  static string Run(bool replayed, bool preStart) { log = ""; sCbChecks.Clear(); CbCheck k = new CbCheck(); k.Replayed = replayed; k.PreStart = preStart; sCbChecks.Add(k);
+    RcSaveIn s = new RcSaveIn(); s.K = k; s.Lot = new Lot(); s.R = new RcLot(); RcSaveFinish(s); return log + (sCbChecks.Count + sCdOwn); }
+  static int Main() {
+    if (Run(false, false) != "RWF00" || Run(true, false) != "F00" || Run(false, true) != "F00") return 1;
+    boom = true; return Run(false, false) == "RF10" ? 0 : 2;
+  }
+}`, finish, [
+  ['no-replay', swap(finish, 'k.ReplayFail = CbWorldStartReplay(lot, k.Flags); CwtReplay(lot);', '')],
+  ['twice', swap(finish, '!k.Replayed && !k.PreStart', '!k.PreStart')],
+]);
+
 // ---- F2: a freeze whose owner died is thawed after kStaleMs, a live owner keeps it ----
 const sweep = method(sbs, 'static void SbSweep(int now)');
 behaviour('f2-sweep', (body) => `using System;
