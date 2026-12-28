@@ -59,7 +59,7 @@ Paths are under `mods/ts3fixes/src` unless said.
 ### Design (read in code, not run)
 - **The list lives in native memory** (new section or file beside `native/ts3native/played.cpp`), so it survives travel and town
   move with no disk write. A travel save writes no save file (`savewrite.cpp` `SwMarkFile` gives no mark), so it needs none.
-- **Identity = slot key + save mark** (`clouded.cpp` `ClSavedMarkPeek` / `ClLoadedMark`, hash of the written world file). One file per
+- **Identity = slot key + save mark** (`clouded.cpp` `ClSavedMark` / `ClLoadedMark`, hash of the written world file). One file per
   `<PlayedSaveKey>-<mark>`, temp file + `MoveFileExW`, keep the newest 8 per key. An older or other save has another mark.
 - **Channel:** reuse the `played: ` text channel and op 6 (no new UserDiag op, no counter slot). Lines: `lostload <keep> <key>`,
   `lostadd <id>`, `lostdel <id>`, `lostis <id>`, `lostprobe <key>` (can write?), `lostsave <key>`. `PlAnswer()` today returns 0 while
