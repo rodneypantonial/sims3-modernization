@@ -474,8 +474,8 @@ namespace Ts3Fixes
         // With no SaveHook to follow (direct SaveGame, world change) the player is told it is not saved.
         static void SgNotWritten()
         {
-            SaveRun.Cur.sSgKeepOld = true;
-            if (!SaveRun.SepHas(Simulator.CurrentTask.Value) || SbLate() || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SgSay(kSgNotSaved);
+            if (CloudedSaveGuardCore.Separate && SaveRun.SepHas(Simulator.CurrentTask.Value) && !SbLate() && !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SaveRun.Cur.sSgKeepOld = true;
+            else SgSay(kSgNotSaved);
         }
 
         // before a write over Saves\<sSgName>: the copy that stands, else a copy now, else (aside) the old save set aside. -1 = none of these

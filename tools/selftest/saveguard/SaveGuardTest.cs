@@ -293,7 +293,7 @@ namespace Ts3Fixes
         // docs/1072: clouding on, kCloudedSaveComplete=False: a plain born lot is still paged in; a stuck one is copied, told once, and the save goes
         static void BackstopCases()
         {
-            Reset(); Notices.Clear(); CloudedIc.Backstop = -2; SgKeepWrite(false, "save", W0); Ok(Notices.Contains(kSgNotSaved), "backstop: an unwritten save is told");
+            Reset(); Notices.Clear(); CloudedIc.Backstop = -2; SaveRun.Cur.sSgKeepOld = false; SgKeepWrite(false, "save", W0); Ok(NewNameOrTold(), "backstop: an unwritten save gets a new name, else is told");
             Reset(); Notices.Clear(); CloudedIc.Backstop = 3; SgKeepWrite(false, "save", W0); Ok(SaveRun.Cur.sSgCopied && Notices.Contains(SgRenamed(sSgName + ".sims3")), "backstop: a set aside is told"); CloudedIc.Backstop = 0;
         }
 
@@ -736,7 +736,7 @@ namespace Ts3Fixes
             Reset(); SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, CloudedSaveGuardCore.kMove); CloudedIc.KeepRes = 3; Notices.Clear();
             Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, ea) == 0 && CloudedIc.Strict == 0 && Told("renamed instead") && SaveRun.Cur.sSgCopied, "town move, copy fails, native set it aside: told");
             Reset(); SgShortReset(); SgJudge(K(10, 3), src, null, 0); SgBegin(); SgRefuse(false, CloudedSaveGuardCore.kMove); CloudedIc.KeepRes = -2; Notices.Clear();
-            Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, delegate { return 11u; }) == 11 && CloudedIc.Strict == 0 && Told("was not changed"), "town move, nor set aside: not written, told");
+            Ok(SgKeepWrite(false, CloudedSaveGuardCore.kMove, delegate { return 11u; }) == 11 && CloudedIc.Strict == 0 && NewNameOrTold(), "town move, nor set aside: not written, new name else told");
             CloudedIc.KeepRes = 1;
             // a throw between the arm and EA's save: the next run disarms
             Reset(); SgShortReset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save"); Order.Clear();
@@ -794,7 +794,9 @@ namespace Ts3Fixes
         }
 
         // a write with no name: nothing to copy or set aside, so written as before. AsideCases has the named ones
-        static bool NotOver(string kind) { Order.Clear(); uint r = SgKeepWrite(false, kind, W0); return r == 11 && !Order.Contains("write") && Told("Not saved under this name"); }
+        static bool NotOver(string kind) { Order.Clear(); SaveRun.Cur.sSgKeepOld = false; uint r = SgKeepWrite(false, kind, W0); return r == 11 && !Order.Contains("write") && NewNameOrTold(); }
+        // with SaveHook over this save it writes a new name and nothing is said here; without, the player is told (docs/12393)
+        static bool NewNameOrTold() { bool hook = CloudedSaveGuardCore.Separate && SaveRun.SepHas(5); return hook ? SaveRun.Cur.sSgKeepOld && !Told("Not saved under this name") : Told("Not saved under this name"); }
         static uint NoName(string kind, SgWriteFn w) { string was = sSgName; sSgName = ""; try { return SgKeepWrite(false, kind, w); } finally { sSgName = was; } }
 
         static void AsideCases()
@@ -803,7 +805,7 @@ namespace Ts3Fixes
             set(); CloudedIc.AsideNow = 1;
             Ok(SgKeepWrite(false, "save", W0) == 0 && CloudedIc.Asides == 1 && Order.Contains("write") && Notices.Exists(n => n.Contains("town.sims3.keep-")), "keep write, copy fails: the old save set aside, then written");
             set(); CloudedIc.AsideNow = -1;
-            Ok(SgKeepWrite(false, "save", W0) == 11 && CloudedIc.Asides == 1 && !Order.Contains("write") && Notices.Exists(n => n.StartsWith("Not saved under this name")), "keep write, nothing keeps the old save: not written over");
+            Ok(SgKeepWrite(false, "save", W0) == 11 && CloudedIc.Asides == 1 && !Order.Contains("write") && NewNameOrTold(), "keep write, nothing keeps the old save: not written over");
             set(); SgKeepWrite(true, "travel save", W0); Ok(CloudedIc.Asides == 0 && Order.Contains("write"), "keep write, trip: never set aside");
             CloudedIc.Armed = 1;
         }
