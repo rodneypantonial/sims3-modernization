@@ -113,3 +113,12 @@ The method references of our hooks on a sleeping stack: class `RouteBackoffHook`
 
 Changed: RouteSources.cs (scalar RouteSrcBegin/End overloads), RouteBackoff.cs (four hooks, BackoffAsk/BackoffNote, FailRepeatAsk/FailRepeatNote, UfSplitWaited, flat StepAside), StepAsideCore.cs (static Capped/FinalOp), UnseenFallback.cs (UfPlan + UfPlanEnd, UfSplitPush/Pop, UfPlanBody publishes through statics via UfOut, no by-ref primitives).
 State: waitinglocals PASS (build/rf/waitinglocals-after.log; before: waitinglocals-before.log). 1.67 and EA-ref builds exit 0, refs 0 unresolved (build/rf/build167.log, build169.log). oldframes FAIL on CbTask.Simulate v0.3.5 and v0.3.6 (not a file of this change; base not rerun). hookbodies FAIL: RouteBackoffHook.StepAsideNote and UfPlan bodies differ from v0.3.5 and the released bodies are not kept (build/rf/hookbodies.log). saveaudit PASS. Not started: householdexempt, stepaside, unseenfb, IL cost numbers, allow.txt lines.
+
+## Group B implementation (builder, 2026-12-28)
+
+Rows 2, 3 (SemRoutable, RoutableCheck): merged 98b2edfac; the auto-merge mixed the routable-check flag, fixed in the same form as 93f02764d on merge/clouding-release-1228 (FewerPlans, UnseenFallback, EpBatch4Logic kept RouteHook body).
+Rows 1, 4, 5: SafeSpot uses SpotCtxPush/Pop, BplSpot uses BplBits, FarthestHook only tests the switch and calls FarthestSorted. Known limit: FarthestSorted (farthestsorted, OFF) still holds our types across its plans.
+waitinglocals strict list covers the five and fails on the 73326d37b sources (build/rf/waitinglocals-before-b.log). A RoutableCacheHook parameter is excepted (the value is the game's Sim).
+hookbodies: restart-once allow lines for groups A and B (Rodney 2026-12-28).
+oldframes CbTask.Simulate: not rerun or changed here; merge/clouding-release-1228 (7d65f3255) carries the CbTask old-frame lines. No line added.
+Open: merge into the release branch (expect overlap in allow.txt, FewerPlans, UnseenFallback, EpBatch4Logic, waitinglocals lists, PLAN.md); no game run.
