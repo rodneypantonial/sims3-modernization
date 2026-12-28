@@ -226,7 +226,7 @@ namespace Ts3Fixes
         // failedBefore, keep and a plan that is still failed = the game left through the early return.
         // SwfCycle's frame sleeps in path.Replan, so it holds only game types and primitives: a save stores the names of
         // our types found there. SwfState is reached by key again after the wait.
-        const int kSwfKeep = 0, kSwfFalse = 1, kSwfProbe = 2, kSwfPushStep = 3;
+        const int kSwfKeep = 0, kSwfFalse = 1, kSwfProbe = 2, kSwfPushStep = 3, kSwfGiveUp = 4;
 
         static bool SwfCycle(object action, Sim sim, Route path, bool failedBefore, bool keep)
         {
@@ -239,6 +239,7 @@ namespace Ts3Fixes
                 int step = SwfPlan(action, sim, path, failedBefore, keep, c, out on, out shl, out n, out pushes);
                 if (step == kSwfKeep) return keep;
                 if (step == kSwfFalse) return false;
+                if (step == kSwfGiveUp) { BtwGiveUp(sim); return false; }  // docs/953 (BathTwin.cs): walks on to a free twin
                 if (step == kSwfProbe)
                 {
                     bool ok = false, noDest = false;
@@ -286,7 +287,7 @@ namespace Ts3Fixes
 
                 if (res.mType != RoutePlanResultType.FailedBecauseDestinationPortalLocked) st.LockRun = 0;
                 else if (SwlCycle(st, sim, path, on && sim.HasExitReason(ExitReason.CancelExternal | ExitReason.MidRoutePushRequested), c))
-                    return kSwfFalse;  // not "elected to exit": the game's own end of a wait that ran out (route failed)
+                    return kSwfGiveUp;  // not "elected to exit": the game's own end of a wait that ran out (route failed)
 
                 n = SwfBlockers(sim, path, res, hhOn || !fixOn);  // compare mode counts what both switches would do
                 st.NamedN = n;
