@@ -226,6 +226,10 @@ against `SbReset`.
 
 - After a re-cloud writes a page, and after every good page check, a pool thread writes `copy.<lot>.<gen>.pkg` + `.hdr` and
   reads it back. A good copy is never overwritten. Pages are immutable per generation, so the copy is exact.
+- The copy counts only with the page's own header, byte for byte; with that header unreadable or gone, only when its CRC is the
+  stamp in the lot's paged manifest row (9th column, `born.<ticks>.txt`, never the save). A copy that cannot be opened or read
+  is asked for again (5 s apart, 12 times), not written off; only files read whole prove damage.
+- The copy keeps the page's last write time and a renewed page takes it back: step 6a (docs/1074) orders pages by it.
 - A page that fails its check is replaced by its checked copy for this page-in; the pool thread then writes the page again
   from the copy, after giving the damaged bytes a second name (`.damaged`, `.damaged2` .. `.damaged9`; no free name or no
   hard links: the page is left alone).
@@ -241,6 +245,17 @@ against `SbReset`.
 - Cap reached: newer lots have one source only; visible in the log, not to the player.
 - `.damaged` files are never deleted and not counted in the cap (one per damage event).
 - PageCopy=0 also turns off the use of existing copies.
+- A row written without the stamp (older manifest, or rewritten by an older asi): page header lost means the copy is refused.
+- A failed `SetFileTime` leaves the write's own time; only the 6a ordering would see it.
+
+### 9.3 Merge with step 6a (`feature/lot-repair-page-1228` at 41dc918ca, `native/ts3native/clouded.cpp`)
+
+- `ClPageState` (3244) reads only the page: it must try the copy (current and older generations) before it reports a page bad,
+  so a good copy of the current page always comes before an older page.
+- History: `ClHistPageCrc` (799) takes the crc from `page.hdr` only, so an older page whose header is lost is skipped (3273)
+  even with a good copy; fall back to `copy.hdr`. A copy is offered only for a (lot, generation, pkg crc) the history names.
+- Prune: both branches edit the same block (6a adds the `.ids` delete at 892-894, 6b the copy delete); keep both. The `.ids`
+  belongs to the page; a renewal writes the same bytes, so it stays valid.
 
 ### 9.2 Static review
 

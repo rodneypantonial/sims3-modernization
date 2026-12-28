@@ -464,9 +464,23 @@ static void TestClPageCopy() {
     wchar_t chdr[MAX_PATH], tmpf[MAX_PATH];
     _snwprintf_s(chdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
     g_clCopyCap = 10, assert(ClCopyMake(j) == -2 && !there(copy)), g_clCopyCap = 1024ull << 20;
-    assert(ClCopyMake(j) == 1 && !ClPairCheck(copy, j) && ClCopyMake(j) == 0);
+    const FILETIME made = {0, 0x01D00000};
+    HANDLE ft = CreateFileW(page, FILE_WRITE_ATTRIBUTES, 0, NULL, OPEN_EXISTING, 0, NULL);
+    assert(ft != INVALID_HANDLE_VALUE && SetFileTime(ft, NULL, NULL, &made));
+    CloseHandle(ft);
+    auto madeThen = [&](const wchar_t* f) {
+        WIN32_FILE_ATTRIBUTE_DATA a = {};
+        return GetFileAttributesExW(f, GetFileExInfoStandard, &a) && !CompareFileTime(&a.ftLastWriteTime, &made);
+    };
+    assert(ClCopyMake(j) == 1 && !ClPairCheck(copy, j) && ClCopyMake(j) == 0 && madeThen(copy));
     put(page, pkg, 10);  // first copy damaged: the second one is loaded, the damaged file is kept, the good copy stays
     g_clCopyOn = 0, assert(use("bad") && !wcscmp(out, page) && !there(keep)), g_clCopyOn = 1;
+    // opened but not read (a byte-range lock): asked again too
+    HANDLE ranged = CreateFileW(copy, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+    OVERLAPPED ov = {};
+    assert(ranged != INVALID_HANDLE_VALUE && LockFileEx(ranged, LOCKFILE_EXCLUSIVE_LOCK, 0, MAXDWORD, 0, &ov));
+    forget(), assert(use("bad") == CL_COPY_BUSY && !wcscmp(out, page));
+    CloseHandle(ranged);
     // a copy that cannot be opened is asked for again, not written off
     HANDLE held = CreateFileW(copy, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
     assert(held != INVALID_HANDLE_VALUE);
@@ -483,7 +497,7 @@ static void TestClPageCopy() {
     r.renew = true;
     put(page, pkg, 20);  // damaged again: the first damaged file stays, the second gets its own name
     assert(ClCopyMake(j) == 0 && ClPairCheck(page, j));  // without renew nothing touches the page
-    assert(ClCopyMake(r) == 1 && !ClPairCheck(page, j) && ClCopyMake(r) == 0);
+    assert(ClCopyMake(r) == 1 && !ClPairCheck(page, j) && ClCopyMake(r) == 0 && madeThen(page));
     WIN32_FILE_ATTRIBUTE_DATA a1 = {}, a2 = {};
     wchar_t keep2[MAX_PATH];
     _snwprintf_s(keep2, MAX_PATH, _TRUNCATE, L"%s2", keep);

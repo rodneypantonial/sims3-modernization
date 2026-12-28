@@ -88,6 +88,15 @@ static const char* ClCopyProof(const u8* own, const u8* h, DWORD seal) {
     if (!seal) return "the page header is unreadable and the lot row holds no stamp, nothing proves the copy is this page";
     return ((const ClPageHdr*)h)->headerCrc == seal ? NULL : "the page header is unreadable and the copy does not match the row's stamp";
 }
+// a page's last write time says when it was made (docs/1074 orders pages by it), so the copy and a renewed page keep it
+static void ClSameTime(const wchar_t* from, const wchar_t* to) {
+    WIN32_FILE_ATTRIBUTE_DATA a;
+    if (!GetFileAttributesExW(from, GetFileExInfoStandard, &a)) return;
+    HANDLE f = CreateFileW(to, FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE) return;
+    SetFileTime(f, NULL, NULL, &a.ftLastWriteTime);
+    CloseHandle(f);
+}
 // 1 written and read back, 0 nothing to do, -1 the page is not good (and no renewal can help), -2 over the cap, -3 write or
 // read-back failed. A good page decides what the copy holds; with `renew` (the copy was used) the copy writes the page again.
 // shortcut: a prune between the read and the write leaves an orphan or stale copy (the header compare refuses it)
@@ -106,12 +115,14 @@ static int ClCopyMake(const ClCopyJob& j) {
         int n;
         if (ClCopyBytes(j.page, L"copy.*.pkg", &n) + pn > g_clCopyCap) rc = -2;
         else rc = ClWriteAll(copy, p, pn, true) && ClWriteAll(hdr, h, sizeof(ClPageHdr), true) && !ClPairCheck(copy, j) ? 1 : -3;
+        if (rc == 1) ClSameTime(j.page, copy);
     } else if (bad && same && j.renew) {
         _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", j.page);
         rc = ClKeepDamaged(j.page) && ClKeepDamaged(hdr) && ClWriteAll(j.page, cp, cn, true) && ClWriteAll(hdr, ch, sizeof(ClPageHdr), true) &&
                      !ClPairCheck(j.page, j)
                  ? 1
                  : -3;
+        if (rc == 1) ClSameTime(copy, j.page);
     }
     free(own), free(h), free(p), free(ch), free(cp);
     return rc;
