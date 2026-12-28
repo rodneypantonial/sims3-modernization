@@ -20,10 +20,10 @@ Done: stamp = the page header CRC in the paged manifest row (9th column, `ClLot.
 87843d820: copy loads with header unreadable or page gone only if it matches the seal; native --clouded PASS.
 838e7e3cc: repro clouded-damaged-page-hdr-copy-sv + a job in both queues; page-files.ts --self-test ok.
 
-## Missing
-3. Mutants: `python out-pc/mut.py` (16 incl. base, one at a time, compiles copies in native/m-*, source untouched) started,
-   log out-pc/mut.log; stopped at the context cap before any result: rerun. Delete native/m-* afterwards (untracked, never commit). Not covered by any
-   selftest: `row.seal = h.headerCrc` in the re-cloud write (only the hdr repro in game).
+## Missing (head dc53fae6c)
+Done: stamp selftest and 8-column row (bede329f5, ClPagedRowPut); a locked/unreadable copy is retried, not written off (dc53fae6c); base --clouded PASS, page-files self-test ok.
+3. Mutants: `python -u out-pc/mut.py > out-pc/mut.log` (21 incl. base; several minutes each) started 2026-12-28 ~10:00 PHT. Read `grep -E "^[a-z-]+ (exit|COMPILE)" out-pc/mut.log`: a mutant survives on exit 0. native/m-* are its copies: untracked, never commit.
+Queue dry-runs exit 2: preflight FAIL "page copy PageCopy=1" matches no format in the pinned asi (game-copy/ts3native.asi.lotpagecopy1228[-ea169] do not contain the string, so build first), pins unregistered.
 4. asi 1.67 (`native/ts3native/build.cmd <out>`) and EA (`out-pc\ea.cmd`), copy to game-copy
    `ts3native.asi.lotpagecopy1228[-ea169]`, `builds.ts add ... --lineage lotpagecopy[-ea169]`, also ini pins
    `ts3native.ini.damaged-page-repro-1228[-ea169]`; EA ref check tools/static/refs-resolve-check.ts; queue dry-runs.
