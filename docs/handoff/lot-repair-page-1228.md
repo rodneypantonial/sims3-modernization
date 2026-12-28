@@ -79,3 +79,16 @@ repros above the sweep-* block, queues for Steam 1.67 and EA 1.69 (damage step: 
   read-backs, builds.json `commit`, rebuild of ASI and packages, docs/1074 text on the skip.
 - Residual: an object moved to another lot that is clouded or not loaded is not live, so it is still doubled later.
   Sims: pages are made only for lots with no Sim (docs/370 s.951); any record with a live saved id is skipped anyway.
+
+## Update 2026-12-28 10:05 (native verification and review)
+- `selftest.exe --clouded` PASS on a64b2b460 and with the changes below (compile plus run 73 s). The earlier missing
+  verdict was no hang [inferred: machine load].
+- Review of `ClBesideSkip` / `ClBesideVet` [verified by reading]: only the object made by this record's own create call is
+  destroyed (`live != obj` is required; the destroyed id is read from `obj`); child rows into a skipped id are dropped at
+  the context end. [inferred] destroying it before fix-up and bind changes nothing on the live object, household or money.
+- New `ClElseSkip`: an older-page record named in the id line of a lot that is still save-load deferred is skipped too.
+- Left: a re-cloud page lists no object ids (header has `objectCount` and `censusHash` only; the born `k` list holds
+  born-cloud world records), so an object moved onto a re-clouded lot still loads twice. Missing: an id list per page
+  (written at re-cloud from `ClLotObjectsInto`, read at an older-page load). Not built.
+- Left: queue read-backs, builds.json `commit`, game case, docs/1074 text (both skips), docs/51 entry for the inference
+  above, ASI/package rebuild and staging, selftest-all, gate-check, mutants (merger), push.

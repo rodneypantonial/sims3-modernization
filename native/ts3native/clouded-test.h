@@ -1925,6 +1925,40 @@ static void TestClouded() {
             obj[9] ^= 1, assert(kept()), obj[9] ^= 1;                       // another class under the sid
             live[10] = 0x400000, assert(kept()), live[10] = 0;              // the live one is going
             vec[1] = vec[0], assert(kept()), vec[1] = (DWORD)(uintptr_t)live;  // live on another lot
+            {  // docs/1074: older page. Moved with its contents, or without them; live on the same lot; on a lot not loaded yet
+                const int p = g_clRemapN, n = g_clBesideN;
+                g_clOlderIn = g_clInPageIn, g_clElseN = 0, g_clBesideRows = 0, B::Par() = 0x999;
+                // live on the same lot: linked as beside-skip, not counted as gone, a child's row into it stays
+                ClReserveRetry(NULL, 0, 0x55, 0x66), B::Dead() = 0;
+                assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p) && B::Dead() == nu && !g_clElseN && g_clBesideN == n + 1);
+                // container moved: its child's row goes (id 0); a row into another parent stays (contents left behind stand unlinked)
+                vec[1] = vec[0], ClXctxRestore();
+                ClU64 kids[6] = {31, sid, 0, 32, 0x777, 0};
+                xctx[10] = (DWORD)(uintptr_t)kids, xctx[11] = (DWORD)(uintptr_t)(kids + 6);
+                ClReserveRetry(NULL, 0, 0x55, 0x66);
+                assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p) && g_clElseN == 1 && g_clRemapN == p);
+                assert(end() == 86 && kids[0] == 0 && kids[3] == 32);
+                // moved with its contents: the child is live too, its record goes the same way
+                ClReserveRetry(NULL, 0, 0x55, 0x66), B::Dead() = 0;
+                assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p) && B::Dead() == nu && g_clElseN == 2);
+                // on a lot that is still deferred: its id line names it
+                static ClLot saveSetRow, saveDefRow;
+                const int sn = g_clSetN, dn = g_clDefListN, off0 = g_clDefOff[0], cnt0 = g_clDefCnt[0];
+                ClU64* const idv = g_clDefIdV;
+                ClU64 line[1] = {0x0000000900000001ULL};
+                saveSetRow = g_clSet[0], saveDefRow = g_clDefList[0];
+                g_clSet[0] = g_clDefList[0] = ClLot{}, g_clSet[0].id = g_clDefList[0].id = 0x4321, g_clSet[0].defer = CL_SLDEF;
+                g_clSetN = g_clDefListN = 1, g_clDefOff[0] = 0, g_clDefCnt[0] = 1, g_clDefIdV = line;
+                g_clElseN = 0, B::Dead() = 0;
+                assert(!ClElseSkip(0, sid, (DWORD)(uintptr_t)obj) && !B::Dead());          // obj is not the record's object
+                assert(!ClElseSkip(0, nu + 1, (DWORD)(uintptr_t)obj) && !B::Dead());       // nor listed
+                assert(ClElseSkip(0, nu, (DWORD)(uintptr_t)obj) && B::Dead() == nu && g_clElseN == 1);
+                g_clSet[0].defer = 0, assert(!ClElseSkip(0, nu, (DWORD)(uintptr_t)obj));   // that lot is loaded: the live test decides
+                g_clSet[0].defer = CL_SLDEF, g_clOlderIn = 0, assert(!ClElseSkip(0, nu, (DWORD)(uintptr_t)obj));  // a current page
+                g_clSet[0] = saveSetRow, g_clDefList[0] = saveDefRow, g_clSetN = sn, g_clDefListN = dn, g_clDefOff[0] = off0, g_clDefCnt[0] = cnt0, g_clDefIdV = idv;
+                g_clElseN = 0, g_clBesideRows = 0, g_clBesideN = n, vec[1] = (DWORD)(uintptr_t)live, B::Dead() = 0;
+                ClXctxRestore(), xctx[10] = (DWORD)(uintptr_t)rows, xctx[11] = (DWORD)(uintptr_t)(rows + 6);
+            }
             {  // docs/1074: older page, the object is live off the lot: skipped also with BesideSkip off, its child's row not linked
                 const int n = g_clBesideN;
                 vec[1] = vec[0], g_clBesideOn = false, g_clOlderIn = g_clInPageIn, g_clElseN = 0, g_clBesideRows = 0;

@@ -1458,6 +1458,7 @@ static void ClCreateFailLog(const char* what, ClU64 lot, DWORD svc, DWORD lo, DW
 }
 static int ClRemapCount();  // pairs so far, after the id reserve
 static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair);
+static bool ClElseSkip(DWORD svc, ClU64 id, DWORD obj);
 static int g_clBesideN;    // this page-in's records whose object was on the lot already (skipped)
 static int g_rkStepN;      // §57.9: records RkBefore stepped over on purpose; the create-fail logs leave them out (they ate the 20-line cap)
 static int g_clBesideRows, g_clBesideDropped;  // parent rows handed to such objects, and those of them dropped before the resolve
@@ -1483,7 +1484,7 @@ static DWORD ClCreateBody(DWORD svc, DWORD a1, DWORD a2, DWORD lo, DWORD hi, DWO
     const int pairs = ClRemapCount();
     DWORD obj = ea(svc, 0, a1, a2, lo, hi, a5, a6, a7, a8, a9, a10, a11);
     // a 0 return with the report byte clear is EA's clean "no object" (docs/370 R1); the record is read to its end either way
-    if (!act && obj && ClRemapCount() > pairs && ClBesideSkip(svc, id, obj, pairs)) obj = 0, *(volatile u8*)(uintptr_t)a10 = 0;
+    if (!act && obj && (ClRemapCount() > pairs ? ClBesideSkip(svc, id, obj, pairs) : ClElseSkip(svc, id, obj))) obj = 0, *(volatile u8*)(uintptr_t)a10 = 0;
     if (g_clGate == 1 && !act && obj) ClKeptAdd(g_clGateLot, id);  // §56.5: the born keep load's kept object, by its record id
     if (act && obj) {
         ClFlagObj(obj);
@@ -3796,6 +3797,25 @@ static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair) {
     } else if (!g_clBesideOps.parent(live)) ClBesideLink(g_clIo.set, fresh, id);
     g_clBesideOps.destroy(svc, fresh);
     if (here) g_clBesideN++, InterlockedIncrement(&g_clBesideAll);
+    return true;
+}
+// docs/1074: an object moved since the older page onto a lot that is still save-load deferred is not live, so no collision tells:
+// that lot's id line of the defer list does. The record goes, the object comes with its own lot.
+// shortcut: a re-clouded page lists no object ids, so an object that sits in one still loads twice; add an id list to the page.
+static bool ClElseSkip(DWORD svc, ClU64 id, DWORD obj) {
+    if (!g_clOlderIn || g_clOlderIn != g_clInPageIn || g_clElseN >= CL_ELSE_ROWS || !g_clDefIdV) return false;
+    if ((CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32) != id) return false;  // only the object this record just made
+    bool there = false;
+    for (int i = 0; i < g_clSetN && !there; i++) {
+        if (g_clSet[i].id == g_clInPageIn || !(g_clSet[i].defer & CL_SLDEF)) continue;
+        const int dk = ClFind(g_clDefList, g_clDefListN, g_clSet[i].id);
+        for (int j = 0; dk >= 0 && j < g_clDefCnt[dk] && !there; j++) there = g_clDefIdV[g_clDefOff[dk] + j] == id;
+    }
+    if (!there) return false;
+    g_clElse[g_clElseN++] = id;
+    ClXctxTakeSet(g_clIo.set);
+    g_clBesideOps.destroy(svc, id);
+    Log("clouded: older page lot=0x%016I64X object=0x%016I64X belongs to a lot not loaded yet, its record is skipped", g_clInPageIn, id);
     return true;
 }
 static ClU64 __cdecl ClDrawHook(int a) { return ClRedraw(g_clDraw(a), a); }
