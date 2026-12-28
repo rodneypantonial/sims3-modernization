@@ -559,7 +559,7 @@ namespace Ts3Fixes
                 it = RecloudCore.RootWalk<object[]>(PlayerFirst(roots), Node);
             }
 
-            static bool kStampOn() { return Instantiator.kCloudedRecloudStampShadow; }
+            static bool kStampOn() { return Instantiator.kCloudedRecloudStampShadow || Instantiator.kCloudedRecloudStampDecide; }
 
             static List<object[]> PlayerFirst(List<object[]> l)
             {
@@ -689,11 +689,17 @@ namespace Ts3Fixes
 
         static Dictionary<object, object[]> sCiAt;
 
-        // The commit's second walk: the old late walk decides, the stamp (shadow) runs beside it and is only logged.
+        static bool sRcStampOff;
+        static int sRcStampDecided;
+
+        // The commit's second walk. Shadow: the old late walk decides, the stamp runs beside it. Decide (shadow off): the changed
+        // nodes' re-walk decides; doubt, and the 1st / 9th / 17th ... decided commit as a check, run the old walk. A miss
+        // against the old walk turns the stamp off for the session.
         static void CiLate(Lot lot, CiWalk w)
         {
             CiWalk again = null; string doubt = null; int nodes = 0, changed = 0; long stampUs = 0, walkUs = 0;
-            if (w.Stamped)
+            bool shadow = Instantiator.kCloudedRecloudStampShadow, old = true;
+            if (w.Stamped && !sRcStampOff)
             {
                 long t0 = CbNowUs();
                 try
@@ -703,25 +709,38 @@ namespace Ts3Fixes
                 }
                 catch (Exception x) { again = null; doubt = "threw " + x.GetType().Name; }
                 stampUs = CbNowUs() - t0;
+                old = again == null || shadow || !Instantiator.kCloudedRecloudStampDecide || sRcStampDecided++ % 8 == 0;
             }
-            // docs/12391: the sim ran between the slices; a reference gained after its visit is in no change stamp, so walk
-            // those Sims again in this step. A new hit joins the old ones: CiRelease refuses it unless it is catalogued.
-            long t1 = CbNowUs();
-            CiWalk late = new CiWalk(lot, true); late.Step(long.MaxValue);
-            walkUs = CbNowUs() - t1;
-            if (again != null)
+            if (!old)
             {
-                int missed = late.Refuse != null && again.Refuse == null ? 1 : 0, extra = 0;
-                foreach (string k in late.Hits) if (!w.Hits.Contains(k) && !again.Hits.Contains(k)) missed++;
-                foreach (string k in again.Hits) if (!w.Hits.Contains(k) && !late.Hits.Contains(k)) extra++;
-                CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=ok nodes=" + nodes + " changed=" + changed
-                    + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " record-ms=" + (w.RecordUs / 1000.0).ToString("F1")
-                    + " walk-ms=" + (walkUs / 1000.0).ToString("F1") + " missed=" + missed + " extra=" + extra);
+                w.Refuse = again.Refuse;
+                foreach (string k in again.Hits) if (!w.Hits.Contains(k)) w.Hits.Add(k);
             }
-            w.Refuse = late.Refuse;
-            foreach (string k in late.Hits) if (!w.Hits.Contains(k)) w.Hits.Add(k);
+            else
+            {
+                // docs/12391: the sim ran between the slices; a reference gained after its visit is in no change stamp, so walk
+                // those Sims again in this step. A new hit joins the old ones: CiRelease refuses it unless it is catalogued.
+                long t1 = CbNowUs();
+                CiWalk late = new CiWalk(lot, true); late.Step(long.MaxValue);
+                walkUs = CbNowUs() - t1;
+                if (again != null)
+                {
+                    int missed = late.Refuse != null && again.Refuse == null ? 1 : 0, extra = 0;
+                    foreach (string k in late.Hits) if (!w.Hits.Contains(k) && !again.Hits.Contains(k)) missed++;
+                    foreach (string k in again.Hits) if (!w.Hits.Contains(k) && !late.Hits.Contains(k)) extra++;
+                    CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=ok nodes=" + nodes + " changed=" + changed
+                        + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " record-ms=" + (w.RecordUs / 1000.0).ToString("F1")
+                        + " walk-ms=" + (walkUs / 1000.0).ToString("F1") + " missed=" + missed + " extra=" + extra);
+                    if (missed > 0) { sRcStampOff = true; CbDiag("recloud-stamp: disagreement, old walk for the rest of the session"); }
+                }
+                w.Refuse = late.Refuse;
+                foreach (string k in late.Hits) if (!w.Hits.Contains(k)) w.Hits.Add(k);
+            }
             if (again == null && doubt != null)
                 CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=doubt:" + doubt + " nodes=" + nodes + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " walk-ms=" + (walkUs / 1000.0).ToString("F1"));
+            else if (!old)
+                CbDiag("recloud-stamp: lot=0x" + lot.LotId.ToString("X16") + " result=decided nodes=" + nodes + " changed=" + changed
+                    + " stamp-ms=" + (stampUs / 1000.0).ToString("F1") + " record-ms=" + (w.RecordUs / 1000.0).ToString("F1"));
         }
 
         static void CiStep(Lot lot, object v, int depth, string key, bool player, List<string> hits, Dictionary<object, bool> seen, Queue<object[]> q, ref string refuse)
