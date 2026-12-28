@@ -117,7 +117,7 @@ namespace Ts3Fixes
             {
                 sSgReplacedOld = CloudedSaveGuardCore.Bare(name);
                 SbNoteWrite("*" + sSgReplacedOld);   // a quit or crash before the write: the next world says where the old save is
-                // shortcut: with another task's save to come, whichever save ends first takes the notice; match by name if that happens
+                // task 0: only a write of this name, or an end with no write, takes it
                 sSgReplacedTask = SaveRun.SepIn(Simulator.CurrentTask.Value) ? Simulator.CurrentTask.Value : 0;
                 return renamed;
             }
@@ -140,11 +140,19 @@ namespace Ts3Fixes
         // mutant: ["a failed replace is silent", "if (!saved) SgNotice", "if (false) SgNotice"]
         // Under SaveHook this result is not final (a refused write is retried): SaveHook tells it
         // mutant: ["a refused inner write is told before the retry", "if (!SaveRun.SepIn(Simulator.CurrentTask.Value)) ", ""]
-        static uint SgReplaced(uint r) { if (!SaveRun.SepIn(Simulator.CurrentTask.Value)) SgReplacedDone(r == 0); return r; }
-        static void SgReplacedDone(bool saved)
+        static uint SgReplaced(uint r, bool travel, string wrote)
         {
-            // mutant: ["another save takes the notice", "|| sSgReplacedTask != 0 && sSgReplacedTask != Simulator.CurrentTask.Value", ""]
-            if (sSgReplacedOld == null || sSgReplacedTask != 0 && sSgReplacedTask != Simulator.CurrentTask.Value) return;
+            if (r == 0 && !travel) SbNoteUnmark(CloudedSaveGuardCore.Bare(wrote));   // any route: an earlier failed save of this name is over
+            if (!SaveRun.SepIn(Simulator.CurrentTask.Value) || sSgReplacedTask == 0) SgReplacedDone(r == 0, wrote);
+            return r;
+        }
+        // wrote: the finished save's name; "" = not known, takes its own task's mark only; null = the replace's write never comes
+        static void SgReplacedDone(bool saved, string wrote = null)
+        {
+            // mutant: ["another save takes the notice", "sSgReplacedTask != Simulator.CurrentTask.Value)", "false)"]
+        // mutant: ["another save takes a task 0 mark", "wrote != null && !SgSameName(wrote, sSgReplacedOld)", "false"]
+            if (sSgReplacedOld == null) return;
+            if (sSgReplacedTask == 0 ? wrote != null && !SgSameName(wrote, sSgReplacedOld) : sSgReplacedTask != Simulator.CurrentTask.Value) return;
             if (!saved) SgNotice(CloudedSaveGuardCore.ReplaceFailedNotice(sSgReplacedOld));
             else SbNoteUnmark(sSgReplacedOld);   // a failed write keeps it: a closing world shows no warning
             sSgReplacedOld = null;
@@ -292,7 +300,7 @@ namespace Ts3Fixes
                     // mutant: ["a refused replace turns a later delete into a rename", "if (sSgReplaceTask == task) sSgReplaceName = null;", ""]
                     if (sSgReplaceTask == task) sSgReplaceName = null;
                     // final here, unless the retry below follows
-                    if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SgReplacedDone(saved);
+                    if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SgReplacedDone(saved, "");
                     if (forceSaveAs) typed = m.SaveName;   // the name the player typed, before it is put back
                     // mutant: ["a late owner restores its old name", "if (!SbLate())   // the name", "if (true)   // the name"]
                     if (!SbLate())   // the name is this save's
@@ -320,7 +328,7 @@ namespace Ts3Fixes
                 try { missing = SgMissing();   // ours again if nothing is lost by it, else a free name (not EA's test: hooked)
                     name = (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepName(from, CnThere); }
                 catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
-                if (name == null) { SgReplacedDone(false); SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
+                if (name == null) { SgReplacedDone(false, ""); SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 // mutant: ["a failed late retry restores its old name", "!saved && !SbLate()) m", "!saved) m"]
                 try
                 {
@@ -330,7 +338,7 @@ namespace Ts3Fixes
                     SbSet(m, name + ".sims3");   // as EA's own Save As sets it
                     saved = SaveOrig(true, false);
                 }
-                finally { SaveRun.SepTake(task); SgReplacedDone(saved); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
+                finally { SaveRun.SepTake(task); SgReplacedDone(saved, ""); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
                 SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);

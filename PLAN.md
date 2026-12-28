@@ -6071,3 +6071,4 @@ Agent command that ends or polls the visits on an NPC lot is built and selfteste
 
 ## Save As keeps the replaced save (2026-12-28)
 bugfix/saveas-keep-old-1228 (docs/1071): native build and selftest green, saveguard, savebarrier, saveaudit, compaction selftests green, Steam 1.67 and EA 1.69 packages registered, not run in game, no queue. Next: restack on the new copy-first head (op 24 conflicts expected), selftest-all, gate, fold after copy-first.
+bugfix/saveas-keep-old-1228 (docs/1071): a written save cancels every note of its name; saveguard and savebarrier selftests green, not run in game.

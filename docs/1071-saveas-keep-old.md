@@ -36,3 +36,10 @@ Diff checked against the design above by the author only. The only source-shape 
 - Rename refused (file open in Explorer or a sync tool): falls back to the copy.
 - Player says "No" to "replace?": the record stays; it is used only by the same task deleting the same name.
 - Old native without op 25: answers not 1, falls back to the copy.
+
+## Note file `ts3native\save-lost.txt`
+
+- Line forms: `name.sims3` or empty (a waiting save that never ran), `*name` (replaced save, new one not yet written), `/name` (written; cancels every earlier `*name`, case ignored).
+- Removed by: a written save of that name, any route (no travel save), which deletes the file if nothing else is left, else adds `/name`; from 512 characters it rewrites the live lines only.
+- Removed by: the next start or load, once every line was shown and the file was read whole (under 1024 characters).
+- Limit: the native only appends, reads 1024 characters and deletes, so a crash between the rewrite's delete and appends loses the other notes.

@@ -240,20 +240,39 @@ namespace Ts3Fixes
             catch (Exception) { return false; }
         }
 
-        // docs/1071: a replaced save is the line "*name" until its new save is written ("/name" = written; no file name has either
-        // character). The write went through: its line goes. Beside other notes it is cancelled, not rewritten, so none can be lost
-        // mutant: ["a written save keeps its note", "if (only) CloudedIc.Carry(kSbNoteOp, 3, 0); else", "if (only) { } else"]
-        // mutant: ["a written save deletes an earlier note", "bool only = n == mine.Length;", "bool only = true;"]
+        // docs/1071: a replaced save is the line "*name" until a save of that name is written ("/name" = written, it cancels every
+        // "*name" before it; no file name has either character)
+        static List<string> SbNoteLive(string read)
+        {
+            if (read.EndsWith("\n")) read = read.Substring(0, read.Length - 1);   // an empty line left is a save with no name
+            List<string> live = new List<string>();
+            foreach (string line in read.Split('\n'))
+                if (line.StartsWith("/")) live.RemoveAll(delegate(string l) { return SbNoteMarks(l, line.Substring(1)); });
+                else live.Add(line);
+            return live;
+        }
+        static bool SbNoteMarks(string line, string name) { return string.Equals(line, "*" + name, StringComparison.OrdinalIgnoreCase); }
+
+        // A save of this name was written: its marks go. Alone, the file is deleted. Beside other notes it is cancelled by an added
+        // line; only a long file is rewritten, so none is lost in normal use
+        // shortcut: the native has no atomic rewrite, a crash between its delete and appends loses the other notes; a native op would end that
+        // mutant: ["a written save keeps its note", "if (others.Count == 0) CloudedIc", "if (others.Count < 0) CloudedIc"]
+        // mutant: ["a written save deletes an earlier note", "if (others.Count == 0) CloudedIc", "if (true) CloudedIc"]
+        // mutant: ["a long note file is never shortened", "n >= kSbNoteRead / 2 && ", "false && "]
         static void SbNoteUnmark(string name)
         {
             try
             {
                 int n = CloudedIc.Carry(kSbNoteOp, 1, 0);
                 if (n <= 0) return;
-                string mine = "*" + name + "\n";
-                bool only = n == mine.Length;
-                for (int i = 0; only && i < n; i++) only = (char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i) == mine[i];
-                if (only) CloudedIc.Carry(kSbNoteOp, 3, 0); else SbNoteWrite("/" + name);
+                System.Text.StringBuilder all = new System.Text.StringBuilder();
+                for (int i = 0; i < n; i++) all.Append((char)CloudedIc.Carry(kSbNoteOp, 2, (uint)i));
+                List<string> others = SbNoteLive(all.ToString());
+                if (others.RemoveAll(delegate(string l) { return SbNoteMarks(l, name); }) == 0) return;
+                if (others.Count == 0) CloudedIc.Carry(kSbNoteOp, 3, 0);
+                else if (n >= kSbNoteRead / 2 && n < kSbNoteRead && CloudedIc.Carry(kSbNoteOp, 3, 0) == 1)   // read whole, so safe to rewrite
+                    foreach (string line in others) SbNoteWrite(line);
+                else SbNoteWrite("/" + name);
             }
             catch (Exception) { }   // older asi
         }
@@ -271,12 +290,10 @@ namespace Ts3Fixes
             bool cut = n >= kSbNoteRead;
             string read = all.ToString(), told = "";
             if (cut) read = read.Substring(0, read.LastIndexOf('\n') + 1);   // no half name
-            if (read.EndsWith("\n")) read = read.Substring(0, read.Length - 1);   // an empty line left is a save with no name
             List<string> replaced = new List<string>();
-            foreach (string line in read.Split('\n'))
+            foreach (string line in SbNoteLive(read))
             {
                 if (line.StartsWith("*")) { replaced.Add(line.Substring(1)); continue; }
-                if (line.StartsWith("/")) { replaced.Remove(line.Substring(1)); continue; }
                 string name = line.EndsWith(".sims3") ? line.Substring(0, line.Length - 6) : line;
                 string one = name.Length == 0 ? "a new game" : "\"" + name + "\"";
                 if (told.Contains(one)) continue;
