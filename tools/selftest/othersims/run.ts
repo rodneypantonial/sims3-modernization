@@ -23,10 +23,14 @@ check('household first in OsAsk', /OsAskBody\(Sim s[^\n]*\n\s*\{\n\s*string why;
 check('household again in OsLeave', /bool OsLeave\([^\n]*\n\s*\{\n\s*string why;\n\s*if \(CqHousehold\(s, out why\)\) \{[^\n]*household-touched[^\n]*return false; \}/.test(g));
 check('slot rule in OsLeave', g.includes('else if (OsInSlot(s, OsCarriers('));
 check('exit noted before it starts', g.indexOf('sOsLeaving[lot.LotId] = OsNow();') < g.indexOf('OsTiedLeave(s, lot) :'));
+for (const f of [ins, readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8')]) check('butler held by default, other services not', /kCloudedOtherSimsHold( = | value=)"genie,service\.butler,vehicle,rider,carrier,homeless"/.test(f));
+check('both hold tests ask by kind and log the entry', g.split('"held back: " + ').length === 3 && g.split('= OsHeldBy(s, ').length === 3 && !g.includes('OtherSimsCore.HeldBack('));
+check('kind from the running situation', g.includes('sub = ss.Service.ServiceType.ToString();') && g.includes('return OtherSimsCore.HeldBy(type, sub, Instantiator.kCloudedOtherSimsHold);'));
+check('leaving check for the trigger: free = null, reason ends in (retry), a throw refuses', /string OsLeavingHolds\(Lot lot\)\n\s*\{\n\s*try \{ return OsLeavingHolds\(lot\.LotId\) \? "[^"]*\(retry\)" : null; \}\n\s*catch \(Exception x\) \{ return [^\n]* \(retry\)"; \}/.test(g));
 check('the pass never clouds', !/RcQueue|RcBegin|RtNow\(/.test(g));
 check('off: the step does nothing', g.includes('if (!Instantiator.kCloudedOtherSims) return;'));
 if (process.argv.includes('--mutate')) {
-  const lines = core.split('\n').map((l, i) => ({ l, i })).filter(x => /^ {12}if \(.*\) return /.test(x.l) && !/IsNullOrEmpty/.test(x.l));
+  const lines = core.split('\n').map((l, i) => ({ l, i })).filter(x => /^ {12,16}if \(.*\) return /.test(x.l) && !/IsNullOrEmpty\(holdList\)/.test(x.l));
   for (const { l, i } of lines) check('SURVIVED without: ' + l.trim(), !rules(core.split('\n').filter((_, k) => k !== i).join('\n'), '-m'));
   console.log(`othersims mutations: ${lines.length} tried`);
 }

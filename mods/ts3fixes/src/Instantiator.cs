@@ -1200,7 +1200,7 @@ namespace Ts3Fixes
         [Tunable] public static float kCloudedRecloudDistance = 370f;  // cloudedrecloudauto (docs/416 sec. 2): m from every household-scope Sim and route end before a lot may go out; raised to the live page-in ring + 20 m (330); NaN, infinite or <= 0 = 370
         [Tunable] public static float kCloudedRecloudCamDistance = 390f;  // cloudedrecloudauto (docs/416 sec. 2): the same from the camera target and eye; raised to the live camera ring + 20 m (350; 476 at Lot LOD distance 300); NaN, infinite or <= 0 = 390
         [Tunable] public static bool kCloudedOtherSims = false;  // docs/12392 (CloudedOtherSims.cs): role, service, unicorn ... Sims leave a far unseen lot by EA's own exit; off until game proof
-        [Tunable] public static string kCloudedOtherSimsHold = "genie,service,vehicle,rider,carrier,homeless";  // types held back (the lot stays loaded), comma list
+        [Tunable] public static string kCloudedOtherSimsHold = "genie,service.butler,vehicle,rider,carrier,homeless";  // held back (the lot stays loaded), comma list: a type, or one kind of it (service.butler, staff.bouncer)
         [Tunable] public static bool kCloudedOtherSimsOwnPass = false;  // test driver until the visitor clear asks OsAsk
         [Tunable] public static bool kCloudedScopeLog = false;  // diagnostic: one "cloudscope:" line per Sim and change of the household answer
         [Tunable] public static int kCloudedOtherSimsPerRound = 4;  // Sims asked to leave per round

@@ -39,6 +39,13 @@ namespace Ts3Fixes
             return sOsLeaving.TryGetValue(lotId, out r) && OtherSimsCore.LeavingHolds(r, OsNow());
         }
 
+        // the same for the trigger step and the page-out job: null = free, else the reason. A throw refuses the lot
+        internal static string OsLeavingHolds(Lot lot)
+        {
+            try { return OsLeavingHolds(lot.LotId) ? "a Sim is leaving (retry)" : null; }
+            catch (Exception x) { return "leaving check threw " + x.GetType().Name + " (retry)"; }
+        }
+
         // read-only. The household question comes first
         internal static OsAnswer OsAsk(Sim s, Lot lot, Dictionary<Sim, bool> carriers)
         {
@@ -60,16 +67,31 @@ namespace Ts3Fixes
             if (a.Act == OtherSimsCore.kPass)
             {
                 if (type == OtherSimsCore.kNotMine) { a.Type = type; a.Why = "not one of these types"; return a; }
-                if (OtherSimsCore.HeldBack(type, Instantiator.kCloudedOtherSimsHold)) return OsHold(type, "held back");
+                string by = OsHeldBy(s, type);
+                if (by != null) return OsHold(type, "held back: " + by);
                 if (!TownieUnseen(s, null)) return OsHold(type, "seen");
                 a = type == OtherSimsCore.kService ? OsServiceAsk(s, lot) : OsIsMover(type) ? OsMoverAsk(s, lot, type, carriers) : OsRoleAsk(s, lot, type);
             }
             if (a.Act != OtherSimsCore.kLeave) return a;
-            if (OtherSimsCore.HeldBack(a.Type, Instantiator.kCloudedOtherSimsHold)) return OsHold(a.Type, "held back");
+            why = OsHeldBy(s, a.Type);
+            if (why != null) return OsHold(a.Type, "held back: " + why);
             if (!TownieUnseen(s, null)) return OsHold(a.Type, "seen");
             if (OsInSlot(s, carriers)) return OsHold(a.Type, "slot");
             if (sOsFailed.ContainsKey(a.Type + "/" + lot.LotId)) return OsHold(a.Type, "an exit failed here");
             return a;
+        }
+
+        // the hold list entry for this Sim: its type, or the kind in it (service.<EA ServiceType>, staff.<EA RoleType>)
+        static string OsHeldBy(Sim s, int type)
+        {
+            string sub = null;
+            if (type == OtherSimsCore.kService)
+            {
+                ServiceSituation ss = ServiceSituation.FindServiceSituationInvolving(s);
+                if (ss != null && ss.Service != null) sub = ss.Service.ServiceType.ToString();
+            }
+            else if (type == OtherSimsCore.kStaff && s.SimDescription.AssignedRole != null) sub = s.SimDescription.AssignedRole.Type.ToString();
+            return OtherSimsCore.HeldBy(type, sub, Instantiator.kCloudedOtherSimsHold);
         }
 
         static bool OsIsMover(int t) { return t == OtherSimsCore.kUnicorn || t == OtherSimsCore.kVehicle || t == OtherSimsCore.kRider || t == OtherSimsCore.kCarrier || t == OtherSimsCore.kHomeless; }

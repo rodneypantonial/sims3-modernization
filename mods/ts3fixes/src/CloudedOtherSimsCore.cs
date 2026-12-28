@@ -44,13 +44,20 @@ namespace Ts3Fixes
         }
 
         // holdList: comma separated type names; whole names only
-        public static bool HeldBack(int type, string holdList)
+        public static bool HeldBack(int type, string holdList) { return HeldBy(type, null, holdList) != null; }
+
+        // the entry that holds this Sim: its type ("service") or its type and kind ("service.butler"); null = not held
+        public static string HeldBy(int type, string sub, string holdList)
         {
-            if (string.IsNullOrEmpty(holdList)) return false;
+            if (string.IsNullOrEmpty(holdList)) return null;
             string name = TypeName(type);
             foreach (string part in holdList.Split(','))
-                if (string.Equals(part.Trim(), name, StringComparison.OrdinalIgnoreCase)) return true;
-            return false;
+            {
+                string p = part.Trim();
+                if (string.Equals(p, name, StringComparison.OrdinalIgnoreCase)) return p;
+                if (!string.IsNullOrEmpty(sub) && string.Equals(p, name + "." + sub, StringComparison.OrdinalIgnoreCase)) return p;
+            }
+            return null;
         }
 
         // the round of the exit and the next one: the lot is not paged out (docs/12392 2.3 point 4)
