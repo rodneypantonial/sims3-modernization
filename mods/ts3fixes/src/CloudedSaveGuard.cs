@@ -496,10 +496,15 @@ namespace Ts3Fixes
             SgNotice(CloudedSaveGuardCore.RepairKeptNotice(SgOne(id)));
         }
 
-        // in CbPageIn right before the load (any page-in drops native's switch); the scan asked first that the page is damaged
-        static void SgRepairSwitch(ulong id, string why)
+        // in CbPageIn right before the load (any page-in drops native's switch), whatever asked for it
+        static void SgRepairSwitch(ulong id)
         {
-            if (why != "repair" || SgRepairGate(id) != CloudedSaveGuardCore.kRepairGo) return;
+            bool tried;
+            // mutant: ["the second page-in of a repair loads the damaged page", "!sSgFromOlder.ContainsKey(id) && ", ""]
+            if (!sSgFromOlder.ContainsKey(id) && (!sSgRepair.TryGetValue(id, out tried) || tried)) return;
+            // mutant: ["a readable page is passed over at page-in", "if (CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0) != -3) return;", ""]
+            if (SgRepairGate(id) != CloudedSaveGuardCore.kRepairGo) return;
+            if (CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0) != -3) return;
             sSgRepair[id] = true;
             if (CloudedIc.Mark(26, Lo(id), Hi(id), 1, 1, 0, 0) == 4) { sSgFromOlder[id] = true; return; }
             ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " no usable older page, pages kept");

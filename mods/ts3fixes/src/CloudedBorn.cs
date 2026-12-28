@@ -1384,6 +1384,7 @@ namespace Ts3Fixes
             }
             SgBesideNote(id);
             TsBefore(id);   // again: the placeholders are gone, and what stays may have moved since the refused try
+            SgRepairSwitch(id);
             int rc = CloudedIc.PageIn(Lo(id), Hi(id));
             try
             {
@@ -1733,7 +1734,7 @@ namespace Ts3Fixes
                 try
                 {
                     List<GameObject> hint = spi || sSgPartial.ContainsKey(id) ? null : CbSpawnHint(id);   // half loaded: what is there is no spawn (SgSpawns)
-                    if (!spi) SgRepairSwitch(id, why);
+                    if (!spi) SgRepairSwitch(id);
                     int pre = !spi && k.Defer ? CloudedIc.LotCount(Lo(id), Hi(id)) : -1;   // what stands on a deferred lot before its load (SgRowExtra)
                     if (!spi) rc = CloudedIc.PageIn(Lo(id), Hi(id));
                     if (!spi && k.Defer && rc == -21) k.RowExtra = SgRowExtra(id, pre);   // right after native's own count, before the post-loads
