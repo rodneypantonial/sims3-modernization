@@ -55,7 +55,7 @@ namespace Ts3Fixes
         static ulong Id(string s) { return (ulong)s[0]; }
         public static void GoLost(List<ulong> lost) { sSaw[sRunning + " lost"] = lost == null ? "none" : ((char)lost[0]).ToString(); }
 
-        static void CnApply(string name, bool gone) { sCnName = name; sSgName = (name ?? "").ToLowerInvariant(); CloudedSaveGuardCore.TargetGone = gone; }
+        static void CnApply(string name, bool gone) { sCnName = name; sSgName = sNoName ? "" : (name ?? "").ToLowerInvariant(); CloudedSaveGuardCore.TargetGone = gone; }
         static bool sListBroken;
         static bool CnExists(string name) { if (sListBroken) throw new InvalidOperationException("list"); return sFiles.Contains(name); }
         static bool CnOn() { return false; }
@@ -122,7 +122,8 @@ namespace Ts3Fixes
             if (sThrowArmed == sRunning) throw new Sims3.SimIFace.ResetException();
             sCopied.Add(sRunning); sArm = null; return 11;
         }
-        static bool CbLive() { return true; }
+        static bool sNoNative, sNoName;
+        static bool CbLive() { return !sNoNative; }
         static void RsSaveCheck() { }
         static int sSgAskShort, sSgAskNoScript, sSgAskUrn, sSgAskThrew;
         static bool CslSaveRefuse(bool travel, string kind, bool notSettled) { return sLotOut && !CloudedSaveGuardCore.Written(travel, kind); }
@@ -211,7 +212,7 @@ namespace Ts3Fixes
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
-            sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; SepKept.Agreed("A"); SepKept.Agreed("B");
+            sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; sNoNative = sNoName = false; SepKept.Agreed("A"); SepKept.Agreed("B");
             sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = null; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
@@ -405,6 +406,14 @@ namespace Ts3Fixes
             World("kept name, set aside"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1; CloudedIc.sAside = 1;
             a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a);
             Check("set aside then written: " + a.Result, a.Result == 0 && CloudedIc.sMoved == 1 && string.Join(" ", sNotices.ToArray()).Contains("A safety copy"));
+            // rule 12-28: no copy blocks only a write over a named file that exists, with a live native part
+            foreach (string how in new[] { "no native", "new name", "empty name" })
+            {
+                string n = how == "new name" ? "N" : "A";
+                World("no copy, " + how); SepKept.Keep(n, "a0"); CloudedIc.sCopy = -1; sNoNative = how == "no native"; sNoName = how == "empty name";
+                a = Start(n, false, CloudedSaveGuardCore.kGame); Resume(a); SepKept.Agreed(n);
+                Check("never blocked, " + how + ": " + a.Result, a.Result == 0);
+            }
             // finding 5: a copy this write already holds counts
             World("copy held"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1; SaveRun.SepBegin('A'); SaveRun.SepCopy('A', true, false);
             a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a); SaveRun.SepTake('A');
