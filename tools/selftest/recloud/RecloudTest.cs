@@ -7,6 +7,15 @@ using Ts3Fixes;
 // D3 "unchanged" and save page-in rules, the pick order and the D1 token key. The page-set round trip models EA's destroy
 // semantics as read in the script DLLs (container dispose destroys its inventory items, Destroy cascades over containment
 // slots); the in-game queue recloud-rc1-1204 proves it on real lots. run.ts also applies one mutation per rule and expects FAIL.
+class PurgeFake
+{
+    public Dictionary<int, List<ulong>> Unset = null;
+    public Dictionary<int, List<ulong>> Items = new Dictionary<int, List<ulong>>();
+    public Dictionary<int, string> Names = new Dictionary<int, string>();
+    public List<ulong> Loose = new List<ulong>(new ulong[] { 2 });
+    public int Season = 0;
+}
+
 static class RecloudTest
 {
     static int n, fail;
@@ -387,6 +396,16 @@ static class RecloudTest
                 Chk(s(RecloudCore.MoveLast(all, x => x == 2 || x == 5)) == "1,3,4,6,2,5" && s(all) == "1,2,3,4,5,6", "marker-last: stable, copy");
                 Chk(s(RecloudCore.MoveLast(all, x => false)) == "1,2,3,4,5,6" && s(RecloudCore.MoveLast(all, x => true)) == "1,2,3,4,5,6", "marker-last: none / all");
                 Chk(RecloudCore.MoveLast(new List<ulong>(), x => true).Count == 0, "marker-last: empty");
+            }
+            {
+                PurgeFake f = new PurgeFake();
+                f.Items[1] = new List<ulong>(new ulong[] { 1, 2, 3 });
+                f.Items[2] = null;
+                f.Items[3] = new List<ulong>(new ulong[] { 2, 4, 2 });
+                f.Names[1] = "odd";
+                Chk(RecloudCore.PurgeLists<ulong>(f, typeof(PurgeFake), x => x == 2 || x == 3) == 4, "marker-purge: count");
+                Chk(f.Items[1].Count == 1 && f.Items[1][0] == 1 && f.Items[3].Count == 1 && f.Items[3][0] == 4, "marker-purge: every list, kept ids stay");
+                Chk(f.Loose.Count == 1, "marker-purge: a list outside a dictionary is left");
             }
             Chk(RecloudCore.Recheck(true, false) && RecloudCore.Recheck(false, true) && !RecloudCore.Recheck(false, false), "recheck: household / unknown scope and instantiated Sims");
             Chk(RecloudCore.WalkStale(5, 5, 9, 9) == null && RecloudCore.WalkStale(5, 6, 9, 9) != null && RecloudCore.WalkStale(0, 0, 9, 9) != null && RecloudCore.WalkStale(5, 5, 9, 10) != null, "lot change, unreadable stamp or new Sim set: stale");

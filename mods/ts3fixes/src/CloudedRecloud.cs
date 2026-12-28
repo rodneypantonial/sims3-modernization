@@ -2023,19 +2023,8 @@ namespace Ts3Fixes
             Dictionary<ulong, bool> drop = new Dictionary<ulong, bool>();
             foreach (ulong o in s.Vector) drop[o] = true;
             foreach (ulong o in s.NativeOnly) drop[o] = true;
-            int n = 0;
             Type t = m is Sims3.Gameplay.Objects.SeasonalLotMarker ? typeof(Sims3.Gameplay.Objects.SeasonalLotMarker) : typeof(Sims3.Gameplay.Objects.EventLotMarker);
-            foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
-            {
-                System.Collections.IDictionary d = f.GetValue(m) as System.Collections.IDictionary;
-                if (d == null) continue;
-                foreach (object v in d.Values)
-                {
-                    List<ObjectGuid> l = v as List<ObjectGuid>;
-                    if (l != null) n += l.RemoveAll(delegate (ObjectGuid x) { return drop.ContainsKey(x.Value); });
-                }
-            }
-            return n;
+            return RecloudCore.PurgeLists<ObjectGuid>(m, t, delegate (ObjectGuid x) { return drop.ContainsKey(x.Value); });
         }
 
         static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)

@@ -2,12 +2,10 @@
 
 Branch `bugfix/recloud-marker-last-1228` from 5b99ca8cb. Not pushed, nothing run in game, no gate, no selftest-all.
 
-Switch `cloudedrecloudmarkerlast` (kCloudedRecloudMarkerLast, default ON): season/event markers go last in the drop (`RecloudCore.MoveLast`), and the dropped ids leave the marker's lists just before its Destroy (`RcMarkerPurge`). The purge is needed because `Dispose` (which calls `marker.Remove`) runs at the next ScriptTick [inferred, docs/370:8453], so a flush or the last slice would still AddToWorld destroyed objects.
+Done: switch `cloudedrecloudmarkerlast` (ON), purge moved to `RecloudCore.PurgeLists` with offline test, mutants and a wiring check (try/catch), docs/12387 section (mid-drop answers, pre-mortem, static review), index line.
 
-Log per marker: `recloud: marker destroy lot= i= of= ms= purged=`.
-
-Own mid-drop skips: FlKickTask, EaSpread.SeasonKick, SeasonImposter. FestivalHidden (read-only query) left. EA callers (Lot.ChangeSeason, build/buy, Edit Town move, marker alarms) NOT skipped: no new hook allowed; the page is already written and the page-in replays the season [inferred].
-
-Checked: build-fixes package compiles (build/ts3fixes.package, tag rml1228). Unit tests + 3 mutants added in tools/selftest/recloud (result: see agent report).
-
-Left: register EA + Steam builds (builds.ts), EA queue + dry-run (same festival venue lot out twice; marker destroy <= 50 ms, left=0, census equal after page-in, vis= equal before/after; iniBase game-copy/ts3native.ini.copyfirst1227-ea169-eacrash), docs/12387 section with pre-mortem and static review, index line, PLAN.md, fix-ledger row.
+Left:
+1. Log `vis` at page-out too: the `festival-out` line (CloudedFestivalLots.cs:162) has none, only `festival-in` (:230). Add `FlVisibility(ms[0], s.Season)` there, else "vis equal before/after" cannot be read.
+2. Register EA + Steam builds (tools/builds.ts, with `commit`).
+3. EA queue + dry-run + test-audit. Template: repro `recloud-commit-slice-sv` and queue `recloud-commit-slice-1228-ea.json` on `feature/recloud-commit-slice-1228` (2 commits past our base: d4b1cc7be, 8cb545ffc; not on this branch), lot 0x7D6F001A00D62480. Require `recloud: marker destroy`, forbid ms over 50, `census=equal`, `left=0`, switch in `settings on`. iniBase game-copy/ts3native.ini.copyfirst1227-ea169-eacrash. Check that lot has a marker (festival lot); if not, use repro `clouded-festival-sv`.
+4. PLAN.md, fix-ledger row.

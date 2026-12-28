@@ -723,6 +723,23 @@ namespace Ts3Fixes
             r.AddRange(tail);
             return r;
         }
+        // removes the dropped entries from every List<T> held in a dictionary field of t; null or other fields and values are skipped
+        public static int PurgeLists<T>(object target, Type t, Predicate<T> dropped)
+        {
+            int n = 0;
+            foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                System.Collections.IDictionary d = f.GetValue(target) as System.Collections.IDictionary;
+                if (d == null) continue;
+                foreach (object v in d.Values)
+                {
+                    List<T> l = v as List<T>;
+                    if (l != null) n += l.RemoveAll(dropped);
+                }
+            }
+            return n;
+        }
+
         public static bool Recheck(bool player, bool instantiated) { return player || instantiated; }
 
         // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"

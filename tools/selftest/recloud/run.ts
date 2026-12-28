@@ -24,6 +24,9 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['marker-purge: null values not skipped', 'if (l != null) n += l.RemoveAll(dropped);', 'n += l.RemoveAll(dropped);'],
+  ['marker-purge: null dictionary not skipped', 'if (d == null) continue;', ''],
+  ['marker-purge: only dictionaries of the first field kind', 'if (d == null) continue;', 'if (d == null) break;'],
   ['marker-last: markers stay first', 'r.AddRange(tail);', 'r.InsertRange(0, tail);'],
   ['marker-last: markers lost', 'r.AddRange(tail);', 'tail.Clear();'],
   ['marker-last: predicate inverted', '(last(id) ? tail : r).Add(id)', '(last(id) ? r : tail).Add(id)'],
@@ -382,6 +385,8 @@ const WIRING: [string, (b: string, r: string) => boolean, (b: string, r: string)
     (b, r) => [b, r.replace(/(\s*try \{ RcReslotFx\(k\.Id, r\.FxSlots\); \}[^\n]*\n)([\s\S]*?List<string> nowRaw = fxCensus \?\? RcCensus\(k\.Id, null\), was, now;)/, '$2$1')]],
   ['§217.7 re-slot uses EA\'s ParentTo call (occupySlot false) and checks the parent after', (_b, r) => r.includes('Slots.AttachToSlot(fx, par, s.Slot, false, ref t, ref axis, 0f)') && r.includes('if (Slots.IsSuccess(rc) && Slots.GetParentId(fx).Value == e.Value) done++; else failed++;'),
     (b, r) => [b, r.replace('Slots.AttachToSlot(fx, par, s.Slot, false, ref t, ref axis, 0f)', 'Slots.AttachToSlot(fx, par, s.Slot, true, ref t, ref axis, 0f)')]],
+  ['docs/12387 marker purge that throws leaves the drop going', (_b, r) => r.includes('try { purged = RcMarkerPurge(g, s); } catch (Exception x) {'),
+    (b, r) => [b, r.replace('try { purged = RcMarkerPurge(g, s); } catch (Exception x) {', 'purged = RcMarkerPurge(g, s); {')]],
   ['§217.7 recording follows the switch', (_b, r) => r.includes('if (!Instantiator.kCloudedReslotFx) return r;'),
     (b, r) => [b, r.replace('if (!Instantiator.kCloudedReslotFx) return r;', '')]],
 ];

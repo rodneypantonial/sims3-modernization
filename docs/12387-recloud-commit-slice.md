@@ -36,3 +36,27 @@ The sim runs between slices, and only careers and urns are read again at release
 
 ## Destroy slice
 The slow destroy repeats at list position 91-109 (394-1275 ms in 9 of 9 readable takes). The `recloud: slow destroy` line prints id, type, position, ms and GC count.
+
+## Season and event markers last (`cloudedrecloudmarkerlast`, default ON; NOT RUN in game)
+
+A marker's `Destroy` runs `Clear`: a pass over every object on the lot, then `AddToWorld` for every id in its lists (up to 1.3 s). The marker now goes last in the drop, and the dropped ids leave its lists just before (`RecloudCore.PurgeLists`). Log: `recloud: marker destroy lot= i= of= ms= purged=`.
+
+### A player or EA action on a half-dropped lot
+| Action | What happens |
+|---|---|
+| Edit Town | `CbPageAll("edit town")` (CloudedBorn.cs:2810, 2852); page-in runs `RcSliceFlush` first (CloudedBorn.cs:1697): the drop ends, then the lot comes back |
+| Arrive, save, travel, venue use | `RcSliceFlushLot` / `RcSliceFlushAny` (CloudedArrive.cs:63, CloudedSaveBarrier.cs:656, CloudedVenues.cs:313) |
+| EA season change (`SetSeason`) | goes through: EA checks every `GetObject` for null [verified, IL]; ids destroyed in earlier slices are disposed and gone [inferred]. Page-in compares the season taken at page-out and replays (`FlMarkerReplay`, CloudedFestivalLots.cs:197-231; no log: `UpdateSeason`, CloudedSeasonMutations.cs:197, 207) |
+| Build/buy | works on the active or home lot, which is never being dropped [inferred] |
+
+Marker slots: neither marker class declares slot fields or slot interfaces [verified, IL: `SeasonalLotMarker` implements `IBuildBuyListener`, `IHasWorldBuilderData`; one dictionary of id lists each]. Model slot data not read; a child in the drop list now goes before its parent, which the drop already handles.
+
+### Pre-mortem
+- The first pass of `Clear` (all lot objects) is still one step; after the drop only kept objects remain.
+- A season change in mid-drop can hide or show objects still waiting to be dropped; they are dropped anyway and the page holds the earlier state.
+- The purge throwing: logged, the drop goes on with the old cost.
+- Ids disposed only at the next tick could still be in the lists in the same slice: the purge removes them.
+
+### Static review
+- Lists are edited after the page is written, so no save data changes; kept ids stay. Switch OFF = old order, no purge.
+- Own mid-drop callers skip the slicing lot (`FlKickTask`, `SeasonKick`, `SeasonImposter`); EA callers are not hooked.
