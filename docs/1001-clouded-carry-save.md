@@ -321,3 +321,17 @@ from it and nothing unloadable is made. Now: not saved (any reason) = one second
 running save; `SepName` looks up to 9999 names; still not saved = the move goes on with one notice (`kMoveUnsaved`).
 A failed safety copy on a trip was already right: the trip goes on and `kKeepFailedTrip` (or `KeepNotice` / `OutWritten`
 "no copy") says so (`SgKeepWrite`, saveguard and saveaudit cover it).
+
+Town-move notices (`CloudedSaveGuardCore.cs`; the loss notices of section 11 can show before them):
+
+```
+Your move goes ahead, but the game could not be saved first, so your earlier save does not have what you did since. If that save does not load, use its .backup copy in the Saves folder. Save your game after you arrive.
+For the move, the game was saved as "<name>" and you are now playing that save. If your earlier save does not load, use its .backup copy in the Saves folder.
+These Sims could not be saved completely: <names>. Your earlier save was not replaced.
+Some Sims may not be saved completely. Your earlier save was not replaced.
+```
+
+Trip copy failure, by reading `SgKeepWrite` (2026-12-28): a travel write is `Written`, so never refused and `damaged` is false.
+A failed armed copy shows `kKeepFailedTrip`; a copy that could not be armed shows `KeepNotice` "No copy of your save could be
+made" when damage is listed. No page is deleted there. Marked broken urns are still removed before the write (`BuDestroyAtWrite`).
+Static only, NOT RUN.
