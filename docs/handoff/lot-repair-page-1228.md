@@ -46,3 +46,17 @@ repros above the sweep-* block, queues for Steam 1.67 and EA 1.69 (damage step: 
 - Native selftest (`probe-out/n167.log`, started 08:58) still running at 09:11 (pid 25380), no verdict yet.
 - Still to do: that verdict, package builds (Steam, `TS3_REF_DIR=game-copy/assemblies-ea169` for EA), staging, builds.json
   rows, queue dry-runs, docs/1074 (pre-mortem, static review), index line, PLAN.md, fix-ledger.jsonl.
+
+## Update 2026-12-28 09:20 (stopped at context limit)
+- BLOCKER: the ts3fixes package does not compile (Steam and EA): `CloudedSaveGuard.cs(476)` CS0103 `Household` not in
+  context. The saveguard test missed it because it stubs `Household` in namespace Ts3Fixes. Fix: resolve
+  `Household.ActiveHousehold` to `Sims3.Gameplay.CAS.Household` without breaking that stub (e.g. `using Sims3.Gameplay.CAS;`
+  plus an empty stub namespace in SaveGuardTest.cs), then rerun `node tools/selftest/saveguard/run.ts` and both builds
+  (`probe-out/pkg-steam.log`, `pkg-ea.log`). Later errors may be hidden behind this one.
+- Native full selftest: PASS (rc=0, `probe-out/n167-rerun.log`, same exe as the failed run). The one failure
+  (`n167.log`, treedrop-test.h:166) did not repeat: intermittent; cause [inferred] stale stack values, `TdCallers` scans
+  128 words above an 8-word fake stack. Not shown to be load.
+- ASIs compiled, not staged or registered: `native/ts3native/probe-out/n167/ts3native.asi` (Steam),
+  `probe-out/ea/ts3native-ea169.asi` (EA; `EA app 1.69.47` host string present, absent from the Steam one).
+- Still to do: packages, staging, builds.json rows (`refs-resolve-check.ts` on the packages), queue dry-runs.
+- Doc is docs/1074 (1062 was taken); design, index, PLAN, ledger committed in aa451d29c.
