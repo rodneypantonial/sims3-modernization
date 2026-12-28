@@ -190,3 +190,33 @@ inventory [verified by reading]. NOT confirmed: which catalog product `"name": "
   forgets it through a new op 26 ask. Another session: unchanged behaviour. Not certain in game: `IsTravelling` at that
   event. Vacation-world lots keep losing history (limit).
 - `probe-out/mut.py <file> <old> <new> st|sg` applies a mutant, runs the check and restores.
+
+## Update 2026-12-28 (findings 5 and 6 fixed; 7 designed, not edited; stopped at context cap)
+- 5: 045b66a48. `SgRepairSwitch(id)` no longer looks at `why`; also called before the -7 second page-in in `CbClearEnsure`.
+  saveguard 445/445 + 40 shape checks, three throwaway mutants killed. Clouding merge: CloudedSaveGuard.cs
+  `SgRepairSwitch` (~499-510), CloudedBorn.cs one added line before `CbClearEnsure`'s `PageIn` (~1386) and the call at ~1737.
+- 6: 464b5ff68. Both queues require `^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)` (format of UserDiag.cs:97; same as
+  other queues; `DiagList` body not read). Not dry-run.
+
+### Finding 7: IL facts [verified by reading, il-ea169 Sims3GameplaySystems.il]
+- `IsTravelling` = `GameStates.sIsChangingWorlds`, not PersistableStatic.
+- Set true: `TravelToVacationWorld` (~2972888), `ReturnFromVacationWorld` (~2973359), before `SwitchWorlds`.
+- Set false: `ClearTravelStatics`, `SwitchWorlds` load-file failure path (~2973860), `PostTravelingFixUp` (~2977111),
+  `OnArrivalAtVacationWorld` (~2977368). `InWorldState.Startup` reads it (import household), runs PostWorldInitializers,
+  then `PostTravelingFixUp`. Main menu return clears too (~2972431).
+- With the order already noted at CloudedBorn.cs ~508 (world-load event before Startup, docs/370 s.28): true at
+  `CbWorldLoaded` on a trip or return load, false on a save load from the menu.
+
+### Finding 7: design (native opens before the managed event, so carry only on an affirmative call)
+- `ClManifestPrepare` keeps the crc of the manifest bytes; `ClSaveInfo(travel=true)` with `g_clPend == 1` records
+  {`ClDir`, `g_clTicks`, crc} in a small table keyed by dir (8 entries; a vacation-world travel save must not replace the
+  home entry). The table survives `ClQuitImpl`.
+- `ClOpenImpl` stores its `use` ticks in a static; it reads no carried history itself.
+- New op 26 ask 5 (`census` = travel), dispatched at clouded.cpp ~3356. travel=0: clear the table. travel=1: entry for this
+  dir with `g_clTicks >= T0`, `use == T0` and same crc of `born.<use>.txt`: `ClHistRead(dir, use, bytes, len)`; ticks < T0:
+  drop the entry. Log one line either way.
+- Managed, in `CbWorldLoaded` after `RcWorldLoaded()` under `CbLive()`:
+  `bool trip = GameStates.IsTravelling && !GameStates.IsNewGame; CloudedIc.Mark(26, 0, 0, 5, trip ? 1 : 0, 0, 0);`
+  plus `DiagLine("cloudedborn: world load travelling=yes|no")` (the in-game proof).
+- Test in `TestClSource` (clouded-test.h ~534, helper `save(ticks, gen)`); mutants: crc ignored, travel=0 keeps the table.
+- Limits: a save loaded mid-vacation, or a restart, loses history (conservative).
