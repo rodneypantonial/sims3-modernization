@@ -284,6 +284,10 @@ namespace Ts3Fixes
             Ok(SepWorld.Save(true) && SepWorld.Files["old"] == "new" && SepWorld.Files["old.keep-1"] == "old" && CloudedIc.Asides == 1 && sNotice.Contains("renamed"), "new name and copy fail: the old save is set aside, then written");
             run(true, false);
             Ok(!SepWorld.Save(true) && Kept && sNotice.Contains(CloudedSaveGuardCore.kSepFailed) && M.SaveName == "mine.sims3", "no new name, no copy, no setting aside: not written over");
+            run(true, false);
+            sCanList = true; sListed = 0;
+            Ok(!SepWorld.Save(true) && Kept && sListed == 1 && !sNotice.Contains(CloudedSaveGuardCore.kSepFailed) && M.SaveName == "mine.sims3", "no new name, no copy, no setting aside: listed for a new name, no failure beside it");
+            sCanList = false;
             run(false, false); SepWorld.InSync = delegate { CloudedIc.Fail = false; SepWorld.InSync = delegate { SepWorld.WriteFails = true; }; };
             Ok(!SepWorld.Save(true) && Kept && CloudedIc.Copies == 1 && sNotice.Contains("could not be saved.") && sNotice.Contains(".keep-") && M.SaveName == "mine.sims3", "every write fails: told, with the copy");
             SepWorld.WriteFails = false; SepWorld.InSync = null;

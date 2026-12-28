@@ -408,7 +408,10 @@ namespace Ts3Fixes
                 // mutant: ["written over with no copy", "if (kept == -1) {", "if (false) {"]
                 // a town move goes ahead unsaved: told as that, not as a plain failure
                 // mutant: ["a move without its save is told as a plain failure", "SgNotice(move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed);", "SgNotice(CloudedSaveGuardCore.kSepFailed);"]
-                if (kept == -1) { SgNotice(move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed); return false; }
+                // no copy and no setting aside: writing over would leave no good save of this name. Every free name just failed too, so it is
+                // listed and tried under a new name once more (SbListLost; never from the worker's own write, so never endlessly)
+                // mutant: ["a save with nowhere to go is not tried again", "move || !SbListLost()", "true"]
+                if (kept == -1) { if (move || !SbListLost()) SgNotice(move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed); return false; }
                 if (SbLate()) { SbTellLate(); return false; }
                 try
                 {
