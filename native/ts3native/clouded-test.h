@@ -411,7 +411,19 @@ static void TestClPend() {
     g_clBadLost = false, DeleteFileW(bad);  // earlier blocks fail page-ins without a world folder
     ClBadSet(L1, true), ClBadSet(L1, true), assert(ClBad(dir, L1) && !ClBad(dir, L2));
     ClQuitImpl(), g_clLive = true, wcscpy_s(g_clSrc, L"C:\\none\\Pend Test.world");  // a quit keeps it
-    lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p1) && there(p2));
+    {  // the kept page is said in the log
+        wchar_t lp[MAX_PATH], ld[MAX_PATH];
+        GetTempPathW(MAX_PATH, ld), GetTempFileNameW(ld, L"prn", 0, lp);
+        const HANDLE saved = g_log;
+        g_log = CreateFileW(lp, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_FLAG_DELETE_ON_CLOSE, NULL);
+        assert(g_log != INVALID_HANDLE_VALUE);
+        lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p1) && there(p2));
+        char t[2048] = {};
+        DWORD got = 0;
+        SetFilePointer(g_log, 0, NULL, FILE_BEGIN), ReadFile(g_log, t, sizeof t - 1, &got, NULL);
+        CloseHandle(g_log), g_log = saved;
+        assert(strstr(t, "recloud prune kept marked lot=0x"));
+    }
     assert(ClWriteAll(bad, "junk\n", 5) && ClBad(dir, L2) && ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p2));
     ClBadSet(L1, false), assert(ClBad(dir, L1));  // unreadable: left as it is
     DeleteFileW(bad), ClBadSet(L1, true), ClBadSet(L2, true), ClBadSet(L1, false), assert(!ClBad(dir, L1) && ClBad(dir, L2));

@@ -445,6 +445,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSliceBudgetMs value="0" />
     <kCloudedPreload value="True" />
     <kCloudedSaveComplete value="True" />
+    <kCloudedNoEmptyLot value="True" />
     <kCloudedSliceSaveComplete value="True" />
     <kCloudedSaveRefuseShort value="False" />
     <kCloudedSeparateSave value="True" />

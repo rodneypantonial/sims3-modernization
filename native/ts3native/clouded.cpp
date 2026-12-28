@@ -774,7 +774,7 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
     ClU64 bad[CL_MAX];
     const int badN = g_clBadLost ? -1 : ClBadRead(dir, bad);
     if (badN < 0) return 0;
-    int cap = CL_MAX * (CL_KEEP + 1), n = 0, del = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
+    int cap = CL_MAX * (CL_KEEP + 1), n = 0, del = 0, kept = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
     ClLot* rows = (ClLot*)malloc(cap * sizeof(ClLot));
     if (!rows) return 0;
     for (int i = 0; i < liveN && i < CL_MAX; i++) rows[n++] = live[i];
@@ -818,7 +818,11 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         if (!ClPageNameParse(d.cFileName, &id, &gen) || ClPageKept(id, gen, rows, n)) continue;
         int b = 0;
         while (b < badN && bad[b] != id) b++;
-        if (b < badN) continue;
+        // mutant: ["a kept marked page is not said", "apply && ++kept <= 8", "false && ++kept"]
+        if (b < badN) {  // said so that a test can tell a kept page from a prune that never ran
+            if (apply && ++kept <= 8) Log("clouded: recloud prune kept marked lot=0x%016I64X page %S", id, d.cFileName);
+            continue;
+        }
         del++, *hash = CoNameHash(*hash, d.cFileName);
         if (!apply) continue;
         _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);

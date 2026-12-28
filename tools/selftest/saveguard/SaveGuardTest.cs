@@ -35,7 +35,7 @@ namespace Sims3.Gameplay.Core
 
 namespace Ts3Fixes
 {
-    static class Instantiator { public static bool kCloudedSaveRefuseShort, kCloudedSavePageInFirst; }
+    static class Instantiator { public static bool kCloudedSaveRefuseShort, kCloudedSavePageInFirst, kCloudedNoEmptyLot, kCloudedSaveComplete; }
 
     static class CloudedIc
     {
@@ -102,7 +102,8 @@ namespace Ts3Fixes
         static void DiagLine(string l) { Diag.Add(l); }
         static string Unjudged() { List<string> r = Diag.FindAll(l => l.StartsWith("save-guard: not judged by id ")); Diag.Clear(); return string.Join("|", r.ToArray()); }
         static bool ShortcutOn(string s) { return On; }
-        static bool ScOn() { return Complete; }
+        static bool Release;   // the real gate under release settings (ReleaseSettings)
+        static bool ScOn() { return Release ? SaveAllCore.On(On, Instantiator.kCloudedSaveComplete, Instantiator.kCloudedNoEmptyLot) : Complete; }
         static bool CslNative() { return true; }
         static bool CslDeferred(ulong id) { return Def.Contains(id); }
         static readonly List<ulong> Back = new List<ulong>();   // lots whose released dead Sims were asked back
@@ -156,7 +157,7 @@ namespace Ts3Fixes
         static void Reset()
         { sSgNoRun = false; sSgNoCopy.Clear(); sCbFails.Clear();
             Alive.Clear(); Kept.Clear(); Rows.Clear(); Paged.Clear(); Live = new List<string>(); Log.Clear(); Diag.Clear(); Classes = 1; How.Clear(); Def.Clear(); Merged.Clear(); Drop.Clear(); Exempt.Clear();
-            Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
+            Release = false; Complete = On = sSaveBarrier = true; Throws = StationNull = sCarryRedo = sSgOff = sSgFailIn = false; PageInAfter = 0; Count = Delta = TreeN = LeftN = 0; Sail = null; sSgSaved = null;
             CloudedIc.All = CloudedIc.OnSaved = uint.MaxValue; CloudedIc.DefN = 3; CloudedIc.V = 19;
             sCarry.Clear(); sCbChecks.Clear(); sRcLots.Clear(); sCbMarkIds.Clear(); sCbMarkClasses.Clear(); sCbKept.Clear();
             CloudedIc.CountThrows = Instantiator.kCloudedSavePageInFirst = false; SgTarget("town", true);   // every write has a save name (CnSave)
@@ -278,6 +279,21 @@ namespace Ts3Fixes
             Ok(sSgShort.Count == 1 && SgRefuse(false, "save") && Logged("saved-ids extra=1 source=3"), "load-now: one too many is refused at the next save");
             OnLot = 0;
             Reset();
+        }
+
+        // docs/1072: clouding on, kCloudedSaveComplete=False: a plain born lot is still paged in; a stuck one is copied, told once, and the save goes
+        static void ReleaseSettings()
+        {
+            RuleReset(); Release = true; Instantiator.kCloudedSaveComplete = false; Instantiator.kCloudedNoEmptyLot = true;
+            List<ulong> paged = new List<ulong>(); Rows.Add(10); PageInAfter = 1; sSgT0 = 0;
+            Ok(SgOut().Count == 1 && SgRetry(false, paged) == 1 && paged.Contains(10) && SgOut().Count == 0, "release settings: a born lot is paged in before the save");
+            Order.Clear(); Notices.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && Notices.Count == 0, "release settings: paged in, plain write");
+            RuleReset(); Release = true; Rows.Add(10); PageInAfter = 1000; paged.Clear(); sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
+            SgRetry(false, paged); Order.Clear(); Notices.Clear();
+            SgWriteJudge(false, "save", true);   // the real one, from CloudedSaveBarrier.cs
+            Ok(How.Count >= 1 && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,write,carry13,notice" && Notices.Count == 1, "release settings: stuck lot: full copy, one notice, the save goes");
+            RuleReset(); Release = true; Instantiator.kCloudedNoEmptyLot = false; Rows.Add(10);
+            Ok(SgOut().Count == 0, "both switches off: the lot is not looked at (the fault)"); Release = false;
         }
 
         static void Game()
@@ -547,6 +563,7 @@ namespace Ts3Fixes
             // load line
             Reset(); SgLoadLine(); Ok(Log.Count == 1 && Logged("kCloudedSaveRefuseShort=1 "), "only the setting when save-complete is on");
             Log.Clear(); Instantiator.kCloudedSaveRefuseShort = false; SgLoadLine(); Ok(Logged("kCloudedSaveRefuseShort=0 "), "setting off is logged too");
+            Ok(Logged(" kCloudedNoEmptyLot=0 complete=1"), "the no-empty-lot switch and the result are logged");
             Complete = false; SgLoadLine(); Ok(Logged("ERROR kCloudedSaveComplete is OFF"), "load line when off");
             Log.Clear(); On = false; SgLoadLine(); Ok(Log.Count == 0, "no load line without clouding");
             Ok(SgOp("saveguard-off").Contains("off=1") && SgOp("saveguard-fail").Contains("fail=1") && SgOp("saveguard-on").Contains("off=0 fail=0") && SgOp("x").Contains("unknown"), "ops");
@@ -954,7 +971,7 @@ namespace Ts3Fixes
 
         public static int Main()
         {
-            Core(); Throwing(); SavedIds(); Game(); KeepCases(); RuleCases(); ListCases(); GoneCases();
+            Core(); Throwing(); SavedIds(); Game(); KeepCases(); RuleCases(); ListCases(); ReleaseSettings(); GoneCases();
             Console.WriteLine("saveguard " + (sN - sBad) + "/" + sN + " ok");
             return sBad == 0 ? 0 : 1;
         }

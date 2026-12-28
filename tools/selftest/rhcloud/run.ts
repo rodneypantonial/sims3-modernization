@@ -86,7 +86,7 @@ function shape(): [string, boolean][] {
       && /RkWorldReset\(\) \{ sRkKeep = null; sRkInside = null; sRkScan = null; sRkLot = 0; \}/.test(rh) && /ClKeptReset\(\), g_clOutKeep = 0;  \/\/ an id of this world/.test(cl)],
     ['page-in churn counted once per lot of ours', /if \(r\.RhKept\) RkIn\(k\.Why\);/.test(rc) && /static RcLot RcLotOf\(RcSlice s\)\s*\{[^}]*r\.RhKept = s\.RhKept;/.test(rc)],
     ['harness picks read a lot as RcOut does, and put the keep state back', /string rkWhy = RkBegin\(lot, lot\.LotId, ids, true\);[^]{0,300}rkWhy \?\? RcObjectsRefusal\(lot, ids\)[^]{0,200}finally \{ sRkKeep = keep; sRkInside = inside; sRkLot = rk; \}/.test(rc)
-      && /if \(RcWouldRefuse\(lots\[i\]\)\) continue;/.test(rc) && /if \(RcPickOk\(lot, out d, out obj\)\) return lot\.LotId;/.test(rc) && /return !RcPickOk\(lot, out d, out obj\);/.test(rc)],
+      && /if \(RcWouldRefuse\(lots\[i\]\) \|\| CloudedIc\.Carry\(22, [^\n]*\) == 1\) continue;/.test(rc) && /if \(RcPickOk\(lot, out d, out obj\)\) return lot\.LotId;/.test(rc) && /return !RcPickOk\(lot, out d, out obj\);/.test(rc)],
     ['real re-cloud entries (after a save, second pass) name the lot and let RcOut decide', /RcHand\("recloud:0x" \+ next/.test(readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8'))   // AW33: the hand-off sets the begin state
       && /RcHarness\("recloud:0x" \+ id/.test(readFileSync(join(SRC, 'CloudedSecondMark.cs'), 'utf8'))],
     ['the in-play trigger passes over hidden NPCs: ready rule, references (pre-check and sliced walk), facts, hold', /if \(RtOccupied\(lot\)\) \{ v = RecloudTriggerCore\.kWait; occupied = true; \}/.test(rt)

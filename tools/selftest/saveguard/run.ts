@@ -10,8 +10,12 @@ const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const exe = join(out, 'saveguard-test.exe');
-const files = ['CloudedSaveGuard.cs', 'CloudedSaveManifest.cs', 'CloudedSaveGuardCore.cs', 'CloudedCore.cs', 'UnloadDesimCore.cs', 'CloudedSpawnGateCore.cs', 'RecloudCore.cs', 'CloudedIdentityCore.cs'];
-execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'SaveGuardTest.cs'), ...files.map(f => join(SRC, f))], { stdio: 'inherit' });
+const files = ['CloudedSaveGuard.cs', 'CloudedSaveManifest.cs', 'CloudedSaveGuardCore.cs', 'CloudedCore.cs', 'UnloadDesimCore.cs', 'CloudedSpawnGateCore.cs', 'RecloudCore.cs', 'CloudedIdentityCore.cs', 'CloudedSaveAll.cs'];
+// the real judging of a write (SgWriteJudge, CslSaveRefuse) for the release-settings cases; urns are not modelled
+const fn = (f: string, name: string) => { const m = readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n').match(new RegExp(`^ *static \\w+ ${name}\\([^]*?^ {8}\\}$`, 'm')); if (!m) throw new Error(`saveguard: ${name} not found`); return m[0]; };
+const judge = join(out, 'saveguard-judge.cs');
+writeFileSync(judge, `using System; using System.Collections.Generic; namespace Ts3Fixes { public static partial class Fixes {\nstatic bool BuSaveRefuse(bool travel, string kind) { return false; }\n${fn('CloudedSaveBarrier.cs', 'SgWriteJudge')}\n${fn('CloudedSaveLoad.cs', 'CslSaveRefuse')}\n} }\n`);
+execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', '/define:SAVEALL_TEST', `/out:${exe}`, join(import.meta.dirname, 'SaveGuardTest.cs'), judge, ...files.map(f => join(SRC, f))], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 });
 
 // SepSaveTest: the real CloudedSeparateSave.cs and the real head of SbRun on EA's three save routes (IL 1.69), EA's own bodies modelled
@@ -41,7 +45,7 @@ if (!note) throw new Error('SepSaveTest: note region not found');
 sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${note[0]}\n} }\n`;
 writeFileSync(sepCs, sep);
 writeFileSync(headCs, `using Sims3.SimIFace; using Sims3.Gameplay; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name, string kind = "save") { ${head[1]} return 0; } static bool sSbTravel, sThBusy; static void DiagLine(string s) { } static bool SaveInProgress() { return false; } static class TravelUtil { public static bool PlayerMadeTravelRequest = false; } ${sweep[0]} } }`);
-execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${sepExe}`, join(import.meta.dirname, 'SepSaveTest.cs'), sepCs, headCs, ...files.slice(2).map(f => join(SRC, f))], { stdio: 'inherit' });
+execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${sepExe}`, join(import.meta.dirname, 'SepSaveTest.cs'), sepCs, headCs, ...files.slice(2, -1).map(f => join(SRC, f))], { stdio: 'inherit' });
 execFileSync(sepExe, [], { stdio: 'inherit', timeout: 60000 });
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r\n/g, '\n');
@@ -90,6 +94,7 @@ const shape: [string, boolean][] = [
   ['a stuck drop leaves the sliced queue, it would hold back every other lot', /if \(!RcDropStuck\(id\)\) sSpiQueue\.Add\(w\); (?:else DiagLine\([^;\n]*\); )?return false;/.test(rd('CloudedSliced.cs')) && /r\.PendTold && RcDropPending\(id\); \}/.test(rc)],
   ['the world load keeps a lot given up on out of the background fill', /static void CbWorldLoaded\([^]{0,900}sCbBackoff\.Clear\(\); foreach \(ulong id in sSgPartial\.Keys\) SgBackoff\(id\);/.test(born)],
   ['one too many: asked right after the native load (before the post-loads), without what stood there before', /int pre = !spi && k\.Defer \? CloudedIc\.LotCount\(Lo\(id\), Hi\(id\)\) : -1;[^\n]*\n\s*if \(!spi\) rc = CloudedIc\.PageIn\(Lo\(id\), Hi\(id\)\);\n\s*if \(!spi && k\.Defer && rc == -21\) k\.RowExtra = SgRowExtra\(id, pre\);[^]{0,1500}finally \{ CslAfter\(csl\); \}/.test(born)],
+  ['the bare re-cloud pick skips a marked lot', /if \(RcWouldRefuse\(lots\[i\]\) \|\| CloudedIc\.Carry\(22, Lo\(lots\[i\]\.LotId\), Hi\(lots\[i\]\.LotId\)\) == 1\) continue;/.test(rc)],
   ['short page-in: every drop end is named', /NoteFlush\([^\n]*1 of 22 objects\)\n\s*sRcDropEnd\[id\] = /.test(rc)],
 ];
 const bad = shape.filter(([, ok]) => !ok);

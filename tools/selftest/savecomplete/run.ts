@@ -18,7 +18,7 @@ function run(src: string, tag: string): boolean {
   try { execFileSync(exe, [], { stdio: tag ? 'ignore' : 'inherit' }); return true; } catch { return false; }
 }
 
-const sa = readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8');
+const sa = readFileSync(join(SRC, 'CloudedSaveAll.cs'), 'utf8').replace(/^ *\/\/ mutant:.*\n/gm, ''); // else a mutant hits the marker line
 const born = readFileSync(join(SRC, 'CloudedBorn.cs'), 'latin1');
 const sb = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8');
 const inst = readFileSync(join(SRC, 'Instantiator.cs'), 'utf8');
@@ -27,7 +27,9 @@ if (!run(sa, '')) process.exit(1);
 
 const shape: [string, boolean][] = [
   ['switch default on', /\[Tunable\] public static bool kCloudedSaveComplete = true;/.test(inst) && bf.includes('<kCloudedSaveComplete value="True" />')],
-  ['gate: cloudedborn + kCloudedSaveComplete', /static bool ScOn\(\) \{ return ShortcutOn\("cloudedborn"\) && Instantiator\.kCloudedSaveComplete; \}/.test(sa)],
+  ['no-empty-lot switch default on', /\[Tunable\] public static bool kCloudedNoEmptyLot = true;/.test(inst) && bf.includes('<kCloudedNoEmptyLot value="True" />')],
+  ['gate: cloudedborn + (kCloudedSaveComplete or kCloudedNoEmptyLot)', sa.includes('static bool ScOn() { return SaveAllCore.On(ShortcutOn("cloudedborn"), Instantiator.kCloudedSaveComplete, Instantiator.kCloudedNoEmptyLot); }')],
+  ['page-in asks the gate', sa.includes('if (!ScOn() || CbCount() <= 0) return 0;')],
   ['game save: barrier settle pages in (ScPageInAll) then flushes, re-cloud queue after EA', /work \+= ScPageInAll\(paged\);[^]{0,300}work \+= CbSaveFlush\(travel, sSbPassN == 1\);/.test(sb) && /SaveGameOrig\(info, bIsTravelling\);[^]{0,800}return r;\s*\}\);/.test(born) && /try \{ ScAfterSave\(paged, travel, r, ms\); \}/.test(sb)],
   ['travel save: same barrier, no re-cloud', /SaveTravelHook\(\)\s*\{\s*return SbRun\(true, "travel save"/.test(born) && /travel \|\| !RecloudOn\(\)/.test(sa)],
   ['no page-out in the save window (one barrier flag)', /static void SaveFreeze\(string why\)[^\n]*sSaveBarrier = true;/.test(sb) && /static void SbReset\(\) \{ SbRestore\(\); sSbGone\.Clear\(\); SbOweDrop\(\); sSbNoteSeen = false; sSaveBarrier = false;/.test(sb) && /static void ScReset\(\) \{ SbReset\(\);/.test(sa)],
@@ -106,6 +108,8 @@ if (bad) process.exit(1);
 console.log(`savecomplete source shape ok (${shape.length} checks)`);
 
 const mutants: [string, string, string][] = [
+  ['no-empty-lot switch ignored', '(complete || noEmptyLot)', 'complete'],
+  ['pages in with clouding off', 'born && (complete', '(complete'],
   ['re-cloud on FAIL', ' && !answer.Contains("FAIL")', ''],
   ['retry forever', 'nowUs - firstUs < kRetryUs', 'true'],
   ['no retry', 'return 2;', 'return 1;'],
