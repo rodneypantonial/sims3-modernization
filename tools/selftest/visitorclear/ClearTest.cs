@@ -1,5 +1,6 @@
 using System;
 using C = Ts3Fixes.CloudedVisitorClearCore;
+using S = Ts3Fixes.CloudScopeCore;
 class ClearTest
 {
     static int fails;
@@ -27,6 +28,19 @@ class ClearTest
         Is("townie fade again", C.Ask(false, false, false, false, false, false, false, false, true, false, true, true) == C.kAgain);
         Is("townie fade no home", C.Ask(false, false, false, false, false, false, false, false, false, false, true, false) == C.kNoHome);
         Is("townie far first", C.Ask(false, false, false, false, false, false, false, false, true, true, true, false) == C.kMay);
+        // a Sim without a household: odd (a running situation), tied, seen, holds (carried or inventory), needed (a pool holds the description), again
+        Is("nohh leaves", C.AskNoHh(false, false, false, false, false, false) == C.kFade);
+        Is("nohh situation", C.AskNoHh(true, false, false, false, false, false) == C.kOdd);
+        Is("nohh tied", C.AskNoHh(false, true, false, false, false, false) == C.kTied);
+        Is("nohh seen", C.AskNoHh(false, false, true, false, false, false) == C.kSeen);
+        Is("nohh carrying", C.AskNoHh(false, false, false, true, false, false) == C.kItems);
+        Is("nohh pool holds it", C.AskNoHh(false, false, false, false, true, false) == C.kNeeded);
+        Is("nohh again", C.AskNoHh(false, false, false, false, false, true) == C.kAgain);
+        // who is not ours (gone, live, activeNull, selected, descNull, hhNull, sameHh, wasHh, kin, linked, record): selected and record-linked stay
+        Is("nohh not ours", !S.Household(S.Decide(false, true, false, false, false, true, false, false, false, false, false)));
+        Is("nohh selected stays", S.Household(S.Decide(false, true, false, true, false, true, false, false, false, false, false)));
+        Is("nohh linked stays", S.Household(S.Decide(false, true, false, false, false, true, false, false, false, true, false)));
+        Is("nohh ownership record stays", S.Household(S.Decide(false, true, false, false, false, true, false, false, false, false, true)));
         Is("services", C.Allowed("Maid") && C.Allowed("Firefighter") && !C.Allowed("Butler") && !C.Allowed("GrimReaper"));
         Is("block ends", C.Again(true, 3599) && !C.Again(true, 3600) && !C.Again(false, 0));
         int[] two = { C.kMay, C.kMay }, mixed = { C.kMay, C.kTied, C.kMay };

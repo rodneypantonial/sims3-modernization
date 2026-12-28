@@ -13,7 +13,7 @@ const CORE = 'CloudedVisitorClearCore.cs';
 function rules(core: string, name: string, quiet: boolean): boolean {
   const cs = join(out, `${name}.cs`), exe = join(out, `${name}.exe`);
   writeFileSync(cs, core);
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'ClearTest.cs'), cs], { stdio: 'inherit' });
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'ClearTest.cs'), cs, join(SRC, 'CloudedScopeCore.cs')], { stdio: 'inherit' });
   try { execFileSync(exe, [], { stdio: quiet ? 'pipe' : 'inherit', timeout: 60000 }); return true; } // selftest-pure-ok: a hang limit only
   catch { return false; }
 }
@@ -43,6 +43,17 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'Count > 0 || VcCarries(s); }'],
   ['CloudedVisitorClear.cs', 'return s.GetObjectInRightHand() != null || s.CarryStateMachine != null;'],
   ['CloudedVisitorClear.cs', 's.Household.SharedFamilyInventory.Inventory == null);'],
+  // Sims without a household, and the other types (docs/12392)
+  ['CloudedVisitorClear.cs', 'if (os.Act == OtherSimsCore.kLeave) { why = Core.kMay; return sVcOs; }'],
+  ['CloudedVisitorClear.cs', 'return a.Act == OtherSimsCore.kLeave && OsLeave(s, lot, a);'],
+  ['CloudedVisitorClear.cs', 'why = VcOwn(s, lot, carriers);\n                    if (why != Core.kFade) return null;\n                    why = Core.kMay; return sVcNoHh;'],
+  ['CloudedVisitorClear.cs', 'if (os.Type != OtherSimsCore.kNotMine) { why = os.Type == OtherSimsCore.kTied ? Core.kTied : Core.kNotReady; return null; }'],
+  ['CloudedVisitorClear.cs', 'if (!sCbSaveHooked || s.SimDescription.Household != null) return false;'],
+  ['CloudedVisitorClear.cs', 'UdFade(s, VcPlayer(s));'],
+  ['CloudedVisitorClear.cs', 'return Core.AskNoHh(VcOdd(s, carriers) || other, tied || with || act, !TownieUnseen(s, null), VcHolds(s), VcNeeded(s, d),'],
+  ['CloudedVisitorClear.cs', 'if (v.IsServiceAssigned(d) || v.IsSimDescriptionInPool(d)) return true;'],
+  ['CloudedVisitorClear.cs', 'p.SimDescriptionIds.Contains(d.SimDescriptionId)) return true;'],
+  ['DesimSave.cs', 's != PlumbBob.SelectedActor && !s.IsSelectable))) continue;'],
   // townie the far rule refuses
   ['CloudedVisitorClear.cs', 'fade = !pool && !far && VcFadeable(s, d);'],
   ['CloudedVisitorClear.cs', 'if (fade) holds = VcCarries(s) || VcItemsLost(s);\n'],
@@ -79,6 +90,7 @@ const MUTANTS: [string, string][] = [
   ['"Firefighter" }', '"Firefighter", "Butler" }'], ['cleared && sinceS < kAgainS', 'cleared'],
   ['n > kMaxSims', 'false'], ['if (whys[i] != kMay) return false;', ';'], ['removedThere && isOut', 'removedThere'],
   ['return !player;', 'return true;'],
+  ['odd ? kOdd :', ''], ['tied ? kTied :', ''], ['seen ? kSeen :', ''], ['holds ? kItems : needed', 'needed'], ['needed ? kNeeded :', ''], [': again ? kAgain : kFade;\n        }\n\n        // off-duty', ': kFade;\n        }\n\n        // off-duty'],
 ];
 let survived = 0;
 MUTANTS.forEach(([a, b], n) => {
