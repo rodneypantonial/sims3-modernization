@@ -2,6 +2,9 @@
 // woohootywait, serviceshowalarm, exitcbsweep. Household-scope Sims take the fixed path; the guards that stay still hold.
 // Windows (.NET Framework csc).
 //   node tools/selftest/hhaudit/run.ts
+// mutant: ["quitsimreset takes travel states","state >= 5 && state <= 7","state >= 5 && state <= 11"]
+// mutant: ["quitsimreset drops LeaveInWorld","state >= 5 && state <= 7","state >= 6 && state <= 7"]
+// mutant: ["quitsimreset skips on a throw","catch (Exception) { return false; }","catch (Exception) { return true; }"]
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';

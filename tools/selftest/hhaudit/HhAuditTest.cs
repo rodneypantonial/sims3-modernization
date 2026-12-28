@@ -53,6 +53,17 @@ static class HhAuditTest
         Check(HhAuditCore.DeadHolderDrop(true, true), "deadrefconvo / ghostreactdeadsim: gone Sim dropped from a household holder");
         Check(!HhAuditCore.DeadHolderDrop(true, false) && !HhAuditCore.DeadHolderDrop(false, true), "deadrefconvo / ghostreactdeadsim: live Sim kept, off = EA");
 
+        // quitsimreset (docs/1152): exact states only; unreadable or thrown = EA
+        int st;
+        for (int id = -1; id <= 20; id++)
+        {
+            int i = id;
+            Check(HhAuditCore.QsrSkip(delegate { return i; }, delegate { return true; }, out st) == (i == 5 || i == 6 || i == 7) && st == i, "quitsimreset: state " + i);
+        }
+        Check(!HhAuditCore.QsrSkip(delegate { return 5; }, delegate { return false; }, out st) && st == 5, "quitsimreset: off = EA, state still read");
+        Check(!HhAuditCore.QsrSkip(delegate { throw new NullReferenceException(); }, delegate { return true; }, out st) && st == -1, "quitsimreset: state read throws = EA");
+        Check(!HhAuditCore.QsrSkip(delegate { return 6; }, delegate { throw new NullReferenceException(); }, out st), "quitsimreset: switch read throws = EA");
+
         Console.WriteLine(sFail == 0 ? "hhaudit: PASS" : "hhaudit: " + sFail + " FAIL");
         return sFail == 0 ? 0 : 1;
     }

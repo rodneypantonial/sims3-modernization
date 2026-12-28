@@ -2,31 +2,15 @@
 
 Branch `bugfix/quit-sim-reset-1228`, worktree `C:/ts3wt/quit-sim-reset-1228`, from master 2aecd31d22, plus cherry-pick of a9636bed9 (closeGame probe guard). No push, no merge, no game run.
 
-## State
-WIP: code written, NOT compiled, nothing tested (chain quit-stall-1228 was running, `chain.ts status quit-stall-1228` from C:/ts3wt/quit-stall-1228).
+## State (2026-12-28, second agent)
+Done: code (exact ids 5/6/7 in `HhAuditCore.QsrSkip`, final-totals flush at state change, world quit, load finished), selftest hhaudit PASS, hh-lint clean, docs/12389 (callers, state 5 kept), index, PLAN.md, fix ledger, queue `tools/harness/queues/quit-sim-reset-1228.json` (8 jobs: smoke, 3 off/on pairs, travel) with repros. No ini entry (switch set by the `patches` step, like `cooldownquit`).
+Not done: not compiled, mutants not run, queue not dry-run, gate not run.
 
-- `mods/ts3fixes/src/HiddenRoomSpawn.cs`: switch `quitsimreset` in `HrResetHook.PutHook`; old body moved to `Place`; `QsrState` (exact types) and `QsrLog`. Fails open.
-- `Instantiator.kQuitSimReset = false`, `Fixes.SwDefault` case, `CheckLiveMap` case.
-- No counter slot used, so no registry reservation.
-- The `Patch` call in `ApplyHiddenRoomSpawn` is unconditional (read in the source), so no install condition to change. With the switch off the hook still logs state and ms.
-- Switch is settable through the agent `patches` step (unlisted bool keys pass to ts3fixes), no ts3agent change.
-
-Log: `ts3fixes: quitsimreset: state=<id> sims=<n> skipped=<n> ms=<n>[ first]` (totals of the current burst; a line at the first call, then at most one a second and at each power of two). The `ts3fixes: ` prefix from `DiagLine` is inferred. The last line can lag the true total.
-
-## State analysis (verified in decompiled code)
-- 6 InWorldToQuit: entered from TransitionToGameStateQuitNoCheck and TransitionToGameStateQuitTask. Save-and-quit (PromptedQuit, QuitToWindowsAndSave) calls `SaveGame(synchronous: true)` before the transition. Goes to Quit.
-- 7 ReloadWorld: only TransitionToGameStateReloadWorld (InWorldState.cs:1069, load). Goes to ToInWorld. No save.
-- 5 LeaveInWorld: InWorldState.cs 714 (OnWorldQuit), 991/996, 1017/1033/1038, 1060; ServiceSituation.cs:793. Every save-and-quit path saves synchronously before the transition. Goes to MainMenu. Included.
-- 9, 11 and other states derived from LeaveInWorldState: excluded by exact type compare.
-- NRaas sources (non-Obsolete): no grep hit for these transitions.
-- Callers of AttemptToPutInSafeLocation: returning true makes DoReset (Sim.cs:54768) and Urnstone skip the second `sendHome` try; others only run side effects on true.
-- NOT checked: whether CurState already is 5/6/7 when the resets run (the log answers it); resets during InWorldState.Shutdown.
-
-## Left
-1. After the chain ends: build ts3fixes, register `ts3fixes.package.quit-sim-reset-1228`.
-2. Selftest with `// mutant:` marker (the exact-type decision; move it to a pure helper if the test cannot reach `QsrState`), targeted selftests, `selftest-all.ts`, gate-check.
-3. Docs page (number from the registry), `docs/index.md` line, PLAN.md, fix ledger, ini entry per repo rules (ts3-agent-merge skill).
-4. Queue (not started), based on `C:/ts3wt/quit-stall-1228/tools/harness/queues/quit-stall-1228.json` and repros `quit-stall-memo-on|off`: first `patches` step sets `quitsimreset` true/false; at least 3 off/on pairs, smoke first. "on" PASS: log line state 6 or 7 with skipped>0, no `sync burst frame` between save end and the load line, normal reload. Plus one travel or Edit Another Town job showing skipped=0.
-5. Default ON only after that game proof.
+## Left (after chain quit-stall-1228 ended: `node tools/harness/track.ts status`)
+1. `node tools/build-ts3fixes.ts --help`, build ts3fixes into `game-copy/ts3fixes.package.quit-sim-reset-1228-steam167`; read back the version; `node tools/builds.ts register` it as `ts3fixes.package.quit-sim-reset-1228-steam167` (lineage of `ts3fixes.package.fvcroad-stall-1228b-steam167`). The queue also pins that lineage's asi, ini and ts3agent files: they must exist in game-copy.
+2. `node tools/selftest/hhaudit/run.ts`; hand mutants from the 3 `// mutant:` lines in `tools/selftest/hhaudit/run.ts`.
+3. `node tools/harness/queue.ts tools/harness/queues/quit-sim-reset-1228.json --dry-run`.
+4. When the orchestrator says: `node tools/selftest-all.ts`, then `node <main checkout>/tools/harness/gate-check.ts --branch bugfix/quit-sim-reset-1228`.
+5. Default ON only after the game proof.
 
 No background runs of mine are alive.

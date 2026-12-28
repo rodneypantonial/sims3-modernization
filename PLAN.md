@@ -1409,6 +1409,10 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 **KdExemptSeen 2026-11-07 (docs/197 §7, branch `bugfix/kd-exempt-seen`, not run):** player report on v0.2.8, seen Sims' routes fail after KindDeadlines cuts. Exemption default off, repro `kd-exempt-seen-gohere`, queue `kd-exempt-seen.json`; sync plans too (0.36.183): `PlanDeadlineMs` / `SyncCapMs` skipped, `KdSeenCeilMs=10000` is the one cut, jobs included. Household rule (docs/249, 0.36.184, `bugfix/household-scope`, not run): cut only a route known unseen, watchdog 49, UnseenAnim, ReplanDedupe. The [UnseenAnim] held table was empty in the shipped set: viewer codes 12-15 were refused without [UnseenThrottle] (`bugfix/unseenanim-held-match`, rerun `household-unseenanim-hold`, counters `kdAaHeldIn` / `kdAaHeldPush`). Player test zip 0.36.168c-test1 from `bugfix/routefail-logging`.
 
+## Lane quit-sim-reset-1228 (2026-12-28): world-quit freeze fix, not run
+
+Known issue: a world quit or reload can freeze for up to 73.7 s (Sim placement searches in a discarded world, random). Switch `quitsimreset` (default off), docs/12389, queue `quit-sim-reset-1228` (not run). Next: build, gate, game proof; default ON only after it. State: `docs/handoff/quit-sim-reset-1228.md`.
+
 ## Lane syncroute-caller-1227 (2026-12-28): sync burst caller log built, not run
 
 Diagnostic for the silent smoke jobs: full script stack of long sync route searches. Next: gate, then the chain.

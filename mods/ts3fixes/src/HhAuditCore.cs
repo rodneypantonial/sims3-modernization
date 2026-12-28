@@ -1,3 +1,5 @@
+using System;
+
 namespace Ts3Fixes
 {
     // Game-independent decisions of the sites where the household exemption was found unneeded (docs/289, 2026-11-18):
@@ -40,6 +42,22 @@ namespace Ts3Fixes
         // hiddenroomspawn (HiddenRoomSpawn.cs, docs/289): act on a placement? No scope input: household, selected and unknown-scope
         // Sims too, because it only acts when EA's spot is a hidden or closed room (vanilla traps the Sim there for good).
         public static bool HrActs(bool on, bool spotBad) { return on && spotBad; }
+
+        // quitsimreset (HiddenRoomSpawn.cs, docs/1152): skip the placement search? Only while the world is discarded with no
+        // save left to run: LeaveInWorld 5, InWorldToQuit 6, ReloadWorld 7. Travel, moving and Edit Another Town are 9 to 13
+        // and save after resetting Sims. No scope input. An unreadable state (-1) or anything thrown keeps EA's search.
+        public delegate int QsrRead();
+        public delegate bool QsrSwitch();
+        public static bool QsrSkip(QsrRead read, QsrSwitch on, out int state)
+        {
+            state = -1;
+            try
+            {
+                state = read();
+                return state >= 5 && state <= 7 && on();
+            }
+            catch (Exception) { return false; }
+        }
 
         // residentspawnslot (ResidentSpawnSlot.cs, docs/289): test the resident's own door slot against its VirtualLotHome? No scope input.
         public static bool RsUseHome(bool on, bool hasHome, bool sameLot) { return on && hasHome && !sameLot; }

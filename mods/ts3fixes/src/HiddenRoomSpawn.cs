@@ -31,6 +31,12 @@ namespace Ts3Fixes
         static void ApplyHiddenRoomSpawn()
         {
             Patch(typeof(Sim), "AttemptToPutInSafeLocation", typeof(HrResetHook), "PutHook", "PutOrig");
+            if (!sQsrHooked)
+            {
+                sQsrHooked = true;
+                World.OnWorldQuitEventHandler += QsrWorldEvent;
+                World.OnWorldLoadFinishedEventHandler += QsrWorldEvent;
+            }
             Patch(typeof(Service), "GetPositionNearLotCorners", typeof(HrCornersHook), "CornersHook", "CornersOrig");
             Patch(typeof(Service), "CreateSim", typeof(HrCreateHook), "CreateHook", "CreateOrig");
         }
@@ -71,36 +77,52 @@ namespace Ts3Fixes
             return alt;
         }
 
-        // Exact types only: travel departure and Edit Another Town derive from LeaveInWorldState and reset Sims BEFORE they save.
-        static int QsrState(out bool discarding)
+        // quitsimreset (docs/1152): the decision is HhAuditCore.QsrSkip (exact state ids; anything thrown keeps EA's search)
+        static bool QsrDecide(out int state) { return HhAuditCore.QsrSkip(QsrState, QsrOn, out state); }
+        static bool QsrOn() { return ShortcutOn("quitsimreset"); }
+        static int QsrState()
         {
-            discarding = false;
             if (sQsrGame == null) sQsrGame = typeof(GameStates).GetField("sSingleton", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public);
             object g = sQsrGame == null ? null : sQsrGame.GetValue(null);
             if (g == null) return -1;
             if (sQsrMachine == null) sQsrMachine = typeof(GameStates).GetField("mStateMachine", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
             StateMachine m = sQsrMachine == null ? null : sQsrMachine.GetValue(g) as StateMachine;
-            StateMachineState cur = m == null ? null : m.CurState;
-            if (cur == null) return -1;
-            Type t = cur.GetType();
-            discarding = t == typeof(ReloadWorldState) || t == typeof(InWorldToQuitState) || t == typeof(LeaveInWorldState);
-            return m.CurStateId;
+            return m == null || m.CurState == null ? -1 : m.CurStateId;
         }
         static FieldInfo sQsrGame, sQsrMachine;
-        static int sQsrState = -2, sQsrSims, sQsrSkipped, sQsrMs, sQsrAt;
+        static bool sQsrHooked;
+        static int sQsrState = -2, sQsrSims, sQsrSkipped, sQsrMs, sQsrAt, sQsrPrinted;
 
         // Totals per run of one state; a line at its first call, then at most one a second, and at each power of two.
         static void QsrLog(int state, bool skipped, int ms)
         {
             int now = Environment.TickCount;
-            bool first = state != sQsrState || now - sQsrAt > 30000;
-            if (first) { sQsrState = state; sQsrSims = sQsrSkipped = sQsrMs = 0; }
+            bool first = state != sQsrState;
+            if (first) { QsrFlush(); sQsrState = state; sQsrSims = sQsrSkipped = sQsrMs = 0; }
             sQsrSims++;
             if (skipped) sQsrSkipped++;
             sQsrMs += ms;
             if (!first && now - sQsrAt < 1000 && (sQsrSims & (sQsrSims - 1)) != 0) return;
             sQsrAt = now;
-            DiagLine("quitsimreset: state=" + state + " sims=" + sQsrSims + " skipped=" + sQsrSkipped + " ms=" + sQsrMs + (first ? " first" : ""));
+            QsrLine(first ? " first" : "");
+        }
+
+        // The exact totals of a run whose last calls printed no line: at a state change, the world quit and the next load.
+        static void QsrFlush()
+        {
+            if (sQsrSims != sQsrPrinted) QsrLine(" final");
+            sQsrState = -2;
+            sQsrSims = sQsrPrinted = 0;
+        }
+        static void QsrLine(string tail)
+        {
+            sQsrPrinted = sQsrSims;
+            DiagLine("quitsimreset: state=" + sQsrState + " sims=" + sQsrSims + " skipped=" + sQsrSkipped + " ms=" + sQsrMs + tail);
+        }
+        static void QsrWorldEvent(object sender, EventArgs e)
+        {
+            try { QsrFlush(); }
+            catch (Exception) { }
         }
 
         public class HrResetHook
@@ -111,14 +133,8 @@ namespace Ts3Fixes
             {
                 Sim s = (Sim)(object)this;
                 // quitsimreset (every Sim): the world is discarded and no save follows, so the placement search is wasted
-                bool skip = false;
-                int state = -1;
-                try
-                {
-                    state = QsrState(out skip);
-                    skip = skip && ShortcutOn("quitsimreset");
-                }
-                catch (Exception) { skip = false; }
+                int state;
+                bool skip = QsrDecide(out state);
                 int t0 = Environment.TickCount;
                 try { return skip || Place(s, sendHome); }
                 finally
