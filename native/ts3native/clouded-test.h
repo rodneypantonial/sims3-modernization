@@ -1311,6 +1311,107 @@ static void TestClPageFile() {
     wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0), g_clGuid = guid0;
     forget(), RemoveTree(root);
 }
+// [Clouded] PageCopy, cases the mutants of clouded-pagecopy.inl asked for: the cap over every copy, a failed copy write tried
+// again, verdicts per lot and generation, a new page's copy, a page header damaged in place, a locked page header, a copy not
+// there yet, a copy locked for good, the orphan sweep with a bad lot
+static void TestClPageCopyMore() {
+    wchar_t tmp[MAX_PATH], dir[MAX_PATH], out[MAX_PATH], blk[MAX_PATH], badf[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp), _snwprintf_s(dir, MAX_PATH, _TRUNCATE, L"%sts3n-pagecopy-test2", tmp), RemoveTree(dir), CreateDirectoryW(dir, NULL);
+    u8 pkg[64];
+    memset(pkg, 7, sizeof pkg);
+    struct Set {
+        wchar_t page[MAX_PATH], hdr[MAX_PATH], copy[MAX_PATH], chdr[MAX_PATH];
+        ClPageHdr h;
+        ClCopyJob j;
+    };
+    auto there = [](const wchar_t* f) { return GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES; };
+    auto put = [&](const wchar_t* f, const void* d, DWORD n) { assert(ClWriteAll(f, d, n, true)); };
+    auto make = [&](Set& s, ClU64 lot, DWORD gen) {
+        _snwprintf_s(s.page, MAX_PATH, _TRUNCATE, L"%s\\page.%016I64x.%08lx.pkg", dir, lot, gen), _snwprintf_s(s.hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", s.page);
+        ClCopyName(s.page, s.copy), _snwprintf_s(s.chdr, MAX_PATH, _TRUNCATE, L"%s.hdr", s.copy);
+        memset(&s.h, 0, sizeof s.h);
+        s.h.lotId = lot, s.h.generation = gen, s.h.worldHash = 0xAB, s.h.gameGuid = 0x77, s.h.linkStamp = 5, s.h.pkgLength = sizeof pkg, s.h.pkgCrc = ClCrc32(pkg, sizeof pkg);
+        ClHdrSeal(&s.h);
+        s.j = ClCopyOf(s.page, lot, gen, 0x77, 0xAB, 5);
+        put(s.page, pkg, sizeof pkg), put(s.hdr, &s.h, sizeof s.h), put(s.copy, pkg, sizeof pkg), put(s.chdr, &s.h, sizeof s.h);
+    };
+    auto use = [&](const Set& s, const char* why) { wcscpy_s(out, s.page); return ClPageOrCopy(why, s.j, out); };
+    auto forget = [] { memset(g_clCopyDone, 0, sizeof g_clCopyDone); };
+    auto rearm = [] { for (ClCopyDone& d : g_clCopyDone) d.retryAt = 0; };
+    auto idle = [] { for (int i = 0; i < 500 && g_clCopyPending; i++) Sleep(10); assert(!g_clCopyPending); };
+    static Set a, a2, b;
+    make(a, 0xA, 1), make(a2, 0xA, 2), make(b, 0xB, 1);
+    // the cap counts every copy in the folder, not the last one found
+    int cn = 0;
+    assert(ClCopyBytes(a.page, L"copy.*.pkg", &cn) == 3 * sizeof pkg && cn == 3);
+    DeleteFileW(a.copy), DeleteFileW(a.chdr);
+    g_clCopyCap = 150, assert(ClCopyMake(a.j) == -2 && !there(a.copy)), g_clCopyCap = 1024ull << 20;
+    assert(ClCopyMake(a.j) == 1);
+    // verdicts are per lot and generation: lot A gen 1's copy written off leaves lot B's and A gen 2's copies usable
+    forget(), put(a.page, pkg, 10), put(a.copy, pkg, 10);
+    assert(use(a, "bad") && !wcscmp(out, a.page));
+    put(b.page, pkg, 10), put(a2.page, pkg, 10);
+    assert(!use(b, "bad") && !wcscmp(out, b.copy));
+    assert(!use(a2, "bad") && !wcscmp(out, a2.copy));
+    idle(), assert(!ClPairCheck(b.page, b.j) && !ClPairCheck(a2.page, a2.j));
+    put(a.page, pkg, sizeof pkg), put(a.copy, pkg, sizeof pkg);
+    // a page just written posts its copy
+    DeleteFileW(a.copy), DeleteFileW(a.chdr), forget();
+    ClCopyNewPage(a.j), idle(), assert(!ClPairCheck(a.copy, a.j));
+    // a copy write that failed (its .tmp name taken by a folder) is tried again at the next good check
+    _snwprintf_s(blk, MAX_PATH, _TRUNCATE, L"%s.tmp", a.copy);
+    DeleteFileW(a.copy), DeleteFileW(a.chdr), CreateDirectoryW(blk, NULL), forget();
+    assert(!use(a, NULL)), idle(), assert(!there(a.copy));
+    RemoveDirectoryW(blk), assert(!use(a, NULL)), idle(), assert(!ClPairCheck(a.copy, a.j));
+    // the page header damaged in place (64 bytes, its CRC wrong), the row's stamp known: the copy loads, page and header written again
+    const ClCopyJob as = ClCopyOf(a.page, 0xA, 1, 0x77, 0xAB, 5, a.h.headerCrc);
+    ClPageHdr rot = a.h;
+    rot.objectCount ^= 1;
+    put(a.hdr, &rot, sizeof rot), forget(), wcscpy_s(out, a.page);
+    assert(!ClPageOrCopy("header crc", as, out) && !wcscmp(out, a.copy));
+    idle(), assert(!ClPairCheck(a.page, a.j));
+    // the page header locked (no stamp): the copy is asked for again, not written off, and loads once the header reads
+    put(a.page, pkg, 10), forget();
+    HANDLE hl = CreateFileW(a.hdr, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+    assert(hl != INVALID_HANDLE_VALUE && use(a, "bad") == CL_COPY_BUSY);
+    CloseHandle(hl), rearm(), assert(!use(a, "bad") && !wcscmp(out, a.copy));
+    idle(), assert(!ClPairCheck(a.page, a.j));
+    // a copy not there yet (its job still queued) is read again after the retry window, not written off
+    put(a.page, pkg, 10), DeleteFileW(a.copy), DeleteFileW(a.chdr), forget();
+    const char* w = use(a, "bad");
+    assert(w && w != CL_COPY_BUSY && !wcscmp(out, a.page));
+    put(a.copy, pkg, sizeof pkg), put(a.chdr, &a.h, sizeof a.h), rearm();
+    assert(!use(a, "bad") && !wcscmp(out, a.copy));
+    idle(), assert(!ClPairCheck(a.page, a.j));
+    // a copy whose .pkg is there and .hdr is not (between the two renames of a copy write) is not there yet either
+    put(a.page, pkg, 10), DeleteFileW(a.chdr), forget();
+    w = use(a, "bad"), assert(w && w != CL_COPY_BUSY && !wcscmp(out, a.page));
+    put(a.chdr, &a.h, sizeof a.h), rearm();
+    assert(!use(a, "bad") && !wcscmp(out, a.copy));
+    idle(), assert(!ClPairCheck(a.page, a.j));
+    // a copy locked for good: asked for again CL_COPY_BUSY_MAX - 1 times, then the page's own verdict stands
+    put(a.page, pkg, 10), forget();
+    HANDLE cl = CreateFileW(a.copy, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+    assert(cl != INVALID_HANDLE_VALUE);
+    // the count is the lot's own: 64 other lots checked between two tries do not start it again
+    ClU64 other = 0x1000;
+    for (int i = 1; i < CL_COPY_BUSY_MAX; i++) {
+        rearm(), assert(use(a, "bad") == CL_COPY_BUSY);
+        bool fresh;
+        for (int k = 0; k < 64; k++) ClCopySeen(ClCopyOf(a.page, other++, 1, 0x77, 0xAB, 5), &fresh);
+    }
+    rearm(), w = use(a, "bad"), assert(w && w != CL_COPY_BUSY && !wcscmp(out, a.page));
+    CloseHandle(cl), put(a.page, pkg, sizeof pkg);
+    // orphan sweep: a bad lot's copy stays though its page is gone; once the mark is cleared, copy and header both go
+    _snwprintf_s(badf, MAX_PATH, _TRUNCATE, L"%s\\bad.txt", dir);
+    put(badf, "000000000000000a\n", 17), DeleteFileW(a.page), DeleteFileW(a.hdr);
+    DWORD hs = 0;
+    g_clBadLost = false, ClPruneRun(dir, NULL, 0, true, &hs), assert(there(a.copy) && there(a.chdr));
+    DeleteFileW(badf), ClPruneRun(dir, NULL, 0, true, &hs), assert(!there(a.copy) && !there(a.chdr));
+    forget();
+    RemoveTree(dir);
+    printf("clouded page copy more ok\n");
+}
 static void TestClouded() {
     TestClSource();
     TestClSliced();  // docs/384 §13, docs/370 §113
@@ -2907,6 +3008,7 @@ static void TestClouded() {
     TestCloudedSaveLoad();
     TestClPageCopy();
     TestClPageFile();
+    TestClPageCopyMore();
     {  // docs/382 §8 [Clouded] ImposterVeto: the bit-1 veto decision on synthetic renderer / lot / world-manager memory
         static __declspec(align(16)) u8 rr[0x400], lm[0x410], wmm[0x1B8];
         memset(rr, 0, sizeof rr), memset(lm, 0, sizeof lm), memset(wmm, 0, sizeof wmm);  // every page written: an unwritten copy-on-write page splits the VirtualQuery region (Readable)

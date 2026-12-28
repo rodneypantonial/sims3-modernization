@@ -874,6 +874,9 @@ static void ClStaleTmp(const wchar_t* dir) {  // .tmp files a killed game or a f
     } while (FindNextFileW(h, &d));
     FindClose(h);
 }
+// mutant: ["an orphan sweep deletes a copy its lot row still names", "|| ClPageKept(id, gen, rows, n) || ClBad(dir, id)) continue;", "|| ClBad(dir, id)) continue;"]
+// mutant: ["an orphan sweep deletes a bad lot's copy", "|| ClPageKept(id, gen, rows, n) || ClBad(dir, id)) continue;\n        int b = 0;\n        while (b < badN && bad[b] != id) b++;\n        if (b < badN) continue;", "|| ClPageKept(id, gen, rows, n)) continue;"]
+// mutant: ["an orphan sweep leaves the copy's header", "orphan pruned %S\", ClRel(f));\n        wcscat_s(f, L\".hdr\"), DeleteFileW(f);", "orphan pruned %S\", ClRel(f));"]
 static void ClCopyOrphans(const wchar_t* dir, const ClLot* rows, int n, const ClU64* bad, int badN) {
     wchar_t pat[MAX_PATH], f[MAX_PATH], page[MAX_PATH];
     WIN32_FIND_DATAW d;

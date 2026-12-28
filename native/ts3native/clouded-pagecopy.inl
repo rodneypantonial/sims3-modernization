@@ -42,6 +42,7 @@ static const char* ClPairCheck(const wchar_t* file, const ClCopyJob& j) {
     free(h), free(p);
     return why;
 }
+// mutant: ["the cap counts only the last copy found", "do n += ((ClU64)", "do n = ((ClU64)"]
 static ClU64 ClCopyBytes(const wchar_t* page, const wchar_t* what, int* count) {  // bytes and number of `what` in the page's folder
     *count = 0;
     wchar_t pat[MAX_PATH];
@@ -58,6 +59,8 @@ static ClU64 ClCopyBytes(const wchar_t* page, const wchar_t* what, int* count) {
     FindClose(f);
     return n;
 }
+// mutant: ["only the first damaged file gets a name", "for (int i = 1; i <= 9; i++) {", "for (int i = 1; i <= 1; i++) {"]
+// mutant: ["a missing page is not written again from its copy", "if (e == ERROR_FILE_NOT_FOUND) return true;", "if (e == ERROR_FILE_NOT_FOUND) return false;"]
 // the page is damaged and its copy is used: its bytes get a second name (.damaged, then .damaged2..9; all taken: .damaged9 is replaced) so the page can be written again
 static bool ClKeepDamaged(const wchar_t* file) {
     wchar_t keep[MAX_PATH];
@@ -70,6 +73,7 @@ static bool ClKeepDamaged(const wchar_t* file) {
     }
     return DeleteFileW(keep) && CreateHardLinkW(keep, file, NULL);
 }
+// mutant: ["the page header's own CRC is not checked", "p->headerCrc == ClCrc32(h, 60)", "true"]
 static bool ClHdrOk(const u8* h) {  // a sealed page header, whole
     const ClPageHdr* p = (const ClPageHdr*)h;
     return h && p->magic == CL_HDR_MAGIC && p->version == 1 && p->size == sizeof *p && p->headerCrc == ClCrc32(h, 60);
@@ -85,6 +89,9 @@ static u8* ClPageHdrRead(const wchar_t* page, DWORD* err = NULL) {  // NULL = no
 // a readable header whose stamp is not the lot row's: a good page, but of another write (another save's). seal 0 = older manifest
 static bool ClOtherWrite(const u8* h, DWORD seal) { return seal && h && ((const ClPageHdr*)h)->headerCrc != seal; }
 static const char CL_OTHER_WRITE[] = "the page is of another write than the lot row's";
+// mutant: ["a copy of another write of the generation is taken", "return memcmp(own, h, sizeof(ClPageHdr)) ?", "return false ?"]
+// mutant: ["the row's stamp is not compared", "->headerCrc == seal ? NULL", "->headerCrc || seal ? NULL"]
+// mutant: ["a copy is taken only when it does not match the stamp", "->headerCrc == seal ? NULL", "->headerCrc != seal ? NULL"]
 // NULL = the copy header h (checked) is this page's: the page's own header bytes, or the row's seal when those are lost or another write's
 static const char* ClCopyProof(const u8* own, const u8* h, DWORD seal) {
     if (own && !ClOtherWrite(own, seal)) return memcmp(own, h, sizeof(ClPageHdr)) ? "the copy is of another write of this generation" : NULL;
@@ -100,6 +107,11 @@ static void ClSameTime(const wchar_t* from, const wchar_t* to) {
     SetFileTime(f, NULL, NULL, &a.ftLastWriteTime);
     CloseHandle(f);
 }
+// mutant: ["a good copy is written again", "if (!bad && !same && !other) {", "if (!bad && !other) {"]
+// mutant: ["the cap leaves out the new copy's size", "&n) + pn > g_clCopyCap", "&n) > g_clCopyCap"]
+// mutant: ["the page is written again without a renewal job", "} else if (bad && same && j.renew && !pe) {", "} else if (bad && same && !pe) {"]
+// mutant: ["a page that is only locked is written again", "} else if (bad && same && j.renew && !pe) {", "} else if (bad && same && j.renew) {"]
+// mutant: ["the damaged page gets no second name", "rc = ClKeepDamaged(j.page) && ClKeepDamaged(hdr) &&", "rc = ClKeepDamaged(hdr) &&"]
 // 1 written and read back, 0 nothing to do, -1 the page is not good (and no renewal can help), -2 over the cap, -3 write or
 // read-back failed, -4 the page is another write's. A good page decides what the copy holds; with `renew` (the copy was used) the copy writes the page again.
 // shortcut: a prune between the read and the write leaves an orphan or stale copy (the header compare refuses it)
@@ -132,6 +144,8 @@ static int ClCopyMake(const ClCopyJob& j) {
     free(own), free(h), free(p), free(ch), free(cp);
     return rc;
 }
+// mutant: ["a failed write is not tried again", "if (rc == -2 || rc == -3) ClCopyAgain(*j);", "if (rc == -2) ClCopyAgain(*j);"]
+// mutant: ["a copy over the cap is not tried again", "if (rc == -2 || rc == -3) ClCopyAgain(*j);", "if (rc == -3) ClCopyAgain(*j);"]
 static void ClCopyAgain(const ClCopyJob& j);
 static DWORD WINAPI ClCopyRun(void* arg) {
     ClCopyJob* j = (ClCopyJob*)arg;
@@ -166,6 +180,7 @@ static void ClOpenOk(const wchar_t* page) {
     for (DWORD& f : g_clOpenFailed)
         if (f == h) f = 0;
 }
+// mutant: ["a world-file open failure reads as a retry", "if (!page) return -6;", "if (!page && !g_clCopyPending) return -6;"]
 // an open that failed while a copy job or another process held the page is a retry, not a lost page (page NULL = not paged)
 static int ClOpenFail(const wchar_t* page) {
     if (!page) return -6;
@@ -194,11 +209,20 @@ static const int CL_COPY_BUSY_MAX = 12;  // then the page's own verdict stands; 
 static const char CL_COPY_BUSY[] = "the page or its copy cannot be read yet";
 static ClCopyDone g_clCopyDone[64];
 static int g_clCopyDoneAt;
+// mutant: ["another generation's verdict is used", "d.gen == j.gen && d.world == j.world && d.stamp == j.stamp", "d.world == j.world && d.stamp == j.stamp"]
+// mutant: ["another lot's verdict is used", "if (d.id == j.id && d.guid == j.guid && d.gen == j.gen && d.world == j.world && d.stamp", "if (d.guid == j.guid && d.gen == j.gen && d.world == j.world && d.stamp"]
 static ClCopyDone* ClCopySeen(const ClCopyJob& j, bool* fresh) {
     *fresh = false;
     for (ClCopyDone& d : g_clCopyDone)
         if (d.id == j.id && d.guid == j.guid && d.gen == j.gen && d.world == j.world && d.stamp == j.stamp && d.seal == j.seal) return &d;
-    ClCopyDone* d = &g_clCopyDone[g_clCopyDoneAt++ % 64];
+    // a slot counting locked reads is not taken: its count is what ends the asking
+    // shortcut: with all 64 slots counting, the ring takes one anyway; with 65 or more counting lots the overflow lots evict
+    // each other from that slot, so they get CL_COPY_BUSY as long as the locks last (extra reads only, nothing deleted).
+    // Keep the count per row if that shows up
+    ClCopyDone* d;
+    int tries = 0;
+    do d = &g_clCopyDone[g_clCopyDoneAt++ % 64];
+    while (d->busy && ++tries < 64);
     const ClCopyDone n = {j.id, j.guid, j.gen, j.world, j.stamp, j.seal, 0};
     *d = n, *fresh = true;
     return d;
@@ -207,12 +231,23 @@ static void ClCopyAgain(const ClCopyJob& j) {  // pool thread; a slot reused mea
     for (ClCopyDone& d : g_clCopyDone)
         if (d.id == j.id && d.guid == j.guid && d.gen == j.gen && d.world == j.world) InterlockedExchange(&d.again, 1);
 }
+// mutant: ["a page just written posts no copy", "d->retryAt = 0;\n    ClCopyPost(j);", "d->retryAt = 0;"]
 static void ClCopyNewPage(const ClCopyJob& j) {  // a page just written: whatever was known of this generation is gone
     bool fresh;
     ClCopyDone* d = ClCopySeen(j, &fresh);
     d->copy = d->busy = 0, d->retryAt = 0;
     ClCopyPost(j);
 }
+// mutant: ["a good page is replaced by its copy", "if (!why) {", "if (false) {"]
+// mutant: ["a posted-again copy is not posted", "if (InterlockedExchange(&d->again, 0) || fresh) ClCopyPost(j);", "if (fresh) ClCopyPost(j);"]
+// mutant: ["a locked page header writes the copy off", "const bool locked = bad && (ce || (!own && oe));", "const bool locked = bad && ce;"]
+// mutant: ["a locked copy is written off", "const bool locked = bad && (ce || (!own && oe));", "const bool locked = bad && !own && oe;"]
+// mutant: ["a missing copy is written off", "const bool missing = bad && !locked && !whole && (", "const bool missing = false && ("]
+// mutant: ["a copy without its header is written off", "|| GetFileAttributesW(chdr) == INVALID_FILE_ATTRIBUTES);", ");"]
+// mutant: ["no retry window", "d->retryAt = locked || missing ? GetTickCount64() + CL_COPY_RETRY_MS : 0;", "d->retryAt = 0;"]
+// mutant: ["a copy that fails is loaded", "        if (bad) {\n            Log(", "        if (false) {\n            Log("]
+// mutant: ["a locked copy is asked for without end", "d->busy && d->busy < CL_COPY_BUSY_MAX) ? CL_COPY_BUSY", "d->busy >= 0) ? CL_COPY_BUSY"]
+// mutant: ["a slot counting locked reads is taken for another lot", "while (d->busy && ++tries < 64);", "while (d->busy && ++tries < 0);"]
 // the page check's verdict `why` -> the file to load: a good page gets its copy queued (pages written earlier too); a bad one is
 // read from the copy when that passes and carries the page's header, `page` then names the copy. CL_COPY_BUSY = ask again
 static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* page) {
@@ -221,12 +256,12 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
     ClCopyDone* d = ClCopySeen(j, &fresh);
     const bool pending = g_clCopyPending != 0;  // sampled before the reads: a job may be half-way through a rewrite
     if (!why) {
-        d->copy = 0;  // the page is good: an earlier verdict on its copy is dropped
+        d->copy = d->busy = 0;  // the page is good: an earlier verdict on its copy and the locked reads are dropped
         if (InterlockedExchange(&d->again, 0) || fresh) ClCopyPost(j);
         return why;
     }
-    wchar_t copy[MAX_PATH];
-    ClCopyName(j.page, copy);
+    wchar_t copy[MAX_PATH], chdr[MAX_PATH];
+    ClCopyName(j.page, copy), _snwprintf_s(chdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
     if (!d->copy && GetTickCount64() >= d->retryAt) {  // a good verdict is not kept: the copy can rot or vanish
         DWORD oe = 0, ce = 0;
         u8* own = ClPageHdrRead(j.page, &oe);
@@ -237,7 +272,7 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
         if (!bad) bad = ClCopyProof(own, h, j.seal);
         // only files read whole (or empty) prove damage; a missing or locked one is read again later
         const bool locked = bad && (ce || (!own && oe));
-        const bool missing = bad && !locked && !whole && GetFileAttributesW(copy) == INVALID_FILE_ATTRIBUTES;
+        const bool missing = bad && !locked && !whole && (GetFileAttributesW(copy) == INVALID_FILE_ATTRIBUTES || GetFileAttributesW(chdr) == INVALID_FILE_ATTRIBUTES);
         free(own), free(h), free(p);
         d->busy = locked ? d->busy + 1 : 0;
         d->retryAt = locked || missing ? GetTickCount64() + CL_COPY_RETRY_MS : 0;
