@@ -453,6 +453,10 @@ static void TestClPend() {
         // exact list, written before the page, the save after it (two saves at one clock): restored
         wipe(), manifest(txt, L2, 0x77), page(11);
         assert(open(12) == 2 && g_clSet[1].id == L1 && g_clSet[1].gen == 3 && g_clSet[1].count == 5 && ClIcCarry(30, (DWORD)L1, (DWORD)(L1 >> 32)) == 1);
+        {  // the restored row's stamp is the page header's, so the load can tell that write from another save's
+            u8* hb = ClPageHdrRead(p1);
+            assert(hb && g_clSet[1].seal == ((const ClPageHdr*)hb)->headerCrc), free(hb);
+        }
         {  // the second copy: a damaged or missing newest page is restored from it; with both bad the older good page is
             wchar_t c1[MAX_PATH], ch1[MAX_PATH], h2[MAX_PATH];
             ClCopyName(p1, c1), _snwprintf_s(ch1, MAX_PATH, _TRUNCATE, L"%s.hdr", c1), _snwprintf_s(h2, MAX_PATH, _TRUNCATE, L"%s.hdr", p2);
