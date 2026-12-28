@@ -729,6 +729,9 @@ static int SwKeepAside(const wchar_t* nhd) {
     CutLast(dir);
     SwHalfMark half;
     if (SwHalf(dir, &half)) return SwKeptGood(dir, half), 0;  // junk: nothing to keep
+    // no such folder, whatever its name: nothing to keep (SwKeepCopy answers -1 for a name without .sims3)
+    // mutant: ["a missing folder of another name refuses the save", "ERROR_PATH_NOT_FOUND)) return 0;", "ERROR_PATH_NOT_FOUND)) (void)0;"]
+    if (GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES && (GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND)) return 0;
     if (g_swLast[0] && SwSame(dir, g_swLast)) return SwKept(1, g_swLast), 1;  // unchanged since that copy
     SYSTEMTIME t;
     GetSystemTime(&t);

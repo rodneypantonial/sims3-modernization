@@ -47,3 +47,15 @@ Open:
   selftest.cpp:687, selftest.cpp:448), machine loaded. Rerun quiet.
 - To look at: SwKeepAside returns 3 (refused) for a target folder not named *.sims3 and without .nhd (SwKeepCopy -1, nothing to move).
   Game save folders are *.sims3, so not reached in game [inferred].
+
+## Fourth pass (2026-12-28, native)
+- `--clouded` exit 0, `--savekeep` 1..15 exit 0 (own TEMP folder: the ts3n-cl*-test names are shared by every worktree).
+- Faults of the join, fixed in savewrite.cpp: op 13 written by a save nobody armed; a copy told as a rename (the .nhd was asked, not the
+  folder); an armed target without .nhd copied twice; op 19 of a name with no save gave -1 (lot-list: 2); a missing target folder without
+  `.sims3` refused the save. An empty target folder makes no `.keep-*` (check in SwKeepCopy, so an armed save and op 19 / 25 skip it too).
+- clouded-test.h: the fake game now runs SaveBackupHook when the target has a .nhd, as EA does (docs/12392 §3 moved the rename there).
+  Its asserts are unchanged.
+- savekeep 7: info step returns 11; ts3fixes acts on op 28 = -2 (SgBackstopTell, SgNotWritten, SaveHook's new name, docs/12393 on
+  bugfix/save-separate-1228). Without SaveHook (direct SaveGame, world change) there is no retry: old save intact, player told.
+- Open: the managed retry is not on this branch; save-separate's savewrite.cpp (op 13 id 3 / 4) merges near these edits. Mutants not run.
+  When a target without .nhd is renamed, op 28 = 3 and op 26 = 1 may both be told [inferred]. Managed selftests: second pass list.

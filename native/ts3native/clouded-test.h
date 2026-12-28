@@ -1418,6 +1418,8 @@ static void TestClouded() {
                 static bool skipInfo;
                 const auto sg = g_saveGameOrig;
                 const auto si = g_saveInfoOrig;
+                const auto sb = g_saveBackupOrig;
+                g_saveBackupOrig = [](void*, void*, const wchar_t*) -> DWORD { return 1; };
                 const LONG mode0 = ts3native_counters.saveMode;
                 const int tr0 = g_swTravel;
                 QueryPerformanceFrequency(&g_qpf);
@@ -1427,7 +1429,9 @@ static void TestClouded() {
                     assert(d == desc);
                     memset(pg, 0, 0x1000);
                     const DWORD ir = skipInfo ? 0 : SaveInfoHook(NULL, NULL, pg, 0, travelSave);
-                    if (put && to && ir != SW_KEEP_REFUSED) assert(ClWriteAll(to, put, (DWORD)strlen(put)));
+                    // as the game (0xAB1338): the backup step runs before the copy when the target has a .nhd; its 0 ends the save, target untouched
+                    const bool go = ir != SW_KEEP_REFUSED && (!to || (travelSave & 0xFF) || GetFileAttributesW(to) == INVALID_FILE_ATTRIBUTES || (SaveBackupHook(NULL, NULL, L"t") & 0xFF));
+                    if (put && to && go) assert(ClWriteAll(to, put, (DWORD)strlen(put)));
                     memset(pg, 0, 0x1000);
                     return gameR;
                 };
@@ -1777,7 +1781,7 @@ static void TestClouded() {
                     ts3native_counters.saveReady = ready0, to = nsrc, g_swInfoSite = site0;
                 }
                 DeleteFileW(as), DeleteFileW(fresh), DeleteFileW(other);
-                g_saveGameOrig = sg, g_saveInfoOrig = si, ts3native_counters.saveMode = mode0, g_swTravel = tr0;
+                g_saveGameOrig = sg, g_saveBackupOrig = sb, g_saveInfoOrig = si, ts3native_counters.saveMode = mode0, g_swTravel = tr0;
             }
             const ClU64 onLot[3] = {ids[1], 0x77, ids[1]};
             assert(ClIdsIn(ids, 2, onLot, 3) == 1 && ClIdsIn(ids, 2, onLot + 1, 1) == 0 && ClIdsIn(ids, 2, ids, 2) == 2);  // saved objects on the lot
