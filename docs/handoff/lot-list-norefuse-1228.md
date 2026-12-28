@@ -36,3 +36,15 @@ Step 1 done: package builds for 1.67 and EA 1.69 exit 0 with item 1 as it is (no
 `lot-list-norefuse-1228.items23.js.txt` is WRONG: it holds no edit for items 2 or 3, only `BlockedUse.cs` / `waitinglocals` route-plan edits of another lane. Do not run it as items 2/3. Not applied, not deleted (find its owner first). Items 2 and 3 have to be written from the design above; there is no prepared list.
 Correction to the WIP note: `DsRefuse` is still called with `ignored` = false after a copy-only save (`if (r != 0 && asked) DsRefuse(false, noSim);` in `SbRunOnce`), so its dialog branch is NOT dead until item 2 is done.
 Still not done: steps 2 to 6 (items 2 and 3, busy-gate proof for the removed overlap mutant, dead-code removal, mutants, selftests), ledger row, PLAN.md line.
+
+## Items 2 and 3 applied (2026-12-28, after 90235f0a2)
+- Code committed (90235f0a2): item 2, item 3 (`SaveRun.sSgKept` added: the edit script left `kept` local to `SbRun`, compile error). Both builds and refs-resolve-check pass. The edit script is deleted; the "script is WRONG" note above is obsolete.
+- `DsRefuse` stays: still called for ignored saves (barrier line 556 area and `DirectSave.cs:134`). Only its dialog branch is unreachable.
+- Selftests green: savebarrier (mutants 84/84; overlap cases "copy-only", "kept name", "refused A under move B" added), directsave 40/40, savekept 20/20, clearnpc 70/70, saveguard 509/509.
+- Overlap mutant restored as "a refused save underneath clears the other save's alarms". Reason: keep `&& !SaveGate.Shared()`. In the game it is covered only by the SaveName claim, not by the busy gate; if the claim failed, a refused save underneath would clear the alarms of the save on top and silently lose an NPC. This replaces the busy-gate reasoning in the WIP note.
+- clearnpc: removed the obsolete mutant "refused though a new name follows" (its code went with item 1).
+
+## First for the next agent
+1. saveaudit still exits 1: `mutant anchor missing: uint w = ea();` (run.ts, stale anchor; fix and rerun, more may follow).
+2. Mutants "list i2" / "list i3" (rows in SaveGuardTest.cs:804-806 pass; their `// mutant:` lines, `CloudedSaveManifest.cs:65` and `CloudedSaveGuard.cs:1223`, not applied by hand).
+3. New mutants for items 1-3, householdexempt / hookbodies / waitinglocals, ledger row, PLAN.md line.

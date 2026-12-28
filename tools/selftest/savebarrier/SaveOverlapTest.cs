@@ -354,6 +354,11 @@ namespace Ts3Fixes
                 Check("the last save clears them", sDvList.Count == 0);
             }
 
+            // the guard on a refused save's DvClear. SbLent() is stubbed false here, so this tests the guard, not a real game sequence
+            World("refused A under move B"); sDrain.Add("A"); sWantRefuse.Add("A"); sWantDv.Add("B"); sFollows = true;
+            a = Start("A", false, CloudedSaveGuardCore.kGame); b = Start("B", false, CloudedSaveGuardCore.kMove);
+            Resume(a); Check("A refused", a.Result == 11); Resume(b); Is("B's alarms", Saw("B alarms"), "1");
+
             // three deep: the first is not forgotten when the two above it leave
             World("three stacked, first still in"); sWantCarry.Add("A");
             {
@@ -363,7 +368,7 @@ namespace Ts3Fixes
             }
 
             // rule 12-27: a Sim that cannot be put back, or a kept name, never stops a save
-            foreach (string how in new[] { "before", "go without a copy", "alarm" })
+            foreach (string how in new[] { "before", "go without a copy", "alarm", "copy-only", "kept name" })
                 foreach (bool follows in new[] { true, false })
                     foreach (int copy in new[] { 1, -1 })
                     {

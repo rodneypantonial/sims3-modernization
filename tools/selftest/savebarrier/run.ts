@@ -160,6 +160,7 @@ const over: [string, string, string, string][] = [
   ['the options save does not wait', 'sb', 'SbQueue(kind, asked);\n            if (!SbBusy()) return false;', 'if (!SbBusy()) return false;'],
   ['the options refusal is not told', 'sb', 'if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));\n            return true;', 'return true;'],
   ['a save on top clears the running save\'s alarms', 'sb', 'try { if (!SaveGate.Shared()) DvClear(); }', 'try { DvClear(); }'],
+  ['a refused save underneath clears the other save\'s alarms', 'sb', ' && !SaveGate.Shared()) DvClear(); SaveThaw();', ') DvClear(); SaveThaw();'],
   ['the gate forgets the third save down', 'sb', 'sAt = now; In i = new In();', 'if (sIn.Count > 1) sIn.RemoveAt(0); sAt = now; In i = new In();'],
   ['a request is named late, by SaveName', 'sb', 'name != null ? CloudedSaveGuardCore.File(name) : SbAsked();', 'SbAsked();'],
   ['the owed file name keeps no one form', 'core', 'Bare(save) + ".sims3"', 'save'],
