@@ -103,6 +103,12 @@ namespace Ts3Fixes
             {
                 if (actor == null || !bSimCanRoute || inputLot == null || inputLot.IsWorldLot || !ShortcutOn("farthestsorted"))
                     return FarthestOrig(inputLot, actor, bSimCanRoute);
+                return FarthestSorted(inputLot, actor);
+            }
+            // Apart, so the hook frame (EA's body can sleep under it) holds no RouteProfile, Entry or closure of ours.
+            // shortcut: this switched-off body still holds them across its own plans; split it before farthestsorted ships on.
+            static Lot FarthestSorted(Lot inputLot, Sim actor)
+            {
                 int[] c = PatchCounters();
                 c[139]++;
                 List<Lot> lots = new List<Lot>();

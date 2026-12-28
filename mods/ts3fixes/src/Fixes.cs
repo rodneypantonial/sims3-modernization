@@ -5202,12 +5202,26 @@ namespace Ts3Fixes
             string who, bool asyncOk)
         {
             ulong task = Simulator.CurrentTask.Value;
+            string oldWho;
+            bool oldAsync;
+            bool had = SpotCtxPush(task, who, lot, asyncOk, out oldWho, out oldAsync);
+            try { return SafeSpotBody(sim, lot, near, out pos, out fwd); }
+            finally { SpotCtxPop(task, had, oldWho, oldAsync); }
+        }
+        // No SpotCtx (ours) in SafeSpot's frame: the check below can sleep, and a save then would store the type name.
+        static bool SpotCtxPush(ulong task, string who, Lot lot, bool asyncOk, out string oldWho, out bool oldAsync)
+        {
             SpotCtx was;
             bool had = sSpotCtx.TryGetValue(task, out was);
+            oldWho = was.Who; oldAsync = was.AsyncOk;
             if (sSpotCtx.Count >= 64) sSpotCtx.Clear();  // bounded: a task killed mid-check never removes itself
             sSpotCtx[task] = new SpotCtx { Who = who + "@" + lot.Name, AsyncOk = asyncOk };
-            try { return SafeSpotBody(sim, lot, near, out pos, out fwd); }
-            finally { if (had) sSpotCtx[task] = was; else sSpotCtx.Remove(task); }
+            return had;
+        }
+        static void SpotCtxPop(ulong task, bool had, string oldWho, bool oldAsync)
+        {
+            if (had) sSpotCtx[task] = new SpotCtx { Who = oldWho, AsyncOk = oldAsync };
+            else sSpotCtx.Remove(task);
         }
         // safespotnospot: the footprint FindGoodLocation(sim, ...) places, species and age flags (0 = unknown)
         static uint NoSpotKind(Sims3.Gameplay.Actors.Sim sim)
