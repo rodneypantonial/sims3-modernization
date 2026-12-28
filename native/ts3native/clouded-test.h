@@ -456,6 +456,9 @@ static void TestClPend() {
         wipe(), manifest(txt, L2, 0x70), page(11);
         assert(open(12) == 2 && ClStaleOf(L1) == 1 && there(k));
         lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p1));
+        // a stale load also keeps a page it cannot date to this save (written after it)
+        wipe(), manifest(txt, L2, 0x70), page(13);
+        assert(open(12) == 1 && !ClStaleOf(L1) && there(k));
         // not proven (the loaded save file is not known): kept, told, not loaded
         wipe(), manifest(txt, L2, 0x70), page(11), age(txt, 10), lots(0);
         assert(ClOpenImpl() == 1 && ClStaleOf(L1) == 2 && there(k));
@@ -490,7 +493,7 @@ static void TestClPend() {
             hp.pkgLength = 1, hp.pkgCrc = ClCrc32((const u8*)"p", 1), hp.objectCount = 5, hp.censusHash = 9;
             ClHdrSeal(&hp);
             assert(ClWriteAll(p4, "p", 1) && ClWriteAll(h4, &hp, sizeof hp));
-            age(p4, 10), age(p1, 11);
+            age(p4, 11), age(p1, 12);
         }
         assert(open(12) == 2 && g_clSet[1].gen == 3);
         DeleteFileW(p4), DeleteFileW(h4), DeleteFileW(k4);
