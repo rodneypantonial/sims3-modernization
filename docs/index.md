@@ -1315,4 +1315,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/save-own-interactions-1228.md` (2026-12-28): own interactions out of saves: sweep of other objects of ours, running-instance verdict, selftest, open items.
 - [saverun-frames-1228](handoff/saverun-frames-1228.md): our types out of Sim task frames that can sleep during a save (SaveRun, UfLeave, UfPre, UfArrive), else the type name goes into the save.
 - [handoff/keep-v037-bodies-1228.md](handoff/keep-v037-bodies-1228.md): six _v037 kept bodies, hookbodies per release, proposed v0.3.7 acceptance lines (bugfix/keep-v037-bodies-1228)
-- [handoff/save-keep-old-1228.md](handoff/save-keep-old-1228.md): keep the old save when `.nhd` is missing or the copy of the new save fails (0x10); `--savekeep`, ClIcCarry op 26.
+- [handoff/save-keep-old-1228.md](handoff/save-keep-old-1228.md): keep the old save when `.nhd` is missing or the copy of the new save fails (0x10); `--savekeep`, ClIcCarry op 26/27, marker `ts3native-half-<name>.sims3`.

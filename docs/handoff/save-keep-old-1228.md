@@ -37,4 +37,17 @@ Diff 40cdd1f92..956a06bf0 against this doc: no new switch; no teleport or fake; 
 - An older asi has no op 26/27: managed code catches it and shows nothing or an empty folder name.
 - Not run in game. Mutant lines not run (they run at the fold).
 - 956a06bf0 did not compile the managed mod (`Carry(27, (ulong)i, 0)`, CS1503). Fixed with `(uint)i`: `build-fixes.ts` clean on Steam and EA 1.69 reference assemblies, `refs-resolve-check.ts` 0 unresolved on both [verified, run].
-- `tools/selftest/savekept` fails to compile (`CbCheck.ReplayFail`, `ResetException`); this branch touches none of its sources [inferred pre-existing, not run on the base].
+- `tools/selftest/savekept` did not compile (stubs stale since ba2a74081 and 7c2272e33); stubs added, 29 of 29 ok, mutants 20/20.
+
+## Second review (2026-12-28)
+
+- Half-written target: `ts3native-half-<name>.sims3` beside Saves, written before the copy of the new save (hash 0), given the target's hash on 0x10, deleted when a save works. While it matches, the target is not copied, backed up or named; EA's backup step is skipped and the notice keeps naming the good copy.
+- A copy cut off by a crash leaves hash 0: the target counts as half written until a save works, even if the player renamed a kept copy back over it first.
+- Move-aside is all or none: a part move is moved back (answer 3). Answer 4 now means moving back failed too; the notice names both folders.
+- `.keep-*` folders are unlimited. Half targets are no longer kept, and nothing deletes good copies automatically.
+- `--savekeep 8..10`: two failed saves (half target with and without `.nhd`), a copy cut off by a crash. 6 and 7 now expect the new rules.
+
+### Open at context cap (WIP)
+
+- The second-review changes to `savewrite.cpp`, `selftest.cpp` and `CloudedSaveGuardCore.cs` are NOT compiled and NOT run. The statements above about them describe intent.
+- To do: `build.cmd out\save-keep-old-1228` (from `native\ts3native`, when no other selftest.exe or cl runs); `--savekeep 1..10`; 7, 8, 9, 10 must fail with `savewrite.cpp` from 05626b99b and pass now; native selftest; saveguard, saveaudit, savekept; `build-fixes.ts` and `refs-resolve-check.ts` for Steam 1.67 and EA 1.69; `builds.ts add`.
