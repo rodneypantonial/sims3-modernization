@@ -27,7 +27,7 @@ const sites: [string, string][] = [
   ['UnseenFallback.cs', '"unseenfbpre route goal"'], ['UnseenFallback.cs', '"unseenfbarrive hand-off"'], ['UnseenFallback.cs', '"unseenfbleave route goal"'],
   ['UnseenFallback.cs', '"unseenfbghost hand-off"'], ['UnseenFallback.cs', '"unseenfb route goal"'],
   ['Fixes.cs', '"home", Target.Name'], ['Fixes.cs', '"homeshell", Target.Name'], ['Fixes.cs', '"building", proxy.CatalogName'], ['Fixes.cs', 'name, lot.Name'],
-  ['UnseenFallbackFinish.cs', '"unseenfbfinish route end"'], ['UnseenVisitTrip.cs', '"visitwalkfinish", t.Lot.Name'], ['TripStage.cs', '"staged", kind'],
+  ['UnseenFallbackFinish.cs', '"unseenfbfinish route end"'], ['UnseenVisitTrip.cs', '"visitwalkfinish", lot.Name'], ['TripStage.cs', '"staged", kind'],
   ['PetLongHome.cs', '"petlonghome", lot.Name'], ['RabbitHoleDirect.cs', '"rabbithole direct"'], ['RabbitHoleDirect.cs', '"rhoutside"'],
   ['RouteSources.cs', '"legsnap"'], ['RouteSources.cs', '"bouncerplace"'], ['AlibiWalk.cs', '"alibiwalk", name'], ['BoatTrip.cs', '"boattrip shore"'],
   ['UnseenBoat.cs', '"unseenboat houseboat"'], ['UnseenBoat.cs', '"unseenboat route goal"'], ['HouseboatGangwayRescue.cs', '"houseboatgangwayrescue"'],

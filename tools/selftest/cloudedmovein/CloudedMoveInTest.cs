@@ -74,6 +74,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sCbFails = new Dictionary<ulong, int>();   // CbPageIn's counted refusals
         static readonly List<int> pages = new List<int>(); static readonly List<string> log = new List<string>();
         static bool HlBorn(ulong id) { return born; }
+        static void SaveSleep(uint t) { Simulator.Sleep(t); }
         static void HlPage(ulong id, string why) { pages.Add(Simulator.Now); if (pageFails) { int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = f + 1; } if (pageThrows) throw new Exception("page"); if (pages.Count == pageIn) born = false; }
         static void ShortcutLog(string s) { log.Add(s); }
         static readonly List<ulong> sFsAccepted = new List<ulong>(); static readonly List<ulong> marked = new List<ulong>(); static void SgMarkBad(ulong id, bool bad) { if (bad) marked.Add(id); } static readonly List<string> notices = new List<string>(); static int copiesAtApply;

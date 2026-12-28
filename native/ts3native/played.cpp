@@ -253,10 +253,8 @@ static bool PlUnsaved(const char* key) { return !strncmp(key, "unsaved_", 8); }
 
 static bool g_plLostLine;  // the last line was a lost-list one: its answer needs no open played file
 
-static u8 PlLostLine(const char* s) {
+static u8 PlLostLine(const char* s, const wchar_t* base) {
     u64 id;
-    wchar_t base[MAX_PATH];
-    UserSims3Dir(base);
     if (!strncmp(s, "lostadd ", 8) && PlParseId(s + 8, s + strlen(s), &id)) return LsAdd(id);
     if (!strncmp(s, "lostdel ", 8) && PlParseId(s + 8, s + strlen(s), &id)) { LsDel(id); return 1; }
     if (!strncmp(s, "lostis ", 7) && PlParseId(s + 7, s + strlen(s), &id)) return PlHas(g_ls, g_lsN, id);
@@ -269,7 +267,7 @@ static u8 PlLostLine(const char* s) {
         return ok;
     }
     if (!strncmp(s, "lostsave ", 9) && PlKeyOk(s + 9)) {
-        const u64 mark = ClSavedMarkPeek();  // the stamp lines of this save need the same mark
+        const u64 mark = ClSavedMark();
         const bool ok = mark ? LsWrite(base, s + 9, mark) : g_lsN == 0;
         if (g_lsN || !ok) Log("lost: %s: %d Sims, save mark %016llX, %s", s + 9, g_lsN, mark, ok ? "written" : "NOT written");
         return ok;
@@ -286,7 +284,12 @@ static void PlLine(const char* s) {
     u64 id;
     g_plAnswer = 0;  // unknown or rejected: never the answer to the line before
     g_plLostLine = !strncmp(s, "lost", 4);
-    if (g_plLostLine) { g_plAnswer = PlLostLine(s); return; }
+    if (g_plLostLine) {
+        wchar_t base[MAX_PATH];
+        UserSims3Dir(base);
+        g_plAnswer = PlLostLine(s, base);
+        return;
+    }
     if (!strncmp(s, "open ", 5)) {
         char old[104];
         SCpy(old, g_plKey);
@@ -317,7 +320,7 @@ static void PlLine(const char* s) {
     } else if (!strncmp(s, "seal ", 5) && PlParseId(s + 5, s + strlen(s), &id)) {
         if (!g_plOpen) return;
         g_plSeal = id;
-        g_plSealNhd = ClSavedMarkPeek();  // "ownend" comes after this and needs the same mark
+        g_plSealNhd = ClSavedMark();
         if (!PlUnsaved(g_plKey)) PlSave();
     } else if (!strncmp(s, "sealis ", 7) && PlParseId(s + 7, s + strlen(s), &id)) {
         // the mark is asked only at the right clock: a wrong one leaves it for the next question

@@ -50,13 +50,15 @@ for (const [rule, helpers] of Object.entries(rules)) {
 // every Put of a route rule sits in a Start helper (or JigStart)
 const puts = [...bu.matchAll(/SaveHold\.Put\(/g)].length;
 let putsInStart = 0;
-for (const h of ['JigStart', 'UseStart', 'RuStart', 'RaStart', 'VlStart', 'SrStart', 'UnStart', 'RaPointHold']) {
-  const b = body(bu, h, new RegExp(`\\n\\s+(int|long) ${h}\\(`));
+for (const h of ['JigStart', 'UseStart', 'RuStart', 'RaStart', 'VlStart', 'SrStart', 'UnStart', 'RaPointHold', 'BuBeginCase']) {
+  const b = body(bu, h, new RegExp(`\\n\\s+(static )?(int|long) ${h}\\(`));
   if (!b) { check(false, `${h}: body found`); continue; }
   putsInStart += [...b.matchAll(/SaveHold\.Put\(/g)].length;
 }
 // the frozen-copy overload BuApproach(Sim, Route, BuCase) wraps the case in a token for the live helper (group F2); only frozen v035/v034 copies call it
 putsInStart += [...(body(bu, 'BuApproach', /\n\s+static int BuApproach\(Sim sim, Route r, BuCase k\)/) ?? '').matchAll(/SaveHold\.Put\(/g)].length;
+// route frames D: BuBeginCase never sleeps and hands its token to BuBeginKey, which drops it unless it keeps the case
+check(/if \(!keep\) SaveHold\.Drop\(t\);/.test(body(bu, 'BuBeginKey', /\n\s+static long BuBeginKey\(/) ?? ''), 'BuBeginKey: drops an unkept token');
 check(puts === putsInStart && puts >= 7, `BlockedUse.cs: ${puts} Put calls, ${putsInStart} in Start helpers`);
 // group F2: the sleeping frames of reachuse2 hold tokens, not our classes (the old TryResolve overload is frozen-copy only)
 for (const h of ['RaStart', 'JigBegin'])
@@ -85,8 +87,11 @@ const uf = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'UnseenFallback.cs
 const urb = body(uf, 'UrRepairSim', /\n\s+static bool UrRepairSim\(/) ?? '';
 check(urb !== '' && !/\b(SpotVerdicts|RouteProfile|var)\b|Verdicts\(lot\)|\bSpotVerdict\(|ProfileOf\(/.test(urb) && /SpvHoldFor\(/.test(urb) && /SpotVerdictH\(/.test(urb) && /try\s*\{[^{}]*SpotVerdictH\([^{}]*\}[^\n]*\s*finally\s*\{\s*SaveHold\.Drop\(/.test(urb), 'UrRepairSim: sleeping check holds only the SaveHold number');
 // each End helper drops
-for (const h of ['JigEnd', 'RuEnd', 'RaEnd', 'VlEnd', 'SrEnd', 'UnEnd', 'WhsFinish', 'BuEnd'])
+for (const h of ['JigEnd', 'RuEnd', 'RaEnd', 'VlEnd', 'SrEnd', 'WhsFinish', 'BuEnd'])
   check(/SaveHold\.Drop\(/.test(body(bu, h, new RegExp(`\\n\\s+(int|void) ${h}\\(`)) ?? ''), `${h}: drops the token`);
+// UnEnd drops through UnAfterKey > UnRead > UnTake (Unstuck.cs, route frames D)
+const un = readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'Unstuck.cs'), 'utf8');
+check(/UnAfterKey\(/.test(body(bu, 'UnEnd', /\n\s+int UnEnd\(/) ?? '') && /if \(!UnRead\(h, /.test(un) && /UnCase k = UnTake\(t\);/.test(un) && /SaveHold\.Drop\(t\);/.test(un), 'UnEnd: drops the token');
 // RunHook
 const vi = fx.indexOf("SaveHold.Put(VisitTripBegin(actor, Target");  // the live hook; the frozen _v035 copy calls VisitTripBegin earlier in the file
 const run = fx.slice(fx.lastIndexOf("public bool RunHook()", vi), fx.indexOf("return VisitTail(", vi));
