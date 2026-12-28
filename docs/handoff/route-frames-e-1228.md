@@ -17,4 +17,5 @@ Leftovers of the route-frames fix (groups A and B). Not run in game, not merged;
 
 hookbodies: PASS with no new allow.txt line (LiveMeta is not a compared hook body) [verified].
 Tests (singly): build 1.67 and EA 1.69 refs, waitinglocals, hookbodies, saveaudit, householdexempt, autlive, autshadow, autqueue,
-autonomyfix, savehold, oldframes (see commit). No selftest-all, gate or game run.
+autonomyfix, savehold PASS. oldframes FAILs 2+2 rows (`CbTask.Simulate@v0.3.6`, `FarthestHook` closure `b__3a4@v0.3.6`): neither is in a file
+this branch touches, so taken as inherited from the base [inferred, base not run]; open. No selftest-all, gate or game run.
