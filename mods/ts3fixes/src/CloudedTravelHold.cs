@@ -15,8 +15,10 @@
 // mutant: ["the dry run can commit", "return kThDry;", "return 0;"]
 // mutant: ["the trip home goes with a lot out", "            if (!go) return;", ""]
 // mutant: ["a refused trip home can never be asked for again", "TravelUtil.PlayerMadeTravelRequest = false;", ""]
-// mutant: ["the flag stays after a refused trip home", "finally { if (!go) ThHomeOff(); }", "finally { }"]
+// mutant: ["the flag stays after a refused trip home", "finally { sThHomeHolding = false; if (!go) ThHomeOff(); }", "finally { }"]
 // mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
+// mutant: ["a quit during the hold leaves the request set", "if (sThBusy || sThHomeHolding) TravelUtil.PlayerMadeTravelRequest = false; ", ""]
+// mutant: ["the trip home hold is not marked", "sThHomeHolding = true;", ""]
 // mutant: ["a stuck hold keeps the long save wait", "if (step == CloudedTravelHoldCore.kGo) CloudedCore.TripWait = false;", "CloudedCore.TripWait = false;"]
 // mutant: ["a pending drop is not progress", "if (RcDropPending(id) && !RcDropStuck(id)) stamp = CbNowUs();", ""]
 // mutant: ["a swept trip keeps the short wait", "CloudedCore.TripWait = false;   // the trip that froze", "// the trip that froze"]
@@ -73,7 +75,8 @@ namespace Ts3Fixes
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
         static bool sThEdit;   // inside EA's EditWorld: a save there is the trip's own
-        static void ThReset() { sThEdit = sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThFares.Clear(); CloudedCore.TripWait = false; sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static bool sThHomeHolding;   // the trip home has its own task and no sThBusy
+        static void ThReset() { if (sThBusy || sThHomeHolding) TravelUtil.PlayerMadeTravelRequest = false; sThHomeHolding = sThEdit = sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThFares.Clear(); CloudedCore.TripWait = false; sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
 
         // what CloudedCore.TripMore watches: any sign that a page-in is under way
         static void ThTripSign(out int objects, out long stamp)
@@ -212,8 +215,9 @@ namespace Ts3Fixes
         static void ThHomeTask()
         {
             bool go = false;
+            sThHomeHolding = true;
             try { go = ThHomeHold(); }
-            finally { if (!go) ThHomeOff(); }
+            finally { sThHomeHolding = false; if (!go) ThHomeOff(); }
             if (!go) return;
             SaveFreeze("travel home");
             bool ok = false;
