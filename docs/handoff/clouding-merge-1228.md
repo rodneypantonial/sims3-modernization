@@ -182,3 +182,19 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   with --game game-copy/assemblies-ea169: 0 unresolved, exit 1 for the known ForceWitchWandsHandlers.cs:151 lookup.
 - Not done: selftest-all, gate, mutants, game run, push, builds.json rows, native build (no native change).
 - To merge: 6a change (14ff6b8c9), 6b, trip hold port, replay fix, route-frames, freeze parts.
+
+## Part 11 (2026-12-28): replay fix merged (not pushed)
+- 48c4d894f merges 4194e84b3 (refslost-after-replay-1228). No conflict. Changed-line sets equal those of each parent in all 9
+  files, so SaveRun frames, own interactions, SafeSpot and `_v037` bodies are unchanged. PLAN.md 6121 lines, docs/index.md 1317,
+  ledger 664 (ours + the source's one line each). Registry not touched by the source.
+- ae6e360ee (pedestal View put back, `RcPedestalView`, kCloudedPedestalView) is not in HEAD or in 4194e84b3 and none of its code
+  is present. It stays on bugfix/recloud-pedestal-view-1226 and bugfix/pedestal-repro-1227: do not merge those as they are.
+- ts3fixes built from 48c4d894f: build/steam167/ts3fixes.package sha256 08c01d8f0049ba51, build/ea169 2eff9ae74aa5d3f7.
+  TS3_BUILD_DIR must be an absolute path (relative: CS0006). refs-resolve 1.67: 0 unresolved; 1.69: 0 unresolved, exit 1 for the
+  known agent lookup ForceWitchWandsHandlers.cs:151.
+- Exit 0, one at a time: saveaudit, saveguard, hookbodies, oldframes, waitinglocals, householdexempt, cloudinggates.
+- 6b (1e51d0501) `git merge-tree` conflicts, nothing merged: PLAN.md, docs/index.md, native/ts3native/{clouded-offload.inl,
+  clouded-test.h, clouded.cpp, ts3native.cpp}, tools/harness/page-files.ts, tools/harness/repros.json (keyed merge driver
+  refuses the reformatted base).
+- Not done: selftest-all, gate, mutants, game run, push, builds.json rows, native build (no native change).
+- To merge: 6a change (14ff6b8c9), 6b, trip hold port, route-frames, freeze parts.
