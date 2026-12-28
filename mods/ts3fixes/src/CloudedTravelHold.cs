@@ -28,6 +28,7 @@
 // mutant: ["a trip refused by EA is silent", "\"refused \" + BoardRefusal(sims, world)", "\"refused\""]
 // mutant: ["a throw in the boarding check is swallowed", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); throw; }", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); }"]
 // mutant: ["a trip home after a household switch is dropped silently", "if (traveler && !ThReselect(GameStates.TravelHousehold))", "if (false)"]
+// mutant: ["a caller that cannot wait gets no loss warning", "SgTripLoss();   // warns as ThHold does", ""]
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
@@ -171,6 +172,7 @@ namespace Ts3Fixes
                 ok = !SbBusy() && ThAttempt();
                 CloudedCore.TripWait = !ok;
             }
+            SgTripLoss();   // warns as ThHold does
             ThLog(why + ": caller cannot wait, one try ok=" + (ok ? 1 : 0));
             return true;
         }
