@@ -1,8 +1,9 @@
 # keep-v037-bodies-1228 (bugfix/keep-v037-bodies-1228, from ef909e57f, not merged, not pushed)
 
-Done: merged oldframes v0.3.7 base (74157c74f); kept released v0.3.7 bodies as _v037 for BDlHook.RemoveHook, DoorGenHouseholdHook.AddHook, BDvHook.DisposeHook, CbLotHook.MoveInHook/MoveOutHook, DrPlDestroyHook.DestroyHook, LsfGhostHook.GhostHook; hookbodies compares v0.3.5, v0.3.6, v0.3.7 and fails on an unlisted release tag; four #locals@v0.3.7 lines (false matches, checked).
+Done: merged oldframes v0.3.7 base (74157c74f); kept released v0.3.7 bodies as _v037 for BDlHook.RemoveHook, DoorGenHouseholdHook.AddHook, BDvHook.DisposeHook, CbLotHook.MoveInHook/MoveOutHook, DrPlDestroyHook.DestroyHook; hookbodies compares v0.3.5, v0.3.6, v0.3.7 and fails on an unlisted release tag; four #locals@v0.3.7 lines (false matches, checked).
 
-Notes [verified by source comparison]: the old copies call only helpers that exist with the same signature. CbFirst changed (more thorough page-in) and is correct to call; LsfMarry only counts differently. The copies skip what HEAD added around the call (FsnTouch, UdHouseGone, MgLot/HlPageSync/RsMoveIn, destroy diagnostics), as the released body did.
+Notes [verified by source comparison]: the old copies call only helpers that exist with the same signature. CbFirst changed (more thorough page-in) and is correct to call; The copies skip what HEAD added around the call (FsnTouch, UdHouseGone, MgLot/HlPageSync/RsMoveIn, destroy diagnostics), as the released body did.
+Left out: LsfGhostHook.GhostHook. Its released IL equals BfxSingedHook.AddHook of v0.3.5, v0.3.6 and v0.3.7, so a copy makes a dropped BfxSinged frame resume in GhostHook_v037 (oldframes FAIL, 1 per base). A save asleep in GhostHook restarts once and LsfMarry (ghost made marriageable) is skipped; it needs its own v0.3.7 acceptance line.
 Seen, not changed: DoorGenHouseholdHook.AddHook at HEAD calls FsnTouch twice.
 
 ## Open: hookbodies still FAILs for v0.3.7 on 93 methods (Rodney is asked; nothing added to allow.txt)

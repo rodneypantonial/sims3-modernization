@@ -1308,4 +1308,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [syncroute-caller-1227](handoff/syncroute-caller-1227.md): sync-plan burst caller log (`LogFallbackCaller`), queue `syncroute-caller-1227`, gate state.
 - [fvcroad-stall-1228](handoff/fvcroad-stall-1228.md): EA road search (`FindPlaceOnRoadOffScreen`) stalls the sim thread; road view by terrain probes (`farviewcars`), `FarRoadAsk` hold (`farroad:` log), queue `fvcroad-stall-1228`.
 - `docs/1074-lot-repair-older-page.md` (2026-12-28, selftest only, NOT RUN): a damaged clouded lot loads an older page (`kCloudedLotRepair` ON, op 26, counter 9998); household and unknown scope get a notice only; moved objects skipped (sidecar `page.<lot>.<gen>.pkg.ids`); queues `lot-repair-page-1228-{steam167,ea169}`.
-- [handoff/keep-v037-bodies-1228.md](handoff/keep-v037-bodies-1228.md): seven _v037 kept bodies, hookbodies per release, proposed v0.3.7 acceptance lines (bugfix/keep-v037-bodies-1228)
+- [handoff/keep-v037-bodies-1228.md](handoff/keep-v037-bodies-1228.md): six _v037 kept bodies, hookbodies per release, proposed v0.3.7 acceptance lines (bugfix/keep-v037-bodies-1228)

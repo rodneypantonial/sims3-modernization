@@ -97,12 +97,6 @@ namespace Ts3Fixes
                 GhostOrig(sim, bResetAge, modifyHousehold);
                 try { LsfMarry(sim); } catch (Exception) { LsfCount(kLsfMarry + 2); }
             }
-            // Released v0.3.7 body, kept for saved frames (docs/1021). Do not change.
-            public void GhostHook_v037(Sim sim, bool bResetAge, bool modifyHousehold)
-            {
-                GhostOrig(sim, bResetAge, modifyHousehold);
-                try { LsfMarry(sim); } catch (Exception) { sLsfErrors++; }
-            }
             public void GhostOrig(Sim sim, bool bResetAge, bool modifyHousehold) { } // receives Urnstone.GhostToSim's original header
         }
 
