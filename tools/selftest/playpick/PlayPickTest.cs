@@ -67,8 +67,20 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.Rank(false, true, true, false) == 0 && CloudedPlayPickCore.Rank(false, true, false, true) == 1, true, "teen+ before child");
         Eq(CloudedPlayPickCore.Rank(false, false, true, false) == 2 && CloudedPlayPickCore.Rank(false, true, false, false) == 2, true, "pet, toddler last");
         Eq(CloudedPlayPickCore.Rank(true, true, false, false) == -1, true, "baby never");
-        Eq(CloudedPlayPickCore.BodyOk(false), false, "nobody, lot in or out: needs a place");
-        Eq(CloudedPlayPickCore.BodyOk(true), true, "a Sim there");
+        Eq(CloudedPlayPickCore.EaCanBe(false, false), false, "nobody, lot in or out: needs a place");
+        Eq(CloudedPlayPickCore.EaCanBe(true, false), true, "a Sim there");
+        Eq(CloudedPlayPickCore.EaCanBe(true, true), false, "never selectable: EA passes it over");
+        Eq(CloudedPlayPickCore.MayPlace(false, false, false, false, true, 0), true, "free adult");
+        Eq(CloudedPlayPickCore.MayPlace(false, false, false, false, false, 0), false, "away: not first");
+        Eq(CloudedPlayPickCore.MayPlace(true, false, false, false, false, 0), true, "away: last resort");
+        Eq(CloudedPlayPickCore.MayPlace(false, false, false, false, true, -1), false, "baby: not first");
+        Eq(CloudedPlayPickCore.MayPlace(true, false, false, false, false, -1), true, "baby: last resort");
+        Eq(CloudedPlayPickCore.MayPlace(true, true, false, false, true, 0), false, "has a Sim");
+        Eq(CloudedPlayPickCore.MayPlace(true, false, true, false, true, 0), false, "never selectable");
+        Eq(CloudedPlayPickCore.MayPlace(true, false, false, true, true, 0), false, "dead");
+        Eq(CloudedPlayPickCore.GoAfterThrow(false, CloudedPlayPickCore.kGo), true, "throw: goes on");
+        Eq(CloudedPlayPickCore.GoAfterThrow(true, CloudedPlayPickCore.kGo), false, "throw after No");
+        Eq(CloudedPlayPickCore.GoAfterThrow(false, CloudedPlayPickCore.kDrop), false, "throw while quitting");
         Console.WriteLine(bad == 0 ? "playpick: all cases passed" : "playpick: " + bad + " FAILED");
         return bad == 0 ? 0 : 1;
     }

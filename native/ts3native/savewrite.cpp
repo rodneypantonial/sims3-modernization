@@ -622,6 +622,7 @@ static int SwKeepNow(const wchar_t* root, bool move = false) {
     SYSTEMTIME t;
     GetSystemTime(&t);
     if (!end) return -1;
+    SlimWait();  // [SaveSlim]: the worker may still rewrite the save being copied; a save itself runs on this thread, never beside us
     // a rename is of <user>\Saves\<name> only, 2 when it is not there; a copy finds its source as a travel save does
     const int u = (int)(end - root);
     const int r = !move ? (PathFmt(nhd, L"%.*s\\now.nhd", u, root) ? SwKeepCopy(nhd, t, true) : -1)

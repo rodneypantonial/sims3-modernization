@@ -42,7 +42,7 @@ namespace Ts3Fixes
                     return;
                 }
                 PpMake(lotId, lot, born);
-                if (born && !FsBodyThere(lot))
+                if (!FsBodyThere(lot))
                 {
                     queued = true;   // no play: the old family stays
                     FsRestoreNav();
@@ -52,11 +52,10 @@ namespace Ts3Fixes
             catch (Exception x)
             {
                 DiagLine("cloudedborn: play pick threw " + x.GetType().Name + ": " + x.Message);
-                if (born)
+                if (lot != null && !FsAfterThrow(lot, true))
                 {
                     queued = true;   // no play: the old family stays
                     FsRestoreNav();
-                    FsNotice(CloudedPlayPickCore.Failed(FsName(lot)));
                 }
             }
             finally { if (!queued) play(); }
@@ -64,7 +63,7 @@ namespace Ts3Fixes
 
         static void PpWaitThenPlay(ulong lotId, Lot lot, bool born, int gen, Sims3.Gameplay.Function play)
         {
-            bool asked = false;
+            bool asked = false, no = false;
             int after = CloudedPlayPickCore.kStay;
             try
             {
@@ -81,11 +80,12 @@ namespace Ts3Fixes
                 if (gen != sPpGen || GameStates.IsWorldShuttingDown) { DiagLine("cloudedborn: play pick wait dropped lot=0x" + lotId.ToString("X16") + " (newer Play or world gone)"); return; }
                 asked = CloudedPlayPickCore.Ask(HlBorn(lotId), false);
                 bool yes = asked && FsAsk(lot);
+                no = asked && !yes;
                 if (gen != sPpGen) return;
                 after = CloudedPlayPickCore.After(HlBorn(lotId), yes, GameStates.IsWorldShuttingDown);
                 if (after == CloudedPlayPickCore.kGo)
                 {
-                    asked = true;   // from here a throw or no body never plays
+                    asked = true;   // from here no body never plays
                     PpMake(lotId, lot, born);
                     if (!FsBodyThere(lot)) after = CloudedPlayPickCore.kStay;
                 }
@@ -94,11 +94,10 @@ namespace Ts3Fixes
             catch (Sims3.SimIFace.ResetException) { throw; }
             catch (Exception x)
             {
-                // this task only runs for a lot that was still out: a throw never plays, before the question or after it
-                asked = true;
-                after = CloudedPlayPickCore.kStay;
                 DiagLine("cloudedborn: play pick threw " + x.GetType().Name + ": " + x.Message);
-                FsNotice(CloudedPlayPickCore.Failed(FsName(lot)));
+                asked = true;
+                after = CloudedPlayPickCore.GoAfterThrow(no, after == CloudedPlayPickCore.kDrop || GameStates.IsWorldShuttingDown ? CloudedPlayPickCore.kDrop : CloudedPlayPickCore.kGo)
+                    && gen == sPpGen && FsAfterThrow(lot, true) ? CloudedPlayPickCore.kGo : CloudedPlayPickCore.kStay;
             }
             if (gen != sPpGen || GameStates.IsWorldShuttingDown) return;
             if (CloudedPlayPickCore.MayPlay(asked, after)) play();

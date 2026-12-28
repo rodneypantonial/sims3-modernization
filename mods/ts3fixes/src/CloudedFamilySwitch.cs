@@ -44,7 +44,7 @@ namespace Ts3Fixes
         {
             Household hh = Household.Find(household);
             Lot lot = hh == null ? null : hh.LotHome;
-            return lot != null && ShortcutOn("cloudedborn") && HlBorn(lot.LotId);
+            return lot != null && ShortcutOn("cloudedborn") && (HlBorn(lot.LotId) || !FsHasBody(lot, false));   // either may wait
         }
 
         // EA's button runs SwitchToClick in a OneShotFunctionTask; do the same for a caller that cannot sleep. The delegate
@@ -65,19 +65,26 @@ namespace Ts3Fixes
         }
 
         // False = stay. No delegate here: this frame sleeps (waitinglocals). A caller that cannot sleep was moved to a task by ClickHook.
+        // True on a household of ours only with a body EA can activate (FsBodyThere): EA's step derefs ActivateSim's null.
         static bool FsMayLeave(ulong household)
         {
             Household hh = Household.Find(household);
             Lot lot = hh == null ? null : hh.LotHome;
-            // the yield check fails only if FsDefer could not start: then EA's switch, unasked
-            if (lot == null || !ShortcutOn("cloudedborn") || !HlBorn(lot.LotId) || !Simulator.CheckYieldingContext(false)) return true;
-            // EA has hidden the panel and set IsSwitchingHouseholds: a throw must end as "did not leave"
+            if (lot == null || !ShortcutOn("cloudedborn")) return true;
+            bool no = false;   // the player's No
+            int after = CloudedPlayPickCore.kGo;
+            // EA has hidden the panel and set IsSwitchingHouseholds: a refusal must end as "did not leave"
             try
             {
                 ulong id = lot.LotId;
+                if (!HlBorn(id) && FsHasBody(lot, false)) return true;
+                // FsDefer could not start: no wait and no question, the body still comes first
+                if (!Simulator.CheckYieldingContext(false)) { PpMake(id, lot, HlBorn(id)); return FsBodyThere(lot); }
                 CmiLotIn(lot);
-                bool yes = CloudedPlayPickCore.Ask(HlBorn(id), GameStates.IsWorldShuttingDown) && FsAsk(lot);
-                int after = CloudedPlayPickCore.After(HlBorn(id), yes, GameStates.IsWorldShuttingDown);
+                bool asked = CloudedPlayPickCore.Ask(HlBorn(id), GameStates.IsWorldShuttingDown);
+                bool yes = asked && FsAsk(lot);
+                no = asked && !yes;
+                after = CloudedPlayPickCore.After(HlBorn(id), yes, GameStates.IsWorldShuttingDown);
                 // EA checked for a running save before the wait; one may have started since: wait for it, then switch
                 if (after == CloudedPlayPickCore.kGo)
                 {
@@ -103,26 +110,52 @@ namespace Ts3Fixes
             catch (Exception x)
             {
                 ShortcutLog("cloudedborn: family switch threw " + x.GetType().Name + ": " + x.Message);
-                FsNotice(CloudedPlayPickCore.Failed(FsName(lot)));
-                return false;
+                return CloudedPlayPickCore.GoAfterThrow(no, after) && FsAfterThrow(lot, false);
             }
         }
 
-        // EA needs one active Sim. A lot that is in is EA's own switch; with it out and nobody at home, one member is put somewhere loaded.
+        // Our step threw before EA's: the switch goes on when EA can be handed a body, after a copy, told
+        static bool FsAfterThrow(Lot lot, bool picker)
+        {
+            try { if (!FsBodyThere(lot)) return false; }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x)
+            {
+                ShortcutLog("cloudedborn: family switch body threw " + x.GetType().Name);
+                FsNotice(CloudedPlayPickCore.NoBody(FsName(lot)));
+                return false;
+            }
+            try
+            {
+                if (HlBorn(lot.LotId)) SgCopyLoaded("switch-threw");
+                FsNote(lot.LotId, picker, CloudedPlayPickCore.kGo);
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch copy threw " + x.GetType().Name); }
+            FsNotice(CloudedPlayPickCore.Failed(FsName(lot)));
+            return true;
+        }
+
+        // what EA's BinCommon.ActivateSim takes (1.69 IL): a current member with a Sim that may be selected. A baby only when no one else.
+        static bool FsHasBody(Lot lot, bool baby)
+        {
+            if (lot.Household == null) return true;   // not a household of ours: EA's
+            foreach (SimDescription d in lot.Household.CurrentMembers.SimDescriptionList)
+                if (CloudedPlayPickCore.EaCanBe(d.CreatedSim != null, d.IsNeverSelectable) && (baby || !d.Baby)) return true;
+            return false;
+        }
+
+        // EA needs one active Sim. With nobody in the world, one member is put somewhere loaded: first who is free, then anyone alive.
         static bool FsBodyThere(Lot lot)
         {
-            bool has = false;
-            if (lot.Household != null)
-                foreach (SimDescription d in lot.Household.AllSimDescriptions)
-                    if (d.CreatedSim != null && !d.Baby) has = true;
-            if (CloudedPlayPickCore.BodyOk(has) || FsPlaceOne(lot)) return true;
+            if (FsHasBody(lot, false) || FsPlaceOne(lot, false) || FsHasBody(lot, true) || FsPlaceOne(lot, true)) return true;
             FsNoBody(lot);
             return false;
         }
 
         // No household exemption: only a member without a body gets one, asked for by the player's switch (docs/1024).
         // the house's front position, then the lot's edge, then any loaded community lot [inferred: not run in game]
-        static bool FsPlaceOne(Lot lot)
+        static bool FsPlaceOne(Lot lot, bool lastResort)
         {
             if (lot.Household == null) return false;
             List<Vector3> spots = new List<Vector3>();
@@ -137,17 +170,21 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception x) { ShortcutLog("cloudedborn: family switch spots threw " + x.GetType().Name); }
-            List<SimDescription> all = new List<SimDescription>(lot.Household.AllSimDescriptions);
-            for (int rank = 0; rank <= 2; rank++)
+            List<SimDescription> all = new List<SimDescription>(lot.Household.CurrentMembers.SimDescriptionList);
+            foreach (int rank in new int[] { 0, 1, 2, -1 })
             foreach (SimDescription d in all)
             {
-                if (FsRank(d) != rank || !PpEligible(d, lot, true)) continue;
                 foreach (Vector3 at in spots)
                     try
                     {
-                        if (d.Instantiate(at) == null) continue;
-                        if (at != spots[0]) FsNotice(CloudedPlayPickCore.EdgePlaced(FsName(lot)));
-                        DiagLine("cloudedborn: family switch lot=0x" + lot.LotId.ToString("X16") + " placed away from home sim=" + d.FullName);
+                        if (FsRank(d) != rank || !CloudedPlayPickCore.MayPlace(lastResort, d.CreatedSim != null, d.IsNeverSelectable,
+                            !d.IsValidDescription || (d.IsDead && !d.IsPlayableGhost), PpEligible(d, lot, true), rank)) break;
+                        Sim s = d.Instantiate(at);
+                        if (s == null) continue;
+                        s.AttemptToPutInSafeLocation(false);
+                        if (lastResort) FsNotice(CloudedPlayPickCore.LastResortPlaced(FsName(lot)));
+                        else if (at != spots[0]) FsNotice(CloudedPlayPickCore.EdgePlaced(FsName(lot)));
+                        DiagLine("cloudedborn: family switch lot=0x" + lot.LotId.ToString("X16") + " placed lastresort=" + (lastResort ? 1 : 0) + " sim=" + d.FullName);
                         return true;
                     }
                     catch (Sims3.SimIFace.ResetException) { throw; }
