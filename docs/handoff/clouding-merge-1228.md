@@ -147,3 +147,22 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
 - Not done: selftest-all, gate, mutants, game run, push, builds.json rows for this head (the lanes' rows are from their own
   heads), agent build.
 - To merge: 6b, trip hold port, freeze parts.
+
+## Part 9 (2026-12-28): SaveRun frames and SafeSpot save fix merged (not pushed)
+- 7eef8581d SaveRun frames 64374c362 (docs/index.md: both sides).
+- 464f7afa5 SafeSpot save 98b2edfac. PLAN.md, waiting-hooks.txt: both sides. known-offenders.txt: 3-way line set. repros.json:
+  merge driver refused the keyed merge (reformatted base), text merge checked by job id equal to the keyed result; the new
+  job moved above the `sweep-*` block.
+- 93f02764d fixes that the text merge broke (464f7afa5 alone does not compile): RoutableHook releases sRoutableDepth;
+  RoutableHook_v036 keeps the released body (sInRoutableCheck has a setter again, calls RoutableOrig; the live hook calls
+  EaCheck). New, not in either lane: BEp4DsHook.RouteHook_v036 (released body kept, the lane changed the live one) and its
+  waitinglocals allow line. The proof in that line reuses docs/51 I-881-1 and is not separately reviewed.
+- Test fixes (commit after this text): saveguard model got a SaveSleep stub, travelhold shape regex follows SaveRun.Hold/Back.
+- Both write paths (normal SgKeepWrite chain and CnCopy) take `ea`, so `raw` (SoOut/SoBack); the SafeSpot fix sits in the
+  stack write inside EA's save and in SpotEdgeMemo frames, so both pass through it (checked by reading).
+- Checks: fixes build 1.67 (build/steam167) and EA 1.69 (build/ea169) rc 0; refs-resolve 0 unresolved, EA exit 1 for the known
+  ForceWitchWandsHandlers.cs:151 lookup. No native change, so no asi/selftest.exe build. Exit 0: bornensure, saveown,
+  savebarrier, saveaudit, saveguard, householdexempt, travelhold, waitinglocals, hookbodies, unseenfb,
+  houseboatgangwayrescue, clearnpc, directsave.
+- Not done: selftest-all, gate, mutants, game run, push, builds.json rows for this head.
+- To merge: 6a change (14ff6b8c9), 6b, trip hold port, kept bodies, freeze parts.

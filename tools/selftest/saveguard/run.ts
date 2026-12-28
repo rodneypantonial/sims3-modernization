@@ -14,7 +14,7 @@ const files = ['CloudedSaveGuard.cs', 'CloudedSaveManifest.cs', 'CloudedSaveGuar
 // the real judging of a write (SgWriteJudge, CslSaveRefuse) for the release-settings cases; urns are not modelled
 const fn = (f: string, name: string) => { const m = readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n').match(new RegExp(`^ *static \\w+ ${name}\\([^]*?^ {8}\\}$`, 'm')); if (!m) throw new Error(`saveguard: ${name} not found`); return m[0]; };
 const judge = join(out, 'saveguard-judge.cs');
-writeFileSync(judge, `using System; using System.Collections.Generic; namespace Ts3Fixes { public static partial class Fixes {\nstatic bool BuSaveRefuse(bool travel, string kind) { return false; }\n${fn('CloudedSaveBarrier.cs', 'SgWriteJudge')}\n${fn('CloudedSaveLoad.cs', 'CslSaveRefuse')}\n} }\n`);
+writeFileSync(judge, `using System; using System.Collections.Generic; namespace Ts3Fixes { public static partial class Fixes {\nstatic bool BuSaveRefuse(bool travel, string kind) { return false; }\nstatic void SaveSleep(uint ticks) { Sims3.SimIFace.Simulator.Sleep(ticks); }\n${fn('CloudedSaveBarrier.cs', 'SgWriteJudge')}\n${fn('CloudedSaveLoad.cs', 'CslSaveRefuse')}\n} }\n`);
 execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', '/define:SAVEALL_TEST', `/out:${exe}`, join(import.meta.dirname, 'SaveGuardTest.cs'), judge, ...files.map(f => join(SRC, f))], { stdio: 'inherit' });
 execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 });
 
