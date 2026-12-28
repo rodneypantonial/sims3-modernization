@@ -112,4 +112,4 @@ The method references of our hooks on a sleeping stack: class `RouteBackoffHook`
 ## Group A implementation (builder, 2026-12-28)
 
 Changed: RouteSources.cs (scalar RouteSrcBegin/End overloads), RouteBackoff.cs (four hooks, BackoffAsk/BackoffNote, FailRepeatAsk/FailRepeatNote, UfSplitWaited, flat StepAside), StepAsideCore.cs (static Capped/FinalOp), UnseenFallback.cs (UfPlan + UfPlanEnd, UfSplitPush/Pop, UfPlanBody publishes through statics via UfOut, no by-ref primitives).
-Not yet done at this commit: build result, waitinglocals rerun (run `brl0xlkf6` in flight, log build/rf/waitinglocals-after.log), EA 1.69 build, oldframes, hookbodies, saveaudit, householdexempt, stepaside, unseenfb, IL cost numbers, hookbodies allow.txt lines.
+State: waitinglocals PASS (build/rf/waitinglocals-after.log; before: waitinglocals-before.log). 1.67 and EA-ref builds exit 0, refs 0 unresolved (build/rf/build167.log, build169.log). oldframes FAIL on CbTask.Simulate v0.3.5 and v0.3.6 (not a file of this change; base not rerun). hookbodies, saveaudit running (run b98v2g8k3, build/rf/*.log). Not started: householdexempt, stepaside, unseenfb, IL cost numbers, allow.txt lines.
