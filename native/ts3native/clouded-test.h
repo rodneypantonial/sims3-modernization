@@ -441,6 +441,40 @@ static void TestClPend() {
     g_clPendRes = 0, to[0] = 0;
     printf("clouded born manifest before the save ok\n");
 }
+// [Clouded] PageCopy: first copy damaged, both damaged, wrong lot, copy half written, over the cap, prune
+static void TestClPageCopy() {
+    wchar_t tmp[MAX_PATH], dir[MAX_PATH], page[MAX_PATH], hdr[MAX_PATH], copy[MAX_PATH], out[MAX_PATH], keep[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp), _snwprintf_s(dir, MAX_PATH, _TRUNCATE, L"%sts3n-pagecopy-test", tmp), RemoveTree(dir), CreateDirectoryW(dir, NULL);
+    _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\page.000000000000000a.00000001.pkg", dir);
+    _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page), _snwprintf_s(keep, MAX_PATH, _TRUNCATE, L"%s.damaged", page);
+    ClCopyName(page, copy);
+    u8 pkg[64];
+    memset(pkg, 7, sizeof pkg);
+    ClPageHdr h;
+    memset(&h, 0, sizeof h);
+    h.lotId = 0xA, h.generation = 1, h.worldHash = 0xAB, h.gameGuid = 0x77, h.linkStamp = 5, h.pkgLength = sizeof pkg, h.pkgCrc = ClCrc32(pkg, sizeof pkg);
+    ClHdrSeal(&h);
+    const ClCopyJob j = ClCopyOf(page, 0xA, 1, 0x77, 0xAB, 5), other = ClCopyOf(page, 0xB, 1, 0x77, 0xAB, 5);
+    auto there = [](const wchar_t* f) { return GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES; };
+    auto put = [&](const wchar_t* f, const void* d, DWORD n) { assert(ClWriteAll(f, d, n, true)); };
+    auto use = [&](const char* why) { wcscpy_s(out, page); return ClPageOrCopy(why, j, out); };
+    put(page, pkg, sizeof pkg), put(hdr, &h, sizeof h);
+    g_clCopyCap = 10, assert(ClCopyMake(j) == -2 && !there(copy)), g_clCopyCap = 1024ull << 20;
+    assert(ClCopyMake(j) == 1 && !ClPairCheck(copy, j) && ClCopyMake(j) == 0);
+    put(page, pkg, 10);  // first copy damaged: the second one is loaded, the damaged file is kept, the good copy stays
+    assert(!use("bad") && !wcscmp(out, copy) && there(keep) && ClCopyMake(j) == 0);
+    g_clCopyOn = 0, assert(use("bad") && !wcscmp(out, page)), g_clCopyOn = 1;
+    wcscpy_s(out, page), assert(ClPageOrCopy("bad", other, out) && !wcscmp(out, page));  // wrong lot
+    put(copy, pkg, 10);  // both damaged
+    assert(use("bad") && !wcscmp(out, page) && ClCopyMake(j) == -1);
+    put(page, pkg, sizeof pkg);  // copy half written, page good: rewritten from the page
+    assert(ClCopyMake(j) == 1 && !ClPairCheck(copy, j));
+    DeleteFileW(page), assert(ClCopyMake(j) == 0 && there(copy));  // page gone: the copy stays
+    put(page, pkg, sizeof pkg);
+    DWORD hash = 0;
+    g_clBadLost = false, assert(ClPruneRun(dir, NULL, 0, true, &hash) == 1 && !there(page) && !there(copy));
+    RemoveTree(dir);
+}
 static void TestClouded() {
     TestClSliced();  // docs/384 §13, docs/370 §113
     TestClOffload();  // docs/395 [Clouded] Offload
@@ -1939,6 +1973,7 @@ static void TestClouded() {
         printf("clouded saveload reserve: PASS\n");
     }
     TestCloudedSaveLoad();
+    TestClPageCopy();
     {  // docs/382 §8 [Clouded] ImposterVeto: the bit-1 veto decision on synthetic renderer / lot / world-manager memory
         static __declspec(align(16)) u8 rr[0x400], lm[0x410], wmm[0x1B8];
         memset(rr, 0, sizeof rr), memset(lm, 0, sizeof lm), memset(wmm, 0, sizeof wmm);  // every page written: an unwritten copy-on-write page splits the VirtualQuery region (Readable)

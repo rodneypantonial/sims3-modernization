@@ -557,6 +557,7 @@ static bool CoStart() {
 }
 // [Clouded] Offload=1 (default 0) turns the worker on; each part has its own key (default 1 under Offload=1); OffloadVerify default 0
 static void CoApplyIni(const wchar_t* ini) {
+    g_clCopyOn = GetPrivateProfileIntW(L"Clouded", L"PageCopy", 1, ini) == 1;  // clouded-pagecopy.inl, own pool thread
     if (GetPrivateProfileIntW(L"Clouded", L"Offload", 0, ini) != 1) return;
     g_coOn = 1;
     g_coFlush = GetPrivateProfileIntW(L"Clouded", L"OffloadFlush", 1, ini) == 1;

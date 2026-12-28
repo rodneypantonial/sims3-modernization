@@ -765,6 +765,7 @@ static void ClBadWrite(const wchar_t* dir, ClU64 id, bool bad) {
     Log("clouded: bad-lot %s lot=0x%016I64X%s", bad ? "mark" : "cleared", id, ok ? "" : " FAILED");
 }
 
+#include "clouded-pagecopy.inl"  // [Clouded] PageCopy
 // re-cloud page files no kept manifest and no live row names are deleted (manifests are never pruned, docs/370 §53 S2; a page of the live set stays even when
 // no save has listed it yet). A manifest that cannot be read keeps every page (fails safe: nothing a save may need is deleted).
 // docs/395: `live` = the live set at the call (the worker gets a copy); apply false = dry run (nothing deleted, the sim thread's
@@ -823,8 +824,12 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         if (!apply) continue;
         _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
         if (ClBad(dir, id)) continue;  // on the worker: the mark may be newer than `bad`
-        if (DeleteFileW(f)) Log("clouded: recloud page pruned %S", ClRel(f));
+        if (!DeleteFileW(f)) continue;
+        Log("clouded: recloud page pruned %S", ClRel(f));
+        wchar_t copy[MAX_PATH];  // the copy goes only with its page
+        ClCopyName(f, copy);
         wcscat_s(f, L".hdr"), DeleteFileW(f);
+        DeleteFileW(copy), wcscat_s(copy, L".hdr"), DeleteFileW(copy);
     } while (FindNextFileW(h, &d));
     FindClose(h);
     free(rows);
@@ -2189,7 +2194,8 @@ static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
     _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
     const char* cached = NULL;  // docs/395: the worker's verdict for these inputs, both files unchanged since its read
     const int hit = CoCheckTake(id, gen, page, hdr, g_clGuid, ClWorldHash(), ClStamp(), &cached);
-    if (hit && !g_coVerify) return cached;
+    const ClCopyJob cj = ClCopyOf(page, id, gen, g_clGuid, ClWorldHash(), ClStamp());
+    if (hit && !g_coVerify) return ClPageOrCopy(cached, cj, page);
     DWORD hn = 0, pn = 0;
     const LONGLONG q0 = ClQpc();
     u8* h = ClReadAll(hdr, &hn);
@@ -2198,7 +2204,7 @@ static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
     free(h), free(p);
     if (hit) g_coSt.simUs[CO_CHECK] += ClUs(ClQpc() - q0), g_coSt.simN[CO_CHECK]++;  // verify: the sim thread's own cost of the check the worker did
     if (hit) CoVerLine("check", cached == why || (cached && why && !strcmp(cached, why)) ? 1 : 2, "lot=0x%016I64X gen=%lu worker=%s sim=%s", id, gen, cached ? cached : "good", why ? why : "good");
-    return why;
+    return ClPageOrCopy(why, cj, page);
 }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of
@@ -2465,7 +2471,15 @@ static DWORD ClNextGenIn(const wchar_t* dir, ClU64 id) {
         } while (FindNextFileW(h, &d));
         FindClose(h);
     }
-    return ClNextGen(id, ptrs, n);
+    DWORD gen = ClNextGen(id, ptrs, n);
+    for (; gen; gen++) {  // PageCopy: a copy can outlive its page, and that generation is taken
+        wchar_t name[40], copy[MAX_PATH];
+        ClPageName(name, 40, id, gen);
+        _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
+        ClCopyName(pat, copy);
+        if (GetFileAttributesW(copy) == INVALID_FILE_ATTRIBUTES) break;
+    }
+    return gen;
 }
 // ends the cycle if still open, destroys the writer set, closes the package (committed when `commit`); stage back to 0
 static void ClOutTear(bool commit) {
@@ -2636,6 +2650,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     }
     if (CoFlushOn()) g_coPageFor = g_clOut.page, g_coPageId = id, CoPostFlush(g_clOut.page, NULL, 0), g_coPageFor = NULL;  // docs/395: the page's flush
     CoPostCheck(id, g_clOut.gen, false);  // docs/395: its check before its page-in (FIFO: after the flush)
+    ClCopyPost(ClCopyOf(g_clOut.page, id, g_clOut.gen, g_clGuid, ClWorldHash(), ClStamp()));  // [Clouded] PageCopy
     // docs/370 §75.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
     // build, because the id:class census behind it cannot see a moved or state-changed object (the world file would refill it).
     // shortcut: CL_SAME plumbing stays (rows, ClSaveRow, selftest), unused; delete it if no exact page == world-file compare comes.
