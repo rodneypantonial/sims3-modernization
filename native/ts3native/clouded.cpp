@@ -556,8 +556,9 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
     else if (err && n) *err = bad;
     return p;
 }
-// another process holds the file for now: it says nothing about what is in it
-static bool ClLocked(DWORD err) { return err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION; }
+// mutant: ["a denied file reads as damaged", "|| err == ERROR_ACCESS_DENIED; }", "; }"]
+// another process holds the file for now (a scanner or a pending delete answers "denied"): it says nothing about what is in it
+static bool ClLocked(DWORD err) { return err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION || err == ERROR_ACCESS_DENIED; }
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
 // the bytes, the rename and the result are the sim thread's as before. sync: on disk when this returns, whatever the offload switch
 static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync = false) {  // a failed write leaves no .tmp
@@ -855,8 +856,10 @@ static bool ClKeepMarked(const wchar_t* page) {
 }
 static int ClStaleOf(ClU64 id);
 static bool ClOlderRow(const ClLot& r);
+static bool ClStaleHold(ClU64 id);
 static void ClOlderCarry(const wchar_t* dir, const ClLot* rows, int n);
 static void ClStaleRelease(const wchar_t* dir, const ClLot* rows, int n);
+static void ClStaleCarry(const wchar_t* dir, const ClLot* rows, int n);
 typedef void (*ClUnnamed)(const wchar_t* page, ClU64 id, DWORD gen);
 // PageCopy: a copy whose page is gone and whose lot row no longer names it is nobody's source: freed, so the cap counts live ones
 static void ClStaleTmp(const wchar_t* dir) {  // .tmp files a killed game or a full disk left: older than this process
@@ -2491,10 +2494,19 @@ static ClU64 ClPageTime(const wchar_t* page) {  // 0 = not there
     if (!GetFileAttributesExW(page, GetFileExInfoStandard, &a)) return 0;
     return a.ftLastWriteTime.dwLowDateTime | (ClU64)a.ftLastWriteTime.dwHighDateTime << 32;
 }
+static ClU64 ClPageOrCopyTime(const wchar_t* page) {  // a lost page is read from its copy, which keeps its time (ClSameTime)
+    const ClU64 t = ClPageTime(page);
+    if (t) return t;
+    wchar_t copy[MAX_PATH];
+    ClCopyName(page, copy);
+    return ClPageTime(copy);
+}
 // Order: generations count per lot and the sim clock goes back with an older save, so the page files' last write time (a page
 // is written once) says which page came later. Another lot's ids count only if its page was written after the older one.
 // mutant: ["an unknown object list is not said", "ClDoubtAdd(self), Log(", "Log("]
 // mutant: ["a list older than the older page counts", "if (t && t <= t0) before++;", "if (t && t <= t0 - t0) before++;"]
+// mutant: ["a lost older page has no time", "const ClU64 t0 = ClPageOrCopyTime(page);", "const ClU64 t0 = ClPageTime(page);"]
+// mutant: ["a lost newer page has no time", "const ClU64 t = ClPageOrCopyTime(page);", "const ClU64 t = ClPageTime(page);"]
 // mutant: ["the object list outlives its page", "wcscpy_s(f + wcslen(f) - 4, 5, L\".ids\"), DeleteFileW(f);", ";"]
 static void ClNewerBuild(ClU64 self, DWORD olderGen) {
     g_clNewerN = 0;
@@ -2503,14 +2515,14 @@ static void ClNewerBuild(ClU64 self, DWORD olderGen) {
     ClDoubtTake(self);
     ClPageName(name, 40, self, olderGen);
     _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
-    const ClU64 t0 = ClPageTime(page);
+    const ClU64 t0 = ClPageOrCopyTime(page);
     int before = 0;
     for (int i = 0; i < g_clSetN; i++) {
         const ClLot& r = g_clSet[i];
         if (r.id == self || !(r.flags & CL_PAGED) || (r.defer & CL_SLDEF)) continue;  // deferred: its id line (ClElseSkip)
         ClPageName(name, 40, r.id, r.gen);
         _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
-        const ClU64 t = ClPageTime(page);
+        const ClU64 t = ClPageOrCopyTime(page);
         if (t && t <= t0) before++;
         else if (!t || !ClIdsAdd(page, r.id, r.gen))
             ClDoubtAdd(self), Log("clouded: older page lot=0x%016I64X: object list of lot=0x%016I64X gen=%lu unknown, what moved there may load twice", self, r.id, r.gen);
@@ -2550,6 +2562,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
         if (!CoDrain("deferred page-in", true) && g_coSnapLeft > 0 && !g_clInLoad) return -8;  // load-now: its reader is gone after the load
     } else if (def) CoPoll();  // a finished copy not applied yet sets g_clDefFrom now
     if (paged && !CoPageReady(id)) return -8;
+    if (paged && !sw.id && ClStaleHold(id)) return -8;  // the newest page is locked: only this lot waits, ts3fixes asks again
     const wchar_t* from = ClPageFrom(def);
     wchar_t page[MAX_PATH];
     const LONGLONG tOpen = ClQpc();  // docs/384 §7: page check (read, CRC) + package open
@@ -3159,6 +3172,7 @@ static int ClManifestWrite() {
         if (!(g_clSet[i].defer & CL_SLDEF)) ClSaveRow(&g_clSet[i]);  // the live row too: a CL_SAME lot is born from here on, so ClPrunePages drops its page
     ClStaleRelease(dir, g_clPendRows, g_clPendN);
     ClOlderCarry(dir, g_clPendRows, g_clPendN);
+    ClStaleCarry(dir, g_clPendRows, g_clPendN);
     ClLedger(true), ClPrunePages(dir);  // manifests never pruned (docs/370 §53 S2): an older save (Save As, backup slot) needs its own; orphan pages go
     InterlockedIncrement(&ts3native_clouded.manifestsWritten);
     return g_clPendN;
@@ -3307,7 +3321,7 @@ static bool ClPendTake(const wchar_t* dir, wchar_t* pend) {
 #include "clouded-stale.inl"  // a list older than its save: recover or keep the pages it does not name
 static int ClOpenImpl() {
     g_clUse = 0, g_clStaleN = 0;
-    g_clStaleTicks = g_clTicks;  // here: the early returns below must not keep the last world's
+    g_clStaleTicks = g_clTicks, g_clStaleN = 0;  // here: the early returns below must not keep the last world's
     if (!g_clLive) return -1;
     CoDrain("world open");  // docs/395: every file job of the last world is done
     g_clDrWorld = true;

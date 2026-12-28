@@ -583,7 +583,35 @@ static void TestClPend() {
             age(txt, 20), age(nhd, 22), lots(0), wcscpy_s(g_clOpenNhd, nhd);
             assert(ClOpenImpl() == 1 && !ClStaleOf(L1) && there(r1));
             age(txt, 20), age(nhd, 12), lots(0), wcscpy_s(g_clOpenNhd, nhd);
-            assert(ClOpenImpl() == 2 && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1 && !there(r1)), idle();
+            assert(ClOpenImpl() == 2 && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1 && there(r1)), idle();
+            ClStaleRelease(dir, g_clSet, g_clSetN), assert(!there(r1) && !there(k));  // the mark goes when a written list names the page
+            // a denied file is a locked one, not a damaged one
+            assert(ClLocked(ERROR_ACCESS_DENIED));
+            {   // the lot's page-in waits while its newest page stays locked, then takes it
+                twin(), age(p1, 11), age(c1, 11), lock();
+                assert(open(12) == 1 && ClStaleOf(L1) == 2 && !ClStaleHold(L1));  // no row behind it: nothing to hold
+                const ClLot old = {L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 2};
+                g_clSet[g_clSetN++] = old;
+                assert(ClStaleHold(L1) && ClStaleHold(L1) && !ClStaleHold(L2));
+                // a save written meanwhile carries the mark: a load of it takes the page too
+                const ClU64 t0 = g_clTicks;
+                g_clTicks = t0 + 5, ClStaleCarry(dir, g_clSet, g_clSetN);
+                unlock();
+                assert(!ClStaleHold(L1) && g_clSet[g_clSetN - 1].gen == 3 && ClStaleOf(L1) == 1), idle();
+                age(txt, 30), age(nhd, 32), lots(0), wcscpy_s(g_clOpenNhd, nhd);  // that save: list and save newer than the page
+                assert(ClOpenImpl() == 1 && ClStaleOf(L1) == 1), idle();
+                g_clTicks = t0;
+            }
+            {   // past the ceiling the older page loads, marked older, and the newest stays
+                twin(), age(p1, 11), age(c1, 11), lock();
+                assert(open(12) == 1);
+                const ClLot old = {L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 2};
+                g_clSet[g_clSetN++] = old;
+                assert(ClStaleHold(L1));
+                g_clStale[0].until = 1;
+                assert(!ClStaleHold(L1) && ClStaleOf(L1) == 3 && ClOlderRow(g_clSet[g_clSetN - 1]) && !ClStaleHold(L1) && there(k) && there(r1));
+                unlock(), idle();
+            }
             {   // a newer page of another game is not damaged: it keeps its place, the older one is not restored
                 wipe(), manifest(txt, L2, 0x77), page(11);
                 u8* hb = ClPageHdrRead(p1);
@@ -2934,6 +2962,11 @@ static void TestClouded() {
                     assert(ClElseSkip(0, nu, (DWORD)(uintptr_t)obj) && g_clElseN == CL_ELSE_ROWS && ClDoubtTake(g_clInPageIn));  // the cap is told
                     assert(!ClElseSkip(0, nu, (DWORD)(uintptr_t)obj));
                     put(self, 300), assert(!skips() && !g_clNewerN);          // the other page is older than this one
+                    {   // a lost page is read from its copy, which keeps its time: the older one and a newer one
+                        wchar_t c[MAX_PATH];
+                        ClCopyName(self, c), put(self, 300), assert(MoveFileW(self, c) && !skips() && !g_clNewerN), DeleteFileW(c);
+                        put(self, 100), ClCopyName(other, c), assert(MoveFileW(other, c) && skips() && !ClDoubtTake(me) && MoveFileW(c, other));
+                    }
                     put(self, 100), ph.pkgCrc = 0x9999, assert(ClWriteAll(f, &ph, sizeof ph) && !skips());  // list of another page
                     ph.pkgCrc = 0x1234, assert(ClWriteAll(f, &ph, sizeof ph) && skips());
                     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s.ids", other);
