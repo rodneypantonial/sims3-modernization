@@ -987,6 +987,12 @@ namespace Ts3Fixes
             Notices.Clear(); SgRepairSwitch(10); SgPageInEnd(K(10, 3), -21); Ok(Told("not everything on it") && Told("sold, destroyed or taken"), "repair: a short older load is said");
             CloudedIc.Doubt = 1; SgShortReset(); Reset(); Rows.Add(10); Notices.Clear(); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0); Ok(Told("may appear twice"), "repair: an unknown object list is said"); CloudedIc.Doubt = 0;
             SgShortReset(); Reset(); Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Notices.Clear(); SgPageInEnd(K(10, 3), -20); Ok(Told("could not be restored"), "repair: a failed older load is said");
+            foreach (int wait in new int[] { -7, -6 })
+            {
+                SgShortReset(); Reset(); Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); sSaveBarrier = false; Notices.Clear(); How.Clear(); SgPageInEnd(K(10, 3), wait);
+                sCbBackoff[10] = long.MaxValue; SgRepairScan(); bool held = How.Count == 0; sCbBackoff.Clear(); SgRepairScan();
+                Ok(!Told("could not be restored") && held && How.Count == 1, "repair: rc " + wait + " is a wait, tried again after the backoff");
+            }
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }
 

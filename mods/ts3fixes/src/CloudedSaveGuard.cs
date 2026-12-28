@@ -262,7 +262,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgRepair.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -464,6 +464,7 @@ namespace Ts3Fixes
         }
 
         // CbPageIn, right after native's result
+        static readonly Dictionary<ulong, bool> sSgRepairWait = new Dictionary<ulong, bool>();   // refused for now: the scan keeps to the page-in backoff
         // docs/1074: lots whose page was refused (rc -4): one repair try per lot and session, from an older page, run by the scan
         static readonly Dictionary<ulong, bool> sSgRepair = new Dictionary<ulong, bool>();      // true = tried
         static readonly Dictionary<ulong, bool> sSgFromOlder = new Dictionary<ulong, bool>();   // loading an older page: the newest census does not judge it
@@ -483,7 +484,7 @@ namespace Ts3Fixes
         {
             if (sSgRepair.Count == 0 || sSaveBarrier || SaveInProgress()) return;
             ulong id = 0;
-            foreach (KeyValuePair<ulong, bool> p in sSgRepair) if (!p.Value) { id = p.Key; break; }
+            foreach (KeyValuePair<ulong, bool> p in sSgRepair) if (!p.Value && !(sSgRepairWait.ContainsKey(p.Key) && CbBackedOff(p.Key))) { id = p.Key; break; }
             if (id == 0) return;
             int gate = SgRepairGate(id);
             if (gate == CloudedSaveGuardCore.kRepairOff) return;
@@ -519,7 +520,7 @@ namespace Ts3Fixes
             {
                 sSgFromOlder.Remove(id);
                 ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " failed rc=" + rc + ", pages kept");
-                if (CloudedSaveGuardCore.RepairRetry(rc)) sSgRepair[id] = false;
+                if (CloudedSaveGuardCore.RepairRetry(rc)) { sSgRepair[id] = false; sSgRepairWait[id] = true; }
                 else SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
                 return;
             }
