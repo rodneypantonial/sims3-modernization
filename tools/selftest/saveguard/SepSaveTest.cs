@@ -141,7 +141,7 @@ namespace Ts3Fixes
             uint r = SbHead(name);
             if (r != 0) return r;
             if (sKind == CloudedSaveGuardCore.kMove) SaveRun.Cur.MoveBegin(Simulator.CurrentTask.Value);   // as SbRun; the hook has to clear it
-            if (SepWorld.SimTold) SaveRun.Cur.sSgNewNameTold = true;   // as SbNewName
+            if (SepWorld.SimTold) SaveRun.Cur.sSgSimOut = "Ann";   // as SbNewName
             if (SepWorld.AnyWay) return NewNameWrite(delegate
             {
                 SepWorld.Writes.Add(CloudedSaveGuardCore.Bare(name));
@@ -286,6 +286,8 @@ namespace Ts3Fixes
             Ok(SepWorld.Save(true) && SepWorld.Files["old"] == "new" && SepWorld.Files["old.keep-1"] == "old" && CloudedIc.Asides == 1 && sNotice.Contains("renamed"), "new name and copy fail: the old save is set aside, then written");
             run(true, false);
             Ok(!SepWorld.Save(true) && Kept && sNotice.Contains(CloudedSaveGuardCore.kSepFailed) && M.SaveName == "mine.sims3", "no new name, no copy, no setting aside: not written over");
+            run(true, false); SepWorld.SimTold = true; sNotice = null; bool saved = SepWorld.Save(true); SepWorld.SimTold = false;
+            Ok(!saved && Kept && sNotice.Contains("Ann could not be put back in the world. Nobody was removed.") && sNotice.Contains(CloudedSaveGuardCore.kSepFailed), "nowhere to go with a Sim not put back: both told, got " + sNotice);
             run(true, false);
             sCanList = true; sListed = 0;
             Ok(!SepWorld.Save(true) && Kept && sListed == 1 && !sNotice.Contains(CloudedSaveGuardCore.kSepFailed) && M.SaveName == "mine.sims3", "no new name, no copy, no setting aside: listed for a new name, no failure beside it");
@@ -366,11 +368,14 @@ namespace Ts3Fixes
             load("save"); SaveRun.Cur = new SaveRun(); sCanList = true; sListed = 0; SgNotWritten(); sCanList = false;
             Ok(sListed == 1 && string.IsNullOrEmpty(sNotice) && !SaveRun.Cur.sSgKeepOld, "direct SaveGame: listed for a new name, no 'not saved' beside it, got " + sNotice);
             Simulator.CurrentTask.Value = task;
-            // SbNewName's notice stands alone: no "could not be copied" beside it
+            // a Sim not put back and the new name: one notice with both
+            string one = "Ann could not be put back in the world. " + CloudedSaveGuardCore.CopyNewNameNotice("", "Old - separate") + " Nobody was removed.";
             load("save"); SepWorld.SimTold = true; SepWorld.Locked = true; SepWorld.AnyWay = true; sNotice = null; bool told = SepWorld.Save(false); SepWorld.SimTold = false;
-            Ok(told && sNotice == null, "a Sim's new name notice: no second one, got " + sNotice);
+            Ok(told && sNotice == one, "a Sim and the new name: one notice, got " + sNotice);
             load("save"); SepWorld.SimTold = true; sOut.Add(9); sNotice = null; told = SepWorld.Save(false); SepWorld.SimTold = false; sOut.Clear();
-            Ok(told && sNotice != null && !sNotice.Contains("could not be copied"), "a Sim's notice and a lot out: the lot only, got " + sNotice);
+            Ok(told && sNotice != null && sNotice.StartsWith("Ann could not be put back") && sNotice.Contains("could not be loaded back completely") && sNotice.Contains("saved as \"Old - separate\""), "a Sim, a lot out and the new name: all told, got " + sNotice);
+            load(CloudedSaveGuardCore.kMove); SepWorld.SimTold = true; sNotice = null; told = SepWorld.Save(false); SepWorld.SimTold = false;
+            Ok(told && sNotice == one && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move with a Sim not put back: one notice and it goes on, got " + sNotice);
             SepWorld.Locked = SepWorld.Full = SepWorld.Disk = false; SepWorld.Race = 0; sKind = "save"; SaveRun.Cur = new SaveRun(); Sims3.Gameplay.GameStates.LoadFileName = null; New("");
         }
 

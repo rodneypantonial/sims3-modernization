@@ -400,13 +400,13 @@ namespace Ts3Fixes
                 SgReplacedDone(saved, ""); SgPreEnd(saved);
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
-                // SbNewName told the player already, and its cause is a Sim, not a copy: only the lots still out are added
-                // mutant: ["a second new-name notice after the Sim one", "if (!run.sSgNewNameTold) SgNotice", "SgNotice"]
-                // mutant: ["the lots out are not named after the Sim notice", "else if (SgOutChecked().Count > 0)", "else if (false)"]
+                // a Sim not put back (SbNewName) and the new name: one notice
+                // mutant: ["the new name is told without the Sim", "run.sSgSimOut != null ? run.sSgSimOut", "false ? run.sSgSimOut"]
+                // mutant: ["a Sim is lost from the notice of a save with nowhere to go", "if (run.sSgSimOut != null) SgNotice", "if (false) SgNotice"]
                 if (saved)
                 {
-                    if (!run.sSgNewNameTold) SgNotice(CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name));
-                    else if (SgOutChecked().Count > 0) SgNotice(CloudedSaveGuardCore.LotsOutNotice(SgLotNames(SgOutChecked())));
+                    string said = CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name);
+                    SgNotice(run.sSgSimOut != null ? run.sSgSimOut + " could not be put back in the world. " + said + " Nobody was removed." : said);
                     return true;
                 }
                 if (SbLate()) { SbTellLate(); return false; }
@@ -419,6 +419,7 @@ namespace Ts3Fixes
                 // no copy and no setting aside: writing over would leave no good save of this name. Every free name just failed too, so it is
                 // listed and tried under a new name once more (SbListLost; never from the worker's own write, so never endlessly)
                 // mutant: ["a save with nowhere to go is not tried again", "move || !SbListLost()", "true"]
+                if (kept == -1 && run.sSgSimOut != null) SgNotice(run.sSgSimOut + " could not be put back in the world. Nobody was removed.");
                 if (kept == -1) { if (move || !SbListLost()) SgNotice(move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed); return false; }
                 if (SbLate()) { SbTellLate(); return false; }
                 try

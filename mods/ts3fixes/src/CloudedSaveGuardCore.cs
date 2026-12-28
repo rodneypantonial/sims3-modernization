@@ -126,7 +126,7 @@ namespace Ts3Fixes
         public List<string> sSgSaid = new List<string>();   // what this save told the player; one list for its hook, its write and its retry
         // sSgWrite = the checks are judging a save's write: they refuse nothing, every damaged lot goes to SgKeepWrite's copy lists
         public bool sSgWrite;
-        public bool sSgNewNameTold;   // SbNewName told of the new name: SaveHook adds no second notice
+        public string sSgSimOut;   // SbNewName: who could not be put back; SaveHook tells it with the new name
         static readonly Dictionary<ulong, SaveRun> sSeps = new Dictionary<ulong, SaveRun>();
         public static void SepBegin(ulong task) { sSeps[task] = new SaveRun(); }
         public void SepJoin(ulong task) { SaveRun r; if (sSeps.TryGetValue(task, out r)) { sSgKeepOld = r.sSgKeepOld; sSgCopyHeld = r.sSgCopyHeld; sSgNewName = r.sSgNewName; sSgFresh = r.sSgFresh; sSgCopied = r.sSgCopied; sSgSaid = r.sSgSaid; sSeps[task] = this; } }
@@ -304,7 +304,6 @@ namespace Ts3Fixes
             return null;
         }
         public static string CopyNotice(string lots) { return "These lots could not be loaded back completely: " + lots + ". A full copy of your save was made first."; }
-        public static string LotsOutNotice(string lots) { return "These lots could not be loaded back completely: " + lots + "."; }
         public static string RestoredSaveNotice(string lots, bool copy) { return "These lots were restored from an older saved version: " + lots + ". Recent changes on them may be missing." + (copy ? " A full copy of your save was made first." : ""); }
         public static string CopyNewNameNotice(string lots, string name) { return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ") + "Your earlier save could not be copied, so it was not changed. The game was saved as \"" + name + "\" and you are now playing that save."; }
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }

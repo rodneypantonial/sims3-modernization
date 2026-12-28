@@ -779,9 +779,9 @@ namespace Ts3Fixes
         static bool SbNewName(string kind, string names)
         {
             if (!SbNameFree(kind)) return false;
-            SaveRun.Cur.sSgKeepOld = SaveRun.Cur.sSgNewNameTold = true;   // SaveHook writes under a new name
+            SaveRun.Cur.sSgKeepOld = true;   // SaveHook writes under a new name
+            SaveRun.Cur.sSgSimOut = SbWho(names);   // told there, once, with that name
             string l = "save: kept as it was, new name, no Sim for " + names; ShortcutLog(l); DiagLine(l);
-            SgNotice(SbWho(names) + " could not be put back in the world. The game is being saved under a new name, so your previous save is not changed. Nobody was removed.");
             DsTold();
             return true;
         }
