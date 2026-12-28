@@ -2819,6 +2819,7 @@ namespace Ts3Fixes
             RcStep();   // a queued harness re-cloud (docs/370 §29), before the fill: it needs no born lot left
             if (rt0 != 0) RtJobCost(CbNowUs() - rt0); ScCost(sc0);
             RtStep();   // docs/416: the in-play re-cloud trigger reads its ended job, else may queue the next one
+            OsStep();   // docs/12392: the other Sims leave a far unseen lot (off: one bool)
             RvStep();   // docs/12387: visitor counter, read-only (off: one bool)
             if (sCiScan != null && RecloudCore.StepRuns(true, RcPaused(), sSaveBarrier || SaveInProgress())) CiStaticStep();   // triage 1209: the deferred static scan, 10 ms a step
             PcFrame(tickMs);   // docs/384 §7: frame times for the f0 window and the 10 frames after a finished page-in

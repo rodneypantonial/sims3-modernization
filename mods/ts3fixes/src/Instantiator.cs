@@ -1200,6 +1200,12 @@ namespace Ts3Fixes
         [Tunable] public static float kCloudedRecloudDistance = 370f;  // cloudedrecloudauto (docs/416 sec. 2): m from every household-scope Sim and route end before a lot may go out; raised to the live page-in ring + 20 m (330); NaN, infinite or <= 0 = 370
         [Tunable] public static float kCloudedRecloudCamDistance = 390f;  // cloudedrecloudauto (docs/416 sec. 2): the same from the camera target and eye; raised to the live camera ring + 20 m (350; 476 at Lot LOD distance 300); NaN, infinite or <= 0 = 390
         [Tunable] public static bool kCloudedVisitorClear = false;  // cloudedvisitorclear (docs/12387, CloudedVisitorClear.cs): the far take removes the visitors that alone hold a far unseen lot; it clouds in a later round
+        [Tunable] public static bool kCloudedOtherSims = false;  // docs/12392 (CloudedOtherSims.cs): role, service, unicorn ... Sims leave a far unseen lot by EA's own exit; off until game proof
+        [Tunable] public static string kCloudedOtherSimsHold = "genie,service.butler,vehicle,rider,carrier,homeless";  // held back (the lot stays loaded), comma list: a type, or one kind of it (service.butler, staff.bouncer)
+        [Tunable] public static bool kCloudedOtherSimsOwnPass = false;  // test driver until the visitor clear asks OsAsk
+        [Tunable] public static bool kCloudedScopeLog = false;  // diagnostic: one "cloudscope:" line per Sim and change of the household answer
+        [Tunable] public static int kCloudedOtherSimsPerRound = 4;  // Sims asked to leave per round
+        [Tunable] public static float kCloudedOtherSimsLeaveMin = 30f;  // sim-minutes until a started exit counts as failed
         [Tunable] public static bool kCloudedVisitorCensus = false;  // cloudedvisitorcount (docs/12387, CloudedVisitorCount.cs): counts clouded lots kept loaded only by visitor Sims; read-only, test only
         [Tunable] public static bool kCloudedRecloudHomes = true;  // cloudedrecloudhomes (docs/416 sec. 6): the trigger may take an NPC home with no Sim on it and none heading there; nobody is de-simmed; needs kCloudedRecloudAuto, kCloudedDesimStub
         [Tunable] public static bool kCloudedRecloudRouteCross = true;  // cloudedrecloudroutecross (docs/416 sec. 8): the trigger asks whether a routing Sim's planned route crosses the lot (5 m), not whether the Sim is within 250 m of it; an unreadable route holds the lot
