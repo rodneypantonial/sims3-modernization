@@ -326,3 +326,21 @@ gate, docs index line, PLAN.md.
   itself (traits, motives and weather re-add their own [inferred]), then either carry them like `FbRec` with no end time or
   refuse the fade for them in `VcFadeable`. The player would see such a moodlet missing when the neighbour is next shown.
 - No runs of this agent are alive.
+
+## Handoff, agent 15 (2026-12-28): untimed moodlets carried by allowlist
+
+- Before: `FarBuff.cs` skipped every `TimeoutCount <= 0` moodlet, so the fade and the far take lost all untimed ones.
+- Now carried, same records as timed (`FarBuffCore.CarryEndless`): StylinPermanent, WishHappiness, WishForLargeFamily, CleanSheets
+  [verified in decompile: no other adder by name; ended never, at the next sleep, or at the next baby]. StylinPermanent's class has an
+  OnAddition (removes Stylin, harmless), so the plain-class filter is not applied to the allowlist.
+- Not carried, about 175 untimed rows of EA's table (read from the NRaas copy of the Buffs XML, so base data [inferred current]):
+  motive states (hunger, sleep, bladder, hygiene, fun, social, stress, pet needs), temperature and weather, room and surroundings,
+  SimUpdate proximity and mood states, object or posture bound (bed, hot tub, TV, stereo, fireplace, toys), manager or occult bound
+  (pregnancy, midlife, punishment, horses and foals, fairy, werewolf, witch), lot bound (SnuckIn, SweetVenueParty), potion side
+  state (Enlightened), and names with no adder or remover in code (Delighted, TotallyMellow, PurrfectlyManicured, ...): ender unknown.
+- An untimed one gone from the live body at a later fade is dropped from the older record. A save reload of a faded Sim with no home
+  loses them, as the timed ones do (memory only, existing shortcut).
+- Far take: only with `farsimbuffs` on (as timed). Fade: always (as timed). Refusal rule unchanged.
+- Tested: farsimbuffs (143/143, 9 fade mutants; 2 new core mutants killed by hand), visitorclear (82), desimrefs (35/35),
+  householdexempt (136/136), package compile with the 1.67 references. Not run: 1.69 compile, game, queues, selftest-all, gate.
+  No runs of this agent are alive.

@@ -26,6 +26,10 @@ has(b, 'b.mBuff.AttemptAutoSolve && b.mBuff.SolveCommodity != CommodityKind.None
 has(b, 'catch (Exception) { r = 4;', 'a failed read counts as unreadable');
 for (const [m, root] of [['OnTimeout', 'Buff'], ['OnRemoval', 'Buff'], ['OnAddition', 'Buff'], ['OnPostAddition', 'Buff'], ['OnTimeOutUpdated', 'BuffInstance'], ['Dispose', 'BuffInstance']])
   has(b, `FbOverrides(t, typeof(${root}), "${m}"`, `${root}.${m} is checked`);
+has(b, 'b.TimeoutCount != -1f || !FB.CarryEndless(b.TimeoutCount, b.Guid.ToString())', 'untimed: the allowlist decides');
+has(b, 'float left = endless ? -1f : FB.LeftAtBack(r.Left, now - r.At); if (!endless && left <= 0f)', 'untimed does not run out');
+has(b, 'if (!endless) { r.B.mTimeoutCount = left;', 'untimed keeps -1 and its pause');
+has(b, 'old.RemoveAll(delegate(FbRec r) { return r.B.mTimeoutCount == -1f; });', 'an untimed one the game removed does not return');
 has(b, 'if (!ShortcutOn("farsimbuffs")) return null;', 'switch off: nothing is carried');
 has(b, 'if (!sFbHeld.TryGetValue(id, out l)) return; sFbHeld.Remove(id); FbBack(d, l);', 'the record goes before the put-back: never twice');
 has(b, 'if (s.BuffManager.HasElement(r.B.Guid)) continue;', 'a moodlet the new Sim has already is not added');
@@ -42,7 +46,7 @@ has(take, 'sFbHeld.Clear();', 'nothing crosses a world load');
 // EA's visitor fade (UdFade) carries the plain ones too, until a new body exists (also the one a save builds)
 const FADE: [string, string][] = [
   ['FarBuff.cs', 'List<FbRec> l = FbRead(s, true);'],
-  ['FarBuff.cs', '(plainOnly && FbOne(b) != FB.kCarry)'],
+  ['FarBuff.cs', 'plainOnly && FbOne(b) != FB.kCarry'],
   ['FarBuff.cs', 'if (l != null) sFbFade[s.SimDescription.SimDescriptionId] = l;'],
   ['FarBuff.cs', 'sFbFade.Remove(d.SimDescriptionId); FbBack(d, l);'],
   ['UnloadDesim.cs', 'FbFadeTake(s); int st = UdKeepState(s);'],
