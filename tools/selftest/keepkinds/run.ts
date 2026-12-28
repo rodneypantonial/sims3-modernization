@@ -122,7 +122,7 @@ must(rk.includes('if (hh == null) return true;') && rk.includes('return CldHeld(
 must(sm.includes('if (feed && keepKinds != null) sRcKeepWant[lot.LotId] = keepKinds;') && !/Mark\(1,/.test(sm), 'second pass feeds keep lots and writes no row');
 must(born.includes('else if (r == CloudedCore.kPinned && hbUnit == 0 && markHh == null && RkOn()) Cb2Defer(lot, markSp);'), 'pinned lots of an unknown-household mark offered to the second pass');
 must(rc.includes('try { kpWhy = RkPlan(lot, vector, out rkKept, out rkKinds); }'), 'the op re-reads the keep set live');
-must(rc.includes('RcObjectsRefusal(lot, rkDrop)') && rc.includes('sl.Vector = rkDrop;') && rc.includes('AcCapture(lot, id, rkDrop);'), 'kept objects stay off the refusal, the drop and the alarm capture');
+must(rc.includes('RcObjectsRefusal(lot, rkDrop)') && rc.includes('sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop;') && rc.includes('AcCapture(lot, id, rkDrop);'), 'kept objects stay off the refusal, the drop and the alarm capture');
 must(rc.indexOf('RkRegister(id, rkDrop, rkKept.Count)') > 0 && rc.indexOf('RkRegister(id, rkDrop, rkKept.Count)') < rc.indexOf('int rc = CloudedIc.OutBegin(lo, hi);'), 'native keep ids before OutBegin');
 must(rc.includes('CloudedCore.RecloudOutSame(same, rkKept != null)'), 'OutWrite carries the keep bit');
 must(rc.includes('CbDiag(CloudedCore.KeepKindLine(id, rkKinds, rkKept.Count, rkDrop.Count) + " recloud");'), 'one keepkind recloud line per keep re-cloud');
