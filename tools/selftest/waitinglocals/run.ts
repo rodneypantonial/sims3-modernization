@@ -130,20 +130,22 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
   for (const n of ['UfGhostStep', 'UfGhostSnap']) if (!/TgRefuse\(.*!UfGhostPlaced\([\s\S]*PlaceSim\(/.test(fn(n))) fail(n + ': the record must be fetched again after TgRefuse and before PlaceSim');
   if (!/UfGhostStep\([\s\S]*if \(UfGhostGone\(gh\)\) return 2;[\s\S]*UfGhostSnap\([\s\S]*UfGhostGone\(gh\) \? 2 : 1/.test(fn('UfGhostTick'))) fail('UfGhostTick: a record gone after a wait must answer 2');
 }
-// Route plan frames (docs/handoff/route-frames-1228.md group A): no type of ours at all, plain structs and enums included,
+// Route plan frames (docs/handoff/route-frames-1228.md groups A and B): no type of ours at all, plain structs and enums included,
 // as local (compiler temporaries too), argument, `this` or evaluation-stack value. A save with such a name needs our mod.
 {
   const STRICT = ['RouteBackoffHook::PlanHook', 'RouteBackoffHook::ReplanHook', 'RouteBackoffHook::PlanFromPointHook', 'RouteBackoffHook::ReplanFromPointHook',
     'RouteBackoffHook::UfPlan', 'RouteBackoffHook::UfPlanBody', 'RouteBackoffHook::PlanBackoffBody', 'RouteBackoffHook::PlanFailRepeat',
-    'RouteBackoffHook::AsyncWait', 'RouteBackoffHook::StepAside'];
+    'RouteBackoffHook::AsyncWait', 'RouteBackoffHook::StepAside'].map((n) => '+' + n)
+    .concat('::SafeSpot', '::BplSpot', '::SemRoutable', '+FarthestLotHook::FarthestHook', '+RoutableCacheHook::RoutableCheck');
   const bad: string[] = [], canSleep = discoverSet(a);
   for (const n of STRICT) {
-    const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.Fixes+' + n + '('));
+    const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.Fixes' + n + '('));
     if (!ms.length) fail('strict route frame method not found: ' + n);
     for (const m of ms) {
       const at = (what: string, t: string) => { if (/Ts3Fixes\./.test(t)) bad.push(`${m.id}: ${what} ${t}`); };
       methodLocals(m).forEach((t, i) => at('local ' + i, t));
-      at('signature', m.id.slice(m.id.indexOf('(')));
+      // a RoutableCacheHook parameter is the game's Sim passed on as `this` (SemRoutable), so the value is EA's type
+      at('signature', m.id.slice(m.id.indexOf('(')).replace(/Ts3Fixes\.Fixes\+RoutableCacheHook,/, ''));
       // `this` is not listed: a hook runs on the game's Route object, the declared class is only in the method reference
       // stack values count only below a call that can sleep (as waiting-hook-locals inspect)
       for (const c of callSites(a, m)) if (/Orig$/.test(c.calleeName) || /Simulator::Sleep\(/.test(c.callee) || canSleep.some((x) => c.callee.startsWith(x.id))) c.stack.slice(0, Math.max(0, c.stack.length - c.consumed)).forEach((t) => at('stack', t));
