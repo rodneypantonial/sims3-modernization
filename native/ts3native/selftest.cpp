@@ -2507,7 +2507,12 @@ static void TestSaveKeep(int which) {
         swprintf_s(to, L"%s\\Saves\\Foo.sims3", g_sv);
         assert(MoveFileW(from, to) && SvHash(L"Saves\\Foo.sims3") == old);
         const HANDLE lk = SvLock(L"Saves\\Foo.sims3\\Meta.data");
+        g_swKeepRes = 0;
         assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 2 && g_swKept == 3);  // not half a save in two places; FakeGame 2 = info refused, not written over (docs/12392)
+        // The info step answered SW_KEEP_REFUSED (11). ts3fixes does not act on 11 but on op 28 (g_swRkRes) = -2: SgBackstopTell calls
+        // SgNotWritten, and SaveHook then saves under a new free name (docs/12393). Op 13 stays silent: nobody armed this save
+        assert(g_swRkRes == -2 && g_swKeepRes == 0);
+        assert(SaveInfoHook(NULL, NULL, g_svInfo, 0, 0) == SW_KEEP_REFUSED && g_swRkRes == -2);
         CloseHandle(lk);
         assert(SvExists(L"Saves\\Foo.sims3\\Sub\\x.package") && SvExists(L"Saves\\Foo.sims3\\Meta.data"));
         swprintf_s(from, L"%s\\Saves\\%s", g_sv, g_swKeptName);  // the long name back to a length that can be removed
@@ -2523,6 +2528,21 @@ static void TestSaveKeep(int which) {
         SvFile(L"Saves\\Foo.sims3\\World_0x1.nhd", "world");
         g_swKept = 3;  // an earlier save's answer nobody read
         assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && g_swKept == 0);
+    } else if (which == 15) {  // an empty target folder is no old save; a target without .nhd that the arm copied is not copied again
+        swprintf_s(p, L"%s\\Saves\\Foo.sims3", g_sv);
+        RemoveTree(p);
+        assert(CreateDirectoryW(p, NULL));
+        const u64 none = SvHash(L"Saves\\Foo.sims3");
+        g_svReachBackup = false, g_swKeepRes = g_swRkRes = 0;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && g_swKept == 0 && SvKeeps(none) == 0 && !g_swRkRes);
+        SvFile(L"Saves\\Foo.sims3\\Meta.data", "meta");
+        const u64 old = SvHash(L"Saves\\Foo.sims3");
+        g_swKeepArm = 1;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && g_swKeepRes == 1 && !g_swRkRes && g_swKept == 0 && SvKeeps(old) == 1);
+        SvFile(L"Saves\\Foo.sims3\\Meta.data", "changed");
+        const u64 now = SvHash(L"Saves\\Foo.sims3");
+        g_swKeepRes = 0;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && g_swKept == 1 && SvKeeps(now) == 1 && !g_swRkRes && !g_swKeepRes);  // copied, not told as renamed
     } else if (which == 8 || which == 9) {  // two failed saves in a row, the half target with and without .nhd
         const u64 old = SvHash(L"Saves\\Foo.sims3");
         g_svHalfNoNhd = which == 9;
@@ -15391,7 +15411,7 @@ int main(int argc, char** argv) {
     TestRouteBudget();
     TestRouteAsync();
     TestSaveWrite();
-    for (int i = 1; i <= 10; i++) TestSaveKeep(i);
+    for (int i = 1; i <= 15; i++) TestSaveKeep(i);
     TestSaveFlush();
     TestDecompress();
     TestAlloc();
