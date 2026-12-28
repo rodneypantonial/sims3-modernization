@@ -17,3 +17,12 @@
    update `ListCases` (SaveGuardTest.cs, about line 749-771) and grep householdexempt for the text.
 2. Build ts3fixes 1.67 and EA 1.69 (not built).
 3. Run saveaudit, cloudinggates (600 s+, background), householdexempt, travelhold, savekept, singly.
+
+## Left 1 done (lane 6e): list of clouded lots cannot be written
+`CloudedSaveManifest.cs`, now inside `SgKeepWrite` in `CloudedSaveBarrier.cs`: tried again once, then full copy and written without
+the list (warned, lots named), no copy: new name through `SaveHook`, no `SaveHook`: refused. Trips: native's two prepare tries, warned.
+
+Load side gap [verified in `ClOpenImpl`]: a load takes this save's list or the newest earlier one. Lots not in that earlier list
+(clouded since) are not in the set: they load empty, no log, no notice, no repair. Only a wholly missing or unreadable list is
+reported (-2 pages-missing). A later save of that load may prune their pages (`ClPrunePages`) [inferred; docs/51 not updated].
+To close: native needs a record, outside the list, of which lots this save clouded (or must keep pages no list names).
