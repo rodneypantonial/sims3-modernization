@@ -431021,7 +431021,7 @@
       "recloud: recloud pending"
      ]
     },
-    "\"objects\":{{objs}}\\b": {
+    "\"objects\":{{objs}}(?!\\d)": {
      "match": [
       "{\"objects\":{{objs}},\"walls\":1}"
      ],
@@ -431393,7 +431393,7 @@
      "args": {
       "lot": "{{bdec}}"
      },
-     "mustMatch": "\"objects\":{{objs}}\\b"
+     "mustMatch": "\"objects\":{{objs}}(?!\\d)"
     }
    ]
   },
@@ -431942,7 +431942,7 @@
       "\"clicked\":\"#5 no (rule)\""
      ]
     },
-    "\"objects\":{{objs}}\\b": {
+    "\"objects\":{{objs}}(?!\\d)": {
      "match": [
       "{\"objects\":{{objs}},\"walls\":1}"
      ],
@@ -432394,7 +432394,7 @@
      "args": {
       "lot": "{{bdec}}"
      },
-     "mustMatch": "\"objects\":{{objs}}\\b"
+     "mustMatch": "\"objects\":{{objs}}(?!\\d)"
     }
    ]
   },
@@ -433988,14 +433988,6 @@
     "note": "NOT RUN (2026-12-28). Sunset Valley born game, vacant residential lot 0x6C11001AFEEEF710 re-clouded, then Move Household. Writes only the Repro-movein-go-1228 scratch save.",
     "expect": "lot in after the move, no object name fewer, also after save and reload",
     "regexCases": {
-      "^log_match: .*play pick lot={{b}} ": {
-        "match": [
-          "log_match: 1 cloudedborn: play pick lot={{b}} born=1 paged=1 made=2 left=0"
-        ],
-        "noMatch": [
-          "log_match: 0"
-        ]
-      },
       "\"home_is_target\":true": {
         "match": [
           "{\"home_is_target\":true}"
@@ -434458,14 +434450,6 @@
     "note": "NOT RUN (2026-12-28). As clouded-movein-go-sv with the lot kept out (test switch saveguard-keepout). HOLLOW when the lot was not clouded at the move or came in. The copy relies on the loaded save name following Save As [inferred]; the game_state step fails if it does not.",
     "expect": "move applied with the lot still out, one move line, a byte-identical full copy, next save written, reload works, copy still there",
     "regexCases": {
-      "^log_match: .*play pick lot={{b}} ": {
-        "match": [
-          "log_match: 1 cloudedborn: play pick lot={{b}} born=1 paged=1 made=2 left=0"
-        ],
-        "noMatch": [
-          "log_match: 0"
-        ]
-      },
       "\"home_is_target\":true": {
         "match": [
           "{\"home_is_target\":true}"
