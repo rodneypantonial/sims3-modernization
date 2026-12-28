@@ -119,6 +119,7 @@ namespace Ts3Fixes
             return false;
         }
 
+        // No household exemption: only a member without a body gets one, asked for by the player's switch (docs/1024).
         // the house's front position, then the lot's edge, then any loaded community lot [inferred: not run in game]
         static bool FsPlaceOne(Lot lot)
         {
