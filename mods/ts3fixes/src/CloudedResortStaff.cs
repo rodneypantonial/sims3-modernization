@@ -151,6 +151,7 @@ namespace Ts3Fixes
                 if (a[0] == "resort-hire" && a.Length == 4) v = RsfHireOp(a[1], a[2], int.Parse(a[3]));
                 else if (a[0] == "resort-pass" && a.Length == 2) v = RsfPassOp(a[1]);
                 else if (a[0] == "resort-sell" && a.Length == 2) v = RsfSellOp(a[1]);
+                else if (op == "resort-out" || op == "resort-in") v = RsfLotOp(op);
                 else v = "resortstaff: REFUSED bad op " + op;
             }
             catch (Exception x) { v = "resortstaff: " + op + " threw " + x.GetType().Name; }
@@ -173,6 +174,21 @@ namespace Ts3Fixes
         }
 
         // the lowest object id among the records whose loaded object matches the post; null = none
+        // the lot "resort-own" buys: the first resort. Posts named bar / desk / stand are looked up on it only
+        static Lot RsfResort()
+        {
+            foreach (object o in LotManager.AllLots) { Lot l = o as Lot; if (l != null && l.CommercialLotSubType == CommercialLotSubType.kEP10_Resort) return l; }
+            return null;
+        }
+
+        // "resort-out" / "resort-in" (test world only): the re-cloud / page-in harness ops on that lot (RecloudDecide still applies)
+        static string RsfLotOp(string op)
+        {
+            Lot l = RsfResort();
+            if (l == null) return "resortstaff: " + op + " REFUSED no resort lot";
+            return CloudedBornCheck((op == "resort-out" ? "recloud:" : "recloud-in:") + l.LotId.ToString("X16"));
+        }
+
         static ResortWorker RsfFind(string post, out GameObject found, out ResortWorker.WorkerInfo info)
         {
             found = null; info = null;
@@ -186,7 +202,7 @@ namespace Ts3Fixes
                 {
                     GameObject g = GameObject.GetObject(e.Key);
                     if (g == null || g.ResortStaffedObjectComponent == null || g.LotCurrent == null) continue;
-                    if (want != 0 ? e.Key.Value != want : RsfKind(g) != post) continue;
+                    if (want != 0 ? e.Key.Value != want : RsfKind(g) != post || g.LotCurrent != RsfResort()) continue;
                     if (found != null && found.ObjectId.Value < e.Key.Value) continue;
                     found = g; info = e.Value; r = w;
                 }
@@ -258,6 +274,7 @@ namespace Ts3Fixes
             RsfHire hire;
             ulong lot = sRsfHires.TryGetValue(where, out hire) ? hire.Lot : where.StartsWith("0x") ? RsfParse(where) : 0;
             if (lot == 0 || LotManager.GetLot(lot) == null) return "resortstaff: pass REFUSED lot not found " + where;
+            int held0 = sRsfKept;
             MethodInfo m = typeof(ResortWorker).GetMethod("FindAssignment", BindingFlags.Instance | BindingFlags.NonPublic);
             List<ResortWorker> services = RsfServices();
             if (m == null || services.Count == 0) return "resortstaff: pass REFUSED no resort worker service";
@@ -293,7 +310,7 @@ namespace Ts3Fixes
                         + " working=" + RsfHex(kept ? info.CurrentSimDescriptionID : 0) + " was=" + RsfHex(e.Value) + " found=" + (g != null));
                 }
             }
-            return "resortstaff: pass lot=" + RsfHex(lot) + " records=" + records + " removed=" + removed + " staffed=" + staffed + " threw=" + threw + RsfPosts(lot);
+            return "resortstaff: pass lot=" + RsfHex(lot) + " records=" + records + " removed=" + removed + " staffed=" + staffed + " threw=" + threw + " held=" + (sRsfKept - held0) + RsfPosts(lot);
         }
 
         // Destroy, as a sale does: the component's Dispose runs outside our own drop

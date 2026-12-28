@@ -501869,5 +501869,1769 @@
         ]
       }
     }
+  },
+  {
+    "id": "resortstaff-smoke-ip",
+    "switches": [
+      "cloudedresortstaff"
+    ],
+    "bug": "hired resort staff and uniforms are deleted when the lot clouds",
+    "fix": "ts3fixes CloudedResortStaff.cs cloudedresortstaff (default on), docs/handoff/resort-staff-1228.md",
+    "save": "menu",
+    "note": "NOT RUN. IP test world, never saved: hire on desk, bar and food stand, read the records back.",
+    "expect": "three records with the hired Sim and uniform",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
+        "waitS": 20
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-own"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-own"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "own lot=0x[0-9A-F]{16} fact=keep "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the active family did not get the resort"
+        },
+        "note": "family A buys the first resort"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-in"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-hire:bar:#1:1"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-hire:bar:#1:1"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "hire post=bar .* ok=True$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400,
+          "hollow": "nobody hired on the bar of the first resort"
+        },
+        "note": "hire Sim #1 of EA's list (not the first), uniform 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-hire:desk:#2:1"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-hire:desk:#2:1"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "hire post=desk .* ok=True$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400,
+          "hollow": "nobody hired on the desk of the first resort"
+        },
+        "note": "hire Sim #2 of EA's list (not the first), uniform 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-hire:stand:#3:1"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-hire:stand:#3:1"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "hire post=stand .* ok=True$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400,
+          "hollow": "nobody hired on the stand of the first resort"
+        },
+        "note": "hire Sim #3 of EA's list (not the first), uniform 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=True.*post=desk record=True same=True found=True.*post=stand record=True same=True found=True",
+        "note": "records read back"
+      }
+    ]
+  },
+  {
+    "id": "resortstaff-keep-ip",
+    "switches": [
+      "cloudedresortstaff"
+    ],
+    "bug": "hired resort staff and uniforms are deleted when the lot clouds",
+    "fix": "ts3fixes CloudedResortStaff.cs cloudedresortstaff (default on), docs/handoff/resort-staff-1228.md",
+    "save": "menu",
+    "note": "NOT RUN. IP, saves RsStaffFix-1228 (harness test save).",
+    "expect": "records kept while out, after page-in and after save and load",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
+        "waitS": 20
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-own"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-own"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "own lot=0x[0-9A-F]{16} fact=keep "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the active family did not get the resort"
+        },
+        "note": "family A buys the first resort"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-in"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-hire:bar:#1:1"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-hire:bar:#1:1"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "hire post=bar .* ok=True$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400,
+          "hollow": "nobody hired on the bar of the first resort"
+        },
+        "note": "hire Sim #1 of EA's list (not the first), uniform 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-hire:desk:#2:1"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-hire:desk:#2:1"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "hire post=desk .* ok=True$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400,
+          "hollow": "nobody hired on the desk of the first resort"
+        },
+        "note": "hire Sim #2 of EA's list (not the first), uniform 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-hire:stand:#3:1"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-hire:stand:#3:1"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "hire post=stand .* ok=True$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400,
+          "hollow": "nobody hired on the stand of the first resort"
+        },
+        "note": "hire Sim #3 of EA's list (not the first), uniform 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=True.*post=desk record=True same=True found=True.*post=stand record=True same=True found=True",
+        "note": "records read back"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@other"
+        },
+        "waitS": 30,
+        "note": "another family active: the resort of family A may cloud"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-out"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-staff"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the resort did not page out (first)"
+        },
+        "note": "page the resort out (first); all three objects gone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=False.*post=desk record=True same=True found=False.*post=stand record=True same=True found=False",
+        "note": "the drop kept the records"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-pass:desk"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "held=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 90,
+          "hollow": "EA's staffing pass never reached a record of the lot that is out (first)"
+        },
+        "note": "staffing pass while out, repeated: it staffs one object per call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=False.*post=desk record=True same=True found=False.*post=stand record=True same=True found=False",
+        "note": "records kept after the passes (first)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-in"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-staff"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "post=bar record=(True|False) same=(True|False) found=True.*post=desk record=(True|False) same=(True|False) found=True.*post=stand record=(True|False) same=(True|False) found=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the resort did not page in (first)"
+        },
+        "note": "page in (first)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=True.*post=desk record=True same=True found=True.*post=stand record=True same=True found=True",
+        "note": "same Sim and uniform after the page-in (first)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-out"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-staff"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the resort did not page out (second)"
+        },
+        "note": "page the resort out (second); all three objects gone"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RsStaffFix-1228"
+        },
+        "waitS": 10,
+        "note": "new harness test save name"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "RsStaffFix-1228.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-out"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-staff"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the resort did not page out (after the load)"
+        },
+        "note": "page the resort out (after the load); all three objects gone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=False.*post=desk record=True same=True found=False.*post=stand record=True same=True found=False",
+        "note": "records in the loaded save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-pass:desk"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "held=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 90,
+          "hollow": "EA's staffing pass never reached a record of the lot that is out (after the load)"
+        },
+        "note": "staffing pass while out, repeated: it staffs one object per call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=False.*post=desk record=True same=True found=False.*post=stand record=True same=True found=False",
+        "note": "records kept after the passes (after the load)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-in"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-staff"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "post=bar record=(True|False) same=(True|False) found=True.*post=desk record=(True|False) same=(True|False) found=True.*post=stand record=(True|False) same=(True|False) found=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the resort did not page in (after the load)"
+        },
+        "note": "page in (after the load)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=True.*post=desk record=True same=True found=True.*post=stand record=True same=True found=True",
+        "note": "same Sim and uniform after the page-in (after the load)"
+      }
+    ]
+  },
+  {
+    "id": "resortstaff-off-ip",
+    "switches": [
+      "cloudedresortstaff"
+    ],
+    "bug": "hired resort staff and uniforms are deleted when the lot clouds",
+    "fix": "ts3fixes CloudedResortStaff.cs cloudedresortstaff (default on), docs/handoff/resort-staff-1228.md",
+    "save": "menu",
+    "note": "NOT RUN. Control arm: switch off, same steps; must FAIL at the first check after the page-out (record=False).",
+    "expect": "FAIL: record=False after the drop",
+    "steps": [
+      {
+        "cmd": "patches",
+        "args": {
+          "cloudedresortstaff": false
+        },
+        "mustMatch": "\"cloudedresortstaff\":false",
+        "note": "control arm"
+      },
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
+        "waitS": 20
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-own"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-own"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "own lot=0x[0-9A-F]{16} fact=keep "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the active family did not get the resort"
+        },
+        "note": "family A buys the first resort"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-in"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-hire:bar:#1:1"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-hire:bar:#1:1"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "hire post=bar .* ok=True$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400,
+          "hollow": "nobody hired on the bar of the first resort"
+        },
+        "note": "hire Sim #1 of EA's list (not the first), uniform 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-hire:desk:#2:1"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-hire:desk:#2:1"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "hire post=desk .* ok=True$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400,
+          "hollow": "nobody hired on the desk of the first resort"
+        },
+        "note": "hire Sim #2 of EA's list (not the first), uniform 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-hire:stand:#3:1"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-hire:stand:#3:1"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "hire post=stand .* ok=True$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400,
+          "hollow": "nobody hired on the stand of the first resort"
+        },
+        "note": "hire Sim #3 of EA's list (not the first), uniform 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=True.*post=desk record=True same=True found=True.*post=stand record=True same=True found=True",
+        "note": "records read back"
+      },
+      {
+        "cmd": "switch_household",
+        "args": {
+          "household": "@other"
+        },
+        "waitS": 30,
+        "note": "another family active: the resort of family A may cloud"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-out"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-staff"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the resort did not page out (first)"
+        },
+        "note": "page the resort out (first); all three objects gone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=False.*post=desk record=True same=True found=False.*post=stand record=True same=True found=False",
+        "note": "the drop kept the records"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-pass:desk"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "held=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 90,
+          "hollow": "EA's staffing pass never reached a record of the lot that is out (first)"
+        },
+        "note": "staffing pass while out, repeated: it staffs one object per call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=False.*post=desk record=True same=True found=False.*post=stand record=True same=True found=False",
+        "note": "records kept after the passes (first)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-in"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-staff"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "post=bar record=(True|False) same=(True|False) found=True.*post=desk record=(True|False) same=(True|False) found=True.*post=stand record=(True|False) same=(True|False) found=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the resort did not page in (first)"
+        },
+        "note": "page in (first)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=True.*post=desk record=True same=True found=True.*post=stand record=True same=True found=True",
+        "note": "same Sim and uniform after the page-in (first)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-out"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-staff"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the resort did not page out (second)"
+        },
+        "note": "page the resort out (second); all three objects gone"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "RsStaffFix-1228"
+        },
+        "waitS": 10,
+        "note": "new harness test save name"
+      },
+      {
+        "cmd": "load_save",
+        "args": {
+          "file": "RsStaffFix-1228.sims3",
+          "reload": true
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": true
+            },
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 900
+        },
+        "note": "reload"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-out"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-staff"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "post=bar record=(True|False) same=(True|False) found=False.*post=desk record=(True|False) same=(True|False) found=False.*post=stand record=(True|False) same=(True|False) found=False"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the resort did not page out (after the load)"
+        },
+        "note": "page the resort out (after the load); all three objects gone"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=False.*post=desk record=True same=True found=False.*post=stand record=True same=True found=False",
+        "note": "records in the loaded save"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-pass:desk"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "held=[1-9]"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 90,
+          "hollow": "EA's staffing pass never reached a record of the lot that is out (after the load)"
+        },
+        "note": "staffing pass while out, repeated: it staffs one object per call"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-pass:desk"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=False.*post=desk record=True same=True found=False.*post=stand record=True same=True found=False",
+        "note": "records kept after the passes (after the load)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-in"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-staff"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "post=bar record=(True|False) same=(True|False) found=True.*post=desk record=(True|False) same=(True|False) found=True.*post=stand record=(True|False) same=(True|False) found=True"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 180,
+          "hollow": "the resort did not page in (after the load)"
+        },
+        "note": "page in (after the load)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-staff"
+          ]
+        },
+        "mustMatch": "post=bar record=True same=True found=True.*post=desk record=True same=True found=True.*post=stand record=True same=True found=True",
+        "note": "same Sim and uniform after the page-in (after the load)"
+      }
+    ]
+  },
+  {
+    "id": "resortstaff-sell-ip",
+    "switches": [
+      "cloudedresortstaff"
+    ],
+    "bug": "hired resort staff and uniforms are deleted when the lot clouds",
+    "fix": "ts3fixes CloudedResortStaff.cs cloudedresortstaff (default on), docs/handoff/resort-staff-1228.md",
+    "save": "menu",
+    "note": "NOT RUN. IP test world, never saved: sell the staffed desk on the loaded lot.",
+    "expect": "record=False found=False",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "progress": {
+            "cmd": "game_state",
+            "path": "sub_state",
+            "maxS": 150
+          }
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
+        "waitS": 20
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "IslaParadiso.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)",
+        "waitS": 20
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-own"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-own"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "own lot=0x[0-9A-F]{16} fact=keep "
+            }
+          ],
+          "everyS": 5,
+          "maxS": 120,
+          "hollow": "the active family did not get the resort"
+        },
+        "note": "family A buys the first resort"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-in"
+          ]
+        }
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-hire:desk:#2:1"
+          ]
+        },
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "resort-hire:desk:#2:1"
+            ]
+          },
+          "all": [
+            {
+              "path": "result",
+              "matches": "hire post=desk .* ok=True$"
+            }
+          ],
+          "everyS": 5,
+          "maxS": 400,
+          "hollow": "nobody hired on the desk of the first resort"
+        },
+        "note": "hire Sim #2 of EA's list (not the first), uniform 1"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "resort-sell:desk"
+          ]
+        },
+        "mustMatch": "sell post=desk id=0x[0-9A-F]{16} lot=0x[0-9A-F]{16} record=False found=False",
+        "note": "a sale deletes the record"
+      }
+    ]
   }
 ]

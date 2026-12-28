@@ -85,3 +85,8 @@ Per record the pass also logs `resortstaff: pass-record id= lot= record= hired= 
 - Step 4: agent step, repro and queue. Proof job: Island Paradise. Buy a resort, hire a named Sim who is not first in the list on desk, bar and food stand, set a uniform, make another family active, page out, assert the records (op `resort-staff`), run `FindAssignment` while out, page in, assert; then page out, save, load, `FindAssignment`, page in, assert. Control: `cloudedresortstaff` off must FAIL. Negative: sell a staffed object on a loaded lot, its record must go.
   Ops: see above. `fix-repro-check.ts` has a placeholder line for the switch: replace it.
 - PLAN.md, fix ledger, docs/51, docs/index.md and registry: not updated. No selftest-all, gate, build registration or push (lane rules).
+
+## Proof job (written 2026-12-28, third session; NOT compiled, dry-run or run)
+- Repros `resortstaff-{smoke,keep,off,sell}-ip` in `tools/harness/repros.json`; queue `tools/harness/queues/resort-staff-1228-ea.json` (est 8, 14, 9, 8 min).
+- New C#: ops `resort-out` / `resort-in` (first resort lot), `resort-pass` reports `held=N`, posts `bar`/`desk`/`stand` are looked up on the first resort only.
+- To do: compile; selftests `resortstaff` (+`--mutate`), `householdexempt`; `fix-repro-check.ts`; build and register `fixes.resort-staff-1228` (queue name `ts3fixes.package.resort-staff-1228-ea169`); queue dry run; then PLAN.md, fix ledger, docs/51, docs/index.md.
