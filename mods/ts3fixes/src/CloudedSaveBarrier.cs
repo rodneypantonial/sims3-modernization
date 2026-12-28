@@ -381,7 +381,10 @@ namespace Ts3Fixes
             if (me != 0 && me == sSbTask.Value) return true;   // the worker's own write: SbWork tries again and tells
             if (me != 0 && me == sSbRelisted) return true;
             string name = SbAsked();
-            if (!Instantiator.kCloudedSaveQueue || name == null) return false;
+            // queue off: the caller tells; marked so the late retry of this task adds no second notice
+            // mutant: ["with the queue off a late save is told twice", "sSbRelisted = me; return false;", "return false;"]
+            if (!Instantiator.kCloudedSaveQueue) { sSbRelisted = me; return false; }
+            if (name == null) return false;
             // the player's own request for this file saves the game: never replaced
             if (!sSbList.Exists(x => x != sSbNow && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
             {

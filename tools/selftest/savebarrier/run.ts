@@ -352,6 +352,7 @@ static partial class Fixes {
     s.SaveName = "mine.sims3"; busy = true; sSbToldLate = sSbRelisted = 0; SbTellLate(); SbTellLate(); ok &= said.Count == 1 && sSbList.Count == 1 && sSbList[0].NewName; sSbList.Clear(); Simulator.Q.Clear(); said.Clear(); sSbToldLate = sSbRelisted = 0; busy = false; s.SaveName = "mine.sims3";
     // a direct save not written: listed once as owed with a new name, one notice, a late retry adds none; the worker's own write is not listed
     Simulator.CurrentTask.Value = 7; sSbRelisted = 0; ok &= SbListLost() && SbListLost() && said.Count == 1 && sSbList.Count == 1 && sSbList[0].Owed && sSbList[0].NewName; SbTellLate(); ok &= said.Count == 1 && sSbList.Count == 1; sSbList.Clear(); said.Clear();
+    Instantiator.kCloudedSaveQueue = false; sSbRelisted = 0; ok &= !SbListLost() && sSbRelisted == 7; SbTellLate(); ok &= said.Count == 0 && sSbList.Count == 0; Instantiator.kCloudedSaveQueue = true; sSbToldLate = sSbRelisted = 0;
     ulong worker = sSbTask.Value; sSbTask.Value = 7; sSbRelisted = 0; ok &= SbListLost() && said.Count == 0 && sSbList.Count == 0; sSbTask.Value = worker; sSbToldLate = sSbRelisted = 0; Simulator.CurrentTask.Value = 0; Simulator.Q.Clear();
     if (!ok) Console.WriteLine("FAIL a list row");  busy = true;
     Sims3.Gameplay.Function[] quits = { GameStates.TransitionToLeaveInWorld, GameStates.TransitionToGameStateQuit, GameStates.TransitionToGameStateQuitNoCheck, InWorldState.ExplorerExitToLauncher, GameStates.TransitionToLoadMovingSave,
