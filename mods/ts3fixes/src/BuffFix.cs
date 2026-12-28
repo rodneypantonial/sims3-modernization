@@ -169,15 +169,14 @@ namespace Ts3Fixes
             }
         }
 
-        // The unused slot changes the opcodes of AddHook: a v0.3.6 LsfGhostHook.GhostHook frame has the old checksum and must drop.
-        static void BfxSingedWitnesses(BuffManager bm, int slot) { BfxSingedWitnesses(bm); }
-
         public class BfxSingedHook
         {
+            // IL frozen as released, the same as LsfGhostHook.GhostHook's: with other IL here, a released frame of this hook that
+            // is found by checksum alone would resume in GhostHook.
             public void AddHook(BuffManager bm, BuffInstance bi, bool travelReaddition)
             {
                 AddOrig(bm, bi, travelReaddition);
-                try { BfxSingedWitnesses(bm, 0); } catch (Exception) { sBfxErrors++; }
+                try { BfxSingedWitnesses(bm); } catch (Exception) { sBfxErrors++; }
             }
             public void AddOrig(BuffManager bm, BuffInstance bi, bool travelReaddition) { } // receives BuffSinged.OnAddition's original header
         }

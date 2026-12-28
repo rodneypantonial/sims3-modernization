@@ -81,7 +81,13 @@ namespace Ts3Fixes
         static SimDescription LsfDesc(AgingState st) { return st == null || sAuDesc == null ? null : sAuDesc.GetValue(st) as SimDescription; }
 
         // ---- 1. resurrectmarryable -----------------------------------------------------------------------------------
+        // Catches and counts here: GhostHook's IL is frozen (below).
         static void LsfMarry(Sim sim)
+        {
+            try { LsfMarryNow(sim); } catch (Exception) { LsfCount(kLsfMarry + 2); }
+        }
+
+        static void LsfMarryNow(Sim sim)
         {
             SimDescription sd = sim == null ? null : sim.SimDescription;
             if (sd == null || !LifeStageFixCore.MarryAfterGhost(sd.IsGhost, sd.Marryable)) return;
@@ -92,10 +98,12 @@ namespace Ts3Fixes
 
         public class LsfGhostHook
         {
+            // IL frozen as released in v0.3.5 to v0.3.7, a save holds its frame by name and checksum (tools/selftest/hookbodies). The
+            // checksum equals BfxSingedHook.AddHook's, as released: keep the two alike.
             public void GhostHook(Sim sim, bool bResetAge, bool modifyHousehold)
             {
                 GhostOrig(sim, bResetAge, modifyHousehold);
-                try { LsfMarry(sim); } catch (Exception) { LsfCount(kLsfMarry + 2); }
+                try { LsfMarry(sim); } catch (Exception) { sLsfErrors++; }
             }
             public void GhostOrig(Sim sim, bool bResetAge, bool modifyHousehold) { } // receives Urnstone.GhostToSim's original header
         }

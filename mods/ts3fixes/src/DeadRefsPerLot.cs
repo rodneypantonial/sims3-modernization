@@ -157,6 +157,16 @@ namespace Ts3Fixes
                 if (id == 0 || !sPl.Seeded || !sPl.Has(id)) return;
                 try { if (GameObject.GetObject(new ObjectGuid(id)) == null && sPl.Drop(id)) { int[] c = PatchCounters(); c[1722]++; DrPlGauges(c); } } catch (Exception) { PatchCounters()[410]++; }
             }
+            // Released v0.3.7 body, kept for saved frames (docs/1021). Do not change.
+            public void DestroyHook_v037()
+            {
+                ulong id = 0;
+                try { id = ObjectId.Value; } catch (Exception) { }
+                DestroyOrig();
+                SdiUrnDestroy(this, id);  // docs/359 (SimDescIndex.cs)
+                if (id == 0 || !sPl.Seeded || !sPl.Has(id)) return;
+                try { if (GameObject.GetObject(new ObjectGuid(id)) == null && sPl.Drop(id)) { int[] c = PatchCounters(); c[1722]++; DrPlGauges(c); } } catch (Exception) { PatchCounters()[410]++; }
+            }
             public void DestroyOrig() { } // GameObject.Destroy (overrides that call base reach it; the rest are pruned at the next gather)
         }
 
