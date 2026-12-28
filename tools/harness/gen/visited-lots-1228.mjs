@@ -112,7 +112,7 @@ if (at > 0) out = out.slice(0, at).replace(/,\s*$/, '') + '\n]';   // shortcut: 
 out = out.replace(/\s*\]$/, '') + ',\n' + made.map(r => JSON.stringify(r, null, 1).replace(/^/gm, ' ')).join(',\n') + '\n]\n';
 JSON.parse(out); writeFileSync(RP, out.replace(/\n/g, NL));
 
-const q = JSON.parse(readFileSync('tools/harness/queues/clouded-lot-visitors-1227.json', 'utf8')), B = 'clouded-visited-lots-1228c';
+const q = JSON.parse(readFileSync('tools/harness/queues/clouded-lot-visitors-1227.json', 'utf8')), B = 'clouded-visited-lots-1228d';
 const LEAVE = '^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ', OUT = '^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ', SW = '^ts3fixes: visitor-clear: switch=True';
 q.note = 'docs/12387 queue A, NOT RUN: a visited far lot clouds and its visitor returns whole (2 jobs), then the Bridgeport census. THE ANSWER to "do most lots cloud now" is the visitor-census: OK line of the census job plus its visitor-census: lot= lines (reason per kept lot); numbers only, no limit. A job without a visitor leave and a lot-out line fails.';
 q.gateBranch = 'feature/clouded-visited-lots-1228';
