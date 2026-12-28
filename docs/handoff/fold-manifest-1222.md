@@ -6,7 +6,7 @@ All line numbers are `native/ts3native/clouded.cpp` at 452f90531f unless another
 
 | Item | Finding | Status |
 |---|---|---|
-| 1 MAJOR | failed manifest write only logged | **OPEN**: native half written, untested; managed half and tests missing (section "Item 1, state") |
+| 1 MAJOR | failed manifest write only logged | done on `bugfix/lot-list-norefuse-1228` (131a33372, 0767135af; selftests only, not run in game; `docs/handoff/lot-list-norefuse-1228.md`) |
 | 2 MAJOR | page accepted with ctx flag 0 | **fixed in a3c6798b2f**, selftest green, not run in game |
 | 3 minor | rows appended without checks | **fixed in de59e73282**, selftest green, not run in game |
 | 4 minor | failed ledger read rewrites the file | **fixed in 75eb923af2**, selftest green, not run in game |

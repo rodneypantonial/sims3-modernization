@@ -1,3 +1,4 @@
+- 2026-12-28 (branch `bugfix/lot-list-norefuse-1228` from 684939ce1, selftests only, NOT RUN in game, not merged): a save whose clouded-lot list cannot be written is never refused (`docs/handoff/lot-list-norefuse-1228.md`).
 - 2026-12-28 (branch `bugfix/lot-repair-followup3-1228`, NOT RUN in game, no gate, not merged): lot repair follow-up 3
   (docs/1074, handoff `docs/handoff/lot-repair-followup3-1228.md`): a partly loaded older page is retried from that page and no
   save is refused; an exempt resident keeps the lot, with the notice; a wholly repaired lot has its own save-notice wording.
