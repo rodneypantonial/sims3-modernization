@@ -30,6 +30,7 @@ type Sum = { type: string; method: string; sum: number };
 // mutant: ["hook saved under its own name", "if (!hooked.length) {", "if (true) {"]
 // mutant: ["any checksum will do", "x.method === game && x.sum === m.sum", "x.method === game"]
 // mutant: ["twin lambdas pass", "if (twins > 1", "if (false"]
+// mutant: ["installed method not named Hook passes", "|| named(m.method)", ""]
 export function unresolved(refused: number[], sums: Sum[], src: string): string[] {
   const patches = [...src.matchAll(/\bPatch\(\s*(?:typeof\(([\w.]+)\)|\w+),\s*"(\w+)",[^;]*?typeof\((\w+)\),\s*"(\w+)",\s*"\w+"\)/g)];
   const bad: string[] = [];
@@ -38,7 +39,9 @@ export function unresolved(refused: number[], sums: Sum[], src: string): string[
     if (!hooked.length) {
       const lambda = /^<\w+>b__/.exec(m.method)?.[0];
       const twins = lambda ? sums.filter(x => x.type === m.type && x.method.startsWith(lambda)).length : 1;
-      if (/Hook$/.test(m.method)) bad.push(`${at}: no Patch call found, saved name unknown`);
+      // installed = named Hook, or named in a string or nameof (a patch form the regex misses); a game-named copy is what a hook is saved as
+      const named = (n: string) => src.includes(`"${n}"`) || new RegExp(`nameof\\([\\w.]*\\b${n}\\)`).test(src);
+      if (!lambda && (/Hook$/.test(m.method) || named(m.method)) && !patches.some(p => p[3] === cls && p[2] === m.method)) bad.push(`${at}: no Patch call found, saved name unknown`);
       else if (twins > 1 && !NEVER_SAVED.includes(lambda!)) bad.push(`${at}: ${twins} lambdas saved as ${lambda}`);
     }
     for (const [, target, game] of hooked) {
@@ -110,6 +113,9 @@ function selfCheck(): void {
   assert.equal(unresolved([7], [s('XHook')], src).length, 1, 'a hook with no Patch call');
   assert.equal(unresolved([7], [s('<F>b__1'), s('<F>b__2', 8)], src).length, 1, 'two lambdas of one name');
   assert.deepEqual(unresolved([7], [s('<F>b__1'), s('Own')], src), []);
+  assert.equal(unresolved([7], [s('GoImpl')], src + ' Swap(t, "GoImpl");').length, 1, 'a hooked method not named Hook, Patch call not matched');
+  assert.equal(unresolved([7], [s('GoImpl')], src + ' Swap(nameof(H.GoImpl));').length, 1, 'the same by nameof');
+  assert.deepEqual(unresolved([7], [s('Helper')], src), [], 'a plain method is saved under its own name');
 }
 
 selfCheck();
