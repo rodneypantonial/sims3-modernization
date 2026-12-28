@@ -20,12 +20,19 @@ Done: stamp = the page header CRC in the paged manifest row (9th column, `ClLot.
 87843d820: copy loads with header unreadable or page gone only if it matches the seal; native --clouded PASS.
 838e7e3cc: repro clouded-damaged-page-hdr-copy-sv + a job in both queues; page-files.ts --self-test ok.
 
-## Missing (head dc53fae6c)
-Done: stamp selftest and 8-column row (bede329f5, ClPagedRowPut); a locked/unreadable copy is retried, not written off (dc53fae6c); base --clouded PASS, page-files self-test ok.
-3. Mutants: `python -u out-pc/mut.py > out-pc/mut.log` (21 incl. base; several minutes each) started 2026-12-28 ~10:00 PHT. Read `grep -E "^[a-z-]+ (exit|COMPILE)" out-pc/mut.log`: a mutant survives on exit 0. native/m-* are its copies: untracked, never commit.
-Queue dry-runs exit 2: preflight FAIL "page copy PageCopy=1" matches no format in the pinned asi (game-copy/ts3native.asi.lotpagecopy1228[-ea169] do not contain the string, so build first), pins unregistered.
-4. asi 1.67 (`native/ts3native/build.cmd <out>`) and EA (`out-pc\ea.cmd`), copy to game-copy
-   `ts3native.asi.lotpagecopy1228[-ea169]`, `builds.ts add ... --lineage lotpagecopy[-ea169]`, also ini pins
-   `ts3native.ini.damaged-page-repro-1228[-ea169]`; EA ref check tools/static/refs-resolve-check.ts; queue dry-runs.
-5. docs/1061 section 9 (seal, pre-mortem: row without seal is refused; static review), PLAN.md, fix-ledger.jsonl.
-Later: selftest-all, push, gate. Merge with lot-repair-page-1228: try this copy before an older page.
+## Now (2026-12-28 ~11:05 PHT, head 0bd106e36 + this commit)
+- Done: failed-read retry is in (ClReadAll sets err on a failed read, dc53fae6c) with a test; copy and renewed page keep the page's
+  write time; docs/1061 section 9 has stamp, pre-mortem and merge notes with step 6a (9.3).
+- Mutants: `out-pc/mut.py` now runs TestClPageCopy alone, 2 at a time, own TEMP per mutant (~2 min each). Caught: first-damaged,
+  both-damaged, wrong-lot, half-written, copy-time (base passes). Run the rest by name: renewal older-refused stamp-wrong stamp-none
+  good-page-same memo-off openfail stale-tmp-age tmp-delete seal-not-written row-unstamped stamp-on-fail busy-written-off
+  no-retry-window seal-not-read read-fault renewal-time copy-time. `timeout 590 python -u out-pc/mut.py <names> > out-pc/mut3.log`.
+  native/m-* are copies: never commit.
+
+## Left
+1. Rest of the mutants (above).
+2. asi 1.67 (`native/ts3native/build.cmd <out>`) and EA (`out-pc\ea.cmd`), copy over game-copy `ts3native.asi.lotpagecopy1228[-ea169]`
+   (the files there are from before the last source changes), `builds.ts add ... --commit --lineage lotpagecopy[-ea169]`, ini pins
+   `ts3native.ini.damaged-page-repro-1228[-ea169]`, EA `tools/static/refs-resolve-check.ts`, queue dry-runs, `test-audit.ts`.
+   No managed change: the queues keep the pinned copy-first-save-1227 packages.
+3. PLAN.md line, ledger row commit update. Later: selftest-all, push, gate.
