@@ -41,6 +41,8 @@ The slow destroy repeats at list position 91-109 (394-1275 ms in 9 of 9 readable
 
 A marker's `Destroy` runs `Clear`: a pass over every object on the lot, then `AddToWorld` for every id in its lists (up to 1.3 s). The marker now goes last in the drop, and the dropped ids leave its lists just before (`RecloudCore.PurgeLists`). Log: `recloud: marker destroy lot= i= of= ms= purged=`.
 
+Queue `recloud-marker-last-1228-ea` (builds `ts3fixes.package.recloud-marker-last-1228` / `-ea169` at 92ada0a0d, NOT RUN): the festival venue lot out twice; marker destroy at most 50 ms, `left=0`, `census=equal`, `vis=` on `festival-out` (read only) equal to `festival-in`.
+
 ### A player or EA action on a half-dropped lot
 | Action | What happens |
 |---|---|

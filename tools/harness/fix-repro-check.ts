@@ -138,6 +138,7 @@ export const EXEMPT: Record<string, string> = {
   cloudedrecloudroutecross: 'docs/416 sec. 8: default off, on in the integration-1212e test variants; judged by the in-play trigger queue integration-1212e-recloud-auto, not a repro step; rule RecloudTriggerCore.PathHolds in its selftest; not run yet',
   recloudrefusalrelease: 'docs/405: default on; judged by the refusal-release log line and counters 9678-9679 in the far claims-tied queue; rule RefusalRelease in tools/selftest/unloaddesim',
   cloudedrecloudroutewait: 'docs/416 sec. 8c: default on; judged by the route-wait log line in queue clouding-gap2-rerun15-faraway-1221, not a repro step; rule RecloudCore.RouteWaitStep in tools/selftest/recloud',
+  cloudedrecloudmarkerlast: 'docs/12387: default on; judged by queue recloud-marker-last-1228-ea (marker destroy ms, left=, census, vis), not a repro step',
   cloudedrecloudhomes: 'docs/416 sec. 6 NPC homes in the re-cloud trigger (on by default): judged by the in-play trigger queues, not a repro step',
   cloudedcensus: DIAG + ' (docs/370 P1: must-load census lines at world load, changes nothing; set on at startup by the census package variant, queue clouded-census-1204)',
   ladderkeep: 'docs/992: built from code + logs (37 of 147 ladder uses stopped in the approach and walked it again), not yet run in game; needs a second Sim moving at the ladder foot during the approach (spool job s2230-ladderkeep); rule LadderKeepCore in tools/selftest/ladderkeep',
