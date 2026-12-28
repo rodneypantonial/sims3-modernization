@@ -595,11 +595,9 @@ namespace Ts3Fixes
             if ((rc == -4 || rc == -25) && !sSgRepair.ContainsKey(id)) sSgRepair[id] = false;   // -25: read whole and damaged, no copy loadable
             if (!sSgFromOlder.ContainsKey(id))
             {   // docs/1074: a stale restore's page behind a damaged newer one. Judged by its own count (native), not by the newest census:
-                // whole is left alone, short goes on as any older page's short load
+                // whole or short goes on as any older page's load, so the save that first writes it makes its full copy
+                // mutant: ["a whole behind load skips the full copy", "!= 1) return;", "!= 1) return; if (rc == 0) { k.Older = true; return; }"]
                 if ((rc != 0 && rc != -21) || CloudedIc.Carry(31, Lo(id), Hi(id)) != 1) return;
-                // mutant: ["a behind load is judged by the newest census", "k.Older = true; return;", "return;"]
-                // mutant: ["a short behind load is judged by the newest census", "if (rc == 0) { k.Older", "{ k.Older"]
-                if (rc == 0) { k.Older = true; return; }
             }
             if (rc != 0 && rc != -21)
             {
