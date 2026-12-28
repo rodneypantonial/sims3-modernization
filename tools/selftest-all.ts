@@ -533,6 +533,7 @@ const NO_SELF_CHECK: Record<string, string> = {
   'tools/selftest/rhcloud/native-mutate.ts': 'manual mutation runner for the native rabbit-hole keep arm (docs/1003): builds selftest.exe per native mutant with MSVC (~25 s each); its cases run in selftest.exe --clouded',
   'tools/selftest/bornensure/native-check.ts': 'check command of the clouded.cpp native mutants: builds selftest.exe with MSVC and runs selftest.exe --clouded (~25 s per mutant); not a self-check',
   'tools/harness/gen/recloud-trigger-1211.mjs': 'queue and repro generator (writes the recloud-trigger queues; refuses to re-append existing repro ids); its output is checked by the queue dry-run',
+  'tools/harness/gen/visited-lots-1228.mjs': 'queue and repro generator (visited-lots queues); its output is checked by the queue dry-run',
   'tools/selftest/unloaddesim/covmut.ts': 'manual coverage + mutation runner for the de-sim reinstate rules (csc build per mutant); unloaddesim/run.ts runs its cases',
   'tools/selftest/festivalcloud/covmut.ts': 'manual coverage + mutation runner for the festival-lot clouding rules (csc build per mutant); festivalcloud/run.ts runs its cases',
   'tools/selftest/cloudwarm/covmut.ts': 'manual mutation runner for [MonoJit] CloudWarm (a native selftest build per mutant, docs/396 §5); the native selftest runs its cases',

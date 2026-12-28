@@ -46,6 +46,7 @@ added. The Alienware's `VcAsk` types may call it.
 New files `CloudedScope.cs` (game reads) and `CloudedScopeCore.cs` (pure, selftested). Prefix `Cq` (free: no `Cq*`
 method exists in `mods/ts3fixes/src` [verified by grep for `Cs`; the builder greps `Cq` before the first line]).
 
+<!-- docs-code: ok -->
 ```csharp
 public static partial class Fixes
 {
@@ -165,6 +166,7 @@ our return cannot (no home), the type is held (the lot stays loaded) until a lat
 
 New files `CloudedOtherSims.cs` (game side, prefix `Os`) and `CloudedOtherSimsCore.cs` (pure). Exact signatures:
 
+<!-- docs-code: ok -->
 ```csharp
 public static class OtherSimsCore
 {

@@ -178,6 +178,7 @@
     "clouded-desim: household-touched": 0,
     "[Ss]ave (refused|REFUSED)": 0
    }
-  }
- ]
+  },
+{"id":"cvl-savematrix-bp-1228","note":"[est 12 min] Full save matrix in release mode on Baseline-BP-Spring (save-path diff: DesimSave.cs). Pass: every case passes, 0 crashes, no new script error.","asi":"game-copy/ts3native.asi.clouded-visited-lots-1228b","iniBase":"game-copy/ts3native.ini.clouded-visited-lots-1228b","fixesPackage":"game-copy/ts3fixes.package.clouded-visited-lots-1228b","releaseDefaults":true,"agentArm":"sim_gone_load","gameArgs":["-disablestoryprogression"],"save":"Baseline-BP-Spring","run":{"matrix":[]},"saveMatrix":{"fixes":"shipped"},"minCounters":79,"timeoutMin":90,"scriptErrorsMax":0}
+]
 }

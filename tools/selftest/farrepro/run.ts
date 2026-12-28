@@ -20,7 +20,7 @@ const has = (text: string, part: string, why: string) => assert.ok(text.includes
 const c = src('FarReproChecks.cs'), take = src('FarTake.cs'), buff = src('FarBuff.cs'), ds = src('DesimSave.cs');
 // harness only: nothing but the check entry and the armed F9 note may reach this file
 has(c, 'if (sFnrRace == 0 || sFnrPaused || d == null || d.Household == null || d.Household.HouseholdId != sFnrRace) return;', 'the F9 note returns at once unless a repro armed it');
-has(ds, 'DsClaim(s.SimDescription, s); FnrRaceNote(s.SimDescription);', 'the F9 note sits after the claim, inside DsNote (NPC only: UdPlayer returned before)');
+has(ds, 'DsClaim(s.SimDescription, s); if (s.SimDescription.Household == null) sDs[s.SimDescription.SimDescriptionId].NoHh = true; FnrRaceNote(s.SimDescription);', 'the F9 note sits after the claim, inside DsNote (NPC only: UdPlayer returned before)');
 assert.ok(!/ShortcutOn\("farrepro|Patch\(/.test(c), 'no switch and no hook of its own');
 // every pick refuses household, selected and unknown scope
 has(c, 'IsPlayerSim(s), s.SimInRabbitHolePosture', 'the far pick asks the shared predicate');
