@@ -295,7 +295,7 @@
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
    },
-   "stallStackOverS": 6
+   "stopQueueOnFail": true
   },
   {
    "id": "quit-sim-reset-off-1",
@@ -347,8 +347,7 @@
     "HitchAttr.HitchMs": 4000,
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
-   },
-   "stallStackOverS": 6
+   }
   },
   {
    "id": "quit-sim-reset-on-1",
@@ -399,8 +398,7 @@
     "HitchAttr.HitchMs": 4000,
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
-   },
-   "stallStackOverS": 6
+   }
   },
   {
    "id": "quit-sim-reset-off-2",
@@ -452,8 +450,7 @@
     "HitchAttr.HitchMs": 4000,
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
-   },
-   "stallStackOverS": 6
+   }
   },
   {
    "id": "quit-sim-reset-on-2",
@@ -504,8 +501,7 @@
     "HitchAttr.HitchMs": 4000,
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
-   },
-   "stallStackOverS": 6
+   }
   },
   {
    "id": "quit-sim-reset-off-3",
@@ -557,8 +553,7 @@
     "HitchAttr.HitchMs": 4000,
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
-   },
-   "stallStackOverS": 6
+   }
   },
   {
    "id": "quit-sim-reset-on-3",
@@ -609,8 +604,7 @@
     "HitchAttr.HitchMs": 4000,
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
-   },
-   "stallStackOverS": 6
+   }
   },
   {
    "id": "quit-sim-reset-menu-off",
@@ -662,8 +656,7 @@
     "HitchAttr.HitchMs": 4000,
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
-   },
-   "stallStackOverS": 6
+   }
   },
   {
    "id": "quit-sim-reset-menu-on",
@@ -714,8 +707,7 @@
     "HitchAttr.HitchMs": 4000,
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
-   },
-   "stallStackOverS": 6
+   }
   },
   {
    "id": "quit-sim-reset-savequit-off",
@@ -778,7 +770,6 @@
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
    },
-   "stallStackOverS": 6,
    "quitsGame": true
   },
   {
@@ -841,7 +832,6 @@
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
    },
-   "stallStackOverS": 6,
    "quitsGame": true
   },
   {
@@ -894,8 +884,7 @@
     "HitchAttr.HitchMs": 4000,
     "StallWatch.KeepNoSim": 1,
     "StallWatch.StackKB": 1024
-   },
-   "stallStackOverS": 6
+   }
   }
  ],
  "stopQueueOnFail": false

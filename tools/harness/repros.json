@@ -491236,7 +491236,7 @@
           }
         ],
         "everyS": 5,
-        "maxS": 120
+        "maxS": 60
       },
       "note": "live mode entered (InWorldState.Startup finished)"
     },
