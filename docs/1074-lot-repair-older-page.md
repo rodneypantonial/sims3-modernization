@@ -60,6 +60,18 @@ An older page can hold objects that left the lot after it was written; loading t
   twice or one that came back can be skipped [inferred]. Pages written earlier do not count. No list, a damaged list or a
   missing page: one log line names the lot and the repair goes on.
 
+## Stale scan after a load without its list (2026-12-28)
+A load whose lot list may be old reads the page files (`clouded-stale.inl`) [verified: read and `selftest --clouded`; NOT
+run in game].
+- It restores a lot from `page.*`, or from its second copy `copy.*` when the page is damaged or gone.
+- With the newest page and its copy damaged, an older good page is restored (or the list's older one is kept). The player
+  gets a notice of its own ("restored from an older saved page"), and `<page>.older` (the row's stamp) makes every
+  page-in of that row run the older-page duplicate filter above. Without it, objects moved since that page could load
+  twice [inferred]. The same limits apply (no skip where the create site is not ours).
+- "Damaged" comes from reading the page and the copy, never from another lot's queued copy job. A locked file gets 250 ms
+  per scan; then the files are kept, the player is told the lot may miss contents, and `<page>.retry` (the list's write
+  time) makes a later load take the page.
+
 ## Limits
 - An older page exists only when the lot was re-clouded at least twice with a save after an earlier re-cloud [verified: read
   in ClPruneRun / ClPageKept]. How often in real saves: not measured.

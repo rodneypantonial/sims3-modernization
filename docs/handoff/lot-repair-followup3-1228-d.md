@@ -104,3 +104,10 @@ list named at gen N (which also loaded the older gen silently).
 - `selftest --clouded` 1.67 PASS. ts3native EA 1.69 compiles (not registered, sha256 aabc63d3...).
 - NOT done (verification agent): full native selftest, ts3fixes 1.67 and EA 1.69, saveguard, saveaudit, cloudinggates.
 - Unproven: the stale restore from a copy in the game (no run); mutants for the new branches.
+
+## Follow-up 4 (bugfix/lot-repair-followup4-1228): second review's load-side findings
+
+- Older restore: `ClStaleOf` 3, notice in `CloudedSaveManifest.cs`, `<page>.older` read in `ClPageInPrep` (`behind`).
+- Busy/damaged: the scan reads page and copy itself; 250 ms lock budget per scan; `<page>.retry` for a later load.
+- Unproven: nothing run in game; the `ClPageInPrep` line that turns the mark into `g_clOlderIn` is unreachable in selftest
+  (no lot there, rc -5); no real lock by another process.
