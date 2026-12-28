@@ -1288,11 +1288,8 @@ namespace Ts3Fixes
             Route probe = sim.CreateRoute();
             probe.DoRouteFail = false;
             bool probeOk = BuValid(origin) && probe.PlanToPoint(origin).Succeeded();  // sleeps: no record of ours in this frame
-            BuExit x;
-            if (!sBuExits.TryGetValue(sim.ObjectId.Value, out x)) return false;  // gone meanwhile (a load): as if nobody was remembered
-            sBuExits.Remove(sim.ObjectId.Value);
-            if (!BlockedUseCore.ExitSnap(false, true, probeOk)) { PatchCounters()[kBuWalkedOut]++; return false; }  // it can walk: the plan failed for its own reasons
-            to = x.Origin; fwd = sim.ForwardVector;
+            if (!BuOutTake(sim, probeOk, out to, out owner, out snapIn)) return false;
+            fwd = sim.ForwardVector;
             if (!BuValid(to) || !probe.IsPointRoutable(to))
             {
                 Vector3 fp, ff;
@@ -1301,9 +1298,19 @@ namespace Ts3Fixes
             if (!BuValid(to)) return false;
             from = sim.Position;
             setFwd = found && BuValid(fwd);
-            owner = x.Owner;
             fade = owner == 0 && HhSnapSeen(sim, to);
-            snapIn = x.Snap;
+            return true;
+        }
+
+        // The record after the probe plan. Never sleeps.
+        static bool BuOutTake(Sim sim, bool probeOk, out Vector3 to, out int owner, out bool snapIn)
+        {
+            to = default(Vector3); owner = 0; snapIn = false;
+            BuExit x;
+            if (!sBuExits.TryGetValue(sim.ObjectId.Value, out x)) return false;  // gone meanwhile (a load): as if nobody was remembered
+            sBuExits.Remove(sim.ObjectId.Value);
+            if (!BlockedUseCore.ExitSnap(false, true, probeOk)) { PatchCounters()[kBuWalkedOut]++; return false; }  // it can walk: the plan failed for its own reasons
+            to = x.Origin; owner = x.Owner; snapIn = x.Snap;
             return true;
         }
 
