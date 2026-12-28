@@ -262,7 +262,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -469,6 +469,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, bool> sSgRepair = new Dictionary<ulong, bool>();      // true = tried
         static readonly Dictionary<ulong, bool> sSgFromOlder = new Dictionary<ulong, bool>();   // loading an older page: the newest census does not judge it
         static readonly Dictionary<ulong, int> sSgRepairTries = new Dictionary<ulong, int>();
+        static readonly Dictionary<ulong, int> sSgRepairWaits = new Dictionary<ulong, int>();   // rc -6 / -7 at the load
         const int kRepairTries = 6;   // waits of the page-in backoff (5 s doubling), about 5 min
         // older = native's answer about the older page: 4 = one is readable, -4 = locked or unreadable for now
         static bool SgRepairAgain(ulong id, int older)
@@ -558,7 +559,17 @@ namespace Ts3Fixes
             {
                 sSgFromOlder.Remove(id);
                 ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " failed rc=" + rc + ", pages kept");
-                if (CloudedSaveGuardCore.RepairRetry(rc)) { sSgRepair[id] = false; sSgRepairWait[id] = true; }
+                if (CloudedSaveGuardCore.RepairRetry(rc))
+                {
+                    sSgRepair[id] = false; sSgRepairWait[id] = true;
+                    // -6 / -7 can be for good: said once, still retried; a later success sends the restored notice
+                    // mutant: ["a wait that never ends is never said", "if (w == kRepairTries)", "if (false)"]
+                    if ((rc == -6 || rc == -7) && !CbBackedOff(id))
+                    {
+                        int w; sSgRepairWaits.TryGetValue(id, out w); sSgRepairWaits[id] = ++w;
+                        if (w == kRepairTries) SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
+                    }
+                }
                 // rc -4: a locked file or a bad one. Native passes a bad page over, so "one is there" covers the next older page too
                 // mutant: ["a locked older page is final at the load", "rc == -4 && SgRepairAgain", "false && SgRepairAgain"]
                 else if (rc == -4 && SgRepairAgain(id, CloudedIc.Mark(26, Lo(id), Hi(id), 1, 0, 0, 0))) return;

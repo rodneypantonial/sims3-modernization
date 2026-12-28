@@ -992,6 +992,10 @@ namespace Ts3Fixes
                 SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); sSaveBarrier = false; Notices.Clear(); How.Clear(); SgPageInEnd(K(10, 3), wait);
                 sCbBackoff[10] = long.MaxValue; SgRepairScan(); bool held = How.Count == 0; sCbBackoff.Clear(); SgRepairScan();
                 Ok(!Told("could not be restored") && held && How.Count == 1, "repair: rc " + wait + " is a wait, tried again after the backoff");
+                for (int i = 0; i < 4; i++) { SgRepairSwitch(10); SgPageInEnd(K(10, 3), wait); }
+                bool quiet = !Told("could not be restored"); SgRepairSwitch(10); SgPageInEnd(K(10, 3), wait); bool said = Told("could not be restored"); Notices.Clear();
+                SgRepairSwitch(10); SgPageInEnd(K(10, 3), wait); Ok(quiet && said && !Told("could not be restored") && !sSgRepair[10], "repair: rc " + wait + " that stays is said once, still retried");
+                SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0); Ok(Told("restored from an older copy"), "repair: a later success after rc " + wait + " corrects the notice");
             }
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Used = 0; Notices.Clear(); How.Clear();
             sSaveBarrier = true; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgPageInEnd(K(10, 3), -4); SgRepairScan();
