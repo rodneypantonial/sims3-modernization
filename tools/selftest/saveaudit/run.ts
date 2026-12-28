@@ -551,7 +551,7 @@ const keep = method(fix('CloudedSaveGuard.cs'), 'static uint SgKeepWrite(bool tr
 behaviour('keep-travel', (body) => `using System; using System.Collections.Generic;
 delegate uint SgWriteFn();
 class SgEntry { public string Kept; public ulong Id; public bool Whole; }
-class SaveRun { public static SaveRun Cur = new SaveRun(); public bool sSgCopied, sSgCopyHeld, sSgNewName, sSgKeepOld, sSgWrite; public System.Collections.Generic.List<string> sSgSaid = new System.Collections.Generic.List<string>(); }
+class SaveRun { public static SaveRun Cur = new SaveRun(); public bool sSgCopied, sSgCopyHeld, sSgNewName, sSgKeepOld, sSgWrite, sSgArmed; public System.Collections.Generic.List<string> sSgSaid = new System.Collections.Generic.List<string>(); }
 static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public static bool Written(bool t, string k) { return t; } public const string kCheckThrewAgain = ""; public static bool Separate = true; public static bool RefuseAllowed(string k) { return Separate && (k == "game" || k == "background" || k == "forced"); } public static string NoCopyNotice(bool o, int a, int b, int u, int t) { return ""; } public static string KeepNotice(int a, int b, bool c, int d, int e, int f = 0) { return c ? "" : "U"; } public static string KeepResult(int a, int r) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool KeepWarned(')} public static bool KeepRefused(bool s, int a, int r, uint w) { return s && a == 1 && r == -1 && w != 0; } public const int kOutCopied = 0, kOutEarlier = 1, kOutNoOld = 2, kOutNone = 3, kOutCopiedLate = 4; public const string kEarlierNoCopy = "", kKeepRefused = "", kKeepFailed = "F", kKeepFailedTrip = "T", kOutNoCopy = "", kBackground = "background save", kMove = "move save"; public static bool Quiet(string kind) { return kind == kBackground; } public static string UnarmedNotice(int a, int b, int c, int d) { return ""; }
   ${method(fix('CloudedSaveGuardCore.cs'), 'public static bool UnarmedRefuses(')} }
@@ -592,7 +592,7 @@ static class T {
   }
 }`, keep, [['unarmed-marked', swap(keep, 'res == 1 && name', '(res == 1 || armed != 1) && name')], ['failed-marked', swap(keep, 'res == 1 && name', 'res != 0 && name')], ['no-file-marked', swap(keep, 'res == 1 && name', '(res == 1 || res == 2) && name')],
   ['refusable-destroys', swap(keep, '(sh.Count + ns.Count + us.Count + ouNew.Count == 0 || CloudedSaveGuardCore.Written(travel, kind))', 'true')], ['never-destroys', swap(keep, 'BuDestroyAtWrite();', ';')],
-  ['after-write', swap(swap(keep, 'BuDestroyAtWrite();', ';'), 'uint w = ea();', 'uint w = ea(); BuDestroyAtWrite();')], ['copied-twice', swap(keep, 'sBuKept.TryGetValue(o, out m) && m.Contains(name)', 'false')],
+  ['after-write', swap(swap(swap(keep, 'BuDestroyAtWrite();', ';'), 'uint r = ea();', 'uint r = ea(); BuDestroyAtWrite();'), 'try { w = ea(); }', 'try { w = ea(); BuDestroyAtWrite(); }')], ['copied-twice', swap(keep, 'sBuKept.TryGetValue(o, out m) && m.Contains(name)', 'false')],
   ['failed-copy-silent', swap(keep, 'SgSay(travel ? CloudedSaveGuardCore.kKeepFailedTrip : CloudedSaveGuardCore.kKeepFailed);', ';')]]);
 
 // ---- a new freeze clears the mark of a destroyed waiting save ----
