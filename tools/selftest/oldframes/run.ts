@@ -10,7 +10,14 @@ import { join } from 'node:path';
 import { buildRef, compareFrames, INDEX, methodsOf, REF_DIR, type Frames, type M } from '../../old-frames.ts';
 import type { Index } from '../../managed-callgraph.ts';
 
-const BASES = ['v0.3.5', 'v0.3.6'];  // the releases players have saves from
+const BASES = ['v0.3.5', 'v0.3.6', 'v0.3.7'];  // the releases players have saves from
+
+// a release tag newer than every base: its players' saves would go unchecked (v0.3.7 was missed, docs/1021 §6)
+// mutant: ["newer release not noticed", "return newest && !bases.includes(newest) ? newest : null;", "return null;"]
+export function unlisted(tags: string[], bases: string[]): string | null {
+  const newest = tags.filter(t => /^v\d+\.\d+\.\d+$/.test(t)).sort((a, b) => a.localeCompare(b, 'en', { numeric: true })).at(-1);
+  return newest && !bases.includes(newest) ? newest : null;
+}
 
 // allow.txt: `Class.Method@<base>` TAB difference TAB reason
 export function check(rows: Frames['fail'], base: string, allow: string): { bad: Frames['fail']; unused: string[] } {
@@ -48,6 +55,8 @@ function selfCheck(): void {
   const other = check([{ ...rows[0], diff: rows[0].diff + '; stack int>long x1' }], 'v0.3.6', line);
   assert.deepEqual([other.bad.length, other.unused.length], [1, 1], 'a new difference on an allowed method FAILs');
   assert.equal(check([], 'v0.3.6', line).unused.length, 1, 'an unused line FAILs');
+  assert.equal(unlisted(['v0.3.9', 'v0.3.10', 'v0.4.0-exp.1'], ['v0.3.9']), 'v0.3.10', 'newest release by number, pre-releases aside');
+  assert.equal(unlisted(['v0.3.6', 'v0.3.7'], ['v0.3.7']), null);
 }
 
 selfCheck();
@@ -58,6 +67,8 @@ if (!process.argv.includes('--self-check')) {
     try { execFileSync('git', ['rev-parse', '--verify', '-q', b + '^{commit}'], { cwd: import.meta.dirname, stdio: 'ignore', windowsHide: true }); }
     catch { if (process.env.CI) skip(`no tag ${b} in this clone (CI)`); console.log(`oldframes: FAIL, tag ${b} not found (git fetch --tags)`); process.exit(1); }
   }
+  const missed = unlisted(String(execFileSync('git', ['tag'], { cwd: import.meta.dirname, windowsHide: true })).split(/\r?\n/), BASES);
+  if (missed) { console.log(`oldframes: FAIL, release ${missed} is not in BASES`); process.exit(1); }
   const ix = JSON.parse(readFileSync(INDEX, 'utf8')) as Index, head = methodsOf(buildRef(null), ix);
   const allow = readFileSync(join(import.meta.dirname, 'allow.txt'), 'utf8');
   let fail = 0;
