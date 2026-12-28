@@ -1274,23 +1274,10 @@ namespace Ts3Fixes
                 return false;
             }
             DsCount(kDsReRefused);
-            bool ask = !sLsFault.Fault && sLsRefused == null && sCn.Broken == null && sHhbNames.Length == 0 && sCnAsk && !ShortcutOn("repairlostsim");
-            bool shown = false;
-            int saves = SaveRun.Saves;
-            try
-            {
-                if (ModalDialog.EnableModalDialogs)   // EA's Show does nothing without it
-                {
-                    using (SaveRun.Yield()) SimpleMessageDialog.Show("Save not written", DsRefuseText(names, ask), ModalDialog.PauseMode.PauseSimulator);   // waits: another save can run
-                    shown = true;
-                }
-            }
-            catch (Exception x) { ShortcutLog("desimsave: refusal dialog threw " + x.GetType().Name); }
-            if (shown) { if (ask && saves == SaveRun.Saves) sCn.Tell(); }   // only now may the next save clear them; a save under the dialog may have added Sims not shown
-            else SgNotice(DsRefuseText(names, false));   // a notice does not count as told, so it must not say that the next save removes them
-            if (sLsFault.Fault) { sLsFault.Told(); return true; }   // dialog or notice: the player was told
-            if (sLsWarn != null) foreach (ulong id in sLsWarn) sLsWarned[id] = true;   // dialog or notice: the player was told
-            if (sCnWarn != null && sCnAsk) sCn.Warn(sCnWarn);   // nothing is removed, so a notice is enough (dialogs can be off)
+            SgNotice(DsRefuseText(names, false));   // a notice does not count as told, so it must not say that the next save removes them
+            if (sLsFault.Fault) { sLsFault.Told(); return true; }   // the player was told
+            if (sLsWarn != null) foreach (ulong id in sLsWarn) sLsWarned[id] = true;   // the player was told
+            if (sCnWarn != null && sCnAsk) sCn.Warn(sCnWarn);   // nothing is removed, so a notice is enough
             return true;
         }
 
