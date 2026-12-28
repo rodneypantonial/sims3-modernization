@@ -262,7 +262,7 @@ namespace Ts3Fixes
             foreach (SgEntry e in sSgShort) if (e.Id == id) e.Kept += name;
         }
         public delegate uint SgWriteFn();
-        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
+        static void SgShortReset() { sSgRepair.Clear(); sSgRepairWait.Clear(); sSgRepairTries.Clear(); sSgRepairWaits.Clear(); sSgRepairDue.Clear(); sSgRepairDueWait.Clear(); sSgRepairTold.Clear(); sSgFromOlder.Clear(); CloudedSaveGuardCore.TargetGone = false; sSgShort.Clear(); sSgAsked.Clear(); sSgPartial.Clear(); sSgNoScript.Clear(); sSgNoScriptAsked.Clear(); sSgNoScriptKept.Clear(); sSgOutAsked.Clear(); sSgOutHeld.Clear(); sSgOutKept.Clear(); sSgCopyTold.Clear(); sSgLateTold.Clear(); sSgWaited.Clear(); sSgTried.Clear(); sSgKeepOut.Clear(); sSgTripTold = false; sSgSaved = null; foreach (string k in new List<string>(sSgNoCopy.Keys)) sSgNoCopy[k] = false; }   // sSgSaved: another save of the world may load next
 
         // docs/370 sec. 233: lots whose saved objects stand there without their saved scripts -> why. A save would write them broken over the
         // file that has them whole. Also when their row has ended. Nothing brings their scripts back before the world is loaded again, so
@@ -489,6 +489,15 @@ namespace Ts3Fixes
             sSgRepair[id] = false; sSgRepairWait[id] = true;
             return true;
         }
+        // one "could not be restored" per lot; a later restored notice still goes out
+        static readonly Dictionary<ulong, bool> sSgRepairTold = new Dictionary<ulong, bool>();
+        static void SgRepairFailed(ulong id)
+        {
+            // mutant: ["a failed repair is said again", "if (sSgRepairTold.ContainsKey(id)) return;", ""]
+            if (sSgRepairTold.ContainsKey(id)) return;
+            sSgRepairTold[id] = true;
+            SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
+        }
         static void SgRepairCount(ulong id)
         {
             int n;
@@ -497,7 +506,7 @@ namespace Ts3Fixes
             {
                 sSgRepairWaits.TryGetValue(id, out n); sSgRepairWaits[id] = ++n;
                 // mutant: ["a wait that never ends is never said", "if (n == kRepairTries)", "if (false)"]
-                if (n == kRepairTries) SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
+                if (n == kRepairTries) SgRepairFailed(id);
             }
         }
         static string SgOne(ulong id) { List<ulong> l = new List<ulong>(); l.Add(id); return SgLotNames(l); }
@@ -530,7 +539,7 @@ namespace Ts3Fixes
                 if (SgRepairAgain(id, cur)) { SgRepairCount(id); int t; sSgRepairTries.TryGetValue(id, out t); sCbBackoff[id] = CbNowUs() + (5000000L << (t - 1)); return; }
                 sSgRepair[id] = true;
                 ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " its page stays locked, pages kept");
-                SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
+                SgRepairFailed(id);
                 return;
             }
             if (cur != -3) { sSgRepair[id] = true; ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " its page is not read as damaged"); return; }
@@ -560,7 +569,7 @@ namespace Ts3Fixes
             if (older == -4) older = CloudedIc.Mark(26, Lo(id), Hi(id), 1, 2, 0, 0);
             if (older == 4) { sSgFromOlder[id] = true; return; }
             ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " no usable older page, pages kept");
-            if (older == -4) { SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id))); return; }
+            if (older == -4) { SgRepairFailed(id); return; }
             SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));
         }
 
@@ -581,7 +590,7 @@ namespace Ts3Fixes
                 // rc -4: a locked file or a bad one. Native passes a bad page over, so "one is there" covers the next older page too
                 // mutant: ["a locked older page is final at the load", "rc == -4 && SgRepairAgain", "false && SgRepairAgain"]
                 else if (rc == -4 && SgRepairAgain(id, CloudedIc.Mark(26, Lo(id), Hi(id), 1, 0, 0, 0))) return;
-                else SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
+                else SgRepairFailed(id);
                 return;
             }
             PatchCounters()[9998]++;

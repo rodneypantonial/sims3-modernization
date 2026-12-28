@@ -1022,6 +1022,11 @@ namespace Ts3Fixes
             // a repair waiting at -6 with no try yet, then its current page locked: kept
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); Refused(-6); CloudedIc.Cur = -4; sCbBackoff.Clear(); SgRepairScan();
             Ok(!sSgRepair[10] && CbBackedOff(10), "repair: a waiting repair survives a locked current page");
+            // said once: a wait that reaches the limit, then a final failure
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); Notices.Clear(); sCbBackoff.Clear();
+            for (int i = 0; i < 6; i++) { SgRepairSwitch(10); Refused(-6); } SgRepairSwitch(10); Refused(-20);
+            Ok(Notices.FindAll(n => n.Contains("could not be restored")).Count == 1, "repair: the failure is said once");
+            SgRepairSwitch(10); sSgFromOlder[10] = true; SgPageInEnd(K(10, 3), 0); Ok(Told("restored from an older copy"), "repair: restored is still said after the failure");
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }
 
