@@ -81,7 +81,7 @@ namespace Ts3Fixes
         public static void AtSaveOrig() { ObjectGuid me = Simulator.CurrentTask; Simulator.CurrentTask = new ObjectGuid { Value = 999 }; Ok(SbLent(), "SaveName is owned while EA saves"); Simulator.CurrentTask = me; }
         public static void AtReturn() { Ok(!sSbHeld && sSbReal == null, "the separate save gives SaveName back"); }
         static void SbWait(string k, int t, bool q, string asked) { } static string SbTarget(bool useSaveName) { return null; } static string SbAsked() { return null; }
-        static Sims3.SimIFace.ObjectGuid sSbTask; static bool sCanList; static int sListed; static string sListTell; static bool SbListLost(string tell = null) { if (sCanList) { sListed++; sListTell = tell; } return sCanList; }
+        static ulong sSbRelisted; static bool SbQueueLater(string n, bool saveAs, bool newName) { return sCanList; } static Sims3.SimIFace.ObjectGuid sSbTask; static bool sCanList; static int sListed; static string sListTell; static bool SbListLost(string tell = null) { if (sCanList) { sListed++; sListTell = tell; } return sCanList; }
         static void SbQueue(string k, string asked) { sQueued++; if (sQueueEnds) sBusy = false; }
         static bool sQueueEnds;
         sealed class SgEntry { public ulong Id; public string Kept; public bool Whole; }
