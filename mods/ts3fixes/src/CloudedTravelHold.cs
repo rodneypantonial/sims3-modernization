@@ -489,19 +489,22 @@ namespace Ts3Fixes
             public static void MoveHook(Sim sim, IMovingWorldsModel info, bool saved)
             {
                 bool cancel = SaveRun.MoveTake(Simulator.CurrentTask.Value);
-                // no refusal and not saved = the save never reached SbRun (EA refused, late, name dialog): one second try
-                // mutant: ["a move EA refused goes on unsaved", "if (!cancel && !saved) { saved = MoveRedo(); cancel = !saved; }", ""]
-                if (!cancel && !saved) { saved = MoveRedo(); cancel = !saved; }
+                // not saved (EA refused, late, name dialog, or we refused and no separate save ran): one second try under a new name
+                // mutant: ["a move we refused is cancelled without a second try", "if (!saved) {", "if (!cancel && !saved) {"]
+                // mutant: ["a move EA refused goes on unsaved", "if (!saved) { saved = MoveRedo(out why); cancel = !saved; }", ""]
+                string why = CloudedSaveGuardCore.kMoveNotSaved;
+                if (!saved) { saved = MoveRedo(out why); cancel = !saved; }
                 if (!cancel || saved) { MoveOrig(sim, info, saved); return; }
                 GameStates.WorldMoveRequested = false;
                 ThLog("town move cancelled, its save was refused: EA keeps the old file");
-                SgNotice(CloudedSaveGuardCore.kMoveNotSaved);
+                SgNotice(why);
                 if (sim != null) sim.ShowTNSIfSelectable(Sims3.Gameplay.Utilities.Localization.LocalizeString(sim.IsFemale, "Gameplay/Visa/TravelUtil:ForceMoveCancel"), StyledNotification.NotificationStyle.kSystemMessage, ObjectGuid.InvalidObjectGuid);
             }
             // under a new name: no existing file is touched. One redo per save: none after the separate save's, and none inside this write
             // mutant: ["a move gets a second redo", "|| sSgRedone == Simulator.CurrentTask.Value) return false;", ") return false;"]
-            static bool MoveRedo()
+            static bool MoveRedo(out string why)
             {
+                why = SbBusy() || SbLent() ? CloudedSaveGuardCore.kMoveBusy : CloudedSaveGuardCore.kMoveNotSaved;   // the real reason for the notice
                 if (SbBusy() || SbLent() || sSgRedone == Simulator.CurrentTask.Value) return false;
                 bool moving = GameStates.WorldMoveRequested, saved = false;
                 try
@@ -510,7 +513,7 @@ namespace Ts3Fixes
                     var m = Sims3.UI.Responder.Instance.OptionsModel;
                     string old = m.SaveName, from = string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
                     string name = CloudedSaveGuardCore.SepName(string.IsNullOrEmpty(from) ? "Move" : from, CnThere);
-                    if (name == null) return false;
+                    if (name == null) { why = CloudedSaveGuardCore.kMoveNoName; return false; }
                     try
                     {
                         sSgMoveRedo = task;
