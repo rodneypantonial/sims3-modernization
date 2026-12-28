@@ -6,6 +6,7 @@ using Sims3.SimIFace;
 
 namespace Sims3.SimIFace
 {
+    public class ResetException : Exception { }
     public static class Simulator
     {
         // the script host's answers: a started script, a queued start-up, neither (an effect, an object type without a script)
@@ -31,7 +32,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         public class M { public int State = -1, Native = 3, Visible = 3, Effects, Sims, SeenAtFinish, Twins, TwinFrames, InitFrames, Finishes, Loads, ModsTold; public bool Refuses, Kill, Gone, Throws, Linked, ReplayedFirst, TwinAtFinish; }
-        internal class CbCheck { public ulong Id; public int Passes; public bool Replayed; public List<ObjectGuid> Dropped; }
+        internal class CbCheck { public ulong Id; public int Passes; public bool Replayed, PreStart, Replaying; public int ReplayFail; public uint Flags; public List<ObjectGuid> Dropped; }
         internal class RcLot { public List<string> Census = new List<string> { "page" }, Pose; public bool Same; }
 
         public static readonly Dictionary<ulong, M> W = new Dictionary<ulong, M>();
@@ -42,6 +43,12 @@ namespace Ts3Fixes
         static int Frames, Threw;
         static bool TaskFinishes;   // the task's own CbRunChecks ends the check in a yield (a normal save)
 
+        static int sCdOwn;
+        static void SaveSleep(uint ticks) { Simulator.Sleep(ticks); }
+        // the world-start steps the save finish runs itself for a lot no frame replayed yet
+        static List<ObjectGuid> CbDropArchTwins(Lot lot, ulong id) { return new List<ObjectGuid>(); }
+        static int CbWorldStartReplay(Lot lot, uint flags) { return 0; }
+        static void CwtReplay(Lot lot) { }
         static bool RcNative() { return true; }
         static ulong sRcSavedGuid;
         static uint Lo(ulong id) { return (uint)id; }
