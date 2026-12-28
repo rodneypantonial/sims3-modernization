@@ -326,9 +326,9 @@ namespace Ts3Fixes
                 // mutant: ["a lot the write brought back still counts as missing", "lots.FindAll(SgMissing().Contains)", "lots"]
                 if (saved && fresh != null) sSgOursLots = lots.FindAll(SgMissing().Contains);
                 // the copy and then the write both failed (disk full): the retry below is not reached, so told here
-                // mutant: ["a failed copy and write say nothing", "{ SgNotice(CloudedSaveGuardCore.kSepFailed); SaveRun.MoveTake(task); }", "SaveRun.MoveTake(task);"]
-                // mutant: ["a failed copy and write stop the town move", "SgNotice(CloudedSaveGuardCore.kSepFailed); SaveRun.MoveTake(task);", "SgNotice(CloudedSaveGuardCore.kSepFailed);"]
-                if (!saved && failed && (run == null || !run.sSgKeepOld)) { SgNotice(CloudedSaveGuardCore.kSepFailed); SaveRun.MoveTake(task); }   // a town move goes ahead unsaved
+                // mutant: ["a failed copy and write say nothing", "SgNotice(SaveRun.MoveTake(task) ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(over), run != null && run.sSgCopied) : CloudedSaveGuardCore.kSepFailed);", "SaveRun.MoveTake(task);"]
+                // mutant: ["a failed copy and write stop the town move", "SgNotice(SaveRun.MoveTake(task) ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(over), run != null && run.sSgCopied) :", "SgNotice("]
+                if (!saved && failed && (run == null || !run.sSgKeepOld)) SgNotice(SaveRun.MoveTake(task) ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(over), run != null && run.sSgCopied) : CloudedSaveGuardCore.kSepFailed);   // a town move goes ahead unsaved
                 // the write itself failed (disk full, the copy may stand): the move takes the household from memory (docs/handoff/save-separate-1228.md)
                 // mutant: ["a failed write stops the town move", "&& SaveRun.MoveTake(task)) SgNotice", "&& false) SgNotice"]
                 // mutant: ["a refused write under a kept name reads as final", "else if (!saved && (run == null || !run.sSgKeepOld) &&", "else if (!saved &&"]
@@ -376,12 +376,14 @@ namespace Ts3Fixes
                     // mutant: ["a name just found taken is tried again", "tried.Add(name);", ";"]
                     tried.Add(name);
                 }
+                // mutant: ["a move without its save is told as a plain failure", ": move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) :", ":"]
                 // mutant: ["a move stays cancelled after its save under a new name", "if (move) SaveRun.MoveTake(task);", ""]
                 if (move) SaveRun.MoveTake(task);
                 SgReplacedDone(saved, ""); SgPreEnd(saved);
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
-                SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);
+                SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name)
+                    : move ? CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), copied || run.sSgCopied) : CloudedSaveGuardCore.kSepFailed);
                 return saved;
                 }
                 finally { SbGiveBack(m, back, mine); }
