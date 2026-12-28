@@ -27,3 +27,34 @@
    and the planted BadDestination must fail.
 4. builds.json, ledger (`scope`), PLAN.md, docs/1016 §19 (pre-mortem, static review), EA queue (save during a SafeSpot wait,
    savefail_ours 0, reload; hitch of the check), selftest-all, gate-check, push.
+
+## Handoff 4 (2026-12-28, WIP: run.ts is RED on purpose)
+Step 1 done (4bcaa1f9d): `DsPoolRoute`, off known-offenders.
+
+Step 2, EA callers [verified, EA 1.69 IL and DLLs]: 25 call sites of IsPointInLotSafelyRoutable: Teleporter.Teleport,
+MagicGnomeBase.WarpTo, Sim.CreateTeleportInstanceToPosition / AttemptToFindSafeLocation (2) / IsInSafeLocation /
+IsPointSafelyRoutable.Test, ServiceSituation.IsGoodSpawnPoint, Service.CreateSim / GetPositionNearLotCorners,
+PerformerBase.GetPositionForShow (5), Boat.GetAlternativeLandPositionForSim, GoOnStrollSocial.Plan, HaveLitter.Run (2),
+HaveBabyHome.Run, TravelUtil.PositionSimInSafeSpotAtVacationWorld, ReturnHomeBehaviorInHomeWorld.ScatterEarlyDepartureSim,
+FglOnHouseboatTestFuncHelper.IsValidSpotInternal, SimDescription.Instantiate (2).
+- Evaluation stack below the call is empty at every site. No class-typed local or argument from the game assemblies lacks
+  [Persistable]/IPersistable (structs, SimIFace types, lists, list enumerators and Callback args were not proven; [inferred] saveable).
+- CreateTeleportInstanceToPosition holds two Callback delegates (PoliceSituation.BringTeensHome passes non-null ones);
+  [inferred] the game saves delegates to its own persisted objects. Not proven.
+- Sleep needs a yielding task (`ForeignEligible`: CheckYieldingContext), so FindGoodLocation test callbacks
+  (IsPointSafelyRoutable.Test, FglOnHouseboat) plan synchronously [inferred from the guard].
+- Frames further up than the direct callers: not examined.
+
+Step 2, OUR callers: the tool did not treat a call to EA's IsPointInLotSafelyRoutable as sleeping. Seed added in
+tools/waiting-hook-locals.ts; run.ts now lists (with TS3_REF_DIR=<main>/game-copy/assemblies-ea169):
+- real path, fix first: `SpotVerdict` (arg SpotVerdicts, Fixes.cs:5056), `UfVerdict` (local SpotVerdicts, UnseenFallback.cs:732):
+  same SaveHold pattern as FewerPlans.RoutableCheck.
+- check each: VwfInterrupt / VwfPass closure (UnseenVisitTrip.cs:157-205), StartUrEditWatch closure (UnseenFallback.cs:833).
+- test/diagnostic commands (HrScan, HrEaSpots, HssRun, HssScan, HssOwReset): use a sync path or SaveHold; do not just allow-list.
+
+Also found, not fixed: `sInRoutableCheck` (FewerPlans.cs:43) is a global bool saved/restored across a sleep. Two interleaved
+sleeping checks leave it stuck true, then any unseen NPC's PlanFromPoint may go async (and sleep). Fix: track task ids
+(Simulator.CurrentTask.Value) instead; also read by Fixes.cs:4829 and RouteBackoff.cs:629.
+
+Open: steps 2 (above), 3, 4, 5, 6. Packages not rebuilt after step 1. Stray untracked nothing in repo (temp script moved to /tmp).
+Build/test: TS3_REF_DIR / TS3_BUILD_DIR with tools/setup/build-fixes.ts.
