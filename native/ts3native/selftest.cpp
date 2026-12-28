@@ -2421,6 +2421,20 @@ static void SvCrashSave() {
     } __except (GetExceptionCode() == 0xE0000001 ? EXCEPTION_EXECUTE_HANDLER : EXCEPTION_CONTINUE_SEARCH) {
     }
 }
+// The player puts a good save back over a cut off target: renamed, or copied with other file times
+static void SvPutBack(bool rename) {
+    wchar_t dir[MAX_PATH], bak[MAX_PATH], p[MAX_PATH];
+    swprintf_s(dir, L"%s\\Saves\\Foo.sims3", g_sv);
+    swprintf_s(bak, L"%s\\Saves\\Foo.sims3.backup", g_sv);
+    RemoveTree(dir);
+    if (rename) { assert(MoveFileW(bak, dir)); return; }
+    assert(CopyTree(bak, dir));
+    swprintf_s(p, L"%s\\Meta.data", dir);
+    const HANDLE h = CreateFileW(p, FILE_WRITE_ATTRIBUTES, 0, NULL, OPEN_EXISTING, 0, NULL);
+    const FILETIME ft = { 1, 0x01D00000 };
+    assert(h != INVALID_HANDLE_VALUE && SetFileTime(h, NULL, NULL, &ft));
+    CloseHandle(h);
+}
 static void TestSaveKeep(int which) {
     g_saveGameOrig = FakeGame; g_saveInfoOrig = FakeInfo; g_saveWriteOrig = FakeWrite;
     g_saveBackupOrig = FakeBackup; g_saveCopyOrig = FakeCopy; g_saveFinalOrig = FakeFinal; g_saveFlushOrig = FakeFlush;
@@ -2533,6 +2547,20 @@ static void TestSaveKeep(int which) {
         g_svCrash = false;
         assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0x10 && g_swKept == 2);
         assert(SvHash(L"Saves\\Foo.sims3.backup") == old);
+        swprintf_s(p, L"%s\\Saves\\Foo.sims3.unsure-*", g_sv);  // in doubt: a copy, not named as the earlier save
+        WIN32_FIND_DATAW f;
+        const HANDLE h = FindFirstFileW(p, &f);
+        assert(h != INVALID_HANDLE_VALUE && SvKeeps(old) == 0);
+        FindClose(h);
+    } else if (which == 11 || which == 12) {  // a cut off copy, then the player puts the good save back: a normal save again
+        const u64 old = SvHash(L"Saves\\Foo.sims3");
+        g_svCopyFail = g_svCrash = true;
+        SvCrashSave();
+        g_svCrash = false;
+        SvPutBack(which == 11);
+        const u64 back = SvHash(L"Saves\\Foo.sims3");
+        assert(which == 11 ? back == old : back != old);
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0x10 && g_swKept == 1 && SvKeeps(back) == 1);
     } else {  // the rename fails (a file of .backup is locked): the next save goes through and leaves it, a later one keeps it
         const u64 old = SvHash(L"Saves\\Foo.sims3");
         g_svCopyFail = true;

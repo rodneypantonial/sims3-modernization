@@ -435,8 +435,9 @@ static void SwNoteNhd(const u8* info) {
     if (Readable(nhd, 520 * sizeof(wchar_t)) && wcsnlen(nhd, 520) < MAX_PATH && EndsWithI(nhd, L".nhd")) WCpy(g_swNhd, nhd);
 }
 // --- a half-written target (docs/handoff/save-keep-old-1228.md): marked beside Saves before the copy of the new save, gone once a
-// save works. While it stands the target is junk: never copied, backed up or named in a notice. hash 0 = the copy was cut off
-struct SwHalfMark { u64 hash; wchar_t good[MAX_PATH]; };  // good = the folder name of the .keep copy, "" = still .backup
+// save works. While it stands the target is junk: never copied, backed up or named in a notice. hash 0 = the copy was cut off, old =
+// the target's names, sizes and times before it
+struct SwHalfMark { u64 hash, old; wchar_t good[MAX_PATH]; };  // good = the folder name of the .keep copy, "" = still .backup
 static bool SwHalfPath(const wchar_t* dir, wchar_t (&mark)[MAX_PATH]) {
     wchar_t user[MAX_PATH];
     WCpy(user, dir);
@@ -464,10 +465,44 @@ static void SwHalfWrite(const wchar_t* dir, const SwHalfMark& m) {
     if (h == INVALID_HANDLE_VALUE || !WriteFile(h, &m, sizeof(m), &n, NULL)) Log("save keep: WARNING, %ls could not be marked as being written", Tail(dir));
     if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
 }
-// false too when someone has changed the target since (a kept copy renamed back over it)
+static bool SwSame(const wchar_t* a, const wchar_t* b);
+static bool SwRename(const wchar_t* part, const wchar_t* dst);
+// The target holds the same files and bytes as .backup or one of the .keep copies
+static bool SwEqualsKept(const wchar_t* dir) {
+    wchar_t pat[MAX_PATH], saves[MAX_PATH], p[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    WCpy(saves, dir);
+    CutLast(saves);
+    if (PathFmt(p, L"%s.backup", dir) && SwSame(dir, p) && SwSame(p, dir)) return true;
+    const HANDLE f = PathFmt(pat, L"%s.keep-*", dir) ? FindFirstFileW(pat, &d) : INVALID_HANDLE_VALUE;
+    if (f == INVALID_HANDLE_VALUE) return false;
+    bool same = false;
+    do same = !EndsWithI(d.cFileName, L".part") && Join(p, saves, d.cFileName) && SwSame(dir, p) && SwSame(p, dir);
+    while (!same && FindNextFileW(f, &d));
+    FindClose(f);
+    return same;
+}
+// false too when someone has changed the target since (a kept copy renamed back over it). After a cut off copy a change proves nothing,
+// so there the target has to be what it was before the copy, or equal to a kept copy
 static bool SwHalf(const wchar_t* dir, SwHalfMark* m) {
     u64 h, bytes;
-    return SwHalfRead(dir, m) && (!m->hash || (TreeHashOf(dir, &h, &bytes) && h == m->hash));
+    if (!SwHalfRead(dir, m)) return false;
+    const bool read = TreeHashOf(dir, &h, &bytes);
+    if (m->hash) return read && h == m->hash;
+    return !(read && h == m->old) && !SwEqualsKept(dir);
+}
+// A cut off target may still be something the player put there: copied aside, never named as the earlier save
+static void SwUnsure(const wchar_t* dir, const SwHalfMark& m) {
+    wchar_t dst[MAX_PATH], part[MAX_PATH];
+    SYSTEMTIME t;
+    GetSystemTime(&t);
+    if (m.hash || GetFileAttributesW(dir) == INVALID_FILE_ATTRIBUTES) return;
+    if (!PathFmt(dst, L"%s.unsure-%04u%02u%02u-%02u%02u%02u", dir, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond)) return;
+    if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES || !PathFmt(part, L"%s.part", dst)) return;
+    RemoveTree(part);
+    const bool ok = CopyTree(dir, part) && SwRename(part, dst);
+    if (!ok) RemoveTree(part);
+    Log("save keep: half written target %s %ls (err %lu)", ok ? "copied aside to" : "could NOT be copied to", Tail(dst), ok ? 0 : GetLastError());
 }
 // Review F1 of bugfix/saveload-resave (Rodney: warn, make a full copy of the save, then save). Before a save writes a lot as it is (a
 // short lot refused once, a lot without its saved scripts after its last try), ts3fixes arms this for that one save (ClIcCarry op 12):
@@ -601,7 +636,7 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
         if (!EndsWithI(src, L".sims3")) return -1;
     }
     SwHalfMark half;
-    if (SwHalf(src, &half)) return 2;  // no old save of this name in that folder, only a half written one
+    if (SwHalf(src, &half)) return SwUnsure(src, half), 2;  // no old save of this name in that folder, only a half written one
     const DWORD a = GetFileAttributesW(src);
     if (a == INVALID_FILE_ATTRIBUTES && GetLastError() != ERROR_FILE_NOT_FOUND && GetLastError() != ERROR_PATH_NOT_FOUND) return -1;
     if (a == INVALID_FILE_ATTRIBUTES) return 2;
@@ -655,6 +690,7 @@ static void SwKept(int code, const wchar_t* path) {
 // The answer for a half-written target: where the earlier save really is
 static void SwKeptGood(const wchar_t* dir, const SwHalfMark& m) {
     wchar_t p[MAX_PATH], saves[MAX_PATH];
+    SwUnsure(dir, m);
     WCpy(saves, dir);
     CutLast(saves);
     if (m.good[0] && Join(p, saves, m.good) && GetFileAttributesW(p) != INVALID_FILE_ATTRIBUTES) SwKept(1, p);
@@ -770,7 +806,11 @@ static void SwHalfStart(const wchar_t* nhd) {  // before the copy: a crash in th
     WCpy(dir, nhd);
     CutLast(dir);
     SwHalfMark m;
-    SwHalfRead(dir, &m);
+    if (!SwHalf(dir, &m)) {  // the target is good: what it is now is what the mark remembers
+        u64 bytes;
+        memset(&m, 0, sizeof(m));
+        if (!TreeHashOf(dir, &m.old, &bytes)) m.old = 0;
+    }
     m.hash = 0;
     if (g_swKept == 1) WCpy(m.good, g_swKeptName);
     SwHalfWrite(dir, m);

@@ -47,7 +47,8 @@ Diff 40cdd1f92..956a06bf0 against this doc: no new switch; no teleport or fake; 
 - `.keep-*` folders are unlimited. Half targets are no longer kept, and nothing deletes good copies automatically.
 - `--savekeep 8..10`: two failed saves (half target with and without `.nhd`), a copy cut off by a crash. 6 and 7 now expect the new rules.
 
-### Open at context cap (WIP)
+## Third pass (2026-12-28)
 
-- The second-review changes to `savewrite.cpp`, `selftest.cpp` and `CloudedSaveGuardCore.cs` are NOT compiled and NOT run. The statements above about them describe intent.
-- To do: `build.cmd out\save-keep-old-1228` (from `native\ts3native`, when no other selftest.exe or cl runs); `--savekeep 1..10`; 7, 8, 9, 10 must fail with `savewrite.cpp` from 05626b99b and pass now; native selftest; saveguard, saveaudit, savekept; `build-fixes.ts` and `refs-resolve-check.ts` for Steam 1.67 and EA 1.69; `builds.ts add`.
+- The second-review code compiles (Steam 1.67) and `--savekeep 1..10` pass [verified, run].
+- Cut-off copy (marker hash 0): the marker now records the names, sizes and times of the target before the copy. The target counts as half written only if it differs from that and is not byte-equal to `.backup` or a `.keep-*` copy. While in doubt it is copied to `<name>.sims3.unsure-<UTC time>`, and no notice calls that the earlier save.
+- `--savekeep 11` (good copy renamed back) and `12` (copied back with other times); 10 also checks the `.unsure-` copy.
