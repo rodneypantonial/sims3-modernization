@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.Autonomy;
 using Sims3.Gameplay.CAS;
 using Sims3.Gameplay.Core;
 using Sims3.Gameplay.Interfaces;
@@ -103,8 +104,10 @@ namespace Ts3Fixes
                 poolOk = service ? VcService(d) : d.IsStray || !GameUtils.IsOnVacation();
                 if (poolOk) { holds = VcHolds(s); known = RvTied(d); }
             }
+            bool far = !pool && TgFarRule(s) == UnloadDesimCore.kTakeOk, fade = !pool && !far && VcFadeable(s, d);
+            if (fade) { holds = VcCarries(s) || VcItemsLost(s); known = RvTied(d); }
             return Core.Ask(UdOdd(s, carriers) || other, tied || with || act, !TownieUnseen(s, null), d.IsDeer || d.IsRaccoon || d.IsUnicorn,
-                pool, poolOk, holds, known, !pool && DrReturnable(d), !pool && TgFarRule(s) == UnloadDesimCore.kTakeOk,
+                pool, poolOk, holds, known, !pool && DrReturnable(d), far, fade,
                 Core.Again(cleared, (CbNowUs() - at) / 1e6));
         }
 
@@ -123,9 +126,23 @@ namespace Ts3Fixes
             return found;
         }
 
-        static bool VcHolds(Sim s)
+        static bool VcHolds(Sim s) { return s.Inventory.FindAll<IGameObject>(false).Count > 0 || VcCarries(s); }
+        static bool VcCarries(Sim s) { return s.GetObjectInRightHand() != null || s.CarryStateMachine != null; }
+        // UdKeepState moves items to the family inventory; with none they would go with the body
+        static bool VcItemsLost(Sim s)
         {
-            return s.Inventory.FindAll<IGameObject>(false).Count > 0 || s.GetObjectInRightHand() != null || s.CarryStateMachine != null;
+            return s.Inventory.FindAll<IGameObject>(false).Count > 0 && (s.Household == null || s.Household.SharedFamilyInventory == null || s.Household.SharedFamilyInventory.Inventory == null);
+        }
+
+        // A townie the far rule refuses (age, occult, pet, timed buff, near) may fade. Not: unknown scope, role or on-duty service,
+        // a situation (or free will off for all), growing up, dead or ghost, a medical / law career the far record would refuse (pager alarm).
+        // Asked one by one: FsExcl names only the first exclusion, so a pet's or a child's answer would hide the rest.
+        static bool VcFadeable(Sim s, SimDescription d)
+        {
+            return FxDescScope(d) == FarScope.Other && s.Service == null && !d.HasActiveRole
+                && s.Autonomy != null && s.Autonomy.SituationComponent != null
+                && !FarSimOwnCore.SituationFact(AutonomyRestrictions.IsTotallyOffForAllSims, s.Autonomy.SituationComponent.Situations.Count)
+                && (d.AgingState == null || !d.AgingState.IsAgingInProgress()) && !d.IsDead && !d.IsGhost && Ft4CareerOk(d);
         }
 
         // The ONLY household test of this feature: swap it here when the narrower clouding predicate lands. IsPlayerSim today.

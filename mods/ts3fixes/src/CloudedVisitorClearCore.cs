@@ -13,16 +13,19 @@ namespace Ts3Fixes
 
         // Phase 1: our own answer (the far take). hh is not here: the caller asks it first, before any other method is asked.
         // odd: carried, rider, role, genie, imaginary, opportunity, situation; tied: pregnant, guest, romance, phone, acts with a household Sim;
+        // a townie the far rule refuses leaves by the fade when fadeOk (VcFadeable); holds and known block it too
         // kind: deer, raccoon, unicorn; pool: stray, wild horse, service Sim: they leave by EA's fade (kFade) when their pool rule
         // holds, they hold nothing and have no relationship with a household Sim (known)
-        public static int Ask(bool odd, bool tied, bool seen, bool kind, bool pool, bool poolOk, bool holds, bool known, bool hasHome, bool farRuleOk, bool again)
+        public static int Ask(bool odd, bool tied, bool seen, bool kind, bool pool, bool poolOk, bool holds, bool known, bool hasHome, bool farRuleOk, bool fadeOk, bool again)
         {
             if (odd) return kOdd;
             if (tied) return kTied;
             if (seen) return kSeen;
             if (kind) return kKind;
             if (pool) return !poolOk ? kPool : holds ? kItems : known ? kKnown : again ? kAgain : kFade;
-            return !hasHome ? kNoHome : !farRuleOk ? kFarRule : again ? kAgain : kMay;
+            if (!hasHome) return kNoHome;
+            if (farRuleOk) return again ? kAgain : kMay;
+            return !fadeOk ? kFarRule : holds ? kItems : known ? kKnown : again ? kAgain : kFade;
         }
 
         // off-duty service Sims that may leave, by ServiceType name

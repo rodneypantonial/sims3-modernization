@@ -35,7 +35,15 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'if (DsHome(d) != null) return false;'],
   ['CloudedVisitorClear.cs', 'if (v.IsServiceAssigned(d)) return false;'],
   ['CloudedVisitorClear.cs', 'if (!Core.Allowed(v.ServiceType.ToString())) return false;'],
-  ['CloudedVisitorClear.cs', 'Count > 0 || s.GetObjectInRightHand() != null || s.CarryStateMachine != null;'],
+  ['CloudedVisitorClear.cs', 'Count > 0 || VcCarries(s); }'],
+  ['CloudedVisitorClear.cs', 'return s.GetObjectInRightHand() != null || s.CarryStateMachine != null;'],
+  ['CloudedVisitorClear.cs', 's.Household.SharedFamilyInventory.Inventory == null);'],
+  // townie the far rule refuses
+  ['CloudedVisitorClear.cs', 'fade = !pool && !far && VcFadeable(s, d);'],
+  ['CloudedVisitorClear.cs', 'if (fade) { holds = VcCarries(s) || VcItemsLost(s); known = RvTied(d); }'],
+  ['CloudedVisitorClear.cs', 'FxDescScope(d) == FarScope.Other && s.Service == null && !d.HasActiveRole'],
+  ['CloudedVisitorClear.cs', '!FarSimOwnCore.SituationFact(AutonomyRestrictions.IsTotallyOffForAllSims'],
+  ['CloudedVisitorClear.cs', '!d.AgingState.IsAgingInProgress()) && !d.IsDead && !d.IsGhost && Ft4CareerOk(d);'],
   // log lines
   ['CloudedVisitorClear.cs', 'DiagLine("visitor-clear: switch=" + on);'],
   ['CloudedVisitorClear.cs', 'if (now == null || now == g.Value.Value) continue;'],
@@ -49,7 +57,9 @@ for (const [f, s] of missing(read)) { console.log(`FAIL shape ${f}: ${s}`); proc
 const MUTANTS: [string, string][] = [
   ['if (odd) return kOdd;', ''], ['if (tied) return kTied;', ''], ['if (seen) return kSeen;', ''], ['if (kind) return kKind;', ''],
   ['!poolOk ? kPool :', ''], ['holds ? kItems :', ''], ['known ? kKnown :', ''], ['again ? kAgain : kFade', 'kFade'],
-  ['!hasHome ? kNoHome :', ''], ['!farRuleOk ? kFarRule :', ''], ['again ? kAgain : kMay', 'kMay'],
+  ['if (!hasHome) return kNoHome;', ''], ['if (farRuleOk) return again ? kAgain : kMay;', ''], ['return again ? kAgain : kMay;', 'return kMay;'],
+  ['!fadeOk ? kFarRule :', ''], ['return !fadeOk ? kFarRule : holds ? kItems :', 'return !fadeOk ? kFarRule :'],
+  ['return !fadeOk ? kFarRule : holds ? kItems : known ? kKnown :', 'return !fadeOk ? kFarRule : holds ? kItems :'], ['known ? kKnown : again ? kAgain : kFade;\n        }', 'known ? kKnown : kFade;\n        }'],
   ['"Firefighter" }', '"Firefighter", "Butler" }'], ['cleared && sinceS < kAgainS', 'cleared'],
   ['n > kMaxSims', 'false'], ['if (whys[i] != kMay) return false;', ';'], ['removedThere && isOut', 'removedThere'],
 ];
