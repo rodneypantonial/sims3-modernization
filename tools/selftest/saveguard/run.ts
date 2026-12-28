@@ -27,7 +27,9 @@ const copied = src('CloudedSaveGuard.cs').match(/^ *static readonly Dictionary<u
 if (!copied) throw new Error('SepSaveTest: SgMarkCopied not found');
 const say = src('CloudedSaveGuard.cs').match(/^ *static void SgSay\([^]*?^ {8}\}$/m);
 if (!say) throw new Error('SepSaveTest: SgSay not found');
-sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n${say[0]}\n} }\n`;
+const keep = src('CloudedSaveGuard.cs').match(/^ *static int SbKeepOld\([^]*?^ {8}\}\n\n *static string SgRenamed\([^\n]*$/m);
+if (!keep) throw new Error('SepSaveTest: SbKeepOld not found');
+sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${copied[0]}\n${say[0]}\n${keep[0]}\n} }\n`;
 const head = src('CloudedSaveBarrier.cs').match(/static uint SbRun\([^]*?(SaveRun run = SaveRun\.Cur = new SaveRun\(\);[^]*?)CnApply\(name \?\? last, gone\);/);
 if (!head) throw new Error('SepSaveTest: head of SbRun not found');
 const sweep = src('CloudedSaveBarrier.cs').match(/^ *static bool sSbIdle;[^]*?static void SbSweep\(int now\)[^]*?^ {8}\}$/m);

@@ -155,6 +155,23 @@ namespace Ts3Fixes
             finally { SaveGate.Leave(token); }
             return lots;
         }
+        // before a write over that save: 1 = copied, else renamed to its .keep- name; 2 = no such file; -1 = neither
+        static int SgKeepFirst(string from)
+        {
+            int token = SaveGate.Enter(System.Environment.TickCount);
+            try
+            {
+                using (SaveRun.Hold())
+                {
+                    string file = CloudedSaveGuardCore.Bare(from) + ".sims3";
+                    int c = SbKeepOld(file, 0);
+                    // mutant: ["a failed copy does not set the old save aside", "c == -1 ? SbKeepOld(file, 1) : c", "c"]
+                    return c == -1 ? SbKeepOld(file, 1) : c;
+                }
+            }
+            finally { SaveGate.Leave(token); }
+        }
+        static void SgWrittenOver(string name) { if (SgSameName(name, sSgOurs)) sSgOursLots = null; if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null; }   // that name is the player's save again: no redirect
         static bool SgHasCopy(ulong id, string name)
         {
             string m;
@@ -261,9 +278,8 @@ namespace Ts3Fixes
                 try { missing = SgMissing();   // ours again if nothing is lost by it, else a free name (not EA's test: hooked)
                     name = (SgSameName(from, sSgOursFrom) || SgSameName(from, sSgOurs)) && SgNothingLost(missing) ? sSgOurs : CloudedSaveGuardCore.SepName(from, CnThere); }
                 catch (Exception x) { ShortcutLog("separatesave: ERROR name test threw " + x.GetType().Name); }
-                if (name == null) { SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
                 // mutant: ["a failed late retry restores its old name", "!saved && !SbLate()) m", "!saved) m"]
-                try
+                if (name != null) try
                 {
                     SaveRun.SepBegin(task);
                     SaveRun.SepCopy(task, true, true);
@@ -274,7 +290,27 @@ namespace Ts3Fixes
                 finally { SaveRun.SepTake(task); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
                 ShortcutLog("separatesave: " + (saved ? "written under a new name" : "ERROR not written"));
                 if (saved) { sSgOursFrom = CloudedSaveGuardCore.Bare(from); sSgOurs = name; sSgOursLots = missing.FindAll(SgMissing().Contains); }
-                SgNotice(saved ? CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name) : CloudedSaveGuardCore.kSepFailed);
+                if (saved) { SgNotice(CloudedSaveGuardCore.CopyNewNameNotice(SgLotNames(SgOutChecked()), name)); return true; }
+                if (SbLate()) { SbTellLate(); return false; }
+                // no new name could be written either: over the old save, copied or set aside first
+                // mutant: ["the old save is moved though EA refuses to save", "SgSaveRefused(m) || string", "string"]
+                int kept = SgSaveRefused(m) || string.IsNullOrEmpty(from) ? -1 : SgKeepFirst(from);
+                // mutant: ["written over with no copy", "if (kept == -1) {", "if (false) {"]
+                if (kept == -1) { SgNotice(CloudedSaveGuardCore.kSepFailed); return false; }
+                if (SbLate()) { SbTellLate(); return false; }
+                try
+                {
+                    SaveRun.SepBegin(task);
+                    // mutant: ["the write over copies again", "SepCopy(task, true, true, true)", "SepCopy(task, true, true)"]
+                    SaveRun.SepCopy(task, true, true, true);
+                    SaveRun.SepSaid(task, run.sSgSaid);
+                    SbSet(m, CloudedSaveGuardCore.Bare(from) + ".sims3");
+                    saved = SaveOrig(true, false);
+                }
+                finally { SaveRun.SepTake(task); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
+                ShortcutLog("separatesave: " + (saved ? "written over the old save, kept=" : "ERROR not written over either, kept=") + kept);
+                if (saved) SgWrittenOver(from);
+                SgNotice(CloudedSaveGuardCore.OverNotice(SgLotNames(SgOutChecked()), CloudedSaveGuardCore.Bare(from), saved, kept == 1));
                 return saved;
                 }
                 finally { SbGiveBack(m, back, mine); }
@@ -320,7 +356,7 @@ namespace Ts3Fixes
         // EA deletes a save only after the player's yes: from here on that name may be written, also when the file is still there
         public static class DeleteHook
         {
-            public static bool Hook(string name) { SepKept.Agreed(name); if (SgSameName(name, sSgOurs)) sSgOursLots = null; if (SgSameName(name, sSgOursFrom)) sSgOursFrom = null; return Orig(name); }   // agreed: no redirect
+            public static bool Hook(string name) { SepKept.Agreed(name); SgWrittenOver(name); return Orig(name); }   // agreed: no redirect
             public static bool Orig(string name) { return false; } // GameUtils.DeleteSaveFile(string)
         }
 
