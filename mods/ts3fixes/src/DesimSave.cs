@@ -563,34 +563,73 @@ namespace Ts3Fixes
         static readonly Dictionary<SimDescription, Sim> sDsShort = new Dictionary<SimDescription, Sim>();
         static bool sDsShortBusy { get { return SaveRun.Cur.sDsShortBusy; } set { SaveRun.Cur.sDsShortBusy = value; } }
         static string sDsShortLeft { get { return SaveRun.Cur.sDsShortLeft; } set { SaveRun.Cur.sDsShortLeft = value; } }   // what could not be set aside, for the refusal
-        // the beds a dropped short body owned: given to its new body (DsAccept)
-        static readonly Dictionary<ulong, List<KeyValuePair<Bed, BedData>>> sDsBeds = new Dictionary<ulong, List<KeyValuePair<Bed, BedData>>>();
+        // the beds a removed body owned (short body, fade, far take): given to its next body. Memory only: a save builds every body
+        // first (DsBeforeSave). Bed by guid and part by area, so a record outlives a page-out of the home lot.
+        // shortcut: a home lot that is out at save time leaves the owner out of the file; closing that needs a sidecar record
+        sealed class DsBedRec { public SimDescription D; public ulong Lot; public bool Back; public List<KeyValuePair<ObjectGuid, string>> Parts = new List<KeyValuePair<ObjectGuid, string>>(); }
+        static readonly Dictionary<ulong, DsBedRec> sDsBeds = new Dictionary<ulong, DsBedRec>();
         static void DsBedsOff(Sim s)
         {
             try
             {
-                if (s == null || s.LotHome == null) return;
-                List<KeyValuePair<Bed, BedData>> owned = new List<KeyValuePair<Bed, BedData>>();
+                if (s == null || s.SimDescription == null) return;
+                DsBedRec r;
+                if (sDsBeds.TryGetValue(s.SimDescription.SimDescriptionId, out r)) r.Back = false;   // going again: the tick must not give to this body
+                if (s.LotHome == null) return;
+                r = new DsBedRec(); r.D = s.SimDescription; r.Lot = s.LotHome.LotId;
                 foreach (Bed b in s.LotHome.GetObjects<Bed>())
                 {
-                    foreach (BedData p in b.PartComp.PartDataList.Values) if (p.Owner == s) owned.Add(new KeyValuePair<Bed, BedData>(b, p));
+                    foreach (BedData p in b.PartComp.PartDataList.Values) if (p.Owner == s) r.Parts.Add(new KeyValuePair<ObjectGuid, string>(b.ObjectId, p.Area.ToString()));
                     if (s.Bed == b) sUdBeds++;
                     b.RelinquishOwnership(s, s.Household);
                 }
-                if (owned.Count == 0) return;
-                sDsBeds[s.SimDescription.SimDescriptionId] = owned;
-                ShortcutLog("desimsave: short beds released=" + owned.Count + " sim=" + DsName(s.SimDescription));
+                if (r.Parts.Count == 0) return;
+                sDsBeds[s.SimDescription.SimDescriptionId] = r;
+                UdLog("clouded-desim: beds released=" + r.Parts.Count + " sim=" + DsName(s.SimDescription));
             }
-            catch (Exception x) { ShortcutLog("desimsave: short beds threw " + x.GetType().Name); }
+            catch (Exception x) { ShortcutLog("desimsave: beds off threw " + x.GetType().Name); }
         }
+        // the Sim has its body (back, or the removal was undone)
         static void DsBedsBack(SimDescription d)
         {
-            List<KeyValuePair<Bed, BedData>> owned;
-            if (!sDsBeds.TryGetValue(d.SimDescriptionId, out owned)) return;
-            sDsBeds.Remove(d.SimDescriptionId);
-            foreach (KeyValuePair<Bed, BedData> e in owned)
-                try { if (!e.Key.HasBeenDestroyed && e.Value.Owner == null) e.Key.ClaimOwnership(d.CreatedSim, e.Value); }   // not one given away since
-                catch (Exception x) { ShortcutLog("desimsave: short bed back threw " + x.GetType().Name + " sim=" + DsName(d)); }
+            DsBedRec r;
+            if (d == null || d.CreatedSim == null || !sDsBeds.TryGetValue(d.SimDescriptionId, out r)) return;
+            r.Back = true;
+            DsBedsGive(d.SimDescriptionId, r);
+        }
+        // records that waited for the home lot
+        static void DsBedsTick()
+        {
+            if (sDsBeds.Count == 0) return;
+            foreach (KeyValuePair<ulong, DsBedRec> e in new List<KeyValuePair<ulong, DsBedRec>>(sDsBeds)) if (e.Value.Back) DsBedsGive(e.Key, e.Value);
+        }
+        static void DsBedsGive(ulong id, DsBedRec r)
+        {
+            try
+            {
+                Sim s = r.D.CreatedSim;
+                Household h = r.D.Household;
+                int plan = UD.BedPlan(s != null, h == null || h.LotHome == null || h.LotHome.LotId != r.Lot, CbCount() > 0 && CbIndex(r.Lot) >= 0);
+                if (plan == UD.kBedWait) return;
+                sDsBeds.Remove(id);
+                if (plan == UD.kBedDrop) return;
+                int n = 0;
+                foreach (KeyValuePair<ObjectGuid, string> e in r.Parts)
+                {
+                    Bed b = GameObject.GetObject<Bed>(e.Key);
+                    if (b == null || b.HasBeenDestroyed || b.LotCurrent != h.LotHome) continue;
+                    foreach (BedData p in b.PartComp.PartDataList.Values)
+                    {
+                        if (p.Area.ToString() != e.Value || !UD.BedFree(p.Owner == null, s.Bed == null || s.Bed == b)) continue;
+                        p.Owner = s;   // not ClaimOwnership: EA's releases the partner's beds too
+                        h.HouseholdSimsChanged += b.HouseholdSimsChanged;
+                        s.Bed = b;
+                        n++;
+                    }
+                }
+                UdLog("clouded-desim: beds back=" + n + "/" + r.Parts.Count + " sim=" + DsName(r.D));
+            }
+            catch (Exception x) { sDsBeds.Remove(id); ShortcutLog("desimsave: beds back threw " + x.GetType().Name + " sim=" + DsName(r.D)); }
         }
         static List<ulong> sDsShortRefused { get { return SaveRun.Cur.sDsShortRefused; } }
         // ForceSelectActor(null) makes ActiveHousehold null. The household it was stays the answer (DsActive) until someone of it is

@@ -207,3 +207,18 @@ them (FbTake, gated by farsimbuffs; FbForget). UdFade calls neither, so the fade
 - Selftests: visitorclear cases and mutants, plus farsimbuffs, clearnpc, householdexempt, unloaddesim.
 
 Task 4 (reservations, key or invite, date or party, outfit, needs): not looked at. No runs of this agent are alive.
+
+## Handoff, agent 5 (2026-12-28): beds built; moodlets not started
+
+Beds: DsBedsOff now records bed guid + part area for every body removal (fade, far takes, short body); DsBedsGive sets the owner
+directly on the new body (PosHook, DsAccept, fade undo, scene undo, tick). Another owner, gone bed or moved Sim = nothing.
+Home lot out on return = record waits, the tick gives it back once the lot is in. Not run in the game.
+
+Remaining:
+- Records are memory only. A save builds every body first, so the owner is in the file, except when the home lot is out at save
+  time: then the file holds no owner and a reload cannot restore it (needs a sidecar record).
+- Timed moodlets across the fade: not started (plan in the agent 4 section).
+- Before this change: released v0.3.7 has the fade bed loss only behind kCloudedDesimStub (default off) and no far takes;
+  master 1168df4853 has fade and far take with kCloudedDesimStub and kUnloadDesimFar default on.
+- clearnpc: two multi-line mutants ('a repair without a copy goes on', 'beds not given back') survive in this CRLF worktree
+  (source read without CRLF normalising); 68/70. The first is untouched by this work.

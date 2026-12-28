@@ -183,10 +183,12 @@ const shape: [string, boolean][] = [
   // docs/handoff/clouding-fold-1221.md R2
   ['fade undo: a throw in UdFade reaches it, the ceiling reaches it for every caller, reset per world', /catch \(Exception x\) \{ UdUndo\(s, "fade threw "/.test(ud) && ud.indexOf('sUdFading[s] = SimClock') < ud.indexOf('int st = UdKeepState(s);') && /FadePass<Sim>\(sUdFading,[^]{0,200}UdUndo\(x, /.test(ud) && ud.indexOf('FadePass<Sim>(') < ud.indexOf('if (sUdWalks.Count == 0) return;') && ud.includes('sUdFading.Clear();')],
   ['fade undo: alarm by its callback first, opacity, items without a copy swap, car, own claim', /alarms = UdFadeAlarmOff\(s\);[^]*?s\.FadeIn\(\);[^]*?sUdStashOps, null\);[^]*?UdCarBack\(d, s\);[^]*?r\.Old != s\) return;\s*sDs\.Remove\(d\.SimDescriptionId\);[^\n]*\n\s*DrBuilt\(d\);/.test(ud) && ud.includes('if (cb != null && cb.Target == (object)s && cb.Method.Name == "DestroyObjectOnFadeOutCallBack") { m.RemoveAlarm(')],
-  ['fade undo: alarm not removed = only alarm and opacity ran, the ceiling keeps the Sim, the log says it', /new string\[\] \{ "alarm", "opacity", "items", "car", "claim", "route" \}/.test(ud) && /\}, 2, delegate\(string step/.test(ud) && /if \(!ended\)[^\n]*\n\s*\{\s*UdLog\("clouded-desim: fade-undo REFUSED [^\n]*\n\s*return;\s*\}\s*sUdFading\.Remove\(s\);/.test(ud)],
+  ['fade undo: alarm not removed = only alarm and opacity ran, the ceiling keeps the Sim, the log says it', /new string\[\] \{ "alarm", "opacity", "items", "car", "beds", "claim", "route" \}/.test(ud) && /\}, 2, delegate\(string step/.test(ud) && /if \(!ended\)[^\n]*\n\s*\{\s*UdLog\("clouded-desim: fade-undo REFUSED [^\n]*\n\s*return;\s*\}\s*sUdFading\.Remove\(s\);/.test(ud)],
   // §42.1 gap closures (2026-12-05)
   ['D2/D13 EA reset before the fade (DaycareSituation pattern), state kept first', /int st = UdKeepState\(s\);[^]{0,500}?s\.SetObjectToReset\(\);[^\n]*\n\s*s\.FadeOut\(false, true\);/.test(ud)],
-  ['D2 bed owner released (EA RelinquishOwnership)', /b\.RelinquishOwnership\(s, s\.Household\)/.test(ud)],
+  ['D2 bed owner released (EA RelinquishOwnership), recorded first', /if \(p\.Owner == s\) r\.Parts\.Add\([^]{0,200}b\.RelinquishOwnership\(s, s\.Household\)/.test(ds) && ud.includes('if (beds) DsBedsOff(s);')],
+  ['beds: back on the new body, the undo, the scene undo and the tick', ud.includes('if (s != null && !had && !sDsStrict.Holds(this)) DsBedsBack((SimDescription)(object)this);') && ud.includes('delegate { DsBedsBack(d); },') && rdn(join(SRC, 'FarScene.cs'), 'utf8').includes('DsBedsBack(d);') && ud.includes('try { DsBedsTick(); }')],
+  ['beds: the owner is set directly, only on a free part, and a second removal stops the tick', ds.includes('!UD.BedFree(p.Owner == null, s.Bed == null || s.Bed == b)) continue;') && !ds.includes('.ClaimOwnership(') && ds.includes('r.Back = false;') && ds.includes('if (e.Value.Back) DsBedsGive(') && ds.includes('b.LotCurrent != h.LotHome) continue;')],
   ['D13 inventory to family inventory and back', /fam\.TryToAdd\(o\)\) \{ n\+\+; sUdStash\.Note\(/.test(ud) && /if \(s != null && !had && sUdStash\.Count > 0 && !sDsStrict\.Holds\(this\)\) UdRestore\(s\);/.test(ud)],
   ['items: one in use is moved too, not lost with the Sim', /if \(!inv\.TryToRemove\(o\)\) \{ inv\.RemoveByForce\(o\); if \(inv\.Contains\(o\)\) continue; \}/.test(ud)],
   ['items: a failed move never ends in the NPC purge', /else inv\.TryToAddTemporary\(o\);/.test(ud)],
@@ -274,6 +276,11 @@ for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); 
 
 if (process.argv.includes('--mutate')) {
   const muts: [string, string, string, 'core' | 'cloud'][] = [
+    ['beds: written into a home that is out', ': lotOut ? kBedWait : kBedGive; }', ': kBedGive; }', 'core'],
+    ['beds: given after a move', ': moved ? kBedDrop : lotOut', ': lotOut', 'core'],
+    ['beds: judged with no body', '!simHere ? kBedWait : moved', 'moved', 'core'],
+    ['beds: taken from another Sim', 'return noOwner && noOtherBed; }', 'return noOtherBed; }', 'core'],
+    ['beds: a second bed', 'return noOwner && noOtherBed; }', 'return noOwner; }', 'core'],
     ['farnpc: a refused home is taken', '{ return npcHome && !household && !unknownScope && pickOk; }', '{ return npcHome && !household && !unknownScope; }', 'core'],
     ['farnpc: the player\'s home is taken', '{ return npcHome && !household && !unknownScope && pickOk; }', '{ return npcHome && !unknownScope && pickOk; }', 'core'],
     ['farnpc: an unknown-scope home is taken', '{ return npcHome && !household && !unknownScope && pickOk; }', '{ return npcHome && !household && pickOk; }', 'core'],

@@ -407,8 +407,8 @@ namespace Ts3Fixes
 
         // the take threw and the Sim is still here: what its first step took goes back. A record of ours ends with FS-16's own Forget
         // (car and moodlets back to this Sim); else the car goes back as Forget gives it, the moodlet record goes (FbTake only read
-        // the moodlets, they are still on the Sim), the items come back from the family inventory. Not given back: the bed and
-        // the references DhScrub cleared (neither is remembered), the cancelled queue. Each step on its own.
+        // the moodlets, they are still on the Sim), the items come back from the family inventory. Not given back:
+        // the references DhScrub cleared (not remembered), the cancelled queue. Each step on its own.
         static void ScnUndo(Sim s, SimDescription d, ulong id)
         {
             try { if (sFt4.Has(id)) sFt4.Drop(id, sFt4Ops); } catch (Exception) { sScn.K[FarSceneCore.Errors]++; }
@@ -422,6 +422,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception) { sScn.K[FarSceneCore.Errors]++; }
+            DsBedsBack(d);
             sFbHeld.Remove(id);
             sFchTaken.Remove(id); sFbpTaken.Remove(id);   // the closed beeper page is not given back
             try { sUdRestored += sUdStash.Back(id, s.Inventory, sUdStashOps, null); } catch (Exception) { sScn.K[FarSceneCore.Errors]++; }   // no placing: a same-type copy here is the Sim's own

@@ -221,18 +221,19 @@ namespace Ts3Fixes
         // R2: the Sims UdFade is fading, all callers (sim-minutes, UnloadDesimCore.FadePass). A far take is not in it.
         static readonly Dictionary<Sim, double> sUdFading = new Dictionary<Sim, double>();
         // R2: a Sim we began to remove stays: what the removal took goes back. For any living Sim whose fade, take or demote threw; never
-        // throws. Not given back: bed ownership and the references DhScrub cleared (neither is remembered).
+        // throws. Not given back: the references DhScrub cleared (not remembered).
         static void UdUndo(Sim s, string why)
         {
             if (s == null) return;
             if (s.HasBeenDestroyed) { sUdFading.Remove(s); UdLog("clouded-desim: fade-undo skipped, Sim destroyed: " + why); return; }
             SimDescription d = s.SimDescription;
             int alarms = 0, items = 0;
-            bool ended = UnloadDesimCore.UndoAll(new string[] { "alarm", "opacity", "items", "car", "claim", "route" }, new UnloadDesimCore.UndoStep[] {
+            bool ended = UnloadDesimCore.UndoAll(new string[] { "alarm", "opacity", "items", "car", "beds", "claim", "route" }, new UnloadDesimCore.UndoStep[] {
                 delegate { alarms = UdFadeAlarmOff(s); },   // first: with it live the Sim still goes, and the items with it
                 delegate { s.FadeIn(); },
                 delegate { if (d != null) items = sUdStash.Back(d.SimDescriptionId, s.Inventory, sUdStashOps, null); },   // no placing: a same-type copy here is the Sim's own
                 delegate { if (d != null) UdCarBack(d, s); },
+                delegate { DsBedsBack(d); },
                 delegate
                 {
                     DsRec r;
@@ -370,7 +371,7 @@ namespace Ts3Fixes
                 }
             }
             catch (Exception) { }
-            try { if (beds && s.LotHome != null) foreach (Bed b in s.LotHome.GetObjects<Bed>()) { if (s.Bed == b) sUdBeds++; b.RelinquishOwnership(s, s.Household); } } catch (Exception) { }
+            if (beds) DsBedsOff(s);
             return n;
         }
 
@@ -636,6 +637,7 @@ namespace Ts3Fixes
             if (sUdStash.Loose > 0) try { sUdStash.Settle(sUdStashOps, true); } catch (Exception x) { UdLog("clouded-desim: settle items threw " + x.GetType().Name); }
             try { DvTick(); } catch (Exception x) { UdLog("directsave: tick threw " + x.GetType().Name); }
             HeldBackTick();   // a body made without the hook above
+            try { DsBedsTick(); } catch (Exception x) { UdLog("clouded-desim: beds tick threw " + x.GetType().Name); }
             DsResumeTick();   // after a game save: the far takes resume (DesimSave.cs)
             long fcb = FcbStart(); FcTick(); FcbAdd(kFcbTickUs, fcb);   // farcost census timer; docs/406 §8.8 far-Sim career step (FarCareer.cs, farcareer)
             TgTick();   // docs/370 §136 far visits arrive
@@ -745,6 +747,7 @@ namespace Ts3Fixes
                 if (s != null && !had) DvGrant((SimDescription)(object)this, s);
                 if (s != null && !had && sUdStash.Count > 0 && !sDsStrict.Holds(this)) UdRestore(s);   // a Sim that was there may be fading: its copies are not fresh
                 if (s != null && !had && sUdCar.Count > 0 && !sDsStrict.Holds(this)) UdCarBack((SimDescription)(object)this, s);   // F5: never back to the Sim that fades
+                if (s != null && !had && !sDsStrict.Holds(this)) DsBedsBack((SimDescription)(object)this);
                 if (s != null && sFc.Count > 0) FcGoLive((SimDescription)(object)this);   // docs/406 §8.8: far career reattach next frame
                 if (s != null) HeldBackTick();   // HeldRefs.cs: the new body takes over the references kept for it
                 return s;

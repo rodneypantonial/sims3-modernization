@@ -634,6 +634,10 @@ namespace Ts3Fixes
             return unseen ? kRetMake : kRetSeen;
         }
 
+        // a removed body's bed record: kept until the Sim has a body and its home lot is in, dropped when the Sim moved
+        public const int kBedWait = 0, kBedDrop = 1, kBedGive = 2;
+        public static int BedPlan(bool simHere, bool moved, bool lotOut) { return !simHere ? kBedWait : moved ? kBedDrop : lotOut ? kBedWait : kBedGive; }
+        public static bool BedFree(bool noOwner, bool noOtherBed) { return noOwner && noOtherBed; }   // never a bed another Sim owns by now
         // docs/386 G2 (rerun-open-1209): NRaas RecoverMissingSimTask.Allowed (Overwatch's RecoverMissingSims alarm, ErrorTrap's
         // CheckRecovery 1 sim-minute after a load) rebuilds a resident with no Sim ON its home lot; on a clouded home that is a
         // Sim on a terrain-only lot. Refused only while the stub is on, for an NPC (scope Other; unknown = household) with no Sim
