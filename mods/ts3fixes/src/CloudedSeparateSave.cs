@@ -442,9 +442,12 @@ namespace Ts3Fixes
                 else
                 {
                     // the write over failed too: owed once under a new name, one notice that keeps where the old save is
-                    // mutant: ["a failed write over is never tried again", "if (saved || !SbListLost(told", "if (true || !SbListLost(told"]
+                    // the worker's own write is not listed (SbListLost): it is told here
+                    // mutant: ["a failed write over is never tried again", "if (saved || me", "if (true || me"]
+                    // mutant: ["the worker's failed write over says nothing", "me != 0 && me == sSbTask.Value || ", ""]
                     string told = CloudedSaveGuardCore.OverNotice(SgLotNames(SgOutChecked()), CloudedSaveGuardCore.Bare(from), saved, kept == 1);
-                    if (saved || !SbListLost(told + " It is saved under a new name as soon as that is possible.")) SgNotice(told);
+                    ulong me = Simulator.CurrentTask.Value;
+                    if (saved || me != 0 && me == sSbTask.Value || !SbListLost(told + " It is saved under a new name as soon as that is possible.")) SgNotice(told);
                 }
                 return saved;
                 }
