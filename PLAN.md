@@ -1,3 +1,7 @@
+- 2026-12-28 (branch `bugfix/lot-repair-followup3-1228`, NOT RUN in game, no gate, not merged): lot repair follow-up 3
+  (docs/1074, handoff `docs/handoff/lot-repair-followup3-1228.md`): a partly loaded older page is retried from that page and no
+  save is refused; an exempt resident keeps the lot, with the notice; a wholly repaired lot has its own save-notice wording.
+  Known limit: a retry still asks the household gate, else reads the damaged page (-4, loads nothing). C# and selftests only.
 - 2026-12-28 (branch `bugfix/lot-repair-followup2-1228`, NOT RUN in game, not merged): lot repair follow-up 2 (docs/1074,
   handoff `docs/handoff/lot-repair-followup2-1228.md`): a save keeps the older-page flag, a short older load is warned, a
   passing state does not use up the try. Game case "save between repair and check": queues `lot-repair-save-mid-1228-*`

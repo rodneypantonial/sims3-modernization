@@ -1,6 +1,6 @@
 # Lot repair follow-up 3 (2026-12-28)
 
-Branch `bugfix/lot-repair-followup3-1228` from 25ef9e380. Not pushed, not merged, no game run, no gate.
+Branch `bugfix/lot-repair-followup3-1228` from 25ef9e380. Pushed to dev for review, not merged, no game run, no gate.
 
 ## Done
 1. Household mutant matches `RepairGate` again (e990a79b7), run alone: killed.
@@ -16,11 +16,11 @@ Branch `bugfix/lot-repair-followup3-1228` from 25ef9e380. Not pushed, not merged
 Followup2 (9ba0dfe4f) merged into this branch.
 
 ## Known limit
-The switch for a retry still asks `RepairGate`: if it says no by then (urns held, the lot became exempt), the retry reads
-the damaged page, which is refused (-4) and loads nothing.
+Known limit: the retry still asks the household gate; if urns are held or the lot has become exempt by then, the retry reads the damaged page, which is refused (-4) and loads nothing.
 
 ## Checks
 `node tools/selftest/saveguard/run.ts` ok at each commit; new mutants run alone, killed.
-Not done: selftest-all, full mutants, mod build, PLAN.md, fix ledger, game run.
+Not done: selftest-all, full mutants, mod build, game run.
 The other selftests that compile the save guard are ok after stub updates (saveaudit, householdexempt), except
 `bornensure` "wiring: the refusal names the lots without scripts", already failing before this branch (fixed in the SaveRun lane).
+cloudedindex pattern now allows the `g_clSwap` reset between the cost log and the memo drop; cloudedindex, cloudedini, rhcloud run singly.
