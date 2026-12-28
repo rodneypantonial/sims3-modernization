@@ -1021,6 +1021,16 @@ namespace Ts3Fixes
         // and the lot is clouded; household, selected and unknown-scope Sims (household = true) keep the refusal and retry.
         public static bool RouteCancelsKeeper(bool household, bool on) { return on && !household; }
 
+        // the game started this re-cloud op (auto trigger, second mark, save-all), not a harness step
+        public static bool GameOp(ulong id, bool trigger, ulong feedLot, ulong saveLot) { return id != 0 && (trigger || feedLot == id || saveLot == id); }
+        // a game op without the trigger's wait (second mark, save-all) that a Sim holds: the lot stays in for the auto trigger, so the answer
+        // loses "(retry)" / "in flight" and no queue asks again. A check that only ran out of time is still asked again.
+        public static string GameStay(string why, bool noRetry)
+        {
+            if (why == null || !noRetry || why.Contains("ran out of time")) return why;
+            return why.Replace(" in flight", "").Replace("(retry)", "(stays)");
+        }
+
         // cloudedrecloudnpccancel (docs/handoff/recloud-cancel-npc-1224.md): who the trigger may send EA's cancel to. null = may.
         // tieHeld = pregnant, or a guest / party / phone tie to the household (romance alone is not acting with it).
         public static string NpcCancelBlock(bool unknownOrPlayer, bool seen, bool roleOrService, bool tieHeld, bool withHousehold, bool protectedAct, bool otherSituation)

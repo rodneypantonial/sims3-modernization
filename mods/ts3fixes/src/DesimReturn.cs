@@ -218,7 +218,9 @@ namespace Ts3Fixes
         static bool DrUnseen(Lot home) { try { return UfPosUnseen(home.EntryPoint(), kUfSimRadiusM); } catch (Exception) { return false; } }
 
         // the running op was started by the game, not by a harness step
-        static bool KoOurs(ulong id) { return KoOn() && id != 0 && (RtOurs(id) || sCb2FeedLot == id || sScRunning == id); }
+        static bool RtGameOp(ulong id) { return RecloudCore.GameOp(id, RtOurs(id), sCb2FeedLot, sScRunning); }
+        static string RtStay(ulong id, string why) { return RecloudCore.GameStay(why, !RtOurs(id) && RtGameOp(id)); }
+        static bool KoOurs(ulong id) { return KoOn() && RtGameOp(id); }
 
         // why a home stays loaded (null = it may cloud). No "(retry)" / "in flight" in the answer: the callers then leave the lot in
         static string KoHold(Lot lot)

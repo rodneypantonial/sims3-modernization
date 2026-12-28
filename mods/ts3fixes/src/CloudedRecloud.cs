@@ -969,9 +969,9 @@ namespace Ts3Fixes
                 if (st == RecloudCore.kRtRefuse) return CloudedCore.Name(CloudedCore.kPendingRoutes) + " (household:" + who + ")";
                 if (st == RecloudCore.kRtClear) continue;
                 if (cross && !x.Household && !x.Reach && !RtCrosses(x.S, lot)) continue;   // docs/416 sec. 8: near the lot, its planned route passes it by
-                if (UdTied(x.S)) { if (x.Reach) return "a tied Sim routes to the lot:" + who + " (retry)"; if (!RtOurs(lot.LotId) || RtCrossOn()) continue; }   // clouddesimtied: its interaction and body stay; a tied Sim only near the lot is neither cancelled nor faded, so it never holds the lot (cl-hhaway-rerun1: 13 lots refused for near-only tied Sims)
-                if (!RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) && DhKeeps(x.S)) { if (x.Reach) return "a Sim a running situation names routes to the lot:" + who + " (retry)"; if (!RtOurs(lot.LotId) || RtCrossOn()) continue; }   // desimsitkeep (K2): household keeps it (no cancel, no fade), others fall through to the cancel; a Sim only near the lot has no fade to wait for (RouteStep: near clears), so its walk past never holds the lot (cl-venues-hhaway-1220e: NPC groups walking near refused every lot)
-                if (RtOurs(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: the trigger never cancels an NPC; route cross off: nothing read the near-only route of a tied or kept Sim, so it holds here too
+                if (UdTied(x.S)) { if (x.Reach) return "a tied Sim routes to the lot:" + who + " (retry)"; if (!RtGameOp(lot.LotId) || RtCrossOn()) continue; }   // clouddesimtied: its interaction and body stay; a tied Sim only near the lot is neither cancelled nor faded, so it never holds the lot (cl-hhaway-rerun1: 13 lots refused for near-only tied Sims)
+                if (!RecloudCore.RouteCancelsKeeper(x.Household, UhOn()) && DhKeeps(x.S)) { if (x.Reach) return "a Sim a running situation names routes to the lot:" + who + " (retry)"; if (!RtGameOp(lot.LotId) || RtCrossOn()) continue; }   // desimsitkeep (K2): household keeps it (no cancel, no fade), others fall through to the cancel; a Sim only near the lot has no fade to wait for (RouteStep: near clears), so its walk past never holds the lot (cl-venues-hhaway-1220e: NPC groups walking near refused every lot)
+                if (RtGameOp(lot.LotId)) return "a Sim routes to the lot:" + who + " (retry)";   // docs/416 sec. 1: a game-started op never cancels an NPC; route cross off: nothing read the near-only route of a tied or kept Sim, so it holds here too
                 if (st == RecloudCore.kRtCancel && RcCancelKept(x.S)) continue;   // only near the lot (a reaching one refused above): it had its cancel, and near never holds the lot
                 if (st == RecloudCore.kRtFade && UdNoReturn(x.S)) { RcKeepCancel(x.S, t); return RcNoReturnRoute(x); }   // cancelled, still routing: never faded, the lot stays
                 wait++;
@@ -1757,14 +1757,14 @@ namespace Ts3Fixes
                     // (unseen) or walk off (seen); any household, selected or unknown-scope Sim keeps the lot. A Sim instance still
                     // on the lot refuses this pass ("desim in flight"), so the page-out runs on the next pass, once the Sims are gone.
                     string refs;
-                    if (RtOurs(id)) why = RtNpcHold(lot);   // docs/416 sec. 1: before ClearArea, which then finds nobody to clear
+                    if (RtGameOp(id)) why = RtStay(id, RtNpcHold(lot));   // docs/416 sec. 1, every game-started op: before ClearArea, which then finds nobody to clear
                     if (why == null && KoOurs(id)) why = KoHold(lot);   // clouddesimkeep: an occupied home stays in; a harness op is not asked
                     if (why == null && rf.DesimClear == CloudedCore.kYes) why = RcBeforeTakes(id);
                     if (why == null && rf.DesimClear == CloudedCore.kYes && UhOn()) RcRouteCancelEarly(lot);   // far-claims-tied-1221: cancel non-household situation routes, then cloud
                     if (why != null) { }
                     else if (rf.DesimClear == CloudedCore.kYes && !ClearArea(lot, "recloud", false, out refs)) why = CloudedCore.Name(CloudedCore.kOccupied) + " (desim kept: " + refs + ")";
                     else if (rf.DesimClear == CloudedCore.kYes && Array.Exists(Sims3.Gameplay.Queries.GetObjects<Sim>(), s => s != null && !s.HasBeenDestroyed && s.LotCurrent == lot && !RkStays(id, s))) why = "desim in flight (retry)";
-                    else why = RcRouteClear(lot) ?? RcObjectsRefusal(lot, rkDrop);   // §217.6: kept objects stay live, never a reason to refuse
+                    else why = RtStay(id, RcRouteClear(lot)) ?? RcObjectsRefusal(lot, rkDrop);   // §217.6: kept objects stay live, never a reason to refuse
                 }
             }
             catch (Exception x) { why = "check threw " + x.GetType().Name + " (unknown scope)"; }
@@ -1850,7 +1850,7 @@ namespace Ts3Fixes
                 {
                     string st = RcStale(id, vector, swGen);
                     if (st != null) { ans[0] = st; yield break; }
-                    why = RtNpcHold(lot);   // an NPC that set off during the sliced job: no cancel, the lot is given up for this round
+                    why = RtStay(id, RtNpcHold(lot));   // an NPC that set off during the sliced job: no cancel, the lot is given up for this round
                 }
                 if (ci != null)   // the census is the same (above): then the rest the sliced catalogue walk rests on
                 {

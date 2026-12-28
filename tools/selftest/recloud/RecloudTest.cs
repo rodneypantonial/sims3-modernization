@@ -647,6 +647,17 @@ static class RecloudTest
         Chk(RecloudCore.CancelKept(0) && RecloudCore.CancelKept(450000000L) && !RecloudCore.CancelKept(600000000L) && !RecloudCore.CancelKept(-1), "a kept cancel covers the 60 s queues and the 8 stone tries, ends at 10 minutes");
         Chk(RecloudCore.RouteCancelsKeeper(false, true) && !RecloudCore.RouteCancelsKeeper(true, true) && !RecloudCore.RouteCancelsKeeper(false, false),
             "situation-named route: non-household is cancelled, household / unknown scope keeps the refusal, switch off keeps the hold");
+        // a game-started op (second mark, save-all) that a Sim holds keeps the lot in and is not asked again
+        Chk(RecloudCore.GameOp(7, true, 0, 0) && RecloudCore.GameOp(7, false, 7, 0) && RecloudCore.GameOp(7, false, 0, 7), "trigger, second mark and save-all ops are the game's");
+        Chk(!RecloudCore.GameOp(7, false, 0, 0) && !RecloudCore.GameOp(7, false, 8, 9) && !RecloudCore.GameOp(0, false, 0, 0), "a harness op and no op are not");
+        foreach (string h in new[] { "a Sim is on the lot or heads there: visitor on the lot (retry)", "a Sim is on the lot or heads there: homeless on the lot (retry)", "a Sim routes to the lot: sim=x route=reach (retry)", "route cancel in flight 1 (retry)" })
+        {
+            string s = RecloudCore.GameStay(h, true);
+            Chk(!s.Contains("(retry)") && !s.Contains(" in flight") && s.Contains("(stays)"), "held: no queue asks again: " + h);
+            Chk(RecloudCore.GameStay(h, false) == h, "trigger and harness ops keep their answer: " + h);
+        }
+        Chk(RecloudCore.GameStay(null, true) == null && RecloudCore.GameStay("the Sim check ran out of time (retry)", true).EndsWith("(retry)"), "no hold stays none; a check out of time is asked again");
+
         // cloudedrecloudnpccancel: who may get EA's cancel
         Chk(RecloudCore.NpcCancelBlock(false, false, false, false, false, false, false) == null, "npc cancel: an unseen free NPC may be cancelled");
         for (int i = 0; i < 7; i++)
