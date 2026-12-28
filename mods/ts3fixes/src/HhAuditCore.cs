@@ -64,7 +64,7 @@ namespace Ts3Fixes
         }
 
         // What still wants to save (no spaces: it goes into the log line); null = nothing.
-        public static string QsrBlock(bool saveFlag, int tasks, string forced, string liveForced, bool upload)
+        public static string QsrBlock(bool saveFlag, uint tasks, string forced, string liveForced, bool upload)
         {
             if (saveFlag) return "saveflag";
             if (tasks > 0) return "tasks:" + tasks;
