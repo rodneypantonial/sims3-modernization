@@ -426,7 +426,7 @@ static void TestClPend() {
     ClBadProve(L1), ClBadSet(L1, false), assert(!ClBad(dir, L1));
     const ClU64 guid = g_clGuid;  // no folder to write the mark to: everything is kept until quit
     g_clGuid = 0, ClBadSet(L1, true), g_clGuid = guid, assert(g_clBadLost && ClBad(dir, L2));
-    g_clBadLost = false;
+    g_clBadLost = g_clKeepAll = false;  // a scan above may have bailed
     lots(0), assert(ClPruneRun(dir, g_clSet, 0, true, &hash) == 1 && there(p1) && !there(p2));
     // a save that went without its list: the load reads an older one; a page written after it and before the save is that save's
     {
@@ -515,21 +515,63 @@ static void TestClPend() {
             ClHdrSeal(&hw), assert(ClWriteAll(h1, &hw, sizeof hw));
             assert(open(12) == 1 && ClStaleOf(L1) == 2 && there(k) && there(p1));
         }
-        // the mark goes only when a written list names the lot at that page, or a newer one with no fewer objects
+        // the mark goes only when a written list names the lot at that page, or a newer one after the page was restored
         {
             wipe(), page(11), assert(ClWriteAll(k, "", 0));
             ClLot r = {L2, 5, 9, 0, ClPageRowFlags(false), 0, 0, 9};
             ClStaleRelease(dir, &r, 1), assert(there(k));   // another lot
             r.id = L1, r.gen = 2, ClStaleRelease(dir, &r, 1), assert(there(k));  // an older page
             r.gen = 4, r.count = 4, ClStaleRelease(dir, &r, 1), assert(there(k));  // newer, fewer objects
-            r.gen = 4, r.count = 5, ClStaleRelease(dir, &r, 1), assert(!there(k));
+            r.gen = 4, r.count = 5, ClStaleRelease(dir, &r, 1), assert(there(k));  // newer, as many objects: no proof
             assert(ClWriteAll(k, "", 0)), r.gen = 3, r.count = 1, ClStaleRelease(dir, &r, 1), assert(!there(k) && there(p1));
             assert(ClWriteAll(k, "", 0)), r.flags = 0, r.gen = 9, ClStaleRelease(dir, &r, 1), assert(there(k));  // a born row names no page
         }
+        // restored this session: a newer row releases that page, not another one of the lot, and not in a later session
+        {
+            const ClLot r = {L1, 9, 9, 0, ClPageRowFlags(false), 0, 0, 4};
+            wchar_t k2[MAX_PATH];
+            _snwprintf_s(k2, MAX_PATH, _TRUNCATE, L"%s\\page.%016I64x.00000002.pkg.keep", dir, L1);
+            wipe(), lst = e70, manifest(e70, L2, 0x70), page(11), objs = 0;
+            assert(open(12) == 2 && ClStaleOf(L1) == 1 && there(k) && ClWriteAll(k2, "", 0));
+            ClStaleRelease(dir, &r, 1), assert(!there(k) && there(k2)), DeleteFileW(k2);
+            assert(ClWriteAll(k, "", 0)), lst = txt, DeleteFileW(e70), manifest(txt, L1, 0x77), age(p1, 9), open(12);  // page older than this list
+            assert(!ClStaleOf(L1)), ClStaleRelease(dir, &r, 1), assert(there(k));
+            // not restored, then clouded again with no fewer objects: an older save (the lot holds content), a refurnished lot told "may be missing"
+            for (int held : {7, 2}) {
+                wipe(), lst = e70, manifest(e70, L2, 0x70), page(11), objs = held;
+                assert(open(12) == 1 && ClStaleOf(L1) == (held < 5 ? 2 : 0) && there(k));
+                ClStaleRelease(dir, &r, 1), assert(there(k) && ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p1));
+            }
+            // a lot marked bad: its page is marked and told, never restored
+            wipe(), manifest(e70, L2, 0x70), page(11), objs = 0, ClBadSet(L1, true);
+            assert(open(12) == 1 && ClStaleOf(L1) == 2 && there(k));
+            ClBadProve(L1), ClBadSet(L1, false), assert(!ClBad(dir, L1));
+            // a scan that cannot read a list, or the bad list: nothing is pruned
+            wipe(), manifest(e70, L2, 0x70), page(11);
+            HANDLE x = CreateFileW(e70, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+            assert(x != INVALID_HANDLE_VALUE);
+            ClStaleScan(dir, 0, 0, false), CloseHandle(x);
+            assert(g_clKeepAll && ClPruneRun(dir, g_clSet, 0, true, &hash) == 0 && there(p1)), g_clKeepAll = false;
+            g_clBadLost = true, ClStaleScan(dir, 0, 0, false), assert(g_clKeepAll), g_clKeepAll = g_clBadLost = false;
+            DeleteFileW(e70), lst = txt, g_clStaleN = 0;
+        }
         // the manifest write releases the mark: the restored lot is named by the list now
-        wipe(), page(11), assert(ClWriteAll(k, "", 0) && ClWriteAll(pend, "x", 1));
-        lots(0), g_clSet[0] = ClLot{L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 3}, g_clSetN = 1, g_clPend = 1;
-        ClManifestWrite(), CoDrain("test"), assert(!there(k) && there(p1));
+        const ClLot paged = {L1, 5, 9, 0, ClPageRowFlags(false), 0, 0, 3};
+        auto marked = [&] { wipe(), page(11), assert(ClWriteAll(k, "", 0)), lots(0), g_clSet[0] = paged, g_clSetN = 1, g_clPend = 0; };
+        // a failed save releases nothing
+        marked(), gameR = 4, put = NULL, wcscpy_s(to, nhd), age(nhd, 0), assert(save(0) == 4 && there(k)), gameR = 0;
+        // the list cannot be renamed into place
+        marked(), assert(ClManifestPrepare() == 1 && CreateDirectoryW(txt, NULL) && ClManifestWrite() == -1 && there(k)), RemoveDirectoryW(txt), DeleteFileW(pend);
+        // rows the written list does not name: a deferred one, and one ClManifestRow drops (no such lot)
+        marked(), g_clSet[0].defer = CL_SLDEF, g_clSet[1] = ClLot{L2, 7}, g_clSetN = 2;
+        assert(ClManifestWrite() == 1 && there(k)), CoDrain("test");
+        {
+            wchar_t k9[MAX_PATH];
+            _snwprintf_s(k9, MAX_PATH, _TRUNCATE, L"%s\\page.%016I64x.00000003.pkg.keep", dir, (ClU64)999);
+            marked(), g_clSet[0].id = 999, g_clSet[1] = ClLot{L2, 7}, g_clSetN = 2, assert(ClWriteAll(k9, "", 0));
+            assert(ClManifestWrite() == 1 && there(k9)), CoDrain("test"), DeleteFileW(k9);
+        }
+        marked(), assert(ClManifestWrite() == 1), CoDrain("test"), assert(!there(k) && there(p1));
         g_clPend = 0, wipe();
         DeleteFileW(k), DeleteFileW(h1), g_clStaleObjs = ClStaleObjsReal, g_clStaleN = 0;
         wipe(), manifest(pend, L1, 0x77);
@@ -778,6 +820,7 @@ static void TestClSource() {
     }
     memcpy(g_clSet, set0, sizeof set0), g_clSetN = n0, g_clLive = live0, g_clGuid = guid0, CL_WM_PP = pp0;
     memcpy(g_clWorld, world0, sizeof world0), wcscpy_s(g_clRoot, root0), RemoveTree(tmp);
+    g_clKeepAll = false;  // its unreadable list made a load's page scan bail, as meant
 }
 static void TestClouded() {
     TestClSource();

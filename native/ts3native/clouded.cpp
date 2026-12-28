@@ -594,6 +594,7 @@ static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync
 // The manifest is written before the save as born.<ticks>.pending (ClManifestPrepare, the info step) and renamed to .txt after it
 // (ClManifestWrite). g_clPend: -1 failed, 0 nothing to write, 1 written.
 static int g_clPend, g_clPendN;          // g_clPendN: its lots
+static ClLot g_clPendRows[CL_MAX];       // the rows it really names
 static int g_clPendStrict, g_clPendRes;  // ClCarryImpl op 15 (this save is refused when the .pending fails) / op 16 (ClSavePost)
 static bool ClStat(const wchar_t* path, ClU64* size, ClU64* time) {
     WIN32_FILE_ATTRIBUTE_DATA a;
@@ -850,10 +851,15 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
     *hash = 2166136261u;
     ClU64 bad[CL_MAX];
     const int badN = g_clBadLost ? -1 : ClBadRead(dir, bad);
-    if (badN < 0) return 0;
+    // a scan (`seen`) that cannot read everything marks nothing: keep all, or the next prune takes the page it should have marked
+    auto bail = [&] {
+        if (seen) g_clKeepAll = true, Log("clouded: ERROR page scan failed: no page is pruned until the game quits");
+        return 0;
+    };
+    if (badN < 0) return bail();
     int cap = CL_MAX * (CL_KEEP + 1), n = 0, del = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
     ClLot* rows = (ClLot*)malloc(cap * sizeof(ClLot));
-    if (!rows) return 0;
+    if (!rows) return bail();
     for (int i = 0; i < liveN && i < CL_MAX; i++) rows[n++] = live[i];
     wchar_t pat[MAX_PATH], f[MAX_PATH];
     WIN32_FIND_DATAW d;
@@ -877,7 +883,7 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
             if (k < 0) {
                 FindClose(h);
                 free(rows);
-                return 0;
+                return bail();
             }
             n += k;
         } while (FindNextFileW(h, &d));
@@ -893,11 +899,11 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         ClU64 id = 0;
         DWORD gen = 0;
         if (!ClPageNameParse(d.cFileName, &id, &gen) || ClPageKept(id, gen, rows, n)) continue;
+        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
+        if (seen) seen(f, id, gen);  // before the bad check: a bad lot's page gets its mark and notice too
         int b = 0;
         while (b < badN && bad[b] != id) b++;
         if (b < badN) continue;
-        _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
-        if (seen) seen(f, id, gen);
         if (g_clKeepAll || ClKeepMarked(f)) continue;
         del++, *hash = CoNameHash(*hash, d.cFileName);
         if (!apply) continue;
@@ -2930,7 +2936,7 @@ static void ClTripSaved() {
 }
 // before the save writes anything: this save's manifest as born.<ticks>.pending, flushed. Returns the new g_clPend
 static int ClManifestPrepare() {
-    ClLot keep[CL_MAX];
+    ClLot* const keep = g_clPendRows;
     int n = 0;
     g_clPend = -1, g_clPendN = 0;
     for (int i = 0; i < g_clSetN; i++) {
@@ -2978,7 +2984,7 @@ static int ClManifestWrite() {
     }
     for (int i = 0; i < g_clSetN; i++)
         if (!(g_clSet[i].defer & CL_SLDEF)) ClSaveRow(&g_clSet[i]);  // the live row too: a CL_SAME lot is born from here on, so ClPrunePages drops its page
-    ClStaleRelease(dir, g_clSet, g_clSetN);
+    ClStaleRelease(dir, g_clPendRows, g_clPendN);
     ClLedger(true), ClPrunePages(dir);  // manifests never pruned (docs/370 §53 S2): an older save (Save As, backup slot) needs its own; orphan pages go
     InterlockedIncrement(&ts3native_clouded.manifestsWritten);
     return g_clPendN;

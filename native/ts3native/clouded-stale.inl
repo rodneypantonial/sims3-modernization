@@ -51,7 +51,7 @@ static void ClStaleScan(const wchar_t* dir, ULONGLONG listT, ULONGLONG saveT, bo
         const bool deferred = at >= 0 && (g_clSet[at].defer & CL_SLDEF);
         s.found = 0;
         // shortcut: a lot that kept some objects (keep row) is not empty and is only told about, its page stays for a by-hand repair
-        if (c == 0 && s.proven && older && !deferred && (at >= 0 || g_clSetN < CL_MAX)) {
+        if (c == 0 && s.proven && older && !deferred && !ClBad(dir, s.id) && (at >= 0 || g_clSetN < CL_MAX)) {  // a bad page is kept, told, never loaded
             const ClLot row = {s.id, s.h.objectCount, s.h.censusHash, 0, ClPageRowFlags(false), 0, 0, s.gen};
             if (at >= 0) g_clSet[at] = row, g_clGen++;
             else ClSetAdd(row);
@@ -61,10 +61,28 @@ static void ClStaleScan(const wchar_t* dir, ULONGLONG listT, ULONGLONG saveT, bo
             s.found = 2;
         if (s.found) Log("clouded: stale list: lot=0x%016I64X gen=%lu %s (objects=%d)", s.id, s.gen, s.found == 1 ? "restored from its page" : "page kept, not restored", c);
     }
+    if (!stale && !g_clStaleN) return;
+    wchar_t pat[MAX_PATH];
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.*.keep", dir);
+    WIN32_FIND_DATAW d;
+    const HANDLE h = FindFirstFileW(pat, &d);
+    int kept = 0;
+    if (h != INVALID_HANDLE_VALUE) {
+        do kept++;
+        while (FindNextFileW(h, &d));
+        FindClose(h);
+    }
+    Log("clouded: stale list: kept pages=%d", kept);  // no cap
 }
-// A list just written names `rows`: a kept page's mark goes once its lot's row is at that page or a newer one that holds at least as
-// many objects; the page is then pruned by the normal rules. Else the page may be the only good one of the lot and stays.
-// shortcut: a lot never clouded again, or since with fewer objects, keeps its page for good (at most one set per stale load).
+// `rows`: what the list just written really names. A kept page's mark goes once its lot's row is at that very page, or at a newer
+// one after this session restored that page into the set (a later session knows no restore: kept). A newer page's object count is
+// no proof it holds the old content (older save clouded again, a refurnished lot only told "may be missing").
+// shortcut: a lot never clouded again, or whose kept page was never restored, keeps that page for good.
+static bool ClStaleRestored(ClU64 id, DWORD gen) {
+    for (int i = 0; i < g_clStaleN; i++)
+        if (g_clStale[i].id == id) return g_clStale[i].found == 1 && g_clStale[i].gen == gen;
+    return false;
+}
 static void ClStaleRelease(const wchar_t* dir, const ClLot* rows, int n) {
     wchar_t pat[MAX_PATH], f[MAX_PATH];
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.*.keep", dir);
@@ -77,15 +95,7 @@ static void ClStaleRelease(const wchar_t* dir, const ClLot* rows, int n) {
         if (swscanf_s(d.cFileName, L"page.%16I64x.%8lx.pkg.keep", &id, &gen) != 2) continue;
         const int at = ClFind(rows, n, id);
         if (at < 0 || !(rows[at].flags & CL_PAGED) || rows[at].gen < gen) continue;
-        if (rows[at].gen > gen) {
-            _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
-            wcscpy_s(f + wcslen(f) - 5, 6, L".hdr");  // ".keep" -> ".hdr"
-            DWORD len = 0;
-            u8* p = ClReadAll(f, &len);
-            const bool fewer = !p || len != sizeof(ClPageHdr) || rows[at].count < ((const ClPageHdr*)p)->objectCount;
-            free(p);
-            if (fewer) continue;
-        }
+        if (rows[at].gen > gen && !ClStaleRestored(id, gen)) continue;
         _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, d.cFileName);
         DeleteFileW(f);
     } while (FindNextFileW(h, &d));
