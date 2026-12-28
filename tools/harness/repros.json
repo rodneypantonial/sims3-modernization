@@ -429662,6 +429662,7 @@
    },
    {
     "cmd": "reflect_call",
+    "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.RtHomesOn","args":[]},"all":[{"path":"","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
     "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.RtHomesOn",
@@ -429672,6 +429673,7 @@
    },
    {
     "cmd": "patches",
+    "until": {"cmd":"patches","args":{"cloudedvisitorclear":true},"all":[{"path":"cloudedvisitorclear","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
     "timeoutS": 120,
     "args": {
      "cloudedvisitorclear": true
@@ -429681,6 +429683,7 @@
    },
    {
     "cmd": "reflect_call",
+    "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.VcOn","args":[]},"all":[{"path":"","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
     "timeoutS": 120,
     "args": {
      "path": "Ts3Fixes.Fixes.VcOn",
@@ -429691,6 +429694,7 @@
    },
    {
     "cmd": "set_speed",
+    "until": {"cmd":"set_speed","args":{"speed":"normal"},"all":[{"path":"speed","equals":"Normal"}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},
     "args": {
      "speed": "normal"
     },

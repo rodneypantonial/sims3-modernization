@@ -528,3 +528,17 @@ Open, in order:
 4. One ts3-rule-reviewer on e2b8783609..HEAD.
 5. Then selftest-all, gate, chain cvl-a-1228-r2 (townie, child, census; household, reload, OFF matrix, ON matrix).
 No runs of this session are alive.
+
+## cvl r3 (chain cvl-a-1228-r3, build 72f9b9a7d7): 3 FAIL, b not run
+
+- Census: RtHomesOn got "previous request still pending" right after the RtOn poll was met (the game answers only in gaps). Fixed on
+  bugfix/cvl-r3-1229: census steps RtHomesOn, patches, VcOn, set_speed now poll like RtOn. No census numbers exist yet.
+  Why the second Bridgeport game is so slow is not proven (about 2 s "would cut sync route" lines in ts3native.log).
+- Townie and child: NOT fixed; a rerun will fail the same way. The put Sim leaves the far lot before the lot re-clouds (366 s in
+  townie): Fiona McIrish was seen on lot 0x6C11001BE6105FC0, Mortimer Goth was faded and rebuilt on lot 0x6C11001BCDB063E0
+  ("far-fallback why=age-career"). autonomy off does not hold them. So visitor-clear never meets the put Sim and step 20
+  (log_match) is "none". In the child job the feature ran for another visitor: leave sim=Wild Horse via=fade, lot-out taken=1.
+- Plan: the test must keep the put Sim on the lot until visitor-clear takes it. Option A: test op "visitorclear stay"
+  (CloudedVisitorClear.cs) that puts sVcPutSim back while the lot is not out, polled by step 19 (needs a package rebuild; check
+  that a moved Sim's route does not refuse the lot). Option B: find out whether recloud-auto runs while paused and pause after
+  the put. Keep the log_match bound to the put Sim. Then rerun queues clouded-visited-lots-1228a, then 1228b.
