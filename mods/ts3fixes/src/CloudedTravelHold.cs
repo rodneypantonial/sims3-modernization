@@ -28,6 +28,7 @@
 // mutant: ["a lot without scripts is not counted as left", " + sSgNoScript.Count + ", " + "]
 // mutant: ["a trip refused by EA is silent", "\"refused \" + BoardRefusal(sims, world)", "\"refused\""]
 // mutant: ["a throw in the boarding check is swallowed", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); throw; }", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); }"]
+// mutant: ["a trip home after a household switch is dropped silently", "if (traveler && !ThReselect(GameStates.TravelHousehold))", "if (false)"]
 using System;
 using System.Collections.Generic;
 using Sims3.Gameplay;
@@ -225,11 +226,37 @@ namespace Ts3Fixes
             try { go = ThHomeHold(); }
             finally { sThHomeHolding = false; if (!go) ThHomeOff(); }
             if (!go) return;
+            // Traveler's trip home does nothing, and returns normally, unless the travelling household is the active one
+            if (traveler && !ThReselect(GameStates.TravelHousehold))
+            {
+                CloudedCore.TripWait = false; ThHomeOff(); if (!SbBusy()) SaveThaw();   // the days stay taken off (ThDaysTake)
+                ThLog("travel home not started: the travelling household cannot be selected");
+                ThSay("The trip home did not start because the travelling household could not be selected. Select one of them and go home again.");
+                return;
+            }
             SaveFreeze("travel home");
             bool ok = false;
             ThDaysApply(sThHeld, 1);
             try { ThHooks.ThHomeGo(traveler); ok = true; }
-            finally { if (!ok) { CloudedCore.TripWait = false; ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); } }   // audit F3: a trip that threw leaves no freeze and no request
+            finally { if (!ok) { CloudedCore.TripWait = false; ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); ThSay("The trip home did not start. Please try to go home again."); } }   // audit F3: a trip that threw leaves no freeze and no request
+        }
+
+        // the player can switch households while a hold sleeps: true = h is (again) the active one
+        static bool ThReselect(Household h)
+        {
+            if (h == null) return false;
+            if (Household.ActiveHousehold == h) return true;
+            try { foreach (Sim s in h.Sims) if (DsSelect(s) && Household.ActiveHousehold == h) break; }
+            catch (Exception x) { ThLog("reselect threw " + x.GetType().Name); }
+            bool ok = Household.ActiveHousehold == h;
+            ThLog("the household changed during the hold, selected again ok=" + (ok ? 1 : 0));
+            return ok;
+        }
+
+        static void ThSay(string text)
+        {
+            try { StyledNotification.Show(new StyledNotification.Format(text, StyledNotification.NotificationStyle.kSystemMessage)); }
+            catch (Exception x) { ThLog("notice threw " + x.GetType().Name); }
         }
 
         static void ThDaysApply(List<ThDay> days, int sign)
