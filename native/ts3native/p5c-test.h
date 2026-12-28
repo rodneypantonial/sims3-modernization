@@ -245,25 +245,25 @@ static void TestP5cIn(void* lock, const DWORD* hitKey, const DWORD* missKey, int
                 LONG r;
                 if (act < 10) {
                     c = C_STEER;
-                    t_steerRet = 0x0085FE10;
+                    t_steerRet = TS3A(0x0085FE10);
                     r = LockAcquireHook(lock, NULL, &kP5bInf);
                 } else if (act < 14) {
-                    static const DWORD kKey[3] = {0x0062F782, 0x00631814, 0x00631F40};
+                    static const DWORD kKey[3] = {TS3A(0x0062F782), TS3A(0x00631814), TS3A(0x00631F40)};
                     const int f = (int)(act % 3);
                     c = f == 2 ? C_GX : C_G12R;  // F-G is not admitted (docs/155 §8): a gate that waits, as C_GX
-                    r = P5bGateWait(12, kKey[f], f ? 0 : 0x0076F15D, hitKey);
+                    r = P5bGateWait(12, kKey[f], f ? 0 : TS3A(0x0076F15D), hitKey);
                 } else if (act < 17) {
                     c = C_G0H;
-                    r = P5bGateWait(0, 0x0062EF7A, 0, hitKey);
+                    r = P5bGateWait(0, TS3A(0x0062EF7A), 0, hitKey);
                 } else if (act == 17) {
                     c = C_G0M;
-                    r = P5bGateWait(0, 0x0062EF7A, 0, missKey);
+                    r = P5bGateWait(0, TS3A(0x0062EF7A), 0, missKey);
                 } else if (act < 20) {  // the lot rebuild gate (site 4), the lazy lot build gate (site 3): re-keyed
                     c = C_HK;
                     r = act & 1 ? P5bGateWait(4, 0x0082B8A0, 0, hitKey) : P5bGateWait(3, 0x0063F5A1, 0, hitKey);
                 } else if ((act == 20 || act == 21) && (k.hgOn >= 2 || RfRnd(4) == 0)) {  // a sync plan's goal-step gate (site 10): re-keyed with HoldKeyed=2 only (§10)
                     c = k.hgOn >= 2 ? C_HK : C_GX;
-                    r = P5bGateWait(10, 0x00760BFF, 0, hitKey);
+                    r = P5bGateWait(10, TS3A(0x00760BFF), 0, hitKey);
                 } else if (act < 30) {
                     c = C_WR;
                     r = LockAcquireHook(lock, NULL, &kP5bInf);

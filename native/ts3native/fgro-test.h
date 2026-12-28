@@ -23,7 +23,7 @@ static void TestPlacementRO() {
                       offsetof(Ts3nCounters, fgShadowMismatch) == 0x4304 && sizeof(Ts3nCounters) == 6981 * 4,
                   "counters v100 layout after v99 (docs/registry.md)");
     assert(k.version == 912);
-    assert(kFgSite.site == 0x00635013 && kFgSite.target == 0x00631F10);
+    assert(kFgSite.site == TS3A(0x00635013) && kFgSite.target == TS3A(0x00631F10));
     memset(&k.fgReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, fgReady));
     if (!g_qpf.QuadPart) QueryPerformanceFrequency(&g_qpf);
     const FgFn savedOrig = g_fgOrig;

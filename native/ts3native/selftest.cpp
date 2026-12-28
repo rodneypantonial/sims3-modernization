@@ -2011,11 +2011,11 @@ static void TestFallback() {
     g_lgCtx = savedCtx;
 
     k.fbMode = 0;
-    g_fbAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
-    g_fbRel = (FbRelFn)(uintptr_t)0x004E17B0;
-    g_fbApply = (FbApplyFn)(uintptr_t)0x0082C420;
-    g_fbLots = (FbLotsFn)(uintptr_t)0x00C68960, g_fbLotPend = (FbLotPendFn)(uintptr_t)0x00631A60;
-    g_fbLotApply = (FbLotApplyFn)(uintptr_t)0x0082B590;
+    g_fbAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0);
+    g_fbRel = (FbRelFn)(uintptr_t)TS3A(0x004E17B0);
+    g_fbApply = (FbApplyFn)(uintptr_t)TS3A(0x0082C420);
+    g_fbLots = (FbLotsFn)(uintptr_t)TS3A(0x00C68960), g_fbLotPend = (FbLotPendFn)(uintptr_t)TS3A(0x00631A60);
+    g_fbLotApply = (FbLotApplyFn)(uintptr_t)TS3A(0x0082B590);
     g_routeIsActive = savedActive;
     g_rfbHandle = 0;
     memset(&k.rfbLogMs, 0, sizeof(LONG) * 8);
@@ -3568,12 +3568,12 @@ static void TestSimPump() {
     const SiteFn site = (SiteFn)(void*)p;
     // refused: the slot holds something that is neither RunJobs nor code of ours; nothing written
     slot = 0x00001000;  // no module there
-    assert(!SimPumpAdd(SppFake, "selftest", &slot, 0x0059A430) && g_sppState == -1 && slot == 0x00001000);
+    assert(!SimPumpAdd(SppFake, "selftest", &slot, TS3A(0x0059A430)) && g_sppState == -1 && slot == 0x00001000);
     g_sppState = 0;
     // a stub of ours in the slot (stands for [JobQueue]'s): chained; callbacks after the pump site's return only
     slot = (DWORD)(uintptr_t)SppFakeRun;
     g_sppRet = (DWORD)(uintptr_t)back;
-    assert(SimPumpAdd(SppFake, "selftest", &slot, 0x0059A430) && g_sppState == 1 && slot == (DWORD)(uintptr_t)SppHook);
+    assert(SimPumpAdd(SppFake, "selftest", &slot, TS3A(0x0059A430)) && g_sppState == 1 && slot == (DWORD)(uintptr_t)SppHook);
     assert(site() == 0x55 && g_sppFakeRuns == 1 && g_sppCalls == 1);
     assert(((SppRunFn)(uintptr_t)slot)((void*)0x1234, NULL, (void*)0x77, 0, 1) == 0x55 && g_sppFakeRuns == 2 && g_sppCalls == 1);  // other caller
     assert(SimPumpAdd(SppFake, "selftest 2") && g_sppN == 2 && slot == (DWORD)(uintptr_t)SppHook);  // second owner: no second patch
@@ -4214,11 +4214,11 @@ static void TestVerify() {
     static DWORD cache[0x30], anim[0x30], otherCache[4] = {0x12345678}, arr[6], mgr[0x30];
     *(LONG*)(dc + 0x238) = 2048;
     svc[0x139] = 1;
-    cache[0] = 0xFFDD94; cache[0x94 / 4] = 3 << 20; cache[0x98 / 4] = 1 << 20; cache[0x8C / 4] = 200 << 20;
-    anim[0] = 0xFFDD94; anim[0x94 / 4] = 7 << 20; anim[0x98 / 4] = 5 << 20; anim[0x8C / 4] = 15 << 20;
+    cache[0] = TS3A(0xFFDD94); cache[0x94 / 4] = 3 << 20; cache[0x98 / 4] = 1 << 20; cache[0x8C / 4] = 200 << 20;
+    anim[0] = TS3A(0xFFDD94); anim[0x94 / 4] = 7 << 20; anim[0x98 / 4] = 5 << 20; anim[0x8C / 4] = 15 << 20;
     // as in game: the AnimationCache (priority 1000) comes first, then another class, then the ResourceCache (priority 0)
     arr[0] = (DWORD)(uintptr_t)anim; arr[1] = 1000; arr[2] = (DWORD)(uintptr_t)otherCache; arr[4] = (DWORD)(uintptr_t)cache;
-    mgr[0] = 0xFFE250; mgr[0xA0 / 4] = (DWORD)(uintptr_t)arr; mgr[0xA4 / 4] = (DWORD)(uintptr_t)(arr + 6);
+    mgr[0] = TS3A(0xFFE250); mgr[0xA0 / 4] = (DWORD)(uintptr_t)arr; mgr[0xA4 / 4] = (DWORD)(uintptr_t)(arr + 6);
     static u8 *dcp = dc, *svcp = svc, *mgrp = (u8*)mgr, *nul = NULL, *bad = (u8*)(uintptr_t)16;
     g_vfDevCfgSlot = &dcp; g_vfSimSvcSlot = &svcp; g_vfResMgrSlot = &mgrp;
     static LONG nest = 3;
@@ -4526,7 +4526,7 @@ static void TestRouteSites() {
     // gate site 16 (index 15, IC_World_FindPlacesOnShoreline, crash K) counts in v108, not in the v25 arrays
     static_assert(offsetof(Ts3nCounters, rgUnlocked3) == 0x45C4 && offsetof(Ts3nCounters, rgJob3) == 0x45C8 &&
                   sizeof(Ts3nCounters) == 6981 * 4, "counters v108 layout after v107 (docs/registry.md)");
-    assert(kRgSites[15].addr == 0x0078C440 && kRgSites[15].len == 6);
+    assert(kRgSites[15].addr == TS3A(0x0078C440) && kRgSites[15].len == 6);
     k.rgUnlocked3 = k.rgJob3 = 0;
     RgEnter(15, &stack[20]);
     assert(k.rgUnlocked3 == 1 && k.rgJob3 == 0 && t_rg.n == 1 && k.rgUnlocked2[2] == 1);
@@ -4641,13 +4641,13 @@ static void TestRouteSites() {
     }
 
     // Verify counted inside the owner stub (docs/68 §6 rule 3): the owner table, then a timed thread probe through RtEnter
-    assert(!VfOwnerSlot(0x00939420) && !VfOwnerSlot(0x00628A90));
+    assert(!VfOwnerSlot(TS3A(0x00939420)) && !VfOwnerSlot(TS3A(0x00628A90)));
     g_rtTramp[7] = (void*)1;
     g_rgTramp[12] = (void*)1;
-    assert(VfOwnerSlot(0x00939420) == &g_rtVf[7] && VfOwnerSlot(0x00628A90) == &g_rgVf[12] && !VfOwnerSlot(0x00939421));
+    assert(VfOwnerSlot(TS3A(0x00939420)) == &g_rtVf[7] && VfOwnerSlot(TS3A(0x00628A90)) == &g_rgVf[12] && !VfOwnerSlot(TS3A(0x00939420) + 1));
     g_rtTramp[7] = g_rgTramp[12] = NULL;
     int probe = -1;
-    for (int i = 0; i < VF_N; i++) if (kVf[i].at == 0x00939420) probe = i;
+    for (int i = 0; i < VF_N; i++) if (kVf[i].at == TS3A(0x00939420)) probe = i;
     assert(probe >= 0 && kVf[probe].thr != VF_NONE);
     k.vfMode = 1;
     k.rtReady = 1;
@@ -4908,13 +4908,13 @@ static void TestSeedWaitKeys() {
     memset(k.blockKey, 0, sizeof(k.blockKey)), memset(k.blockN, 0, sizeof(k.blockN)), memset(k.blockUs, 0, sizeof(k.blockUs));
     SeedWaitKeys();
     for (int i = 16; i < 32; i++) WaitNote(0x00700000 + i, 1);  // 16 other keys fill the table
-    assert(k.blockKey[14] == 0x00755990 && k.blockKey[15] == 0x0075A64C);
-    WaitNote(0x00833593, 7);  // first hit after the table is full: still timed
-    assert(k.blockKey[3] == 0x00833593 && k.blockN[3] == 1 && k.blockUs[3] == 7 && k.blockOther == other);
-    ts3native_blockmax[3] = 0, WaitNote(0x00833593, 7), WaitNote(0x00833593, 3);  // per-key maximum: the longer wait stays
+    assert(k.blockKey[14] == TS3A(0x00755990) && k.blockKey[15] == TS3A(0x0075A64C));
+    WaitNote(TS3A(0x00833593), 7);  // first hit after the table is full: still timed
+    assert(k.blockKey[3] == TS3A(0x00833593) && k.blockN[3] == 1 && k.blockUs[3] == 7 && k.blockOther == other);
+    ts3native_blockmax[3] = 0, WaitNote(TS3A(0x00833593), 7), WaitNote(TS3A(0x00833593), 3);  // per-key maximum: the longer wait stays
     assert(ts3native_blockmax[3] == 7 && k.blockUs[3] == 17);
-    WaitNote(0x00846D21, 5);
-    assert(k.blockKey[5] == 0x00846D21 && k.blockUs[5] == 5);
+    WaitNote(TS3A(0x00846D21), 5);
+    assert(k.blockKey[5] == TS3A(0x00846D21) && k.blockUs[5] == 5);
     WaitNote(0x00999999, 5);  // an unseeded key: count only
     assert(k.blockOther == other + 1);
     memcpy(k.blockKey, key, sizeof(key)), memcpy(k.blockN, n, sizeof(n)), memcpy(k.blockUs, us, sizeof(us));
@@ -4953,26 +4953,26 @@ static void TestG11CloseBy() {
     G11PlanBegin();
     Sleep(1);
     G11PlanEnd(true);
-    stack[20] = 0x0085FE10;
+    stack[20] = TS3A(0x0085FE10);
     RtEnter(23, &stack[20]);
-    assert(t_steerRet == 0x0085FE10 && t_rg.n == 1);
+    assert(t_steerRet == TS3A(0x0085FE10) && t_rg.n == 1);
     RtEnter(24, &stack[16]);  // nested gather: keeps the outer caller
-    assert(t_steerRet == 0x0085FE10 && t_rg.n == 1);
+    assert(t_steerRet == TS3A(0x0085FE10) && t_rg.n == 1);
     assert(LockAcquireHook(g_rgLockObj, NULL, &inf) == 1);
-    assert(k.g11CloseKey[0] == 0x0085FE10 && k.g11CloseN[0] == 1 && k.g11CloseLostUs[0] >= 0);
+    assert(k.g11CloseKey[0] == TS3A(0x0085FE10) && k.g11CloseN[0] == 1 && k.g11CloseLostUs[0] >= 0);
     LockReleaseHook(g_rgLockObj, NULL);
-    assert(RgLeave() == 0x0085FE10 && t_steerRet == 0 && t_rg.n == 0);
+    assert(RgLeave() == TS3A(0x0085FE10) && t_steerRet == 0 && t_rg.n == 0);
     // AvSite (avoidro.cpp) runs the query for the retargeted call at 0x846D1C: keyed 0x846D21, not by AvSite's own return
     t_avSite = true;
     RtEnter(23, &stack[20]);
-    assert(t_steerRet == 0x00846D21 && t_rg.n == 1);
+    assert(t_steerRet == TS3A(0x00846D21) && t_rg.n == 1);
     RgLeave();
     assert(t_steerRet == 0 && t_rg.n == 0);
     t_avSite = false;
     {  // a call-site stub (IcStub, GvStub) calls the query for the game: keyed by its game site, then the stub's key goes
-        const StubKey sk(0x00755990);
+        const StubKey sk(TS3A(0x00755990));
         RtEnter(23, &stack[20]);
-        assert(t_steerRet == 0x00755990 && t_rg.n == 1);
+        assert(t_steerRet == TS3A(0x00755990) && t_rg.n == 1);
         RgLeave();
     }
     assert(t_stubKey == 0 && t_steerRet == 0 && t_rg.n == 0);
@@ -4981,7 +4981,7 @@ static void TestG11CloseBy() {
     G11PlanEnd(true);
     LockAcquireHook(g_rgLockObj, NULL, &inf);
     LockReleaseHook(g_rgLockObj, NULL);
-    assert(k.g11CloseKey[1] != 0 && k.g11CloseKey[1] != 0x0085FE10 && k.g11CloseN[1] == 1);
+    assert(k.g11CloseKey[1] != 0 && k.g11CloseKey[1] != TS3A(0x0085FE10) && k.g11CloseN[1] == 1);
     // a gate entry and a repeat of the first key
     G11PlanBegin();
     G11PlanEnd(true);
@@ -4991,7 +4991,7 @@ static void TestG11CloseBy() {
     assert(k.g11CloseKey[2] == 0x01000000 && k.g11CloseN[2] == 1);
     G11PlanBegin();
     G11PlanEnd(true);
-    G11Touch(G11_LOCK, 0x0085FE10);
+    G11Touch(G11_LOCK, TS3A(0x0085FE10));
     assert(k.g11CloseN[0] == 2 && k.g11CloseKey[3] == 0);
     // a full table: the 33rd key counts as other
     for (DWORD i = 0; i < 40; i++) {
@@ -5880,7 +5880,7 @@ static DWORD WINAPI LrHoldThread(void*) { FpgHoldPoint(); return 0; }
 static void TestUolCalls() {
     u8* const page = (u8*)VirtualAlloc(NULL, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     assert(page);
-    const DWORD fn = (DWORD)(uintptr_t)page, site = fn + 0x30, target = 0x8297C0;
+    const DWORD fn = (DWORD)(uintptr_t)page, site = fn + 0x30, target = TS3A(0x8297C0);
     u8* const p = (u8*)(uintptr_t)site;
     p[0] = 0xE8;
     *(LONG*)(p + 1) = (LONG)(target - (site + 5));
@@ -6116,11 +6116,11 @@ static void TestFp2LostRemoval() {
     LrEntry(G, GH, kFpgFpClass, 1);
     LrEntry(L, GH, kFpgFpClass, 1);           // a live object: never
     LrEntry(0xA620D05, 0x9D1, kFpgFpClass, 1);        // 0x7CFA30 key
-    LrEntry(0x2E31605, 0, 0x00FEBA98, 1);            // a clean Baseline's non-object ids (diag2 run)
-    LrEntry(0x38B0C05, 0x1179, 0x00FEBF90, 1);
-    LrEntry(0x7780C05, 0x11451, 0x00FEBF90, 1);
-    LrEntry(0x1D328000, GH, 0x00FEBA98, 1);          // object-shaped, no object, other class: kept, in the class line
-    LrEntry(0x1D328010, GH, 0x00FEBF90, 1);
+    LrEntry(0x2E31605, 0, TS3A(0x00FEBA98), 1);            // a clean Baseline's non-object ids (diag2 run)
+    LrEntry(0x38B0C05, 0x1179, TS3A(0x00FEBF90), 1);
+    LrEntry(0x7780C05, 0x11451, TS3A(0x00FEBF90), 1);
+    LrEntry(0x1D328000, GH, TS3A(0x00FEBA98), 1);          // object-shaped, no object, other class: kept, in the class line
+    LrEntry(0x1D328010, GH, TS3A(0x00FEBF90), 1);
     LrEntry(0x1D328020, GH, kFpgFpClass, 0xC);        // other type
     LrEntry(0x1D328030, GH, kFpgFpClass, 1, true, false);  // the footprint names another id
     LrEntry(0x1D328040, GH, kFpgFpClass, 1, false);   // on its way out
@@ -6186,9 +6186,9 @@ static void TestFp2LostRemoval() {
     assert(k.fpgHeld == 2);
     g_fpgTest = false;
 
-    g_fpgWorldSlot = (u8* const*)(uintptr_t)0x011D9128;
-    g_uolCore = (UolCoreFn)(uintptr_t)0x0082C120;
-    g_objLot = (ObjLotFn)(uintptr_t)0x008297C0;
+    g_fpgWorldSlot = (u8* const*)(uintptr_t)TS3A(0x011D9128);
+    g_uolCore = (UolCoreFn)(uintptr_t)TS3A(0x0082C120);
+    g_objLot = (ObjLotFn)(uintptr_t)TS3A(0x008297C0);
     g_uof = (UofFn)(uintptr_t)UOF_FN;
     g_pfKey = savedKey;
     g_keyFind = XKeyFind;
@@ -6409,7 +6409,7 @@ static void TestPrivateFpDefer() {
     g_lockOrig = savedLock;
     g_pfRemove = (PfRemoveFn)(uintptr_t)PFR_FN;
     g_pfAdd = (PfAddFn)(uintptr_t)PFA_FN;
-    g_pfKey = (PfKeyFn)(uintptr_t)0x007CFA30;
+    g_pfKey = (PfKeyFn)(uintptr_t)TS3A(0x007CFA30);
     CloseHandle(g_asyncDone);
     CloseHandle(g_invReady);
     g_asyncDone = savedDone;
@@ -6663,7 +6663,7 @@ static DWORD WINAPI GFlushOther(void*) { P5cFlush(); return 0; }
 static void* __fastcall XgDummy(u8*, void*, void* out) { return out; }
 static void TestXformGuard() {
     g_xgOrig = XgDummy;
-    alignas(16) DWORD parent[16] = {0x01042CA8, 2, 0x11, 0x22, 0, 0, 0xABCD, 0, 0, 0, 0};
+    alignas(16) DWORD parent[16] = {TS3A(0x01042CA8), 2, 0x11, 0x22, 0, 0, 0xABCD, 0, 0, 0, 0};
     alignas(16) u8 self[0x40] = {};
     *(DWORD*)(self + 0x30) = (DWORD)(uintptr_t)parent;
     int out = 0;
@@ -6934,7 +6934,7 @@ static void TestDestroyPark() {
 static int g_srLocoCalls;
 static void __fastcall FkLoco(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; }
 // docs/250 §8: the game's call waits 7 ms for the job at the EditPath gather key
-static void __fastcall FkLocoWait(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; g_w918Us += 7000; g_w918Key = 0x0085F6CB; }
+static void __fastcall FkLocoWait(u8*, void*, u8*, const void*, DWORD, const void*, DWORD) { g_srLocoCalls++; g_w918Us += 7000; g_w918Key = TS3A(0x0085F6CB); }
 static u8 __fastcall FkS60(const u8*, void*, DWORD) { return 1; }
 static u8 __fastcall FkSFalse(const u8*, void*) { return 0; }
 static u8 __fastcall FkSTrue(const u8*, void*) { return 1; }
@@ -7078,7 +7078,7 @@ static void TestSteerRO() {
         // valid level, other class, other level index: nothing
         fr[4] = 0x444;
         QlEnter(QL_W6A, &fr[4]);
-        *(DWORD*)caFp = 0x00FEBBC0;
+        *(DWORD*)caFp = TS3A(0x00FEBBC0);
         caCache[0x24 + 0x20] = 0;
         QlEnter(QL_W6A, &fr[4]);
         assert(count == 0 && t_rg.n == 0 && k.caSimInJob[1] == 2 && k.caSimInJob[0] + k.caSimInJob[2] + k.caSimInJob[3] == 0);
@@ -7372,7 +7372,7 @@ static void TestSteerRO() {
         runs = 0, g_async.state = A_IDLE;  // the job ended: no rerun
         assert(SrRetry(SR_FB_TRY, [&]() { runs++; return SR_OK; }) == SR_FB_TRY && runs == 0);
         g_async.state = A_RUNNING;
-        assert(SrWaitSite(0x0085FE10) == 0 && SrWaitSite(0x0085F6CB) == 1 && SrWaitSite(0x0075A64C) == -1);
+        assert(SrWaitSite(TS3A(0x0085FE10)) == 0 && SrWaitSite(TS3A(0x0085F6CB)) == 1 && SrWaitSite(TS3A(0x0075A64C)) == -1);
         // the fallback's game call waited 7 ms at the gather key: booked on site 1
         const LocoFn savedLoco = g_locoOrig;
         g_locoOrig = FkLocoWait;
@@ -7829,32 +7829,32 @@ static void TestLotFd() {
     // P1b: second frames at the fixed offsets of the four gate-12 keys, the ebp frame of the gate-0 key
     DWORD st[48] = {};
     st[37] = 0x0080CF36;  // slot[7]
-    P1bNote(12, 0x0062F782, &st[30], 100);
-    P1bNote(12, 0x0062F782, &st[30], 50);
+    P1bNote(12, TS3A(0x0062F782), &st[30], 100);
+    P1bNote(12, TS3A(0x0062F782), &st[30], 50);
     assert(k.p1bKey[0] == (LONG)(1u << 24 | 0x80CF36) && k.p1bN[0] == 2 && k.p1bUs[0] == 150);
-    st[34] = 0x0076F15D;  // slot[4]
-    P1bNote(12, 0x0062FB74, &st[30], 1);
+    st[34] = TS3A(0x0076F15D);  // slot[4]
+    P1bNote(12, TS3A(0x0062FB74), &st[30], 1);
     st[34] = 0x00788373;
-    P1bNote(12, 0x00631814, &st[30], 1);
+    P1bNote(12, TS3A(0x00631814), &st[30], 1);
     st[39] = 0x00634F15;  // slot[9]
-    P1bNote(12, 0x00631F40, &st[30], 1);
-    assert(k.p1bKey[1] == (LONG)(2u << 24 | 0x76F15D) && k.p1bKey[2] == (LONG)(3u << 24 | 0x788373) &&
+    P1bNote(12, TS3A(0x00631F40), &st[30], 1);
+    assert(k.p1bKey[1] == (LONG)(2u << 24 | TS3A(0x76F15D)) && k.p1bKey[2] == (LONG)(3u << 24 | 0x788373) &&
            k.p1bKey[3] == (LONG)(4u << 24 | 0x634F15));
     st[24] = (DWORD)(uintptr_t)&st[40];  // slot[-6] = ebp of 0x62EF30; [ebp + 4] = its return address
     st[41] = 0x0062F3D0;
-    P1bNote(0, 0x0062EF7A, &st[30], 1);
+    P1bNote(0, TS3A(0x0062EF7A), &st[30], 1);
     assert(k.p1bKey[4] == (LONG)(5u << 24 | 0x62F3D0) && k.p1bN[4] == 1);
     st[24] = (DWORD)(uintptr_t)&st[10];  // ebp below the slot: no frame
-    P1bNote(0, 0x0062EF7A, &st[30], 1);
+    P1bNote(0, TS3A(0x0062EF7A), &st[30], 1);
     assert(k.p1bNoFrame == 1);
-    P1bNote(0, 0x0062F782, &st[30], 1);  // a gate-12 key seen at another gate, an unknown key: nothing
+    P1bNote(0, TS3A(0x0062F782), &st[30], 1);  // a gate-12 key seen at another gate, an unknown key: nothing
     P1bNote(12, 0x00123456, &st[30], 1);
     st[37] = 0x10001000;  // a return address outside the exe
-    P1bNote(12, 0x0062F782, &st[30], 1);
+    P1bNote(12, TS3A(0x0062F782), &st[30], 1);
     assert(k.p1bKey[5] == (LONG)(1u << 24 | 0xFFFFFF) && !k.p1bKey[6] && k.p1bNoFrame == 1);
     for (DWORD i = 0; i < 32; i++) {  // the table fills, then p1bOther
         st[37] = 0x00500000 + i;
-        P1bNote(12, 0x0062F782, &st[30], 1);
+        P1bNote(12, TS3A(0x0062F782), &st[30], 1);
     }
     assert(k.p1bOther == 6 && k.p1bKey[31] == (LONG)(1u << 24 | 0x500019));
     // through the gate stub's entry: an enforced gate-12 wait during a job is keyed by its second frame too
@@ -7872,12 +7872,12 @@ static void TestLotFd() {
         g_async.lock = g_rgLockObj;
         g_rgLock = g_rgLockObj;
         g_p1bOn = 1;
-        st[30] = 0x0062FB74;
+        st[30] = TS3A(0x0062FB74);
         st[34] = 0x0080D798;
         HANDLE w = EnfStartWorker();
         RgEnter(12, &st[30]);
         assert(k.p1bKey[0] == (LONG)(2u << 24 | 0x80D798) && k.p1bN[0] == 1 && k.p1bUs[0] >= 10000 && t_rg.n == 1);
-        assert(RgLeave() == 0x0062FB74 && *(LONG*)(g_rgLockObj + 0x20) == 0 && g_rgOffSimOpen == 0);
+        assert(RgLeave() == TS3A(0x0062FB74) && *(LONG*)(g_rgLockObj + 0x20) == 0 && g_rgOffSimOpen == 0);
         EnfJoin(w);
         g_p1bOn = 0;
         g_async.state = A_IDLE;
@@ -8020,7 +8020,7 @@ static void TestSlotRo() {
         return SlGate(0, slot);
     };
     hold();
-    assert(g12(0x12, SL_PFO_RET, 0x5000) && g12(0x12, 0x0062FB74, 0x5000) && g12(0x44, SL_PFO_RET, 0x5000));  // hit, other caller, miss
+    assert(g12(0x12, SL_PFO_RET, 0x5000) && g12(0x12, TS3A(0x0062FB74), 0x5000) && g12(0x44, SL_PFO_RET, 0x5000));  // hit, other caller, miss
     assert(g0(0x12) && t_slHold == 1 && k.slPass12 == 3 && k.slPass0 == 1);
     *(LONG*)(prt[1] + 0x70) = 0;  // its Release would delete
     assert(!g12(0x12, SL_PFO_RET, 0x5000) && t_slHold == 2 && t_qlShared == 0 && k.slDrop[SLD_PORTAL] == 1);
@@ -8188,12 +8188,12 @@ static void TestP10() {
     // gate site 10 reached inside PlanFromPoint, no plan: an early return of that IC at its leave
     k.rgReady = 7;
     const LONG unl10 = k.rgUnlocked[10];
-    st[20] = 0x00760BFF;
+    st[20] = TS3A(0x00760BFF);
     RgEnter(10, &st[20]);
     assert(t_p10 == (3 | P10_REACHED) && k.rgUnlocked[10] == unl10 + 1 && t_rg.n == 3);
-    assert(RgLeave() == 0x00760BFF && RgLeave() == 0x222 && t_p10 == 2 && k.p10EarlyRet[2] == 1);
+    assert(RgLeave() == TS3A(0x00760BFF) && RgLeave() == 0x222 && t_p10 == 2 && k.p10EarlyRet[2] == 1);
     // a plan inside Replan: timed and charged to Replan; reached + planned is no early return
-    st[20] = 0x00760BFF;
+    st[20] = TS3A(0x00760BFF);
     RgEnter(10, &st[20]);
     RgLeave();
     k.rgReady = 0;  // PlanLockedHook would learn a lock from the NULL world otherwise
@@ -8209,7 +8209,7 @@ static void TestP10() {
     k.rgReady = 7;
     st[40] = 0x333;
     P10Enter(3, &st[40]);
-    st[30] = 0x00760BFF;
+    st[30] = TS3A(0x00760BFF);
     RgEnter(10, &st[30]);
     assert(t_p10 == (4 | P10_REACHED) && t_rg.n == 2);
     st[44] = 0x444;
@@ -8241,17 +8241,17 @@ static void TestP10() {
     g_async.lock = g_rgLockObj;
     st[40] = 0x555;
     P10Enter(1, &st[40]);
-    st[30] = 0x00760BFF;
+    st[30] = TS3A(0x00760BFF);
     HANDLE w = EnfStartWorker();
     RgEnter(10, &st[30]);
-    assert(k.p1bKey[0] == (LONG)(6u << 24 | 0x765490) && k.p1bN[0] == 1 && k.p1bUs[0] >= 10000);
-    assert(RgLeave() == 0x00760BFF && RgLeave() == 0x555 && *(LONG*)(g_rgLockObj + 0x20) == 0 && g_rgOffSimOpen == 0);
+    assert(k.p1bKey[0] == (LONG)(6u << 24 | TS3A(0x765490)) && k.p1bN[0] == 1 && k.p1bUs[0] >= 10000);
+    assert(RgLeave() == TS3A(0x00760BFF) && RgLeave() == 0x555 && *(LONG*)(g_rgLockObj + 0x20) == 0 && g_rgOffSimOpen == 0);
     EnfJoin(w);
     // without P10 (P1b alone) the row keys by Route_PlanCommon's caller through the ebp frame
     g_p10On = 0;
     st[24] = (DWORD)(uintptr_t)&st[40];
     st[41] = 0x0076429D;
-    P1bNote(10, 0x00760BFF, &st[30], 1);
+    P1bNote(10, TS3A(0x00760BFF), &st[30], 1);
     assert(k.p1bKey[1] == (LONG)(6u << 24 | 0x76429D));
     g_p10On = 1;
 
@@ -8260,7 +8260,7 @@ static void TestP10() {
     static const u8 badPro[6] = {0x55, 0x8B, 0xEC, 0x83, 0xEC, 0x10};
     static const u8 goodPro[6] = {0x55, 0x8B, 0xEC, 0x83, 0xE4, 0xF0};
     const RgSite saved10 = kRgSites[10];
-    assert(!RgUseG10Common(badPro) && !g_g10c && kRgSites[10].addr == 0x0075C2D0);
+    assert(!RgUseG10Common(badPro) && !g_g10c && kRgSites[10].addr == TS3A(0x0075C2D0));
     assert(RgUseG10Common(goodPro) && g_g10c && kRgSites[10].addr == (DWORD)(uintptr_t)goodPro);
     g_async.state = A_IDLE;
     st[30] = 0x0076429D;
@@ -8670,13 +8670,13 @@ static void TestAvoidRO() {
     // S2's child footprint class 0xFEBF90 (0.37): vtables as DWORD tables (compared, never called)
     {
         static DWORD pvt[0x40], psv[4], cvt[0x40], csv[4];
-        pvt[0] = 0x00619EF0, pvt[2] = 0x00807090, pvt[3] = 0x00624450, pvt[0x28 / 4] = 0x00620D60, pvt[0x60 / 4] = 0x009C1B00;
-        pvt[0x7C / 4] = 0x00806FE0, pvt[0x84 / 4] = 0x00620CC0, pvt[0xB8 / 4] = 0x0080E8A0, pvt[0xC0 / 4] = 0x007EAEA0;
-        pvt[0xE8 / 4] = 0x0080E690;
-        psv[1] = 0x00620E60, psv[2] = 0x00624ED0;
-        cvt[0] = 0x00626210, cvt[2] = 0x00806BF0, cvt[3] = 0x00626220, cvt[0x28 / 4] = 0x00620D60, cvt[0x60 / 4] = 0x00806F00;
-        cvt[0x84 / 4] = 0x006262D0, cvt[0xB8 / 4] = 0x00BFB320, cvt[0xC0 / 4] = 0x00620D60;
-        csv[1] = 0x006262E0, csv[2] = 0x00626300;
+        pvt[0] = TS3A(0x00619EF0), pvt[2] = TS3A(0x00807090), pvt[3] = TS3A(0x00624450), pvt[0x28 / 4] = TS3A(0x00620D60), pvt[0x60 / 4] = TS3A(0x009C1B00);
+        pvt[0x7C / 4] = TS3A(0x00806FE0), pvt[0x84 / 4] = TS3A(0x00620CC0), pvt[0xB8 / 4] = TS3A(0x0080E8A0), pvt[0xC0 / 4] = TS3A(0x007EAEA0);
+        pvt[0xE8 / 4] = TS3A(0x0080E690);
+        psv[1] = TS3A(0x00620E60), psv[2] = TS3A(0x00624ED0);
+        cvt[0] = TS3A(0x00626210), cvt[2] = TS3A(0x00806BF0), cvt[3] = TS3A(0x00626220), cvt[0x28 / 4] = TS3A(0x00620D60), cvt[0x60 / 4] = TS3A(0x00806F00);
+        cvt[0x84 / 4] = TS3A(0x006262D0), cvt[0xB8 / 4] = TS3A(0x00BFB320), cvt[0xC0 / 4] = TS3A(0x00620D60);
+        csv[1] = TS3A(0x006262E0), csv[2] = TS3A(0x00626300);
         static u8 parent[0x40], child[0x28];
         *(DWORD**)parent = pvt, *(DWORD**)(parent + 4) = psv;
         *(DWORD**)child = cvt, *(DWORD**)(child + 4) = csv, *(u8**)(child + 0xC) = parent;
@@ -8686,18 +8686,18 @@ static void TestAvoidRO() {
         *(u8**)(child + 0xC) = child;
         assert(!SrSlotsOk(child));  // a child's parent must be one of the parent classes
         *(u8**)(child + 0xC) = parent;
-        csv[1] = 0x00620E60;
+        csv[1] = TS3A(0x00620E60);
         assert(!SrSlotsOk(child));
-        csv[1] = 0x006262E0;
-        cvt[0xB8 / 4] = 0x0080E8A0;
+        csv[1] = TS3A(0x006262E0);
+        cvt[0xB8 / 4] = TS3A(0x0080E8A0);
         assert(!SrSlotsOk(child));  // the child's +0xB8 is 0xBFB320 (every footprint the clone sees passed SrSlotsOk)
-        cvt[0xB8 / 4] = 0x00BFB320;
+        cvt[0xB8 / 4] = TS3A(0x00BFB320);
         pvt[0] = 0x00401000;
         assert(!AvSlotsOk(parent) && !AvSlotsOk(child));  // slot 0 (levels) unknown, also through the child
-        pvt[0] = 0x0083F5F0;
+        pvt[0] = TS3A(0x0083F5F0);
         pvt[0xB8 / 4] = 0x00401000;
         assert(!AvSlotsOk(parent) && AvSlotsOk(child));
-        pvt[0xB8 / 4] = 0x00BFB320;
+        pvt[0xB8 / 4] = TS3A(0x00BFB320);
         assert(AvSlotsOk(parent));
     }
 
@@ -9077,10 +9077,10 @@ static void TestAvoidRO() {
     g_srOne = savedOne;
     g_srCheckSlots = true;
     g_avQuery = AvQueryGame;
-    g_avLevel = (AvLevelFn)(uintptr_t)0x008468C0;
-    g_avPosture = (AvPostureFn)(uintptr_t)0x00953690;
-    g_avOpt38 = (AvOptIdFn)(uintptr_t)0x0081C970;
-    g_avOpt58 = (AvOptIdFn)(uintptr_t)0x0081C930;
+    g_avLevel = (AvLevelFn)(uintptr_t)TS3A(0x008468C0);
+    g_avPosture = (AvPostureFn)(uintptr_t)TS3A(0x00953690);
+    g_avOpt38 = (AvOptIdFn)(uintptr_t)TS3A(0x0081C970);
+    g_avOpt58 = (AvOptIdFn)(uintptr_t)TS3A(0x0081C930);
     g_workerTid = savedWorker;
     g_async.owner = 0;
     g_async.state = A_IDLE;
@@ -9826,8 +9826,8 @@ static void TestRouteSnap() {
     }
 
     *sim = savedSim;
-    g_snObjReg = (SnObjRegFn)(uintptr_t)0x00936BC0;
-    g_snObjHeads = (DWORD*)(uintptr_t)0x011DC2A8;
+    g_snObjReg = (SnObjRegFn)(uintptr_t)TS3A(0x00936BC0);
+    g_snObjHeads = (DWORD*)(uintptr_t)TS3A(0x011DC2A8);
     memcpy(g_snIc, kSnIcDef, sizeof(g_snIc));
     t_sn.n = 0;
     t_sn.objDepth = 0;
@@ -10204,10 +10204,10 @@ static void TestSnapImages() {
            "found; K2 lazy state not imaged; K5 held version kept its images, references back to 0; lazy Gtiles (built only for a reader, carried == live); lot strategy none: world audit only; door channel ok\n", cuts, writes);
     g_spEpoch = 0;
     g_spDoorN = 0;
-    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
-    g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;
-    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
-    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    g_spWorldSlot = (const u8* const*)(uintptr_t)TS3A(0x011D9128);
+    g_spWmSlot = (const u8* const*)(uintptr_t)TS3A(0x011ECBC4);
+    g_spAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0);
+    g_spRel = (SpRelFn)(uintptr_t)TS3A(0x004E17B0);
     g_rtSimTidSlot = savedSim;
     memset(&k.spReady, 0, sizeof(Ts3nCounters) - offsetof(Ts3nCounters, spReady));
 }
@@ -10277,7 +10277,7 @@ static void TestRouteSnapP1b() {
     g_snRecSec = 0;
     g_snFakeMs = 5000;
     static u8 fp[0x44], lv[0x24], poly[2][16], verts[2][24];
-    *(DWORD*)fp = 0xFEBA98;  // a class with a polygon cache (replay.cpp kRpClsGame)
+    *(DWORD*)fp = TS3A(0xFEBA98);  // a class with a polygon cache (replay.cpp kRpClsGame)
     lv[0x20] = 1;            // level valid
     *(u8**)(fp + 0x38) = lv;
     *(u8**)lv = poly[0];
@@ -10318,14 +10318,14 @@ static void TestRouteSnapP1b() {
     assert(k.snCloneFault == 1 && k.snCloneN == 1 && k.snRecUs >= 0);
     {  // 0.31.4: the box class 0xFEAE08 keeps floats at +0x38 (-0.5f): not a cache pointer, no fault (0.31.2 faulted 11x a load)
         static u8 box[0x4C];
-        *(DWORD*)box = 0xFEAE08;
+        *(DWORD*)box = TS3A(0xFEAE08);
         *(DWORD*)(box + 0x38) = 0xBF000000;
         static u8 kid[0x44];      // the 0x28-byte child class: +0x38 lies past the object
-        *(DWORD*)kid = 0xFEBF90;
+        *(DWORD*)kid = TS3A(0xFEBF90);
         *(DWORD*)(kid + 0x38) = 0xBF000000;
         static u8 stale[0x44];    // a cache class whose level 0 is invalid: its arrays are not read
         static u8 slv[0x24];
-        *(DWORD*)stale = 0xFEBA98;
+        *(DWORD*)stale = TS3A(0xFEBA98);
         *(u8**)(stale + 0x38) = slv;
         *(DWORD*)slv = 0xBF000000, *(DWORD*)(slv + 4) = 0xBF000100;
         const LONG n0 = k.snCloneN;
@@ -10370,10 +10370,10 @@ static void TestRouteSnapP1b() {
 
     printf("routesnap P1b: %d frames, drain, cache fill, 64-key caller table, %d record kinds with 1-s buckets and suppression, "
            "clone-equivalent copy, rebase lot copy ok\n", SN_N - SN_F0, (int)RK_N);
-    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
-    g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;
-    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
-    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    g_spWorldSlot = (const u8* const*)(uintptr_t)TS3A(0x011D9128);
+    g_spWmSlot = (const u8* const*)(uintptr_t)TS3A(0x011ECBC4);
+    g_spAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0);
+    g_spRel = (SpRelFn)(uintptr_t)TS3A(0x004E17B0);
     g_rtSimTidSlot = savedSim;
     g_snRecSec = 0;
     t_sn.n = 0;
@@ -10691,13 +10691,13 @@ static void TestSnapReplay() {
     SpNote(SN_WEV, s);
     assert(k.rpEpochs == e0 + 1 && g_rpPub == g_rpHead && g_rpHead == 1);
     assert(k.rpPrebuilt == pb0 + 3 && g_rf.lots[0][0x10 + 0x8C] == 1 && g_rf.lots[1][0x10 + 0x8C] == 1);  // 0x101 was built already
-    g_rpPrebuild = false, g_rpFirstUse = (RpFirstUseFn)(uintptr_t)0x0063D2F0, g_rpContains = (RpContainsFn)(uintptr_t)0x00628A90;
+    g_rpPrebuild = false, g_rpFirstUse = (RpFirstUseFn)(uintptr_t)TS3A(0x0063D2F0), g_rpContains = (RpContainsFn)(uintptr_t)TS3A(0x00628A90);
     RpDrain(false);
     assert(g_rpClone && g_rpTail == 1);
     // W1's own child recursion (return 0x665F87) is not recorded: the replayed parent inserts its children
     const LONG ins0 = k.rpRec[RP_INS];
     s = RfSlot();
-    s[-2] = (DWORD)(uintptr_t)RfQOf(0, 0), s[1] = (DWORD)(uintptr_t)g_rf.fps[1], s[0] = 0x00665F87;
+    s[-2] = (DWORD)(uintptr_t)RfQOf(0, 0), s[1] = (DWORD)(uintptr_t)g_rf.fps[1], s[0] = TS3A(0x00665F87);
     SnEnter(0, s);
     assert(k.rpRec[RP_INS] == ins0);
     RfTeardown();
@@ -11129,7 +11129,7 @@ static void TestSnapReplay() {
                "0 divergences, %ld rebuilds\n", adds, rems, k.rpApplied[0] - nq0, rebuilt);
     }
     {  // the middle class 0x1020AE8 (LotEdgeFootprint, PolygonFootprint; 0.29.0 left it out): 0x40 bytes with a polygon cache
-        const RpCls* m = RpClass(0x1020AE8);
+        const RpCls* m = RpClass(TS3A(0x1020AE8));
         assert(g_rpCls == kRpClsGame && m && m->size == 0x40 && m->cache && !m->child);
     }
     printf("snap replay: child footprint class copied in its parent's block; an unknown class leaves its lot out (rpExclLots), "
@@ -11137,9 +11137,9 @@ static void TestSnapReplay() {
     printf("snap replay:%ld cuts over %ld writes on 4 seeds (random allocation addresses): clone == live at every cut (%ld lot audits, "
            "%ld rebased lots, %ld syncs, %ld rebuilds after divergence), unrecorded insert found, consumer thread ok, event 7 prebuild + clone ok, memory back to 0\n", cuts, steps,
            k.rpAudits, k.rpRebaseLots, k.rpSyncs, k.rpDiverge);
-    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
-    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
-    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    g_spWorldSlot = (const u8* const*)(uintptr_t)TS3A(0x011D9128);
+    g_spAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0);
+    g_spRel = (SpRelFn)(uintptr_t)TS3A(0x004E17B0);
     g_rtSimTidSlot = savedSim;
 }
 
@@ -11444,9 +11444,9 @@ static void TestPools() {
     assert(RfPoolCheck() > 50);
     RfTeardown();
     g_rtSimTidSlot = savedSim;
-    g_spWorldSlot = (const u8* const*)(uintptr_t)0x011D9128;
-    g_spAcq = (LockAcquireFn)(uintptr_t)0x004E16F0;
-    g_spRel = (SpRelFn)(uintptr_t)0x004E17B0;
+    g_spWorldSlot = (const u8* const*)(uintptr_t)TS3A(0x011D9128);
+    g_spAcq = (LockAcquireFn)(uintptr_t)TS3A(0x004E16F0);
+    g_spRel = (SpRelFn)(uintptr_t)TS3A(0x004E17B0);
     printf("private pools: 12 site stubs (byte check all-or-none; pops private on the replay op thread (tree) and in a P4 job (all), pushes "
            "by address; rpLivePool / plForeign / plOverlap count misuse), map pool, pool-object change = epoch (clone dropped and rebuilt, "
            "audits equal), race 2 x 200k ops game vs private pool: 0 corruption (free lists %d / %d)\n", liveFree, privFree);
@@ -13277,7 +13277,7 @@ static void TestP4() {
         TestPcLazyKeep();
         RfTeardown();
         g_p4Variant = 0;
-        g_spWmSlot = (const u8* const*)(uintptr_t)0x011ECBC4;
+        g_spWmSlot = (const u8* const*)(uintptr_t)TS3A(0x011ECBC4);
         g_pcApplyPending = savedPending, g_pcFlushDeferred = savedFlush, g_pcAstarCtor = savedCtor;
         g_pcFcInit = savedFc, g_pcClosedInit = savedClosed, g_pcFcReset = savedFcReset, g_pcCtrClear = savedCtrClear;
         g_pcClrC0 = savedC0, g_pcClrFC = savedFC, g_pcGameFree = savedFree;
@@ -14863,7 +14863,7 @@ static void TestP5Covers() {
     static DWORD parVt[0x80 / 4], kidVt[0x80 / 4];
     parVt[0] = kidVt[0] = (DWORD)(uintptr_t)RfLevels1;
     parVt[0x2C / 4] = (DWORD)(uintptr_t)StLevelBox, kidVt[0x2C / 4] = (DWORD)(uintptr_t)StChildBox;
-    parVt[0x7C / 4] = 0x00806FE0, kidVt[0x7C / 4] = 0x006262B0;  // RpFpKey: id slot / the child's ~parent id
+    parVt[0x7C / 4] = TS3A(0x00806FE0), kidVt[0x7C / 4] = TS3A(0x006262B0);  // RpFpKey: id slot / the child's ~parent id
     RpCls cls[2] = {{(DWORD)(uintptr_t)parVt, 0x44, 1, 0}, {(DWORD)(uintptr_t)kidVt, 0x28, 0, 1}};
     const RpCls* savedCls = g_rpCls;
     const int savedN = g_rpNCls;
