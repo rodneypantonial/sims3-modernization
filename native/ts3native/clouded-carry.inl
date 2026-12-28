@@ -421,9 +421,13 @@ static int ClCarryImpl(int op, ClU64 id) {
     if (op == 13 && id == 1) {
         if (g_swKeepStrict != 2) g_swKeepArm = g_swKeepStrict = 0, g_swKeepName[0] = 0;
         g_swRkRes = 0;
+        // mutant: ["a dropped new-name arm refuses a later save", "g_swMustBeNew = g_swTaken = false;  // op 13", ";  // op 13"]
+        g_swMustBeNew = g_swTaken = false;  // op 13 id 3 of a save that never reached its write
         return 0;
     }
-    if (op == 12 || op == 13) return SwKeep(op == 12, id == 1 || id == 2 ? (int)id : 0);
+    // op 13 id 3 = the next save's name must be new, 4 = was it taken
+    // mutant: ["the new-name arm and answer never reach SwKeep", "id <= (op == 13 ? 4u : 2u)", "id <= 2u"]
+    if (op == 12 || op == 13) return SwKeep(op == 12, id <= (op == 13 ? 4u : 2u) ? (int)id : 0);
     if (op == 14) return g_swKeepRefused;  // refused saves (copy failed)
     if (op == 15) return g_clPendRes = 0, g_clPendStrict = id == 1, 1;  // the next save: id 1 = refused when its born manifest cannot be written
     if (op == 16) return g_clPendRes;  // its result: 1 / 0 no problem, -1 refused, -2 written without its manifest

@@ -2613,6 +2613,20 @@ static void TestSaveKeep(int which) {
         const u64 back = SvHash(L"Saves\\Foo.sims3");
         assert(which == 11 ? back == old : back != old);
         assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0x10 && g_swKept == 1 && SvKeeps(back) == 1);
+    } else if (which == 16) {  // op 13 ids 0-4 through the entry ts3fixes calls
+        const u64 old = SvHash(L"Saves\\Foo.sims3");
+        ClIcCarry(13, 1, 0);
+        assert(ClIcCarry(13, 3, 0) == 1 && SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 2);  // refused in the info step
+        assert(ClIcCarry(13, 4, 0) == 1 && SvHash(L"Saves\\Foo.sims3") == old);  // taken: untouched
+        assert(ClIcCarry(13, 3, 0) == 1 && SaveGameHook(NULL, NULL, g_svDesc, 1, 0) == 0 && ClIcCarry(13, 4, 0) == 0);  // a trip goes on
+        assert(ClIcCarry(13, 3, 0) == 1 && ClIcCarry(13, 1, 0) == 0);  // dropped: the next save is a normal one
+        g_swKeepRes = 1;  // an earlier copy's result: ids 0 and 2 answer it, 4 does not
+        assert(ClIcCarry(13, 0, 0) == 1 && ClIcCarry(13, 2, 0) == 1 && ClIcCarry(13, 4, 0) == 0);
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && ClIcCarry(13, 4, 0) == 0);
+        g_svName = L"Bar";
+        swprintf_s((wchar_t*)(g_svInfo + kInfoNhdPath), 520, L"%s\\Saves\\Bar.sims3\\World_0x1.nhd", g_sv);
+        assert(ClIcCarry(13, 3, 0) == 1 && SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && ClIcCarry(13, 4, 0) == 0);  // free: written
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0);  // the arm was for that one write
     } else {  // the rename fails (a file of .backup is locked): the next save goes through and leaves it, a later one keeps it
         const u64 old = SvHash(L"Saves\\Foo.sims3");
         g_svCopyFail = true;
@@ -15411,7 +15425,7 @@ int main(int argc, char** argv) {
     TestRouteBudget();
     TestRouteAsync();
     TestSaveWrite();
-    for (int i = 1; i <= 15; i++) TestSaveKeep(i);
+    for (int i = 1; i <= 16; i++) TestSaveKeep(i);
     TestSaveFlush();
     TestDecompress();
     TestAlloc();

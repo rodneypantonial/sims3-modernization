@@ -1059,9 +1059,11 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
     if (r == 0) SwNoteNhd(info);
     const bool mustBeNew = g_swMustBeNew;
     g_swMustBeNew = false;  // this write only
-    if (r == 0 && mustBeNew && g_swNhd[0] && SwTargetThere()) {
+    // a trip writes its working folder, which is always there
+    // mutant: ["a new-name arm refuses a trip", "mustBeNew && !(travelSave & 0xFF)", "mustBeNew"]
+    if (r == 0 && mustBeNew && !(travelSave & 0xFF) && g_swNhd[0] && SwTargetThere()) {
         g_swTaken = true;
-        g_swKeepArm = 0;
+        g_swKeepArm = g_swKeepStrict = 0;
         Log("save keep: REFUSED, the new save name is taken: nothing is written");
         return SW_KEEP_REFUSED;
     }
