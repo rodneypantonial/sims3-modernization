@@ -1760,7 +1760,7 @@ static void TestClouded() {
                         while (wcslen(deep) < 235) wcscat_s(deep, L"n");
                         assert(ClWriteAll(kn, "old save", 8) && ClWriteAll(deep, "x", 1)), g_rkOutN = 1;
                         save(0, 0), assert(g_swKeepRes == 3 && oldIs("new save") && GetFileAttributesW(deep) == INVALID_FILE_ATTRIBUTES && copies() == 1);
-                        assert(ClCarryImpl(25, 0) == 3 && ClCarryImpl(25, 0) == 0);  // told, once
+                        assert(ClCarryImpl(28, 0) == 3 && ClCarryImpl(28, 0) == 0);  // told, once
                         assert(ClWriteAll(kn, "old save", 8)), g_rkOutN = 1;
                         save(1, 0), assert(oldIs("new save"));  // a trip is never refused
                         wcscpy_s(g_rkFor, kn), g_rkUnsafe = true, g_swKeepName[0] = 0;
