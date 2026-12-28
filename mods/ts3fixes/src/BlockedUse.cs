@@ -1288,24 +1288,16 @@ namespace Ts3Fixes
             sim = null; to = fwd = from = default(Vector3); setFwd = found = fade = snapIn = false; owner = 0;
             IScriptProxy f = route.Follower;
             sim = f != null ? f.Target as Sim : null;
-            BuExit x;
-            if (sim == null || !sBuExits.TryGetValue(sim.ObjectId.Value, out x)) return false;
-            int[] c = PatchCounters();
-            ulong id = sim.ObjectId.Value;
-            Posture p = sim.Posture;
-            bool inPosture = p != null && p.Container != null && !ReferenceEquals(p.Container, sim);
-            object ia = x.Ia != null ? x.Ia.Target : null;
-            int look = BlockedUseCore.ExitLook(ia != null && ReferenceEquals(ia, sim.CurrentInteraction), inPosture, BuFlat(sim.Position, x.Slot), kBuLeftDist,
-                SimClock.CurrentTicks - x.At, SimClock.ConvertToTicks(kBuExitMaxHours, TimeUnit.Hours));
-            if (look == BlockedUseCore.kExitWait) return false;
-            if (look == BlockedUseCore.kExitGone || r.Succeeded()) { sBuExits.Remove(id); c[kBuWalkedOut]++; return false; }
-            if (kind > 1) return false;  // a plan from a point the caller named says nothing about where the Sim stands
+            Vector3 origin;
+            if (sim == null || !BuOutLook(sim, kind, r, out origin)) return false;
             sBuBusy = true;
             Route probe = sim.CreateRoute();
             probe.DoRouteFail = false;
-            bool probeOk = BuValid(x.Origin) && probe.PlanToPoint(x.Origin).Succeeded();
-            sBuExits.Remove(id);
-            if (!BlockedUseCore.ExitSnap(false, true, probeOk)) { c[kBuWalkedOut]++; return false; }  // it can walk: the plan failed for its own reasons
+            bool probeOk = BuValid(origin) && probe.PlanToPoint(origin).Succeeded();  // sleeps: no record of ours in this frame
+            BuExit x;
+            if (!sBuExits.TryGetValue(sim.ObjectId.Value, out x)) return false;  // gone meanwhile (a load): as if nobody was remembered
+            sBuExits.Remove(sim.ObjectId.Value);
+            if (!BlockedUseCore.ExitSnap(false, true, probeOk)) { PatchCounters()[kBuWalkedOut]++; return false; }  // it can walk: the plan failed for its own reasons
             to = x.Origin; fwd = sim.ForwardVector;
             if (!BuValid(to) || !probe.IsPointRoutable(to))
             {
@@ -1318,6 +1310,26 @@ namespace Ts3Fixes
             owner = x.Owner;
             fade = owner == 0 && HhSnapSeen(sim, to);
             snapIn = x.Snap;
+            return true;
+        }
+
+        // The look before the way-out probe plan. Never sleeps.
+        static bool BuOutLook(Sim sim, int kind, RoutePlanResult r, out Vector3 origin)
+        {
+            origin = default(Vector3);
+            BuExit x;
+            if (!sBuExits.TryGetValue(sim.ObjectId.Value, out x)) return false;
+            int[] c = PatchCounters();
+            ulong id = sim.ObjectId.Value;
+            Posture p = sim.Posture;
+            bool inPosture = p != null && p.Container != null && !ReferenceEquals(p.Container, sim);
+            object ia = x.Ia != null ? x.Ia.Target : null;
+            int look = BlockedUseCore.ExitLook(ia != null && ReferenceEquals(ia, sim.CurrentInteraction), inPosture, BuFlat(sim.Position, x.Slot), kBuLeftDist,
+                SimClock.CurrentTicks - x.At, SimClock.ConvertToTicks(kBuExitMaxHours, TimeUnit.Hours));
+            if (look == BlockedUseCore.kExitWait) return false;
+            if (look == BlockedUseCore.kExitGone || r.Succeeded()) { sBuExits.Remove(id); c[kBuWalkedOut]++; return false; }
+            if (kind > 1) return false;  // a plan from a point the caller named says nothing about where the Sim stands
+            origin = x.Origin;
             return true;
         }
 
