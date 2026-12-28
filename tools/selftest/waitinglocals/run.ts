@@ -133,7 +133,7 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
   const STRICT = ['RouteBackoffHook::PlanHook', 'RouteBackoffHook::ReplanHook', 'RouteBackoffHook::PlanFromPointHook', 'RouteBackoffHook::ReplanFromPointHook',
     'RouteBackoffHook::UfPlan', 'RouteBackoffHook::UfPlanBody', 'RouteBackoffHook::PlanBackoffBody', 'RouteBackoffHook::PlanFailRepeat',
     'RouteBackoffHook::AsyncWait', 'RouteBackoffHook::StepAside'];
-  const bad: string[] = [];
+  const bad: string[] = [], canSleep = discoverSet(a);
   for (const n of STRICT) {
     const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.Fixes+' + n + '('));
     if (!ms.length) fail('strict route frame method not found: ' + n);
@@ -142,7 +142,8 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
       methodLocals(m).forEach((t, i) => at('local ' + i, t));
       at('signature', m.id.slice(m.id.indexOf('(')));
       // `this` is not listed: a hook runs on the game's Route object, the declared class is only in the method reference
-      for (const c of callSites(a, m)) c.stack.slice(0, Math.max(0, c.stack.length - c.consumed)).forEach((t) => at('stack', t));
+      // stack values count only below a call that can sleep (as waiting-hook-locals inspect)
+      for (const c of callSites(a, m)) if (/Orig$/.test(c.calleeName) || /Simulator::Sleep\(/.test(c.callee) || canSleep.some((x) => c.callee.startsWith(x.id))) c.stack.slice(0, Math.max(0, c.stack.length - c.consumed)).forEach((t) => at('stack', t));
     }
   }
   if (bad.length) fail('a type of ours in a route plan frame that can sleep:\n' + [...new Set(bad)].join('\n'));
