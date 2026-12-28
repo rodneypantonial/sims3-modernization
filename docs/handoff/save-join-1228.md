@@ -117,3 +117,6 @@ C:\ts3wt\lot-list-norefuse-1228 already changes the line; if so take its version
 3. Trace to the end: the barrier's `return 11` after SbNewName(kind, noSim), the five in the write delegate near SbLate / unmade / own, and
    savewrite.cpp `ClSaveInfo(...)) return SW_KEEP_REFUSED`. One that ends with no save and no retry under a new name: same fix.
 4. Join of lot-list-norefuse.
+
+FIRST: saveaudit exit 1 on f7db752ca, "mutant anchor missing: if (CbLive()) SgWriteJudge(...) ... return SgKeepWrite": run.ts quotes the barrier's write
+line, which the merge changed. Update the anchor, rerun. savekeep 16 with the old ClCarryImpl line: fails at its first assert, as wanted.
