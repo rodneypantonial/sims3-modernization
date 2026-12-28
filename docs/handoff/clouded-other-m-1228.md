@@ -41,8 +41,8 @@ Everything is off: `kCloudedOtherSims` is False, no new switch.
 ## Open
 - EA reads: genie and pregnancy are done in the reads file, the hold on pregnancy stays (labour cleanup and pets not read). Opportunity
   and phone not read: they hold.
-- Unicorn: `StartSpawnAlarm` uses `AddAlarmDay` with day mask -1 for spawn and despawn [verified, S:675114-675187]; that this repeats
-  daily is [inferred]. `DespawnNPCUnicorn` drops the result of `AddNext`: a full queue shows as `act=failed why=timeout`.
+- Unicorn: `StartSpawnAlarm` uses `AddAlarmDay` with day mask -1 for spawn and despawn [verified, S:675114-675187]; both repeat
+  daily [verified by the reads agent, S:1410965-1411655] and the spawn needs no old body (chance 0.5 a day). `DespawnNPCUnicorn` drops the result of `AddNext`: a full queue shows as `act=failed why=timeout`.
 - Homeless: name the EA code that makes a homeless Sim again (docs/12392 5.4).
 - `selftest-all.ts` (`CSC`) and `selftest-pure.txt` rows for `othersims-mover`, docs/12392 corrections, docs/51, PLAN.md, queue, build
   registration, gate: at the fold with package S.
