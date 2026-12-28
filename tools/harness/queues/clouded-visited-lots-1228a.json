@@ -1,6 +1,6 @@
 {
- "note": "docs/12387 queue A, NOT RUN: a visited far lot clouds and its visitor returns whole (2 jobs). The census runs from its own queue (branch bugfix/cvl-census-1229). A job without a visitor leave and a lot-out line fails.",
- "gateBranch": "feature/clouded-visited-lots-1228",
+ "note": "FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. docs/12387 queue A, NOT RUN: a visited far lot clouds and its visitor returns whole (2 jobs). The census runs from its own queue (branch bugfix/cvl-census-1229). A job without a visitor leave and a lot-out line fails.",
+ "gateBranch": "bugfix/cvl-r3-1229",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": true,
@@ -76,7 +76,7 @@
  "jobs": [
   {
    "id": "cvl-townie-1228",
-   "note": "CORRECTNESS: townie put on a far lot, the lot clouds, both lots return, check OK",
+   "note": "FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. CORRECTNESS: townie put on a far lot, the lot clouds, both lots return, check OK",
    "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229a",
    "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229a",
    "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229a",
@@ -118,7 +118,7 @@
   },
   {
    "id": "cvl-child-1228",
-   "note": "CORRECTNESS: the same with a child, which must leave by the fade (via=fade)",
+   "note": "FORCED: put and hold teleport the visitor and cancel their actions; PASS is no evidence of natural clearing. CORRECTNESS: the same with a child, which must leave by the fade (via=fade)",
    "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229a",
    "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229a",
    "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229a",
