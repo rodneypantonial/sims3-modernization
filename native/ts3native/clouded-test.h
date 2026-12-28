@@ -721,6 +721,14 @@ static void TestClPageFile() {
         assert(kp && kn == sizeof pa && !memcmp(kp, pa, kn));
         free(kp);
     }
+    {  // no page-out while a copy job runs: a renewal of the lot's old page is still being written
+        const bool live0 = g_clLive;
+        g_clLive = true;
+        InterlockedIncrement(&g_clCopyPending);
+        assert(ClOutBeginImpl(0xA) == -8);
+        InterlockedDecrement(&g_clCopyPending);
+        g_clLive = live0;
+    }
     wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0), g_clGuid = guid0;
     forget(), RemoveTree(root);
 }
