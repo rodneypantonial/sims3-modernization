@@ -710,7 +710,8 @@ static void TestClPend() {
             ClOlderName(dir, L1, paged.gen, m);
             const ClU64 st = g_clStaleTicks;
             g_clStaleTicks = 0x55, DeleteFileW(m);
-            marked(), assert(ClManifestWrite() == 1 && there(m)), CoDrain("test"), DeleteFileW(m);
+            ClOlderAt(dir, paged, 0, 0x55);  // what the load's scan writes: the loaded save holds this older row
+            marked(), assert(ClManifestWrite() == 1 && there(m) && ClOlderAt(dir, paged, g_clTicks, 0)), CoDrain("test"), DeleteFileW(m);
             g_clStaleTicks = st;
         }
         g_clPend = 0, wipe();
