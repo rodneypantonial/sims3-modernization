@@ -227,7 +227,7 @@ static class T {
   static bool frozen, request, on = true;
   static bool SbLent() { return false; } static bool SbBusy() { return busy; } static bool busy; static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string why, int fare) { return true; } static void ThEditStays() {} static void ThEditRestore() {} static bool SbHold(Action a, Action b) { return false; } static class GameStates { public static void EditWorld(WorldName w, bool b) {} }
   static bool sThEdit; public static class CloudedCore { public static bool TripWait; } static void SaveFreeze(string s) { frozen = true; } static void SaveThaw() { frozen = false; }
-  static class ThHooks { public static void HomeOrig() { if (boom) throw new Exception(); } }
+  static bool sThHomeHolding, sThHomeTr; static class ThHooks { public static void ThHomeGo(bool t) { if (boom) throw new Exception(); } }
   static List<int> days = new List<int>(); static object sThHeld; static void ThDaysApply(object d, int sign) { days.Add(sign); }
   static bool boom; static void EditOrig(WorldName w, bool b) { if (boom) throw new Exception(); }
   ${body}
@@ -683,7 +683,7 @@ wiring('bu-copy', (s: string) => { const m = method(s, 'static uint SgKeepWrite(
 }
 
 // ---- visa days once: EA counts before it asks for the trip home; held back, the trip that goes counts them once ----
-const vd = ['static List<ThDay> ThDaysTake()', 'static void ThDaysApply(List<ThDay> days, int sign)', 'public static void HomeHook()'].map((x) => method(thc, x)).join('\n').replace('public static void HomeHook', 'static void HomeHook');
+const vd = ['static List<ThDay> ThDaysTake()', 'static void ThDaysApply(List<ThDay> days, int sign)', 'public static void ThHomeAsk(bool traveler)'].map((x) => method(thc, x)).join('\n').replace('public static void ThHomeAsk', 'static void ThHomeAsk');
 const vh = method(thc, 'public void DaysHook(WorldName world, int days)');
 behaviour('visa-days', (body) => `using System;
 using System.Collections.Generic;
@@ -698,7 +698,7 @@ ${body.split('//SPLIT')[1]} }
   class Household { public static Household ActiveHousehold; public List<Sim> AllActors = new List<Sim>(); }
   static class Simulator { public static object Task; public static int Added; public static object GetTask(ObjectGuid g) { return Task; } public static ObjectGuid AddObject(object o) { Added++; Task = o; return new ObjectGuid(); } }
   static List<ThDay> sThDays = new List<ThDay>(), sThHeld = new List<ThDay>(); static List<ThDay> sThNow; static ObjectGuid sThHome; static bool sThOut, on = true, work, boom; static int orig, off;
-  static bool ThOn() { return on; } static bool ThWork() { if (boom) throw new Exception(); return work; } static void ThHomeTask() {} static void ThHomeOff() { off++; } static void ThLog(string s) {} static void HomeOrig() { orig++; }
+  static bool ThOn() { return on; } static bool ThWork() { if (boom) throw new Exception(); return work; } static void ThHomeTask() {} static void ThHomeOff() { off++; } static void ThLog(string s) {} static void HomeOrig() { orig++; } static bool sThHomeTr; static bool ThTrOn() { return on; } static void ThHomeGo(bool t) { HomeOrig(); } static void HomeHook() { ThHomeAsk(false); } static void ThHomeTrTask() {}
   static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
 ${body.split('//SPLIT')[0]}
   static int Main() {

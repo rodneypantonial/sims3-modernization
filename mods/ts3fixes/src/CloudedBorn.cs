@@ -2810,6 +2810,7 @@ namespace Ts3Fixes
             SpiModeGate();   // docs/384 §6: travel, CAS, Buy / Build: a loading lot finishes now
             if (GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) return;
             try { SbSweep(System.Environment.TickCount); } catch (Exception) { }   // audit F2
+            try { ThFallback(); } catch (Exception) { }   // CloudedTravelHoldTraveler.cs
             try { SbHeldStep(System.Environment.TickCount); SbOweStep(); } catch (Exception x) { ShortcutLog("save-barrier: owed save threw " + x.GetType().Name); }
             if (GameStates.IsTravelling)
             {   // first visit without a base camp: Edit Town opens before the arrival ends. Page-ins only, their checks run after the arrival

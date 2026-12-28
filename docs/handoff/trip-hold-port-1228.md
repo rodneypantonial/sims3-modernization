@@ -55,3 +55,14 @@ Fixes build 1.67 + EA 1.69 with refs-resolve on both, registered builds, EA queu
 
 ## Risk
 Without refusals a Traveler trip started while the active household changes during the hold goes to whoever is active then.
+
+## State after the second agent (2026-12-28, stopped on the context limit)
+- A done (95c6311ac). B committed (the commit after it). C not started.
+- B tests: travelhold, saveguard, householdexempt (136/136 mutants), savebarrier, compatresolve pass. saveaudit: harness
+  adapted to ThHomeAsk, rerun needed (`node tools/selftest/saveaudit/run.ts`, over 3 min).
+- B decision: active household changed during a Traveler hold -> warn (ThWarnChanged) and go; Traveler's
+  GameStatesEx.TravelToVacationWorld takes no household, so the original one cannot be forced. The line's EA trips do
+  nothing special (EA's call gets the original household and sims).
+- Next: C: replace static sThHomeTr by ThHomeTask / ThHomeTrTask -> ThHomeRun(bool) (c9c838037), add a travelhold shape
+  check; adapt the f3-trip and vd harnesses in saveaudit and PROCESS_WIDE in savebarrier.
+- Then: build fixes 1.67 and EA 1.69 with refs-resolve on both. Nothing built yet. Then 98a22ce50 and loss texts.

@@ -75,11 +75,15 @@ namespace Ts3Fixes
                 AppliedLog().Add(line);
                 sCrLines.Add(line);
             }
+            ThTraveler(names, asms);   // CloudedTravelHoldTraveler.cs
         }
 
         // Called at world load (Instantiator), after ApplyCompatPrecedence: the lines go to ts3native.log once.
         internal static void CompatPrecedenceLog()
         {
+            string sw = "travel-hold: kCloudedTravelHoldTraveler=" + Instantiator.kCloudedTravelHoldTraveler
+                + " hook states board=" + ThHookState("Traveler board") + " go=" + ThHookState("Traveler go") + " home=" + ThHookState("Traveler home");   // read back here: the tuning is in by now
+            if (!sCrDone.Contains(sw)) { sCrDone.Add(sw); sCrLines.Add(sw); }
             // store targets not loaded at world load: one "not loaded" line each per session, [1589] counts them (docs/328 §7.5)
             List<string> names = new List<string>();
             foreach (Assembly a in AppDomain.CurrentDomain.GetAssemblies()) names.Add(a.GetName().Name);

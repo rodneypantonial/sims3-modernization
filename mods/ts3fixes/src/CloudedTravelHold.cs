@@ -75,8 +75,9 @@ namespace Ts3Fixes
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
         static bool sThEdit;   // inside EA's EditWorld: a save there is the trip's own
+        static bool sThHomeTr;   // the held trip home is Traveler's
         static bool sThHomeHolding;   // the trip home has its own task and no sThBusy
-        static void ThReset() { if (sThBusy || sThHomeHolding) TravelUtil.PlayerMadeTravelRequest = false; sThHomeHolding = sThEdit = sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThFares.Clear(); CloudedCore.TripWait = false; sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static void ThReset() { if (sThBusy || sThHomeHolding) TravelUtil.PlayerMadeTravelRequest = false; sThHomeHolding = sThEdit = sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThFares.Clear(); CloudedCore.TripWait = false; sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = sThFall = ObjectGuid.InvalidObjectGuid; sThBoarded = false; }
 
         // what CloudedCore.TripMore watches: any sign that a page-in is under way
         static void ThTripSign(out int objects, out long stamp)
@@ -191,6 +192,7 @@ namespace Ts3Fixes
                 ThBeat(fare);   // by number: no object of ours in the sleeping frame
                 // another trip's finally clears EA's flag mid-hold, a save then doubles the refund: EA's finally still clears it after us
                 if (why == "travel" && !GameStates.IsWorldShuttingDown && !GameStates.IsGameShuttingDown) TravelUtil.PlayerMadeTravelRequest = true;
+                if (why == "travel") sThAsked = true;   // our own raise is no new request for ThFallback
                 using (SaveRun.Yield()) Simulator.Sleep(0);
             }
             if (sThBusy) { sThBusy = false; ThLog("STUCK " + why + ": the hold task ended without a result, goes anyway"); return true; }
@@ -222,7 +224,7 @@ namespace Ts3Fixes
             SaveFreeze("travel home");
             bool ok = false;
             ThDaysApply(sThHeld, 1);
-            try { ThHooks.HomeOrig(); ok = true; }
+            try { ThHooks.ThHomeGo(sThHomeTr); ok = true; }
             finally { if (!ok) { CloudedCore.TripWait = false; ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); } }   // audit F3: a trip that threw leaves no freeze and no request
         }
 
@@ -462,9 +464,11 @@ namespace Ts3Fixes
             }
             public static void MoveOrig(Sim sim, IMovingWorldsModel info, bool saved) { }   // MovingWorldUtil.TriggerTravelToOtherWorld
 
-            public static void HomeHook()
+            public static void HomeHook() { ThHomeAsk(false); }
+
+            public static void ThHomeAsk(bool traveler)
             {
-                if (!ThOn()) { sThDays.Clear(); HomeOrig(); return; }
+                if (!(traveler ? ThTrOn() : ThOn())) { sThDays.Clear(); ThHomeGo(traveler); return; }
                 sThNow = null;
                 try
                 {
@@ -476,7 +480,7 @@ namespace Ts3Fixes
                     {
                         if (Simulator.GetTask(sThHome) == null)
                         {
-                            sThHeld = sThNow;
+                            sThHeld = sThNow; sThHomeTr = traveler;
                             sThHome = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThHomeTask));   // own task, as EA's social worker trip end does
                         }
                         else if (sThNow.Count > 0) sThHeld = sThNow;   // already on the way: the newest request's days count
@@ -485,8 +489,9 @@ namespace Ts3Fixes
                     ThDaysApply(sThNow, 1);
                 }
                 catch (Exception x) { ThHomeOff(); ThLog("STUCK travel home threw " + x.GetType().Name + ": " + x.Message); if (sThNow != null) try { ThDaysApply(sThNow, 1); } catch (Exception y) { ThLog("visa days not given back " + y.GetType().Name); } return; }   // unknown = a lot may be out
-                HomeOrig();
+                ThHomeGo(traveler);
             }
+            public static void ThHomeGo(bool traveler) { if (traveler) ThTrHooks.HomeOrig(); else HomeOrig(); }
             public static void HomeOrig() { }   // GameStates.ReturnFromVacationWorld
 
             public static void EditHook(WorldName world, bool back)

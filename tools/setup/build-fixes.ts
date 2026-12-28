@@ -566,6 +566,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedSeparateSave value="True" />
     <kCloudedSaveQueue value="True" />
     <kCloudedTravelHold value="True" />
+    <kCloudedTravelHoldTraveler value="True" />
     <kCloudedSavePageInFirst value="True" />
     <kCloudedRabbitHoleLive value="True" />
     <kCloudedRabbitHoleDeferredQuery value="True" />

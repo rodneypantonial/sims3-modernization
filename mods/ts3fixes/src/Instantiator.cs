@@ -1354,6 +1354,7 @@ namespace Ts3Fixes
         [Tunable] public static bool kCloudedVenues = true;  // cloudedborn: venues, community and rabbit-hole lots may be born too (docs/370 §43, CloudedVenues.cs); needs kCloudedBorn
         [Tunable] public static bool kCloudedWorldTypes = true;  // cloudedborn lever 3 (docs/370 §45, CloudedWorldTypes.cs): per-hook world-type rules instead of refusing every future-world lot; needs kCloudedBorn
         [Tunable] public static bool kCloudedTravelHold = true;  // cloudedborn (CloudedTravelHold.cs): a trip or town move waits in the live game until every lot is in; a lot without progress cancels it
+        [Tunable] public static bool kCloudedTravelHoldTraveler = true;  // cloudedborn (CloudedTravelHoldTraveler.cs): the same hold for NRaas Traveler's own trips
         [Tunable] public static bool kCloudedSaveRefuseShort = false;  // cloudedborn, test builds (CloudedSaveGuard.cs): true = every normal save is refused while a paged-in lot misses objects; false = only the first, later saves write, log and count it
         // save-pagein-first (handoff save-pagein-first-1224): before a save is refused for a lot that is out: wait for a running save,
         // retry 30 s and name the lot if it still fails. No load beside what stands there before the first refusal: it can double a spawn
