@@ -10,7 +10,7 @@ Design, pre-mortem, static review: docs/1061 section 9.
 - PLAN.md, fix-ledger, index line.
 
 ## Missing
-1. Full build.cmd result: log `out-pc\build.log` (out folder `out-pc\n167`).
+1. (done) Full build.cmd: selftest ok, `out-pc\n167\ts3native.asi` built (includes the new tests); not yet registered.
 2. EA 1.69 asi: `out-pc\ea.cmd` (writes out-pc\ea169). Copy both asi to game-copy as `ts3native.asi.lotpagecopy1228` and
    `-ea169`, register in docs/data/builds.json (branch in the note). Then `queue.ts <queue> --dry-run` for both.
 3. Mutants: `python -I out-pc\mut.py <name>` one at a time (base first-damaged both-damaged wrong-lot half-written renewal);

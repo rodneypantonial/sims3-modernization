@@ -472,7 +472,7 @@ static void TestClPageCopy() {
     put(page, pkg, 20);  // damaged again: the first damaged file stays, the second gets its own name
     assert(ClCopyMake(j) == 0 && ClPairCheck(page, j));  // without renew nothing touches the page
     assert(ClCopyMake(r) == 1 && !ClPairCheck(page, j) && ClCopyMake(r) == 0);
-    WIN32_FILE_ATTRIBUTE_DATA a1, a2;
+    WIN32_FILE_ATTRIBUTE_DATA a1 = {}, a2 = {};
     wchar_t keep2[MAX_PATH];
     _snwprintf_s(keep2, MAX_PATH, _TRUNCATE, L"%s2", keep);
     assert(GetFileAttributesExW(keep, GetFileExInfoStandard, &a1) && GetFileAttributesExW(keep2, GetFileExInfoStandard, &a2));
