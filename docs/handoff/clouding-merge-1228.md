@@ -421,3 +421,19 @@ boat still docked and both unit lots in. Control arm as above.
   exemption touched).
 - Next: builds.json rows `<kind>.clouding-release-1228`, gate papers (PLAN.md, fix-ledger, design doc with pre-mortem and
   static review), selftest-all (merger), gate-check, push.
+
+## Part 24 (2026-12-28/29): papers committed, gate slot NOT started
+- Done, one commit each: builds.json rows `ts3fixes.package.clouding-release-1228` (1.67, 03db5d39...),
+  `...-ea169` (0f735c7f...), `ts3native.asi.clouding-release-1228` (05216b3a...), lineage clouding-release, commit ce171ce12;
+  copies are in game-copy. PLAN.md, fix-ledger row, pre-mortem and static review (docs/242), resort-staff-1228-ea.json
+  repinned (asi + fix package, gateBranch = this branch; agent and ini stay follow-up-fold-1224; the agent source changed
+  since c93455b9e, so check that pin is new enough for the resortstaff repros).
+- The preflight speed-up (aa097cf9a, d40f7f04b, 36188eee2) was already in; audit notes 214e1bde6 picked.
+- Next: start the slot (LOGS slot-run.cjs, custom `steps`, base and gbase c93455b9e). `merge/*` forces a FULL TIMING gate:
+  1) selftest-all.ts --full with TS3_SELFTEST_FULL=1 (set it in a wrapper: detach.ts children do not get the shell env;
+     slot-run passes process.env to steps); 2) gate-check.ts --run-mutants-missing --branch merge/clouding-release-1228
+     --base c93455b9e (about 67 core files, hours); 3) push dev before the gate (check 6 FAILs unpushed); 4) dry-runs;
+  5) ts3-rule-reviewer on the final head (check 7 needs its PASS stamp; 355 files since c93455b9e); 6) gate, notes, pins.
+  Chain resort-staff only after gate exit 0, `--after` the last free chain (at 23:00 log time: chain-farwalk-made0-1228
+  was running), TS3_PROPAGATE=0, dry-run first.
+- Not game-proven: sliced re-cloud walks, commit-step timers, the whole release set (nothing ran in game).
