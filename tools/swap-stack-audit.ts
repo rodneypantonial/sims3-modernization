@@ -95,7 +95,11 @@ const kNoStub = new Set<string>();
 const kHookYields = new Map<string, string>([['CbSaveHook.SaveGameHook', 'hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save)'], ['CbSaveHook.SaveTravelHook', 'hook body: SbRun > SbPass > CbSaveFlush > Simulator::Sleep (page-in drain before the save)'],
   // RecordSkip gates page a lot in (RsGate / RsGateId > Simulator.Sleep) before EA's body runs
   ...['EtBulldozeHook', 'EvictBulldozeHook', 'ThisLotHook', 'VenueBuyHook', 'ResortOwnerHook', 'ResortConvertHook', 'LotTypeHook', 'VenueHook', 'StoreHook', 'GameBinHook', 'ExportBinHook', 'BinPlaceHook', 'PlaceHook', 'NewPlaceHook', 'MoveRotateHook', 'BuildHook', 'BuildLotHook', 'BuyHook', 'BuyLotHook', 'BlueprintHook', 'BulldozeHook']
-    .map((h): [string, string] => [`RsGateHooks.${h}`, 'hook body: RsGateId > Simulator::Sleep (page-in before EA\'s body)'])]);
+    .map((h): [string, string] => [`RsGateHooks.${h}`, 'hook body: RsGateId > Simulator::Sleep (page-in before EA\'s body)']),
+  // copy first (docs/1061): our code waits (SbWait, the settle passes) although EA's own method has no yield
+  ...['SaveExistsHook.ExistsHook', 'LiveExistsHook.ExistsHook', 'PassportExistsHook.ExistsHook']
+    .map((h): [string, string] => [h, 'hook body: SgBeforeDelete > SbWait / SgCopyFirst > Simulator::Sleep (callers already yield)']),
+]);
 
 // top-level commas only
 export function splitArgs(s: string): string[] {
