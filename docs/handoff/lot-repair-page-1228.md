@@ -28,7 +28,7 @@ re-cloud. First re-cloud only, or re-clouds never saved: no older page. Frequenc
   `native/ts3native/probe-out/n167`, log `probe-out/n167.log`). The `vswhere.exe is not recognized` line is harmless.
 
 ## Still to do
-Read the native selftest result in `probe-out/n167.log` (was still running), `node tools/selftest-all.ts`, ts3fixes package
+Native `selftest.exe --clouded` PASS. Full native selftest aborts in treedrop-test.h:166 (`TdCallers` stack walk, file not touched; rerun log `probe-out/st.log`), `node tools/selftest-all.ts`, ts3fixes package
 build, docs/1074 design with pre-mortem and static review, docs/index.md, PLAN.md, fix-ledger.jsonl, builds.json rows,
 repros above the sweep-* block, queues for Steam 1.67 and EA 1.69 (damage step: see `test/damaged-page-repro-1228`), push.
 
