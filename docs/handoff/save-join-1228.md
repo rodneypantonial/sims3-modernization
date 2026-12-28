@@ -144,3 +144,18 @@ Steps 3 to 5, read only, no code changed yet [all verified by reading]:
 - saveaudit still exits 1 at daca8d7a8: the anchor is past, now `keep-travel.cs` does not compile (no `SaveRun.sSgFresh`,
   `sSgTaken`, `SgNotWritten`): that stub (saveaudit/run.ts) lacks what the merged SgKeepWrite uses. FIRST next: add them,
   then run save-join-1228-m.sh again. Compile 1.67 / 1.69 and savebarrier have no result: run stopped.
+
+## Eighth pass (2026-12-28, ended by a quiet window)
+
+Committed: 84effe13c keep-travel stub, b0e4dd926 town move not stopped by ThTry, d07f5dd77 queued save for a caller that
+cannot yield (`SbBusyTell`, `SbQueueLater`), 986d8eba0 new-name try after SbOver's last refusal and on a late save (`SbNewFile`).
+The three fix commits are written only: never compiled, no selftest, no mutant run. saveaudit was stopped after 84 PASS
+lines with no failure: no exit code.
+
+Left, in order:
+1. `node tools/selftest/saveaudit/run.ts`, savebarrier (2400 s), saveguard, directsave, compile 1.67 and 1.69
+   (C:\ts3wt\save-join-1228-m.sh runs all). Likely first breaks: a harness missing a stub for `SbBusyTell` / `SbNewFile` /
+   `SbLate` / `SbQueueLater`; SaveOverlapTest rows added blind ("listed under its name", "two town moves", the hung save row).
+2. Run the four new `// mutant:` comments (CloudedSaveBarrier.cs); check each is killed.
+3. Not covered by a row: the `SbQueueLater` move-out of SbLater is covered only by the old SbLater rows.
+4. g_swKeepStrict == 2 and the join of never-refuse (next agent).
