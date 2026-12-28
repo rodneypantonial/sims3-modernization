@@ -264,3 +264,13 @@ Open, in order:
 
 - Fixed in 8cd9ba69e, ec7f4cce1, 692f1524c: the worker's failed write over is told; a Sim not put back is told on the write over and the world-change exit, and not again after a retry that warned (`SaveRun.sSgWarned`); `SbNewName`'s `sSgSimOut` has an overlap row and mutant; a listed request under the old name promises no new name.
 - Run after the timing window: `tools/selftest/saveguard/run.ts`, `tools/selftest/savebarrier/run.ts`, then `tools/selftest-all.ts`, then the new and changed mutants.
+
+## Sixteenth pass (2026-12-29): red suites, stopped at the context cap
+- householdexempt green (523f8263f): stale repair-gate pin dropped (the live, stronger pin stays), barrier shape gained SgNotWritten. No exemption lost.
+- PRODUCT FAULT, not changed: DeleteHook.Hook (CloudedSeparateSave.cs:511) no longer calls SgReplaceDelete (dead code since the join). bffbb7326 had
+  `return SgReplaceDelete(name) || Orig(name);`. A Save As "replace" lets EA delete the old save: no .keep rename, no replace note. Needs a decision.
+- saveguard: 543/543 main part ok (7eb5ec05e); SepSaveTest throws in ReplaceKeepsOld because of the fault above. With the line restored as a scratch
+  test: 4 more FAILs (every name taken; town move no new name; town move locked + full disk; Sim + lot out + new name) and a throw in NewNameFails.
+  Not analysed. Log build/save-join-1228/save-join-1228-saveguard-wired.log.
+- saveaudit: SbBusyTell stubs now 4 args; next error: f2-travel defines SbLate, SbNewFile, SbBusyTell twice (run.ts lines 312 and 316).
+- savebarrier (sSbTask, SbReq, sSbList, kCloudedSaveQueue missing in SaveOverlapTest), clearnpc, unloaddesim: not looked at.

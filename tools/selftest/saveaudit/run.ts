@@ -105,7 +105,7 @@ static class T {
   static bool ThOn() { return true; } static bool ThTry(string k) { return true; }
   static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbHung(string kind, int t0) { return false; }
   static void ShortcutLog(string s) {} static void DiagLine(string s) {}
-  static ulong sSbRelisted; static void SbLateRetry(bool t, string k, string a, bool o) {} static bool SbSaveOff() { return false; } static void SbOwe(string kind, string n) {} static bool SbLate() { return false; } static string SbNewFile(string a) { return null; } static void SbBusyTell(string k, string n, bool a) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {}
+  static ulong sSbRelisted; static void SbLateRetry(bool t, string k, string a, bool o) {} static bool SbSaveOff() { return false; } static void SbOwe(string kind, string n) {} static bool SbLate() { return false; } static string SbNewFile(string a) { return null; } static void SbBusyTell(string k, string n, bool a, bool f) {} static string SbAsked() { return null; } static void SbDestroyed(string k, string w) {}
   static uint SbRunRedo(bool travel, string kind, SaveBarrierCore.Write w, SbOwnFn own) { return w(); }
   static void SbWait(string kind, int t0, bool queued, string asked) {} static void SbQueue(string kind, string asked) {}
   ${body}
@@ -309,7 +309,7 @@ static class T {
   static bool sSaveBarrier, sSbTravel, sSbDead, boom; static int wrote; ${runMembers}
   struct Owner { public ulong Value; } static Owner sSbBy;
   static void SaveSleep(uint t) { Simulator.Sleep((int)t); }
-  static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static bool SbLate() { return false; } static string SbNewFile(string a) { return null; } static void SbBusyTell(string k, string n, bool a) {} static void ShortcutLog(string s) {} static void DiagLine(string s) {}
+  static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static bool SbLate() { return false; } static string SbNewFile(string a) { return null; } static void SbBusyTell(string k, string n, bool a, bool f) {} static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbHung(string kind, int t0) { return false; }
   ${method(sbs, 'static void SaveThaw()')}
   static bool drop, late, off, offLater; static int told; static ulong sSbRelisted;
