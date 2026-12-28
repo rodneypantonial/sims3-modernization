@@ -2229,6 +2229,10 @@ struct ClPrep {
 struct ClSrcSwap { ClU64 id; DWORD gen, count; };
 static ClSrcSwap g_clSwap;
 static ClU64 g_clOlderIn;  // the lot whose last started load read an older page; its Done must not clear the mark
+static bool g_clOlderOk;   // the create site is ours: a record of an object live elsewhere can be skipped, so an older page may load
+enum { CL_ELSE_ROWS = 1024 };  // shortcut: a record past this stays as a copy, raise it if the log ever shows the cap
+static ClU64 g_clElse[CL_ELSE_ROWS];  // saved ids this older-page load skipped: the object is live off the lot
+static int g_clElseN;
 // The first of a lot's saved ids that still has a script handle and no object (destroyed, handle not yet drained); 0 = none.
 // Loaded now, bind would refuse it and the loader destroys the fresh object. A live object with the id never waits.
 static ClU64 ClHandleLeft(const ClU64* ids, int n, const ClBindOps* o) {
@@ -2313,7 +2317,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     p.openUs = ClUs(ClQpc() - tOpen);
     p.lot = lot, p.pkg = pkg, p.refill = refill, p.paged = paged, p.keeps = keeps, p.def = def;
     p.swapGen = sw.id ? sw.gen : 0, p.swapCount = sw.count;
-    g_clOlderIn = sw.id;
+    g_clOlderIn = sw.id, g_clElseN = 0;
     ClQtBegin(id);
     g_clReq = id;
     g_clBsN = 0, g_clBsRow = def ? -4 : paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes; -4: save indexes, bound here
@@ -2353,7 +2357,7 @@ static int ClPageInEnd(ClU64 id, const ClPrep& p, DWORD r, u8 ctxOk, int err) {
     if (err) return err;
     if (!(r & 1) || !ctxOk) return -20;
     const int ids = p.def ? ClDeferWhole(id, after) : -1;
-    const int in = refill || (k >= 0 && (ids < 0 ? after == (int)vanilla : ids == 1)) ? 0 : -21;
+    const int in = refill || (k >= 0 && (ids < 0 ? after + g_clElseN == (int)vanilla : ids == 1)) ? 0 : -21;
     // every deferred page-in (one call, sliced, load-now): not in while a saved script is missing, the row and its save copy stay
     const int rc = p.def ? ClLoadNowRc(in, vanilla, g_clBoundB, g_clBoundW) : in;
     if (rc == -24 && k >= 0) {
@@ -3139,7 +3143,7 @@ static int ClSourceAsk(ClU64 id, int ask, bool use) {
     }
     // original lot: the .world path is not known in every loaded game (docs/handoff/separate-save-load-1227.md); library: not built
     // shortcut: keep rows have no older page (their kept count belongs to the current page), lift when a header records it
-    if (ask != CL_ASK_OLDER || !paged || (row.flags & CL_KEEPS)) return CL_SRC_NONE;
+    if (ask != CL_ASK_OLDER || !g_clOlderOk || !paged || (row.flags & CL_KEEPS)) return CL_SRC_NONE;
     if (CoPageHeld(id)) return CL_SRC_UNREADABLE;
     DWORD gen = 0, count = 0;
     const int r = ClOlderPage(id, row.gen, &gen, &count);
@@ -3661,8 +3665,11 @@ static ClU64 ClRedraw(ClU64 v, int a) {  // EA's generator never repeats its las
 // object, which goes at once: the rows the component readers queued (parent link, script bind) name ids and EA skips those of a gone
 // object. The object on the lot keeps its id, slot, parent and script. Contained objects are records of their own with their own
 // answer: a missing child finds its parent by the saved id, so it links to the one that stands there.
-static bool ClBesideSame(DWORD live, DWORD obj, const DWORD* onLot, int n) {  // object heads: destroyed bit +0x28, resource key +0x18 (4 dwords)
-    if (!live || !obj || live == obj || (CL_RD(live + 0x28) & 0x400000) || memcmp((const void*)(uintptr_t)(live + 0x18), (const void*)(uintptr_t)(obj + 0x18), 16)) return false;
+static bool ClBesideLive(DWORD live, DWORD obj) {  // object heads: destroyed bit +0x28, resource key +0x18 (4 dwords)
+    return live && obj && live != obj && !(CL_RD(live + 0x28) & 0x400000) && !memcmp((const void*)(uintptr_t)(live + 0x18), (const void*)(uintptr_t)(obj + 0x18), 16);
+}
+static bool ClBesideSame(DWORD live, DWORD obj, const DWORD* onLot, int n) {
+    if (!ClBesideLive(live, obj)) return false;
     for (int i = 0; i < n; i++)
         if (onLot[i] == live) return true;
     return false;
@@ -3707,6 +3714,12 @@ static int ClBesideVet(DWORD c) {  // drops handed rows (child id 0: EA finds no
     int k = 0;
     for (DWORD r = b; r < e; r += 0x18) {
         ClU64* row = (ClU64*)(uintptr_t)r;
+        bool away = false;  // the parent left the lot after the older page was written: no link into it, wherever it stands now
+        for (int i = 0; i < g_clElseN && !away; i++) away = g_clElse[i] == row[1];
+        if (away) {
+            row[0] = 0, k++;  // shortcut: the child stands unlinked at its saved transform, as beside-skip's children without a parent
+            continue;
+        }
         bool ours = false;
         for (int i = 0; i < g_clBesideRows && !ours; i++) ours = g_clBesideRow[i] == row[0];
         const DWORD live = ours ? g_clBesideOps.find(g_clBesideSvc, row[0]) : 0;
@@ -3722,6 +3735,26 @@ static DWORD __fastcall ClXctxEnd(void* self, void*, DWORD a, DWORD b) {  // 0x9
     g_clBesideDropped = ClBesideVet((DWORD)(uintptr_t)self);
     return ((DWORD(__fastcall*)(void*, void*, DWORD, DWORD))(uintptr_t)g_clBesideOps.xend)(self, 0, a, b);
 }
+static bool ClXctxTake(DWORD c) {  // the context's end runs ClBesideVet
+    if (g_clXctx) return true;
+    if (!Readable((const void*)(uintptr_t)g_clBesideOps.xvt, sizeof g_clXctxVt)) return false;
+    memcpy(g_clXctxVt, (const void*)(uintptr_t)g_clBesideOps.xvt, sizeof g_clXctxVt);
+    if (g_clXctxVt[3] != g_clBesideOps.xend) return false;
+    g_clXctxVt[3] = (DWORD)(uintptr_t)ClXctxEnd;
+    *(DWORD*)(uintptr_t)c = (DWORD)(uintptr_t)g_clXctxVt, g_clXctx = c;
+    return true;
+}
+static void ClXctxTakeSet(const u8* set) {
+    const DWORD n = *(const DWORD*)(set + 4), arr = *(const DWORD*)(set + 8);
+    if (!arr || n > 64 || !Readable((const void*)(uintptr_t)arr, n * 4)) return;
+    for (DWORD i = 0; i < n; i++) {
+        const DWORD c = CL_RD(arr + i * 4);
+        if (c && Readable((const void*)(uintptr_t)c, 0x30) && ClIsXformCtx(c)) {
+            ClXctxTake(c);
+            return;
+        }
+    }
+}
 static int ClBesideLink(const u8* set, ClU64 fresh, ClU64 live) {
     const DWORD n = *(const DWORD*)(set + 4), arr = *(const DWORD*)(set + 8);
     if (!arr || n > 64 || g_clBesideRows >= CL_BESIDE_ROWS || !Readable((const void*)(uintptr_t)arr, n * 4)) return 0;
@@ -3732,13 +3765,7 @@ static int ClBesideLink(const u8* set, ClU64 fresh, ClU64 live) {
         if (e <= b || (e - b) % 0x18 || !Readable((const void*)(uintptr_t)(e - 0x18), 0x18)) return 0;
         ClU64* row = (ClU64*)(uintptr_t)(e - 0x18);
         if (row[0] != fresh || !row[1]) return 0;
-        if (!g_clXctx) {  // no test at the end, no hand-over
-            if (!Readable((const void*)(uintptr_t)g_clBesideOps.xvt, sizeof g_clXctxVt)) return 0;
-            memcpy(g_clXctxVt, (const void*)(uintptr_t)g_clBesideOps.xvt, sizeof g_clXctxVt);
-            if (g_clXctxVt[3] != g_clBesideOps.xend) return 0;
-            g_clXctxVt[3] = (DWORD)(uintptr_t)ClXctxEnd;
-            *(DWORD*)(uintptr_t)c = (DWORD)(uintptr_t)g_clXctxVt, g_clXctx = c;
-        }
+        if (!ClXctxTake(c)) return 0;  // no test at the end, no hand-over
         row[0] = live, g_clBesideRow[g_clBesideRows++] = live;
         return 1;
     }
@@ -3747,19 +3774,28 @@ static int ClBesideLink(const u8* set, ClU64 fresh, ClU64 live) {
 static volatile LONG g_clBesideAll;
 static int ClRemapCount() { return g_clRemapN; }
 static bool ClBesideSkip(DWORD svc, ClU64 id, DWORD obj, int pair) {
-    if (!g_clBesideOn) return false;  // KeepObjects / RecordSkip patch the create site too, also where the skip is off (EA 1.69 default)
+    const bool older = g_clOlderIn && g_clOlderIn == g_clInPageIn;  // docs/1074: skipped also with BesideSkip off
+    if (!g_clBesideOn && !older) return false;  // KeepObjects / RecordSkip patch the create site too, also where the skip is off (EA 1.69 default)
     const ClU64 fresh = CL_RD(obj + 8) | (ClU64)CL_RD(obj + 0xC) << 32;
     const DWORD live = g_clBesideOps.find(svc, id), lot = g_clBesideOps.lot(g_clInPageIn);
     const int n = lot ? ClLotObjects(lot) : 0;
-    if (g_clRemapOld[pair] != id || !ClBesideSame(live, obj, (const DWORD*)(uintptr_t)(n > 0 ? CL_RD(lot + 0x14) : 0), n)) {
+    const bool here = ClBesideSame(live, obj, (const DWORD*)(uintptr_t)(n > 0 ? CL_RD(lot + 0x14) : 0), n);
+    // mutant: ["a moved object loads twice from an older page", "&& older && g_clElseN", "&& !older && g_clElseN"]
+    // docs/1074: an older page still holds what left the lot since (an inventory, another lot): the record goes, the live object stays
+    const bool away = !here && older && g_clElseN < CL_ELSE_ROWS && ClBesideLive(live, obj);
+    if (g_clRemapOld[pair] != id || (!here && !away)) {
         Log("clouded: identity collision lot=0x%016I64X old=0x%016I64X new=0x%016I64X (the id is live as another object or on another lot)", g_clInPageIn, id, fresh);
         return false;
     }
     g_clRemapN = pair, InterlockedDecrement(&g_clCollisions);  // no pair: binds and the census go on by the saved id
     g_clBesideSvc = svc;
-    if (!g_clBesideOps.parent(live)) ClBesideLink(g_clIo.set, fresh, id);
+    if (away) {
+        g_clElse[g_clElseN++] = id;
+        ClXctxTakeSet(g_clIo.set);
+        Log("clouded: older page lot=0x%016I64X object=0x%016I64X is live off the lot, its record is skipped", g_clInPageIn, id);
+    } else if (!g_clBesideOps.parent(live)) ClBesideLink(g_clIo.set, fresh, id);
     g_clBesideOps.destroy(svc, fresh);
-    g_clBesideN++, InterlockedIncrement(&g_clBesideAll);
+    if (here) g_clBesideN++, InterlockedIncrement(&g_clBesideAll);
     return true;
 }
 static ClU64 __cdecl ClDrawHook(int a) { return ClRedraw(g_clDraw(a), a); }
@@ -3861,7 +3897,7 @@ static int ClReserveImpl(int op, DWORD lo, DWORD hi) {
 static int __cdecl ClIcReserve(int op, DWORD lo, DWORD hi) { CL_GUARDED(ClReserveImpl(op, lo, hi)) }
 static int ClPageInBody(ClU64 id);
 static int ClPageInImpl(ClU64 id) {  // shortcut: a fault inside leaves g_clInPageIn set until its Done (-99) or the next page-in (the fault is logForbid)
-    if (ClPageInBusy()) return -2;  // before g_clInPageIn: it belongs to the load that runs
+    if (ClPageInBusy()) return g_clSwap = ClSrcSwap{}, -2;  // before g_clInPageIn: it belongs to the load that runs; no load, no switch
     g_clInPageIn = id, g_clRemapFailN = 0, ClRemapDrainNative();
     const int r = ClPageInBody(id);
     Log("clouded: identity collisions=%ld fails=%ld already-there=%d (page-in lot=0x%016I64X; expected 0)", g_clCollisions, g_clRemapFails, g_clBesideN, id);
@@ -4307,6 +4343,7 @@ static bool ApplyClouded(const wchar_t* ini) {
     if (g_clLive)  // §65.8; docs/418 §9.1: on wherever clouding is on (deferred save-load lots and born pages need it); no own switch
         g_clReserveLive = PatchCalls("clouded: id reserve (draws 0x93968B/0x9396D7 -> redraw on clouded ids, page-in ReserveId 0x939B94 -> remap)", kClReserveSites, 3);
     if (g_clReserveLive) g_clBesideOn = ClBesideArm(CL_BESIDE_VERIFIED, GetPrivateProfileIntW(L"Clouded", L"BesideSkip", CL_BESIDE_DEF, ini) == 1);
+    g_clOlderOk = g_clBesideOn || (g_clReserveLive && ClBesideArm(CL_BESIDE_VERIFIED, true));  // the site alone, for older pages (docs/1074)
     if (g_clLive && g_clCostOn) Log("OK   clouded: page-in cost timers PageInCost=1 (script context slots +8 0x950240 / +0xC 0x94FB60 timed on a vtable copy, EA stopwatch ctx+0x50)");
     g_clQtWant = g_clLive && GetPrivateProfileIntW(L"Clouded", L"QtDiag", 0, ini) == 1;  // docs/67 §49: default 0, log only; installed last (ClQtApplyLate)
     if (g_clLive && GetPrivateProfileIntW(L"Clouded", L"SlicedPageIn", 0, ini) == 1) ClSlApply(ini);  // docs/384 §13, default 0

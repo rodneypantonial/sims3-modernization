@@ -67,3 +67,15 @@ repros above the sweep-* block, queues for Steam 1.67 and EA 1.69 (damage step: 
 - Dry-runs of both queues: 8 ok, 0 warn, 0 fail.
 - selftest-all started 09:42:58, stopped 09:43:22 on request (another lane's gate was running): no verdict, no output.
   It belongs to this lane's own gate row. Still to do: selftest-all, gate-check, mutants (merger), live runs.
+
+## Update 2026-12-28 (rule review fixes; stopped at context cap)
+- Done: older-page load skips records of objects live off the lot and drops their children's parent rows
+  (clouded.cpp `ClBesideSkip` / `ClBesideVet`, `g_clElse`, `g_clOlderOk`), also with BesideSkip off (EA); notice only after
+  op 26 says damaged; -21 and failed older loads are told; busy drops the switch; -25 accepted; 1062 renamed to 1074.
+- saveguard 441/441 (the three `repair:` notice cases included).
+- Native NOT verified: compile of `probe-out/st-c.cmd` linked (before the busy assert was added to clouded-test.h),
+  `selftest.exe --clouded` gave no verdict in about 10 min and was stopped. Rerun `probe-out/st-c.cmd` (log st-c.log).
+- Not done: game case in the queues (object moved to a Sim's inventory, repair, one copy), version and kCloudedLotRepair
+  read-backs, builds.json `commit`, rebuild of ASI and packages, docs/1074 text on the skip.
+- Residual: an object moved to another lot that is clouded or not loaded is not live, so it is still doubled later.
+  Sims: pages are made only for lots with no Sim (docs/370 s.951); any record with a live saved id is skipped anyway.

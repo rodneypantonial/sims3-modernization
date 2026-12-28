@@ -430000,7 +430000,7 @@
   },
   {
     "id": "clouded-lot-repair-older-sv",
-    "bug": "docs/1062: a clouded lot whose newest page is damaged is repaired from an older page",
+    "bug": "docs/1074: a clouded lot whose newest page is damaged is repaired from an older page",
     "fix": "fixes-9998 / CloudedIc.Mark op 26",
     "save": "menu",
     "note": "NOT RUN (2026-12-28). Run by queues lot-repair-page-1228-*. Normal speed only.",

@@ -488,18 +488,19 @@ namespace Ts3Fixes
             int gate = SgRepairGate(id);
             if (gate == CloudedSaveGuardCore.kRepairOff) return;
             if (CbIndex(id) < 0) { sSgRepair[id] = true; return; }   // in already
+            // rc -4 is also a missing or locked file and a changed world source: only a page read as damaged is repaired or named
+            if (CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0) != -3) { sSgRepair[id] = true; ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " its page is not read as damaged"); return; }
             if (gate == CloudedSaveGuardCore.kRepairGo) { CbPageIn(id, "repair"); return; }
             sSgRepair[id] = true;
             ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " not automatic (household / unknown scope / held urns), pages kept");
             SgNotice(CloudedSaveGuardCore.RepairKeptNotice(SgOne(id)));
         }
 
-        // in CbPageIn right before the load (any page-in drops native's switch). Only a page native reads as damaged is passed over
+        // in CbPageIn right before the load (any page-in drops native's switch); the scan asked first that the page is damaged
         static void SgRepairSwitch(ulong id, string why)
         {
             if (why != "repair" || SgRepairGate(id) != CloudedSaveGuardCore.kRepairGo) return;
             sSgRepair[id] = true;
-            if (CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0) != -3) { ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " its page is not read as damaged"); return; }
             if (CloudedIc.Mark(26, Lo(id), Hi(id), 1, 1, 0, 0) == 4) { sSgFromOlder[id] = true; return; }
             ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " no usable older page, pages kept");
             SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));
@@ -507,19 +508,21 @@ namespace Ts3Fixes
 
         static void SgRepairEnd(ulong id, int rc)
         {
-            if (rc == -4 && !sSgRepair.ContainsKey(id)) sSgRepair[id] = false;
+            if ((rc == -4 || rc == -25) && !sSgRepair.ContainsKey(id)) sSgRepair[id] = false;   // -25: read whole and damaged, no copy loadable
             if (!sSgFromOlder.ContainsKey(id)) return;
             if (rc != 0 && rc != -21)
             {
                 sSgFromOlder.Remove(id);
-                if (CloudedSaveGuardCore.RepairRetry(rc)) sSgRepair[id] = false;
                 ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " failed rc=" + rc + ", pages kept");
+                if (CloudedSaveGuardCore.RepairRetry(rc)) sSgRepair[id] = false;
+                else SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id)));
                 return;
             }
             PatchCounters()[9998]++;
             string l = "save-guard: repaired lot=0x" + id.ToString("X16") + " from an older page rc=" + rc;
             ShortcutLog(l); DiagLine(l);
-            SgNotice(CloudedSaveGuardCore.RepairedNotice(SgOne(id)));
+            // -21: native counted other than the older page holds (records of objects live elsewhere do not count as missing)
+            SgNotice(rc == 0 ? CloudedSaveGuardCore.RepairedNotice(SgOne(id)) : CloudedSaveGuardCore.RepairedShortNotice(SgOne(id)));
         }
 
         static void SgPageInEnd(CbCheck k, int rc)

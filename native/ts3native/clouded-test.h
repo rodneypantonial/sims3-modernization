@@ -479,6 +479,7 @@ static void TestClSource() {
     const ClLot row = g_clSet[0];
     ClPrep p = {};
     // no page at all: the current one is unreadable (proves no damage), no older one
+    g_clOlderOk = true;
     assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_UNREADABLE && ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE && !g_clSwap.id);
     page(3, 5, true, ClStamp());
     page(1, 12, false, ClStamp());
@@ -486,6 +487,8 @@ static void TestClSource() {
     assert(ClSourceAsk(0x61, CL_ASK_CURRENT, false) == CL_SRC_BAD && ClSourceAsk(0x62, CL_ASK_CURRENT, false) == CL_SRC_NOROW);
     assert(ClSourceAsk(0x61, CL_ASK_ORIGINAL, true) == CL_SRC_NONE && ClSourceAsk(0x61, CL_ASK_LIBRARY, true) == CL_SRC_NONE && !g_clSwap.id);
     assert(ClSourceAsk(0x61, CL_ASK_OLDER, false) == CL_SRC_OLDER && !g_clSwap.id);  // the check changes nothing
+    g_clOlderOk = false, assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_NONE && !g_clSwap.id), g_clOlderOk = true;  // no skip, no older page
+    { const ClU64 req = g_clReq; g_clReq = 0x99; g_clSwap = ClSrcSwap{0x61, 1, 12}; assert(ClPageInImpl(0x61) == -2 && !g_clSwap.id); g_clReq = req; }  // busy: no load, no switch
     assert(!memcmp(&row, &g_clSet[0], sizeof row));
     // one load: the switched one passes its page check, the next is back on the row's own page
     assert(ClPageInPrep(0x61, p) == -4);
@@ -1922,6 +1925,15 @@ static void TestClouded() {
             obj[9] ^= 1, assert(kept()), obj[9] ^= 1;                       // another class under the sid
             live[10] = 0x400000, assert(kept()), live[10] = 0;              // the live one is going
             vec[1] = vec[0], assert(kept()), vec[1] = (DWORD)(uintptr_t)live;  // live on another lot
+            {  // docs/1074: older page, the object is live off the lot: skipped also with BesideSkip off, its child's row not linked
+                const int n = g_clBesideN;
+                vec[1] = vec[0], g_clBesideOn = false, g_clOlderIn = g_clInPageIn, g_clElseN = 0, g_clBesideRows = 0;
+                ClXctxRestore(), rows[0] = 7, rows[1] = sid, rows[3] = nu, rows[4] = 0x777;
+                ClReserveRetry(NULL, 0, 0x55, 0x66);
+                assert(ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && B::Dead() == nu && ClRemapCount() == p0 && g_clElseN == 1 && g_clBesideN == n);
+                assert(end() == 86 && rows[0] == 0 && rows[3] == nu);
+                g_clOlderIn = 0, g_clElseN = 0, g_clBesideOn = true, vec[1] = (DWORD)(uintptr_t)live, B::Dead() = 0;
+            }
             ClReserveRetry(NULL, 0, 0x55, 0x66), g_clRemapOld[p0] = 0x99;  // the pair at that place is another record's
             assert(!ClBesideSkip(0, sid, (DWORD)(uintptr_t)obj, p0) && !B::Dead() && ClRemapCount() == p0 + 1), g_clRemapN = p0;
             const bool saveLive = g_clReserveLive, saveKeep = g_clKeepOn;
