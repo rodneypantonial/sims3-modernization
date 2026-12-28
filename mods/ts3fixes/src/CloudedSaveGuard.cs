@@ -233,6 +233,7 @@ namespace Ts3Fixes
         static readonly Dictionary<ulong, int> sSgPartial = new Dictionary<ulong, int>();   // half loaded (lot -> loads so far): out until a later try loads the rest, or the world quits
         static Dictionary<ulong, int> sSgRc { get { return SaveRun.Cur.sSgRc; } set { SaveRun.Cur.sSgRc = value; } }   // this save: lot -> result of its last refused page-in
         static Dictionary<ulong, List<string>> sSgBeside { get { return SaveRun.Cur.sSgBeside; } set { SaveRun.Cur.sSgBeside = value; } }
+        static bool sSgTrip { get { return SaveRun.Cur.sSgTrip; } set { SaveRun.Cur.sSgTrip = value; } }   // the running save is a trip's: CloudedCore.TripWait holds for it
         static bool sSgMove { get { return SaveRun.Cur.sSgMove; } set { SaveRun.Cur.sSgMove = value; } }   // the running save is the town move's (CloudedSaveGuardCore.Ignored)
 
         static readonly Dictionary<ulong, int> sSgOutAsked = new Dictionary<ulong, int>();   // lot that is out -> the save that was first refused for it
@@ -685,6 +686,7 @@ namespace Ts3Fixes
             if (sSgT0 == 0) sSgT0 = System.Environment.TickCount | 1;
             while (CloudedCore.SaveRetry(left, travel || sSgMove || Instantiator.kCloudedSavePageInFirst, unchecked(System.Environment.TickCount - sSgT0)))
             {
+                if (CloudedCore.TripStop(sSgTrip, left, System.Environment.TickCount)) break;   // a trip does not wait for a stuck lot
                 SbAlive();   // the retry can take 30 s, the gate must not look left
                 long w0 = CbNowUs();
                 while (CbNowUs() - w0 < 50000) { try { using (SaveRun.Yield()) Simulator.Sleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { } }   // not in a task: wall time only

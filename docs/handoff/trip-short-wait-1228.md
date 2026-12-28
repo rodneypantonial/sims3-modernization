@@ -46,3 +46,9 @@ Done:
 
 Left: mutants of the new lines (5 in `CloudedCore.cs`, travelhold), savebarrier once, EA queue (item 5), design doc + pre-mortem +
 static review, docs/index.md, PLAN.md, fix-ledger.
+
+## Review fixes 2026-12-28
+- Done: TripWait scoped to trip saves and cleared on abort; pending drop = progress; set_speed normal before the trips in trip-wait-stuck/slow-1228. See docs/1073.
+- Pre-existing fails (not from this diff, by reading): savecomplete shape "no page-out in the save window", directsave shape "recheck right before the write". Both regexes are stale.
+- Not run: full selftest, gate, gate mutants, EA compile, game. Packages with these sources need a rebuild.
+- tools/selftest/saveaudit/run.ts: stubs and anchors updated for the lane and review changes; if it still fails, finish there.

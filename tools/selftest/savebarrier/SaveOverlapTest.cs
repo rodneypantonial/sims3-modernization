@@ -33,7 +33,7 @@ namespace Ts3Fixes
     }
 
     public static partial class Fixes
-    {
+    { static bool sThEdit;
         // the model world
         static bool sLotOut;                              // one born lot that is out and stays out
         static readonly List<string> sWritten = new List<string>(), sNotices = new List<string>(), sFiles = new List<string>(), sCopied = new List<string>();

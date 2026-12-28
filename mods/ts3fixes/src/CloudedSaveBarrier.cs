@@ -300,6 +300,7 @@ namespace Ts3Fixes
             if (unchecked(now - sSbIdleAt) <= (up ? SaveGate.kUploadMs : SaveGate.kStaleMs)) return;
             // Reset first: nobody stamped the gate all this time (a live save under it would), so a save left under it is dead too
             sSbIdle = false; sSbDead = false; SaveGate.Reset(); SaveThaw(); sSbSwept++;
+            CloudedCore.TripWait = false;   // the trip that froze is gone and the world plays on
             if (sSgPassport || sSgPrePaged.Count > 0) SgPreEnd(false);   // a replace whose save never came: its lots may go out again
             string l = "save-barrier: thawed, its owner is gone why=" + sSbWhy + " n=" + sSbSwept;
             ShortcutLog(l); DiagLine(l);
@@ -527,6 +528,8 @@ namespace Ts3Fixes
             SaveFreeze(kind);
             bool ownMove = !travel && CloudedSaveGuardCore.Written(travel, kind), over = false;
             sSgMove = ownMove;
+            bool trip = travel || ownMove || kind == CloudedSaveGuardCore.kHold || sThEdit;
+            sSgTrip = trip;
             int wrote = sSbWrote;
             string noSim = null;
             // a direct LoadSaveManager.SaveGame skips OptionsModel's flush; before DsBeforeSave, which makes the taken Sims again. Empty lists: nothing
@@ -585,10 +588,10 @@ namespace Ts3Fixes
                     delegate
                     {   // asked twice: DvRecheck may wait for frames
                         if (over || own != null && (over = !own())) return 11;
-                        sSgMove = ownMove;
+                        sSgMove = ownMove; sSgTrip = trip;
                         if (!DvRecheck(travel || ownMove || kind == CloudedSaveGuardCore.kHold)) return (uint)Sims3.SimIFace.LoadSaveManager.eLoadSaveErrorCode.kOtherError;
                         if (own != null && (over = !own())) return 11;
-                        sSgMove = ownMove;
+                        sSgMove = ownMove; sSgTrip = trip;
                         SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
                         if (SbLate()) return 11;   // hung past SbWait's ceiling: the name is no longer this save's
                         return write();

@@ -430293,6 +430293,13 @@
         "note": "guard and trip hold on again, page-ins still refused"
       },
       {
+       "cmd": "set_speed",
+       "args": {
+        "speed": "normal"
+       },
+       "note": "the trip is queued on a Sim: a paused clock never runs it"
+      },
+      {
         "cmd": "travel_vacation",
         "args": {
           "world": "france",
@@ -430728,6 +430735,13 @@
         },
         "mustMatch": "cloudedborn: hold left [1-9]",
         "hollow": "no lot is clouded at departure"
+      },
+      {
+       "cmd": "set_speed",
+       "args": {
+        "speed": "normal"
+       },
+       "note": "the trip is queued on a Sim: a paused clock never runs it"
       },
       {
         "cmd": "travel_vacation",

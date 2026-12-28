@@ -18,6 +18,9 @@
 // mutant: ["the flag stays after a refused trip home", "finally { if (!go) ThHomeOff(); }", "finally { }"]
 // mutant: ["the flag stays after a throw", "{ ThHomeOff(); ThLog(", "{ ThLog("]
 // mutant: ["a stuck hold keeps the long save wait", "if (step == CloudedTravelHoldCore.kGo) CloudedCore.TripWait = false;", "CloudedCore.TripWait = false;"]
+// mutant: ["a pending drop is not progress", "if (RcDropPending(id) && !RcDropStuck(id)) stamp = CbNowUs();", ""]
+// mutant: ["a swept trip keeps the short wait", "CloudedCore.TripWait = false;   // the trip that froze", "// the trip that froze"]
+// mutant: ["a thrown edit town keeps the short wait", "{ CloudedCore.TripWait = false; if (!SbBusy()) SaveThaw(); }", "{ if (!SbBusy()) SaveThaw(); }"]
 // mutant: ["the hold waits the long save wait", "CloudedCore.TripSign = ThTripSign; CloudedCore.TripStart();   // short page-in wait", ""]
 // mutant: ["a lot without scripts does not hold the trip", "SgOutCount() != 0 || sSgNoScript.Count > 0 || ", "SgOutCount() != 0 || "]
 // mutant: ["a lot without scripts is not counted as left", " + sSgNoScript.Count + ", " + "]
@@ -69,7 +72,8 @@ namespace Ts3Fixes
         }
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
-        static void ThReset() { sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThFares.Clear(); CloudedCore.TripWait = false; sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
+        static bool sThEdit;   // inside EA's EditWorld: a save there is the trip's own
+        static void ThReset() { sThEdit = sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThFares.Clear(); CloudedCore.TripWait = false; sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = ObjectGuid.InvalidObjectGuid; }
 
         // what CloudedCore.TripMore watches: any sign that a page-in is under way
         static void ThTripSign(out int objects, out long stamp)
@@ -80,6 +84,7 @@ namespace Ts3Fixes
             {
                 objects += Math.Max(0, CloudedIc.LotCount(Lo(id), Hi(id)));
                 if (RecloudCore.SinceFlushUs(id, sRcFlushedAt, CbNowUs()) < RecloudCore.kFlushSettleUs) stamp = CbNowUs();   // settling ends by itself
+                if (RcDropPending(id) && !RcDropStuck(id)) stamp = CbNowUs();   // the game still lets go of the dropped objects (stuck from kDropStuckUs)
             }
         }
 
@@ -492,8 +497,13 @@ namespace Ts3Fixes
                     SaveFreeze("edit other town");
                 }
                 bool ok = false;
+                sThEdit = froze;
                 try { EditOrig(world, back); ok = true; }
-                finally { if (froze && !ok && !SbBusy()) SaveThaw(); }   // audit F3
+                finally
+                {
+                    sThEdit = false;
+                    if (froze && !ok) { CloudedCore.TripWait = false; if (!SbBusy()) SaveThaw(); }   // audit F3
+                }
             }
             public static void EditOrig(WorldName world, bool back) { }   // GameStates.EditWorld
         }

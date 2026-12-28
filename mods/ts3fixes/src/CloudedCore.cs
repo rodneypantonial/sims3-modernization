@@ -372,11 +372,11 @@ namespace Ts3Fixes
         // retry while a save has lots out (a known count) and its ceiling is not reached; travel waits longer, it has no refusal after it
         public static bool SaveRetry(int leftDeferred, bool travel, long waitedMs)
         {
-            if (TripWait && leftDeferred > 0 && !TripMore(leftDeferred, Environment.TickCount)) return false;
             return leftDeferred > 0 && waitedMs < (travel ? kSaveRetryTravelMs : kSaveRetryMs);
         }
         // trip-short-wait-1228: a trip never stops for a stuck lot. TripWait is set by the travel hold (CloudedTravelHold.cs): inside its
-        // attempts, and after a stuck hold until the trip is off or the world quits. The page-in wait then ends once NOTHING has moved for
+        // attempts, and after a stuck hold until the trip is off, its frozen state is swept or the world quits. Only the hold and the trip's
+        // own saves (SaveRun.sSgTrip) read it, never a player save. Their page-in wait then ends once NOTHING has moved for
         // kTripStuckMs (over the 1 s flush settle): no lot came in, no new object stands on a lot still out, no page-in step or flush
         // (TripSign). A lot that crawls without end ends at kSaveRetryTravelMs (30 s) per wait, as before.
         public const int kTripStuckMs = 1100;
@@ -385,6 +385,7 @@ namespace Ts3Fixes
         public static TripSignFn TripSign;
         static bool sTripArmed; static int sTripBest, sTripAt, sTripObj, sTripDry; static long sTripStamp;
         public static void TripStart() { TripWait = true; sTripArmed = false; }
+        public static bool TripStop(bool tripSave, int left, int nowMs) { return TripWait && tripSave && left > 0 && !TripMore(left, nowMs); }
         public static bool TripMore(int left, int nowMs)
         {
             int obj = 0; long stamp = 0;
@@ -540,6 +541,7 @@ namespace Ts3Fixes
                 && f.HouseholdProperty == kNo && f.ActiveLot == kNo;
         }
 
+        // mutant: ["a player save takes the trip's short wait", "return TripWait && tripSave &&", "return TripWait &&"]
         // mutant: ["a step is not progress", "|| stamp != sTripStamp", ""]
 // mutant: ["loaded objects are not progress", "|| obj > sTripObj", ""]
 // mutant: ["one long frame is stuck", "|| sTripDry < 2", ""]

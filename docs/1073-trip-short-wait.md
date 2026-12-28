@@ -10,7 +10,8 @@ Branch `bugfix/trip-short-wait-1228`, base 64c7d9324. Working notes: `docs/hando
 
 ## Static review (own diff, 2026-12-28)
 - The full copy before a stuck lot is written over is unchanged (`SgCopyDeferred`, `CloudedSaveGuard.cs`).
-- `TripWait` is static: a save between a stuck hold and the world quit also gets the short wait.
+- Review fixes: only the hold, travel, town-move and Edit Town saves read `TripWait` (`SaveRun.sSgTrip`, `CloudedCore.TripStop`); a player save never does. A thrown `EditOrig` and the sweep of an ownerless freeze clear it (BoardOrig true then no trip, HomeOrig returns without leaving: cleared by the sweep, up to `kStaleMs` later). That the Edit Town save runs inside `EditOrig` is [inferred].
+- Review fix: `ThTripSign` counts a pending drop destroy as progress until `RcDropStuck` (`kDropStuckUs` 5 s); before, a lot was left out about 2.1 s after its flush [verified by reading]. Mutants for the two fixes: 4/4 killed (travelhold).
 - Mutants (each selftest alone): travelhold 33/33 killed (after retargeting one stale mutant line and dropping one whose code is gone), savebarrier 8/8, save overlap 36/36, queued save 84/84.
 - EA 1.69 compile and `refs-resolve-check`: ok (handoff).
 

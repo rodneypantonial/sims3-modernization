@@ -26,9 +26,10 @@ static class TravelHoldTest
         Ok(CloudedCore.TripMore(2, -500) && CloudedCore.TripMore(2, 0) && CloudedCore.TripMore(2, 599) && !CloudedCore.TripMore(2, 600), "nothing moves for 1100 ms: ends");
         Ok(CloudedCore.TripMore(1, 5000) && CloudedCore.TripMore(1, 6099), "a lot came in: the time starts again");
         Ok(!CloudedCore.TripMore(1, 6100) && !CloudedCore.TripMore(2, 6200), "the retry and the trip's save do not wait again");
-        Ok(!CloudedCore.SaveRetry(1, true, 0) || CloudedCore.TripMore(1, Environment.TickCount), "trip wait asked by SaveRetry");
+        Ok(CloudedCore.TripStop(true, 1, 6300), "a trip save stops on the spent wait");
+        Ok(!CloudedCore.TripStop(false, 1, 6300), "a player save does not take the trip's wait");
         CloudedCore.TripStart();
-        Ok(CloudedCore.SaveRetry(1, true, 0), "a new trip waits again");
+        Ok(!CloudedCore.TripStop(true, 1, 0), "a new trip waits again");
         CloudedCore.TripStart();
         Ok(CloudedCore.TripMore(1, 0) && CloudedCore.TripMore(1, 5000), "one long frame is not stuck: two quiet looks first");
         // a big lot: docs measure 14.2 s longest, p90 7.6 s (RecloudCore.kLoadMs note); here 5 s with steady steps, one lot, no count change
