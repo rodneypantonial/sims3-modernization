@@ -4,7 +4,7 @@
 // or a [QuitDiag] "quitdiag crash" line, or an Apex / EA crash report written since the quit = "FAIL: game died at quit"; still running after --exit-s = "FAIL: quit hang".
 // Before the quit it writes /memory and /native to $TS3_AFTERRUN_FILE (queue.ts quitsGame jobs read their "after" numbers there).
 // Run by queue.ts as run.script (job quitsGame: true; the game is gone at the end by design).
-//   node tools/harness/quit-cycle.ts [--minutes 2] [--save-name QuitCrash-x] [--exit-s 120] [--port 47891] [--patches '{"quitsimreset":true}']
+//   node tools/harness/quit-cycle.ts [--minutes 2] [--save-name QuitCrash-x] [--exit-s 120] [--port 47891] [--patches '{"quitsimreset":true}'] [--reset-sim]
 //   node tools/harness/quit-cycle.ts --self-check
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
@@ -69,7 +69,7 @@ function selfCheck() {
 
 if (import.meta.main ?? process.argv[1]?.endsWith('quit-cycle.ts')) {
   const { values } = parseArgs({ options: { minutes: { type: 'string', default: '2' }, 'save-name': { type: 'string', default: `QuitCrash-${new Date().toISOString().slice(11, 16).replace(':', '')}` },
-    'exit-s': { type: 'string', default: '120' }, port: { type: 'string', default: '47891' }, patches: { type: 'string' }, 'self-check': { type: 'boolean', default: false } } });
+    'exit-s': { type: 'string', default: '120' }, port: { type: 'string', default: '47891' }, patches: { type: 'string' }, 'reset-sim': { type: 'boolean', default: false }, 'self-check': { type: 'boolean', default: false } } });
   if (values['self-check']) { selfCheck(); process.exit(0); }
   const base = `http://127.0.0.1:${values.port}`;
   const get = async (p: string, ms = 20000) => { try { return await (await fetch(`${base}/${p}`, { signal: AbortSignal.timeout(ms) })).json(); } catch { return null; } };
@@ -105,7 +105,7 @@ if (import.meta.main ?? process.argv[1]?.endsWith('quit-cycle.ts')) {
   if (process.env.TS3_AFTERRUN_FILE) writeFileSync(process.env.TS3_AFTERRUN_FILE, JSON.stringify({ mem: await get('memory'), native: await get('native') }));
   // 4. quit to desktop; the game may not answer the command itself
   const off = existsSync(LOG) ? statSync(LOG).size : 0, quitT = Date.now();
-  const q = await ag('quit_game', undefined, 5000);
+  const q = await ag('quit_game', values['reset-sim'] ? { reset_sim: true } : undefined, 5000);
   console.log(`${stamp()} quit_game: ${q?.ok ? 'ok' : q?.error ?? 'no answer (expected while quitting)'}`);
   let exited = false;
   for (const t0 = Date.now(); Date.now() - t0 < exitS * 1000 && !(exited = !gameRunning());) await sleep(1000);
