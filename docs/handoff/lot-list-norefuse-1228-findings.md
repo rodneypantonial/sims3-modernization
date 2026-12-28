@@ -152,7 +152,10 @@ savebarrier, householdexempt, saveaudit; then selftest-all, builds.json, queue, 
   or when neither copy nor rename works. Tests: `NewNameFails` in SepSaveTest.cs.
 - Dead code: `DsRefuseText` and `UnloadDesimCore.SaveRefuses` removed, with the source checks and mutant rows that only read them
   (clearnpc, lostsim, unloaddesim). The text helpers it called (`OnceText`, `ShortText`, `RefuseText`, ...) now have tests only.
-- Native op 25, result 3: assert added beside the -2 one (clouded-test.h).
+- Native op 25, result 3 is NOT tested (-2 is). Tried: x.dat held open with FILE_SHARE_DELETE only, then `save(0, 0)` on the backstop arm; the
+  assert `g_swKeepRes == 3 && op 25 == 3, then 0` failed (setup or code, not known). Taken out again; native selftest not rerun after that.
+- Results: saveguard, saveaudit, lostsim, clearnpc, unloaddesim, householdexempt PASS; 1.67 and 1.69 compile. savebarrier exit 1: mutant "a new name
+  blocks the save" survives, its case never reaches the `TargetGone` test (needs the lost-Sim warning path with no file of that name).
 - g0w assert, selftest.cpp:537: depends on time. The 50 ms job must still run when `CallThunk` starts; a pause of more than
   50 ms between the poll and the call breaks it [inferred from the test code].
 - Open: a plain save (not a kept name) whose copy failed and whose new-name write then fails is still not written, only told
