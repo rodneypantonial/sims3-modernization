@@ -297,12 +297,14 @@ namespace Ts3Fixes
         public static string SepOutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again to retry."; }
         public static string SepKeptNotice(string name, string lots) { return "The save \"" + name + "\" was not replaced: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ". It was not deleted."; }
         public static string ReplaceFailedNotice(string name) { return "The new save was not written. The save it was to replace is kept in your Saves folder as \"" + name + ".sims3.keep-...\": rename it to \"" + name + ".sims3\" to get it back."; }
-        // docs/handoff/save-keep-old-1228.md: native's answer (ClIcCarry op 26): 1 old save in a .keep folder, 2 still in .backup, 3 no copy
-        public static string OldSaveNotice(string name, int kept)
+        // docs/handoff/save-keep-old-1228.md: native's answer (ClIcCarry op 26): 1 old save in a .keep folder, 2 still in .backup, 3 no copy, 4 part of it
+        public static string OldSaveNotice(string name, int kept, string folder)
         {
-            return kept == 1 ? "Your earlier save \"" + name + "\" is kept in your Saves folder as \"" + name + ".sims3.keep-...\" (date and time). If this save failed, move \"" + name + ".sims3\" away and rename that folder to it."
-                : kept == 2 ? "Your earlier save \"" + name + "\" is in your Saves folder as \"" + name + ".sims3.backup\" and could not be renamed. Copy that folder somewhere safe."
-                : "No copy of your earlier save \"" + name + "\" could be made before it was replaced.";
+            string safe = "Your earlier save \"" + name + "\" is safe in your Saves folder, in the folder \"";
+            return kept == 1 ? safe + folder + "\". If this save failed or the earlier one is not in the load list, remove the ending that starts with \".keep-\" from the folder name (move any other \"" + name + ".sims3\" folder out of the way first)."
+                : kept == 2 ? safe + name + ".sims3.backup\". Copy that folder somewhere safe before you save again. To use it, remove the ending \".backup\" from the folder name (move any other \"" + name + ".sims3\" folder out of the way first)."
+                : kept == 4 ? "Only part of your earlier save \"" + name + "\" could be set aside, in the folder \"" + folder + "\" in your Saves folder, because a file of it was in use. Keep that folder."
+                : "No copy of your earlier save \"" + name + "\" could be made, and its folder could not be moved, before it was replaced.";
         }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
         public static string OutNotice(string lots) { return "Not saved: these lots could not be loaded back: " + lots + ". Your game and your last save are unchanged. Save again: if they still cannot load, the game is saved after a safety copy of your old save, and their content may be lost."; }

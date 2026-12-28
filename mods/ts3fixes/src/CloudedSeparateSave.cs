@@ -144,7 +144,12 @@ namespace Ts3Fixes
         {
             int kept = 0;
             try { kept = CloudedIc.Carry(26, 0, 0); } catch (Exception) { }   // older asi
-            if (kept >= 1 && kept <= 3) SgNotice(CloudedSaveGuardCore.OldSaveNotice(CloudedSaveGuardCore.Bare(wrote), kept));
+            if (kept >= 1 && kept <= 4)
+            {
+                string folder = "";
+                try { for (int i = 0, c; i < 260 && (c = CloudedIc.Carry(27, (ulong)i, 0)) > 0; i++) folder += (char)c; } catch (Exception) { }
+                SgNotice(CloudedSaveGuardCore.OldSaveNotice(CloudedSaveGuardCore.Bare(wrote), kept, folder));
+            }
             if (r == 0 && !travel) SbNoteUnmark(CloudedSaveGuardCore.Bare(wrote));   // any route: an earlier failed save of this name is over
             if (!SaveRun.SepIn(Simulator.CurrentTask.Value) || sSgReplacedTask == 0) SgReplacedDone(r == 0, travel ? "" : wrote);
             return r;

@@ -2311,8 +2311,21 @@ static void SvFlush() {  // steps 9 and 11 flush the new save folder
     SaveFlushHook(p);
 }
 static void SvFile(const wchar_t* rel, const char* text);
+static u64 SvHash(const wchar_t* rel);
+static HANDLE SvLock(const wchar_t* rel) {
+    wchar_t p[MAX_PATH];
+    swprintf_s(p, L"%s\\%s", g_sv, rel);
+    const HANDLE h = CreateFileW(p, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+    assert(h != INVALID_HANDLE_VALUE);
+    return h;
+}
 static DWORD __fastcall FakeCopy(void*, void*, const wchar_t*, int) {
     if (g_svCopyFail) {  // the target is left half written
+        wchar_t t[MAX_PATH];  // as the game: the old target goes, then the copy stops half way
+        swprintf_s(t, L"%s\\Saves\\Foo.sims3", g_sv);
+        RemoveTree(t);
+        CreateDirectoryW(t, NULL);
+        SvFile(L"Saves\\Foo.sims3\\World_0x1.nhd", "half");
         SvFile(L"Saves\\Foo.sims3\\Meta.data", "half");
         if (g_svHoldShare >= 0) {
             wchar_t p[MAX_PATH];
@@ -2430,6 +2443,64 @@ static void TestSaveKeep(int which) {
         swprintf_s(p, L"%s\\Saves\\Foo.sims3.keep-*", g_sv);
         WIN32_FIND_DATAW f;
         assert(FindFirstFileW(p, &f) == INVALID_HANDLE_VALUE);
+    } else if (which == 5) {  // failed save with a stuck .backup, a good save, then a save that can copy and rename nothing
+        g_svCopyFail = true;
+        g_svHoldShare = 0;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0x10);
+        g_svCopyFail = false;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0);
+        SvFile(L"Saves\\Foo.sims3\\Meta.data", "second save");
+        const u64 second = SvHash(L"Saves\\Foo.sims3");
+        const HANDLE lk = SvLock(L"Saves\\Foo.sims3\\World_0x1.nhd");
+        g_svCopyFail = true;
+        g_svHoldShare = -1;
+        SaveGameHook(NULL, NULL, g_svDesc, 0, 0);
+        CloseHandle(lk);
+        CloseHandle(g_svHeld);
+        assert(SvHash(L"Saves\\Foo.sims3") == second || SvKeeps(second) == 1);
+    } else if (which == 6) {  // the .backup stays stuck and saves keep failing: one copy of an unchanged target
+        g_svCopyFail = true;
+        g_svHoldShare = 0;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0x10);
+        const u64 half = SvHash(L"Saves\\Foo.sims3");
+        g_svHoldShare = -1;
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0x10 && g_swKept == 2);
+        Sleep(1100);  // another second: another name
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0x10 && g_swKept == 2 && SvKeeps(half) == 1);
+        CloseHandle(g_svHeld);
+    } else if (which == 7) {  // no .nhd and the copy fails: the folder is renamed; a file held too: the rest is moved
+        g_svReachBackup = false;
+        swprintf_s(p, L"%s\\Saves\\Foo.sims3\\World_0x1.nhd", g_sv);
+        assert(DeleteFileW(p));
+        swprintf_s(p, L"%s\\Saves\\Foo.sims3\\", g_sv);
+        wchar_t longName[MAX_PATH] = {};
+        wcscpy_s(longName, p);
+        for (size_t i = wcslen(longName); i < 250; i++) longName[i] = L'a';  // fits here, not under <name>.keep-<UTC>.part
+        SvFile(longName + wcslen(g_sv) + 1, "long");
+        const u64 old = SvHash(L"Saves\\Foo.sims3");
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && g_swKept == 1);
+        wchar_t from[MAX_PATH], to[MAX_PATH];
+        swprintf_s(from, L"%s\\Saves\\%s", g_sv, g_swKeptName);
+        swprintf_s(to, L"%s\\Saves\\Foo.sims3", g_sv);
+        assert(MoveFileW(from, to) && SvHash(L"Saves\\Foo.sims3") == old);
+        const HANDLE lk = SvLock(L"Saves\\Foo.sims3\\Meta.data");
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && g_swKept == 4);
+        CloseHandle(lk);
+        swprintf_s(p, L"Saves\\%s\\Sub\\x.package", g_swKeptName);
+        assert(SvExists(p) && SvExists(L"Saves\\Foo.sims3\\Meta.data"));
+        swprintf_s(from, L"%s\\Saves\\%s", g_sv, g_swKeptName);  // the long name back to a length that can be removed
+        for (WIN32_FIND_DATAW f;;) {
+            swprintf_s(to, L"%s\\a*", from);
+            const HANDLE h = FindFirstFileW(to, &f);
+            if (h == INVALID_HANDLE_VALUE) break;
+            FindClose(h);
+            wchar_t l[400];
+            swprintf_s(l, L"\\\\?\\%s\\%s", from, f.cFileName);
+            assert(DeleteFileW(l));
+        }
+        SvFile(L"Saves\\Foo.sims3\\World_0x1.nhd", "world");
+        g_swKept = 3;  // an earlier save's answer nobody read
+        assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && g_swKept == 0);
     } else {  // the rename fails (a file of .backup is locked): the next save goes through and leaves it, a later one keeps it
         const u64 old = SvHash(L"Saves\\Foo.sims3");
         g_svCopyFail = true;

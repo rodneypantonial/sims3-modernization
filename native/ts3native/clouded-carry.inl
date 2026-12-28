@@ -439,6 +439,7 @@ static int ClCarryImpl(int op, ClU64 id) {
     // mutant: ["op 25 copies", "SwKeepNow(ClRoot() ? g_clRoot : L\"\", true)", "SwKeepNow(ClRoot() ? g_clRoot : L\"\")"]
     if (op == 25) return SwKeepNow(ClRoot() ? g_clRoot : L"", true);  // the replaced save kept under a .keep name, docs/1071
     if (op == 26) { const int k = g_swKept; g_swKept = 0; return k; }  // the old save was kept aside: told once
+    if (op == 27) return id < MAX_PATH ? (int)g_swKeptName[(size_t)id] : 0;  // the kept folder's name
     if (op == 19) return SwKeepNow(ClRoot() ? g_clRoot : L"");  // the named save's full copy now, before a trip destroys an urn
     if (!g_clCarryOn || !g_clSaveLoad) return -1;
     switch (op) {
