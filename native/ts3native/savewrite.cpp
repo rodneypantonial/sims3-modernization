@@ -482,11 +482,11 @@ static bool SwEqualsKept(const wchar_t* dir) {
     WIN32_FIND_DATAW d;
     WCpy(saves, dir);
     CutLast(saves);
-    if (PathFmt(p, L"%s.backup", dir) && SwSame(dir, p) && SwSame(p, dir)) return true;
+    if (PathFmt(p, L"%s.backup", dir) && SwSame(dir, p)) return true;
     const HANDLE f = PathFmt(pat, L"%s.keep-*", dir) ? FindFirstFileW(pat, &d) : INVALID_HANDLE_VALUE;
     if (f == INVALID_HANDLE_VALUE) return false;
     bool same = false;
-    do same = !EndsWithI(d.cFileName, L".part") && Join(p, saves, d.cFileName) && SwSame(dir, p) && SwSame(p, dir);
+    do same = !EndsWithI(d.cFileName, L".part") && Join(p, saves, d.cFileName) && SwSame(dir, p);
     while (!same && FindNextFileW(f, &d));
     FindClose(f);
     return same;
@@ -578,13 +578,25 @@ static bool SwTripSource(const wchar_t* nhd, wchar_t (&src)[MAX_PATH]) {
     return false;
 }
 // Is b a whole copy of a (file or folder)? Every file of a with the same bytes in b; anything unreadable is "no"
+static int SwEntries(const wchar_t* dir) {
+    wchar_t p[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    const HANDLE h = PathFmt(p, L"%s\\*", dir) ? FindFirstFileW(p, &d) : INVALID_HANDLE_VALUE;
+    if (h == INVALID_HANDLE_VALUE) return -1;
+    int n = 0;
+    do n += wcscmp(d.cFileName, L".") && wcscmp(d.cFileName, L"..");
+    while (FindNextFileW(h, &d));
+    FindClose(h);
+    return n;
+}
+// same files and same bytes, nothing extra on either side
 static bool SwSame(const wchar_t* a, const wchar_t* b) {
     const DWORD at = GetFileAttributesW(a), bt = GetFileAttributesW(b);
     if (at == INVALID_FILE_ATTRIBUTES || bt == INVALID_FILE_ATTRIBUTES || (at & FILE_ATTRIBUTE_DIRECTORY) != (bt & FILE_ATTRIBUTE_DIRECTORY)) return false;
     if (at & FILE_ATTRIBUTE_DIRECTORY) {
         wchar_t p[MAX_PATH], x[MAX_PATH], y[MAX_PATH];
         WIN32_FIND_DATAW d;
-        if (!PathFmt(p, L"%s\\*", a)) return false;
+        if (SwEntries(a) != SwEntries(b) || !PathFmt(p, L"%s\\*", a)) return false;
         HANDLE h = FindFirstFileW(p, &d);
         if (h == INVALID_HANDLE_VALUE) return false;
         bool ok = true;
@@ -599,7 +611,8 @@ static bool SwSame(const wchar_t* a, const wchar_t* b) {
     HANDLE fa = CreateFileW(a, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     HANDLE fb = CreateFileW(b, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     u8* m = (u8*)malloc(0x20000);
-    bool ok = fa != INVALID_HANDLE_VALUE && fb != INVALID_HANDLE_VALUE && m;
+    LARGE_INTEGER za, zb;  // another size: nothing to read
+    bool ok = fa != INVALID_HANDLE_VALUE && fb != INVALID_HANDLE_VALUE && m && GetFileSizeEx(fa, &za) && GetFileSizeEx(fb, &zb) && za.QuadPart == zb.QuadPart;
     for (DWORD na = 1, nb = 0; ok && na;)
         ok = ReadFile(fa, m, 0x10000, &na, NULL) && ReadFile(fb, m + 0x10000, 0x10000, &nb, NULL) && na == nb && !memcmp(m, m + 0x10000, na);
     free(m);

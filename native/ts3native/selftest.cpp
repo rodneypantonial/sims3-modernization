@@ -2565,6 +2565,9 @@ static void TestSaveKeep(int which) {
         RemoveTree(dir);
         assert(CopyTree(keep, dir));
         assert(SaveGameHook(NULL, NULL, g_svDesc, 0, 0) == 0 && SvKeeps(old) == 1);
+        assert(SwSame(dir, keep) && SwSame(keep, dir));  // one extra file on either side: not the same
+        SvFile(L"Saves\\Foo.sims3\\extra", "x");
+        assert(!SwSame(dir, keep) && !SwSame(keep, dir));
     } else if (which == 14) {  // the .unsure copy of a half target fails (path too long for it): the target is renamed instead
         g_svCopyFail = g_svCrash = true;
         SvCrashSave();
