@@ -1067,8 +1067,8 @@
       "note": "[est 25 min] far Sim Xander Clavell was lost here: claim wake made the body, Overwatch was refused and destroyed it. Now the check must be allowed and the body stay.",
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
       "iniBase": "game-copy/ts3native.ini.epvenue-slice-fix3-1225-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.far-recover-body-1227-ea169",
-      "pinReason": "lane test build far-recover-body-1227-ea169 (agent stays claims-tied-fix-1223b: agent source unchanged); asi follow-up-fold-1224-ea169 (gate code 40); ini with the EA crash keys on",
+      "fixesPackage": "game-copy/ts3fixes.package.far-recover-body-1228-ea169",
+      "pinReason": "lane test build far-recover-body-1228-ea169 (agent stays claims-tied-fix-1223b: agent source unchanged); asi follow-up-fold-1224-ea169 (gate code 40); ini with the EA crash keys on",
       "releaseDefaults": true,
       "save": "menu",
       "gameArgs": [

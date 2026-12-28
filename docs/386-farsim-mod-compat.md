@@ -466,3 +466,5 @@ Pre-mortem:
 
 Pre-mortem: all 3 asks cancel and the job stays hollow (then find the writer). A retry hides a lot that EA writes on every attempt: each cancel is printed as `recloud_free transient`, count them in the job log.
 Static review: only the recloud_free step loop changes; accept patterns, household refusal and logForbid are unchanged (docs/1024).
+
+2026-12-28: the pinned 1227 package had farviewcars on without the FvcRoad fix (slow synchronous road searches per frame). Ported (d7e43c7a6 as e08443b92); queue `far-recover-body-rerun2-1228-ea` now pins EA package `ts3fixes.package.far-recover-body-1228-ea169` (same tuning). Not run in game.

@@ -13,3 +13,5 @@ The worktree now has a `game-copy` junction (made by queue dry-run preflight): u
 
 far-recover-body rerun2 (2026-12-28, `test/far-recover-body-retry-1227`, NOT RUN): frb-claims-tied was hollow (no teen or older on the farnpc lot 3 s after placing). Harness: `farnpc-teen` + `tied-npc` wait (3feb7d9cf); a placed Sim our code removes FAILs. Fix unchanged. EA package `ts3fixes.package.far-recover-body-1227-ea169`. Queue `far-recover-body-rerun2-1228-ea`.
 Cause of the loss between placing and tied-arm: not proven (walked off or our take; rerun2 tells which). Not run in game, no gate.
+
+2026-12-28: the pinned 1227 package had farviewcars on without the FvcRoad fix (slow synchronous road searches per frame). Ported (d7e43c7a6 as e08443b92); queue `far-recover-body-rerun2-1228-ea` now pins EA package `ts3fixes.package.far-recover-body-1228-ea169` (same tuning). Not run in game.
