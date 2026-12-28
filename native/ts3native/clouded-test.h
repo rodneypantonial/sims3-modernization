@@ -587,6 +587,15 @@ static void TestClPend() {
             ClStaleRelease(dir, g_clSet, g_clSetN), assert(!there(r1) && !there(k));  // the mark goes when a written list names the page
             // a denied file is a locked one, not a damaged one
             assert(ClLocked(ERROR_ACCESS_DENIED));
+            {   // a denial has a ceiling, a lock does not; only that file's clock, restarted by a read that is not denied
+                const DWORD denied = ERROR_ACCESS_DENIED, shared = ERROR_SHARING_VIOLATION;
+                auto wait = [] { for (ClDeniedFile& e : g_clDenied) if (e.hash) e.since -= CL_DENIED_MS; };
+                assert(ClBusy(denied, L"a") && ClBusy(shared, L"b"));
+                wait();
+                assert(!ClBusy(denied, L"a") && !ClBusy(denied, L"a") && ClBusy(denied, L"c") && ClBusy(shared, L"b"));
+                assert(!ClBusy(0, L"a") && ClBusy(denied, L"a") && !ClBusy(0, L"c"));
+                ClBusy(0, L"a");
+            }
             {   // the lot's page-in waits while its newest page stays locked, then takes it
                 twin(), age(p1, 11), age(c1, 11), lock();
                 assert(open(12) == 1 && ClStaleOf(L1) == 2 && !ClStaleHold(L1));  // no row behind it: nothing to hold

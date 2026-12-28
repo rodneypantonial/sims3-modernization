@@ -411,6 +411,10 @@ namespace Ts3Fixes
         public static string RepairFailedNotice(string lots) { return "A damaged lot could not be restored from its older copy: " + lots + ". Its copies are kept."; }
         public static string NoOlderNotice(string lots) { return "This damaged lot has no older copy to restore it from: " + lots + ". Nothing was deleted; the damaged copy is kept."; }
         public static string RepairKeptNotice(string lots) { return "This damaged lot is not restored automatically (it may concern your household): " + lots + ". Nothing was changed; its copies are kept."; }
+        // native's older page is in (the newest stayed locked, or was damaged); a repair from an older page has its own notices
+        // mutant: ["a repaired lot is also told as older", "&& !repaired", ""]
+        public static bool SayOlder(bool pageIn, bool older, bool repaired) { return pageIn && older && !repaired; }
+        public static string OlderCopyNotice(string lots) { return "An older copy of this lot was loaded, because the newest one could not be read: " + lots + ". Recent changes on the lot, such as new or moved objects, may be missing. The newer copy is kept."; }
 
         public const string kCheckThrewAgain = "One of the mod's save checks failed again: this save was not checked. Keep the earlier copy of your save if one was made (its name ends in .keep- and the time).";
         public const string kTripCheckThrew = "One of the mod's save checks failed. The trip or move goes ahead; the save is copied first where possible, unless that was done before.";

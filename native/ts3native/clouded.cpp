@@ -559,6 +559,27 @@ static u8* ClReadAll(const wchar_t* path, DWORD* len, DWORD* err = NULL) {
 // mutant: ["a denied file reads as damaged", "|| err == ERROR_ACCESS_DENIED; }", "; }"]
 // another process holds the file for now (a scanner or a pending delete answers "denied"): it says nothing about what is in it
 static bool ClLocked(DWORD err) { return err == ERROR_SHARING_VIOLATION || err == ERROR_LOCK_VIOLATION || err == ERROR_ACCESS_DENIED; }
+// A denial can be for good (unlike a lock): after 30 s per file it stops reading as "busy" and the damaged path takes over (warn,
+// older copy, repair; nothing deleted). A read that is not denied restarts the clock.
+static const DWORD CL_DENIED_MS = 30000;
+struct ClDeniedFile { DWORD hash; ULONGLONG since; };
+static ClDeniedFile g_clDenied[64];  // shortcut: with more denied files at once the oldest slot is reused and its clock restarts
+static int g_clDeniedAt;
+// mutant: ["a file denied for good is busy for ever", "return GetTickCount64() - d->since < CL_DENIED_MS;", "return true;"]
+// mutant: ["a readable file keeps its old denial clock", "if (d) d->hash = 0;", ""]
+static bool ClBusy(DWORD err, const wchar_t* file) {
+    DWORD h = 2166136261u;
+    for (const wchar_t* c = file; *c; c++) h = (h ^ *c) * 16777619u;
+    ClDeniedFile* d = NULL;
+    for (ClDeniedFile& e : g_clDenied)
+        if (e.hash == h) d = &e;
+    if (err != ERROR_ACCESS_DENIED) {
+        if (d) d->hash = 0;
+        return ClLocked(err);
+    }
+    if (!d) d = &g_clDenied[g_clDeniedAt++ % 64], *d = ClDeniedFile{h, GetTickCount64()};
+    return GetTickCount64() - d->since < CL_DENIED_MS;
+}
 // temp, flush, rename over. docs/395 [Clouded] Offload flush: the flush and the write-through move to the worker (CoPostFlush);
 // the bytes, the rename and the result are the sim thread's as before. sync: on disk when this returns, whatever the offload switch
 static bool ClWriteAll(const wchar_t* path, const void* data, DWORD n, bool sync = false) {  // a failed write leaves no .tmp
@@ -2401,7 +2422,8 @@ static const char* ClPageFile(ClU64 id, DWORD gen, DWORD seal, wchar_t* page) {
     if (hit && g_coVerify) g_coSt.simUs[CO_CHECK] += ClUs(ClQpc() - q0), g_coSt.simN[CO_CHECK]++;  // verify: the sim thread's own cost of the check the worker did
     if (hit && g_coVerify) CoVerLine("check", cached == why || (cached && why && !strcmp(cached, why)) ? 1 : 2, "lot=0x%016I64X gen=%lu worker=%s sim=%s", id, gen, cached ? cached : "good", why ? why : "good");
     const char* bad = ClPageOrCopy(named, cj, page);
-    return bad && (ClLocked(he) || ClLocked(pe)) ? CL_COPY_BUSY : bad;  // locked and no copy used: not damaged, not missing
+    const bool hb = ClBusy(he, hdr), pb = ClBusy(pe, page);  // both, so each file has its own clock
+    return bad && (hb || pb) ? CL_COPY_BUSY : bad;  // locked and no copy used: not damaged, not missing
 }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of

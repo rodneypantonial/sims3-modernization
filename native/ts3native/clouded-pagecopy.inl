@@ -187,7 +187,7 @@ static int ClOpenFail(const wchar_t* page) {
     if (g_clCopyPending) return -8;
     DWORD n = 0, err = 0;
     free(ClReadAll(page, &n, &err));  // a cached good verdict read nothing: only a read tells a lock
-    if (ClLocked(err)) return -8;
+    if (ClBusy(err, page)) return -8;
     const DWORD h = CoNameHash(2166136261u, page);
     for (DWORD& f : g_clOpenFailed)
         if (f == h) return f = 0, -6;
