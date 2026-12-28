@@ -101,7 +101,7 @@ static void ClSameTime(const wchar_t* from, const wchar_t* to) {
     CloseHandle(f);
 }
 // 1 written and read back, 0 nothing to do, -1 the page is not good (and no renewal can help), -2 over the cap, -3 write or
-// read-back failed. A good page decides what the copy holds; with `renew` (the copy was used) the copy writes the page again.
+// read-back failed, -4 the page is another write's. A good page decides what the copy holds; with `renew` (the copy was used) the copy writes the page again.
 // shortcut: a prune between the read and the write leaves an orphan or stale copy (the header compare refuses it)
 static int ClCopyMake(const ClCopyJob& j) {
     wchar_t copy[MAX_PATH], hdr[MAX_PATH];
@@ -114,7 +114,7 @@ static int ClCopyMake(const ClCopyJob& j) {
     u8* own = ClPageHdrRead(j.page);
     const bool same = copyGood && !ClCopyProof(own, ch, j.seal);
     const bool other = !bad && ClOtherWrite(h, j.seal);  // another save's page: never copied over the copy, never renewed
-    int rc = same ? 0 : -1;
+    int rc = same ? 0 : other ? -4 : -1;
     if (!bad && !same && !other) {
         _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
         int n;
@@ -137,6 +137,7 @@ static DWORD WINAPI ClCopyRun(void* arg) {
     ClCopyJob* j = (ClCopyJob*)arg;
     const int rc = ClCopyMake(*j);
     if (rc == -2 || rc == -3) ClCopyAgain(*j);
+    if (rc == -4) Log("clouded: recloud page-copy not written lot=0x%016I64X gen=%lu: the page is from another save or write", j->id, j->gen);
     if (rc == -1 || rc == -3) Log("clouded: recloud page-copy not written lot=0x%016I64X gen=%lu: %s", j->id, j->gen, rc == -1 ? "the page fails its check" : "write or read-back failed");
     if (rc == 1 && j->renew) Log("clouded: recloud page-copy renewed lot=0x%016I64X gen=%lu: page written again from the copy", j->id, j->gen);
     if (rc == -2 && !InterlockedExchange(&g_clCopyFull, 1)) {
@@ -156,13 +157,27 @@ static void ClCopyPost(const ClCopyJob& j) {  // never a wait: the sim thread on
     InterlockedIncrement(&g_clCopyPending);
     if (!QueueUserWorkItem(ClCopyRun, c, WT_EXECUTEDEFAULT)) free(c), InterlockedDecrement(&g_clCopyPending);
 }
+// Any other failed open gets -8 once per page: the lock may be gone before the probe, or the probe accepts a holder EA's open rejects
+// shortcut: 16 pages remembered, more failing in turns are never marked; keep it per row if that shows up
+static DWORD g_clOpenFailed[16];
+static int g_clOpenFailedAt;
+static void ClOpenOk(const wchar_t* page) {
+    const DWORD h = CoNameHash(2166136261u, page);
+    for (DWORD& f : g_clOpenFailed)
+        if (f == h) f = 0;
+}
 // an open that failed while a copy job or another process held the page is a retry, not a lost page (page NULL = not paged)
 static int ClOpenFail(const wchar_t* page) {
     if (!page) return -6;
     if (g_clCopyPending) return -8;
     DWORD n = 0, err = 0;
     free(ClReadAll(page, &n, &err));  // a cached good verdict read nothing: only a read tells a lock
-    return ClLocked(err) ? -8 : -6;
+    if (ClLocked(err)) return -8;
+    const DWORD h = CoNameHash(2166136261u, page);
+    for (DWORD& f : g_clOpenFailed)
+        if (f == h) return f = 0, -6;
+    g_clOpenFailed[g_clOpenFailedAt++ % 16] = h;
+    return -8;
 }
 // per (lot, generation): a good page posts its copy once (again after a failed write), a busy or damaged copy is not re-read
 // on every retry. Sim thread only, but for `again`.

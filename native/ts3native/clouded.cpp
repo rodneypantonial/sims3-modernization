@@ -816,7 +816,7 @@ static void ClCopyOrphans(const wchar_t* dir, const ClLot* rows, int n, const Cl
 }
 // the live rows and every born.* manifest's (.pending too: its save may be the one a load finds); -1 = one cannot be read,
 // unless `unread` is given: that one is left out, and counted there when its read failed. The caller frees *out in both cases.
-static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot** out, int* unread = NULL) {
+static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot** out, int* unread = NULL, int* unparsed = NULL) {
     int cap = CL_MAX * (CL_KEEP + 1), n = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
     ClLot* rows = *out = (ClLot*)malloc(cap * sizeof(ClLot));
     if (!rows) return -1;
@@ -840,6 +840,7 @@ static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot**
             }
             const int k = p ? ClParse((const char*)p, len, &gid, &tk, &sz, &tm, src, rows + n, CL_MAX) : -1;
             if (!p && unread) ++*unread;
+            if (p && k < 0 && unparsed) ++*unparsed;
             free(p);
             if (k < 0 && !unread) {
                 FindClose(h);
@@ -2384,7 +2385,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
         return -7;
     }
     const DWORD pkg = ClOpen(paged ? page : from);
-    if (pkg && paged) InterlockedIncrement(&g_clPagesR);
+    if (pkg && paged) InterlockedIncrement(&g_clPagesR), ClOpenOk(page);
     if (!pkg) return ClOpenFail(paged ? page : NULL);
     ClImpPageIn(lot, id);  // the veto is lifted before any object loads
     p.openUs = ClUs(ClQpc() - tOpen);
@@ -2545,6 +2546,7 @@ struct ClNamed {
 static ClNamed* g_clNamed;
 static int g_clNamedN;
 static DWORD g_clNamedSig;  // 0 = parse again
+static DWORD g_clNamedLogged;  // the listing whose skipped manifests were logged
 static DWORD ClBornSig(const wchar_t* dir) {
     wchar_t pat[MAX_PATH], line[MAX_PATH];
     WIN32_FIND_DATAW d;
@@ -2566,8 +2568,12 @@ static DWORD ClNamedNext(const wchar_t* dir, ClU64 id, DWORD gen) {  // gen rais
     const DWORD sig = ClBornSig(dir);
     if (sig != g_clNamedSig) {
         ClLot* rows = NULL;
-        int unread = 0;
-        const int rn = ClNamedRows(dir, NULL, 0, &rows, &unread);  // an unreadable manifest hides only its own rows
+        int unread = 0, unparsed = 0;
+        const int rn = ClNamedRows(dir, NULL, 0, &rows, &unread, &unparsed);  // an unreadable manifest hides only its own rows
+        if ((unread || unparsed) && sig != g_clNamedLogged) {
+            g_clNamedLogged = sig;
+            Log("clouded: recloud manifests skipped by the generation guard: %d unreadable, %d unparsable", unread, unparsed);
+        }
         free(g_clNamed), g_clNamedN = 0;
         g_clNamed = rn > 0 ? (ClNamed*)malloc(rn * sizeof(ClNamed)) : NULL;
         for (int i = 0; i < rn && g_clNamed; i++) {
