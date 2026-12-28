@@ -435,10 +435,16 @@ namespace Ts3Fixes
                 ShortcutLog("separatesave: " + (saved ? "written over the old save, kept=" : "ERROR not written over either, kept=") + kept);
                 // mutant: ["a save written over keeps its redirect", "if (saved) SgWrittenOver(from);", ""]
                 if (saved) SgWrittenOver(from);
-                // mutant: ["the write over is not told", "SgNotice(CloudedSaveGuardCore.OverNotice(SgLotNames(SgOutChecked()), CloudedSaveGuardCore.Bare(from), saved, kept == 1));", ""]
+                // mutant: ["the write over is not told", "!SbListLost(told + \" It is saved under a new name as soon as that is possible.\")) SgNotice(told);", "!SbListLost(told)) { }"]
                 // mutant: ["the write over does not name the copy", "saved, kept == 1)", "saved, false)"]
                 if (!saved && move) SgNotice(CloudedSaveGuardCore.MoveFailedNotice(CnThere(from), kept == 1 || copied || run.sSgCopied));
-                else { SgNotice(CloudedSaveGuardCore.OverNotice(SgLotNames(SgOutChecked()), CloudedSaveGuardCore.Bare(from), saved, kept == 1)); }
+                else
+                {
+                    // the write over failed too: owed once under a new name, one notice that keeps where the old save is
+                    // mutant: ["a failed write over is never tried again", "if (saved || !SbListLost(told", "if (true || !SbListLost(told"]
+                    string told = CloudedSaveGuardCore.OverNotice(SgLotNames(SgOutChecked()), CloudedSaveGuardCore.Bare(from), saved, kept == 1);
+                    if (saved || !SbListLost(told + " It is saved under a new name as soon as that is possible.")) SgNotice(told);
+                }
                 return saved;
                 }
                 finally { SbGiveBack(m, back, mine); }

@@ -81,7 +81,7 @@ namespace Ts3Fixes
         public static void AtSaveOrig() { ObjectGuid me = Simulator.CurrentTask; Simulator.CurrentTask = new ObjectGuid { Value = 999 }; Ok(SbLent(), "SaveName is owned while EA saves"); Simulator.CurrentTask = me; }
         public static void AtReturn() { Ok(!sSbHeld && sSbReal == null, "the separate save gives SaveName back"); }
         static void SbWait(string k, int t, bool q, string asked) { } static string SbTarget(bool useSaveName) { return null; } static string SbAsked() { return null; }
-        static bool sCanList; static int sListed; static bool SbListLost() { if (sCanList) sListed++; return sCanList; }
+        static bool sCanList; static int sListed; static string sListTell; static bool SbListLost(string tell = null) { if (sCanList) { sListed++; sListTell = tell; } return sCanList; }
         static void SbQueue(string k, string asked) { sQueued++; if (sQueueEnds) sBusy = false; }
         static bool sQueueEnds;
         sealed class SgEntry { public ulong Id; public string Kept; public bool Whole; }
@@ -290,6 +290,9 @@ namespace Ts3Fixes
             sCanList = true; sListed = 0;
             Ok(!SepWorld.Save(true) && Kept && sListed == 1 && !sNotice.Contains(CloudedSaveGuardCore.kSepFailed) && M.SaveName == "mine.sims3", "no new name, no copy, no setting aside: listed for a new name, no failure beside it");
             sCanList = false;
+            run(true, false); CloudedIc.Fail = false; SepWorld.WriteFails = true; sCanList = true; sListed = 0; sListTell = null; sNotice = null;
+            Ok(!SepWorld.Save(true) && sListed == 1 && sNotice == null && sListTell != null && sListTell.Contains("new name as soon"), "the write over fails: owed under a new name, one notice, got " + sNotice);
+            sCanList = false; SepWorld.WriteFails = false;
             run(false, false); SepWorld.InSync = delegate { CloudedIc.Fail = false; SepWorld.InSync = delegate { SepWorld.WriteFails = true; }; };
             Ok(!SepWorld.Save(true) && Kept && CloudedIc.Copies == 1 && sNotice.Contains("could not be saved.") && sNotice.Contains(".keep-") && M.SaveName == "mine.sims3", "every write fails: told, with the copy");
             SepWorld.WriteFails = false; SepWorld.InSync = null;

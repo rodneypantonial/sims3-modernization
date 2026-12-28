@@ -375,7 +375,7 @@ namespace Ts3Fixes
         // is the only one: a late task's retry sees it listed. No yield here. false = it cannot be listed
         // mutant: ["the worker's own write is listed again", "if (me != 0 && me == sSbTask.Value) return true;", ""]
         // mutant: ["a listed save is told twice", "if (me != 0 && me == sSbRelisted) return true;", ""]
-        static bool SbListLost()
+        static bool SbListLost(string tell = "Not saved yet. It is saved under a new name as soon as that is possible.")
         {
             ulong me = Simulator.CurrentTask.Value;
             if (me != 0 && me == sSbTask.Value) return true;   // the worker's own write: SbWork tries again and tells
@@ -389,7 +389,7 @@ namespace Ts3Fixes
                 sSbList[sSbList.Count - 1].NewName = true;
             }
             sSbRelisted = me;
-            SgNotice("Not saved yet. It is saved under a new name as soon as that is possible.");
+            SgNotice(tell);
             return true;
         }
 
