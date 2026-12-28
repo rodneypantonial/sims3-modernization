@@ -18942,6 +18942,16 @@
       "by": "merge/v037-into-master-1227",
       "what": "houseboatnodest (HouseboatNoDest.cs, docs/2006) (moved from 9654-9661, slot collision at the v0.3.7 merge)",
       "at": "2026-12-27T03:37:23.929Z"
+    },
+    {
+      "id": "doc-12389",
+      "kind": "doc",
+      "from": 12389,
+      "to": 12389,
+      "by": "quit-sim-reset-1228",
+      "what": "quit-sim-reset-1228",
+      "at": "2026-12-28T02:50:23.888Z",
+      "worktree": "C:\\ts3wt\\quit-sim-reset-1228"
     }
   ]
 }
