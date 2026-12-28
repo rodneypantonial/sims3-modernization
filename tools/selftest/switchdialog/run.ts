@@ -29,6 +29,9 @@ const body = (t: string): string[] => [
   /static bool FsBodyThere\(Lot lot\)\s*\{\s*if \(!FsSettle\(lot\)\) return true;/.test(t) ? '' : 'fades not ended before the body check',
   /k < kFsDisposeTicks && FsDying\(lot\)[\s\S]{0,120}CheckYieldingContext\(false\)\) return false;\s*SaveSleep\(0\);/.test(t) ? '' : 'Dispose wait has no ceiling',
   t.includes('sFsGoing != 0 && household.HouseholdId == sFsGoing') && t.includes('return ActOrig(household, lot);') ? '' : 'other ActivateSim callers are not EA\'s, or EA\'s code is skipped',
+  /FsBeforeActivate\(household\);\s*Sim old = FsKeepOld\(household\);\s*if \(old != null\) return old;\s*\}\s*return ActOrig/.test(t) ? '' : 'EA gets a family with no body to select',
+  t.includes('if (home == null || FsHasBody(home, true)) return null;') && t.includes('old == null || old.HasBeenDestroyed || old.LotHome == null) return null;') && /LotManager\.UnlockActiveLot\(\);\s*return old;/.test(t) ? '' : 'old family kept wrongly, or the new lot stays locked',
+  t.includes('if (FsDying(lot) && FsSettle(lot) && (FsHasBody(lot, false) || FsPlaceOne(lot, false))) return true;') ? '' : 'no second try after a slow fade',
   t.includes('"ActivateSim", new Type[] { typeof(Household), typeof(Lot) }') && t.includes('sFsGoing = household;') ? '' : 'ActivateSim not hooked for the Edit Town switch',
   t.includes('if (!done) FsNotSwitching();') && t.includes('IsSwitchingHouseholds = false') ? '' : 'IsSwitchingHouseholds stays set after a throw',
 ].filter(Boolean);

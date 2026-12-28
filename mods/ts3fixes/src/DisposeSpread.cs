@@ -347,7 +347,8 @@ namespace Ts3Fixes
 
         const string kSbLaterLost = "Your last save did not happen. Please save again.";
         static ulong sSbToldLate;   // the task a late save already told, so SbWork does not say it twice
-        static void SbTellLate() { sSbToldLate = Simulator.CurrentTask.Value; SgNotice(kSbLaterLost); }
+        const string kSbNotMade = "This save was not made. Save again.";
+        static void SbTellLate(string text = kSbLaterLost) { sSbToldLate = Simulator.CurrentTask.Value; SgNotice(text); }
         const string kSbQuitHeld = "Your game is still saving. It quits or loads as soon as the save is done.";
 
         static bool SbWrite(string name, bool saveAs)

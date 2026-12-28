@@ -673,7 +673,7 @@ namespace Ts3Fixes
                         if (own != null && (over = !own())) return 11;
                         sSgMove = ownMove; sSgTrip = trip;
                         SgDisarm();   // a save beside this one that threw between its arm and EA's write left that arm; write() arms its own
-                        if (SbLate()) return 11;   // hung past SbWait's ceiling: the name is no longer this save's
+                        if (SbLate()) { SbTellLate(kSbNotMade); return 11; }   // hung past SbWait's ceiling: the name is no longer this save's
                         return write();
                     },
                     delegate

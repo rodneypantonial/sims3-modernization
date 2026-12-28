@@ -187,6 +187,9 @@ namespace Ts3Fixes
         {
             if (!FsSettle(lot)) return true;
             if (FsHasBody(lot, false) || FsPlaceOne(lot, false) || FsHasBody(lot, true) || FsPlaceOne(lot, true)) return true;
+            // one more wait and try: a fade that outlasted the first ceiling
+            // mutant: ["no second try after a slow fade", "if (FsDying(lot) && FsSettle(lot) &&", "if (false &&"]
+            if (FsDying(lot) && FsSettle(lot) && (FsHasBody(lot, false) || FsPlaceOne(lot, false))) return true;
             FsNoBody(lot);
             return false;
         }
@@ -280,7 +283,27 @@ namespace Ts3Fixes
             SgMarkBad(lot, true);   // its pages stay the last good source over a reload
         }
 
-        // whatever happens here, EA's code runs after it
+        // Last resort. With no body EA's ActivateSim returns null and its caller throws after Edit Town closed: the old Sim is handed back
+        // and EA finishes on the old family. No old Sim (picker with no family active): EA's code, as before.
+        // mutant: ["a switch with nobody to select runs into EA's null", "if (old != null) return old;", ""]
+        // mutant: ["a family with a body is kept out", "if (home == null || FsHasBody(home, true)) return null;", ""]
+        // mutant: ["the new lot stays locked as active", "LotManager.UnlockActiveLot();", ""]
+        static Sim FsKeepOld(Household household)
+        {
+            try
+            {
+                Lot home = household.LotHome;
+                if (home == null || FsHasBody(home, true)) return null;
+                Sim old = PlumbBob.SelectedActor;
+                if (old == null || old.HasBeenDestroyed || old.LotHome == null) return null;   // EA's caller reads its LotHome
+                LotManager.UnlockActiveLot();
+                return old;
+            }
+            catch (Sims3.SimIFace.ResetException) { throw; }
+            catch (Exception x) { ShortcutLog("cloudedborn: family switch keep old threw " + x.GetType().Name); return null; }
+        }
+
+        // whatever happens here, the switch goes on to FsKeepOld
         static void FsBeforeActivate(Household household)
         {
             try
@@ -328,6 +351,8 @@ namespace Ts3Fixes
                 {
                     sFsGoing = 0;
                     FsBeforeActivate(household);
+                    Sim old = FsKeepOld(household);
+                    if (old != null) return old;
                 }
                 return ActOrig(household, lot);
             }
