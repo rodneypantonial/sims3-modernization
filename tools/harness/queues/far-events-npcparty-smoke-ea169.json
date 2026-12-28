@@ -13,7 +13,7 @@
         "cloudableLots"
       ],
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
-      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
       "fixesPackage": "game-copy/ts3fixes.package.fev-join-1228-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
@@ -60,7 +60,7 @@
         "cloudableLots"
       ],
       "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
-      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169",
+      "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
       "fixesPackage": "game-copy/ts3fixes.package.fev-join-1228-ea169",
       "releaseDefaults": true,
       "noiseCheck": false,
