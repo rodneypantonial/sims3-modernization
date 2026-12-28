@@ -1061,6 +1061,8 @@ namespace Ts3Fixes
             // a whole repair no save has met: the first save copies first, then writes
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0);
             Ok(!SgRefuse(false, "save") && sSgKeepShort.Count == 1, "repair: the first save after a whole repair makes a full copy");
+            Notices.Clear(); SgKeepWrite(false, "save", W0);
+            Ok(Told("restored from an older saved version") && Told("A full copy of your save is made first") && !Told("missing or doubled"), "repair: a whole repair is not told as damage at the save");
             // a save between the repair and its check judges the waiting check first: the check is still not judged by the newest census
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10);
             CbCheck older = K(10, 30); Count = 3; SgPageInEnd(older, 0); sCbChecks.Add(older); CloudedIc.Marks.Clear(); SgRefuse(false, "save"); SgJudge(older, null, null, 0);

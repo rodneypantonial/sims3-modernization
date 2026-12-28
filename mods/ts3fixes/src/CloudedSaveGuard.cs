@@ -232,7 +232,7 @@ namespace Ts3Fixes
         static int sSgT0 { get { return SaveRun.Cur.sSgT0; } set { SaveRun.Cur.sSgT0 = value; } }
         // Source = census lines of the page-in's source, null = only the object count N is known; Lost = what was lost at the first look
         // Beside = what stood on the lot before its page loaded beside it (a page-in of this save), BesideLost as Lost
-        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost, Beside, BesideLost; public string What, Kept; public bool Unproven, Older; }   // Kept: "|name|" per save a full copy was made of before it was written as it is
+        sealed class SgEntry { public CbCheck K; public ulong Id; public List<string> Source, Lost, Beside, BesideLost; public string What, Kept; public bool Unproven, Older, Whole; }   // Kept: "|name|" per save a full copy was made of before it was written as it is
         static readonly List<SgEntry> sSgShort = new List<SgEntry>();   // stays over saves, until the lot is whole again or the world quits
         static Dictionary<ulong, List<string>> sSgSaved { get { return SaveRun.Cur.sSgSaved; } set { SaveRun.Cur.sSgSaved = value; } }   // sRcSaved as it was before this save
 
@@ -625,7 +625,7 @@ namespace Ts3Fixes
             sSgFromOlder.Remove(id); k.Older = true;
             // never refused, but the save that first writes the older content makes its full copy and says so
             sSgShort.RemoveAll(o => o.Id == id);
-            sSgShort.Add(new SgEntry { K = k, Id = id, Older = true, What = rc == 0 ? "restored from an older copy" : "older copy loaded in part" });
+            sSgShort.Add(new SgEntry { K = k, Id = id, Older = true, Whole = rc == 0, What = rc == 0 ? "restored from an older copy" : "older copy loaded in part" });
             if (rc == -21) SgMarkBad(id, true);   // short or doubled against the older page's own count (native)
             PatchCounters()[9998]++;
             string l = "save-guard: repaired lot=0x" + id.ToString("X16") + " from an older page rc=" + rc;
@@ -1208,7 +1208,9 @@ namespace Ts3Fixes
                 SaveRun.Cur.sSgKeepOld = true;
                 return 11;   // eLoadSaveErrorCode.kPreSaveCallbackFailure: nothing written
             }
-            if (sh.Count + ns.Count + us.Count > 0) SgSay(CloudedSaveGuardCore.KeepNotice(sh.Count, ns.Count - t, armed == 1, us.Count, t) + (armed == 1 && sSgNoCopy.ContainsKey(name) ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));
+            int restored = sh.FindAll(e => e.Whole).Count;   // restored whole: said as that, not as damage
+            // mutant: ["a whole repair is told as damage", "int restored = sh.FindAll(e => e.Whole).Count;", "int restored = 0;"]
+            if (sh.Count + ns.Count + us.Count > 0) SgSay(CloudedSaveGuardCore.KeepNotice(sh.Count - restored, ns.Count - t, armed == 1, us.Count, t, restored) + (armed == 1 && sSgNoCopy.ContainsKey(name) ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));
             uint w = ea();
             // mutant: ["a copy made here is read as the hook's", "armed == 1 && !now) try", "armed == 1) try"]
             if (armed == 1 && !now) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }

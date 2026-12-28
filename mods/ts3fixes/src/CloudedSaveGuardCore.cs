@@ -389,9 +389,10 @@ namespace Ts3Fixes
 
         public const string kCheckThrewAgain = "One of the mod's save checks failed again: this save was not checked. Keep the earlier copy of your save if one was made (its name ends in .keep- and the time).";
         public const string kTripCheckThrew = "One of the mod's save checks failed. The trip or move goes ahead; the save is copied first where possible, unless that was done before.";
-        static string Damage(int shortLots, int noScriptLots, int urns, int checks)
+        static string Damage(int shortLots, int noScriptLots, int urns, int checks, int restored)
         {
             string s = shortLots > 0 ? Lots(shortLots) + " in this town came back with objects missing or doubled." : "";
+            if (restored > 0) s += (s.Length > 0 ? " " : "") + (restored == 1 ? "1 lot in this town was restored from an older saved version: recent changes on it may be missing." : restored + " lots in this town were restored from older saved versions: recent changes on them may be missing.");
             if (noScriptLots > 0) s += (s.Length > 0 ? " " : "") + Lots(noScriptLots) + " in this town " + (noScriptLots == 1 ? "has" : "have") + " objects without their saved scripts.";
             if (urns > 0) s += (s.Length > 0 ? " " : "") + (urns == 1 ? "1 urn or grave" : urns + " urns or graves") + " could not be put into the save: a save made now loses " + (urns == 1 ? "it and its dead Sim." : "them and their dead Sims.");
             if (checks > 0) s += (s.Length > 0 ? " " : "") + kCheckUnknown;
@@ -400,9 +401,9 @@ namespace Ts3Fixes
         // the arm itself failed (save hooks off, carry throws): no copy can be made, so SaveHook writes under a new name. Trips and town moves never.
         // A refusal changes no save data: no household exemption needed.
         public static bool UnarmedRefuses(bool strict, int armed, string kind) { return strict && armed != 1 && kind != kMove; }
-        public static string KeepNotice(int shortLots, int noScriptLots, bool copy, int urns = 0, int checks = 0)
+        public static string KeepNotice(int shortLots, int noScriptLots, bool copy, int urns = 0, int checks = 0, int restored = 0)
         {
-            return "Saving the town as it is: " + Damage(shortLots, noScriptLots, urns, checks) + (copy
+            return "Saving the town as it is: " + Damage(shortLots, noScriptLots, urns, checks, restored) + (copy
                 ? " A full copy of your save is made first, next to it in the Saves folder (the copy's name ends in .keep- and the time); a save name that has no file yet has nothing to copy."
                 : " No copy of your save could be made; the game's own .backup of your save holds the save before this one until you save again.");
         }
