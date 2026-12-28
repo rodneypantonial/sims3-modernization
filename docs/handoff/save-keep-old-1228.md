@@ -17,3 +17,24 @@ From 40cdd1f92. No new switch (under [SaveWrite]).
 - Managed build of ts3fixes (`build-fixes.ts`, Steam 1.67 and EA 1.69 reference assemblies): compiles without errors; `refs-resolve-check.ts --src mods/ts3fixes/src` exits 0 for both.
 - `--savekeep 3` guards the backup-result check: without `&& g_swBakOk` in `savewrite.cpp` it fails (selftest.cpp line 2429).
 - Still not done: mutant lines, game run, builds.json.
+
+## Review fixes (2026-12-28, 956a06bf0)
+
+- The game's own backup step is no longer skipped on a target that a later save wrote: a save that works writes a byte into the protect marker, and the marker then ends.
+- No `.nhd`, or the backup step is blocked: full copy, else rename, else move the files one by one (`SwKeepAside`). Answer 4 = only part kept.
+- Notices name the exact folder (`ClIcCarry` op 27, one char per id). Op 26 is reset at the start of each save.
+- `--savekeep 5..7`. With `savewrite.cpp` from 2bfb17f03, 5 and 7 fail [verified, run]; 6 passes on both (guard against piling up copies).
+
+## Static review
+
+Diff 40cdd1f92..956a06bf0 against this doc: no new switch; no teleport or fake; keeping the old save applies to every household (it only adds copies or renames, never deletes a `.keep-*` folder). The only delete is our own protect marker.
+
+## Pre-mortem
+
+- Move-aside (answer 4) leaves the target folder split when a file is open: the notice says to keep the folder. The game replaces the target right after.
+- `g_swLast` lasts one session: a restart can add one more copy (`shortcut:` in the code).
+- `.keep-*` folders are never cleaned up, so they use disk space until the player removes them.
+- An older asi has no op 26/27: managed code catches it and shows nothing or an empty folder name.
+- Not run in game. Mutant lines not run (they run at the fold).
+- 956a06bf0 did not compile the managed mod (`Carry(27, (ulong)i, 0)`, CS1503). Fixed with `(uint)i`: `build-fixes.ts` clean on Steam and EA 1.69 reference assemblies, `refs-resolve-check.ts` 0 unresolved on both [verified, run].
+- `tools/selftest/savekept` fails to compile (`CbCheck.ReplayFail`, `ResetException`); this branch touches none of its sources [inferred pre-existing, not run on the base].

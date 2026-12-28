@@ -147,7 +147,7 @@ namespace Ts3Fixes
             if (kept >= 1 && kept <= 4)
             {
                 string folder = "";
-                try { for (int i = 0, c; i < 260 && (c = CloudedIc.Carry(27, (ulong)i, 0)) > 0; i++) folder += (char)c; } catch (Exception) { }
+                try { for (int i = 0, c; i < 260 && (c = CloudedIc.Carry(27, (uint)i, 0)) > 0; i++) folder += (char)c; } catch (Exception) { }
                 SgNotice(CloudedSaveGuardCore.OldSaveNotice(CloudedSaveGuardCore.Bare(wrote), kept, folder));
             }
             if (r == 0 && !travel) SbNoteUnmark(CloudedSaveGuardCore.Bare(wrote));   // any route: an earlier failed save of this name is over
