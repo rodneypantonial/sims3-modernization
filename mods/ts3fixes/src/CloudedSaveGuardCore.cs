@@ -377,6 +377,7 @@ namespace Ts3Fixes
         }
         // native's refusals that read nothing (busy, not ready, no world, lot not found): the one try is not used up
         public static bool RepairRetry(int rc) { return rc == -2 || rc == -3 || rc == -5 || rc == -8 || rc == -13; }
+        public const string kRepairTwice = " Some objects may appear twice: check this lot and the lots you changed since.";
         public static string RepairedNotice(string lots) { return "A damaged lot was restored from an older copy: " + lots + ". Recent changes on it may be missing. The damaged copy is kept."; }
         public static string RepairedShortNotice(string lots) { return "A damaged lot was restored from an older copy, but not everything on it: " + lots + ". Check the lot. The damaged copy is kept."; }
         public static string RepairFailedNotice(string lots) { return "A damaged lot could not be restored from its older copy: " + lots + ". Its copies are kept."; }

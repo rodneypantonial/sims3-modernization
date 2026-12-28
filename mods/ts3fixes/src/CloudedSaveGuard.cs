@@ -522,7 +522,9 @@ namespace Ts3Fixes
             string l = "save-guard: repaired lot=0x" + id.ToString("X16") + " from an older page rc=" + rc;
             ShortcutLog(l); DiagLine(l);
             // -21: native counted other than the older page holds (records of objects live elsewhere do not count as missing)
-            SgNotice(rc == 0 ? CloudedSaveGuardCore.RepairedNotice(SgOne(id)) : CloudedSaveGuardCore.RepairedShortNotice(SgOne(id)));
+            // mutant: ["the doubled-object warning is dropped", "? CloudedSaveGuardCore.kRepairTwice :", "? \"\" :"]
+            string twice = CloudedIc.Mark(26, Lo(id), Hi(id), 4, 0, 0, 0) == 1 ? CloudedSaveGuardCore.kRepairTwice : "";   // 4: an object list was unknown
+            SgNotice((rc == 0 ? CloudedSaveGuardCore.RepairedNotice(SgOne(id)) : CloudedSaveGuardCore.RepairedShortNotice(SgOne(id))) + twice);
         }
 
         static void SgPageInEnd(CbCheck k, int rc)

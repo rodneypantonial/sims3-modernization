@@ -41,8 +41,8 @@ namespace Ts3Fixes
     public class Household { public static Household ActiveHousehold; }
     static class CloudedIc
     {
-        public static int Cur = -3, Older = 4, Used;   // op 26: the current page's state, the older page's answer, switches asked
-        public static int Mark(int op, uint lo, uint hi, uint ask, uint use, uint w, uint f) { if (op != 26) return -1; if (ask == 0) return Cur; Used++; return Older; }
+        public static int Cur = -3, Older = 4, Used, Doubt;   // op 26: the current page's state, the older page's answer, switches asked
+        public static int Mark(int op, uint lo, uint hi, uint ask, uint use, uint w, uint f) { if (op != 26) return -1; if (ask == 0) return Cur; if (ask == 4) return Doubt; Used++; return Older; }
         public static bool CountThrows; public static int Count() { if (CountThrows) throw new InvalidOperationException("count"); return Fixes.Rows.Count; }
         public static int FromOk = 1; public static string From;   // the save named for a travel save's copy
         public static int KeepFrom(string s) { From = s; return FromOk; }
@@ -982,6 +982,7 @@ namespace Ts3Fixes
             HhLot = false; CloudedIc.Cur = -3;
             SgShortReset(); Reset(); Rows.Add(10); sSaveBarrier = false; How.Clear(); SgPageInEnd(K(10, 3), -25); SgRepairScan(); Ok(How.Count == 1, "repair: -25 is tried too");
             Notices.Clear(); SgRepairSwitch(10, "repair"); SgPageInEnd(K(10, 3), -21); Ok(Told("not everything on it"), "repair: a short older load is said");
+            CloudedIc.Doubt = 1; SgShortReset(); Reset(); Rows.Add(10); Notices.Clear(); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10, "repair"); SgPageInEnd(K(10, 3), 0); Ok(Told("may appear twice"), "repair: an unknown object list is said"); CloudedIc.Doubt = 0;
             SgShortReset(); Reset(); Rows.Add(10); SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10, "repair"); Notices.Clear(); SgPageInEnd(K(10, 3), -20); Ok(Told("could not be restored"), "repair: a failed older load is said");
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }

@@ -2301,6 +2301,16 @@ static bool g_clOlderOk;   // the create site is ours: a record of an object liv
 enum { CL_ELSE_ROWS = 1024 };  // shortcut: a record past this stays as a copy, raise it if the log ever shows the cap
 static ClU64 g_clElse[CL_ELSE_ROWS];  // saved ids this older-page load skipped: the object is live off the lot
 static int g_clElseN;
+// lots whose last older-page load could not tell everything that moved away (no object list, skip cap): the notice says so
+static ClU64 g_clDoubt[16];  // a ring: the lot's check asks a few frames after its load
+static int g_clDoubtAt;
+static int ClDoubtTake(ClU64 lot) {
+    int r = 0;
+    for (int i = 0; i < 16; i++)
+        if (g_clDoubt[i] == lot) g_clDoubt[i] = 0, r = 1;
+    return r;
+}
+static void ClDoubtAdd(ClU64 lot) { ClDoubtTake(lot), g_clDoubt[g_clDoubtAt++ & 15] = lot; }
 // docs/1074: a page's object ids, in "<page>.ids" (older builds do not look at it): an object that moved onto a lot re-clouded
 // since the older page is not live, so only that lot's list tells.
 struct ClIdsHdr {
@@ -2353,12 +2363,14 @@ static ClU64 ClPageTime(const wchar_t* page) {  // 0 = not there
 }
 // Order: generations count per lot and the sim clock goes back with an older save, so the page files' last write time (a page
 // is written once) says which page came later. Another lot's ids count only if its page was written after the older one.
+// mutant: ["an unknown object list is not said", "ClDoubtAdd(self), Log(", "Log("]
 // mutant: ["a list older than the older page counts", "if (t && t <= t0) before++;", "if (t && t <= t0 - t0) before++;"]
 // mutant: ["the object list outlives its page", "wcscpy_s(f + wcslen(f) - 4, 5, L\".ids\"), DeleteFileW(f);", ";"]
 static void ClNewerBuild(ClU64 self, DWORD olderGen) {
     g_clNewerN = 0;
     wchar_t dir[MAX_PATH], name[40], page[MAX_PATH];
     if (!olderGen || !ClDir(dir)) return;
+    ClDoubtTake(self);
     ClPageName(name, 40, self, olderGen);
     _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name);
     const ClU64 t0 = ClPageTime(page);
@@ -2371,7 +2383,7 @@ static void ClNewerBuild(ClU64 self, DWORD olderGen) {
         const ClU64 t = ClPageTime(page);
         if (t && t <= t0) before++;
         else if (!t || !ClIdsAdd(page, r.id, r.gen))
-            Log("clouded: older page lot=0x%016I64X: object list of lot=0x%016I64X gen=%lu unknown, what moved there may load twice", self, r.id, r.gen);
+            ClDoubtAdd(self), Log("clouded: older page lot=0x%016I64X: object list of lot=0x%016I64X gen=%lu unknown, what moved there may load twice", self, r.id, r.gen);
     }
     if (g_clNewerN) qsort(g_clNewer, g_clNewerN, sizeof(ClU64), ClIdCmp);
     Log("clouded: older page lot=0x%016I64X: %d object ids on lots re-clouded since, %d lot(s) clouded before this page not counted", self, g_clNewerN, before);
@@ -3239,6 +3251,7 @@ static int g_clMarkKeyN;
 // > 0 = readable, the kind (CL_SRC_*); CL_SRC_NOROW / NONE (not there, or not built) / BAD (read whole and damaged) /
 // UNREADABLE (missing, locked, another game or build: proves no damage).
 static const int CL_ASK_CURRENT = 0, CL_ASK_OLDER = 1, CL_ASK_ORIGINAL = 2, CL_ASK_LIBRARY = 3;
+static const int CL_ASK_DOUBT = 4;  // not a source: 1 = the lot's older-page load may have doubled objects; asked once
 static const int CL_SRC_PAGE = 1, CL_SRC_WORLD = 2, CL_SRC_SAVE = 3, CL_SRC_OLDER = 4;
 static const int CL_SRC_NOROW = -1, CL_SRC_NONE = -2, CL_SRC_BAD = -3, CL_SRC_UNREADABLE = -4;
 static int ClPageState(ClU64 id, DWORD gen, DWORD* count) {
@@ -3340,7 +3353,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         g_clPreId = id, g_clPreN = count;
         return 0;
     }
-    if (op == 26) return ClSourceAsk(id, (int)count, census != 0);  // docs/1074: count = CL_ASK_*, census 1 = use it for the next page-in
+    if (op == 26) return (int)count == CL_ASK_DOUBT ? ClDoubtTake(id) : ClSourceAsk(id, (int)count, census != 0);  // docs/1074: count = CL_ASK_*, census 1 = use it for the next page-in
     if (op == 12) return ClKept(id, count | (ClU64)census << 32) ? 1 : 0;  // §56.5: object (count = lo, census = hi) is a kept object of lot id
     if (op == 13) return ClKeptOn(ClFindLot(id), id);  // §56.5: kept objects of lot id live on it now
     if (op == 15) return g_clRhCloud ? 1 : 0;  // docs/1003: [Clouded] RabbitHoleCloud read back (1 only with the keep gate patched)

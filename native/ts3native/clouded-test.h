@@ -2058,12 +2058,14 @@ static void TestClouded() {
                         return ClElseSkip(0, nu, (DWORD)(uintptr_t)obj);
                     };
                     assert(skips() && B::Dead() == nu && g_clElseN == 1);     // moved to a re-clouded lot
+                    assert(!ClDoubtTake(me));                                 // every list read: nothing to warn about
                     put(self, 300), assert(!skips() && !g_clNewerN);          // the other page is older than this one
                     put(self, 100), ph.pkgCrc = 0x9999, assert(ClWriteAll(f, &ph, sizeof ph) && !skips());  // list of another page
                     ph.pkgCrc = 0x1234, assert(ClWriteAll(f, &ph, sizeof ph) && skips());
                     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s.ids", other);
                     assert(ClWriteAll(f, "junk", 4) && !skips() && !g_clNewerN);  // damaged list: unknown
-                    assert(DeleteFileW(f) && !skips());                           // no list (an older build's page)
+                    assert(ClMarkImpl(26, me, CL_ASK_DOUBT, 0, 0, 0) == 1 && !ClMarkImpl(26, me, CL_ASK_DOUBT, 0, 0, 0));  // told once
+                    assert(DeleteFileW(f) && !skips() && ClDoubtTake(me));        // no list (an older build's page)
                     assert(!ClIdsWrite(other, 0x4321, 2, 0x1234, -1));
                     // the list goes with its page
                     assert(ClIdsWrite(other, 0x4321, 2, 0x1234, 1) && GetFileAttributesW(f) != INVALID_FILE_ATTRIBUTES);
