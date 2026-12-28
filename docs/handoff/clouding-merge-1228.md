@@ -239,3 +239,16 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   viewlenient, travelhold.
 - Not done: selftest-all, gate, mutants, game run, push, builds.json rows, native build (no native change).
 - To merge: D2, 6a change (14ff6b8c9), 6b, trip hold port, freeze parts.
+
+## Part 14 (2026-12-28): the two OPEN failures of part 13 settled (allow lines only, no code change)
+- hookbodies (`LswExitHook.ExitHook`, `MbRunHook.RunHook`, `PeBreakHook.RunHook`, `BuRouteHook.UseStart` / `UnStart` / `UnEnd`):
+  lines for v0.3.6 and v0.3.7. A released frame is either never saved (it holds a non-null class of ours, docs/51 I-881-1) or
+  its checksum matches no method on this build (oldframes compare: "dropped" for every released version), so the task restarts
+  once. The new bodies save normally, so the restart does not repeat [inferred, not run].
+- oldframes (`Fixes.LswFind`, the overload with a `Type kind` and no `otherRoomOnly`): its checksum equals
+  `SituWatchCore.Decide`, so a saved frame WOULD resume in the wrong method. It cannot be saved: its `LswWait` parameter is
+  non-null at every released call site and the writer refuses such a task [verified in code (I-881-1), not run].
+  If I-881-1 is ever disproven, this line must go.
+- The other two `LswFind` overloads are dropped by checksum. No overload with the released signature was kept.
+- The `LiveMeta@v0.3.5` line removed in part 13 is now covered by a rerun: oldframes 0 FAIL, 0 unused on v0.3.5 to v0.3.7.
+- Passed: hookbodies, oldframes, waitinglocals, cloudinggates. No rebuild (part 13 packages stand). D2 still not merged.
