@@ -33,6 +33,7 @@ namespace Ts3Fixes
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int Seen(string line);   // docs/370 §49: lw/clouded/clouded-create-seen.txt, deduplicated (0 added, 1 had it)
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern int LodDist();   // docs/1007: WorldManager+0xDC, whole metres, 0 = none
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern ulong TakeRequest();   // docs/1008: next page-in request of another module, 0 = none
+        [MethodImpl(MethodImplOptions.InternalCall)] public static extern int RecHash(object[] objs, int[] fmts, long[] hashes, int[] status, int[] bytes, int[] arrlen, int from, int to, int threads);
         [MethodImpl(MethodImplOptions.InternalCall)] public static extern uint ListRow(uint lo, uint hi, int what);   // skip-list row (0 count, 1 census, 2 worth, 3 flags, 5 ext, docs/370 §55); ~0 = none
         // re-cloud (docs/370 §75, CloudedRecloud.cs): page-out begin (0 ok, -1..-8 refused, <= -9 fail, -99 fault), write
         // (0 ok, -20 cycle not ended, -99 fault), abort, lot vector object by index, imposter byte (0 save, 1 restore),
@@ -174,6 +175,7 @@ namespace Ts3Fixes
         public static int Prefetch(uint lo, uint hi) { return Fixes.CbLive() && CloudedNative.Version() >= 11 ? CloudedNative.Prefetch(lo, hi) : -1; }   // docs/395: -1 = off or older ts3native
         public static int LodDist() { return Fixes.CbLive() && CloudedNative.Version() >= 16 ? CloudedNative.LodDist() : 0; }   // docs/1007: 0 = none, off or older ts3native
         public static ulong TakeRequest() { return Fixes.CbLive() && CloudedNative.Version() >= 16 ? CloudedNative.TakeRequest() : 0; }   // docs/1008: 0 = none, off or older ts3native
+        public static int RecHash(object[] o, int[] f, long[] h, int[] s, int[] b, int[] a, int from, int to, int threads) { return Fixes.CbLive() && CloudedNative.Version() >= 22 ? CloudedNative.RecHash(o, f, h, s, b, a, from, to, threads) : -1; }
     }
 
     // cloudedborn (docs/370 P2 managed half; tuning kCloudedBorn, vacant homes later only with kCloudedVacant; both off).
