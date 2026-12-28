@@ -8,6 +8,13 @@ Doc number: registry reservation doc-12393. Not pushed, no gate-check, no selfte
 check in `SaveInfoHook` right after `SwNoteNhd`. Nothing near the duplicate g_swAside* lines. The other agent has
 uncommitted selftest edits in save-join-1228; merge its commits before building native.
 
+## FIX FIRST: native fault, open at eed75771a [V, read]
+`clouded-carry.inl:426` (`ClCarryImpl`) passes only ids 1 and 2 to `SwKeep`; op 13 ids 3 (arm) and 4 (was taken) arrive as 0. So the
+"name must be new" check never arms, and id 4 can answer "taken" wrongly. No native file changed since fb1b46287, so the fault is as
+it was. The managed tests stub this call and cannot see it: every retry result in them assumes the native check works.
+Next agent: let ids 3 and 4 through, add the native selftest of Open 2 through `ClCarryImpl` (not `SwKeep` directly), then merge into
+save-join-1228 (da3b2c6d2).
+
 ## Open
 1. Done: managed tests (SepSaveTest.cs `LockedOld`, SaveGuardTest.cs `BackstopCases`). Ten mutants of the new code, each run
    alone: all fail the tests. The markers stand in CloudedSaveGuard.cs and CloudedSeparateSave.cs.
