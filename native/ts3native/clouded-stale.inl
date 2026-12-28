@@ -1,7 +1,7 @@
 // A save can go out without its list (CloudedSaveManifest.cs): the load then reads an older one, and lots clouded since would load
 // empty or with an older page, and the next prune would delete the newer page. Page files are the evidence: one no list names,
 // written after the list and no later than the loaded save, is this save's page.
-struct ClStaleLot { ClU64 id; int found; DWORD gen; ClPageHdr h; bool proven; ULONGLONG t; };  // found: 1 restored, 2 kept only
+struct ClStaleLot { ClU64 id; int found; DWORD gen; ClPageHdr h; bool proven; ULONGLONG t; bool damaged; };  // found: 1 restored, 2 kept only
 static ClStaleLot g_clStale[CL_MAX];
 static int g_clStaleN;
 static ULONGLONG g_clStaleList, g_clStaleSave;
@@ -12,8 +12,10 @@ static int ClStaleObjsReal(ClU64 id) {
 }
 static int (*g_clStaleObjs)(ClU64) = ClStaleObjsReal;  // selftest: no world
 static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
-    const ULONGLONG t = ClPageTime(page);
-    const bool ours = t > g_clStaleList && (!g_clStaleSave || t <= g_clStaleSave);
+    wchar_t use[MAX_PATH];  // the file a load would read: the page, or its second copy
+    ClCopyName(page, use);
+    auto in = [](ULONGLONG t) { return t > g_clStaleList && (!g_clStaleSave || t <= g_clStaleSave); };
+    const bool ours = in(ClPageTime(page)) || in(ClPageTime(use));
     if (!ours && !g_clStaleAll) return;  // normal load: a page of an unsaved session, pruned as before
     wchar_t f[MAX_PATH];
     _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s.keep", page);
@@ -26,16 +28,29 @@ static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
         g_clStale[g_clStaleN++] = ClStaleLot{id};
     }
     ClStaleLot& s = g_clStale[i];
-    // the last write before the save is that save's: a higher generation written earlier is another session's (Save As, a quit)
-    if (s.gen && (t < s.t || (t == s.t && gen <= s.gen))) return;
-    s.gen = gen, s.t = t, s.proven = false;
-    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
-    DWORD hn = 0, pn = 0;
-    u8* h = ClReadAll(f, &hn);
-    u8* p = h ? ClReadAll(page, &pn) : NULL;
-    if (!ClPageCheck(h, hn, p, pn, id, gen, g_clGuid, ClWorldHash(), ClStamp())) {
-        memcpy(&s.h, h, sizeof s.h);
-        s.proven = g_clStaleList && g_clStaleSave && s.h.simTicks <= g_clTicks;  // no list: no lower bound, never restored
+    ClCopyJob cj = ClCopyOf(page, id, gen, g_clGuid, ClWorldHash(), ClStamp());
+    u8 *h, *p;
+    DWORD pn;
+    const char* why = ClPairRead(page, cj, &h, &p, &pn);
+    wcscpy_s(use, page);
+    if (why) {
+        u8* own = ClPageHdrRead(page);
+        if (!own) ClCopyName(page, f), own = ClPageHdrRead(f);
+        cj.seal = own ? ((const ClPageHdr*)own)->headerCrc : 0;
+        free(own);
+        why = ClPageOrCopy(why, cj, use);
+        if (!why) free(h), free(p), why = ClPairRead(use, cj, &h, &p, &pn);
+    }
+    const ULONGLONG at = ClPageTime(use), t = at ? at : ClPageTime((ClCopyName(page, f), f));
+    const bool damaged = why && why != CL_COPY_BUSY;  // busy may be good: it holds its place
+    // a damaged page never displaces a readable one, and gives way to it: the older good page is restored
+    // else the last write before the save is that save's: a higher generation written earlier is another session's (Save As, a quit)
+    if (!s.gen || (damaged == s.damaged ? t > s.t || (t == s.t && gen > s.gen) : s.damaged)) {
+        s.gen = gen, s.t = t, s.damaged = damaged, s.proven = false;
+        if (!why) {
+            memcpy(&s.h, h, sizeof s.h);
+            s.proven = g_clStaleList && g_clStaleSave && in(t) && s.h.simTicks <= g_clTicks;  // no list: no lower bound, never restored
+        }
     }
     free(h), free(p);
 }

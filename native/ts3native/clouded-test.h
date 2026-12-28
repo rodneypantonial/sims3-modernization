@@ -453,6 +453,36 @@ static void TestClPend() {
         // exact list, written before the page, the save after it (two saves at one clock): restored
         wipe(), manifest(txt, L2, 0x77), page(11);
         assert(open(12) == 2 && g_clSet[1].id == L1 && g_clSet[1].gen == 3 && g_clSet[1].count == 5 && ClIcCarry(30, (DWORD)L1, (DWORD)(L1 >> 32)) == 1);
+        {  // the second copy: a damaged or missing newest page is restored from it; with both bad the older good page is
+            wchar_t c1[MAX_PATH], ch1[MAX_PATH], h2[MAX_PATH];
+            ClCopyName(p1, c1), _snwprintf_s(ch1, MAX_PATH, _TRUNCATE, L"%s.hdr", c1), _snwprintf_s(h2, MAX_PATH, _TRUNCATE, L"%s.hdr", p2);
+            const int copyOn = g_clCopyOn;
+            auto idle = [] { for (int i = 0; i < 500 && g_clCopyPending; i++) Sleep(10); assert(!g_clCopyPending); };
+            DWORD crc = 0;
+            auto twin = [&] {  // page 3 with a good copy, both written at 11
+                wipe(), manifest(txt, L2, 0x77), page(11), g_clCopyOn = 1, memset(g_clCopyDone, 0, sizeof g_clCopyDone);
+                assert(CopyFileW(p1, c1, FALSE) && CopyFileW(h1, ch1, FALSE));
+                u8* hb = ClPageHdrRead(p1);
+                assert(hb), crc = ((const ClPageHdr*)hb)->headerCrc, free(hb);
+            };
+            twin(), assert(ClWriteAll(p1, "q", 1)), age(p1, 11);
+            assert(open(12) == 2 && g_clSet[1].id == L1 && g_clSet[1].gen == 3 && g_clSet[1].seal == crc), idle();
+            twin(), assert(DeleteFileW(p1) && DeleteFileW(h1));
+            assert(open(12) == 2 && g_clSet[1].id == L1 && g_clSet[1].gen == 3 && g_clSet[1].seal == crc && ClStaleOf(L1) == 1), idle();
+            // both bad: the older good page, and nothing is deleted
+            twin(), assert(CopyFileW(h1, h2, FALSE));
+            {
+                u8* hb = ClPageHdrRead(p1);
+                assert(hb);
+                ClPageHdr o = *(const ClPageHdr*)hb;
+                free(hb), o.generation = 2, ClHdrSeal(&o);
+                assert(ClWriteAll(p2, "p", 1) && ClWriteAll(h2, &o, sizeof o)), age(p2, 11);
+            }
+            assert(ClWriteAll(p1, "q", 1) && ClWriteAll(c1, "q", 1)), age(p1, 11), age(c1, 11);
+            assert(open(12) == 2 && g_clSet[1].id == L1 && g_clSet[1].gen == 2), idle();
+            assert(ClPruneRun(dir, g_clSet, g_clSetN, true, &hash) == 0 && there(p1) && there(c1) && there(p2));
+            g_clCopyOn = copyOn, DeleteFileW(c1), DeleteFileW(ch1), DeleteFileW(p2), DeleteFileW(h2);
+        }
         // exact list, a page of an unsaved session (newer than the save): not taken, not marked, pruned as before
         page(13), assert(open(12) == 1 && !there(k) && !ClStaleOf(L1) && ClPruneRun(dir, g_clSet, g_clSetN, true, &hash) == 1 && !there(p1));
         // an earlier list (the save's own is missing): restored, and the page is never pruned

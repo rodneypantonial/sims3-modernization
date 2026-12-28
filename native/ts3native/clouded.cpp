@@ -953,12 +953,7 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
     HANDLE h;
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.*.pkg", dir);
     h = FindFirstFileW(pat, &d);
-    if (h == INVALID_HANDLE_VALUE) {
-        if (apply) ClCopyOrphans(dir, rows, n, bad, badN);
-        free(rows);
-        return 0;
-    }
-    do {
+    if (h != INVALID_HANDLE_VALUE) do {
         ClU64 id = 0;
         DWORD gen = 0;
         if (!ClPageNameParse(d.cFileName, &id, &gen) || ClPageKept(id, gen, rows, n)) continue;
@@ -979,7 +974,22 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
         wcscpy_s(f + wcslen(f) - 4, 5, L".ids"), DeleteFileW(f);
         DeleteFileW(copy), wcscat_s(copy, L".hdr"), DeleteFileW(copy);
     } while (FindNextFileW(h, &d));
-    FindClose(h);
+    if (h != INVALID_HANDLE_VALUE) FindClose(h);
+    // a copy whose page is gone is still that page: the scan hears of it too
+    _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\copy.*.pkg", dir);
+    h = seen ? FindFirstFileW(pat, &d) : INVALID_HANDLE_VALUE;
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            ClU64 id = 0;
+            DWORD gen = 0;
+            wcscpy_s(f, d.cFileName), memcpy(f, L"page", 4 * sizeof(wchar_t));
+            if (!ClPageNameParse(f, &id, &gen) || ClPageKept(id, gen, rows, n)) continue;
+            wchar_t page[MAX_PATH];
+            _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, f);
+            if (GetFileAttributesW(page) == INVALID_FILE_ATTRIBUTES) seen(page, id, gen);
+        } while (FindNextFileW(h, &d));
+        FindClose(h);
+    }
     if (apply) ClCopyOrphans(dir, rows, n, bad, badN);
     free(rows);
     return del;
