@@ -10,7 +10,15 @@ import { join } from 'node:path';
 import { buildRef, compareFrames, INDEX, methodsOf, REF_DIR, refusedSums, type Frames, type M } from '../../old-frames.ts';
 import type { Index } from '../../managed-callgraph.ts';
 
-const BASES = ['v0.3.5', 'v0.3.6', 'v0.3.7'];  // the releases players have saves from
+const BASES = ['v0.3.5', 'v0.3.6', 'v0.3.7'];  // the releases players have saves from: every difference is checked
+// older releases: a refused frame there is accepted, so only a frame resuming in another method is checked (allow.txt `@old`)
+const OLD = [...[5, 6, 7, 8, 9, 10, 11, 12].map(n => `v0.2.${n}`), ...[0, 1, 2, 3, 4].map(n => `v0.3.${n}`)];
+
+// mutant: ["wrong landing of an old release not seen", "r.diff.startsWith('resumes ')", "false"]
+export function landings(rows: Frames['fail']): Frames['fail'] {
+  const plain = (s: string) => s.replace(/b__[0-9a-f]+/g, 'b__');  // a lambda's number differs per release
+  return rows.filter(r => r.diff.startsWith('resumes ')).map(r => ({ ...r, key: plain(r.key), diff: plain(r.diff.split('; ')[0]) }));
+}
 
 // a release tag newer than every base: its players' saves would go unchecked (v0.3.7 was missed, docs/1021 §6)
 // mutant: ["newer release not noticed", "return newest && !bases.includes(newest) ? newest : null;", "return null;"]
@@ -23,7 +31,7 @@ export function unlisted(tags: string[], bases: string[]): string | null {
 export function check(rows: Frames['fail'], base: string, allow: string): { bad: Frames['fail']; unused: string[] } {
   const lines = allow.split(/\r?\n/).filter(l => l.trim() && !l.startsWith('#')).map(l => {
     const f = l.split('\t');
-    if (f.length !== 3 || !f.every(x => x.trim()) || !BASES.includes(f[0].split('@')[1])) throw new Error(`allow.txt: need "Class.Method@<base>\\tdifference\\treason": ${l}`);
+    if (f.length !== 3 || !f.every(x => x.trim()) || ![...BASES, 'old'].includes(f[0].split('@')[1])) throw new Error(`allow.txt: need "Class.Method@<base>\\tdifference\\treason": ${l}`);
     return f;
   }).filter(f => f[0].endsWith('@' + base));
   const used = new Set<string[]>();
@@ -60,6 +68,8 @@ function selfCheck(): void {
   const other = check([{ ...rows[0], diff: rows[0].diff + '; stack int>long x1' }], 'v0.3.6', line);
   assert.deepEqual([other.bad.length, other.unused.length], [1, 1], 'a new difference on an allowed method FAILs');
   assert.equal(check([], 'v0.3.6', line).unused.length, 1, 'an unused line FAILs');
+  assert.deepEqual(landings([...rows, { ...rows[0], diff: 'locals [a]>[b]' }]).map(r => r.diff), ['resumes BfxSingedHook::AddHook']);
+  assert.equal(landings([{ ...rows[0], key: 'C.<F>b__4f' }])[0].key, 'C.<F>b__');
   assert.equal(unlisted(['v0.3.9', 'v0.3.10', 'v0.4.0-exp.1'], ['v0.3.9']), 'v0.3.10', 'newest release by number, pre-releases aside');
   assert.equal(unlisted(['v0.3.6', 'v0.3.7'], ['v0.3.7']), null);
 }
@@ -68,7 +78,7 @@ selfCheck();
 if (!process.argv.includes('--self-check')) {
   const skip = (why: string) => { console.log(`oldframes: SKIP, ${why}; no released frame was compared`); process.exit(0); };
   if (!existsSync(join(REF_DIR, 'ScriptCore.dll')) || !existsSync(INDEX)) skip('no game assemblies and call graph index (set TS3_REF_DIR)');
-  for (const b of BASES) {
+  for (const b of [...OLD, ...BASES]) {
     try { execFileSync('git', ['rev-parse', '--verify', '-q', b + '^{commit}'], { cwd: import.meta.dirname, stdio: 'ignore', windowsHide: true }); }
     catch { if (process.env.CI) skip(`no tag ${b} in this clone (CI)`); console.log(`oldframes: FAIL, tag ${b} not found (git fetch --tags)`); process.exit(1); }
   }
@@ -86,6 +96,16 @@ if (!process.argv.includes('--self-check')) {
     fail += c.bad.length + c.unused.length;
     console.log(`oldframes: ${b}: ${r.same} same, ${r.fail.length} differ (${r.fail.length - c.bad.length} allowed), ${c.bad.length} FAIL, ${c.unused.length} unused lines, ${r.dropped.length} dropped`);
   }
+  const old: Frames['fail'] = [];
+  for (const b of OLD) {
+    const r = compareFrames(methodsOf(buildRef(b), ix), head), rows = landings(r.fail);
+    for (const s of r.refused) hit.add(s);
+    old.push(...rows);
+    console.log(`oldframes: ${b}: ${rows.length} landings in another method (allow.txt), ${r.dropped.length} dropped`);
+  }
+  const o = check(old, 'old', allow);
+  for (const f of new Set(o.bad.map(f => `${f.key}@old\t${f.diff}\t`))) { console.log(process.argv.includes('--print') ? f : `oldframes: FAIL ${f}`); fail++; }
+  for (const u of o.unused) { console.log(`oldframes: FAIL unused allow line: ${u}`); fail++; }
   for (const s of refusedSums()) if (!hit.has(s)) { console.log(`oldframes: FAIL unused SsSumTable.Refused entry 0x${s.toString(16)}`); fail++; }
   if (fail) process.exit(1);
 }

@@ -28,7 +28,7 @@ namespace Ts3Fixes
             foreach (uint k in mBySum.Keys) mStubSums[k] = true;
         }
 
-        // Released (v0.3.5 to v0.3.7) sums of methods of ours that now point at ANOTHER method (same IL shape). A dropped frame has
+        // Released (v0.2.5 to v0.3.7) sums of methods of ours that now point at ANOTHER method (same IL shape). A dropped frame has
         // no name left to tell them apart, so none of our methods takes it: the game drops the whole task and resets its
         // object; the task itself is gone, not started again.
         // tools/selftest/oldframes reads this list and fails on a new collision or an entry that catches none.
@@ -37,6 +37,11 @@ namespace Ts3Fixes
             0x3cd0d8bd,  // RuNearPlan with the RuStandAt delegate, would go on in the `long test` one
             0x4add9a7c,  // the RaNear lambda, would go on in an FcTick lambda
             0x799c82e1,  // the SrNearPlan lambda, would go on in the SrTestHold lambda
+            0xce86443d,  // RoutableCacheHook.RoutableHook, would go on in VnScan.FarHook
+            0xfb4e1505,  // VehicleLegHook.PerformActionHook, would go on in the BoatLegHook one
+            0xd4ffb0c0,  // StartErrorTrapSims, would go on in CallCensusWorldLoad
+            0xa5aab5f2,  // the StartErrorTrapSims lambda, would go on in ApplyEpBatch5b
+            0x02ccead1,  // DoorGenHouseholdHook.AddHook, would go on in RemoveHook
         };
 
         public void AddOwn(uint sum, IntPtr m) { if (Array.IndexOf(Refused, sum) < 0 && (mStubSums == null || !mStubSums.ContainsKey(sum))) Add(sum, m); }
