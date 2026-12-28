@@ -525,3 +525,5 @@ LswExitHook.ExitHook@v0.3.5  one transient restart at load, accepted by Rodney f
 MbRunHook.RunHook@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
 LswExitHook.ExitHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
 MbRunHook.RunHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+PeBreakHook.RunHook@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+PeBreakHook.RunHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases

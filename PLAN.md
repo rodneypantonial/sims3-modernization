@@ -2525,6 +2525,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 ## Where things stand
 
 - 2026-12-28 refs-lost after replay (`bugfix/refslost-after-replay-1228`, docs/handoff/refslost-after-replay-1228.md, selftest only, NOT RUN, needs fold): a re-clouded lot paged in by a save gets its world-start replay before the check, each step with its own catch; the meteor/fire deletes run once per lot. Open: no gate, no queue, no in-game check; builds not registered.
+- 2026-12-28 route frames D4 (`bugfix/route-frames-d4-1228`, docs/handoff/route-frames-d4-1228.md, selftest only, NOT RUN, needs fold): no class of ours in these frames during a route plan or a sleeping call (stew, street-job case, sink join, stair plan, private-eye break-in, fire tile pick); one transient restart at load for changed bodies.
+
 - 2026-12-28 trip short wait (`bugfix/trip-short-wait-1228`, docs/1073, selftest only, NOT RUN, needs fold): a stuck lot no longer holds a trip. Queue `trip-short-wait-1228` not pinned. Open for the merger: one in-use placeholder may be doubled by the trip-home hold, not proven harmless.
 
 **SwRenew boot fix on master (2026-12-28, `bugfix/swrenew-on-master-1228`, needs review, gate, fold):** builds `swrenew-master-1228` and `-ea169`, queue `swrenew-boot-1228-master-ea` dry-run green, NOT RUN. The old branch queue `swrenew-boot-1227-rerun1-ea` passed both jobs in game. docs/12388.

@@ -142,7 +142,10 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
   const STRICT = ['RouteBackoffHook::PlanHook', 'RouteBackoffHook::ReplanHook', 'RouteBackoffHook::PlanFromPointHook', 'RouteBackoffHook::ReplanFromPointHook',
     'RouteBackoffHook::UfPlan', 'RouteBackoffHook::UfPlanBody', 'RouteBackoffHook::PlanBackoffBody', 'RouteBackoffHook::PlanFailRepeat',
     'RouteBackoffHook::AsyncWait', 'RouteBackoffHook::StepAside'].map((n) => '+' + n)
-    .concat('::SafeSpot', '::BplSpot', '::SemRoutable', '+FarthestLotHook::FarthestHook', '+RoutableCacheHook::RoutableCheck');
+    .concat('::SafeSpot', '::BplSpot', '::SemRoutable', '+FarthestLotHook::FarthestHook', '+RoutableCacheHook::RoutableCheck',
+    // group D4 (docs/handoff/route-frames-d4-1228.md); a leading :: is a method of Fixes itself
+    '::WhsBegin', '::WhsNear', '::SjcBegin2', '+BkRouteHook::RouteHook', '::BkRouteT', '::SnfTryJoin', '::SnrAfterPlan', '+PeBreakHook::RunHook',
+    '::FrPlan', '::FrNear', '::FrSteps', '::FcpPickTile');
   const bad: string[] = [], canSleep = discoverSet(a);
   for (const n of STRICT) {
     const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.Fixes' + n + '('));
