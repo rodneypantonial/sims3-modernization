@@ -1,30 +1,19 @@
-# Lot repair follow-up 3, lane 6c (WIP, stopped on context limit)
+# Lot repair follow-up 3, lane 6d (stopped on context limit)
 
-On top of 69408c40d:
-- CloudedSaveGuard.cs `SgKeepWrite`: strict only where `RefuseAllowed(kind)`; else the copy is tried at once
-  (`!allowed && ...`). Before this a town move that EA can stop was refused when no copy could be armed, with no
-  redo (SaveHook writes no new name during a move). No new test yet: add one (move, Separate, `Armed = 0`, short lot:
-  write goes, warned), and replace the mutant line wording if needed.
-- SaveGuardTest.cs: `Reset` sets `Separate = true`; lines 406, 677, 739, 783 and `RuleReset` set it false.
-  Compiles. saveguard: 75 FAIL at 69408c40d, 45 with true only, 36 now.
+## Done
+- dc2b10b22's three gates reverted: `SgWriteJudge` sets `sSgWrite` around every check, the only other caller
+  (`SgKeepsOld`) has no caller in the mod (dead, can be removed with its tests). `RefuseAllowed` stays for the
+  town-move fix in `SgKeepWrite`.
+- Tests for the town move and the no-older-copy notice; each fails with its fix removed.
+- saveguard 485/485, sepsave 1004, source shape 41.
 
-Left:
-- The 36 (and the 45 set) need per-assert `Separate`: refusal asserts want true; "written after the retry /
-  no copy possible" asserts want false (their old flow lets an out lot go, which the hook path never does).
-  Re-check each: false means never refused, so assert write + copy + warning there, not a refusal.
-  "travel hold: refused once" style asserts via SgRefuse/SgOutRefuse(kHold): the checks no longer refuse.
-- NoOlder once-per-lot test; no-hook tests through CslSaveRefuse; both must fail with the fix removed.
-- Comments still saying "refused once per lot" (see -b handoff). OutNotice unreachable.
-- sepsave part did not run yet (run.ts stops at the first failing exe).
-- saveaudit, cloudinggates: no result (250 s timeout, machine loaded); give 600 s+, in background.
-  householdexempt, travelhold, savekept passed on b548d3b03.
-- Build ts3fixes 1.67 and EA 1.69.
-
-Review notes (grep, not run):
-- `SgWriteJudge` sets `sSgWrite`, so the checks refuse nothing in a real write; the `RefuseAllowed` gates of
-  dc2b10b22 only matter outside it (`SgKeepsOld`, which needs the hook anyway).
-- `SgManifestWrite` (CloudedSaveManifest.cs, outside this diff): strict for any non-travel/move save; res -1
-  refuses and never sets `sSgKeepOld`, so no redo follows. Rule gap, not fixed.
-- `BuSaveRefuse` (CloudedBornUrn.cs ~340): written saves never refuse (urns go to `sSgKeepUrn`, copy + warning).
-  Only the travel hold refuses (`BuTripRefuse`). The one-time refusal left for urns is `UnarmedRefuses` in
-  `SgKeepWrite` with the hook armed, and SaveHook redoes that save. To check in the trip lane: `BuTripRefuse`.
+## Left
+1. `SgManifestWrite` rule gap (design, not built). A save without the list still loads: `ClOpenImpl` takes an
+   earlier manifest, or reports pages-missing (-2); lots clouded since then may come up empty, pages stay on disk.
+   So it must not be refused. Fix in `CloudedSaveManifest.cs`: on `res == -1` (nothing written, old file whole)
+   copy the old save (`CloudedIc.KeepFrom(sSgName + ".sims3")`, `Carry(19,0,0)`, best try, sSgName not empty),
+   then `Carry(15,0,0)`, `w = ea()` again, `res = Carry(16,0,0)`. The second write returns -2 and `kWarned` is told.
+   A failed copy does not stop the write. `kRefused` and the mutant "a normal save is not refused" then go;
+   update `ListCases` (SaveGuardTest.cs, about line 749-771) and grep householdexempt for the text.
+2. Build ts3fixes 1.67 and EA 1.69 (not built).
+3. Run saveaudit, cloudinggates (600 s+, background), householdexempt, travelhold, savekept, singly.
