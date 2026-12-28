@@ -1346,7 +1346,7 @@ namespace Ts3Fixes
             {
                 InteractionObjectPair iop = L.Pair[p];
                 if (!PassesFilter(iop, c)) continue;
-                if (L.Def[p] < 0 || L.Code[p] == AutShadowCore.kFiltered) { k[kCUnOffList]++; a.CalculateScoreAndAddToCandidates(iop); continue; }
+                if (L.Def[p] < 0 || L.Code[p] == AutShadowCore.kFiltered) { k[kCUnOffList]++; if (LbPass(a, iop.Target as Lot)) continue; a.CalculateScoreAndAddToCandidates(iop); continue; }  // LbPass: docs/12577
                 // docs/222 §10: rabbit-hole pairs (score = RabbitHole.HowMuchItWantsSimToCome) get the game's own C1, like off-list
                 // pairs; real sim time, so not in SavedPairs (no pacing charge, no saved side)
                 if (rh && iop.Target is Sims3.Gameplay.Abstracts.RabbitHole) { k[kCUnRhGame]++; a.CalculateScoreAndAddToCandidates(iop); continue; }
@@ -1576,6 +1576,12 @@ namespace Ts3Fixes
         public class AutB14Hook
         {
             public void B14Hook(IMetaObject m, CommodityKind c)
+            {
+                if (LbSkip((AutonomyT)(object)this, m)) return;  // docs/12577: a lot that wants nobody now (LotBoard.cs)
+                B14Hook_v037(m, c);
+            }
+            // the released body, kept for saves made inside it
+            public void B14Hook_v037(IMetaObject m, CommodityKind c)
             {
                 LiveSearch L = LiveOf(this);
                 if (L == null)
