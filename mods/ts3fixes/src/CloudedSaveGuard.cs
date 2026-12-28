@@ -1174,8 +1174,9 @@ namespace Ts3Fixes
             bool refusable = !CloudedSaveGuardCore.Written(travel, kind);   // EA ignores the result of a trip and of the town move and goes on (docs/51)
             // no SaveHook (Separate false) or a move: nothing can write under a new name, so nothing is refused and native must not fail the write. A
             // save with damaged or left-out content still loads; only one that could not be loaded would be refused, and none of these is one
-            // a town move that EA can stop is never refused either: SaveHook writes no new name during a move (WorldChange)
-            bool allowed = CloudedSaveGuardCore.RefuseAllowed(kind);
+            // allowed = SaveHook writes a new name after the refusal; a direct SaveGame, a world change or a town move has none (rule 12-27)
+            bool allowed = SgNewNameFollows(kind);
+            // mutant: ["a save with no new name to come is refused", "bool allowed = SgNewNameFollows(kind);", "bool allowed = CloudedSaveGuardCore.RefuseAllowed(kind);"]
             // mutant: ["a town move is refused without a copy", "bool strict = refusable && allowed;", "bool strict = refusable && CloudedSaveGuardCore.Separate;"]
             bool strict = refusable && allowed;
             // a travel save: its info step holds the working folder, not the save. Native copies Saves\<the name given here>; an older native
