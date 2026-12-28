@@ -465,8 +465,17 @@ static void SwHalfWrite(const wchar_t* dir, const SwHalfMark& m) {
     if (h == INVALID_HANDLE_VALUE || !WriteFile(h, &m, sizeof(m), &n, NULL)) Log("save keep: WARNING, %ls could not be marked as being written", Tail(dir));
     if (h != INVALID_HANDLE_VALUE) CloseHandle(h);
 }
+// a scanner that holds a file in .part fails the rename for a moment: the rename alone is tried again, for 2 s at most
+// mutant: ["the rename is tried once", "if (i == 20 ||", "if (true ||"]
+static bool SwRename(const wchar_t* part, const wchar_t* dst) {
+    for (int i = 0;; i++) {
+        if (MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH)) return true;
+        const DWORD e = GetLastError();
+        if (i == 20 || (e != ERROR_SHARING_VIOLATION && e != ERROR_ACCESS_DENIED && e != ERROR_LOCK_VIOLATION)) return false;
+        Sleep(100);
+    }
+}
 static bool SwSame(const wchar_t* a, const wchar_t* b);
-static bool SwRename(const wchar_t* part, const wchar_t* dst);
 // The target holds the same files and bytes as .backup or one of the .keep copies
 static bool SwEqualsKept(const wchar_t* dir) {
     wchar_t pat[MAX_PATH], saves[MAX_PATH], p[MAX_PATH];
@@ -550,16 +559,6 @@ static wchar_t g_swKeepDst[MAX_PATH], g_swKeepOnly[MAX_PATH];  // the last copy'
 // mutant: ["a deleted copy still counts", "return g_swKeepOnly[0] && GetFileAttributesW(g_swKeepOnly) != INVALID_FILE_ATTRIBUTES ? 1 : 2;", "return 1;"]
 // mutant: ["a plain copy counts as the copy-only one", "if (g_swKeepStrict == 2 && g_swKeepRes == 1) WCpy(g_swKeepOnly, g_swKeepDst);", "WCpy(g_swKeepOnly, g_swKeepDst);"]
 #define SW_KEEP_REFUSED 11  // the code ts3fixes' save guard returns for a refused save
-// a scanner that holds a file in .part fails the rename for a moment: the rename alone is tried again, for 2 s at most
-// mutant: ["the rename is tried once", "if (i == 20 ||", "if (true ||"]
-static bool SwRename(const wchar_t* part, const wchar_t* dst) {
-    for (int i = 0;; i++) {
-        if (MoveFileExW(part, dst, MOVEFILE_WRITE_THROUGH)) return true;
-        const DWORD e = GetLastError();
-        if (i == 20 || (e != ERROR_SHARING_VIOLATION && e != ERROR_ACCESS_DENIED && e != ERROR_LOCK_VIOLATION)) return false;
-        Sleep(100);
-    }
-}
 static wchar_t g_swKeepName[MAX_PATH];  // "<name>.sims3" for a travel save's copy, from ts3fixes; cleared with the arm
 static bool SwKeepNameOk(const wchar_t* n) {  // one file name, inside Saves
     return wcslen(n) > 6 && EndsWithI(n, L".sims3") && !wcspbrk(n, L"\\/:*?\"<>|");
