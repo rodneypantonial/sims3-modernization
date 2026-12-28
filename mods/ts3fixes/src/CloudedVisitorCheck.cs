@@ -121,6 +121,60 @@ namespace Ts3Fixes
             catch (Exception x) { return VcSay("visitorclear mark: REFUSED threw " + x.GetType().Name); }
         }
 
+        // ---- "visitorclear hold": the marked put Sim stays idle on its lot until visitor clear takes it. "visitorclear held": taken | LOST | on-lot.
+        // It only empties the Sim's queue and puts the Sim back on the lot. No product rule reads any of this: the take is the product's own.
+        static ulong sVcHoldLot;
+        static int sVcHoldMoves;
+        static string sVcHoldEnd;   // set once: taken or LOST
+
+        static string VcHoldStart()
+        {
+            VcMark m;
+            if (!sVcMarks.TryGetValue(sVcPutSim, out m) || VcPlayer(m.Body)) return VcSay("visitorclear hold: REFUSED no marked put Sim, or household scope");
+            if (m.Body.HasBeenDestroyed || m.Body.LotCurrent == null || !sVcPut.ContainsKey(m.Body.LotCurrent.LotId)) return VcSay("visitorclear hold: REFUSED the put Sim is not on its lot");
+            sVcHoldLot = m.Body.LotCurrent.LotId; sVcHoldMoves = 0; sVcHoldEnd = null;
+            Simulator.AddObject(new VcHoldTask());
+            return VcSay("visitorclear hold: sim=" + RcSimName(m.Body) + " lot=0x" + sVcHoldLot.ToString("X16"));
+        }
+
+        sealed class VcHoldTask : Task
+        {
+            public override void Simulate()
+            {
+                int loads = sVcLoads;
+                while (sVcHoldEnd == null && loads == sVcLoads && !GameStates.IsWorldShuttingDown)
+                {
+                    try { VcHoldStep(); }
+                    catch (Exception x) { VcHoldStop("LOST threw " + x.GetType().Name); }
+                    Simulator.Sleep(0);
+                }
+            }
+        }
+
+        static void VcHoldStop(string end) { sVcHoldEnd = end; DiagLine("visitorclear hold: " + end + " moves=" + sVcHoldMoves); }
+
+        static void VcHoldStep()
+        {
+            VcMark m = sVcMarks[sVcPutSim]; Sim s = m.Body;
+            if (sVcCleared.ContainsKey(m.Id)) { VcHoldStop("taken"); return; }   // written by VcClearNow only
+            if (VcLotOutNow(sVcHoldLot)) { VcHoldStop("LOST the lot went out without a take"); return; }
+            if (s.HasBeenDestroyed || m.D.CreatedSim != s || sUdFading.ContainsKey(s)) { VcHoldStop("LOST another path removed the body"); return; }
+            if (VcPlayer(s)) { VcHoldStop("LOST household scope now"); return; }
+            if (s.InteractionQueue.Count > 0) s.InteractionQueue.CancelAllInteractions();
+            if (s.LotCurrent != null && s.LotCurrent.LotId == sVcHoldLot) return;
+            if (++sVcHoldMoves > 20) { VcHoldStop("LOST the Sim keeps leaving"); return; }
+            s.SetPosition(LotManager.GetLot(sVcHoldLot).EntryPoint());
+        }
+
+        // why = visitor clear's own answer now, so a Sim it can never take shows its reason
+        static string VcHeld()
+        {
+            if (sVcHoldEnd != null) return "visitorclear held: " + sVcHoldEnd;
+            if (sVcHoldLot == 0) return "visitorclear held: LOST no hold";
+            int why; VcAsk(sVcMarks[sVcPutSim].Body, LotManager.GetLot(sVcHoldLot), VcCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>()), out why);
+            return "visitorclear held: on-lot why=" + Core.Name(why) + " moves=" + sVcHoldMoves;
+        }
+
         static int VcItem(string what, string verdict, string detail)
         {
             DiagLine("visitorclear check: " + what + " " + verdict + " " + detail);

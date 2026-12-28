@@ -542,3 +542,35 @@ No runs of this session are alive.
   (CloudedVisitorClear.cs) that puts sVcPutSim back while the lot is not out, polled by step 19 (needs a package rebuild; check
   that a moved Sim's route does not refuse the lot). Option B: find out whether recloud-auto runs while paused and pause after
   the put. Keep the log_match bound to the put Sim. Then rerun queues clouded-visited-lots-1228a, then 1228b.
+
+## Handoff 2026-12-29: test op for the visitor written, NOT COMPILED; repros, queues and package not changed yet
+
+Branch bugfix/cvl-r3-1229. Old text above that blames only "the Sim walked off" is incomplete. Read from the r3 logs:
+- Townie: the first "now" scan did ask the put lot (it is ranked first, farthest first) and refused it: "a planned route crosses the lot:
+  Vita Alto" (the played household). The next start on that lot was at idle-s=160. By then Fiona was on lot 0x6C11001BE6105FC0.
+- Child: the home lot (Goth Manor) re-clouded and the unload de-sim faded Mortimer there and rebuilt him. Not a visitor-clear take.
+- Several NPCs were refused why=far-rule, type-not-ready or seen, so a put Sim that visitor clear can never take is also possible.
+
+Chosen: put + mark + new op "visitorclear hold" (CloudedVisitorCheck.cs). A test task empties the queue of the put Sim each tick and puts it
+back on the lot; it never removes it. "visitorclear held" answers taken (visitor clear's own sVcCleared entry), LOST <why>, or
+on-lot why=<visitor clear's own answer>. VcAsk reads the queue only to block (VcActs, RtNcShares), so an empty queue cannot make it skip the Sim.
+"Follow any visitor" was not taken: bed, relationships and moodlets must be marked before the take, and the child job needs a child.
+
+Next, in order:
+1. Compile (tools/setup/build-fixes.ts, TS3_REF_DIR = main checkout game-copy/assemblies, --tag clouded-visited-lots-1229a). Check sites.json and
+   the visitorclear and householdexempt self-checks: the new op has a VcPlayer site. Register, repin 1228a, 1228b, clouded-lot-visitors-1227.
+2. Repros townie, child, household, reload, after mark and autonomy off, before set_speed normal: step "visitorclear hold", mustMatch
+   "^visitorclear hold: sim=". After "recloud-auto:now": poll "visitorclear held" every 10 s until "^visitorclear held: (taken|LOST)", maxS 900,
+   then a separate step with mustMatch "^visitorclear held: taken" (quick FAIL with its own text). Keep the RcIsOut wait and the log_match unchanged.
+   save-matrix.ts --visitor-first has the same walk-off risk: same two calls after its put (it needs a mark first).
+3. Park the played household so its route does not block the lot: autonomy sim=household enabled=false before the put. In the household repro
+   first check that it does not disturb the visit of the selected Sim.
+4. VcPut: before the move, skip a candidate whose VcAsk is neither may nor seen (skip reason = Core.Name). Check that mark's moodlets do not
+   turn the answer into far-rule (VcFadeable, FarBuffCore.Refuse).
+5. Not checked: does the unload de-sim of the home lot also take a resident who is held elsewhere (UdStart callers)? If yes, held says LOST.
+6. Follow the later steps (camera to the lot, home loaded, check). NOT done here. Note: check accepts any new body, also one rebuilt by the
+   home-lot de-sim, so the log_match bound to this Sim and lot must stay.
+7. Census: undecided. It uses a second Bridgeport game only because lots are born clouded after game 1 wrote the skip list (steps 3 to 7).
+   Queue option clearUserDirs deletes that list before each job. Proposal: one new game, switches on from the start, census after the idle time;
+   born=0 is then expected and must be reported as such. If born numbers are needed, use a saved Bridgeport start instead. Own queue, run last.
+8. test-audit.ts on the queues, dry runs exit 0.
