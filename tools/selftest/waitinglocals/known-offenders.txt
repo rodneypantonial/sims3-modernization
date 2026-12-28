@@ -42,7 +42,6 @@ Ts3Fixes.Fixes+IpInstHook::OffHook(Sims3.Gameplay.Core.Lot,Sims3.SimIFace.Resour
 Ts3Fixes.Fixes+IpSimHook::CreHook()
 Ts3Fixes.Fixes+IpSimHook::InitHook(bool)
 Ts3Fixes.Fixes+IpSimHook::StartHook()
-Ts3Fixes.Fixes+MbRunHook::RunHook()
 Ts3Fixes.Fixes+MotiveBarHook::UpdateHook(Sims3.UI.Hud.SimInfo)
 Ts3Fixes.Fixes+OjsServeHook::GrabHook(Sims3.Gameplay.Actors.Sim,Sims3.Gameplay.Objects.CookingObjects.ServingContainerGroup,Sims3.Gameplay.Objects.CookingObjects.ServingContainerGroup+ServingContainerGroup_GrabAServing,bool)
 Ts3Fixes.Fixes+PrivacyShooHook::InitHook(Sims3.Gameplay.Situations.GenericPrivacySituation)

@@ -521,3 +521,7 @@ RouteBackoffHook.ReplanFromPointHook#locals  restart once accepted, Rodney 2026-
 RouteBackoffHook.ReplanHook#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
 RouteBackoffHook.StepAside#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
 RouteBackoffHook.UfPlan#locals  restart once accepted, Rodney 2026-12-28 (route plan frames hold no type of ours, docs/handoff/route-frames-1228.md)
+LswExitHook.ExitHook@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+MbRunHook.RunHook@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+LswExitHook.ExitHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
+MbRunHook.RunHook#locals@v0.3.5  one transient restart at load, accepted by Rodney for all older releases
