@@ -290,7 +290,7 @@ namespace Ts3Fixes
             Order.Clear(); Notices.Clear(); Ok(SgKeepWrite(false, "save", W0) == 0 && Did() == "write" && Notices.Count == 0, "release settings: paged in, plain write");
             RuleReset(); Release = true; Rows.Add(10); PageInAfter = 1000; paged.Clear(); sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs + 200;
             SgRetry(false, paged); Order.Clear(); Notices.Clear();
-            SaveRun.Cur.sSgWrite = true; SgOutRefuse(SgOut(), false, "save"); SgRefuse(false, "save"); SaveRun.Cur.sSgWrite = false;   // SgWriteJudge
+            SgWriteJudge(false, "save", true);   // the real one, from CloudedSaveBarrier.cs
             Ok(How.Count >= 1 && SgKeepWrite(false, "save", W0) == 0 && Did() == "carry12,write,carry13,notice" && Notices.Count == 1, "release settings: stuck lot: full copy, one notice, the save goes");
             RuleReset(); Release = true; Instantiator.kCloudedNoEmptyLot = false; Rows.Add(10);
             Ok(SgOut().Count == 0, "both switches off: the lot is not looked at (the fault)"); Release = false;
