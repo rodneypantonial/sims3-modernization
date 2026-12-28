@@ -361,3 +361,8 @@ RouteBackoffHook.UfGhostCut@v0.3.5  restart once accepted, Rodney 2026-12-26
 RouteBackoffHook.UfPre#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)
 RouteBackoffHook.UfArrive#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)
 RouteBackoffHook.UfGhostCut#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)
+# route-frames-c-1228 (group C): our types out of sleeping frames
+BPdHook.RunHook  one transient restart at load, accepted by Rodney for all older releases
+RheEnterHook.EnterHook  one transient restart at load, accepted by Rodney for all older releases
+BPdHook.RunHook#locals  one transient restart at load, accepted by Rodney for all older releases
+RheEnterHook.EnterHook#locals  one transient restart at load, accepted by Rodney for all older releases

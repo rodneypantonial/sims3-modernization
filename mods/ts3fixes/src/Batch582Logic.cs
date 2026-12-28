@@ -132,6 +132,7 @@ namespace Ts3Fixes
 
         public class BPdHook
         {
+            // live-handle: sPdDoor (read in PdEndAsNobody, outside this class)
             public bool RunHook()
             {
                 try { return RunOrig(); }

@@ -159,33 +159,29 @@ namespace Ts3Fixes
         }
 
         // "did EA call beforeEntering" without a closure of ours in the sleeping frame (a save would store its type name):
-        // EA gets one cached static delegate, the entry's state sits here by the Sim's task id. Game types only.
-        static readonly Dictionary<ulong, RabbitHole.BeforeEnteringRabbitHoleDelegate> sRheOrig = new Dictionary<ulong, RabbitHole.BeforeEnteringRabbitHoleDelegate>();
+        // EA gets [RheMark, its own delegate] combined, the mark sits here by the Sim's task id. EA's callback stays in the
+        // saved delegate, so an entry resumed from a save still runs it (EA's answer is the last one's, the one returned).
         static readonly Dictionary<ulong, bool> sRheActed = new Dictionary<ulong, bool>();
         static readonly RabbitHole.BeforeEnteringRabbitHoleDelegate sRheMark = RheMark;
 
         static bool RheMark()
         {
             ulong task = Simulator.CurrentTask.Value;
-            RabbitHole.BeforeEnteringRabbitHoleDelegate orig;
-            // no entry = an entry resumed from a save: EA's "not yet", its own failure path retries
-            if (!sRheOrig.TryGetValue(task, out orig)) return false;
-            sRheActed[task] = true;
-            return orig();
+            if (sRheActed.ContainsKey(task)) sRheActed[task] = true;  // no entry: resumed from a save
+            return true;  // ignored, never the last of the list
         }
 
         // no entry = resumed from a save, unknown whether EA acted: counts as acted (no relaxed entry)
         static bool RheActed(ulong task) { bool b; return !sRheActed.TryGetValue(task, out b) || b; }
 
         // back to the outer entry of the same task, or gone
-        static void RheUnmark(ulong task, RabbitHole.BeforeEnteringRabbitHoleDelegate prev, bool prevActed)
+        static void RheUnmark(ulong task, bool had, bool prevActed)
         {
-            if (prev == null) { sRheOrig.Remove(task); sRheActed.Remove(task); return; }
-            sRheOrig[task] = prev;
-            sRheActed[task] = prevActed;
+            if (had) sRheActed[task] = prevActed;
+            else sRheActed.Remove(task);
         }
 
-        static void RheWorldGone(object sender, EventArgs e) { sRheOrig.Clear(); sRheActed.Clear(); }
+        static void RheWorldGone(object sender, EventArgs e) { sRheActed.Clear(); }
 
         // Tiers: 0 = EA's (no relaxed entry), 1 = unseen (route-less arrival), 2 = middle (alternate slot, walked).
         internal const int kRheEa = 0, kRheUnseen = 1, kRheNear = 2;
@@ -214,17 +210,15 @@ namespace Ts3Fixes
                     if (d != kRhdPass) return d == kRhdEntered;
                     return EnterOrig(a, inst, beforeEntering, canUseCar, routeMetaType, playRouteFailure);
                 }
-                bool acted = false, mark = beforeEntering != null && beforeEntering != sRheMark, prevActed = false;
+                bool acted = false, mark = beforeEntering != null, had = false, prevActed = false;
                 ulong task = 0;
-                BeforeEnteringRabbitHoleDelegate prev = null, wrapped = beforeEntering;
+                BeforeEnteringRabbitHoleDelegate wrapped = beforeEntering;
                 if (mark)
                 {
                     task = Simulator.CurrentTask.Value;
-                    sRheOrig.TryGetValue(task, out prev);
-                    sRheActed.TryGetValue(task, out prevActed);
-                    sRheOrig[task] = beforeEntering;
+                    had = sRheActed.TryGetValue(task, out prevActed);
                     sRheActed[task] = false;
-                    wrapped = sRheMark;
+                    wrapped = (BeforeEnteringRabbitHoleDelegate)Delegate.Combine(sRheMark, beforeEntering);
                 }
                 try
                 {
@@ -232,7 +226,7 @@ namespace Ts3Fixes
                     if (d != kRhdPass ? d == kRhdEntered : EnterOrig(a, inst, wrapped, canUseCar, routeMetaType, playRouteFailure)) return true;
                     if (mark) acted = RheActed(task);
                 }
-                finally { if (mark) RheUnmark(task, prev, prevActed); }
+                finally { if (mark) RheUnmark(task, had, prevActed); }
                 try { return Relaxed(a, inst, beforeEntering, routeMetaType, acted); }
                 catch (ResetException) { throw; }
                 catch (Exception) { PatchCounters()[3587]++; return false; }
