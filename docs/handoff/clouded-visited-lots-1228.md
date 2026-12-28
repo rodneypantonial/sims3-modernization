@@ -390,3 +390,38 @@ from native/ts3native. Build with `node tools/setup/build-fixes.ts` and `TS3_REF
 
 Next: ops, compile, householdexempt/sites.json for new household questions, visitorclear selftest, repros, queue, test-audit, dry run, build.
 No runs of this agent are alive.
+
+## Handoff, agent 17 (2026-12-28): the `visitorclear` test ops are built, no game run yet
+
+All go through `reflect_call Ts3Fixes.Fixes.CloudedBornCheck` with one string. Every line below also goes to the log.
+Code: `CloudedVisitorCheck.cs`, pure rules in `CloudedVisitorCheckCore.cs`. Selftest `tools/selftest/visitorclear/run.ts`: OK, 123 mutants killed.
+The package compiles against the 1.67 assemblies. `refs-resolve-check` was skipped (it needs `game-copy` in the worktree). Nothing was registered. No counter slot was needed.
+
+| Op | Lines |
+|---|---|
+| `visitorclear put <townie\|child\|horse\|stray\|role>` | `visitorclear put: townie sim=<name> lot=0x<16 hex>`; per refused candidate (first 10 per reason) `visitorclear put: skip sim=<name> why=<home-is-target\|home-lot-out\|no-bed\|no-relationship>`; nobody left: `visitorclear put: REFUSED no NPC of kind townie skipped home-lot-out=12 no-bed=30` |
+| `visitorclear mark` | `visitorclear mark: sim=<name> id=<n> beds=1 relationships=4 moodlets=2 (memory only)`, or `visitorclear mark: REFUSED <reason>` |
+| `visitorclear check` | per item `visitorclear check: <identity\|body\|bed\|relationship\|moodlet> <match\|differs\|missing\|expired> <detail>`; last `visitorclear check: OK marks=1 loads-since-mark=0 identities=1 beds=1 relationships=4 moodlets=2 bad=0`, or the same with `FAIL`; without a mark `visitorclear check: FAIL no marks (memory only: ...)` |
+| `visitorclear census` | per lot `visitor-census: lot=0x<16 hex> name="<name>" state=clouded`, or `... state=kept reason=<reason>`; last `visitor-census: OK lots=90 clouded=60 born=55 kept=30 no-reason=0` |
+
+The names and numbers above are examples, not measurements.
+
+- `mark` works on the Sim of the last `put`. It adds one plain timed moodlet (2880 min) and `WishHappiness` (or `CleanSheets`), and refuses a Sim that is
+  household scope. Several put and mark pairs are kept; `check` compares all of them.
+- `check` fails when no bed, relationship or moodlet was compared, when the body is the same one (`body=same`, the Sim never left), or when there are two bodies.
+  Page the Sim's home lot in first, else its beds are `missing (home lot is out ...)`. Tolerances: liking 5, moodlet 60 min [inferred]; both values are printed.
+- Marks and a reload: memory only, never in a save. They are plain statics that no world quit or load clears, as for `npc-digest-mark`, so they should
+  survive a save and reload in the same process [inferred, not run]. `loads-since-mark=1` or more in the `check` line is the proof; a lost mark gives
+  `FAIL no marks`. A process restart always loses them. After a reload the body line says `body=reloaded`, which does not prove that the Sim left:
+  require `leave lot=` and `lot-out lot=` before the save.
+- `put horse` and `put stray` are now normally REFUSED, because these Sims own no bed; `put role` and `put child` need one that does. Decide this before
+  queueing the other kinds: they would need their own rule for which items must be compared.
+- A clouded home hides its beds, so in a town that was born clouded many candidates are `home-lot-out`. If all are, page a home in before `put`.
+- `census` reasons: the last scan's `household`, `home-off`, `held`, `near`, `view`, `occupied:<blocker>`, `home-gate`, `unreadable`, `wait` (idle time, cooldown,
+  live time or hourly cap, not told apart) or `ready`. For `wait` and `ready` the last refusal of that lot is shown instead: `refused:<reason>`. That refusal
+  can be old: its Sim may have left. `FAIL` = a lot without a reason (no scan yet), or no lot clouded. The record holds at most 1024 lots and is cleared at world load and quit.
+- Household control job: agent step `sim_visit_lot {sim, lot, how?: "visit", autonomous?: false}` (`ReproHandlers.cs`) queues the game's own VisitLot /
+  VisitCommunityLot, no teleport. `lot` = `home`, `far`, `farhome`, `visitable`, `lot:<id>` or a name.
+
+Next: repros and queue from the job table of agent 16, build and register the package and asi, `householdexempt` selftest (two rows were added to
+`sites.json`, that test was not run), selftest-all, gate. No runs of this agent are alive.

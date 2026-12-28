@@ -144,7 +144,7 @@ namespace Ts3Fixes
 
         static void RcWorldQuit()
         {
-            HmWorldQuit();
+            HmWorldQuit(); sVcWhy.Clear();
             if (sRcLots.Count > 0) DiagLine("recloud: world quit with " + sRcLots.Count + " re-clouded lots (their rows stay in the born set)");
             RcSliceQuitCancel();   // docs/370 §205: dropped, not flushed (no Destroy calls during teardown; nothing saved at quit)
             sRcDamaged = sRcNativeFault;   // per world; after the slice cancel above

@@ -267,9 +267,11 @@ namespace Ts3Fixes
                         gated = true;   // the gate walks the lot's objects: the clock is read before the next lot
                         if (ah == null || Cb2HomeGate(lot, CloudedCore.kCloudable, ah) != CloudedCore.kCloudable) v = RecloudTriggerCore.kSkip;
                     }
-                    if (homes && RtSkipAdd(RecloudTriggerCore.SkipCause(v, exempt, npcHome, clouded, held, seen, far, occupied), id, lot)) gated = true;
+                    string cause = RecloudTriggerCore.SkipCause(v, exempt, npcHome, clouded, held, seen, far, occupied);
+                    VcWhyScan(id, cause);   // census only
+                    if (homes && RtSkipAdd(cause, id, lot)) gated = true;
                 }
-                catch (Exception) { v = RecloudTriggerCore.kSkip; }   // an unreadable lot is never a candidate
+                catch (Exception) { v = RecloudTriggerCore.kSkip; if (id != 0) VcWhyScan(id, "unreadable"); }   // an unreadable lot is never a candidate
                 if (id == 0) continue;
                 if (v == RecloudTriggerCore.kBusy || v == RecloudTriggerCore.kSkip) sRtBusyAt[id] = now;
                 p.Ids.Add(id); p.Vs.Add(v); p.Ds.Add(dA); p.Idles.Add(idle);
@@ -487,6 +489,7 @@ namespace Ts3Fixes
         static long sRtSumAt;
         static void RtSumAdd(string answer, ulong id)
         {
+            VcWhyAnswer(id, answer);   // census only
             string k = RecloudTriggerCore.Reason(answer);
             List<ulong> l; if (!sRtSum.TryGetValue(k, out l)) sRtSum[k] = l = new List<ulong>();
             l.Add(id);

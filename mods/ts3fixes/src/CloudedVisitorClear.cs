@@ -91,7 +91,7 @@ namespace Ts3Fixes
         static int sVcLines, sVcTaken, sVcLotsCleared, sVcLotsOut, sVcCapHits, sVcRefused;
         // Sims we removed, until they have a body again (the log's proof of the way back); dropped with sVcCleared
         static readonly Dictionary<ulong, KeyValuePair<SimDescription, Sim>> sVcGone = new Dictionary<ulong, KeyValuePair<SimDescription, Sim>>();
-        static void VcReset() { sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
+        static void VcReset() { sVcLoads++; sVcWhy.Clear(); sVcGone.Clear(); sVcSwitch = -1; sVcCleared.Clear(); sVcLot.Clear(); sVcBlocked.Clear(); Array.Clear(sVcKept, 0, sVcKept.Length); sVcLines = sVcTaken = sVcLotsCleared = sVcLotsOut = sVcCapHits = sVcRefused = 0; }
         static void VcLog(string s) { if (sVcLines++ < 200) DiagLine("visitor-clear: " + s); }
         // animals never pick a clouded lot (BEp4WhHook.FindHook, ScGateHook.StrayHook). No redraw. A throw keeps EA's pick.
         static bool VcRefusePick(Lot lot, string who)
@@ -297,20 +297,30 @@ namespace Ts3Fixes
                     if (dist > best) { best = dist; far = l; }
                 }
                 if (far == null) return "visitorclear put: REFUSED no loaded far lot";
+                SortedDictionary<string, int> skips = new SortedDictionary<string, int>(StringComparer.Ordinal);
                 foreach (Sim s in all)
                 {
                     if (s == null || s.HasBeenDestroyed || s.SimDescription == null || s.LotCurrent == far) continue;
                     if (VcPlayer(s) || !Core.BedKeep(DsPlayer(s.SimDescription))) continue;
                     if (!VcKindIs(s, kind) || (kind != "role" && UdOdd(s, carriers))) continue;
+                    string skip = VcPutSkip(s, far);
+                    if (skip != null)
+                    {
+                        int had; skips.TryGetValue(skip, out had); skips[skip] = had + 1;
+                        if (had < 10) DiagLine("visitorclear put: skip sim=" + RcSimName(s) + " why=" + skip);
+                        continue;
+                    }
                     if (s.InteractionQueue != null) s.InteractionQueue.CancelAllInteractions();
                     s.SetPosition(far.EntryPoint());
                     if (s.LotCurrent != far) return "visitorclear put: REFUSED the Sim did not arrive lot=0x" + far.LotId.ToString("X16");
-                    sVcPut[far.LotId] = true;
+                    sVcPut[far.LotId] = true; sVcPutSim = s.SimDescription.SimDescriptionId;
                     string line = "visitorclear put: " + kind + " sim=" + RcSimName(s) + " lot=0x" + far.LotId.ToString("X16");
                     DiagLine(line);
                     return line;
                 }
-                return "visitorclear put: REFUSED no NPC of kind " + kind;
+                string left = "";
+                foreach (KeyValuePair<string, int> k in skips) left += " " + k.Key + "=" + k.Value;
+                return VcSay("visitorclear put: REFUSED no NPC of kind " + kind + " skipped" + (left.Length == 0 ? " none" : left));
             }
             catch (Exception x) { return "visitorclear put: REFUSED threw " + x.GetType().Name; }
         }
@@ -354,6 +364,7 @@ namespace Ts3Fixes
 
         static void VcKept(Lot lot, Sim s, int why)
         {
+            sVcScanWhy = why;   // census only
             int last;
             if (sVcBlocked.TryGetValue(lot.LotId, out last) && last == why) return;
             sVcBlocked[lot.LotId] = why; sVcKept[why]++;
@@ -363,6 +374,7 @@ namespace Ts3Fixes
         // the scan: an occupied lot goes on to the pre-check when every Sim on it may leave
         static bool VcOnlyLeavers(Lot lot)
         {
+            sVcScanWhy = -1;
             if (!VcOn() || RcFestivalRefusal(lot) != null) return false;
             try
             {

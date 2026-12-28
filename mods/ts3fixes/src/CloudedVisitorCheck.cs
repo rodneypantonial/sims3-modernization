@@ -1,0 +1,173 @@
+// docs/12387, test only (queues): "visitorclear mark | check | census" and the candidate test of "visitorclear put". Read only, but for
+// the two moodlets "mark" adds to the NPC that "put" moved. Marks are memory only: never in a save or a file.
+using System;
+using System.Collections.Generic;
+using Sims3.Gameplay.Actors;
+using Sims3.Gameplay.ActorSystems;
+using Sims3.Gameplay.CAS;
+using Sims3.Gameplay.Core;
+using Sims3.Gameplay.Objects.Beds;
+using Sims3.Gameplay.Socializing;
+using Sims3.Gameplay.Utilities;
+using Sims3.SimIFace;
+using VK = Ts3Fixes.CloudedVisitorCheckCore;
+
+namespace Ts3Fixes
+{
+    public static partial class Fixes
+    {
+        // the last answer per lot, for the census only: no rule reads it. Cleared at world load and world quit, at most VK.kMaxLots lots
+        sealed class VcLotWhy { public string Scan, Answer; public int Vc = -1; }
+        static readonly Dictionary<ulong, VcLotWhy> sVcWhy = new Dictionary<ulong, VcLotWhy>();
+        static int sVcScanWhy = -1;   // why the last VcOnlyLeavers found a Sim that may not leave
+        static VcLotWhy VcWhyOf(ulong id)
+        {
+            VcLotWhy w;
+            bool known = sVcWhy.TryGetValue(id, out w);
+            if (!VK.MayAdd(known, sVcWhy.Count)) return null;
+            if (!known) sVcWhy[id] = w = new VcLotWhy();
+            return w;
+        }
+        static void VcWhyScan(ulong id, string cause) { VcLotWhy w = VcWhyOf(id); if (w != null) { w.Scan = cause ?? ""; w.Vc = cause == "occupied" ? sVcScanWhy : -1; } }
+        static void VcWhyAnswer(ulong id, string answer) { VcLotWhy w = VcWhyOf(id); if (w != null) w.Answer = answer == null ? null : RecloudTriggerCore.Reason(answer); }
+
+        sealed class VcMark
+        {
+            public SimDescription D; public Sim Body; public ulong Id, Hh, Home; public int Loads; public float At;
+            public List<KeyValuePair<ObjectGuid, int>> Beds; public Dictionary<ulong, float> Rels; public Dictionary<BuffNames, float> Moods = new Dictionary<BuffNames, float>();
+        }
+        static readonly Dictionary<ulong, VcMark> sVcMarks = new Dictionary<ulong, VcMark>();
+        static ulong sVcPutSim;   // the Sim the last "put" moved
+        static int sVcLoads;      // worlds loaded in this process
+
+        static List<KeyValuePair<ObjectGuid, int>> VcBedsOf(Sim s)
+        {
+            List<KeyValuePair<ObjectGuid, int>> l = new List<KeyValuePair<ObjectGuid, int>>();
+            if (s.LotHome != null)
+                foreach (Bed b in s.LotHome.GetObjects<Bed>())
+                    foreach (BedData p in b.PartComp.PartDataList.Values) if (p.Owner == s) l.Add(new KeyValuePair<ObjectGuid, int>(b.ObjectId, (int)p.Area));
+            return l;
+        }
+        static Dictionary<ulong, float> VcRelsOf(SimDescription d)
+        {
+            Dictionary<ulong, float> r = new Dictionary<ulong, float>();
+            foreach (Relationship x in Relationship.GetRelationships(d))
+            {
+                SimDescription o = x == null ? null : x.GetOtherSimDescription(d);
+                if (o != null && x.LTR != null) r[o.SimDescriptionId] = x.LTR.Liking;
+            }
+            return r;
+        }
+        static bool VcLotOutNow(ulong id) { return CbIndex(id) >= 0 || RcIsOut(id); }
+
+        static string VcPutSkip(Sim s, Lot target)
+        {
+            Lot home = s.LotHome;
+            bool gone = home != null && VcLotOutNow(home.LotId);
+            return VK.PutSkip(home == target, gone, gone ? 0 : VcBedsOf(s).Count, VcRelsOf(s.SimDescription).Count);
+        }
+
+        static string VcSay(string s) { DiagLine(s); return s; }
+
+        static string VcMarkNow()
+        {
+            try
+            {
+                SimDescription d = sVcPutSim == 0 ? null : SimDescription.Find(sVcPutSim);
+                Sim s = d == null ? null : d.CreatedSim;
+                if (s == null || s.HasBeenDestroyed || s.BuffManager == null) return VcSay("visitorclear mark: REFUSED no put Sim with a body (run put first)");
+                if (VcPlayer(s)) return VcSay("visitorclear mark: REFUSED the put Sim is household scope now");
+                BuffNames timed;
+                if (FnrFindBuff(FarBuffCore.kCarry, out timed) && FnrBuff(s, timed) == null) s.BuffManager.AddElement(timed, 2880f, Origin.None);
+                foreach (BuffNames b in new BuffNames[] { BuffNames.WishHappiness, BuffNames.CleanSheets }) if (FnrBuff(s, b) == null && s.BuffManager.AddElement(b, -1f, Origin.None)) break;
+                VcMark m = new VcMark();
+                m.D = d; m.Body = s; m.Id = sVcPutSim; m.Hh = d.Household.HouseholdId; m.Home = s.LotHome == null ? 0 : s.LotHome.LotId;
+                m.Loads = sVcLoads; m.At = SimClock.ElapsedTime(TimeUnit.Minutes); m.Beds = VcBedsOf(s); m.Rels = VcRelsOf(d);
+                List<FbRec> carried = FbRead(s, true);
+                if (carried != null) foreach (FbRec r in carried) m.Moods[r.B.Guid] = r.Left;
+                sVcMarks[m.Id] = m;
+                return VcSay("visitorclear mark: sim=" + RcSimName(s) + " id=" + m.Id + " beds=" + m.Beds.Count + " relationships=" + m.Rels.Count + " moodlets=" + m.Moods.Count + " (memory only)");
+            }
+            catch (Exception x) { return VcSay("visitorclear mark: REFUSED threw " + x.GetType().Name); }
+        }
+
+        static int VcItem(string what, string verdict, string detail)
+        {
+            DiagLine("visitorclear check: " + what + " " + verdict + " " + detail);
+            return verdict == VK.kMatch || verdict == VK.kExpired ? 0 : 1;
+        }
+
+        static string VcCheckNow()
+        {
+            if (sVcMarks.Count == 0) return VcSay("visitorclear check: FAIL no marks (memory only: none made, or lost with the process)");
+            int ids = 0, beds = 0, rels = 0, moods = 0, bad = 0, loads = 0;
+            try
+            {
+                Sim[] all = Sims3.Gameplay.Queries.GetObjects<Sim>();
+                foreach (VcMark m in sVcMarks.Values)
+                {
+                    int since = sVcLoads - m.Loads;
+                    loads = Math.Max(loads, since);
+                    SimDescription d = SimDescription.Find(m.Id);
+                    ids++;
+                    bad += VcItem("identity", VK.Same(d != null, d != null && (since > 0 || d == m.D) && d.Household != null && d.Household.HouseholdId == m.Hh), "id=" + m.Id);
+                    if (d == null) continue;
+                    int bodies = 0;
+                    foreach (Sim o in all) if (o != null && !o.HasBeenDestroyed && o.SimDescription != null && o.SimDescription.SimDescriptionId == m.Id) bodies++;
+                    Sim s = d.CreatedSim;
+                    bool live = s != null && !s.HasBeenDestroyed;
+                    // after a reload every body is new: that alone does not prove the Sim left
+                    bad += VcItem("body", VK.Same(live, bodies == 1 && (since > 0 || s != m.Body)), "body=" + (!live ? "none" : since > 0 ? "reloaded" : s == m.Body ? "same" : "new") + " bodies=" + bodies);
+                    if (!live) continue;
+                    bool homeOut = m.Home != 0 && VcLotOutNow(m.Home);
+                    List<KeyValuePair<ObjectGuid, int>> nowBeds = homeOut ? new List<KeyValuePair<ObjectGuid, int>>() : VcBedsOf(s);
+                    foreach (KeyValuePair<ObjectGuid, int> b in m.Beds)
+                    {
+                        beds++;
+                        bad += VcItem("bed", VK.Same(nowBeds.Contains(b), true), "bed=0x" + b.Key.Value.ToString("X16") + " part=" + b.Value + (homeOut ? " (home lot is out: page it in first)" : ""));
+                    }
+                    Dictionary<ulong, float> nowRels = VcRelsOf(d);
+                    foreach (KeyValuePair<ulong, float> r in m.Rels)
+                    {
+                        float liking; bool there = nowRels.TryGetValue(r.Key, out liking);
+                        rels++;
+                        bad += VcItem("relationship", VK.Same(there, VK.Near(liking, r.Value, VK.kLikingTol)), "other=" + r.Key + " was=" + r.Value + " now=" + (there ? liking.ToString() : "-"));
+                    }
+                    float away = SimClock.ElapsedTime(TimeUnit.Minutes) - m.At;
+                    foreach (KeyValuePair<BuffNames, float> b in m.Moods)
+                    {
+                        BuffInstance now = FnrBuff(s, b.Key);
+                        string v = VK.Moodlet(now != null, b.Value, now == null ? 0f : now.TimeoutCount, away);
+                        if (v != VK.kExpired) moods++;
+                        bad += VcItem("moodlet", v, "name=" + b.Key + " was=" + b.Value + " now=" + (now == null ? "-" : now.TimeoutCount.ToString()) + " away-min=" + away);
+                    }
+                }
+            }
+            catch (Exception x) { bad++; DiagLine("visitorclear check: threw " + x.GetType().Name); }
+            return VcSay("visitorclear check: " + (VK.Ok(sVcMarks.Count, ids, beds, rels, moods, bad) ? "OK" : "FAIL") + " marks=" + sVcMarks.Count + " loads-since-mark=" + loads
+                + " identities=" + ids + " beds=" + beds + " relationships=" + rels + " moodlets=" + moods + " bad=" + bad);
+        }
+
+        static string VcCensus()
+        {
+            int lots = 0, born = 0, kept = 0, none = 0;
+            try
+            {
+                foreach (Lot lot in LotManager.AllLots)
+                {
+                    if (lot == null || lot.IsWorldLot) continue;
+                    lots++;
+                    string head = "visitor-census: lot=0x" + lot.LotId.ToString("X16") + " name=\"" + lot.Name + "\" state=";
+                    if (VcLotOutNow(lot.LotId)) { if (CbIndex(lot.LotId) >= 0) born++; DiagLine(head + "clouded"); continue; }
+                    kept++;
+                    VcLotWhy w;
+                    string why = sVcWhy.TryGetValue(lot.LotId, out w) ? VK.Reason(w.Scan, w.Vc < 0 ? null : CloudedVisitorClearCore.Name(w.Vc), w.Answer) : VK.Reason(null, null, null);
+                    if (why == "none") none++;
+                    DiagLine(head + "kept reason=" + why);
+                }
+            }
+            catch (Exception x) { none++; DiagLine("visitor-census: threw " + x.GetType().Name); }
+            return VcSay("visitor-census: " + (VK.CensusOk(lots, kept, none) ? "OK" : "FAIL") + " lots=" + lots + " clouded=" + (lots - kept) + " born=" + born + " kept=" + kept + " no-reason=" + none);
+        }
+    }
+}

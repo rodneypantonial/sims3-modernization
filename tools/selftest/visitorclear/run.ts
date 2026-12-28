@@ -9,11 +9,12 @@ const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 const read = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
-const CORE = 'CloudedVisitorClearCore.cs';
-function rules(core: string, name: string, quiet: boolean): boolean {
+const CORE = 'CloudedVisitorClearCore.cs', CHECK = 'CloudedVisitorCheckCore.cs';
+function rules(core: string, name: string, quiet: boolean, check = read(CHECK)): boolean {
   const cs = join(out, `${name}.cs`), exe = join(out, `${name}.exe`);
-  writeFileSync(cs, core);
-  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'ClearTest.cs'), cs, join(SRC, 'CloudedScopeCore.cs')], { stdio: 'inherit' });
+  const cs2 = join(out, `${name}-check.cs`);
+  writeFileSync(cs, core); writeFileSync(cs2, check);
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'ClearTest.cs'), cs, cs2, join(SRC, 'CloudedScopeCore.cs')], { stdio: 'inherit' });
   try { execFileSync(exe, [], { stdio: quiet ? 'pipe' : 'inherit', timeout: 60000 }); return true; } // selftest-pure-ok: a hang limit only
   catch { return false; }
 }
@@ -76,6 +77,16 @@ const SHAPES: [string, string][] = [
   ['CloudedVisitorClear.cs', 'if (VcPlayer(s) || !Core.BedKeep(DsPlayer(s.SimDescription))) continue;'],
   ['DesimSave.cs', 'DsBedsRead();\n            if'],
   ['DesimSave.cs', 'sDsBedsRead = false;'],
+  // test ops mark, check, census
+  ['CloudedVisitorClear.cs', 'string skip = VcPutSkip(s, far);\n                    if (skip != null)\n'],
+  ['CloudedVisitorClear.cs', 'sVcPutSim = s.SimDescription.SimDescriptionId;'],
+  ['CloudedVisitorClear.cs', 'sVcLoads++; sVcWhy.Clear();'], ['CloudedRecloud.cs', 'HmWorldQuit(); sVcWhy.Clear();'],
+  ['CloudedVisitorCheck.cs', 'if (VcPlayer(s)) return VcSay('],
+  ['CloudedVisitorCheck.cs', 'if (sVcMarks.Count == 0) return VcSay("visitorclear check: FAIL no marks'],
+  ['CloudedVisitorCheck.cs', '" loads-since-mark=" + loads'], ['CloudedVisitorCheck.cs', 'if (why == "none") none++;'],
+  ['CloudedRecloudTrigger.cs', 'VcWhyScan(id, cause);'], ['CloudedRecloudTrigger.cs', 'VcWhyAnswer(id, answer);'],
+  ['CloudedBorn.cs', 'if (op == "visitorclear mark") return VcMarkNow();'], ['CloudedBorn.cs', 'if (op == "visitorclear check") return VcCheckNow();'],
+  ['CloudedBorn.cs', 'if (op == "visitorclear census") return VcCensus();'],
   // log lines
   ['CloudedVisitorClear.cs', 'DiagLine("visitor-clear: switch=" + on);'],
   ['CloudedVisitorClear.cs', 'if (now == null || now == g.Value.Value) continue;'],
@@ -103,7 +114,15 @@ MUTANTS.forEach(([a, b], n) => {
   if (!core.includes(a)) { console.log(`FAIL mutant text gone: ${a}`); survived++; return; }
   if (rules(core.replace(a, b), `visitorclear-mutant${n}`, true)) { console.log(`FAIL mutant survived: ${a}`); survived++; }
 });
+// the mutant lines of CloudedVisitorCheckCore.cs; the lines themselves are taken out first, so a text is only found in the code
+const own = [...read(CHECK).matchAll(/^\s*\/\/ mutant: (\[.*\])$/gm)].map(m => JSON.parse(m[1]) as [string, string, string]);
+if (own.length < 28) { console.log(`FAIL only ${own.length} mutant lines in ${CHECK}`); survived++; }
+own.forEach(([what, a, b], n) => {
+  const check = read(CHECK).replace(/^\s*\/\/ mutant: .*$/gm, '');
+  if (!check.includes(a)) { console.log(`FAIL mutant text gone: ${what}`); survived++; return; }
+  if (rules(read(CORE), `visitorclear-own${n}`, true, check.replace(a, () => b))) { console.log(`FAIL mutant survived: ${what}`); survived++; }
+});
 // shape mutants: the source without that text must be reported
 for (const [f, s] of SHAPES) if (!missing(g => (g === f ? read(g).split(s).join('') : read(g))).some(([mf, ms]) => mf === f && ms === s)) { console.log(`FAIL shape mutant survived: ${f}: ${s}`); survived++; }
-console.log(`visitorclear mutants: ${MUTANTS.length + SHAPES.length - survived} killed, ${survived} survived`);
+console.log(`visitorclear mutants: ${MUTANTS.length + own.length + SHAPES.length - survived} killed, ${survived} survived`);
 if (survived) process.exit(1);

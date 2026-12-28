@@ -1,6 +1,7 @@
 using System;
 using C = Ts3Fixes.CloudedVisitorClearCore;
 using S = Ts3Fixes.CloudScopeCore;
+using K = Ts3Fixes.CloudedVisitorCheckCore;
 class ClearTest
 {
     static int fails;
@@ -48,6 +49,22 @@ class ClearTest
         Is("cap", C.All(new int[20], 20) && !C.All(new int[21], 21));
         Is("bed-keep", C.BedKeep(false) && !C.BedKeep(true));
         Is("lot-out", C.LotOut(true, true) && !C.LotOut(true, false) && !C.LotOut(false, true));
+        // test ops: put (home is the target, home out, beds, relationships)
+        Is("put ok", K.PutSkip(false, false, 1, 1) == null);
+        Is("put skips", K.PutSkip(true, true, 0, 0) == "home-is-target" && K.PutSkip(false, true, 0, 0) == "home-lot-out" && K.PutSkip(false, false, 0, 1) == "no-bed" && K.PutSkip(false, false, 1, 0) == "no-relationship");
+        // check: one item, then a moodlet (there, left at the mark, now, minutes away), then the final word
+        Is("same", K.Same(true, true) == K.kMatch && K.Same(true, false) == K.kDiffers && K.Same(false, true) == K.kMissing);
+        Is("near", K.Near(10, 15, 5) && K.Near(15, 10, 5) && !K.Near(10, 16, 5) && !K.Near(16, 10, 5));
+        Is("untimed", K.Moodlet(true, -1, -1, 500) == K.kMatch && K.Moodlet(false, -1, 0, 500) == K.kMissing && K.Moodlet(true, -1, 100, 0) == K.kDiffers);
+        Is("timed", K.Moodlet(true, 2880, 2380, 500) == K.kMatch && K.Moodlet(true, 2880, 2880, 500) == K.kDiffers && K.Moodlet(false, 2880, 0, 500) == K.kMissing);
+        Is("ran out", K.Moodlet(false, 100, 0, 500) == K.kExpired);
+        Is("check ok", K.Ok(1, 1, 1, 1, 1, 0) && !K.Ok(1, 1, 1, 1, 1, 1));
+        Is("check empty", !K.Ok(0, 1, 1, 1, 1, 0) && !K.Ok(1, 0, 1, 1, 1, 0) && !K.Ok(1, 1, 0, 1, 1, 0) && !K.Ok(1, 1, 1, 0, 1, 0) && !K.Ok(1, 1, 1, 1, 0, 0));
+        // census
+        Is("reason", K.Reason(null, null, "x") == "none" && K.Reason("occupied", "tied", "x") == "occupied:tied" && K.Reason("near", null, "x") == "near" && K.Reason("wait", null, null) == "wait");
+        Is("reason answer", K.Reason("wait", null, "x") == "refused:x" && K.Reason("", null, "x") == "refused:x" && K.Reason("", null, null) == "ready");
+        Is("lot cap", K.MayAdd(false, K.kMaxLots - 1) && !K.MayAdd(false, K.kMaxLots) && K.MayAdd(true, K.kMaxLots));
+        Is("census", K.CensusOk(5, 4, 0) && !K.CensusOk(0, -1, 0) && !K.CensusOk(5, 5, 0) && !K.CensusOk(5, 4, 1));
         Console.WriteLine(fails == 0 ? "visitorclear: OK" : "visitorclear: " + fails + " FAIL");
         return fails == 0 ? 0 : 1;
     }
