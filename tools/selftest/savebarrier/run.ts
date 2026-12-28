@@ -91,7 +91,7 @@ const shape: [string, boolean][] = [
 const saveFiles = readdirSync(SRC).filter(f => /^(CloudedSave|ClearNpc|DesimSave|CloudedTravelHold|CloudedCarry).*\.cs$/.test(f) && !f.includes('Core'));
 const saveText = saveFiles.map(rd).join('\n');
 const waits = saveText.split('\n').filter(l => /Simulator\.Sleep\(|MessageDialog\.Show\(|ButtonDialog\.Show\(/.test(l.split('//')[0]));
-shape.push(['every wait of a save file is in SaveRun.Yield()', waits.length > 0 && waits.every(l => l.includes('using (SaveRun.Yield())'))]);
+shape.push(['every wait of a save file is in SaveRun.Yield()', waits.length > 0 && waits.every(l => l.includes('using (SaveRun.Yield())') || l.includes('no save run to yield'))]);   // ThReselectTwice: not inside a save
 // sThEdit: EA's EditWorld runs, set and cleared by its own hook.
 // sThOut/Back/Why: the one hold's state, like sThLast and sThOk. Not SaveRun: the trip's hook sets them and the hold reads them in
 // another task, where SaveRun.Cur can be another save's: a lost sThOut would skip the parked-urn check.
@@ -240,7 +240,7 @@ static class Simulator {
 namespace Sims3 { namespace Gameplay { namespace UI { public class OptionsModel { public string SaveName { get; set; } public OptionsModel() { SaveName = "old.sims3"; } } } } }
 class LoadSaveFileInfo : IDisposable { public string ID; public void Dispose() { } }
 static class LoadSaveManager { public static string ID = "loaded.sims3:World"; public static LoadSaveFileInfo GetCurrentSaveGameInfo() { return ID == null ? null : new LoadSaveFileInfo { ID = ID }; } }
-static class CloudedSaveGuardCore { ${fileRule} public static string ReplaceFailedNotice(string n) { return "kept " + n; } public static bool Full; public static bool Ignored(bool travel, string kind) { return kind == "move"; } public const string kBusyNotice = "busy"; public static bool Told(string kind) { return false; } public static string ForKind(string kind, string s) { return s; } public static string SepName(string from, System.Func<string, bool> there) { return Full ? null : "new"; } }
+static class CloudedSaveGuardCore { ${fileRule} public static string ReplaceFailedNotice(string n) { return "kept " + n; } public static bool Full; public static bool Ignored(bool travel, string kind) { return kind == "move"; } public const string kBusyNotice = "busy"; public static bool Told(string kind) { return false; } public static string ForKind(string kind, string s) { return s; } public delegate bool SepList(Predicate<string> m); public static string SepNameIn(string from, SepList list) { return Full ? null : "new"; } }
 static class SaveGate { public static bool Wait(int now, int since) { return false; } }   // the 30 s ceiling is over
 static class TravelUtil { public static bool PlayerMadeTravelRequest; }
 static class GameStates {
@@ -273,7 +273,7 @@ static partial class Fixes {
   static List<string> said = new List<string>(); static string order = "";
   static void ShortcutLog(string s) { }
   static bool noShow; static bool SgNotice(string s) { said.Add(s); return !noShow; }
-  static bool CnThere(string n) { return false; }
+  static bool CnThere(string n) { return false; } static bool CnAny(Predicate<string> m) { return false; }
   public class DisposeSaveHook : Sims3.Gameplay.UI.OptionsModel, Sims3.UI.IOptionsModel { public bool Throw, Cancel, Other; public int Fails; public string Wrote, As = ""; public List<string> All = new List<string>(); public Sims3.Gameplay.Function During;
     public bool SaveGame(bool a, bool b, bool c) { return SaveHook(a, b, c); }
     public bool SaveHook(bool a, bool b, bool c) { order += "s"; As += c ? "T" : "F"; if (!a) return true; Wrote = SaveName; All.Add(SaveName); if (During != null) { Sims3.Gameplay.Function d = During; During = null; d(); } if (Cancel) { sSbCancelledBy = Other ? 9UL : Simulator.CurrentTask.Value; return false; } if (Fails == 0) return true; Fails--; if (Throw) throw new InvalidOperationException(); return false; } }

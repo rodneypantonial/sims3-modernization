@@ -523,7 +523,7 @@ namespace Ts3Fixes
                     ulong task = Simulator.CurrentTask.Value;
                     var m = Sims3.UI.Responder.Instance.OptionsModel;
                     string old = m.SaveName, from = string.IsNullOrEmpty(GameStates.LoadFileName) ? old : GameStates.LoadFileName;
-                    string name = CloudedSaveGuardCore.SepName(string.IsNullOrEmpty(from) ? "Move" : from, CnThere);
+                    string name = CloudedSaveGuardCore.SepNameIn(string.IsNullOrEmpty(from) ? "Move" : from, CnAny);
                     if (name == null) return false;
                     try
                     {

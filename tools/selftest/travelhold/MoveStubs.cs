@@ -32,7 +32,15 @@ namespace Ts3Fixes
         public static int Waits;   // SbWait: the shipped one has the ceiling and rethrows ResetException
         static void SbWait(string kind, int t0, bool queued, string asked) { if (kind != CloudedSaveGuardCore.kMove || queued) throw new Exception("SbWait " + kind); if (Busy || Lent) Waits++; Busy = Lent = false; }
         public static bool NoName; public static int Taken = 1;
-        static bool CnThere(string n) { if (NoName) return true; int i; if (n == "Town - separate") return Taken >= 1; return int.TryParse(n.Substring(n.LastIndexOf(' ') + 1), out i) && i <= Taken; }
+        public static int Lists;
+        static bool CnAny(Predicate<string> match)   // one listing of the saves, lower case and bare
+        {
+            Lists++;
+            if (NoName) throw new InvalidOperationException("list");
+            for (int k = 1; k <= Taken; k++) if (match("town - separate" + (k == 1 ? "" : " " + k))) return true;
+            return false;
+        }
+        static bool CnThere(string n) { try { return CnAny(f => f == n.ToLower()); } catch (Exception) { return true; } }
         static void ThLog(string s) { }
         static void SgNotice(string s) { Said.Add(s); }
         public static System.Collections.Generic.List<string> Said = new System.Collections.Generic.List<string>();
@@ -60,10 +68,12 @@ namespace Ts3Fixes
             Run("we refused in SbRun, no separate save: second try writes a new name", false, true, true, false, true, 1, "Town - separate 2.sims3");
             Fixes.sSgRedone = 1;
             Run("the separate save's redo was the one", false, true, true, false, false, 0, "Town.sims3");
-            Fixes.sSgRedone = 0; Fixes.NoName = true;
+            Fixes.sSgRedone = 0; Fixes.NoName = true; Fixes.Lists = 0;
             Run("no free save name: goes on unsaved", false, false, true, false, false, 0, "Town.sims3");
-            Fixes.NoName = false; Fixes.Taken = 150;
+            if (Fixes.Lists != 1) { Console.WriteLine("FAIL move: unreadable list, listings=" + Fixes.Lists); sBad++; }
+            Fixes.NoName = false; Fixes.Taken = 150; Fixes.Lists = 0;
             Run("150 names taken: the next one", false, false, true, false, true, 1, "Town - separate 151.sims3");
+            if (Fixes.Lists != 1) { Console.WriteLine("FAIL move: 150 names taken, listings=" + Fixes.Lists); sBad++; }
             Fixes.Taken = 1; Fixes.Busy = true;
             Run("another save runs: waits, then saves", false, false, true, false, true, 1, "Town - separate 2.sims3");
             if (Fixes.Waits != 1) { Console.WriteLine("FAIL move: not through SbWait waits=" + Fixes.Waits); sBad++; }

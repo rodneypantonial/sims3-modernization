@@ -371,7 +371,7 @@ namespace Ts3Fixes
         static bool SbRetry(SbReq r)
         {
             string name = null;
-            try { name = CloudedSaveGuardCore.SepName(r.Name ?? SbTarget(false), CnThere); }
+            try { name = CloudedSaveGuardCore.SepNameIn(r.Name ?? SbTarget(false), CnAny); }
             catch (Exception x) { ShortcutLog("save-barrier: name test threw " + x.GetType().Name); }
             int broken = sSbBroken;
             if (name == null || !SbWrite(name + ".sims3", false)) return false;

@@ -225,7 +225,7 @@ using System.Collections.Generic;
 enum WorldName { A }
 static class T {
   static bool frozen, request, on = true;
-  static bool SbLent() { return false; } static bool SbBusy() { return busy; } static bool busy; static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string why, int fare) { return true; } static void ThEditStays() {} static void ThEditRestore() {} static bool SbHold(Action a, Action b) { return false; } static bool ThReselect(object h) { return true; } static void ThSay(string s) {} static void ThLog(string s) {} static class GameStates { public static object TravelHousehold; public static void EditWorld(WorldName w, bool b) {} }
+  static bool SbLent() { return false; } static bool SbBusy() { return busy; } static bool busy; static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string why, int fare) { return true; } static void ThEditStays() {} static void ThEditRestore() {} static bool SbHold(Action a, Action b) { return false; } static bool ThReselect(object h) { return true; } static bool ThReselectTwice(object h) { return true; } static void ThSay(string s) {} static void ThLog(string s) {} static class GameStates { public static object TravelHousehold; public static void EditWorld(WorldName w, bool b) {} }
   static bool sThEdit; public static class CloudedCore { public static bool TripWait; } static void SaveFreeze(string s) { frozen = true; } static void SaveThaw() { frozen = false; }
   static bool sThHomeHolding; static int went; static class ThHooks { public static void ThHomeGo(bool t) { if (boom) throw new Exception(); went = t ? 2 : 1; } }
   static List<int> days = new List<int>(); static object sThHeld; static void ThDaysApply(object d, int sign) { days.Add(sign); }
@@ -786,6 +786,7 @@ static class T {
 const tg = tf + '\n' + ['static bool ThWait(string why, int fare)', 'static bool ThOnce(string why)', 'static bool ThWaitTry(string why, int fare)', 'static void ThBeat(int no)'].map((x) => method(thc, x)).join('\n');
 behaviour('travel-flag', (body) => `using System;
 using System.Collections.Generic;
+namespace Sims3.SimIFace { public class ResetException : Exception { } }
 namespace Sims3.Gameplay { public class OneShotFunctionTask { public Action A; public OneShotFunctionTask(Action a) { A = a; } } }
 enum WorldName { A }
 struct ObjectGuid { public int N; }

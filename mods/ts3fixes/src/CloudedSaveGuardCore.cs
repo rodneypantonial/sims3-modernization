@@ -281,6 +281,16 @@ namespace Ts3Fixes
             if (b.Length > 40) b = b.Substring(0, 40);
             return b.Trim();
         }
+        public delegate bool SepList(Predicate<string> match);   // ClearNpc.CnAny: true when a listed save matches
+        // the saves are listed once, not once per name; a listing that throws = no name
+        public static string SepNameIn(string save, SepList list)
+        {
+            var have = new System.Collections.Generic.Dictionary<string, bool>();
+            try { list(delegate(string f) { have[f.ToLower()] = true; return false; }); }
+            catch (Exception) { return null; }
+            // mutant: ["a listed save name is given out again", "have.ContainsKey(n.ToLower())", "false"]
+            return SepName(save, n => have.ContainsKey(n.ToLower()));
+        }
         // the first free name; null = none, then nothing is written
         public static string SepName(string save, Predicate<string> exists)
         {
