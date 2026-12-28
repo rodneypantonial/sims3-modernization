@@ -114,7 +114,7 @@ need.push(
 const fpo = src('CloudedFrozenPageOut.cs');
 need.push(
   [born, 'else if (lot != null) CiLotIn(id, k.Rc);', 'a born page-in whose check differs (rc -21) reattaches too'],
-  [glue, 'if (CloudedIdentityCore.LotIn(rc)) CiResPageIn(id);', 'id remap before the reattach'],
+  [glue, 'if (CloudedIdentityCore.LotIn(rc)) { CiResPageIn(id); RsfPageIn(id); }', 'id remap before the reattach (resort staff pairs follow it)'],
   [glue, 'if (RcSlicing(id) || RcIsOut(id)) return;', 'a lot that went out keeps its refs held'],
   [fpo, 'catch (Exception) { if (frozen) FpoCancel(id, "error"); throw; }\n            finally { CiOutEnd(id); }', 'one-call page-out: refs back on every end'],
   [fpo, 'FpoFClear(); FpoCancel(id, "error"); throw; }\n            finally { CiOutEnd(id); }', 'frozen page-out: refs back on every end'],
