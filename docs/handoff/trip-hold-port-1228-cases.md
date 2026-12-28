@@ -126,3 +126,22 @@ Left, in this order (rule review of cf7c86fd7: FIX FIRST; paths under mods/ts3fi
 Then: the mutants (two older text asserts, three in MoveHook/MoveRedo, three new trip-home ones in CloudedTravelHold.cs, one
 per item above), savebarrier / saveguard / saveaudit / householdexempt singly, builds 1.67 and EA 1.69, ledger, PLAN.md
 line, docs/1001, and `git merge-tree` against the head of C:\ts3wt\clouding-merge-1228 (not run by this agent).
+
+## Progress (2026-12-28, seventh agent, stopped by the context hook)
+Done: review items 1-5 (07f6af2ca, 6c78c7564, a7e9b1b3f, 05c624b49, 11f5d29f2). ThTry/ThWaitTry rethrow ResetException too.
+travelhold, savebarrier (84/84), saveguard, clearnpc, saveaudit, householdexempt pass singly (saveguard and clearnpc before
+the comment and notice text commits, not rerun). Hand mutants: 11 KILLED (second move save, one-listing names, trip home second
+try, hold-off trip home, separate save "failed copy" claim). The "second redo" mutant line was stale (NOMATCH); rewritten, NOT run.
+Left: builds 1.67 and EA 1.69 (product changed, only harness cuts compiled), fix ledger, PLAN.md line, docs/1001,
+`git merge-tree` against C:\ts3wt\clouding-merge-1228, item 7 (portalboarding: not read). kSepFailed still says
+"Your earlier save was not changed" (not in scope of item 4; judge it).
+
+### Trip with a failed safety copy (read only, CloudedSaveGuard.cs SgKeepWrite, CloudedSeparateSave.cs SgCopyFirst)
+- Hold: makes no copy, only warns; ThHold returns true, the trip goes [verified].
+- Copy-first fails or throws: copy=-1; the separate save writes under a new name, old file untouched; with no free name the
+  copy is left to SgKeepWrite [verified].
+- SgKeepWrite, copy fails: written with kKeepFailed / kKeepFailedTrip, or refused (11, sSgKeepOld, new name instead). EA ignores
+  the result of a travel save, so the trip goes; a town move tries once more, then goes unsaved with kMoveUnsaved
+  [inferred: the definition of `damaged` for travel saves was not read].
+- Last good data: the copy only reads; a trip writes the working copy, the save file changes at the next save. Retried: the next
+  save judges the lots again and tries the copy again [inferred]. No rule break seen.

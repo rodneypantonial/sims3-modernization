@@ -510,7 +510,7 @@ namespace Ts3Fixes
                 MoveOrig(sim, info, saved);
             }
             // under a new name: no existing file is touched. One redo per save: none after the separate save's, and none inside this write
-            // mutant: ["a move gets a second redo", "|| sSgRedone == Simulator.CurrentTask.Value) return false;", ") return false;"]
+            // mutant: ["a move gets a second redo", "if (sSgRedone == Simulator.CurrentTask.Value) return false;", ""]
             static bool MoveRedo()
             {
                 if (sSgRedone == Simulator.CurrentTask.Value) return false;
