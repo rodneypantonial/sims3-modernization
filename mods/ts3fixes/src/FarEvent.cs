@@ -592,7 +592,9 @@ namespace Ts3Fixes
             return l != null && l.LotId == lot;
         }
 
-        static bool FevStaging(ulong lot) { FevStage st; return sFevStages.TryGetValue(lot, out st) && !st.Done && !st.Hh; }
+        // A household Sim waiting at the lot releases it: it shows now and the stage builds on behind it (player actions never wait).
+        // mutant: ["a household Sim waits for a held stage", "SpiWaitState(lot) == 0 && ", ""]
+        static bool FevStaging(ulong lot) { FevStage st; return SpiWaitState(lot) == 0 && sFevStages.TryGetValue(lot, out st) && !st.Done && !st.Hh; }
 
         // CbStep, every frame: nothing while paused, saving, travelling or outside live mode.
         static void FevStageStep()
