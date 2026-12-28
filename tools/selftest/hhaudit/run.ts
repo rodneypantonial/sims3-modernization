@@ -11,7 +11,7 @@
 // mutant: ["quitsimreset ignores the live forced name","|| !string.IsNullOrEmpty(liveForced)",""]
 // mutant: ["quitsimreset ignores a Passport upload","if (upload) return","if (false) return"]
 // mutant: ["quitsimreset logs live play","return state >= 5 && state <= 13;","return state >= 4 && state <= 13;"]
-// mutant: ["quitsimreset skips on a throw","catch (Exception) { return false; }","catch (Exception) { return true; }"]
+// mutant: ["quitsimreset skips on a throw","\"error:\" + e.GetType().Name; return false;","\"error:\" + e.GetType().Name; return true;"]
 import { execFileSync, CSC } from '../csc-shim.ts';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -21,7 +21,7 @@ const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
 // QsrSaving needs the game DLLs, so its reads are checked in the source: dropping one fails here.
 const qsr = /static string QsrSaving\(\)[\s\S]*?static object QsrField/.exec(readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', 'HiddenRoomSpawn.cs'), 'utf8'))?.[0] ?? '';
-for (const read of ['SaveGameInProgress,', 'UIManager.TaskCount,', 'Passport.mForcedSaveFilename,', 'live.mForcedSaveFilename,', '"mUploadSim"'])
+for (const read of ['SaveGameInProgress,', 'UIManager.TaskCount,', 'Passport.mForcedSaveFilename,', 'live.mForcedSaveFilename,', 'GetField("mUploadSim", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null) != null)'])
   if (!qsr.includes(read)) throw new Error(`hhaudit: FAIL QsrSaving no longer reads ${read}`);
 const exe = join(out, 'hhaudit-test.exe');
 execFileSync(CSC, ['/nologo', '/optimize+', '/platform:x86', '/langversion:5', `/out:${exe}`,

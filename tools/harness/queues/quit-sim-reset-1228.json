@@ -160,7 +160,7 @@
     "ts3fixes: quitsimreset: state=9 sims=12 skipped=12 ms=4 first"
    ],
    "noMatch": [
-    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final"
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final why=off"
    ]
   },
   "^ts3fixes: quitsimreset: state=(9|1[0-3]) sims=\\d+ skipped=[1-9]": {
@@ -169,7 +169,7 @@
     "ts3fixes: quitsimreset: state=11 sims=12 skipped=2 ms=4 final"
    ],
    "noMatch": [
-    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final why=state",
     "ts3fixes: quitsimreset: state=5 sims=12 skipped=3 ms=4 final"
    ]
   },
@@ -179,40 +179,50 @@
    ],
    "noMatch": [
     "ts3fixes: quitsimreset: state=4 sims=12 skipped=3 ms=4 final",
-    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final why=off",
     "ts3fixes: quitsimreset: state=7 sims=12 skipped=3 ms=4 first"
    ]
   },
-  "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": {
+  "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final why=off$": {
    "match": [
-    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final why=off",
-    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final"
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final why=off"
    ],
    "noMatch": [
-    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final why=off",
     "ts3fixes: quitsimreset: state=7 sims=12 skipped=3 ms=4 final",
-    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 first"
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 first why=off",
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final why=state",
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final why=saveflag",
+    "ts3fixes: quitsimreset: state=7 sims=12 skipped=0 ms=4 final why=error:NullReferenceException"
    ]
   },
-  "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": {
+  "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ms=\\d+ final why=state$": {
    "match": [
-    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final why=off",
-    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final"
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final why=state"
    ],
    "noMatch": [
-    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final why=state",
     "ts3fixes: quitsimreset: state=9 sims=12 skipped=3 ms=4 final",
-    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 first"
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 first why=state",
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final why=off",
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final why=saveflag",
+    "ts3fixes: quitsimreset: state=9 sims=12 skipped=0 ms=4 final why=error:NullReferenceException"
    ]
   },
-  "^ts3fixes: quitsimreset: state=5 sims=\\d+ skipped=0 ms=\\d+ final$": {
+  "^ts3fixes: quitsimreset: state=5 sims=\\d+ skipped=0 ms=\\d+ final why=off$": {
    "match": [
-    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final"
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final why=off"
    ],
    "noMatch": [
-    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final why=off",
     "ts3fixes: quitsimreset: state=5 sims=12 skipped=3 ms=4 final",
-    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 first"
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 first why=off",
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final why=state",
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final why=saveflag",
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final why=error:NullReferenceException"
    ]
   },
   "^ts3fixes: quitsimreset: state=5 sims=\\d+ skipped=[1-9]\\d* ms=\\d+ final$": {
@@ -221,18 +231,22 @@
    ],
    "noMatch": [
     "ts3fixes: quitsimreset: state=4 sims=12 skipped=3 ms=4 final",
-    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=5 sims=12 skipped=0 ms=4 final why=off",
     "ts3fixes: quitsimreset: state=5 sims=12 skipped=3 ms=4 first"
    ]
   },
-  "^ts3fixes: quitsimreset: state=6 sims=\\d+ skipped=0 ms=\\d+ final$": {
+  "^ts3fixes: quitsimreset: state=6 sims=\\d+ skipped=0 ms=\\d+ final why=off$": {
    "match": [
-    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final"
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final why=off"
    ],
    "noMatch": [
-    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=4 sims=12 skipped=0 ms=4 final why=off",
     "ts3fixes: quitsimreset: state=6 sims=12 skipped=3 ms=4 final",
-    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 first"
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 first why=off",
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final why=state",
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final why=saveflag",
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final why=error:NullReferenceException"
    ]
   },
   "^ts3fixes: quitsimreset: state=6 sims=\\d+ skipped=[1-9]\\d* ms=\\d+ final$": {
@@ -241,7 +255,7 @@
    ],
    "noMatch": [
     "ts3fixes: quitsimreset: state=4 sims=12 skipped=3 ms=4 final",
-    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final",
+    "ts3fixes: quitsimreset: state=6 sims=12 skipped=0 ms=4 final why=off",
     "ts3fixes: quitsimreset: state=6 sims=12 skipped=3 ms=4 first"
    ]
   }
@@ -319,7 +333,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final why=off$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -422,7 +436,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final why=off$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -525,7 +539,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": 1
+    "^ts3fixes: quitsimreset: state=7 sims=\\d+ skipped=0 ms=\\d+ final why=off$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -628,7 +642,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=5 sims=\\d+ skipped=0 ms=\\d+ final$": 1
+    "^ts3fixes: quitsimreset: state=5 sims=\\d+ skipped=0 ms=\\d+ final why=off$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -741,7 +755,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=6 sims=\\d+ skipped=0 ms=\\d+ final$": 1
+    "^ts3fixes: quitsimreset: state=6 sims=\\d+ skipped=0 ms=\\d+ final why=off$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
@@ -856,7 +870,7 @@
    "logRequire": {
     "^ts3native 0[.]36[.]377-v037into ": 1,
     "^(ts3fixes: )?savefail: savefail_ours \\d+ savefail_game \\d+ savefail_unknown \\d+ ": 1,
-    "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ms=\\d+ final(?: why=\\S+)?$": 1
+    "^ts3fixes: quitsimreset: state=9 sims=\\d+ skipped=0 ms=\\d+ final why=state$": 1
    },
    "logForbid": {
     "^FAIL\\b": 0,
