@@ -29,6 +29,7 @@ namespace Ts3Fixes
         static int sCwtPass = -1;
         static readonly Dictionary<ulong, bool> sCwtBornAtPass = new Dictionary<ulong, bool>();
         static int sCwtReplayed;
+        static readonly Dictionary<ulong, bool> sCwtDone = new Dictionary<ulong, bool>();   // EA runs the pass once: a re-clouded lot keeps what appeared since
         // lever 3b (docs/370 §46): descendant pick served for born lots, cause-effect dirty flag read at the mark
         static bool sCwtPickHooked;
         static bool? sCwtCeDirty;
@@ -49,7 +50,7 @@ namespace Ts3Fixes
             World.OnWorldQuitEventHandler += CwtWorldQuit;
         }
 
-        static void CwtWorldQuit(object sender, EventArgs e) { sCwtPass = -1; sCwtBornAtPass.Clear(); sCwtReplayed = 0; sCwtPick.Clear(); sCwtCeDirty = null; sCwtServed = 0; sCwtStateChanged = false; sCwtPassDeltas.Clear(); SwWorldQuit(); }
+        static void CwtWorldQuit(object sender, EventArgs e) { sCwtPass = -1; sCwtBornAtPass.Clear(); sCwtReplayed = 0; sCwtDone.Clear(); sCwtPick.Clear(); sCwtCeDirty = null; sCwtServed = 0; sCwtStateChanged = false; sCwtPassDeltas.Clear(); SwWorldQuit(); }
 
         // docs/370 §99: a lot paged in before a dirty arrival pass (NPC-home proxy lots page in at the load, c1205d3 OL
         // 0x5DE500574031EB30) still waits for its page-in check when EA's pass clears + repopulates the cause-effect spawners
@@ -299,7 +300,7 @@ namespace Ts3Fixes
         {
             bool born;
             int steps = CloudedWorldTypes.Replay(sCwtPass, sCwtBornAtPass.TryGetValue(lot.LotId, out born) && born);
-            if (steps == 0) return;
+            if (steps == 0 || sCwtDone.ContainsKey(lot.LotId)) return;
             string step = "begin";
             try
             {
@@ -317,10 +318,11 @@ namespace Ts3Fixes
                     step = "fires";
                     MethodInfo fires = typeof(Lot).GetMethod("RemoveAllFires", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null, Type.EmptyTypes, null);
                     CbInvoke0(lot, fires);   // §165 C
+                    sCwtDone[lot.LotId] = true;   // deletes done: a later throw must not delete newer meteors or fires
                 }
                 step = "CleanUpForMoving";
                 lot.CleanUpForMoving();
-                sCwtReplayed++;
+                sCwtReplayed++; sCwtDone[lot.LotId] = true;
                 DiagLine("cloudedworldtypes: replay lot=0x" + lot.LotId.ToString("X16") + " steps=" + steps + " n=" + sCwtReplayed);
             }
             catch (Exception x) { DiagLine("cloudedworldtypes: replay lot=0x" + lot.LotId.ToString("X16") + " step " + step + " threw " + x.GetType().Name + ": " + x.Message); }

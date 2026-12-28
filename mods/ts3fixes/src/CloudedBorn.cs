@@ -1909,7 +1909,7 @@ namespace Ts3Fixes
                         Lot lot = LotManager.GetLot(k.Id);
                         if (!CloudedCore.SaveForceReplay(lot != null, k.Replayed)) continue;
                         k.Replayed = k.Replaying = true;
-                        try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); }
+                        try { k.Dropped = CbDropArchTwins(lot, k.Id); k.ReplayFail = CbWorldStartReplay(lot, k.Flags); if (!k.PreStart) CwtReplay(lot); }
                         finally { k.Replaying = false; }
                         forced++;
                     }

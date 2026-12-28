@@ -154,12 +154,29 @@ static class T {
   static void WalkHandSave() {} static void CiTreeWatchLog(string s) {} static void CtsTick() {} static void CbEnsureLate(string s, bool b) {} static bool CbLive() { return true; }
   static long CbNowUs() { return 0; } static void CbWbdNote(Dictionary<ObjectGuid, bool> a, Dictionary<ObjectGuid, bool> b) {} static void SbAlive() { alive++; } static void SaveSleep(uint t) { Simulator.Sleep((int)t); }
   static List<ObjectGuid> CbDropArchTwins(Lot l, ulong id) { return null; } static int CbWorldStartReplay(Lot l, uint f) { replays++; onReplay((ulong)f); return 0; }
+  static int cwt; static void CwtReplay(Lot l) { cwt++; }
   static int CbWbdLateKill(Lot l, CbCheck k) { return 0; } static int CbWbdSweep() { return 0; } static void ShortcutLog(string s) { Console.WriteLine(s); } static void CbDiag(string s) {}
   static CbCheck K(uint id) { CbCheck k = new CbCheck(); k.Id = id; k.Flags = id; sCbChecks.Add(k); return k; }
   ${body}
   static int Main() { ${main} }
 }`;
 behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); return alive == 3 ? 0 : 1;'), flush, [['no-alive', swap(flush, 'SbAlive(); SaveSleep', 'SaveSleep')]]);
+
+// born rows flushed by a save get the world-type step too (CbRunChecks does); a pre-start lot had EA's own
+behaviour('flush-cwt', (body) => g1stubs(body, 'K(1); K(2).PreStart = true; CbSaveFlush(false, true); return replays == 2 && cwt == 1 ? 0 : 1;'), flush, [
+  ['no-cwt', swap(flush, 'if (!k.PreStart) CwtReplay(lot);', '')],
+  ['pre-start', swap(flush, 'if (!k.PreStart) CwtReplay(lot);', 'CwtReplay(lot);')],
+]);
+
+// the world-type step runs once per lot and pass: a second page-in (re-cloud) must not destroy newer meteors or fires
+const cwt = fix('CloudedWorldTypes.cs');
+wiring('cwt-once', (s: string) => { const m = method(s, 'static void CwtReplay(Lot lot)'); return m.includes('|| sCwtDone.ContainsKey(lot.LotId)) return;') && m.includes('sCwtReplayed++; sCwtDone[lot.LotId] = true;') && /CbInvoke0\(lot, fires\);[^\n]*\n\s*sCwtDone\[lot\.LotId\] = true;/.test(m) ? [] : ['CwtReplay must run once per lot']; }, cwt,
+  [['no-guard', swap(cwt, ' || sCwtDone.ContainsKey(lot.LotId)', '')], ['not-marked', swap(cwt, 'sCwtReplayed++; sCwtDone[lot.LotId] = true;', 'sCwtReplayed++;')], ['late-mark', swap(cwt, 'sCwtDone[lot.LotId] = true;   // deletes done', '// deletes done')]]);
+
+// a pedestal's stale View pair goes before EA adds the new one (else two "View" entries)
+const rpl = fix('CloudedReplay.cs');
+wiring('view-once', (s: string) => { const a = s.indexOf('ap.Art.Interactions.RemoveAll('), b = s.indexOf('ap.AddInteractionsToDisplayedObject();'); return a >= 0 && a < b && s.includes('p.Target != u && p.Target is') ? [] : ['drop the stale View pair before EA adds one']; }, rpl,
+  [['no-drop', swap(rpl, 'ap.Art.Interactions.RemoveAll(', 'ap.Art.Interactions.Contains(')], ['drops-ours', swap(rpl, 'p.Target != u && ', '')]]);
 
 // ---- a save task destroyed in a yield goes no further: each broad catch lets ResetException through ----
 behaviour('reset-drain', (body) => g1stubs(body, 'K(1); Simulator.Boom = new Sims3.SimIFace.ResetException(); try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) {} Simulator.Boom = new InvalidOperationException(); CbSaveFlush(false, true); return 0;'), flush,
@@ -180,6 +197,40 @@ behaviour('g1-list', (body) => g1stubs(body, g1main), flush, [
 ]);
 wiring('g1-run', (s: string) => method(s, 'static void CbRunChecks()').includes('if (k.Parked || k.Replaying) continue;') ? [] : ['CbRunChecks must skip a check in replay'], fix('CloudedBorn.cs'),
   [['no-skip', swap(fix('CloudedBorn.cs'), 'k.Parked || k.Replaying', 'k.Parked')]]);
+
+// ---- a lot paged in for a save gets its world-start replay once, before the check (refs-lost UberBoxPedestal.mViewIop) ----
+const finish = method(rc, 'static void RcSaveFinish(');
+behaviour('save-replay', (body) => `using System; using System.Collections.Generic;
+namespace Sims3.SimIFace { public class ResetException : Exception {} }
+class Lot { public T[] GetObjects<T>() { return new T[0]; } } class RcLot { public List<string> Census; public object Pose; } class ObjectGuid { public ulong Value; } class GameObject { public ObjectGuid ObjectId; }
+class CbCheck { public ulong Id; public bool Replayed, Replaying, PreStart; public uint Flags; public int ReplayFail; public object Dropped; }
+class RcSaveIn { public ulong Id; public CbCheck K; public Lot Lot; public RcLot R; public bool Ends; public long T0; }
+static class CloudedIc { public static int LotCount(uint a, uint b) { return 0; } public static uint PagedState(uint a, uint b) { return 0; } }
+static class RecloudCore { public static bool SavePageIn(uint s) { return false; } public static List<string> PagedSaveCensus(List<string> a, List<string> b, List<ulong> l) { return a; } }
+static class T {
+  static readonly List<CbCheck> sCbChecks = new List<CbCheck>(); static Dictionary<ulong, List<string>> sRcSaved = new Dictionary<ulong, List<string>>(); static Dictionary<ulong, object> sRcSavedPose = new Dictionary<ulong, object>(); static int sCdOwn;
+  static string log = ""; static bool boom, boomT, boomW;
+  static uint Lo(ulong i) { return 0; } static uint Hi(ulong i) { return 0; } static List<string> RcCensus(ulong i, object o) { return new List<string>(); } static object RcPose(ulong i) { return null; }
+  static object CbDropArchTwins(Lot l, ulong i) { if (boomT) throw new Exception(); return null; }
+  static int CbWorldStartReplay(Lot l, uint f) { log += "R"; if (boom) throw new Exception(); return 0; } static void CwtReplay(Lot l) { log += "W"; if (boomW) throw new Exception(); }
+  static void CbFinish(CbCheck k, Lot l) { log += k.Replaying ? "!" : "F" + k.ReplayFail; }
+  static void SgFinishThrew(CbCheck k, Exception x) {} static void MpQueue(ulong i, Lot l) {} static void SmLateRun(ulong i, string s) {} static void DiagLine(string s) {}
+  static long CbNowUs() { return 0; }
+  ${body}
+  static string Run(bool replayed, bool preStart) { log = ""; sCbChecks.Clear(); CbCheck k = new CbCheck(); k.Replayed = replayed; k.PreStart = preStart; sCbChecks.Add(k);
+    RcSaveIn s = new RcSaveIn(); s.K = k; s.Lot = new Lot(); s.R = new RcLot(); RcSaveFinish(s); return log + (sCbChecks.Count + sCdOwn); }
+  static int Main() {
+    if (Run(false, false) != "RWF00" || Run(true, false) != "F00" || Run(false, true) != "F00") return 1;
+    boom = true; if (Run(false, false) != "RWF10") return 2;
+    boom = false; boomT = true; if (Run(false, false) != "RWF10") return 3;
+    boomT = false; boomW = true; return Run(false, false) == "RWF10" ? 0 : 4;
+  }
+}`, finish, [
+  ['no-replay', swap(finish, 'try { k.ReplayFail += CbWorldStartReplay(lot, k.Flags); }', 'try { }')],
+  ['twins-skips-rest', swap(finish, 'k.ReplayFail++; DiagLine("recloud save replay twins', 'throw; DiagLine("recloud save replay twins')],
+  ['cwt-escapes', swap(finish, 'k.ReplayFail++; DiagLine("recloud save replay world-types', 'throw; DiagLine("recloud save replay world-types')],
+  ['twice', swap(finish, '!k.Replayed && !k.PreStart', '!k.PreStart')],
+]);
 
 // ---- F2: a freeze whose owner died is thawed after kStaleMs, a live owner keeps it ----
 const sweep = method(sbs, 'static void SbSweep(int now)');
