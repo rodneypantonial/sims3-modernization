@@ -127,3 +127,6 @@ built against `game-copy/assemblies-ea169`; refs-resolve-check 0 unresolved (Ts3
 Ts3Agent.dll on `--game`) [verified]. All 105 ts3fixes InternalCall names are in the `follow-up-fold-1224-ea169` asi
 [verified by string scan]. Queue `far-events-npcparty-smoke-ea169` (repro `far-events-npcparty-ea169-sv` = Steam steps with
 save `Repro-FevNpcEa169`; unseen repro shared, it saves nothing), dry run exit 0, NOT RUN. Gate not run, not pushed.
+
+## Part 14 (12-28): hook frame (`bugfix/fevnpc-hookframe-1228`)
+- `FevNpcHook.InitHook` kept a `FevRec` local; moved to static `FevNpcAdd` (never yields). `PlaceHook` holds no value of our types.

@@ -279,17 +279,23 @@ namespace Ts3Fixes
             return IsPlayerDesc(p.Host == null ? null : p.Host.SimDescription);
         }
 
+        // never yields
+        static void FevNpcAdd(NpcParty parent)
+        {
+            try
+            {
+                FevRec r = FevNpcRec(parent);
+                if (r != null && FevOn(FevKind.NpcParty)) { PatchCounters()[kFevNpcPartySlot]++; FevAdd(r); }
+            }
+            catch (Exception e) { PatchCounters()[kFevNpcPartySlot + 5]++; FevFail("npc party add", e); }
+        }
+
         public class FevNpcHook
         {
             public void InitHook(NpcParty parent)
             {
                 InitOrig(parent);
-                try
-                {
-                    FevRec r = FevNpcRec(parent);
-                    if (r != null && FevOn(FevKind.NpcParty)) { PatchCounters()[kFevNpcPartySlot]++; FevAdd(r); }
-                }
-                catch (Exception e) { PatchCounters()[kFevNpcPartySlot + 5]++; FevFail("npc party add", e); }
+                FevNpcAdd(parent);    // no local of our types here: this frame may wait and the save refuses it
             }
             public void InitOrig(NpcParty parent) { } // receives NpcParty+DisplayInvitation.Init
 
