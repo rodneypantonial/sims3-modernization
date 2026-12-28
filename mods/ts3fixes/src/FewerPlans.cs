@@ -43,7 +43,7 @@ namespace Ts3Fixes
                 try
                 {
                     Sim sim = (Sim)(object)this;
-                    if (RsOwnPlan(sim)) return RsAdjust(sim, RoutableOrig(lot, pos), lot, pos);  // residentspawnslot (docs/582 B5 §8)
+                    if (RsOwnPlan(sim)) return RsAdjust(sim, EaCheck(sim, lot, pos), lot, pos);  // residentspawnslot (docs/582 B5 §8)
                     return RsAdjust(sim, RoutableCheck(lot, pos), lot, pos);  // residentspawnwalk too (docs/582 B8 §8)
                 }
                 finally { sInRoutableCheck = was; RfpLeave(rfpHad, rfpPrev); }
@@ -54,15 +54,27 @@ namespace Ts3Fixes
                 if (sInOwnCheck || lot == null || lot.IsWorldLot || !ShortcutOn("routablecache")) return SemRoutable(this, lot, pos);
                 RouteProfile p = ProfileOf(sim);
                 if (!p.Ok) return SemRoutable(this, lot, pos);
-                SpotVerdicts v = Verdicts(lot);
+                long held = SaveHold.Put(Verdicts(lot));  // no SpotVerdicts local across the check (docs/1016 §19)
                 VerdictKey key = KeyOf(p, pos);
                 int[] c = PatchCounters();
                 bool ok;
-                if (v.Cells.TryGetValue(key, out ok)) { c[65]++; return ok; }
+                if (CellGet(held, key, out ok)) { c[65]++; SaveHold.Drop(held); return ok; }
                 ok = SemRoutable(this, lot, pos);
-                v.Cells[key] = ok;
+                CellPut(held, key, ok);
+                SaveHold.Drop(held);
                 c[66]++;
                 return ok;
+            }
+            static bool CellGet(long held, VerdictKey key, out bool ok)
+            {
+                SpotVerdicts v = SaveHold.Get<SpotVerdicts>(held);
+                ok = false;
+                return v != null && v.Cells.TryGetValue(key, out ok);
+            }
+            static void CellPut(long held, VerdictKey key, bool ok)
+            {
+                SpotVerdicts v = SaveHold.Get<SpotVerdicts>(held);
+                if (v != null) v.Cells[key] = ok;
             }
             public bool RoutableOrig(Lot lot, Vector3 pos) { return false; } // receives Sim.IsPointInLotSafelyRoutable's original header
         }
