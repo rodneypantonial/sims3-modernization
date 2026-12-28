@@ -33,4 +33,5 @@ Open:
   "out: copied, warned, written", "out: later saves do not warn again", "no scripts: told, copied, then written". Cause not looked at
   (check SaveGuardTest.cs stubs for the aside op 25 first; ReleaseSettings() is newly called).
 - savebarrier: not rerun to a result after the stub fix.
-- Native build (out: /tmp/save-join-1228-build.log), selftest.exe --clouded, --savekeep 1..14: results not read. Managed compile not done.
+- Native build FAILS: savewrite.cpp(562) C2086 redefinition of g_swAsidePending and g_swAsideOwn (two declarations from the join; drop one, rebuild).
+- selftest.exe --clouded, --savekeep 1..14, full native selftest and managed compile not run.
