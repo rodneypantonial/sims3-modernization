@@ -26,3 +26,23 @@ Branch `bugfix/trip-short-wait-1228`, base 64c7d9324. Code and travelhold selfte
    (see worktree trip-return-hold-1228).
 3. Mutants not run (two new lines in `CloudedTravelHold.cs`, `TripMore`/`SaveRetry` in `CloudedCore.cs`).
 4. Confirm the EA 1.69 compile used `game-copy/assemblies-ea169`.
+
+## Second agent (head after 2b1ddfb5e), stopped at the context cap
+
+Done:
+- Progress signs (commit 2b1ddfb5e): `CloudedCore.TripMore` + `CloudedTravelHold.ThTripSign`: lot in, more objects on a lot still out,
+  flight / slice ticks / finished slices / lag lot changes, a flush still settling. 1100 ms of nothing and two quiet looks end it;
+  ceiling `kSaveRetryTravelMs` 30 s per wait (a crawl: up to 2 waits in the hold, one more in the trip's save).
+  Replaces the pre-mortem line about a lot needing more than 1.1 s.
+- travelhold 20/20, shape 25 checks. Build with `TS3_REF_DIR=<worktree>/game-copy/assemblies-ea169` ok;
+  `refs-resolve-check --game <full path>/game-copy/assemblies-ea169`: 0 unresolved (a relative name prints "skipped").
+- Doubled spawn (item 2), by reading, no code change: `sThLast` makes the hold run `SgLastTry` (`CloudedSaveGuard.cs`, `SgRetry`
+  end). It loads a deferred lot beside what stands there; a placeholder in use stays (`CloudedBorn.cs:1343`), so that one object
+  can be doubled in a save. Not new: the trip's own save is a travel save (`CloudedBorn.cs:1930`) and `SgRetry` runs `SgLastTry`
+  for `travel` anyway (sec. 233, docs/370 line 10270: a doubled spawn is better than a lost lot). No second load: a lot that is in
+  has no row (`CbPageIn` returns early).
+  Not proven: that the hold's and the save's last try are equal in every case, that no cleanup removes the spawn
+  (`CbSpotTwins` is diagnostics only), that a page never holds a Sim [inferred].
+
+Left: mutants of the new lines (5 in `CloudedCore.cs`, travelhold), savebarrier once, EA queue (item 5), design doc + pre-mortem +
+static review, docs/index.md, PLAN.md, fix-ledger.
