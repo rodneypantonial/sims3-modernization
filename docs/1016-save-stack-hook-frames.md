@@ -676,3 +676,30 @@ Queue `srm3-fixarm-1220`: a smoke job, then `srm3-sf-fix-steam`, 30 saves with t
 | rc4b plus this fix | not run |
 
 Close to 3 of 30: the fix removes our part of the fault. Close to 18 of 30: the cause is elsewhere, start with the `BuRouteHook` rule frames. In between: part of it is fixed; name the hooks on the remaining failed tasks before deciding. With 30 saves a difference of a few saves is chance. Fewer than 30 saves scanned, or a failed smoke job, is no result. Steam only: the EA set is built, without a queue.
+
+## 20. SafeSpot route check asleep during a save (2026-12-28, branch `bugfix/safespot-asleep-save-1228`, built, not run in the game)
+
+Ours, on by default in v0.3.7. Order of work: `docs/handoff/safespot-asleep-save-1228.md`.
+
+### 20.1 Cause
+- [verified, `waiting-hook-locals.ts --discover`] `SemRoutable` (`SemLot`, `SemEntry`) and `RoutableCheck` (`SpotVerdicts`) held our classes on a frame that can sleep.
+- [verified, EA 1.69 IL] EA `Sim.IsPointInLotSafelyRoutable` holds a `RadialRangeDestination` (no `[Persistable]`) across the plan.
+- [inferred] which value the save writer refuses first, and that it refuses the destination type.
+
+### 20.2 Fix
+`EaCheck` (SpotEdgeMemo.cs) replaces EA's check with the same order and answers, written from the behaviour; the sleeping frames hold no objects of ours.
+[verified] the EA 1.69 and Steam 1.67 IL of the check are identical. Another mod's hook on the check is still called (memo off, one log line).
+`waiting-hook-locals.ts` now treats callers of the check and of `Route::PlanFromPoint` as sleeping frames and refuses `RadialRangeDestination`. Mutants: 4/4 killed.
+
+### 20.4 Rule review (2026-12-28)
+- Our structs (`VerdictKey`, `RouteProfile`) on the sleeping frames would be written into the save by type name [verified, static, docs/51 I-873-2]; now in a held record, the frame keeps its number. Load without the mod: the frame is of our method, so the task is dropped and the Sim reset anyway (section 2) [inferred for these two frames].
+- The audit refuses our structs. 46 older methods with one are in `known-offenders.txt`; not fixed, not examined for sleeping.
+- `finally` around the sleeping calls drops the record: handlers come from the method, the saved stack keeps an instruction offset [inferred; the game test covers it].
+- The memo diagnostic compares with EA's body again (`RoutableOrig`, planned sync).
+
+### 20.3 Static review and pre-mortem
+- Unproven: the Callback arguments of `CreateTeleportInstanceToPosition`, frames further up than EA's 25 direct callers.
+- Open: `AttemptToPutInSafeLocation` (HssRun) and the NRaas ResetTask call (HssOwReset), both diagnostics, reach the check while their frames hold our objects.
+- Pre-mortem: a save during a sleep inside another mod's hook on the check still fails; `EaCheck` differing from EA's in an untested case (no basement case, no `why` output) would pick a different spot; a game patch changing the check is not followed.
+- The test-only hold (`SafeSpotHold ["arm"]`, never armed by the game, skips household Sims, 120 s cap) sits after the plan, so it proves the check's frames, not the job-in-flight state of the async wait.
+- Game test: queue `safespot-asleep-save-1228-ea` (HOLLOW without a `safespothold: holding` line and `routable_waiting` of 1 or more). Hitch comparison against the current build: not designed, not queued.

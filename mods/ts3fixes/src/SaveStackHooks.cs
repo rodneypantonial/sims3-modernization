@@ -172,6 +172,7 @@ namespace Ts3Fixes
                 if (nested) SaveStackMap.Nested++;  // a save inside a save: written as today, the outer one goes on after it
                 else s = SmBegin();
                 SfWatch watch = new SfWatch();
+                watch.Waiting = sRoutableDepth.Tasks;  // tasks asleep in the routable check as their stacks are written
                 try { SaveFailure += watch.OnFail; } catch (Exception) { }  // savefail detector (docs/1041): read-only, no switch
                 sSmSave = s;
                 sSmWriting = true;
@@ -182,6 +183,7 @@ namespace Ts3Fixes
                     sSmWriting = nested;
                     try { SaveFailure -= watch.OnFail; } catch (Exception) { }
                     watch.Log();
+                    sCheckHold = false;  // test hold: the save is written
                     if (s != null) SmLog();
                 }
             }
@@ -195,7 +197,7 @@ namespace Ts3Fixes
 
         sealed class SfWatch
         {
-            public int Ours, Game, Unk;  // Unk: frames could not be read, counted apart from the game's
+            public int Ours, Game, Unk, Waiting;  // Unk: frames could not be read, counted apart from the game's
             // Never throws into the save.
             public void OnFail(ulong id, string message)
             {
@@ -212,7 +214,7 @@ namespace Ts3Fixes
 
             public void Log()
             {
-                try { DiagLine("savefail: savefail_ours " + Ours + " savefail_game " + Game + " savefail_unknown " + Unk + " (session: ours " + sSfOursAll + " game " + sSfGameAll + " unknown " + sSfUnkAll + ")"); }
+                try { DiagLine("savefail: savefail_ours " + Ours + " savefail_game " + Game + " savefail_unknown " + Unk + " (session: ours " + sSfOursAll + " game " + sSfGameAll + " unknown " + sSfUnkAll + ") routable_waiting " + Waiting); }
                 catch (Exception) { }  // the save itself is done
             }
         }

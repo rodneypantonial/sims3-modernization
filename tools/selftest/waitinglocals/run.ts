@@ -21,13 +21,16 @@ const pa = loadStandalone(join(out, 'Planted.dll'), 'Ts3Fixes');
 const ALLOW = 'allow Ts3Fixes.Planted::AllowedLocal Ts3Fixes.OwnC # fixture: proof that this frame is never saved asleep\n';
 const r = check(pa, ALLOW);
 const hit = (n: string) => r.violations.some((v) => v.includes('Planted::' + n + '('));
-for (const n of ['BadLocalClass', 'BadClosure', 'BadDelegate', 'BadEnumerator', 'BadIEnumerator', 'BadArg', 'BadStack', 'BadStruct1', 'BadGeneric', 'BadTransitiveOuter']) if (!hit(n)) fail('planted offender not found: ' + n + '\n' + r.violations.join('\n'));
+for (const n of ['BadLocalClass', 'BadClosure', 'BadDelegate', 'BadEnumerator', 'BadIEnumerator', 'BadArg', 'BadStack', 'BadStruct1', 'BadPlainStruct', 'BadGeneric', 'BadTransitiveOuter']) if (!hit(n)) fail('planted offender not found: ' + n + '\n' + r.violations.join('\n'));
 for (const n of ['OkPlain', 'OkEnumerator', 'OkDictEnumerator', 'NotAHook', 'AllowedLocal', 'BadTransitiveInner']) if (hit(n)) fail('clean method flagged: ' + n);
 // BadClosure above: Planted has one display class with plain fields only if the compiler merges none, so it needs a second one.
 const oc = (n: string) => r.violations.filter((v) => v.includes(n + '('));
 if (oc('PlantedOneClosure::Ok').some((v) => /closure/.test(v))) fail('a lone closure with plain fields flagged');
 if (!oc('PlantedOneBadClosure::Bad').some((v) => /local .*DisplayClass.*closure/.test(v))) fail('a lone closure with a field of ours not found');
 if (!oc('PlantedClosureAndIterator::Bad').some((v) => /local .*DisplayClass.*closure/.test(v))) fail('a closure beside an iterator class passed as lone');
+// a route plan is a sleep point of its own: its destination local and its callers' locals count
+for (const n of ['BadDestination', 'BadCaller']) if (!r.violations.some((v) => v.includes('PlantedRoute::' + n + '('))) fail('route plan frame not found: ' + n);
+if (r.violations.some((v) => v.includes('PlantedRoute::OkRoute('))) fail('a frame with only the Route flagged');
 // slot classes: the stub is named O; the list local fails, the number passes, and the new hook is really in the checked set
 const checkedIds = discoverSet(pa).map((m) => m.id);
 for (const s of ['RhSProm', 'RhSLjn', 'RhSLj']) {
@@ -126,6 +129,12 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
   const fn = (n: string) => s.slice(s.indexOf(' ' + n + '('), s.indexOf('\n        }', s.indexOf(' ' + n + '(')));
   for (const n of ['UfGhostStep', 'UfGhostSnap']) if (!/TgRefuse\(.*!UfGhostPlaced\([\s\S]*PlaceSim\(/.test(fn(n))) fail(n + ': the record must be fetched again after TgRefuse and before PlaceSim');
   if (!/UfGhostStep\([\s\S]*if \(UfGhostGone\(gh\)\) return 2;[\s\S]*UfGhostSnap\([\s\S]*UfGhostGone\(gh\) \? 2 : 1/.test(fn('UfGhostTick'))) fail('UfGhostTick: a record gone after a wait must answer 2');
+}
+// EaCheck stands in for EA's routable check and needs the game to run: hold its two guards in the source.
+{
+  const src = (f: string) => readFileSync(join(ROOT, 'mods', 'ts3fixes', 'src', f), 'utf8');
+  if (!/sRoutableForeign = check != null && !L3Ok\(check\) && !OwnSwap\(check\);/.test(src('FewerPlans.cs')) || !/static bool EaCheck\([^)]*\)\s*\{\s*if \(sRoutableForeign\) return [^;]*RoutableOrig\(lot, pos\);/.test(src('SpotEdgeMemo.cs'))) fail("EaCheck: another mod's hook on the routable check must be detected and called");
+  if (!/static bool EaGoodStart\([^)]*\)\s*\{\s*if \(lot == null \|\| lot\.Corners == null\) return false;/.test(src('SpotEdgeMemo.cs'))) fail('EaCheck: a null lot or null corners must answer false, as EA does');
 }
 if (real.violations.length) fail('new save-unsafe hook frame(s) (fix, or allow-list with a proof in waiting-hooks.txt):\n' + real.violations.join('\n'));
 

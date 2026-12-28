@@ -103,17 +103,7 @@ namespace Ts3Fixes
                     }
                 }
                 UnrequestWalkStyle(Sim.WalkStyle.PetRun);
-                route = Actor.CreateRoute();
-                route.SetOption(Route.RouteOption.DoNotEmitDegenerateRoutesForRadialRangeGoals, true);
-                route.SetOption(Route.RouteOption.DoLineOfSightCheckUserOverride, false);
-                route.SetOption(Route.RouteOption.CheckForFootprintsNearGoals, true);
-                RadialRangeDestination rd = new RadialRangeDestination();
-                rd.mCenterPoint = Destination;
-                rd.mfMinRadius = 0f;
-                rd.mfMaxRadius = 1f;
-                rd.mfPreferredSpacing = 0.15f;
-                rd.ScoreFunctionWeights[2] = 1f;
-                route.AddDestination(rd);
+                route = DsPoolRoute(Actor, Destination);
                 if (route.Plan().Succeeded())
                 {
                     flag2 = Actor.DoRoute(route);
@@ -134,6 +124,22 @@ namespace Ts3Fixes
                     Actor.PlayRouteFailure(poolNearestPoint.GetThoughtBalloonThumbnailKey());
                 }
                 return flag2;
+            }
+            // A method of its own: RadialRangeDestination is not persistable, so it must not sit on the frame that sleeps in DoRoute
+            static Route DsPoolRoute(Sim actor, Vector3 dest)
+            {
+                Route route = actor.CreateRoute();
+                route.SetOption(Route.RouteOption.DoNotEmitDegenerateRoutesForRadialRangeGoals, true);
+                route.SetOption(Route.RouteOption.DoLineOfSightCheckUserOverride, false);
+                route.SetOption(Route.RouteOption.CheckForFootprintsNearGoals, true);
+                RadialRangeDestination rd = new RadialRangeDestination();
+                rd.mCenterPoint = dest;
+                rd.mfMinRadius = 0f;
+                rd.mfMaxRadius = 1f;
+                rd.mfPreferredSpacing = 0.15f;
+                rd.ScoreFunctionWeights[2] = 1f;
+                route.AddDestination(rd);
+                return route;
             }
             public bool RouteOrig() { return false; } // DoggySwimHere.RouteActorToDestination
         }
