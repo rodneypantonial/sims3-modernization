@@ -255,19 +255,15 @@ namespace Ts3Fixes
             Vector3[] centers;
             float radius;
             if (sSemBypass || sRoutableForeign || !ShortcutOn("spotedgememo") || !SemEligible(sim, lot, pos, out centers, out radius)) return EaCheck(sim, lot, pos);
-            RouteProfile p = ProfileOf(sim);
-            if (!p.Ok) return EaCheck(sim, lot, pos);
-            int[] c = PatchCounters();
-            // no SemLot / SemEntry local: a plan below can sleep, and a save must be able to write this frame (docs/1016 §19)
-            long held = SaveHold.Put(SemLotOf(lot));
-            VerdictKey key = KeyOf(p, Vector3.Zero);
-            key.Cell = 0;
+            // no object or struct of ours as a local: a plan below can sleep, and a save writes this frame (docs/1016 §20)
+            long held = SemHold(sim, lot);
+            if (held == 0) return EaCheck(sim, lot, pos);
             ulong task = Simulator.CurrentTask.Value;
-            int mask = SemMaskOf(held, key);
+            int mask = SemMaskOf(held);
             if (mask != 0)
             {
                 // each learned goal alone, cheapest first, at most 2 tries; any success = true (exact), then EA's full call
-                int[] order = SemOrderOf(held, key);
+                int[] order = SemOrderOf(held);
                 int spent = 0;
                 for (int k = 0; k < order.Length; k++)
                 {
@@ -275,23 +271,24 @@ namespace Ts3Fixes
                     bool ok = SemPlan(sim, centers, radius, 1 << g, pos).mType == RoutePlanResultType.Succeeded;
                     int ms = unchecked(System.Environment.TickCount - t0);
                     spent += ms;
-                    int fullMs = SemNote(held, key, g, ms);  // a failed try floods: its cost rises, so it is tried later
+                    int fullMs = SemNote(held, g, ms);  // a failed try floods: its cost rises, so it is tried later
                     if (ok)
                     {
-                        c[3806]++;
-                        if (k == 0) c[3814]++;
-                        if (fullMs > spent) c[3809] += fullMs - spent;
+                        int[] n = PatchCounters();  // not kept across a plan: no data of ours on a sleeping frame
+                        n[3806]++;
+                        if (k == 0) n[3814]++;
+                        if (fullMs > spent) n[3809] += fullMs - spent;
                         SaveHold.Drop(held);
                         return true;
                     }
                     // spotcut / spotbusydefer: this check answers no verdict (SpotVerdict null), so no further plan
                     if (SemNoVerdict(task)) { SaveHold.Drop(held); return false; }
                 }
-                c[3808]++;
+                PatchCounters()[3808]++;
             }
             else
             {
-                c[3807]++;
+                PatchCounters()[3807]++;
                 // seed (no memo for this profile yet): one goal, the street-side edge midpoint; success = true, as a memo hit
                 int seed = SemSeedHeld(held, lot, centers);
                 if (seed >= 0)
@@ -299,12 +296,12 @@ namespace Ts3Fixes
                     int t0 = System.Environment.TickCount;
                     if (SemPlan(sim, centers, radius, 1 << seed, pos).mType == RoutePlanResultType.Succeeded)
                     {
-                        c[3812]++;
-                        SemSeedTrue(held, key, seed, unchecked(System.Environment.TickCount - t0));
+                        PatchCounters()[3812]++;
+                        SemSeedTrue(held, seed, unchecked(System.Environment.TickCount - t0));
                         SaveHold.Drop(held);
                         return true;
                     }
-                    c[3813]++;
+                    PatchCounters()[3813]++;
                     SemSeedFail(held);
                     if (SemNoVerdict(task)) { SaveHold.Drop(held); return false; }
                 }
@@ -317,56 +314,68 @@ namespace Ts3Fixes
             try { full = EaCheck(sim, lot, pos); }
             finally { if (!sSemCap.TryGetValue(task, out r)) r = default(RoutePlanResult); sSemCap.Remove(task); }
             if (full && r.mType == RoutePlanResultType.Succeeded)
-                SemLearn(held, key, SemMatch(centers, radius, r.mDestination), unchecked(System.Environment.TickCount - t1));
+                SemLearn(held, SemMatch(centers, radius, r.mDestination), unchecked(System.Environment.TickCount - t1));
             SaveHold.Drop(held);
             return full;
         }
 
-        // The held SemLot is gone after a load: every helper then does nothing.
-        static SemEntry SemEntryOf(long held, VerdictKey key)
+        // What a sleeping SemRoutable frame needs: the record stays here, the frame holds its number. No type of ours in a save.
+        sealed class SemHeld { public SemLot Lot; public VerdictKey Key; }
+        // 0 = the Sim has no exact profile
+        static long SemHold(Sim sim, Lot lot)
         {
-            SemLot m = SaveHold.Get<SemLot>(held);
+            RouteProfile p = ProfileOf(sim);
+            if (!p.Ok) return 0;
+            VerdictKey key = KeyOf(p, Vector3.Zero);
+            key.Cell = 0;
+            return SaveHold.Put(new SemHeld { Lot = SemLotOf(lot), Key = key });
+        }
+        // The held record is gone after a load: every helper then does nothing.
+        static SemEntry SemEntryOf(long held)
+        {
+            SemHeld h = SaveHold.Get<SemHeld>(held);
             SemEntry e = null;
-            if (m != null) m.Edge.TryGetValue(key, out e);
+            if (h != null) h.Lot.Edge.TryGetValue(h.Key, out e);
             return e;
         }
-        static SemEntry SemEntryNew(long held, VerdictKey key)
+        static SemEntry SemEntryNew(long held)
         {
-            SemLot m = SaveHold.Get<SemLot>(held);
-            if (m == null) return null;
+            SemHeld h = SaveHold.Get<SemHeld>(held);
+            if (h == null) return null;
             SemEntry e;
-            if (!m.Edge.TryGetValue(key, out e)) { e = new SemEntry(); m.Edge[key] = e; }
+            if (!h.Lot.Edge.TryGetValue(h.Key, out e)) { e = new SemEntry(); h.Lot.Edge[h.Key] = e; }
             return e;
         }
-        static int SemMaskOf(long held, VerdictKey key) { SemEntry e = SemEntryOf(held, key); return e == null ? 0 : e.Mask; }
-        static int[] SemOrderOf(long held, VerdictKey key) { SemEntry e = SemEntryOf(held, key); return e == null ? new int[0] : SemOrder(e.Mask, e.Cost); }
-        static int SemNote(long held, VerdictKey key, int g, int ms)
+        static int SemMaskOf(long held) { SemEntry e = SemEntryOf(held); return e == null ? 0 : e.Mask; }
+        static int[] SemOrderOf(long held) { SemEntry e = SemEntryOf(held); return e == null ? new int[0] : SemOrder(e.Mask, e.Cost); }
+        static int SemNote(long held, int g, int ms)
         {
-            SemEntry e = SemEntryOf(held, key);
+            SemEntry e = SemEntryOf(held);
             if (e == null) return 0;
             e.Cost[g] = SemEwma(e.Cost[g], ms);
             return e.FullMs;
         }
         static int SemSeedHeld(long held, Lot lot, Vector3[] centers)
         {
-            SemLot m = SaveHold.Get<SemLot>(held);
-            if (m == null) return -1;
+            SemHeld h = SaveHold.Get<SemHeld>(held);
+            if (h == null) return -1;
+            SemLot m = h.Lot;
             if (m.Seed == -2) m.Seed = SemSeedOf(lot, centers);
             return m.SeedFails < kSemMaxSeedFails ? m.Seed : -1;
         }
-        static void SemSeedFail(long held) { SemLot m = SaveHold.Get<SemLot>(held); if (m != null) m.SeedFails++; }
-        static void SemSeedTrue(long held, VerdictKey key, int seed, int ms)
+        static void SemSeedFail(long held) { SemHeld h = SaveHold.Get<SemHeld>(held); if (h != null) h.Lot.SeedFails++; }
+        static void SemSeedTrue(long held, int seed, int ms)
         {
-            SemEntry e = SemEntryNew(held, key);
+            SemEntry e = SemEntryNew(held);
             if (e == null) return;
             e.Cost[seed] = SemEwma(e.Cost[seed], ms);
             e.Mask = SemAdd(e.Mask, seed, e.Cost);
         }
         // EA's full check reached goal idx: remember it
-        static void SemLearn(long held, VerdictKey key, int idx, int fullMs)
+        static void SemLearn(long held, int idx, int fullMs)
         {
             if (idx < 0) return;
-            SemEntry e = SemEntryNew(held, key);
+            SemEntry e = SemEntryNew(held);
             if (e == null) return;
             if ((e.Mask & (1 << idx)) == 0) PatchCounters()[3810]++;
             int before = e.Mask;

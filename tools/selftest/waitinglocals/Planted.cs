@@ -25,7 +25,8 @@ namespace Ts3Fixes
         public static int BadGeneric() { List<OwnC> l = new List<OwnC>(); int r = GameOrig(); return r + l.Count; }
         public static int BadTransitiveInner() { return GameOrig(); }
         public static int BadTransitiveOuter() { OwnC c = new OwnC(); int r = BadTransitiveInner(); return r + c.X; }
-        public static int OkPlain(string s, OkStruct o, OkEnum e) { OkStruct t = o; OkEnum u = e; int r = GameOrig(); return r + s.Length + (int)t.A + (int)u; }
+        public static int OkPlain(string s, OkEnum e) { OkEnum u = e; int r = GameOrig(); return r + s.Length + (int)u; }
+        public static int BadPlainStruct(OkStruct o) { OkStruct t = o; int r = GameOrig(); return r + t.A; }
         public static int AllowedLocal() { OwnC c = new OwnC(); int r = GameOrig(); return r + c.X; }
         public static int NotAHook() { OwnC c = new OwnC(); return c.X; }
         public static int SecondClosure(int k) { Func<int> f = () => k; return f(); }  // two closure classes: BadClosure stays refused

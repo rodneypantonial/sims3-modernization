@@ -19,8 +19,8 @@ const OURS_RE = /Ts3Fixes\.[^<>,\[\]\s&*]+/g;
 /**
  * Type rule (docs/51 section 873, PersistedClass.Init + Persist.GetPersistedTypeCode): a CLASS of ours has no [Persistable] and no
  * IPersistable, so the game refuses it; a compiler closure/iterator class, a delegate and an enumerator are refused here too; a
- * generic or array whose argument is refused is refused. Our ENUMS pass (value type: Init sets mPersistable); our STRUCTS pass but
- * their fields are checked (a field the game cannot persist is skipped by the game, a struct holding one is still refused here).
+ * generic or array whose argument is refused is refused. Our ENUMS pass (value type: Init sets mPersistable); our STRUCTS pass the game
+ * but are refused here (a save must hold no type of ours).
  * Without an assembly every type of ours counts as bad. Returns the reason or ''.
  */
 export function badType(t: string, a?: Asm, seen = new Set<string>()): string {
@@ -46,8 +46,7 @@ export function badType(t: string, a?: Asm, seen = new Set<string>()): string {
     const b = baseName(td);
     if (b === 'System.Enum') continue;
     if (b !== 'System.ValueType') { if (shell(a, td)) continue; return 'own class'; }
-    if (seen.has(n)) continue; seen.add(n);
-    for (const f of td.fields) { if (f.flags & 0x10) continue; const r = badType(fieldTokTypeOf(a, f), a, seen); if (r) return `own struct holding ${r}`; }
+    return 'own struct';  // written into the save by type name (I-873-2): no type of ours in a save (docs/1016 §20)
   }
   return '';
 }

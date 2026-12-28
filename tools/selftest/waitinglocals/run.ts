@@ -21,7 +21,7 @@ const pa = loadStandalone(join(out, 'Planted.dll'), 'Ts3Fixes');
 const ALLOW = 'allow Ts3Fixes.Planted::AllowedLocal Ts3Fixes.OwnC # fixture: proof that this frame is never saved asleep\n';
 const r = check(pa, ALLOW);
 const hit = (n: string) => r.violations.some((v) => v.includes('Planted::' + n + '('));
-for (const n of ['BadLocalClass', 'BadClosure', 'BadDelegate', 'BadEnumerator', 'BadIEnumerator', 'BadArg', 'BadStack', 'BadStruct1', 'BadGeneric', 'BadTransitiveOuter']) if (!hit(n)) fail('planted offender not found: ' + n + '\n' + r.violations.join('\n'));
+for (const n of ['BadLocalClass', 'BadClosure', 'BadDelegate', 'BadEnumerator', 'BadIEnumerator', 'BadArg', 'BadStack', 'BadStruct1', 'BadPlainStruct', 'BadGeneric', 'BadTransitiveOuter']) if (!hit(n)) fail('planted offender not found: ' + n + '\n' + r.violations.join('\n'));
 for (const n of ['OkPlain', 'OkEnumerator', 'OkDictEnumerator', 'NotAHook', 'AllowedLocal', 'BadTransitiveInner']) if (hit(n)) fail('clean method flagged: ' + n);
 // BadClosure above: Planted has one display class with plain fields only if the compiler merges none, so it needs a second one.
 const oc = (n: string) => r.violations.filter((v) => v.includes(n + '('));
