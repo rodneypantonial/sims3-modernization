@@ -289,3 +289,18 @@ gate, docs index line, PLAN.md.
   could still rebuild.
 - Tested: package compiles; householdexempt (sites.json fixed, 136/136 mutants) and visitorclear (61/61) OK. The trigger change of
   agent 10 is compiled by this build, not run. No runs of this agent are alive.
+
+## Handoff, agent 12 (2026-12-28): other-type exits wired, household-less Sims leave (WIP, context cap)
+
+- `VcAsk`: asks `OsAsk` first; a leave answer goes out by `OsLeave` (only the unicorn today). A type that is not ready holds
+  (`why=type-not-ready` or `tied`). Household == null and not ours: `VcOwn` -> `Core.AskNoHh`, then `UdFade(s, VcPlayer(s))`;
+  `DhScrub` / `DsNote` overloads take the answer; the post-dispose scrub and the save's fade end ask it too.
+- Held household-less Sims: in use (odd, tie, situation, ride), seen, carried or inventory items, or something still holds the
+  description (service job or pool, pet pool, role, dead or ghost). Reason [verified in decompile]: `SimDescription.Instantiate`
+  reads `Household.IsAlienHousehold` after creating the body, so it throws for Household == null: no holder can rebuild it.
+- Which real Sims are household-less in play: NOT established. `Sim.OnStartup` moves service Sims to `NpcHousehold` [verified];
+  dead descriptions can be household-less until the urn's GhostSpawn [from CqCode's comment]; others are leftovers [inferred].
+- Tested: visitorclear OK (compiles the pure rules only). The full package was NOT compiled. desimrefs FAILS 3 shape checks and
+  householdexempt 6 sites: both are the changed lines (`UdFade` / `DhScrub` overloads), check and update the strings / sites.json.
+- To do: package compile; those two tests; new visitorclear cases for `AskNoHh` with mutants (leaves; selected and linked stay via
+  `VcPlayer`; situation; type not ready) and the `SHAPES` rows; othersims, othersims-mover. No runs of this agent are alive.

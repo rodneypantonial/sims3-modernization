@@ -195,9 +195,11 @@ namespace Ts3Fixes
 
         static readonly List<SimDescription> sUdGone = new List<SimDescription>();   // de-instantiated this world (harness check only)
         static readonly List<ulong> sUdHomeForced = new List<ulong>();   // homes the desimhome check re-clouded this world (once each)
-        static void UdFade(Sim s)
+        static void UdFade(Sim s) { UdFade(s, UdPlayer(s)); }
+        // player: the caller's household answer (the visitor clear passes CqHousehold's for a Sim without a household)
+        static void UdFade(Sim s, bool player)
         {
-            if (UdPlayer(s)) { CbDiag("clouded-desim: household-touched sim=" + (s == null ? "?" : s.FullName) + " (refused)"); return; }   // never: queue logForbid
+            if (player) { CbDiag("clouded-desim: household-touched sim=" + (s == null ? "?" : s.FullName) + " (refused)"); return; }   // never: queue logForbid
             // mutant: ["the fade runs without the save hook", "if (!sCbSaveHooked) { UdLog(", "if (false) { UdLog("]
             if (!sCbSaveHooked) { UdLog("clouded-desim: fade refused sim=" + s.FullName + " why=save hook"); return; }   // the callers refuse before this
             try
@@ -205,8 +207,8 @@ namespace Ts3Fixes
                 if (s.HasBeenDestroyed) return;
                 SimDescription d = s.SimDescription;
                 if (!sUdFading.ContainsKey(s)) sUdFading[s] = SimClock.ElapsedTime(TimeUnit.Minutes);   // a second call never moves the ceiling
-                DsNote(s);
-                DhScrub(s);   // desimrefs: stored situations and ownerless wish timers let go of the Sim before it is destroyed
+                DsNote(s, player);
+                DhScrub(s, player);   // desimrefs: stored situations and ownerless wish timers let go of the Sim before it is destroyed
                 FbFadeTake(s);
                 int st = UdKeepState(s);
                 UdCarOff(s);

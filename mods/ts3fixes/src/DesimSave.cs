@@ -26,19 +26,21 @@ namespace Ts3Fixes
     // game save the far take resumes (DsResumeTick). Household, selected, unknown scope: never (IsPlayerDesc).
     public static partial class Fixes
     {
-        sealed class DsRec { public SimDescription D; public Sim Old; public bool Far; public bool HasAt; public Vector3 At; public bool Lost; public int Fails; public long NextUs; }   // Fails, NextUs: switched-to makes that left no Sim. Lost: our rebuild failed (Ft4Ops.Lost), At = its last spot
+        sealed class DsRec { public SimDescription D; public Sim Old; public bool Far; public bool HasAt; public Vector3 At; public bool Lost; public int Fails; public long NextUs; public bool NoHh; }   // Fails, NextUs: switched-to makes that left no Sim. Lost: our rebuild failed (Ft4Ops.Lost), At = its last spot
         static readonly Dictionary<ulong, DsRec> sDs = new Dictionary<ulong, DsRec>();         // NPCs we removed (or are fading) this world
         static readonly Dictionary<ulong, DsRec> sDsResume = new Dictionary<ulong, DsRec>();   // made for the save in progress
 
         static readonly List<ulong> sDsEver = new List<ulong>();   // every NPC removed in this process, kept over loads (load census)
 
         // at each removal by us, before EA's fade destroys the Sim
-        static void DsNote(Sim s)
+        static void DsNote(Sim s) { DsNote(s, UdPlayer(s)); }
+        static void DsNote(Sim s, bool player)
         {
             try
             {
-                if (s == null || s.SimDescription == null || UdPlayer(s)) return;
+                if (s == null || s.SimDescription == null || player) return;
                 DsClaim(s.SimDescription, s);
+                if (s.SimDescription.Household == null) sDs[s.SimDescription.SimDescriptionId].NoHh = true;
                 FnrRaceNote(s.SimDescription);   // harness only (FarReproChecks.cs, return table F9); returns at once unless a repro armed it
                 if (!sDsEver.Contains(s.SimDescription.SimDescriptionId)) sDsEver.Add(s.SimDescription.SimDescriptionId);
             }
@@ -1132,7 +1134,7 @@ namespace Ts3Fixes
                 try
                 {
                     Sim s = e.Value.Old;
-                    if (s == null || e.Value.D.CreatedSim != s || DsPlayer(e.Value.D)) continue;   // G2: s is this description's Sim, so DsPlayer covers UdPlayer(s)
+                    if (s == null || e.Value.D.CreatedSim != s || (DsPlayer(e.Value.D) && !(e.Value.NoHh && e.Value.D.Household == null))) continue;   // G2: s is this description's Sim, so DsPlayer covers UdPlayer(s)
                     sDvFading.Add(e.Key);
                     if (!DsDoomed(e.Value.D)) s.Destroy();
                     AlarmManager.Global.OnDispose(s);   // EA's own cleanup, run again by its Dispose: the fade alarm is never in the file

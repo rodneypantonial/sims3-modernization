@@ -5,8 +5,8 @@ namespace Ts3Fixes
 {
     public static class CloudedVisitorClearCore
     {
-        public const int kMay = 0, kHh = 1, kOdd = 2, kTied = 3, kSeen = 4, kKind = 5, kFade = 6, kNoHome = 7, kFarRule = 8, kAgain = 9, kExt = 10, kPool = 11, kItems = 12, kKnown = 13, kNoHh = 14, kLeaving = 15, kN = 16;
-        static readonly string[] sNames = { "may", "household", "odd", "tied", "seen", "kind", "fade", "no-home", "far-rule", "again", "other-method", "pool-rule", "items", "known", "no-household", "leaving" };
+        public const int kMay = 0, kHh = 1, kOdd = 2, kTied = 3, kSeen = 4, kKind = 5, kFade = 6, kNoHome = 7, kFarRule = 8, kAgain = 9, kExt = 10, kPool = 11, kItems = 12, kKnown = 13, kNoHh = 14, kLeaving = 15, kNeeded = 16, kNotReady = 17, kN = 18;
+        static readonly string[] sNames = { "may", "household", "odd", "tied", "seen", "kind", "fade", "no-home", "far-rule", "again", "other-method", "pool-rule", "items", "known", "no-household", "leaving", "needed-no-rebuild", "type-not-ready" };
         public static string Name(int why) { return why >= 0 && why < sNames.Length ? sNames[why] : "?"; }
         public const int kMaxSims = 20;
         public const double kAgainS = 3600;
@@ -26,6 +26,12 @@ namespace Ts3Fixes
             if (!hasHome) return kNoHome;
             if (farRuleOk) return again ? kAgain : kMay;
             return !fadeOk ? kFarRule : holds ? kItems : again ? kAgain : kFade;
+        }
+
+        // a Sim without a household that is not ours: it stays only while in use, or while something needs what cannot be rebuilt
+        public static int AskNoHh(bool odd, bool tied, bool seen, bool holds, bool needed, bool again)
+        {
+            return odd ? kOdd : tied ? kTied : seen ? kSeen : holds ? kItems : needed ? kNeeded : again ? kAgain : kFade;
         }
 
         // off-duty service Sims that may leave, by ServiceType name

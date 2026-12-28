@@ -51,6 +51,31 @@ namespace Ts3Fixes
         }
         static readonly VcFadeTake sVcFade = new VcFadeTake();
 
+        // a Sim without a household: our fade, with CqHousehold's answer (UdPlayer answers household for it)
+        sealed class VcNoHhFade : VcMethod
+        {
+            public override bool May(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return s.SimDescription.Household == null && VcOwn(s, lot, carriers) == Core.kFade; }
+            public override bool Remove(Sim s, Lot lot)
+            {
+                if (!sCbSaveHooked || s.SimDescription.Household != null) return false;
+                UdFade(s, VcPlayer(s));
+                return s.HasBeenDestroyed || sUdFading.ContainsKey(s);
+            }
+        }
+        static readonly VcNoHhFade sVcNoHh = new VcNoHhFade();
+
+        // the other Sim types leave by EA's own exit (docs/12392). Asked again: the state can have changed
+        sealed class VcOtherType : VcMethod
+        {
+            public override bool May(Sim s, Lot lot, Dictionary<Sim, bool> carriers) { return OsAsk(s, lot, carriers).Act == OtherSimsCore.kLeave; }
+            public override bool Remove(Sim s, Lot lot)
+            {
+                OsAnswer a = OsAsk(s, lot, OsCarriers(Sims3.Gameplay.Queries.GetObjects<Sim>()));
+                return a.Act == OtherSimsCore.kLeave && OsLeave(s, lot, a);
+            }
+        }
+        static readonly VcOtherType sVcOs = new VcOtherType();
+
         static int sVcSwitch = -1;
         static bool VcOn()
         {
@@ -97,6 +122,9 @@ namespace Ts3Fixes
             RtNcSituations(s, players, ref situation, ref with, ref other);
             if (RtNcShares(s, players)) with = true;
             long at; bool cleared = sVcCleared.TryGetValue(d.SimDescriptionId, out at);
+            if (d.Household == null)
+                return Core.AskNoHh(VcOdd(s, carriers) || other, tied || with || act, !TownieUnseen(s, null), VcHolds(s), VcNeeded(s, d),
+                    Core.Again(cleared, (CbNowUs() - at) / 1e6));
             bool service = d.IsServicePerson || d.CreatedByService != null, horse = Sims3.Gameplay.PetSystems.WildHorses.IsWildHorse(d);
             bool pool = service || horse || d.IsStray, poolOk = false, holds = false, known = false;
             if (pool)
@@ -109,6 +137,22 @@ namespace Ts3Fixes
             return Core.Ask(VcOdd(s, carriers) || other, tied || with || act, !TownieUnseen(s, null), d.IsDeer || d.IsRaccoon || d.IsUnicorn,
                 pool, poolOk, holds, known, !pool && DrReturnable(d), far, fade,
                 Core.Again(cleared, (CbNowUs() - at) / 1e6));
+        }
+
+        // something still holds the description. EA's Instantiate throws for a description without a household (it reads
+        // Household.IsAlienHousehold after it made the body), so no holder of such a Sim can rebuild it: it stays
+        static bool VcNeeded(Sim s, SimDescription d)
+        {
+            if (s.Service != null || d.AssignedRole != null || d.IsDead || d.IsGhost || d.DeathStyle != SimDescription.DeathType.None
+                || (d.AgingState != null && d.AgingState.IsAgingInProgress())) return true;
+            foreach (Service v in Sims3.Gameplay.Services.Services.AllServices)
+                if (v.IsServiceAssigned(d) || v.IsSimDescriptionInPool(d)) return true;
+            foreach (Sims3.Gameplay.PetSystems.PetPoolType t in Enum.GetValues(typeof(Sims3.Gameplay.PetSystems.PetPoolType)))
+            {
+                Sims3.Gameplay.PetSystems.PetPool p;
+                if (Sims3.Gameplay.PetSystems.PetPoolManager.TryGetPetPool(t, out p, false) && p.SimDescriptionIds.Contains(d.SimDescriptionId)) return true;
+            }
+            return false;
         }
 
         // UdOdd without its ties (OsTiedAsk has those)
@@ -279,8 +323,16 @@ namespace Ts3Fixes
             {
                 if (VcPlayer(s) || s.SimRoutingComponent == null || s.InteractionQueue == null) return null;
                 if (OsLeavingHolds(lot) != null) { why = Core.kLeaving; return null; }
-                // no household and not tied to ours: not household, but the lot stays: no kind of it can be shown to survive a reload (EA's
-                // OnWorldLoadFinished disposes a living one, RemoveInvalidSimDescriptionsFromPoolOnWorldLoad drops it from a service pool)
+                OsAnswer os = OsAsk(s, lot, carriers);
+                if (os.Act == OtherSimsCore.kLeave) { why = Core.kMay; return sVcOs; }
+                // no household and not tied to ours: not household. EA disposes such a description at the next load anyway
+                if (s.SimDescription.Household == null)
+                {
+                    why = VcOwn(s, lot, carriers);
+                    if (why != Core.kFade) return null;
+                    why = Core.kMay; return sVcNoHh;
+                }
+                if (os.Type != OtherSimsCore.kNotMine) { why = os.Type == OtherSimsCore.kTied ? Core.kTied : Core.kNotReady; return null; }
                 why = UdPlayer(s) ? Core.kNoHh : VcOwn(s, lot, carriers);
                 if (why == Core.kMay) return sVcFar;
                 if (why == Core.kFade) { why = Core.kMay; return sVcFade; }
@@ -351,7 +403,7 @@ namespace Ts3Fixes
                 SimDescription d = s.SimDescription;
                 if (!ways[i].Remove(s, lot)) { VcKept(lot, s, Core.kExt); break; }
                 sVcCleared[sim] = CbNowUs(); sVcGone[sim] = new KeyValuePair<SimDescription, Sim>(d, s); n++; sVcTaken++;
-                VcLog("leave lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " via=" + (ways[i] == sVcFar ? "far" : ways[i] == sVcFade ? "fade" : "other"));
+                VcLog("leave lot=0x" + lot.LotId.ToString("X16") + " sim=" + RcSimName(s) + " via=" + (ways[i] == sVcFar ? "far" : ways[i] == sVcFade ? "fade" : ways[i] == sVcNoHh ? "nohh-fade" : ways[i] == sVcOs ? "exit" : "other"));
             }
             if (n > 0) { p.Cancelled = true; sVcLot[lot.LotId] = n; sVcLotsCleared++; }   // one lot per round
             return "visitors leaving n=" + n + " (retry)";
