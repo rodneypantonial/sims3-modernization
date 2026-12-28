@@ -31,3 +31,8 @@ Done: stamp = the page header CRC in the paged manifest row (9th column, `ClLot.
 ## Left
 Clear the save-matrix V (saveMatrix job or show it is base-only), then run queues, selftest-all, push, gate, merge with 6a
 (docs/1061 9.3). `out-pc/` and `native/m-*` are scratch: never commit.
+
+## Second rule review minors (2026-12-28, 44c0a138f)
+All 5 fixed. Builds asi.lotpagecopy1228b aae5ec2c7614 (full native selftest ok), -ea169 6d67f24d1c23 (EA selftest not
+run); both queues repinned and dry-run OK (8 ok per job). Mutant check of fixes 1, 2, 4: `out-pc/mut5.py` (native/m-memo,
+m-again, m-locked, each `run.log` must not end in PASS). No selftest-all, gate-check or game run. Not pushed.

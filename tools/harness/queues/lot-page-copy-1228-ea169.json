@@ -7,10 +7,10 @@
  "jobs": [
   {
    "id": "page-copy-save-ea169",
-   "asi": "game-copy/ts3native.asi.lotpagecopy1228-ea169",
+   "asi": "game-copy/ts3native.asi.lotpagecopy1228b-ea169",
    "iniBase": "game-copy/ts3native.ini.damaged-page-repro-1228-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227-ea169",
-   "pinReason": "lot-page-copy native (0.36.376-copyfirst1227 plus PageCopy) with the step 4 packages",
+   "pinReason": "lot-page-copy native (0.36.376-pagecopy1228) with the step 4 packages",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
@@ -41,10 +41,10 @@
   },
   {
    "id": "page-copy-hdr-ea169",
-   "asi": "game-copy/ts3native.asi.lotpagecopy1228-ea169",
+   "asi": "game-copy/ts3native.asi.lotpagecopy1228b-ea169",
    "iniBase": "game-copy/ts3native.ini.damaged-page-repro-1228-ea169",
    "fixesPackage": "game-copy/ts3fixes.package.copy-first-save-1227-ea169",
-   "pinReason": "lot-page-copy native (0.36.376-copyfirst1227 plus PageCopy) with the step 4 packages",
+   "pinReason": "lot-page-copy native (0.36.376-pagecopy1228) with the step 4 packages",
    "releaseDefaults": true,
    "save": "menu",
    "gameArgs": [
