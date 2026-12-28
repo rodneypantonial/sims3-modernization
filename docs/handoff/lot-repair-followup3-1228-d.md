@@ -15,7 +15,7 @@ list named at gen N (which also loaded the older gen silently).
 - `TestClPend` block in `clouded-test.h` covers restore, unsaved-session page, earlier list, unproven, non-empty, no list.
 
 ## Open
-- Failing-first run of the new test not done (test and code written together).
+- Native selftest `--clouded` 1.67: PASS (it first failed on the no-list case: a page was restored with no lower bound; fixed).
 - ts3fixes C# (1.67 and EA 1.69) not compiled; saveguard and saveaudit / cloudinggates / householdexempt / travelhold /
   savekept not run; native 1.69 compile not run.
 - docs/51 not updated. No selftest for `SgStaleTell`.

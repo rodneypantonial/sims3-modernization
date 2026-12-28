@@ -34,7 +34,7 @@ static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
     u8* p = h ? ClReadAll(page, &pn) : NULL;
     if (!ClPageCheck(h, hn, p, pn, id, gen, g_clGuid, ClWorldHash(), ClStamp())) {
         memcpy(&s.h, h, sizeof s.h);
-        s.proven = g_clStaleSave && s.h.simTicks <= g_clTicks;
+        s.proven = g_clStaleList && g_clStaleSave && s.h.simTicks <= g_clTicks;  // no list: no lower bound, never restored
     }
     free(h), free(p);
 }
