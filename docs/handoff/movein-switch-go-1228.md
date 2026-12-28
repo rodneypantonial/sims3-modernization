@@ -1,34 +1,41 @@
-# Handoff: move-in and family switch always go through (2026-12-28, WIP)
+# Handoff: move-in and family switch always go through (2026-12-28)
 
-Base ebdecdca7, branch `bugfix/movein-switch-go-1228`. No game run, no compile of the managed packages yet.
+Base ebdecdca7, branch `bugfix/movein-switch-go-1228`. No game run, no push, no gate-check or selftest-all.
 
-## Done
-- Wait cut from 20 s to 2 s on both routes: `kCmiCeilingMs` (CloudedMoveIn.cs, also used by the Edit Town switch) and
-  `CloudedPlayPickCore.kCeilingMs` (picker). Selftests cloudedmovein, playpick, movefix exit 0.
+## What the player gets (read and offline-tested, nothing run in game)
+- Lot coming in: waited for up to 20 s, one "The house at X is still loading." notice at 2 s (move dialog, Edit Town, switch, picker).
+- Lot stuck (two counted refusals) or 20 s over, move-in: full copy of the loaded save (`KeepFrom` + op 19), one notice, EA's Apply. A failed
+  or impossible copy says so (`kLoadedNotCopied`) and still goes on. Only a quitting world drops the move.
+- The lot is added to `sFsAccepted`, so the next save warns, copies and writes instead of refusing once.
+- Family switch: same wait, "Switch anyway?" is the only dialog. A running save is waited out (ceiling 10 min, then "switch not made" notice).
+  Placement: lot position, lot entry point, then a community lot; a notice when not at the lot position.
 
-## Answer: EA's Apply while the target lot is still out
-Not built: the move-in still refuses after the wait. Reading of the code, nothing run:
-- `CbClearEnsure` (CloudedBorn.cs, `hhLot && !half`) returns -7 for the active household's home before it looks at what stands there.
-  [verified, our source]
-- It is only reached when native answered -7: any object on the lot beside its kept ones (`ClBeforeOk`, clouded.cpp). The native count
-  is the lot object vector, which holds Sims too (docs/370). [verified, source and doc] A lot with the moved family, or with the
-  EnsureLotObjects placeholders, therefore stays refused while the family lives there. [inferred: not run]
-- EA's `Lot.MoveIn` calls `Mailbox.MoveIn` on the target. [verified, EA 1.69 IL]
-- A save after that goes through the guard: one refusal, then a full copy of the old save and the write, possibly without the house
-  (docs/handoff/family-switch-1227.md). The old copy keeps the house; nothing was found that brings it back into the new line.
-  [inferred] After a reload the lot has a household, so it is not listed again.
+## Checks
+- cloudedmovein (35/35 mutants), playpick (31/31), movefix (44/44), switchdialog: exit 0. The move-in exit 1 seen at 5b4528e17 does not show here.
+- `tools/setup/build-fixes.ts` with 1.67 and `TS3_REF_DIR=game-copy/assemblies-ea169`: both build. Build not registered.
 
-## Proposed way (not built, needs a decision and a game run)
-For a lot accepted through a move or "Yes": `CbClearEnsure` destroys nothing, marks everything standing (`CloudedIc.Mark(5, ...)`)
-and lets the page load beside it, instead of returning -7. Then: copy (`KeepFrom` + op 19, as `SgCopyLoaded`), one notice, EA's Apply.
-Risks: a second mailbox or trash can, walls loading around standing Sims, the census check holding the lot half loaded.
-The same change would fix item 3 (objects placed after "Yes" block page-in). Look at `bugfix/lot-source-keep-1227` first
-(head 2500ca613); it was not read.
+## Static review
+- `CmiLetGo` changes no save data itself; it only copies, and marks the lot accepted until the next world load (`SgShortReset`).
+- Prune: `ClPrunePages` keeps every page a `born.*` manifest or live row names, manifests are never pruned, `.keep-` copies are never
+  written over. [verified, clouded.cpp and savewrite.cpp]
+- `CmiLotIn` and `FsMayLeave` sleep with no delegate in their own frame.
 
-## Left
-- Family switch: a save started during the wait still returns "stay" with no word (`CloudedFamilySwitch.cs`, `FsMayLeave`,
-  `SaveGameInProgress`); no-Sim case tells the player but does not pick another place.
-- Item 3 (not fixed, described above).
-- Whether the cloudedmovein step still exits 1 at 5b4528e17: not checked (passes here at this head).
-- Mutants for the new limit lines: cloudedmovein 27/27 killed; playpick 2 s line has no own mutant run.
-- Compile 1.67 and EA 1.69, design doc pre-mortem and static review, PLAN.md, fix-ledger.
+## Pre-mortem
+- The house stays out while the family lives there (`CbClearEnsure` -7, household lot). Expected, told to the player once, not on later loads.
+- A lot re-clouded after the last save: the copy holds the older house; the newer page is protected only while the live row names it.
+- The loading notice may not show under the Processing dialog. [inferred]
+- The next save still needs native to arm its own copy; if it cannot, the guard's "no copy, no save" path (lots in `ouNew`) applies.
+  Whether an accepted lot reaches it was not traced. [inferred]
+- Save wait in the switch: whether a sleeping task resumes cleanly after an in-game save is not run. [inferred]
+
+## Merger must do
+1. Older-page retry: take native mark op 20 from `bugfix/separate-save-load-1227` @5995ee896 and call it once in `CmiLetGo`'s path, before the copy.
+2. Check `CloudedSaveGuard.cs`: an accepted lot (`sFsAccepted`) must never end in "refused, no full copy could be armed" while the loaded save
+   is intact, and no path may drop its live row before a manifest names its current page.
+3. Register the build.
+
+## Not done
+- The two EA queues (move-in to a clouded lot, normal and forced to stay out; forced out = agent op `saveguard-keepout:<lot>`) and their repro ids.
+- PLAN.md, docs/index.md, fix-ledger rows.
+- Objects placed after "Yes" blocking page-in until a reload: not fixed. The fix is `CbClearEnsure` marking what stands there
+  (`CloudedIc.Mark(5, ...)`) and loading beside it; not small (second mailbox, walls around Sims, half-load census). Needs a game run.
