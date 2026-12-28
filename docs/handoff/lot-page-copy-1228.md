@@ -34,4 +34,4 @@ Clear the save-matrix V (saveMatrix job or show it is base-only), then run queue
 
 ## Second rule review minors (2026-12-28, 44c0a138f)
 All 5 fixed. Builds asi.lotpagecopy1228b aae5ec2c7614 (full native selftest ok), -ea169 6d67f24d1c23 (EA selftest not
-run); both queues repinned and dry-run OK (8 ok per job). Mutants: fix 1 (clouded-test.h:581) and fix 2 (:579) fail without the fix; fix 4 pending (native/m-locked). Not pushed.
+run); both queues repinned and dry-run OK (8 ok per job). Mutants: fix 1 (clouded-test.h:581) and fix 2 (:579) fail without the fix; fix 4 (:482) too. Not pushed.
