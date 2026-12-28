@@ -599,17 +599,17 @@ static class RecloudTest
         Chk(!RecloudCore.Children(lm, kids, 3) && RecloudCore.Children(lm, kids, 4), "walk: same budget answer at the edge (4 children)");
         Chk(RecloudCore.Children(new Derived(), kids, 10) && kids.Count == 2, "fields up the class chain");
         // a bucket chain costs no depth: both entries of a collided bucket are expanded, a chain loop ends, other Next fields cost depth
-        FakeBcl.Dictionary<int, Plain>.Slot s1 = new FakeBcl.Dictionary<int, Plain>.Slot(), s2 = new FakeBcl.Dictionary<int, Plain>.Slot();
-        s1.Value = new Holder { O = new object() }; s2.Value = new Holder { O = new object() }; s1.Next = s2; s2.Next = s1;
-        Dictionary<object, bool> got = DepthWalk(new object[] { s1 }, 3);
-        Chk(got.ContainsKey(((Holder)s1.Value).O) && got.ContainsKey(((Holder)s2.Value).O) && got.Count == 7, "walk: both entries of one bucket reached, the chain loop ends (" + got.Count + ")");
+        FakeBcl.Dictionary<int, Plain>.Slot b1 = new FakeBcl.Dictionary<int, Plain>.Slot(), b2 = new FakeBcl.Dictionary<int, Plain>.Slot();
+        b1.Value = new Holder { O = new object() }; b2.Value = new Holder { O = new object() }; b1.Next = b2; b2.Next = b1;
+        Dictionary<object, bool> got = DepthWalk(new object[] { b1 }, 3);
+        Chk(got.ContainsKey(((Holder)b1.Value).O) && got.ContainsKey(((Holder)b2.Value).O) && got.Count == 7, "walk: both entries of one bucket reached, the chain loop ends (" + got.Count + ")");
         Dictionary<object, bool> own = new Dictionary<object, bool>();
         List<int> at = new List<int>();
-        ChainStep(s1, 3, own, at);
-        Chk(own.ContainsKey(s2) && at.Count == 2 && at[0] == 4 && at[1] == 4, "walk: own-queue walk queues both entries of one bucket at one depth, the loop ends (" + at.Count + ")");
+        ChainStep(b1, 3, own, at);
+        Chk(own.ContainsKey(b2) && at.Count == 2 && at[0] == 4 && at[1] == 4, "walk: own-queue walk queues both entries of one bucket at one depth, the loop ends (" + at.Count + ")");
         Node n3 = new Node { Next = new Node { Next = new Node { Next = new Node() } } };
-        got = DepthWalk(new object[] { n3 }, 1);
-        Chk(got.ContainsKey(n3.Next) && !got.ContainsKey(n3.Next.Next.Next), "walk: a Next that is not a bucket chain costs depth");
+        got = DepthWalk(new object[] { n3 }, 2);
+        Chk(got.ContainsKey(n3.Next) && !got.ContainsKey(n3.Next.Next), "walk: a Next that is not a bucket chain costs depth");
         // timing self-check: a 60000-node walk (the household walk's cap) must stay well under a frame budget per 1000 nodes
         Node root = new Node(), cur = root;
         for (int i = 0; i < 60000; i++) { cur.Next = new Node(); cur = cur.Next; }
@@ -686,11 +686,11 @@ static class RecloudTest
         // a game-started op (second mark, save-all) that a Sim holds keeps the lot in and is not asked again
         Chk(RecloudCore.GameOp(7, true, 0, 0) && RecloudCore.GameOp(7, false, 7, 0) && RecloudCore.GameOp(7, false, 0, 7), "trigger, second mark and save-all ops are the game's");
         Chk(!RecloudCore.GameOp(7, false, 0, 0) && !RecloudCore.GameOp(7, false, 8, 9) && !RecloudCore.GameOp(0, false, 0, 0), "a harness op and no op are not");
-        foreach (string h in new[] { "a Sim is on the lot or heads there: visitor on the lot (retry)", "a Sim is on the lot or heads there: homeless on the lot (retry)", "a Sim routes to the lot: sim=x route=reach (retry)", "route cancel in flight 1 (retry)" })
+        foreach (string hold in new[] { "a Sim is on the lot or heads there: visitor on the lot (retry)", "a Sim is on the lot or heads there: homeless on the lot (retry)", "a Sim routes to the lot: sim=x route=reach (retry)", "route cancel in flight 1 (retry)" })
         {
-            string s = RecloudCore.GameStay(h, true);
-            Chk(!s.Contains("(retry)") && !s.Contains(" in flight") && s.Contains("(stays)"), "held: no queue asks again: " + h);
-            Chk(RecloudCore.GameStay(h, false) == h, "trigger and harness ops keep their answer: " + h);
+            string s = RecloudCore.GameStay(hold, true);
+            Chk(!s.Contains("(retry)") && !s.Contains(" in flight") && s.Contains("(stays)"), "held: no queue asks again: " + hold);
+            Chk(RecloudCore.GameStay(hold, false) == hold, "trigger and harness ops keep their answer: " + hold);
         }
         Chk(RecloudCore.GameStay(null, true) == null && RecloudCore.GameStay("the Sim check ran out of time (retry)", true).EndsWith("(retry)"), "no hold stays none; a check out of time is asked again");
 
