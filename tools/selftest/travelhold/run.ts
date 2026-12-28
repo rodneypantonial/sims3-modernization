@@ -20,6 +20,30 @@ execFileSync(exe, [], { stdio: 'inherit', timeout: 20000 });
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n').replace(/^\/\/ mutant:.*\n/gm, '');
 const th = rd('CloudedTravelHold.cs'), sb = rd('CloudedSaveBarrier.cs'), core = rd('CloudedSaveGuardCore.cs'), tr = rd('CloudedTravelHoldTraveler.cs');
+// the Traveler file and the trip-home / no-wait methods against model game types; the *Orig stubs count the calls
+const cut = (from: string, to: string) => {
+  const i = th.indexOf(from), j = th.indexOf(to, i);
+  if (i < 0 || j < 0) throw new Error(`CloudedTravelHold.cs: ${from} not found`);
+  return th.slice(i, j);
+};
+const parts = join(out, 'travelhold-parts.cs'), trav = join(out, 'travelhold-traveler.cs'), texe = join(out, 'travelhold-traveler.exe');
+writeFileSync(parts, `using System; using Sims3.Gameplay.CAS; using Sims3.Gameplay.Actors; using Sims3.SimIFace; using Sims3.UI; namespace Ts3Fixes { public static partial class Fixes {
+${cut('static void ThHomeTask()', 'static void ThDaysApply(')}
+${cut('static bool ThOnce(string why)', '// The hold runs in a task')}
+static class ThHooks { ${cut('public static void ThHomeAsk(bool traveler)', 'public static void HomeOrig()')} static void HomeOrig() { } } } }`);
+let model = tr;
+for (const [stub, body] of [
+  ['BoardOrig(Household household, List<Sim> sims, WorldName world, bool move, ref string reason) { return false; }', 'BoardOrig(Household household, List<Sim> sims, WorldName world, bool move, ref string reason) { return true; }'],
+  ['GoOrig(WorldName world, List<ulong> ids, int length, int days) { }', 'GoOrig(WorldName world, List<ulong> ids, int length, int days) { sGo++; }'],
+  ['public static void HomeOrig() { }', 'public static void HomeOrig() { sBack++; }'],
+]) {
+  if (!model.includes(stub)) throw new Error(`CloudedTravelHoldTraveler.cs: ${stub} not found`);
+  model = model.replace(stub, body);
+}
+writeFileSync(trav, model);
+execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', '/nowarn:649,414,169', `/out:${texe}`, join(import.meta.dirname, 'TravelerStubs.cs'), trav, parts], { stdio: 'inherit' });
+execFileSync(texe, [], { stdio: 'inherit', timeout: 20000 });
+
 const shape: [string, boolean][] = [
   ['a stuck trip is EA\'s own cancel, before its boarding check', /try \{ held = ThWaitTry\("travel", fare\); \} finally \{ if \(!was\) sThOut = false; \}\n\s*if \(!held\)\n\s*\{[^]*?\}\n\s*else\n\s*\{\n\s*SaveFreeze\("travel"\);[^]*?go = BoardOrig\(/.test(th)],
   ['a trip EA cancels thaws re-clouding', /finally \{ if \(!go && !SbBusy\(\)\) SaveThaw\(\); \}/.test(th)],
@@ -49,7 +73,7 @@ const shape: [string, boolean][] = [
   ['a refused town move save stops the move', /run\.MoveBegin\(Simulator\.CurrentTask\.Value\);/.test(sb) && /if \(move\) run\.MoveCancel = r != 0;/.test(sb) && /if \(move && !ThTry\(kind\) && !gone\)/.test(sb) && /SaveRun\.MoveTake\(Simulator\.CurrentTask\.Value\)/.test(rd('CloudedTravelHold.cs'))],
   ['only the dry write counts as a good attempt, a throw as one without progress', /delegate \{ return kThDry; \}, out carried\) == kThDry; \}[^\n]*\n\s*catch \(Exception x\) \{ ThLog\([^\n]*return false; \}/.test(th)],
   ['a hold that throws never holds the trip', (th.match(/catch \(Exception x\) \{ ThLog\("STUCK "[^\n]*return true; \}/g) ?? []).length === 2 && /sThOk = ThTry\("travel"\);/.test(th)],
-  ['a caller that cannot wait gets one attempt', /using \(SaveRun\.Hold\(\)\)\s*\{[^{}]*SgTripCheck\(\);\s*CloudedCore\.TripSign = ThTripSign; CloudedCore\.TripStart\(\);\s*ok = !SbBusy\(\) && ThAttempt\(\);\s*CloudedCore\.TripWait = !ok;\s*\}[^]{0,120}return true;/.test(th)],
+  ['a caller that cannot wait gets one attempt', /using \(SaveRun\.Hold\(\)\)\s*\{[^{}]*SgTripCheck\(\);\s*CloudedCore\.TripSign = ThTripSign; CloudedCore\.TripStart\(\);\s*ok = !SbBusy\(\) && ThAttempt\(\);\s*CloudedCore\.TripWait = !ok;\s*\}\s*SgTripLoss\(\);[^]{0,200}return true;/.test(th)],
   ['a refused trip home can be asked for again', /static void ThHomeOff\(\) \{ TravelUtil\.PlayerMadeTravelRequest = false; \}/.test(th) && /finally \{ sThHomeHolding = false; if \(!go\) ThHomeOff\(\); \}/.test(th)],
   ['a throw on the way home warns and goes anyway', /catch \(Exception x\)[^\n]*\n\s*\{\n\s*ThLog\("STUCK travel home threw "[^\n]*\n[^\n]*\n[^\n]*\n\s*ThSay\("[^\n]*\n\s*\}\n\s*ThHomeGo\(traveler\);/.test(th)],
   ['reset at world quit', /static void SbReset\(\) \{[^\n]*ThReset\(\);/.test(sb)],
