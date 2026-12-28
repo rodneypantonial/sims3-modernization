@@ -156,8 +156,14 @@ static void ClCopyPost(const ClCopyJob& j) {  // never a wait: the sim thread on
     InterlockedIncrement(&g_clCopyPending);
     if (!QueueUserWorkItem(ClCopyRun, c, WT_EXECUTEDEFAULT)) free(c), InterlockedDecrement(&g_clCopyPending);
 }
-// an open that failed while a copy job held files is a retry, not a lost page
-static int ClOpenFail(bool paged) { return paged && g_clCopyPending ? -8 : -6; }
+// an open that failed while a copy job or another process held the page is a retry, not a lost page (page NULL = not paged)
+static int ClOpenFail(const wchar_t* page) {
+    if (!page) return -6;
+    if (g_clCopyPending) return -8;
+    DWORD n = 0, err = 0;
+    free(ClReadAll(page, &n, &err));  // a cached good verdict read nothing: only a read tells a lock
+    return ClLocked(err) ? -8 : -6;
+}
 // per (lot, generation): a good page posts its copy once (again after a failed write), a busy or damaged copy is not re-read
 // on every retry. Sim thread only, but for `again`.
 struct ClCopyDone {

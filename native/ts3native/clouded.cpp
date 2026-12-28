@@ -2381,7 +2381,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     }
     const DWORD pkg = ClOpen(paged ? page : from);
     if (pkg && paged) InterlockedIncrement(&g_clPagesR);
-    if (!pkg) return ClOpenFail(paged);
+    if (!pkg) return ClOpenFail(paged ? page : NULL);
     ClImpPageIn(lot, id);  // the veto is lifted before any object loads
     p.openUs = ClUs(ClQpc() - tOpen);
     p.lot = lot, p.pkg = pkg, p.refill = refill, p.paged = paged, p.keeps = keeps, p.def = def;

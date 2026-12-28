@@ -581,8 +581,8 @@ static void TestClPageCopy() {
     idle(), DeleteFileW(chdr), wcscpy_s(out, page), assert(ClPageOrCopy("bad", j, out) && !wcscmp(out, page));  // the copy is checked again every time
     put(chdr, &h, sizeof h), put(page, pkg, sizeof pkg);
     // a failed open while a copy job holds files is a retry
-    assert(ClOpenFail(true) == -6);
-    g_clCopyPending = 1, assert(ClOpenFail(true) == -8 && ClOpenFail(false) == -6), g_clCopyPending = 0;
+    assert(ClOpenFail(L"C:\\none\\page.pkg") == -6);
+    g_clCopyPending = 1, assert(ClOpenFail(L"C:\\none\\page.pkg") == -8 && ClOpenFail(NULL) == -6), g_clCopyPending = 0;
     // a failed write leaves no .tmp; an old .tmp is swept by the prune, a fresh one stays
     _snwprintf_s(tmpf, MAX_PATH, _TRUNCATE, L"%s\\d.tmp", dir);
     wchar_t blocked[MAX_PATH];
@@ -673,7 +673,10 @@ static void TestClPageFile() {
         job.id = 0xA, job.gen = 1, job.guid = g_clGuid, job.world = ClWorldHash(), job.stamp = ClStamp();
         CoRunCheck(&job);
         assert(job.why && !job.r[5]);
+        // a cached good verdict reads nothing, the open then fails: a retry, never a bad lot
+        if (f == page) assert(ClOpenFail(page) == -8);
         CloseHandle(l), forget();
+        assert(ClOpenFail(page) == -6);
         assert(!ClPageFile(0xA, 1, a.headerCrc, out) && !wcscmp(out, page));
         idle();
     };
