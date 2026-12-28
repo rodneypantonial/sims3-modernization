@@ -2262,23 +2262,26 @@ static const char* ClPageFile(ClU64 id, DWORD gen, DWORD seal, wchar_t* page) {
     const char* cached = NULL;  // docs/395: the worker's verdict for these inputs, both files unchanged since its read
     const int hit = CoCheckTake(id, gen, page, hdr, g_clGuid, ClWorldHash(), ClStamp(), &cached);
     const ClCopyJob cj = ClCopyOf(page, id, gen, g_clGuid, ClWorldHash(), ClStamp(), seal);
-    auto sealed = [&](const char* why) {  // a good page must also be the one the row names
-        u8* own = why || !seal ? NULL : ClPageHdrRead(page);
-        if (ClOtherWrite(own, seal)) why = CL_OTHER_WRITE;
-        free(own);
-        return why;
-    };
+    // a good page must also be the one the row names; h = the checked header
+    auto sealed = [&](const char* why, const u8* h) { return !why && ClOtherWrite(h, seal) ? CL_OTHER_WRITE : why; };
     // only a good verdict is trusted: a renewal can leave a damaged page's sizes and times on the new one
-    if (hit && !cached && !g_coVerify) return ClPageOrCopy(sealed(cached), cj, page);
+    if (hit && !cached && !g_coVerify) {
+        u8* own = seal ? ClPageHdrRead(page) : NULL;
+        const bool named = !seal || own;  // a header that cannot be read proves no match: the full check below
+        const char* why = sealed(cached, own);
+        free(own);
+        if (named) return ClPageOrCopy(why, cj, page);
+    }
     DWORD hn = 0, pn = 0, he = 0, pe = 0;
     const LONGLONG q0 = ClQpc();
     u8* h = ClReadAll(hdr, &hn, &he);
     u8* p = h ? ClReadAll(page, &pn, &pe) : NULL;
     const char* why = ClPageCheck(h, hn, p, pn, id, gen, g_clGuid, ClWorldHash(), ClStamp());
+    const char* named = sealed(why, h);  // on the bytes just checked: no second read to fail
     free(h), free(p);
     if (hit && g_coVerify) g_coSt.simUs[CO_CHECK] += ClUs(ClQpc() - q0), g_coSt.simN[CO_CHECK]++;  // verify: the sim thread's own cost of the check the worker did
     if (hit && g_coVerify) CoVerLine("check", cached == why || (cached && why && !strcmp(cached, why)) ? 1 : 2, "lot=0x%016I64X gen=%lu worker=%s sim=%s", id, gen, cached ? cached : "good", why ? why : "good");
-    const char* bad = ClPageOrCopy(sealed(why), cj, page);
+    const char* bad = ClPageOrCopy(named, cj, page);
     return bad && (ClLocked(he) || ClLocked(pe)) ? CL_COPY_BUSY : bad;  // locked and no copy used: not damaged, not missing
 }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
