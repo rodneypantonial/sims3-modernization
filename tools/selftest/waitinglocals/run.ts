@@ -134,7 +134,8 @@ if (back.length) fail('a fixed sleeping frame holds an unsaveable value again:\n
     'RouteBackoffHook::UfPlan', 'RouteBackoffHook::UfPlanBody', 'RouteBackoffHook::PlanBackoffBody', 'RouteBackoffHook::PlanFailRepeat',
     'RouteBackoffHook::AsyncWait', 'RouteBackoffHook::StepAside',
     // group D (docs/handoff/route-frames-d-1228.md)
-    '::BuBegin', '::BuBeginKey', '::BuApproachRest', '::BuOutPre', '::SrGraceEnd', '::UnProbe', '::UnBegin', '::UnBeginKey', '::UnAfterKey', 'BuRouteHook::UnEnd'];
+    '::BuBegin', '::BuBeginKey', '::BuApproachRest', '::BuOutPre', '::SrGraceEnd', '::UnProbe', '::UnBegin', '::UnBeginKey', '::UnAfterKey', 'BuRouteHook::UnEnd',
+    'BuRouteHook::RouteHook', 'BuRouteHook::RouteEnded', 'BuRouteHook::RouteBlocked', 'BuRouteHook::RouteStuck'];
   const bad: string[] = [], canSleep = discoverSet(a);
   for (const n of STRICT) {
     const ms = a.methods.filter((m) => m.id.includes('Ts3Fixes.Fixes' + (n.startsWith('::') ? '' : '+') + n + '('));
