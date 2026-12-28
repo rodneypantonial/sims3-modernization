@@ -19,7 +19,7 @@ using Sims3.SimIFace;
 // mutant: ["a throwing short line makes the lot loaded", "catch (Exception x) { SgThrew(k.Id, \"short page-in line\", x); }", "catch (Exception) { return rc; }"]
 // mutant: ["unreadable ids count as loaded", "catch (Exception y) { SgThrew(k.Id, \"page-in ids\", y); }", "catch (Exception) { return rc; }"]
 // mutant: ["a throwing repaired line stops the page-in end", "catch (Exception x) { SgThrew(k.Id, \"repaired line\", x); }", "finally { }"]
-// mutant: ["a short older load is accepted as whole", "if (rc == -21)\n            {   // short", "if (false)\n            {   // short"]
+// mutant: ["a short older load is accepted as whole", "if (rc == -21) SgMarkBad(id, true);", ""]
 // mutant: ["a short older load refuses the save", "bool r = !e.Older && ", "bool r = "]
 // mutant: ["an older page is judged by the newest census", "if (k.Older)", "if (false)"]
 // mutant: ["no older page is not said", "SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));", ""]
@@ -59,6 +59,7 @@ using Sims3.SimIFace;
 // mutant: ["a half loaded lot is never tried again", "&& CloudedIc.Reserve(15, 0, 0) != 1", ""]
 // mutant: ["every lot waits without the native skip", "sSgPartial.ContainsKey(id) && CloudedIc.Reserve", "CloudedIc.Reserve"]
 // mutant: ["the mark outlives a whole load", "if (sSgPartial.Remove(k.Id))", "if (sSgPartial.ContainsKey(k.Id))"]
+// mutant: ["a whole repair is written with no copy", "sSgShort.Add(new SgEntry { K = k, Id = id, Older = true,", "if (rc == -21) sSgShort.Add(new SgEntry { K = k, Id = id, Older = true,"]
 // mutant: ["the older entry goes with the half load's", "e.Id == k.Id && !e.Older", "e.Id == k.Id"]
 // mutant: ["the half load's entry outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id && !e.Older); sSgAsked.Remove(k.Id);", "sSgAsked.Remove(k.Id);"]
 // mutant: ["the half load's question outlives a whole load", "sSgShort.RemoveAll(e => e.Id == k.Id && !e.Older); sSgAsked.Remove(k.Id);", "sSgShort.RemoveAll(e => e.Id == k.Id);"]
@@ -606,12 +607,10 @@ namespace Ts3Fixes
             }
             // on the check, not the id: a save judges a waiting check, then the check's own finish judges it again
             sSgFromOlder.Remove(id); k.Older = true;
-            if (rc == -21)
-            {   // short or doubled against the older page's own count (native), and the row is over: the next save warns and copies first
-                sSgShort.RemoveAll(o => o.Id == id);
-                sSgShort.Add(new SgEntry { K = k, Id = id, Older = true, What = "older copy loaded in part" });
-                SgMarkBad(id, true);
-            }
+            // never refused, but the save that first writes the older content makes its full copy and says so
+            sSgShort.RemoveAll(o => o.Id == id);
+            sSgShort.Add(new SgEntry { K = k, Id = id, Older = true, What = rc == 0 ? "restored from an older copy" : "older copy loaded in part" });
+            if (rc == -21) SgMarkBad(id, true);   // short or doubled against the older page's own count (native)
             PatchCounters()[9998]++;
             string l = "save-guard: repaired lot=0x" + id.ToString("X16") + " from an older page rc=" + rc;
             ShortcutLog(l); DiagLine(l);

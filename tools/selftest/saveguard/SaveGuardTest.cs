@@ -969,7 +969,7 @@ namespace Ts3Fixes
             SgRepairSwitch(10); Ok(CloudedIc.Used == 2, "repair: the second page-in of the same load is switched too");
             SgRepairSwitch(11); Ok(CloudedIc.Used == 2, "repair: a lot with no refused page is not switched");
             Order.Clear(); Notices.Clear(); CloudedIc.Marks.Clear(); CbCheck in1 = K(10, 3); SgPageInEnd(in1, 0); SgJudge(in1, null, null, 0);
-            Ok(Told("restored from an older copy") && Told("sold, destroyed or taken") && sSgShort.Count == 0 && !CloudedIc.Marks.Contains("-10"), "repair: the damaged page is kept, the lot not judged by the newest census");
+            Ok(Told("restored from an older copy") && Told("sold, destroyed or taken") && sSgShort.Count == 1 && sSgShort[0].Older && !CloudedIc.Marks.Contains("+10") && !CloudedIc.Marks.Contains("-10"), "repair: the damaged page is kept, the lot not judged by the newest census");
             How.Clear(); SgPageInEnd(K(10, 3), -4); SgRepairScan(); Ok(How.Count == 0, "repair: one try per lot and session");
 
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); HhLot = true; sSaveBarrier = false; CloudedIc.Used = 0; Notices.Clear(); How.Clear();
@@ -1047,10 +1047,13 @@ namespace Ts3Fixes
             // the lot was half loaded before the repair: the older load's warning outlives that mark
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); sSgPartial[10] = 1;
             SgPageInEnd(K(10, 30), -21); Ok(!sSgPartial.ContainsKey(10) && sSgShort.Count == 1, "repair: a half loaded lot keeps the older load's warning");
+            // a whole repair no save has met: the first save copies first, then writes
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10); SgPageInEnd(K(10, 3), 0);
+            Ok(!SgRefuse(false, "save") && sSgKeepShort.Count == 1, "repair: the first save after a whole repair makes a full copy");
             // a save between the repair and its check judges the waiting check first: the check is still not judged by the newest census
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10);
             CbCheck older = K(10, 30); Count = 3; SgPageInEnd(older, 0); sCbChecks.Add(older); CloudedIc.Marks.Clear(); SgRefuse(false, "save"); SgJudge(older, null, null, 0);
-            Ok(sSgShort.Count == 0 && CloudedIc.Marks.Count == 0, "repair: a save before the check leaves it not judged");
+            Ok(sSgShort.Count == 1 && CloudedIc.Marks.Count == 0, "repair: a save before the check leaves it not judged");
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }
 
