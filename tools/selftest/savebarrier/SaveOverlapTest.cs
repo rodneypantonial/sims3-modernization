@@ -389,6 +389,7 @@ namespace Ts3Fixes
                         // finding 1: a Sim notice counts as told, a kept name names no Sim
                         Check("told " + Fixes.sTold, how == "kept name" || !follows && copy == -1 ? Fixes.sTold == 0 : Fixes.sTold > 0);
                         string said = string.Join(" | ", sNotices.ToArray());
+                        if (follows) Check("SaveHook is asked to write this same save under a new name", SaveRun.Cur.sSgKeepOld);
                         if (follows) Check("old save untouched, told: " + a.Result + " " + said, a.Result != 0 && !sWritten.Contains("A") && (how == "kept name" || said.Contains("under a new name")) && !said.Contains("was saved"));
                         else if (copy == -1)
                         {
@@ -414,6 +415,10 @@ namespace Ts3Fixes
                 a = Start(n, false, CloudedSaveGuardCore.kGame); Resume(a); SepKept.Agreed(n);
                 Check("never blocked, " + how + ": " + a.Result, a.Result == 0);
             }
+            // a Sim lost at the write itself (DvRecheck; the earlier check only tells when the file is gone), no file of that name: a failed copy does not block
+            World("no copy, no such save"); sFiles.Remove("A"); sWantUnmade.Add("A"); CloudedIc.sCopy = -1;
+            a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a);
+            Check("a warned save to a free name is written: " + a.Result, a.Result == 0 && sWritten.Contains("A"));
             // finding 5: a copy this write already holds counts
             World("copy held"); SepKept.Keep("A", "a0"); CloudedIc.sCopy = -1; SaveRun.SepBegin('A'); SaveRun.SepCopy('A', true, false);
             a = Start("A", false, CloudedSaveGuardCore.kGame); Resume(a); SaveRun.SepTake('A');

@@ -174,6 +174,8 @@ const over: [string, string, string, string][] = [
 ];
 over.push(
   ['a free new name is not used', 'sb', 'return !SaveRun.Cur.sSgNewName && SgNewNameFollows(kind);', 'return false;'],
+  ['the first save with a lost Sim is refused', 'sb', 'else if (!SbNameFree(kind)) { warn = noSim; copy = go = false; }', ''],
+  ['the first save with a lost Sim is refused, no new name asked', 'sb', 'SaveRun.Cur.sSgKeepOld = true;', ''],
   ['a failed copy is told as made', 'sb', 'return c == 1 ? " A safety', 'return c != 2 ? " A safety'],
   ['no older save is told as a failed copy', 'sb', 'c == 2 ? "" :', 'c == 3 ? "" :'],
 );
