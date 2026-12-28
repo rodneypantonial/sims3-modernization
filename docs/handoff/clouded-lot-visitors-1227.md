@@ -138,3 +138,11 @@ Reading the `visitor-count:` line:
 - The retry when `anchors == null` is counted nowhere.
 - With frequent re-cloud jobs a sample may never finish (every half-done round is dropped): check `dropped=` before reading a
   missing or thin line as "no visitors".
+
+## EA 1.69 preparation (2026-12-28, NOT RUN, no gate)
+Queue `clouded-lot-visitors-ea-1228-ea169` (clv-ap-ea-1228, clv-bp-ea-1228; checks unchanged), dry run exit 0. Branch
+`feature/clouded-lot-visitors-ea-1228`. Build `ts3fixes.package.clouded-lot-visitors-1227c-ea169` from 860a9669f0 against
+assemblies-ea169 (refs-resolve-check: 0 unresolved). asi/ini/agent: `follow-up-fold-1224-ea169`; all 102 InternalCall
+names of the lane source found in that asi. The lane's one agent line only adds `cloudedvisitorcount` to the listed names;
+the pinned agent passes it through as `unlisted`, which the repro reads back, so no lane agent build. The earlier run
+clv1227 is invalid.
