@@ -444,6 +444,27 @@ Pre-mortem:
 Static review (2026-12-28, diff `ca75e091f...e3e9cba21` under `mods/` read, with the `SpiWant` queue writers, `FevComing`, `FevHh`,
 `FevSeen` and `Stageable`): no player-facing fault found. The one side effect is the harness op above. Not run here: selftests, game.
 
+## Lane: fevnpc join (`fev-join-1228`, 2026-12-28)
+
+Joins the hook frame fix (`fevnpc-hookframe-1228`, to eef542f1b), `fev-stagewait-1228` (554c88143) and `fev-stagelive-preload-1227`
+(ec375cde9), then 4144ac94d. No new switch, no default changed. NOT RUN in game.
+
+Changes of 4144ac94d: `FevNpcBring` neither calls EA's bring nor sets `Tried` while `CheckYieldingContext` reads true; a held stage
+already shown is withdrawn on look-away, so its hidden NPC bodies are given back; the load-look smoke job requires `fevnpc: brought=N`.
+
+Pre-mortem:
+- `Simulator.YieldingDisabled` does not make `CheckYieldingContext(false)` read false [inferred that it does]: no guests are ever
+  brought and the line is logged on each try. Both smoke jobs forbid `yieldctx=1` and the load-look job requires a bring.
+- A bring that waits keeps one of our frames on the stack and the game refuses to save: the reason for the check above.
+- A withdrawn shown stage must be rebuilt on the next look: the record stays, only the stage goes. Not tested in game.
+- With eventcrowd ON, a lane build without `FarRoadAsk` can stall on a road: that job is in its own queue for the merged build.
+
+Static review (2026-12-28): review findings on the hook frame (297ffb468..712138711) are fixed one per commit with source rules in
+the farevents selftest: `FevRec` local out of the waiting hook frame, one bring per party, no bring while a household or
+unknown-scope guest is invited, bring only while EA waits for a guest, ForcePlaceSim hook removed. 4144ac94d `mods/` diff read: the
+`Built` count now rises only when the bring runs; the household filter in front of the bring is unchanged. `refs-resolve-check`
+against the EA 1.69 assemblies: 0 unresolved. Not run here: selftests, mutants, game.
+
 ## 6. Open for F0
 - Far moodlet with a start time (1.6), and whether a `Held` `HouseParty` stage survives save and load with its alarm (1.7).
 - Reveal delay: whether the page-in path can hold a lot hidden for up to 3 s.
