@@ -2005,8 +2005,6 @@ namespace Ts3Fixes
                 RcSliceIndex(sl);   // docs/384 §4.1: the absorb's index, once per lot drop
                 RcRingStart(sl);   // docs/384 §4.1 r2k: the destroy ring from here (off: the full walk)
                 RcEmpty(empty);   // last: nothing after it can throw before the destroys, whose catch books the lot
-                RcLap("detach");
-                DiagLine("recloud-commit: lot=0x" + id.ToString("X16") + " ms" + sRcLaps);
             }
             catch (Exception x)
             {
@@ -2015,6 +2013,8 @@ namespace Ts3Fixes
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " " + dropFail);
                 RcDropThrew(sl, x);
             }
+            RcLap("detach");
+            DiagLine("recloud-commit: lot=0x" + id.ToString("X16") + " ms" + sRcLaps);
             if (dropFail != null) { ans[0] = "recloud: " + dropFail; yield break; }
             RcStage("destroy");
             // docs/370 §114: the drop runs in slices of RecloudCore.kSliceBudgetUs per sim step (RcStep) when the op allows it. The row is
