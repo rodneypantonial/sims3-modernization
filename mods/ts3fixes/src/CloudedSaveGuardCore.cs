@@ -304,6 +304,7 @@ namespace Ts3Fixes
         public static string SepKeptNotice(string name, string lots) { return "The save \"" + name + "\" was not replaced: " + (lots == null ? "the lots could not be checked or another save is running" : "these lots could not be loaded back: " + lots) + ". It was not deleted."; }
         public const string kSepFailed = "The separate save could not be written. Your earlier save was not changed.";
         // the write over the old save, after no new name could be written (CloudedSeparateSave.cs)
+        // mutant: ["a failed write over is told as saved", "(saved ? \"The game could not be saved under", "(true ? \"The game could not be saved under"]
         public static string OverNotice(string lots, string name, bool saved, bool kept)
         {
             return (lots.Length == 0 ? "" : "These lots could not be loaded back completely: " + lots + ". ")

@@ -164,6 +164,7 @@ namespace Ts3Fixes
                 using (SaveRun.Hold())
                 {
                     string file = CloudedSaveGuardCore.Bare(from) + ".sims3";
+                    // mutant: ["the old save is not copied before the write over it", "int c = SbKeepOld(file, 0);", "int c = -1;"]
                     int c = SbKeepOld(file, 0);
                     // mutant: ["a failed copy does not set the old save aside", "c == -1 ? SbKeepOld(file, 1) : c", "c"]
                     return c == -1 ? SbKeepOld(file, 1) : c;
@@ -304,12 +305,16 @@ namespace Ts3Fixes
                     // mutant: ["the write over copies again", "SepCopy(task, true, true, true)", "SepCopy(task, true, true)"]
                     SaveRun.SepCopy(task, true, true, true);
                     SaveRun.SepSaid(task, run.sSgSaid);
+                    // mutant: ["the write over goes to another name", "SbSet(m, CloudedSaveGuardCore.Bare(from) + \".sims3\");", ""]
                     SbSet(m, CloudedSaveGuardCore.Bare(from) + ".sims3");
                     saved = SaveOrig(true, false);
                 }
                 finally { SaveRun.SepTake(task); if (!saved && !SbLate()) m.SaveName = SepKept.Restore(old); SgPreEnd(saved); }
                 ShortcutLog("separatesave: " + (saved ? "written over the old save, kept=" : "ERROR not written over either, kept=") + kept);
+                // mutant: ["a save written over keeps its redirect", "if (saved) SgWrittenOver(from);", ""]
                 if (saved) SgWrittenOver(from);
+                // mutant: ["the write over is not told", "SgNotice(CloudedSaveGuardCore.OverNotice(SgLotNames(SgOutChecked()), CloudedSaveGuardCore.Bare(from), saved, kept == 1));", ""]
+                // mutant: ["the write over does not name the copy", "saved, kept == 1)", "saved, false)"]
                 SgNotice(CloudedSaveGuardCore.OverNotice(SgLotNames(SgOutChecked()), CloudedSaveGuardCore.Bare(from), saved, kept == 1));
                 return saved;
                 }
