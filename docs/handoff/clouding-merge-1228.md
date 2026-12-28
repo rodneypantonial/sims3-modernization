@@ -24,12 +24,21 @@ game-copy is a junction: remove only with tools/worktree-clean.ts. Not pushed. N
   (player not stopped, old save untouched). B wants a write into the same name after the copy: main session / Rodney decides.
 - Open from B: the older-page retry (ClSourceAsk, separate-save-load-1227, needs a new op number); queues not pinned.
 
+## Step 4 done: C, short trip wait (a6983bcaf) merged in a3c7600f7
+- Conflicts: SbSweep keeps both the replaced-save notice reset and `TripWait = false`; directsave recheck shape takes C's
+  longer pattern (contains SbLate); index.md and repros.json keep both (keyed merge refused the old format, text merge;
+  1932 repro ids, no duplicate). Only function changed by both sides: `SbSweep` (C also changes SbRunOnce and SgRetry).
+
+## Open point "Separate on, an accepted lot still saves under a new name": not true in this tree (static reading)
+- The write's checks refuse nothing: `SgWriteJudge` sets `sSgWrite` (CloudedSaveBarrier.cs:689) and `SgOutRefuse` forces
+  false (CloudedSaveGuard.cs:380). `SgKeepsOld` (:389) has no caller. The `sep` branch ignoring `sFsAccepted` has no effect.
+- A save goes to "<name> - separate" only when the old save cannot be copied or the name is kept, accepted lot or not.
+
 ## Left, in this order
-4. C, short trip wait: a6983bcaf (C:\ts3wt\trip-short-wait-1228, docs/1073; review PASS, findings fixed). Files both sides touch: PLAN.md,
-   fix-ledger, index.md, CloudedSaveGuard.cs (C adds 2 lines: `sSgTrip`, `TripStop`), CloudedSaveGuardCore.cs, repros.json, saveaudit/run.ts
-   (C adds `CloudedCore.TripWait` stubs and new mutant strings; directsave/savecomplete shapes get longer). Keep the stricter rule.
-5. v0.3.7 master 332866d2c8 (already fetched from dev, fetch only). FvcRoad: if a lane carries port d7e43c7a6, keep master's
-   version, do not double it. Base with step 4: 955fc05bd. Leave it for the next agent.
+5. v0.3.7 master 332866d2c8 (fetched). Merge base 955fc05bd, 443 commits, 36 files on both sides. Conflicts (merge-tree):
+   PLAN.md, docs/370, docs/51, docs/index.md, handoff/fvcroad-stall-1228.md (add/add), CheckLiveMap.cs, ts3native.cpp,
+   ts3native.ini, repros.json, waitinglocals/waiting-hooks.txt. FvcRoad: d7e43c7a6 is not an ancestor of this branch, but the
+   handoff add/add says a copy came in: keep master's version, do not double it.
 SwRenew later.
 
 - Selftests must run with the worktree as cwd. Native build + native `--clouded` selftest: see Checks below.
