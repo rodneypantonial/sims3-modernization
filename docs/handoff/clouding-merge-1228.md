@@ -318,3 +318,14 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   (`build/ea169`, b0d3d0bcdaf4f25a). The six `// mutant:` strings in oldframes/run.ts are present in the code.
 - Not run: mutants (the scope guard reads the session cwd's branch, `test/ea-verify-v033-m1203`, and refused); agent and
   native builds (untouched by this lane); refs-resolve; push, gate, selftest-all, game.
+
+## Part 20 (2026-12-28): four lanes merged, checks OPEN (not pushed)
+- e864c592c merges 2c46926e0 (asi edition guard). 021dfaeb3 merges 5a76cb76a (EA selftest per-build addresses; one
+  conflict, PLAN.md, both sides kept). dded810cd merges e763df52e (far recover body). a26c49a08 merges 9e9013947
+  (resort staff; only this sha, its branch gets more commits later). builds.json and fix-ledger.jsonl parse.
+- Open, not run (quiet window for a freeze measurement), run one after another: selftests unloaddesim and desimrefs
+  (both red on 26a98e8d4, must be green now), resortstaff, householdexempt (limit up to 300 s), refs-resolve-check,
+  fix-repro-check, one compile for 1.67 and 1.69.
+- Known gaps, not to fix here: resort staff has no householdexempt result on its lane (timeout at 80 s), no proof job,
+  no game run (docs/handoff/resort-staff-1228.md).
+- Not run: push, gate, selftest-all, mutants, builds.ts, game run, native selftest.
