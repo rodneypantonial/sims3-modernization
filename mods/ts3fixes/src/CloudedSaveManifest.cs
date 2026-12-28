@@ -48,7 +48,7 @@ namespace Ts3Fixes
         // the SaveHook writes under a new name after this write's refusal: its own conditions (CloudedSeparateSave.cs SaveHook)
         static bool SgNewNameFollows(string kind)
         {
-            return CloudedSaveGuardCore.RefuseAllowed(kind) && SaveRun.SepHas(Simulator.CurrentTask.Value) && !SbLate()
+            return CloudedSaveGuardCore.RefuseAllowed(kind) && !SaveRun.Cur.sSgNewName && SaveRun.SepHas(Simulator.CurrentTask.Value) && !SbLate()
                 && !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName);
         }
 

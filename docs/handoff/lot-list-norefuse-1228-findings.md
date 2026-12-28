@@ -132,3 +132,15 @@ Next, in order:
 6. Compile (1.67, EA 1.69, native), then saveaudit, savebarrier, householdexempt, saveguard, native selftest.
 
 The "double notice / second copy" item is in the save-keep-old join section, not among findings 3 and 4.
+
+## Backstop notice tested, finding 3 done (2026-12-28, stopped at context limit)
+
+- Done: `SgBackstopTell` covered in saveaudit (keep-travel, mutant killed) and saveguard (op 25 stub, 3 and -2). Barrier
+  anchors updated in saveaudit and saveguard. Finding 3: `SgNewNameFollows` is false under `sSgNewName`, with a test.
+- PASS: saveaudit (run before the finding 3 change, not rerun), saveguard 523/523, sepsave 1004, shape 41.
+  Native ASI built (`build/native/ts3native.asi`); its selftest stopped on `selftest.cpp` line 537 (g0w assert, likely
+  the load flake): rerun before trusting it, op 25 assert not proven.
+- householdexempt was running at handoff (`build/lot-list-norefuse-1228-he.log`). savebarrier not rerun.
+
+Next: finding 4; dead code (finding 5, stays unless its asserts go); 1.67 / EA 1.69 compile; native selftest,
+savebarrier, householdexempt, saveaudit; then selftest-all, builds.json, queue, PLAN.md, gate-check.
