@@ -268,3 +268,13 @@ Deletes: copy with its pruned page, and orphan copies under the same live-row an
 skips a generation a copy holds. Page bytes are only replaced after the copy passed the full page check and the old bytes
 have a second name. No household data or save format is touched. `selftest.exe --clouded` covers over the cap, first
 damaged, both damaged, wrong lot, half-written copy, renewal, orphan prune.
+
+### 9.4 Follow-up (branch `bugfix/lot-page-copy-followup-1228`, selftest only, NOT RUN in game)
+
+- A page of another write of this generation (another save's) is refused and never copied or renewed over; the row's own
+  copy stands in. `ClNextGenIn` skips a generation any manifest names.
+- A locked page, header or copy, or a running copy job, is busy (-8), not damaged or missing. A good page drops the old
+  copy verdict. A cached bad worker verdict is read again.
+- All nine `.damaged` names taken: `.damaged9` is replaced (replaces the 9.1 and 9 "no free name" rule).
+- `OutBegin` answers -8 while a copy job is queued or running, so a late renewal cannot meet the lot's next page.
+- Open from the review of points 1-3: `docs/handoff/lot-page-copy-followup-1228.md`.
