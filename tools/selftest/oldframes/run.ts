@@ -7,7 +7,7 @@ import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { buildRef, compareFrames, INDEX, methodsOf, REF_DIR, type Frames, type M } from '../../old-frames.ts';
+import { buildRef, compareFrames, INDEX, methodsOf, REF_DIR, refusedSums, type Frames, type M } from '../../old-frames.ts';
 import type { Index } from '../../managed-callgraph.ts';
 
 const BASES = ['v0.3.5', 'v0.3.6', 'v0.3.7'];  // the releases players have saves from
@@ -37,6 +37,11 @@ function selfCheck(): void {
     ({ id: `${type}::${name}`, key: `${type}.${name}`, type, name, sig, sum: 7, sleep: 'yes', locals, stack: '', callees: 'Orig:void' });
   const rows = compareFrames([m('LsfGhostHook', 'GhostHook', 'static (Urnstone) bool', 'bool')], [m('BfxSingedHook', 'AddHook', 'static (Sim) void', 'int')]).fail;
   assert.equal(rows.length, 1, 'same checksum, other method and types: caught');
+  const cut = compareFrames([m('LsfGhostHook', 'GhostHook', 'static (Urnstone) bool', 'bool')], [m('BfxSingedHook', 'AddHook', 'static (Sim) void', 'int')], [7]);
+  assert.deepEqual([cut.fail.length, cut.dropped.length, cut.refused], [0, 1, [7]], 'a refused sum drops instead of resuming elsewhere');
+  const own = m('C', 'F', 'static () void', 'int');
+  assert.equal(compareFrames([own], [own], [7]).same, 1, 'the same method is not refused');
+  assert.deepEqual(refusedSums('uint[] Refused = {\n  0x0a,  // 0xff\n  0x0b,\n};'), [10, 11], 'comments are not entries');
   assert.equal(rows[0].diff, 'resumes BfxSingedHook::AddHook; locals bool>int x1');
   const a = m('C', 'F', 'static () void', 'int,bool'), one = (b: M, ...head: M[]) => compareFrames([b], head);
   const twin = m('C', 'G', 'static () void', 'int,bool');
@@ -72,12 +77,15 @@ if (!process.argv.includes('--self-check')) {
   const ix = JSON.parse(readFileSync(INDEX, 'utf8')) as Index, head = methodsOf(buildRef(null), ix);
   const allow = readFileSync(join(import.meta.dirname, 'allow.txt'), 'utf8');
   let fail = 0;
+  const hit = new Set<number>();
   for (const b of BASES) {
     const r = compareFrames(methodsOf(buildRef(b), ix), head), c = check(r.fail, b, allow);
+    for (const s of r.refused) hit.add(s);
     for (const f of c.bad) console.log(process.argv.includes('--print') ? `${f.key}@${b}\t${f.diff}\t` : `oldframes: FAIL ${f.key}@${b}: ${f.diff} ${f.why.slice(0, 40)}`);
     for (const u of c.unused) console.log(`oldframes: FAIL unused allow line: ${u}`);
     fail += c.bad.length + c.unused.length;
     console.log(`oldframes: ${b}: ${r.same} same, ${r.fail.length} differ (${r.fail.length - c.bad.length} allowed), ${c.bad.length} FAIL, ${c.unused.length} unused lines, ${r.dropped.length} dropped`);
   }
+  for (const s of refusedSums()) if (!hit.has(s)) { console.log(`oldframes: FAIL unused SsSumTable.Refused entry 0x${s.toString(16)}`); fail++; }
   if (fail) process.exit(1);
 }
