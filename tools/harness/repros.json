@@ -427572,7 +427572,7 @@
       }
     ]
   },
- {
+  {
     "id": "save-trip-hold-sv",
     "bug": "save-trip-hold-1222: urns of clouded dead Sims over a trip out and home",
     "fix": "CloudedBornUrn.cs, CloudedTravelHold.cs, CloudedSaveGuard.cs",
@@ -429022,7 +429022,7 @@
    }
   }
  },
- {
+  {
   "id": "visited-lots-child-sv",
   "memory": true,
   "save": "menu",
@@ -429487,7 +429487,7 @@
    }
   }
  },
- {
+  {
   "id": "visited-lots-census-bp",
   "memory": true,
   "save": "menu",
@@ -429768,7 +429768,7 @@
    }
   }
  },
- {
+  {
   "id": "visited-lots-household-sv",
   "memory": true,
   "save": "menu",
@@ -430304,7 +430304,7 @@
    }
   }
  },
- {
+  {
   "id": "visited-lots-reload-sv",
   "memory": true,
   "save": "menu",
@@ -430873,6 +430873,8 @@
    }
   }
  },
+  {"memory":true,"save":"menu","bug":"docs/12387: far lots stayed loaded only because of visitors on them","fix":"ts3fixes switch cloudedvisitorclear","expect":"every kept lot has a reason; the numbers are the result, no limit on them","regexCases":{},"id":"census-bp-mark","note":"first Bridgeport new game: writes the clouded skip list (the mark) and the type of every lot","steps":[{"cmd":"game_state","until":{"cmd":"auto_dialog","args":{"accept":true},"all":[{"path":"title"}],"everyS":2,"maxS":330,"progress":{"cmd":"game_state","path":"sub_state","maxS":150}},"note":"accept Mod Scripts Found at the main menu"},{"cmd":"dialog_expect","args":{"seconds":1800,"accept_all":true,"all_seconds":1800},"note":"the autopilot accepts new-game dialogs"},{"cmd":"load_world","timeoutS":900,"args":{"file":"Bridgeport.world","state":"PlayFlow"},"waitS":10,"until":{"cmd":"picker_state","all":[{"path":"controller","equals":true},{"path":"model_ready","equals":true}],"everyS":10,"maxS":900,"diag":true},"note":"the only new game of this process"},{"cmd":"picker_play","args":{},"until":{"cmd":"picker_state","all":[{"path":"live","equals":true},{"path":"target_active","equals":true}],"everyS":5,"maxS":600,"diag":true},"note":"Play on the first family"},{"cmd":"log_match","args":{"match":"^.*cloudedborn: mark world .* lots [1-9]"},"until":{"cmd":"log_match","args":{"match":"^.*cloudedborn: mark world .* lots [1-9]"},"all":[{"path":"","matches":"mark world"}],"everyS":5,"maxS":600,"diag":true,"progress":{"cmd":"time","path":"minutes_total","maxS":300}}},{"cmd":"lot_types"}]},
+  {"memory":true,"save":"menu","bug":"docs/12387: far lots stayed loaded only because of visitors on them","fix":"ts3fixes switch cloudedvisitorclear","expect":"every kept lot has a reason; the numbers are the result, no limit on them","regexCases":{},"id":"census-bp-born","note":"second job, new process: the born-clouded Bridgeport, census once settled and after 10 min of play","steps":[{"cmd":"game_state","until":{"cmd":"auto_dialog","args":{"accept":true},"all":[{"path":"title"}],"everyS":2,"maxS":330,"progress":{"cmd":"game_state","path":"sub_state","maxS":150}},"note":"accept Mod Scripts Found at the main menu"},{"cmd":"dialog_expect","args":{"seconds":1800,"accept_all":true,"all_seconds":1800},"note":"the autopilot accepts new-game dialogs"},{"cmd":"load_world","timeoutS":900,"args":{"file":"Bridgeport.world","state":"PlayFlow"},"waitS":10,"until":{"cmd":"picker_state","all":[{"path":"controller","equals":true},{"path":"model_ready","equals":true}],"everyS":10,"maxS":900,"diag":true},"note":"the only new game of this process"},{"cmd":"picker_play","args":{},"until":{"cmd":"picker_state","all":[{"path":"live","equals":true},{"path":"target_active","equals":true}],"everyS":5,"maxS":600,"diag":true},"note":"Play on the first family"},{"cmd":"dialog_expect","args":{"seconds":2400,"accept_all":true,"all_seconds":2400},"note":"dialogs during the idle time must not pause the game"},{"cmd":"patches","until":{"cmd":"patches","args":{"cloudedvisitorclear":true},"all":[{"path":"cloudedvisitorclear","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},"timeoutS":120,"args":{"cloudedvisitorclear":true},"mustMatch":"\"cloudedvisitorclear\":true","note":"switch on"},{"cmd":"cloud_census","args":{"playMin":10,"settleMaxMin":20}},{"cmd":"reflect_call","timeoutS":120,"args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["recloud-auto:status"]},"max":1500,"mustMatch":"^recloud-auto: on=1 ","note":"switch read-back: the re-cloud trigger was on"}]},
   {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
@@ -434058,7 +434060,5 @@
       }
     ],
     "expect": "no crash; final step passes (state done, rows >= 1); \"isweep done <pack> state done\" in ts3native.log; script errors from EA interactions are findings (scriptErrorsReport), a Ts3Fixes / Ts3Agent frame FAILs"
-  },
- {"memory":true,"save":"menu","bug":"docs/12387: far lots stayed loaded only because of visitors on them","fix":"ts3fixes switch cloudedvisitorclear","expect":"every kept lot has a reason; the numbers are the result, no limit on them","regexCases":{},"id":"census-bp-mark","note":"first Bridgeport new game: writes the clouded skip list (the mark) and the type of every lot","steps":[{"cmd":"game_state","until":{"cmd":"auto_dialog","args":{"accept":true},"all":[{"path":"title"}],"everyS":2,"maxS":330,"progress":{"cmd":"game_state","path":"sub_state","maxS":150}},"note":"accept Mod Scripts Found at the main menu"},{"cmd":"dialog_expect","args":{"seconds":1800,"accept_all":true,"all_seconds":1800},"note":"the autopilot accepts new-game dialogs"},{"cmd":"load_world","timeoutS":900,"args":{"file":"Bridgeport.world","state":"PlayFlow"},"waitS":10,"until":{"cmd":"picker_state","all":[{"path":"controller","equals":true},{"path":"model_ready","equals":true}],"everyS":10,"maxS":900,"diag":true},"note":"the only new game of this process"},{"cmd":"picker_play","args":{},"until":{"cmd":"picker_state","all":[{"path":"live","equals":true},{"path":"target_active","equals":true}],"everyS":5,"maxS":600,"diag":true},"note":"Play on the first family"},{"cmd":"log_match","args":{"match":"^.*cloudedborn: mark world .* lots [1-9]"},"until":{"cmd":"log_match","args":{"match":"^.*cloudedborn: mark world .* lots [1-9]"},"all":[{"path":"","matches":"mark world"}],"everyS":5,"maxS":600,"diag":true,"progress":{"cmd":"time","path":"minutes_total","maxS":300}}},{"cmd":"lot_types"}]},
- {"memory":true,"save":"menu","bug":"docs/12387: far lots stayed loaded only because of visitors on them","fix":"ts3fixes switch cloudedvisitorclear","expect":"every kept lot has a reason; the numbers are the result, no limit on them","regexCases":{},"id":"census-bp-born","note":"second job, new process: the born-clouded Bridgeport, census once settled and after 10 min of play","steps":[{"cmd":"game_state","until":{"cmd":"auto_dialog","args":{"accept":true},"all":[{"path":"title"}],"everyS":2,"maxS":330,"progress":{"cmd":"game_state","path":"sub_state","maxS":150}},"note":"accept Mod Scripts Found at the main menu"},{"cmd":"dialog_expect","args":{"seconds":1800,"accept_all":true,"all_seconds":1800},"note":"the autopilot accepts new-game dialogs"},{"cmd":"load_world","timeoutS":900,"args":{"file":"Bridgeport.world","state":"PlayFlow"},"waitS":10,"until":{"cmd":"picker_state","all":[{"path":"controller","equals":true},{"path":"model_ready","equals":true}],"everyS":10,"maxS":900,"diag":true},"note":"the only new game of this process"},{"cmd":"picker_play","args":{},"until":{"cmd":"picker_state","all":[{"path":"live","equals":true},{"path":"target_active","equals":true}],"everyS":5,"maxS":600,"diag":true},"note":"Play on the first family"},{"cmd":"dialog_expect","args":{"seconds":2400,"accept_all":true,"all_seconds":2400},"note":"dialogs during the idle time must not pause the game"},{"cmd":"patches","until":{"cmd":"patches","args":{"cloudedvisitorclear":true},"all":[{"path":"cloudedvisitorclear","equals":true}],"everyS":10,"maxS":600,"timeoutS":120,"progress":{"cmd":"time","path":"minutes_total","maxS":300}},"timeoutS":120,"args":{"cloudedvisitorclear":true},"mustMatch":"\"cloudedvisitorclear\":true","note":"switch on"},{"cmd":"cloud_census","args":{"playMin":10,"settleMaxMin":20}},{"cmd":"reflect_call","timeoutS":120,"args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["recloud-auto:status"]},"max":1500,"mustMatch":"^recloud-auto: on=1 ","note":"switch read-back: the re-cloud trigger was on"}]}
+  }
 ]
