@@ -91,8 +91,7 @@ SwRenew later.
   reservation added only by this line. fix-ledger.jsonl: 11 duplicate lines (same count before the merge).
 
 ## Still to merge
-Order: SwRenew @d5f89c8d6, read error @23c259dcf, own interactions @df16db9f1, steps 6a and 6b, freeze parts, each after its
-gate or review.
+6b, the trip hold port (part 6) and the freeze parts, each after its gate or review (part 8).
 
 For the Alienware's Steam queues (ancestry checked at 44c915d96):
 | Commits | State | Where / conflicts |
@@ -134,4 +133,17 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   cloudedhousehold, householdexempt exit 0.
 - Not done: selftest-all, gate, mutants (lane lists in lot-repair-page-1228.md), game run, push, builds of this head (builds.json
   rows are the lane's, from 53a4a456, without the retry fix).
-- To merge: SwRenew d5f89c8d6, read error 23c259dcf, own interactions df16db9f1, 6b, trip hold port, freeze parts.
+- To merge after part 7: see part 8.
+
+## Part 8 (2026-12-28): SwRenew, read error, own interactions merged (not pushed)
+- SwRenew c93455b9e (contains d5f89c8d6; gate note on c93455b9e). PLAN.md, docs/index.md, repros.json: both sides.
+- Read error 23c259dcf (offloadread1228). PLAN.md: both sides. ts3native version string stays this line's, note added.
+- Own interactions df16db9f1. PLAN.md, docs/index.md, docs/51: both sides. save-own jobs moved above the sweep block.
+  Every save write path in CloudedSaveBarrier.cs (normal and CnCopy) goes through `ea`, so through SoOut/SoBack.
+- Checks: fixes build 1.67 (build/steam167) and EA 1.69 (build/ea169) rc 0; refs-resolve on both: 0 unresolved, exit 1 for the
+  one known agent lookup (ForceWitchWandsHandlers.cs:151, mods/ts3agent unchanged here). Native asi + selftest.exe (/W4 /WX),
+  `--clouded` PASS (C:\ts3wt\cm-nout). Selftests exit 0: saveown, clearnpc, nativegate, savebarrier, saveaudit, saveguard,
+  householdexempt; builds.ts and hold.ts --self-check and dry runs of queues save-own-1228-ea, swrenew-boot-1228-master-ea exit 0.
+- Not done: selftest-all, gate, mutants, game run, push, builds.json rows for this head (the lanes' rows are from their own
+  heads), agent build.
+- To merge: 6b, trip hold port, freeze parts.
