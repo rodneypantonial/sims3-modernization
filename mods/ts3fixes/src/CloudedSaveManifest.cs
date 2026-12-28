@@ -40,14 +40,15 @@ namespace Ts3Fixes
         // after the open: the lots whose page the loaded list did not name (native clouded-stale.inl)
         static void SgStaleTell()
         {
-            List<ulong> back = new List<ulong>(), kept = new List<ulong>();
+            List<ulong> back = new List<ulong>(), kept = new List<ulong>(), older = new List<ulong>();
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (lot == null) continue;
                 int r = CloudedIc.Carry(30, Lo(lot.LotId), Hi(lot.LotId));
-                if (r == 1) back.Add(lot.LotId); else if (r == 2) kept.Add(lot.LotId);
+                if (r == 1) back.Add(lot.LotId); else if (r == 2) kept.Add(lot.LotId); else if (r == 3) older.Add(lot.LotId);
             }
             if (back.Count > 0) SgNotice("The list of clouded lots was older than this save. These lots were restored from their saved pages: " + SgLotNames(back) + ".");
+            if (older.Count > 0) SgNotice("These clouded lots were restored from an older saved page, because the newest one is damaged. Changes made on them after that page are missing: " + SgLotNames(older) + ".");
             if (kept.Count > 0) SgNotice("These clouded lots may be missing contents in this save. Their saved pages were kept: " + SgLotNames(kept) + ".");
         }
 

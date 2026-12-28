@@ -1,10 +1,27 @@
 // A save can go out without its list (CloudedSaveManifest.cs): the load then reads an older one, and lots clouded since would load
 // empty or with an older page, and the next prune would delete the newer page. Page files are the evidence: one no list names,
 // written after the list and no later than the loaded save, is this save's page.
-struct ClStaleLot { ClU64 id; int found; DWORD gen; ClPageHdr h; bool proven; ULONGLONG t; bool damaged; };  // found: 1 restored, 2 kept only
+struct ClStaleLot { ClU64 id; int found; DWORD gen; ClPageHdr h; bool proven; ULONGLONG t; bool damaged; DWORD badGen; };  // found: 1 restored, 2 kept only, 3 older than the newest
 static ClStaleLot g_clStale[CL_MAX];
 static int g_clStaleN;
 static ULONGLONG g_clStaleList, g_clStaleSave;
+static int g_clStaleWait;  // ms a whole scan may still wait for locked files
+// "<page>.older" (holds the row's stamp): the row's page is not the newest, its page-in runs the older-page duplicate filter
+static void ClOlderName(const wchar_t* dir, ClU64 id, DWORD gen, wchar_t* f) {
+    wchar_t name[40];
+    ClPageName(name, 40, id, gen);
+    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\%s.older", dir, name);
+}
+static bool ClOlderRow(const ClLot& r) {
+    wchar_t dir[MAX_PATH], f[MAX_PATH];
+    if (!ClDir(dir)) return false;
+    ClOlderName(dir, r.id, r.gen, f);
+    DWORD n = 0, err = 0;
+    u8* b = ClReadAll(f, &n, &err);
+    const bool older = b && n == sizeof r.seal && !memcmp(b, &r.seal, n);
+    free(b);
+    return older;
+}
 // g_clStaleAll: clouded.cpp, beside g_clKeepAll
 static int ClStaleObjsReal(ClU64 id) {
     const DWORD lot = ClFindLot(id);
@@ -14,7 +31,17 @@ static int (*g_clStaleObjs)(ClU64) = ClStaleObjsReal;  // selftest: no world
 static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
     wchar_t use[MAX_PATH];  // the file a load would read: the page, or its second copy
     ClCopyName(page, use);
-    auto in = [](ULONGLONG t) { return t > g_clStaleList && (!g_clStaleSave || t <= g_clStaleSave); };
+    // "<page>.retry": a load found this page locked; it holds that load's list time, so a later load still takes the page as its save's
+    wchar_t again[MAX_PATH];
+    _snwprintf_s(again, MAX_PATH, _TRUNCATE, L"%s.retry", page);
+    ULONGLONG lo = g_clStaleList;
+    {
+        DWORD n = 0, err = 0;
+        u8* b = ClReadAll(again, &n, &err);
+        if (b && n == sizeof lo && *(const ULONGLONG*)b < lo) lo = *(const ULONGLONG*)b;
+        free(b);
+    }
+    auto in = [lo](ULONGLONG t) { return t > lo && (!g_clStaleSave || t <= g_clStaleSave); };
     const bool ours = in(ClPageTime(page)) || in(ClPageTime(use));
     if (!ours && !g_clStaleAll) return;  // normal load: a page of an unsaved session, pruned as before
     wchar_t f[MAX_PATH];
@@ -29,34 +56,52 @@ static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
     }
     ClStaleLot& s = g_clStale[i];
     ClCopyJob cj = ClCopyOf(page, id, gen, g_clGuid, ClWorldHash(), ClStamp());
-    u8 *h, *p;
+    u8 *h = NULL, *p = NULL;
     DWORD pn;
-    const char* why = ClPairRead(page, cj, &h, &p, &pn);
-    wcscpy_s(use, page);
-    if (why) {
-        u8* own = ClPageHdrRead(page);
-        if (!own) ClCopyName(page, f), own = ClPageHdrRead(f);
-        cj.seal = own ? ((const ClPageHdr*)own)->headerCrc : 0;
-        free(own);
-        why = ClPageOrCopy(why, cj, use);
-        if (!why) free(h), free(p), why = ClPairRead(use, cj, &h, &p, &pn);
+    const char* why;
+    for (;;) {  // the two reads alone say damaged or locked: a queued copy job (another lot's) says nothing about this one
+        DWORD pe = 0, oe = 0, ce = 0;
+        free(h), free(p);
+        wcscpy_s(use, page);
+        why = ClPairRead(page, cj, &h, &p, &pn, &pe);
+        if (why && g_clCopyOn) {
+            ClCopyJob c = cj;
+            ClCopyName(page, f);
+            u8* own = ClPageHdrRead(page, &oe);
+            u8* seal = own ? NULL : ClPageHdrRead(f);
+            c.seal = own || seal ? ((const ClPageHdr*)(own ? own : seal))->headerCrc : 0;
+            u8 *ch, *cp;
+            DWORD cn;
+            const char* bad = ClPairRead(f, c, &ch, &cp, &cn, &ce);
+            if (!bad) bad = ClCopyProof(own, ch, c.seal);
+            if (!bad) free(h), free(p), h = ch, p = cp, why = NULL, wcscpy_s(use, f);
+            else free(ch), free(cp);
+            free(own), free(seal);
+        }
+        if (!why || !(ClLocked(pe) || ClLocked(oe) || ClLocked(ce))) break;
+        why = CL_COPY_BUSY;
+        if (g_clStaleWait <= 0) break;
+        Sleep(50), g_clStaleWait -= 50;
     }
+    if (why != CL_COPY_BUSY) DeleteFileW(again);
+    else if (!ClWriteAll(again, &lo, sizeof lo)) Log("clouded: ERROR retry mark not written lot=0x%016I64X gen=%lu (error %lu)", id, gen, GetLastError());
     const ULONGLONG at = ClPageTime(use), t = at ? at : ClPageTime((ClCopyName(page, f), f));
     const bool damaged = why && why != CL_COPY_BUSY;  // busy may be good: it holds its place
+    if (damaged && gen > s.badGen) s.badGen = gen;
     // a damaged page never displaces a readable one, and gives way to it: the older good page is restored
     // else the last write before the save is that save's: a higher generation written earlier is another session's (Save As, a quit)
     if (!s.gen || (damaged == s.damaged ? t > s.t || (t == s.t && gen > s.gen) : s.damaged)) {
         s.gen = gen, s.t = t, s.damaged = damaged, s.proven = false;
         if (!why) {
             memcpy(&s.h, h, sizeof s.h);
-            s.proven = g_clStaleList && g_clStaleSave && in(t) && s.h.simTicks <= g_clTicks;  // no list: no lower bound, never restored
+            s.proven = lo && g_clStaleSave && in(t) && s.h.simTicks <= g_clTicks;  // no list: no lower bound, never restored
         }
     }
     free(h), free(p);
 }
 // listT: write time of the list read (0 = none); saveT: of the loaded save (0 = not known); stale: the list may not be this save's
 static void ClStaleScan(const wchar_t* dir, ULONGLONG listT, ULONGLONG saveT, bool stale) {
-    g_clStaleN = 0, g_clStaleList = listT, g_clStaleSave = saveT, g_clStaleAll = stale;
+    g_clStaleN = 0, g_clStaleList = listT, g_clStaleSave = saveT, g_clStaleAll = stale, g_clStaleWait = 250;
     DWORD hash = 0;
     ClPruneRun(dir, g_clSet, g_clSetN, false, &hash, ClStaleSeen);
     for (int i = 0; i < g_clStaleN; i++) {
@@ -75,7 +120,16 @@ static void ClStaleScan(const wchar_t* dir, ULONGLONG listT, ULONGLONG saveT, bo
             s.found = 1;
         } else if (older && (c == 0 || (s.proven && c > 0 && (DWORD)c < s.h.objectCount)))
             s.found = 2;
-        if (s.found) Log("clouded: stale list: lot=0x%016I64X gen=%lu %s (objects=%d)", s.id, s.gen, s.found == 1 ? "restored from its page" : "page kept, not restored", c);
+        // the lot loads a page behind a damaged newer one: this restore's, or the one the list already names
+        const int now = ClFind(g_clSet, g_clSetN, s.id);
+        const bool behind = now >= 0 && (g_clSet[now].flags & CL_PAGED) && !deferred && g_clSet[now].gen < s.badGen;
+        if (behind && (s.found == 1 || (s.damaged && c == 0))) {
+            wchar_t f[MAX_PATH];
+            ClOlderName(dir, s.id, g_clSet[now].gen, f);
+            if (!ClWriteAll(f, &g_clSet[now].seal, sizeof g_clSet[now].seal)) Log("clouded: ERROR older mark not written lot=0x%016I64X (error %lu): moved objects may load twice", s.id, GetLastError());
+            s.found = 3;
+        }
+        if (s.found) Log("clouded: stale list: lot=0x%016I64X gen=%lu %s (objects=%d)", s.id, s.gen, s.found == 1 ? "restored from its page" : s.found == 3 ? "restored from an older page, the newest is damaged" : "page kept, not restored", c);
     }
     if (!stale && !g_clStaleN) return;
     wchar_t pat[MAX_PATH];
@@ -96,7 +150,7 @@ static void ClStaleScan(const wchar_t* dir, ULONGLONG listT, ULONGLONG saveT, bo
 // shortcut: a lot never clouded again, or whose kept page was never restored, keeps that page for good.
 static bool ClStaleRestored(ClU64 id, DWORD gen) {
     for (int i = 0; i < g_clStaleN; i++)
-        if (g_clStale[i].id == id) return g_clStale[i].found == 1 && g_clStale[i].gen == gen;
+        if (g_clStale[i].id == id) return (g_clStale[i].found == 1 || g_clStale[i].found == 3) && g_clStale[i].gen == gen;
     return false;
 }
 static void ClStaleRelease(const wchar_t* dir, const ClLot* rows, int n) {

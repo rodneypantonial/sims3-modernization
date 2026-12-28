@@ -485,6 +485,33 @@ static void TestClPend() {
             assert(ClWriteAll(p1, "q", 1) && ClWriteAll(c1, "q", 1)), age(p1, 11), age(c1, 11);
             assert(open(12) == 2 && g_clSet[1].id == L1 && g_clSet[1].gen == 2), idle();
             assert(ClPruneRun(dir, g_clSet, g_clSetN, true, &hash) == 0 && there(p1) && there(c1) && there(p2));
+            // the older page is said to be older, and its row carries the mark for the page-in's duplicate filter
+            assert(ClStaleOf(L1) == 3 && ClOlderRow(g_clSet[1]));
+            // another lot's copy job does not make this damaged page "busy"
+            g_clCopyPending = 1, lots(0), wcscpy_s(g_clOpenNhd, nhd);
+            assert(ClOpenImpl() == 2 && g_clSet[1].gen == 2 && ClStaleOf(L1) == 3);
+            g_clCopyPending = 0;
+            wchar_t o2[MAX_PATH], r1[MAX_PATH];
+            _snwprintf_s(o2, MAX_PATH, _TRUNCATE, L"%s.older", p2), _snwprintf_s(r1, MAX_PATH, _TRUNCATE, L"%s.retry", p1);
+            DeleteFileW(o2), DeleteFileW(p2), DeleteFileW(h2);
+            static HANDLE held[2];
+            auto lock = [&] {
+                const wchar_t* w[2] = {p1, c1};
+                for (int i = 0; i < 2; i++)
+                    held[i] = CreateFileW(w[i], GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL), assert(held[i] != INVALID_HANDLE_VALUE);
+            };
+            auto unlock = [] { CloseHandle(held[0]), CloseHandle(held[1]); };
+            // a lock that frees up during the scan: restored
+            twin(), age(p1, 11), age(c1, 11), lock();
+            const HANDLE th = CreateThread(NULL, 0, [](void*) -> DWORD { Sleep(80), CloseHandle(held[0]), CloseHandle(held[1]); return 0; }, NULL, 0, NULL);
+            assert(open(12) == 2 && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1), idle();
+            WaitForSingleObject(th, INFINITE), CloseHandle(th);
+            // a page that stays locked: kept, told, and a later load (whose list is newer than the page) takes it
+            twin(), age(p1, 11), age(c1, 11), lock();
+            assert(open(12) == 1 && ClStaleOf(L1) == 2 && there(k) && there(r1));
+            unlock();
+            age(txt, 20), age(nhd, 22), lots(0), wcscpy_s(g_clOpenNhd, nhd);
+            assert(ClOpenImpl() == 2 && g_clSet[1].gen == 3 && ClStaleOf(L1) == 1 && !there(r1)), idle();
             g_clCopyOn = copyOn, DeleteFileW(c1), DeleteFileW(ch1), DeleteFileW(p2), DeleteFileW(h2);
         }
         // exact list, a page of an unsaved session (newer than the save): not taken, not marked, pruned as before

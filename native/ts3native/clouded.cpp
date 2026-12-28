@@ -854,6 +854,7 @@ static bool ClKeepMarked(const wchar_t* page) {
     return GetFileAttributesW(k) != INVALID_FILE_ATTRIBUTES;
 }
 static int ClStaleOf(ClU64 id);
+static bool ClOlderRow(const ClLot& r);
 static void ClStaleRelease(const wchar_t* dir, const ClLot* rows, int n);
 typedef void (*ClUnnamed)(const wchar_t* page, ClU64 id, DWORD gen);
 // PageCopy: a copy whose page is gone and whose lot row no longer names it is nobody's source: freed, so the cap counts live ones
@@ -2592,8 +2593,9 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     p.openUs = ClUs(ClQpc() - tOpen);
     p.lot = lot, p.pkg = pkg, p.refill = refill, p.paged = paged, p.keeps = keeps, p.def = def;
     p.swapGen = sw.id ? sw.gen : 0, p.swapCount = sw.count;
-    g_clOlderIn = sw.id, g_clElseN = 0;
-    ClNewerBuild(id, p.swapGen);
+    const bool behind = !sw.id && paged && ClOlderRow(g_clSet[k]);  // stale restore of a page behind the newest
+    g_clOlderIn = sw.id || behind ? id : 0, g_clElseN = 0;
+    ClNewerBuild(id, behind ? g_clSet[k].gen : p.swapGen);
     ClQtBegin(id);
     g_clReq = id;
     g_clBsN = 0, g_clBsRow = def ? -4 : paged ? -3 : refill ? -2 : 0;  // §64.5: only a plain born row has the world load's stream indexes; -4: save indexes, bound here
