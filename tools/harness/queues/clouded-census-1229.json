@@ -1,6 +1,7 @@
 {
  "note": "Do most lots cloud now? Read the \"SUMMARY after play:\" line of cvl-census-born-1229. Job 1 writes the skip list the born game needs; numbers only, no share limit. Run both, in order.",
  "gateBranch": "bugfix/cvl-census-1229",
+ "auditWaive": { "fix-missing": "pinned 1228d lacks e33f6c2e (SimNoTexture crash guard at 0x5EBE31); it does not change which lots cloud, so the census counts stand; a crash there means rerun" },
  "rewind": "off",
  "rewindReason": "each job starts a new game",
  "independentJobs": false,
