@@ -1241,11 +1241,8 @@ namespace Ts3Fixes
             }
             int UnEnd(Route r, long h, bool walked)
             {
-                UnCase k = SaveHold.Get<UnCase>(h);
-                SaveHold.Drop(h);
-                if (k == null) return kStEa;
                 bool again = false;
-                try { again = UnAfter(OwnerSim, r, k, walked); }
+                try { again = UnAfterKey(OwnerSim, r, h, walked); }
                 catch (ResetException) { throw; }
                 catch (Exception e) { UnError(1, e); }
                 return again ? kStOrig : kStEa;
