@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
 const agent = read('mods/ts3agent/src/plugin/Handlers/HarnessHandlers.cs');
-const question = /return name \+ "([^"]+)";/.exec(read('mods/ts3fixes/src/CloudedPlayPickCore.cs'))![1].toLowerCase();
+const question = /Question\(string name\)\s*\{\s*return name \+ "([^"]+)";/.exec(read('mods/ts3fixes/src/CloudedPlayPickCore.cs'))![1].toLowerCase();
 
 const rule = /new\[\] \{ new\[\] \{ "(could not be loaded[^"]*)" \}, new\[\] \{ "no" \} \}/.exec(agent);
 assert.ok(rule, 'kDialogRules row missing or its button is not only "no"');
