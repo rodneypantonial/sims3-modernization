@@ -258,65 +258,66 @@ namespace Ts3Fixes
             // no object or struct of ours as a local: a plan below can sleep, and a save writes this frame (docs/1016 §20)
             long held = SemHold(sim, lot);
             if (held == 0) return EaCheck(sim, lot, pos);
-            ulong task = Simulator.CurrentTask.Value;
-            int mask = SemMaskOf(held);
-            if (mask != 0)
+            try
             {
-                // each learned goal alone, cheapest first, at most 2 tries; any success = true (exact), then EA's full call
-                int[] order = SemOrderOf(held);
-                int spent = 0;
-                for (int k = 0; k < order.Length; k++)
+                ulong task = Simulator.CurrentTask.Value;
+                int mask = SemMaskOf(held);
+                if (mask != 0)
                 {
-                    int g = order[k], t0 = System.Environment.TickCount;
-                    bool ok = SemPlan(sim, centers, radius, 1 << g, pos).mType == RoutePlanResultType.Succeeded;
-                    int ms = unchecked(System.Environment.TickCount - t0);
-                    spent += ms;
-                    int fullMs = SemNote(held, g, ms);  // a failed try floods: its cost rises, so it is tried later
-                    if (ok)
+                    // each learned goal alone, cheapest first, at most 2 tries; any success = true (exact), then EA's full call
+                    int[] order = SemOrderOf(held);
+                    int spent = 0;
+                    for (int k = 0; k < order.Length; k++)
                     {
-                        int[] n = PatchCounters();  // not kept across a plan: no data of ours on a sleeping frame
-                        n[3806]++;
-                        if (k == 0) n[3814]++;
-                        if (fullMs > spent) n[3809] += fullMs - spent;
-                        SaveHold.Drop(held);
-                        return true;
+                        int g = order[k], t0 = System.Environment.TickCount;
+                        bool ok = SemPlan(sim, centers, radius, 1 << g, pos).mType == RoutePlanResultType.Succeeded;
+                        int ms = unchecked(System.Environment.TickCount - t0);
+                        spent += ms;
+                        int fullMs = SemNote(held, g, ms);  // a failed try floods: its cost rises, so it is tried later
+                        if (ok)
+                        {
+                            int[] n = PatchCounters();  // not kept across a plan: no data of ours on a sleeping frame
+                            n[3806]++;
+                            if (k == 0) n[3814]++;
+                            if (fullMs > spent) n[3809] += fullMs - spent;
+                            return true;
+                        }
+                        // spotcut / spotbusydefer: this check answers no verdict (SpotVerdict null), so no further plan
+                        if (SemNoVerdict(task)) return false;
                     }
-                    // spotcut / spotbusydefer: this check answers no verdict (SpotVerdict null), so no further plan
-                    if (SemNoVerdict(task)) { SaveHold.Drop(held); return false; }
+                    PatchCounters()[3808]++;
                 }
-                PatchCounters()[3808]++;
-            }
-            else
-            {
-                PatchCounters()[3807]++;
-                // seed (no memo for this profile yet): one goal, the street-side edge midpoint; success = true, as a memo hit
-                int seed = SemSeedHeld(held, lot, centers);
-                if (seed >= 0)
+                else
                 {
-                    int t0 = System.Environment.TickCount;
-                    if (SemPlan(sim, centers, radius, 1 << seed, pos).mType == RoutePlanResultType.Succeeded)
+                    PatchCounters()[3807]++;
+                    // seed (no memo for this profile yet): one goal, the street-side edge midpoint; success = true, as a memo hit
+                    int seed = SemSeedHeld(held, lot, centers);
+                    if (seed >= 0)
                     {
-                        PatchCounters()[3812]++;
-                        SemSeedTrue(held, seed, unchecked(System.Environment.TickCount - t0));
-                        SaveHold.Drop(held);
-                        return true;
+                        int t0 = System.Environment.TickCount;
+                        if (SemPlan(sim, centers, radius, 1 << seed, pos).mType == RoutePlanResultType.Succeeded)
+                        {
+                            PatchCounters()[3812]++;
+                            SemSeedTrue(held, seed, unchecked(System.Environment.TickCount - t0));
+                            return true;
+                        }
+                        PatchCounters()[3813]++;
+                        SemSeedFail(held);
+                        if (SemNoVerdict(task)) return false;
                     }
-                    PatchCounters()[3813]++;
-                    SemSeedFail(held);
-                    if (SemNoVerdict(task)) { SaveHold.Drop(held); return false; }
                 }
+                bool full;
+                int t1 = System.Environment.TickCount;
+                RoutePlanResult r;
+                if (sSemCap.Count >= 64) sSemCap.Clear();
+                sSemCap[task] = default(RoutePlanResult);
+                try { full = EaCheck(sim, lot, pos); }
+                finally { if (!sSemCap.TryGetValue(task, out r)) r = default(RoutePlanResult); sSemCap.Remove(task); }
+                if (full && r.mType == RoutePlanResultType.Succeeded)
+                    SemLearn(held, SemMatch(centers, radius, r.mDestination), unchecked(System.Environment.TickCount - t1));
+                return full;
             }
-            bool full;
-            int t1 = System.Environment.TickCount;
-            RoutePlanResult r;
-            if (sSemCap.Count >= 64) sSemCap.Clear();
-            sSemCap[task] = default(RoutePlanResult);
-            try { full = EaCheck(sim, lot, pos); }
-            finally { if (!sSemCap.TryGetValue(task, out r)) r = default(RoutePlanResult); sSemCap.Remove(task); }
-            if (full && r.mType == RoutePlanResultType.Succeeded)
-                SemLearn(held, SemMatch(centers, radius, r.mDestination), unchecked(System.Environment.TickCount - t1));
-            SaveHold.Drop(held);
-            return full;
+            finally { SaveHold.Drop(held); }
         }
 
         // What a sleeping SemRoutable frame needs: the record stays here, the frame holds its number. No type of ours in a save.

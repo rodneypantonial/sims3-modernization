@@ -71,13 +71,16 @@ namespace Ts3Fixes
                 if (sInOwnCheck || lot == null || lot.IsWorldLot || !ShortcutOn("routablecache")) return SemRoutable(this, lot, pos);
                 long held = CellHold(sim, lot, pos);  // no type of ours as a local across the check (docs/1016 §20)
                 if (held == 0) return SemRoutable(this, lot, pos);
-                bool ok;
-                if (CellGet(held, out ok)) { PatchCounters()[65]++; SaveHold.Drop(held); return ok; }
-                ok = SemRoutable(this, lot, pos);
-                CellPut(held, ok);
-                SaveHold.Drop(held);
-                PatchCounters()[66]++;
-                return ok;
+                try
+                {
+                    bool ok;
+                    if (CellGet(held, out ok)) { PatchCounters()[65]++; return ok; }
+                    ok = SemRoutable(this, lot, pos);
+                    CellPut(held, ok);
+                    PatchCounters()[66]++;
+                    return ok;
+                }
+                finally { SaveHold.Drop(held); }
             }
             sealed class CellHeld { public SpotVerdicts Spot; public VerdictKey Key; }
             static long CellHold(Sim sim, Lot lot, Vector3 pos)
