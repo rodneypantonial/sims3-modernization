@@ -1,20 +1,65 @@
-// docs/12387 kCloudedVisitorClear: the pure rules and the source shape. Windows (.NET Framework csc). Mutants: not written yet.
+// docs/12387 kCloudedVisitorClear: the pure rules and the source shape. Windows (.NET Framework csc). Each mutant breaks one rule or hook and must be caught.
 //   node tools/selftest/visitorclear/run.ts
 import { execFileSync, CSC } from '../csc-shim.ts';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(import.meta.dirname, '..', '..', '..');
 const SRC = join(ROOT, 'mods', 'ts3fixes', 'src');
 const out = join(ROOT, 'build', 'selftest');
 mkdirSync(out, { recursive: true });
-const exe = join(out, 'visitorclear-test.exe');
-execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'ClearTest.cs'), join(SRC, 'CloudedVisitorClearCore.cs')], { stdio: 'inherit' });
-execFileSync(exe, [], { stdio: 'inherit', timeout: 60000 }); // selftest-pure-ok: a hang limit only
+const read = (f: string) => readFileSync(join(SRC, f), 'utf8').replace(/\r\n/g, '\n');
+const CORE = 'CloudedVisitorClearCore.cs';
+function rules(core: string, name: string, quiet: boolean): boolean {
+  const cs = join(out, `${name}.cs`), exe = join(out, `${name}.exe`);
+  writeFileSync(cs, core);
+  execFileSync(CSC, ['/nologo', '/platform:x86', '/langversion:5', `/out:${exe}`, join(import.meta.dirname, 'ClearTest.cs'), cs], { stdio: 'inherit' });
+  try { execFileSync(exe, [], { stdio: quiet ? 'pipe' : 'inherit', timeout: 60000 }); return true; } // selftest-pure-ok: a hang limit only
+  catch { return false; }
+}
 
 const SHAPES: [string, string][] = [
   ['Instantiator.cs', 'kCloudedVisitorClear = false;'],
   ['CloudedVisitorClear.cs', 'if (VcPlayer(s) ||'], ['CloudedVisitorClear.cs', 'return UdPlayer(s) || Household.ActiveHousehold == null;'],
   ['CloudedRecloudTrigger.cs', 'if (warp == null && p.Movers.Vc.Count > 0) return VcClearNow(lot, p);'],
+  // animals never pick a clouded lot
+  ['CloudedVisitorClear.cs', 'if (lot == null || !ShortcutOn("cloudedvisitorclear") || !HpClouded(lot.LotId)) return false;'],
+  ['CloudedVisitorClear.cs', 'catch (Exception) { return false; }\n        }\n        static string VcCounts()'],
+  ['EpBatch4bLogic.cs', 'if (VcRefusePick(pick, "wildhorse")) return null;\n                return pick;'],
+  ['StrayCap.cs', 'if (VcRefusePick(lot, "stray")) { visitLength = 0f; return null; }\n                SimDescription d = StrayOrig('],
+  // fade path
+  ['CloudedVisitorClear.cs', 'if (!sCbSaveHooked) return false;\n                UdStart(s, lot);\n                return s.HasBeenDestroyed || sUdFading.ContainsKey(s);'],
+  ['CloudedVisitorClear.cs', 'if (why == Core.kFade) { why = Core.kMay; return sVcFade; }'],
+  ['CloudedVisitorClear.cs', 'poolOk = service ? VcService(d) : d.IsStray || !GameUtils.IsOnVacation();'],
+  ['CloudedVisitorClear.cs', 'holds = VcHolds(s); known = RvTied(d);'],
+  ['CloudedVisitorClear.cs', 'if (DsHome(d) != null) return false;'],
+  ['CloudedVisitorClear.cs', 'if (v.IsServiceAssigned(d)) return false;'],
+  ['CloudedVisitorClear.cs', 'if (!Core.Allowed(v.ServiceType.ToString())) return false;'],
+  ['CloudedVisitorClear.cs', 'Count > 0 || s.GetObjectInRightHand() != null || s.CarryStateMachine != null;'],
+  // log lines
+  ['CloudedVisitorClear.cs', 'DiagLine("visitor-clear: switch=" + on);'],
+  ['CloudedVisitorClear.cs', 'if (now == null || now == g.Value.Value) continue;'],
+  ['CloudedVisitorClear.cs', 'VcBack();\n            int n;'],
 ];
-for (const [f, s] of SHAPES) if (!readFileSync(join(SRC, f), 'utf8').includes(s)) { console.log(`FAIL shape ${f}: ${s}`); process.exit(1); }
+const missing = (src: (f: string) => string) => SHAPES.filter(([f, s]) => !src(f).includes(s));
+
+if (!rules(read(CORE), 'visitorclear-test', false)) process.exit(1);
+for (const [f, s] of missing(read)) { console.log(`FAIL shape ${f}: ${s}`); process.exit(1); }
+
+const MUTANTS: [string, string][] = [
+  ['if (odd) return kOdd;', ''], ['if (tied) return kTied;', ''], ['if (seen) return kSeen;', ''], ['if (kind) return kKind;', ''],
+  ['!poolOk ? kPool :', ''], ['holds ? kItems :', ''], ['known ? kKnown :', ''], ['again ? kAgain : kFade', 'kFade'],
+  ['!hasHome ? kNoHome :', ''], ['!farRuleOk ? kFarRule :', ''], ['again ? kAgain : kMay', 'kMay'],
+  ['"Firefighter" }', '"Firefighter", "Butler" }'], ['cleared && sinceS < kAgainS', 'cleared'],
+  ['n > kMaxSims', 'false'], ['if (whys[i] != kMay) return false;', ';'], ['removedThere && isOut', 'removedThere'],
+];
+let survived = 0;
+MUTANTS.forEach(([a, b], n) => {
+  const core = read(CORE);
+  if (!core.includes(a)) { console.log(`FAIL mutant text gone: ${a}`); survived++; return; }
+  if (rules(core.replace(a, b), `visitorclear-mutant${n}`, true)) { console.log(`FAIL mutant survived: ${a}`); survived++; }
+});
+// shape mutants: the source without that text must be reported
+for (const [f, s] of SHAPES) if (!missing(g => (g === f ? read(g).split(s).join('') : read(g))).some(([mf, ms]) => mf === f && ms === s)) { console.log(`FAIL shape mutant survived: ${f}: ${s}`); survived++; }
+console.log(`visitorclear mutants: ${MUTANTS.length + SHAPES.length - survived} killed, ${survived} survived`);
+if (survived) process.exit(1);

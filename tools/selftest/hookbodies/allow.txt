@@ -361,3 +361,4 @@ RouteBackoffHook.UfGhostCut@v0.3.5  restart once accepted, Rodney 2026-12-26
 RouteBackoffHook.UfPre#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)
 RouteBackoffHook.UfArrive#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)
 RouteBackoffHook.UfGhostCut#locals@v0.3.5  restart once accepted, Rodney 2026-12-26 (IL checksum differs from a v0.3.5 build)
+BEp4WhHook.FindHook@v0.3.5  no yield: a static lot search (copy of WildHorses.FindGoodLot, or its stub), so no Sim sleeps in it and an old save holds no frame of it [inferred]; added one clouded-pick return (kCloudedVisitorClear)
