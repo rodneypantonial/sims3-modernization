@@ -415,6 +415,9 @@ boat still docked and both unit lots in. Control arm as above.
   (f4193dfca, 2519c13ae, 4b10e1bd8, ce171ce12, commit-step timers). Not taken: byte stamp, write probe.
 - No change under native/, version stays 0.36.379-clrel1228.
 - Built: native (rc 0); ts3fixes.package 1.67 sha256 03db5d39480335307ba2, EA 1.69 0f735c7f0482ba33ad0e, asi 05216b3a2683f7c6d249.
-- Next: `build/clouding-merge-1228-st.sh` (running; log build/clouding-merge-1228-st.log) (selftests, refs-resolve both), then
-  builds.json rows `<kind>.clouding-release-1228`, gate papers (PLAN.md, fix-ledger, design doc with pre-mortem and static
-  review), selftest-all (merger), gate-check, push.
+- PASS: native full selftest, --clouded; saveaudit, recloud (236/236 mutants, wiring 50/50), recloudtrigger,
+  householdexempt, unloaddesim, resortstaff, cloudedindex, modguard, frozenpageout, saveguard, hookbodies, oldframes;
+  refs-resolve 1.67 and EA 1.69 all 0. recloudtrigger and modguard failed first on stale source pins (re-pinned, no
+  exemption touched).
+- Next: builds.json rows `<kind>.clouding-release-1228`, gate papers (PLAN.md, fix-ledger, design doc with pre-mortem and
+  static review), selftest-all (merger), gate-check, push.
