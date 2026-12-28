@@ -1444,6 +1444,10 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 
 - route-frames-c-1228 (group C): four sleeping frames cleared of our types on bugfix/route-frames-c-1228; 1.67/1.69 builds, waitinglocals, saveaudit, householdexempt and feature selftests pass, ledger rows added, not run in game or pushed; hookbodies still fails on 10 RouteBackoffHook bodies from the base, docs/handoff/route-frames-c-1228.md.
 
+## Clouding release build (2026-12-28): merged, built, not run in game
+
+`merge/clouding-release-1228` joins the reviewed clouding lanes (routes, trip hold, lot repair, save keep-old, sliced re-cloud walks, commit-step timers). Set `clouding-release-1228` (asi 0.36.379-clrel1228; ts3fixes for Steam 1.67 and EA 1.69). Handoff: `docs/handoff/clouding-merge-1228.md`. The sliced walks and timers never ran in game. No release without Rodney.
+
 ## Lane trip-hold-port-1228 (2026-12-28): trips with clouded lots always go through, built, not run
 
 NRaas Traveler trips page clouded lots in too; warnings only, no refusal (docs/1001 section 11). A town move is never cancelled either: it waits for another save, then goes on unsaved with a notice (11.1). Builds `ts3fixes.package.trip-hold-port-1228[-ea169]`, queue `trip-hold-port-1228` (unpinned asi, ini, agent). 2026-12-28: selftests and both builds pass on the review fixes; newer builds `-1228b[-ea169]`, repin the queue before a run. Next: pin and run; a Traveler trip job is missing.
