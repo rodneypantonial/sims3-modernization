@@ -230,3 +230,14 @@ inventory [verified by reading]. NOT confirmed: which catalog product `"name": "
 - Item 3 checked: `DiagList` (UserDiag.cs) wraps between items only and repeats `settings on: `; no change.
 - Not started: ASI + package builds (EA 1.69, Steam 1.67), staging, builds.json rows with `commit`, queue pins, FvcRoad
   d7e43c7a6 source compare, dry-run, test-audit. Version stays 0.36.376-lotrepair1228 (no registered build carries it).
+
+## Update 2026-12-28 (builds, trip docs, trip queue; ready for third review)
+- 0c9a6fa03: the package had not compiled since finding 7 (`Mark` uint argument). Fixed. No offline check compiles
+  CloudedBorn.cs, so only a package build catches this.
+- EA 1.69 + Steam 1.67 ASI and package rebuilt, staged, builds.json rows replaced (commit 0c9a6fa0, version
+  0.36.376-lotrepair1228). refs-resolve-check 0 unresolved on EA; Steam run by default refs. inis unchanged.
+  ASIs compiled alone (`probe-out/build-ea2.cmd`, `build-asi167.cmd`), not through build.cmd (no full native selftest).
+- docs/1074 trip carry text, docs/51 I-1074-2.
+- Both queues: second job `lot-repair-trip-*` (repro `clouded-lot-repair-trip-sv`). Dry-runs 11 + 13 ok, 0 warn, 0 fail.
+  Not run in game. saveguard ok (40 shape checks) on the fixed source.
+- Left: selftest-all, gate-check, mutants (merger), push, live runs.
