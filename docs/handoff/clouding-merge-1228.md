@@ -215,3 +215,27 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   stack or callee difference); the path runs only with `farthestsorted` ON (default off). No allow line added: needs review.
 - Not done: selftest-all, gate, mutants, game run, push, builds.json rows.
 - To merge: D3 (7f9c0f705), 6a change (14ff6b8c9), 6b, trip hold port, freeze parts.
+
+## Part 13 (2026-12-28): route plan groups D3, D4, D1, E merged (not pushed)
+- Merges: b5b7afa68 (D3 7630b6f42), 3122f0eb1 (D4 94b036363), 2f11cfeab (D1 3e7e32a07), 171e8bd7a (E 4045474b7).
+- Conflicts: PLAN.md and hookbodies allow lines keep both sides; `waitinglocals/run.ts` strict list is the union (nested types
+  with `+`, filter `'Ts3Fixes.Fixes' + n`). `FarthestHook_v036` equals the released body of v0.3.5 to v0.3.7; `FarthestSorted`
+  is gone. `MbRunHook::RunHook` off known-offenders. `FewerPlans.cs` did not conflict.
+- PLAN, docs/51 and ledger rows for D3 added. E's unused `Fixes.LiveMeta@v0.3.5` oldframes line deleted (not rerun after);
+  `AsyncKindStart` was not reported unused.
+- ts3fixes from 171e8bd7a: build/steam167 sha256 6fabfa1f92f3cd8f, build/ea169 f7da09d5a9d57c43. refs-resolve 0 unresolved
+  for both, EA checked against assemblies-ea169 (exit 0 this run).
+- Exit 0: waitinglocals, saveaudit, saveguard, householdexempt, cloudinggates, blockeduse, unstuck, lineswitch, linestale,
+  standwait, standwaitlocked, facilityplan, makebedboth, fireclip, autlive, autqueue, savehold.
+- **OPEN, hookbodies rc 1:** 6 methods differ from v0.3.6 and v0.3.7 with no kept body and no allow line for those tags:
+  `LswExitHook.ExitHook`, `MbRunHook.RunHook`, `PeBreakHook.RunHook` (allow lines are `@v0.3.5` only),
+  `BuRouteHook.UseStart`, `UnStart`, `UnEnd` (no lines). Next: add `@v0.3.6`/`@v0.3.7` lines if the accepted
+  one-restart-at-load covers them (check the three BuRouteHook ones first), or keep the released bodies.
+- **OPEN, oldframes rc 1:** `Fixes.LswFind` on v0.3.5, v0.3.6, v0.3.7: the released frame calls `LswFind` where the new body
+  calls `SituWatchCore.Decide` (D3 changed the LswFind parameters; can sleep: yes). Needs review: keep the released
+  overloads or show the frame cannot be saved.
+- D2 (59b1a50e8) passed review but is NOT merged (context limit). When merging: its bare strict names are methods of Fixes
+  (prefix `::`), `RouteBackoffHook::*` gets `+`, add `'::RdNearPlaces'`; also run reachassist, reachuse, socialreach,
+  viewlenient, travelhold.
+- Not done: selftest-all, gate, mutants, game run, push, builds.json rows, native build (no native change).
+- To merge: D2, 6a change (14ff6b8c9), 6b, trip hold port, freeze parts.

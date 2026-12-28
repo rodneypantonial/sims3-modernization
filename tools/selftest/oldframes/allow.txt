@@ -1,6 +1,5 @@
 # Class.Method@<base>	difference	reason   (tab separated; docs/handoff/hookframes-review-1224.md, triage of 2026-12-24)
 Fixes.AgeUpSwapCheck@v0.3.5	callees GetProxy:Sims3.SimIFace.IScriptProxy>GetTask:Sims3.SimIFace.ITask x2	GetProxy became GetTask: result only compared with null, neither call sleeps, no local or stack slot holds it
-Fixes.LiveMeta@v0.3.5	callees SafeUfWhy:int>SafeUfWhyCut:int x4	SafeUfWhy became SafeUfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
 Fixes.DirectB14@v0.3.5	callees SafeUfWhy:int>SafeUfWhyCut:int x1	SafeUfWhy became SafeUfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
 Fixes.DefCmpObj@v0.3.5	callees SafeUfWhy:int>SafeUfWhyCut:int x1	SafeUfWhy became SafeUfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)
 Fixes.FlipCheck@v0.3.5	callees SafeUfWhy:int>SafeUfWhyCut:int x1	SafeUfWhy became SafeUfWhyCut, same int (Sim): the resumed body runs head's intended rule (docs/1024)

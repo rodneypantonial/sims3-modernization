@@ -10897,3 +10897,4 @@ Nothing of the cancel has run in the game. Verified offline only: the cause in c
 - [inferred] A queued `RhHhWaitWork` / a queued `HsHelmHandOff` are reachable from a save through `InteractionQueue.mInteractionList`. Test: queue control arm, class names in the save.
 - [inferred] A running wait loaded with the mod resumes its frames; `sRhHhDemand` and the `CbNowUs` base are not saved, so it can end early at the ceiling or wait up to 5 min. Test: save with `running-left=1`, load with the mod, read the rhhh lines.
 - [inferred] A save without the mod loses only that Sim's running wait and queue. Test: queue jobs d and e.
+- [inferred] Route frames D3: after a load or a table clear during a plan the line wait record is gone (no switch, no push) and the fire reach step reports kStepGone. Test: save during the plan, load, read the lines.
