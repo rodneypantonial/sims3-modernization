@@ -560,6 +560,10 @@ static class T {
   static Dictionary<ulong, string> sSgNoScript = new Dictionary<ulong, string>();
   static int SgCopyDeferred(bool travel) { return 0; } static List<SgEntry> sSgShort = new List<SgEntry>();
   ${method(fix('CloudedSaveGuard.cs'), 'static void SgMarkCopied(ulong id, string name)')}
+  ${fix('CloudedSaveGuard.cs').match(/^ *const string kSgNotSaved = .*$/m)![0]}
+  ${method(fix('CloudedSaveGuard.cs'), 'static int SbKeepOld(string file, uint aside)')}
+  ${method(fix('CloudedSaveGuard.cs'), 'static int SbSafeOld(bool aside)')}
+  ${fix('CloudedSaveGuard.cs').match(/^ *static string SgRenamed\(.*$/m)![0]}
   static List<SgEntry> sSgKeepShort = new List<SgEntry>(); static List<ulong> sSgKeepNoScript = new List<ulong>(), sSgKeepUrn = new List<ulong>();
   const ulong kSgOutThrew = ulong.MaxValue - 1, kSgShortThrew = ulong.MaxValue - 2, kSgUrnThrew = ulong.MaxValue - 3; static bool IsThrowKey(ulong id) { return id >= kSgUrnThrew && id <= kSgOutThrew; }
   static Dictionary<ulong, string> sSgNoScriptKept = new Dictionary<ulong, string>(), sBuKept = new Dictionary<ulong, string>(), sSgOutKept = new Dictionary<ulong, string>(); static List<ulong> sSgKeepOut = new List<ulong>(); static void SgOutWarn(List<ulong> a, int how) {}

@@ -684,6 +684,11 @@ namespace Ts3Fixes
                 Action no2 = delegate { if (direct) SaveRun.MoveReset(); else Sims3.Gameplay.GameStates.MovingWorldName = "x"; SaveRun.Cur = new SaveRun(); Notices.Clear(); Order.Clear(); };
                 Reset(); SgShortReset(); sSgKeepUrn.Clear(); Instantiator.kCloudedSaveRefuseShort = false; CloudedSaveGuardCore.Separate = true; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
                 CloudedIc.Armed = 1; CloudedIc.KeepRes = -1; no2(); uint got = SgKeepWrite(false, "save", ea); Ok(got == 0 && CloudedIc.Strict == 0 && Told(CloudedSaveGuardCore.kKeepFailed) && !SaveRun.Cur.sSgKeepOld, how + ", short lot, copy fails: written and warned");
+                // native's answers with strict off and no copy: set aside then written (3); nor that, nothing written (-2)
+                Reset(); SgShortReset(); CloudedSaveGuardCore.Separate = true; SgBegin(); sSgKeepUrn.Clear(); sSgKeepUrn.Add(77); CloudedIc.Armed = 1; CloudedIc.KeepRes = 3; no2();
+                Ok(SgKeepWrite(false, "save", ea) == 0 && Told("renamed instead") && !Told(CloudedSaveGuardCore.kKeepFailed) && SaveRun.Cur.sSgCopied, how + ", copy fails, native set it aside: told");
+                Reset(); SgShortReset(); CloudedSaveGuardCore.Separate = true; SgBegin(); sSgKeepUrn.Clear(); sSgKeepUrn.Add(78); CloudedIc.KeepRes = -2; no2();
+                Ok(SgKeepWrite(false, "save", delegate { return 11u; }) == 11 && Told("was not changed") && !SaveRun.Cur.sSgKeepOld, how + ", nor set aside: not written, told");
                 Reset(); SgShortReset(); CloudedSaveGuardCore.Separate = true; SgBegin(); sSgKeepUrn.Clear(); sSgKeepUrn.Add(77); CloudedIc.Armed = -1; no2();
                 Ok(SgKeepWrite(false, "save", ea) == 0 && Order.Contains("write") && Notices.Count > 0 && !SaveRun.Cur.sSgKeepOld, how + ", urn, no copy to arm: written and warned");
             }

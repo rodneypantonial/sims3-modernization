@@ -444,9 +444,11 @@ namespace Ts3Fixes
             catch (Exception x) { ShortcutLog("save: copy threw " + x.GetType().Name); }
             if (c == 1) SaveRun.Cur.sSgCopied = true;
             // the write may still fail: the player must know where the old save is
-            if (c == 1 && aside == 1) SgSay("Your previous save could not be copied, so it was renamed instead. It is in your Saves folder as " + file + ".keep- and the date. To load it, give it a name ending in .sims3.");
+            if (c == 1 && aside == 1) SgSay(SgRenamed(file));
             return c;
         }
+
+        static string SgRenamed(string file) { return "Your previous save could not be copied, so it was renamed instead. It is in your Saves folder as " + file + ".keep- and the date. To load it, give it a name ending in .sims3."; }
 
         // before a write over Saves\<sSgName>: the copy that stands, else a copy now, else (aside) the old save set aside. -1 = none of these
         static int SbSafeOld(bool aside)
@@ -1260,6 +1262,18 @@ namespace Ts3Fixes
             try { w = ea(); } finally { SaveRun.Cur.sSgArmed = false; }
             // mutant: ["a copy made here is read as the hook's", "armed == 1 && !now) try", "armed == 1) try"]
             if (armed == 1 && !now) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
+            // native with strict off and no copy: the old save set aside and then written (3), or neither worked and nothing written (-2)
+            // mutant: ["native's set aside is not told", "if (res == 3) {", "if (res == -9) {"]
+            if (res == 3) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; res = 1; }
+            // mutant: ["native's unwritten save is not told", "if (res == -2) {", "if (res == -9) {"]
+            if (res == -2)
+            {
+                PatchCounters()[9581]++;
+                string nw = "save-guard: not written over, no copy and no setting aside (native) kind=" + kind;
+                ShortcutLog(nw); DiagLine(nw);
+                SgSay(kSgNotSaved);
+                return w;
+            }
             if (armed == 1 && res == 0 && w == 0) sSgNoRun = true;   // armed, written, never reached: the save hook is not ours now
             string l = "save-guard: full copy before the write kind=" + kind + (travel ? " travel" : "") + " short=" + sh.Count + " no-scripts=" + ns.Count + (us.Count > 0 ? " urns=" + us.Count : "") + ": " + CloudedSaveGuardCore.KeepResult(armed, res) + " write=" + w;
             ShortcutLog(l); DiagLine(l);

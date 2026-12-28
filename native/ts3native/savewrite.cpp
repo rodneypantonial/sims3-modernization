@@ -545,7 +545,7 @@ static unsigned long long SwBytes(const wchar_t* pat) {
     return n;
 }
 
-static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = false) {
+static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = false, bool move = false) {
     wchar_t src[MAX_PATH], dst[MAX_PATH];
     if (!nhd || !nhd[0] || wcsnlen(nhd, MAX_PATH) >= MAX_PATH || !EndsWithI(nhd, L".nhd")) return -1;
     if (travel) {
@@ -565,7 +565,12 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
         if (i > 9 || !PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u%s", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, n)) return -1;
         WCpy(g_swKeepDst, dst);
         if (GetFileAttributesW(dst) == INVALID_FILE_ATTRIBUTES) break;
-        if (SwSame(src, dst)) return 1;
+        if (!move && SwSame(src, dst)) return 1;  // a move needs a free name
+    }
+    if (move) {  // the save itself renamed to the copy's name (needs no space): same folder, so atomic, never over anything there
+        const bool moved = SwRename(src, dst);  // MoveFileEx without replace or copy
+        Log("save keep: old save %s %ls -> %ls (err %lu)", moved ? "set aside" : "NOT set aside", Tail(src), Tail(dst), moved ? 0 : GetLastError());
+        return moved ? 1 : -1;
     }
     const bool dir = (a & FILE_ATTRIBUTE_DIRECTORY) != 0;
     // copied under another name and renamed when whole: a crash mid-copy leaves no folder that looks like a copy
@@ -585,26 +590,10 @@ static int SwKeepCopy(const wchar_t* nhd, const SYSTEMTIME& t, bool travel = fal
     return ok ? 1 : -1;
 }
 #ifndef TS3A_RETAIL  // only clouded.cpp ClIcCarry calls it, and clouding is not built for retail 1.67 (C4505 there)
-// The save itself renamed to a copy's name (needs no space): same folder, so atomic, and never over anything there. 1 = renamed, -1 = not.
-static int SwKeepAside(const wchar_t* src, const SYSTEMTIME& t) {
-    wchar_t dst[MAX_PATH];
-    for (int i = 1; i <= 9; i++) {
-        wchar_t n[4] = L"";
-        if (i > 1) _snwprintf_s(n, 4, _TRUNCATE, L"-%d", i);
-        if (!PathFmt(dst, L"%s.keep-%04u%02u%02u-%02u%02u%02u%s", src, t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute, t.wSecond, n)) break;
-        if (GetFileAttributesW(dst) != INVALID_FILE_ATTRIBUTES) continue;
-        const bool ok = SwRename(src, dst);  // MoveFileEx without replace or copy
-        Log("save keep: old save %s %ls -> %ls (err %lu)", ok ? "set aside" : "NOT set aside", Tail(src), Tail(dst), ok ? 0 : GetLastError());
-        if (!ok) break;
-        WCpy(g_swKeepDst, dst);
-        return 1;
-    }
-    return -1;
-}
 // Op 19: the full copy of Saves\<the name KeepFrom gave> at once, outside a save (root = our folder under the game's user folder), or
 // with aside the save itself renamed to the copy's name. 1 = kept, 2 = no such save, -1 = no name or it failed.
 // mutant: ["a copy now without a user folder counts", "if (!end) return -1;", "if (!end) return 1;"]
-// mutant: ["a set aside only copies", "r = aside ? SwKeepAside(src, t)", "r = false ? SwKeepAside(src, t)"]
+// mutant: ["a set aside only copies", "r = !aside ? SwKeepCopy(nhd, t, true)", "r = true ? SwKeepCopy(nhd, t, true)"]
 static int SwKeepNow(const wchar_t* root, bool aside = false) {
     const wchar_t* const end = wcsstr(root, L"\\ts3native\\");
     const wchar_t* const n = g_swKeepName;
@@ -617,7 +606,8 @@ static int SwKeepNow(const wchar_t* root, bool aside = false) {
         PathFmt(nhd, L"%.*s\\now.nhd", (int)(end - root), root)) {
         // no save of this name: nothing to keep, nothing to write over
         if (GetFileAttributesW(src) == INVALID_FILE_ATTRIBUTES) r = GetLastError() == ERROR_FILE_NOT_FOUND || GetLastError() == ERROR_PATH_NOT_FOUND ? 2 : -1;
-        else r = aside ? SwKeepAside(src, t) : SwKeepCopy(nhd, t, true);
+        else r = !aside ? SwKeepCopy(nhd, t, true)
+               : PathFmt(nhd, L"%.*s\\Saves\\%s\\now.nhd", (int)(end - root), root, n) ? SwKeepCopy(nhd, t, false, true) : -1;
     }
     g_swKeepName[0] = 0;
     return r;
@@ -754,6 +744,17 @@ static DWORD __fastcall SaveInfoHook(void* lsm, void*, u8* info, int keepId, int
             Log("save keep: REFUSED, the full copy failed: nothing is written, the old save stays (refusal %d)", g_swKeepRefused);
             g_swKeepStrict = 0;
             return SW_KEEP_REFUSED;
+        }
+        // strict off (no new name to come) and no copy: the old save set aside, else not written over. ts3fixes reads 3 / -2 and tells.
+        // A trip writes its working folder, not the save that was to be copied
+        // mutant: ["a failed copy with strict off is written over the old save", "g_swKeepRes == -1 && !(travelSave & 0xFF)", "g_swKeepRes == -9"]
+        if (!g_swKeepStrict && g_swKeepRes == -1 && !(travelSave & 0xFF)) {
+            if (SwKeepCopy(g_swNhd, t, false, true) == 1) g_swKeepRes = 3;
+            else {
+                g_swKeepRes = -2;
+                Log("save keep: NOT written, no full copy and no setting aside: the old save stays");
+                return SW_KEEP_REFUSED;
+            }
         }
         if (r == 0 && g_swKeepStrict == 2) {
             Log("save keep: copy only (result %d): nothing is written, the old save stays", g_swKeepRes);
