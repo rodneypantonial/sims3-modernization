@@ -145,3 +145,13 @@ Left: builds 1.67 and EA 1.69 (product changed, only harness cuts compiled), fix
   [inferred: the definition of `damaged` for travel saves was not read].
 - Last good data: the copy only reads; a trip writes the working copy, the save file changes at the next save. Retried: the next
   save judges the lots again and tries the copy again [inferred]. No rule break seen.
+
+## Progress (2026-12-28, eighth agent): verify and records done
+Head selftests pass singly: travelhold, savebarrier 84/84, saveguard, clearnpc 70/70, saveaudit, householdexempt 136/136,
+hookbodies, travelfix1214 36/36 (holds `portalboarding`; switch OFF, branch does not touch it), waitinglocals (needs TS3_REF_DIR).
+"Second redo" mutant KILLED. ts3fixes builds 1.67 and EA 1.69; refs-resolve: only the known ForceWitchWandsHandlers.cs:151 on both.
+Registered `ts3fixes.package.trip-hold-port-1228b[-ea169]`; queue `trip-hold-port-1228` still pins the old EA build (51ff79f05):
+repin before a game run. No selftest-all, gate, run or push.
+Merge (not done): 6e39f051e conflicts in CloudedSaveBarrier / DirectSave / CloudedSaveGuard / CloudedSaveGuardCore. Keep its
+no-refusal structure (SbNewName, warn) plus our move carve-out (SbMoveLost; no SbNewName for kMove at the failed-copy line);
+SgShortReset and SepIn/SepHas: keep both. merge/clouding-release-1228 (c8da9938b): as the fifth agent wrote. Neither compiled.
