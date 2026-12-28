@@ -1,0 +1,127 @@
+# Clouding lots with visitors: build design and handoff (2026-12-28)
+
+Branch `feature/clouded-visited-lots-1228`, from 860a9669f0. Nothing built, no game run. This text was meant as section 8 of
+docs/12387; the agent reached its context cap first. Move it there, and add its line to docs/index.md.
+
+[V] = code read for this design, file:line at 860a9669f0. [agent] = from docs/12387 sections 0-6, read by a sub-agent. [I] = inferred.
+
+## 1. Choice: variant V, "visitor leaves first"
+
+Neither A nor B of docs/12387 is needed first. When the only thing that holds a far unseen lot is visitors on it, the existing
+unload code removes them, and the lot clouds in a later round, empty.
+
+- Today the lot is stopped twice: the scan makes an occupied lot wait (`CloudedRecloudTrigger.cs:263` [V]), and `RtNpcHold` never
+  cancels a Sim that is "on the lot" (`:457` [V]). This also holds for townies that far-Sim could take.
+- The removal exists: `UdHandOff` (`UnloadDesim.cs`): far take first, else EA cancel and fade [V].
+- The return exists: far wake for taken Sims; `DrTick` (`DesimReturn.cs`) makes a faded Sim with a home at its home, once that home is
+  loaded [V].
+- It runs before the page-out job starts, so `CloudedRecloud.cs` and the other Lenovo files do not change.
+- A (veto EA's animal picks) only avoids later page-ins. B only changes when far visitors appear. Both can come later.
+
+Counter numbers (`visitor-count`, average) that change the NEXT step, not this one:
+- `deer=` + `raccoon=` + `role=` over half of `held=`: do the role step (section 7).
+- `scripted=` larger than `held=`: work on service situations.
+- `horse=` + `stray=` of 1 or more, with many page-ins of the same lots: do A step 1.
+- `held=` under 1: this variant is still right, but gains little.
+
+## 2. Per kind
+
+"Out" = no body, description kept. Nothing is simulated on the lot. We make no body on a lot that is out.
+
+| Kind | Page-out | Lot out, page-in, view | Save, load |
+|---|---|---|---|
+| Townie guest, far-Sim eligible | far take | held by the far record; the near wake returns it, existing pacing | existing far flush |
+| Townie, child, occult or off-duty service Sim, with a home | EA fade | `DrTick` makes it at home, at most one per second; never at the visited lot | `DsBeforeSave` makes it before EA writes [V, code comment] |
+| Stray, wild horse | EA fade | EA's pool picks it again (hourly / 120 min) [agent] | no home: `DsDecide` answers odd, saved without a Sim [V]; normal EA state [agent] |
+| Off-duty service Sim, no home | EA fade | the service makes it at the next call [agent] | as the row above |
+
+Left out of version 1; the lot stays loaded as today:
+- Role Sims, deer, raccoon, tourist, paparazzi, genie, imaginary friend: `UdNoReturn` forbids it [V]. Our save and return never remake
+  them, and what the role manager does without a body is not known (docs/12387 section 6, 3).
+- Service Sims on duty (babysitter, burglar, repo man, maid, repairman, police, firefighter): a running situation names them
+  (`DhKeeps` [V]) and the script reason holds the lot. Removing them would break the situation [I].
+- Unicorn: who arms its spawn alarm again is not known (docs/12387 section 6, 4).
+- Vehicle driver, passenger, rider, carrier, carried Sim: `s.Parent` or carrier in `UdOdd` [V].
+- Human with no home who is not a service Sim: nothing is known to bring it back.
+- Household, selected and unknown scope; every Sim tied to them (pregnant, romance, guest, phone, opportunity; for the fade path any
+  relationship at all, `RvTied`); hosts and guests of a running situation.
+
+Player calls the Sim: with a home, the wake-first hooks (`clouddesimwake`, on) make it [V, switch comment]. Without a home, EA's own
+call path makes it [I].
+
+## 3. Code
+
+New files `CloudedVisitorClear.cs` (partial `Fixes`) and `CloudedVisitorClearCore.cs` (pure rules). Switch `cloudedvisitorclear` /
+`kCloudedVisitorClear`, default OFF until section 5 passes; add it beside `Fixes.cs:2611` and `Instantiator.cs:1202`. Needs
+`RtOn() && UdOn() && UhOn() && DrOn()`.
+
+1. `VcAsk(Sim, Lot, carriers)`: null = may leave, else the block reason. Order: `UdPlayer`; `UdOdd` (carried, role, tie, situation); not
+   `TownieUnseen`; unicorn; a household Sim acts with it or shares its object (move those tests of `RtNcAsk` into a shared helper); far
+   rule OK (`TgFarRule(s) == kTakeOk`) = leaves by far take; else `RvTied` blocks; else has a home (`DrReturnable`), or is a stray, wild
+   horse or service Sim = leaves by fade; else block. Any throw = block.
+2. `CloudedRecloudTrigger.cs:263`: `if (RtOccupied(lot) && !VcOnlyLeavers(lot))`. `VcOnlyLeavers`: every Sim on the lot passes `VcAsk`.
+3. `:457`, before the `Nc` test: `!x.Hh`, "on the lot", cancel allowed and `VcAsk` null: `m.Vc.Add(s); continue;`. `Vc` is a new list in
+   `RtMovers`, cleared at `:444`. At `:369` allow collecting when either switch is on; the old `Nc` branch still needs `RtNcOn()`.
+4. The facts are read before `RtNpcHold`: after `:370` set `f.SimsOn = kNo` when `Vc` is not empty (as `:363` does for the counter). At
+   `:383-384` add the `Vc` Sims to the excluded list, and enter that block when `Vc` is not empty.
+5. `:405`: with `Vc` not empty and `warp` null, return `VcClearNow(lot, p)`. It scans every Sim again and asks every rule again, checks ALL
+   before the first removal, sends the `Nc` cancels, then calls `UdHandOff(s, lot, "visitor")` for each. It sets `p.Cancelled` and returns
+   "visitors leaving n=N (retry)". One lot per round, at most 20 Sims per lot. The next round finds the lot empty.
+6. `ReasonCode` (`UnloadDesimCore.cs:683`): add "visitor" if an unknown reason is not accepted.
+7. `:699`, beside `RtNcLotOut`: `VcLotOut(id)`.
+8. Event lots: `VcOnlyLeavers` answers no when `FevHolds(lot)`. CHECK FIRST that this name exists on the branch.
+
+The commit check `RtNpcHold(lot)` (`:419`) stays: cancel is false there [V], so a new visitor makes the job give the lot up.
+
+No counter slots. Log lines (cap 200): `visitor-clear: switch=0|1` at world start; `visitor-clear: leave lot= sim= kind= via=far|fade`;
+`visitor-clear: blocked lot= sim= why=`; `visitor-clear: lot-out lot= sims= far= fade=`; `visitor-clear: back sim= after-min= at=`.
+`lot-out` is printed only when we removed a Sim from that lot AND `RcIsOut(id)` is true at that moment.
+
+## 4. Failure cases
+
+| Case | Guard |
+|---|---|
+| Sim comes in before its lot (object -7, doubles) | no body is made at the visited lot; at home only when it is loaded and its checks are done (`DrOne` [V]) |
+| Double Sim | `DrOne` and `DsBuilt` end a claim when a body exists [V] |
+| Sim removed, lot then refused | far take: `RefusalRelease` gives it back after 5 min [V]; faded: goes home |
+| Same Sim walks back, lot in and out again | existing cooldown and out cap per lot; new: the same Sim is not cleared again for 60 real minutes, block "again" |
+| Save during a fade | `DsBeforeSave` ends or remakes it; unreadable = `kRsUnsure`, existing path [V]. New: no removal while `DrHeld()` |
+| Household starts something with the visitor | all rules are asked again in the step that removes |
+| Items, reserved car | existing stash and `UdCarOff` [V] |
+
+Nothing new is saved. A save made with the switch ON, loaded in v0.3.7 or without the mod: Sims with homes are in the file with a body;
+pool animals and service Sims without a home have only their description ([V] for the rule, [I] for the loaded result; job 3 proves it).
+
+## 5. Tests
+
+Selftest `visitorclear`, one mutant per rule: household, unknown, role, tied, situation, seen, unicorn, no home, repeat block; "all or
+nobody" (one blocked Sim among three: none removed); `lot-out` needs both conditions; switch off = the same answers as today.
+
+New test-only op `visitorclear put <townie|child|horse|stray|role|hh>`: places that Sim on a LOADED far lot and prints the lot id.
+
+Every job FAILS without a `visitor-clear: lot-out` line for a lot id that `put` printed. The word `carried` is never a pass condition.
+
+| Job | Check | Minutes (estimate) |
+|---|---|---|
+| 1 smoke, Appaloosa Plains, Steam | townie, child, horse, stray on 4 lots: 4 `lot-out`; far and fade both over 0; page the lots in: no -7, no double | 15 |
+| 2 control, same world | role, household and tied Sim on 3 lots: 0 `leave` lines for them, lots stay loaded; one horse lot must go out | 12 |
+| 3 save matrix | lot-out, save, reload, second load, load without the mod: same description count, no doubles, urns and objects equal | 25 |
+| 4 travel and town move | lot-out first, then trip and return | 20 |
+| 5 EA 1.69 | job 1, and save and reload from job 3 | 25 |
+
+## 6. Build order (Claude time, estimates)
+
+1. Core rules, selftest, mutants: 30 min. 2. Trigger hooks and `VcClearNow`: 40 min. 3. Switch, log lines, test op: 25 min.
+4. Queue and repros: 25 min. 5. Steam and EA builds, review: 30 min. Total about 2.5 h, then about 1.6 h of game jobs.
+
+Cut order when time is short: job 4 joins the release travel test; then the fade path (far takes only: smallest and safest, but no animals
+or service Sims). Never cut job 3.
+
+## 7. After version 1
+
+Role step: read `NPCAnimal.EndRole` and the role manager, then end the role by EA's path instead of a fade. Then A step 1, then B.
+
+Requests to Lenovo: none. Tell them that `CloudedRecloudTrigger.cs` changes at the places in section 3.
+
+Not checked: how EA's stray, horse and service pools make a body again after our fade ([agent] only; read this before building the fade
+path); `FevHolds`; `ReasonCode`; the selftest harness for this area. No runs of this agent are alive.
