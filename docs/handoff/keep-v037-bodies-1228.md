@@ -8,7 +8,15 @@ Seen, not changed: DoorGenHouseholdHook.AddHook at HEAD calls FsnTouch twice.
 
 ## Acceptance lines (allow.txt)
 Rodney 2026-12-28, relayed by the coordinator: one transient restart is accepted for v0.3.7 saves. Added 41 restart lines and 52 technical lines carried from v0.3.6 (cannot sleep, stub, lands by name).
-NOT accepted: LsfGhostHook.GhostHook. A dropped frame skips LsfMarry, so the new playable ghost stays not marriageable for good [inferred; no world-load repair looked for]. hookbodies FAILs on it for v0.3.7 until Rodney decides or a repair exists.
+NOT accepted: LsfGhostHook.GhostHook. hookbodies FAILs on it for v0.3.7 until Rodney decides.
+
+## GhostHook verdict (2026-12-28): lasting, no exact repair, narrow window
+- LsfMarry (LifeStageFix.cs) sets SimDescription.Marryable after Urnstone.GhostToSim, which brings a ghost back to life (not GhostToPlayableGhost; that sets it itself). Both switches default on, so household Sims too.
+- Marryable is saved (SimDescription::LoadFieldMarryable) [verified]. In the two gameplay DLLs only GhostToPlayableGhost, genie, death and service NPC code write it; nothing sets it again for a revived Sim at load or later [verified, IL writer list].
+- GhostToSim can sleep (call graph: Household.AddSim outfit build reaches Simulator.Sleep; also its modal dialog) [verified statically; not seen in a run]. A save inside that window is possible [inferred].
+- No repair added: the state left (alive, not marryable, contactable) is not unique to this skip (same as EA without our fix; LifeStageFixCore.StuckUnmarryable: counted, never repaired). A repair could not keep from changing Sims EA or a mod left unmarriageable [inferred].
+- Recommendation: accept it for v0.3.7 (result equals the unmodded game for that one Sim; `stuck-unmarryable` in lifestagefix status counts candidates).
+- DoorGenHouseholdHook.AddHook's second FsnTouch: redundant merge leftover, harmless (the second sees the Sim awake); only with farsimnraas off or a wake conflict it counts and logs twice.
 
 ## Not checked
 No game run, no selftest-all, no gate. Effects of the 41 accepted restarts: taken from bodies.md and the 2026-12-26 harm review, not re-reviewed.
