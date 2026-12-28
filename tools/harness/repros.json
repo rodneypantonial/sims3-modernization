@@ -496368,6 +496368,1406 @@
     ]
   },
   {
+    "id": "save-own-make-q",
+    "bug": "docs/1070: a queued interaction of ours is written into the save",
+    "fix": "ts3fixes SaveOwn.cs",
+    "save": "menu",
+    "note": "NOT RUN. Household car menu \"Work\" on a parked job (RhHhWaitWork), then save_game SvOwnQ-1228 at normal speed, Work waiting behind a sleep",
+    "expect": "save ok; save-own line per queue",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["status"]},"all":[{"path":"result","matches":"cloudedborn: status left [0-9]+ marks [1-9]"}],"everyS":5,"maxS":60},
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "sameMaxS": 60
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhhh"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhhh parked [1-9]\\d* rhout [1-9]\\d* readers ok ",
+        "note": "household job / school lots out after live start (parked jobs in the manager); readers ok = every guard built; rerun-open-1209: SV was hollow on every run (EA RabbitHole.InitAmbientSounds query paged in every job lot at load, rhquery class=0 pagein=9); that site now answers not-there exactly (CloudedRhQueryCore.ExactNotThere)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "career"
+            }
+          ],
+          "naOn": {
+            "path": "career",
+            "matches": "^$",
+            "why": "the active Sim has no job, so the car menu has no Work"
+          },
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "career precondition: no job ends N/A, not FAIL"
+      },
+      {
+        "cmd": "own_vehicle",
+        "args": {
+          "kind": "car",
+          "sim": "active"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BedSingle",
+          "name": "bed",
+          "free": true,
+          "on_lot": true
+        },
+        "note": "the bed for the sleep that keeps Work waiting in the queue",
+        "waitS": 3
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all",
+          "value": 100
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "Energy",
+          "value": -90
+        }
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "active",
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        }
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "active",
+          "target": "@vehicle",
+          "interaction": "Work"
+        },
+        "waitS": 45,
+        "note": "label [inferred]; not optional: no stand-in = loud FAIL"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "queue",
+              "matches": "[Ss]leep[\\s\\S]*Work"
+            }
+          ],
+          "naOn": {
+            "path": "queue",
+            "matches": "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)",
+            "why": "Work was not waiting behind the sleep at the save"
+          },
+          "everyS": 5,
+          "maxS": 10
+        },
+        "note": "before the save: Work waits behind the sleep, else N/A"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvOwnQ-1228"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "save_result",
+        "mustMatch": "\"state\":\"ok\""
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "queue",
+              "matches": "[Ss]leep[\\s\\S]*Work"
+            }
+          ],
+          "naOn": {
+            "path": "queue",
+            "matches": "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)",
+            "why": "Work was not waiting behind the sleep at the save"
+          },
+          "everyS": 5,
+          "maxS": 10
+        },
+        "note": "after the save: still waiting behind the sleep, else N/A"
+      }
+    ],
+    "regexCases": {
+      "[Ss]leep[\\s\\S]*Work": {
+        "match": [
+          "[\"Sleep\",\"Go To Work\"]"
+        ],
+        "noMatch": [
+          "[\"Go To Work\"]",
+          "[\"Go To Work\",\"Sleep\"]"
+        ]
+      },
+      "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)": {
+        "match": [
+          "Go To Work",
+          "Sleep"
+        ],
+        "noMatch": [
+          "Sleep,Go To Work"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "cloudedborn: rhhh parked [1-9]\\d* rhout [1-9]\\d* readers ok ": {
+        "match": [
+          "cloudedborn: rhhh parked 2 rhout 11 readers ok guards 3 demand 0 on True"
+        ],
+        "noMatch": [
+          "cloudedborn: rhhh parked 0 rhout 11 readers FAIL x guards 0 demand 0 on True"
+        ]
+      },
+      "\"state\":\"ok\"": {
+        "match": [
+          "{\"state\":\"ok\"}"
+        ],
+        "noMatch": [
+          "{\"state\":\"error\"}"
+        ]
+      }
+    }
+  },
+  {
+    "id": "save-own-make-r",
+    "bug": "docs/1070: a queued interaction of ours is written into the save",
+    "fix": "ts3fixes SaveOwn.cs",
+    "save": "menu",
+    "note": "NOT RUN. Household car menu \"Work\" on a parked job (RhHhWaitWork), then save_game SvOwnR-1228 at normal speed, at once",
+    "expect": "save ok; save-own line per queue",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["status"]},"all":[{"path":"result","matches":"cloudedborn: status left [0-9]+ marks [1-9]"}],"everyS":5,"maxS":60},
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "sameMaxS": 60
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhhh"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhhh parked [1-9]\\d* rhout [1-9]\\d* readers ok ",
+        "note": "household job / school lots out after live start (parked jobs in the manager); readers ok = every guard built; rerun-open-1209: SV was hollow on every run (EA RabbitHole.InitAmbientSounds query paged in every job lot at load, rhquery class=0 pagein=9); that site now answers not-there exactly (CloudedRhQueryCore.ExactNotThere)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "career"
+            }
+          ],
+          "naOn": {
+            "path": "career",
+            "matches": "^$",
+            "why": "the active Sim has no job, so the car menu has no Work"
+          },
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "career precondition: no job ends N/A, not FAIL"
+      },
+      {
+        "cmd": "own_vehicle",
+        "args": {
+          "kind": "car",
+          "sim": "active"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "active",
+          "target": "@vehicle",
+          "interaction": "Work"
+        },
+        "note": "label [inferred]; not optional: no stand-in = loud FAIL"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvOwnR-1228"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "save_result",
+        "mustMatch": "\"state\":\"ok\""
+      }
+    ],
+    "regexCases": {
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "cloudedborn: rhhh parked [1-9]\\d* rhout [1-9]\\d* readers ok ": {
+        "match": [
+          "cloudedborn: rhhh parked 2 rhout 11 readers ok guards 3 demand 0 on True"
+        ],
+        "noMatch": [
+          "cloudedborn: rhhh parked 0 rhout 11 readers FAIL x guards 0 demand 0 on True"
+        ]
+      },
+      "\"state\":\"ok\"": {
+        "match": [
+          "{\"state\":\"ok\"}"
+        ],
+        "noMatch": [
+          "{\"state\":\"error\"}"
+        ]
+      }
+    }
+  },
+  {
+    "id": "save-own-make-c",
+    "bug": "docs/1070: a queued interaction of ours is written into the save",
+    "fix": "ts3fixes SaveOwn.cs",
+    "save": "menu",
+    "note": "NOT RUN. Household car menu \"Work\" on a parked job (RhHhWaitWork), then save_game SvOwnC-1228 at normal speed, Work waiting behind a sleep",
+    "expect": "save ok; save-own line per queue",
+    "steps": [
+      {
+        "cmd": "game_state",
+        "until": {
+          "cmd": "auto_dialog",
+          "args": {
+            "accept": true
+          },
+          "all": [
+            {
+              "path": "title"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 330,
+          "sameMaxS": 240
+        },
+        "note": "accept Mod Scripts Found at the main menu"
+      },
+      {
+        "cmd": "dialog_expect",
+        "args": {
+          "seconds": 1800,
+          "accept_all": true,
+          "all_seconds": 1800
+        },
+        "note": "the autopilot accepts new-game dialogs"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 1 (first visit): every lot loads, cloudedborn writes the skip list (mark)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["status"]},"all":[{"path":"result","matches":"cloudedborn: status left [0-9]+ marks [1-9]"}],"everyS":5,"maxS":60},
+        "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
+      },
+      {
+        "cmd": "main_menu",
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "in_world",
+              "equals": false
+            }
+          ],
+          "everyS": 3,
+          "maxS": 600
+        },
+        "note": "quit to the main menu"
+      },
+      {
+        "cmd": "load_world",
+        "timeoutS": 900,
+        "args": {
+          "file": "Bridgeport.world",
+          "state": "PlayFlow"
+        },
+        "waitS": 10,
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "controller",
+              "equals": true
+            },
+            {
+              "path": "model_ready",
+              "equals": true
+            }
+          ],
+          "everyS": 10,
+          "maxS": 900
+        },
+        "note": "new game 2: the marked lots are skipped at load (born), must-load lots load as vanilla"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "hold"
+          ]
+        },
+        "mustMatch": "cloudedborn: hold left [1-9]",
+        "note": "hold the background fill (must-loads still run) so the save lands mid-fill; the reload clears it (rerun10: fill done in 1 s, no manifest)"
+      },
+      {
+        "cmd": "picker_play",
+        "args": {},
+        "until": {
+          "cmd": "picker_state",
+          "all": [
+            {
+              "path": "live",
+              "equals": true
+            },
+            {
+              "path": "target_active",
+              "equals": true
+            }
+          ],
+          "everyS": 5,
+          "maxS": 300
+        },
+        "note": "Play on the first family (the player new-game path: family picker, not live mode without a household)"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "status"
+          ]
+        },
+        "note": "born lots right after load (1206: Play pages in every NPC home since 6b53d70d2, so left 0 after Play is valid; a bare re-cloud follows so later steps keep born rows)",
+        "mustMatch": "cloudedborn: status left [0-9]+ marks ",
+        "soft": true
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2,
+        "note": "re-cloud runs on unpaused frames only"
+      },
+      {
+        "soft": true,
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "recloud"
+          ]
+        },
+        "mustMatch": "^recloud: begun recloud$",
+        "until": {
+          "cmd": "reflect_call",
+          "args": {
+            "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+            "args": [
+              "recloud-poll"
+            ]
+          },
+          "all": [
+            {
+              "path": "",
+              "matches": "^recloud: (recloud (out|refused) lot=0x[0-9A-F]{16}|REFUSED|FAIL)"
+            }
+          ],
+          "everyS": 2,
+          "maxS": 90,
+          "sameMaxS": 60
+        },
+        "note": "born row for the later steps: the first lot RecloudDecide accepts (RcPick rank order); a refusal names why"
+      },
+      {
+        "cmd": "reflect_call",
+        "args": {
+          "path": "Ts3Fixes.Fixes.CloudedBornCheck",
+          "args": [
+            "rhhh"
+          ]
+        },
+        "mustMatch": "cloudedborn: rhhh parked [1-9]\\d* rhout [1-9]\\d* readers ok ",
+        "note": "household job / school lots out after live start (parked jobs in the manager); readers ok = every guard built; rerun-open-1209: SV was hollow on every run (EA RabbitHole.InitAmbientSounds query paged in every job lot at load, rhquery class=0 pagein=9); that site now answers not-there exactly (CloudedRhQueryCore.ExactNotThere)"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "career"
+            }
+          ],
+          "naOn": {
+            "path": "career",
+            "matches": "^$",
+            "why": "the active Sim has no job, so the car menu has no Work"
+          },
+          "everyS": 5,
+          "maxS": 30
+        },
+        "note": "career precondition: no job ends N/A, not FAIL"
+      },
+      {
+        "cmd": "own_vehicle",
+        "args": {
+          "kind": "car",
+          "sim": "active"
+        },
+        "waitS": 5
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        }
+      },
+      {
+        "cmd": "buy_object",
+        "args": {
+          "type": "BedSingle",
+          "name": "bed",
+          "free": true,
+          "on_lot": true
+        },
+        "note": "the bed for the sleep that keeps Work waiting in the queue",
+        "waitS": 3
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "all",
+          "value": 100
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "Energy",
+          "value": -90
+        }
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "active",
+          "target": "@type:BedSingle",
+          "interaction": "sleep"
+        }
+      },
+      {
+        "cmd": "do_interaction",
+        "args": {
+          "sim": "active",
+          "target": "@vehicle",
+          "interaction": "Work"
+        },
+        "waitS": 45,
+        "note": "label [inferred]; not optional: no stand-in = loud FAIL"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "queue",
+              "matches": "[Ss]leep[\\s\\S]*Work"
+            }
+          ],
+          "naOn": {
+            "path": "queue",
+            "matches": "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)",
+            "why": "Work was not waiting behind the sleep at the save"
+          },
+          "everyS": 5,
+          "maxS": 10
+        },
+        "note": "before the save: Work waits behind the sleep, else N/A"
+      },
+      {
+        "cmd": "save_game",
+        "args": {
+          "name": "SvOwnC-1228"
+        },
+        "waitS": 5,
+        "until": {
+          "cmd": "game_state",
+          "all": [
+            {
+              "path": "save_in_progress",
+              "equals": false
+            }
+          ],
+          "everyS": 5,
+          "maxS": 600
+        }
+      },
+      {
+        "cmd": "save_result",
+        "mustMatch": "\"state\":\"ok\""
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "queue",
+              "matches": "[Ss]leep[\\s\\S]*Work"
+            }
+          ],
+          "naOn": {
+            "path": "queue",
+            "matches": "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)",
+            "why": "Work was not waiting behind the sleep at the save"
+          },
+          "everyS": 5,
+          "maxS": 10
+        },
+        "note": "after the save: still waiting behind the sleep, else N/A"
+      }
+    ],
+    "regexCases": {
+      "[Ss]leep[\\s\\S]*Work": {
+        "match": [
+          "[\"Sleep\",\"Go To Work\"]"
+        ],
+        "noMatch": [
+          "[\"Go To Work\"]",
+          "[\"Go To Work\",\"Sleep\"]"
+        ]
+      },
+      "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)": {
+        "match": [
+          "Go To Work",
+          "Sleep"
+        ],
+        "noMatch": [
+          "Sleep,Go To Work"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks [1-9]": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 0 failed 0",
+          "cloudedborn: status left 1 marks 1 ok 0 failed 0"
+        ],
+        "noMatch": [
+          "cloudedborn: status left 1 marks 0 ok 0 failed 0"
+        ]
+      },
+      "cloudedborn: status left [0-9]+ marks ": {
+        "match": [
+          "cloudedborn: status left 0 marks 1 ok 21 failed 2 refills 0 forced 40 manifests 0 unknown 0 differs 0 sitpending 0 checks 2"
+        ],
+        "noMatch": [
+          "cloudedborn: hold left 3"
+        ]
+      },
+      "^recloud: begun recloud$": {
+        "match": [
+          "recloud: begun recloud"
+        ],
+        "noMatch": [
+          "recloud: REFUSED busy with recloud",
+          "recloud: begun recloud:0x6C1100337D1DB570"
+        ]
+      },
+      "cloudedborn: rhhh parked [1-9]\\d* rhout [1-9]\\d* readers ok ": {
+        "match": [
+          "cloudedborn: rhhh parked 2 rhout 11 readers ok guards 3 demand 0 on True"
+        ],
+        "noMatch": [
+          "cloudedborn: rhhh parked 0 rhout 11 readers FAIL x guards 0 demand 0 on True"
+        ]
+      },
+      "\"state\":\"ok\"": {
+        "match": [
+          "{\"state\":\"ok\"}"
+        ],
+        "noMatch": [
+          "{\"state\":\"error\"}"
+        ]
+      }
+    }
+  },
+  {
+    "id": "save-own-load",
+    "bug": "docs/1070: after loading that save the Sim must not be stuck",
+    "fix": "ts3fixes SaveOwn.cs",
+    "save": "any SvOwn*-1228 (the queue job names it)",
+    "note": "NOT RUN. Agent commands only, so it also runs without ts3fixes. Not stuck = the active Sim changes position within 60 s at ultra",
+    "expect": "position changes",
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        }
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "keep": {
+          "x": "x",
+          "z": "z"
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "ultra"
+        },
+        "waitS": 60
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "pause"
+        }
+      },
+      {
+        "cmd": "sim_where",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "^(?!(?=[\\s\\S]*\"x\":{{x}}[,}])(?=[\\s\\S]*\"z\":{{z}}[,}]))"
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        }
+      }
+    ],
+    "regexCases": {
+      "^(?!(?=[\\s\\S]*\"x\":{{x}}[,}])(?=[\\s\\S]*\"z\":{{z}}[,}]))": {
+        "match": [
+          "{\"x\":1.5,\"z\":2}"
+        ],
+        "noMatch": [
+          "{\"x\":{{x}},\"z\":{{z}}}"
+        ]
+      }
+    }
+  },
+  {
+    "id": "save-own-load-trip",
+    "bug": "docs/1070: a saved waiting work trip must still be taken after a load",
+    "fix": "ts3fixes SaveOwn.cs",
+    "save": "SvOwnQ-1228 (the queue job names it)",
+    "note": "NOT RUN. Agent commands only, so it also runs without our mods. Trip kept in the queue, then the Sim leaves the home lot with Work still in the queue, at normal speed",
+    "expect": "Sim goes to work",
+    "regexCases": {
+      "^(?![\\s\\S]*\"lot\":\"{{lot}}\")(?=[\\s\\S]*\"lot\":\")(?=[\\s\\S]*\"queue\":\\[[\\s\\S]*[Ww]ork)": {"match":["{\"lot\":\"Office\",\"queue\":[\"Work\"]}","{\"queue\":[\"Work\"],\"lot\":\"Office\"}"],"noMatch":["{\"lot\":\"{{lot}}\",\"queue\":[\"Work\"]}","{\"queue\":[\"Work\"],\"lot\":\"{{lot}}\"}","{\"lot\":\"Office\",\"queue\":[]}"]},
+      "\"queue\":\\[[\\s\\S]*[Ww]ork": {
+        "match": [
+          "{\"queue\":[\"Sleep\",\"Go To Work\"]}"
+        ],
+        "noMatch": [
+          "{\"queue\":[]}"
+        ]
+      }
+    },
+    "steps": [
+      {
+        "cmd": "autopilot",
+        "args": {
+          "enabled": true,
+          "speed": "none",
+          "dialogs": true
+        }
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 2
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "\"queue\":\\[[\\s\\S]*[Ww]ork",
+        "keep": {
+          "lot": "lot"
+        },
+        "note": "the trip was kept; home lot name"
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
+          "motive": "Energy",
+          "value": 100
+        },
+        "note": "ends the sleep ahead of it"
+      },
+      {
+        "cmd": "set_speed",
+        "args": {
+          "speed": "normal"
+        },
+        "waitS": 300
+      },
+      {
+        "cmd": "sim_details",
+        "args": {
+          "sim": "active"
+        },
+        "mustMatch": "^(?![\\s\\S]*\"lot\":\"{{lot}}\")(?=[\\s\\S]*\"lot\":\")(?=[\\s\\S]*\"queue\":\\[[\\s\\S]*[Ww]ork)",
+        "note": "away from home and still working"
+      }
+    ]
+  },
+  {
     "id": "sweep-ep1",
     "bug": "docs/267: EP1 World Adventures has 286 script types, 271 never seen in our runs; their interactions never ran under our routing / Mono changes",
     "fix": "measurement only: forced interaction sweep of every definition the pack brings (docs/268)",

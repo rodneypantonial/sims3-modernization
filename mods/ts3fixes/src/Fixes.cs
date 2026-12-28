@@ -3873,6 +3873,7 @@ namespace Ts3Fixes
                 case "panicdrowntimer": return Instantiator.kPanicDrownTimer;  // ON, EA intent (PanicDrownTimer.cs, docs/2747)
                 case "shelldoorsummon": return Instantiator.kShellDoorSummon;
                 case "disposebase": return Instantiator.kDisposeBase;
+                case "saveown": return Instantiator.kSaveOwnSwap;
                 case "boardingschoolmoney": return Instantiator.kBoardingSchoolMoney;
                 case "freshclothingresume": return Instantiator.kFreshClothingResume;
                 case "twinbellyshape": return Instantiator.kTwinBellyShape;

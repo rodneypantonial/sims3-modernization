@@ -85,6 +85,7 @@ tools/rtdata-decode.ts
 tools/selftest/ageupabort/run.ts
 tools/selftest/ageupswap/run.ts
 tools/selftest/algosweep/run.ts
+tools/selftest/saveown/run.ts
 tools/selftest/alibiwalk/run.ts
 tools/selftest/aptjobtargets/run.ts
 tools/selftest/asyncjigsync/run.ts
@@ -648,6 +649,7 @@ tools/harness/build-agent.ts SLOW
 tools/native-reentry-audit.ts PURE
 tools/save-lot-records.ts PURE
 tools/save-objs.ts PURE
+tools/save-has-class.ts PURE
 tools/save-merge-real.ts PURE
 tools/selftest/careerssettle/run.ts PURE
 tools/selftest/cloudedalarmcarry/run.ts PURE

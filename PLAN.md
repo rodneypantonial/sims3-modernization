@@ -1423,6 +1423,10 @@ Downloads: public pages directly; MTS downloads that need login only through Rod
 Diagnostic for the silent smoke jobs: full script stack of long sync route searches. Next: gate, then the chain.
 State and steps: `docs/handoff/syncroute-caller-1227.md`.
 
+## Our queued interactions left out of saves (2026-12-28): built, not run
+FvcRoad sync route stall fix ported (76b2247d0); queue repinned to `save-own3-1228-ea169` and control `save-own-base2-1228-ea169` (docs/1070). Dry run exit 0; not run.
+bugfix/save-own-interactions-1228: a queued `RhHhWaitWork` / `HsHelmHandOff` is swapped for EA's interaction around EA's save write only (`SaveOwn.cs`). Switch `saveown` (ON); it acts only when the parent clouding features queue these classes. EA's version cannot be built: ours stays as before the fix (`kept=N`, logged). Household, selected and unknown-scope Sims included (Rodney 2026-12-28). Second review PASS (static). Papers: docs/1070, fix ledger, docs/51 §884. A wait already running at the save stays in it; EA's class cannot be written for it, our frames are in the saved stack (without the mod that Sim is reset and loses trip and queue, outcome inferred); a queued trip whose lot is still out at the write is left out and counted (`lot-out=`). Registered: `ts3fixes.package.save-own2-1228-ea169` (the queued one) and `ts3fixes.package.save-own2-1228-steam167`. Queue `save-own-1228-ea` (waiting work trip at normal speed, load with and without our mods, save matrix) NOT RUN.
+
 ## Lane bodiless-sim-keep-1224 (2026-12-24): lost-Sim list built, not run
 
 Switch `lostsimkeep` (ON): a Sim the save still has no body for is noted (sidecar file, nothing in the save) and rebuilt on a later load. Builds `*.bodiless-sim-keep-1224-steam167`, queue `lostsim-census-smoke-1224` (reload, travel, save matrix) not armed. Open: rebuild has no clouded-lot test, no game run. Details: `docs/1057-lost-sim-list.md`.
