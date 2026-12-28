@@ -6119,3 +6119,7 @@ bugfix/saveas-keep-old-1228 (docs/1071): native build and selftest green, savegu
 bugfix/saveas-keep-old-1228 (docs/1071): a written save cancels every note of its name; saveguard and savebarrier selftests green, not run in game.
 
 - 2026-12-25 (merge/v037-final-1224): double age-up fix (72fcd4f579, 63bd94d4ce, 6e9f89d8b7, ed0c883071, selftest 85a24a79d9 of bugfix/ageup-flag-1223) is in v0.3.7; offline tests only, no game run; a flag already stale in a save is not repaired.
+
+## Lane save-keep-old-1228 (2026-12-28): old save kept in two loss cases, built, not run
+
+docs/handoff/save-keep-old-1228.md. Open: managed build, saveaudit/saveguard selftests, gate, game run.
