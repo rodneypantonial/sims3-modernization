@@ -1134,7 +1134,7 @@ namespace Ts3Fixes
                 try
                 {
                     Sim s = e.Value.Old;
-                    if (s == null || e.Value.D.CreatedSim != s || (DsPlayer(e.Value.D) && !(e.Value.NoHh && e.Value.D.Household == null))) continue;   // G2: s is this description's Sim, so DsPlayer covers UdPlayer(s)
+                    if (s == null || e.Value.D.CreatedSim != s || (DsPlayer(e.Value.D) && !(e.Value.NoHh && e.Value.D.Household == null && s != PlumbBob.SelectedActor && !s.IsSelectable))) continue;   // G2: s is this description's Sim, so DsPlayer covers UdPlayer(s)
                     sDvFading.Add(e.Key);
                     if (!DsDoomed(e.Value.D)) s.Destroy();
                     AlarmManager.Global.OnDispose(s);   // EA's own cleanup, run again by its Dispose: the fade alarm is never in the file
