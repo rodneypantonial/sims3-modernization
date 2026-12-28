@@ -487,3 +487,23 @@ Open, in order:
 1. Build ts3fixes from the commit, register (builds.json), repin queues 1228a, 1228b, clouded-lot-visitors-1227.json. Native unchanged.
    Until then queue B's switch-lost forbid cannot fire (old package).
 2. Dry-run both queues. 3. selftest-all, rule review, gate. 4. Queue A as cvl-a-1228-r2, then queue B.
+
+## Handoff, agent 16 (2026-12-28): compile fixed; package not registered, queues not repinned (context cap)
+
+Done: 0195a1052a fixes the compile break in 1ded127723 (`CloudedVisitorCheck.cs` had no `Core` alias), lists the new
+household test line in sites.json and the visitorclear shapes. visitorclear OK (135 mutants), householdexempt OK (136/136).
+Package compiles (refs check 0 unresolved). Native unchanged since a0304a4b43: keep asi and ini 1228b.
+
+Checked: `put` / `mark` steps have `mustMatch`, so `REFUSED no NPC` / `REFUSED nothing to compare` FAIL the job. The new DLL
+holds `visitor-clear: switch-lost` and queue B has its regexCase. Dry runs: none.
+
+FOUND, fix before any run: queue A jobs require `visitor-clear: switch=True`, but 1228b has kCloudedVisitorClear False and no
+repro step or job key turns it on (queue A's failed run shows 0 such lines). Queue B household and reload jobs require
+it too. clv jobs require `visitor-count:` lines and `kCloudedVisitorCensus` is also False in the package: check the same.
+Fix, not loosening any check: a test-only variant, `build-fixes.ts --on kCloudedVisitorClear` (census: `--on
+kCloudedVisitorCensus`), registered as `ts3fixes.package.clouded-visited-lots-1228c-<variant>`, pinned by the jobs that
+require the switch. The default 1228c stays on cvl-savematrix-bp (switch OFF) and cvl-savematrix-on-bp (`--script-on`).
+
+Next: build from HEAD (`TS3_REF_DIR` = main checkout game-copy/assemblies, `--tag clouded-visited-lots-1228c`), copy to
+game-copy, `builds.ts add --commit <head>`, repin the three queues (check what `add` auto-repins), dry-run, push, then
+ts3-rule-reviewer on 6a5b95e738..HEAD. No runs of this agent are alive.
