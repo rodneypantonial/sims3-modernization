@@ -460,6 +460,12 @@ static partial class Fixes {
     Simulator.OnSleep = delegate { busy = true; throw new InvalidOperationException(); };
     sy = true; u = false; back = SbLend(s, "asked.sims3", ref sy, ref u, out mine); need(!mine && back == null && s.SaveName == "temp.sims3", "in a task no name is written under a live owner"); SbGiveBack(s, back, mine);
     Simulator.OnSleep = null; SbRestore(); sKind = "save"; busy = false;
+    // a queued save: an owner that stamps the gate is waited out past 10 minutes, one that stops has its claim dropped 10 minutes later
+    Simulator.CurrentTask = other; bool mineQ = SbClaim(); SbSet(s, "temp.sims3"); Simulator.CurrentTask = me; busy = true; int q = 0; Action turn = null;
+    turn = delegate { Clock += 1000; busy = ++q < 900; if (q > 3000) throw new InvalidOperationException(); Simulator.OnSleep = turn; };
+    Simulator.OnSleep = turn; SbQueue("save", "asked.sims3"); Simulator.OnSleep = null;
+    need(q >= 1498 && q <= 1501 && !sSbHeld && s.SaveName != "temp.sims3", "queued save: ceiling after the last progress, turns=" + q);
+    sSbGone.Clear(); s.SaveName = "mine.sims3"; busy = false;
     // an owner that hangs for ever inside its write: the move save gets the name back after 10 minutes of real time
     Simulator.CurrentTask = other; bool syB = false, uB = false; string hung = SbLend(s, "temp.sims3", ref syB, ref uB, out mineB);
     Simulator.CurrentTask = me; sKind = "move"; int naps = 0; Action nap = null;
@@ -517,7 +523,7 @@ const laterMut: [string, string][] = [['SbSet(m, want);\n', '\n'], ['SbBack(m, b
   ['!Instantiator.kCloudedSaveQueue || ', ''], ['&& unchecked(now - sSbHeldAt) < kSbHeldMs', ''], ['SbPending() && ', ''], ['SgNotice(kSbQuitHeld); ', ''], ['SbNoteWrite(r.Name);', '']];
 for (const [from, to] of [['SbSet(m, name);', ''], ['m.SaveGame(true,', 'm.SaveGame(false,'], ['forceSaveAs ? null : ', ''], ['null, saveAs)', 'null, false)'], ['&& !SbLent() ||', '||'],
   ['sSbList.RemoveAll(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));', ''], ['StringComparison.OrdinalIgnoreCase', 'StringComparison.Ordinal'], ['!x.Owed || !SbSaveOff()', '!SbSaveOff()'], ['!x.Owed || !SbSaveOff() &&', '!x.Owed ||'],
-  ['while (SbBusy() || SbLent()) Simulator.Sleep(0);', ''], ['if (sSbNow != r) return;\n', '\n'], ['if (sSbNow != r) return;   //', '//'], ['if (!sSbList.Contains(r)) continue;', ''], ['&& sSbList.Contains(r)) ok', ') ok'],
+  ['while ((SbBusy() || SbLent()) && !SbTurn("save", ref last, ref waited, ref by)) Simulator.Sleep(0);', ''], ['if (sSbNow != r) return;\n', '\n'], ['if (sSbNow != r) return;   //', '//'], ['if (!sSbList.Contains(r)) continue;', ''], ['&& sSbList.Contains(r)) ok', ') ok'],
   ['if (!sSbList.Remove(r) || ok) continue;', 'sSbList.Remove(r); if (ok) continue;'], ['bool mine = SbClaim();   // SbWork', 'bool mine = false;   // SbWork'], ['if (name != null && !SbLate()) m.SaveName = now; SbRelease(mine);', 'if (name != null && !SbLate()) m.SaveName = now;'], ['sSbNow ?? (', '(false ? null : '],
   ['sSbList.Remove(r);\n', '\n'], ['&& !sSbOwnLoad && !SbPending())', '&& !sSbOwnLoad)'], ['SgNotice(kSbLaterLost); SbDropAll();', 'SgNotice(kSbLaterLost);']]) laterMut.push([from, to]);
 laterMut.push(['sSbTask = Simulator.AddObject', 'Simulator.AddObject']);
@@ -528,7 +534,7 @@ for (const [from, to] of laterMut) {
   if (!counted.includes(at)) console.log('FAIL mutant anchor missing: ' + from);
   else if (laterRun(counted.replace(at, to), '-mut')) console.log('FAIL mutant survived: ' + from); else laterKilled++;
 }
-const oweMut: [string, string][] = [[' || SbLate()) return false;', ') return false;'], ['Math.Min(unchecked(now - last), 1000)', 'unchecked(now - last)'], ['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
+const oweMut: [string, string][] = [['return SbHung(kind, waited);', 'return false;'], ['if (SbBusy()) waited = 0;', ''], [' || SbLate()) return false;', ') return false;'], ['Math.Min(unchecked(now - last), 1000)', 'unchecked(now - last)'], ['SbBusy() || SbLent()', 'SbBusy()'], ['&& !SbLent()', ''], ['if (!SbNoteWrite(want)) sSbLost = true;', ''], ['&& !cut', ''], ['if (cut) read =', 'if (false) read ='], ['if (name == null) { sSbLost = true; return; }', ''], ['(SbLent() ? sSbReal : null) ?? Sims3', 'Sims3'], ['if (!useSaveName)', 'if (false)'],
   ['if (!SbSaveOff()) return ea(); SbOwe', 'return ea(); SbOwe'], ['|| SbSaveOff()) return;', ') return;'], ['foreach (SbReq r in sSbList) r.Owed = false;', ''], ['if (SbPending()) return;', ''], ['if (sSbList.RemoveAll(r => r.Name == null) > 0) SgNotice(kSbLaterLost);', ''], ['if (read.EndsWith("\\n"))', 'if (false)'],
   ['forceSaveAs ? null : SbTarget', 'SbTarget'],
   ['SbOwe(kind, want);', ''], ['|| SbLent())', '|| !SbBusy() && SbLent())'], ['if (!SbNoteWrite(r.Name)) sSbLost = true;', ''], ['sSbNoteSeen = true;   // ours', ''], ['CloudedIc.Carry(kSbNoteOp, 3, 0);   // not shown', ';   // not shown'], ['if (shown && !cut)', 'if (!cut)'],

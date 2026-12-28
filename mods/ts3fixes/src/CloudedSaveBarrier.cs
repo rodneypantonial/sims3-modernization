@@ -356,7 +356,7 @@ namespace Ts3Fixes
         delegate bool SbOwnFn();
 
         // waits up to 30 s for the running save to end; throws when this save's task is destroyed
-        // rule 12-27: a second save queues behind the running one, no ceiling but the gate's own staleness; never two writes, never a refusal
+        // rule 12-27: a second save queues behind the running one, ceiling SbTurn; never two writes, never a refusal
         // asked = the request's file, read before any wait: a newer save renames SaveName. null = a Save As with no name yet, or not known:
         // destroyed by a trip, it must not owe the current one
         // mutant: ["a queued save gives up after the travel ceiling", "SbWait(kind, System.Environment.TickCount, true, asked);", "SbWait(kind, System.Environment.TickCount, false, asked);"]
@@ -368,16 +368,26 @@ namespace Ts3Fixes
             if (!SbLent() || waited < kSbLentMs || SbLate()) return false;   // a late task drops nobody: it waits the newer save out
             SbDrop();
             string c = "save-barrier: the running save hung for 10 minutes, its name claim is dropped and this save goes on kind=" + kind;
-            ShortcutLog(c); DiagLine(c); return true;
+            ShortcutLog(c); DiagLine(c);
+            SgNotice("The save before this one stopped responding. This one goes on now."); return true;
+        }
+        // one turn of a wait for the running save. true = it hung, its claim is dropped. The ceiling counts turns with no progress:
+        // a save that stamps the gate is alive, and a claim under it starts from 0 again
+        // mutant: ["a queued save waits on a hung owner for ever", "return SbHung(kind, waited);", "return false;"]
+        // mutant: ["a slow save that shows progress is cut off", "if (SbBusy()) waited = 0;", ""]
+        static bool SbTurn(string kind, ref int last, ref int waited, ref ulong by)
+        {
+            int now = System.Environment.TickCount; waited += Math.Min(unchecked(now - last), 1000); last = now;
+            if (sSbBy.Value != by) { by = sSbBy.Value; waited = 0; }   // the ceiling is each owner's own
+            if (SbBusy()) waited = 0;
+            return SbHung(kind, waited);
         }
         static void SbWait(string kind, int t0, bool queued, string asked)
         {
             int last = t0, waited = 0;   // awake time only: TickCount counts a sleeping laptop, so a turn adds 1 s at most
             ulong by = sSbBy.Value;
             while (queued ? SbBusy() || SbLent() : SaveGate.Wait(System.Environment.TickCount, t0) || SbLent()) {
-                int now = System.Environment.TickCount; waited += Math.Min(unchecked(now - last), 1000); last = now;
-                if (sSbBy.Value != by) { by = sSbBy.Value; waited = 0; }   // the ceiling is each owner's own
-                if (!queued && SbHung(kind, waited)) break;
+                if (SbTurn(kind, ref last, ref waited, ref by)) break;
                 try { SaveSleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write
