@@ -484,6 +484,7 @@ namespace Ts3Fixes
             // EA keeps the moving name until live mode starts: in the new town's Edit Town the player can save, and gets the retry
             // mutant: ["a save after a town move gets no retry", "GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null", "GameStates.MovingWorldName"]
             if (CloudedSaveGuardCore.Separate && SaveRun.SepHas(Simulator.CurrentTask.Value) && !SbLate() && !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null)) SaveRun.Cur.sSgKeepOld = true;
+            // mutant: ["a direct save during a town move is listed", "GameStates.WorldMoveRequested || !SbListLost()", "!SbListLost()"]
             // mutant: ["a direct save not written is only told", "|| !SbListLost()) SgSay", "|| true) SgSay"]
             else if (GameStates.WorldMoveRequested || !SbListLost()) SgSay(kSgNotSaved);
         }

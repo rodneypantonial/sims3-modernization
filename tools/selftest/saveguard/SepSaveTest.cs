@@ -365,6 +365,10 @@ namespace Ts3Fixes
             // no SaveHook around the write (another mod's direct SaveGame): no retry, so told
             load("save"); SaveRun.Cur = new SaveRun(); Simulator.CurrentTask.Value = 77; SgNotWritten();
             Ok(sNotice == kSgNotSaved && !SaveRun.Cur.sSgKeepOld, "direct SaveGame that cannot be listed: told it is not saved");
+            // a direct SaveGame during a town move: the world's end drops the list, so nothing is listed or written, only told
+            load("save"); SaveRun.Cur = new SaveRun(); sCanList = true; sListed = 0; Sims3.Gameplay.GameStates.WorldMoveRequested = true; Sims3.Gameplay.GameStates.MovingWorldName = "x"; SgNotWritten(); sCanList = false;
+            Sims3.Gameplay.GameStates.WorldMoveRequested = false; Sims3.Gameplay.GameStates.MovingWorldName = null;
+            Ok(sNotice == kSgNotSaved && sListed == 0 && !SaveRun.Cur.sSgKeepOld && Kept && wrote() == "", "direct SaveGame during a town move: not saved, old save untouched, told, got " + sNotice);
             load("save"); SaveRun.Cur = new SaveRun(); sCanList = true; sListed = 0; SgNotWritten(); sCanList = false;
             Ok(sListed == 1 && string.IsNullOrEmpty(sNotice) && !SaveRun.Cur.sSgKeepOld, "direct SaveGame: listed for a new name, no 'not saved' beside it, got " + sNotice);
             Simulator.CurrentTask.Value = task;
