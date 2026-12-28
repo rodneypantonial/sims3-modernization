@@ -496,7 +496,28 @@ static void TestClPageCopy() {
     // page header unreadable: nothing proves the copy, not loaded
     put(hdr, &h, 10), forget(), assert(use("bad") && !wcscmp(out, page) && ClCopyMake(r) == -1);
     DeleteFileW(hdr), forget(), assert(use("bad") && !wcscmp(out, page));
-    put(hdr, &h, sizeof h);
+    // header unreadable or gone, the row's stamp known: the copy loads and writes header and page again
+    const ClCopyJob sj = ClCopyOf(page, 0xA, 1, 0x77, 0xAB, 5, h.headerCrc), wj = ClCopyOf(page, 0xA, 1, 0x77, 0xAB, 5, h.headerCrc + 1);
+    auto take = [&](const ClCopyJob& k) { forget(), wcscpy_s(out, page); return !ClPageOrCopy("bad", k, out) && !wcscmp(out, copy); };
+    put(hdr, &h, 10), assert(!take(wj) && !take(j));  // wrong stamp, no stamp
+    ClCopyJob wr = wj;
+    wr.renew = true, assert(ClCopyMake(wr) == -1 && ClPairCheck(page, j));
+    assert(take(sj)), idle(), assert(!ClPairCheck(page, j));  // header unreadable, right stamp
+    DeleteFileW(hdr), assert(take(sj)), idle(), assert(!ClPairCheck(page, j));
+    DeleteFileW(page), DeleteFileW(hdr), assert(take(sj)), idle(), assert(!ClPairCheck(page, j));  // page file missing
+    put(page, pkg, 0), put(hdr, &h, 0), assert(take(sj)), idle(), assert(!ClPairCheck(page, j));  // both empty
+    put(chdr, &old, sizeof old), put(hdr, &h, 10), assert(!take(sj));  // an older copy after a downgrade
+    put(chdr, &h, sizeof h), put(hdr, &h, sizeof h);
+    // the row keeps the stamp through the manifest; a manifest without the column reads 0
+    ClLot sr = {}, rb[2] = {};
+    sr.id = 0xA, sr.gen = 1, sr.flags = CL_PAGED, sr.seal = h.headerCrc;
+    char mb[512];
+    wchar_t ms[MAX_PATH];
+    ClU64 mg, mt, mz, mm;
+    const int mn = ClFormat(mb, sizeof mb, 1, 2, 3, 4, L"-", &sr, 1);
+    assert(mn > 0 && ClParse(mb, (size_t)mn, &mg, &mt, &mz, &mm, ms, rb, 2) == 1 && rb[0].seal == h.headerCrc && rb[0].gen == 1 && !rb[0].t0);
+    const char* ol = "000000000000000a 1 0 0 8388608 0 00000001\n";
+    assert(ClParseList(ol, strlen(ol), rb, 2) == 1 && rb[0].gen == 1 && !rb[0].seal);
     // retries of one (lot, generation) post and read once
     DeleteFileW(copy), forget(), assert(!use(NULL));
     idle(), assert(there(copy));

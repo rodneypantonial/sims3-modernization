@@ -146,7 +146,7 @@ static const DWORD CL_NATIVE_ONLY = CL_FOREIGN | CL_REFILL;  // set by native on
 // a paged row has a 7th column, its page generation. CL_SAME lives in `defer` (in memory only, never written): a paged lot
 // unchanged since the world file (saved as a born row).
 static const DWORD CL_SAME = 0x200;
-struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext, gen; ClU64 t0; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits + CL_SAME, this session only (never in a file); gen: 7th column, CL_PAGED rows only
+struct ClLot { ClU64 id; DWORD count, census, worth, flags, defer, ext, gen; ClU64 t0; DWORD seal; };  // ext: §55 second row word (6th column); defer: CL_DEF_* bits + CL_SAME, this session only (never in a file); gen: 7th column, CL_PAGED rows only; seal: 9th, the page header's CRC (0 = none), proves PageCopy's copy when the header is lost
 // CL_SLDEF lives in `defer` (session only, never written): deferred on a save load ([Clouded] SaveLoad, docs/370 §10.1: source the
 // save's .nhd working copy, binds by save index at page-in)
 static const DWORD CL_SLDEF = 0x400;
@@ -306,10 +306,10 @@ static int ClParseList(const char* p, size_t n, ClLot* out, int cap) {
         i++;
         line[j] = 0;
         ClU64 id = 0;
-        unsigned long c = 0, h = 0, w = 0, f = 0, x = 0, g = 0;
+        unsigned long c = 0, h = 0, w = 0, f = 0, x = 0, g = 0, s = 0;
         ClU64 t0 = 0;  // docs/1001: 8th column, a carried defer row's T0 (0 = none)
-        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu %lu %lx %I64x", &id, &c, &h, &w, &f, &x, &g, &t0) < 1 || !id) continue;
-        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].defer = 0, out[k].ext = x, out[k].gen = (f & CL_PAGED) ? g : 0, out[k].t0 = t0;
+        if (line[0] == '#' || sscanf_s(line, "%I64x %lu %lx %lu %lu %lu %lx %I64x %lx", &id, &c, &h, &w, &f, &x, &g, &t0, &s) < 1 || !id) continue;
+        out[k].id = id, out[k].count = c, out[k].census = h, out[k].worth = w, out[k].flags = f, out[k].defer = 0, out[k].ext = x, out[k].gen = (f & CL_PAGED) ? g : 0, out[k].t0 = t0, out[k].seal = (f & CL_PAGED) ? s : 0;
         k++;
     }
     return k;
@@ -335,8 +335,9 @@ static int ClFormat(char* out, size_t cap, ClU64 guid, ClU64 ticks, ClU64 size, 
     int k = _snprintf_s(out, cap, _TRUNCATE, "clouded-born 1 guid=%016I64x ticks=%016I64x size=%I64u time=%016I64x src=%s\n", guid, ticks, size, time, path);
     for (int i = 0; i < n && k > 0 && (size_t)k < cap; i++) {
         const ClLot& r = lots[i];  // the generation column only on paged rows: a born row stays 6 columns (§55)
-        const int m = (r.flags & CL_PAGED) ? _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu %08lx\n", r.id, r.count, r.census, r.worth, r.flags, r.ext, r.gen)
-                                           : _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu\n", r.id, r.count, r.census, r.worth, r.flags, r.ext);
+        char tail[32] = "";  // 7th gen; 8th t0 (0) and 9th seal only when the row has one
+        if (r.flags & CL_PAGED) _snprintf_s(tail, sizeof tail, _TRUNCATE, r.seal ? " %08lx 0 %08lx" : " %08lx", r.gen, r.seal);
+        const int m = _snprintf_s(out + k, cap - k, _TRUNCATE, "%016I64x %lu %08lx %lu %lu %lu%s\n", r.id, r.count, r.census, r.worth, r.flags, r.ext, tail);
         k = m < 0 ? -1 : k + m;
     }
     return k > 0 && (size_t)k < cap ? k : -1;
@@ -2228,14 +2229,14 @@ static DWORD ClWorldHash() {
 #include "clouded-offload.inl"  // docs/395 [Clouded] Offload: the file worker (flush, snapshot, prune, page check, prefetch)
 #include "clouded-carry.inl"  // docs/1001 [Clouded] CarrySave: the record patch (pure) and the save-time carry
 // the page file of a paged row, checked against its header (CRC, length, lot, generation, game, world, build); NULL = good
-static const char* ClPageFile(ClU64 id, DWORD gen, wchar_t* page) {
+static const char* ClPageFile(ClU64 id, DWORD gen, DWORD seal, wchar_t* page) {
     wchar_t dir[MAX_PATH], name[40], hdr[MAX_PATH];
     if (!ClDir(dir)) return "no game folder (guid or world unknown)";
     ClPageName(name, 40, id, gen);
     _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
     const char* cached = NULL;  // docs/395: the worker's verdict for these inputs, both files unchanged since its read
     const int hit = CoCheckTake(id, gen, page, hdr, g_clGuid, ClWorldHash(), ClStamp(), &cached);
-    const ClCopyJob cj = ClCopyOf(page, id, gen, g_clGuid, ClWorldHash(), ClStamp());
+    const ClCopyJob cj = ClCopyOf(page, id, gen, g_clGuid, ClWorldHash(), ClStamp(), seal);
     if (hit && !g_coVerify) return ClPageOrCopy(cached, cj, page);
     DWORD hn = 0, pn = 0;
     const LONGLONG q0 = ClQpc();
@@ -2304,7 +2305,7 @@ static int ClPageInPrep(ClU64 id, ClPrep& p) {
     const LONGLONG tOpen = ClQpc();  // docs/384 §7: page check (read, CRC) + package open
     if (g_clCostOn) memset(g_clCost, 0, sizeof g_clCost);
     if (paged) {
-        const char* bad = ClPageFile(id, g_clSet[k].gen, page);
+        const char* bad = ClPageFile(id, g_clSet[k].gen, g_clSet[k].seal, page);
         if (bad) {
             Log("clouded: recloud page-refused lot=0x%016I64X gen=%lu: %s", id, g_clSet[k].gen, bad);
             return -4;
@@ -2691,7 +2692,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     }
     if (CoFlushOn()) g_coPageFor = g_clOut.page, g_coPageId = id, CoPostFlush(g_clOut.page, NULL, 0), g_coPageFor = NULL;  // docs/395: the page's flush
     CoPostCheck(id, g_clOut.gen, false);  // docs/395: its check before its page-in (FIFO: after the flush)
-    ClCopyNewPage(ClCopyOf(g_clOut.page, id, g_clOut.gen, g_clGuid, ClWorldHash(), ClStamp()));  // [Clouded] PageCopy
+    ClCopyNewPage(ClCopyOf(g_clOut.page, id, g_clOut.gen, g_clGuid, ClWorldHash(), ClStamp(), h.headerCrc));  // [Clouded] PageCopy
     // docs/370 §75.10 (RC1c, exactness): every re-clouded lot is a page row; same=1 is never honoured, even from an older managed
     // build, because the id:class census behind it cannot see a moved or state-changed object (the world file would refill it).
     // shortcut: CL_SAME plumbing stays (rows, ClSaveRow, selftest), unused; delete it if no exact page == world-file compare comes.
@@ -2700,7 +2701,7 @@ static int ClOutWriteImpl(int count, DWORD census, int same) {
     ClLot& row = g_clSet[g_clSetN++];
     g_clGen++;
     ClLqPub(g_clSet, g_clSetN);
-    row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = ClPageRowFlags(keeps), row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen;
+    row.id = id, row.count = (DWORD)count, row.census = census, row.worth = 0, row.ext = 0, row.flags = ClPageRowFlags(keeps), row.defer = sameOk ? CL_SAME : 0, row.gen = g_clOut.gen, row.seal = h.headerCrc;
     if (rckKeeps) Log("clouded: recloud keep row lot=0x%016I64X dropped=%d kept=%d (session only)", id, ClRckCount(id), ClRckKept(id));
     InterlockedIncrement(&g_clPagesW);
     Log("clouded: recloud page-written lot=0x%016I64X gen=%lu objects=%d census=%08lx bytes=%lu crc=%08lx%s page files written %ld read %ld left=%d", id, g_clOut.gen, count, census, len, crc,
@@ -2796,7 +2797,7 @@ static int ClManifestPrepare() {
     // to an older manifest naming lots filled since
     if (!n && (!ClDir(dir) || !ClLedger(false))) return g_clPend = 0;
     if (n && !ClDir(dir)) return -1;
-    static char buf[CL_MAX * 64 + MAX_PATH * 3 + 200];
+    static char buf[CL_MAX * 112 + MAX_PATH * 3 + 200];
     const int len = ClFormat(buf, sizeof buf, g_clGuid, g_clTicks, g_clSrcSize, g_clSrcTime, g_clSrc[0] ? g_clSrc : L"-", keep, n);
     ClPendPath(dir, pend, txt);
     if (len <= 0 || !ClWriteAll(pend, buf, (DWORD)len, true)) {
@@ -3958,7 +3959,7 @@ static int ClCarryStage(ClU64 id, ClU64 t0) {
     const int k = ClFind(g_clDefList, g_clDefListN, id), s = ClFind(g_clSet, g_clSetN, id);
     if (k < 0 || s < 0 || !(g_clSet[s].defer & CL_SLDEF)) return -4;
     g_clStage[g_clStageN] = g_clDefList[k];
-    g_clStage[g_clStageN].defer = 0, g_clStage[g_clStageN].ext = 0, g_clStage[g_clStageN].gen = 0, g_clStage[g_clStageN].t0 = ClCarryRowT0(true, t0);
+    g_clStage[g_clStageN].defer = 0, g_clStage[g_clStageN].ext = 0, g_clStage[g_clStageN].gen = 0, g_clStage[g_clStageN].seal = 0, g_clStage[g_clStageN].t0 = ClCarryRowT0(true, t0);
     return ++g_clStageN;
 }
 // save-load defer ICs: op 0 begin staging (source of lot id), 1 add row, 4 add a vacant-home row, 2 drop the staging, 3 arm (lo 1) / disarm the deferral,

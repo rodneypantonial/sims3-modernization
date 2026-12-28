@@ -1,6 +1,7 @@
 // lot-page-copy-1228 [Clouded] PageCopy=1 (default 1): a second, verified copy of each re-cloud page (copy.<id>.<gen>.pkg + .hdr),
 // written on a pool thread. A generation number can come again (an asi without PageCopy prunes the page and keeps the copy), so the
-// copy is used only when its header is the page's own, byte for byte: a page whose header cannot be read has no proof and is refused.
+// copy is used only when its header is the page's own, byte for byte, or, with the page's header unreadable or gone, when its CRC is
+// the one the lot's manifest row holds (seal). No seal (older manifest, or one an older asi wrote): refused.
 // A damaged page is kept aside and written again from the copy. Included by clouded.cpp before ClPruneRun.
 static int g_clCopyOn = 1;
 static ClU64 g_clCopyCap = 1024ull << 20;  // per world folder; over it no new copy is written (nothing is ever deleted for room)
@@ -8,12 +9,12 @@ static volatile LONG g_clCopyFull;         // "over the cap" logged
 static volatile LONG g_clCopyPending;      // jobs queued or running: they hold files open
 struct ClCopyJob {
     ClU64 id, guid;
-    DWORD gen, world, stamp;
+    DWORD gen, world, stamp, seal;
     bool renew;
     wchar_t page[MAX_PATH];
 };
-static ClCopyJob ClCopyOf(const wchar_t* page, ClU64 id, DWORD gen, ClU64 guid, DWORD world, DWORD stamp) {
-    ClCopyJob j = {id, guid, gen, world, stamp, false};
+static ClCopyJob ClCopyOf(const wchar_t* page, ClU64 id, DWORD gen, ClU64 guid, DWORD world, DWORD stamp, DWORD seal = 0) {
+    ClCopyJob j = {id, guid, gen, world, stamp, seal, false};
     wcscpy_s(j.page, page);
     return j;
 }
@@ -79,6 +80,12 @@ static u8* ClPageHdrRead(const wchar_t* page) {  // NULL = no readable header (t
     if (h && n == sizeof(ClPageHdr) && ClHdrOk(h)) return h;
     return free(h), (u8*)NULL;
 }
+// NULL = the copy header h (checked) is this page's: the page's own header bytes, or the row's seal when those are lost
+static const char* ClCopyProof(const u8* own, const u8* h, DWORD seal) {
+    if (own) return memcmp(own, h, sizeof(ClPageHdr)) ? "the copy is of another write of this generation" : NULL;
+    if (!seal) return "the page header is unreadable and the lot row holds no stamp, nothing proves the copy is this page";
+    return ((const ClPageHdr*)h)->headerCrc == seal ? NULL : "the page header is unreadable and the copy does not match the row's stamp";
+}
 // 1 written and read back, 0 nothing to do, -1 the page is not good (and no renewal can help), -2 over the cap, -3 write or
 // read-back failed. A good page decides what the copy holds; with `renew` (the copy was used) the copy writes the page again.
 // shortcut: a prune between the read and the write leaves an orphan or stale copy (the header compare refuses it)
@@ -90,7 +97,7 @@ static int ClCopyMake(const ClCopyJob& j) {
     const char* bad = ClPairRead(j.page, j, &h, &p, &pn);
     const bool copyGood = !ClPairRead(copy, j, &ch, &cp, &cn);
     u8* own = ClPageHdrRead(j.page);
-    const bool same = copyGood && own && !memcmp(own, ch, sizeof(ClPageHdr));
+    const bool same = copyGood && !ClCopyProof(own, ch, j.seal);
     int rc = same ? 0 : -1;
     if (!bad && !same) {
         _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
@@ -134,7 +141,7 @@ static int ClOpenFail(bool paged) { return paged && g_clCopyPending ? -8 : -6; }
 // what was already done for a (lot, generation), so page-in retries read and post nothing again. Sim thread only.
 struct ClCopyDone {
     ClU64 id, guid;
-    DWORD gen, world, stamp;
+    DWORD gen, world, stamp, seal;
     int copy;  // 0 not read, 1 usable, -1 not
 };
 static ClCopyDone g_clCopyDone[64];
@@ -142,9 +149,9 @@ static int g_clCopyDoneAt;
 static ClCopyDone* ClCopySeen(const ClCopyJob& j, bool* fresh) {
     *fresh = false;
     for (ClCopyDone& d : g_clCopyDone)
-        if (d.id == j.id && d.guid == j.guid && d.gen == j.gen && d.world == j.world && d.stamp == j.stamp) return &d;
+        if (d.id == j.id && d.guid == j.guid && d.gen == j.gen && d.world == j.world && d.stamp == j.stamp && d.seal == j.seal) return &d;
     ClCopyDone* d = &g_clCopyDone[g_clCopyDoneAt++ % 64];
-    const ClCopyDone n = {j.id, j.guid, j.gen, j.world, j.stamp, 0};
+    const ClCopyDone n = {j.id, j.guid, j.gen, j.world, j.stamp, j.seal, 0};
     *d = n, *fresh = true;
     return d;
 }
@@ -170,8 +177,7 @@ static const char* ClPageOrCopy(const char* why, const ClCopyJob& j, wchar_t* pa
         u8 *h, *p;
         DWORD pn;
         const char* bad = ClPairRead(copy, j, &h, &p, &pn);
-        if (!bad && !own) bad = "the page header is unreadable, nothing proves the copy is this page";
-        if (!bad && memcmp(own, h, sizeof(ClPageHdr))) bad = "the copy is of another write of this generation";
+        if (!bad) bad = ClCopyProof(own, h, j.seal);
         free(own), free(h), free(p);
         d->copy = bad ? -1 : 1;
         if (bad) {
