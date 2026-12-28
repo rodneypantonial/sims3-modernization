@@ -1,7 +1,7 @@
 // MoveHook and its one second save against model game types (run.ts cuts them out of CloudedTravelHold.cs)
 using System;
 using Ts3Fixes;
-namespace Sims3.SimIFace { public struct ObjectGuid { public static ObjectGuid InvalidObjectGuid; } }
+namespace Sims3.SimIFace { public struct ObjectGuid { public static ObjectGuid InvalidObjectGuid; } public class ResetException : Exception { } }
 namespace Sims3.UI
 {
     public class StyledNotification { public enum NotificationStyle { kSystemMessage } }
@@ -9,8 +9,8 @@ namespace Sims3.UI
     {
         public string SaveName = "Town.sims3";
         public int Saves;
-        public bool Result, Refused;
-        public bool SaveGame(bool a, bool b, bool c) { Saves++; if (Refused) new SaveRun().MoveBegin(1); return Result; }
+        public bool Result, Refused, Reset;
+        public bool SaveGame(bool a, bool b, bool c) { Saves++; if (Reset) throw new Sims3.SimIFace.ResetException(); if (Refused) new SaveRun().MoveBegin(1); return Result; }
     }
     public class Responder { public static Responder Instance = new Responder(); public Options OptionsModel = new Options(); }
 }
@@ -29,6 +29,8 @@ namespace Ts3Fixes
         public static ulong sSgRedone;
         static bool SbBusy() { return Busy; }
         static bool SbLent() { return Lent; }
+        public static int Waits;   // SbWait: the shipped one has the ceiling and rethrows ResetException
+        static void SbWait(string kind, int t0, bool queued, string asked) { if (kind != CloudedSaveGuardCore.kMove || queued) throw new Exception("SbWait " + kind); if (Busy || Lent) Waits++; Busy = Lent = false; }
         public static bool NoName; public static int Taken = 1;
         static bool CnThere(string n) { if (NoName) return true; int i; if (n == "Town - separate") return Taken >= 1; return int.TryParse(n.Substring(n.LastIndexOf(' ') + 1), out i) && i <= Taken; }
         static void ThLog(string s) { }
@@ -64,6 +66,7 @@ namespace Ts3Fixes
             Run("150 names taken: the next one", false, false, true, false, true, 1, "Town - separate 151.sims3");
             Fixes.Taken = 1; Fixes.Busy = true;
             Run("another save runs: waits, then saves", false, false, true, false, true, 1, "Town - separate 2.sims3");
+            if (Fixes.Waits != 1) { Console.WriteLine("FAIL move: not through SbWait waits=" + Fixes.Waits); sBad++; }
             Fixes.Lent = true;
             Run("SaveName is lent: waits, then saves", false, false, true, false, true, 1, "Town - separate 2.sims3");
             if (sBad == 0) Console.WriteLine("travelhold town move ok");

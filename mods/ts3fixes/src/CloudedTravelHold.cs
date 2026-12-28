@@ -512,9 +512,9 @@ namespace Ts3Fixes
             static bool MoveRedo()
             {
                 if (sSgRedone == Simulator.CurrentTask.Value) return false;
-                // another save is writing: the second try starts by itself when it has finished (SaveGate and SbLent free a dead one)
-                // mutant: ["the second try does not wait for another save", "while (SbBusy() || SbLent()) using", "if (false) using"]
-                while (SbBusy() || SbLent()) using (SaveRun.Yield()) Simulator.Sleep(0);
+                // another save is writing: the second try starts when it has finished; SbWait has the ceiling for a hung one
+                // mutant: ["the second try does not wait for another save", "SbWait(CloudedSaveGuardCore.kMove, System.Environment.TickCount, false, null);", ""]
+                SbWait(CloudedSaveGuardCore.kMove, System.Environment.TickCount, false, null);
                 bool moving = GameStates.WorldMoveRequested, saved = false;
                 try
                 {
