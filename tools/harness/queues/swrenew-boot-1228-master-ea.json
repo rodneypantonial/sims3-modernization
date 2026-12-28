@@ -1,5 +1,5 @@
 {
- "note": "swrenew boot fix re-applied on master (docs/12386): the checks of swrenew-boot-1227-rerun1-ea (ran 2026-12-27, both PASS) with the bugfix/swrenew-on-master-1228 builds. snb-off: old asi with the newer package must boot. snb-on: the new pair. Not covered: no asi at all.",
+ "note": "swrenew boot fix re-applied on master (docs/12388): the checks of swrenew-boot-1227-rerun1-ea (ran 2026-12-27, both PASS) with the bugfix/swrenew-on-master-1228 builds. snb-off: old asi with the newer package must boot. snb-on: the new pair. Not covered: no asi at all.",
  "agentPackage": "game-copy/ts3agent.package.claims-tied-fix-1223b-ea169",
  "gateBranch": "bugfix/swrenew-on-master-1228",
  "edition": "ea",

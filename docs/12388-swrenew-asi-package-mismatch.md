@@ -1,4 +1,4 @@
-# 12386. SwRenew boot crash: ts3native asi older than the ts3fixes package
+# 12388. SwRenew boot crash: ts3native asi older than the ts3fixes package
 
 Branch `bugfix/swrenew-on-master-1228` (from dev/master 332866d2c8), a re-apply of `bugfix/swrenew-null-1227`.
 Triage history and addresses: `docs/handoff/swrenew-null-1227.md`.
@@ -14,7 +14,7 @@ as the trigger is inferred].
 - Lines written before `Apply` wait in `sNgPending` and are flushed into the applied list.
 - Every step of the constructor has its own try block: nothing escapes the class init.
 - The "mod off" notice counts as told only after `StyledNotification.Show` returned (3 tries, one per world load).
-- `IlpRun` (native) handles a transform that left no code: clears the "transformed" bit and logs `il transform: no code`.
+- The native part of the old branch (`IlpRun` handling of a transform that left no code) is not in this port.
 - Harness: job key `expectCrash`; `builds.ts add` and the queue dry run refuse a wrong-edition asi (docs/1014).
 
 No new switch. No teleport, faked result or save-changing path, so no household exemption is needed.
@@ -35,8 +35,9 @@ No new switch. No teleport, faked result or save-changing path, so no household 
 - `PatchCounters` answers zeros with the mod off, so only `GoHome.Run: ok` proves the patches.
 - snb-on runs master's asi with an ini taken from the rc1219d set: keys added on master since then take their code default.
 - The crash signature is EA 1.69 only; the queue is `edition: ea`.
-- Open flag window: a second thread reading bit 0x100 (0xE56370) between EA setting it (0xE64AE3) and `IlpRun` clearing it
-  still jumps to 0. Not needed for the two known hits; build a hook at 0xE64AE3 only if a `no code (failed)` line shows up.
+- Open flag window: a second thread reading bit 0x100 (0xE56370) between EA setting it (0xE64AE3) and the bit being cleared
+  still jumps to 0. Not needed for the two known hits.
+- Known leftover: the comment at `mods/ts3fixes/src/Instantiator.cs:2160` cites docs/1061, which is not in this tree.
 
 ## Test status
 - Old branch builds, in game: the pre-fix pair reproduced (`swrenew-boot-prefix-1227-ea`, 2026-12-27); `snb-off` and `snb-on`
