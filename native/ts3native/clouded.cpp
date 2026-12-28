@@ -814,9 +814,9 @@ static void ClCopyOrphans(const wchar_t* dir, const ClLot* rows, int n, const Cl
     } while (FindNextFileW(h, &d));
     FindClose(h);
 }
-// the live rows and every born.* manifest's (.pending too: its save may be the one a load finds); -1 = one cannot be read.
-// The caller frees *out in both cases.
-static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot** out) {
+// the live rows and every born.* manifest's (.pending too: its save may be the one a load finds); -1 = one cannot be read,
+// unless skipBad leaves that one out. The caller frees *out in both cases.
+static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot** out, bool skipBad = false) {
     int cap = CL_MAX * (CL_KEEP + 1), n = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
     ClLot* rows = *out = (ClLot*)malloc(cap * sizeof(ClLot));
     if (!rows) return -1;
@@ -840,11 +840,11 @@ static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot**
             }
             const int k = p ? ClParse((const char*)p, len, &gid, &tk, &sz, &tm, src, rows + n, CL_MAX) : -1;
             free(p);
-            if (k < 0) {
+            if (k < 0 && !skipBad) {
                 FindClose(h);
                 return -1;
             }
-            n += k;
+            if (k > 0) n += k;
         } while (FindNextFileW(h, &d));
         FindClose(h);
     }
@@ -2552,7 +2552,7 @@ static DWORD ClNextGenIn(const wchar_t* dir, ClU64 id) {
     }
     DWORD gen = ClNextGen(id, ptrs, n);
     ClLot* rows = NULL;  // a manifest can name a page that is gone: that generation stays its own
-    const int rn = ClNamedRows(dir, NULL, 0, &rows);  // unreadable manifest: the files alone decide, the stamp check still refuses
+    const int rn = ClNamedRows(dir, NULL, 0, &rows, true);  // an unreadable manifest hides only its own rows
     for (int i = 0; i < rn && gen; i++)
         if (rows[i].id == id && (rows[i].flags & CL_PAGED) && rows[i].gen >= gen) gen = rows[i].gen + 1;
     free(rows);

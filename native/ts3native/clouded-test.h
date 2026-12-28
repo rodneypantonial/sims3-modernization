@@ -659,6 +659,18 @@ static void TestClPageFile() {
     const int len = ClFormat(text, sizeof text, g_clGuid, 0x77, 0, 0, L"C:\\none\\Page Test.world", &row, 1);
     put(man, text, (DWORD)len);
     assert(ClNextGenIn(dir, 0xA) == 6 && ClNextGenIn(dir, 0xB) == 1);
+    {  // an unreadable manifest hides only its own rows from the guard; the prune still keeps everything
+        wchar_t junk[MAX_PATH];
+        for (const wchar_t* at : {L"0000000000000001", L"0000000000000099"}) {  // one before and one after the good one
+            _snwprintf_s(junk, MAX_PATH, _TRUNCATE, L"%s\\born.%s.txt", dir, at);
+            put(junk, "junk", 4);
+        }
+        assert(ClNextGenIn(dir, 0xA) == 6);
+        ClLot* rows = NULL;
+        assert(ClNamedRows(dir, NULL, 0, &rows) == -1);
+        free(rows);
+        DeleteFileW(junk), _snwprintf_s(junk, MAX_PATH, _TRUNCATE, L"%s\\born.0000000000000001.txt", dir), DeleteFileW(junk);
+    }
     // a locked page or header is busy, not damaged or missing; the worker keeps no verdict of it
     DeleteFileW(man), put(page, pa, sizeof pa), put(hdr, &a, sizeof a);
     auto busy = [&](const wchar_t* f, bool ranged) {
