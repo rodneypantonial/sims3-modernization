@@ -2,7 +2,7 @@
   "note": "quit-sim-reset-ea-1228 (docs/12389), EA 1.69, correctness, NOT RUN: one save+reload with quitsimreset off, then on. ON passes only with a final line with skipped > 0, save and reload fine, 0 script errors.",
   "independentJobs": true,
   "gateBranch": "bugfix/quit-sim-reset-ea-1228",
-  "agentPackage": "game-copy/ts3agent.package.v037-ea-smoke-1228-ea169",
+  "agentPackage": "game-copy/ts3agent.package.quit-sim-reset-1228d-ea169",
   "edition": "ea",
   "rewind": "off",
   "rewindReason": "one save and reload per arm",
@@ -194,7 +194,7 @@
       "note": "[est 12 min] quit-sim-reset-ea-off: quitsimreset off. Record from ts3native.log at the quit, both arms: the 'sync burst first'/'sync burst frame' lines between save end and the load line (frame ms, plan count); none = write none. No burst rule in logForbid: OFF is the comparison.",
       "asi": "game-copy/ts3native.asi.v037-ea-smoke-1228-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-ea-smoke-1228-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228c-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228d-ea169",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -240,14 +240,14 @@
         "StallWatch.KeepNoSim": 1,
         "StallWatch.StackKB": 1024
       },
-      "pinReason": "asi, ini, agent: released v0.3.7 EA set v037-ea-smoke-1228-ea169; ts3fixes: this branch (docs/data/builds.json)."
+      "pinReason": "asi, ini: released v0.3.7 EA set v037-ea-smoke-1228-ea169; ts3fixes, ts3agent: this branch (docs/data/builds.json)."
     },
     {
       "id": "quit-sim-reset-ea-on",
       "note": "[est 12 min] quit-sim-reset-ea-on: quitsimreset on. Record from ts3native.log at the quit, both arms: the 'sync burst first'/'sync burst frame' lines between save end and the load line (frame ms, plan count); none = write none. No burst rule in logForbid: OFF is the comparison.",
       "asi": "game-copy/ts3native.asi.v037-ea-smoke-1228-ea169",
       "iniBase": "game-copy/ts3native.ini.v037-ea-smoke-1228-ea169",
-      "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228c-ea169",
+      "fixesPackage": "game-copy/ts3fixes.package.quit-sim-reset-1228d-ea169",
       "releaseDefaults": true,
       "save": "Baseline-BP-Spring",
       "gameArgs": [
@@ -292,7 +292,7 @@
         "StallWatch.KeepNoSim": 1,
         "StallWatch.StackKB": 1024
       },
-      "pinReason": "asi, ini, agent: released v0.3.7 EA set v037-ea-smoke-1228-ea169; ts3fixes: this branch (docs/data/builds.json)."
+      "pinReason": "asi, ini: released v0.3.7 EA set v037-ea-smoke-1228-ea169; ts3fixes, ts3agent: this branch (docs/data/builds.json)."
     }
   ]
 }
