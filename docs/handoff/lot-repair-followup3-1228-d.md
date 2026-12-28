@@ -111,3 +111,7 @@ list named at gen N (which also loaded the older gen silently).
 - Busy/damaged: the scan reads page and copy itself; 250 ms lock budget per scan; `<page>.retry` for a later load.
 - Unproven: nothing run in game; the `ClPageInPrep` line that turns the mark into `g_clOlderIn` is unreachable in selftest
   (no lot there, rc -5); no real lock by another process.
+- Checks: `selftest --clouded` 1.67 PASS. Undone one at a time, each fails `TestClPend`: result 3, the older mark, the
+  pending-job busy rule, the 250 ms lock retry, the retry mark's list time. ts3native and ts3fixes build for 1.67 and EA
+  1.69; both asi registered (`ts3native.asi.lot-repair-stale-1228[-ea169]`). Not run: full selftest, saveguard, saveaudit,
+  cloudinggates, PLAN.md not updated.
