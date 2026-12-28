@@ -2481,6 +2481,8 @@ Full mod today (bp-wab, 2026-10-12): Bridgeport 37.8-41 iterations/s (+25-30% vs
 
 ## Where things stand
 - 2026-12-28 far events F3 NPC party hook frame (`bugfix/fevnpc-hookframe-1228` off 9ea20af9e, NOT RUN in game, not packaged/registered): the `DisplayInvitation.Init` hook kept a `FevRec` in a frame that may wait, so the game would refuse to save the task; the add moved to `FevNpcAdd`. Review fixes: one bring per party, only while EA waits and no household guest is invited, ForcePlaceSim hook dropped (yielding off instead). Smoke queues need a repin.
+||||||| 9ea20af9e
+- 2026-12-28 far events fix (`bugfix/fev-stagewait-1228`, needs fold; docs/1064): a household Sim ordered to a lot parked for a held stage no longer waits for the stage (up to the 5 s edge cap); the lot shows and the build goes on behind it. Source-rule selftest, 1.67 and 1.69 compile, not run in game.
 - 2026-12-27 far events F3 NPC party (`feature/far-events-npcparty-1227`, NOT RUN in game, not merged): `farevnpcparty` default OFF; EA runs the unseen party, guests are brought when viewed. Smoke queue `far-events-npcparty-smoke-1227.json` dry run ok. Rule review, selftest-all and gate-check not done. Handoff `docs/handoff/far-events-npcparty-1227.md` part 9.
 
 - 2026-12-27 far events not-held live events (`feature/far-events-core-live-1227`, needs fold; docs/1064): `StageLive` builds guests behind the clouded lot for events EA runs; claimed guests keep their body (`UdTied`); arriving NPC guests walk in hidden; a household Sim no longer stops a live build; far features skip an event lot (`FevOwnsLot`). Default off, not game tested.

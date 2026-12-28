@@ -122,6 +122,7 @@ for (const [text, a] of [
   [fe, 'return !st.Sims.Contains(id) && (id == st.R.Host'],
   [fe, 'st.Hh = st.Live && FevComing(r);'],
   [fe, '!st.Done && !st.Hh; }'],
+  [fe, 'return SpiWaitState(lot) == 0 && sFevStages.TryGetValue(lot, out st)'],   // a household Sim on the way never waits
   [fe, 'if (hh && !(live && Household.ActiveHousehold != null)) return;'],
   [fe, 'if (hh) return;'],
   [fe, 'if (keep && st.Hh) keep = !HhLinkedNpc(s, s.CurrentInteraction);'],
