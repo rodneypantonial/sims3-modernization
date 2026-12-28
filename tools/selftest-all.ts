@@ -299,6 +299,7 @@ const LOCAL_ONLY: Record<string, { why: string; needs?: string }> = {
   'tools/selftest/petstock/run.ts': CSC,
   'tools/selftest/recskipensure/run.ts': CSC,
   'tools/selftest/cloudeddeeds/run.ts': CSC,
+  'tools/selftest/resortstaff/run.ts': CSC,
   'tools/selftest/cloudedmasterpush/run.ts': CSC,
   'tools/selftest/cloudedsaveloadgroups/run.ts': CSC,
   'tools/selftest/cloudedsliced/run.ts': CSC,

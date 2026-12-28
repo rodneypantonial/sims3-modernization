@@ -1967,6 +1967,7 @@ namespace Ts3Fixes
                 if (hullWhy != null) throw new InvalidOperationException(hullWhy);
                 CdForget(id);   // the clouded-create detector's next look at this lot is a baseline
                 FpRcHold(id, fpOut);   // §145.7: the lot goes out, its page-out fingerprints wait for the page-in check
+                sRs.Out(id, vector);   // CloudedResortStaff.cs: the staff records of these ids stay
                 CiResAdd(id, vector);   // docs/370 §65.8: the paged ids into the native reserve (a script create never draws them while out)
                 // drop: detach the kept objects, then EA's Destroy per vector object (EA's own teardown)
                 RcStage("detach");
@@ -2142,6 +2143,7 @@ namespace Ts3Fixes
             if (fz && FrozenPageOutCore.PreNote(true, s.OwnNext, s.Vector.Count)) noteOnly = FpoOwnNoteSlice(s, t0, budgetUs);   // sec. 10.3: all owners before any destroy, sliced
             if (s.RingOn) CloudedIc.DestroyRec(2, 1);   // docs/384 §4.1 r2k: destroys requested from here are the drop's (nested flush: depth)
             sMgOwn++;   // docs/402: the drop's own writes are never guarded
+            ulong rsWas = sRsDropping; sRsDropping = s.Id;
             string dg = CbDestroyEnter();   // docs/405 §9: a page-in asked inside the drop waits for the next CbStep
             try
             {
@@ -2176,7 +2178,7 @@ namespace Ts3Fixes
                 catch (Exception x) { DiagLine("recloud: drop native-only " + no.ToString("X16") + " threw " + x.GetType().Name); }
             }
             }
-            finally { sMgOwn--; if (s.RingOn) CloudedIc.DestroyRec(2, 0); CbDestroyLeave(dg); }
+            finally { sRsDropping = rsWas; sMgOwn--; if (s.RingOn) CloudedIc.DestroyRec(2, 0); CbDestroyLeave(dg); }
             if (fz) FpoLotSnap(s.Id, Sims3.Gameplay.Utilities.SimClock.CurrentTicks);   // sec. 10.3 O4: handles added in this slice start now
             long us = CbNowUs() - t0;
             s.Ticks++; s.BusyUs += us; if (us > s.MaxTickUs) s.MaxTickUs = us;
