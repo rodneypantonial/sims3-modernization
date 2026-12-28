@@ -1887,6 +1887,9 @@ namespace Ts3Fixes
             // H (the first unseen street point towards the goal; its own route, planned and followed here in its own task), then,
             // still unseen at H, is held for the rest of the walk and placed at the goal; the real plan from the goal is returned.
             // false = plan normally from where the Sim stands (at the start, or at H after the visible leg: nothing visible lost).
+            // Apart from UfLeave: its frame can be saved asleep (UfHold, TgHold) and must hold no struct of ours.
+            static void UfFillAsk(object route, Lot goalLot, Vector3 goal, RouteProfile prof) { sUfFill = new UfFill { Route = route, GoalLot = goalLot, Goal = goal, Prof = prof }; }
+
             bool UfLeave(Sim sim, Vector3 dest, out RoutePlanResult r)
             {
                 r = default(RoutePlanResult);
@@ -1909,7 +1912,7 @@ namespace Ts3Fixes
                 if (!IsPointRoutable(dest) || !prof.Ok) return UfNo(339);
                 bool? gv = UfVerdict(sim, goalLot, prof, dest);
                 if (gv == false) { c[322]++; return false; }
-                if (!gv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, GoalLot = goalLot, Goal = dest, Prof = prof }; return false; }
+                if (!gv.HasValue) { c[326]++; UfFillAsk(this, goalLot, dest, prof); return false; }
                 Vector3 h;
                 if (!UfColourA(start, sim.LotCurrent) || UfColourB(dest, goalLot) != 1) { c[322]++; return UfNo(338); }
                 if (!UfHandOff(start, dest, dist, out h)) { c[322]++; return false; }
