@@ -432,6 +432,24 @@ static class RecloudTest
                 Chk(f.Loose.Count == 1, "marker-purge: a list outside a dictionary is left");
             }
             Chk(RecloudCore.Recheck(true, false) && RecloudCore.Recheck(false, true) && !RecloudCore.Recheck(false, false), "recheck: household / unknown scope and instantiated Sims");
+            {
+                string why;
+                int[] sz = { 16, 32 }, ok = { 0, 0 }; long[] h = { 1, 2 };
+                List<int> c = RecloudCore.StampChanged(sz, h, ok, sz, new long[] { 1, 2 }, ok, out why);
+                Chk(c != null && c.Count == 0 && why == null, "stamp: unchanged passes");
+                c = RecloudCore.StampChanged(sz, h, ok, sz, new long[] { 1, 3 }, ok, out why);
+                Chk(c != null && c.Count == 1 && c[0] == 1, "stamp: changed node (a new reference is a new hash) found");
+                c = RecloudCore.StampChanged(sz, h, ok, new int[] { 20, 32 }, h, ok, out why);
+                Chk(c != null && c.Count == 1 && c[0] == 0, "stamp: changed size found");
+                Chk(RecloudCore.StampChanged(sz, h, ok, sz, h, new int[] { 0, 1 }, out why) == null && why == "unreadable", "stamp: freed node refused");
+                Chk(RecloudCore.StampChanged(sz, h, new int[] { 2, 0 }, sz, h, ok, out why) == null && why == "unreadable", "stamp: unreadable at the walk refused");
+                Chk(RecloudCore.StampChanged(sz, h, ok, new int[] { 16 }, new long[] { 1 }, new int[] { 0 }, out why) == null && why == "count", "stamp: count refused");
+                Dictionary<ulong, bool> seeded = new Dictionary<ulong, bool>(); seeded[5] = false; seeded[6] = true;
+                Chk(RecloudCore.StampSeedDoubt(seeded, 5, false, true) == null && RecloudCore.StampSeedDoubt(seeded, 6, true, false) == null, "stamp: same status passes");
+                Chk(RecloudCore.StampSeedDoubt(seeded, 5, true, false) == "household status" && RecloudCore.StampSeedDoubt(seeded, 6, false, false) == "household status", "stamp: household status change refused");
+                Chk(RecloudCore.StampSeedDoubt(seeded, 7, false, true) == "new description" && RecloudCore.StampSeedDoubt(seeded, 7, true, false) == "new description" && RecloudCore.StampSeedDoubt(seeded, 7, false, false) == null, "stamp: new description");
+                Chk(RecloudCore.StampExpand(2, false, 2, true) && RecloudCore.StampExpand(3, true, 1, false) && !RecloudCore.StampExpand(2, true, 2, true) && !RecloudCore.StampExpand(1, false, 2, false), "stamp: household reached first through an NPC expands again");
+            }
             Chk(RecloudCore.WalkStale(5, 5, 9, 9) == null && RecloudCore.WalkStale(5, 6, 9, 9) != null && RecloudCore.WalkStale(0, 0, 9, 9) != null && RecloudCore.WalkStale(5, 5, 9, 10) != null, "lot change, unreadable stamp or new Sim set: stale");
         }
         {   // docs/384 §4.1 r2j absorb index: every dead one taken once, the live ones stay, none tested again once taken
