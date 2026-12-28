@@ -6,6 +6,7 @@ using Sims3.SimIFace;
 
 namespace Sims3.SimIFace
 {
+    public class ResetException : Exception { }
     public static class Simulator
     {
         // the script host's answers: a started script, a queued start-up, neither (an effect, an object type without a script)
@@ -31,7 +32,7 @@ namespace Ts3Fixes
     public static partial class Fixes
     {
         public class M { public int State = -1, Native = 3, Visible = 3, Effects, Sims, SeenAtFinish, Twins, TwinFrames, InitFrames, Finishes, Loads, ModsTold; public bool Refuses, Kill, Gone, Throws, Linked, ReplayedFirst, TwinAtFinish; }
-        internal class CbCheck { public ulong Id; public int Passes; public bool Replayed; public List<ObjectGuid> Dropped; }
+        internal class CbCheck { public ulong Id; public int Passes; public bool Replayed, PreStart, Replaying; public int ReplayFail; public uint Flags; public List<ObjectGuid> Dropped; }
         internal class RcLot { public List<string> Census = new List<string> { "page" }, Pose; public bool Same; }
 
         public static readonly Dictionary<ulong, M> W = new Dictionary<ulong, M>();
@@ -62,6 +63,12 @@ namespace Ts3Fixes
             for (int i = 0; i < m.Sims; i++) l.Add(new GameObject { ObjectId = new ObjectGuid(id * 100 + 70 + (ulong)i) });
             return l.ToArray();
         }
+        // the save's replay of EA's world-start steps: nothing to do on the model world
+        static int sCdOwn;
+        static void SaveSleep(uint ticks) { Simulator.Sleep(ticks); }
+        static List<ObjectGuid> CbDropArchTwins(Lot lot, ulong id) { return new List<ObjectGuid>(); }
+        static int CbWorldStartReplay(Lot lot, uint flags) { return 0; }
+        static void CwtReplay(Lot lot) { }
         static long CbNowUs() { return 0; }
         static void DiagLine(string s) { Log.Add(s); }
         static bool FpoKillPending(ulong id) { return W[id].Kill; }
