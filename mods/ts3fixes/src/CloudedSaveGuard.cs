@@ -455,14 +455,19 @@ namespace Ts3Fixes
 
         static string SgRenamed(string file) { return "Your previous save could not be copied, so it was renamed instead. It is in your Saves folder as " + file + ".keep- and the date. To load it, give it a name ending in .sims3."; }
 
+        // native's result is told here: SgReplaced must not tell the same again (op 26: 1 = renamed, 3 = nothing kept; a split save, 4, stays to tell)
+        // mutant: ["a rename is told twice", "try { CloudedIc.Carry(26, res == 3 ? 1u : 3u, 0); }", "try { }"]
+        static void SgKeptTold(int res) { try { CloudedIc.Carry(26, res == 3 ? 1u : 3u, 0); } catch (Exception x) { SgThrew(0, "kept told", x); } }
+
         // the native backstop set the old save aside or wrote nothing on its own arm: the player is told here (native opens no dialog)
         // mutant: ["the backstop is not told", "r = CloudedIc.Carry(28, 0, 0);", ";"]
         static void SgBackstopTell(string kind)
         {
             int r = 0;
             try { r = CloudedIc.Carry(28, 0, 0); } catch (Exception x) { SgThrew(0, "backstop result", x); }
-            if (r == 3) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; }
+            if (r == 3) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; SgKeptTold(r); }
             if (r != -2) return;
+            SgKeptTold(r);
             PatchCounters()[9581]++;
             string l = "save-guard: not written over, no copy and no setting aside (backstop) kind=" + kind;
             ShortcutLog(l); DiagLine(l);
@@ -1289,10 +1294,11 @@ namespace Ts3Fixes
             if (armed == 1 && !now) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
             // native with strict off and no copy: the old save set aside and then written (3), or neither worked and nothing written (-2)
             // mutant: ["native's set aside is not told", "if (res == 3) {", "if (res == -9) {"]
-            if (res == 3) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; res = 1; }
+            if (res == 3) { SgSay(SgRenamed(sSgName + ".sims3")); SaveRun.Cur.sSgCopied = true; SgKeptTold(res); res = 1; }
             // mutant: ["native's unwritten save is not told", "if (res == -2) {", "if (res == -9) {"]
             if (res == -2)
             {
+                SgKeptTold(res);
                 PatchCounters()[9581]++;
                 string nw = "save-guard: not written over, no copy and no setting aside (native) kind=" + kind;
                 ShortcutLog(nw); DiagLine(nw);

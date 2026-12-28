@@ -51,8 +51,8 @@ namespace Ts3Fixes
         public static int Disarmed;   // op 13 id 1
         public static uint Strict;   // lo of the last arm (1 = a failed copy refuses)
         public static List<string> Marks = new List<string>(); public static int Copies, CopyNow = -1, Asides, AsideNow = -1;   // ops 19-21, 25
-        public static int Backstop;   // op 28: what native's backstop did (3 = set aside, -2 = not written)
-        public static int Carry(int op, uint lo, uint hi) { if (op == 20 || op == 21) { Marks.Add((op == 20 ? "+" : "-") + lo); return 1; } if (op == 25) { Asides++; return AsideNow; } if (op == 19) { Copies++; return CopyNow; } if (op == 28) return Backstop; if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
+        public static int Kept; public static int Backstop;   // op 28: what native's backstop did (3 = set aside, -2 = not written)
+        public static int Carry(int op, uint lo, uint hi) { if (op == 20 || op == 21) { Marks.Add((op == 20 ? "+" : "-") + lo); return 1; } if (op == 25) { Asides++; return AsideNow; } if (op == 19) { Copies++; return CopyNow; } if (op == 28) return Backstop; if (op == 26) { int k = Kept; if (lo == 0 || k == lo) Kept = 0; return lo == 0 ? k : 0; } if (op != 14) Fixes.Order.Add("carry" + op); if (op == 12) Strict = lo; if (op == 13 && lo == 1) { Disarmed++; return 0; } return op == 12 ? Armed : op == 13 ? KeepRes : op == 14 ? Refusals : op == 15 ? ListArm(lo) : op == 16 ? ListRes : -1; }
         public static int ListArmed = 1, ListRes = 1; public static uint ListStrict;   // the list of clouded lots: op 15 (armed), op 16 (result)
         static int ListArm(uint lo) { ListStrict = lo; return ListArmed; }
         public static bool Skip; public static int Reserve(int op, uint lo, uint hi) { return op == 15 && Skip ? 1 : 0; }
@@ -295,6 +295,11 @@ namespace Ts3Fixes
         {
             Reset(); Notices.Clear(); CloudedIc.Backstop = -2; SgKeepWrite(false, "save", W0); Ok(Notices.Contains(kSgNotSaved), "backstop: an unwritten save is told");
             Reset(); Notices.Clear(); CloudedIc.Backstop = 3; SgKeepWrite(false, "save", W0); Ok(SaveRun.Cur.sSgCopied && Notices.Contains(SgRenamed(sSgName + ".sims3")), "backstop: a set aside is told"); CloudedIc.Backstop = 0;
+            // SgReplaced reads op 26 after this: what was told here must be gone there, a split save (4) must not
+            CloudedIc.Backstop = 3; CloudedIc.Kept = 1; SgBackstopTell("save"); Ok(CloudedIc.Kept == 0, "backstop: a rename is told once");
+            CloudedIc.Backstop = -2; CloudedIc.Kept = 3; SgBackstopTell("save"); Ok(CloudedIc.Kept == 0, "backstop: an unwritten save is told once");
+            CloudedIc.Kept = 4; SgBackstopTell("save"); Ok(CloudedIc.Kept == 4, "backstop: a split save is still told");
+            CloudedIc.Backstop = 0; CloudedIc.Kept = 1; SgBackstopTell("save"); Ok(CloudedIc.Kept == 1, "backstop: a copy it did not tell stays to tell"); CloudedIc.Kept = 0;
         }
 
         static void ReleaseSettings()

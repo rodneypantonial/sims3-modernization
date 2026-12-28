@@ -1,4 +1,4 @@
-# save-join-1228 handoff (2026-12-28), WIP: nothing built, nothing tested
+# save-join-1228 handoff (2026-12-28) (newest state: "Fifth pass" at the end)
 
 Branch bugfix/save-join-1228 = save-keep-old bffbb7326 + merge of lot-list-norefuse 4cd0127b5. Stopped at the context cap.
 
@@ -59,3 +59,32 @@ Open:
   bugfix/save-separate-1228). Without SaveHook (direct SaveGame, world change) there is no retry: old save intact, player told.
 - Open: the managed retry is not on this branch; save-separate's savewrite.cpp (op 13 id 3 / 4) merges near these edits. Mutants not run.
   When a target without .nhd is renamed, op 28 = 3 and op 26 = 1 may both be told [inferred]. Managed selftests: second pass list.
+
+## Fifth pass (2026-12-28, stopped at the context cap)
+- Managed half merged (58282ccfd). saveaudit has rules for all four surviving markers, plus SaveBackupHook, SwKeepAside, SwAsideNow and the
+  op 19 "no such save" answer. On the code of this commit: saveaudit, savebarrier, saveguard, selftest.exe --clouded and --savekeep 1..15 all
+  exit 0; ts3fixes compiles against 1.67 and 1.69 assemblies. clearnpc, cloudedindex, directsave not rerun.
+- Two notices for one rename: confirmed by reading [verified]. Op 28 (or op 13) = 3 was told by SgBackstopTell / SgKeepWrite, then SgReplaced told
+  op 26 = 1. Any backstop or armed rename did this, not only a target without .nhd; -2 with op 26 = 3 did it too. Now ts3fixes calls op 26 with
+  id 1 or 3 after it told that answer, and native drops only that answer. A split save (4) and `.backup` (2) are still told as well as "not saved".
+- Full native selftest: never finished on this head or before. The old run's log (save-join-1228-full.log) just stops, with no "Assertion failed"
+  line; it ended with exit code 1, probably killed by a hook. That is no result, pass or fail.
+
+Open, in this order:
+1. Native mutants, none run: "a renamed save is not followed by page-ins", "the old save is renamed before the package write", "a target without
+   .nhd is written over unkept", "a pending rename is dropped", "an empty target folder is kept", "a missing folder of another name refuses the
+   save", "a save nobody armed answers op 13", "a copy is told as a rename", "an armed copy is made twice", "a told rename is told again",
+   "a split save is dropped as told". saveaudit kills by source rule only; check is `selftest.exe --clouded` and `--savekeep 1..15`.
+   Managed, new: "a rename is told twice" (CloudedSaveGuard.cs).
+2. Full selftest.exe once, in the background, TEMP and TMP = C:\ts3wt\save-join-1228-tmp, registered with tools/harness/waitfor.ts. A failure
+   of only selftest.cpp:448 or :687 (timing) means: rerun on a quiet machine.
+3. Marker "a set aside only copies" (lost in the join): not checked.
+
+## Merging bugfix/save-separate-1228 (@fb1b46287 looked at; that branch still changes)
+- `git merge-tree` against 58282ccfd reports no text conflict. The hunks that sit close together in savewrite.cpp: the g_swRkRes line and its
+  duplicate g_swAside* declaration (about 561), SwKeepNow's locals (908), SwKeep op 13 id 3 / 4 (about 960), the "name is taken" block in
+  SaveInfoHook right after SwNoteNhd (about 1047, before RkSaveBackstop). In CloudedSaveGuard.cs: SgKeepWrite around ea() and op 13, where
+  SgKeptTold was added; its tests: SaveGuardTest's CloudedIc stub.
+- FAULT there [verified by reading, not run]: ClCarryImpl (clouded-carry.inl) passes only id 1 and 2 on to SwKeep. Op 13 id 3 and 4 arrive as 0,
+  so the "must be a new folder" check is never armed, and id 4 answers the last copy result: 1 reads as "name taken". Fix in ClCarryImpl:
+  let op 13 pass 3 and 4 too, with a test that goes through ClCarryImpl.

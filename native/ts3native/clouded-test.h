@@ -1743,6 +1743,14 @@ static void TestClouded() {
                         assert(lk != INVALID_HANDLE_VALUE && ClWriteAll(kn, "old save", 8)), g_rkOutN = 1;
                         save(0, 0), assert(oldIs("old save") && g_swKeepRes == -2), CloseHandle(lk);  // no copy and no setting aside (a file held): not written
                         assert(ClCarryImpl(28, 0) == -2 && ClCarryImpl(28, 0) == 0);  // ts3fixes hears of it, once
+                        {   // told from op 13 / 28: op 26 does not say it again; another answer stays
+                            const int was = g_swKept;
+                            g_swKept = 1;
+                            assert(ClCarryImpl(26, 1) == 0 && g_swKept == 0 && ClCarryImpl(26, 0) == 0);
+                            g_swKept = 4;
+                            assert(ClCarryImpl(26, 3) == 0 && ClCarryImpl(26, 0) == 4 && ClCarryImpl(26, 0) == 0);
+                            g_swKept = was;
+                        }
                         save(1, 0), assert(oldIs("new save"));  // a trip is never refused
                         wcscpy_s(g_rkFor, kn), g_rkUnsafe = true, g_swKeepName[0] = 0;
                         assert(RkSaveBackstop(true) == 1 && wcsstr(g_swKeepName, L".sims3") && !wcschr(g_swKeepName, L'\\'));  // a trip names its own copy source
