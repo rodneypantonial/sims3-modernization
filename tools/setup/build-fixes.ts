@@ -462,6 +462,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kCloudedMasterPush value="True" />
     <kSpeakerReloadFix value="True" />
     <kCloudedCatchUp value="True" />
+    <kRecloudWriteProbe value="False" />
     <kCloudedRecloud value="True" />
     <kCloudedRecloudState value="True" />
     <kCloudedRecloudUnits value="True" />

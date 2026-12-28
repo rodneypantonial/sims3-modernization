@@ -1556,6 +1556,7 @@ namespace Ts3Fixes
                 sRcTokObject = new Dictionary<ulong, object>(); sRcTokSim = new Dictionary<ulong, object>(); sRcTokDesc = new Dictionary<ulong, object>();
                 sRcTokHh = new Dictionary<ulong, object>(); sRcTokLot = new Dictionary<ulong, object>(); sRcTokPruned = new Dictionary<ulong, object>();
             }
+            RwpSeedBegin(visited);
             string statics = RcBuildStatics();
             bool proved = false;
             int objects = 0, sims = 0, lots = 0, descs = 0, hhs = 0;
@@ -1922,6 +1923,7 @@ namespace Ts3Fixes
             RcLap("fingerprint");
             RcStage("begin");
             CloudedIc.Imposter(lo, hi, 0);
+            RwpArm();
             int rc = CloudedIc.OutBegin(lo, hi);
             if (rc != 0 && rkKept != null) CloudedIc.RcKeep(1, lo, hi, 0, 0);
             if (rc == -99) { sRcDamaged = sRcNativeFault = true; DiagLine("recloud: out lot=0x" + id.ToString("X16") + " FAIL native fault in begin"); { ans[0] = "recloud: FAIL begin fault"; yield break; } }
@@ -1952,6 +1954,7 @@ namespace Ts3Fixes
                 DiagLine("recloud: out lot=0x" + id.ToString("X16") + " refused " + rkArm + " (aborted " + rc + ", lot untouched)");
                 { ans[0] = "recloud: refused " + rkArm; yield break; }
             }
+            RwpCountBegin();
             RcLap("seed");
             RcStage("write");
             long tw0 = CbNowUs();
@@ -1960,6 +1963,7 @@ namespace Ts3Fixes
             RcLap("nativewrite");
             // docs/399 §18.3: one light line per seed (always on, no per-object logging): sliceable = cycle-free share, open = AddObject replay
             double tk = 0.001;   // CbNowUs = microseconds
+            RwpReport(id, tw0, CbNowUs(), seedTm);
             DiagLine("recloud-seed: lot=0x" + id.ToString("X16") + " ms=" + (seedTm[0] * tk).ToString("F1") + " sliceable=" + ((seedTm[0] - seedTm[1]) * tk).ToString("F1")
                 + " open=" + (seedTm[1] * tk).ToString("F1") + " write=" + ((CbNowUs() - tw0) * tk).ToString("F1") + " objs=" + seedTm[2] + " statics=" + (sRcStaticsUs * tk).ToString("F1") + " scan=" + (sRcScanUs * tk).ToString("F1"));
             sRcStaticsUs = sRcScanUs = 0;

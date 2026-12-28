@@ -686,6 +686,7 @@ namespace Ts3Fixes
             ApplyUnseenLoopSkipStep();   // docs/632 option (a), after WakePark: its WaitForExitReason hook chains under ours
             ApplyAutLiveB14();
             ApplyHitchCause();
+            if (Instantiator.kRecloudWriteProbe) ApplyWriteProbe();   // docs/12394, log only
             if (ShortcutOn("cloudedborn")) ApplyReadSlice();   // docs/370 §155 (CloudedReadSlice.cs): pass-through unless a sliced preload lot's begin is armed
             ApplyOverwatchNotice(false);   // was in Apply, where kHitchCauseHooks read false: OwResetHook always (2026-12-08 apply-tuning-gate); sole hook of ResetTask.OnPerform, so no order to keep
             ApplySwapInvokeDiagTuned();    // kSwapInvokeDiag: Apply saw false, so only the diag kit's ask patched (sole hook of MonoMethod.Invoke)
