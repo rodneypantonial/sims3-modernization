@@ -252,3 +252,16 @@ inventory [verified by reading]. NOT confirmed: which catalog product `"name": "
   (branch, commit, lineage), repin and dry-run the queues, refs-resolve-check, docs/1074 text for the four changes
   and the static review, check the repro `clouded-lot-repair-older-sv` expectations against the no-switch-in-save rule.
 - Possible follow-up, not changed: rc -4 on the older page right after the switch (file locked) is still final.
+
+## Update 2026-12-28 12:25 (locked older page; stopped at context limit)
+- 6dcd119d7: a locked or unreadable older page (switch or load) is retried on the page-in backoff, at most 6 times; a bad
+  one is passed over. saveguard 453/453, 41 shape checks. New mutant lines not run (merger).
+- `probe-out/st-c.cmd`: `selftest.exe --clouded` PASS. 0c3d8083b: docs/1074 (four review fixes, static review).
+- Queue and repro expectations read against the no-switch-in-save rule (older repro; trip repro has the same steps):
+  nothing to change. They already require the full-copy and "lots still out" lines and the repair line.
+- ASIs recompiled from the fixed source, NOT staged or registered: `probe-out/s167/ts3native.asi`,
+  `probe-out/ea/ts3native-ea169.asi`.
+- Left: both ts3fixes packages (EA with `TS3_REF_DIR=game-copy/assemblies-ea169`, output `build/ea169/`), staging the four
+  files under `game-copy/*.lot-repair-page-1228[-ea169]`, builds.json rows (commit, sha256, lineage `lot-repair-page`),
+  refs-resolve-check on both, repin and dry-run both queues, PLAN.md / fix-ledger if the gate asks. Then selftest-all,
+  gate-check, push, mutants (merger), live runs.
