@@ -84,7 +84,7 @@ namespace Ts3Fixes
                     bool told = false;
                     while (CloudedPlayPickCore.SaveWait(Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress, GameStates.IsWorldShuttingDown, unchecked(System.Environment.TickCount - t0)))
                     {
-                        using (SaveRun.Yield()) Simulator.Sleep(0);
+                        SaveSleep(0);
                         if (!told && unchecked(System.Environment.TickCount - t0) >= kCmiNoticeMs) { told = true; CmiSay(CloudedPlayPickCore.kSaveWaiting); }
                     }
                     if (GameStates.IsWorldShuttingDown) after = CloudedPlayPickCore.kDrop;
@@ -174,7 +174,7 @@ namespace Ts3Fixes
             {
                 int t0 = System.Environment.TickCount;
                 while (CloudedPlayPickCore.NoticeWait(GameStates.IsLiveState, GameStates.IsWorldShuttingDown, keep ? 0 : unchecked(System.Environment.TickCount - t0)))
-                    using (SaveRun.Yield()) Simulator.Sleep(0);
+                    SaveSleep(0);
                 if (GameStates.IsWorldShuttingDown) return;
                 if (!GameStates.IsLiveState) { ShortcutLog("cloudedborn: family switch notice dropped, no live mode"); return; }
                 try { StyledNotification.Show(new StyledNotification.Format(text, StyledNotification.NotificationStyle.kSystemMessage)); }

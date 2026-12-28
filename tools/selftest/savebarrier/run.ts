@@ -38,7 +38,9 @@ const carryOn = perSave.match(/^ *static bool CarryOn\(\).*$/m);
 if (!carryOn) { console.log('FAIL overlap test: CarryOn not found'); process.exit(1); }
 const cnThere = perSave.match(/^ *static bool CnThere\(string name\)\n[^]*?^ {8}\}$/m);
 if (!cnThere) { console.log('FAIL overlap test: CnThere not found'); process.exit(1); }
-const real = [...lines, carryOn[0], cnThere[0]].join('\n');
+const saveSleep = perSave.match(/^ *static void SaveSleep\(.*$/m);
+if (!saveSleep) { console.log('FAIL overlap test: SaveSleep not found'); process.exit(1); }
+const real = [...lines, carryOn[0], cnThere[0], saveSleep[0]].join('\n');
 function overlap(src: string, tag: string, acc = real, rules = core): boolean {
   const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
   if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }
@@ -91,7 +93,9 @@ const shape: [string, boolean][] = [
 const saveFiles = readdirSync(SRC).filter(f => /^(CloudedSave|ClearNpc|DesimSave|CloudedTravelHold|CloudedCarry).*\.cs$/.test(f) && !f.includes('Core'));
 const saveText = saveFiles.map(rd).join('\n');
 const waits = saveText.split('\n').filter(l => /Simulator\.Sleep\(|MessageDialog\.Show\(|ButtonDialog\.Show\(/.test(l.split('//')[0]));
-shape.push(['every wait of a save file is in SaveRun.Yield()', waits.length > 0 && waits.every(l => l.includes('using (SaveRun.Yield())'))]);
+// a wait is SaveSleep, or sits in Yield/finally Back (the dialog); no sleeping frame holds a struct of ours (docs/51 I-873-2)
+shape.push(['every wait of a save file hands its SaveRun back', waits.length > 0 && waits.every(l => l.includes('try { Simulator.Sleep(ticks); } finally { SaveRun.Back(y); }') || l.includes('try { SimpleMessageDialog.Show('))]);
+shape.push(['SaveRun hands frames a number, no struct', !/\bstruct\b/.test(rd('CloudedSaveGuardCore.cs').split('class SaveRun')[1].split('public string sCnName;')[0]) && !/using \(SaveRun\./.test(all)]);
 // sThEdit: EA's EditWorld runs, set and cleared by its own hook.
 // sThOut/Back/Why: the one hold's state, like sThLast and sThOk. Not SaveRun: the trip's hook sets them and the hold reads them in
 // another task, where SaveRun.Cur can be another save's: a lost sThOut would skip the parked-urn check.
@@ -149,7 +153,7 @@ const over: [string, string, string, string][] = [
   ['the move answer is read twice', 'core', 'sMoves.Remove(task); ', ''],
   ['TargetGone is one static for all saves', 'core', 'public static bool TargetGone { get { return SaveRun.Cur.TargetGone; } set { SaveRun.Cur.TargetGone = value; } }', 'public static bool TargetGone;'],
   ['MoveCancels is one static for all saves', 'core', 'public static bool MoveCancels { get { return SaveRun.Cur.MoveCancels; } set { SaveRun.Cur.MoveCancels = value; } }', 'public static bool MoveCancels;'],
-  ['a yield hands nothing back', 'core', 'sParked.Remove(Slot); Cur = r;', 'sParked.Remove(Slot);'],
+  ['a yield hands nothing back', 'core', 'sParked.Remove(slot); Cur = r;', 'sParked.Remove(slot);'],
   ['a save makes no SaveRun of its own', 'sb', 'SaveRun.Cur = new SaveRun();', ''],
   ['a finished save drops the others\' carry marks', 'sb', 'if (!SaveGate.Shared()) CarryReset();', 'CarryReset();'],
   ['a save beside another carries', 'acc', ' && !SaveGate.Shared()', ''],
@@ -185,7 +189,7 @@ const sbText = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').replace(
 const oweWrap = sbText.match(/write = delegate \{ if \(!SbSaveOff\(\)\)[^\n]*\};/)![0];
 // the shipped wait loop, on a clock the rows turn
 const waitShipped = sbText.match(/(?: {8}const int kSbLentMs[^]*?)? {8}static void SbWait\([^]*?\n {8}\}\n/)![0]
-  .replace('void SbWait(', 'void SbWaitShipped(').replace('using (SaveRun.Yield()) ', '').replace('Sims3.SimIFace.ResetException', 'ResetException').replace(/System\.Environment\.TickCount/g, 'Clock');
+  .replace('void SbWait(', 'void SbWaitShipped(').replace(/SaveSleep\(/g, 'Simulator.Sleep(').replace('Sims3.SimIFace.ResetException', 'ResetException').replace(/System\.Environment\.TickCount/g, 'Clock');
 const owed = sbText.slice(sbText.indexOf('        const string kSbOwedNotice'), sbText.indexOf('        // audit F2:'))
   + sbText.match(/ {8}static void SbQueue\([^\n]*\n/)![0] + sbText.match(/ {8}static bool SbOptionsRefused\([^]*?\n {8}\}\n/)![0]
   + `static bool live; static int Clock; static bool sSbDead; ${waitShipped} static void SbWait(string kind, int t0, bool queued, string asked) { if (live) { SbWaitShipped(kind, Clock, queued, asked); return; } if (during != null) { Action d = during; during = null; d(); } SbDestroyed(kind, asked); throw new ResetException(); } static Action during; static string sKind = "save"; static string SgSaveKind() { return sKind; }

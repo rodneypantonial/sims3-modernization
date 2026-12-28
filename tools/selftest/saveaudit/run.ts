@@ -47,7 +47,7 @@ const runStubs = (pageInFirst: boolean) => `delegate bool SbOwnFn();
 static class Instantiator { public static bool kCloudedSavePageInFirst = ${pageInFirst}; }
 static class SepKept { public static bool Refuses(string name, Predicate<string> there) { return false; } }
 class SaveRun { public static SaveRun Cur = new SaveRun(), Move; public bool MoveCancel; public bool sSgKeepOld; public void SepJoin(ulong task) { }
-  public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); }
+  public static int Yield() { return 0; } public static void Back(int y) {}
   public void MoveBegin(ulong task) { MoveCancel = true; Move = this; } }`;
 const runMembers = `static string sCnAsked, sCnName; static int sCnAttempt;
   static bool CnThere(string n) { return true; } static void CnApply(string n, bool gone) {} static bool CnOn() { return false; } static bool HhbOn() { return false; } static bool ShortcutOn(string s) { return false; }
@@ -141,7 +141,7 @@ const flush = method(fix('CloudedBorn.cs'), 'static int CbSaveFlush(bool travel,
 const g1stubs = (body: string, main: string) => `using System; using System.Collections.Generic;
 namespace Sims3.SimIFace { public class ResetException : Exception {} }
 class Lot {} class ObjectGuid {} class Dict : Dictionary<ObjectGuid, bool> {}
-class SaveRun { public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); } }
+class SaveRun { public static int Yield() { return 0; } public static void Back(int y) {} }
 class CbCheck { public ulong Id; public bool Replayed, Replaying, PreStart; public uint Flags; public int ReplayFail; public List<ObjectGuid> Dropped; public Dictionary<ObjectGuid, bool> WbdPre; }
 static class LotManager { public static Lot GetLot(ulong id) { return new Lot(); } }
 static class Simulator { public static Exception Boom; public static void Sleep(int n) { if (Boom != null) throw Boom; } }
@@ -152,14 +152,14 @@ static class T {
   static bool sCbFreezeChecks, sCbWorldStarted; static int sCdOwn, alive, replays; static Dictionary<ulong, bool> sCbEnsureHeld = new Dictionary<ulong, bool>();
   static Action<ulong> onReplay = delegate { };
   static void WalkHandSave() {} static void CiTreeWatchLog(string s) {} static void CtsTick() {} static void CbEnsureLate(string s, bool b) {} static bool CbLive() { return true; }
-  static long CbNowUs() { return 0; } static void CbWbdNote(Dictionary<ObjectGuid, bool> a, Dictionary<ObjectGuid, bool> b) {} static void SbAlive() { alive++; }
+  static long CbNowUs() { return 0; } static void CbWbdNote(Dictionary<ObjectGuid, bool> a, Dictionary<ObjectGuid, bool> b) {} static void SbAlive() { alive++; } static void SaveSleep(uint t) { Simulator.Sleep((int)t); }
   static List<ObjectGuid> CbDropArchTwins(Lot l, ulong id) { return null; } static int CbWorldStartReplay(Lot l, uint f) { replays++; onReplay((ulong)f); return 0; }
   static int CbWbdLateKill(Lot l, CbCheck k) { return 0; } static int CbWbdSweep() { return 0; } static void ShortcutLog(string s) { Console.WriteLine(s); } static void CbDiag(string s) {}
   static CbCheck K(uint id) { CbCheck k = new CbCheck(); k.Id = id; k.Flags = id; sCbChecks.Add(k); return k; }
   ${body}
   static int Main() { ${main} }
 }`;
-behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); return alive == 3 ? 0 : 1;'), flush, [['no-alive', swap(flush, 'SbAlive(); using', 'using')]]);
+behaviour('g11-alive', (body) => g1stubs(body, 'K(1); CbSaveFlush(false, true); return alive == 3 ? 0 : 1;'), flush, [['no-alive', swap(flush, 'SbAlive(); SaveSleep', 'SaveSleep')]]);
 
 // ---- a save task destroyed in a yield goes no further: each broad catch lets ResetException through ----
 behaviour('reset-drain', (body) => g1stubs(body, 'K(1); Simulator.Boom = new Sims3.SimIFace.ResetException(); try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) {} Simulator.Boom = new InvalidOperationException(); CbSaveFlush(false, true); return 0;'), flush,
@@ -169,7 +169,7 @@ const pass = 'catch (Sims3.SimIFace.ResetException) { throw; }';
 wiring('reset-settle', (s: string) => method(s, SB_RUN_ONCE).replace(/\/\/.*/g, '').replace(/\s+/g, ' ').includes('try { return SbPass(travel, paged); } ' + pass + ' catch (Exception x)') ? [] : ['the settle catch must rethrow ResetException'], sbs,
   [['swallowed', swap(sbs, pass + '   // destroyed: rollback', '// destroyed: rollback')]]);
 const sg = fix('CloudedSaveGuard.cs');
-wiring('reset-retry', (s: string) => method(s, 'static int SgRetry(').includes('try { using (SaveRun.Yield()) Simulator.Sleep(0); } ' + pass + ' catch (Exception)') ? [] : ['the retry sleep must rethrow ResetException'], sg,
+wiring('reset-retry', (s: string) => method(s, 'static int SgRetry(').includes('try { SaveSleep(0); } ' + pass + ' catch (Exception)') ? [] : ['the retry sleep must rethrow ResetException'], sg,
   [['swallowed', swap(sg, pass + ' catch (Exception) { } }   // not in a task: wall', 'catch (Exception) { } }   // not in a task: wall')]]);
 
 // ---- G1: a check list that changes while a replay yields does not cut the flush short ----
@@ -257,6 +257,7 @@ ${method(sbs, 'public static class SaveGate')}
 static class T {
   static bool sSaveBarrier, sSbTravel, sSbDead, boom; static int wrote; ${runMembers}
   struct Owner { public ulong Value; } static Owner sSbBy;
+  static void SaveSleep(uint t) { Simulator.Sleep((int)t); }
   static bool ThOn() { return false; } static bool ThTry(string s) { return true; } static void ShortcutLog(string s) {} static void DiagLine(string s) {}
   static bool SbLent() { return false; } static bool SbBusy() { return SaveGate.Busy(Environment.TickCount); } static bool SbHung(string kind, int t0) { return false; }
   ${method(sbs, 'static void SaveThaw()')}
@@ -320,9 +321,10 @@ static class CloudedIc { public static int From = 1, Res = 1, Ver = 21; public s
 class Group { public int Fail, On; public void AttachObject(Urnstone u) { On++; if (Fail > 0) { Fail--; throw new Exception(); } } public int Stick; public void DetachObject(Urnstone u) { if (Stick > 0) { Stick--; throw new Exception(); } if (On > 0) On--; } }
 class BuPark { public ulong Guid; public Urnstone Logic = new Urnstone(); public Group Group = new Group(); public SimDescription Desc = new SimDescription(); public bool In, Stuck, Logged, Served, HadAlarm, Back, Failed, NoProxy, Doomed, Gone; }
 class Id { public ulong Last; public void SetValue(object o, ObjectGuid g) { Last = g.V; } }
-class SaveRun { public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); } public static SaveRun Cur = new SaveRun(); public bool sSgWrite; public System.Collections.Generic.List<string> sSgSaid = new System.Collections.Generic.List<string>(); }
+class SaveRun { public static int Yield() { return 0; } public static void Back(int y) {} public static SaveRun Cur = new SaveRun(); public bool sSgWrite; public System.Collections.Generic.List<string> sSgSaid = new System.Collections.Generic.List<string>(); }
 static class CloudedSaveGuardCore { public static string UrnGoneNotice(int n) { return "gone " + n; } public const string kHold = "hold"; public const string kGame = "game"; public static bool Written(bool travel, string k) { return travel; } public static bool NoScriptRefuses(bool w, string k, bool asked) { return !w && !asked && (k == kGame || k == "background"); } public static string AskNotice(int a, int b, int n) { return "urns " + n; } public static string UrnTripNotice(int n) { return "trip " + n; } public static string UrnHomeNotice(int n) { return "home " + n; } public static string KeepNotice(int a, int b, bool c, int d) { return ""; } }
 static class T {
+  static void SaveSleep(uint t) { Simulator.Sleep((int)t); }
   static Dictionary<ulong, BuPark> sBuParked = new Dictionary<ulong, BuPark>(); static bool sBuSaveAttached, sSgOff; static Id sBuProxyId = new Id();
   static void ShortcutLog(string s) {} static int logs; static string check, left; static bool sPlayedStoreReady = true; static Dictionary<ulong, bool> sPlayed = new Dictionary<ulong, bool>(); static void DiagLine(string s) { if (s.StartsWith("bornurn: trip check")) check = s; if (s.StartsWith("bornurn: left out")) left = s; if (s.StartsWith("bornurn: detach threw") || s.StartsWith("bornurn: save detach")) logs++; }
   static Dictionary<ulong, SimDescription> sCiHeld = new Dictionary<ulong, SimDescription>(); static Alarm sCiGhostAlarm = new Alarm(); static Method sCiUrnMaterial = new Method(); static int sBuIn, sBuFail; static void CbDiag(string s) {}
@@ -728,11 +730,12 @@ namespace Sims3.Gameplay { public class OneShotFunctionTask { public Action A; p
 enum WorldName { A }
 static class TravelUtil { public static bool PlayerMadeTravelRequest; public class SitInCarToTriggerTravel { public int TravelCost; } public class SitInMovingVanToTriggerTravelToUniversity { public int TravelCost; } }
 static class GameStates { public static bool IsWorldShuttingDown, IsGameShuttingDown; }
-class SaveRun { public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); } }
+class SaveRun { public static int Yield() { return 0; } public static void Back(int y) {} }
 class Sim { public bool HasBeenDestroyed; public object CurrentInteraction; }
 class Household { public int Funds; public void ModifyFamilyFunds(int n) { Funds += n; } }
 static class Simulator { public static Action Task; public static Action OnSleep; public static void Sleep(uint t) { OnSleep(); } public static bool CheckYieldingContext(bool b) { return true; } public static void AddObject(Sims3.Gameplay.OneShotFunctionTask t) { Task = t.A; } public static object GetTask(int g) { return null; } }
 static class T {
+  static void SaveSleep(uint t) { Simulator.Sleep(t); }
   static Dictionary<int, CloudedTravelFare> sThFares = new Dictionary<int, CloudedTravelFare>(); static int sThFareNo;
   static int sThHome; static bool sThOut, work = true, held, boards, boom; static string sThWhy; static Action wait; static int mid;
   static bool ThOn() { return true; } static bool ThWork() { return work; } static bool ThWaitTry(string s, int fare) { wait(); return held; }
@@ -790,12 +793,13 @@ enum WorldName { A }
 struct ObjectGuid { public int N; }
 static class TravelUtil { public static bool PlayerMadeTravelRequest; public class SitInCarToTriggerTravel { public int TravelCost; } public class SitInMovingVanToTriggerTravelToUniversity { public int TravelCost; } }
 static class GameStates { public static bool IsWorldShuttingDown, IsGameShuttingDown; }
-class SaveRun { public static SaveRun Cur = new SaveRun(); public static int Saves; public SaveRun ForHold() { return this; } public static Resume Hold() { return new Resume(); } public struct Resume : IDisposable { public void Dispose() {} } public static Resume Yield() { return new Resume(); } }
+class SaveRun { public static SaveRun Cur = new SaveRun(); public static int Saves; public SaveRun ForHold() { return this; } public static int Hold() { return 0; } public static int Yield() { return 0; } public static void Back(int y) {} }
 class Sim { public bool HasBeenDestroyed; public object CurrentInteraction; }
 class Household { public int Funds; public void ModifyFamilyFunds(int n) { Funds += n; } }
 static class Simulator { public static List<Action> Added = new List<Action>(); public static Action OnSleep; public static void Sleep(uint t) { OnSleep(); } public static bool CheckYieldingContext(bool b) { return true; }
   public static ObjectGuid AddObject(Sims3.Gameplay.OneShotFunctionTask t) { Added.Add(t.A); return new ObjectGuid(); } public static object GetTask(ObjectGuid g) { return g.N == 1 && !homeRuns ? null : ""; } public static bool homeRuns; }
 static class T {
+  static void SaveSleep(uint t) { Simulator.Sleep(t); }
   static Dictionary<int, CloudedTravelFare> sThFares = new Dictionary<int, CloudedTravelFare>(); static int sThFareNo, sSgSave;
   static bool sThOut, sThBusy, sThOk, boards, boom; static string sThWhy; static ObjectGuid sThTask, sThHome = new ObjectGuid { N = 1 };
   static bool ThOn() { return true; } static bool ThWork() { return true; } static void SgTripCheck() {} static bool ThAttempt() { return true; } static void ThTask() {}

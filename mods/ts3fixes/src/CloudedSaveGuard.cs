@@ -844,7 +844,7 @@ namespace Ts3Fixes
                 if (CloudedCore.TripStop(sSgTrip, left, System.Environment.TickCount)) break;   // a trip does not wait for a stuck lot
                 SbAlive();   // the retry can take 30 s, the gate must not look left
                 long w0 = CbNowUs();
-                while (CbNowUs() - w0 < 50000) { try { using (SaveRun.Yield()) Simulator.Sleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { } }   // not in a task: wall time only
+                while (CbNowUs() - w0 < 50000) { try { SaveSleep(0); } catch (Sims3.SimIFace.ResetException) { throw; } catch (Exception) { } }   // not in a task: wall time only
                 foreach (ulong id in SgOut())
                 {
                     int was, now; sCbFails.TryGetValue(id, out was);

@@ -1312,3 +1312,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/12388-swrenew-asi-package-mismatch.md` (2026-12-28): SwRenew boot crash design, static review, pre-mortem; `NativeGate.cs`, `Instantiator` cctor, queue `swrenew-boot-1228-master-ea`, flag window 0xE56370 / 0xE64AE3.
 - `docs/1070-save-own-interactions.md` (2026-12-28): no queued RhHhWaitWork / HsHelmHandOff in a save (swap around the EA write, switch `saveown`, `kept=N` when EA's version cannot be built, log `save-own:`), known limits, pre-mortem, static review.
 - `docs/handoff/save-own-interactions-1228.md` (2026-12-28): own interactions out of saves: sweep of other objects of ours, running-instance verdict, selftest, open items.
+- [saverun-frames-1228](handoff/saverun-frames-1228.md): our types out of Sim task frames that can sleep during a save (SaveRun, UfLeave, UfPre, UfArrive), else the type name goes into the save.

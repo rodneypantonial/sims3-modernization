@@ -193,7 +193,8 @@ namespace Ts3Fixes
             int token = SaveGate.Enter(System.Environment.TickCount);
             try
             {
-                using (SaveRun.Hold())
+                int held = SaveRun.Hold();
+                try
                 {
                     SaveFreeze("copy first"); sSbPassN = 0; SgBegin();
                     bool settled;
@@ -211,6 +212,7 @@ namespace Ts3Fixes
                         ShortcutLog(l); DiagLine(l);
                     }
                 }
+                finally { SaveRun.Back(held); }
             }
             catch (ResetException) { throw; }
             catch (Exception x) { copy = -1; ShortcutLog("save-guard: ERROR copy first threw " + x.GetType().Name); }   // unknown state: protect the old save

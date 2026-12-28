@@ -151,6 +151,8 @@ namespace Ts3Fixes
 
         // docs/1001 §9, report only: lots paged in by this save (id -> why) and the Sim count before > after the settle
         static Dictionary<ulong, string> sSbPagedIn { get { return SaveRun.Cur.sSbPagedIn; } set { SaveRun.Cur.sSbPagedIn = value; } }
+        // The frame that sleeps may be a Sim's and get saved: an int only, never a struct of ours (docs/51 I-873-2).
+        static void SaveSleep(uint ticks) { int y = SaveRun.Yield(); try { Simulator.Sleep(ticks); } finally { SaveRun.Back(y); } }
         static void SbPagedNote(ulong id, string why)
         {
             SbAlive(); if (!sSbPagedIn.ContainsKey(id)) sSbPagedIn[id] = why + CarryWhyOf(id);
@@ -376,7 +378,7 @@ namespace Ts3Fixes
                 int now = System.Environment.TickCount; waited += Math.Min(unchecked(now - last), 1000); last = now;
                 if (sSbBy.Value != by) { by = sSbBy.Value; waited = 0; }   // the ceiling is each owner's own
                 if (!queued && SbHung(kind, waited)) break;
-                try { using (SaveRun.Yield()) Simulator.Sleep(0); }
+                try { SaveSleep(0); }
                 catch (Sims3.SimIFace.ResetException)
                 {   // audit J3b-1: this task was destroyed, do not write
                     sSbDead = true;
@@ -547,7 +549,7 @@ namespace Ts3Fixes
         static void BuDestroyAtWrite()
         {
             if (!BuDestroyDoomed() || !Simulator.CheckYieldingContext(false)) return;
-            using (SaveRun.Yield()) Simulator.Sleep(0);
+            SaveSleep(0);
             try { BuSaveAttach(); } catch (Exception x) { ShortcutLog("bornurn: save attach threw " + x.GetType().Name); }
         }
 

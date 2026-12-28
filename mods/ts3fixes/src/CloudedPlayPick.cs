@@ -72,7 +72,7 @@ namespace Ts3Fixes
                 bool told = false;
                 while (gen == sPpGen && !GameStates.IsWorldShuttingDown && CloudedPlayPickCore.WaitMore(HlBorn(lotId), unchecked(System.Environment.TickCount - t0)) && CmiFails(lotId) - f0 < 2)
                 {
-                    using (SaveRun.Yield()) Simulator.Sleep(0);
+                    SaveSleep(0);
                     if (!told && unchecked(System.Environment.TickCount - t0) >= kCmiNoticeMs) { told = true; CmiSayLoading(lot); }
                     if (unchecked(System.Environment.TickCount - last) < CloudedPlayPickCore.kStepMs) continue;
                     last = System.Environment.TickCount;

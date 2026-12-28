@@ -1405,6 +1405,41 @@ namespace Ts3Fixes
                 return false;
             }
 
+            // Apart from UfPre: its frame can be saved asleep (UfHold) and must hold no struct of ours.
+            // true = go on to the hold (place = dest, or a spot near it); false = UfPre returns 0 (counted here).
+            bool UfPreAsk(Sim sim, Lot goalLot, Vector3 start, Vector3 dest, int same, bool relaxed, out Vector3 place, out bool bothKnown)
+            {
+                int[] c = PatchCounters();
+                place = dest;
+                bothKnown = false;
+                RouteProfile prof = ProfileOf(sim);
+                Lot startLot = sim.LotCurrent;
+                if (same < 0 || (same == 0 && !relaxed)) { c[314]++; UfRj(338); return false; }
+                // §3.9.7b (2026-11-01): a goal on an object (View on a statue or tree: RouteToPointRadialRange's original destination
+                // is the object's own position, inside its footprint) is not routable itself; relaxed places the Sim on the first
+                // routable outdoor point on the line back towards the start (1-8 m) and the short plan from there does the last
+                // metres. sv-ur-car-loop (unseenroute3): every View plan stopped here (339 +21, 314 +19 in the on arms, 0 acts).
+                if (!prof.Ok || !(IsPointRoutable(dest) || (relaxed && UfNearGoal(dest, start, out place))))
+                {
+                    c[314]++;
+                    if (relaxed) UrRj(339, prof.Ok ? "goal unroutable, no spot near" : "no route profile"); else UfRj(339);
+                    return false;
+                }
+                bool? gv = goalLot != null && !goalLot.IsWorldLot ? UfVerdict(sim, goalLot, prof, dest) : true;
+                bool? sv = startLot != null && !startLot.IsWorldLot ? UfVerdict(sim, startLot, prof, start) : true;
+                if (gv == false || sv == false) { c[314]++; return false; }
+                if (relaxed && !UrReachable(sim, goalLot, startLot, dest, same, gv)) return false;  // §3.9.7 B / C
+                if ((!gv.HasValue || !sv.HasValue) && !relaxed)
+                {
+                    // no verdict: no sim-thread routability plan; the normal plan runs and its success fills D's list
+                    c[326]++;
+                    sUfFill = new UfFill { Route = this, GoalLot = gv.HasValue ? null : goalLot, StartLot = sv.HasValue ? null : startLot, Goal = dest, Start = start, Prof = prof };
+                    return false;
+                }
+                bothKnown = gv.HasValue && sv.HasValue;
+                return true;
+            }
+
             // docs/202 §3.5 D (switch unseenfbpre): an unseen townie's own Route.Plan, made by a RoutingComponent helper that follows
             // the route right after, to an unseen outdoor ground-level goal on another lot (community lot or its own home, no door
             // with a lock) plans nothing. Proofs first: the game's flood colours (ts3native) put the start and the goal in one
@@ -1454,30 +1489,9 @@ namespace Ts3Fixes
                     r = FailFast(RoutePlanResultType.FailedBecauseNoPathToDestination);
                     return 2;
                 }
-                RouteProfile prof = ProfileOf(sim);
-                Lot startLot = sim.LotCurrent;
-                if (same < 0 || (same == 0 && !relaxed)) { c[314]++; return UfRj(338); }
-                // §3.9.7b (2026-11-01): a goal on an object (View on a statue or tree: RouteToPointRadialRange's original destination
-                // is the object's own position, inside its footprint) is not routable itself; relaxed places the Sim on the first
-                // routable outdoor point on the line back towards the start (1-8 m) and the short plan from there does the last
-                // metres. sv-ur-car-loop (unseenroute3): every View plan stopped here (339 +21, 314 +19 in the on arms, 0 acts).
-                Vector3 place = dest;
-                if (!prof.Ok || !(IsPointRoutable(dest) || (relaxed && UfNearGoal(dest, start, out place))))
-                {
-                    c[314]++;
-                    return relaxed ? UrRj(339, prof.Ok ? "goal unroutable, no spot near" : "no route profile") : UfRj(339);
-                }
-                bool? gv = goalLot != null && !goalLot.IsWorldLot ? UfVerdict(sim, goalLot, prof, dest) : true;
-                bool? sv = startLot != null && !startLot.IsWorldLot ? UfVerdict(sim, startLot, prof, start) : true;
-                if (gv == false || sv == false) { c[314]++; return 0; }
-                if (relaxed && !UrReachable(sim, goalLot, startLot, dest, same, gv)) return 0;  // §3.9.7 B / C
-                if ((!gv.HasValue || !sv.HasValue) && !relaxed)
-                {
-                    // no verdict: no sim-thread routability plan; the normal plan runs and its success fills D's list
-                    c[326]++;
-                    sUfFill = new UfFill { Route = this, GoalLot = gv.HasValue ? null : goalLot, StartLot = sv.HasValue ? null : startLot, Goal = dest, Start = start, Prof = prof };
-                    return 0;
-                }
+                Vector3 place;
+                bool bothKnown;
+                if (!UfPreAsk(sim, goalLot, start, dest, same, relaxed, out place, out bothKnown)) return 0;
                 // §3.10 unseenfbghost: seen = the game plans (unknown scope included); medium = the hold is a ghost walk to H, 8-15 m before the goal,
                 // and the real plan runs from H; far = this hold, placed at the goal (as before)
                 long gl = 0;  // SaveHold token of the ghost line
@@ -1515,7 +1529,7 @@ namespace Ts3Fixes
                 if (relaxed)
                 {
                     c[641]++;
-                    if (!gv.HasValue || !sv.HasValue) c[642]++;
+                    if (!bothKnown) c[642]++;
                     if (same == 0) c[643]++;
                     if (other) c[647]++;
                     if (!sim.SimDescription.TeenOrAbove) c[651]++;
@@ -1787,6 +1801,21 @@ namespace Ts3Fixes
                 return false;
             }
 
+            // Apart from UfArrive, as UfPreAsk: true = the start needs no verdict or has a good one.
+            bool UfArriveAsk(Sim sim, Lot sl, Vector3 start)
+            {
+                int[] c = PatchCounters();
+                RouteProfile prof = ProfileOf(sim);
+                if (!prof.Ok) { UfRj(339); return false; }
+                if (sl != null && !sl.IsWorldLot)
+                {
+                    bool? sv = UfVerdict(sim, sl, prof, start);
+                    if (sv == false) { c[320]++; return false; }
+                    if (!sv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, StartLot = sl, Start = start, Prof = prof }; return false; }
+                }
+                return true;
+            }
+
             // §3.6 D-arrive (switch unseenfbarrive): the Sim is unseen, the goal is in view. Hold for the walk to H (the first unseen
             // street point from the goal towards the Sim), place the Sim at H facing the goal, then the real plan H -> goal: the
             // player sees it walk in. Proofs for the skipped leg: same colour start / H / goal, and a start on a lot has a verdict.
@@ -1797,15 +1826,8 @@ namespace Ts3Fixes
                 if (dist < UfPreCore.kSplitMinDistM) return UfRj(329);
                 if (!UfFollows()) return UfRj(336);
                 if (!MayYield()) return UfRj(337);
-                RouteProfile prof = ProfileOf(sim);
                 Lot sl = sim.LotCurrent;
-                if (!prof.Ok) return UfRj(339);
-                if (sl != null && !sl.IsWorldLot)
-                {
-                    bool? sv = UfVerdict(sim, sl, prof, start);
-                    if (sv == false) { c[320]++; return 0; }
-                    if (!sv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, StartLot = sl, Start = start, Prof = prof }; return 0; }
-                }
+                if (!UfArriveAsk(sim, sl, start)) return 0;
                 Vector3 h;
                 if (!UfColourA(start, sl) || UfColourB(dest, LotManager.GetLotAtPoint(dest)) != 1) { c[320]++; return UfRj(338); }
                 if (!UfHandOff(dest, start, dist, out h)) { c[320]++; return 0; }
@@ -1887,6 +1909,20 @@ namespace Ts3Fixes
             // H (the first unseen street point towards the goal; its own route, planned and followed here in its own task), then,
             // still unseen at H, is held for the rest of the walk and placed at the goal; the real plan from the goal is returned.
             // false = plan normally from where the Sim stands (at the start, or at H after the visible leg: nothing visible lost).
+            // Apart from UfLeave: its frame can be saved asleep (UfHold, TgHold) and must hold no struct of ours.
+            // true = the goal is routable and its verdict is D; else counted, and an unknown verdict is asked for.
+            static bool UfLeaveAsk(Route route, Sim sim, Lot goalLot, Vector3 goal)
+            {
+                RouteProfile prof = ProfileOf(sim);
+                if (!route.IsPointRoutable(goal) || !prof.Ok) return UfNo(339);
+                bool? gv = UfVerdict(sim, goalLot, prof, goal);
+                if (gv == true) return true;
+                int[] c = PatchCounters();
+                if (gv == false) c[322]++;
+                else { c[326]++; sUfFill = new UfFill { Route = route, GoalLot = goalLot, Goal = goal, Prof = prof }; }
+                return false;
+            }
+
             bool UfLeave(Sim sim, Vector3 dest, out RoutePlanResult r)
             {
                 r = default(RoutePlanResult);
@@ -1905,11 +1941,7 @@ namespace Ts3Fixes
                 if (!UfOutdoorGround(dest)) return UfNo(335);
                 if (!UfFollows()) return UfNo(336);
                 if (!MayYield()) return UfNo(337);
-                RouteProfile prof = ProfileOf(sim);
-                if (!IsPointRoutable(dest) || !prof.Ok) return UfNo(339);
-                bool? gv = UfVerdict(sim, goalLot, prof, dest);
-                if (gv == false) { c[322]++; return false; }
-                if (!gv.HasValue) { c[326]++; sUfFill = new UfFill { Route = this, GoalLot = goalLot, Goal = dest, Prof = prof }; return false; }
+                if (!UfLeaveAsk(this, sim, goalLot, dest)) return false;
                 Vector3 h;
                 if (!UfColourA(start, sim.LotCurrent) || UfColourB(dest, goalLot) != 1) { c[322]++; return UfNo(338); }
                 if (!UfHandOff(start, dest, dist, out h)) { c[322]++; return false; }
