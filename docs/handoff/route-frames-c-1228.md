@@ -17,5 +17,8 @@ worktree: remove only with tools/worktree-clean.ts. No game run.
 Behaviour notes:
 - EA gets `Delegate.Combine(RheMark, its own delegate)`: an entry resumed from a save runs EA's callback and goes in
   (EA's false path walks the Sim back outside and returns false, so answering false was worse than the old closure).
-  A save keeping only the last delegate of the list still keeps EA's [inferred: multicast persistence not run in game].
+  The save writes the whole invocation list (target plus MethodInfo per entry, so `Ts3Fixes.Fixes.RheMark` is named);
+  without the mod that entry is skipped and EA's survives [verified: IL, docs/1016; not run in game].
+- An entry resumed from a save now always counts as acted (`RhEntry627.cs`, `RheActed`), so it never gets the relaxed
+  entry; accepted.
 - The live check of `prankditchempty` tests `sPdDoor` through a `// live-handle:` line.
