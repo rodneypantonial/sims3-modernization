@@ -4,6 +4,11 @@ Branch `feature/lot-repair-page-1228`. Selftests only, NOT RUN in game. Switch `
 
 ## Behaviour
 1. A page-in refused with rc -4 notes the lot. The save-guard scan tries one repair per lot and session, never during a save.
+   A save that meets the damaged page makes its full copy, warns and goes through; the repair follows right after it.
+   Refusals that pass (-7, -6 and the other `RepairRetry` codes) do not use up the try. An existing 0-byte current page
+   counts as damaged. On a first vacation arrival the trip's page history is carried (`IsTravelling` alone).
+   An older page that is locked or unreadable at the switch or at the load is retried on the page-in backoff, at most 6
+   times; a bad one is passed over for the next older page.
 2. Household lot, selected Sim on it, unknown lot, held urns: notice only, pages kept (`RepairGate`; judged in the scan and again
    before the switch).
 3. Otherwise native op 26 is asked about the current page. Only "read whole and damaged" (-3) is passed over; unreadable or
@@ -73,6 +78,8 @@ An older page can hold objects that left the lot after it was written; loading t
 - The older load clears the bad mark and the damaged page gets pruned: mutant "an older page clears the damaged mark".
 - A transient read error is taken for damage: only the -3 verdict switches; missing, locked or other game or build is -4.
 - A busy or not-ready refusal uses up the one try: `RepairRetry` puts it back.
+- A locked older page ends the repair, or is retried for ever: retried at most 6 times, then "could not be restored",
+  never "no older copy".
 - After a save the repaired lot's newer content is gone from the save: the bad mark keeps the damaged page on disk, and the
   game queue checks the copy-first path. In-game result unproven until the queues run.
 
@@ -88,8 +95,13 @@ the switch; a gate that throws answers "keep"; no row write in native `ClSourceA
 `feature/lot-page-copy-1228`. Open: whether the kept bad mark blocks a later re-cloud of the repaired lot (docs/370 §248 says
 a bad-marked lot is not re-clouded) [inferred].
 
+Third review (2026-12-28, four findings, not by the lane) fixed in 5c197e7d3, 8e3a575f0, f3e6f8132 and 038023c31: -7/-6
+retried, trip history on a first arrival, no older-page switch inside a save, 0-byte page is damaged. The locked
+older page retry (6dcd119d7) was read by the lane only. Known: a locked page is skipped when an even older readable one
+exists (`ClOlderPage`), so the restore then takes that older one.
+
 ## Tests
-saveguard 441/441, sepsave 1001, shape checks, `selftest.exe --clouded`. Mutants of the id list: see the handoff; others run at the
+saveguard 453/453, sepsave 1001, shape checks, `selftest.exe --clouded`. Mutants of the id list: see the handoff; others run at the
 fold. Game case (queues `lot-repair-page-1228-{steam167,ea169}.json`, repro `clouded-lot-repair-older-sv`, NOT RUN): a guitar
 is bought onto the lot, moved to a Sim inventory after the older page was written, the newest page damaged and repaired; after
 save and reload the lot holds as many objects as before the purchase and the inventory still holds the guitar. The
