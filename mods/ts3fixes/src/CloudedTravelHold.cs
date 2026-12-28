@@ -75,7 +75,6 @@ namespace Ts3Fixes
 
         static void ThLog(string s) { s = "travel-hold: " + s; ShortcutLog(s); DiagLine(s); }
         static bool sThEdit;   // inside EA's EditWorld: a save there is the trip's own
-        static bool sThHomeTr;   // the held trip home is Traveler's
         static bool sThHomeHolding;   // the trip home has its own task and no sThBusy
         static void ThReset() { if (sThBusy || sThHomeHolding) TravelUtil.PlayerMadeTravelRequest = false; sThHomeHolding = sThEdit = sThBusy = sThOk = sThLast = sThOut = sThBack = false; sThFares.Clear(); CloudedCore.TripWait = false; sThNow = null; sThDays.Clear(); sThHeld.Clear(); SaveRun.MoveReset(); sThTask = sThHome = sThFall = ObjectGuid.InvalidObjectGuid; sThBoarded = false; }
 
@@ -214,7 +213,11 @@ namespace Ts3Fixes
             return !GameStates.IsGameShuttingDown;
         }
 
-        static void ThHomeTask()
+        // two methods: a saved task keeps which one it runs, a static does not come back after a load
+        static void ThHomeTask() { ThHomeRun(false); }
+        static void ThHomeTrTask() { ThHomeRun(true); }
+
+        static void ThHomeRun(bool traveler)
         {
             bool go = false;
             sThHomeHolding = true;
@@ -224,7 +227,7 @@ namespace Ts3Fixes
             SaveFreeze("travel home");
             bool ok = false;
             ThDaysApply(sThHeld, 1);
-            try { ThHooks.ThHomeGo(sThHomeTr); ok = true; }
+            try { ThHooks.ThHomeGo(traveler); ok = true; }
             finally { if (!ok) { CloudedCore.TripWait = false; ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); } }   // audit F3: a trip that threw leaves no freeze and no request
         }
 
@@ -480,8 +483,8 @@ namespace Ts3Fixes
                     {
                         if (Simulator.GetTask(sThHome) == null)
                         {
-                            sThHeld = sThNow; sThHomeTr = traveler;
-                            sThHome = Simulator.AddObject(new Sims3.Gameplay.OneShotFunctionTask(ThHomeTask));   // own task, as EA's social worker trip end does
+                            sThHeld = sThNow;
+                            sThHome = Simulator.AddObject(traveler ? new Sims3.Gameplay.OneShotFunctionTask(ThHomeTrTask) : new Sims3.Gameplay.OneShotFunctionTask(ThHomeTask));   // own task, as EA's social worker trip end does
                         }
                         else if (sThNow.Count > 0) sThHeld = sThNow;   // already on the way: the newest request's days count
                         return;

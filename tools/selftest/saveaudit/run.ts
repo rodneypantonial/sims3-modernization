@@ -219,7 +219,7 @@ wiring('f2-step', (s: string) => method(s, 'static void CbStep(double tickMs)').
 
 // ---- F3: a trip that throws leaves no freeze and no travel request ----
 const thc = fix('CloudedTravelHold.cs');
-const f3 = method(thc, 'static void ThHomeTask()') + '\n' + method(thc, 'public static void EditHook(').replace('public static', 'static');
+const f3 = method(thc, 'static void ThHomeRun(bool traveler)') + '\n' + (thc.match(/static void ThHome(?:Tr)?Task\(\) \{[^\n]*\}/g) ?? []).join('\n') + '\n' + method(thc, 'public static void EditHook(').replace('public static', 'static');
 behaviour('f3-trip', (body) => `using System;
 using System.Collections.Generic;
 enum WorldName { A }
@@ -227,19 +227,20 @@ static class T {
   static bool frozen, request, on = true;
   static bool SbLent() { return false; } static bool SbBusy() { return busy; } static bool busy; static bool ThHomeHold() { return true; } static void ThHomeOff() { request = false; } static bool ThOn() { return on; } static bool ThWaitTry(string why, int fare) { return true; } static void ThEditStays() {} static void ThEditRestore() {} static bool SbHold(Action a, Action b) { return false; } static class GameStates { public static void EditWorld(WorldName w, bool b) {} }
   static bool sThEdit; public static class CloudedCore { public static bool TripWait; } static void SaveFreeze(string s) { frozen = true; } static void SaveThaw() { frozen = false; }
-  static bool sThHomeHolding, sThHomeTr; static class ThHooks { public static void ThHomeGo(bool t) { if (boom) throw new Exception(); } }
+  static bool sThHomeHolding; static int went; static class ThHooks { public static void ThHomeGo(bool t) { if (boom) throw new Exception(); went = t ? 2 : 1; } }
   static List<int> days = new List<int>(); static object sThHeld; static void ThDaysApply(object d, int sign) { days.Add(sign); }
   static bool boom; static void EditOrig(WorldName w, bool b) { if (boom) throw new Exception(); }
   ${body}
   static bool Threw(Action a) { try { a(); return false; } catch (Exception) { return true; } }
   static int Main() {
-    request = true; ThHomeTask(); if (!frozen || !request || days.Count != 1 || days[0] != 1) return 1;
+    request = true; ThHomeTask(); if (!frozen || !request || days.Count != 1 || days[0] != 1 || went != 1) return 1;
+    ThHomeTrTask(); if (went != 2) return 6; days.Clear();   // the task alone knows whose trip it is, as after a load
     boom = true; busy = true; if (!Threw(ThHomeTask) || !frozen) return 5; busy = false; request = true;
-    days.Clear(); if (!Threw(ThHomeTask) || frozen || request || days.Count != 2 || days[1] != -1) return 2;
+    days.Clear(); if (!Threw(ThHomeTrTask) || frozen || request || days.Count != 2 || days[1] != -1) return 2;
     if (!Threw(delegate { EditHook(WorldName.A, false); }) || frozen) return 3;
     boom = false; EditHook(WorldName.A, false); return frozen ? 0 : 4;
   }
-}`, f3, [['home-unguarded', swap(f3, 'if (!ok) { CloudedCore.TripWait = false; ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); }', '')], ['days-not-given-back', swap(f3, 'ThDaysApply(sThHeld, -1); ', '')], ['edit-unguarded', swap(f3, 'if (froze && !ok) { CloudedCore.TripWait = false; if (!SbBusy()) SaveThaw(); }', '')]]);
+}`, f3, [['traveler-goes-the-ea-way', swap(f3, 'ThHomeRun(true)', 'ThHomeRun(false)')], ['home-unguarded', swap(f3, 'if (!ok) { CloudedCore.TripWait = false; ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); }', '')], ['days-not-given-back', swap(f3, 'ThDaysApply(sThHeld, -1); ', '')], ['edit-unguarded', swap(f3, 'if (froze && !ok) { CloudedCore.TripWait = false; if (!SbBusy()) SaveThaw(); }', '')]]);
 
 // ---- F4: no thaw in the trip hooks takes the freeze off another running save ----
 wiring('f4-thaw', (s: string) => s.split('\n').filter((l) => !/^\s*\/\//.test(l) && l.includes('SaveThaw();') && !l.includes('!SbBusy()')).map((l) => 'unguarded: ' + l.trim()), thc,
@@ -698,7 +699,7 @@ ${body.split('//SPLIT')[1]} }
   class Household { public static Household ActiveHousehold; public List<Sim> AllActors = new List<Sim>(); }
   static class Simulator { public static object Task; public static int Added; public static object GetTask(ObjectGuid g) { return Task; } public static ObjectGuid AddObject(object o) { Added++; Task = o; return new ObjectGuid(); } }
   static List<ThDay> sThDays = new List<ThDay>(), sThHeld = new List<ThDay>(); static List<ThDay> sThNow; static ObjectGuid sThHome; static bool sThOut, on = true, work, boom; static int orig, off;
-  static bool ThOn() { return on; } static bool ThWork() { if (boom) throw new Exception(); return work; } static void ThHomeTask() {} static void ThHomeOff() { off++; } static void ThLog(string s) {} static void HomeOrig() { orig++; } static bool sThHomeTr; static bool ThTrOn() { return on; } static void ThHomeGo(bool t) { HomeOrig(); } static void HomeHook() { ThHomeAsk(false); } static void ThHomeTrTask() {}
+  static bool ThOn() { return on; } static bool ThWork() { if (boom) throw new Exception(); return work; } static void ThHomeTask() {} static void ThHomeOff() { off++; } static void ThLog(string s) {} static void HomeOrig() { orig++; } static bool ThTrOn() { return on; } static void ThHomeGo(bool t) { HomeOrig(); } static void HomeHook() { ThHomeAsk(false); } static void ThHomeTrTask() {}
   static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
 ${body.split('//SPLIT')[0]}
   static int Main() {
@@ -797,7 +798,7 @@ static class Simulator { public static List<Action> Added = new List<Action>(); 
   public static ObjectGuid AddObject(Sims3.Gameplay.OneShotFunctionTask t) { Added.Add(t.A); return new ObjectGuid(); } public static object GetTask(ObjectGuid g) { return g.N == 1 && !homeRuns ? null : ""; } public static bool homeRuns; }
 static class T {
   static Dictionary<int, CloudedTravelFare> sThFares = new Dictionary<int, CloudedTravelFare>(); static int sThFareNo, sSgSave;
-  static bool sThOut, sThBusy, sThOk, boards, boom; static string sThWhy; static ObjectGuid sThTask, sThHome = new ObjectGuid { N = 1 };
+  static bool sThAsked, sThOut, sThBusy, sThOk, boards, boom; static string sThWhy; static ObjectGuid sThTask, sThHome = new ObjectGuid { N = 1 };
   static bool ThOn() { return true; } static bool ThWork() { return true; } static void SgTripCheck() {} static bool ThAttempt() { return true; } static void ThTask() {}
   static bool BoardOrig(Household h, List<Sim> s, WorldName w, bool m) { if (boom) throw new Exception(); return boards; }
   static string BoardState(Household h, List<Sim> s) { return ""; } static string BoardRefusal(List<Sim> s, WorldName w) { return ""; }
