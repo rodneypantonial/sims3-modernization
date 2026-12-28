@@ -24,7 +24,8 @@ namespace Ts3Fixes
     public static class Simulator { public struct Id { public ulong Value; } public static Id CurrentTask = new Id { Value = 1 }; }
     public static partial class Fixes
     {
-        public static bool Busy, sSgMoveRedo, sMoved;
+        public static bool Busy, sMoved;
+        public static ulong sSgMoveRedo;
         static bool SbBusy() { return Busy; }
         static bool SbLent() { return false; }
         static bool CnThere(string n) { return n == "Town - separate"; }
@@ -41,7 +42,7 @@ namespace Ts3Fixes
             Fixes.Said.Clear(); Fixes.sMoved = false; GameStates.WorldMoveRequested = true;
             if (refusedBefore) new SaveRun().MoveBegin(1);
             Fixes.ThHooks.MoveHook(null, null, saved);
-            bool ok = Fixes.sMoved == moved && m.Saves == saves && m.SaveName == name && GameStates.WorldMoveRequested == moved && !Fixes.sSgMoveRedo
+            bool ok = Fixes.sMoved == moved && m.Saves == saves && m.SaveName == name && GameStates.WorldMoveRequested == moved && Fixes.sSgMoveRedo == 0
                 && Fixes.Said.Contains(CloudedSaveGuardCore.kMoveNotSaved) == !moved;
             if (!ok) { Console.WriteLine("FAIL move: " + what + " moved=" + Fixes.sMoved + " saves=" + m.Saves + " name=" + m.SaveName); sBad++; }
         }

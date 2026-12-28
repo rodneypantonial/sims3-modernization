@@ -50,3 +50,15 @@ saveaudit, householdexempt, clearnpc, directsave.
 ## Then
 Build 1.67 and EA 1.69 (absolute refs), refs-resolve-check both, register in builds.json (replace 51ff79f05 rows),
 pin queue trip-hold-port-1228, PLAN.md and docs/1001 section 11.
+
+## Progress (2026-12-28, second agent, stopped at the context cap)
+Done: case 3 (136fd2723, includes the kMoveNotSaved cancel notice of case 4 and MoveNewNameNotice) and case 1 (next commit).
+- Case 3 redo is SaveGame(true, true, false): synchronous, forceUseSaveName. sSgMoveRedo is the redo's task id, not a bool.
+- Case 1 sets run.sSgMoveFailed (field added). Case 5 only needs the notice choice at CloudedSeparateSave.cs:344 (still says
+  CopyNewNameNotice there: misleading for a move until then).
+- With the travel hold switch off (ThOn false) case 1 does not run; a SeparateSave redo from another cause could then be followed
+  by MoveRedo (two redos). Not handled.
+- The saveguard test model got Simulator.CurrentTask (case 3 broke its compile until the case 1 commit).
+Passing singly: travelhold, savebarrier (mutations 84/84), saveguard with sepsave.
+Open: case 2, then 4 (check only), 5, 6. Not run: saveaudit, householdexempt, clearnpc, directsave; the new `// mutant:` lines
+(two in CloudedTravelHold.cs, two in CloudedSaveBarrier.cs) alone.

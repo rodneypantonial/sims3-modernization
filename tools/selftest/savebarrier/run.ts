@@ -38,7 +38,7 @@ const carryOn = perSave.match(/^ *static bool CarryOn\(\).*$/m);
 if (!carryOn) { console.log('FAIL overlap test: CarryOn not found'); process.exit(1); }
 const cnThere = perSave.match(/^ *static bool CnThere\(string name\)\n[^]*?^ {8}\}$/m);
 if (!cnThere) { console.log('FAIL overlap test: CnThere not found'); process.exit(1); }
-const real = [...lines, carryOn[0], cnThere[0]].join('\n');
+const real = [...lines, carryOn[0], cnThere[0], '        static ulong sSgMoveRedo;'].join('\n');
 function overlap(src: string, tag: string, acc = real, rules = core): boolean {
   const from = src.indexOf('        static int sSbWrote;'), to = src.indexOf('        // one settle pass (docs/412');
   if (from < 0 || to < from) { console.log('FAIL overlap test: SbRun block not found'); process.exit(1); }
@@ -98,7 +98,8 @@ shape.push(['every wait of a save file is in SaveRun.Yield()', waits.length > 0 
 // sThNow: HomeHook sets it before it reads it, nothing yields in between, ThReset clears it. sThFareNo: only counts up, never reset,
 // so a sleeping or loaded Sim frame's number never meets a later trip's fare.
 // sSbNoteSeen: per world, not per save; SbReset clears it (the note file is read once in each world).
-const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbDead sSbWrote sSgOff sSgFailIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sThHomeHolding sThTrGap sThTrDone sThAsked sThBoarded sThBoardAt sThFall sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
+// sSgMoveRedo: the task whose write is MoveRedo's; read only against the current task.
+const PROCESS_WIDE = 'sThEdit sCnAttempt sCnKill sCnKillAsked sCnAsked sSbTravel sSbWhy sSbPassN sSbIdle sSbIdleAt sSbSwept sSbUpload sSbNoteSeen sSbDead sSbWrote sSgMoveRedo sSgOff sSgFailIn sSgHalf sSgAskShort sSgAskNoScript sSgAskUrn sSgAskThrew sSgRefused sSgTripTold sSgNoRun sThLast sSgLastTry sThIn sThBusy sThOk sThTask sThHome sThOut sThBack sThWhy sThNow sThFareNo sThHomeHolding sThTrGap sThTrDone sThAsked sThBoarded sThBoardAt sThFall sRpTest sRpTestId sRpTestSkips sRpNoRepair sRpNoCopy sRpOldTold sLsTravel sLsMoving sLsEpoch sLsTest'.split(' ');
 const statics = [...(saveText + '\n' + rd('LostSim.cs')).matchAll(/^\s*(?:(?:internal|public|private) )?static (?!readonly|const)[^=(\n{]*?\bs(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z][^(\n{]*;/gm)]
   .flatMap(m => [...m[0].replace(/=[^,;]*/g, '').matchAll(/\b(s(?:Sg|Cn|Sb|Hhb|Rp|Th|Ls)[A-Z]\w*)\s*[,;]/g)].map(x => x[1]));
 const fresh = statics.filter(n => !PROCESS_WIDE.includes(n));

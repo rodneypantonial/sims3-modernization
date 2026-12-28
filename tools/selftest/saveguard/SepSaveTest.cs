@@ -7,7 +7,7 @@ using Sims3.Gameplay.UI;
 using Sims3.SimIFace;
 using Ts3Fixes;
 
-namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator { public static ObjectGuid CurrentTask; public static object GetTask(ObjectGuid g) { return g.Value != 0 ? new object() : null; } } }
+namespace Sims3.SimIFace { public class ResetException : Exception { } public struct ObjectGuid { public ulong Value; } public static class GameUtils { } public static class Simulator {  public static ObjectGuid CurrentTask; public static object GetTask(ObjectGuid g) { return g.Value != 0 ? new object() : null; } } }
 namespace Sims3.UI
 {
     public static class TwoButtonDialog { public static bool Yes; public static bool Show(string a, string b, string c) { return Yes; } }

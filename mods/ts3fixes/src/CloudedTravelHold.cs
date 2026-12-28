@@ -512,14 +512,14 @@ namespace Ts3Fixes
                     if (name == null) return false;
                     try
                     {
-                        sSgMoveRedo = true;
+                        sSgMoveRedo = task;
                         GameStates.WorldMoveRequested = false;   // as at EA's own move save
                         m.SaveName = name + ".sims3";
                         bool ok = m.SaveGame(true, true, false);
                         // mutant: ["a refused second try counts as saved", "saved = !SaveRun.MoveTake(task) && ok;", "saved = ok;"]
                         saved = !SaveRun.MoveTake(task) && ok;
                     }
-                    finally { sSgMoveRedo = false; GameStates.WorldMoveRequested = moving && saved; if (!saved) m.SaveName = old; }
+                    finally { sSgMoveRedo = 0; GameStates.WorldMoveRequested = moving && saved; if (!saved) m.SaveName = old; }
                     if (saved) SgNotice(CloudedSaveGuardCore.MoveNewNameNotice(name));
                 }
                 catch (Exception x) { ThLog("town move second save threw " + x.GetType().Name); }

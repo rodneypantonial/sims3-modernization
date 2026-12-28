@@ -463,10 +463,10 @@ namespace Ts3Fixes
             return r;
         }
 
-        static bool sSgMoveRedo;   // MoveRedo's write: not called from EA's move save, yet it is one
+        static ulong sSgMoveRedo;   // task of MoveRedo's write (0 = none): not called from EA's move save, yet it is one
         static string SgSaveKind()
         {
-            if (sSgMoveRedo) return CloudedSaveGuardCore.kMove;
+            if (sSgMoveRedo != 0 && sSgMoveRedo == Simulator.CurrentTask.Value) return CloudedSaveGuardCore.kMove;
             List<string> f = new List<string>();
             try
             {

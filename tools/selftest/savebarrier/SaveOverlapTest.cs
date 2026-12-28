@@ -39,7 +39,7 @@ namespace Ts3Fixes
         static readonly List<string> sWritten = new List<string>(), sNotices = new List<string>(), sFiles = new List<string>(), sCopied = new List<string>();
         static readonly Dictionary<string, string> sSaw = new Dictionary<string, string>(), sReport = new Dictionary<string, string>();
         [ThreadStatic] static string sRunning;                           // the save whose own code runs now (info is its own in EA too)
-        static string sThrowAt, sThrowArmed, sHoldStuck;
+        static string sThrowAt, sThrowArmed, sHoldStuck, sFailAt;
         static readonly List<string> sWantCopy = new List<string>(), sWantGo = new List<string>(), sWantCarry = new List<string>(), sDrain = new List<string>();
         static string sArm;                                              // the native's one-shot order for the next write
         delegate void Act();
@@ -184,7 +184,7 @@ namespace Ts3Fixes
                         sWritten.Add(name);
                         sSaw[name] = sCnName + (CloudedSaveGuardCore.TargetGone ? " gone" : "") + (CloudedSaveGuardCore.MoveCancels ? " cancels" : "") + (sSgMove ? " move" : "") + (sArm != null ? " ARMED " + sArm : "") + " carried=" + sCarry.Count;
                         sSaw[name + " alarms"] = sDvList.Count.ToString();
-                        return 0;
+                        return name == sFailAt ? 11u : 0u;
                     });
                 }
                 catch (Sims3.SimIFace.ResetException) { k.Result = 1; }
@@ -204,7 +204,7 @@ namespace Ts3Fixes
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
             sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
-            sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = null; SaveRun.MoveReset();
+            sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = sFailAt = null; sSgMoveRedo = 0; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
             Simulator.OnSleep = delegate { throw new InvalidOperationException(); };
             sSaveBarrier = sSbTravel = false;
@@ -245,6 +245,15 @@ namespace Ts3Fixes
             Check("a normal save has no move answer", !SaveRun.MoveTake('B'));
             Check("the unfinished move reads as refused", SaveRun.MoveTake('A'));
             Resume(a);
+
+            // a move's failed write arms the separate save's redo, once: not after MoveRedo, not for a normal save
+            foreach (string row in new[] { "move fails", "move written", "save fails", "second try fails" })
+            {
+                World(row); sFailAt = row == "move written" ? null : "A"; sSgMoveRedo = row == "second try fails" ? 'A' : 0UL;
+                SaveRun.SepBegin('A'); a = Start("A", false, row == "save fails" ? g : m); Resume(a);
+                SaveRun run = SaveRun.SepTake('A'); SaveRun.MoveTake('A');
+                Is("redo armed", (run.sSgKeepOld && run.sSgMoveFailed).ToString(), (row == "move fails").ToString());
+            }
 
             // the options menu's second save: waits for the first; still running after the wait it is refused and told
             World("options save, the first ends in its wait");

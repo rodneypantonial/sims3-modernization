@@ -117,6 +117,7 @@ namespace Ts3Fixes
         // The separate save (docs/1061), found by its task like a town move: 
         // sSgKeepOld = Save As over a save EA was kept from deleting (SaveExistsHook): this write is always refused
         public bool sSgKeepOld;
+        public bool sSgMoveFailed;   // a town move's write did not work: the redo's notice is the move's
         // copy-first (CloudedSeparateSave.cs): sSgCopyHeld = no further full copy for this write; sSgNewName = written under a new name, never refused for a lot
         public bool sSgCopyHeld, sSgNewName;
         public List<string> sSgSaid = new List<string>();   // what this save told the player; one list for its hook, its write and its retry

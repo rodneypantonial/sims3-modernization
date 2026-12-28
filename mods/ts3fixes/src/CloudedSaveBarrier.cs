@@ -467,6 +467,10 @@ namespace Ts3Fixes
                 uint r = SbRunRedo(travel, kind, write, own); if (move) run.MoveCancel = r != 0;
                 done = true;
                 if (over && r == 11) r = SbOver(travel, kind, write, own, ref over, ref token, name ?? last, asked);
+                // the move's first write failed: the separate save's one redo runs (a new name). Not after MoveRedo: that was the one
+                // mutant: ["a failed move write gets no second try", "if (move && r != 0 && !run.sSgKeepOld && sSgMoveRedo != Simulator.CurrentTask.Value)", "if (false)"]
+                // mutant: ["a move is tried a third time", "&& !run.sSgKeepOld && sSgMoveRedo != Simulator.CurrentTask.Value)", "&& !run.sSgKeepOld)"]
+                if (move && r != 0 && !run.sSgKeepOld && sSgMoveRedo != Simulator.CurrentTask.Value) run.sSgKeepOld = run.sSgMoveFailed = true;
                 if (r == 0 && !travel) SaveGate.Saved(token, name ?? last);
                 if (travel && sSaveBarrier) sSbTravel = true;   // a save under this one that failed meanwhile cleared it
                 return r;
