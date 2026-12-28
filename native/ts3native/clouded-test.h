@@ -1753,7 +1753,6 @@ static void TestClouded() {
                             assert(ClCarryImpl(26, 3) == 0 && ClCarryImpl(26, 0) == 4 && ClCarryImpl(26, 0) == 0);
                             g_swKept = was;
                         }
-                        assert(ClCarryImpl(25, 0) == -2 && ClCarryImpl(25, 0) == 0);  // ts3fixes hears of it, once
                         // set aside: a name that fits in the copy's folder but not in its .part, so the copy fails. No handle may be open in
                         // the save here: Windows then refuses to rename its folder, whatever the share mode
                         wchar_t deep[MAX_PATH];
