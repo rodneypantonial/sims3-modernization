@@ -52,3 +52,4 @@ Diff 40cdd1f92..956a06bf0 against this doc: no new switch; no teleport or fake; 
 - The second-review code compiles (Steam 1.67) and `--savekeep 1..10` pass [verified, run].
 - Cut-off copy (marker hash 0): the marker now records the names, sizes and times of the target before the copy. The target counts as half written only if it differs from that and is not byte-equal to `.backup` or a `.keep-*` copy. While in doubt it is copied to `<name>.sims3.unsure-<UTC time>`, and no notice calls that the earlier save.
 - `--savekeep 11` (good copy renamed back) and `12` (copied back with other times); 10 also checks the `.unsure-` copy.
+- Each fails without its fix [verified, run]: 7, 8, 9, 10 with `savewrite.cpp` from 05626b99b; 11 without the before-copy comparison; 12 without the kept-copy byte comparison.
