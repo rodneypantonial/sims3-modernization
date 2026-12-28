@@ -6,8 +6,12 @@ its lambda, DoorGenHouseholdHook.AddHook. Removing 0xfb4e1505 makes oldframes FA
 The other landings are the same body renamed, moved or extracted (reasons in allow.txt).
 
 Three refused sums are also the sum of a present target (BoatLegHook.PerformActionHook, CallCensusWorldLoad, DoorGen
-RemoveHook). Releases have the same method under the same name, so EA's name and checksum lookup resumes them and the table is
-not asked [inferred from the decompiled Read]. 0x02ccead1 and the others match no game stub sum in the scan.
+RemoveHook). EA's lookup matches name plus checksum and asks the table only for entries without a handle. A sleeping hook is
+saved as (hook class, GAME method name) (SwapMethod keeps the target's name, docs/242 section 1), so a refused sum loses the
+task unless the class has or inherits that name, for saves of the current release too. Fixed: DoorGenHouseholdHook.Remove and
+VnScan.GetFarthestLot (copies of the hook bodies, never installed). oldframes checks every refused sum for this; the older
+refusals had no further hook gap (BoatLegHook inherits PerformAction). The FcTick lambda (0x4add9a7c) is exempt in the check.
+0x02ccead1 and the others match no game stub sum in the scan.
 
 Open:
 1. v0.1.x and v0.2.0-v0.2.4 not compared (scan ran before the build fix). OLD releases: locals and stack differences of a

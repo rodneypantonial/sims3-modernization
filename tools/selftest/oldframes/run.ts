@@ -5,9 +5,10 @@
 //   node tools/selftest/oldframes/run.ts [--self-check] [--print]   (--print: each unallowed row as an allow.txt line to fill in)
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildRef, compareFrames, INDEX, methodsOf, REF_DIR, refusedSums, type Frames, type M } from '../../old-frames.ts';
+import { methodSums } from '../../il-checksum.ts';
 import type { Index } from '../../managed-callgraph.ts';
 
 const BASES = ['v0.3.5', 'v0.3.6', 'v0.3.7'];  // the releases players have saves from: every difference is checked
@@ -18,6 +19,35 @@ const OLD = [...[5, 6, 7, 8, 9, 10, 11, 12].map(n => `v0.2.${n}`), ...[0, 1, 2, 
 export function landings(rows: Frames['fail']): Frames['fail'] {
   const plain = (s: string) => s.replace(/b__[0-9a-f]+/g, 'b__');  // a lambda's number differs per release
   return rows.filter(r => r.diff.startsWith('resumes ')).map(r => ({ ...r, key: plain(r.key), diff: plain(r.diff.split('; ')[0]) }));
+}
+
+// A refused sum has no SsRemap fallback: a saved frame of a present method with it comes back only by the name it is saved under.
+// A hook is saved as (hook class, GAME method) (SwapMethod keeps the target's name), so the class needs that method with this sum,
+// or inherits the hooked target itself. A lambda is saved as <Method> and Read takes no one of two.
+// Lambdas that share that name but are on no saved stack [inferred]: FcTick runs from CbStep (plain CbTask) and agent commands.
+const NEVER_SAVED = ['<FcTick>b__'];
+type Sum = { type: string; method: string; sum: number };
+// mutant: ["hook saved under its own name", "if (!hooked.length) {", "if (true) {"]
+// mutant: ["any checksum will do", "x.method === game && x.sum === m.sum", "x.method === game"]
+// mutant: ["twin lambdas pass", "if (twins > 1", "if (false"]
+export function unresolved(refused: number[], sums: Sum[], src: string): string[] {
+  const patches = [...src.matchAll(/\bPatch\(\s*(?:typeof\(([\w.]+)\)|\w+),\s*"(\w+)",[^;]*?typeof\((\w+)\),\s*"(\w+)",\s*"\w+"\)/g)];
+  const bad: string[] = [];
+  for (const m of sums.filter(x => refused.includes(x.sum))) {
+    const cls = m.type.split(/[.+]/).pop()!, hooked = patches.filter(p => p[3] === cls && p[4] === m.method), at = `0x${m.sum.toString(16)} ${cls}.${m.method}`;
+    if (!hooked.length) {
+      const lambda = /^<\w+>b__/.exec(m.method)?.[0];
+      const twins = lambda ? sums.filter(x => x.type === m.type && x.method.startsWith(lambda)).length : 1;
+      if (/Hook$/.test(m.method)) bad.push(`${at}: no Patch call found, saved name unknown`);
+      else if (twins > 1 && !NEVER_SAVED.includes(lambda!)) bad.push(`${at}: ${twins} lambdas saved as ${lambda}`);
+    }
+    for (const [, target, game] of hooked) {
+      const own = sums.some(x => x.type === m.type && x.method === game && x.sum === m.sum);
+      const inherits = !!target && new RegExp(`class ${cls}\\s*:\\s*${target.replace(/\./g, '\\.')}\\b`).test(src);
+      if (!own && !inherits) bad.push(`${at}: saved as ${cls}.${game}, no such method with this checksum`);
+    }
+  }
+  return bad;
 }
 
 // a release tag newer than every base: its players' saves would go unchecked (v0.3.7 was missed, docs/1021 §6)
@@ -72,6 +102,14 @@ function selfCheck(): void {
   assert.equal(landings([{ ...rows[0], key: 'C.<F>b__4f' }])[0].key, 'C.<F>b__');
   assert.equal(unlisted(['v0.3.9', 'v0.3.10', 'v0.4.0-exp.1'], ['v0.3.9']), 'v0.3.10', 'newest release by number, pre-releases aside');
   assert.equal(unlisted(['v0.3.6', 'v0.3.7'], ['v0.3.7']), null);
+  const src = 'Patch(typeof(T), "Go", null, typeof(H), "GoHook", "GoOrig");', s = (method: string, sum = 7) => ({ type: 'N.F+H', method, sum });
+  assert.equal(unresolved([7], [s('GoHook')], src).length, 1, 'a hook without the game name is lost');
+  assert.equal(unresolved([7], [s('GoHook'), s('Go', 8)], src).length, 1, 'the game name with another body too');
+  assert.deepEqual(unresolved([7], [s('GoHook'), s('Go')], src), []);
+  assert.deepEqual(unresolved([7], [s('GoHook')], src + ' class H : T'), [], 'the inherited target carries the hook body');
+  assert.equal(unresolved([7], [s('XHook')], src).length, 1, 'a hook with no Patch call');
+  assert.equal(unresolved([7], [s('<F>b__1'), s('<F>b__2', 8)], src).length, 1, 'two lambdas of one name');
+  assert.deepEqual(unresolved([7], [s('<F>b__1'), s('Own')], src), []);
 }
 
 selfCheck();
@@ -87,6 +125,9 @@ if (!process.argv.includes('--self-check')) {
   const ix = JSON.parse(readFileSync(INDEX, 'utf8')) as Index, head = methodsOf(buildRef(null), ix);
   const allow = readFileSync(join(import.meta.dirname, 'allow.txt'), 'utf8');
   let fail = 0;
+  const srcDir = join(import.meta.dirname, '..', '..', '..', 'mods', 'ts3fixes', 'src');
+  const src = readdirSync(srcDir).filter(f => f.endsWith('.cs')).map(f => readFileSync(join(srcDir, f), 'utf8')).join('\n');
+  for (const u of unresolved(refusedSums(), methodSums(buildRef(null), 'Ts3Fixes'), src)) { console.log(`oldframes: FAIL refused sum lost by name: ${u}`); fail++; }
   const hit = new Set<number>();
   for (const b of BASES) {
     const r = compareFrames(methodsOf(buildRef(b), ix), head), c = check(r.fail, b, allow);

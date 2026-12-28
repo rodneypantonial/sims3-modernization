@@ -59,7 +59,12 @@ export function compareFrames(base: M[], head: M[], refused: number[] = refusedS
   for (const b of base) {
     if (b.sleep === 'no') continue;  // no call under it can sleep: never on a saved stack
     const h = landing(b, head);
-    if (!h) { out.dropped.push(b); continue; }
+    if (!h) {
+      out.dropped.push(b);
+      // a refused sum two of our methods share (a hook body and its copy under the game's name) still has a frame to keep out
+      if (refused.includes(b.sum >>> 0) && head.some(x => x.sum === b.sum)) out.refused.push(b.sum >>> 0);
+      continue;
+    }
     const why: string[] = [];
     // a released body kept as <Method>_v<release> in the same class is where the frame is meant to go
     const plain = (n: string) => n.replace(/_v\d+(?=>|$)/, '').replace(/b__[0-9a-f]+$/, 'b__');  // a lambda's number moves with unrelated code

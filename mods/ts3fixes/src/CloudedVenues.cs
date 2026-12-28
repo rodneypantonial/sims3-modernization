@@ -276,6 +276,13 @@ namespace Ts3Fixes
                 try { return FarOrig(inputLot, actor, bSimCanRoute); } finally { tVnScan = was; }
             }
             public static Lot FarOrig(Lot inputLot, Sim actor, bool bSimCanRoute) { return null; } // receives LotManager.GetFarthestLot
+            // FarHook's body under the game's name: a save keeps a sleeping hook as (hook class, game method), and SsRemap refuses
+            // this sum. Never installed; keep equal to FarHook (tools/selftest/oldframes).
+            public static Lot GetFarthestLot(Lot inputLot, Sim actor, bool bSimCanRoute)
+            {
+                bool was = tVnScan; tVnScan = true;
+                try { return FarOrig(inputLot, actor, bSimCanRoute); } finally { tVnScan = was; }
+            }
         }
 
         // docs/1016: landing place for saves by v0.3.4 and older, never installed. Their hook frame is named VnInst +
