@@ -163,3 +163,14 @@ savebarrier, householdexempt, saveaudit; then selftest-all, builds.json, queue, 
   to tell them apart.
 - Join: `git merge-tree` against f52d3f56a conflicts in CloudedSaveGuardCore.cs, CloudedSeparateSave.cs, SaveGuardTest.cs
   and SepSaveTest.cs.
+
+## Last three points (2026-12-28, stopped at context limit)
+
+- Op 25 result 3: the test setup was wrong. Windows refuses to rename a folder while a file in it is open, whatever the share mode (measured),
+  and the fake game save had no folder to write into. New setup: a name too long for `.part`. NOT proven: the native selftest stops earlier, at
+  selftest.cpp:2398 (`TestSaveWrite`, old save changed during the write), twice in a row; cause open, this lane did not touch that test.
+  A copy without `TestSaveWrite` stopped with C0000005 before any result (`build/lot-list-norefuse-1228-native3.log`).
+- savebarrier: the full run with the first version of the new case exits 1 (TargetGone mutant survived). With the final case the overlap base
+  passes and that mutant and both "first save with a lost Sim is refused" mutants are caught; the full run was not repeated.
+- Finding 4: 6 more mutant lines (CloudedSeparateSave.cs, CloudedSaveGuardCore.cs), not run.
+- Next: find why 2398 fails, native selftest to exit 0, full savebarrier, saveguard with its mutants.
