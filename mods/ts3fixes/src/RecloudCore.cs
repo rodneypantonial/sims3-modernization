@@ -715,6 +715,14 @@ namespace Ts3Fixes
         // docs/12387: whose description is walked again at the commit: household / selected / unknown scope, and every Sim that
         // is instantiated (its scripts ran between the slices). shortcut: an offline NPC description is not re-read; re-walking
         // all is the 679 ms frame again, upgrade if a run logs a dangling reference held by one.
+        // a copy with the ids `last` answers true for moved to the end; both parts keep their order (docs/12387 marker)
+        public static List<ulong> MoveLast(List<ulong> ids, Predicate<ulong> last)
+        {
+            List<ulong> r = new List<ulong>(ids.Count), tail = new List<ulong>();
+            foreach (ulong id in ids) (last(id) ? tail : r).Add(id);
+            r.AddRange(tail);
+            return r;
+        }
         public static bool Recheck(bool player, bool instantiated) { return player || instantiated; }
 
         // the stage line of RcSliceEnd (what the 173.8 ms tick was spent on); static = "deferred" (scan resumes in slices) or "sync"

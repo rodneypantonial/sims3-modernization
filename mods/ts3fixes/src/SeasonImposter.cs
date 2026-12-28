@@ -174,7 +174,7 @@ namespace Ts3Fixes
             foreach (Lot lot in LotManager.AllLots)
             {
                 if (picked.Count >= n) break;
-                if (lot.IsWorldLot || !lot.IsCommunityLot || lot == LotManager.ActiveLot || SeasonImposterWarm(lot)) continue;
+                if (lot.IsWorldLot || !lot.IsCommunityLot || lot == LotManager.ActiveLot || SeasonImposterWarm(lot) || RcSlicing(lot.LotId)) continue;
                 if (mode == "season")
                 {
                     SeasonalLotMarker[] m = lot.GetObjects<SeasonalLotMarker>();

@@ -380,6 +380,14 @@ static class RecloudTest
             Chk(RecloudCore.WalkStep(walk, long.MaxValue, delegate { return ++now; }) && late[0] == "ref", "sliced walk alone misses the late reference");
             RecloudCore.WalkStep(RecloudCore.RootWalk<int>(new int[] { 0, 1 }, see), long.MaxValue, delegate { return ++now; });
             Chk(late[0] == "ref!", "the walk at the commit sees it");
+            {
+                // docs/12387 marker: markers 2 and 5 go last, both parts keep their order, the input is untouched
+                List<ulong> all = new List<ulong>(new ulong[] { 1, 2, 3, 4, 5, 6 });
+                Func<List<ulong>, string> s = delegate (List<ulong> l) { return string.Join(",", l.ConvertAll(x => x.ToString()).ToArray()); };
+                Chk(s(RecloudCore.MoveLast(all, x => x == 2 || x == 5)) == "1,3,4,6,2,5" && s(all) == "1,2,3,4,5,6", "marker-last: stable, copy");
+                Chk(s(RecloudCore.MoveLast(all, x => false)) == "1,2,3,4,5,6" && s(RecloudCore.MoveLast(all, x => true)) == "1,2,3,4,5,6", "marker-last: none / all");
+                Chk(RecloudCore.MoveLast(new List<ulong>(), x => true).Count == 0, "marker-last: empty");
+            }
             Chk(RecloudCore.Recheck(true, false) && RecloudCore.Recheck(false, true) && !RecloudCore.Recheck(false, false), "recheck: household / unknown scope and instantiated Sims");
             Chk(RecloudCore.WalkStale(5, 5, 9, 9) == null && RecloudCore.WalkStale(5, 6, 9, 9) != null && RecloudCore.WalkStale(0, 0, 9, 9) != null && RecloudCore.WalkStale(5, 5, 9, 10) != null, "lot change, unreadable stamp or new Sim set: stale");
         }

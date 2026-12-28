@@ -1953,7 +1953,7 @@ namespace Ts3Fixes
                 CbDiag(CloudedCore.KeepKindLine(id, rkKinds, rkKept.Count, rkDrop.Count) + " recloud");   // docs/370 §217.5 (a): once per keep re-cloud
             }
             sl.RkKept = rkKept;
-            sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
+            sl.Id = id; sl.Lot = lot; sl.RhKept = RkOn(id); sl.Vector = ShortcutOn("cloudedrecloudmarkerlast") ? RecloudCore.MoveLast(rkDrop, RcIsMarker) : rkDrop; sl.NativeOnly = nativeOnly; sl.OrphanFx = orphanFx; sl.Kept = kept; sl.KeptLayout = keptLayout;
             sl.Before = before; sl.Pose = pose; sl.Refs = fieldRefs; sl.Census = census; sl.Same = same; sl.Seeded = seeded; sl.State = rsState;
             sl.FxSlots = fxSlots;   // docs/370 §217.7
             sCbEnsureBase[id] = rcEnsure;   // the row is written from here on: its page-in brings these back without script, as they left
@@ -2012,6 +2012,32 @@ namespace Ts3Fixes
             public int OwnNext, OwnObjs, OwnKids, OwnSlices; public long OwnUs, OwnMaxUs;
             public Dictionary<ulong, bool> RkKept;   // docs/370 §217.6: a keep re-cloud's kept ids (live, never dropped); null = a plain re-cloud   // docs/399 sec. 10.3: the frozen cascade pre-pass cursor and cost
         }
+        // docs/12387 marker: a season or event marker's Destroy puts every hidden object back into the world first (Clear), one frame
+        // of up to 1.3 s. It goes last, and the ids this drop takes leave its lists before it: Dispose (which removes them) only runs
+        // at the next ScriptTick, so a flush or the marker's own slice would still find them
+        static readonly Predicate<ulong> RcIsMarker = delegate (ulong o) { GameObject g = RcObj(o); return g is Sims3.Gameplay.Objects.SeasonalLotMarker || g is Sims3.Gameplay.Objects.EventLotMarker; };
+
+        // the page is written before the drop, so the lists are not saved data any more; kept ids stay, EA's Clear brings those back
+        static int RcMarkerPurge(GameObject m, RcSlice s)
+        {
+            Dictionary<ulong, bool> drop = new Dictionary<ulong, bool>();
+            foreach (ulong o in s.Vector) drop[o] = true;
+            foreach (ulong o in s.NativeOnly) drop[o] = true;
+            int n = 0;
+            Type t = m is Sims3.Gameplay.Objects.SeasonalLotMarker ? typeof(Sims3.Gameplay.Objects.SeasonalLotMarker) : typeof(Sims3.Gameplay.Objects.EventLotMarker);
+            foreach (FieldInfo f in t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                System.Collections.IDictionary d = f.GetValue(m) as System.Collections.IDictionary;
+                if (d == null) continue;
+                foreach (object v in d.Values)
+                {
+                    List<ObjectGuid> l = v as List<ObjectGuid>;
+                    if (l != null) n += l.RemoveAll(delegate (ObjectGuid x) { return drop.ContainsKey(x.Value); });
+                }
+            }
+            return n;
+        }
+
         static RcSlice sRcSlice;   // the drop in progress (one op at a time: sRcJob stays set until it ends)
 
         static bool RcSlicing(ulong id) { return sRcSlice != null && sRcSlice.Id == id; }
@@ -2136,9 +2162,13 @@ namespace Ts3Fixes
                     GameObject g = RcObj(o);
                     if (g == null) { s.Gone++; continue; } // went with its parent
                     if (fz) FpoOwnNote(g);
+                    bool marker = g is Sims3.Gameplay.Objects.SeasonalLotMarker || g is Sims3.Gameplay.Objects.EventLotMarker; int purged = -1;
+                    if (marker && ShortcutOn("cloudedrecloudmarkerlast"))
+                        try { purged = RcMarkerPurge(g, s); } catch (Exception x) { DiagLine("recloud: marker purge " + o.ToString("X16") + " threw " + x.GetType().Name); }
                     long d0 = CbNowUs(); int gc0 = GC.CollectionCount(0);
                     try { g.Destroy(); s.Destroyed++; } catch (Exception x) { DiagLine("recloud: drop " + o.ToString("X16") + " Destroy threw " + x.GetType().Name); }
                     long du = CbNowUs() - d0;   // docs/12387: one Destroy took 1.27 s once; name it and say whether a GC ran inside
+                    if (marker) DiagLine("recloud: marker destroy lot=0x" + s.Id.ToString("X16") + " i=" + i + " of=" + s.Vector.Count + " ms=" + du / 1000 + " purged=" + purged);
                     if (du > 50000) DiagLine("recloud: slow destroy " + o.ToString("X16") + " " + g.GetType().FullName + " i=" + i + " ms=" + du / 1000 + " gc=" + (GC.CollectionCount(0) - gc0));
                     continue;
                 }

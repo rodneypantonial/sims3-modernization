@@ -245,6 +245,7 @@ namespace Ts3Fixes
                 {
                     Lot lot = LotManager.GetLot(mId);
                     if (lot == null || GameStates.IsWorldShuttingDown || Household.ActiveHousehold == null) { CbDiag("cloudedborn: festival-kick lot=0x" + mId.ToString("X16") + " deferred dropped"); return; }
+                    if (RcSlicing(mId)) { CbDiag("cloudedborn: festival-kick lot=0x" + mId.ToString("X16") + " deferred dropped slicing"); return; }   // the next page-in replays it
                     SeasonalLotMarker[] ms = lot.GetObjects<SeasonalLotMarker>();
                     if (ms.Length != 1 || ms[0] == null) { CbDiag("cloudedborn: festival-kick lot=0x" + mId.ToString("X16") + " deferred dropped markers=" + ms.Length); return; }
                     CbDiag("cloudedborn: festival-kick lot=0x" + mId.ToString("X16") + " deferred yielding=" + (Simulator.CheckYieldingContext(false) ? 1 : 0));

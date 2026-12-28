@@ -24,6 +24,9 @@ execFileSync(exe, [], { stdio: 'inherit' });
 
 // one mutation per rule: [name, exact text in RecloudCore.cs, replacement]
 const MUTATIONS: [string, string, string][] = [
+  ['marker-last: markers stay first', 'r.AddRange(tail);', 'r.InsertRange(0, tail);'],
+  ['marker-last: markers lost', 'r.AddRange(tail);', 'tail.Clear();'],
+  ['marker-last: predicate inverted', '(last(id) ? tail : r).Add(id)', '(last(id) ? r : tail).Add(id)'],
   ['task: threaded object passes', 'if (threaded(id)) return', 'if (threaded(id) && id == 0) return'],
   ['task: only the first id is read', 'try { if (threaded(id))', 'try { if (id != 2 && threaded(id))'],
   ['task: everything refuses', 'if (threaded(id)) return', 'if (!threaded(id) || id == 7) return'],
