@@ -434,7 +434,12 @@ namespace Ts3Fixes
             BeginTry(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kHold), "out: a save refusal does not let a trip go"); BeginTry(); Ok(!SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kHold) && !SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kMove), "out: trip held once, then goes, the town move too");
             SgPageInEnd(K(10, 3), 0); Ok(sSgOutAsked.Count == 0 && sSgOutHeld.Count == 0 && sSgOutKept.Count == 0, "out: a load in between resets"); BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save"), "out: and asks anew");
             BeginTry(); sSpiFlight = 10; Ok(SgOutRefuse(SgOut(), false, "save"), "out: still loading is never let go"); sSpiFlight = 0; LotManager.None = 0; CloudedIc.Armed = CloudedIc.KeepRes = 1;
-            Rows.Add(11); BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && sSgOutAsked.Count == 2, "out: another lot gets its own refusal"); BeginTry(); Ok(!SgOutRefuse(SgOut(), false, "save"), "out: then both go"); Rows.Remove(11);
+            Rows.Add(11); BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && sSgOutAsked.Count == 2, "out: another lot gets its own refusal");
+            sCarryRedo = true; BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save"), "out: the redo of the save that asked is refused again, not let go"); sCarryRedo = false;
+            BeginTry(); Ok(!SgOutRefuse(SgOut(), false, "save"), "out: then both go"); Rows.Remove(11);
+            // a background save refused for a tried lot asks nobody: the next player save still asks (refused), the one after lets it go
+            Rows.Add(12); BeginTry(); Ok(SgOutRefuse(SgOut(), false, CloudedSaveGuardCore.kBackground) && !sSgOutAsked.ContainsKey(12), "out: a background save refused for a tried lot asks nobody");
+            BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && sSgOutAsked.ContainsKey(12), "out: so the next player save asks"); BeginTry(); Ok(!SgOutRefuse(SgOut(), false, "save"), "out: and the one after lets it go"); Rows.Remove(12);
             SgBegin(); sSgT0 = Environment.TickCount - CloudedCore.kSaveRetryMs - 500; How.Clear();
             Ok(SgRetry(false, paged) == 1 && string.Join(",", How.ToArray()) == "last10" && paged.Contains(10) && !SgOutRefuse(SgOut(), false, "save") && sSgOutAsked.Count == 0, "out: the last try brings it in");
             Rows.Add(10); BeginTry(); Ok(SgOutRefuse(SgOut(), false, "save") && !SgOutAsked(SgOut()), "out: out again starts anew");
