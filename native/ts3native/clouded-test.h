@@ -500,6 +500,20 @@ static void TestClPend() {
                 g_clStaleTicks = 0x55, assert(!ClOlderRow(g_clSet[1])), g_clStaleTicks = 0x77;
                 g_clTicks = 0x99, ClOlderCarry(dir, &g_clSet[1], 1), g_clTicks = 0x77;
                 g_clStaleTicks = 0x99, assert(ClOlderRow(g_clSet[1])), g_clStaleTicks = 0x77;
+                // a new town, then a save: no scan has run, and no row is marked older
+                {
+                    ClLot fresh = g_clSet[1];
+                    fresh.gen = 9;
+                    wchar_t m[MAX_PATH];
+                    ClOlderName(dir, fresh.id, fresh.gen, m);
+                    g_clStaleTicks = 0, ClOlderCarry(dir, &fresh, 1), assert(!there(m));
+                    g_clGuid = 0, g_clStaleTicks = 0x55, g_clSetN = 0, g_clDefN = 0;
+                    assert(ClOpenImpl() == 0 && g_clStaleTicks == g_clTicks), ClOlderCarry(dir, &fresh, 1), assert(!there(m));
+                    // world A then world B by the first-visit path: A's clock is not carried over
+                    g_clGuid = 0x1234, lots(2), g_clStaleTicks = 0x55;
+                    assert(ClOpenImpl() == 2 && g_clStaleTicks == g_clTicks);
+                    lots(0), wcscpy_s(g_clOpenNhd, nhd), assert(ClOpenImpl() == 2);
+                }
                 // the duplicate filter's absence is said (4), and op 31 names the lot whose page-in reads the older page
                 const bool ok = g_clOlderOk;
                 g_clOlderOk = false, assert(ClIcCarry(30, (DWORD)L1, (DWORD)(L1 >> 32)) == 4);

@@ -3300,6 +3300,7 @@ static bool ClPendTake(const wchar_t* dir, wchar_t* pend) {
 #include "clouded-stale.inl"  // a list older than its save: recover or keep the pages it does not name
 static int ClOpenImpl() {
     g_clUse = 0, g_clStaleN = 0;
+    g_clStaleTicks = g_clTicks;  // here: the early returns below must not keep the last world's
     if (!g_clLive) return -1;
     CoDrain("world open");  // docs/395: every file job of the last world is done
     g_clDrWorld = true;

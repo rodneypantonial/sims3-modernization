@@ -45,6 +45,7 @@ static bool ClOlderRow(const ClLot& r) {
     return ClDir(dir) && ClOlderAt(dir, r, g_clStaleTicks, 0);
 }
 static void ClOlderCarry(const wchar_t* dir, const ClLot* rows, int n) {  // a save was written with `rows`
+    if (!g_clStaleTicks) return;  // no loaded save: nothing is known to be older
     for (int i = 0; i < n; i++)
         if (rows[i].flags & CL_PAGED) ClOlderAt(dir, rows[i], g_clStaleTicks, g_clTicks);
 }
@@ -134,7 +135,6 @@ static void ClStaleSeen(const wchar_t* page, ClU64 id, DWORD gen) {
 }
 // listT: write time of the list read (0 = none); saveT: of the loaded save (0 = not known); stale: the list may not be this save's
 static void ClStaleScan(const wchar_t* dir, ULONGLONG listT, ULONGLONG saveT, bool stale) {
-    g_clStaleTicks = g_clTicks;
     g_clStaleN = 0, g_clStaleList = listT, g_clStaleSave = saveT, g_clStaleAll = stale, g_clStaleWait = 250;
     DWORD hash = 0;
     ClPruneRun(dir, g_clSet, g_clSetN, false, &hash, ClStaleSeen);
