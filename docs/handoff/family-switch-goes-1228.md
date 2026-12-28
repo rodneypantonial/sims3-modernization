@@ -29,3 +29,18 @@ No code change: docs/1070 "Known limits" accepts it.
 - Passed: ts3fixes compile against 1.67 and 1.69 refs, playpick (40/40 mutants), switchdialog, householdexempt (135/135),
   saveown, saveaudit, native selftest and build (C:/ts3wt/family-switch-goes-1228-build).
 - Left: selftest-all, build registration in builds.json, queues + dry-run, PLAN.md / fix ledger, gate-check.
+
+## Family picker with no family active: not changed (2026-12-29)
+Case: nobody of the picked family can get a body and there is no old Sim. Undoing the lock and camera before EA's code does not put the player back
+in the picker (read in 1.69 IL; 1.67 has no UI.il extract here, only the same `MiniLoad.Show` call in GameplaySystems):
+- The picker's play runs `PlayFlowController.HidePlayFlowUI()` and then `MiniLoad.Show` with `ActivateSimScreenMaskedFunc`. [verified]
+- The throw on `LotCurrent` skips `TurnOffMapViewActiveLotMode`. `MiniLoad` catches it, skips the lots-loaded and unmask calls and closes. [verified]
+- Nothing there calls `ShowPlayFlowUI()`; its only caller in UI.il is the zoom exit. The picker stays hidden. [verified]
+- A fix would have to unlock, turn off the map view mode (private) and show the picker again after `MiniLoad` ends, then be seen in game. [inferred]
+
+## Mutants of the three new behaviours
+Text checks in switchdialog, not a Core function: each decision is a short-circuit chain of game calls with side effects (fade wait, placement).
+switchdialog now strips `// mutant:` lines first: a marker quotes the code, which hid one survivor.
+Run 2026-12-29 (lines added since 42a7a1cd6 in CloudedFamilySwitch.cs and CloudedSaveBarrier.cs; other files' lines not run): 10 run,
+7 killed, after the switchdialog fix also "a family with a body is kept out" (hand check), so 8 killed, 2 survivors, both in the lost-save
+note (not among the three behaviours): "a long file gets its cancel line out of sight", "a written save deletes an earlier note". Open: tests.
