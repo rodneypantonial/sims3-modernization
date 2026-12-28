@@ -368,7 +368,7 @@ namespace Ts3Fixes
         const string kCheckUnknown = "One of the mod's save checks failed, so it is not known whether this town saves completely.";
         // docs/1074: may a lot with a damaged page load an older page of it on its own. Keep = only a notice (household, selected Sim,
         // unknown scope, held urns that may be missing from the older page)
-        // mutant: ["a household lot is repaired unasked", "|| household ||", "||"]
+        // mutant: ["a household lot is repaired unasked", "household || urnsHeld ?", "urnsHeld ?"]
         public const int kRepairOff = 0, kRepairKeep = 1, kRepairGo = 2, kRepairWait = 3;
         public static int RepairGate(bool on, bool lotKnown, bool household, bool exemptSim, bool urnsHeld)
         {
