@@ -7,5 +7,9 @@ Base a7ec2c625, branch bugfix/lot-copy-minors-1228. Two review findings, both co
 
 State 2026-12-29: `build.cmd` and native selftest (with `--clouded`) pass. The line-602 assert was a test error: that load lists L2 and restores L1, so 2 rows, not 1.
 Open: mutant run for the `// mutant:` lines, selftest-all, gate-check, build registration.
-Not covered: no player notification beyond the log line; a lot saved while loaded from the older page keeps the newer one only for hand repair.
+
+Release review follow-up (same day):
+- A page denied for good: page-ins had no ceiling (backoff doubles to 5 min, retried for ever; only the repair path has kRepairTries, and it is reached only for a damaged verdict). Now `ClBusy`: 30 s per file, then the damaged verdict. Nothing deleted. Locks have no new ceiling.
+- After a page-in that read an older page (mark op 31), ts3fixes shows `OlderCopyNotice` once per lot per session; not after a repair (it has its own notices). No new counter or mark id.
+Not covered: a lot saved while loaded from the older page keeps the newer one only for hand repair. [inferred] an ACL denial reaches the damaged repair path in game as a damaged page does; no live run.
 

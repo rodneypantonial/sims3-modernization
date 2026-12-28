@@ -1790,6 +1790,7 @@ namespace Ts3Fixes
                 k.Pc = PcBegin(id, k.Ms);   // docs/384 §7 M0 (null unless kCloudedPageInCost)
                 long sg0 = CbNowUs();
                 SgPagedIn(id);   // docs/370 §106: spawns the gate blocked while clouded
+                SgOlderSaid(id, rc);
                 if (k.Pc != null) k.Pc.Sg = (CbNowUs() - sg0) / 1000.0;
                 }
                 catch (Exception x) { SgThrew(id, "page-in end", x); }

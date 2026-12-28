@@ -42,7 +42,7 @@ namespace Ts3Fixes
     static class CloudedIc
     {
         public static int Cur = -3, Older = 4, Any = -4, Used, Doubt;   // op 26: the current page's state, the older page's answer, switches asked
-        public static int Mark(int op, uint lo, uint hi, uint ask, uint use, uint w, uint f) { if (op != 26) return -1; if (ask == 0) return Cur; if (ask == 4) return Doubt; if (use != 0) Used++; return use == 2 && Older == -4 ? Any : Older; }
+        public static int OlderIn; public static int Mark(int op, uint lo, uint hi, uint ask, uint use, uint w, uint f) { if (op == 31) return OlderIn; if (op != 26) return -1; if (ask == 0) return Cur; if (ask == 4) return Doubt; if (use != 0) Used++; return use == 2 && Older == -4 ? Any : Older; }
         public static bool CountThrows; public static int Count() { if (CountThrows) throw new InvalidOperationException("count"); return Fixes.Rows.Count; }
         public static int FromOk = 1; public static string From;   // the save named for a travel save's copy
         public static int KeepFrom(string s) { From = s; return FromOk; }
@@ -1082,6 +1082,10 @@ namespace Ts3Fixes
             for (int i = 0; i < 6; i++) { SgRepairSwitch(10); Refused(-6); } SgRepairSwitch(10); Refused(-20);
             Ok(Notices.FindAll(n => n.Contains("could not be restored")).Count == 1, "repair: the failure is said once");
             SgRepairSwitch(10); sSgFromOlder[10] = true; SgPageInEnd(K(10, 3), 0); Ok(Told("restored from an older copy"), "repair: restored is still said after the failure");
+            // an older page loaded at page-in (the newest stayed locked past the hold) is said once per lot; never for a repair or a current page
+            SgShortReset(); Notices.Clear(); CloudedIc.OlderIn = 0; SgOlderSaid(10, 0); CloudedIc.OlderIn = 1; SgOlderSaid(10, -8); Ok(Notices.Count == 0, "older: a current page or a failed page-in is not told");
+            SgOlderSaid(10, -21); SgOlderSaid(10, 0); Ok(Notices.Count == 1 && Told("older copy of this lot"), "older: said once per lot");
+            SgShortReset(); Notices.Clear(); sSgFromOlder[10] = true; SgOlderSaid(10, 0); Ok(Notices.Count == 0, "older: a repair has its own notices"); SgShortReset(); CloudedIc.OlderIn = 0;
             // the older page's tries used up: a locked current page still has its own waits
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
             for (int i = 0; i < 6; i++) { SgRepairSwitch(10); SgBackoff(10); } CloudedIc.Cur = -4; sCbBackoff.Clear(); SgRepairScan();
