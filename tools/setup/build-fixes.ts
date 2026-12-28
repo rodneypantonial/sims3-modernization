@@ -1668,6 +1668,7 @@ const TUNING_XML = `<?xml version="1.0" encoding="utf-8"?>
     <kComboOpp value="True" />
     <kHiddenRoomNpc value="True" />
     <kHiddenRoomSpawn value="True" />
+    <kQuitSimReset value="False" />
     <kAptLeave value="True" />
     <kPartyOutcome value="False" />
     <kPartyMotive value="True" />

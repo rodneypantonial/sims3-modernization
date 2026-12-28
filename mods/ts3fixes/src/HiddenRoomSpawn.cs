@@ -114,7 +114,7 @@ namespace Ts3Fixes
         // Totals per run of one state; a line at its first call, then at most one a second, and at each power of two.
         static void QsrLog(int state, bool skipped, int ms)
         {
-            int now = Environment.TickCount;
+            int now = System.Environment.TickCount;
             bool first = state != sQsrState;
             if (first) { QsrFlush(); sQsrState = state; sQsrSims = sQsrSkipped = sQsrMs = 0; }
             sQsrSims++;
@@ -152,11 +152,11 @@ namespace Ts3Fixes
                 // quitsimreset (every Sim): the world is discarded and no save runs or waits, so the placement search is wasted
                 int state;
                 bool skip = QsrDecide(out state);
-                int t0 = Environment.TickCount;
+                int t0 = System.Environment.TickCount;
                 try { return skip || Place(s, sendHome); }
                 finally
                 {
-                    try { if (HhAuditCore.QsrLogs(state)) QsrLog(state, skip, Environment.TickCount - t0); }
+                    try { if (HhAuditCore.QsrLogs(state)) QsrLog(state, skip, System.Environment.TickCount - t0); }
                     catch (Exception) { }
                 }
             }
