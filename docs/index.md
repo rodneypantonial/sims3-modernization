@@ -1307,4 +1307,5 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - [v037-switch-audit-1224](handoff/v037-switch-audit-1224.md): which v0.3.7 switches have a game job, and the 18 Steam jobs.
 - [syncroute-caller-1227](handoff/syncroute-caller-1227.md): sync-plan burst caller log (`LogFallbackCaller`), queue `syncroute-caller-1227`, gate state.
 - [fvcroad-stall-1228](handoff/fvcroad-stall-1228.md): EA road search (`FindPlaceOnRoadOffScreen`) stalls the sim thread; road view by terrain probes (`farviewcars`), `FarRoadAsk` hold (`farroad:` log), queue `fvcroad-stall-1228`.
+- [route-frames-1228](handoff/route-frames-1228.md): proof (real saves) and design: our struct types (RouteSrcCall, UfLast, UfSplit, BackoffKey, StepAsideLoop) in the frames of a Sim that sleeps in a route plan.
 - [saverun-frames-1228](handoff/saverun-frames-1228.md): our types out of Sim task frames that can sleep during a save (SaveRun, UfLeave, UfPre, UfArrive), else the type name goes into the save.
