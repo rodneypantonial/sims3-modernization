@@ -820,7 +820,7 @@ static void ClHistWrite(const wchar_t* dir, ClU64 ticks, const void* man, DWORD 
     ClHistPath(f, dir, ticks, man, len);
     if (!ClWriteAll(f, buf, n + 4, true)) Log("clouded: page history %S not written (error %lu): no older-page repair after loading this save", ClRel(f), GetLastError());
 }
-static void ClHistRead(const wchar_t* dir, ClU64 ticks, const void* man, DWORD len) {
+static int ClHistRead(const wchar_t* dir, ClU64 ticks, const void* man, DWORD len) {
     wchar_t f[MAX_PATH];
     ClHistPath(f, dir, ticks, man, len);
     DWORD n = 0, k = 0, magic = 0, crc = 0;
@@ -832,8 +832,9 @@ static void ClHistRead(const wchar_t* dir, ClU64 ticks, const void* man, DWORD l
             memcpy(&e, p + 8 + i * sizeof e, sizeof e);
             ClHistAdd(e.id, e.gen, e.crc);
         }
-    } else Log("clouded: no usable page history %S: older pages of this save are not used for repair", ClRel(f));
+    } else Log("clouded: no usable page history %S: older pages of this save are not used for repair", ClRel(f)), k = (DWORD)-1;
     free(p);
+    return (int)k;
 }
 static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash) {
     *hash = 2166136261u;
@@ -2898,6 +2899,23 @@ static void ClPendPath(const wchar_t* dir, wchar_t* pend, wchar_t* txt) {
     _snwprintf_s(pend, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.pending", dir, g_clTicks);
     _snwprintf_s(txt, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clTicks);
 }
+// docs/1074 trips: the return home loads a fallback manifest, which brings no history. A travel save notes its manifest (folder,
+// clock, crc) here; only a trip or return load (ts3fixes: IsTravelling) of that very manifest takes its history back. Survives
+// world quit, not the process: anything else means an unknown lineage, so no carry.
+struct ClTrip { wchar_t dir[MAX_PATH]; ClU64 ticks; DWORD crc; };
+static ClTrip g_clTrip[8];
+static int g_clTripN;
+static DWORD g_clPendCrc;  // of the manifest ClManifestPrepare last wrote
+static ClU64 g_clUse;      // the manifest ticks the last world open took
+static void ClTripSaved() {
+    wchar_t dir[MAX_PATH];
+    if (g_clPend != 1 || !ClDir(dir)) return;
+    int i = 0;
+    while (i < g_clTripN && wcscmp(g_clTrip[i].dir, dir)) i++;
+    if (i == 8) memmove(g_clTrip, g_clTrip + 1, 7 * sizeof(ClTrip)), i = 7;
+    else if (i == g_clTripN) g_clTripN++;
+    wcscpy_s(g_clTrip[i].dir, dir), g_clTrip[i].ticks = g_clTicks, g_clTrip[i].crc = g_clPendCrc;
+}
 // before the save writes anything: this save's manifest as born.<ticks>.pending, flushed. Returns the new g_clPend
 static int ClManifestPrepare() {
     ClLot keep[CL_MAX];
@@ -2920,6 +2938,7 @@ static int ClManifestPrepare() {
     static char buf[CL_MAX * 64 + MAX_PATH * 3 + 200];
     const int len = ClFormat(buf, sizeof buf, g_clGuid, g_clTicks, g_clSrcSize, g_clSrcTime, g_clSrc[0] ? g_clSrc : L"-", keep, n);
     ClPendPath(dir, pend, txt);
+    g_clPendCrc = len > 0 ? ClCrc32((const u8*)buf, (DWORD)len) : 0;
     if (len > 0) ClHistWrite(dir, g_clTicks, buf, (DWORD)len);  // before the manifest: a manifest on disk has its history
     if (len <= 0 || !ClWriteAll(pend, buf, (DWORD)len, true)) {
         Log("clouded: ERROR born manifest %S not written (error %lu)", ClRel(pend), GetLastError());
@@ -2957,6 +2976,7 @@ static bool ClSaveInfo(const wchar_t* nhd, bool travel) {
     if (!g_clLive || !g_clGuid) return false;
     __try {
         ClManifestPrepare();
+        if (travel) ClTripSaved();
     } __except (ClFault(GetExceptionInformation())) {
         g_clPend = -1;
     }
@@ -3092,6 +3112,7 @@ static bool ClPendTake(const wchar_t* dir, wchar_t* pend) {
     return !ok;
 }
 static int ClOpenImpl() {
+    g_clUse = 0;
     if (!g_clLive) return -1;
     CoDrain("world open");  // docs/395: every file job of the last world is done
     g_clDrWorld = true;
@@ -3129,6 +3150,7 @@ static int ClOpenImpl() {
         return -2;
     }
     const ClU64 use = ClUse(g_clTicks, exact, best, newest);
+    g_clUse = use;
     if (readPend) wcscpy_s(f, pend);
     else _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, use);
     DWORD n = 0;
@@ -3252,6 +3274,31 @@ static int g_clMarkKeyN;
 // UNREADABLE (missing, locked, another game or build: proves no damage).
 static const int CL_ASK_CURRENT = 0, CL_ASK_OLDER = 1, CL_ASK_ORIGINAL = 2, CL_ASK_LIBRARY = 3;
 static const int CL_ASK_DOUBT = 4;  // not a source: 1 = the lot's older-page load may have doubled objects; asked once
+static const int CL_ASK_TRIP = 5;   // not a source: asked after each world open, census 1 = a trip or return load; 1 = history carried
+static int ClTripLoaded(bool trip) {
+    if (!trip) {  // a save load: whatever was noted belongs to another line of play
+        if (g_clTripN) Log("clouded: page history of %d trip save(s) dropped: not a trip load", g_clTripN);
+        return g_clTripN = 0;
+    }
+    wchar_t dir[MAX_PATH], f[MAX_PATH];
+    int i = 0;
+    if (!ClDir(dir)) return 0;
+    while (i < g_clTripN && wcscmp(g_clTrip[i].dir, dir)) i++;
+    if (i == g_clTripN) return Log("clouded: page history not carried over the trip: no trip save of this world"), 0;
+    if (g_clTicks < g_clTrip[i].ticks) {
+        g_clTrip[i] = g_clTrip[--g_clTripN];
+        return Log("clouded: page history not carried over the trip: loaded clock is before the trip save"), 0;
+    }
+    _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, g_clUse);
+    DWORD n = 0;
+    u8* p = g_clUse == g_clTrip[i].ticks ? ClReadAll(f, &n) : NULL;
+    int k = -1;
+    if (p && ClCrc32(p, n) == g_clTrip[i].crc) k = ClHistRead(dir, g_clUse, p, n);
+    free(p);
+    if (k < 0) return Log("clouded: page history not carried over the trip: the loaded manifest is not the trip save's, or it has no history"), 0;
+    Log("clouded: page history carried over the trip pages=%d clock=%016I64x", k, g_clUse);
+    return 1;
+}
 static const int CL_SRC_PAGE = 1, CL_SRC_WORLD = 2, CL_SRC_SAVE = 3, CL_SRC_OLDER = 4;
 static const int CL_SRC_NOROW = -1, CL_SRC_NONE = -2, CL_SRC_BAD = -3, CL_SRC_UNREADABLE = -4;
 static int ClPageState(ClU64 id, DWORD gen, DWORD* count) {
@@ -3291,6 +3338,8 @@ static int ClOlderPage(ClU64 id, DWORD below, DWORD* gen, DWORD* count) {
     FindClose(h);
     return *gen ? CL_SRC_OLDER : worst;
 }
+// mutant: ["a trip takes another manifest's history", "if (p && ClCrc32(p, n) == g_clTrip[i].crc) k", "if (p) k"]
+// mutant: ["a save load keeps the trip notes", "return g_clTripN = 0;", "return 0;"]
 // mutant: ["any lower generation counts as older", "if (!ClHistHas(id, g, ClHistPageCrc(dir, id, g))) continue;", ";"]
 // use = switch the next page-in of this lot to the source asked for (older page only); the answer is the same without it
 static int ClSourceAsk(ClU64 id, int ask, bool use) {
@@ -3353,7 +3402,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         g_clPreId = id, g_clPreN = count;
         return 0;
     }
-    if (op == 26) return (int)count == CL_ASK_DOUBT ? ClDoubtTake(id) : ClSourceAsk(id, (int)count, census != 0);  // docs/1074: count = CL_ASK_*, census 1 = use it for the next page-in
+    if (op == 26) return (int)count == CL_ASK_DOUBT ? ClDoubtTake(id) : (int)count == CL_ASK_TRIP ? ClTripLoaded(census != 0) : ClSourceAsk(id, (int)count, census != 0);  // docs/1074: count = CL_ASK_*, census 1 = use it for the next page-in
     if (op == 12) return ClKept(id, count | (ClU64)census << 32) ? 1 : 0;  // §56.5: object (count = lo, census = hi) is a kept object of lot id
     if (op == 13) return ClKeptOn(ClFindLot(id), id);  // §56.5: kept objects of lot id live on it now
     if (op == 15) return g_clRhCloud ? 1 : 0;  // docs/1003: [Clouded] RabbitHoleCloud read back (1 only with the keep gate patched)

@@ -220,3 +220,13 @@ inventory [verified by reading]. NOT confirmed: which catalog product `"name": "
   plus `DiagLine("cloudedborn: world load travelling=yes|no")` (the in-game proof).
 - Test in `TestClSource` (clouded-test.h ~534, helper `save(ticks, gen)`); mutants: crc ignored, travel=0 keeps the table.
 - Limits: a save loaded mid-vacation, or a restart, loses history (conservative).
+
+## Update 2026-12-28 (finding 7 built; stopped at context cap)
+- 7 done as designed (`ClTripSaved` / `ClTripLoaded`, op 26 ask 5, call after `CloudedIc.Open`). Game proof lines:
+  `cloudedborn: world load travelling=yes|no` and `clouded: page history carried over the trip pages=N clock=...`
+  (else `... not carried ...`). `--clouded` PASS, saveguard 445. Two new mutants KILLED (A needed the replacement
+  manifest to have its own `.hist`). `probe-out/mut.py` needs a match that is not also in the mutant comment.
+- The queues do not require either log line yet (no trip step in the repro).
+- Item 3 checked: `DiagList` (UserDiag.cs) wraps between items only and repeats `settings on: `; no change.
+- Not started: ASI + package builds (EA 1.69, Steam 1.67), staging, builds.json rows with `commit`, queue pins, FvcRoad
+  d7e43c7a6 source compare, dry-run, test-audit. Version stays 0.36.376-lotrepair1228 (no registered build carries it).

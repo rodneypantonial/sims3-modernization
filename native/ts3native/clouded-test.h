@@ -591,6 +591,56 @@ static void TestClSource() {
         HANDLE fh = FindFirstFileW(pat, &fd);
         assert(fh != INVALID_HANDLE_VALUE);
         FindClose(fh);
+        // trips: the travel save's history comes back on the return, and only then
+        ClQuitImpl(), g_clLive = true;
+        ClTripLoaded(false);
+        DWORD gens = 0;
+        auto load = [&](ClU64 ticks, int trip) {  // world open as the game does it, then ts3fixes' ask
+            ClQuitImpl();
+            g_clLive = true, g_clTicks = ticks, g_clOlderOk = true;
+            ClOpenImpl();
+            return ClMarkImpl(26, 0, CL_ASK_TRIP, trip, 0, 0);
+        };
+        auto reclouded = [&](DWORD gen) {  // a re-cloud of this session
+            page(gen, 5 + gen, false, ClStamp(), false);
+            ClHistAdd(0x61, gen, ClHistPageCrc(dir, 0x61, gen));
+            g_clSet[0] = row, g_clSet[0].gen = gens = gen, g_clSetN = 1;
+            // no lot is live here, so the saves below write empty manifests: an earlier save's manifest keeps the page from the prune
+            char mbuf[600];
+            wchar_t f[MAX_PATH];
+            const int len = ClFormat(mbuf, sizeof mbuf, g_clGuid, gen, 1, 1, L"C:\\none\\n1.world", &g_clSet[0], 1);
+            _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.%016I64x.txt", dir, (ClU64)gen), put(f, mbuf, (DWORD)len);
+        };
+        auto saveAt = [&](ClU64 ticks, bool travel) {
+            g_clTicks = ticks, g_clSet[0] = row, g_clSet[0].gen = gens, g_clSetN = 1;
+            ClSaveInfo(L"", travel);
+            assert(ClManifestWrite() >= 0);
+        };
+        auto repair = [&]() {
+            g_clSet[0] = row, g_clSet[0].gen = gens, g_clSetN = 1;
+            return ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER ? g_clSwap.gen : 0u;
+        };
+        // trip out of a never-saved session, then home: without the ask the fallback manifest knows only the current page
+        reclouded(21), saveAt(0x1000, false), reclouded(22);  // 22 is in no save before the trip's
+        saveAt(0x1080, true);
+        assert(load(0x1100, 1) == 1 && repair() == 21);
+        // two trips in a row
+        reclouded(23);
+        saveAt(0x1200, true);
+        assert(load(0x1300, 1) == 1 && repair() == 22);
+        // an older save loaded after a trip: nothing carried, and the note is gone for good
+        saveAt(0x1400, true);
+        assert(load(0x1200, 0) == 0);
+        assert(load(0x1500, 1) == 0 && repair() == 0);
+        // the clock before the trip save, and a manifest that is not the one the trip wrote
+        load(0x1400, 0), reclouded(24), reclouded(25), saveAt(0x1600, true);
+        assert(load(0x1500, 1) == 0);
+        reclouded(26), saveAt(0x1700, true);
+        {  // the same clock written again with other content, as another save of that moment would leave it
+            wchar_t f[MAX_PATH];
+            _snwprintf_s(f, MAX_PATH, _TRUNCATE, L"%s\\born.0000000000001700.txt", dir), put(f, "other", 5); ClHistWrite(dir, 0x1700, "other", 5);  // with its own history
+        }
+        assert(load(0x1800, 1) == 0);
         // per lot the newest eight
         ClQuitImpl(), g_clLive = true;
         for (DWORD g = 1; g <= 9; g++) ClHistAdd(0x61, g, g);
