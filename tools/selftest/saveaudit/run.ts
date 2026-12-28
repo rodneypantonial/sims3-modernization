@@ -168,6 +168,16 @@ behaviour('flush-cwt', (body) => g1stubs(body, 'K(1); K(2).PreStart = true; CbSa
   ['pre-start', swap(flush, 'if (!k.PreStart) CwtReplay(lot);', 'CwtReplay(lot);')],
 ]);
 
+// the world-type step runs once per lot and pass: a second page-in (re-cloud) must not destroy newer meteors or fires
+const cwt = fix('CloudedWorldTypes.cs');
+wiring('cwt-once', (s: string) => { const m = method(s, 'static void CwtReplay(Lot lot)'); return m.includes('|| sCwtDone.ContainsKey(lot.LotId)) return;') && m.includes('sCwtDone[lot.LotId] = true;') ? [] : ['CwtReplay must run once per lot']; }, cwt,
+  [['no-guard', swap(cwt, ' || sCwtDone.ContainsKey(lot.LotId)', '')], ['not-marked', swap(cwt, ' sCwtDone[lot.LotId] = true;', '')]]);
+
+// a pedestal's stale View pair goes before EA adds the new one (else two "View" entries)
+const rpl = fix('CloudedReplay.cs');
+wiring('view-once', (s: string) => { const a = s.indexOf('ap.Art.Interactions.RemoveAll('), b = s.indexOf('ap.AddInteractionsToDisplayedObject();'); return a >= 0 && a < b && s.includes('p.Target != u && p.Target is') ? [] : ['drop the stale View pair before EA adds one']; }, rpl,
+  [['no-drop', swap(rpl, 'ap.Art.Interactions.RemoveAll(', 'ap.Art.Interactions.Contains(')], ['drops-ours', swap(rpl, 'p.Target != u && ', '')]]);
+
 // ---- a save task destroyed in a yield goes no further: each broad catch lets ResetException through ----
 behaviour('reset-drain', (body) => g1stubs(body, 'K(1); Simulator.Boom = new Sims3.SimIFace.ResetException(); try { CbSaveFlush(false, true); return 1; } catch (Sims3.SimIFace.ResetException) {} Simulator.Boom = new InvalidOperationException(); CbSaveFlush(false, true); return 0;'), flush,
   [['swallowed', swap(flush, 'catch (Sims3.SimIFace.ResetException) { throw; }', '')]]);

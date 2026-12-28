@@ -171,6 +171,11 @@ namespace Ts3Fixes
                         if (Sims3.SimIFace.Objects.IsValid(g.ObjectId)) g.SetObjectToReset();
                     }
                     Sims3.Gameplay.InteractionsShared.IArtPedestal ap = g as Sims3.Gameplay.InteractionsShared.IArtPedestal;
+                    // a kept art object still holds the View pair of the pedestal instance that was paged out: EA would add a second one
+                    var u = g as Sims3.Gameplay.Objects.Decorations.UberBoxPedestal;
+                    if (u != null && ap.Art != null && ap.Art.Interactions != null)
+                        ap.Art.Interactions.RemoveAll(delegate(Sims3.Gameplay.Autonomy.InteractionObjectPair p)
+                        { return p.Target != u && p.Target is Sims3.Gameplay.Objects.Decorations.UberBoxPedestal && p.InteractionDefinition == Sims3.Gameplay.InteractionsShared.ViewObjects.Singleton; });
                     if (ap != null) ap.AddInteractionsToDisplayedObject();
                 }
             });

@@ -12,10 +12,12 @@
   CbSaveFlush already replays during a save.
 - Selftests: saveaudit `save-replay` (two mutants killed), saveguard pass. ts3fixes builds for 1.67 and EA 1.69.
 
+## Follow-up (same day)
+- CbSaveFlush runs CwtReplay too (saveaudit flush-cwt).
+- [verified, IL EA 1.69] boat idle, tether, footprint (push flag false), TV play, pool bar VFX: no yield, push or move reached (static call walk, depth 6, no virtual dispatch). StereoCommunity and BuffetTable world-start steps can queue interactions (queued only).
+- [verified, IL] EA arrival pass: DisposeMeteorShowerRocks filters match ours and it calls CleanUpForMoving (queues ghost interaction). EA does it once per dirty future arrival, not every load. Kept before the write; deferring would save the leftovers for good. CwtReplay now runs once per lot (cwt-once).
+- ae6e360ee: not needed and not to be merged: the replay already runs EA AddInteractionsToDisplayedObject before CbFinish. Same pair is not added twice (Equals = definition + target). A stale pair for the old pedestal instance would double [inferred]; the H3 step drops it (view-once).
+
 ## Open
-- `ae6e360ee` (bugfix/recloud-pedestal-view-1226, unmerged) restores mViewIop at page-in by reusing the pair still on the object.
-  EA's AddInteractionsToDisplayedObject (replay step) may then add a second pair [inferred, not checked]. Merge both; check ae6 runs
-  first or the menu has one "View".
-- CbSaveFlush marks a check replayed without CwtReplay, so that step is lost for a born lot flushed by a save.
 - v0.3.7 has the same gap (RcSavePageInOne); kCloudedBorn and kCloudedRecloud are false there.
 - No in-game check. builds.json not registered. No gate, selftest-all or queue.
