@@ -19,7 +19,7 @@ using Sims3.SimIFace;
 // mutant: ["a throwing short line makes the lot loaded", "catch (Exception x) { SgThrew(k.Id, \"short page-in line\", x); }", "catch (Exception) { return rc; }"]
 // mutant: ["unreadable ids count as loaded", "catch (Exception y) { SgThrew(k.Id, \"page-in ids\", y); }", "catch (Exception) { return rc; }"]
 // mutant: ["a throwing repaired line stops the page-in end", "catch (Exception x) { SgThrew(k.Id, \"repaired line\", x); }", "finally { }"]
-// mutant: ["an older page is judged by the newest census", "if (sSgFromOlder.Remove(k.Id))", "if (false)"]
+// mutant: ["an older page is judged by the newest census", "if (k.Older)", "if (false)"]
 // mutant: ["no older page is not said", "SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));", ""]
 // mutant: ["the scan repairs a kept lot", "if (gate == CloudedSaveGuardCore.kRepairGo) { CbPageIn", "if (gate != 0) { CbPageIn"]
 // mutant: ["a readable page is passed over", "0, 0, 0, 0) != -3)", "0, 0, 0, 0) == 99)"]
@@ -576,8 +576,9 @@ namespace Ts3Fixes
             SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));
         }
 
-        static void SgRepairEnd(ulong id, int rc)
+        static void SgRepairEnd(CbCheck k, int rc)
         {
+            ulong id = k.Id;
             if ((rc == -4 || rc == -25) && !sSgRepair.ContainsKey(id)) sSgRepair[id] = false;   // -25: read whole and damaged, no copy loadable
             if (!sSgFromOlder.ContainsKey(id)) return;
             if (rc != 0 && rc != -21)
@@ -596,6 +597,8 @@ namespace Ts3Fixes
                 else SgRepairFailed(id);
                 return;
             }
+            // on the check, not the id: a save judges a waiting check, then the check's own finish judges it again
+            sSgFromOlder.Remove(id); k.Older = true;
             PatchCounters()[9998]++;
             string l = "save-guard: repaired lot=0x" + id.ToString("X16") + " from an older page rc=" + rc;
             ShortcutLog(l); DiagLine(l);
@@ -607,7 +610,7 @@ namespace Ts3Fixes
 
         static void SgPageInEnd(CbCheck k, int rc)
         {
-            SgRepairEnd(k.Id, rc);
+            SgRepairEnd(k, rc);
             if (rc == 0 || rc == -21)
             {   SgOutForget(k.Id);   // in: a later failure is asked anew
                 // the rest of a half loaded lot is in: this page-in gets its own verdict
@@ -895,7 +898,7 @@ namespace Ts3Fixes
                 catch (Exception x) { ShortcutLog("save-guard: refill lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }
                 return;
             }
-            if (sSgFromOlder.Remove(k.Id))
+            if (k.Older)
             {   // docs/1074: never judged, and never SgMarkBad(false): the damaged page stays
                 try { SgNotJudged(k, st != null ? st.Count : CloudedIc.LotCount(Lo(k.Id), Hi(k.Id)), "older"); }
                 catch (Exception x) { ShortcutLog("save-guard: older lot=0x" + k.Id.ToString("X16") + " threw " + x.GetType().Name); }

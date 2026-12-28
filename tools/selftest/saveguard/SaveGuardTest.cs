@@ -77,7 +77,7 @@ namespace Ts3Fixes
         static bool Complete, On, Throws, StationNull; static int PageInAfter, Count;
 
         // ---- stubs ----
-        class CbCheck { public int Rc, RowLost, RowExtra; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer; }
+        class CbCheck { public int Rc, RowLost, RowExtra; public ulong Id; public long N; public uint C, Flags; public string Why = "test"; public bool Defer, Older; }
         static Dictionary<ulong, long> sCbBackoff = new Dictionary<ulong, long>();
         static bool CbBackedOff(ulong id) { long t; return sCbBackoff.TryGetValue(id, out t) && CbNowUs() < t; }
         static Dictionary<ulong, string> sRcDropEnd = new Dictionary<ulong, string>();
@@ -968,7 +968,7 @@ namespace Ts3Fixes
             SgRepairSwitch(10); Ok(CloudedIc.Used == 1, "repair: switched to the older page");
             SgRepairSwitch(10); Ok(CloudedIc.Used == 2, "repair: the second page-in of the same load is switched too");
             SgRepairSwitch(11); Ok(CloudedIc.Used == 2, "repair: a lot with no refused page is not switched");
-            Order.Clear(); Notices.Clear(); CloudedIc.Marks.Clear(); SgPageInEnd(K(10, 3), 0); SgJudge(K(10, 3), null, null, 0);
+            Order.Clear(); Notices.Clear(); CloudedIc.Marks.Clear(); CbCheck in1 = K(10, 3); SgPageInEnd(in1, 0); SgJudge(in1, null, null, 0);
             Ok(Told("restored from an older copy") && Told("sold, destroyed or taken") && sSgShort.Count == 0 && !CloudedIc.Marks.Contains("-10"), "repair: the damaged page is kept, the lot not judged by the newest census");
             How.Clear(); SgPageInEnd(K(10, 3), -4); SgRepairScan(); Ok(How.Count == 0, "repair: one try per lot and session");
 
@@ -1031,6 +1031,10 @@ namespace Ts3Fixes
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
             for (int i = 0; i < 6; i++) { SgRepairSwitch(10); SgBackoff(10); } CloudedIc.Cur = -4; sCbBackoff.Clear(); SgRepairScan();
             Ok(!sSgRepair[10] && CbBackedOff(10) && !Told("could not be restored"), "repair: separate counts for the two locked pages"); CloudedIc.Older = 4;
+            // a save between the repair and its check judges the waiting check first: the check is still not judged by the newest census
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Cur = -3; SgPageInEnd(K(10, 3), -4); SgRepairSwitch(10);
+            CbCheck older = K(10, 30); Count = 3; SgPageInEnd(older, 0); sCbChecks.Add(older); CloudedIc.Marks.Clear(); SgRefuse(false, "save"); SgJudge(older, null, null, 0);
+            Ok(sSgShort.Count == 0 && CloudedIc.Marks.Count == 0, "repair: a save before the check leaves it not judged");
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }
 
