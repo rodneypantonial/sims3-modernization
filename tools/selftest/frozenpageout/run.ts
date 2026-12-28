@@ -460,7 +460,7 @@ if (MUTATE) {
     ['CloudedRecloud.cs', 'job dropped while F pends', 'if (sRcSlice == null && sFpoIt == null) sRcJob = null;', 'if (sRcSlice == null) sRcJob = null;'],
     ['CloudedRecloud.cs', 'flush lot does not cancel F', 'FpoFCancel(l.LotId, why); if (sRcSlice', 'if (sRcSlice'],
     ['CloudedRecloud.cs', 'flush any does not cancel F', 'if (sFpoIt != null) FpoFCancel(sFpoItId, why); if (sRcSlice', 'if (sRcSlice'],
-    ['CloudedRecloud.cs', 'Global release after AcCapture', 'FpoGlobalRelease(id, true);\n            }', '}'],
+    ['CloudedRecloud.cs', 'Global release after AcCapture', 'if (why == null) FpoGlobalRelease(id, true);', ''],
     ['CloudedRecloud.cs', 'Global hold dropped', 'if (stepped) { FpoGlobalHold(vector); yield return true; }', 'if (stepped) { yield return true; }'],
     ['CloudedRecloud.cs', 'RcOutBody steps', 'RcOutTry(id, sliced, ans, false)', 'RcOutTry(id, sliced, ans, true)'],
     ['CloudedRecloud.cs', 'RcOutTry never steps', 'RcOutIter(id, sliced, ans, stepped)', 'RcOutIter(id, sliced, ans, false)'],
