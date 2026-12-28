@@ -370,6 +370,23 @@ namespace Ts3Fixes
             for (int i = 0; i < 4; i++) { c[2 * i] = k[i]; c[2 * i + 1] = (k[i] + k[(i + 1) % 4]) * 0.5f; }
             return c;
         }
+        // Its own frame: the check command plans routes, which can sleep (docs/1016 §19)
+        static string SemMemoLine(Sim sim, Lot lot)
+        {
+            string live = "";
+            SemEntry me = null;
+            VerdictKey mk = KeyOf(ProfileOf(sim), Vector3.Zero);
+            mk.Cell = 0;
+            SemLotOf(lot).Edge.TryGetValue(mk, out me);
+            live += "; memo costs: " + SemCosts(me);
+            if (me != null && me.Mask != 0)
+            {
+                int[] ord = SemOrder(me.Mask, me.Cost);
+                live += ", tried first goal " + ord[0] + (ord.Length > 1 ? " then " + ord[1] : "");
+            }
+            return live;
+        }
+
         public static object SpotEdgeMemoCheck(string what)
         {
             string counters = B582Counters("spotedgememo", 3806, new[] { "memo hits", "misses", "fallbacks", "ms saved est", "goals learned", "check mismatches", "seed hits", "seed misses", "first single try hits" }, "");
@@ -429,16 +446,7 @@ namespace Ts3Fixes
                 }
                 else live += "; no seed (no street side)";
                 // the memo the hook uses for this Sim's profile on this lot: per-goal costs and the single-goal try order
-                SemEntry me = null;
-                VerdictKey mk = KeyOf(ProfileOf(sim), Vector3.Zero);
-                mk.Cell = 0;
-                SemLotOf(lot).Edge.TryGetValue(mk, out me);
-                live += "; memo costs: " + SemCosts(me);
-                if (me != null && me.Mask != 0)
-                {
-                    int[] ord = SemOrder(me.Mask, me.Cost);
-                    live += ", tried first goal " + ord[0] + (ord.Length > 1 ? " then " + ord[1] : "");
-                }
+                live += SemMemoLine(sim, lot);
                 if (what == "probe" && centers != null)
                 {
                     live += "; per goal:";

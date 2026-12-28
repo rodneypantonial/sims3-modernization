@@ -28,6 +28,9 @@ const oc = (n: string) => r.violations.filter((v) => v.includes(n + '('));
 if (oc('PlantedOneClosure::Ok').some((v) => /closure/.test(v))) fail('a lone closure with plain fields flagged');
 if (!oc('PlantedOneBadClosure::Bad').some((v) => /local .*DisplayClass.*closure/.test(v))) fail('a lone closure with a field of ours not found');
 if (!oc('PlantedClosureAndIterator::Bad').some((v) => /local .*DisplayClass.*closure/.test(v))) fail('a closure beside an iterator class passed as lone');
+// a route plan is a sleep point of its own: its destination local and its callers' locals count
+for (const n of ['BadDestination', 'BadCaller']) if (!r.violations.some((v) => v.includes('PlantedRoute::' + n + '('))) fail('route plan frame not found: ' + n);
+if (r.violations.some((v) => v.includes('PlantedRoute::OkRoute('))) fail('a frame with only the Route flagged');
 // slot classes: the stub is named O; the list local fails, the number passes, and the new hook is really in the checked set
 const checkedIds = discoverSet(pa).map((m) => m.id);
 for (const s of ['RhSProm', 'RhSLjn', 'RhSLj']) {

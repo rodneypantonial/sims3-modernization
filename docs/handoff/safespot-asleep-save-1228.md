@@ -1,31 +1,29 @@
-# SafeSpot save failure: handoff 2 (2026-12-28, fix half built)
+# SafeSpot save failure: handoff 3 (2026-12-28, built and compiled, not run in game)
 
-## Refused values (static)
-- [verified by `waiting-hook-locals.ts --discover` on the build of branch copy-first-save-1227] `Fixes.SemRoutable` locals
-  `SemLot` / `SemEntry` and `RoutableCacheHook.RoutableCheck` local `SpotVerdicts` (own classes). Both were in
-  `tools/selftest/waitinglocals/known-offenders.txt`.
-- [verified in IL, EA 1.69 = Steam 1.67 body] EA `Sim.IsPointInLotSafelyRoutable` holds a `RadialRangeDestination` local across
-  `Route.PlanFromPoint`. That type has no `[Persistable]` and no interface; `PersistedClass.Init` asks with inherit = false.
-  `Route` is persistable. `SemPlan` had the same local.
-- [inferred] which of these the writer hit first in the log; that the writer refuses the destination type (rule read, not run).
-- [verified from defaults] `routableasync` is on, so EA's own callers of the check (unseen NPCs) could sleep there too, not only SafeSpot.
-
-## Design (instead of pending mark + rerun)
-No rerun. `EaCheck` (SpotEdgeMemo.cs) is a copy of EA's check and replaces every `RoutableOrig` call; `SemRoute` builds the
-destinations in a frame that is gone before the plan; SemRoutable / RoutableCheck keep only `SaveHold` numbers. The sleep stays,
-EA's body is never on the stack, so there is no pending mark, stale plan or repeat limit. EA's check is one plan, so the copy is small.
-Side effect to note in the doc: a mod that hooked `IsPointInLotSafelyRoutable` before us is now bypassed.
+## Cause
+- [verified, `waiting-hook-locals.ts --discover` on the branch copy-first-save-1227 build] `SemRoutable` (`SemLot`, `SemEntry`) and
+  `RoutableCheck` (`SpotVerdicts`) held own classes on a frame that can sleep.
+- [verified in IL, EA 1.69] EA `Sim.IsPointInLotSafelyRoutable` holds a `RadialRangeDestination` (no `[Persistable]`) across the plan.
+- [inferred] which value the save writer refuses first; that it refuses the destination type.
 
 ## Done
-Code in SpotEdgeMemo.cs and FewerPlans.cs. NOT compiled, NOT tested.
+- `EaCheck` (SpotEdgeMemo.cs), written from the behaviour, not copied. [verified against EA 1.69 IL and SimIFace enum values]
+  same order and answers for: null lot or corners, Zero / OutOfWorld, other lot, sea / pond / pool, world lot (true), corner
+  then edge middle, radius 1 (houseboat 2), water planning = IsHuman, Succeeded = true. No `why` output, no basement case.
+  A null routing component throws, as EA's does. Steam 1.67 IL not compared separately.
+- Another mod's hook on the check (`!L3Ok && !OwnSwap` at install): its code is called, memo off, one log line.
+  A save during a sleep in it can still fail. A mod that hooks after us is unaffected by this.
+- Compiles for EA 1.69 and Steam 1.67 (refs-resolve-check 0 problems on both, before the last `SemMemoLine` edit;
+  EA 1.69 rebuilt after it, Steam 1.67 NOT rebuilt).
+- `waiting-hook-locals.ts`: `Route::PlanFromPoint` callers are seeds; `RadialRangeDestination` is refused. Planted cases added.
+  run.ts passes. `SemRoutable`, `RoutableCheck`, `SemPlan`, `EaCheck` are ok and off known-offenders.txt.
 
-## Next
-1. Compile (find the managed build script: see builds.json rows / AGENTS.md), EA and Steam packages.
-2. `tools/waiting-hook-locals.ts`: discoverSet must also treat a call of `Sims3.SimIFace.Route::PlanFromPoint` like a `*Orig` call
-   (SemRoutable no longer calls a `*Orig`, so it drops out of the check), and badType must refuse `RadialRangeDestination`.
-   Self-check case for each. Remove the two lines from known-offenders.txt. Old build must FAIL, new must pass.
-3. Offline test of the SemLearn / SemSeed helpers if they have a harness (grep selftest for SemNext / SemSeed); mutants.
-4. builds.json rows, ledger row with `scope`, PLAN.md, docs/1016 §19 (pre-mortem, static review: compare EaCheck line by line with EA's IL;
-   corner / midpoint order; `lot.IsWorldLot` returns true after the guards; callers above EA-initiated checks were not read).
-5. EA queue: save during a SafeSpot wait (spotwaithold on bugfix/safespot-savefail-1226), want savefail_ours 0, reload;
-   hitch of the check against today's build. Dry-run, test-audit.
+## Open
+1. `BEp4DsHook::RouteHook` holds a `RadialRangeDestination` local: the new rule found it. Older than this branch, not fixed;
+   added to known-offenders.txt. Needs the same frame split as SemRoute if it can sleep.
+2. `routableasync` callers of EA's check (unseen NPCs): not examined. [inferred] callers go through `RoutableHook` and reach
+   `EaCheck`, since the hook replaces the method itself; which callers or worker paths bypass it is unchecked.
+3. Mutants: none run. Wanted: a `RadialRangeDestination` local back in `SemPlan` must fail run.ts; drop the PlanFromPoint seed
+   and the planted BadDestination must fail.
+4. builds.json, ledger (`scope`), PLAN.md, docs/1016 §19 (pre-mortem, static review), EA queue (save during a SafeSpot wait,
+   savefail_ours 0, reload; hitch of the check), selftest-all, gate-check, push.

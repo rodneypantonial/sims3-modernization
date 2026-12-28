@@ -24,6 +24,8 @@ const OURS_RE = /Ts3Fixes\.[^<>,\[\]\s&*]+/g;
  * Without an assembly every type of ours counts as bad. Returns the reason or ''.
  */
 export function badType(t: string, a?: Asm, seen = new Set<string>()): string {
+  // EA's route goal has no [Persistable] and no interface (EA 1.69 = Steam 1.67): refused like a class of ours (docs/1016 §19).
+  if (/(^|\.)RadialRangeDestination\b/.test(t)) return 'game class that cannot be saved';
   // A struct List/Dictionary enumerator is saved as a struct: only its type arguments decide (docs/handoff/sleepers-triage-1225.md).
   const em = /^System\.Collections\.Generic\.(?:List`1|Dictionary`2)\+Enumerator<(.*)>$/.exec(t);
   if (em) return badType(em[1], a, seen);
@@ -95,7 +97,9 @@ export function discoverSet(a: Asm): Method[] {
     }
     callees.set(m, s);
   }
-  const set = new Set(callersOfOrig(a).filter((m) => !isOrigName(m.name)));
+  // A route plan can sleep too, without any *Orig in the frame (SemPlan, docs/1016 §19).
+  const planners = a.methods.filter((m) => { const d = body(a, m); return !!d && decodeAll(d.b, d.start, d.len).ins.some((x) => isCallOp(x.op) && /Sims3\.SimIFace\.Route::PlanFromPoint\(/.test(tokenText(a, x.tok))); });
+  const set = new Set([...callersOfOrig(a), ...planners].filter((m) => !isOrigName(m.name)));
   for (let grew = true; grew;) {
     grew = false;
     for (const [m, s] of callees) if (!set.has(m) && !isOrigName(m.name) && [...s].some((c) => set.has(c))) { set.add(m); grew = true; }

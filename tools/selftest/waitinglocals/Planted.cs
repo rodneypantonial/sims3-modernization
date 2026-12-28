@@ -105,3 +105,19 @@ namespace Ts3Fixes
         public static int OwnStubNoSite() { OwnC c = new OwnC(); int r = Planted.GameOrig(); return r + c.X; }
     }
 }
+
+// Stand-ins for EA's route types (same names, our own empty bodies): a plan can sleep with no *Orig call in the frame.
+namespace Sims3.SimIFace
+{
+    public class Route { public void PlanFromPoint(int p) { } public void Add(object d) { } }
+    namespace RouteDestinations { public class RadialRangeDestination { public int R; } }
+}
+namespace Ts3Fixes
+{
+    public static class PlantedRoute
+    {
+        public static int BadDestination() { var d = new Sims3.SimIFace.RouteDestinations.RadialRangeDestination(); var r = new Sims3.SimIFace.Route(); r.Add(d); r.PlanFromPoint(1); return d.R; }
+        public static void BadCaller() { OwnC c = new OwnC(); OkRoute(); c.X++; }
+        public static void OkRoute() { var r = new Sims3.SimIFace.Route(); r.PlanFromPoint(1); }
+    }
+}
