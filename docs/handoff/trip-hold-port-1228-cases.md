@@ -90,3 +90,5 @@ docs/1001, docs/index.md. ts3agent: not checked for changes.
 Merge into merge/clouding-release-1228: target changed SaveRun.Hold()/Yield() (932a38b54) to int + SaveRun.Back / SaveSleep;
 auto-merge takes it in CloudedTravelHold.cs, but test stubs conflict (saveaudit, savebarrier, travelhold run.ts): keep both
 sides' members, use the target's Hold/Yield form. Compile the merged tree before calling it done.
+CloudedTravelHold.cs, two hunks: (1) ThOnce: keep `finally { SaveRun.Back(held); }` closing the try, then `SgTripLoss();`;
+(2) ThWait loop: keep our `sThAsked = true` line, then the target's `SaveSleep(0);`. All other product files auto-merge.
