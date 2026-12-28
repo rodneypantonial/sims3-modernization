@@ -183,6 +183,10 @@ if (!/sSbOwnLoad = true;\s+try\s+\{[\s\S]{0,300}TransitionToLeaveInWorld\(\);[\s
 const later = readFileSync(join(SRC, 'DisposeSpread.cs'), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '').split('// rule 12-27: a save asked outside a task')[1].split('        public class DisposeSaveHook')[0].replace(/^[^\n]*\n/, '');
 // the owed save (CloudedSaveBarrier.cs, the real text): the recheck at the write, and the write once saving is allowed
 const sbText = readFileSync(join(SRC, 'CloudedSaveBarrier.cs'), 'utf8').replace(/\r\n/g, '\n').replace(/^ *\/\/ mutant:.*\n/gm, '');
+for (const [name, has] of [
+  ['a second try is refused again', '|| SaveRun.Cur.sSgNewName || (sSgMoveRedo != 0 && sSgMoveRedo == Simulator.CurrentTask.Value)'],
+  ['a move with a lost Sim writes over the old save', 'noSim != null && !go && SbMoveLost(noSim, there)'],
+]) if (!sbText.includes(has)) { console.log('FAIL ' + name); process.exit(1); }
 const oweWrap = sbText.match(/write = delegate \{ if \(!SbSaveOff\(\)\)[^\n]*\};/)![0];
 // the shipped wait loop, on a clock the rows turn
 const waitShipped = sbText.match(/(?: {8}const int kSbLentMs[^]*?)? {8}static void SbWait\([^]*?\n {8}\}\n/)![0]

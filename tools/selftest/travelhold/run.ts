@@ -81,6 +81,7 @@ const shape: [string, boolean][] = [
   ['only the dry write counts as a good attempt, a throw as one without progress', /delegate \{ return kThDry; \}, out carried\) == kThDry; \}[^\n]*\n\s*catch \(Exception x\) \{ ThLog\([^\n]*return false; \}/.test(th)],
   ['a hold that throws never holds the trip', (th.match(/catch \(Exception x\) \{ ThLog\("STUCK "[^\n]*return true; \}/g) ?? []).length === 2 && /sThOk = ThTry\("travel"\);/.test(th)],
   ['a caller that cannot wait gets one attempt', /using \(SaveRun\.Hold\(\)\)\s*\{[^{}]*SgTripCheck\(\);\s*CloudedCore\.TripSign = ThTripSign; CloudedCore\.TripStart\(\);\s*ok = !SbBusy\(\) && ThAttempt\(\);\s*CloudedCore\.TripWait = !ok;\s*\}\s*SgTripLoss\(\);[^]{0,200}return true;/.test(th)],
+  ['a thrown trip home with the hold off ends the request and thaws', /ok = true; \} finally \{ if \(!ok\) \{ ThHomeOff\(\); if \(!SbBusy\(\)\) SaveThaw\(\); \} \}/.test(th)],
   ['a refused trip home can be asked for again', /static void ThHomeOff\(\) \{ TravelUtil\.PlayerMadeTravelRequest = false; \}/.test(th) && /finally \{ sThHomeHolding = false; if \(!go\) ThHomeOff\(\); \}/.test(th)],
   ['a throw on the way home warns and goes anyway', /catch \(Exception x\)[^\n]*\n\s*\{\n\s*ThLog\("STUCK travel home threw "[^\n]*\n[^\n]*\n[^\n]*\n\s*ThSay\("[^\n]*\n\s*\}\n\s*ThHomeGo\(traveler\);/.test(th)],
   ['reset at world quit', /static void SbReset\(\) \{[^\n]*ThReset\(\);/.test(sb)],

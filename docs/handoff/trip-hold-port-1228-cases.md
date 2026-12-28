@@ -80,3 +80,13 @@ new-name try also after our own refusal (no separate-save hook); kMoveBusy / kMo
 (4) "travel-hold: go travel tries=" is logged by ThHold; "travel home given up" is gone from the code; saveguard-off raises no
 notice itself. "board refused by the hold" needs ThReset (world teardown) under a sleeping waiter; kept.
 All five selftests pass singly (logs in build/). Left: (5), the `// mutant:` lines added in 27fd7cc8f and in this step, not run.
+
+## Progress (2026-12-28, fifth agent, stopped at the context cap)
+`// mutant:` lines added since 27fd7cc8f run (9): 5 killed at first, 4 survived; checks added for the 4 (travelhold, saveguard,
+savebarrier run.ts). clearnpc's go-on copy assert updated to 2a789e24d (70/70). directsave, householdexempt, saveaudit,
+travelhold, savebarrier pass singly. CloudedTravelHold.cs was committed with CRLF, which made the whole file conflict: now LF.
+Left: saveguard rerun after this commit if not seen green; builds (ts3fixes 1.67 and EA 1.69), builds.json, PLAN.md, fix ledger,
+docs/1001, docs/index.md. ts3agent: not checked for changes.
+Merge into merge/clouding-release-1228: target changed SaveRun.Hold()/Yield() (932a38b54) to int + SaveRun.Back / SaveSleep;
+auto-merge takes it in CloudedTravelHold.cs, but test stubs conflict (saveaudit, savebarrier, travelhold run.ts): keep both
+sides' members, use the target's Hold/Yield form. Compile the merged tree before calling it done.
