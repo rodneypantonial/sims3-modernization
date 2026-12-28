@@ -13,7 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const SIG = 'export function matchRule(re: string, cands: Cand[], relaxed = false, budget?: number)';   // preflight.ts's line, to the letter: a changed signature switches the memo off (the self-check then fails)
+const SIG = 'export function matchRule(re: string, cands: Cand[], relaxed = false, budget?: number, prefilter = true)';   // preflight.ts's line, to the letter: a changed signature switches the memo off (the self-check then fails)
 type Raw = (re: string, cands: object[], relaxed: boolean, budget?: number) => { v: string; why?: string };
 
 // text of a file and of every relative import below it
