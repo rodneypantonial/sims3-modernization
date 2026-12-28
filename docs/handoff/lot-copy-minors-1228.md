@@ -13,3 +13,4 @@ Release review follow-up (same day):
 - After a page-in that read an older page (mark op 31), ts3fixes shows `OlderCopyNotice` once per lot per session; not after a repair (it has its own notices). No new counter or mark id.
 Not covered: a lot saved while loaded from the older page keeps the newer one only for hand repair. [inferred] an ACL denial reaches the damaged repair path in game as a damaged page does; no live run.
 
+Follow-up checks: native `--clouded` PASS, full `build.cmd` selftest ok, saveguard 515 + sepsave, saveaudit, householdexempt, ts3fixes compile on 1.67 and 1.69 assemblies. Mutants of the new `// mutant:` lines not run.
