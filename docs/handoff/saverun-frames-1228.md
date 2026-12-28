@@ -7,11 +7,16 @@ Stopped at the context limit. Nothing pushed, no game run.
 - Next commit: `UfFillAsk` (UnseenFallback.cs) and `HgrCheck` (HouseboatGangwayRescue.cs) take the struct work out of UfLeave and HgrAfterGoHome.
 - savebarrier, clearnpc, saveaudit passed on 932a38b54 (exit code 0).
 
+## Result (2026-12-28, second agent)
+- `ts3fixes` compiles against `game-copy/assemblies` (1.67) and `assemblies-ea169` (1.69); `refs-resolve-check` run with `--game` on both: 0 unresolved. (build-fixes.ts itself skips that check in a worktree without game-copy.) [verified]
+- Passed singly: saveaudit, savebarrier, clearnpc, autlocalprobe, autoffload, autshadowlocal, houseboatgangwayrescue, householdtoo, replanlog, savestacka, tpgate, unseenfb, waitinglocals. [verified]
+- waitinglocals: 29 methods no longer offend (same list on 1.67 and 1.69); removed from known-offenders.txt (104 to 75). 71 no-sleep proofs were not re-verified (no callgraph index).
+- Audit of the safespot-asleep-1228 branch against these builds: no `SaveRun` local left, HgrAfterGoHome gone. [verified]
+- bornensure fails on the base too: the regex "the refusal names the lots without scripts" does not allow the `GoneTold` line in CloudedSaveLoad.cs. File and test are identical to 9d072bd64 and the regex does not match the base file. Not this lane, left as is. [verified]
+
 ## Open
-1. Read `C:\ts3wt\st-all.log` (all selftests that read an edited file, about 100; lines are "FAIL <run.ts>"). It was running when this was written, and the second commit's two files changed during the run: rerun any failure.
-2. Compile the fixes package for 1.67 and EA 1.69 and check unresolved references on both (absolute TS3_REF_DIR, TS3_BUILD_DIR). Neither commit is compiled.
-3. Run the audit from the other branch against the build: `C:\ts3wt\safespot-asleep-1228\tools\selftest\waitinglocals\run.ts` (do not merge). Expected to drop from known-offenders.txt: line 125 (UfLeave), 139 (HgrAfterGoHome) and the SaveRun sleepers of the task. UfLeave_v035 (line 126) stays. Take the list from the tool, not from this note.
-4. savebarrier asserts the new SaveRun shape, so it fails without commit 1. Commit 2 has no offline test except the audit.
+1. `UfLeave` (UnseenFallback.cs) still has a `RouteProfile prof` local (our struct, not SaveRun) in a frame that sleeps in DoRoute / UfHold, so the handed-over expectation "UfLeave drops from the list" is not met. Same pattern; a helper like UfFillAsk would fix it.
+2. selftest-all was not run on the head; `C:\ts3wt\st-all.log` has no end marker, so whether that run finished is unknown.
 
 ## Saved frames (inferred)
 `git grep SaveRun v0.3.7` is empty, so SaveRun needs no old-body copy. UfLeave and HgrAfterGoHome exist in v0.3.7, but their bodies already differ from it (a TgRefuse line was added), so commit 2 adds no new loss for released saves. Whether the v0.3.7 bodies need a kept copy (UfLeave_v035 may already match) is a separate question: check with the hookbodies tool.
