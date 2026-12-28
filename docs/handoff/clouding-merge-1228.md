@@ -345,3 +345,28 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
 - Read-only check (inferred, context limit): auto re-cloud (`cloudedrecloudauto`) holds a lot for any instantiated Sim on it (`RtNpcHold`,
   CloudedRecloudTrigger.cs:436-469); born / second-mark / save-all paths go through `UdAction` + `UnloadDesimCore.Classify`
   (UnloadDesimCore.cs:91-98), where a non-household, not "odd" Sim is faded (unseen) or walked off (seen) and does not keep the lot.
+
+## Game-started ops hold for Sims (2026-12-28, after b430e19bb, NOT compiled or run)
+
+Fault [verified, read]: only the auto trigger asked `RtNpcHold`; second mark and save-all (both default on) faded or walked off
+non-household Sims, and a Sim without a home is not returned (`DrReturnable`). Now `RecloudCore.GameOp` (shell `RtGameOp`, also behind
+`KoOurs`) covers trigger, second mark and save-all. A lot the two queues find held answers `(stays)`: save-all counts it refused and goes
+on, the second mark drops it from its feed, the auto trigger takes it later. A check that ran out of time still says `(retry)`.
+
+Player actions: none found that reaches these two ops to force a lot out. Harness steps (`recloud:`) are told apart by the three ids
+and keep their behaviour.
+
+Not covered, same `ClearArea` path, not in the predicate (decide): `UnloadDesim.cs:470` (home re-cloud for a gone Sim going home),
+`CloudedStoneRecloud.cs:218` (grave lots), `CloudedHouseboatsLive.cs:132` (houseboat unit feed), `CloudedTeleportGate.cs:285`.
+`RtNpcHold`'s `StaysInside` stays trigger-only, so a hidden rabbit-hole Sim holds a second-mark or save-all lot (conservative).
+
+Checks, in this order, after the freeze timing window: build ts3fixes; `tools/selftest/recloud`, `recloudtrigger`, `unloaddesim`,
+`namedwarphold`, `householdexempt`; then `selftest-all` (mutants at the fold).
+
+Game job (to write as a queue, correctness, Apex + bridge, harness save): one NPC home for the second mark and one for save-all. Put on
+each, in turn, (a) a non-household NPC visitor, (b) a homeless Sim (service Sim or stray), (c) a Sim sent routing to the lot.
+Run the second mark (world load, born-clouded) and save-all (save the game).
+- Fixed arm expects: Sim body still there; no `clouded-desim: fade sim=<it>` and no `recloud route-fade` line; `clouded-savecomplete:
+  stays in lot=0x..: ...(stays)` or `born-second-pass recloud lot=0x.. answer ...(stays)`; one such line per lot, no rerun; the save
+  completes; after the Sim is moved away the auto trigger logs `recloud out lot=`.
+- Control arm (build of b430e19bb): for (a), (b), (c) the fade or route-fade line appears. Without it the job is HOLLOW.
