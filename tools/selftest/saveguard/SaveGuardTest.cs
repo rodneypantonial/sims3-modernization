@@ -800,6 +800,10 @@ namespace Ts3Fixes
             Ok(SgManifestWrite(false, "save", disk) == 0 && CloudedIc.Copies == 1 && !SaveRun.Cur.sSgKeepOld, "list h: second try reuses the copy, not refused");
             hooked(); CloudedIc.Copies = 0; SaveRun.Cur.sSgCopyHeld = true;
             Ok(SgManifestWrite(false, "save", disk) == 0 && CloudedIc.Copies == 0, "list i: the copy made before this write is reused");
+            hooked(); CloudedIc.Copies = 0; CloudedIc.CopyNow = -1; CloudedIc.KeepRes = 1; SaveRun.Cur.sSgArmed = true;
+            Ok(SgManifestWrite(false, "save", disk) == 0 && CloudedIc.Copies == 0 && SaveRun.Cur.sSgCopied && !SaveRun.Cur.sSgKeepOld, "list i2: the armed copy of this write is the save's one copy");
+            bool armedSeen = false; RuleReset(); SaveRun.Cur = new SaveRun(); sSgKeepUrn.Add(1); SgKeepWrite(false, "save", delegate { armedSeen = SaveRun.Cur.sSgArmed; return 0u; });
+            Ok(armedSeen && !SaveRun.Cur.sSgArmed, "list i3: the write sees the armed copy, and only the write");
             hooked(); CloudedSaveGuardCore.Separate = false; Rows.Clear(); SgManifestWrite(false, "save", disk); SgManifestTell();
             Ok(Notices.Count == 1 && !Notices[0].Contains("lots may") && !Notices[0].Contains(": ."), "list j: no clouded lot, no lot sentence");
             Rows.Add(10); Rows.Add(11); SaveRun.MoveReset(); SaveRun.Cur = new SaveRun(); CloudedIc.CopyNow = -1; locked = 99;

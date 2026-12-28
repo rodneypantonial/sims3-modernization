@@ -118,6 +118,7 @@ namespace Ts3Fixes
         public bool sSgKeepOld;
         // copy-first (CloudedSeparateSave.cs): sSgCopyHeld = no further full copy for this write; sSgNewName = written under a new name, never refused for a lot
         public bool sSgCopyHeld, sSgNewName;
+        public bool sSgArmed;   // the full copy is armed on the write now running: op 13 is its result (stale when not armed)
         public bool sSgCopied;   // a full copy of the old save was made for this save: no further one
         public List<string> sSgSaid = new List<string>();   // what this save told the player; one list for its hook, its write and its retry
         // sSgWrite = the checks are judging a save's write: they refuse nothing, every damaged lot goes to SgKeepWrite's copy lists

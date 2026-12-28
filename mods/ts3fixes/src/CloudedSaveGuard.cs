@@ -1220,7 +1220,10 @@ namespace Ts3Fixes
             int restored = sh.FindAll(e => e.Whole).Count;   // restored whole: said as that, not as damage
             // mutant: ["a whole repair is told as damage", "int restored = sh.FindAll(e => e.Whole).Count;", "int restored = 0;"]
             if (sh.Count + ns.Count + us.Count > 0) SgSay(CloudedSaveGuardCore.KeepNotice(sh.Count - restored, ns.Count - t, armed == 1, us.Count, t, restored) + (armed == 1 && sSgNoCopy.ContainsKey(name) ? " " + CloudedSaveGuardCore.kEarlierNoCopy : ""));
-            uint w = ea();
+            // mutant: ["the list write does not see the armed copy", "SaveRun.Cur.sSgArmed = armed == 1 && !now;", ""]
+            SaveRun.Cur.sSgArmed = armed == 1 && !now;
+            uint w;
+            try { w = ea(); } finally { SaveRun.Cur.sSgArmed = false; }
             // mutant: ["a copy made here is read as the hook's", "armed == 1 && !now) try", "armed == 1) try"]
             if (armed == 1 && !now) try { res = CloudedIc.Carry(13, 0, 0); } catch (Exception x) { SgThrew(0, "keep result", x); }
             if (armed == 1 && res == 0 && w == 0) sSgNoRun = true;   // armed, written, never reached: the save hook is not ours now

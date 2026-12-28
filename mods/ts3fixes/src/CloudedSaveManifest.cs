@@ -61,6 +61,10 @@ namespace Ts3Fixes
             bool strict = !travel && !CloudedSaveGuardCore.TargetGone && !SaveRun.Cur.sSgNewName;
             uint w;
             int res = SgManifestTry(strict, ea, out w), said = -2;
+            // the armed copy ran inside that write (SgKeepWrite): no second one, and never "no copy"
+            // mutant: ["the armed copy is made twice", "SaveRun.Cur.sSgCopied = true;   // armed", ""]
+            try { if (SaveRun.Cur.sSgArmed && CloudedIc.Carry(13, 0, 0) == 1) SaveRun.Cur.sSgCopied = true;   // armed
+            } catch (Exception x) { SgThrew(0, "keep result", x); }
             if (strict && res == -1) res = SgManifestTry(true, ea, out w);   // a lock is often short
             if (strict && res == -1)
             {
