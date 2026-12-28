@@ -352,6 +352,16 @@ namespace Ts3Fixes
         // native ClSavePre's nets (ClSlFlush / ClOutAbortImpl) count their fires; the barrier reads the count around the write
         static int SbNet() { try { return CloudedIc.Version() >= 3 ? (int)CloudedIc.PageInCost(100) : 0; } catch (Exception) { return 0; } }
 
+        // a save that cannot wait for the running one (no task to yield in) is listed and written after it (rule 12-27)
+        // mutant: ["a save that cannot wait is only told", "&& SbQueueLater(name, saveAs))", "&& false)"]
+        static void SbBusyTell(string kind, string name, bool saveAs)
+        {
+            if (!CloudedSaveGuardCore.Told(kind)) return;
+            if ((name != null || saveAs) && SbQueueLater(name, saveAs))
+                SgNotice("Not saved yet: another save is still running. " + (name == null ? "You are asked for a name" : "It is saved as " + CloudedSaveGuardCore.Bare(name)) + " as soon as that one is done.");
+            else SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
+        }
+
         static int sSbWrote;   // saves EA wrote: a save gone over does not roll back a newer good one's keep data
         delegate bool SbOwnFn();
 
@@ -404,7 +414,7 @@ namespace Ts3Fixes
             SbQueue(kind, asked);
             if (!SbBusy()) return false;   // still busy = not in a task, the other save cannot go on from here
             ShortcutLog("save-barrier: refused before its pre-work, another save is still running");
-            if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
+            SbBusyTell(kind, asked, forceSaveAs);
             return true;
         }
 
@@ -445,7 +455,7 @@ namespace Ts3Fixes
             {   // 11 = eLoadSaveErrorCode.kPreSaveCallbackFailure, as the guard's refusal: EA keeps the old file
                 string l = "save-barrier: refused, another save is still running kind=" + kind;
                 ShortcutLog(l); DiagLine(l);
-                if (CloudedSaveGuardCore.Told(kind)) SgNotice(CloudedSaveGuardCore.ForKind(kind, CloudedSaveGuardCore.kBusyNotice));
+                SbBusyTell(kind, asked, false);
                 return 11;
             }
             bool keepTravel = SbBusy() && sSbTravel;   // going ahead over a travel save: its freeze is not ours to drop

@@ -76,6 +76,8 @@ namespace Ts3Fixes
         static bool sOff; static bool SbSaveOff() { return sOff; }
         static string sLate; static string sSaveName, sSbOwedName;   // OptionsModel.SaveName: the save asked for last
         static void SbOwe(string kind, string name) { sSbOwedName = name; }
+        static readonly List<string> sLater = new List<string>();
+        static bool SbQueueLater(string name, bool saveAs) { sLater.Add(name ?? "?"); return true; }
         static bool SbLent() { return false; } static string SbAsked() { return CloudedSaveGuardCore.File(sSaveName); } static string SbTarget(bool useSaveName) { return SbAsked(); }
         static void SbDestroyed(string kind, string want) { sSaw["owed"] = want ?? "?"; }
         static void CarryRedoRefuse(uint r, int c, int b) { }
@@ -215,7 +217,7 @@ namespace Ts3Fixes
         {
             sRow = row;
             SaveGate.Reset(); sWritten.Clear(); sNotices.Clear(); sFiles.Clear(); sCopied.Clear(); sRcSaved.Clear(); sSaw.Clear(); sReport.Clear();
-            sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
+            sLater.Clear(); sWantCopy.Clear(); sWantGo.Clear(); sWantCarry.Clear(); sDrain.Clear(); sCarry.Clear(); sDvList.Clear(); sWantDv.Clear(); sWantRefuse.Clear(); SaveRun.Cur = new SaveRun();
             sWantUnmade.Clear(); sFollows = false; CloudedIc.sCopy = 1; CloudedIc.sAside = -1; CloudedIc.sMoved = 0; SepKept.Agreed("A"); SepKept.Agreed("B");
             sFiles.Add("A"); sFiles.Add("B"); sFiles.Add("C"); sLotOut = false; sThrowAt = sThrowArmed = sArm = sHoldStuck = null; SaveRun.MoveReset();
             // a waiting save cannot sleep here (as outside a task), so its wait is over at once and the 30 s are not spent
@@ -267,7 +269,8 @@ namespace Ts3Fixes
             Check("goes on", !SbOptionsRefused(true, false)); Check("A written", sWritten.Contains("A")); Check("no notice", sNotices.Count == 0);
             World("options save, the first still runs");
             a = Start("A", false, g);
-            Check("refused", SbOptionsRefused(true, false)); Check("told", sNotices.Contains(CloudedSaveGuardCore.kBusyNotice));
+            Check("refused", SbOptionsRefused(true, false)); Check("told", sNotices.Count == 1);
+            Is("listed under its name", string.Join(",", sLater.ToArray()), CloudedSaveGuardCore.File(sSaveName) ?? "?");
             Resume(a);
 
             // name, gone target, town move, wait start, paged-in list: each save keeps its own, whoever resumes first, B throwing too
@@ -339,6 +342,7 @@ namespace Ts3Fixes
             World("B refused while A runs");
             a = Start("A", false, g); b = Start("B", false, g);
             Check("B refused", b.Result == 11 && !sWritten.Contains("B"));
+            Check("B listed for after A", sLater.Count == 1);
             Resume(a);
             Check("A written", a.Result == 0 && sWritten.Contains("A"));
 

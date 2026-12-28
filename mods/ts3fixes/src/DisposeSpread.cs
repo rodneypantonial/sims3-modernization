@@ -280,7 +280,14 @@ namespace Ts3Fixes
         {
             // SbLent: the owner may not have reached the gate yet, and SaveName is its business
             if (!Instantiator.kCloudedSaveQueue || synchronous || !SbBusy() && !SbLent() || Simulator.CheckYieldingContext(false)) return false;
-            SbAdd(forceSaveAs ? null : SbTarget(forceUseSaveName), forceSaveAs, false);
+            return SbQueueLater(forceSaveAs ? null : SbTarget(forceUseSaveName), forceSaveAs);
+        }
+
+        // lists a save for the worker, to be written when the running one is done. false = the queue is off
+        static bool SbQueueLater(string name, bool saveAs)
+        {
+            if (!Instantiator.kCloudedSaveQueue) return false;
+            SbAdd(name, saveAs, false);
             if (!SbPending())
             {
                 SbStart();
