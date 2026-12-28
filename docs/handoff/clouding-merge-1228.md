@@ -122,3 +122,16 @@ bugfix/trip-return-hold-1228 (tip 1ccb825d2) has 26 commits after 8b70368b62 (tr
   missing member (mods/ts3agent ForceWitchWandsHandlers.cs:151, JellyBeanBush.Singleton, agent source, not from this step).
   Native build and `selftest.exe --clouded` PASS. Exit 0: saveaudit, savebarrier, saveguard, travelhold, savecomplete,
   directsave, rhcloud, recloud, cloudedmovein, playpick, movefix, switchdialog. No selftest-all, gate, game run or push.
+
+## Part 7 (2026-12-28): step 6a merged (not pushed; its gate was still in line)
+
+- 1666134c9 0756ea8e0 (lot repair), then f20284ea9 (retry counting). Conflicts: PLAN.md, docs/index.md, docs/registry.md (9998;
+  next free 9999), SgShortReset (all clears kept), SaveGuardTest.cs, ts3native version note; repros.json = this line's bytes plus
+  the lane's two jobs. registry-reservations.json: fixes-9998, doc-1074. householdexempt: SgRepairGate listed as `exempt`.
+- Checks: fixes build 1.67 (build/steam167) and EA 1.69 (build/ea169) rc 0; unresolved 0 on both (EA: the known agent by-name
+  lookup, ForceWitchWandsHandlers.cs:151, makes the check exit 1). Native and `selftest.exe --clouded` PASS. saveguard, savebarrier,
+  saveaudit, directsave, recloud, rhcloud, travelhold, savecomplete, cloudedmovein, playpick, movefix, switchdialog,
+  cloudedhousehold, householdexempt exit 0.
+- Not done: selftest-all, gate, mutants (lane lists in lot-repair-page-1228.md), game run, push, builds of this head (builds.json
+  rows are the lane's, from 53a4a456, without the retry fix).
+- To merge: SwRenew d5f89c8d6, read error 23c259dcf, own interactions df16db9f1, 6b, trip hold port, freeze parts.

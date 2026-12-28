@@ -110,3 +110,8 @@ fold. Game case (queues `lot-repair-page-1228-{steam167,ea169}.json`, repro `clo
 is bought onto the lot, moved to a Sim inventory after the older page was written, the newest page damaged and repaired; after
 save and reload the lot holds as many objects as before the purchase and the inventory still holds the guitar. The
 moved-onto-a-re-clouded-lot case has selftest cover only.
+
+## Retry counting (bugfix/lot-repair-followup-1228, selftest only, NOT RUN)
+
+A settle-lag -7 uses up no try or wait; a current page locked at a retry keeps the waiting repair; "could not be restored" is said
+once per lot; a locked current page and a locked older page count their waits separately.

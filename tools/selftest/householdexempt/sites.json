@@ -652,5 +652,6 @@
  {"file":"CloudedFamilySwitch.cs","text":"if (lot.Household != null)","cls":"read","test":"playpick shape + BodyOk cases (FsBodyThere: looks for a member with a body, any household alike)"},
  {"file":"CloudedFamilySwitch.cs","text":"if (lot.Household == null) return false;","cls":"read","test":"playpick shape (FsPlaceOne: null guard; a member without a body gets one when the lot is out, an exemption would block the switch)"},
  {"file":"CloudedFamilySwitch.cs","text":"int how = CloudedPlayPickCore.Click(!canSleep && FsClouded(household), canSleep, sFsDeferred);","cls":"read","test":"playpick Click cases (runs or defers the player's own click)"},
- {"file":"CloudedFamilySwitch.cs","text":"if (household != 0 && !cancelled && !FsMayLeave(household)) return false;","cls":"read","test":"playpick + switchdialog (the agreed Switch anyway? question; applies to every family)"}
+ {"file":"CloudedFamilySwitch.cs","text":"if (household != 0 && !cancelled && !FsMayLeave(household)) return false;","cls":"read","test":"playpick + switchdialog (the agreed Switch anyway? question; applies to every family)"},
+{"file":"CloudedSaveGuard.cs","text":"return CloudedSaveGuardCore.RepairGate(Instantiator.kCloudedLotRepair, lot != null, lot == null || RkHouseholdLot(lot, Household.ActiveHousehold), lot == null || RkExemptSimOn(lot), CiUrnsHeld(id));","cls":"exempt","test":"saveguard RepairCases (RepairGate keeps household, selected, unknown scope and held urns) + mutants"}
 ]
