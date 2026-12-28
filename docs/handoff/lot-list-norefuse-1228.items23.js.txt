@@ -1,0 +1,19 @@
+const fs=require('fs');
+function rep(f,a,b){let s=fs.readFileSync(f,'utf8');if(s.split(a).length!==2)throw new Error('match '+f+' '+a);fs.writeFileSync(f,s.replace(a,()=>b));}
+const F='mods/ts3fixes/src/BlockedUse.cs';
+rep(F,'            if (!BuRestPre(sim, kt, out here, out noClip, out optObjects, out optOverride, out optChecks)) return BlockedUseCore.kKeep;',
+'            RoutePlanResult saved;\n            if (!BuRestPre(sim, kt, out here, out noClip, out optObjects, out optOverride, out optChecks, out saved)) return BlockedUseCore.kKeep;'.replace(/\n/g, fs.readFileSync(F,'utf8').includes('\r\n')?'\r\n':'\n'));
+const nl=fs.readFileSync(F,'utf8').includes('\r\n')?'\r\n':'\n';
+rep(F,'optChecks);'+nl+'                    return BlockedUseCore.kKeep;','optChecks);'+nl+'                    r.PlanResult = saved;  // else the game walks the through-objects plan with no remembered way out'+nl+'                    return BlockedUseCore.kKeep;');
+rep(F,'out bool optOverride, out bool optChecks)'+nl+'        {'+nl+'            here = noClip = optObjects = optOverride = optChecks = false;',
+'out bool optOverride, out bool optChecks, out RoutePlanResult saved)'+nl+'        {'+nl+'            here = noClip = optObjects = optOverride = optChecks = false;'+nl+'            saved = default(RoutePlanResult);');
+rep(F,'optChecks = k.OptChecks;'+nl+'            return true;','optChecks = k.OptChecks;'+nl+'            saved = k.Saved;'+nl+'            return true;');
+const T='tools/selftest/waitinglocals/run.ts';
+const tn=fs.readFileSync(T,'utf8').includes('\r\n')?'\r\n':'\n';
+rep(T,"      // stack values count only below a call that can sleep (as waiting-hook-locals inspect)",
+"      // one call site each: a second one plans twice and leaves the first token held"+tn+
+"      const names = callSites(a, m).map((c) => c.calleeName);"+tn+
+"      for (const one of ['BuBeginKey', 'UnBeginKey', 'UnAfterKey', 'UnProbe', 'PlanToPointRadialRange'])"+tn+
+"        if (names.filter((x) => x === one).length > 1) bad.push(`${m.id}: calls ${one} more than once`);"+tn+
+"      // stack values count only below a call that can sleep (as waiting-hook-locals inspect)");
+rep(T,"fail('a type of ours in a route plan frame that can sleep:","fail('a type of ours in a route plan frame that can sleep, or a doubled call:");

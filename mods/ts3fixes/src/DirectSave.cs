@@ -117,11 +117,11 @@ namespace Ts3Fixes
                 }, DvArmed, DvRemove);
         }
 
-        // in the write step, after the settle: false = an NPC would be lost, nothing is written
-        // (ignored = EA ignores the result: written as it is, as DsRefuse)
-        static bool DvRecheck(bool ignored)
+        // in the write step, after the settle: the NPCs that would be lost, else null
+        // (ignored = EA ignores the result: written as it is, DsRefuse only tells)
+        static string DvRecheck(bool ignored)
         {
-            if (sDv.Ids.Count == 0) return true;
+            if (sDv.Ids.Count == 0) return null;
             List<ulong> unsure = new List<ulong>();
             string names = "";
             foreach (ulong id in sDv.Recheck(delegate(ulong i) { return DsDecide(SimDescription.Find(i)); }, DvArmed, DvRemove, unsure))
@@ -130,7 +130,9 @@ namespace Ts3Fixes
                 if (!DsMake(d, 1)) { DsAddName(ref names, d); ShortcutLog("directsave: lost alarm and no Sim: " + DsName(d)); }
             }
             foreach (ulong id in unsure) { SimDescription d = SimDescription.Find(id); DsAddName(ref names, d); ShortcutLog("directsave: cannot be read: " + DsName(d)); }
-            return names.Length == 0 || !DsRefuse(ignored, names);
+            if (names.Length == 0) return null;
+            if (ignored) { DsRefuse(ignored, names); return null; }
+            return names;
         }
 
         // after the write, also a failed one
