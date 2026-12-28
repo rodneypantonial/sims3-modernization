@@ -31,6 +31,7 @@ namespace Sims3.SimIFace
         public static ObjectGuid AddObject(Sims3.Gameplay.OneShotFunctionTask t) { Tasks.Add(t); ObjectGuid g; g.V = Tasks.Count; return g; }
         public static object GetTask(ObjectGuid g) { return g.V == 0 ? null : Tasks[g.V - 1]; }
         public static bool CheckYieldingContext(bool b) { return true; }
+        public static void Sleep(uint t) { }
     }
 }
 namespace Sims3.UI
@@ -48,7 +49,7 @@ namespace Ts3Fixes
 {
     public static class Instantiator { public static bool kCloudedTravelHoldTraveler = true; }
     public static class CloudedCore { public static bool TripWait; public static Fn TripSign; public static void TripStart() { TripWait = true; } public delegate void Fn(); }
-    public static class GameStates { public static Household TravelHousehold; }
+    public static class GameStates { public static Household TravelHousehold; public static bool IsTravelling, IsWorldShuttingDown, IsGameShuttingDown; }
     class SaveRun : IDisposable { public static int Saves; public static SaveRun Hold() { return new SaveRun(); } public void Dispose() { } }
 
     public static partial class Fixes
@@ -64,6 +65,7 @@ namespace Ts3Fixes
         static Household sHome = new Household(), sOther = new Household();
         static int sGo, sBack, sHolds, sLoss, sThaw, sFreeze, sBad, sN;
         static bool sWork = true, sThrow, sSelects = true;
+        static int sHomeThrows, sSelectFails;
         static Household sSwitch;   // the household the player switches to during a hold
         static bool ThOn() { return true; }
         static bool ThWork() { if (sThrow) throw new InvalidOperationException(); return sWork; }
@@ -74,7 +76,7 @@ namespace Ts3Fixes
         static bool ThWaitTry(string why, int fare) { return Held(); }
         static bool ThTry(string why) { return Held(); }
         static bool ThHomeHold() { return Held(); }
-        static bool DsSelect(Sim s) { if (!sSelects) return false; Household.ActiveHousehold = s.Home; return true; }
+        static bool DsSelect(Sim s) { if (!sSelects) return false; if (sSelectFails > 0) { sSelectFails--; return false; } Household.ActiveHousehold = s.Home; return true; }
         static void SaveFreeze(string why) { sFreeze++; sSaveBarrier = true; }
         static void SaveThaw() { sThaw++; sSaveBarrier = false; }
         static bool SbBusy() { return false; }
@@ -94,7 +96,7 @@ namespace Ts3Fixes
         {
             sHome = new Household(); sOther = new Household(); Sim s = new Sim(); s.Home = sHome; sHome.Sims.Add(s);
             Household.ActiveHousehold = GameStates.TravelHousehold = sHome;
-            sGo = sBack = sHolds = sLoss = sThaw = sFreeze = 0; sWork = true; sThrow = false; sSelects = true; sSwitch = null;
+            sGo = sBack = sHolds = sLoss = sThaw = sFreeze = 0; sWork = true; sThrow = false; sSelects = true; sHomeThrows = sSelectFails = 0; GameStates.IsTravelling = false; sSwitch = null;
             sThBusy = sThTrGap = sThBoarded = sThAsked = sSaveBarrier = false; sThTask = sThFall = sThHome = ObjectGuid.InvalidObjectGuid;
             Simulator.Tasks.Clear(); StyledNotification.Shown.Clear(); Sims3.Gameplay.Visa.TravelUtil.PlayerMadeTravelRequest = true;
         }
@@ -110,6 +112,12 @@ namespace Ts3Fixes
             Reset(); sSwitch = sOther; ThHomeRun(true); Ok(sBack == 1 && Household.ActiveHousehold == sHome, "switch on the way home: travellers selected again");
             Reset(); sSwitch = sOther; sSelects = false; ThHomeRun(true);
             Ok(sBack == 0 && sThaw == 1 && !Sims3.Gameplay.Visa.TravelUtil.PlayerMadeTravelRequest && StyledNotification.Shown.Count == 1, "selection fails on the way home: request cleared, thawed, told");
+            Reset(); sSwitch = sOther; sSelectFails = 1; ThHomeRun(true); Ok(sBack == 1 && StyledNotification.Shown.Count == 0, "selection fails once on the way home: tried again");
+            Reset(); sHomeThrows = 1; ThHomeRun(true); Ok(sBack == 1 && sThaw == 0 && StyledNotification.Shown.Count == 0, "trip home throws once: tried again");
+            Reset(); sHomeThrows = 2; bool threw = false; try { ThHomeRun(true); } catch (InvalidOperationException) { threw = true; }
+            Ok(threw && sBack == 0 && sThaw == 1 && !Sims3.Gameplay.Visa.TravelUtil.PlayerMadeTravelRequest && StyledNotification.Shown.Count == 1, "trip home throws twice: cleared, thawed, told");
+            Reset(); sHomeThrows = 1; GameStates.IsTravelling = true; threw = false; try { ThHomeRun(true); } catch (InvalidOperationException) { threw = true; }
+            Ok(threw && sBack == 0, "trip home throws with the world already changing: no second try");
             Reset(); sThrow = true; ThHooks.ThHomeAsk(true); Ok(sBack == 1 && StyledNotification.Shown.Count == 1, "a throw before the trip home warns and goes");
             Reset(); ThOnce("x"); Ok(sLoss == 1, "a caller that cannot wait is warned");
 

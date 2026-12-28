@@ -26,7 +26,10 @@
 // mutant: ["a lot without scripts is not counted as left", " + sSgNoScript.Count + ", " + "]
 // mutant: ["a trip refused by EA is silent", "\"refused \" + BoardRefusal(sims, world)", "\"refused\""]
 // mutant: ["a throw in the boarding check is swallowed", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); throw; }", "ThLog(\"board threw \" + x.GetType().Name + \": \" + x.Message); }"]
-// mutant: ["a trip home after a household switch is dropped silently", "if (traveler && !ThReselect(GameStates.TravelHousehold))", "if (false)"]
+// mutant: ["a trip home after a household switch is dropped silently", "if (traveler && !ThReselectTwice(GameStates.TravelHousehold))", "if (false)"]
+// mutant: ["no second reselect on the way home", "no save run to yield\n            return ThReselect(h);", "no save run to yield\n            return false;"]
+// mutant: ["a thrown trip home gets no second try", "tried again\");\n                }\n                ThHomeGoOnce(traveler);", "tried again\");\n                }"]
+// mutant: ["a second trip home starts into a changing world", "if (GameStates.IsTravelling ||", "if ("]
 // mutant: ["a caller that cannot wait gets no loss warning", "SgTripLoss();   // warns as ThHold does", ""]
 using System;
 using System.Collections.Generic;
@@ -227,7 +230,7 @@ namespace Ts3Fixes
             finally { sThHomeHolding = false; if (!go) ThHomeOff(); }
             if (!go) return;
             // Traveler's trip home does nothing, and returns normally, unless the travelling household is the active one
-            if (traveler && !ThReselect(GameStates.TravelHousehold))
+            if (traveler && !ThReselectTwice(GameStates.TravelHousehold))
             {
                 CloudedCore.TripWait = false; ThHomeOff(); if (!SbBusy()) SaveThaw();   // the days stay taken off (ThDaysTake)
                 ThLog("travel home not started: the travelling household cannot be selected");
@@ -239,6 +242,14 @@ namespace Ts3Fixes
             ThDaysApply(sThHeld, 1);
             try { ThHooks.ThHomeGo(traveler); ok = true; }
             finally { if (!ok) { CloudedCore.TripWait = false; ThDaysApply(sThHeld, -1); ThHomeOff(); if (!SbBusy()) SaveThaw(); ThSay("The trip home did not start. Please try to go home again."); } }   // audit F3: a trip that threw leaves no freeze and no request
+        }
+
+        // a Sim that cannot be selected right after the lots came in may be one tick later
+        static bool ThReselectTwice(Household h)
+        {
+            if (ThReselect(h)) return true;
+            Simulator.Sleep(0);   // a task of its own: no save run to yield
+            return ThReselect(h);
         }
 
         // the player can switch households while a hold sleeps: true = h is (again) the active one
@@ -563,7 +574,19 @@ namespace Ts3Fixes
                 }
                 ThHomeGo(traveler);
             }
-            public static void ThHomeGo(bool traveler) { if (traveler) ThTrHooks.HomeOrig(); else HomeOrig(); }
+            // a throw is not our refusal: one second try, never once the world has started to change
+            public static void ThHomeGo(bool traveler)
+            {
+                try { ThHomeGoOnce(traveler); return; }
+                catch (Sims3.SimIFace.ResetException) { throw; }
+                catch (Exception x)
+                {
+                    if (GameStates.IsTravelling || GameStates.IsWorldShuttingDown || GameStates.IsGameShuttingDown) throw;
+                    ThLog("travel home threw " + x.GetType().Name + ": " + x.Message + ", tried again");
+                }
+                ThHomeGoOnce(traveler);
+            }
+            static void ThHomeGoOnce(bool traveler) { if (traveler) ThTrHooks.HomeOrig(); else HomeOrig(); }
             public static void HomeOrig() { }   // GameStates.ReturnFromVacationWorld
 
             public static void EditHook(WorldName world, bool back)
