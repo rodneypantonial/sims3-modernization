@@ -810,14 +810,12 @@ static void ClCopyOrphans(const wchar_t* dir, const ClLot* rows, int n, const Cl
     } while (FindNextFileW(h, &d));
     FindClose(h);
 }
-static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash) {
-    *hash = 2166136261u;
-    ClU64 bad[CL_MAX];
-    const int badN = g_clBadLost ? -1 : ClBadRead(dir, bad);
-    if (badN < 0) return 0;
-    int cap = CL_MAX * (CL_KEEP + 1), n = 0, del = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
-    ClLot* rows = (ClLot*)malloc(cap * sizeof(ClLot));
-    if (!rows) return 0;
+// the live rows and every born.* manifest's (.pending too: its save may be the one a load finds); -1 = one cannot be read.
+// The caller frees *out in both cases.
+static int ClNamedRows(const wchar_t* dir, const ClLot* live, int liveN, ClLot** out) {
+    int cap = CL_MAX * (CL_KEEP + 1), n = 0;  // grows: paged manifests are never pruned (R5), so there can be more than CL_KEEP
+    ClLot* rows = *out = (ClLot*)malloc(cap * sizeof(ClLot));
+    if (!rows) return -1;
     for (int i = 0; i < liveN && i < CL_MAX; i++) rows[n++] = live[i];
     wchar_t pat[MAX_PATH], f[MAX_PATH];
     WIN32_FIND_DATAW d;
@@ -834,19 +832,32 @@ static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool app
             if (n + CL_MAX > cap) {
                 ClLot* q = (ClLot*)realloc(rows, (cap *= 2) * sizeof(ClLot));
                 if (!q) free(p), p = NULL;
-                else rows = q;
+                else rows = *out = q;
             }
             const int k = p ? ClParse((const char*)p, len, &gid, &tk, &sz, &tm, src, rows + n, CL_MAX) : -1;
             free(p);
             if (k < 0) {
                 FindClose(h);
-                free(rows);
-                return 0;
+                return -1;
             }
             n += k;
         } while (FindNextFileW(h, &d));
         FindClose(h);
     }
+    return n;
+}
+static int ClPruneRun(const wchar_t* dir, const ClLot* live, int liveN, bool apply, DWORD* hash) {
+    *hash = 2166136261u;
+    ClU64 bad[CL_MAX];
+    const int badN = g_clBadLost ? -1 : ClBadRead(dir, bad);
+    if (badN < 0) return 0;
+    ClLot* rows = NULL;
+    const int n = ClNamedRows(dir, live, liveN, &rows);
+    if (n < 0) return free(rows), 0;
+    int del = 0;
+    wchar_t pat[MAX_PATH], f[MAX_PATH];
+    WIN32_FIND_DATAW d;
+    HANDLE h;
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.*.pkg", dir);
     h = FindFirstFileW(pat, &d);
     if (h == INVALID_HANDLE_VALUE) {
@@ -2247,7 +2258,13 @@ static const char* ClPageFile(ClU64 id, DWORD gen, DWORD seal, wchar_t* page) {
     const char* cached = NULL;  // docs/395: the worker's verdict for these inputs, both files unchanged since its read
     const int hit = CoCheckTake(id, gen, page, hdr, g_clGuid, ClWorldHash(), ClStamp(), &cached);
     const ClCopyJob cj = ClCopyOf(page, id, gen, g_clGuid, ClWorldHash(), ClStamp(), seal);
-    if (hit && !g_coVerify) return ClPageOrCopy(cached, cj, page);
+    auto sealed = [&](const char* why) {  // a good page must also be the one the row names
+        u8* own = why || !seal ? NULL : ClPageHdrRead(page);
+        if (ClOtherWrite(own, seal)) why = CL_OTHER_WRITE;
+        free(own);
+        return why;
+    };
+    if (hit && !g_coVerify) return ClPageOrCopy(sealed(cached), cj, page);
     DWORD hn = 0, pn = 0;
     const LONGLONG q0 = ClQpc();
     u8* h = ClReadAll(hdr, &hn);
@@ -2256,7 +2273,7 @@ static const char* ClPageFile(ClU64 id, DWORD gen, DWORD seal, wchar_t* page) {
     free(h), free(p);
     if (hit) g_coSt.simUs[CO_CHECK] += ClUs(ClQpc() - q0), g_coSt.simN[CO_CHECK]++;  // verify: the sim thread's own cost of the check the worker did
     if (hit) CoVerLine("check", cached == why || (cached && why && !strcmp(cached, why)) ? 1 : 2, "lot=0x%016I64X gen=%lu worker=%s sim=%s", id, gen, cached ? cached : "good", why ? why : "good");
-    return ClPageOrCopy(why, cj, page);
+    return ClPageOrCopy(sealed(why), cj, page);
 }
 // 0 = the lot holds the source's objects; -1..-8 refused (nothing loaded); -20 / -21 the load ran and did not give them.
 // The source: the world file of the set, or for a CL_PAGED row its page file (docs/370 §75), checked by its header instead of
@@ -2525,6 +2542,11 @@ static DWORD ClNextGenIn(const wchar_t* dir, ClU64 id) {
         FindClose(h);
     }
     DWORD gen = ClNextGen(id, ptrs, n);
+    ClLot* rows = NULL;  // a manifest can name a page that is gone: that generation stays its own
+    const int rn = ClNamedRows(dir, NULL, 0, &rows);  // unreadable manifest: the files alone decide, the stamp check still refuses
+    for (int i = 0; i < rn && gen; i++)
+        if (rows[i].id == id && (rows[i].flags & CL_PAGED) && rows[i].gen >= gen) gen = rows[i].gen + 1;
+    free(rows);
     for (; gen; gen++) {  // PageCopy: a copy can outlive its page, and that generation is taken
         wchar_t name[40], copy[MAX_PATH];
         ClPageName(name, 40, id, gen);

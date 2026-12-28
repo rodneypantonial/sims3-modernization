@@ -82,9 +82,12 @@ static u8* ClPageHdrRead(const wchar_t* page, DWORD* err = NULL) {  // NULL = no
     if (h && n == sizeof(ClPageHdr) && ClHdrOk(h)) return h;
     return free(h), (u8*)NULL;
 }
-// NULL = the copy header h (checked) is this page's: the page's own header bytes, or the row's seal when those are lost
+// a readable header whose stamp is not the lot row's: a good page, but of another write (another save's). seal 0 = older manifest
+static bool ClOtherWrite(const u8* h, DWORD seal) { return seal && h && ((const ClPageHdr*)h)->headerCrc != seal; }
+static const char CL_OTHER_WRITE[] = "the page is of another write than the lot row's";
+// NULL = the copy header h (checked) is this page's: the page's own header bytes, or the row's seal when those are lost or another write's
 static const char* ClCopyProof(const u8* own, const u8* h, DWORD seal) {
-    if (own) return memcmp(own, h, sizeof(ClPageHdr)) ? "the copy is of another write of this generation" : NULL;
+    if (own && !ClOtherWrite(own, seal)) return memcmp(own, h, sizeof(ClPageHdr)) ? "the copy is of another write of this generation" : NULL;
     if (!seal) return "the page header is unreadable and the lot row holds no stamp, nothing proves the copy is this page";
     return ((const ClPageHdr*)h)->headerCrc == seal ? NULL : "the page header is unreadable and the copy does not match the row's stamp";
 }
@@ -110,8 +113,9 @@ static int ClCopyMake(const ClCopyJob& j) {
     const bool copyGood = !ClPairRead(copy, j, &ch, &cp, &cn);
     u8* own = ClPageHdrRead(j.page);
     const bool same = copyGood && !ClCopyProof(own, ch, j.seal);
+    const bool other = !bad && ClOtherWrite(h, j.seal);  // another save's page: never copied over the copy, never renewed
     int rc = same ? 0 : -1;
-    if (!bad && !same) {
+    if (!bad && !same && !other) {
         _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
         int n;
         if (ClCopyBytes(j.page, L"copy.*.pkg", &n) + pn > g_clCopyCap) rc = -2;

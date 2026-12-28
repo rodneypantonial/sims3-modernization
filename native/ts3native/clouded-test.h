@@ -609,6 +609,58 @@ static void TestClPageCopy() {
     g_clBadLost = false, assert(ClPruneRun(dir, NULL, 0, true, &hash) == 1 && !there(page) && !there(copy));
     RemoveTree(dir);
 }
+// lot-page-copy-followup-1228, through ClPageFile itself
+static void TestClPageFile() {
+    wchar_t tmp[MAX_PATH], root[MAX_PATH], dir[MAX_PATH], page[MAX_PATH], hdr[MAX_PATH], copy[MAX_PATH], chdr[MAX_PATH], out[MAX_PATH];
+    wchar_t root0[MAX_PATH];
+    char world0[sizeof g_clWorld];
+    wcscpy_s(root0, g_clRoot), strcpy_s(world0, g_clWorld);
+    const ClU64 guid0 = g_clGuid;
+    GetTempPathW(MAX_PATH, tmp), _snwprintf_s(root, MAX_PATH, _TRUNCATE, L"%sts3n-pagefile-test", tmp), RemoveTree(root), CreateDirectoryW(root, NULL);
+    _snwprintf_s(g_clRoot, MAX_PATH, _TRUNCATE, L"%s\\", root), strcpy_s(g_clWorld, "Page Test.world"), g_clGuid = 0x1234;
+    assert(ClDir(dir));
+    for (wchar_t* s = wcschr(dir + wcslen(root) + 1, L'\\'); s; s = wcschr(s + 1, L'\\')) *s = 0, CreateDirectoryW(dir, NULL), *s = L'\\';
+    CreateDirectoryW(dir, NULL);
+    _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\page.000000000000000a.00000001.pkg", dir), _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
+    ClCopyName(page, copy), _snwprintf_s(chdr, MAX_PATH, _TRUNCATE, L"%s.hdr", copy);
+    auto put = [&](const wchar_t* f, const void* d, DWORD n) { assert(ClWriteAll(f, d, n, true)); };
+    auto idle = [] { for (int i = 0; i < 500 && g_clCopyPending; i++) Sleep(10); assert(!g_clCopyPending); };
+    auto forget = [] { memset(g_clCopyDone, 0, sizeof g_clCopyDone); };
+    // two writes of the same generation: a is the one the row names, b another save's
+    u8 pa[64], pb[64];
+    memset(pa, 7, sizeof pa), memset(pb, 8, sizeof pb);
+    ClPageHdr a, b;
+    memset(&a, 0, sizeof a);
+    a.lotId = 0xA, a.generation = 1, a.worldHash = ClWorldHash(), a.gameGuid = g_clGuid, a.linkStamp = ClStamp(), a.pkgLength = sizeof pa;
+    b = a, a.pkgCrc = ClCrc32(pa, sizeof pa), b.pkgCrc = ClCrc32(pb, sizeof pb);
+    ClHdrSeal(&a), ClHdrSeal(&b);
+    put(page, pb, sizeof pb), put(hdr, &b, sizeof b);
+    forget();
+    assert(ClPageFile(0xA, 1, a.headerCrc, out));  // another write of this generation: refused
+    idle(), assert(GetFileAttributesW(copy) == INVALID_FILE_ATTRIBUTES);
+    assert(!ClPageFile(0xA, 1, 0, out) && !wcscmp(out, page));  // no seal in the row: as before
+    idle();
+    put(copy, pa, sizeof pa), put(chdr, &a, sizeof a), forget();
+    assert(!ClPageFile(0xA, 1, a.headerCrc, out) && !wcscmp(out, copy));  // the row's own copy takes over
+    idle();
+    assert(!ClPairCheck(page, ClCopyOf(page, 0xA, 1, g_clGuid, ClWorldHash(), ClStamp())));  // the other save's page is not renewed over
+    u8* kept = ClPageHdrRead(copy);
+    assert(kept && !memcmp(kept, &a, sizeof a));
+    free(kept);
+    // a generation a manifest names is not taken again
+    DeleteFileW(page), DeleteFileW(hdr), DeleteFileW(copy), DeleteFileW(chdr);
+    assert(ClNextGenIn(dir, 0xA) == 1);
+    wchar_t man[MAX_PATH];
+    _snwprintf_s(man, MAX_PATH, _TRUNCATE, L"%s\\born.0000000000000077", dir);
+    ClLot row = {};
+    row.id = 0xA, row.gen = 5, row.flags = CL_PAGED, row.seal = a.headerCrc;
+    static char text[4096];
+    const int len = ClFormat(text, sizeof text, g_clGuid, 0x77, 0, 0, L"C:\\none\\Page Test.world", &row, 1);
+    put(man, text, (DWORD)len);
+    assert(ClNextGenIn(dir, 0xA) == 6 && ClNextGenIn(dir, 0xB) == 1);
+    wcscpy_s(g_clRoot, root0), strcpy_s(g_clWorld, world0), g_clGuid = guid0;
+    forget(), RemoveTree(root);
+}
 static void TestClouded() {
     TestClSliced();  // docs/384 §13, docs/370 §113
     TestClOffload();  // docs/395 [Clouded] Offload
@@ -2108,6 +2160,7 @@ static void TestClouded() {
     }
     TestCloudedSaveLoad();
     TestClPageCopy();
+    TestClPageFile();
     {  // docs/382 §8 [Clouded] ImposterVeto: the bit-1 veto decision on synthetic renderer / lot / world-manager memory
         static __declspec(align(16)) u8 rr[0x400], lm[0x410], wmm[0x1B8];
         memset(rr, 0, sizeof rr), memset(lm, 0, sizeof lm), memset(wmm, 0, sizeof wmm);  // every page written: an unwritten copy-on-write page splits the VirtualQuery region (Readable)
