@@ -431389,6 +431389,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["status"]},"all":[{"path":"result","matches":"cloudedborn: status left [0-9]+ marks [1-9]"}],"everyS":5,"maxS":60},
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
@@ -431841,6 +431842,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["status"]},"all":[{"path":"result","matches":"cloudedborn: status left [0-9]+ marks [1-9]"}],"everyS":5,"maxS":60},
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
@@ -432187,6 +432189,7 @@
           ]
         },
         "note": "after the mark: no born lots in this game (game 1 runs after the clean step)",
+        "until": {"cmd":"reflect_call","args":{"path":"Ts3Fixes.Fixes.CloudedBornCheck","args":["status"]},"all":[{"path":"result","matches":"cloudedborn: status left [0-9]+ marks [1-9]"}],"everyS":5,"maxS":60},
         "mustMatch": "cloudedborn: status left [0-9]+ marks [1-9]"
       },
       {
@@ -432634,14 +432637,7 @@
     "note": "NOT RUN. Agent commands only, so it also runs without our mods. Trip kept in the queue, then the Sim leaves the home lot with Work still in the queue, at normal speed",
     "expect": "Sim goes to work",
     "regexCases": {
-      "^(?![\\s\\S]*\"lot\":\"{{lot}}\")[\\s\\S]*\"queue\":\\[[\\s\\S]*[Ww]ork": {
-        "match": [
-          "{\"lot\":\"Office\",\"queue\":[\"Work\"]}"
-        ],
-        "noMatch": [
-          "{\"lot\":\"{{lot}}\",\"queue\":[\"Work\"]}"
-        ]
-      },
+      "^(?![\\s\\S]*\"lot\":\"{{lot}}\")(?=[\\s\\S]*\"lot\":\")(?=[\\s\\S]*\"queue\":\\[[\\s\\S]*[Ww]ork)": {"match":["{\"lot\":\"Office\",\"queue\":[\"Work\"]}","{\"queue\":[\"Work\"],\"lot\":\"Office\"}"],"noMatch":["{\"lot\":\"{{lot}}\",\"queue\":[\"Work\"]}","{\"queue\":[\"Work\"],\"lot\":\"{{lot}}\"}","{\"lot\":\"Office\",\"queue\":[]}"]},
       "\"queue\":\\[[\\s\\S]*[Ww]ork": {
         "match": [
           "{\"queue\":[\"Sleep\",\"Go To Work\"]}"
@@ -432699,7 +432695,7 @@
         "args": {
           "sim": "active"
         },
-        "mustMatch": "^(?![\\s\\S]*\"lot\":\"{{lot}}\")[\\s\\S]*\"queue\":\\[[\\s\\S]*[Ww]ork",
+        "mustMatch": "^(?![\\s\\S]*\"lot\":\"{{lot}}\")(?=[\\s\\S]*\"lot\":\")(?=[\\s\\S]*\"queue\":\\[[\\s\\S]*[Ww]ork)",
         "note": "away from home and still working"
       }
     ]
