@@ -112,3 +112,15 @@ repros above the sweep-* block, queues for Steam 1.67 and EA 1.69 (damage step: 
 - Left: queue read-backs, builds.json `commit`, game case, docs/1074 text (both skips and the list), docs/51 entry,
   ASI/package rebuild and staging, selftest-all, gate-check, mutants, push.
 
+
+## Update 2026-12-28 (game case, docs; stopped at context limit)
+- Done: moved-to-inventory case in repro `clouded-lot-repair-older-sv` (guitar; lot count and `Inventory.Contains` after
+  reload), `kCloudedLotRepair` read-back, queue lines for the skip and native version `0.36.376-lotrepair1228`, docs/1074,
+  docs/51 (I-1074-1), PLAN, ledger, index. EA ini already equals the eacrash ini (sha 90e21027). FvcRoad d7e43c7a6 is
+  already in HEAD (cherry-pick came out empty).
+- Not built: second case (moved onto a re-clouded lot), no verified vacant second lot; selftest cover only.
+- [inferred] unchecked in game: a guitar goes into an inventory by `Inventory.TryToAdd` (a refusal fails the job).
+- Mutants: the two id-list lines of `clouded.cpp` run with a throwaway apply/`probe-out/st-c.cmd`/restore script. Verdict
+  in the lane report; check `git diff -- native` is empty.
+- Left: EA and Steam ASI + package rebuild (the registered ones are older than the id list and version bump), staging,
+  builds.json rows with `commit`, queue pins, dry-run and test-audit, selftest-all, gate-check, push.

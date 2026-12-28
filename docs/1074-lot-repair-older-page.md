@@ -13,6 +13,20 @@ Branch `feature/lot-repair-page-1228`. Selftests only, NOT RUN in game. Switch `
 5. Loaded: counter 9998, notice "restored from an older copy", not judged against the newest census. No older page: notice.
    A load from an older page never clears the bad mark, so the damaged page is never pruned [verified: ClBadProve guard].
 
+## Records skipped in an older-page load
+An older page can hold objects that left the lot after it was written; loading them again would double them.
+- Live skip: a record whose object id is live off the lot is not created; the parent rows of its children are dropped with it
+  (`ClBesideSkip` / `ClBesideVet`), also with BesideSkip off (EA). Log: `clouded: older page lot=.. object=.. is live off the lot`.
+- Lot still out after a save load: a record named in that lot's id line is skipped too (`ClElseSkip`).
+- Moved onto a re-clouded lot (not live): every page has a sidecar id list `page.<lot>.<gen>.pkg.ids` (32-byte header with lot,
+  generation, page CRC and two CRCs, then u64 ids; at most 8192), written at re-cloud before the row, pruned with its page,
+  not part of the save. An older-page load skips the ids of other clouded lots whose page file was written later than the
+  older page.
+- Order rule: by the page files' last write time (generations are per lot; the sim clock goes back with an older save).
+  Risk: copying or restoring the sidecar folder without keeping write times breaks the order, so a moved object can load
+  twice or one that came back can be skipped [inferred]. Pages written earlier do not count. No list, a damaged list or a
+  missing page: one log line names the lot and the repair goes on.
+
 ## Limits
 - An older page exists only when the lot was re-clouded at least twice with a save after an earlier re-cloud [verified: read
   in ClPruneRun / ClPageKept]. How often in real saves: not measured.
@@ -30,13 +44,21 @@ Branch `feature/lot-repair-page-1228`. Selftests only, NOT RUN in game. Switch `
 - After a save the repaired lot's newer content is gone from the save: the bad mark keeps the damaged page on disk, and the
   game queue checks the copy-first path. In-game result unproven until the queues run.
 
+- A skipped record was the only copy: skipped only when the same id is live, in a still-out lot's id line or in a later list;
+  only the object made by that record's own create call is destroyed, the live one is not touched.
+- An object moved to a lot whose list is missing (older build) or whose primary page is lost still loads twice; logged.
+- File copies without write times break the order rule (above).
+
 ## Static review
 Read of the diff from 573ab5d52 against this design (2026-12-28, by the lane, not independent). Exemption is on both paths to
-the switch; a gate that throws answers "keep"; no row write in native `ClSourceAsk`. Not reviewed: the merge with
+the switch; a gate that throws answers "keep"; no row write in native `ClSourceAsk`. Skips and id list re-read
+2026-12-28 (`ClElseSkip`, `ClNewerBuild`, `ClPruneRun` delete of `.ids`). Not reviewed: the merge with
 `feature/lot-page-copy-1228`. Open: whether the kept bad mark blocks a later re-cloud of the repaired lot (docs/370 §248 says
 a bad-marked lot is not re-clouded) [inferred].
 
 ## Tests
-saveguard 438, sepsave 1001, 39 shape checks, native `clouded-test.h` source check and switch. Mutants listed in
-docs/handoff/lot-repair-page-1228.md, not run. Queues `lot-repair-page-1228-{steam167,ea169}.json`, repro
-`clouded-lot-repair-older-sv`.
+saveguard 441/441, sepsave 1001, shape checks, `selftest.exe --clouded`. Mutants of the id list: see the handoff; others run at the
+fold. Game case (queues `lot-repair-page-1228-{steam167,ea169}.json`, repro `clouded-lot-repair-older-sv`, NOT RUN): a guitar
+is bought onto the lot, moved to a Sim inventory after the older page was written, the newest page damaged and repaired; after
+save and reload the lot holds as many objects as before the purchase and the inventory still holds the guitar. The
+moved-onto-a-re-clouded-lot case has selftest cover only.
