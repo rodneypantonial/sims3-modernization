@@ -1,6 +1,6 @@
 {
-  "note": "docs/handoff/resort-staff-1228.md: hired resort staff stay while the lot is out. NOT RUN, NOT dry-run; package not built (compile, register fixes.resort-staff-1228, check the fixesPackage name). Correctness. Minutes are estimates.",
-  "gateBranch": "bugfix/resort-staff-1228",
+  "note": "docs/handoff/resort-staff-1228.md: hired resort staff stay while the lot is out. NOT RUN; pins the clouding release build (set clouding-release-1228). Correctness. Minutes are estimates.",
+  "gateBranch": "merge/clouding-release-1228",
   "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224-ea169",
   "rewind": "off",
   "regexCases": {
@@ -25,10 +25,10 @@
     {
       "id": "resortstaff-smoke",
       "note": "[est 8 min] smoke: hire on three posts, read back",
-      "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+      "asi": "game-copy/ts3native.asi.clouding-release-1228",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.resort-staff-1228-ea169",
-      "pinReason": "the fix package this branch registers (not built yet)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-release-1228-ea169",
+      "pinReason": "the clouding release build",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -44,10 +44,10 @@
     {
       "id": "resortstaff-keep",
       "note": "[est 14 min] fix: out, pass, in, then out, save, load, pass, in",
-      "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+      "asi": "game-copy/ts3native.asi.clouding-release-1228",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.resort-staff-1228-ea169",
-      "pinReason": "the fix package this branch registers (not built yet)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-release-1228-ea169",
+      "pinReason": "the clouding release build",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -65,10 +65,10 @@
     {
       "id": "resortstaff-off",
       "note": "[est 9 min] control: switch off, must fail on the lost record",
-      "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+      "asi": "game-copy/ts3native.asi.clouding-release-1228",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.resort-staff-1228-ea169",
-      "pinReason": "the fix package this branch registers (not built yet)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-release-1228-ea169",
+      "pinReason": "the clouding release build",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
@@ -88,10 +88,10 @@
     {
       "id": "resortstaff-sell",
       "note": "[est 8 min] negative: a sold staffed object loses its record",
-      "asi": "game-copy/ts3native.asi.follow-up-fold-1224-ea169",
+      "asi": "game-copy/ts3native.asi.clouding-release-1228",
       "iniBase": "game-copy/ts3native.ini.follow-up-fold-1224-ea169-eacrash",
-      "fixesPackage": "game-copy/ts3fixes.package.resort-staff-1228-ea169",
-      "pinReason": "the fix package this branch registers (not built yet)",
+      "fixesPackage": "game-copy/ts3fixes.package.clouding-release-1228-ea169",
+      "pinReason": "the clouding release build",
       "save": "menu",
       "gameArgs": [
         "-disablestoryprogression"
