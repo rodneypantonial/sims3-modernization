@@ -386,7 +386,11 @@ namespace Ts3Fixes
             if (!Instantiator.kCloudedSaveQueue) { sSbRelisted = me; return false; }
             if (name == null) return false;
             // the player's own request for this file saves the game: never replaced
-            if (!sSbList.Exists(x => x != sSbNow && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase)))
+            SbReq listed = sSbList.Find(x => x != sSbNow && string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
+            // listed to be written under this very name: no new name is promised
+            // mutant: ["a listed request is told as a new name", "if (!listed.NewName) tell", "if (false) tell"]
+            if (listed != null) { if (!listed.NewName) tell = tell.Replace("It is saved under a new name as soon", "It is saved as soon"); }
+            else
             {
                 SbAdd(name, false, true);   // owed: SbOweStep starts the worker, after a trip too
                 sSbList[sSbList.Count - 1].NewName = true;

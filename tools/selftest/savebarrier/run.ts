@@ -356,6 +356,7 @@ static partial class Fixes {
     Simulator.CurrentTask.Value = 7; sSbRelisted = 0; ok &= SbListLost() && SbListLost() && said.Count == 1 && sSbList.Count == 1 && sSbList[0].Owed && sSbList[0].NewName; SbTellLate(); ok &= said.Count == 1 && sSbList.Count == 1; sSbList.Clear(); said.Clear();
     Instantiator.kCloudedSaveQueue = false; sSbRelisted = 0; ok &= !SbListLost() && sSbRelisted == 7; SbTellLate(); ok &= said.Count == 0 && sSbList.Count == 0; Instantiator.kCloudedSaveQueue = true; sSbToldLate = sSbRelisted = 0;
     CloudedSaveGuardCore.Taken = true; said.Clear(); SbReq re = new SbReq(); re.Name = "mine.sims3"; ok &= SbRetry(re) && said.Count == 1 && said[0].Contains("\\"new 2\\""); CloudedSaveGuardCore.Taken = false; said.Clear(); sSbToldLate = sSbRelisted = 0;
+    Simulator.CurrentTask.Value = 7; SbAdd(SbAsked(), false, false); said.Clear(); sSbRelisted = 0; ok &= SbListLost() && sSbList.Count == 1 && said.Count == 1 && said[0] == "Not saved yet. It is saved as soon as that is possible."; sSbList.Clear(); said.Clear(); sSbRelisted = 0; Simulator.Q.Clear();
     ulong worker = sSbTask.Value; sSbTask.Value = 7; sSbRelisted = 0; ok &= SbListLost() && said.Count == 0 && sSbList.Count == 0; sSbTask.Value = worker; sSbToldLate = sSbRelisted = 0; Simulator.CurrentTask.Value = 0; Simulator.Q.Clear();
     if (!ok) Console.WriteLine("FAIL a list row");  busy = true;
     Sims3.Gameplay.Function[] quits = { GameStates.TransitionToLeaveInWorld, GameStates.TransitionToGameStateQuit, GameStates.TransitionToGameStateQuitNoCheck, InWorldState.ExplorerExitToLauncher, GameStates.TransitionToLoadMovingSave,
@@ -541,6 +542,7 @@ for (const [from, to] of [['SbSet(m, name);', ''], ['m.SaveGame(true,', 'm.SaveG
   ['while (SbBusy() || SbLent()) Simulator.Sleep(0);', ''], ['if (sSbNow != r) return;\n', '\n'], ['if (sSbNow != r) return;   //', '//'], ['if (!sSbList.Contains(r)) continue;', ''], ['&& sSbList.Contains(r) && sSbRelisted', '&& sSbRelisted'], ['r.NewName ? SbRetry(r) : ', ''], ['&& sSbRelisted != Simulator.CurrentTask.Value) ok', ') ok'], ['SbQueueLater(SbAsked(), false, true)', 'false'],
   ['if (!sSbList.Remove(r) || ok) continue;', 'sSbList.Remove(r); if (ok) continue;'], ['bool mine = SbClaim();   // SbWork', 'bool mine = false;   // SbWork'], ['if (name != null && !SbLate()) m.SaveName = now; SbRelease(mine);', 'if (name != null && !SbLate()) m.SaveName = now;'], ['sSbNow ?? (', '(false ? null : '],
   ['sSbList.Remove(r);\n', '\n'], ['&& !sSbOwnLoad && !SbPending())', '&& !sSbOwnLoad)'], ['SgNotice(kSbLaterLost); SbDropAll();', 'SgNotice(kSbLaterLost);']]) laterMut.push([from, to]);
+laterMut.push(['if (!listed.NewName) tell', 'if (false) tell']);
 laterMut.push(['sSbTask = Simulator.AddObject', 'Simulator.AddObject']);
 laterMut.push(['Simulator.CurrentTask.Value == 0 && SbLent()', 'SbLent()'], ['|| sSbBlind ', '']);
 laterMut.push(['SbRestore(); sSbBroken++;', 'sSbBroken++;'], ['SbLate() || SbLent()', 'SbLent()'], ['sSbGone.Remove(Simulator.CurrentTask.Value); ', ''], ['sSbGone.Add(sSbBy.Value); ', '']);
