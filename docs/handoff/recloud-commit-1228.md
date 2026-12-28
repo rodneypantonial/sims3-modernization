@@ -48,3 +48,29 @@ Design: lane note recloud-commit-stall-1228 (reading only).
 - The dirty-why line of an unstepped one-step op prints at its stage=done.
 - RecHash hashes 4..16 MB per lot on the calling thread, twice (record + commit): cost not measured.
 - A first-walk hit or refusal is kept as is; a chain slot reached again by a shallower path costs one depth level in the re-walk.
+
+## Lot writer measurement (step 1 of lane note sliced-lot-write-1228), not compiled or run
+Behaviour and save bytes unchanged. Lazy tokens and the sliced write are not built.
+
+Log lines, one each per written page:
+- Always (native): `clouded: recloud-write lot=0x... us lotsave=N tablesave=N teardown=N readcrc=N publish=N rest=N` (microseconds).
+  lotsave = object loop, script part and stream close; publish = rename + header; rest = object list, posts, copy, row.
+- With `kRecloudWriteProbe` on (default off): `recloud-write-probe: lot=0x... save-ms= end-ms= rest-ms= before-end-ms= after-end-ms= ...
+  seed-ms= statics-ms= scan-ms= addobject-ms= walk-ms= ... tokens-added=N tokens-used=N writers=...`.
+  end-ms = script part (PersistWriter.End); before-end-ms = native object loop (plus lot save start). `sample-ms` is the probe's own
+  cost inside save-ms (caller samples): subtract it.
+  tokens-used = distinct token indexes the writer looked up after the seed (RefTableHook). -1 = not seen: unknown, not zero.
+- Not measured: raw (uncompressed) stream size; compression apart from the rest of after-end-ms; token record write time.
+
+Lazy tokens go on only if BOTH hold:
+1. tokens-used / tokens-added < 0.5.
+2. Token cost > 60 ms. Lower bound of the saving: (1 - used/added) * addobject-ms. The token records' share of end-ms comes on
+   top and is not timed (inference: proportional to unused tokens). If the lower bound is over 60, the answer is yes.
+   If it is not, the numbers alone do not say no.
+
+Queue: recloud-stamp-1228-ea.json does NOT cover it (it does not set kRecloudWriteProbe; it would give only the native line).
+tools/harness/queues/recloud-write-probe-1228-ea.json (+ rerun1) on branch test/recloud-write-probe-1228 sets it, but needs that
+branch's repro recloud-write-probe-sv (tools/harness/repros.json) brought over and a new build of this head. Not brought over, not started.
+
+Unchecked: compile (native and script), selftests, that EA's writer reaches mVisited only through the hooked ReferenceHashtable
+methods (inferred; a tokens-used far below the lot's plausible references means a path is missed), no selftest for the counter.
