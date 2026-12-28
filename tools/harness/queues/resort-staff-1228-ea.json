@@ -1,5 +1,5 @@
 {
-  "note": "docs/handoff/resort-staff-1228.md: hired resort staff stay while the lot is out. NOT RUN; pins the clouding release build (set clouding-release-1228). Correctness. Minutes are estimates.",
+  "note": "docs/handoff/resort-staff-1228.md: hired resort staff stay while the lot is out. NOT RUN; pins the clouding release build (set clouding-release-1228). Correctness. Minutes are estimates. The off control asserts through expectFailSeen only (preflight cannot read a line joined from short pieces).",
   "gateBranch": "merge/clouding-release-1228",
   "agentPackage": "game-copy/ts3agent.package.follow-up-fold-1224-ea169",
   "rewind": "off",
@@ -10,14 +10,6 @@
       ],
       "noMatch": [
         "resortstaff: kept id=0x0000000000000001 hired=0x0000000000000002 drop"
-      ]
-    },
-    "post=desk record=False same=False found=False": {
-      "match": [
-        "| post=desk record=False same=False found=False working=False"
-      ],
-      "noMatch": [
-        "| post=desk record=True same=True found=False working=False"
       ]
     }
   },
@@ -80,10 +72,7 @@
       "timeoutMin": 24,
       "scriptErrorsMax": 0,
       "expectFail": true,
-      "expectFailSeen": "post=desk record=False same=False found=False",
-      "logRequire": {
-        "post=desk record=False same=False found=False": 1
-      }
+      "expectFailSeen": "post=desk record=False same=False found=False"
     },
     {
       "id": "resortstaff-sell",
