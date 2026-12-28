@@ -32,7 +32,7 @@ const xml = readFileSync(join(ROOT, 'tools', 'setup', 'build-fixes.ts'), 'utf8')
 const arr = readFileSync(join(SRC, 'CloudedArrive.cs'), 'utf8').replace(/\r\n/g, '\n');
 const ven = readFileSync(join(SRC, 'CloudedVenues.cs'), 'utf8').replace(/\r\n/g, '\n');
 const ud = readFileSync(join(SRC, 'UnloadDesim.cs'), 'utf8').replace(/\r\n/g, '\n');
-function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud, ven } = S; return [
+function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud, ven, dr, stn, hbl } = S; return [
   ['distance settings: defaults 370 / 390 in code and TUNING_XML', /float kCloudedRecloudDistance = 370f;/.test(inst) && /float kCloudedRecloudCamDistance = 390f;/.test(inst) && /<kCloudedRecloudDistance value="370" \/>/.test(xml) && /<kCloudedRecloudCamDistance value="390" \/>/.test(xml)],
   ['distance: household setting with its ring', /RtDistM\(0, Instantiator\.kCloudedRecloudDistance, RecloudTriggerCore\.kOutM, RecloudTriggerCore\.RingM\(kCldFarM\)\)/.test(rt)],
   ['distance: camera setting with the live ring', /RtDistM\(1, Instantiator\.kCloudedRecloudCamDistance, RecloudTriggerCore\.kCamOutM, RecloudTriggerCore\.CamRingM\(kCldFarM, CldCamNearM\(\)\)\)/.test(rt)],
@@ -80,6 +80,8 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['our job never cancels an NPC: routes, object users, arrivals', /if \(RtGameOp\(lot\.LotId\)\) return "a Sim routes to the lot:"/.test(rcl) && /if \(RtOurs\(lot\.LotId\)\) foreach \(GameObject g in busy\)/.test(fpo) && /if \(!player && !RtOurs\(lot\.LotId\)\) return false;/.test(fpo) && /if \(RtOurs\(lot\.LotId\) && !IsPlayerSim\(sim\) && FpoArriveCancel\(lot, sim\)\) return;/.test(arr)],
   ['household-scope Sims: an object user refuses before the NPC rule, an arrival ends F, as without the trigger', /if \(IsPlayerSim\(u\)\) \{ c\[kFpo \+ 22\]\+\+; return FrozenPageOutCore\.HouseholdUser[\s\S]*?if \(RtOurs\(lot\.LotId\)\) foreach \(GameObject g in busy\)/.test(fpo) && /FpoFCancel\(lot\.LotId, player \? "household" : "npc arrives \(retry\)"\);/.test(fpo)],
   ['an occupied lot is not ready', /v == RecloudTriggerCore\.kReady && lot\.GetSimsCount\(\) != 0\)[^\n]*\n[^]{0,160}if \(RtOccupied\(lot\)\) \{ v = RecloudTriggerCore\.kWait;/.test(rt)],
+  ['stone feed is a game op before its first drive', /sCb2FeedLot, sScRunning\) \|\| RtFeedOp\(id\)/.test(dr) && /sStRcLot == id \|\|/.test(dr) && /\n\s*sStRcLot = id;[^\n]*\n\s*string a = RcHarness\(/.test(stn)],
+  ['houseboat unit feed is a game op before its first drive, both lots', /id == sHlFeed \|\| id == sRcUnitHb \|\| id == sRcUnitPort/.test(dr) && /\n\s*sHlFeed = dock\.LotId;[^\n]*\n\s*string r = RcHarness\(/.test(hbl)],
   ['switch default on (clouding line) and in TUNING_XML', /kCloudedRecloudAuto = true;/.test(inst) && /<kCloudedRecloudAuto value="True" \/>/.test(xml)],
   ['switch gate: switch cloudedrecloudauto + harness off + cloudedrecloud', /ShortcutOn\("cloudedrecloudauto"\) && !sRtHarnessOff && RecloudOn\(\)/.test(rt)],
   ['switch default from the tuning', /case "cloudedrecloudauto": return Instantiator\.kCloudedRecloudAuto;/.test(fx)],
@@ -135,7 +137,9 @@ function shapes(S: Record<string, string>): [string, boolean][] { const { rt, nc
   ['npc cancel: one lot per round', /p\.Cancelled = true;/.test(nc) && /p\.Movers\.Cancel = RtNcOn\(\) && !p\.Cancelled;/.test(rt)],
   ['npc cancel: job checks only ask (RtMovers.Cancel set by the pre-check and RtNcCancelNow alone)', ((rt + nc).match(/\.Cancel = /g) ?? []).length === 2 && /m\.Cancel = true;/.test(nc)],
 ]; }
-const files: Record<string, string> = { rt, nc, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud, ven };
+const rd = (n: string) => readFileSync(join(SRC, n), 'utf8').replace(/\r\n/g, '\n');
+const dr = rd('DesimReturn.cs'), stn = rd('CloudedStoneRecloud.cs'), hbl = rd('CloudedHouseboatsLive.cs');
+const files: Record<string, string> = { dr, stn, hbl, rt, nc, born, rcl, fpo, fpoc, arr, inst, fx, xml, ud, ven };
 const shape = shapes(files);
 let bad = 0;
 for (const [n, ok] of shape) if (!ok) { console.log(`FAIL source shape: ${n}`); bad++; }
@@ -326,6 +330,9 @@ if (process.argv.includes('--mutate')) {
     ['rt', 'pre-check: a half asked lot passes', 'if (why == kRtMore) return;', ''],
     ['arr', 'arrival: the lot stays out', 'CbFirst(lot, "arrive " + why);', ''],
     ['rt', 'summary: no ten-minute limit', 'now - sRtSumAt < (long)(RecloudTriggerCore.kSumS * 1e6)) return;', 'false) return;'],
+    ['stn', 'stone feed not marked before the op', 'sStRcLot = id;   // set before', '   // set before'],
+    ['hbl', 'houseboat feed not marked before the op', 'sHlFeed = dock.LotId;', ''],
+    ['dr', 'a feed op is not a game op', ' || RtFeedOp(id); }', '; }'],
     ['rcl', 'no hold before the facts act', 'if (RtGameOp(id)) why = RtStay(id, RtNpcHold(lot));', ''],
     ['rcl', 'a game op cancels and fades a router', 'else why = RtStay(id, RcRouteClear(lot)) ??', 'else why = RcRouteClear(lot) ??'],
     ['rcl', 'a game op skips the tied near-only pass', 'a tied Sim routes to the lot:" + who + " (retry)"; if (!RtGameOp(', 'a tied Sim routes to the lot:" + who + " (retry)"; if (!RtOurs('],

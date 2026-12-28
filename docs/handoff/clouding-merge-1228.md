@@ -370,3 +370,23 @@ Run the second mark (world load, born-clouded) and save-all (save the game).
   stays in lot=0x..: ...(stays)` or `born-second-pass recloud lot=0x.. answer ...(stays)`; one such line per lot, no rerun; the save
   completes; after the Sim is moved away the auto trigger logs `recloud out lot=`.
 - Control arm (build of b430e19bb): for (a), (b), (c) the fade or route-fade line appears. Without it the job is HOLLOW.
+
+### Stone and houseboat feeds added to the Sim hold (2026-12-28, NOT compiled or run)
+
+All `ClearArea` callers [verified, read]:
+- `CloudedRecloud.cs` `RcOut` (the re-cloud op): auto trigger, second mark, save-all held before; now also the stone feed
+  (`StRcTry`, `cloudedrecloud` + keep-stone + pin, on) and the docked-houseboat feed (`HlStep`, `cloudedrecloudunits` +
+  houseboats), through `RtFeedOp` inside `RtGameOp`. A held stone lot gets no retry and, as the auto trigger never picks the
+  stone lot, stays whole for that load [inferred]. A held unit port pages the houseboat lot back in (`UnitKeepsHalf` sees no
+  retry), so nothing is left half done.
+- `UnloadDesim.cs` `UdHomeCheck` (`cloudedborn desimhome`) and `CloudedTeleportGate.cs` `tpgate: unloading`: harness steps only,
+  no change. No player travel or teleport goes through them.
+- `UnloadDesim.cs` `UdLive` (born scan in `CloudedBorn.cs`, and `HbMember` for houseboat units): game-started, on, **no hold,
+  NOT fixed, decide**. It fades or walks off non-household Sims. A hold here would keep every occupied NPC home from being
+  born-clouded (the D10 design, docs/370 §42), and `RtNpcHold` scans all Sims, once per lot per 1 s scan.
+- Other fades that do not start a lot clouding, unchanged: `CloudedFrozenPageOut.cs` user fade (inside `RcOut`, after the hold),
+  `CloudedHousehold.cs` `npccar` (NPC of an already clouded home), `CloudedIdentityUrn.cs` urn ghost, `UnloadDesim.cs` walk end.
+
+Checks: as listed above (build, then `recloudtrigger` has 2 new shape rows and 3 new mutants). Add to the game job: a stone lot and
+a docked NPC houseboat, each with (a), (b), (c); expect `stonercl:` / `live feed port=` answers ending `(stays)`, no fade line,
+boat still docked and both unit lots in. Control arm as above.

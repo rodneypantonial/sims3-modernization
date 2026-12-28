@@ -9,7 +9,7 @@ using Sims3.SimIFace;
 
 namespace Ts3Fixes
 {
-    // docs/370 §187 second mark pass (kCloudedSecondMark, default off). The first mark runs at world start with the active household
+    // docs/370 §187 second mark pass (kCloudedSecondMark, default on). The first mark runs at world start with the active household
     // unknown, so §167 keeps every home-capable lot loaded (born-deferred-unknown-hh). Once the household is known in the same load
     // (Play done, travel arrival placed, live mode), the deferred lots that are not household homes / property, hold no household
     // Sims or household-owned objects, are no travel-home kind and read as they did at the first mark get their rows, read now,
@@ -153,7 +153,7 @@ namespace Ts3Fixes
                     if (keepKinds != null && CloudedCore.SecondKeepAction(CloudedCore.RecloudKeepGate(RkOn(), RkNativeOn(), true, RkHouseholdLot(lot, hh), RkExemptSimOn(lot), keepKinds), pass) != CloudedCore.kKeepFeed)
                     { skOther++; CbDiag("cloudedborn: born-second-pass keep refused lot=0x" + lot.LotId.ToString("X16") + " kind=" + keepKinds + " (stays loaded)"); continue; }
                     n++;
-                    bool feed = RecloudOn();   // §187 feed: the §75 re-cloud pages it out in this load (its own switch, default off)
+                    bool feed = RecloudOn();   // §187 feed: the §75 re-cloud pages it out in this load (its own switch, default on)
                     if (feed) sCb2Feed.Add(lot.LotId);
                     if (feed && keepKinds != null) sRcKeepWant[lot.LotId] = keepKinds;   // §217.5 (a): RcOutIter reads the keep set again at the op
                     CbDiag("cloudedborn: born-second-pass candidate lot=0x" + lot.LotId.ToString("X16") + " objects=" + now.Count + " vacant=" + vacant + (keepKinds != null ? " keep=" + keepKinds : "") + " (not written" + (feed ? ", fed to re-cloud)" : ")"));
