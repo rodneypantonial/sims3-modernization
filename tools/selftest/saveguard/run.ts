@@ -45,7 +45,7 @@ if (!note) throw new Error('SepSaveTest: note region not found');
 sep += `\nnamespace Ts3Fixes { public static partial class Fixes {\n${note[0]}\n} }\n`;
 writeFileSync(sepCs, sep);
 writeFileSync(headCs, `using Sims3.SimIFace; using Sims3.Gameplay; namespace Ts3Fixes { public static partial class Fixes { static uint SbHead(string name, string kind = "save") { ${head[1]} return 0; } static bool sSbTravel, sThBusy; static bool SgNewNameFollows(string k) { return true; } static void DiagLine(string s) { } static bool SaveInProgress() { return false; } static class TravelUtil { public static bool PlayerMadeTravelRequest = false; } ${sweep[0]} } }`);
-execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${sepExe}`, join(import.meta.dirname, 'SepSaveTest.cs'), sepCs, headCs, ...files.slice(2).map(f => join(SRC, f))], { stdio: 'inherit' });
+execFileSync(CSC, ['/nologo', '/nowarn:0649,0169,0414', '/platform:x86', '/langversion:5', `/out:${sepExe}`, join(import.meta.dirname, 'SepSaveTest.cs'), sepCs, headCs, ...files.slice(2, -1).map(f => join(SRC, f))], { stdio: 'inherit' });
 execFileSync(sepExe, [], { stdio: 'inherit', timeout: 60000 });
 
 const rd = (f: string) => readFileSync(join(SRC, f), 'latin1').replace(/\r\n/g, '\n');
