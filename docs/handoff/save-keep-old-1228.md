@@ -53,3 +53,5 @@ Diff 40cdd1f92..956a06bf0 against this doc: no new switch; no teleport or fake; 
 - Cut-off copy (marker hash 0): the marker now records the names, sizes and times of the target before the copy. The target counts as half written only if it differs from that and is not byte-equal to `.backup` or a `.keep-*` copy. While in doubt it is copied to `<name>.sims3.unsure-<UTC time>`, and no notice calls that the earlier save.
 - `--savekeep 11` (good copy renamed back) and `12` (copied back with other times); 10 also checks the `.unsure-` copy.
 - Each fails without its fix [verified, run]: 7, 8, 9, 10 with `savewrite.cpp` from 05626b99b; 11 without the before-copy comparison; 12 without the kept-copy byte comparison.
+- Native selftest, saveguard 473, saveaudit, savekept 29/29 pass [verified, run]. Build `native.save-keep-old-1228` (asi 6cd9c5ce07fd, one binary for Steam 1.67 and EA 1.69). Managed `ts3fixes.package`: Steam 1.67 4fa964e3ad40, EA 1.69 8b025563eb2b, 0 unresolved references on both.
+- Not done: game run, mutant lines, gate-check, push.
