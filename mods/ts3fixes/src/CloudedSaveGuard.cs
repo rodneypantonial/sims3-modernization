@@ -474,8 +474,10 @@ namespace Ts3Fixes
         // With no SaveHook to follow (direct SaveGame, world change) the player is told it is not saved.
         static void SgNotWritten()
         {
-            // mutant: ["a save not written asks for no new name", "MovingWorldName)) SaveRun.Cur.sSgKeepOld = true;", "MovingWorldName)) { }"]
-            if (CloudedSaveGuardCore.Separate && SaveRun.SepHas(Simulator.CurrentTask.Value) && !SbLate() && !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SaveRun.Cur.sSgKeepOld = true;
+            // mutant: ["a save not written asks for no new name", "MovingWorldName : null)) SaveRun.Cur.sSgKeepOld = true;", "MovingWorldName : null)) { }"]
+            // EA keeps the moving name until live mode starts: in the new town's Edit Town the player can save, and gets the retry
+            // mutant: ["a save after a town move gets no retry", "GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null", "GameStates.MovingWorldName"]
+            if (CloudedSaveGuardCore.Separate && SaveRun.SepHas(Simulator.CurrentTask.Value) && !SbLate() && !CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null)) SaveRun.Cur.sSgKeepOld = true;
             else SgSay(kSgNotSaved);
         }
 

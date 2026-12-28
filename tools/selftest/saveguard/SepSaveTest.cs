@@ -310,6 +310,12 @@ namespace Ts3Fixes
             Ok(!SepWorld.Save(false) && Kept && sNotice == CloudedSaveGuardCore.MoveFailedNotice(true, false) && !sNotice.Contains("copy") && !SaveRun.MoveTake(Simulator.CurrentTask.Value), "town move, no copy and a full disk: goes on unsaved, told, got " + sNotice);
             load("save"); SepWorld.Locked = false; SepWorld.Disk = true;
             Ok(!SepWorld.Save(false) && Kept && string.IsNullOrEmpty(sNotice), "a normal save on a full disk: EA's own error only, got " + sNotice);
+            // moved, before live mode: EA still holds the moving name, and the player can save from Edit Town
+            load("save"); SepWorld.Disk = false; Sims3.Gameplay.GameStates.MovingWorldName = "x";
+            Ok(SepWorld.Save(false) && Kept && wrote() == "Old,Old - separate", "the new town's Edit Town, locked old save: written under a new name, got " + wrote());
+            load("save"); Sims3.Gameplay.GameStates.WorldMoveRequested = true;
+            Ok(!SepWorld.Save(false) && Kept && wrote() == "Old" && sNotice == kSgNotSaved, "during the move itself: told only, got " + wrote() + " " + sNotice);
+            Sims3.Gameplay.GameStates.WorldMoveRequested = false; Sims3.Gameplay.GameStates.MovingWorldName = null;
             // no SaveHook around the write (another mod's direct SaveGame): no retry, so told
             load("save"); SaveRun.Cur = new SaveRun(); Simulator.CurrentTask.Value = 77; SgNotWritten();
             Ok(sNotice == kSgNotSaved && !SaveRun.Cur.sSgKeepOld, "direct SaveGame: told it is not saved");

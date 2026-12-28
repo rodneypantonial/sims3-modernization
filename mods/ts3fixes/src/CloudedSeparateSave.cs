@@ -312,7 +312,7 @@ namespace Ts3Fixes
                     // mutant: ["a refused replace turns a later delete into a rename", "if (sSgReplaceTask == task) sSgReplaceName = null;", ""]
                     if (sSgReplaceTask == task) sSgReplaceName = null;
                     // final here, unless the retry below follows
-                    if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) SgReplacedDone(saved, "");
+                    if (saved || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null)) SgReplacedDone(saved, "");
                     if (forceSaveAs) typed = m.SaveName;   // the name the player typed, before it is put back
                     // mutant: ["a late owner restores its old name", "if (!SbLate())   // the name", "if (true)   // the name"]
                     if (!SbLate())   // the name is this save's
@@ -336,7 +336,7 @@ namespace Ts3Fixes
                 // the old file has to stay (kept name, no copy, a failed copy): written under a new name, without asking
                 // mutant: ["a kept file refuses the save", "SbLate() || run == null || !run.sSgKeepOld", "SbLate() || run == null || true"]
                 // mutant: ["a late owner writes again", "saved || SbLate() ||", "saved ||"]
-                if (saved || SbLate() || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.MovingWorldName)) return saved;
+                if (saved || SbLate() || run == null || !run.sSgKeepOld || CloudedSaveGuardCore.WorldChange(GameStates.IsTravelling, GameStates.WorldMoveRequested ? GameStates.MovingWorldName : null)) return saved;
                 // EA writes the loaded save's name unless told to use SaveName
                 // mutant: ["save as names the new file after the old one", "forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :", ""]
                 string from = forceSaveAs && !string.IsNullOrEmpty(typed) ? typed :

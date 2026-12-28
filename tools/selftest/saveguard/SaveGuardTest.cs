@@ -24,7 +24,7 @@ namespace Sims3.Gameplay.Objects.Decorations.Mimics { public class MovieSetPiece
 namespace Sims3.Gameplay
 {
     public class TripData { public string mSaveName; }
-    public static class GameStates { public static string LoadFileName = "Town.sims3"; public static TripData sTravelDataSet { set { sTravelData = value; } } static TripData sTravelData; public static bool IsTravelling; public static string MovingWorldName; }
+    public static class GameStates { public static bool WorldMoveRequested; public static string LoadFileName = "Town.sims3"; public static TripData sTravelDataSet { set { sTravelData = value; } } static TripData sTravelData; public static bool IsTravelling; public static string MovingWorldName; }
 }
 
 namespace Sims3.Gameplay.CAS { }
@@ -720,7 +720,7 @@ namespace Ts3Fixes
             foreach (bool direct in new[] { true, false })
             {
                 string how = direct ? "direct SaveGame" : "world change";
-                Action no2 = delegate { if (direct) SaveRun.MoveReset(); else Sims3.Gameplay.GameStates.MovingWorldName = "x"; SaveRun.Cur = new SaveRun(); Notices.Clear(); Order.Clear(); };
+                Action no2 = delegate { if (direct) SaveRun.MoveReset(); else { Sims3.Gameplay.GameStates.MovingWorldName = "x"; Sims3.Gameplay.GameStates.WorldMoveRequested = true; } SaveRun.Cur = new SaveRun(); Notices.Clear(); Order.Clear(); };
                 Reset(); SgShortReset(); sSgKeepUrn.Clear(); Instantiator.kCloudedSaveRefuseShort = false; CloudedSaveGuardCore.Separate = true; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
                 CloudedIc.Armed = 1; CloudedIc.KeepRes = -1; no2(); uint got = SgKeepWrite(false, "save", ea); Ok(got == 0 && CloudedIc.Strict == 0 && Told(CloudedSaveGuardCore.kKeepFailed) && !SaveRun.Cur.sSgKeepOld, how + ", short lot, copy fails: written and warned");
                 // native's answers with strict off and no copy: set aside then written (3); nor that, nothing written (-2)
@@ -731,7 +731,7 @@ namespace Ts3Fixes
                 Reset(); SgShortReset(); CloudedSaveGuardCore.Separate = true; SgBegin(); sSgKeepUrn.Clear(); sSgKeepUrn.Add(77); CloudedIc.Armed = -1; no2();
                 Ok(SgKeepWrite(false, "save", ea) == 0 && Order.Contains("write") && Notices.Count > 0 && !SaveRun.Cur.sSgKeepOld, how + ", urn, no copy to arm: written and warned");
             }
-            SgShortReset(); sSgKeepUrn.Clear(); CloudedIc.Armed = CloudedIc.KeepRes = 1; Sims3.Gameplay.GameStates.MovingWorldName = null; CloudedSaveGuardCore.Separate = false;
+            SgShortReset(); sSgKeepUrn.Clear(); CloudedIc.Armed = CloudedIc.KeepRes = 1; Sims3.Gameplay.GameStates.MovingWorldName = null; Sims3.Gameplay.GameStates.WorldMoveRequested = false; CloudedSaveGuardCore.Separate = false;
             // no copy can be made (save hooks off, older native): refused once and told, then written with a warning
             Reset(); Instantiator.kCloudedSaveRefuseShort = false; Live = Ls(L(1, "A"), L(2, "B")); SgJudge(K(10, 3), src, null, 0); SgRefuse(false, "save"); SgBegin(); SgRefuse(false, "save");
             CloudedIc.Armed = -1; Notices.Clear(); Order.Clear();
@@ -859,7 +859,7 @@ namespace Ts3Fixes
             hooked(); CloudedSaveGuardCore.Separate = false; written("list d: no SaveHook and no copy"); CloudedSaveGuardCore.Separate = true;
             hooked(); SaveRun.MoveReset(); SaveRun.Cur = new SaveRun(); Ok(SgManifestWrite(false, "save", disk) == 0 && Order.Contains("write"), "list e: direct SaveGame, no name: written"); SgManifestTell(); Ok(Told("No full copy of your earlier save could be made"), "list e: warned");
             hooked(); Late = true; written("list f: late owner"); Late = false;
-            hooked(); Sims3.Gameplay.GameStates.MovingWorldName = "x"; written("list g: world change"); Sims3.Gameplay.GameStates.MovingWorldName = null;
+            hooked(); Sims3.Gameplay.GameStates.MovingWorldName = "x"; Sims3.Gameplay.GameStates.WorldMoveRequested = true; written("list g: world change"); Sims3.Gameplay.GameStates.MovingWorldName = null; Sims3.Gameplay.GameStates.WorldMoveRequested = false;
             // one full copy per save: a later try reuses it, a later failed copy changes nothing
             hooked(); CloudedIc.Copies = 0; CloudedIc.CopyNow = 1;
             Ok(SgManifestWrite(false, "save", disk) == 0, "list h: first try copied and written");
