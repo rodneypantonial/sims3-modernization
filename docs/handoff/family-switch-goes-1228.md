@@ -1,36 +1,22 @@
 # Family switch always goes (2026-12-28, branch bugfix/family-switch-goes-1228, base a98043815)
 
-Review findings on the release build. Not compiled, not run in game, no gate, no push.
+Not run in game, no gate, no push. Behaviour table: docs/handoff/family-switch-1227.md. Exemption row: docs/1024 (FsPlaceOne).
 
-## 1. Refusals (CloudedFamilySwitch.cs)
-- Done: stuck save (10 min) now copies the loaded save (`SgCopyLoaded("switch-stuck")`), warns, switches. Unchecked: whether
-  native KeepFrom / op 19 works while a save is still running; what EA's switch does beside a running save.
-- Done: a failed dialog now warns and switches (both Edit Town and picker, shared `FsAsk`).
-- Kept: nobody placeable. [verified, EA 1.69 IL] `BinCommon.ActivateSim` returns null with no member Sim, and
-  `PlayFlowModel.ActivateSimScreenMaskedFuncFromHousehold` then calls `get_LotCurrent` on it, after `ExitEditTown` has already
-  left Edit Town and `PrepareToBecomeActiveHousehold` ran. So the switch cannot be carried out. This is "cannot", not strictly
-  the unloadable-save exception; main agent to accept or ask for a wider last-resort placement (away / role members).
-- Open: the catch-all throw in `FsMayLeave` and `PpWaitThenPlay` (and the inline pick) still refuses with "Something went
-  wrong". Not listed in the finding; `tools/selftest/playpick/run.ts` asserts it. Under the standing rule it should go on
-  when `FsBodyThere(lot)` is true.
-- Stale: docs/handoff/family-switch-1227.md behaviour table ("Save started during the wait: stay").
+## No null reaches ActivateSim (on our paths)
+- EA 1.69 IL: `BinCommon.ActivateSim` returns a current member with a Sim that is not never-selectable, else null (tutorial path not
+  reachable from a family switch [inferred]). `FsHasBody` is that test.
+- Edit Town: `FsMayLeave` returns true for a household with a home lot only after `FsHasBody` or `FsBodyThere`; picker: `play()` runs
+  only after `FsBodyThere` or `FsAfterThrow`. `cloudedborn` off: EA's code, unchanged.
+- Gap: EA steps between our check and ActivateSim (PrepareToBecomeActiveHousehold, ExitEditTown) are assumed to keep the Sim [inferred].
 
-## 2. FsPlaceOne and docs/1024: not done
-docs/1024 has no row. Proposed row: the player picked this family; only members without a body get one (nothing that exists
-is moved), as EA's own switch needs. Check `Instantiate` callers against EA's placement first, then add the row and keep the
-comment. A member without a body is created, not teleported.
+## Copy of the loaded save during a save
+- The native save (0xAB1030: delete and copy of the save folder) is synchronous on the sim thread [docs/15, verified], and our copy
+  (op 19) runs on that thread from a script task, so it reads the last completed save or the finished new one, never one mid-write.
+- [SaveSlim]'s worker rewrites the folder after the save returns: `SwKeepNow` now waits for it (`SlimWait`).
+- Left: a save that failed earlier can leave a partial folder; EA's `.backup` then holds the old save.
 
-## 3. SaveOwnCore.Out, running entry: no code change
-docs/1070 "Known limits" accepts it: a running or in-transition `RhHhWaitWork` / `HsHelmHandOff` stays in the file, because
-the saved task stack holds our frames and EA's interaction does not exist yet. Counted as `running-left=`. Load without the
-mod: task dropped, Sim reset, save loads [docs/1070; inferred, not run].
+## Remaining refusals
+- Nobody can be given a Sim: notification, current family stays. World quitting: drop. The player's No.
 
-## 4. Saved switch task: comment added at `FsDefer`.
-
-## Tests
-playpick (31/31 mutants; 2 new source mutants for 1) and switchdialog OK. Both were fixed for test drift: playpick's yield
-regex did not know `SaveSleep` (it failed on the base too), switchdialog's regex took the first `return name +` string.
-
-## Left
-Compile ts3fixes 1.67 and 1.69 (wait for no csc); run saveown, householdexempt, saveaudit suites; full selftest.
-Edit helper left outside the repo: C:/ts3wt/family-switch-goes-1228-edit.mjs (safe to delete).
+## SaveOwnCore.Out, running entry
+No code change: docs/1070 "Known limits" accepts it.

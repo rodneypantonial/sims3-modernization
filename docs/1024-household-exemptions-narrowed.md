@@ -29,6 +29,7 @@ unknown / gone / not live only. The native sites below no longer test it.
 
 | Site (file) | Before | Now |
 |---|---|---|
+| `FsPlaceOne` (`CloudedFamilySwitch.cs`, family switch, 2026-12-28) | switch refused, or EA dereferences a null active Sim | no household exemption: the player picked this family, and only a member without a Sim gets one (nothing that exists is moved), as EA's own switch needs. Home first, then the lot edge, then a loaded community lot. Last resort: any live, selectable member, away or in a role too, with a notification [not run in game; no second Sim on return inferred] |
 | `DsMayTake` (`doorshare-core.h`, `doorshare.cpp`) | household / unknown / selected-Sim command refused (`DS_NO_SCOPE`, `DS_NO_COMMAND`) | takes shared answers for every job; enum slots kept for the counter layout; `[RouteSnap] DoorShareHousehold` DEAD |
 | `DoorMemoX` (`hostcalls.cpp`) | memo served to NPC scopes only (`doorgen.exempt`) | every scope; `doorgen.exempt` always 0 |
 | FglMemo (`fglprof.cpp`) | memo answer only `HhExempt(true)` false | every scope (`g_fglMemoHhTest` gone) |
