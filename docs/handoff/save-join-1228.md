@@ -120,3 +120,24 @@ C:\ts3wt\lot-list-norefuse-1228 already changes the line; if so take its version
 
 FIRST: saveaudit exit 1 on f7db752ca, "mutant anchor missing: if (CbLive()) SgWriteJudge(...) ... return SgKeepWrite": run.ts quotes the barrier's write
 line, which the merge changed. Update the anchor, rerun. savekeep 16 with the old ClCarryImpl line: fails at its first assert, as wanted.
+
+## Seventh pass (2026-12-28, stopped at the context cap)
+
+Step 1: saveaudit anchor and stub updated (`SgNotWritten`, the blocked write). Not proven green until saveaudit has run.
+
+Steps 3 to 5, read only, no code changed yet [all verified by reading]:
+- Step 3: `ThTry` cannot return false (`ThHold` returns true on every path, a throw returns true), so
+  `if (move && !ThTry(kind) && !gone) return 11;` never stops a move. Change to `if (move) ThTry(kind);`.
+  SaveOverlapTest stubs `ThTry` false (`sHoldStuck`): its "two town moves" rows expect B refused and must expect B to wait
+  for A and be written (fails on the old line). Mutant: put the old line back.
+- Step 4: in a game task `SbQueue` returns only when the other save is over, and the same call writes under its name.
+  New SaveOverlapTest row: A game save running, B game save, `Simulator.OnSleep` resumes A: B result 0 and written.
+  Lost case: caller cannot yield (the break in `SbWait`) and `SbLater` did not queue it (synchronous call or queue switch
+  off): line 448 and `SbOptionsRefused` only tell. Fix: move SbLater's `SbAdd` + `SbStart` into a helper and call it there
+  when `kCloudedSaveQueue`, with a "written as soon as the other save is done" notice instead of `kBusyNotice`.
+- Step 5: the barrier's `return 11` after `SbNewName` is fine (a new name follows). `unmade`: same, fine.
+  `over` goes to `SbOver`, which queues again; its last refusal (10 min, or not in a task) has no retry: same helper.
+  `SbLate()` (10 min hung owner): nothing written, no retry: same helper unless `Ignored(travel, kind)`.
+  savewrite.cpp:1085 is fine: strict is armed only with `SgNewNameFollows`, and `KeepRefused` sets `sSgKeepOld`.
+  The `g_swKeepStrict == 2` arm (keep only) was not traced.
+- lot-list-norefuse changes none of these lines (in the barrier only the write delegate line).
