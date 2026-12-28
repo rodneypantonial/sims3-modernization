@@ -29,7 +29,11 @@ class PlayPickTest
         Eq(CloudedPlayPickCore.WaitMore(false, 0), false, "in: no wait");
         Eq(CloudedPlayPickCore.WaitMore(true, CloudedPlayPickCore.kCeilingMs - 1), true, "born below ceiling: wait");
         Eq(CloudedPlayPickCore.WaitMore(true, CloudedPlayPickCore.kCeilingMs), false, "ceiling: stop");
-        Eq(CloudedPlayPickCore.kCeilingMs == 2000, true, "ceiling 2 s");
+        Eq(CloudedPlayPickCore.kCeilingMs == 20000, true, "ceiling 20 s");
+        Eq(CloudedPlayPickCore.SaveWait(true, false, 0), true, "save running: wait");
+        Eq(CloudedPlayPickCore.SaveWait(false, false, 0), false, "save done: go");
+        Eq(CloudedPlayPickCore.SaveWait(true, true, 0), false, "quitting");
+        Eq(CloudedPlayPickCore.SaveWait(true, false, CloudedPlayPickCore.kNoticeCeilingMs), false, "save wait ceiling");
 
         // family switch: loaded / loads in time (not out: no question), timeout yes, timeout no, picker, world quitting
         Eq(CloudedPlayPickCore.Ask(false, false), false, "loaded or in time: no question");

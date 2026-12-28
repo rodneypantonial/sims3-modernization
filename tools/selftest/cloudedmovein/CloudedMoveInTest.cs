@@ -6,7 +6,7 @@ using System.Collections.Generic;
 namespace Sims3.Gameplay.Core { public class Lot { public ulong LotId; public string Name, Address; } }
 namespace Sims3.Gameplay
 {
-    public static class GameStates { public static bool IsWorldShuttingDown; }
+    public static class GameStates { public static bool IsWorldShuttingDown; public static string LoadFileName = "MySave"; }
     public interface IMovingModel { }
     public class GameEntryMovingModel : IMovingModel
     {
@@ -18,6 +18,7 @@ namespace Sims3.Gameplay
 namespace Sims3.Gameplay.Utilities { public static class Localization { public static string LocalizeString(string k) { return k; } } }
 namespace Sims3.SimIFace
 {
+    public class ResetException : Exception { }
     public static class Simulator
     {
         public static int Now, Sleeps;
@@ -53,6 +54,18 @@ namespace Ts3Fixes
     using Sims3.SimIFace;
     using Sims3.UI;
 
+    // the copy: KeepFrom takes the loaded save's name, op 19 copies it (1 copied, -1 failed)
+    static class CloudedSaveGuardCore
+    {
+        public const string kLoadedNotCopied = "NOT-COPIED";
+        public static string TripSave(string loaded, string away) { return loaded ?? ""; }
+    }
+    static class CloudedIc
+    {
+        public static int Result, Copies; public static string Named;
+        public static int KeepFrom(string s) { Named = s; return 1; }
+        public static int Carry(int op, uint a, uint b) { if (op != 19) return -99; Copies++; if (Result == -9) throw new Exception("copy"); return Result; }
+    }
     static class SaveRun { sealed class N : global::System.IDisposable { public void Dispose() { } } public static global::System.IDisposable Yield() { return new N(); } }
 
     public static partial class Fixes
@@ -63,6 +76,8 @@ namespace Ts3Fixes
         static bool HlBorn(ulong id) { return born; }
         static void HlPage(ulong id, string why) { pages.Add(Simulator.Now); if (pageFails) { int f; sCbFails.TryGetValue(id, out f); sCbFails[id] = f + 1; } if (pageThrows) throw new Exception("page"); if (pages.Count == pageIn) born = false; }
         static void ShortcutLog(string s) { log.Add(s); }
+        static readonly List<ulong> sFsAccepted = new List<ulong>(); static readonly List<string> notices = new List<string>(); static int copiesAtApply;
+        static void FsNotice(string s) { notices.Add((packed > 0 ? "AFTER-APPLY " : "") + s); }
         static void DiagLine(string s) { }
 
         // shipped MovingShowHook, spliced in from CloudedBorn.cs by run.ts
@@ -71,7 +86,7 @@ namespace Ts3Fixes
         /*SHOWHOOK*/
 
         static int packed, paid, moved, fails; static string name;
-        public static void FakeApply(CmiModelHook m) { packed++; paid++; moved++; m.mTempHousehold = null; }   // GameplayMovingModel.Apply
+        public static void FakeApply(CmiModelHook m) { copiesAtApply = CloudedIc.Copies; packed++; paid++; moved++; m.mTempHousehold = null; }   // GameplayMovingModel.Apply
 
         static void Check(bool ok, string what) { if (!ok) { fails++; Console(name + ": " + what); } }
         static void Console(string s) { global::System.Console.WriteLine("FAIL " + s); }
@@ -79,15 +94,23 @@ namespace Ts3Fixes
         static CmiModelHook New(string n, bool clouded, int inOn)
         {
             name = n; born = clouded; pageIn = inOn; pageThrows = false; pageFails = false; sCbFails.Clear(); pages.Clear(); log.Clear(); StyledNotification.Shown.Clear();
-            packed = paid = moved = 0; ProgressDialog.Open = false; ProgressDialog.Shows = 0;
+            packed = paid = moved = 0; sFsAccepted.Clear(); notices.Clear(); CloudedIc.Result = 1; CloudedIc.Copies = 0; CloudedIc.Named = null; copiesAtApply = -1; GameStates.LoadFileName = "MySave"; ProgressDialog.Open = false; ProgressDialog.Shows = 0;
             GameStates.IsWorldShuttingDown = false; Simulator.Sleeps = 0; Simulator.OnSleep = null;
             Simulator.Now = int.MaxValue - 100;   // the tick count wraps during the wait
             var m = new CmiModelHook(); m.mTargetLot = new Lot { LotId = 0xAB, Name = "Goth Manor", Address = "1 Road" };
             return m;
         }
         static int Elapsed() { return unchecked(Simulator.Now - (int.MaxValue - 100)); }
-        static void Moved(bool shown) { Check(shown && packed == 1 && paid == 1 && moved == 1 && StyledNotification.Shown.Count == 0 && !ProgressDialog.Open, "move must go through"); }
-        static void Refused(bool shown)
+        static void Moved(bool shown) { Check(shown && packed == 1 && paid == 1 && moved == 1 && notices.Count == 0 && CloudedIc.Copies == 0 && !ProgressDialog.Open, "move must go through"); }
+        // lot still out: copy, one notice, then EA's Apply, and the next save lets the lot go
+        static void LetGo(bool shown, string what)
+        {
+            Check(shown && packed == 1 && paid == 1 && moved == 1 && !ProgressDialog.Open, "move must go through");
+            Check(copiesAtApply == 1 && CloudedIc.Copies == 1 && CloudedIc.Named == "MySave", "copy before Apply");
+            Check(notices.Count == 1 && notices[0].StartsWith("The house at Goth Manor could not be loaded") && notices[0].Contains(what), "one notice before Apply");
+            Check(sFsAccepted.Count == 1 && sFsAccepted[0] == 0xAB, "accepted for the next save");
+        }
+        static void Dropped(bool shown)
         {
             Check(!shown, "Show must be false");
             Check(packed == 0 && paid == 0 && moved == 0, "nothing packed, paid or moved");
@@ -109,50 +132,55 @@ namespace Ts3Fixes
             m = New("in after some steps", true, 5); Moved(MovingShowHook(m));
             Check(pages.Count == 5 && ProgressDialog.Shows == 1, "5 tries behind Processing");
             for (int i = 2; i < pages.Count; i++) Check(unchecked(pages[i] - pages[i - 1]) == 250, "250 ms between tries");
-            m = New("in late", true, 7); Moved(MovingShowHook(m)); Check(Elapsed() > 1400, "still waiting near the limit");
+            m = New("in late", true, 70); Moved(MovingShowHook(m)); Check(Elapsed() > 17000, "still waiting near the limit");
+            Check(StyledNotification.Shown.Count == 1 && StyledNotification.Shown[0].Contains("The house at Goth Manor is still loading."), "one loading notice");
+            m = New("in before the notice", true, 7); Moved(MovingShowHook(m)); Check(StyledNotification.Shown.Count == 0, "no notice under 2 s");
 
-            m = New("never in", true, 0); Refused(MovingShowHook(m));
-            Check(m.mTempHousehold == null, "temp household dropped");
-            Check(Elapsed() >= 2000 && Elapsed() <= 2100, "gives up at 2 s, got " + Elapsed());
-            Check(pages.Count >= 8 && pages.Count <= 10, "one try per 250 ms, got " + pages.Count);
-            Check(StyledNotification.Shown.Count == 1 && StyledNotification.Shown[0].StartsWith("Goth Manor could not be loaded"), "notice names the lot, after the dialog");
-            Check(log.Count == 1 && log[0] == "cloudedborn: move refused lot=0x00000000000000AB (still clouded, nothing moved)", "log line");
+            m = New("never in", true, 0); LetGo(MovingShowHook(m), "MySave.sims3");
+            Check(Elapsed() >= 20000 && Elapsed() <= 20100, "goes on at 20 s, got " + Elapsed());
+            Check(pages.Count >= 70 && pages.Count <= 81, "one try per 250 ms, got " + pages.Count);
+            Check(StyledNotification.Shown.Count == 1, "loading notice once");
+            Check(log.Count == 1 && log[0] == "cloudedborn: move goes on lot=0x00000000000000AB (still clouded) copy=1", "log line");
+            m = New("copy fails", true, 0); CloudedIc.Result = -1; LetGo(MovingShowHook(m), "NOT-COPIED");
+            m = New("no such save", true, 0); CloudedIc.Result = 2; LetGo(MovingShowHook(m), "NOT-COPIED");
+            m = New("copy throws", true, 0); CloudedIc.Result = -9; LetGo(MovingShowHook(m), "NOT-COPIED");
+            m = New("never saved", true, 0); GameStates.LoadFileName = ""; MovingShowHook(m);
+            Check(moved == 1 && CloudedIc.Copies == 0 && notices.Count == 1 && notices[0].Contains("NOT-COPIED"), "no save to copy, still goes on");
 
-            // Edit Town merge / split: same wait, same refusal, EA's Apply never runs
-            m = New("edit town, never in", true, 0); m.mTempHousehold = new object(); m.EditTownHook();
-            Check(packed == 0 && moved == 0 && m.mTempHousehold == null && StyledNotification.Shown.Count == 1 && !ProgressDialog.Open, "merge refused");
-            m = New("edit town, in after some tries", true, 3); m.EditTownHook(); Check(moved == 1 && StyledNotification.Shown.Count == 0, "merge runs");
+            // Edit Town merge / split: same wait, same way on
+            m = New("edit town, never in", true, 0); m.EditTownHook(); LetGo(true, "MySave.sims3");
+            m = New("edit town, in after some tries", true, 3); m.EditTownHook(); Check(moved == 1 && notices.Count == 0, "merge runs");
             m = New("edit town, no target lot", false, 0); m.mTargetLot = null; m.EditTownHook(); Check(moved == 1 && pages.Count == 0, "no lot, EA's Apply");
+            m = New("edit town, shutting down", true, 0); Simulator.OnSleep = delegate { GameStates.IsWorldShuttingDown = true; }; m.EditTownHook();
+            Check(moved == 0 && m.mTempHousehold == null && notices.Count == 0, "merge dropped");
             // the lot lands from the deferred queue between two tries: seen on the next tick, not the next try
             m = New("in between tries", true, 0); Simulator.OnSleep = delegate { if (Simulator.Sleeps == 60) born = false; };
             Moved(MovingShowHook(m)); Check(Elapsed() == 300 && pages.Count == 2, "seen between tries, got " + Elapsed());
             // a counted refusal that repeats ends the wait; one from before the wait does not count
-            m = New("lasting refusal", true, 0); sCbFails[0xAB] = 7; pageFails = true; Refused(MovingShowHook(m));
+            m = New("lasting refusal", true, 0); sCbFails[0xAB] = 7; pageFails = true; LetGo(MovingShowHook(m), "MySave.sims3");
             Check(pages.Count == 3 && Elapsed() <= 600, "stops on the second counted refusal in the wait, got " + pages.Count);
             m = New("one counted refusal, then in", true, 4); sCbFails[0xAB] = 7; Simulator.OnSleep = delegate { pageFails = pages.Count == 1; };
             Moved(MovingShowHook(m));
 
-            m = New("never in", true, 0); Refused(MovingShowHook(m));
-            // next move after a refused one: another model, then the same model once the lot is in
-            born = false; var other = new CmiModelHook(); other.mTargetLot = m.mTargetLot; StyledNotification.Shown.Clear(); Moved(MovingShowHook(other));
-            packed = paid = moved = 0; Moved(MovingShowHook(m));
+            m = New("no lot name", true, 0); m.mTargetLot.Name = ""; MovingShowHook(m);
+            Check(notices.Count == 1 && notices[0].StartsWith("The house at 1 Road ") && StyledNotification.Shown[0].Contains("1 Road"), "address instead");
 
-            m = New("no lot name", true, 0); m.mTargetLot.Name = ""; Refused(MovingShowHook(m));
-            Check(StyledNotification.Shown.Count == 1 && StyledNotification.Shown[0].StartsWith("1 Road "), "address instead");
-
-            // Apply refused outside a Show (state left behind) must not fail another model's dialog
-            m = New("refused flag is per model", true, 0); m.ApplyHook(); born = false;
+            // Apply dropped outside a Show (state left behind) must not fail another model's dialog
+            m = New("dropped flag is per model", true, 0); GameStates.IsWorldShuttingDown = true; m.ApplyHook();
             Check(CmiShown(true, new object()), "another model stays accepted"); Check(CmiShown(true, m), "flag cleared by the first Show");
             Check(!CmiShown(false, new object()), "cancelled stays cancelled");
+            // the same model, moved after a dropped one
+            m = New("after a dropped one", true, 0); Simulator.OnSleep = delegate { GameStates.IsWorldShuttingDown = true; }; Dropped(MovingShowHook(m));
+            GameStates.IsWorldShuttingDown = false; Simulator.OnSleep = null; born = false; Check(MovingShowHook(m) && moved == 1, "moves");
 
             m = New("world shutting down", true, 0); Simulator.OnSleep = delegate { if (Simulator.Sleeps == 10) GameStates.IsWorldShuttingDown = true; };
-            Refused(MovingShowHook(m)); Check(Simulator.Sleeps == 10, "stops waiting"); Check(StyledNotification.Shown.Count == 0, "no notice");
+            Dropped(MovingShowHook(m)); Check(Simulator.Sleeps == 10, "stops waiting"); Check(m.mTempHousehold == null, "temp household dropped"); Check(StyledNotification.Shown.Count == 0 && notices.Count == 0 && CloudedIc.Copies == 0, "no notice, no copy");
             m = New("shutting down as the lot comes in", true, 3); Simulator.OnSleep = delegate { if (pages.Count == 2) GameStates.IsWorldShuttingDown = true; };
             born = true; Simulator.OnSleep = delegate { if (Simulator.Sleeps == 8) { born = false; GameStates.IsWorldShuttingDown = true; } };
-            Refused(MovingShowHook(m));
+            Dropped(MovingShowHook(m));
 
             m = New("no target lot", true, 0); m.mTargetLot = null; Moved(MovingShowHook(m)); Check(pages.Count == 0 && Simulator.Sleeps == 0, "no page-in");
-            m = New("page-in throws", true, 0); pageThrows = true; Refused(MovingShowHook(m)); Check(StyledNotification.Shown.Count == 1, "notice");
+            m = New("page-in throws", true, 0); pageThrows = true; LetGo(MovingShowHook(m), "MySave.sims3");
         }
     }
 }

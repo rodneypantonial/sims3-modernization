@@ -9,7 +9,7 @@ using Sims3.UI;
 
 namespace Ts3Fixes
 {
-    // docs/handoff/family-switch-1227.md. Switching to a family whose home is clouded: wait (CmiLotIn, 2 s), then ask.
+    // docs/handoff/family-switch-1227.md. Switching to a family whose home is clouded: wait (CmiLotIn, 20 s), then ask.
     // Edit Town "switch to" only; the picker's Play is CloudedPlayPick.cs. SwitchToClick names the household, ExitEditTown (the
     // first thing that changes) is where the switch is held; returning false is EA's own "did not leave". Behind cloudedborn.
     // No Sim or save data is touched here, so no exemption question.
@@ -77,8 +77,15 @@ namespace Ts3Fixes
                 CmiLotIn(lot);
                 bool yes = CloudedPlayPickCore.Ask(HlBorn(id), GameStates.IsWorldShuttingDown) && FsAsk(lot);
                 int after = CloudedPlayPickCore.After(HlBorn(id), yes, GameStates.IsWorldShuttingDown);
-                // EA checked for a running save before the wait; one may have started since
-                if (after == CloudedPlayPickCore.kGo && Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress) after = CloudedPlayPickCore.kStay;
+                // EA checked for a running save before the wait; one may have started since: wait for it, then switch
+                if (after == CloudedPlayPickCore.kGo)
+                {
+                    int t0 = System.Environment.TickCount;
+                    while (CloudedPlayPickCore.SaveWait(Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress, GameStates.IsWorldShuttingDown, unchecked(System.Environment.TickCount - t0)))
+                        using (SaveRun.Yield()) Simulator.Sleep(0);
+                    if (GameStates.IsWorldShuttingDown) after = CloudedPlayPickCore.kDrop;
+                    else if (Sims3.UI.Responder.Instance.OptionsModel.SaveGameInProgress) { after = CloudedPlayPickCore.kStay; FsNotice(CloudedPlayPickCore.Failed(FsName(lot))); }
+                }
                 if (after == CloudedPlayPickCore.kGo)
                 {
                     PpMake(id, lot, true);   // EA's ActivateSim needs a Sim
@@ -108,7 +115,7 @@ namespace Ts3Fixes
             return false;
         }
 
-        // the house's front position, then any loaded community lot [inferred: not run in game]
+        // the house's front position, then the lot's edge, then any loaded community lot [inferred: not run in game]
         static bool FsPlaceOne(Lot lot)
         {
             if (lot.Household == null) return false;
@@ -116,6 +123,7 @@ namespace Ts3Fixes
             try
             {
                 spots.Add(lot.Position);
+                spots.Add(lot.EntryPoint());
                 foreach (object o in LotManager.AllLots)
                 {
                     Lot l = o as Lot;
@@ -132,6 +140,7 @@ namespace Ts3Fixes
                     try
                     {
                         if (d.Instantiate(at) == null) continue;
+                        if (at != spots[0]) FsNotice(CloudedPlayPickCore.EdgePlaced(FsName(lot)));
                         DiagLine("cloudedborn: family switch lot=0x" + lot.LotId.ToString("X16") + " placed away from home sim=" + d.FullName);
                         return true;
                     }

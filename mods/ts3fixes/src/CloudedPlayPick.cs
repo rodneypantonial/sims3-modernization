@@ -68,10 +68,12 @@ namespace Ts3Fixes
             int after = CloudedPlayPickCore.kStay;
             try
             {
-                int t0 = System.Environment.TickCount, last = t0;
-                while (gen == sPpGen && !GameStates.IsWorldShuttingDown && CloudedPlayPickCore.WaitMore(HlBorn(lotId), unchecked(System.Environment.TickCount - t0)))
+                int t0 = System.Environment.TickCount, last = t0, f0 = CmiFails(lotId);
+                bool told = false;
+                while (gen == sPpGen && !GameStates.IsWorldShuttingDown && CloudedPlayPickCore.WaitMore(HlBorn(lotId), unchecked(System.Environment.TickCount - t0)) && CmiFails(lotId) - f0 < 2)
                 {
                     using (SaveRun.Yield()) Simulator.Sleep(0);
+                    if (!told && unchecked(System.Environment.TickCount - t0) >= kCmiNoticeMs) { told = true; CmiSayLoading(lot); }
                     if (unchecked(System.Environment.TickCount - last) < CloudedPlayPickCore.kStepMs) continue;
                     last = System.Environment.TickCount;
                     CmiPage(lotId, "play pick wait");

@@ -40,6 +40,8 @@ if (!fsw.includes('FsRank(d) != rank || !PpEligible(d, lot, true)')) fail('place
 if (!/born = true;[^\n]*\r?\n\s*born = HlBorn\(lotId\);/.test(shell) || !/if \(born\)\s*\{\s*queued = true;[^\n]*\s*FsRestoreNav\(\);\s*FsNotice\(CloudedPlayPickCore\.Failed\(/.test(shell) || !/asked = true;\s*after = CloudedPlayPickCore\.kStay;\s*DiagLine\([^\n]*\s*FsNotice\(CloudedPlayPickCore\.Failed\(/.test(shell)) fail('a throw on a clouded pick never plays');
 if (!fsw.includes('FsNotice(CloudedPlayPickCore.Failed(') || !fsw.includes('while (CloudedPlayPickCore.NoticeWait(GameStates.IsLiveState') || fsw.split('StyledNotification.Show').length !== 2) fail('a throw is told, and every notice waits for live mode');
 if (!shell.includes('catch (Sims3.SimIFace.ResetException) { queued = true; throw; }')) fail('a reset on the inline pick is rethrown and never plays');
+if (!fsw.includes('CloudedPlayPickCore.SaveWait(') || !fsw.includes('spots.Add(lot.EntryPoint());')) fail('save during a switch is waited out; lot edge is tried');
+if (!shell.includes('CmiSayLoading(lot)') || !shell.includes('CmiFails(lotId) - f0 < 2')) fail('picker: same waiting rule');
 const srx = /^cloudedborn: family switch lot=0x[0-9A-F]{16} picker=[01] result=(switch|stay|drop)$/;
 if (!srx.test('cloudedborn: family switch lot=0x00000000000000AB picker=0 result=switch') || srx.test('cloudedborn: family switch lot=0x1 picker=0 result=switch')) fail('switch regex cases');
 
@@ -69,6 +71,10 @@ const mutants: [string, string, string][] = [
   ['no means go', '!stillOut || yes ? kGo : kStay', 'true ? kGo : kStay'],
   ['yes ignored', '!stillOut || yes ?', '!stillOut ?'],
   ['quit switches', 'return quitting ? kDrop :', 'return false ? kDrop :'],
+  ['save not waited', 'return saving && !quitting', 'return false && !quitting'],
+  ['save wait no ceiling', 'return saving && !quitting && elapsedMs < kNoticeCeilingMs;', 'return saving && !quitting;'],
+  ['save wait ignores quit', 'return saving && !quitting &&', 'return saving &&'],
+  ['ceiling 2 s', 'kCeilingMs = 20000', 'kCeilingMs = 2000'],
   ['arrows always', 'return picker && after == kStay;', 'return after == kStay;'],
   ['loaded lot body checked', 'return hasSim;', 'return true;'],
   ['left dropped', '" left=" + left', '" left=0"'],
