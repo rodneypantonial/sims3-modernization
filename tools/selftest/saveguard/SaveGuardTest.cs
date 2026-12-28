@@ -41,8 +41,8 @@ namespace Ts3Fixes
     public class Household { public static Household ActiveHousehold; }
     static class CloudedIc
     {
-        public static int Cur = -3, Older = 4, Used, Doubt;   // op 26: the current page's state, the older page's answer, switches asked
-        public static int Mark(int op, uint lo, uint hi, uint ask, uint use, uint w, uint f) { if (op != 26) return -1; if (ask == 0) return Cur; if (ask == 4) return Doubt; if (use != 0) Used++; return Older; }
+        public static int Cur = -3, Older = 4, Any = -4, Used, Doubt;   // op 26: the current page's state, the older page's answer, switches asked
+        public static int Mark(int op, uint lo, uint hi, uint ask, uint use, uint w, uint f) { if (op != 26) return -1; if (ask == 0) return Cur; if (ask == 4) return Doubt; if (use != 0) Used++; return use == 2 && Older == -4 ? Any : Older; }
         public static bool CountThrows; public static int Count() { if (CountThrows) throw new InvalidOperationException("count"); return Fixes.Rows.Count; }
         public static int FromOk = 1; public static string From;   // the save named for a travel save's copy
         public static int KeepFrom(string s) { From = s; return FromOk; }
@@ -1002,7 +1002,9 @@ namespace Ts3Fixes
             for (int i = 0; i < 10; i++) { SgRepairSwitch(10); SgPageInEnd(K(10, 3), -4); } Ok(Told("could not be restored") && CloudedIc.Used == 7, "repair: the locked retry has a limit");
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Used = 0; CloudedIc.Older = -4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
             SgRepairSwitch(10); How.Clear(); SgRepairScan(); Ok(How.Count == 1 && !Told("damaged lot"), "repair: an older page locked at the switch is retried");
-            for (int i = 0; i < 10; i++) SgRepairSwitch(10); Ok(Told("could not be restored") && !Told("no older copy"), "repair: a page that stays locked is not called missing"); CloudedIc.Older = 4;
+            for (int i = 0; i < 10; i++) SgRepairSwitch(10); Ok(Told("could not be restored") && !Told("no older copy"), "repair: a page that stays locked is not called missing");
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Any = 4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
+            for (int i = 0; i < 7; i++) SgRepairSwitch(10); Ok(sSgFromOlder.ContainsKey(10) && !Told("could not be restored"), "repair: the readable older page is used after the limit"); CloudedIc.Any = -4; CloudedIc.Older = 4;
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }
 

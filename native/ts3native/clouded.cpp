@@ -3301,14 +3301,17 @@ static int ClTripLoaded(bool trip) {
 }
 static const int CL_SRC_PAGE = 1, CL_SRC_WORLD = 2, CL_SRC_SAVE = 3, CL_SRC_OLDER = 4;
 static const int CL_SRC_NOROW = -1, CL_SRC_NONE = -2, CL_SRC_BAD = -3, CL_SRC_UNREADABLE = -4;
-static int ClPageState(ClU64 id, DWORD gen, DWORD* count) {
+// shut = a file is there and would not open: locked for now, unlike a page of another game or build
+static int ClPageState(ClU64 id, DWORD gen, DWORD* count, bool* shut = NULL) {
     wchar_t dir[MAX_PATH], name[40], page[MAX_PATH], hdr[MAX_PATH];
     if (!ClDir(dir)) return CL_SRC_UNREADABLE;
     ClPageName(name, 40, id, gen);
     _snwprintf_s(page, MAX_PATH, _TRUNCATE, L"%s\\%s", dir, name), _snwprintf_s(hdr, MAX_PATH, _TRUNCATE, L"%s.hdr", page);
     DWORD hn = 0, pn = 0;
-    u8* h = ClReadAll(hdr, &hn);
-    u8* p = h ? ClReadAll(page, &pn) : NULL;
+    DWORD he = 0, pe = 0;
+    u8* h = ClReadAll(hdr, &hn, &he);
+    u8* p = h ? ClReadAll(page, &pn, &pe) : NULL;
+    if (shut) *shut = he || pe;
     const char* why = ClPageCheck(h, hn, p, pn, id, gen, g_clGuid, ClWorldHash(), ClStamp());
     int r = CL_SRC_PAGE;
     if (why) r = p && (hn != sizeof(ClPageHdr) || !strcmp(why, "header magic or version") || !strcmp(why, "header crc") || !strncmp(why, "page missing", 12)) ? CL_SRC_BAD : CL_SRC_UNREADABLE;
@@ -3318,13 +3321,15 @@ static int ClPageState(ClU64 id, DWORD gen, DWORD* count) {
     if (why && !p && GetFileAttributesExW(page, GetFileExInfoStandard, &a) && !a.nFileSizeHigh && !a.nFileSizeLow) r = CL_SRC_BAD;
     return r;
 }
-// the newest good page below the row's own; BAD only when every older one is damaged
-static int ClOlderPage(ClU64 id, DWORD below, DWORD* gen, DWORD* count) {
+// the newest good page below the row's own; BAD only when every older one is damaged. A newer one that would not open is
+// waited for (UNREADABLE) unless any: the caller's retries are used up
+static int ClOlderPage(ClU64 id, DWORD below, DWORD* gen, DWORD* count, bool any) {
     wchar_t dir[MAX_PATH], pat[MAX_PATH];
     if (!ClDir(dir)) return CL_SRC_UNREADABLE;
     _snwprintf_s(pat, MAX_PATH, _TRUNCATE, L"%s\\page.%016I64x.*.pkg", dir, id);
     int worst = CL_SRC_NONE;
     *gen = 0;
+    DWORD held = 0;
     WIN32_FIND_DATAW d;
     HANDLE h = FindFirstFileW(pat, &d);
     if (h == INVALID_HANDLE_VALUE) return worst;
@@ -3333,18 +3338,21 @@ static int ClOlderPage(ClU64 id, DWORD below, DWORD* gen, DWORD* count) {
         DWORD g = 0, n = 0;
         if (!ClPageNameParse(d.cFileName, &i, &g) || i != id || g >= below || g <= *gen) continue;
         if (!ClHistHas(id, g, ClHistPageCrc(dir, id, g))) continue;  // another history's page: as if it were not there
-        const int r = ClPageState(id, g, &n);
+        bool shut = false;
+        const int r = ClPageState(id, g, &n, &shut);
+        if (shut && g > held) held = g;
         if (r == CL_SRC_PAGE) *gen = g, *count = n;
         else if (worst != CL_SRC_UNREADABLE) worst = r;
     } while (FindNextFileW(h, &d));
     FindClose(h);
-    return *gen ? CL_SRC_OLDER : worst;
+    return *gen && (any || *gen > held) ? CL_SRC_OLDER : held ? CL_SRC_UNREADABLE : worst;
 }
 // mutant: ["a trip takes another manifest's history", "if (p && ClCrc32(p, n) == g_clTrip[i].crc) k", "if (p) k"]
 // mutant: ["a save load keeps the trip notes", "return g_clTripN = 0;", "return 0;"]
+// mutant: ["a locked newer page is passed over at once", "(any || *gen > held)", "true"]
 // mutant: ["any lower generation counts as older", "if (!ClHistHas(id, g, ClHistPageCrc(dir, id, g))) continue;", ";"]
 // use = switch the next page-in of this lot to the source asked for (older page only); the answer is the same without it
-static int ClSourceAsk(ClU64 id, int ask, bool use) {
+static int ClSourceAsk(ClU64 id, int ask, bool use, bool any = false) {
     if (use) g_clSwap = ClSrcSwap{};
     const int k = ClFind(g_clSet, g_clSetN, id);
     if (!g_clLive || k < 0) return CL_SRC_NOROW;
@@ -3368,7 +3376,7 @@ static int ClSourceAsk(ClU64 id, int ask, bool use) {
     if (ask != CL_ASK_OLDER || !g_clOlderOk || !paged || (row.flags & CL_KEEPS)) return CL_SRC_NONE;
     if (CoPageHeld(id)) return CL_SRC_UNREADABLE;
     DWORD gen = 0, count = 0;
-    const int r = ClOlderPage(id, row.gen, &gen, &count);
+    const int r = ClOlderPage(id, row.gen, &gen, &count, any);
     if (use && r == CL_SRC_OLDER) g_clSwap = ClSrcSwap{id, gen, count};
     return r;
 }
@@ -3404,7 +3412,7 @@ static int ClMarkImpl(int op, ClU64 id, DWORD count, DWORD census, DWORD worth, 
         g_clPreId = id, g_clPreN = count;
         return 0;
     }
-    if (op == 26) return (int)count == CL_ASK_DOUBT ? ClDoubtTake(id) : (int)count == CL_ASK_TRIP ? ClTripLoaded(census != 0) : ClSourceAsk(id, (int)count, census != 0);  // docs/1074: count = CL_ASK_*, census 1 = use it for the next page-in
+    if (op == 26) return (int)count == CL_ASK_DOUBT ? ClDoubtTake(id) : (int)count == CL_ASK_TRIP ? ClTripLoaded(census != 0) : ClSourceAsk(id, (int)count, census != 0, census == 2);  // docs/1074: count = CL_ASK_*, census 1 = use it for the next page-in
     if (op == 12) return ClKept(id, count | (ClU64)census << 32) ? 1 : 0;  // §56.5: object (count = lo, census = hi) is a kept object of lot id
     if (op == 13) return ClKeptOn(ClFindLot(id), id);  // §56.5: kept objects of lot id live on it now
     if (op == 15) return g_clRhCloud ? 1 : 0;  // docs/1003: [Clouded] RabbitHoleCloud read back (1 only with the keep gate patched)

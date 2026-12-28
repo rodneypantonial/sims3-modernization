@@ -521,9 +521,12 @@ namespace Ts3Fixes
             if (CloudedIc.Mark(26, Lo(id), Hi(id), 0, 0, 0, 0) != -3) return;
             sSgRepair[id] = true;
             int older = CloudedIc.Mark(26, Lo(id), Hi(id), 1, 1, 0, 0);
-            if (older == 4) { sSgFromOlder[id] = true; return; }
             // mutant: ["a locked older page is reported as none", "if (older == -4 && SgRepairAgain(id, older)) return;", ""]
             if (older == -4 && SgRepairAgain(id, older)) return;
+            // the retries are used up: census 2 takes the newest page that does open
+            // mutant: ["a locked newer page blocks a readable older one for good", "older = CloudedIc.Mark(26, Lo(id), Hi(id), 1, 2, 0, 0);", "{ }"]
+            if (older == -4) older = CloudedIc.Mark(26, Lo(id), Hi(id), 1, 2, 0, 0);
+            if (older == 4) { sSgFromOlder[id] = true; return; }
             ShortcutLog("save-guard: repair lot=0x" + id.ToString("X16") + " no usable older page, pages kept");
             if (older == -4) { SgNotice(CloudedSaveGuardCore.RepairFailedNotice(SgOne(id))); return; }
             SgNotice(CloudedSaveGuardCore.NoOlderNotice(SgOne(id)));

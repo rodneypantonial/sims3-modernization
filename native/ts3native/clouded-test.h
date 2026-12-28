@@ -517,6 +517,20 @@ static void TestClSource() {
     assert(ClPageInEnd(0x61, p, 1, 1, 0) == -21);
     p.swapGen = 1, p.swapCount = 0;
     assert(ClPageInEnd(0x61, p, 1, 1, 0) == 0);
+    // docs/1074: a newer older page that will not open is waited for; census 2 (retries used up) takes the readable one
+    page(1, 12, false, ClStamp()), page(2, 9, false, ClStamp());
+    for (int hdr = 0; hdr < 2; hdr++) {
+        wchar_t d[MAX_PATH], n[40], e[MAX_PATH];
+        assert(ClDir(d)), ClPageName(n, 40, 0x61, 2), _snwprintf_s(e, MAX_PATH, _TRUNCATE, L"%s\\%s%s", d, n, hdr ? L".hdr" : L"");
+        const HANDLE z = CreateFileW(e, GENERIC_READ, 0, NULL, OPEN_EXISTING, 0, NULL);
+        assert(z != INVALID_HANDLE_VALUE);
+        assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_UNREADABLE && !g_clSwap.id);
+        assert(ClMarkImpl(26, 0x61, CL_ASK_OLDER, 2, 0, 0) == CL_SRC_OLDER && g_clSwap.gen == 1);
+        CloseHandle(z);
+    }
+    page(2, 9, false, ClStamp() + 1);  // another build's page never opens a wait
+    assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_OLDER && g_clSwap.gen == 1);
+    g_clSwap = ClSrcSwap{}, page(2, 9, true, ClStamp());
     // older pages that cannot be used: damaged = bad data, another game build = only unreadable
     page(1, 12, true, ClStamp());
     assert(ClSourceAsk(0x61, CL_ASK_OLDER, true) == CL_SRC_BAD && !g_clSwap.id);
