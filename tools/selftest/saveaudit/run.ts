@@ -794,6 +794,8 @@ static class T {
   static string BoardState(Household h, List<Sim> s) { return ""; } static string BoardRefusal(List<Sim> s, WorldName w) { return ""; }
   static void BuUnmark() {} static void ThLog(string s) {} static void ThNotice() {} static void SaveFreeze(string s) {} static void SaveThaw() {} static bool SbLent() { return false; } static bool SbBusy() { return false; }
   static int[] counters = new int[10000]; static int[] PatchCounters() { return counters; }
+  public static class CloudedCore { public static bool TripWait; public delegate void TripSignFn(out int objects, out long stamp); public static TripSignFn TripSign; public static void TripStart() { TripWait = true; } }
+  static void ThTripSign(out int objects, out long stamp) { objects = 0; stamp = 0; }
   ${body}
   // three sleeps, another trip's finally clears the flag during each
   static int sleeps, unset;
