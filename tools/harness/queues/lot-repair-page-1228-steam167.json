@@ -28,6 +28,7 @@
    "timeoutMin": 60,
    "scriptErrorsMax": 0,
    "logRequire": {
+    "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": 1,
     "clouded: recloud page-refused lot=0x6C11001CBF267060 ": 1,
     "cloudedsaveload: save retry tries=\\d+ left=[1-9]\\d* ms=\\d+": 1,
     "save keep: full copy of the old save made .*Repro-Damaged-1": 1,
@@ -44,6 +45,7 @@
   }
  ],
  "regexCases": {
+  "^ts3fixes: settings on: (.*, )?kCloudedLotRepair(, |$)": {"match": ["ts3fixes: settings on: kCloudedBorn, kCloudedLotRepair, kCloudedRecloud", "ts3fixes: settings on: kCloudedLotRepair"], "noMatch": ["ts3fixes: settings off: kCloudedBorn, kCloudedLotRepair", "ts3fixes: settings on: kCloudedLotRepairX"]},
   "clouded: recloud page-refused lot=0x6C11001CBF267060 ": {
    "match": [
     "ts3native: clouded: recloud page-refused lot=0x6C11001CBF267060 gen=1: page crc"
