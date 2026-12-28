@@ -1107,5 +1107,4 @@ One entry per doc or doc group, moved from `CLAUDE.md` (2026-10-31) so sessions 
 - `docs/handoff/clouding-separate-save-1227.md` (2026-12-27): separate save branch, what is done and left (mutants at fold, build pin).
 - `docs/1061-separate-save.md` (2026-12-28, selftest only, NOT RUN): a lot that cannot load: copy first then save, nothing refused; urns; second or postponed save keeps its name, owed after a trip; quit, load, Edit Town held, 600 s ceiling (`kCloudedSeparateSave`, `kCloudedSaveQueue` ON); pre-mortem, static review.
 - [1071-saveas-keep-old.md](1071-saveas-keep-old.md): Save As over an existing name renames the old save to .keep instead of EA deleting it; DeleteHook, carry op 25, backup step 0xAAFAC0, gate 0xAAFE6B
-||||||| 573ab5d52
 - `docs/1072-clouding-noempty-on-step4.md` (2026-12-28, selftest and compile only, NOT RUN): no empty lot in a save on step 4 (`kCloudedNoEmptyLot` ON), re-cloud pick skips a marked lot, prune kept-page log.
