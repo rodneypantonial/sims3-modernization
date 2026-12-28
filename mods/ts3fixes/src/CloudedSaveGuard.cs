@@ -385,13 +385,12 @@ namespace Ts3Fixes
             bool sep = CloudedSaveGuardCore.Separate && !trip;   // Rodney 2026-12-26: the player's save is never written with a lot empty (CloudedSeparateSave.cs)
             bool r = CloudedCore.SaveRefuse(sep ? outOnly.Count : outOnly.FindAll(o => !SgOutLetGo(o, asked)).Count, ignored && !sep);
             r &= !SaveRun.Cur.sSgWrite;   // a new name too: no old file is no reason to write the lot empty
-            bool no = r && CloudedSaveGuardCore.RefuseAllowed(kind);   // else: copy, write, warn (SgKeepWrite)
-            if (!no && kind != CloudedSaveGuardCore.kHold) sSgKeepOut.AddRange(outOnly.FindAll(o => o != 0));
-            foreach (ulong id in sSgNoScript.Keys) no |= SgNoScriptRefuse(id, ignored, kind);
+            if (!r && kind != CloudedSaveGuardCore.kHold) sSgKeepOut.AddRange(outOnly.FindAll(o => o != 0));
+            foreach (ulong id in sSgNoScript.Keys) r |= SgNoScriptRefuse(id, ignored, kind);
             List<ulong> known = new List<ulong>(sSgOutAsked.Keys); known.AddRange(sSgOutHeld.Keys); known.AddRange(sSgOutKept.Keys); known.AddRange(sSgWaited.Keys);
             foreach (ulong id in known) if (!ids.Contains(id)) SgOutForget(id);   // in again
             if (r && !CloudedSaveGuardCore.Quiet(kind)) foreach (ulong id in ids) if (!asked.ContainsKey(id) && SgTried(id)) asked[id] = sSgSave;
-            return no;
+            return r;
         }
         // asked after the page-in that runs before EA deletes a file (SgBeforeDelete): judged and counted as the save's own refusal
         static bool SgKeepsOld() { return !sSgOff && SgOutRefuse(SgOutChecked(), false, CloudedSaveGuardCore.kGame); }
@@ -446,7 +445,7 @@ namespace Ts3Fixes
         static bool SgNoScriptRefuse(ulong id, bool ignored, string kind)
         {
             int a;
-            bool r = !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.RefuseAllowed(kind) && CloudedSaveGuardCore.NoScriptRefuses(ignored, kind, sSgNoScriptAsked.TryGetValue(id, out a) && a < sSgSave);
+            bool r = !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.NoScriptRefuses(ignored, kind, sSgNoScriptAsked.TryGetValue(id, out a) && a < sSgSave);
             if (r && kind == CloudedSaveGuardCore.kGame && !sSgNoScriptAsked.ContainsKey(id)) sSgNoScriptAsked[id] = sSgSave;   // told (SgRefuse's end)
             if (!r) sSgKeepNoScript.Add(id);
             return r;
@@ -1108,7 +1107,7 @@ namespace Ts3Fixes
                 bool hh = CarryExempt(LotManager.GetLot(e.Id));
                 int asked;
                 bool before = sSgAsked.TryGetValue(e.Id, out asked) && asked < sSgSave;
-                bool r = !e.Older && !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.RefuseAllowed(kind) && CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, Instantiator.kCloudedSaveRefuseShort);
+                bool r = !e.Older && !SaveRun.Cur.sSgWrite && CloudedSaveGuardCore.Refuses(bad, ignored, hh, before, Instantiator.kCloudedSaveRefuseShort);
                 // EA ignores a background save's result: refused, but the player was not asked yet
                 if (r && !CloudedSaveGuardCore.Quiet(kind) && !sSgAsked.ContainsKey(e.Id)) sSgAsked[e.Id] = sSgSave;
                 refuse |= r; sSgRefused |= r;
