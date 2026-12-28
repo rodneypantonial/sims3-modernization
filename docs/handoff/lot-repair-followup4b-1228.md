@@ -1,11 +1,14 @@
 # lot-repair follow-up 4, second handoff (2026-12-28)
 
-State: WIP, not ready for review.
+State: line 713 failure fixed (007b8262b); not yet gated.
 
-- Done: drop loop bound in `clouded-stale.inl` (`drop < k - 1`), test block for an all-one-clock `.older` file in `clouded-test.h`. The test does not fail on the old loop by itself (out-of-bounds read only).
-- Saveguard clean run: 497/497 ok.
-- FAIL, open: clean native `--clouded` asserts at `clouded-test.h` line 713, `ClManifestWrite() == 1 && there(m)`.
-  - It is the same assertion (704 + 9 added lines) that the `older-not-carried` undo hit, so that undo result proves nothing until a clean run passes.
-  - Not known whether the new test block causes it (leftover `.older` / `g_clTicks` state) or commit 848585ba4 already failed. First step: run without the new block.
-- Log: `probe-out/lot-repair-followup4-clean-native.log`; build command `probe-out/lot-repair-followup4-1228-cl.cmd`.
-- Then: rerun the 14 undos, `selftest-all`, gate-check.
+- Cause [verified: build without the c3c8e37d1 block fails on the same assert]: the test added in 848585ba4 had never run. It
+  deleted `<page>.older` and expected the save to write it, but `ClOlderCarry` only extends a mark the loaded save is listed in.
+  The load's scan creates the mark (`clouded-stale.inl`, `ClOlderAt(.., 0, g_clStaleTicks)`) [verified: read]. Test setup
+  fixed; product code unchanged, assert stronger (also checks the new save's clock).
+- On 007b8262b: `--clouded` PASS, saveguard 497/497 (sepsave 1004, shape 41). Undos `older-not-carried` (line 714) and
+  `drop-loaded-clock` (line 526, pattern updated for the bounded loop) fail on their own asserts.
+  Script: `probe-out/lot-repair-followup4-1228-proof.py` (untracked).
+- Proof logs of `damaged-released` (503), `marks-not-pruned` (540), `other-game-damaged` (575) show their own asserts, before
+  the old failing line (pre-c3c8e37d1 line numbers); not rerun.
+- Left: full native selftest, `selftest-all`, gate-check.
