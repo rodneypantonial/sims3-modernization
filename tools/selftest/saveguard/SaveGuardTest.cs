@@ -1004,7 +1004,9 @@ namespace Ts3Fixes
             SgRepairSwitch(10); How.Clear(); SgRepairScan(); Ok(How.Count == 1 && !Told("damaged lot"), "repair: an older page locked at the switch is retried");
             for (int i = 0; i < 10; i++) SgRepairSwitch(10); Ok(Told("could not be restored") && !Told("no older copy"), "repair: a page that stays locked is not called missing");
             SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); CloudedIc.Any = 4; SgPageInEnd(K(10, 3), -4); Notices.Clear();
-            for (int i = 0; i < 7; i++) SgRepairSwitch(10); Ok(sSgFromOlder.ContainsKey(10) && !Told("could not be restored"), "repair: the readable older page is used after the limit"); CloudedIc.Any = -4; CloudedIc.Older = 4;
+            for (int i = 0; i < 7; i++) SgRepairSwitch(10); Ok(sSgFromOlder.ContainsKey(10) && !Told("could not be restored"), "repair: the readable older page is used after the limit"); CloudedIc.Any = -4;
+            SgShortReset(); Reset(); sSaveBarrier = false; Rows.Add(10); SgPageInEnd(K(10, 3), -4); Notices.Clear(); sCbBackoff[10] = long.MaxValue;
+            for (int i = 0; i < 10; i++) SgRepairSwitch(10); Ok(!Told("could not be restored") && !sSgRepairTries.ContainsKey(10), "repair: a refusal inside the backoff is no try"); sCbBackoff.Clear(); CloudedIc.Older = 4;
             CloudedIc.Cur = -3; sSaveBarrier = was; SgShortReset(); Reset();
         }
 

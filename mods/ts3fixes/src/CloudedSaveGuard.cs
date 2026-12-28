@@ -474,9 +474,16 @@ namespace Ts3Fixes
         static bool SgRepairAgain(ulong id, int older)
         {
             int n; sSgRepairTries.TryGetValue(id, out n);
-            // mutant: ["a locked older page is retried for ever", " || n >= kRepairTries", ""]
-            if ((older != 4 && older != -4) || n >= kRepairTries) return false;
-            sSgRepairTries[id] = n + 1; sSgRepair[id] = false; sSgRepairWait[id] = true;
+            if (older != 4 && older != -4) return false;
+            // a refusal inside the backoff (a caller that ignores it) uses up no try
+            // mutant: ["a refusal inside the backoff counts", "if (!CbBackedOff(id))", "if (true)"]
+            if (!CbBackedOff(id))
+            {
+                // mutant: ["a locked older page is retried for ever", "if (n >= kRepairTries) return false;", ""]
+                if (n >= kRepairTries) return false;
+                sSgRepairTries[id] = n + 1;
+            }
+            sSgRepair[id] = false; sSgRepairWait[id] = true;
             return true;
         }
         static string SgOne(ulong id) { List<ulong> l = new List<ulong>(); l.Add(id); return SgLotNames(l); }
