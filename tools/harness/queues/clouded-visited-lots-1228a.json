@@ -1,5 +1,5 @@
 {
- "note": "docs/12387 queue A, NOT RUN: a visited far lot clouds and its visitor returns whole (2 jobs), then the Bridgeport census. THE ANSWER to \"do most lots cloud now\" is the visitor-census: OK line of the census job plus its visitor-census: lot= lines (reason per kept lot); numbers only, no limit. A job without a visitor leave and a lot-out line fails.",
+ "note": "docs/12387 queue A, NOT RUN: a visited far lot clouds and its visitor returns whole (2 jobs). The census runs from its own queue (branch bugfix/cvl-census-1229). A job without a visitor leave and a lot-out line fails.",
  "gateBranch": "feature/clouded-visited-lots-1228",
  "rewind": "off",
  "rewindReason": "each job starts a new game",
@@ -77,9 +77,9 @@
   {
    "id": "cvl-townie-1228",
    "note": "CORRECTNESS: townie put on a far lot, the lot clouds, both lots return, check OK",
-   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1228d",
-   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1228d",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1228d",
+   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229a",
+   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229a",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229a",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -119,9 +119,9 @@
   {
    "id": "cvl-child-1228",
    "note": "CORRECTNESS: the same with a child, which must leave by the fade (via=fade)",
-   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1228d",
-   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1228d",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1228d",
+   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1229a",
+   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1229a",
+   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1229a",
    "releaseDefaults": true,
    "noiseCheck": false,
    "rewind": false,
@@ -141,48 +141,6 @@
    },
    "run": {
     "repro": "visited-lots-child-sv"
-   },
-   "clearUserDirs": [
-    "ts3native/lw/clouded/skip"
-   ],
-   "logRequire": {
-    "^ts3fixes: visitor-clear: switch=True": 1,
-    "^ts3fixes: visitor-clear: leave lot=0x[0-9A-F]{16} ": 1,
-    "^ts3fixes: visitor-clear: lot-out lot=0x[0-9A-F]{16} ": 1,
-    "^ts3native 0[.]36[.]376-followfold1224b ": 1
-   },
-   "logForbid": {
-    "clouded: native fault": 0,
-    "cloudedborn: .* threw": 0,
-    "recloud-auto: round threw": 0,
-    "clouded-desim: household-touched": 0
-   }
-  },
-  {
-   "id": "cvl-census-bp-1228",
-   "note": "MEASUREMENT: every lot of Bridgeport, clouded or kept with its reason, after 32 min idle",
-   "asi": "game-copy/ts3native.asi.clouded-visited-lots-1228d",
-   "iniBase": "game-copy/ts3native.ini.clouded-visited-lots-1228d",
-   "fixesPackage": "game-copy/ts3fixes.package.clouded-visited-lots-1228d",
-   "releaseDefaults": true,
-   "noiseCheck": false,
-   "rewind": false,
-   "save": "menu",
-   "gameArgs": [
-    "-disablestoryprogression"
-   ],
-   "scriptErrorsMax": 0,
-   "timeoutMin": 100,
-   "recloudAuto": true,
-   "ini": {
-    "Clouded.Born": 1,
-    "Startup.DxDiagCache": 1,
-    "Clouded.Verbose": 0,
-    "UserDiag.LinesPerPrefix": 8000,
-    "Far.Surface": 1
-   },
-   "run": {
-    "repro": "visited-lots-census-bp"
    },
    "clearUserDirs": [
     "ts3native/lw/clouded/skip"

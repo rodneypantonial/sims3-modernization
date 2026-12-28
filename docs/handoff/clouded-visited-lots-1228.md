@@ -574,3 +574,15 @@ Next, in order:
    Queue option clearUserDirs deletes that list before each job. Proposal: one new game, switches on from the start, census after the idle time;
    born=0 is then expected and must be reported as such. If born numbers are needed, use a saved Bridgeport start instead. Own queue, run last.
 8. test-audit.ts on the queues, dry runs exit 0.
+
+## Handoff 2026-12-29 (2): hold op compiled, repros and queues on package 1229a, NOT RUN
+
+- Replaces "NOT COMPILED" above. `visitorclear hold`/`held` compile; all changes in CloudedVisitorCheck.cs are test ops, no product path changed.
+- put skips a Sim visitor clear can never take (`never-taken:<why>`); hold refuses `far-rule` and an earlier take.
+- Home lot clouding while its Sim is held elsewhere: not taken [verified, read: UnloadDesimCore.Classify answers kIgnore when the Sim is neither on the lot nor heading there]. r3's Mortimer had walked home.
+- Repros townie, child, household, reload and `save-matrix.ts --visitor-first`: household autonomy off, hold, then held polled until taken or LOST.
+- Census job removed from queue 1228a (own queue, branch bugfix/cvl-census-1229).
+- Build set `clouded-visited-lots-1229a` (package new, ts3native asi/ini same bytes as 1228d); 1228a, 1228b, clouded-lot-visitors-1227 point at it.
+- Checked: visitorclear, householdexempt, reprostep, visitorcount, save-matrix, repro-loop, repro-order-check, ts3a-raw-addr self-checks pass; three queue dry runs exit 0; test-audit `--at write` exit 0.
+- Open: test-audit J line on 1228a (last chain 2 hollow rows), for ts3-test-auditor before it runs. No selftest-all, no gate-check.
+- Unproven: that hold keeps the Sim put in game; that visitor clear takes it in time; every step after the take (far place, lot out and back, one body, bed, relationships, moodlets).
