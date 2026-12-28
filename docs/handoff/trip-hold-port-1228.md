@@ -1,4 +1,24 @@
-# trip-hold-port-1228 handoff (2026-12-28)
+# trip-hold-port-1228 handoff (2026-12-28, review fixes)
+
+State: port built (1.67 and EA 1.69 at 496e6fc83), then six review findings fixed on top and a behaviour selftest added
+(tools/selftest/travelhold/TravelerStubs.cs). Nothing run in the game, nothing pushed or merged. The registered builds
+do NOT contain the review fixes: rebuild and register before any queue or fold.
+
+## Left for the next agent
+
+- Queue: version read-back and Traveler switch read-back.
+- A Traveler game job (household switch during the outbound and the home hold).
+- Verified/inferred marks in docs/1001 section 11. Not verified: that Traveler ReturnFromVacationWorld does nothing for
+  another active household, and that selecting a Sim again is enough for its trip.
+- docs/index.md line.
+- Town moves that can still be cancelled: traced by someone else, not here.
+- ThHomeAsk without a hold calls the trip home directly: a throw there leaves the request set (not changed).
+- Rebuild, register, gate-check, selftest-all, push.
+
+---
+
+## Earlier port notes (historical, written before the port)
+
 
 Worktree C:\ts3wt\trip-hold-port-1228, branch feature/trip-hold-port-1228 off 9d072bd64. Source bd60cac91.
 State: analysis only. No code ported, no tests, no builds, nothing run or pushed. Free disk 72.8 GB, gate ok.
