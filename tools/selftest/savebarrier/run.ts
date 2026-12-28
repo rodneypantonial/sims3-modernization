@@ -167,6 +167,11 @@ const over: [string, string, string, string][] = [
   ['a wait after a newer save owes its name', 'sb', 'SbDestroyed(kind, asked);', 'SbDestroyed(kind, SbAsked());'],
   ['rows of its own over the newer save', 'sb', 'if (!over) SbSnapshot(travel, kind, paged);', 'SbSnapshot(travel, kind, paged);'],
 ];
+over.push(
+  ['a free new name is not used', 'sb', 'return !SaveRun.Cur.sSgNewName && SgNewNameFollows(kind);', 'return false;'],
+  ['a failed copy is told as made', 'sb', 'return c == 1 ? " A safety', 'return c != 2 ? " A safety'],
+  ['no older save is told as a failed copy', 'sb', 'c == 2 ? "" :', 'c == 3 ? "" :'],
+);
 let okOver = 0;
 for (const [name, where, from, to] of over) {
   const t = { sb, acc: real, core }[where as 'sb' | 'acc' | 'core'];

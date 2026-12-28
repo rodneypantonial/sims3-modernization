@@ -370,7 +370,7 @@ namespace Ts3Fixes
             // rule 12-27: a Sim that cannot be put back, or a kept name, never stops a save
             foreach (string how in new[] { "before", "go without a copy", "alarm", "copy-only", "kept name" })
                 foreach (bool follows in new[] { true, false })
-                    foreach (int copy in new[] { 1, -1 })
+                    foreach (int copy in new[] { 1, 2, -1 })   // 2 = no older save
                     {
                         World(how + (follows ? ", new name" : ", written over") + ", copy " + copy);
                         sFollows = follows; CloudedIc.sCopy = copy;
@@ -386,7 +386,7 @@ namespace Ts3Fixes
                         else
                         {
                             Check("written: " + a.Result, a.Result == 0 && sWritten.Contains("A"));
-                            Check("told the truth: " + said, said.Contains("was saved") && said.Contains(copy == 1 ? "A safety copy of your previous save is kept" : "No safety copy"));
+                            Check("told the truth: " + said, said.Contains("was saved") && said.Contains("A safety copy of your previous save is kept") == (copy == 1) && said.Contains("No safety copy") == (copy == -1));
                         }
                     }
 
