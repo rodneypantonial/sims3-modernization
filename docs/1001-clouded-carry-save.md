@@ -278,3 +278,27 @@ were compiled alone with g++ here: base passes, both mutants killed. The write p
 hoisted out of the `__try` so the line can show it; the flag set only on end 1), `clouded-carry-test.h` (+2 lines). No new switch,
 wait, loop or counter; carry stays off by default; household, selected and unknown-scope lots never carried (unchanged); nothing of
 ours in the save.
+
+## 11. Trips with clouded lots: never refuse (2026-12-28, built, NOT RUN)
+
+Branch feature/trip-hold-port-1228, switches kCloudedTravelHold and kCloudedTravelHoldTraveler (both ON). A trip or move pages
+every clouded lot in first and always goes through. NRaas Traveler trips get the same hold; a changed active household during
+it is warned about and the trip goes with the current one. Before a trip, lots known to have lost objects or saved scripts are
+named; the trip's own save takes a whole copy first (SgKeepWrite). No refusal, hold dialog or fare handling.
+
+Warning lines (ts3native.log, <names> = lot names, a line is cut at 470 characters so match the start):
+
+```
+save-guard: notice: Objects are missing from these lots: <names>. The trip or move goes ahead. A safety copy of your save is made first where possible.
+save-guard: notice: These lots loaded without their saved scripts: <names>. The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost.
+save-guard: notice: These lots could not be loaded back: <names>. The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost.
+save-guard: notice: One of the mod's save checks failed. The trip or move goes ahead; the save is copied first where possible, unless that was done before.
+```
+
+Other lines: `travel-hold: STUCK <why> tries=<n> ms=<ms>` (goes anyway), `travel-hold: travel: the active household changed during the hold, goes anyway`
+and `travel-hold: travel: a traveller left the household during the hold, goes anyway`.
+
+**Static review.** No teleport, faked result or new save-changing path, so no new household exemption (householdexempt ok, 136/136).
+
+**Pre-mortem.** A lot whose check is still pending when the hold ends is not named before the trip. A Traveler trip started while
+the active household changes goes to whoever is active then. A hook that misses on a Traveler version falls back per frame.

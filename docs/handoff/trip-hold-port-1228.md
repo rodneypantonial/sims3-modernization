@@ -75,3 +75,20 @@ Without refusals a Traveler trip started while the active household changes duri
 - 98a22ce50 left out entirely: only refusals. Its one warning-only side effect (kTripCheckThrew at every trip while the check keeps throwing, instead of once) not taken.
 - Limit: a lot whose check is still pending when the hold ends is not named before the trip.
 - Missing: E (builds 1.67 + EA 1.69, refs-resolve, builds.json), F (docs/1001, PLAN.md, fix ledger, queues).
+
+## State after the fourth agent (2026-12-28)
+- Step D selftests: householdexempt, saveaudit, savebarrier (8/8, 36/36), saveguard (439/439) all exit 0.
+- B/C never compiled: CloudedTravelHoldTraveler.cs lacked `using Sims3.Gameplay.Visa;`. Fixed (51ff79f05); travelhold 21/21 ok.
+- E done: Steam 1.67 and EA 1.69 build, refs-resolve 0 unresolved on both; builds.json ts3fixes.package.trip-hold-port-1228[-ea169].
+  refs-resolve is skipped inside the build in a worktree: run it with --game.
+- F done: docs/1001 section 11, PLAN.md, fix ledger, index, queue tools/harness/queues/trip-hold-port-1228.json (EA; dry run ok;
+  asi, ini, agent not pinned; no Traveler job). queue.ts --dry-run creates a game-copy junction in the worktree: unlink it.
+
+## Warning lines a trip queue must look for (ts3native.log; cut at 470 characters, match the start)
+```
+save-guard: notice: Objects are missing from these lots: <names>. The trip or move goes ahead. A safety copy of your save is made first where possible.
+save-guard: notice: These lots loaded without their saved scripts: <names>. The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost.
+save-guard: notice: These lots could not be loaded back: <names>. The trip or move goes ahead. A safety copy of your save is made first where possible, and their content may be lost.
+save-guard: notice: One of the mod's save checks failed. The trip or move goes ahead; the save is copied first where possible, unless that was done before.
+```
+Regex: `^save-guard: notice: (Objects are missing from these lots|These lots loaded without their saved scripts|These lots could not be loaded back|One of the mod's save checks failed)`
