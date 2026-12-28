@@ -130,3 +130,9 @@ new repro `save-own-load-trip` for b/c, job `save-own-matrix`. Dry run exit 0. N
 [inferred] sleep keeps Work waiting; on_lot bed fits the home; lot binds before the save; queue label "Work".
 Packages not rebuilt (9f2508a44; only comments changed in mods since). Left: gate-check, incremental selftest, the game run,
 running-trip gap, `HsHelmHandOff` job. No runs left alive.
+
+## Seventh pass (2026-12-28): running trip settled, queue void check
+Running wait: not fixable by the swap (our frames and object are in the saved Sim stack); docs/1070 Known limits, docs/51.
+No mod code changed, packages unchanged. Queue: Energy -90 sleep, 45 s before the save, N/A unless Work waits behind the sleep
+before and after; dry run exit 0. `HsHelmHandOff`: no job (needs household Sim on a born houseboat deck).
+For the merger: run the SaveOwnCore.cs / SaveOwn.cs mutant records. Left: gate-check, selftest-all, game run. No runs alive.

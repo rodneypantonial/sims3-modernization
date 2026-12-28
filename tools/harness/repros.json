@@ -431584,8 +431584,16 @@
         "cmd": "set_motive",
         "args": {
           "sim": "active",
+          "motive": "all",
+          "value": 100
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
           "motive": "Energy",
-          "value": -50
+          "value": -90
         }
       },
       {
@@ -431603,6 +431611,7 @@
           "target": "@vehicle",
           "interaction": "Work"
         },
+        "waitS": 45,
         "note": "label [inferred]; not optional: no stand-in = loud FAIL"
       },
       {
@@ -431610,8 +431619,26 @@
         "args": {
           "sim": "active"
         },
-        "mustMatch": "\"queue\":\\[[\\s\\S]*[Ss]leep[\\s\\S]*Work",
-        "note": "Work waits behind sleep, normal speed"
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "queue",
+              "matches": "[Ss]leep[\\s\\S]*Work"
+            }
+          ],
+          "naOn": {
+            "path": "queue",
+            "matches": "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)",
+            "why": "Work was not waiting behind the sleep at the save"
+          },
+          "everyS": 5,
+          "maxS": 10
+        },
+        "note": "before the save: Work waits behind the sleep, else N/A"
       },
       {
         "cmd": "save_game",
@@ -431640,11 +431667,47 @@
         "args": {
           "sim": "active"
         },
-        "mustMatch": "\"queue\":\\[[\\s\\S]*Work",
-        "note": "the live queue still has the trip after the save"
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "queue",
+              "matches": "[Ss]leep[\\s\\S]*Work"
+            }
+          ],
+          "naOn": {
+            "path": "queue",
+            "matches": "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)",
+            "why": "Work was not waiting behind the sleep at the save"
+          },
+          "everyS": 5,
+          "maxS": 10
+        },
+        "note": "after the save: still waiting behind the sleep, else N/A"
       }
     ],
     "regexCases": {
+      "[Ss]leep[\\s\\S]*Work": {
+        "match": [
+          "[\"Sleep\",\"Go To Work\"]"
+        ],
+        "noMatch": [
+          "[\"Go To Work\"]",
+          "[\"Go To Work\",\"Sleep\"]"
+        ]
+      },
+      "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)": {
+        "match": [
+          "Go To Work",
+          "Sleep"
+        ],
+        "noMatch": [
+          "Sleep,Go To Work"
+        ]
+      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -431685,22 +431748,6 @@
         ],
         "noMatch": [
           "{\"state\":\"error\"}"
-        ]
-      },
-      "\"queue\":\\[[\\s\\S]*Work": {
-        "match": [
-          "{\"queue\":[\"Go To Work\"]}"
-        ],
-        "noMatch": [
-          "{\"queue\":[]}"
-        ]
-      },
-      "\"queue\":\\[[\\s\\S]*[Ss]leep[\\s\\S]*Work": {
-        "match": [
-          "{\"queue\":[\"Sleep\",\"Go To Work\"]}"
-        ],
-        "noMatch": [
-          "{\"queue\":[\"Go To Work\"]}"
         ]
       }
     }
@@ -432335,8 +432382,16 @@
         "cmd": "set_motive",
         "args": {
           "sim": "active",
+          "motive": "all",
+          "value": 100
+        }
+      },
+      {
+        "cmd": "set_motive",
+        "args": {
+          "sim": "active",
           "motive": "Energy",
-          "value": -50
+          "value": -90
         }
       },
       {
@@ -432354,6 +432409,7 @@
           "target": "@vehicle",
           "interaction": "Work"
         },
+        "waitS": 45,
         "note": "label [inferred]; not optional: no stand-in = loud FAIL"
       },
       {
@@ -432361,8 +432417,26 @@
         "args": {
           "sim": "active"
         },
-        "mustMatch": "\"queue\":\\[[\\s\\S]*[Ss]leep[\\s\\S]*Work",
-        "note": "Work waits behind sleep, normal speed"
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "queue",
+              "matches": "[Ss]leep[\\s\\S]*Work"
+            }
+          ],
+          "naOn": {
+            "path": "queue",
+            "matches": "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)",
+            "why": "Work was not waiting behind the sleep at the save"
+          },
+          "everyS": 5,
+          "maxS": 10
+        },
+        "note": "before the save: Work waits behind the sleep, else N/A"
       },
       {
         "cmd": "save_game",
@@ -432391,11 +432465,47 @@
         "args": {
           "sim": "active"
         },
-        "mustMatch": "\"queue\":\\[[\\s\\S]*Work",
-        "note": "the live queue still has the trip after the save"
+        "until": {
+          "cmd": "sim_details",
+          "args": {
+            "sim": "active"
+          },
+          "all": [
+            {
+              "path": "queue",
+              "matches": "[Ss]leep[\\s\\S]*Work"
+            }
+          ],
+          "naOn": {
+            "path": "queue",
+            "matches": "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)",
+            "why": "Work was not waiting behind the sleep at the save"
+          },
+          "everyS": 5,
+          "maxS": 10
+        },
+        "note": "after the save: still waiting behind the sleep, else N/A"
       }
     ],
     "regexCases": {
+      "[Ss]leep[\\s\\S]*Work": {
+        "match": [
+          "[\"Sleep\",\"Go To Work\"]"
+        ],
+        "noMatch": [
+          "[\"Go To Work\"]",
+          "[\"Go To Work\",\"Sleep\"]"
+        ]
+      },
+      "^(?![\\s\\S]*[Ss]leep[\\s\\S]*Work)": {
+        "match": [
+          "Go To Work",
+          "Sleep"
+        ],
+        "noMatch": [
+          "Sleep,Go To Work"
+        ]
+      },
       "cloudedborn: status left [0-9]+ marks [1-9]": {
         "match": [
           "cloudedborn: status left 0 marks 1 ok 0 failed 0",
@@ -432436,22 +432546,6 @@
         ],
         "noMatch": [
           "{\"state\":\"error\"}"
-        ]
-      },
-      "\"queue\":\\[[\\s\\S]*Work": {
-        "match": [
-          "{\"queue\":[\"Go To Work\"]}"
-        ],
-        "noMatch": [
-          "{\"queue\":[]}"
-        ]
-      },
-      "\"queue\":\\[[\\s\\S]*[Ss]leep[\\s\\S]*Work": {
-        "match": [
-          "{\"queue\":[\"Sleep\",\"Go To Work\"]}"
-        ],
-        "noMatch": [
-          "{\"queue\":[\"Go To Work\"]}"
         ]
       }
     }

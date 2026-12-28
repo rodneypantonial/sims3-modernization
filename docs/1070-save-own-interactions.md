@@ -9,7 +9,9 @@
 - Log line: `save-own: out=N lot-out=K running-left=M`.
 
 ## Known limits
-- A trip already running (or in transition) at the save stays in it. [verified, EA 1.69 IL] Without the mod the unknown object reads as null, the load goes on, only the task holding it is dropped, and `OnLoadFixup` removes the null queue entries. [inferred, not run] The save loads; that Sim is reset, loses the trip and the rest of its queue, and is not left stuck.
+- A wait already RUNNING (or in transition) at the save stays in it, and EA's class cannot be written for it. [verified, code] `RhHhWaitWork.Run` sits in `RhHhWaitBound` and `HsHelmHandOff.Run` in `HsHandOffRun` (only while a boat trip is under way): the Sim's saved task stack holds our methods' frames and our object, not only the queue entry, and EA's interaction does not exist yet (made after the wait). Removing our class would mean unwinding the live Sim. Once the wait ends, the pushed trip is EA's class and saves normally.
+- Load without the mod [verified, EA 1.69 IL; not run]: the unknown object reads as null, the task holding it is dropped and `OnLoadFixup` removes the null queue entries. [inferred] The save loads; that Sim is reset, loses the waiting trip (not at work or school that shift unless sent again) or the sail order, and the rest of its queue; not stuck.
+- Load with the mod [inferred, not run]: the frames resume. The lot demand (`sRhHhDemand`) and the clock behind `t0` are not saved, so a resumed work or school wait may end early ("rhhh wait ceiling", trip dropped) or wait up to 5 min; the helm hand-off has no trip left and pushes at once.
 - A queued trip whose lot is still out at the write is left out of the file and counted (`lot-out=`); no lot is paged in for a save.
 
 ## Pre-mortem
@@ -27,5 +29,5 @@
 
 ## Live queue (not run)
 `tools/harness/queues/save-own-1228-ea.json`: a household waiting work trip behind a sleep, saved at normal speed; b its load with the mod, the Sim goes to work; c the same load without our mods (`ourMods: false`); d save at once with the trip first (running-left); e its load without our mods; control base package; save matrix (release mode, this branch's package). The class check is a manual step, commands in the queue note.
-[inferred, not run] the stand-in "sleep" keeps Work waiting; `lot-out=0` (the lot binds before the save, else job a FAILs); the queue shows "Work"; the Sim leaves the home lot within 300 s.
-Gap: `HsHelmHandOff` has no job; it needs a houseboat and no existing repro reaches the hand-off.
+Work waits behind a sleep started at Energy -90; jobs a and control end N/A (void) unless it is still behind the sleep just before and after the save, and a also needs `running-left=0`. Job d (running) depends on timing: a miss means not reproduced. [inferred, not run] `lot-out=0` (the lot binds before the save, else job a FAILs); the queue shows "Work"; the Sim leaves the home lot within 300 s.
+Gap: `HsHelmHandOff` has no job: the entry is offered only to a household Sim on a born (clouded) houseboat deck, and no repro or agent command sets that up (the Isla Paradiso sail repros run a household with no boat). Covered by the selftest and code review only.

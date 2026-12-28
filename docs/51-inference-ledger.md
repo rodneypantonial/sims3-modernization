@@ -10854,3 +10854,5 @@ The actions are read in the disassembly and each has a blind second namer. In th
 - [inferred] EA's `SaveGame` and the calls after it inside the wrapped write delegate do not give up the frame. Test: read `LostSim.cs`'s wait and the delegate callees.
 - [inferred] A loaded stand-in interaction runs without its `OnAddedToQueue`. Test: queue job (a), load, Sim goes on its trip.
 - [inferred] A queued `RhHhWaitWork` / a queued `HsHelmHandOff` are reachable from a save through `InteractionQueue.mInteractionList`. Test: queue control arm, class names in the save.
+- [inferred] A running wait loaded with the mod resumes its frames; `sRhHhDemand` and the `CbNowUs` base are not saved, so it can end early at the ceiling or wait up to 5 min. Test: save with `running-left=1`, load with the mod, read the rhhh lines.
+- [inferred] A save without the mod loses only that Sim's running wait and queue. Test: queue jobs d and e.
